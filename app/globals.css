@@ -398,3 +398,29 @@ button { cursor: pointer; }
   font-size: 12px;
   white-space: nowrap;
 }
+
+
+/* Portrait preview holiday label typography */
+.paper-portrait .event-label {
+  font-size: clamp(5px, 0.58vw, 7px);
+  line-height: 1.12;
+  margin-top: 1.5px;
+  font-weight: 600;
+}
+
+.paper-portrait .holiday-mark {
+  font-size: clamp(5px, 0.45vw, 6px);
+  font-weight: 800;
+}
+
+@media print {
+  .paper-portrait .event-label {
+    font-size: 4.2pt;
+    line-height: 1.1;
+    margin-top: 1pt;
+  }
+
+  .paper-portrait .holiday-mark {
+    font-size: 5pt;
+  }
+}
