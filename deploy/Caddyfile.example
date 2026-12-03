@@ -1,0 +1,6 @@
+# 配置域名时，将本文件中的 example.com 替换为真实域名。
+# 确保域名 A/AAAA 记录指向部署服务器，并开放 TCP 80/443 与 UDP 443。
+example.com {
+  encode zstd gzip
+  reverse_proxy app:3000
+}

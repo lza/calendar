@@ -1,0 +1,47 @@
+{
+  "name": "carve-time-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "prisma generate && next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:studio": "prisma studio",
+    "db:seed-admin": "tsx scripts/seed-admin.ts"
+  },
+  "dependencies": {
+    "lunar-javascript": "^1.7.8",
+    "lucide-react": "^0.468.0",
+    "next": "16.4.6",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "@prisma/adapter-pg": "^7.10.0",
+    "@prisma/client": "^7.10.0",
+    "dotenv": "^16.6.1",
+    "pg": "^8.16.3",
+    "zod": "^4.1.12",
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.8.3",
+    "@types/pg": "^8.15.5",
+    "prisma": "^7.10.0",
+    "tsx": "^4.20.6"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "type": "module",
+  "packageManager": "pnpm@10.12.1",
+  "description": "雕刻时光：可定制、可打印的全年日历应用"
+}

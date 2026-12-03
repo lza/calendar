@@ -1,0 +1,55 @@
+# Dependencies
+/node_modules/
+/.pnp
+.pnp.*
+
+# Next.js build output
+/.next/
+/out/
+/build/
+/dist/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Generated application / Prisma artifacts
+/app/generated/prisma/
+*.tsbuildinfo
+
+# Logs and diagnostics
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+report.*.json
+
+# Test and coverage output
+/coverage/
+/.nyc_output/
+/test-results/
+/playwright-report/
+
+# Local databases, backups and dumps
+/backups/
+*.sqlite
+*.sqlite-journal
+*.db
+*.dump
+
+# Deployment-local configuration
+/deploy/Caddyfile
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.shared.json
+
+# Temporary archives
+*.zip
+*.tar
+*.tar.gz

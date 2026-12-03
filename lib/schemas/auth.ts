@@ -1,0 +1,20 @@
+import { z } from "zod";
+
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email("请输入有效的邮箱地址")).refine((value) => value.length <= 254, "邮箱地址不能超过254个字符");
+export const registerSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(10, "密码至少需要10个字符").max(128, "密码不能超过128个字符")
+    .refine((value) => /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value), "密码需同时包含大小写字母和数字"),
+}).strict();
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1).max(128),
+}).strict();
+export const authUserSchema = z.object({
+  id: z.string().uuid(),
+  email: z.email(),
+  role: z.enum(["USER", "ADMIN"]),
+});
+export type AuthUser = z.infer<typeof authUserSchema>;
+
+export const authResponseSchema = z.object({ user: authUserSchema }).strict();
