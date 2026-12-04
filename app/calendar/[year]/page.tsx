@@ -4,6 +4,7 @@ import { getCalendarBootstrap } from "@/lib/calendar-bootstrap";
 import { getCurrentUser } from "@/lib/session";
 import { getHolidayDataForYear } from "@/lib/holiday-data";
 import { calendarYearSchema } from "@/lib/schemas/calendar";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,10 @@ export default async function CalendarPage({ params }: Props) {
   const year = parsed.success ? parsed.data : 2027;
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/calendar/${year}`)}`);
-  const [bootstrap, holidayData] = await Promise.all([
+  const [bootstrap, holidayData, chinaFestivals] = await Promise.all([
     getCalendarBootstrap(year, user),
     getHolidayDataForYear(year),
+    prisma.chinaFestival.findMany({ where: { country: "CN", isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
   ]);
-  return <CalendarStudio initialYear={year} initialConfig={bootstrap.settings} initialFestivals={bootstrap.festivals} initialUser={user} initialHolidayRuleSets={holidayData.ruleSets} initialHolidaySchedule={holidayData.schedule} />;
+  return <CalendarStudio initialYear={year} initialConfig={bootstrap.settings} initialFestivals={bootstrap.festivals} initialUser={user} initialHolidayRuleSets={holidayData.ruleSets} initialHolidaySchedule={holidayData.schedule} initialChinaFestivals={chinaFestivals.map((row) => ({ key: row.key, name: row.name, dateRule: row.dateRule as any }))} />;
 }

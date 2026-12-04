@@ -16,7 +16,7 @@ import { calendarSettingsResponseSchema, calendarSettingsSchema, type CalendarBo
 import type { AuthUser } from "@/lib/schemas/auth";
 import type { ChinaHolidaySchedule, StatutoryRuleSetData } from "@/lib/holiday-types";
 
-type Props = { initialYear: number; initialConfig: CalendarBootstrap["settings"]; initialFestivals: CalendarBootstrap["festivals"]; initialUser: AuthUser; initialHolidayRuleSets: StatutoryRuleSetData[]; initialHolidaySchedule: ChinaHolidaySchedule | null };
+type Props = { initialChinaFestivals: import("@/lib/calendar").ChinaFestivalRule[]; initialYear: number; initialConfig: CalendarBootstrap["settings"]; initialFestivals: CalendarBootstrap["festivals"]; initialUser: AuthUser; initialHolidayRuleSets: StatutoryRuleSetData[]; initialHolidaySchedule: ChinaHolidaySchedule | null };
 const presets = [
   { name: "海盐蓝", value: "#6486a5" },
   { name: "鼠尾草", value: "#82947b" },
@@ -65,7 +65,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-export default function CalendarStudio({ initialYear, initialConfig, initialFestivals, initialUser, initialHolidayRuleSets, initialHolidaySchedule }: Props) {
+export default function CalendarStudio({ initialYear, initialConfig, initialFestivals, initialUser, initialHolidayRuleSets, initialHolidaySchedule, initialChinaFestivals }: Props) {
   const router = useRouter();
   const [config, setConfig] = useState<CalendarConfig>(() => ({
     year: initialConfig.year,
@@ -84,7 +84,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
   const [saveStatus, setSaveStatus] = useState<"saving" | "saved" | "error">("saved");
   const [exportFormat, setExportFormat] = useState("svg");
   const [exporting, setExporting] = useState(false);
-  const months = useMemo(() => buildCalendarYear(config, festivals, initialHolidayRuleSets, initialHolidaySchedule), [config, festivals, initialHolidayRuleSets, initialHolidaySchedule]);
+  const months = useMemo(() => buildCalendarYear(config, festivals, initialHolidayRuleSets, initialHolidaySchedule, initialChinaFestivals), [config, festivals, initialHolidayRuleSets, initialHolidaySchedule, initialChinaFestivals]);
   const weekLabels = useMemo(() => getWeekLabels(config.weekStart), [config.weekStart]);
   const lunarYear = useMemo(() => getYearDescription(config.year), [config.year]);
   const paper = getPaperAspect(config.paperSize, config.orientation);
@@ -219,7 +219,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
           <div className="header-right">
             <span className="header-note"><Sparkles size={14} /> {initialUser.email}</span>
             {initialUser.role === "USER" && <Link className="account-nav-link" href={`/calendar/${config.year}/festivals`}>我的自定义节日</Link>}
-            {initialUser.role === "ADMIN" && <Link className="account-nav-link" href="/admin/festivals">公共自定义节日</Link>}
+            {initialUser.role === "ADMIN" && <><Link className="account-nav-link" href="/admin/china-festivals">中国节日库</Link><Link className="account-nav-link" href="/admin/festivals">公共自定义节日</Link></>}
             {initialUser.role === "ADMIN" && <Link className="account-nav-link" href="/admin/holidays">国家节假日管理</Link>}
             <button className="account-nav-link account-logout" type="button" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; }}>退出登录</button>
             <button className="help-button" type="button" title="使用说明" onClick={() => document.getElementById("help-section")?.scrollIntoView({ behavior: "smooth" })}>

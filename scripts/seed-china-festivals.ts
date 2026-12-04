@@ -1,0 +1,32 @@
+import { prisma } from "../lib/prisma";
+
+const festivals = [
+  ["yuan-dan","元旦",{type:"solar-fixed",month:1,day:1,offsetDays:0,durationDays:1},"公历新年"],
+  ["chun-jie","春节",{type:"lunar-fixed",month:1,day:1,offsetDays:0,durationDays:1},"农历新年"],
+  ["yuan-xiao","元宵节",{type:"lunar-fixed",month:1,day:15,offsetDays:0,durationDays:1},"上元节"],
+  ["long-tai-tou","龙抬头",{type:"lunar-fixed",month:2,day:2,offsetDays:0,durationDays:1},"春龙节"],
+  ["qing-ming","清明节",{type:"solar-term",term:"清明",offsetDays:0,durationDays:1},"二十四节气之一"],
+  ["duan-wu","端午节",{type:"lunar-fixed",month:5,day:5,offsetDays:0,durationDays:1},""],
+  ["qi-xi","七夕节",{type:"lunar-fixed",month:7,day:7,offsetDays:0,durationDays:1},"乞巧节"],
+  ["zhong-yuan","中元节",{type:"lunar-fixed",month:7,day:15,offsetDays:0,durationDays:1},"盂兰盆节"],
+  ["zhong-qiu","中秋节",{type:"lunar-fixed",month:8,day:15,offsetDays:0,durationDays:1},""],
+  ["chong-yang","重阳节",{type:"lunar-fixed",month:9,day:9,offsetDays:0,durationDays:1},""],
+  ["han-yi","寒衣节",{type:"lunar-fixed",month:10,day:1,offsetDays:0,durationDays:1},""],
+  ["xia-yuan","下元节",{type:"lunar-fixed",month:10,day:15,offsetDays:0,durationDays:1},""],
+  ["la-ba","腊八节",{type:"lunar-fixed",month:12,day:8,offsetDays:0,durationDays:1},""],
+  ["xiao-nian-north","小年（北方）",{type:"lunar-fixed",month:12,day:23,offsetDays:0,durationDays:1},""],
+  ["xiao-nian-south","小年（南方）",{type:"lunar-fixed",month:12,day:24,offsetDays:0,durationDays:1},""],
+  ["chu-xi","除夕",{type:"lunar-last-day",month:12,offsetDays:0,durationDays:1},"腊月最后一天"],
+] as const;
+
+async function main() {
+  for (const [key,name,dateRule,description] of festivals) {
+    await prisma.chinaFestival.upsert({
+      where: { country_key: { country: "CN", key } },
+      create: { country: "CN", key, name, dateRule, description, sortOrder: festivals.findIndex((item) => item[0] === key) },
+      update: { name, dateRule, description, sortOrder: festivals.findIndex((item) => item[0] === key) },
+    });
+  }
+  console.log(`中国节日初始化完成：${festivals.length} 条`);
+}
+main().catch((error) => { console.error(error); process.exitCode = 1; }).finally(async () => prisma.$disconnect());
