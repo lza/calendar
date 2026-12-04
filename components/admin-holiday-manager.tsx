@@ -172,8 +172,6 @@ function ImportCard({ kind, title, description, endpoint, sampleHref, sampleName
         <FileUp size={17} /> {fileName || "选择本地配置文件"}
         <input type="file" accept=".yaml,.yml,.txt,text/plain" onChange={(event) => void readFile(event.target.files?.[0])} />
       </label>
-      <label className="admin-yaml-label">或直接粘贴、编辑 YAML 文本</label>
-      <textarea className="admin-yaml-editor" spellCheck={false} value={yamlText} onChange={(event) => { setYamlText(event.target.value); setMessage(""); }} placeholder={`kind: ${kind === "rules" ? "cn.statutory-holiday-rules" : "cn.annual-holiday-schedule"}\nschemaVersion: 1\n...`} />
       {message && <p className={`manager-message ${error ? "error-message" : "success-message"}`}>{message}</p>}
       <div className="admin-import-actions">
         <span>导入前会校验结构、字段、日期及版本信息</span>
@@ -207,18 +205,18 @@ export default function AdminHolidayManager({ email, ruleHistory, scheduleHistor
       </div></header>
       <div className="manager-shell admin-shell">
         <Link href="/calendar/2027" className="manager-back-link"><ArrowLeft size={15} /> 返回日历</Link>
-        <div className="manager-intro admin-intro"><div className="eyebrow"><span /> SYSTEM ADMINISTRATION</div><h1>国家节假日数据管理</h1><p>仅系统管理员可以维护国家级规则。导入后，规则和年度安排将按版本保存在 PostgreSQL 中，并用于所有普通用户的日历计算。</p>
-          <div className="manager-summary"><span><ShieldCheck size={13} /> 管理员权限</span><i /><span>规则集与年度通知独立版本管理</span><i /><span>导入后事务发布</span></div>
+        <div className="manager-intro admin-intro"><div className="eyebrow"><span /> SYSTEM ADMINISTRATION</div><h1>国家节假日数据管理</h1><p>管理法定节日规则与年度放假调休安排。</p>
+          <div className="manager-summary"><span><ShieldCheck size={13} /> 管理员权限</span><i /><span>版本管理 · 导入后生效</span></div>
           <p className="admin-format-link"><a href="/admin/festivals">管理全站公共自定义节日</a> · <a href="/holiday-standards/FORMAT-SPEC.md" download="CN-Holiday-YAML-Format-Spec.md">下载两类 YAML 标准格式说明</a></p>
         </div>
         <div className="admin-warning"><ShieldCheck size={17} /><div><strong>导入发布说明</strong><p>系统先按 Zod 标准校验 YAML，再写入数据库并切换生效版本。请以国务院或中国政府网正式发布文本为准；不要导入未经核实的日期。</p></div></div>
-        <div className="admin-import-grid">
-          <ImportCard kind="rules" title="国家法定节日规则导入" description="导入《全国年节及纪念日放假办法》的规则版本，支持公历固定日、农历日期和节气日期。" endpoint="/api/admin/holiday-rules/import" sampleHref="/holiday-standards/statutory-rules.cn.2027.yaml" sampleName="statutory-rules.cn.2027.yaml" />
-          <ImportCard kind="schedule" title="国务院年度放假调休数据导入" description="按年份导入国务院办公厅通知中的放假区间和调休补班日期。" endpoint="/api/admin/annual-schedules/import" sampleHref="/holiday-standards/annual-schedule.cn.2027.yaml" sampleName="annual-schedule.cn.2027.yaml" />
-        </div>
         <div className="admin-history-grid">
           <HistoryList title="法定节日规则版本" items={ruleHistory} onView={setSelectedHistory} />
           <HistoryList title="年度调休安排版本" items={scheduleHistory} onView={setSelectedHistory} />
+        </div>
+        <div className="admin-import-grid">
+          <ImportCard kind="rules" title="国家法定节日规则导入" description="导入法定节日规则版本，支持公历、农历和节气日期。" endpoint="/api/admin/holiday-rules/import" sampleHref="/holiday-standards/statutory-rules.cn.2027.yaml" sampleName="statutory-rules.cn.2027.yaml" />
+          <ImportCard kind="schedule" title="年度放假调休数据导入" description="按年份导入年度放假区间和调休补班日期。" endpoint="/api/admin/annual-schedules/import" sampleHref="/holiday-standards/annual-schedule.cn.2027.yaml" sampleName="annual-schedule.cn.2027.yaml" />
         </div>
         <div className="manager-footer-note"><span><CalendarCheck2 size={15} /> 配置数据为全站共享的国家级数据</span><span>普通用户仅能管理自己的自定义节日及日历样式</span></div>
       </div>
