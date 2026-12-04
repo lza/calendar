@@ -46,76 +46,188 @@
 
 ## 本地开发调试（推荐方式）
 
-推荐在本机运行 Next.js，只用 Docker 启动 PostgreSQL。需要 Node.js 20.19+（推荐 22 LTS）、Corepack/pnpm 10.12.1 和 Docker Compose v2。
+本地开发使用**本机安装并运行的 PostgreSQL**，Next.js 和 Prisma 直接通过 `DATABASE_URL` 连接数据库。此流程不依赖 Docker 或 Docker Compose。
 
-### macOS / Linux（Bash）
+### 1. 环境要求
 
-首次初始化：
+- Node.js 20.19 或更高版本（推荐 Node.js 22 LTS）
+- Corepack / pnpm 10.12.1
+- PostgreSQL 14+
 
-```bash
-pnpm local:init
-```
-
-脚本会检查运行环境、启用指定版本 pnpm、创建（若不存在）`.env`、安装锁文件依赖、启动 PostgreSQL、等待数据库就绪，然后执行 Prisma 迁移、生成 Prisma Client 和中国节日数据初始化。首次生成 `.env` 后，请先检查数据库连接配置，再重新执行初始化。
-
-日常开发：
+检查版本：
 
 ```bash
-pnpm local:run       # 启动 Next.js 开发服务器
-pnpm local:test      # 类型检查、单元测试、生产构建
-pnpm local:stop      # 停止本地 PostgreSQL 容器（数据保留）
+node -v
+corepack --version
+pnpm -v
+psql --version
 ```
 
-也可直接运行 `bash scripts/local-init.sh`、`bash scripts/local-run.sh` 和 `bash scripts/local-test.sh`。
+启用项目指定的 pnpm 版本：
 
-### Windows PowerShell
+```bash
+corepack enable
+corepack prepare pnpm@10.12.1 --activate
+```
 
-首次初始化：
+### 2. 启动本机 PostgreSQL
+
+macOS（Homebrew 安装的 PostgreSQL 16）：
+
+```bash
+brew services start postgresql@16
+brew services list
+```
+
+Linux（systemd）：
+
+```bash
+sudo systemctl enable --now postgresql
+sudo systemctl status postgresql
+```
+
+如果 PostgreSQL 已经安装并运行，跳过安装和启动步骤即可。
+
+### 3. 创建本地数据库用户和数据库
+
+使用 PostgreSQL 管理员连接默认的 `postgres` 数据库。
+
+macOS（Homebrew 默认本机管理员角色）：
+
+```bash
+psql -d postgres
+```
+
+Linux：
+
+```bash
+sudo -u postgres psql -d postgres
+```
+
+在 psql 中执行以下 SQL（首次创建时执行；如果角色或数据库已存在，只需按需执行 `ALTER ROLE` / `ALTER DATABASE`）：
+
+```sql
+CREATE ROLE calendar WITH LOGIN PASSWORD 'calendar_dev_password';
+CREATE DATABASE calendar OWNER calendar;
+```
+
+如果角色已存在，更新密码：
+
+```sql
+ALTER ROLE calendar WITH LOGIN PASSWORD 'calendar_dev_password';
+ALTER DATABASE calendar OWNER TO calendar;
+```
+
+退出 psql：
+
+```sql
+\\q
+```
+
+验证数据库连接：
+
+```bash
+psql "postgresql://calendar:calendar_dev_password@localhost:5432/calendar"
+```
+
+### 4. 配置环境变量
+
+在项目根目录执行：
+
+```bash
+cp .env.example .env
+```
+
+Windows PowerShell：
 
 ```powershell
-.\scripts\local-init.ps1
+Copy-Item .env.example .env
 ```
 
-首次运行会生成 `.env` 示例文件，请检查配置后再次执行脚本。日常开发：
+编辑 `.env`，保留模板中的字段，通过 `DATABASE_URL` 配置本机 PostgreSQL：
 
-```powershell
-.\scripts\local-run.ps1
-.\scripts\local-test.ps1
-pnpm local:stop
+```dotenv
+DATABASE_URL="postgresql://calendar:calendar_dev_password@localhost:5432/calendar?schema=public"
+ADMIN_EMAIL="admin@example.com"
+ADMIN_PASSWORD="替换为强密码"
 ```
 
-### 数据库命令
+`ADMIN_EMAIL` 和 `ADMIN_PASSWORD` 仅在显式执行 `pnpm db:seed-admin` 时使用。项目当前使用服务器生成的随机会话令牌，不需要额外的 `SESSION_SECRET`。不要提交真实的 `.env` 或密码。
+
+### 5. 安装依赖并初始化数据库
+
+在项目根目录执行：
 
 ```bash
-pnpm db:init             # 执行迁移、生成 Prisma Client、幂等初始化中国节日
-pnpm db:status           # 查看迁移状态
-pnpm db:generate         # 重新生成 Prisma Client
-pnpm db:deploy           # 仅应用已提交的迁移
-pnpm db:migrate --name add_some_field  # 开发阶段创建并应用迁移
-pnpm db:seed-festivals   # 单独补齐/更新内置中国节日条目
-pnpm db:seed-admin       # 按 .env 凭据创建或提升管理员（会重置同邮箱密码）
-pnpm db:studio           # 打开 Prisma Studio
+pnpm install
+pnpm db:init
 ```
 
-`db:init` 不会重置数据库，也不会创建/重置管理员密码。管理员初始化是显式操作：仅首次部署或明确需要重置密码时执行 `pnpm db:seed-admin`。不要在日常启动脚本中自动执行它。
+`pnpm db:init` 是标准初始化入口，依次执行：
 
-### 本地访问地址
+1. `prisma migrate deploy`：应用仓库中的数据库迁移。
+2. `prisma generate`：生成 Prisma Client。
+3. 初始化内置中国节日数据（可重复执行）。
+
+该命令不会清空数据库，也不会创建或重置管理员密码。首次需要管理员账号时，单独执行：
+
+```bash
+pnpm db:seed-admin
+```
+
+注意：该命令会将 `.env` 中对应邮箱的账号提升为管理员，并更新该账号密码；只在首次初始化或明确需要重置管理员密码时执行。
+
+### 6. 启动和检查项目
+
+启动开发服务器：
+
+```bash
+pnpm dev
+```
+
+打开：
 
 - 日历：`http://localhost:3000/calendar/2027`
-- 注册 / 登录：`http://localhost:3000/register`、`http://localhost:3000/login`
 - 中国节日公共库（管理员）：`http://localhost:3000/admin/china-festivals`
 - 公共自定义节日（管理员）：`http://localhost:3000/admin/festivals`
 - 国家节假日及年度调休（管理员）：`http://localhost:3000/admin/holidays`
 
-### 本地数据管理
-
-PostgreSQL 数据保存在 Docker Compose 命名卷中。停止容器不会删除数据。只有明确需要清空本地数据库时，才执行：
+代码检查、测试和生产构建：
 
 ```bash
-docker compose down -v
+pnpm check
 ```
 
-该命令会永久删除本地数据库卷中的账号、日历配置、节日及导入版本数据；不要在生产环境执行。正式数据请使用项目的 `scripts/backup-db.sh` 和 `scripts/restore-db.sh` 备份/恢复流程。
+常用数据库操作：
+
+```bash
+pnpm db:migrate --name add_some_field  # 开发阶段创建并应用迁移
+pnpm db:deploy                         # 仅应用已提交的迁移
+pnpm db:seed-festivals                 # 单独补齐/更新中国节日数据
+pnpm db:studio                         # 打开 Prisma Studio
+```
+
+### 7. 破坏性重置本地数据库
+
+只有明确需要**删除当前数据库中的全部业务数据并从迁移重新建立结构**时，才执行：
+
+```bash
+pnpm db:reset
+```
+
+该命令会先由 Prisma 要求交互确认，然后删除并重建当前 `DATABASE_URL` 指向的数据库 schema、重新执行全部迁移、生成 Prisma Client 并初始化中国节日数据。用户账号、管理员账号、登录会话、个人日历设置、自定义节日、法定节日规则和年度调休导入版本都会丢失。管理员账号如需恢复，重置后再执行 `pnpm db:seed-admin`。
+
+**执行前务必确认 `.env` 中的 `DATABASE_URL` 指向本地开发数据库。不要对生产数据库执行此命令。** 需要保留数据时，不要使用 `db:reset`，日常升级只运行 `pnpm db:init`。
+
+停止本机 PostgreSQL（不会删除数据库数据）：
+
+```bash
+# macOS
+brew services stop postgresql@16
+
+# Linux
+sudo systemctl stop postgresql
+```
 
 ## Git 版本控制配置
 
