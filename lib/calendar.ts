@@ -217,7 +217,7 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
       const dy = top + weekIndex * weekHeight;
       const numberColor = !day.isCurrentMonth ? "#c6c9ce" : day.isWeekend ? "#a35c54" : "#20242b";
       const holidayPeriodColors = ["#fff3ed", "#fff7e8", "#eef6f1", "#eef3fb", "#f5effa", "#fdf0f5"];
-      const holidayPeriodBackground = day.holidayPeriodIndex !== null
+      const holidayPeriodBackground = day.isCurrentMonth && day.holidayPeriodIndex !== null
         ? `<rect x="${dx}" y="${dy}" width="${dayWidth}" height="${weekHeight}" rx="1" fill="${holidayPeriodColors[day.holidayPeriodIndex % holidayPeriodColors.length]}"/>`
         : "";
       const holidayMark = config.showChinaHolidays && day.isCurrentMonth
