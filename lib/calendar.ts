@@ -29,6 +29,7 @@ export type CalendarDay = {
   year: number;
   isCurrentMonth: boolean;
   isWeekend: boolean;
+  holidayPeriodIndex: number | null;
   lunarLabel: string;
   festival: string;
   solarTerm: string;
@@ -97,6 +98,10 @@ export function buildCalendarYear(config: CalendarConfig, customFestivals: reado
       let partialHolidayName = "";
       let partialHolidayDetail = "";
       const dateKey = `${dayYear}-${String(dayMonth).padStart(2, "0")}-${String(dayNumber).padStart(2, "0")}`;
+      const matchingHolidayPeriodIndex = holidaySchedule?.holidayPeriods.findIndex(
+        (period) => period.startDate <= dateKey && dateKey <= period.endDate,
+      ) ?? -1;
+      const holidayPeriodIndex = matchingHolidayPeriodIndex >= 0 ? matchingHolidayPeriodIndex : null;
       const customFestivalNames = customFestivals
         .filter((festival) => festival.startDate <= dateKey && festival.endDate >= dateKey)
         .map((festival) => festival.name);
@@ -125,6 +130,7 @@ export function buildCalendarYear(config: CalendarConfig, customFestivals: reado
         year: dayYear,
         isCurrentMonth: dayMonth === month,
         isWeekend: weekDay === 0 || weekDay === 6,
+        holidayPeriodIndex,
         lunarLabel,
         festival,
         solarTerm,
@@ -210,6 +216,10 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
       const dx = x + dayIndex * dayWidth;
       const dy = top + weekIndex * weekHeight;
       const numberColor = !day.isCurrentMonth ? "#c6c9ce" : day.isWeekend ? "#a35c54" : "#20242b";
+      const holidayPeriodColors = ["#fff3ed", "#fff7e8", "#eef6f1", "#eef3fb", "#f5effa", "#fdf0f5"];
+      const holidayPeriodBackground = day.holidayPeriodIndex !== null
+        ? `<rect x="${dx}" y="${dy}" width="${dayWidth}" height="${weekHeight}" rx="1" fill="${holidayPeriodColors[day.holidayPeriodIndex % holidayPeriodColors.length]}"/>`
+        : "";
       const holidayMark = config.showChinaHolidays && day.isCurrentMonth
         ? day.chinaHolidayStatus === "statutory" ? "法"
           : day.chinaHolidayStatus === "adjusted-rest" ? "休"
@@ -251,7 +261,7 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
       const markMarkup = holidayMark
         ? `<text x="${dx + dayWidth - 2}" y="${dy + 5}" text-anchor="end" class="holiday-mark holiday-mark-${day.chinaHolidayStatus}">${holidayMark}</text>`
         : "";
-      return `<g><text x="${dx + dayWidth / 2}" y="${dy + 10}" text-anchor="middle" class="date" fill="${numberColor}">${day.day}</text>${markMarkup}${infoMarkup}</g>`;
+      return `<g>${holidayPeriodBackground}<text x="${dx + dayWidth / 2}" y="${dy + 10}" text-anchor="middle" class="date" fill="${numberColor}">${day.day}</text>${markMarkup}${infoMarkup}</g>`;
     }).join("")).join("");
     const separators = Array.from({ length: monthData.weeks.length - 1 }, (_, i) => `<line x1="${x}" x2="${x + cardWidth}" y1="${top + (i + 1) * weekHeight}" y2="${top + (i + 1) * weekHeight}" stroke="#eceef1" stroke-width="1"/>`).join("");
     return `<g><text x="${x}" y="${y + 22}" class="month-title"><tspan>${String(monthData.month).padStart(2, "0")}月</tspan><tspan class="month-workday-count">（${monthData.weekdayCount}）</tspan></text><line x1="${x}" x2="${x + cardWidth}" y1="${y + 31}" y2="${y + 31}" stroke="${accent}" stroke-width="2"/>${weekdayMarkup}${separators}${cellsMarkup}</g>`;
