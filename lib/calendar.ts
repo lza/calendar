@@ -211,8 +211,7 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
     const dayAreaHeight = cardHeight - 47;
     const weekHeight = dayAreaHeight / monthData.weeks.length;
     const dayWidth = cardWidth / 7;
-    const isWeekendColumn = (index: number) => config.weekStart === "monday" ? index >= 5 : index === 0 || index === 6;
-    const weekdayMarkup = weekdays.map((label, i) => { const weekend = isWeekendColumn(i); const cellX = x + i * dayWidth; return `<g>${weekend ? `<rect x="${cellX}" y="${top - 22}" width="${dayWidth}" height="17" rx="1" fill="#ededed"/>` : ""}<text x="${cellX + dayWidth / 2}" y="${top - 9}" text-anchor="middle" class="weekday ${weekend ? "weekend" : ""}">${label}</text></g>`; }).join("");
+    const weekdayMarkup = weekdays.map((label, i) => { const weekend = label === "六" || label === "日"; const cellX = x + i * dayWidth; return `<g>${weekend ? `<rect x="${cellX}" y="${top - 22}" width="${dayWidth}" height="17" rx="1" fill="#ededed"/>` : ""}<text x="${cellX + dayWidth / 2}" y="${top - 9}" text-anchor="middle" class="weekday ${weekend ? "weekend" : ""}">${label}</text></g>`; }).join("");
     const cellsMarkup = monthData.weeks.map((week, weekIndex) => week.map((day, dayIndex) => {
       const dx = x + dayIndex * dayWidth;
       const dy = top + weekIndex * weekHeight;

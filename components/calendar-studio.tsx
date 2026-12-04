@@ -337,7 +337,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                     <section className="month-card" key={monthData.month}>
                       <h3><span className="month-number">{String(monthData.month).padStart(2, "0")}</span><small className="month-unit">月</small><span className="month-weekday-count">（{monthData.weekdayCount}）</span></h3>
                       <div className="week-grid">
-                        {weekLabels.map((label, i) => { const isWeekendColumn = config.weekStart === "monday" ? i >= 5 : i === 0 || i === 6; return <span key={`${monthData.month}-week-${i}`} className={`weekday ${isWeekendColumn ? "weekend" : ""}`}>{label}</span>; })}
+                        {weekLabels.map((label, i) => { const isWeekend = label === "六" || label === "日"; return <span key={`${monthData.month}-week-${i}`} className={`weekday ${isWeekend ? "weekend" : ""}`}>{label}</span>; })}
                       </div>
                       <div className="days-grid" style={{ "--week-count": monthData.weeks.length } as React.CSSProperties}>
                         {monthData.days.map((day, index) => {
