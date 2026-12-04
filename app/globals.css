@@ -31,6 +31,13 @@ button { cursor: pointer; }
 .page-intro h1 { margin: 4px 0 3px; color: #222830; font-size: clamp(22px, 2.2vw, 29px); line-height: 1.2; letter-spacing: -.045em; font-weight: 750; }
 .page-intro p { margin: 0; color: #89919a; font-size: 12px; line-height: 1.5; }
 .workspace { display: grid; grid-template-columns: 255px minmax(0, 1fr); gap: 16px; align-items: start; }
+.settings-column { min-width: 0; }
+.settings-export-card { align-items: stretch; flex-direction: column; gap: 12px; margin-top: 12px; padding: 14px; }
+.settings-export-card .export-copy { align-items: flex-start; }
+.settings-export-card .export-copy p { line-height: 1.5; }
+.settings-export-card .export-controls { width: 100%; flex-direction: column; align-items: stretch; }
+.settings-export-card .export-select { width: 100%; }
+.settings-export-card .primary-button { width: 100%; }
 .settings-panel { background: #fff; border: 1px solid #e9ecef; border-radius: 13px; padding: 17px 16px 14px; box-shadow: 0 3px 12px rgba(30,40,50,.025); }
 .panel-heading { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid #eff1f3; }
 .panel-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #f1f4f6; color: var(--calendar-accent); }
@@ -159,8 +166,8 @@ button { cursor: pointer; }
   .page-intro h1 { font-size: 23px; line-height: 1.2; }
   .page-intro p { font-size: 12px; line-height: 1.6; }
   .workspace { display: flex; flex-direction: column; }
-  .settings-panel, .preview-column { width: 100%; }
-  .settings-panel { order: 1; }
+  .settings-column, .preview-column { width: 100%; }
+  .settings-column { order: 1; }
   .preview-column { order: 2; }
   .paper-stage { padding: 9px; }
   .paper-sheet { min-width: 530px; }
@@ -171,6 +178,8 @@ button { cursor: pointer; }
   .export-controls { width: 100%; }
   .export-select { flex: 1; }
   .primary-button { min-width: 108px; }
+  .settings-export-card .export-controls { flex-direction: column; }
+  .settings-export-card .export-select, .settings-export-card .primary-button { width: 100%; }
   .help-section { display: block; }
   .help-section p { margin-top: 7px; }
 }
