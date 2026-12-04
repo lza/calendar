@@ -51,3 +51,14 @@ test("除夕使用农历腊月最后一天而非固定腊月三十", () => {
 test("不再从农历库自动引入未配置的西方节日", () => {
   assert.equal(festivalOn("2024-12-25"), "");
 });
+
+test("日期偏移和连续天数规则按完整区间生效", () => {
+  const offsetAndDuration: ChinaFestivalRule[] = [
+    { key: "sample", name: "测试节", dateRule: { type: "solar-fixed", month: 1, day: 1, offsetDays: -1, durationDays: 3 } },
+  ];
+  assert.equal(festivalOn("2024-01-01", offsetAndDuration), "");
+  assert.equal(festivalOn("2024-01-02", offsetAndDuration), "测试节");
+  assert.equal(festivalOn("2024-01-03", offsetAndDuration), "测试节");
+  assert.equal(festivalOn("2024-01-04", offsetAndDuration), "测试节");
+  assert.equal(festivalOn("2024-01-05", offsetAndDuration), "");
+});
