@@ -14,7 +14,7 @@
 - 个人设置和节日数据写入 PostgreSQL。
 
 ### 系统管理员（ADMIN）
-- 管理员登录后进入 `/admin/holidays`，并可进入 `/admin/festivals` 管理全站公共自定义节日。
+- 管理员可进入 `/admin/china-festivals` 维护中国节日公共规则，进入 `/admin/festivals` 管理全站公共自定义节日，并在 `/admin/holidays` 管理国家法定节日规则及年度调休安排。
 - 管理员创建的自定义节日由服务器强制标记为 `PUBLIC`，对所有普通用户可见；管理员可以维护所有公共节日。
 - 导入国家法定节日规则 YAML。
 - 导入国务院年度放假调休 YAML。
