@@ -333,13 +333,16 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                       </div>
                       <div className="days-grid">
                         {monthData.days.map((day, index) => {
-                          const showLunarLabel = config.showLunar && day.isCurrentMonth;
                           const showFestival = config.showFestivals && Boolean(day.festival) && day.isCurrentMonth;
                           const showTerm = config.showSolarTerms && Boolean(day.solarTerm) && day.isCurrentMonth;
                           const showChinaHoliday = config.showChinaHolidays && Boolean(day.chinaHolidayName) && day.isCurrentMonth;
                           const showMakeupWork = config.showChinaHolidays && day.chinaHolidayStatus === "makeup-work" && day.isCurrentMonth;
                           const showPartialHoliday = config.showChinaHolidays && Boolean(day.partialHolidayName) && !day.chinaHolidayName && day.isCurrentMonth;
                           const showCustomFestival = config.showCustomFestivals && day.customFestivalNames.length > 0 && day.isCurrentMonth;
+                          // Give holiday/event labels priority over lunar text in the compact day cell.
+                          const showLunarLabel = config.showLunar && day.isCurrentMonth && !(
+                            showFestival || showTerm || showChinaHoliday || showMakeupWork || showPartialHoliday || showCustomFestival
+                          );
                           const statusMark = day.chinaHolidayStatus === "statutory" ? "法" : day.chinaHolidayStatus === "adjusted-rest" ? "休" : day.chinaHolidayStatus === "makeup-work" ? "班" : showPartialHoliday ? "特" : "";
                           const eventTitle = [day.chinaHolidayDetail, day.partialHolidayDetail, day.festival, day.solarTerm, ...day.customFestivalNames].filter(Boolean).join(" / ");
                           return (
