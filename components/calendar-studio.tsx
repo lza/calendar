@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ChevronDown, ChevronLeft, ChevronRight, Download, FileImage,
+  CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, FileImage,
   FileText, Flower2, HelpCircle, Printer, RotateCcw, Settings2, Sparkles, CalendarPlus,
 } from "lucide-react";
 import {
@@ -210,6 +210,12 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
       <style>{`@page { size: ${config.paperSize} ${config.orientation}; margin: 0; }`}</style>
       <header className="site-header no-print">
         <div className="header-inner">
+          <a className="brand" href={`/calendar/${config.year}`} aria-label="雕刻时光首页">
+            <span className="brand-icon"><CalendarDays size={19} /></span>
+            <span>雕刻时光</span>
+            <span className="brand-divider" />
+            <span className="brand-subtitle">PRINTABLE CALENDAR</span>
+          </a>
           <div className="header-right">
             <span className="header-note"><Sparkles size={14} /> {initialUser.email}</span>
             {initialUser.role === "USER" && <Link className="account-nav-link" href={`/calendar/${config.year}/festivals`}>我的自定义节日</Link>}
@@ -224,12 +230,6 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
       </header>
 
       <div className="page-shell">
-        <section className="page-intro no-print">
-          <div className="eyebrow"><span /> PERSONALIZE YOUR YEAR</div>
-          <h1>把一整年的时间，排成喜欢的样子。</h1>
-          <p>自定义纸张、周起始日与农历信息，生成适合打印、张贴和保存的全年日历。</p>
-        </section>
-
         <div className="workspace">
           <aside className="settings-panel no-print">
             <div className="panel-heading">
