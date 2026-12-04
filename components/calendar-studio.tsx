@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, FileImage,
+  CalendarDays, ChevronDown, Download, FileImage,
   FileText, Flower2, HelpCircle, Printer, RotateCcw, Settings2, Sparkles, CalendarPlus,
 } from "lucide-react";
 import {
@@ -231,6 +231,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
 
       <div className="page-shell">
         <div className="workspace">
+          <div className="settings-column">
           <aside className="settings-panel no-print">
             <div className="panel-heading">
               <div className="panel-icon"><Settings2 size={18} /></div>
@@ -300,15 +301,28 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
             </div>
           </aside>
 
-          <section className="preview-column">
-            <div className="preview-toolbar no-print">
-              <div className="preview-heading"><div><h2>日历预览</h2><p>{config.paperSize} · {config.orientation === "landscape" ? "横向" : "纵向"} · {config.weekStart === "monday" ? "周一" : "周日"}开始</p></div></div>
-              <div className="preview-actions">
-                <button type="button" className="icon-action" title="上一年" onClick={() => changeYear(config.year - 1)}><ChevronLeft size={17} /></button>
-                <button type="button" className="icon-action" title="下一年" onClick={() => changeYear(config.year + 1)}><ChevronRight size={17} /></button>
-              </div>
+          <div className="export-card no-print settings-export-card">
+            <div className="export-copy">
+              <div className="export-icon"><Download size={18} /></div>
+              <div><h3>保存日历（{config.year}年）</h3><p>选择格式，导出高清文件或打印为 PDF</p></div>
             </div>
+            <div className="export-controls">
+              <label className="export-select">
+                <select value={exportFormat} onChange={(event) => setExportFormat(event.target.value)}>
+                  <option value="svg">SVG 矢量文件</option>
+                  <option value="png">PNG 高清图片</option>
+                  <option value="pdf">打印 / 保存为 PDF</option>
+                </select><ChevronDown size={15} />
+              </label>
+              <button type="button" className="primary-button" onClick={exportFile} disabled={exporting}>
+                {exportFormat === "pdf" ? <Printer size={16} /> : exportFormat === "png" ? <FileImage size={16} /> : <FileText size={16} />}
+                {exporting ? "正在生成…" : exportFormat === "pdf" ? "打印日历" : "下载文件"}
+              </button>
+            </div>
+          </div>
+          </div>
 
+          <section className="preview-column">
             <div className="paper-stage">
               <article
                 className={`paper-sheet ${config.orientation === "portrait" ? "paper-portrait" : "paper-landscape"}`}
@@ -391,26 +405,6 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
               <span><i className="legend-dot partial" /> 部分公民假日</span>
               {config.showCustomFestivals && festivals.length > 0 && <span><i className="legend-dot custom" style={{ background: config.themeColor }} /> 自定义节日</span>}
               <small>{config.year < 2025 ? "历史假期规则未录入" : holidaySchedule ? `数据来源：${holidaySchedule.documentNo}` : "年度调休安排尚未录入"}</small>
-            </div>
-
-            <div className="export-card no-print">
-              <div className="export-copy">
-                <div className="export-icon"><Download size={18} /></div>
-                <div><h3>保存日历（{config.year}年）</h3><p>选择格式，导出高清文件或打印为 PDF</p></div>
-              </div>
-              <div className="export-controls">
-                <label className="export-select">
-                  <select value={exportFormat} onChange={(event) => setExportFormat(event.target.value)}>
-                    <option value="svg">SVG 矢量文件</option>
-                    <option value="png">PNG 高清图片</option>
-                    <option value="pdf">打印 / 保存为 PDF</option>
-                  </select><ChevronDown size={15} />
-                </label>
-                <button type="button" className="primary-button" onClick={exportFile} disabled={exporting}>
-                  {exportFormat === "pdf" ? <Printer size={16} /> : exportFormat === "png" ? <FileImage size={16} /> : <FileText size={16} />}
-                  {exporting ? "正在生成…" : exportFormat === "pdf" ? "打印日历" : "下载文件"}
-                </button>
-              </div>
             </div>
 
             <div className="help-section no-print" id="help-section">
