@@ -368,7 +368,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                           ];
                           const eventTitle = [day.chinaHolidayDetail, day.partialHolidayDetail, day.festival, day.solarTerm, ...day.customFestivalNames].filter(Boolean).join(" / ");
                           return (
-                            <div key={`${monthData.month}-${index}`} className={`day-cell ${!day.isCurrentMonth ? "outside" : ""} ${day.isWeekend && day.isCurrentMonth ? "weekend" : ""} ${day.holidayPeriodIndex !== null ? `holiday-period-${day.holidayPeriodIndex % 6}` : ""} ${infoRows.length ? "has-event" : ""}`} title={eventTitle}>
+                            <div key={`${monthData.month}-${index}`} className={`day-cell ${!day.isCurrentMonth ? "outside" : ""} ${day.isWeekend && day.isCurrentMonth ? "weekend" : ""} ${day.isCurrentMonth && day.holidayPeriodIndex !== null ? `holiday-period-${day.holidayPeriodIndex % 6}` : ""} ${infoRows.length ? "has-event" : ""}`} title={eventTitle}>
                               <span className="solar-number">{day.day}</span>
                               {holidayMark && <span className={`holiday-mark holiday-mark-${day.chinaHolidayStatus}`}>{holidayMark}</span>}
                               {infoRows.map((row, rowIndex) => (
