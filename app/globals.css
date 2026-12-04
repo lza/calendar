@@ -1279,3 +1279,24 @@ body {
     gap: 10px;
   }
 }
+
+
+/* Mark weekends with a neutral grayscale background for reliable monochrome printing. */
+.week-grid .weekend { color: #555; }
+.day-cell.weekend {
+  background-color: #ededed;
+  background-image: linear-gradient(rgba(0, 0, 0, .035), rgba(0, 0, 0, .035));
+}
+.day-cell.weekend .solar-number,
+.day-cell.weekend.has-event .solar-number { color: #303030; }
+@media print {
+  .week-grid .weekend { color: #444 !important; }
+  .day-cell.weekend {
+    background-color: #ededed !important;
+    background-image: linear-gradient(rgba(0, 0, 0, .04), rgba(0, 0, 0, .04)) !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .day-cell.weekend .solar-number,
+  .day-cell.weekend.has-event .solar-number { color: #303030 !important; }
+}

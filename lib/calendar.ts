@@ -211,14 +211,21 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
     const dayAreaHeight = cardHeight - 47;
     const weekHeight = dayAreaHeight / monthData.weeks.length;
     const dayWidth = cardWidth / 7;
-    const weekdayMarkup = weekdays.map((label, i) => `<text x="${x + (i + 0.5) * dayWidth}" y="${top - 9}" text-anchor="middle" class="weekday">${label}</text>`).join("");
+    const isWeekendColumn = (index: number) => config.weekStart === "monday" ? index >= 5 : index === 0 || index === 6;
+    const weekdayMarkup = weekdays.map((label, i) => `<text x="${x + (i + 0.5) * dayWidth}" y="${top - 9}" text-anchor="middle" class="weekday ${isWeekendColumn(i) ? "weekend" : ""}">${label}</text>`).join("");
     const cellsMarkup = monthData.weeks.map((week, weekIndex) => week.map((day, dayIndex) => {
       const dx = x + dayIndex * dayWidth;
       const dy = top + weekIndex * weekHeight;
-      const numberColor = !day.isCurrentMonth ? "#c6c9ce" : day.isWeekend ? "#a35c54" : "#20242b";
+      const numberColor = !day.isCurrentMonth ? "#c6c9ce" : "#20242b";
       const holidayPeriodColors = ["#fff3ed", "#fff7e8", "#eef6f1", "#eef3fb", "#f5effa", "#fdf0f5"];
+      const weekendBackground = day.isCurrentMonth && day.isWeekend
+        ? `<rect x="${dx}" y="${dy}" width="${dayWidth}" height="${weekHeight}" rx="1" fill="#ededed"/>`
+        : "";
       const holidayPeriodBackground = day.isCurrentMonth && day.holidayPeriodIndex !== null
         ? `<rect x="${dx}" y="${dy}" width="${dayWidth}" height="${weekHeight}" rx="1" fill="${holidayPeriodColors[day.holidayPeriodIndex % holidayPeriodColors.length]}"/>`
+        : "";
+      const weekendOverlay = day.isCurrentMonth && day.isWeekend
+        ? `<rect x="${dx}" y="${dy}" width="${dayWidth}" height="${weekHeight}" rx="1" fill="#000" opacity=".06"/>`
         : "";
       const holidayMark = config.showChinaHolidays && day.isCurrentMonth
         ? day.chinaHolidayStatus === "statutory" ? "法"
@@ -261,7 +268,7 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
       const markMarkup = holidayMark
         ? `<text x="${dx + dayWidth - 2}" y="${dy + 5}" text-anchor="end" class="holiday-mark holiday-mark-${day.chinaHolidayStatus}">${holidayMark}</text>`
         : "";
-      return `<g>${holidayPeriodBackground}<text x="${dx + dayWidth / 2}" y="${dy + 10}" text-anchor="middle" class="date" fill="${numberColor}">${day.day}</text>${markMarkup}${infoMarkup}</g>`;
+      return `<g>${weekendBackground}${holidayPeriodBackground}${weekendOverlay}<text x="${dx + dayWidth / 2}" y="${dy + 10}" text-anchor="middle" class="date" fill="${numberColor}">${day.day}</text>${markMarkup}${infoMarkup}</g>`;
     }).join("")).join("");
     const separators = Array.from({ length: monthData.weeks.length - 1 }, (_, i) => `<line x1="${x}" x2="${x + cardWidth}" y1="${top + (i + 1) * weekHeight}" y2="${top + (i + 1) * weekHeight}" stroke="#eceef1" stroke-width="1"/>`).join("");
     return `<g><text x="${x}" y="${y + 22}" class="month-title"><tspan>${String(monthData.month).padStart(2, "0")}月</tspan><tspan class="month-workday-count">（${monthData.weekdayCount}）</tspan></text><line x1="${x}" x2="${x + cardWidth}" y1="${y + 31}" y2="${y + 31}" stroke="${accent}" stroke-width="2"/>${weekdayMarkup}${separators}${cellsMarkup}</g>`;
@@ -269,5 +276,5 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
   const legend = "";
   const yearDescription = getYearDescription(config.year);
   const lunarYearLabel = `农历${yearDescription.ganzhi}${yearDescription.zodiac}年`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${widthMm}mm" height="${heightMm}mm" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#fff"/><style>.title{font:700 42px sans-serif;fill:#20242b}.lunar-year-title{font:500 21px sans-serif;fill:#7f8992}.footer{font:400 11px sans-serif;fill:#9098a0}.month-title{font:700 22px sans-serif;fill:#262b33}.month-workday-count{font:400 10px sans-serif;fill:#8f98a1}.weekday{font:600 12px sans-serif;fill:#8e949d}.date{font:600 11px sans-serif}.lunar{font:400 ${holidayLabelFontSize}px sans-serif}.festival{font:600 ${holidayLabelFontSize}px sans-serif;fill:#b45e55}.china-holiday{font:600 ${holidayLabelFontSize}px sans-serif;fill:#b45e55}.partial-holiday{font:600 ${holidayLabelFontSize}px sans-serif;fill:#8a7b62}.custom-festival{font:600 ${holidayLabelFontSize}px sans-serif;fill:${accent}}.makeup{font:600 ${holidayLabelFontSize}px sans-serif;fill:#557e6a}.holiday-mark{font:800 ${holidayLabelFontSize}px sans-serif}.holiday-mark.statutory{fill:#b45e55}.holiday-mark.adjusted-rest{fill:#bf8a55}.holiday-mark.makeup-work{fill:#557e6a}.term{font:600 ${holidayLabelFontSize}px sans-serif;fill:#9a783e}</style><text x="${width / 2}" y="${margin + 48}" text-anchor="middle" class="title"><tspan>${config.year} 年历</tspan><tspan class="lunar-year-title">　${escapeXml(lunarYearLabel)}</tspan></text><line x1="${margin}" x2="${width - margin}" y1="${margin + 64}" y2="${margin + 64}" stroke="#e8eaed"/>${monthMarkup}${legend}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${widthMm}mm" height="${heightMm}mm" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#fff"/><style>.title{font:700 42px sans-serif;fill:#20242b}.lunar-year-title{font:500 21px sans-serif;fill:#7f8992}.footer{font:400 11px sans-serif;fill:#9098a0}.month-title{font:700 22px sans-serif;fill:#262b33}.month-workday-count{font:400 10px sans-serif;fill:#8f98a1}.weekday{font:600 12px sans-serif;fill:#8e949d}.weekday.weekend{fill:#555}.date{font:600 11px sans-serif}.lunar{font:400 ${holidayLabelFontSize}px sans-serif}.festival{font:600 ${holidayLabelFontSize}px sans-serif;fill:#b45e55}.china-holiday{font:600 ${holidayLabelFontSize}px sans-serif;fill:#b45e55}.partial-holiday{font:600 ${holidayLabelFontSize}px sans-serif;fill:#8a7b62}.custom-festival{font:600 ${holidayLabelFontSize}px sans-serif;fill:${accent}}.makeup{font:600 ${holidayLabelFontSize}px sans-serif;fill:#557e6a}.holiday-mark{font:800 ${holidayLabelFontSize}px sans-serif}.holiday-mark.statutory{fill:#b45e55}.holiday-mark.adjusted-rest{fill:#bf8a55}.holiday-mark.makeup-work{fill:#557e6a}.term{font:600 ${holidayLabelFontSize}px sans-serif;fill:#9a783e}</style><text x="${width / 2}" y="${margin + 48}" text-anchor="middle" class="title"><tspan>${config.year} 年历</tspan><tspan class="lunar-year-title">　${escapeXml(lunarYearLabel)}</tspan></text><line x1="${margin}" x2="${width - margin}" y1="${margin + 64}" y2="${margin + 64}" stroke="#e8eaed"/>${monthMarkup}${legend}</svg>`;
 }
