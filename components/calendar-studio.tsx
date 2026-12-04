@@ -340,7 +340,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                           const showPartialHoliday = config.showChinaHolidays && Boolean(day.partialHolidayName) && !day.chinaHolidayName && day.isCurrentMonth;
                           const showCustomFestival = config.showCustomFestivals && day.customFestivalNames.length > 0 && day.isCurrentMonth;
                           // Give holiday/event labels priority over lunar text in the compact day cell.
-                          const showLunarLabel = config.showLunar && day.isCurrentMonth && !(
+                          const showLunarLabel = config.showLunar && Boolean(day.lunarLabel) && day.isCurrentMonth && !(
                             showFestival || showTerm || showChinaHoliday || showMakeupWork || showPartialHoliday || showCustomFestival
                           );
                           const statusMark = day.chinaHolidayStatus === "statutory" ? "法" : day.chinaHolidayStatus === "adjusted-rest" ? "休" : day.chinaHolidayStatus === "makeup-work" ? "班" : showPartialHoliday ? "特" : "";
