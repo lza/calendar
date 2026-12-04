@@ -333,29 +333,37 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                       </div>
                       <div className="days-grid" style={{ "--week-count": monthData.weeks.length } as React.CSSProperties}>
                         {monthData.days.map((day, index) => {
-                          const showFestival = config.showFestivals && Boolean(day.festival) && day.isCurrentMonth;
-                          const showTerm = config.showSolarTerms && Boolean(day.solarTerm) && day.isCurrentMonth;
-                          const showChinaHoliday = config.showChinaHolidays && Boolean(day.chinaHolidayName) && day.isCurrentMonth;
-                          const showMakeupWork = config.showChinaHolidays && day.chinaHolidayStatus === "makeup-work" && day.isCurrentMonth;
-                          const showPartialHoliday = config.showChinaHolidays && Boolean(day.partialHolidayName) && !day.chinaHolidayName && day.isCurrentMonth;
-                          const showCustomFestival = config.showCustomFestivals && day.customFestivalNames.length > 0 && day.isCurrentMonth;
-                          // Give holiday/event labels priority over lunar text in the compact day cell.
-                          const showLunarLabel = config.showLunar && Boolean(day.lunarLabel) && day.isCurrentMonth && !(
-                            showFestival || showTerm || showChinaHoliday || showMakeupWork || showPartialHoliday || showCustomFestival
-                          );
-                          const statusMark = day.chinaHolidayStatus === "statutory" ? "法" : day.chinaHolidayStatus === "adjusted-rest" ? "休" : day.chinaHolidayStatus === "makeup-work" ? "班" : showPartialHoliday ? "特" : "";
+                          const isCurrentDay = day.isCurrentMonth;
+                          const holidayInfo = config.showChinaHolidays && isCurrentDay
+                            ? [...new Set([
+                                day.chinaHolidayName,
+                                day.partialHolidayName,
+                              ].filter(Boolean))]
+                            : [];
+                          const infoRows = [
+                            config.showLunar && isCurrentDay && day.lunarLabel
+                              ? { kind: "lunar-number", text: day.lunarLabel }
+                              : null,
+                            config.showSolarTerms && isCurrentDay && day.solarTerm
+                              ? { kind: "term-label", text: day.solarTerm }
+                              : null,
+                            config.showFestivals && isCurrentDay && day.festival
+                              ? { kind: "festival-label", text: day.festival }
+                              : null,
+                            holidayInfo.length
+                              ? { kind: "china-holiday-label", text: holidayInfo.join(" · ") }
+                              : null,
+                            config.showCustomFestivals && isCurrentDay && day.customFestivalNames.length
+                              ? { kind: "custom-festival-label", text: day.customFestivalNames.join(" · ") }
+                              : null,
+                          ].filter((row): row is { kind: string; text: string } => Boolean(row));
                           const eventTitle = [day.chinaHolidayDetail, day.partialHolidayDetail, day.festival, day.solarTerm, ...day.customFestivalNames].filter(Boolean).join(" / ");
                           return (
-                            <div key={`${monthData.month}-${index}`} className={`day-cell ${!day.isCurrentMonth ? "outside" : ""} ${day.isWeekend && day.isCurrentMonth ? "weekend" : ""} ${config.showChinaHolidays && day.isCurrentMonth ? `china-${day.chinaHolidayStatus}` : ""} ${(showFestival || showTerm || showChinaHoliday || showMakeupWork || showPartialHoliday || showCustomFestival) ? "has-event" : ""}`} title={eventTitle}>
+                            <div key={`${monthData.month}-${index}`} className={`day-cell ${!day.isCurrentMonth ? "outside" : ""} ${day.isWeekend && day.isCurrentMonth ? "weekend" : ""} ${config.showChinaHolidays && day.isCurrentMonth ? `china-${day.chinaHolidayStatus}` : ""} ${infoRows.length ? "has-event" : ""}`} title={eventTitle}>
                               <span className="solar-number">{day.day}</span>
-                              {showLunarLabel && <span className="lunar-number">{day.lunarLabel}</span>}
-                              {config.showChinaHolidays && statusMark && day.isCurrentMonth && <span className={`holiday-mark holiday-mark-${day.chinaHolidayStatus}`}>{statusMark}</span>}
-                              {showChinaHoliday && day.chinaHolidayStatus !== "makeup-work" && <span className="event-label china-holiday-label">{day.chinaHolidayName}</span>}
-                              {showMakeupWork && <span className="event-label makeup-work-label">补班</span>}
-                              {showPartialHoliday && <span className="event-label partial-holiday-label">{day.partialHolidayName}</span>}
-                              {showCustomFestival && <span className="event-label custom-festival-label">{day.customFestivalNames[0]}</span>}
-                              {showFestival && !showChinaHoliday && !showMakeupWork && !showPartialHoliday && <span className="event-label festival-label">{day.festival.split(" · ")[0]}</span>}
-                              {showTerm && <span className="event-label term-label">{day.solarTerm}</span>}
+                              {infoRows.map((row) => (
+                                <span key={row.kind} className={`day-info-line ${row.kind}`} title={row.text}>{row.text}</span>
+                              ))}
                             </div>
                           );
                         })}
@@ -365,7 +373,6 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                 </div>
                 <div className="paper-footer">
                   <span>雕刻时光 · 自定义可打印日历</span>
-                  {config.showChinaHolidays && <span className="paper-footer-legend"><b>法</b>法定假日 <b>休</b>调休放假 <b>班</b>调休补班 <b>特</b>部分公民假日</span>}
                   {config.showCustomFestivals && festivals.length > 0 && <span className="paper-footer-custom-legend" style={{ color: config.themeColor }}>自定义节日</span>}
                   <span>{config.year} / 01 — 12</span>
                 </div>

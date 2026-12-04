@@ -549,3 +549,45 @@ button { cursor: pointer; }
     -webkit-line-clamp: unset;
   }
 }
+
+
+/* Consistent centered, ordered information rows inside each calendar day. */
+.day-cell {
+  align-items: center;
+  text-align: center;
+}
+.day-cell .day-info-line {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 0;
+  overflow: hidden;
+  padding: 0 1px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.05;
+}
+.day-cell .lunar-number {
+  width: 100%;
+  margin-top: 0;
+  text-align: center;
+}
+.day-cell .term-label,
+.day-cell .festival-label,
+.day-cell .china-holiday-label,
+.day-cell .custom-festival-label {
+  font-size: clamp(3.2px, .4vw, 5px);
+}
+.day-cell .china-holiday-label { color: #b16c61; font-weight: 650; }
+.day-cell .custom-festival-label { color: var(--accent); font-weight: 700; }
+.day-cell .day-info-line[title] { cursor: default; }
+@media print {
+  .day-cell .day-info-line {
+    font-size: 3.4pt;
+    line-height: 1.05;
+    margin-top: 0;
+  }
+}
