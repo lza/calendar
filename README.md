@@ -14,7 +14,7 @@
 - 个人设置和节日数据写入 PostgreSQL。
 
 ### 系统管理员（ADMIN）
-- 管理员登录后进入 `/admin/holidays`，并可进入 `/admin/festivals` 管理全站公共自定义节日。
+- 管理员可进入 `/admin/china-festivals` 维护中国节日公共规则，进入 `/admin/festivals` 管理全站公共自定义节日，并在 `/admin/holidays` 管理国家法定节日规则及年度调休安排。
 - 管理员创建的自定义节日由服务器强制标记为 `PUBLIC`，对所有普通用户可见；管理员可以维护所有公共节日。
 - 导入国家法定节日规则 YAML。
 - 导入国务院年度放假调休 YAML。
@@ -46,157 +46,76 @@
 
 ## 本地开发调试（推荐方式）
 
-以下方式在本机运行 Next.js 开发服务器，只用 Docker 启动 PostgreSQL，适合日常开发、断点调试和热更新。它不会启动生产环境的 Caddy，也不会把开发服务器作为正式生产服务暴露。
+推荐在本机运行 Next.js，只用 Docker 启动 PostgreSQL。需要 Node.js 20.19+（推荐 22 LTS）、Corepack/pnpm 10.12.1 和 Docker Compose v2。
 
-### 1. 检查本地环境
+### macOS / Linux（Bash）
 
-- Node.js `20.19+`（推荐 Node.js 22 LTS）
-- pnpm 10.12.1（通过 Corepack 管理）
-- Docker Desktop（macOS / Windows）或 Docker Engine（Linux）
+首次初始化：
 
 ```bash
-node -v
-corepack --version
-pnpm -v
-docker --version
+pnpm local:init
 ```
 
-### 2. 启用 pnpm
+脚本会检查运行环境、启用指定版本 pnpm、创建（若不存在）`.env`、安装锁文件依赖、启动 PostgreSQL、等待数据库就绪，然后执行 Prisma 迁移、生成 Prisma Client 和中国节日数据初始化。首次生成 `.env` 后，请先检查数据库连接配置，再重新执行初始化。
 
-项目通过 `package.json` 中的 `packageManager` 字段固定 pnpm 版本（10.12.1）。推荐使用 Node.js 自带的 Corepack 启用：
+日常开发：
 
 ```bash
-corepack enable
-corepack prepare pnpm@10.12.1 --activate
-pnpm --version
+pnpm local:run       # 启动 Next.js 开发服务器
+pnpm local:test      # 类型检查、单元测试、生产构建
+pnpm local:stop      # 停止本地 PostgreSQL 容器（数据保留）
 ```
 
-如果系统没有 Corepack，建议安装包含 Corepack 的 Node.js 20.19+ 或 22 LTS，再执行上述命令。
+也可直接运行 `bash scripts/local-init.sh`、`bash scripts/local-run.sh` 和 `bash scripts/local-test.sh`。
 
-### 3. 启动本地 PostgreSQL
+### Windows PowerShell
 
-```bash
-docker run -d \
-  --name calendar-postgres-dev \
-  --restart unless-stopped \
-  -e POSTGRES_USER=calendar \
-  -e POSTGRES_PASSWORD=calendar_dev_password \
-  -e POSTGRES_DB=calendar \
-  -p 5432:5432 \
-  -v calendar_pgdata_dev:/var/lib/postgresql/data \
-  postgres:16-alpine
-```
-
-等待数据库就绪：
-
-```bash
-docker exec calendar-postgres-dev pg_isready -U calendar -d calendar
-```
-
-如果提示容器名称已经存在，执行 `docker start calendar-postgres-dev`；如果本机 5432 端口被占用，将启动命令中的端口映射改成 `-p 5433:5432`，并在下一步把连接串端口改成 `5433`。
-
-### 4. 配置环境变量
-
-macOS / Linux：
-
-```bash
-cp .env.example .env
-```
-
-Windows PowerShell：
+首次初始化：
 
 ```powershell
-Copy-Item .env.example .env
+.\scripts\local-init.ps1
 ```
 
-编辑 `.env`，本地 PostgreSQL 使用以下配置（管理员密码请换成自己的本地调试密码）：
+首次运行会生成 `.env` 示例文件，请检查配置后再次执行脚本。日常开发：
 
-```dotenv
-DATABASE_URL="postgresql://calendar:calendar_dev_password@localhost:5432/calendar?schema=public"
-ADMIN_EMAIL="admin@example.com"
-ADMIN_PASSWORD="替换为至少10位、包含大小写字母和数字的密码"
+```powershell
+.\scripts\local-run.ps1
+.\scripts\local-test.ps1
+pnpm local:stop
 ```
 
-正式账号会话使用服务器生成的高强度随机令牌，浏览器通过 HttpOnly Cookie 持有令牌，数据库仅保存 SHA-256 摘要；项目不需要额外的会话签名密钥。不要把真实生产密码或 `.env` 提交到 Git。
-
-### 5. 安装依赖、生成 Prisma Client 并初始化数据库
-
-在项目根目录执行：
+### 数据库命令
 
 ```bash
-# 安装项目依赖（首次会生成 pnpm-lock.yaml）
-pnpm install
-
-# 建议将 pnpm-lock.yaml 一并纳入版本控制，确保团队和部署环境依赖版本一致
-
-# 生成 Prisma Client
-pnpm run db:generate
-
-# 执行数据库迁移
-pnpm run db:deploy
-
-# 初始化系统管理员（只在首次部署或明确需要重置管理员密码时执行）
-pnpm run db:seed-admin
+pnpm db:init             # 执行迁移、生成 Prisma Client、幂等初始化中国节日
+pnpm db:status           # 查看迁移状态
+pnpm db:generate         # 重新生成 Prisma Client
+pnpm db:deploy           # 仅应用已提交的迁移
+pnpm db:migrate --name add_some_field  # 开发阶段创建并应用迁移
+pnpm db:seed-festivals   # 单独补齐/更新内置中国节日条目
+pnpm db:seed-admin       # 按 .env 凭据创建或提升管理员（会重置同邮箱密码）
+pnpm db:studio           # 打开 Prisma Studio
 ```
 
-说明：`db:deploy` 会将项目中已有迁移应用到本地数据库；`db:seed-admin` 会按 `.env` 中的管理员邮箱和密码创建或提升管理员账号。该命令会更新同邮箱账号的密码，因此只在首次初始化或明确需要重置管理员密码时执行。
+`db:init` 不会重置数据库，也不会创建/重置管理员密码。管理员初始化是显式操作：仅首次部署或明确需要重置密码时执行 `pnpm db:seed-admin`。不要在日常启动脚本中自动执行它。
 
-### 6. 启动 Next.js 开发服务器
+### 本地访问地址
 
-```bash
-pnpm run dev
-```
-
-打开以下页面验证：
-
-- 注册：`http://localhost:3000/register`
-- 登录：`http://localhost:3000/login`
 - 日历：`http://localhost:3000/calendar/2027`
-- 个人自定义节日：`http://localhost:3000/calendar/2027/festivals`
-- 管理员节日管理：`http://localhost:3000/admin/festivals`
-- 国家法定节假日规则管理：`http://localhost:3000/admin/holidays`
+- 注册 / 登录：`http://localhost:3000/register`、`http://localhost:3000/login`
+- 中国节日公共库（管理员）：`http://localhost:3000/admin/china-festivals`
+- 公共自定义节日（管理员）：`http://localhost:3000/admin/festivals`
+- 国家节假日及年度调休（管理员）：`http://localhost:3000/admin/holidays`
 
-Next.js 开发模式支持页面热更新；代码修改后通常无需重启。停止开发服务器按 `Ctrl+C`。
+### 本地数据管理
 
-### 7. 日常调试和数据库管理
-
-```bash
-# TypeScript 检查
-pnpm run typecheck
-
-# Prisma Studio：浏览器方式查看数据库
-pnpm run db:studio
-
-# 修改 prisma/schema.prisma 后创建并应用新迁移
-pnpm run db:migrate --name describe_your_change
-
-# 本地验证生产构建
-pnpm run build
-pnpm run start
-```
-
-若只想重启本地数据库：
+PostgreSQL 数据保存在 Docker Compose 命名卷中。停止容器不会删除数据。只有明确需要清空本地数据库时，才执行：
 
 ```bash
-docker restart calendar-postgres-dev
+docker compose down -v
 ```
 
-停止数据库（数据仍保留在 Docker Volume 中）：
-
-```bash
-docker stop calendar-postgres-dev
-```
-
-彻底删除本地调试数据库会清空所有本地账号、设置和节日数据，请谨慎执行：
-
-```bash
-docker rm -f calendar-postgres-dev
-docker volume rm calendar_pgdata_dev
-```
-
-### 8. 不使用 Docker 的替代方式
-
-也可以自行安装 PostgreSQL 14+，创建数据库和账号后，将 `.env` 中 `DATABASE_URL` 改为对应连接串；之后从“第 4 步”继续即可。
+该命令会永久删除本地数据库卷中的账号、日历配置、节日及导入版本数据；不要在生产环境执行。正式数据请使用项目的 `scripts/backup-db.sh` 和 `scripts/restore-db.sh` 备份/恢复流程。
 
 ## Git 版本控制配置
 

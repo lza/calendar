@@ -13,7 +13,14 @@
     "db:studio": "prisma studio",
     "db:seed-admin": "tsx scripts/seed-admin.ts",
     "db:seed-festivals": "tsx scripts/seed-china-festivals.ts",
-    "db:init": "prisma migrate deploy && prisma generate && pnpm db:seed-festivals"
+    "db:init": "prisma migrate deploy && prisma generate && pnpm db:seed-festivals",
+    "test": "tsx --test tests/*.test.ts",
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "db:status": "prisma migrate status",
+    "local:init": "bash scripts/local-init.sh",
+    "local:run": "bash scripts/local-run.sh",
+    "local:test": "bash scripts/local-test.sh",
+    "local:stop": "docker compose stop db"
   },
   "dependencies": {
     "lunar-javascript": "^1.7.8",
