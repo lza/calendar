@@ -334,35 +334,45 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                       <div className="days-grid" style={{ "--week-count": monthData.weeks.length } as React.CSSProperties}>
                         {monthData.days.map((day, index) => {
                           const isCurrentDay = day.isCurrentMonth;
-                          const holidayInfo = config.showChinaHolidays && isCurrentDay
-                            ? [...new Set([
-                                day.chinaHolidayName,
-                                day.partialHolidayName,
-                              ].filter(Boolean))]
-                            : [];
+                          const holidayMark = config.showChinaHolidays && isCurrentDay
+                            ? day.chinaHolidayStatus === "statutory" ? "法"
+                              : day.chinaHolidayStatus === "adjusted-rest" ? "休"
+                              : day.chinaHolidayStatus === "makeup-work" ? "班"
+                              : day.partialHolidayName ? "特" : ""
+                            : "";
+                          const eventRows = [
+                            ...(config.showSolarTerms && isCurrentDay && day.solarTerm
+                              ? [{ kind: "term-label", text: day.solarTerm }]
+                              : []),
+                            ...(config.showFestivals && isCurrentDay && day.festival
+                              ? day.festival.split(/\\s*·\\s*/).filter(Boolean).map((text) => ({ kind: "festival-label", text }))
+                              : []),
+                            ...(config.showChinaHolidays && isCurrentDay
+                              ? [day.chinaHolidayName, day.partialHolidayName].filter(Boolean).map((text) => ({ kind: "china-holiday-label", text }))
+                              : []),
+                            ...(config.showCustomFestivals && isCurrentDay
+                              ? day.customFestivalNames.filter(Boolean).map((text) => ({ kind: "custom-festival-label", text }))
+                              : []),
+                          ];
+                          const seenEventNames = new Set<string>();
                           const infoRows = [
-                            config.showLunar && isCurrentDay && day.lunarLabel
-                              ? { kind: "lunar-number", text: day.lunarLabel }
-                              : null,
-                            config.showSolarTerms && isCurrentDay && day.solarTerm
-                              ? { kind: "term-label", text: day.solarTerm }
-                              : null,
-                            config.showFestivals && isCurrentDay && day.festival
-                              ? { kind: "festival-label", text: day.festival }
-                              : null,
-                            holidayInfo.length
-                              ? { kind: "china-holiday-label", text: holidayInfo.join(" · ") }
-                              : null,
-                            config.showCustomFestivals && isCurrentDay && day.customFestivalNames.length
-                              ? { kind: "custom-festival-label", text: day.customFestivalNames.join(" · ") }
-                              : null,
-                          ].filter((row): row is { kind: string; text: string } => Boolean(row));
+                            ...(config.showLunar && isCurrentDay && day.lunarLabel
+                              ? [{ kind: "lunar-number", text: day.lunarLabel }]
+                              : []),
+                            ...eventRows.filter((row) => {
+                              const name = row.text.trim();
+                              if (!name || seenEventNames.has(name)) return false;
+                              seenEventNames.add(name);
+                              return true;
+                            }),
+                          ];
                           const eventTitle = [day.chinaHolidayDetail, day.partialHolidayDetail, day.festival, day.solarTerm, ...day.customFestivalNames].filter(Boolean).join(" / ");
                           return (
                             <div key={`${monthData.month}-${index}`} className={`day-cell ${!day.isCurrentMonth ? "outside" : ""} ${day.isWeekend && day.isCurrentMonth ? "weekend" : ""} ${config.showChinaHolidays && day.isCurrentMonth ? `china-${day.chinaHolidayStatus}` : ""} ${infoRows.length ? "has-event" : ""}`} title={eventTitle}>
                               <span className="solar-number">{day.day}</span>
-                              {infoRows.map((row) => (
-                                <span key={row.kind} className={`day-info-line ${row.kind}`} title={row.text}>{row.text}</span>
+                              {holidayMark && <span className={`holiday-mark holiday-mark-${day.chinaHolidayStatus}`}>{holidayMark}</span>}
+                              {infoRows.map((row, rowIndex) => (
+                                <span key={`${row.kind}-${rowIndex}`} className={`day-info-line ${row.kind}`} title={row.text}>{row.text}</span>
                               ))}
                             </div>
                           );

@@ -591,3 +591,21 @@ button { cursor: pointer; }
     margin-top: 0;
   }
 }
+
+/* Restore compact holiday-type corner marks and separate stacked event labels. */
+.day-cell .holiday-mark {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  z-index: 1;
+  font-size: clamp(4px, .38vw, 5px);
+  line-height: 1;
+  font-weight: 800;
+}
+.day-cell .holiday-mark-statutory { color: #b45e55; }
+.day-cell .holiday-mark-adjusted-rest { color: #bf8a55; }
+.day-cell .holiday-mark-makeup-work { color: #56816b; }
+.day-cell .day-info-line + .day-info-line { margin-top: 1px; }
+@media print {
+  .day-cell .day-info-line + .day-info-line { margin-top: .8pt; }
+}
