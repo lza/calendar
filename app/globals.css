@@ -98,9 +98,13 @@ button { cursor: pointer; }
 .festival-label { color: #b16c61; }
 .term-label { color: #a48755; }
 .day-cell.has-event .solar-number { color: var(--accent); }
-.day-cell.china-statutory { background: #fff7f5; }
-.day-cell.china-adjusted-rest { background: #fffbf4; }
-.day-cell.china-makeup-work { background: #f4faf6; }
+/* Backgrounds are assigned by the official continuous holiday period, not by day status. */
+.day-cell.holiday-period-0 { background: #fff3ed; }
+.day-cell.holiday-period-1 { background: #fff7e8; }
+.day-cell.holiday-period-2 { background: #eef6f1; }
+.day-cell.holiday-period-3 { background: #eef3fb; }
+.day-cell.holiday-period-4 { background: #f5effa; }
+.day-cell.holiday-period-5 { background: #fdf0f5; }
 .holiday-mark { position: absolute; top: 1px; right: 2px; color: #b45e55; font-size: clamp(4px, .38vw, 5px); line-height: 1; font-weight: 750; }
 .holiday-mark-statutory { color: #b45e55; }
 .holiday-mark-adjusted-rest { color: #bf8a55; }
