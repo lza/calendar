@@ -105,10 +105,8 @@ export function buildCalendarYear(config: CalendarConfig, customFestivals: reado
       try {
         const solar = solarDate(dayYear, dayMonth, dayNumber);
         const lunar = solar.getLunar();
-        // Keep lunar annotations focused on the two key dates in each lunar month.
-        lunarLabel = lunar.getDay() === 1 || lunar.getDay() === 15
-          ? getLunarLabel(lunar, lunarFormat)
-          : "";
+        // Show the lunar date for every day.
+        lunarLabel = getLunarLabel(lunar, lunarFormat);
         festival = getDayFestival(solar, lunar);
         solarTerm = lunar.getJieQi?.() ?? "";
         const chinaHoliday = getChinaHolidayInfo(date, solar, lunar, { ruleSets: holidayRuleSets, schedule: holidaySchedule });
