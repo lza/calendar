@@ -361,7 +361,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                           return (
                             <div key={`${monthData.month}-${index}`} className={`day-cell ${!day.isCurrentMonth ? "outside" : ""} ${day.isWeekend && day.isCurrentMonth ? "weekend" : ""} ${config.showChinaHolidays && day.isCurrentMonth ? `china-${day.chinaHolidayStatus}` : ""} ${infoRows.length ? "has-event" : ""}`} title={eventTitle}>
                               <span className="solar-number">{day.day}</span>
-                              {infoRows.map((row, rowIndex) => (
+                              {infoRows.map((row) => (
                                 <span key={row.kind} className={`day-info-line ${row.kind}`} title={row.text}>{row.text}</span>
                               ))}
                             </div>
