@@ -15,7 +15,7 @@ body { margin: 0; background: #f5f6f7; color: var(--ink); font-family: Inter, -a
 button, select, input { font: inherit; }
 button { cursor: pointer; }
 .site-header { height: 64px; background: rgba(255,255,255,.88); border-bottom: 1px solid #eaedf0; }
-.header-inner { max-width: 1440px; height: 100%; padding: 0 36px; margin: 0 auto; display: flex; align-items: center; justify-content: flex-end; }
+.header-inner { max-width: 1440px; height: 100%; padding: 0 36px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
 .brand { display: flex; align-items: center; gap: 10px; color: #252c34; text-decoration: none; font-weight: 700; font-size: 15px; letter-spacing: .01em; }
 .brand-icon { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 9px; background: #edf2f6; color: var(--calendar-accent); }
 .brand-divider { width: 1px; height: 17px; background: #e5e8eb; margin: 0 3px; }
