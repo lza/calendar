@@ -80,7 +80,8 @@ export function buildCalendarYear(config: CalendarConfig, customFestivals: reado
     const firstWeekday = new Date(year, index, 1).getDay();
     const leading = (firstWeekday - startOffset + 7) % 7;
     const daysInMonth = new Date(year, month, 0).getDate();
-    const totalCells = Math.ceil((leading + daysInMonth) / 7) * 7;
+    // Keep every month on a six-week grid so all 12 monthly tables share identical row heights.
+    const totalCells = 42;
     const cells: CalendarDay[] = Array.from({ length: totalCells }, (_, cellIndex) => {
       const date = new Date(year, index, 1 - leading + cellIndex);
       const dayYear = date.getFullYear();
