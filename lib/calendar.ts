@@ -212,20 +212,14 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
     const weekHeight = dayAreaHeight / monthData.weeks.length;
     const dayWidth = cardWidth / 7;
     const isWeekendColumn = (index: number) => config.weekStart === "monday" ? index >= 5 : index === 0 || index === 6;
-    const weekdayMarkup = weekdays.map((label, i) => `<text x="${x + (i + 0.5) * dayWidth}" y="${top - 9}" text-anchor="middle" class="weekday ${isWeekendColumn(i) ? "weekend" : ""}">${label}</text>`).join("");
+    const weekdayMarkup = weekdays.map((label, i) => { const weekend = isWeekendColumn(i); const cellX = x + i * dayWidth; return `<g>${weekend ? `<rect x="${cellX}" y="${top - 22}" width="${dayWidth}" height="17" rx="1" fill="#ededed"/>` : ""}<text x="${cellX + dayWidth / 2}" y="${top - 9}" text-anchor="middle" class="weekday ${weekend ? "weekend" : ""}">${label}</text></g>`; }).join("");
     const cellsMarkup = monthData.weeks.map((week, weekIndex) => week.map((day, dayIndex) => {
       const dx = x + dayIndex * dayWidth;
       const dy = top + weekIndex * weekHeight;
       const numberColor = !day.isCurrentMonth ? "#c6c9ce" : "#20242b";
       const holidayPeriodColors = ["#fff3ed", "#fff7e8", "#eef6f1", "#eef3fb", "#f5effa", "#fdf0f5"];
-      const weekendBackground = day.isCurrentMonth && day.isWeekend
-        ? `<rect x="${dx}" y="${dy}" width="${dayWidth}" height="${weekHeight}" rx="1" fill="#ededed"/>`
-        : "";
       const holidayPeriodBackground = day.isCurrentMonth && day.holidayPeriodIndex !== null
         ? `<rect x="${dx}" y="${dy}" width="${dayWidth}" height="${weekHeight}" rx="1" fill="${holidayPeriodColors[day.holidayPeriodIndex % holidayPeriodColors.length]}"/>`
-        : "";
-      const weekendOverlay = day.isCurrentMonth && day.isWeekend
-        ? `<rect x="${dx}" y="${dy}" width="${dayWidth}" height="${weekHeight}" rx="1" fill="#000" opacity=".06"/>`
         : "";
       const holidayMark = config.showChinaHolidays && day.isCurrentMonth
         ? day.chinaHolidayStatus === "statutory" ? "法"
@@ -268,7 +262,7 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
       const markMarkup = holidayMark
         ? `<text x="${dx + dayWidth - 2}" y="${dy + 5}" text-anchor="end" class="holiday-mark holiday-mark-${day.chinaHolidayStatus}">${holidayMark}</text>`
         : "";
-      return `<g>${weekendBackground}${holidayPeriodBackground}${weekendOverlay}<text x="${dx + dayWidth / 2}" y="${dy + 10}" text-anchor="middle" class="date" fill="${numberColor}">${day.day}</text>${markMarkup}${infoMarkup}</g>`;
+      return `<g>${holidayPeriodBackground}<text x="${dx + dayWidth / 2}" y="${dy + 10}" text-anchor="middle" class="date" fill="${numberColor}">${day.day}</text>${markMarkup}${infoMarkup}</g>`;
     }).join("")).join("");
     const separators = Array.from({ length: monthData.weeks.length - 1 }, (_, i) => `<line x1="${x}" x2="${x + cardWidth}" y1="${top + (i + 1) * weekHeight}" y2="${top + (i + 1) * weekHeight}" stroke="#eceef1" stroke-width="1"/>`).join("");
     return `<g><text x="${x}" y="${y + 22}" class="month-title"><tspan>${String(monthData.month).padStart(2, "0")}月</tspan><tspan class="month-workday-count">（${monthData.weekdayCount}）</tspan></text><line x1="${x}" x2="${x + cardWidth}" y1="${y + 31}" y2="${y + 31}" stroke="${accent}" stroke-width="2"/>${weekdayMarkup}${separators}${cellsMarkup}</g>`;
