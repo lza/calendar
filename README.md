@@ -121,7 +121,7 @@ ALTER DATABASE calendar OWNER TO calendar;
 退出 psql：
 
 ```sql
-\\q
+\q
 ```
 
 验证数据库连接：
