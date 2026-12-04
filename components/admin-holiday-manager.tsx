@@ -205,9 +205,8 @@ export default function AdminHolidayManager({ email, ruleHistory, scheduleHistor
       </div></header>
       <div className="manager-shell admin-shell">
         <Link href="/calendar/2027" className="manager-back-link"><ArrowLeft size={15} /> 返回日历</Link>
-        <div className="manager-intro admin-intro"><div className="eyebrow"><span /> SYSTEM ADMINISTRATION</div><h1>国家节假日数据管理</h1><p>管理法定节日规则与年度放假调休安排。</p>
-          <div className="manager-summary"><span><ShieldCheck size={13} /> 管理员权限</span><i /><span>版本管理 · 导入后生效</span></div>
-          <p className="admin-format-link"><a href="/admin/festivals">管理全站公共自定义节日</a> · <a href="/holiday-standards/FORMAT-SPEC.md" download="CN-Holiday-YAML-Format-Spec.md">下载两类 YAML 标准格式说明</a></p>
+        <div className="manager-intro admin-intro">
+          <h1>国家节假日数据管理</h1>
         </div>
         <div className="admin-warning"><ShieldCheck size={17} /><div><strong>导入发布说明</strong><p>系统先按 Zod 标准校验 YAML，再写入数据库并切换生效版本。请以国务院或中国政府网正式发布文本为准；不要导入未经核实的日期。</p></div></div>
         <div className="admin-history-grid">
