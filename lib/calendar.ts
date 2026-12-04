@@ -209,7 +209,6 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
     const cellsMarkup = monthData.weeks.map((week, weekIndex) => week.map((day, dayIndex) => {
       const dx = x + dayIndex * dayWidth;
       const dy = top + weekIndex * weekHeight;
-      const isDim = !day.isCurrentMonth;
       const numberColor = !day.isCurrentMonth ? "#c6c9ce" : day.isWeekend ? "#a35c54" : "#20242b";
       const holidayInfo = config.showChinaHolidays && day.isCurrentMonth
         ? [...new Set([day.chinaHolidayName, day.partialHolidayName].filter(Boolean))]
@@ -242,7 +241,7 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
     const separators = Array.from({ length: monthData.weeks.length - 1 }, (_, i) => `<line x1="${x}" x2="${x + cardWidth}" y1="${top + (i + 1) * weekHeight}" y2="${top + (i + 1) * weekHeight}" stroke="#eceef1" stroke-width="1"/>`).join("");
     return `<g><text x="${x}" y="${y + 22}" class="month-title"><tspan>${String(monthData.month).padStart(2, "0")}月</tspan><tspan class="month-workday-count">（${monthData.weekdayCount}）</tspan></text><line x1="${x}" x2="${x + cardWidth}" y1="${y + 31}" y2="${y + 31}" stroke="${accent}" stroke-width="2"/>${weekdayMarkup}${separators}${cellsMarkup}</g>`;
   }).join("");
-  const legend = config.showChinaHolidays ? `<text x="${margin}" y="${height - 12}" class="footer">图例：法=法定节假日　休=调休放假　班=调休补班　特=部分公民假日</text>` : "";
+  const legend = "";
   const yearDescription = getYearDescription(config.year);
   const lunarYearLabel = `农历${yearDescription.ganzhi}${yearDescription.zodiac}年`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${widthMm}mm" height="${heightMm}mm" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#fff"/><style>.title{font:700 42px sans-serif;fill:#20242b}.lunar-year-title{font:500 21px sans-serif;fill:#7f8992}.footer{font:400 11px sans-serif;fill:#9098a0}.month-title{font:700 22px sans-serif;fill:#262b33}.month-workday-count{font:400 10px sans-serif;fill:#8f98a1}.weekday{font:600 12px sans-serif;fill:#8e949d}.date{font:600 11px sans-serif}.lunar{font:400 ${holidayLabelFontSize}px sans-serif}.festival{font:600 ${holidayLabelFontSize}px sans-serif;fill:#b45e55}.china-holiday{font:600 ${holidayLabelFontSize}px sans-serif;fill:#b45e55}.partial-holiday{font:600 ${holidayLabelFontSize}px sans-serif;fill:#8a7b62}.custom-festival{font:600 ${holidayLabelFontSize}px sans-serif;fill:${accent}}.makeup{font:600 ${holidayLabelFontSize}px sans-serif;fill:#557e6a}.holiday-mark{font:800 ${holidayLabelFontSize}px sans-serif}.holiday-mark.statutory{fill:#b45e55}.holiday-mark.adjusted-rest{fill:#bf8a55}.holiday-mark.makeup-work{fill:#557e6a}.term{font:600 ${holidayLabelFontSize}px sans-serif;fill:#9a783e}</style><text x="${width / 2}" y="${margin + 48}" text-anchor="middle" class="title"><tspan>${config.year} 年历</tspan><tspan class="lunar-year-title">　${escapeXml(lunarYearLabel)}</tspan></text><line x1="${margin}" x2="${width - margin}" y1="${margin + 64}" y2="${margin + 64}" stroke="#e8eaed"/>${monthMarkup}${legend}</svg>`;

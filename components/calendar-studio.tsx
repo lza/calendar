@@ -373,7 +373,6 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                 </div>
                 <div className="paper-footer">
                   <span>雕刻时光 · 自定义可打印日历</span>
-                  {config.showChinaHolidays && <span className="paper-footer-legend"><b>法</b>法定假日 <b>休</b>调休放假 <b>班</b>调休补班 <b>特</b>部分公民假日</span>}
                   {config.showCustomFestivals && festivals.length > 0 && <span className="paper-footer-custom-legend" style={{ color: config.themeColor }}>自定义节日</span>}
                   <span>{config.year} / 01 — 12</span>
                 </div>
