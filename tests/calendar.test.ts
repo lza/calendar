@@ -54,7 +54,7 @@ test("不再从农历库自动引入未配置的西方节日", () => {
 
 test("日期偏移和连续天数规则按完整区间生效", () => {
   const offsetAndDuration: ChinaFestivalRule[] = [
-    { key: "sample", name: "测试节", dateRule: { type: "solar-fixed", month: 1, day: 1, offsetDays: -1, durationDays: 3 } },
+    { key: "sample", name: "测试节", dateRule: { type: "solar-fixed", month: 1, day: 1, offsetDays: 1, durationDays: 3 } },
   ];
   assert.equal(festivalOn("2024-01-01", offsetAndDuration), "");
   assert.equal(festivalOn("2024-01-02", offsetAndDuration), "测试节");
