@@ -79,6 +79,22 @@ model CustomFestival {
   @@index([scope, endDate])
 }
 
+model ChinaFestival {
+  id          String   @id @default(uuid()) @db.Uuid
+  country     String   @default("CN") @db.VarChar(2)
+  key         String   @db.VarChar(60)
+  name        String   @db.VarChar(50)
+  dateRule    Json
+  description String?  @db.VarChar(300)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([country, key])
+  @@index([country, isActive, sortOrder])
+}
+
 model StatutoryRuleSet {
   id           String   @id @default(uuid()) @db.Uuid
   country      String   @default("CN") @db.VarChar(2)
