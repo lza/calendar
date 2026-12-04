@@ -460,15 +460,23 @@ button { cursor: pointer; }
 }
 
 
-/* Shared compact month layout: reserve more vertical room for day events. */
+/* Compact every month row, not only the first row, to give each calendar more day-cell space. */
 .months-grid {
-  padding-top: .65%;
+  padding-top: .45%;
+  row-gap: 1.1%;
+}
+.paper-portrait .months-grid {
+  row-gap: .9%;
+}
+.month-card {
+  padding-top: 0;
 }
 .month-card h3 {
-  margin-bottom: 1px;
+  margin-top: 0;
+  margin-bottom: .5px;
 }
 .weekday {
-  padding: 1px 0;
+  padding: .5px 0;
 }
 .day-cell {
   padding: 1px 0;
@@ -510,13 +518,21 @@ button { cursor: pointer; }
 }
 @media print {
   .months-grid {
-    padding-top: .5%;
+    padding-top: .35%;
+    row-gap: .9%;
+  }
+  .paper-portrait .months-grid {
+    row-gap: .75%;
+  }
+  .month-card {
+    padding-top: 0;
   }
   .month-card h3 {
-    margin-bottom: .5pt;
+    margin-top: 0;
+    margin-bottom: .25pt;
   }
   .weekday {
-    padding: .5pt 0;
+    padding: .25pt 0;
   }
   .solar-number {
     font-size: 5.5pt;

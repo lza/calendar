@@ -182,8 +182,9 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
   const margin = width * 0.035;
   const headerHeight = height * 0.09;
   const gap = width * 0.018;
+  const rowGap = height * 0.012;
   const cardWidth = (width - margin * 2 - gap * (cols - 1)) / cols;
-  const cardHeight = (height - margin * 2 - headerHeight - gap * (rows - 1)) / rows;
+  const cardHeight = (height - margin * 2 - headerHeight - rowGap * (rows - 1)) / rows;
   const accent = config.themeColor;
   const holidayLabelFontSize = config.orientation === "portrait" ? 10 : 8;
   const weekdays = getWeekLabels(config.weekStart);
@@ -191,7 +192,7 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
     const col = monthIndex % cols;
     const row = Math.floor(monthIndex / cols);
     const x = margin + col * (cardWidth + gap);
-    const y = margin + headerHeight + row * (cardHeight + gap);
+    const y = margin + headerHeight + row * (cardHeight + rowGap);
     const top = y + 34;
     const dayAreaHeight = cardHeight - 47;
     const weekHeight = dayAreaHeight / monthData.weeks.length;
