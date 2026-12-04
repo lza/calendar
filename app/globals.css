@@ -609,3 +609,55 @@ button { cursor: pointer; }
 @media print {
   .day-cell .day-info-line + .day-info-line { margin-top: .8pt; }
 }
+
+/* Read-only detail views for imported statutory rules and annual schedules. */
+.admin-history-actions { display:flex; flex:0 0 auto; align-items:center; gap:8px; }
+.admin-history-view { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:29px; padding:5px 9px; border:1px solid #dfe5e9; border-radius:6px; color:#647584; background:#fff; font-size:10px; font-weight:650; cursor:pointer; }
+.admin-history-view:hover { border-color:var(--calendar-accent); color:var(--calendar-accent); background:#f7fafc; }
+.admin-detail-backdrop { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:22px; background:rgba(24,32,40,.48); backdrop-filter:blur(3px); }
+.admin-detail-modal { display:flex; flex-direction:column; width:min(780px,100%); max-height:min(88vh,900px); overflow:hidden; border:1px solid #e7ebee; border-radius:14px; background:#fff; box-shadow:0 24px 80px rgba(20,30,40,.24); }
+.admin-detail-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:21px 24px 17px; border-bottom:1px solid #edf0f2; }
+.admin-detail-eyebrow { color:#9aa5ae; font-size:9px; font-weight:750; letter-spacing:.12em; }
+.admin-detail-header h2 { margin:7px 0 4px; color:#303a43; font-size:17px; font-weight:750; line-height:1.4; }
+.admin-detail-header p { margin:0; color:#909ba4; font-size:10px; }
+.admin-detail-close { display:grid; place-items:center; width:32px; height:32px; flex:0 0 auto; border:1px solid #e8ecef; border-radius:7px; color:#78838c; background:#fff; cursor:pointer; }
+.admin-detail-content { min-height:0; overflow:auto; padding:19px 24px 22px; }
+.admin-detail-meta { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.admin-detail-meta>div { display:flex; min-width:0; flex-direction:column; gap:5px; padding:10px 12px; border:1px solid #edf0f2; border-radius:8px; background:#fafbfc; }
+.admin-detail-meta span { color:#98a2aa; font-size:9px; }
+.admin-detail-meta strong { overflow-wrap:anywhere; color:#46535e; font-size:11px; font-weight:650; line-height:1.5; }
+.admin-detail-section { margin-top:22px; }
+.admin-detail-section h3 { display:flex; align-items:center; gap:8px; margin:0 0 11px; color:#46515b; font-size:12px; font-weight:750; }
+.admin-detail-section h3 span { color:#98a3ab; font-size:9px; font-weight:500; }
+.admin-detail-source { display:inline-flex; align-items:center; gap:5px; margin-top:11px; color:var(--calendar-accent); font-size:10px; font-weight:650; text-decoration:none; }
+.admin-detail-rule-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.admin-detail-rule { min-width:0; padding:11px 12px; border:1px solid #edf0f2; border-radius:8px; background:#fff; }
+.admin-detail-rule-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.admin-detail-rule-title strong { color:#43515c; font-size:11px; }
+.admin-detail-rule-title span { flex:0 0 auto; padding:3px 6px; border-radius:4px; color:#71808b; background:#f1f4f6; font-size:8px; }
+.admin-detail-rule p { margin:7px 0 4px; color:#77838d; font-size:9px; line-height:1.5; }
+.admin-detail-rule small { color:#9aa4ac; font-size:9px; line-height:1.5; }
+.admin-detail-period-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.admin-detail-period { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border:1px solid #edf0f2; border-radius:7px; }
+.admin-detail-period strong { color:#46545f; font-size:10px; }
+.admin-detail-period span { color:#87939d; font-size:9px; text-align:right; }
+.admin-detail-date-list { display:flex; flex-wrap:wrap; gap:7px; }
+.admin-detail-date-list span { padding:6px 9px; border:1px solid #e9edef; border-radius:6px; color:#61717d; background:#f8fafb; font-size:10px; font-variant-numeric:tabular-nums; }
+.admin-detail-muted { color:#9aa4ac; font-size:10px; }
+.admin-detail-yaml { margin-top:22px; border:1px solid #e9edef; border-radius:8px; }
+.admin-detail-yaml summary { padding:10px 12px; color:#687681; font-size:10px; font-weight:650; cursor:pointer; }
+.admin-detail-yaml pre { max-height:280px; overflow:auto; margin:0; padding:12px; border-top:1px solid #edf0f2; color:#63717c; background:#fafbfc; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:9px; line-height:1.6; white-space:pre; }
+.admin-detail-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 24px; border-top:1px solid #edf0f2; background:#fbfcfd; }
+.admin-detail-footer span { color:#a0a9b0; font-size:9px; }
+.admin-detail-footer button { min-width:64px; padding:7px 12px; border:1px solid #dfe5e9; border-radius:6px; color:#596873; background:#fff; font-size:10px; cursor:pointer; }
+@media(max-width:620px) {
+ .admin-detail-backdrop { padding:10px; }
+ .admin-detail-modal { max-height:94vh; border-radius:11px; }
+ .admin-detail-header,.admin-detail-content { padding-right:15px; padding-left:15px; }
+ .admin-detail-meta { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .admin-detail-rule-list,.admin-detail-period-list { grid-template-columns:1fr; }
+ .admin-detail-period { align-items:flex-start; flex-direction:column; }
+ .admin-detail-footer { padding-right:15px; padding-left:15px; }
+ .admin-history-item { align-items:flex-start; }
+ .admin-history-actions { align-items:flex-end; flex-direction:column; }
+}
