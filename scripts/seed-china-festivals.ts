@@ -16,7 +16,7 @@ const festivals = [
   ["la-ba","腊八节",{type:"lunar-fixed",month:12,day:8,offsetDays:0,durationDays:1},""],
   ["xiao-nian-north","小年（北方）",{type:"lunar-fixed",month:12,day:23,offsetDays:0,durationDays:1},""],
   ["xiao-nian-south","小年（南方）",{type:"lunar-fixed",month:12,day:24,offsetDays:0,durationDays:1},""],
-  ["chu-xi","除夕",{type:"lunar-fixed",month:12,day:30,offsetDays:0,durationDays:1},"腊月最后一天为除夕；腊月小月年份需特别处理"],
+  ["chu-xi","除夕",{type:"lunar-last-day",month:12,offsetDays:0,durationDays:1},"腊月最后一天"],
 ] as const;
 
 async function main() {
