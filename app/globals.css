@@ -80,12 +80,12 @@ button { cursor: pointer; }
 .icon-action { width: 29px; height: 29px; border: 1px solid #e6e9ec; background: #fff; color: #7e8791; border-radius: 7px; display: grid; place-items: center; }
 .icon-action:hover { border-color: var(--calendar-accent); color: var(--calendar-accent); }
 .paper-stage { background: #e9ecef; border: 1px solid #e4e7ea; border-radius: 11px; padding: clamp(9px, 1.3vw, 18px); overflow: auto; box-shadow: inset 0 1px 3px #27313b08; }
-.paper-sheet { width: 100%; margin: 0 auto; max-width: 100%; background: #fff; color: #242a31; padding: 3.2% 3.5% 2.1%; box-shadow: 0 4px 17px rgba(23,31,40,.12); display: flex; flex-direction: column; overflow: hidden; }
-.paper-heading { display: flex; justify-content: center; align-items: center; padding-bottom: 1.5%; border-bottom: 1px solid #eceef1; flex: 0 0 auto; text-align: center; }
-.paper-heading h2 { display: flex; align-items: baseline; justify-content: center; gap: 0; margin: 0; font-size: clamp(20px, 2.5vw, 34px); line-height: 1; letter-spacing: -.045em; color: #242a31; font-weight: 750; white-space: nowrap; }
+.paper-sheet { width: 100%; margin: 0 auto; max-width: 100%; background: #fff; color: #242a31; padding: 1.8% 3.5% 2.1%; box-shadow: 0 4px 17px rgba(23,31,40,.12); display: flex; flex-direction: column; overflow: hidden; }
+.paper-heading { display: flex; justify-content: center; align-items: center; padding-bottom: .8%; border-bottom: 1px solid #eceef1; flex: 0 0 auto; text-align: center; }
+.paper-heading h2 { display: flex; align-items: baseline; justify-content: center; gap: 0; margin: 0; font-size: clamp(16px, 2vw, 27px); line-height: 1; letter-spacing: -.045em; color: #242a31; font-weight: 750; white-space: nowrap; }
 .paper-heading h2 span { margin-left: 5px; color: var(--accent); font-size: .5em; letter-spacing: .04em; font-weight: 650; }
 .paper-heading h2 small { margin-left: 12px; color: #7f8992; font-size: clamp(9px, .9vw, 13px); font-weight: 500; letter-spacing: .02em; }
-.months-grid { flex: 1 1 auto; min-height: 0; padding-top: 1.6%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 2.5% 2.2%; }
+.months-grid { flex: 1 1 auto; min-height: 0; padding-top: .8%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 2.5% 2.2%; }
 .paper-portrait .months-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 1.8% 2.3%; }
 .month-card { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .month-card h3 { display: flex; align-items: baseline; gap: 2px; margin: 0 0 3px; color: var(--accent); line-height: 1; white-space: nowrap; }
