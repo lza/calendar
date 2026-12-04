@@ -331,7 +331,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                       <div className="week-grid">
                         {weekLabels.map((label, i) => <span key={`${monthData.month}-week-${i}`} className={`weekday ${i >= 5 ? "weekend" : ""}`}>{label}</span>)}
                       </div>
-                      <div className="days-grid">
+                      <div className="days-grid" style={{ "--week-count": monthData.weeks.length } as React.CSSProperties}>
                         {monthData.days.map((day, index) => {
                           const showFestival = config.showFestivals && Boolean(day.festival) && day.isCurrentMonth;
                           const showTerm = config.showSolarTerms && Boolean(day.solarTerm) && day.isCurrentMonth;
