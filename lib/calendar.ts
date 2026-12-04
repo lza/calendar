@@ -135,10 +135,17 @@ export function buildCalendarYear(config: CalendarConfig, customFestivals: reado
         customFestivalNames,
       };
     });
-    const weeks: CalendarDay[][] = [];
-    for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+    const allWeeks: CalendarDay[][] = [];
+    for (let i = 0; i < cells.length; i += 7) allWeeks.push(cells.slice(i, i + 7));
+    // Drop trailing weeks that contain no dates from this month; keep spillover
+    // dates in the final visible week so the weekday columns remain aligned.
+    while (allWeeks.length > 1 && !allWeeks[allWeeks.length - 1].some((day) => day.isCurrentMonth)) {
+      allWeeks.pop();
+    }
+    const weeks = allWeeks;
+    const days = weeks.flat();
     const weekdayCount = cells.filter((day) => day.isCurrentMonth && !day.isWeekend).length;
-    return { month, days: cells, weeks, weekdayCount };
+    return { month, days, weeks, weekdayCount };
   });
 }
 
