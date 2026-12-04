@@ -211,24 +211,33 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
       const dy = top + weekIndex * weekHeight;
       const isDim = !day.isCurrentMonth;
       const numberColor = !day.isCurrentMonth ? "#c6c9ce" : day.isWeekend ? "#a35c54" : "#20242b";
-      const hasVisibleEvent = Boolean(
-        (config.showChinaHolidays && (day.chinaHolidayName || day.partialHolidayName || day.chinaHolidayStatus === "makeup-work")) ||
-        (config.showFestivals && day.festival) ||
-        (config.showSolarTerms && day.solarTerm) ||
-        (config.showCustomFestivals && day.customFestivalNames.length)
-      ) && day.isCurrentMonth;
-      const luna = config.showLunar && !hasVisibleEvent ? `<text x="${dx + dayWidth / 2}" y="${dy + 21}" text-anchor="middle" class="lunar" fill="${isDim ? "#cdd0d5" : "#8a9099"}">${escapeXml(day.lunarLabel)}</text>` : "";
-      const showPartialHoliday = config.showChinaHolidays && day.partialHolidayName && !day.chinaHolidayName && day.isCurrentMonth;
-      const hasHolidayMark = ["statutory", "adjusted-rest", "makeup-work"].includes(day.chinaHolidayStatus) || Boolean(showPartialHoliday);
-      const holidayMarkLabel = day.chinaHolidayStatus === "statutory" ? "法" : day.chinaHolidayStatus === "adjusted-rest" ? "休" : day.chinaHolidayStatus === "makeup-work" ? "班" : "特";
-      const holidayMark = config.showChinaHolidays && day.isCurrentMonth && hasHolidayMark ? `<text x="${dx + dayWidth - 2}" y="${dy + 10}" text-anchor="end" class="holiday-mark ${day.chinaHolidayStatus}">${holidayMarkLabel}</text>` : "";
-      const holidayText = config.showChinaHolidays && day.chinaHolidayName && day.isCurrentMonth && day.chinaHolidayStatus !== "makeup-work" ? `<text x="${dx + dayWidth / 2}" y="${dy + weekHeight - 10}" text-anchor="middle" class="china-holiday">${escapeXml(day.chinaHolidayName.slice(0, 5))}</text>` : "";
-      const partialText = showPartialHoliday ? `<text x="${dx + dayWidth / 2}" y="${dy + weekHeight - 12}" text-anchor="middle" class="partial-holiday">${escapeXml(day.partialHolidayName.slice(0, 5))}</text>` : "";
-      const makeupText = config.showChinaHolidays && day.chinaHolidayStatus === "makeup-work" && day.isCurrentMonth ? `<text x="${dx + dayWidth / 2}" y="${dy + weekHeight - 12}" text-anchor="middle" class="makeup">补班</text>` : "";
-      const festival = config.showFestivals && day.festival && day.isCurrentMonth && !holidayText && !makeupText && !partialText ? `<text x="${dx + dayWidth / 2}" y="${dy + weekHeight - 12}" text-anchor="middle" class="festival">${escapeXml(day.festival.split(" · ")[0].slice(0, 5))}</text>` : "";
-      const customFestival = config.showCustomFestivals && day.customFestivalNames.length && day.isCurrentMonth ? `<text x="${dx + dayWidth / 2}" y="${dy + weekHeight - 3}" text-anchor="middle" class="custom-festival">${escapeXml(day.customFestivalNames[0].slice(0, 5))}</text>` : "";
-      const term = config.showSolarTerms && day.solarTerm && day.isCurrentMonth ? `<text x="${dx + dayWidth / 2}" y="${dy + weekHeight - 4}" text-anchor="middle" class="term">${escapeXml(day.solarTerm)}</text>` : "";
-      return `<g><text x="${dx + dayWidth / 2}" y="${dy + 11}" text-anchor="middle" class="date" fill="${numberColor}">${day.day}</text>${holidayMark}${luna}${holidayText}${makeupText}${partialText}${festival}${customFestival}${term}</g>`;
+      const holidayInfo = config.showChinaHolidays && day.isCurrentMonth
+        ? [...new Set([day.chinaHolidayName, day.partialHolidayName].filter(Boolean))]
+        : [];
+      const infoRows = [
+        config.showLunar && day.isCurrentMonth && day.lunarLabel
+          ? { className: "lunar", text: day.lunarLabel }
+          : null,
+        config.showSolarTerms && day.isCurrentMonth && day.solarTerm
+          ? { className: "term", text: day.solarTerm }
+          : null,
+        config.showFestivals && day.isCurrentMonth && day.festival
+          ? { className: "festival", text: day.festival }
+          : null,
+        holidayInfo.length
+          ? { className: "china-holiday", text: holidayInfo.join(" · ") }
+          : null,
+        config.showCustomFestivals && day.isCurrentMonth && day.customFestivalNames.length
+          ? { className: "custom-festival", text: day.customFestivalNames.join(" · ") }
+          : null,
+      ].filter((row): row is { className: string; text: string } => Boolean(row));
+      const lineHeight = infoRows.length > 1
+        ? Math.min(7, Math.max(4.5, (weekHeight - 19) / (infoRows.length - 1)))
+        : 7;
+      const infoMarkup = infoRows.map((row, rowIndex) =>
+        `<text x="${dx + dayWidth / 2}" y="${dy + 18 + rowIndex * lineHeight}" text-anchor="middle" class="${row.className}">${escapeXml(row.text.slice(0, 7))}</text>`
+      ).join("");
+      return `<g><text x="${dx + dayWidth / 2}" y="${dy + 10}" text-anchor="middle" class="date" fill="${numberColor}">${day.day}</text>${infoMarkup}</g>`;
     }).join("")).join("");
     const separators = Array.from({ length: monthData.weeks.length - 1 }, (_, i) => `<line x1="${x}" x2="${x + cardWidth}" y1="${top + (i + 1) * weekHeight}" y2="${top + (i + 1) * weekHeight}" stroke="#eceef1" stroke-width="1"/>`).join("");
     return `<g><text x="${x}" y="${y + 22}" class="month-title"><tspan>${String(monthData.month).padStart(2, "0")}月</tspan><tspan class="month-workday-count">（${monthData.weekdayCount}）</tspan></text><line x1="${x}" x2="${x + cardWidth}" y1="${y + 31}" y2="${y + 31}" stroke="${accent}" stroke-width="2"/>${weekdayMarkup}${separators}${cellsMarkup}</g>`;
