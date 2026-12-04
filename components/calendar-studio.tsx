@@ -219,7 +219,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
           <div className="header-right">
             <span className="header-note"><Sparkles size={14} /> {initialUser.email}</span>
             {initialUser.role === "USER" && <Link className="account-nav-link" href={`/calendar/${config.year}/festivals`}>我的自定义节日</Link>}
-            {initialUser.role === "ADMIN" && <Link className="account-nav-link" href="/admin/china-festivals">中国节日库</Link><Link className="account-nav-link" href="/admin/festivals">公共自定义节日</Link>}
+            {initialUser.role === "ADMIN" && <Link className="account-nav-link" href="/admin/china-festivals">中国节日库</Link><Link className="account-nav-link" href="/admin/china-festivals">中国节日库</Link><Link className="account-nav-link" href="/admin/festivals">公共自定义节日</Link>}
             {initialUser.role === "ADMIN" && <Link className="account-nav-link" href="/admin/holidays">国家节假日管理</Link>}
             <button className="account-nav-link account-logout" type="button" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; }}>退出登录</button>
             <button className="help-button" type="button" title="使用说明" onClick={() => document.getElementById("help-section")?.scrollIntoView({ behavior: "smooth" })}>
