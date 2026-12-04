@@ -210,33 +210,48 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
       const dx = x + dayIndex * dayWidth;
       const dy = top + weekIndex * weekHeight;
       const numberColor = !day.isCurrentMonth ? "#c6c9ce" : day.isWeekend ? "#a35c54" : "#20242b";
-      const holidayInfo = config.showChinaHolidays && day.isCurrentMonth
-        ? [...new Set([day.chinaHolidayName, day.partialHolidayName].filter(Boolean))]
-        : [];
+      const holidayMark = config.showChinaHolidays && day.isCurrentMonth
+        ? day.chinaHolidayStatus === "statutory" ? "法"
+          : day.chinaHolidayStatus === "adjusted-rest" ? "休"
+          : day.chinaHolidayStatus === "makeup-work" ? "班"
+          : day.partialHolidayName ? "特" : ""
+        : "";
+      const eventRows = [
+        ...(config.showSolarTerms && day.isCurrentMonth && day.solarTerm
+          ? [{ className: "term", text: day.solarTerm }]
+          : []),
+        ...(config.showFestivals && day.isCurrentMonth && day.festival
+          ? day.festival.split(/\\s*·\\s*/).filter(Boolean).map((text) => ({ className: "festival", text }))
+          : []),
+        ...(config.showChinaHolidays && day.isCurrentMonth
+          ? [day.chinaHolidayName, day.partialHolidayName].filter(Boolean).map((text) => ({ className: "china-holiday", text }))
+          : []),
+        ...(config.showCustomFestivals && day.isCurrentMonth
+          ? day.customFestivalNames.filter(Boolean).map((text) => ({ className: "custom-festival", text }))
+          : []),
+      ];
+      const seenEventNames = new Set<string>();
       const infoRows = [
-        config.showLunar && day.isCurrentMonth && day.lunarLabel
-          ? { className: "lunar", text: day.lunarLabel }
-          : null,
-        config.showSolarTerms && day.isCurrentMonth && day.solarTerm
-          ? { className: "term", text: day.solarTerm }
-          : null,
-        config.showFestivals && day.isCurrentMonth && day.festival
-          ? { className: "festival", text: day.festival }
-          : null,
-        holidayInfo.length
-          ? { className: "china-holiday", text: holidayInfo.join(" · ") }
-          : null,
-        config.showCustomFestivals && day.isCurrentMonth && day.customFestivalNames.length
-          ? { className: "custom-festival", text: day.customFestivalNames.join(" · ") }
-          : null,
-      ].filter((row): row is { className: string; text: string } => Boolean(row));
+        ...(config.showLunar && day.isCurrentMonth && day.lunarLabel
+          ? [{ className: "lunar", text: day.lunarLabel }]
+          : []),
+        ...eventRows.filter((row) => {
+          const name = row.text.trim();
+          if (!name || seenEventNames.has(name)) return false;
+          seenEventNames.add(name);
+          return true;
+        }),
+      ];
       const lineHeight = infoRows.length > 1
-        ? Math.max(3.5, Math.min(7, (weekHeight - 18) / (infoRows.length - 1)))
-        : 7;
+        ? Math.max(4.2, Math.min(7.5, (weekHeight - 18) / (infoRows.length - 1)))
+        : 7.5;
       const infoMarkup = infoRows.map((row, rowIndex) =>
         `<text x="${dx + dayWidth / 2}" y="${dy + 17 + rowIndex * lineHeight}" text-anchor="middle" class="${row.className}">${escapeXml(row.text.slice(0, 7))}</text>`
       ).join("");
-      return `<g><text x="${dx + dayWidth / 2}" y="${dy + 10}" text-anchor="middle" class="date" fill="${numberColor}">${day.day}</text>${infoMarkup}</g>`;
+      const markMarkup = holidayMark
+        ? `<text x="${dx + dayWidth - 2}" y="${dy + 5}" text-anchor="end" class="holiday-mark holiday-mark-${day.chinaHolidayStatus}">${holidayMark}</text>`
+        : "";
+      return `<g><text x="${dx + dayWidth / 2}" y="${dy + 10}" text-anchor="middle" class="date" fill="${numberColor}">${day.day}</text>${markMarkup}${infoMarkup}</g>`;
     }).join("")).join("");
     const separators = Array.from({ length: monthData.weeks.length - 1 }, (_, i) => `<line x1="${x}" x2="${x + cardWidth}" y1="${top + (i + 1) * weekHeight}" y2="${top + (i + 1) * weekHeight}" stroke="#eceef1" stroke-width="1"/>`).join("");
     return `<g><text x="${x}" y="${y + 22}" class="month-title"><tspan>${String(monthData.month).padStart(2, "0")}月</tspan><tspan class="month-workday-count">（${monthData.weekdayCount}）</tspan></text><line x1="${x}" x2="${x + cardWidth}" y1="${y + 31}" y2="${y + 31}" stroke="${accent}" stroke-width="2"/>${weekdayMarkup}${separators}${cellsMarkup}</g>`;
