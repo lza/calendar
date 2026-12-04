@@ -23,7 +23,8 @@ corepack prepare pnpm@10.12.1 --activate
 
 if [[ ! -f .env ]]; then
   cp .env.example .env
-  log "已创建 .env，请检查数据库密码和 DATABASE_URL。"
+  log "已创建 .env 示例配置。请先修改数据库密码和 DATABASE_URL，再重新运行 pnpm local:init。"
+  exit 0
 fi
 
 set -a
