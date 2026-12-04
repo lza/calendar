@@ -815,3 +815,164 @@ body {
     padding: 4px;
   }
 }
+
+
+/* Compact desktop chrome and align the brand with the settings column. */
+@media (min-width: 761px) {
+  html,
+  body {
+    height: 100%;
+    overflow-y: hidden;
+  }
+
+  .site-header {
+    height: 48px;
+  }
+
+  .header-inner {
+    max-width: 1680px;
+    padding-right: clamp(12px, 2vw, 28px);
+    padding-left: clamp(12px, 2vw, 28px);
+  }
+
+  .brand {
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .brand-icon {
+    width: 25px;
+    height: 25px;
+    border-radius: 7px;
+  }
+
+  .brand-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .header-right {
+    gap: clamp(8px, 1.1vw, 16px);
+    font-size: 11px;
+  }
+
+  .help-button {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .page-shell {
+    height: calc(100svh - 48px);
+    min-height: 0;
+    padding: 6px clamp(12px, 2vw, 28px) 8px;
+    overflow: hidden;
+  }
+
+  .workspace {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+    grid-template-columns: minmax(215px, clamp(215px, 20vw, 270px)) minmax(0, 1fr);
+    gap: clamp(10px, 1.2vw, 16px);
+  }
+
+  .settings-column {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #d9dee3 transparent;
+  }
+
+  .preview-column {
+    display: grid;
+    height: 100%;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    align-content: stretch;
+    gap: 5px;
+  }
+
+  .paper-stage {
+    display: flex;
+    min-height: 0;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    overflow: hidden;
+  }
+
+  .paper-sheet {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .holiday-legend {
+    gap: 8px;
+    margin: 0 2px;
+    font-size: 8px;
+  }
+
+  .holiday-legend small {
+    font-size: 7px;
+  }
+
+  .help-section {
+    margin-top: 0;
+    padding: 3px 2px 0;
+    gap: 9px;
+    font-size: 8px;
+  }
+
+  .help-section > div svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .help-section p {
+    line-height: 1.35;
+  }
+
+  .site-footer {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) and (min-width: 761px) {
+  .header-inner {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .page-shell {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .workspace {
+    grid-template-columns: minmax(205px, 225px) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .header-right {
+    gap: 8px;
+    font-size: 10px;
+  }
+
+  .paper-stage {
+    padding: 3px;
+  }
+
+  .holiday-legend {
+    gap: 6px;
+    font-size: 7px;
+  }
+
+  .holiday-legend small {
+    display: none;
+  }
+}
