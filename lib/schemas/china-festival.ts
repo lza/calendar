@@ -3,6 +3,7 @@ const solarTerm = z.enum(["小寒","大寒","立春","雨水","惊蛰","春分",
 export const chinaFestivalRuleSchema = z.discriminatedUnion("type",[
  z.object({type:z.literal("solar-fixed"),month:z.number().int().min(1).max(12),day:z.number().int().min(1).max(31),offsetDays:z.number().int().default(0),durationDays:z.number().int().min(1).max(31).default(1)}),
  z.object({type:z.literal("lunar-fixed"),month:z.number().int().min(1).max(12),day:z.number().int().min(1).max(30),offsetDays:z.number().int().default(0),durationDays:z.number().int().min(1).max(31).default(1),includeLeapMonth:z.boolean().default(false)}),
+ z.object({type:z.literal("lunar-last-day"),month:z.number().int().min(1).max(12),offsetDays:z.number().int().default(0),durationDays:z.number().int().min(1).max(31).default(1)}),
  z.object({type:z.literal("solar-term"),term:solarTerm,offsetDays:z.number().int().default(0),durationDays:z.number().int().min(1).max(31).default(1)})
 ]);
 export const chinaFestivalInputSchema=z.object({key:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(60),name:z.string().trim().min(1).max(50),dateRule:chinaFestivalRuleSchema,description:z.string().max(300).optional().nullable(),sortOrder:z.number().int().min(0).max(10000).default(0)}).strict();
