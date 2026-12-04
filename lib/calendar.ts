@@ -22,7 +22,7 @@ export type CalendarConfig = {
   themeColor: string;
 };
 
-export type ChinaFestivalRule = { key: string; name: string; dateRule: { type: "solar-fixed"; month: number; day: number; offsetDays: number; durationDays: number } | { type: "lunar-fixed"; month: number; day: number; offsetDays: number; durationDays: number; includeLeapMonth?: boolean } | { type: "solar-term"; term: string; offsetDays: number; durationDays: number } };
+export type ChinaFestivalRule = { key: string; name: string; dateRule: { type: "solar-fixed"; month: number; day: number; offsetDays: number; durationDays: number } | { type: "lunar-fixed"; month: number; day: number; offsetDays: number; durationDays: number; includeLeapMonth?: boolean } | { type: "lunar-last-day"; month: number; offsetDays: number; durationDays: number } | { type: "solar-term"; term: string; offsetDays: number; durationDays: number } };
 
 export type CalendarDay = {
   date: Date;
@@ -70,9 +70,15 @@ function getLunarLabel(lunar: ReturnType<ReturnType<typeof Solar.fromYmd>["getLu
 
 function getDayFestival(solar: ReturnType<typeof Solar.fromYmd>, lunar: ReturnType<ReturnType<typeof Solar.fromYmd>["getLunar"]>, rules: readonly ChinaFestivalRule[]) {
   const names = rules.filter(({ dateRule }) => {
-    if (dateRule.type === "solar-fixed") return solar.getMonth() === dateRule.month && solar.getDay() === dateRule.day;
-    if (dateRule.type === "lunar-fixed") return Math.abs(lunar.getMonth()) === dateRule.month && lunar.getDay() === dateRule.day && (dateRule.includeLeapMonth || lunar.getMonth() > 0);
-    return lunar.getJieQi?.() === dateRule.term;
+    for (let dayOffset = 0; dayOffset < dateRule.durationDays; dayOffset += 1) {
+      const candidate = solar.next(-(dateRule.offsetDays + dayOffset));
+      const candidateLunar = candidate.getLunar();
+      if (dateRule.type === "solar-fixed" && candidate.getMonth() === dateRule.month && candidate.getDay() === dateRule.day) return true;
+      if (dateRule.type === "lunar-fixed" && Math.abs(candidateLunar.getMonth()) === dateRule.month && candidateLunar.getDay() === dateRule.day && (dateRule.includeLeapMonth || candidateLunar.getMonth() > 0)) return true;
+      if (dateRule.type === "lunar-last-day" && Math.abs(candidateLunar.getMonth()) === dateRule.month && candidateLunar.getDay() === candidateLunar.getDayCount()) return true;
+      if (dateRule.type === "solar-term" && candidateLunar.getJieQi?.() === dateRule.term) return true;
+    }
+    return false;
   }).map(({ name }) => name);
   return [...new Set(names)].join(" · ");
 }
