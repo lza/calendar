@@ -15,10 +15,22 @@ export default async function AdminHolidaysPage() {
   const ruleHistory = rules.map((row) => ({
     id: row.id, title: row.title, version: row.version, importedAt: row.createdAt.toISOString(),
     isActive: row.isActive, detail: `${row.country} · ${row.effectiveFrom.toISOString().slice(0, 10)} 生效 · ${row.rules instanceof Array ? row.rules.length : 0} 条规则`,
+    details: {
+      kind: "rules" as const, country: row.country, schemaVersion: row.schemaVersion,
+      legalBasis: row.legalBasis as unknown as { authority: string; documentNo: string; issuedAt: string; effectiveFrom: string; effectiveTo?: string; sourceUrl: string },
+      rules: row.rules as unknown as Array<{ id: string; name: string; scope: "all-citizens" | "partial-citizens"; beneficiary?: string; durationMinutes: 240 | 480; dateRule: { type: "solar-fixed" | "lunar-fixed" | "solar-term"; month?: number; day?: number; term?: string; offsetDays: number; durationDays: number; includeLeapMonth?: boolean } }>,
+      sourceYaml: row.sourceYaml,
+    },
   }));
   const scheduleHistory = schedules.map((row) => ({
     id: row.id, title: row.title, version: row.version, importedAt: row.createdAt.toISOString(),
     isActive: row.isActive, detail: `${row.year}年 · ${(row.holidayPeriods as unknown[]).length} 个假期区间`,
+    details: {
+      kind: "schedule" as const, country: row.country, schemaVersion: row.schemaVersion, year: row.year,
+      notice: row.notice as unknown as { authority: string; documentNo: string; issuedAt: string; sourceUrl: string },
+      holidayPeriods: row.holidayPeriods as unknown as Array<{ name: string; startDate: string; endDate: string }>,
+      makeupWorkdays: row.makeupWorkdays as unknown as string[], sourceYaml: row.sourceYaml,
+    },
   }));
   return <AdminHolidayManager email={user.email} ruleHistory={ruleHistory} scheduleHistory={scheduleHistory} />;
 }
