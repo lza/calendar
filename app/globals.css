@@ -1516,3 +1516,95 @@ body {
   .manager-form textarea { min-height: 48px; }
   .manager-list-row { padding: 6px 0; }
 }
+
+
+/* Shared, role-aware navigation rendered by the root layout on every signed-in page. */
+.global-site-header {
+  position: relative;
+  z-index: 50;
+  flex: 0 0 auto;
+}
+.global-header-inner { gap: 14px; }
+.global-header-right {
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  gap: clamp(8px, 1vw, 14px);
+}
+.global-nav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: clamp(8px, 1vw, 14px);
+}
+.global-nav-link { padding: 5px 0; }
+.global-nav-link.is-active {
+  color: #344f65;
+  font-weight: 750;
+}
+.global-nav-link.is-active { position: relative; }
+.global-nav-link.is-active::after {
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--calendar-accent);
+  content: "";
+}
+.global-user-note { white-space: nowrap; }
+.global-help-link { color: #69717c; }
+.festival-manager-page,
+.admin-holiday-page { min-height: calc(100svh - 48px); }
+@media (max-width: 1050px) and (min-width: 761px) {
+  .global-header-inner { padding-right: 14px; padding-left: 14px; }
+  .global-header-right { gap: 8px; }
+  .global-nav { gap: 8px; }
+  .global-user-note { display: none; }
+  .brand-subtitle { display: none; }
+}
+@media (max-width: 760px) {
+  .global-header-inner { align-items: center; }
+  .global-header-right {
+    width: 100%;
+    flex: 1 1 100%;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .global-nav {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 5px 13px;
+  }
+  .global-nav-link,
+  .global-header-right > .account-logout { font-size: 10px; }
+  .global-user-note { display: none; }
+  .global-help-link { display: none; }
+  .festival-manager-page,
+  .admin-holiday-page { min-height: calc(100svh - 56px); }
+}
+
+
+/* Reserve the shared navigation height in full-viewport management screens. */
+@media (min-width: 901px) {
+  .manager-page {
+    height: calc(100svh - 48px);
+    min-height: 0;
+    max-height: calc(100svh - 48px);
+  }
+}
+@media (max-width: 900px) {
+  .manager-page { min-height: calc(100svh - 56px); }
+}
+
+
+/* The public authentication views also sit below the shared site header. */
+.auth-page { min-height: calc(100svh - 48px); }
+@media (max-width: 760px) {
+  .auth-page { min-height: calc(100svh - 56px); }
+}

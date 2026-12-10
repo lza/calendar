@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CalendarCheck2, ExternalLink, Eye, FileUp, FileText, ShieldCheck, UploadCloud, X } from "lucide-react";
+import { CalendarCheck2, ExternalLink, Eye, FileUp, FileText, ShieldCheck, UploadCloud, X } from "lucide-react";
 import { parse as parseYaml } from "yaml";
 import {
   annualScheduleDocumentSchema,
@@ -27,7 +26,7 @@ type ScheduleDetail = {
   makeupWorkdays: string[]; sourceYaml: string;
 };
 type HistoryItem = { id: string; title: string; version: string; importedAt: string; isActive: boolean; detail: string; details: RuleDetail | ScheduleDetail };
-type Props = { email: string; ruleHistory: HistoryItem[]; scheduleHistory: HistoryItem[] };
+type Props = { ruleHistory: HistoryItem[]; scheduleHistory: HistoryItem[] };
 
 function formatDateRule(rule: RuleDetail["rules"][number]["dateRule"]) {
   const date = rule.type === "solar-fixed" ? `公历 ${rule.month}月${rule.day}日`
@@ -195,16 +194,11 @@ function HistoryList({ title, items, onView }: { title: string; items: HistoryIt
   );
 }
 
-export default function AdminHolidayManager({ email, ruleHistory, scheduleHistory }: Props) {
+export default function AdminHolidayManager({ ruleHistory, scheduleHistory }: Props) {
   const [selectedHistory, setSelectedHistory] = useState<HistoryItem | null>(null);
   return (
-    <main className="min-h-screen bg-[#f5f6f7] text-[#242a31]">
-      <header className="site-header"><div className="header-inner">
-        <a className="brand" href="/admin/holidays"><span className="brand-icon"><ShieldCheck size={19} /></span><span>雕刻时光</span><span className="brand-divider" /><span className="brand-subtitle">SYSTEM ADMINISTRATION</span></a>
-        <div className="header-right"><span className="header-note">管理员：{email}</span><button className="account-nav-link account-logout" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; }}>退出登录</button></div>
-      </div></header>
+    <main className="admin-holiday-page min-h-screen bg-[#f5f6f7] text-[#242a31]">
       <div className="manager-shell admin-shell">
-        <Link href="/calendar/2027" className="manager-back-link"><ArrowLeft size={15} /> 返回日历</Link>
         <div className="manager-intro admin-intro">
           <h1>国家节假日数据管理</h1>
         </div>

@@ -23,5 +23,5 @@ export default async function CalendarPage({ params }: Props) {
     getHolidayDataForYear(year),
     prisma.chinaFestival.findMany({ where: { country: "CN", isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
   ]);
-  return <CalendarStudio initialYear={year} initialConfig={bootstrap.settings} initialFestivals={bootstrap.festivals} initialUser={user} initialHolidayRuleSets={holidayData.ruleSets} initialHolidaySchedule={holidayData.schedule} initialChinaFestivals={chinaFestivals.map((row) => ({ key: row.key, name: row.name, dateRule: row.dateRule as any }))} />;
+  return <CalendarStudio initialYear={year} initialConfig={bootstrap.settings} initialFestivals={bootstrap.festivals} initialHolidayRuleSets={holidayData.ruleSets} initialHolidaySchedule={holidayData.schedule} initialChinaFestivals={chinaFestivals.map((row) => ({ key: row.key, name: row.name, dateRule: row.dateRule as any }))} />;
 }

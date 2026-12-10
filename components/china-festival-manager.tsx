@@ -215,7 +215,6 @@ export default function ChinaFestivalManager({
 
   return (
     <main className="manager-page">
-      <a href="/calendar/2027" style={{ color: "#718092", fontSize: 13 }}>← 返回日历</a>
       <h1 style={{ fontSize: 25, margin: "16px 0 6px" }}>中国节日公共数据管理</h1>
       <p style={{ color: "#89939c", fontSize: 13 }}>
         维护全站中国节日规则。停用的节日不会出现在日历预览、打印和导出中。

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LockKeyhole, Mail, UserRoundPlus, LogIn } from "lucide-react";
 import { authResponseSchema, loginSchema, registerSchema } from "@/lib/schemas/auth";
@@ -49,7 +48,6 @@ export default function AuthForm({ mode, nextPath }: Props) {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <div className="auth-brand"><span className="brand-icon"><UserRoundPlus size={19} /></span> 雕刻时光</div>
         <div className="auth-eyebrow">YOUR PERSONAL CALENDAR</div>
         <h1>{isRegister ? "创建你的账号" : "欢迎回来"}</h1>
         <p className="auth-description">{isRegister ? "注册后可在不同时间继续管理自己的日历和自定义节日。" : "登录后继续使用你的全年日历和节日管理空间。"}</p>
@@ -60,7 +58,6 @@ export default function AuthForm({ mode, nextPath }: Props) {
           {error && <p className="manager-message error-message">{error}</p>}
           <button className="auth-submit" disabled={busy} type="submit">{isRegister ? <UserRoundPlus size={16} /> : <LogIn size={16} />}{busy ? "正在处理…" : isRegister ? "创建账号" : "登录"}</button>
         </form>
-        <div className="auth-switch">{isRegister ? "已经有账号？" : "还没有账号？"} <Link href={isRegister ? `/login?next=${encodeURIComponent(nextPath)}` : `/register?next=${encodeURIComponent(nextPath)}`}>{isRegister ? "立即登录" : "注册账号"}</Link></div>
       </section>
       <p className="auth-footer">账号数据保存在应用配置的 PostgreSQL 数据库中</p>
     </main>
