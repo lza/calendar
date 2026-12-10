@@ -1585,3 +1585,16 @@ body {
   .festival-manager-page,
   .admin-holiday-page { min-height: calc(100svh - 56px); }
 }
+
+
+/* Reserve the shared navigation height in full-viewport management screens. */
+@media (min-width: 901px) {
+  .manager-page {
+    height: calc(100svh - 48px);
+    min-height: 0;
+    max-height: calc(100svh - 48px);
+  }
+}
+@media (max-width: 900px) {
+  .manager-page { min-height: calc(100svh - 56px); }
+}
