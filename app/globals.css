@@ -1862,3 +1862,11 @@ body {
     padding: 6px 0;
   }
 }
+
+
+/* Keep holiday version actions usable on narrow screens. */
+.admin-history-actions { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .admin-history-item { flex-direction: column; }
+  .admin-history-actions { width: 100%; flex-direction: row; align-items: center; justify-content: flex-start; }
+}
