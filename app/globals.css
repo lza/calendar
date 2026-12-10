@@ -1298,3 +1298,221 @@ body {
     print-color-adjust: exact;
   }
 }
+
+
+/* Responsive layout for the public China festival manager. */
+.manager-page {
+  width: min(100%, 1440px);
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: clamp(14px, 2.4vh, 26px) clamp(14px, 2.5vw, 34px);
+  color: #27313a;
+  display: flex;
+  flex-direction: column;
+}
+.manager-page > .manager-back-link { flex: 0 0 auto; }
+.manager-page > h1 {
+  flex: 0 0 auto;
+  margin: 10px 0 4px;
+  color: #222830;
+  font-size: clamp(21px, 2vw, 26px);
+  line-height: 1.2;
+}
+.manager-page > p {
+  flex: 0 0 auto;
+  margin: 0;
+  color: #89939c;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.manager-layout {
+  display: grid;
+  grid-template-columns: minmax(270px, .78fr) minmax(0, 1.55fr);
+  align-items: stretch;
+  gap: clamp(12px, 1.5vw, 20px);
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  margin-top: clamp(12px, 1.8vh, 20px);
+}
+.manager-form,
+.manager-list {
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(13px, 1.5vw, 19px);
+  border: 1px solid #e8ebee;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(30,40,50,.025);
+}
+.manager-form {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d9dee3 transparent;
+}
+.manager-form h2,
+.manager-list h2 {
+  margin: 0;
+  color: #34404a;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.manager-form label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: #687580;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.manager-form input,
+.manager-form select,
+.manager-form textarea {
+  min-width: 0;
+  max-width: 100%;
+  color: #3e4953;
+  background: #fff;
+}
+.manager-form textarea { min-height: 66px; resize: vertical; }
+.manager-form button,
+.manager-list button {
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid #e2e7eb;
+  border-radius: 6px;
+  color: #52616e;
+  background: #fff;
+  white-space: nowrap;
+}
+.manager-form button[type="submit"] {
+  border-color: #536f87;
+  color: #fff;
+  background: #536f87;
+}
+.manager-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.manager-search {
+  display: flex;
+  min-width: 0;
+  gap: 7px;
+  margin: 10px 0 5px;
+  flex: 0 0 auto;
+}
+.manager-search input {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.manager-search button { flex: 0 0 auto; }
+.manager-list-rows {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #d9dee3 transparent;
+}
+.manager-list-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 0;
+  border-bottom: 1px solid #eef0f2;
+}
+.manager-list-row > div:first-child {
+  flex: 1 1 140px;
+  min-width: 90px;
+}
+.manager-list-row strong {
+  color: #3f4b55;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.manager-list-row > div:first-child > div {
+  overflow-wrap: anywhere;
+  font-size: 10px !important;
+  line-height: 1.4;
+}
+.manager-list-row > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.manager-list-row button { flex: 0 0 auto; font-size: 11px !important; }
+.manager-list-row button:last-child { color: #b45e55; }
+.manager-pagination {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px 12px;
+  padding-top: 10px;
+  border-top: 1px solid #eef0f2;
+  background: #fff;
+}
+.manager-pagination > div {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.manager-pagination select { max-width: 76px; }
+.manager-pagination button { font-size: 11px !important; }
+@media (min-width: 901px) {
+  .manager-page {
+    height: 100svh;
+    max-height: 100svh;
+    overflow: hidden;
+  }
+  .manager-list { height: 100%; }
+}
+@media (max-width: 900px) {
+  .manager-page { min-height: 100svh; }
+  .manager-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .manager-list { order: 1; min-height: 360px; }
+  .manager-form { order: 2; }
+  .manager-list-rows { max-height: min(56vh, 560px); }
+}
+@media (max-width: 600px) {
+  .manager-page { padding: 13px 10px 22px; }
+  .manager-page > h1 { margin-top: 8px; font-size: 21px; }
+  .manager-page > p { font-size: 11px; }
+  .manager-layout { gap: 11px; margin-top: 12px; }
+  .manager-form,
+  .manager-list { padding: 12px; border-radius: 9px; }
+  .manager-search { flex-wrap: wrap; }
+  .manager-search input { flex-basis: 100%; }
+  .manager-search button { flex: 1 1 0; }
+  .manager-list-row {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 9px 0;
+  }
+  .manager-list-row > div:first-child { flex: 1 1 calc(100% - 8px); }
+  .manager-list-row > span { margin-right: auto; }
+  .manager-list-row button { min-height: 28px; padding: 4px 8px; }
+  .manager-pagination { align-items: stretch; }
+  .manager-pagination > div { justify-content: space-between; width: 100%; }
+  .manager-pagination > div:last-child { justify-content: center; }
+  .manager-list-rows { max-height: 52vh; }
+}
+@media (max-height: 720px) and (min-width: 901px) {
+  .manager-page { padding-top: 10px; padding-bottom: 10px; }
+  .manager-page > h1 { margin-top: 6px; font-size: 21px; }
+  .manager-layout { margin-top: 9px; }
+  .manager-form,
+  .manager-list { padding: 11px 13px; }
+  .manager-form { gap: 7px; }
+  .manager-form textarea { min-height: 48px; }
+  .manager-list-row { padding: 6px 0; }
+}
