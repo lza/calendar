@@ -12,7 +12,6 @@ import {
 } from "@/lib/calendar";
 import { getChinaHolidaySchedule } from "@/lib/china-holidays";
 import { calendarSettingsResponseSchema, calendarSettingsSchema, type CalendarBootstrap } from "@/lib/schemas/calendar";
-import type { AuthUser } from "@/lib/schemas/auth";
 import type { ChinaHolidaySchedule, StatutoryRuleSetData } from "@/lib/holiday-types";
 
 type Props = { initialChinaFestivals: import("@/lib/calendar").ChinaFestivalRule[]; initialYear: number; initialConfig: CalendarBootstrap["settings"]; initialFestivals: CalendarBootstrap["festivals"]; initialHolidayRuleSets: StatutoryRuleSetData[]; initialHolidaySchedule: ChinaHolidaySchedule | null };
