@@ -125,7 +125,7 @@ export default function FestivalManager({ year, initialFestivals, themeColor, mo
   };
 
   return (
-    <main className="min-h-screen bg-[#f5f6f7] text-[#242a31]" style={{ "--calendar-accent": themeColor } as React.CSSProperties}>
+    <main className="festival-manager-page min-h-screen bg-[#f5f6f7] text-[#242a31]" style={{ "--calendar-accent": themeColor } as React.CSSProperties}>
       <div className="manager-shell">
         <div className="manager-intro">
           <div className="eyebrow"><span /> {mode === "admin" ? "SHARED FESTIVAL LIBRARY" : "PERSONAL FESTIVAL LIBRARY"}</div>
