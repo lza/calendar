@@ -15,7 +15,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
     "db:seed-admin": "tsx scripts/seed-admin.ts",
-    "db:seed-festivals": "tsx scripts/seed-china-festivals.ts"
+    "db:seed-festivals": "tsx scripts/seed-china-festivals.ts",
+    "fonts:sync": "node scripts/sync-fonts.mjs"
   },
   "dependencies": {
     "lunar-javascript": "^1.7.8",
