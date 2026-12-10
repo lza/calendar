@@ -257,9 +257,10 @@ export default function AdminHolidayManager({ ruleHistory, scheduleHistory }: Pr
           <ImportCard kind="rules" title="国家法定节日规则导入" description="导入法定节日规则版本，支持公历、农历和节气日期。" endpoint="/api/admin/holiday-rules/import" sampleHref="/holiday-standards/statutory-rules.cn.2027.yaml" sampleName="statutory-rules.cn.2027.yaml" />
           <ImportCard kind="schedule" title="年度放假调休数据导入" description="按年份导入年度放假区间和调休补班日期。" endpoint="/api/admin/annual-schedules/import" sampleHref="/holiday-standards/annual-schedule.cn.2027.yaml" sampleName="annual-schedule.cn.2027.yaml" />
         </div>
+        {actionError && <p className="manager-message error-message">{actionError}</p>}
         <div className="admin-history-grid">
-          <HistoryList title="法定节日规则版本" items={ruleHistory} onView={setSelectedHistory} />
-          <HistoryList title="年度调休安排版本" items={scheduleHistory} onView={setSelectedHistory} />
+          <HistoryList title="法定节日规则版本" items={ruleHistory} onView={setSelectedHistory} onToggle={(item) => void manageVersion(item, "toggle")} onDelete={(item) => void manageVersion(item, "delete")} onExport={exportVersion} busyId={busyId} />
+          <HistoryList title="年度调休安排版本" items={scheduleHistory} onView={setSelectedHistory} onToggle={(item) => void manageVersion(item, "toggle")} onDelete={(item) => void manageVersion(item, "delete")} onExport={exportVersion} busyId={busyId} />
         </div>
         <div className="manager-footer-note"><span><CalendarCheck2 size={15} /> 配置数据为全站共享的国家级数据</span><span>普通用户仅能管理自己的自定义节日及日历样式</span></div>
       </div>
