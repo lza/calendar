@@ -251,16 +251,17 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
           : []),
       ];
       const seenEventNames = new Set<string>();
+      const uniqueEventRows = eventRows.filter((row) => {
+        const name = row.text.trim();
+        if (!name || seenEventNames.has(name)) return false;
+        seenEventNames.add(name);
+        return true;
+      });
       const infoRows = [
-        ...(config.showLunar && day.isCurrentMonth && day.lunarLabel
+        ...(config.showLunar && day.isCurrentMonth && day.lunarLabel && uniqueEventRows.length === 0
           ? [{ className: "lunar", text: day.lunarLabel }]
           : []),
-        ...eventRows.filter((row) => {
-          const name = row.text.trim();
-          if (!name || seenEventNames.has(name)) return false;
-          seenEventNames.add(name);
-          return true;
-        }),
+        ...uniqueEventRows,
       ];
       const lineHeight = infoRows.length > 1
         ? Math.max(4.2, Math.min(7.5, (weekHeight - 18) / (infoRows.length - 1)))
