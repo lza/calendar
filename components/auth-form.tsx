@@ -49,7 +49,6 @@ export default function AuthForm({ mode, nextPath }: Props) {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <div className="auth-brand"><span className="brand-icon"><UserRoundPlus size={19} /></span> 雕刻时光</div>
         <div className="auth-eyebrow">YOUR PERSONAL CALENDAR</div>
         <h1>{isRegister ? "创建你的账号" : "欢迎回来"}</h1>
         <p className="auth-description">{isRegister ? "注册后可在不同时间继续管理自己的日历和自定义节日。" : "登录后继续使用你的全年日历和节日管理空间。"}</p>
