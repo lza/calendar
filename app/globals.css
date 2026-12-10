@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -11,7 +12,8 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; background: #f5f6f7; color: var(--ink); font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+body { margin: 0; background: #f5f6f7; color: var(--ink); font-family: "Noto Sans SC", sans-serif; }
+html, button, input, select, textarea { font-family: "Noto Sans SC", sans-serif; }
 button, select, input { font: inherit; }
 button { cursor: pointer; }
 .site-header { height: 64px; background: rgba(255,255,255,.88); border-bottom: 1px solid #eaedf0; }
