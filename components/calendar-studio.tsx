@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import {
-  CalendarDays, ChevronDown, Download, FileImage,
-  FileText, Flower2, HelpCircle, Printer, RotateCcw, Settings2, Sparkles, CalendarPlus,
+  ChevronDown, Download, FileImage,
+  FileText, Flower2, Printer, RotateCcw, Settings2, CalendarPlus,
 } from "lucide-react";
 import {
   buildCalendarSvg, buildCalendarYear, getPaperAspect, getWeekLabels, getYearDescription,
@@ -16,7 +15,7 @@ import { calendarSettingsResponseSchema, calendarSettingsSchema, type CalendarBo
 import type { AuthUser } from "@/lib/schemas/auth";
 import type { ChinaHolidaySchedule, StatutoryRuleSetData } from "@/lib/holiday-types";
 
-type Props = { initialChinaFestivals: import("@/lib/calendar").ChinaFestivalRule[]; initialYear: number; initialConfig: CalendarBootstrap["settings"]; initialFestivals: CalendarBootstrap["festivals"]; initialUser: AuthUser; initialHolidayRuleSets: StatutoryRuleSetData[]; initialHolidaySchedule: ChinaHolidaySchedule | null };
+type Props = { initialChinaFestivals: import("@/lib/calendar").ChinaFestivalRule[]; initialYear: number; initialConfig: CalendarBootstrap["settings"]; initialFestivals: CalendarBootstrap["festivals"]; initialHolidayRuleSets: StatutoryRuleSetData[]; initialHolidaySchedule: ChinaHolidaySchedule | null };
 const presets = [
   { name: "海盐蓝", value: "#6486a5" },
   { name: "鼠尾草", value: "#82947b" },
@@ -65,7 +64,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-export default function CalendarStudio({ initialYear, initialConfig, initialFestivals, initialUser, initialHolidayRuleSets, initialHolidaySchedule, initialChinaFestivals }: Props) {
+export default function CalendarStudio({ initialYear, initialConfig, initialFestivals, initialHolidayRuleSets, initialHolidaySchedule, initialChinaFestivals }: Props) {
   const router = useRouter();
   const [config, setConfig] = useState<CalendarConfig>(() => ({
     year: initialConfig.year,
@@ -208,27 +207,6 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
   return (
     <main className="min-h-screen bg-[#f5f6f7] text-[#242a31]">
       <style>{`@page { size: ${config.paperSize} ${config.orientation}; margin: 0; }`}</style>
-      <header className="site-header no-print">
-        <div className="header-inner">
-          <a className="brand" href={`/calendar/${config.year}`} aria-label="雕刻时光首页">
-            <span className="brand-icon"><CalendarDays size={19} /></span>
-            <span>雕刻时光</span>
-            <span className="brand-divider" />
-            <span className="brand-subtitle">PRINTABLE CALENDAR</span>
-          </a>
-          <div className="header-right">
-            <span className="header-note"><Sparkles size={14} /> {initialUser.email}</span>
-            {initialUser.role === "USER" && <Link className="account-nav-link" href={`/calendar/${config.year}/festivals`}>我的自定义节日</Link>}
-            {initialUser.role === "ADMIN" && <><Link className="account-nav-link" href="/admin/china-festivals">中国节日库</Link><Link className="account-nav-link" href="/admin/festivals">公共自定义节日</Link></>}
-            {initialUser.role === "ADMIN" && <Link className="account-nav-link" href="/admin/holidays">国家节假日管理</Link>}
-            <button className="account-nav-link account-logout" type="button" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; }}>退出登录</button>
-            <button className="help-button" type="button" title="使用说明" onClick={() => document.getElementById("help-section")?.scrollIntoView({ behavior: "smooth" })}>
-              <HelpCircle size={17} /> <span>使用说明</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
       <div className="page-shell">
         <div className="workspace">
           <div className="settings-column">
