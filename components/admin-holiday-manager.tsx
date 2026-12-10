@@ -197,7 +197,7 @@ function HistoryList({ title, items, onView }: { title: string; items: HistoryIt
 export default function AdminHolidayManager({ ruleHistory, scheduleHistory }: Props) {
   const [selectedHistory, setSelectedHistory] = useState<HistoryItem | null>(null);
   return (
-    <main className="min-h-screen bg-[#f5f6f7] text-[#242a31]">
+    <main className="admin-holiday-page min-h-screen bg-[#f5f6f7] text-[#242a31]">
       <div className="manager-shell admin-shell">
         <div className="manager-intro admin-intro">
           <h1>国家节假日数据管理</h1>
