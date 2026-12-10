@@ -336,16 +336,17 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                               : []),
                           ];
                           const seenEventNames = new Set<string>();
+                          const uniqueEventRows = eventRows.filter((row) => {
+                            const name = row.text.trim();
+                            if (!name || seenEventNames.has(name)) return false;
+                            seenEventNames.add(name);
+                            return true;
+                          });
                           const infoRows = [
-                            ...(config.showLunar && isCurrentDay && day.lunarLabel
+                            ...(config.showLunar && isCurrentDay && day.lunarLabel && uniqueEventRows.length === 0
                               ? [{ kind: "lunar-number", text: day.lunarLabel }]
                               : []),
-                            ...eventRows.filter((row) => {
-                              const name = row.text.trim();
-                              if (!name || seenEventNames.has(name)) return false;
-                              seenEventNames.add(name);
-                              return true;
-                            }),
+                            ...uniqueEventRows,
                           ];
                           const eventTitle = [day.chinaHolidayDetail, day.partialHolidayDetail, day.festival, day.solarTerm, ...day.customFestivalNames].filter(Boolean).join(" / ");
                           return (
