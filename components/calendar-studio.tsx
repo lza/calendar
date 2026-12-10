@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown, Download, FileImage,
-  FileText, Flower2, Printer, RotateCcw, Settings2, CalendarPlus,
+  FileText, Flower2, Printer, RotateCcw, Settings2,
 } from "lucide-react";
 import {
   buildCalendarSvg, buildCalendarYear, getPaperAspect, getWeekLabels, getYearDescription,
@@ -266,10 +266,6 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                 </label>
               </div>
               <div className="color-caption"><span className="color-dot" style={{ background: config.themeColor }} /> 当前主题 <code>{config.themeColor.toUpperCase()}</code></div>
-            </div>
-
-            <div className="settings-section custom-festival-shortcut">
-              {initialUser.role === "USER" ? <Link href={`/calendar/${config.year}/festivals`} className="manage-festivals-link"><CalendarPlus size={15} /> 管理自定义节日 <span>{festivals.length}</span></Link> : <Link href="/admin/festivals" className="manage-festivals-link"><CalendarPlus size={15} /> 管理公共节日 <span>{festivals.length}</span></Link>}
             </div>
 
             <div className="settings-bottom">
