@@ -53,3 +53,8 @@ Thumbs.db
 *.zip
 *.tar
 *.tar.gz
+
+/.claude/
+/.agents/
+/.windsurf/
+skills-lock.json
