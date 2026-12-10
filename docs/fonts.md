@@ -19,4 +19,4 @@ pnpm fonts:sync
 
 同步脚本会校验切片数量（至少 80 片）、WOFF2 文件大小及 CSS 必需字段，避免把不完整字体集写入项目。生成的字体文件和 CSS 必须一并提交 Git。
 
-生产运行时不执行同步脚本，也不请求 Google Fonts；字体仅从本站 `/fonts/noto-sans-sc/` 路径加载。首次接入 PR 会由 GitHub Actions 执行一次同步并将资源提交到 PR 分支；之后开发者仍可按需手动运行命令更新。
+生产运行时不执行同步脚本，也不请求 Google Fonts；字体仅从本站 `/fonts/noto-sans-sc/` 路径加载。开发者按需手动运行同步命令后，将生成的资源一并提交 Git。
