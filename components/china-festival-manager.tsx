@@ -214,28 +214,15 @@ export default function ChinaFestivalManager({
   });
 
   return (
-    <main style={{ maxWidth: 1100, margin: "0 auto", padding: "30px 22px", color: "#27313a" }}>
+    <main className="manager-page">
       <a href="/calendar/2027" style={{ color: "#718092", fontSize: 13 }}>← 返回日历</a>
       <h1 style={{ fontSize: 25, margin: "16px 0 6px" }}>中国节日公共数据管理</h1>
       <p style={{ color: "#89939c", fontSize: 13 }}>
         维护全站中国节日规则。停用的节日不会出现在日历预览、打印和导出中。
       </p>
 
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: "minmax(260px,.75fr) minmax(0,1.5fr)",
-        gap: 18,
-        alignItems: "start",
-        marginTop: 22,
-      }}>
-        <form onSubmit={save} style={{
-          background: "#fff",
-          border: "1px solid #e8ebee",
-          borderRadius: 12,
-          padding: 18,
-          display: "grid",
-          gap: 10,
-        }}>
+      <div className="manager-layout">
+        <form onSubmit={save} className="manager-form">
           <h2>{editing ? "编辑节日" : "新增节日"}</h2>
           <label>节日名称<input required value={name} onChange={(event) => setName(event.target.value)} style={field} /></label>
           <label>唯一标识<input required value={key} onChange={(event) => setKey(event.target.value)} disabled={!!editing} placeholder="例如 qing-ming" style={field} /></label>
@@ -266,14 +253,14 @@ export default function ChinaFestivalManager({
           </div>
         </form>
 
-        <section style={{ background: "#fff", border: "1px solid #e8ebee", borderRadius: 12, padding: 18 }}>
+        <section className="manager-list">
           <h2>全站节日列表（{total}）</h2>
           <form
             onSubmit={(event) => {
               event.preventDefault();
               void loadPage(1, search.trim(), pageSize);
             }}
-            style={{ display: "flex", gap: 8, marginTop: 10 }}
+            className="manager-search"
           >
             <input
               value={search}
@@ -295,15 +282,9 @@ export default function ChinaFestivalManager({
             </button>
           </form>
 
-          <div style={{ opacity: loading ? 0.55 : 1 }}>
+          <div className="manager-list-rows" style={{ opacity: loading ? 0.55 : 1 }}>
             {rows.map((row) => (
-              <article key={row.id} style={{
-                display: "flex",
-                gap: 12,
-                alignItems: "center",
-                padding: "12px 0",
-                borderBottom: "1px solid #eef0f2",
-              }}>
+              <article key={row.id} className="manager-list-row">
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <strong>{row.name}</strong>
                   <div style={{ fontSize: 12, color: "#89939c", marginTop: 4 }}>
@@ -321,14 +302,7 @@ export default function ChinaFestivalManager({
             {!rows.length && <p style={{ padding: "24px 0", color: "#89939c", textAlign: "center", fontSize: 13 }}>没有找到符合条件的节日</p>}
           </div>
 
-          <div style={{
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 10,
-            paddingTop: 14,
-          }}>
+          <div className="manager-pagination">
             <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#89939c", fontSize: 12 }}>
               <span>每页</span>
               <select
