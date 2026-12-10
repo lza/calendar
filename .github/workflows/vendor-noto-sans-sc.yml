@@ -1,21 +1,20 @@
 name: Vendor Noto Sans SC subsets
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
+  push:
+    branches: [feat/vendor-noto-sans-sc-subsets]
 
 permissions:
   contents: write
 
 jobs:
   vendor-fonts:
-    if: github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'feat/vendor-noto-sans-sc-subsets')
+    if: startsWith(github.ref_name, 'feat/vendor-noto-sans-sc-subsets')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -27,12 +26,12 @@ jobs:
             exit 0
           fi
           node scripts/sync-fonts.mjs
-      - name: Commit vendored font resources to the pull request branch
+      - name: Commit vendored font resources to the branch
         env:
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REF: ${{ github.ref_name }}
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+users.noreply.github.com"
           git add app/fonts.generated.css public/fonts/noto-sans-sc
           if git diff --cached --quiet; then
             echo "No generated font changes."
