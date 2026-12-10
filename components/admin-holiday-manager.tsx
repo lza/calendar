@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarCheck2, ExternalLink, Eye, FileUp, FileText, ShieldCheck, UploadCloud, X } from "lucide-react";
+import { CalendarCheck2, Download, ExternalLink, Eye, FileUp, FileText, Power, ShieldCheck, Trash2, UploadCloud, X } from "lucide-react";
 import { parse as parseYaml } from "yaml";
 import {
   annualScheduleDocumentSchema,
@@ -180,14 +180,28 @@ function ImportCard({ kind, title, description, endpoint, sampleHref, sampleName
   );
 }
 
-function HistoryList({ title, items, onView }: { title: string; items: HistoryItem[]; onView: (item: HistoryItem) => void }) {
+function HistoryList({ title, items, onView, onToggle, onDelete, onExport, busyId }: {
+  title: string;
+  items: HistoryItem[];
+  onView: (item: HistoryItem) => void;
+  onToggle: (item: HistoryItem) => void;
+  onDelete: (item: HistoryItem) => void;
+  onExport: (item: HistoryItem) => void;
+  busyId: string | null;
+}) {
   return (
     <section className="admin-history-card">
-      <div className="manager-list-heading"><div><h2>{title}</h2><p>历史版本保留，可追溯导入来源</p></div><span>{items.length}</span></div>
+      <div className="manager-list-heading"><div><h2>{title}</h2><p>支持启用/禁用、删除及 YAML 导出</p></div><span>{items.length}</span></div>
       {items.length === 0 ? <div className="admin-empty">暂无导入记录</div> : <div className="admin-history-list">
         {items.map((item) => <article className="admin-history-item" key={item.id}>
           <div className="admin-history-main"><strong>{item.title}</strong><small>{item.detail} · 版本 {item.version}</small><small>导入时间：{new Date(item.importedAt).toLocaleString("zh-CN", { hour12: false })}</small></div>
-          <div className="admin-history-actions"><span className={`admin-state ${item.isActive ? "active" : "inactive"}`}>{item.isActive ? "当前生效" : "历史版本"}</span><button type="button" className="admin-history-view" onClick={() => onView(item)}><Eye size={13} />查看详情</button></div>
+          <div className="admin-history-actions">
+            <span className={`admin-state ${item.isActive ? "active" : "inactive"}`}>{item.isActive ? "当前生效" : "已禁用"}</span>
+            <button type="button" className="admin-history-view" onClick={() => onView(item)}><Eye size={13} />详情</button>
+            <button type="button" className="admin-history-view" onClick={() => onExport(item)}><Download size={13} />导出</button>
+            <button type="button" className="admin-history-view" onClick={() => onToggle(item)} disabled={busyId === item.id}><Power size={13} />{item.isActive ? "禁用" : "启用"}</button>
+            <button type="button" className="admin-history-view" onClick={() => onDelete(item)} disabled={busyId === item.id}><Trash2 size={13} />删除</button>
+          </div>
         </article>)}
       </div>}
     </section>
@@ -195,7 +209,43 @@ function HistoryList({ title, items, onView }: { title: string; items: HistoryIt
 }
 
 export default function AdminHolidayManager({ ruleHistory, scheduleHistory }: Props) {
+  const router = useRouter();
   const [selectedHistory, setSelectedHistory] = useState<HistoryItem | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
+  const manageVersion = async (item: HistoryItem, action: "toggle" | "delete") => {
+    if (action === "delete" && !window.confirm(`确定永久删除“${item.title}”（版本 ${item.version}）吗？此操作无法撤销。`)) return;
+    setBusyId(item.id);
+    setActionError("");
+    try {
+      const endpoint = item.details.kind === "rules" ? `/api/admin/holiday-rules/${item.id}` : `/api/admin/annual-schedules/${item.id}`;
+      const response = await fetch(endpoint, action === "toggle"
+        ? { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isActive: !item.isActive }) }
+        : { method: "DELETE" });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message = typeof payload === "object" && payload !== null && "message" in payload ? String(payload.message) : "操作失败";
+        throw new Error(message);
+      }
+      router.refresh();
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : "操作失败，请稍后重试");
+    } finally {
+      setBusyId(null);
+    }
+  };
+  const exportVersion = (item: HistoryItem) => {
+    const blob = new Blob([item.details.sourceYaml], { type: "application/x-yaml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    const kind = item.details.kind === "rules" ? "statutory-rules" : "annual-schedule";
+    anchor.href = url;
+    anchor.download = `${kind}.cn.${item.version.replace(/[^a-zA-Z0-9._-]/g, "_")}.yaml`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
   return (
     <main className="admin-holiday-page min-h-screen bg-[#f5f6f7] text-[#242a31]">
       <div className="manager-shell admin-shell">
