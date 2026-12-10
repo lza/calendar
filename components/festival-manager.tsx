@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, CalendarPlus, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { CalendarPlus, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import {
   customFestivalInputSchema,
   customFestivalSchema,
@@ -126,16 +126,6 @@ export default function FestivalManager({ year, initialFestivals, themeColor, mo
 
   return (
     <main className="min-h-screen bg-[#f5f6f7] text-[#242a31]" style={{ "--calendar-accent": themeColor } as React.CSSProperties}>
-      <header className="site-header">
-        <div className="header-inner">
-          <a className="brand" href={mode === "admin" ? "/admin/festivals" : `/calendar/${year}`} >
-            <span className="brand-icon"><CalendarPlus size={19} /></span>
-            <span>雕刻时光</span><span className="brand-divider" /><span className="brand-subtitle">CUSTOM FESTIVALS</span>
-          </a>
-          <a className="manager-back-link" href={mode === "admin" ? "/admin/holidays" : `/calendar/${year}`}><ArrowLeft size={15} /> {mode === "admin" ? "返回管理后台" : "返回日历"}</a>
-        </div>
-      </header>
-
       <div className="manager-shell">
         <div className="manager-intro">
           <div className="eyebrow"><span /> {mode === "admin" ? "SHARED FESTIVAL LIBRARY" : "PERSONAL FESTIVAL LIBRARY"}</div>
