@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LockKeyhole, Mail, UserRoundPlus, LogIn } from "lucide-react";
 import { authResponseSchema, loginSchema, registerSchema } from "@/lib/schemas/auth";
@@ -59,7 +58,6 @@ export default function AuthForm({ mode, nextPath }: Props) {
           {error && <p className="manager-message error-message">{error}</p>}
           <button className="auth-submit" disabled={busy} type="submit">{isRegister ? <UserRoundPlus size={16} /> : <LogIn size={16} />}{busy ? "正在处理…" : isRegister ? "创建账号" : "登录"}</button>
         </form>
-        <div className="auth-switch">{isRegister ? "已经有账号？" : "还没有账号？"} <Link href={isRegister ? `/login?next=${encodeURIComponent(nextPath)}` : `/register?next=${encodeURIComponent(nextPath)}`}>{isRegister ? "立即登录" : "注册账号"}</Link></div>
       </section>
       <p className="auth-footer">账号数据保存在应用配置的 PostgreSQL 数据库中</p>
     </main>
