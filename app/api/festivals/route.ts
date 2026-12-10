@@ -33,6 +33,36 @@ export async function GET(request: Request) {
           ],
         };
     const year = query.data.year;
+
+    if (user.role === "ADMIN") {
+      const pageSize = query.data.pageSize ?? 10;
+      const requestedPage = query.data.page ?? 1;
+      const search = query.data.search ?? "";
+      const where = {
+        AND: [
+          visibilityWhere,
+          ...(year ? [{
+            startDate: { lte: new Date(Date.UTC(year, 11, 31)) },
+            endDate: { gte: new Date(Date.UTC(year, 0, 1)) },
+          }] : []),
+          ...(search ? [{ name: { contains: search, mode: "insensitive" as const } }] : []),
+        ],
+      };
+      const total = await prisma.customFestival.count({ where });
+      const totalPages = Math.ceil(total / pageSize);
+      const page = totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
+      const rows = await prisma.customFestival.findMany({
+        where,
+        orderBy: [{ startDate: "asc" }, { name: "asc" }, { id: "asc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      });
+      const payload = rows.map((row) => toFestivalDto(row, true));
+      const parsed = customFestivalSchema.array().safeParse(payload);
+      if (!parsed.success) throw new Error("Database festival data failed response validation");
+      return NextResponse.json({ items: parsed.data, total, page, pageSize, totalPages });
+    }
+
     const rows = await prisma.customFestival.findMany({
       where: year
         ? {
@@ -49,7 +79,7 @@ export async function GET(request: Request) {
     });
     const payload = rows.map((row) => toFestivalDto(
       row,
-      user.role === "ADMIN" || (row.userId === user.id && row.scope === "PERSONAL"),
+      row.userId === user.id && row.scope === "PERSONAL",
     ));
     const parsed = customFestivalSchema.array().safeParse(payload);
     if (!parsed.success) throw new Error("Database festival data failed response validation");
@@ -59,7 +89,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: "自定义节日读取失败" }, { status: 500 });
   }
 }
-
 export async function POST(request: Request) {
   let body: unknown;
   try {
