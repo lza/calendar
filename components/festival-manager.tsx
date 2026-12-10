@@ -150,15 +150,15 @@ export default function FestivalManager({
         throw new Error(message);
       }
       const festival = customFestivalSchema.parse(payload);
-      if (mode === "admin") {
-        await loadPage(page, pageSize, appliedSearch);
-      } else {
+      if (mode !== "admin") {
         setFestivals((current) => editingId
           ? current.map((item) => item.id === festival.id ? festival : item)
           : [...current, festival]);
       }
-      setNotice(editingId ? "节日信息已更新" : "自定义节日已添加");
+      const successMessage = editingId ? "节日信息已更新" : "自定义节日已添加";
       resetForm();
+      setNotice(successMessage);
+      if (mode === "admin") await loadPage(page, pageSize, appliedSearch);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "保存失败，请检查网络或数据库连接");
     } finally {
@@ -291,8 +291,8 @@ export default function FestivalManager({
             ) : sortedFestivals.length === 0 ? (
               <div className="festival-empty">
                 <div><CalendarPlus size={24} /></div>
-                <strong>还没有自定义节日</strong>
-                <p>{mode === "admin" ? "使用左侧表单发布第一个公共节日" : "使用左侧表单添加个人节日"}</p>
+                <strong>{mode === "admin" && appliedSearch ? "没有匹配的公共节日" : "还没有自定义节日"}</strong>
+                <p>{mode === "admin" ? (appliedSearch ? "请调整搜索关键词后重试" : "使用左侧表单发布第一个公共节日") : "使用左侧表单添加个人节日"}</p>
               </div>
             ) : (
               <div className="festival-list">
