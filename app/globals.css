@@ -1601,3 +1601,10 @@ body {
 @media (max-width: 900px) {
   .manager-page { min-height: calc(100svh - 56px); }
 }
+
+
+/* The public authentication views also sit below the shared site header. */
+.auth-page { min-height: calc(100svh - 48px); }
+@media (max-width: 760px) {
+  .auth-page { min-height: calc(100svh - 56px); }
+}
