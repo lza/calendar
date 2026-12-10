@@ -199,7 +199,6 @@ export default function FestivalManager({
     <main className="festival-manager-page min-h-screen bg-[#f5f6f7] text-[#242a31]" style={{ "--calendar-accent": themeColor } as React.CSSProperties}>
       <div className="manager-shell">
         <div className="manager-intro">
-          <div className="eyebrow"><span /> {mode === "admin" ? "SHARED FESTIVAL LIBRARY" : "PERSONAL FESTIVAL LIBRARY"}</div>
           <h1>{mode === "admin" ? "公共自定义节日管理" : "自定义节日管理"}</h1>
           <p>{mode === "admin" ? "管理员在此维护全站公共节日。发布后，所有普通用户都可以在自己的日历中查看，但不能修改或删除。" : "维护自己的纪念日、家庭节日和活动日期。你也可以查看管理员发布的公共节日，但不能修改公共数据。"}</p>
           <div className="manager-summary">
