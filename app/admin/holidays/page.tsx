@@ -32,5 +32,5 @@ export default async function AdminHolidaysPage() {
       makeupWorkdays: row.makeupWorkdays as unknown as string[], sourceYaml: row.sourceYaml,
     },
   }));
-  return <AdminHolidayManager email={user.email} ruleHistory={ruleHistory} scheduleHistory={scheduleHistory} />;
+  return <AdminHolidayManager ruleHistory={ruleHistory} scheduleHistory={scheduleHistory} />;
 }
