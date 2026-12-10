@@ -51,6 +51,9 @@ export const sessionRedirectSchema = z.string().max(2048).refine((value) => valu
 
 export const customFestivalQuerySchema = z.object({
   year: z.coerce.number().int().min(1900).max(2100).optional(),
+  page: z.coerce.number().int().positive().optional(),
+  pageSize: z.coerce.number().int().refine((value) => [10, 20, 50].includes(value)).optional(),
+  search: z.string().trim().max(80).optional(),
 }).strict();
 
 export const customFestivalSchema = customFestivalFieldsSchema.extend({
