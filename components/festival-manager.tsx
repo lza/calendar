@@ -12,6 +12,10 @@ import {
 type Props = {
   year: number;
   initialFestivals: CustomFestivalDto[];
+  initialTotal?: number;
+  initialPage?: number;
+  initialPageSize?: number;
+  initialTotalPages?: number;
   themeColor: string;
   mode: "personal" | "admin";
 };
@@ -35,13 +39,72 @@ function formatDateRange(startDate: string, endDate: string) {
   return startDate === endDate ? startDate : `${startDate} 至 ${endDate}`;
 }
 
-export default function FestivalManager({ year, initialFestivals, themeColor, mode }: Props) {
+export default function FestivalManager({
+  year,
+  initialFestivals,
+  initialTotal,
+  initialPage = 1,
+  initialPageSize = 10,
+  initialTotalPages = 1,
+  themeColor,
+  mode,
+}: Props) {
   const [festivals, setFestivals] = useState(initialFestivals);
+  const [total, setTotal] = useState(initialTotal ?? initialFestivals.length);
+  const [page, setPage] = useState(initialPage);
+  const [pageSize, setPageSize] = useState(initialPageSize);
+  const [totalPages, setTotalPages] = useState(initialTotalPages);
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [loading, setLoading] = useState(false);
   const [form, setForm] = useState<FestivalForm>(() => emptyForm(year));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const loadPage = async (
+    nextPage = page,
+    nextPageSize = pageSize,
+    nextSearch = appliedSearch,
+  ) => {
+    setLoading(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({
+        page: String(nextPage),
+        pageSize: String(nextPageSize),
+      });
+      if (nextSearch) params.set("search", nextSearch);
+      const response = await fetch(`/api/festivals?${params.toString()}`);
+      const payload: unknown = await response.json();
+      if (!response.ok || typeof payload !== "object" || payload === null || !("items" in payload)) {
+        const message = typeof payload === "object" && payload !== null && "message" in payload
+          ? String(payload.message)
+          : "加载公共节日列表失败";
+        throw new Error(message);
+      }
+      const result = payload as {
+        items: CustomFestivalDto[];
+        total: number;
+        page: number;
+        pageSize: number;
+        totalPages: number;
+      };
+      setFestivals(customFestivalSchema.array().parse(result.items));
+      setTotal(result.total);
+      setPage(result.page);
+      setPageSize(result.pageSize);
+      setTotalPages(result.totalPages);
+      setAppliedSearch(nextSearch);
+      return true;
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "加载公共节日列表失败");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const sortedFestivals = useMemo(
     () => [...festivals].sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name, "zh-CN")),
@@ -87,9 +150,13 @@ export default function FestivalManager({ year, initialFestivals, themeColor, mo
         throw new Error(message);
       }
       const festival = customFestivalSchema.parse(payload);
-      setFestivals((current) => editingId
-        ? current.map((item) => item.id === festival.id ? festival : item)
-        : [...current, festival]);
+      if (mode === "admin") {
+        await loadPage(page, pageSize, appliedSearch);
+      } else {
+        setFestivals((current) => editingId
+          ? current.map((item) => item.id === festival.id ? festival : item)
+          : [...current, festival]);
+      }
       setNotice(editingId ? "节日信息已更新" : "自定义节日已添加");
       resetForm();
     } catch (caught) {
@@ -114,7 +181,11 @@ export default function FestivalManager({ year, initialFestivals, themeColor, mo
         throw new Error(message);
       }
       festivalDeleteResponseSchema.parse(payload);
-      setFestivals((current) => current.filter((item) => item.id !== festival.id));
+      if (mode === "admin") {
+        await loadPage(page, pageSize, appliedSearch);
+      } else {
+        setFestivals((current) => current.filter((item) => item.id !== festival.id));
+      }
       if (editingId === festival.id) resetForm();
       setNotice(`已删除“${festival.name}”`);
     } catch (caught) {
@@ -132,7 +203,7 @@ export default function FestivalManager({ year, initialFestivals, themeColor, mo
           <h1>{mode === "admin" ? "公共自定义节日管理" : "自定义节日管理"}</h1>
           <p>{mode === "admin" ? "管理员在此维护全站公共节日。发布后，所有普通用户都可以在自己的日历中查看，但不能修改或删除。" : "维护自己的纪念日、家庭节日和活动日期。你也可以查看管理员发布的公共节日，但不能修改公共数据。"}</p>
           <div className="manager-summary">
-            <span>{festivals.length} 个{mode === "admin" ? "公共节日" : "可见节日"}</span>
+            <span>{mode === "admin" ? total : festivals.length} 个{mode === "admin" ? "公共节日" : "可见节日"}</span>
             <i />
             <span>当前日历年份：{year}</span>
             <i />
@@ -190,9 +261,34 @@ export default function FestivalManager({ year, initialFestivals, themeColor, mo
           <section className="manager-card manager-list-card">
             <div className="manager-list-heading">
               <div><h2>{mode === "admin" ? "全站公共节日" : "可见节日列表"}</h2><p>{mode === "admin" ? "管理员创建的公共节日对所有普通用户开放" : "个人节日可编辑；管理员公共节日为共享只读"}</p></div>
-              <span>{festivals.length}</span>
+              <span>{mode === "admin" ? total : festivals.length}</span>
             </div>
-            {sortedFestivals.length === 0 ? (
+            {mode === "admin" && (
+              <div className="festival-list-toolbar">
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void loadPage(1, pageSize, search.trim());
+                  }}
+                  placeholder="搜索公共节日名称"
+                  aria-label="搜索公共节日名称"
+                />
+                <button type="button" onClick={() => void loadPage(1, pageSize, search.trim())} disabled={loading}>
+                  {loading ? "查询中…" : "搜索"}
+                </button>
+                <button type="button" className="festival-search-reset" onClick={() => {
+                  setSearch("");
+                  void loadPage(1, pageSize, "");
+                }} disabled={loading || !search}>
+                  重置
+                </button>
+              </div>
+            )}
+            {loading ? (
+              <div className="festival-empty"><strong>正在加载节日列表…</strong></div>
+            ) : sortedFestivals.length === 0 ? (
               <div className="festival-empty">
                 <div><CalendarPlus size={24} /></div>
                 <strong>还没有自定义节日</strong>
@@ -222,6 +318,27 @@ export default function FestivalManager({ year, initialFestivals, themeColor, mo
                     ) : <span className="festival-readonly-label">共享只读</span>}
                   </article>
                 ))}
+              </div>
+            )}
+            {mode === "admin" && (
+              <div className="festival-pagination">
+                <span>共 {total} 条 · 第 {page} / {Math.max(totalPages, 1)} 页</span>
+                <div className="festival-pagination-controls">
+                  <label>
+                    <span>每页</span>
+                    <select
+                      value={pageSize}
+                      onChange={(event) => void loadPage(1, Number(event.target.value), appliedSearch)}
+                      disabled={loading}
+                    >
+                      <option value={10}>10 条</option>
+                      <option value={20}>20 条</option>
+                      <option value={50}>50 条</option>
+                    </select>
+                  </label>
+                  <button type="button" onClick={() => void loadPage(page - 1, pageSize, appliedSearch)} disabled={loading || page <= 1}>上一页</button>
+                  <button type="button" onClick={() => void loadPage(page + 1, pageSize, appliedSearch)} disabled={loading || page >= totalPages}>下一页</button>
+                </div>
               </div>
             )}
           </section>
