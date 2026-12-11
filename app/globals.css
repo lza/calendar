@@ -515,17 +515,9 @@ button { cursor: pointer; }
 .month-card.month-weeks-5 .day-cell { padding: 3px 1px 1px; }
 .month-card.month-weeks-6 .day-cell { padding: 1px 1px; }
 
-.month-card.month-weeks-4 .day-cell .solar-number + .day-info-line,
-.month-card.month-weeks-4 .day-cell .solar-number + .lunar-number,
-.month-card.month-weeks-4 .day-cell .lunar-number + .day-info-line { margin-top: 4px; }
-
-.month-card.month-weeks-5 .day-cell .solar-number + .day-info-line,
-.month-card.month-weeks-5 .day-cell .solar-number + .lunar-number,
-.month-card.month-weeks-5 .day-cell .lunar-number + .day-info-line { margin-top: 3px; }
-
-.month-card.month-weeks-6 .day-cell .solar-number + .day-info-line,
-.month-card.month-weeks-6 .day-cell .solar-number + .lunar-number,
-.month-card.month-weeks-6 .day-cell .lunar-number + .day-info-line { margin-top: 2px; }
+.month-card.month-weeks-4 .day-cell .day-info-first { margin-top: 4px; }
+.month-card.month-weeks-5 .day-cell .day-info-first { margin-top: 3px; }
+.month-card.month-weeks-6 .day-cell .day-info-first { margin-top: 2px; }
 
 .month-card.month-weeks-4 .day-cell .day-info-line + .day-info-line { margin-top: 2px; }
 .month-card.month-weeks-5 .day-cell .day-info-line + .day-info-line { margin-top: 1.5px; }
