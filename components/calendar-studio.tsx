@@ -366,7 +366,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                               <span className="solar-number">{day.day}</span>
                               {holidayMark && <span className={`holiday-mark holiday-mark-${day.chinaHolidayStatus}`}>{holidayMark}</span>}
                               {infoRows.map((row, rowIndex) => (
-                                <span key={`${row.kind}-${rowIndex}`} className={`day-info-line ${row.kind}`} title={row.text}>{row.text}</span>
+                                <span key={`${row.kind}-${rowIndex}`} className={`day-info-line ${row.kind} ${rowIndex === 0 ? "day-info-first" : ""}`} title={row.text}>{row.text}</span>
                               ))}
                             </div>
                           );
