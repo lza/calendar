@@ -1559,7 +1559,6 @@ body {
   content: "";
 }
 .global-user-note { white-space: nowrap; }
-.global-help-link { color: #69717c; }
 .festival-manager-page,
 .admin-holiday-page { min-height: calc(100svh - 48px); }
 @media (max-width: 1050px) and (min-width: 761px) {
@@ -1587,7 +1586,6 @@ body {
   .global-nav-link,
   .global-header-right > .account-logout { font-size: 10px; }
   .global-user-note { display: none; }
-  .global-help-link { display: none; }
   .festival-manager-page,
   .admin-holiday-page { min-height: calc(100svh - 56px); }
 }
