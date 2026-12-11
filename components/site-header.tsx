@@ -41,7 +41,6 @@ export default function SiteHeader({ user }: { user: AuthUser | null }) {
                 <NavLink href={"/admin/festivals?year=" + year} active={pathname.startsWith("/admin/festivals")}>公共自定义节日</NavLink>
                 <NavLink href="/admin/holidays" active={pathname.startsWith("/admin/holidays")}>国家节假日管理</NavLink>
               </>}
-              <Link className="account-nav-link global-help-link" href="/calendar/2027#help-section">使用说明</Link>
             </> : <>
               <Link className="account-nav-link global-nav-link" href="/login">登录</Link>
               <Link className="account-nav-link global-nav-link" href="/register">注册</Link>
