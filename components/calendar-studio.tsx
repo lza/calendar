@@ -80,7 +80,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
   }));
   const [festivals] = useState(initialFestivals);
   const [saveStatus, setSaveStatus] = useState<"saving" | "saved" | "error">("saved");
-  const [exportFormat, setExportFormat] = useState("svg");
+  const [exportFormat, setExportFormat] = useState("pdf");
   const [exporting, setExporting] = useState(false);
   const months = useMemo(() => buildCalendarYear(config, festivals, initialHolidayRuleSets, initialHolidaySchedule, initialChinaFestivals), [config, festivals, initialHolidayRuleSets, initialHolidaySchedule, initialChinaFestivals]);
   const weekLabels = useMemo(() => getWeekLabels(config.weekStart), [config.weekStart]);
