@@ -1920,8 +1920,8 @@ body {
   .paper-sheet {
     box-sizing: border-box !important;
     display: flex !important;
-    width: 100% !important;
-    height: auto !important;
+    width: var(--paper-width) !important;
+    height: var(--paper-height) !important;
     min-width: 0 !important;
     min-height: 0 !important;
     max-width: none !important;
