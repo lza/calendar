@@ -197,10 +197,21 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
     }
   };
 
+  const printCalendar = async () => {
+    setExporting(true);
+    try {
+      // Wait for local font subsets to finish loading before the browser paginates.
+      await document.fonts.ready;
+      window.print();
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const exportFile = () => {
     if (exportFormat === "svg") downloadSvg();
     else if (exportFormat === "png") void downloadPng();
-    else window.print();
+    else void printCalendar();
   };
 
   return (

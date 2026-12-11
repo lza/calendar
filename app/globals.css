@@ -1871,3 +1871,123 @@ body {
   .admin-history-item { flex-direction: column; }
   .admin-history-actions { width: 100%; flex-direction: row; align-items: center; justify-content: flex-start; }
 }
+
+
+/* Keep the on-screen paper preview and printed output on the same physical page. */
+@media print {
+  html,
+  body {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: #fff !important;
+  }
+
+  .page-shell,
+  .workspace,
+  .preview-column,
+  .paper-stage {
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .workspace {
+    display: block !important;
+  }
+
+  .paper-stage {
+    display: block !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  .paper-sheet {
+    box-sizing: border-box !important;
+    display: flex !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: 100% !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+    break-before: avoid !important;
+    break-after: avoid !important;
+    break-inside: avoid !important;
+    page-break-before: avoid !important;
+    page-break-after: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .paper-heading,
+  .paper-footer {
+    flex: 0 0 auto !important;
+  }
+
+  .months-grid {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .paper-portrait .months-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  .paper-heading h2 {
+    font-size: clamp(16px, 2vw, 27px) !important;
+  }
+
+  .paper-heading h2 small {
+    font-size: clamp(9px, .9vw, 13px) !important;
+  }
+
+  .month-card h3 .month-number {
+    font-size: clamp(11px, 1.45vw, 18px) !important;
+  }
+
+  .month-card h3 .month-unit {
+    font-size: clamp(6px, .62vw, 8px) !important;
+  }
+
+  .month-card h3 .month-weekday-count {
+    font-size: clamp(5px, .47vw, 7px) !important;
+  }
+
+  .weekday {
+    font-size: clamp(5px, .53vw, 7px) !important;
+  }
+
+  .solar-number {
+    font-size: clamp(5px, .62vw, 8px) !important;
+  }
+
+  .lunar-number,
+  .day-cell .day-info-line {
+    font-size: clamp(3.5px, .42vw, 5.5px) !important;
+    line-height: 1.05 !important;
+  }
+
+  .day-cell .day-info-line + .day-info-line {
+    margin-top: .5px !important;
+  }
+
+  .paper-footer {
+    font-size: clamp(6px, .5vw, 8px) !important;
+  }
+}
