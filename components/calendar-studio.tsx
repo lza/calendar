@@ -318,7 +318,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                 </div>
                 <div className="months-grid">
                   {months.map((monthData) => (
-                    <section className="month-card" key={monthData.month}>
+                    <section className={`month-card month-weeks-${monthData.weeks.length}`} key={monthData.month}>
                       <h3><span className="month-number">{String(monthData.month).padStart(2, "0")}</span><small className="month-unit">月</small><span className="month-weekday-count">（{monthData.weekdayCount}）</span></h3>
                       <div className="week-grid">
                         {weekLabels.map((label, i) => { const isWeekend = label === "六" || label === "日"; return <span key={`${monthData.month}-week-${i}`} className={`weekday ${isWeekend ? "weekend" : ""}`}>{label}</span>; })}
