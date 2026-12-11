@@ -510,15 +510,26 @@ button { cursor: pointer; }
   align-items: center;
   text-align: center;
 }
-/* Four- and five-week months have enough vertical room for more breathing space. */
-.month-card.month-weeks-4 .day-cell { padding: 3px 1px 1px; }
-.month-card.month-weeks-5 .day-cell { padding: 2px 1px 1px; }
+/* Give day details visibly more breathing room, adapting to the month's row count. */
+.month-card.month-weeks-4 .day-cell { padding: 4px 1px 2px; }
+.month-card.month-weeks-5 .day-cell { padding: 3px 1px 1px; }
+.month-card.month-weeks-6 .day-cell { padding: 1px 1px; }
+
 .month-card.month-weeks-4 .day-cell .solar-number + .day-info-line,
-.month-card.month-weeks-5 .day-cell .solar-number + .day-info-line,
-.month-card.month-weeks-4 .day-cell .lunar-number + .day-info-line,
-.month-card.month-weeks-5 .day-cell .lunar-number + .day-info-line { margin-top: 1px; }
 .month-card.month-weeks-4 .day-cell .solar-number + .lunar-number,
-.month-card.month-weeks-5 .day-cell .solar-number + .lunar-number { margin-top: 1px; }
+.month-card.month-weeks-4 .day-cell .lunar-number + .day-info-line { margin-top: 4px; }
+
+.month-card.month-weeks-5 .day-cell .solar-number + .day-info-line,
+.month-card.month-weeks-5 .day-cell .solar-number + .lunar-number,
+.month-card.month-weeks-5 .day-cell .lunar-number + .day-info-line { margin-top: 3px; }
+
+.month-card.month-weeks-6 .day-cell .solar-number + .day-info-line,
+.month-card.month-weeks-6 .day-cell .solar-number + .lunar-number,
+.month-card.month-weeks-6 .day-cell .lunar-number + .day-info-line { margin-top: 2px; }
+
+.month-card.month-weeks-4 .day-cell .day-info-line + .day-info-line { margin-top: 2px; }
+.month-card.month-weeks-5 .day-cell .day-info-line + .day-info-line { margin-top: 1.5px; }
+.month-card.month-weeks-6 .day-cell .day-info-line + .day-info-line { margin-top: 1px; }
 .day-cell .day-info-line {
   display: block;
   flex: 0 0 auto;
