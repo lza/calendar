@@ -236,6 +236,7 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
           : day.chinaHolidayStatus === "makeup-work" ? "班"
           : day.partialHolidayName ? "特" : ""
         : "";
+      const chinaHolidayDisplayName = day.chinaHolidayStatus === "adjusted-rest" ? "放假" : day.chinaHolidayStatus === "makeup-work" ? "补班" : day.chinaHolidayName;
       const eventRows = [
         ...(config.showSolarTerms && day.isCurrentMonth && day.solarTerm
           ? [{ className: "term", text: day.solarTerm }]
@@ -244,7 +245,7 @@ export function buildCalendarSvg(config: CalendarConfig, months: CalendarMonth[]
           ? day.festival.split(/\\s*·\\s*/).filter(Boolean).map((text) => ({ className: "festival", text }))
           : []),
         ...(config.showChinaHolidays && day.isCurrentMonth
-          ? [day.chinaHolidayName, day.partialHolidayName].filter(Boolean).map((text) => ({ className: "china-holiday", text }))
+          ? [chinaHolidayDisplayName, day.partialHolidayName].filter(Boolean).map((text) => ({ className: "china-holiday", text }))
           : []),
         ...(config.showCustomFestivals && day.isCurrentMonth
           ? day.customFestivalNames.filter(Boolean).map((text) => ({ className: "custom-festival", text }))

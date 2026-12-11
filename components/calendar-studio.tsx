@@ -321,6 +321,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                               : day.chinaHolidayStatus === "makeup-work" ? "班"
                               : day.partialHolidayName ? "特" : ""
                             : "";
+                          const chinaHolidayDisplayName = day.chinaHolidayStatus === "adjusted-rest" ? "放假" : day.chinaHolidayStatus === "makeup-work" ? "补班" : day.chinaHolidayName;
                           const eventRows = [
                             ...(config.showSolarTerms && isCurrentDay && day.solarTerm
                               ? [{ kind: "term-label", text: day.solarTerm }]
@@ -329,7 +330,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                               ? day.festival.split(/\\s*·\\s*/).filter(Boolean).map((text) => ({ kind: "festival-label", text }))
                               : []),
                             ...(config.showChinaHolidays && isCurrentDay
-                              ? [day.chinaHolidayName, day.partialHolidayName].filter(Boolean).map((text) => ({ kind: "china-holiday-label", text }))
+                              ? [chinaHolidayDisplayName, day.partialHolidayName].filter(Boolean).map((text) => ({ kind: "china-holiday-label", text }))
                               : []),
                             ...(config.showCustomFestivals && isCurrentDay
                               ? day.customFestivalNames.filter(Boolean).map((text) => ({ kind: "custom-festival-label", text }))
@@ -373,8 +374,8 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
 
             <div className="holiday-legend no-print" aria-label="节假日标识说明">
               <span><i className="legend-dot statutory" /> 法定节假日</span>
-              <span><i className="legend-dot adjusted" /> 调休放假</span>
-              <span><i className="legend-dot makeup" /> 调休补班</span>
+              <span><i className="legend-dot adjusted" /> 放假</span>
+              <span><i className="legend-dot makeup" /> 补班</span>
               <span><i className="legend-dot weekend" /> 周末</span>
               <span><i className="legend-dot partial" /> 部分公民假日</span>
               {config.showCustomFestivals && festivals.length > 0 && <span><i className="legend-dot custom" style={{ background: config.themeColor }} /> 自定义节日</span>}
