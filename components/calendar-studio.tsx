@@ -310,7 +310,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
             <div className="paper-stage">
               <article
                 className={`paper-sheet ${config.orientation === "portrait" ? "paper-portrait" : "paper-landscape"}`}
-                style={{ aspectRatio: `${paper.widthMm} / ${paper.heightMm}`, "--accent": config.themeColor } as React.CSSProperties}
+                style={{ aspectRatio: `${paper.widthMm} / ${paper.heightMm}`, "--paper-width": `${paper.widthMm}mm`, "--paper-height": `${paper.heightMm}mm`, "--accent": config.themeColor } as React.CSSProperties}
                 aria-label={`${config.year}年全年日历预览`}
               >
                 <div className="paper-heading">
