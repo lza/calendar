@@ -1875,11 +1875,6 @@ body {
 
 /* Print the configured paper at its natural aspect ratio; do not force viewport-height sizing. */
 @media print {
-  @page {
-    size: auto;
-    margin: 0;
-  }
-
   html,
   body {
     width: 100% !important;
