@@ -332,7 +332,7 @@ export default function CalendarStudio({ initialYear, initialConfig, initialFest
                               : day.chinaHolidayStatus === "makeup-work" ? "班"
                               : day.partialHolidayName ? "特" : ""
                             : "";
-                          const chinaHolidayDisplayName = day.chinaHolidayStatus === "adjusted-rest" ? "放假" : day.chinaHolidayStatus === "makeup-work" ? "补班" : day.chinaHolidayName;
+                          const chinaHolidayDisplayName = day.chinaHolidayStatus === "makeup-work" ? "补班" : day.chinaHolidayName;
                           const eventRows = [
                             ...(config.showSolarTerms && isCurrentDay && day.solarTerm
                               ? [{ kind: "term-label", text: day.solarTerm }]
