@@ -22,6 +22,8 @@ model User {
   id                      String                  @id @default(uuid()) @db.Uuid
   email                   String?                 @unique @db.VarChar(254)
   passwordHash            String?
+  nickname                String                  @default("用户") @db.VarChar(40)
+  avatarUrl               String?                 @db.VarChar(2048)
   role                    UserRole                @default(USER)
   createdAt               DateTime                @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime                @updatedAt @db.Timestamptz(3)
@@ -39,7 +41,6 @@ model AuthSession {
   expiresAt DateTime @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
   @@index([userId, expiresAt])
 }
 
@@ -72,7 +73,6 @@ model CustomFestival {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
   @@index([userId, startDate])
   @@index([userId, endDate])
   @@index([scope, startDate])
@@ -90,27 +90,25 @@ model ChinaFestival {
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
-
   @@unique([country, key])
   @@index([country, isActive, sortOrder])
 }
 
 model StatutoryRuleSet {
-  id           String   @id @default(uuid()) @db.Uuid
-  country      String   @default("CN") @db.VarChar(2)
+  id            String   @id @default(uuid()) @db.Uuid
+  country       String   @default("CN") @db.VarChar(2)
   schemaVersion Int
-  version      String   @db.VarChar(40)
-  title        String   @db.VarChar(160)
-  legalBasis   Json
+  version       String   @db.VarChar(40)
+  title         String   @db.VarChar(160)
+  legalBasis    Json
   effectiveFrom DateTime @db.Date
   effectiveTo   DateTime? @db.Date
-  rules        Json
-  sourceYaml   String   @db.Text
-  isActive     Boolean  @default(true)
-  importedById String   @db.Uuid
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-  importedBy   User     @relation("StatutoryRuleImporter", fields: [importedById], references: [id], onDelete: Restrict)
-
+  rules         Json
+  sourceYaml    String   @db.Text
+  isActive      Boolean  @default(true)
+  importedById  String   @db.Uuid
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  importedBy    User     @relation("StatutoryRuleImporter", fields: [importedById], references: [id], onDelete: Restrict)
   @@unique([country, version])
   @@index([country, isActive, effectiveFrom])
 }
@@ -130,7 +128,6 @@ model AnnualHolidaySchedule {
   importedById    String   @db.Uuid
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
   importedBy      User     @relation("AnnualScheduleImporter", fields: [importedById], references: [id], onDelete: Restrict)
-
   @@unique([country, year, version])
   @@index([country, year, isActive])
 }
