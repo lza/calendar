@@ -10,6 +10,7 @@ type RateLimitBucket = {
 };
 
 type RateLimitRow = { count: number; windowStartedAt: Date };
+let cleanupCounter = 0;
 
 function hashKey(scope: string, identifier: string) {
   return createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
@@ -65,6 +66,14 @@ export async function enforceAuthRateLimit(request: Request, buckets: RateLimitB
         },
       );
     }
+  }
+
+  // Best-effort bounded cleanup so random identifiers cannot grow the table forever.
+  cleanupCounter += 1;
+  if (cleanupCounter % 100 === 0) {
+    void prisma.authRateLimit.deleteMany({
+      where: { updatedAt: { lt: new Date(Date.now() - 48 * 60 * 60 * 1000) } },
+    }).catch(() => undefined);
   }
   return null;
 }
