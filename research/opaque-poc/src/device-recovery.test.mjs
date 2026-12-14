@@ -109,6 +109,26 @@ test("tampered device signature and server pin are rejected", async () => {
   assert.ok(device.privateKey);
 });
 
+test("device signature cannot be replayed with a substituted client ephemeral key", async () => {
+  const { service, device } = await setup();
+  const session = { userId: "user-1", sessionId: "session-A", deviceId: "device-1" };
+  const issued = await service.createChallenge(session);
+  const signedEphemeral = await createClientEphemeral();
+  const substitutedEphemeral = await createClientEphemeral();
+  const signature = await signRecoveryChallenge({
+    challenge: issued.challenge,
+    clientEphemeralSpki: signedEphemeral.publicKeySpki,
+    devicePrivateKey: device.privateKey,
+  });
+
+  await assert.rejects(() => service.completeRecovery({
+    ...session,
+    challengeId: issued.challenge.challengeId,
+    clientEphemeralSpki: substitutedEphemeral.publicKeySpki,
+    deviceSignature: signature,
+  }), /Device signature verification failed/);
+});
+
 test("expired challenge and revoked device cannot recover", async () => {
   let now = 1_000_000;
   const signingKeys = await webcrypto.subtle.generateKey(
