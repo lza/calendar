@@ -38,10 +38,10 @@ export default function SiteHeader({ user }: { user: AuthUser | null }) {
         {user && <details className="global-account-menu">
           <summary className="global-account-trigger" aria-label="打开个人菜单" title="个人菜单">
             <span className="global-account-avatar">{user.hasAvatar ? <img src="/api/account/avatar" alt="" /> : <UserCircle size={18} />}</span>
+            <span className="global-account-nickname">{user.nickname}</span>
             <span className="global-account-chevron" aria-hidden="true">⌄</span>
           </summary>
           <div className="global-account-dropdown">
-            <div className="global-account-menu-user">{user.nickname}</div>
             <Link href="/account" className="global-account-menu-item"><UserRound size={15} />个人信息</Link>
             <button type="button" className="global-account-menu-item global-account-logout" onClick={logout}><LogOut size={15} />退出登录</button>
           </div>
