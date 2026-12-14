@@ -1,0 +1,343 @@
+# OPAQUE 与登录后 API 应用层加密：生产架构设计
+
+> 状态：评审稿。关联预研：[Draft PR #69](https://github.com/lza/calendar/pull/69)。
+> 本文仅定义目标架构和实施路线，不启用 OPAQUE，不修改正式认证、Prisma Schema 或业务 API。
+
+## 1. 目标与已确认决策
+
+| 主题 | 决策 |
+|---|---|
+| 页面刷新后的通道恢复 | 设备级密钥恢复；刷新后重新协商新通道 |
+| 应用层加密范围 | 所有需要登录的业务 API |
+| 旧账号迁移 | 首次成功登录时自动迁移 |
+| 浏览器验证范围 | Chrome 优先；目前只把 Chrome 作为已实测浏览器 |
+| 传输安全 | 始终使用 HTTPS/TLS；应用层加密不能替代 TLS |
+
+目标是让浏览器与服务端通过 OPAQUE 完成密码认证，登录后通过双向独立的 AES-256-GCM 通道传输所有业务 API；设备私钥保存在 IndexedDB 的不可导出 CryptoKey 中，刷新后通过有效 Session 和设备签名恢复新通道；支持多标签页、多实例、撤销、密码修改/重置和旧用户迁移。
+
+**安全边界：这不是端到端加密。** 服务端必须解密业务数据才能执行日历业务，因此服务器、数据库访问层和运维权限仍处于信任边界。它不能抵御已控制页面源站的 XSS、恶意浏览器扩展或被攻陷的终端。TLS、HttpOnly Cookie、CSRF/Origin、CSP、限流、RBAC、资源级授权、审计和备份仍然必需。
+
+预研中的 @serenity-kit/opaque@1.1.0 仍是候选实现，不视为已选定的生产依赖；需完成维护状态、依赖树、协议参数、安全审查和目标环境性能评估。
+
+## 2. 总体架构
+
+~~~text
+Browser (HTTPS)
+  Login UI -> OPAQUE client -> Auth / OPAQUE endpoints
+  IndexedDB -> non-extractable device signing key
+  Business UI -> Secure API Client
+                  -> encrypt inner business request
+                  -> POST /api/secure
+                           |
+                           v
+Application Server
+  Auth / OPAQUE service
+  Session + Device + Challenge service
+  Secure API gateway
+    Session / Origin / CSRF / channel validation
+    atomic replay validation
+    decrypt + strict envelope validation
+    allowlisted internal service dispatcher
+    existing RBAC / ownership / Zod validation
+    encrypt response
+  PostgreSQL: credentials, sessions, devices, challenges,
+              channel metadata, migration state, audit
+  KMS/Secret Manager: OPAQUE setup, signing keys, wrapping KEKs
+  Optional Redis: atomic replay coordination/cache
+~~~
+
+**/api/secure 不是通用 HTTP 代理。** 它只能将解密后的 method + canonical path 映射到明确登记的内部业务 handler/service。禁止接收任意 URL 后由服务端 fetch，避免 SSRF、路径混淆和绕过授权。
+
+## 3. 密钥层次与用途隔离
+
+| 材料 | 用途 | 持久化规则 |
+|---|---|---|
+| OPAQUE server setup material | OPAQUE 服务端运算 | KMS/Secret Manager 托管、版本化 |
+| OPAQUE registration record | 用户注册状态 | 数据库保存；不保存明文密码 |
+| OPAQUE session_key | 当前认证会话的派生输入 | 仅内存短暂使用；不写日志或数据库 |
+| OPAQUE export_key | 独立应用用途（如未来需要） | 与 session_key 分离；本方案不依赖它恢复通道 |
+| Device signing private key | 设备恢复签名 | IndexedDB 保存不可导出的 CryptoKey |
+| Device signing public key | 设备身份验证 | 数据库保存并绑定 userId、状态和生命周期 |
+| Ephemeral ECDH private key | 单次恢复握手 | 仅内存；完成后销毁 |
+| Traffic keys | SecureChannel 双向加密 | 客户端仅内存；服务端多实例场景以 KMS KEK 包装后短期保存 |
+| Server signing private key | 签署恢复握手 | KMS/HSM 托管，禁止进入源码或镜像 |
+| Server signing public key | 浏览器验证服务端身份 | 随可信前端发布并 pin；轮换必须有可信迁移链 |
+
+从握手共享秘密使用 HKDF-SHA-256 派生不同方向的 client_to_server_key 和 server_to_client_key，使用不同 context label。AES-256-GCM 使用 96-bit nonce；同一密钥下 nonce 绝不重复。nonce 前缀与 sequence 的组合必须保证并发原子分配，并在序号上限前轮换通道。
+
+AAD 至少绑定 protocol version、channelId、direction、method、canonical path、sequence、content type；响应还绑定 status code。用户/Session 身份由服务端认证上下文确定，不信任客户端声明。签名 transcript 和 AAD 必须使用唯一、规范化、版本化编码，不能依赖含糊字符串拼接或对象属性顺序。
+
+OPAQUE session_key、export_key、设备私钥、ECDH 临时私钥和 API traffic keys 绝不可混用。
+
+## 4. OPAQUE 登录与 Session
+
+### 新用户注册
+
+1. 浏览器通过 HTTPS 获取 OPAQUE 公开配置和服务端 key id。
+2. 浏览器执行 OPAQUE RegistrationStart/Finish；密码只在浏览器内存参与协议。
+3. 服务端验证并保存 registration record，关联 userId 和参数版本。
+4. 服务端创建随机 HttpOnly Session Cookie；数据库仍只保存 token hash、userId、expiry 等会话元数据。
+5. 登录后通过独立的设备恢复/握手建立 SecureChannel，不把 OPAQUE 内部密钥直接长期用于业务流量。
+
+注册邮箱验证、密码策略、限流和角色分配仍由服务端负责；客户端不能指定 ADMIN 角色。
+
+### 已注册用户登录
+
+1. 服务端返回 OPAQUE credential request 所需公开配置和 key identifier。
+2. 浏览器执行 OPAQUE ClientLoginStart/Finish。
+3. 服务端完成验证；错误密码、未知用户和异常状态采用一致外部错误语义，避免账号枚举。
+4. 成功后创建 HttpOnly Session，记录审计信息。
+5. 浏览器加载或创建设备身份，协商新的 SecureChannel。
+6. 登录后的业务请求只允许通过加密网关发送。
+
+Session Cookie 继续采用 HttpOnly、Secure、SameSite=Lax，设置合理 Path/Domain；生产强制 HTTPS，并由服务端控制绝对过期和空闲过期。
+
+## 5. 设备登记与刷新恢复
+
+### 首次登记
+
+- 浏览器通过 Web Crypto 生成 ECDSA P-256 设备身份密钥对；私钥不可导出，以 CryptoKey 形式保存在 IndexedDB。
+- 仅允许经认证 Session 登记公钥；userId/sessionId 必须来自服务端认证上下文。
+- 设备记录包含 deviceId、userId、publicKey、algorithm、status、createdAt、lastSeenAt、revokedAt、credentialVersion。
+- 同一设备公钥不能被静默覆盖；换钥必须显式重新登记。
+- 多标签页可以共享设备身份，但每个标签页必须建立独立 SecureChannel、nonce 前缀和序号空间。
+
+### 恢复握手
+
+1. 浏览器携带有效 HttpOnly Session 请求一次性 Challenge。
+2. 服务端生成高熵 Challenge，绑定 userId、sessionId、deviceId、过期时间、协议版本和用途。
+3. 服务端返回 Challenge、server ephemeral ECDH public key、server signing key id 和签名。
+4. 浏览器使用随可信前端发布的 pinned server signing public key 验证服务端签名；不能盲信恢复接口同时返回的未知公钥。
+5. 浏览器生成临时 ECDH P-256 密钥对，并对规范化 transcript 签名。签名必须覆盖完整 Challenge 和 client ephemeral ECDH public key，防止公钥替换。
+6. 服务端检查 Session、Origin、设备状态、Challenge 未过期且未消费、设备签名有效，并原子消费 Challenge。
+7. 双方执行 ECDH + HKDF 派生双向流量密钥。
+8. 服务端建立 channel metadata；客户端只在当前页面内存持有通道密钥。刷新后重新恢复，不持久化旧 traffic key。
+9. 双方销毁临时 ECDH 私钥。
+
+Challenge 一次性消费、Session/设备绑定、服务端身份 pin、transcript 完整性、Origin/CSRF、限流和审计均为强制条件。Challenge 消费和设备状态检查必须处于同一原子事务/一致性边界。
+
+### 服务端签名密钥信任与轮换
+
+生产私钥只能由 KMS/HSM/Secret Manager 管理。浏览器 pin 的公钥必须经受信任应用发布渠道进入前端。轮换使用 key id、有效期和重叠窗口；新公钥由仍受信任的旧密钥签署，或随可信前端版本发布。pin 验证失败必须 fail closed，不得回退未签名握手或明文 API。PR #69 中公开的测试私钥绝不可复用。
+
+## 6. 统一加密业务 API 网关
+
+### 外层协议
+
+建议固定入口 POST /api/secure。外层只暴露最少路由字段：
+
+~~~json
+{
+  "version": 1,
+  "channelId": "opaque-channel-id",
+  "sequence": "2",
+  "nonce": "base64url...",
+  "ciphertext": "base64url..."
+}
+~~~
+
+加密内层包含原业务请求：
+
+~~~json
+{
+  "method": "PATCH",
+  "path": "/api/settings",
+  "query": {},
+  "contentType": "application/json",
+  "body": { "themeColor": "#6486a5" }
+}
+~~~
+
+正式 schema 使用 Zod 严格定义并拒绝未知字段。外层不接受客户端声明的 userId、role 或 sessionId。
+
+### 网关处理顺序
+
+1. 限制请求体大小、内容类型和允许的 HTTP method。
+2. 校验 HTTPS 代理信任配置、Origin、CSRF 策略及 Session Cookie。
+3. 从服务端 Session 获取 userId/sessionId；校验 channelId 归属该 Session、设备和用户，且 active、未过期。
+4. 原子校验 sequence/replay window，防并发重复提交、重放和窗口外消息。
+5. 构造一致 AAD，验证 AES-GCM 并解密。
+6. 严格解析内层 envelope，canonicalize method/path/query；拒绝路径歧义、编码绕过、未登记路由和非法 method。
+7. 分派到显式 allowlist 内部 service/handler；禁止反向 fetch 自身 API。
+8. 内部 handler 继续执行现有 Zod 输入校验、Session 身份、ADMIN/USER 角色、资源归属和数据库事务。
+9. 将响应 status、允许返回的 headers、content type 和 body 组成响应 envelope，用反向方向密钥加密返回。
+10. 记录不含明文、密钥、Cookie、完整密文的安全审计事件。
+
+### 路由迁移约束
+
+- 不允许登录后业务 API 同时存在可直接访问的明文旧入口。切换完成后，旧入口必须删除、关闭或强制返回错误。
+- 迁移期间可用服务端 feature flag 控制发布阶段，但不能由用户参数绕过加密；兼容窗口结束后必须 fail closed。
+- 不建议网关反向 fetch /api/...；应把 Route Handler 业务逻辑抽取到服务层，旧路由和 secure dispatcher 暂时共同调用服务层，最终移除明文路由。
+- GET/HEAD 的 query 也放入加密内层，避免 URL 泄漏搜索词、资源 ID 和筛选条件；外层固定 POST 避免 GET body 语义问题。
+- 头像/文件等二进制数据使用有大小上限的分块加密协议；每块绑定 fileId、chunkIndex、总块数、方向和 channelId。完成后校验长度、摘要、块完整性和业务权限。
+- SSE、WebSocket、流式响应和后台回调不在首批范围，需另行定义帧级协议。
+
+### 错误处理
+
+通道建立前只返回最少错误信息；通道建立后的业务错误尽可能加密返回。AES-GCM 验证失败、AAD 不匹配、重放和未知 channel 不得返回解密细节或堆栈。严禁捕获加密错误后自动重试明文 API。
+
+## 7. 多实例状态与持久化
+
+### 概念数据模型
+
+| 实体 | 关键字段 | 说明 |
+|---|---|---|
+| UserCredential | userId、authScheme、opaqueRecord、opaqueKeyId、credentialVersion、migratedAt | 区分 legacy/OPAQUE |
+| OpaqueServerKeyVersion | keyId、configVersion、status、createdAt、retiredAt | 仅存元数据；秘密在 KMS |
+| AuthSession | tokenHash、userId、expiresAt、revokedAt、credentialVersion | 保留 token hash |
+| AuthDevice | deviceId、userId、publicKey、status、credentialVersion、lastSeenAt、revokedAt | 设备生命周期 |
+| RecoveryChallenge | challengeId、sessionId、deviceId、nonceHash、expiresAt、consumedAt | 一次性挑战 |
+| SecureChannel | channelId、sessionId、deviceId、keyVersion、wrappedTrafficKeys、expiresAt、revokedAt、sequence metadata | 短期通道状态；流量密钥只存 KMS 包装值 |
+| AuthAuditEvent | userId、sessionId、deviceId、eventType、result、timestamp | 不记录秘密和业务明文 |
+
+以上是逻辑模型，不是本次直接增加的 Prisma Schema。
+
+### 一致性要求
+
+- Challenge 消费使用条件更新（consumedAt IS NULL 且 expiresAt > now）或事务锁，保证并发只有一个成功。
+- 设备撤销在事务中更新状态并使所有关联 Channel 失效；撤销后请求在解密前拒绝。
+- Replay/sequence 必须跨进程原子更新。首阶段可用 PostgreSQL 行锁/条件更新；压测后再决定是否引入 Redis Lua/事务脚本。生产不能依赖每个 Node 进程各自的内存 Map。
+- 多实例解密需要的服务端 traffic key 以 KMS KEK 包装后短期保存，设置 TTL；实例内存缓存只能是优化。
+- 密码修改、重置、凭据迁移或高风险事件可递增 credentialVersion，使旧 Session/Channel 按策略失效。
+- 状态变化使用幂等键或唯一约束，避免重试产生重复设备/通道。
+
+建议初始 Challenge TTL 为 60–120 秒；SecureChannel 同时设置空闲超时和绝对 TTL。最终数值需压测和风险评估。过期状态清理任务必须可重入。
+
+## 8. 旧用户首次登录自动迁移
+
+当前账号使用 Node.js scrypt 密码哈希。迁移只针对有效 legacy passwordHash 的用户；不批量解密、不导出、不回填明文密码，不要求用户重置密码。
+
+首次迁移需要用户在浏览器输入原密码。过渡阶段旧密码验证仍通过 HTTPS 完成；随后浏览器使用同一密码在本地完成 OPAQUE 注册。这是临时兼容路径，必须设置截止和收敛策略。
+
+### 状态机
+
+~~~text
+LEGACY
+  | 用户提交旧密码（TLS）
+  v
+LEGACY_VERIFIED
+  | 浏览器本地完成 OPAQUE Registration
+  v
+OPAQUE_RECORD_READY
+  | 事务内校验 credentialVersion 未变化
+  | 写入 OPAQUE record + authScheme=OPAQUE
+  | 清除 legacy passwordHash + 递增 credentialVersion
+  v
+MIGRATED
+  | 创建/轮换 Session，建立 SecureChannel
+  v
+ACTIVE
+~~~
+
+异常与并发处理：
+
+- 旧密码错误：不进入迁移状态；统一错误语义并限流。
+- OPAQUE 注册中断：保留 legacy 凭据，下次可重试；清理过期临时迁移上下文。
+- 两标签页并发：credentialVersion 乐观锁/条件更新，只有一个事务完成迁移；另一个读取最终状态后走 OPAQUE 登录。
+- 事务失败：保持 legacy 状态或完整回滚；不能出现 authScheme 已切换但 OPAQUE record 缺失。
+- record 已创建但响应丢失：使用 migrationId 幂等恢复结果；不能无条件覆盖已有 record。
+- 密码修改/重置期间：旧 migrationId 失效，以最新 credentialVersion 重新开始。
+- 迁移后登录失败：不回退 scrypt，走 OPAQUE 登录恢复或密码重置。
+
+正式实现前必须检查当前 login、密码重置、Session 创建和 passwordHash 生命周期，不能仅凭 schema 推断完整业务语义。
+
+## 9. 密码修改、重置与设备生命周期
+
+- 密码修改：当前 Session 重新认证后执行 OPAQUE 新凭据注册/替换；原子更新 credentialVersion，撤销旧 Session/Channel，并通知其他标签页失效。
+- 密码重置：完成现有邮箱/重置令牌验证后创建新 OPAQUE credential；事务提交后撤销旧 Session/Channel 和待处理 Challenge。不能保留可用 legacy hash。
+- 新凭据准备失败时，不先删除旧有效凭据；新记录准备完成后再原子切换。
+- 设备撤销要求当前强认证 Session；撤销设备所有通道。可提供“撤销此设备”和“退出所有设备”。
+- Session 退出撤销对应 Session 和关联 Channel；设备公钥可保留，除非用户显式移除设备。
+- 丢失设备通过其他已认证设备或账号恢复流程撤销；不能仅凭 deviceId 恢复。
+- 管理员账号应采用更严格的重新认证、Session TTL、设备通知和审计。
+
+## 10. 数据库演进原则
+
+正式实现时按 expand → migrate → contract：
+
+1. 先增加 authScheme、credentialVersion 和 OPAQUE record 的受约束存储；长期可抽象为凭据表。
+2. OPAQUE record 使用严格版本化格式，避免把不透明二进制误当 UTF-8。
+3. 设备公钥、状态、撤销时间和 user 关联独立建表。
+4. Challenge 有过期索引、消费状态和唯一 ID，不能放在进程内存。
+5. Channel 元数据与包装密钥分离；数据库备份中的 wrapped key 仍属于敏感数据。
+6. 为 credentialVersion、sessionId、deviceId、channelId、expiresAt 建立匹配查询的索引。
+7. migration state 使用唯一 migrationId、状态、过期时间和幂等约束。
+8. 先兼容扩展，再受控迁移，观测完成率后移除 legacy 字段和旧 endpoint。
+
+## 11. 部署与运维要求
+
+- 全站 HTTPS、HSTS；反向代理可信头只信任明确代理。
+- KMS/HSM/Secret Manager 托管 OPAQUE setup、服务端签名私钥和 wrapping KEK；分环境、分用途、分版本。
+- 开发 fixture 与生产构建完全隔离。
+- 数据库最小权限、加密备份和恢复演练。
+- CSP、严格输出编码、依赖审计、CSRF/Origin、登录/注册/恢复/secure gateway 限流。
+- 日志禁止记录密码、OPAQUE message、session_key、traffic key、Cookie、设备私钥、解密业务 payload 或完整敏感密文。
+- 监控 OPAQUE 成功/失败、迁移成功/中断、设备恢复失败、pin 验证失败、重放拒绝、设备撤销、通道过期和密钥轮换。
+- 多实例必须共享 Session、Device、Challenge、Channel 和 Replay 状态；不能依赖 sticky session 保证安全正确性。
+- 首阶段可用 PostgreSQL 事务，避免为单实例过早引入 Redis；压测后再决定是否迁移高频 replay window。
+- KMS 不可用时新登录/恢复 fail closed，不退化到测试私钥或明文业务 API。
+
+## 12. 威胁与控制矩阵
+
+| 威胁 | 主要控制 | 残余风险 |
+|---|---|---|
+| 密码数据库泄露 | OPAQUE record、setup key 隔离 | 实现/参数错误仍有风险 |
+| 网络窃听/篡改 | TLS + AES-GCM + AAD | 流量大小、时间、IP 仍可见 |
+| 恢复服务端冒充 | 前端 pin + 签名 + 可信轮换 | 前端发布渠道被攻陷可替换 pin |
+| Challenge 重放 | 短 TTL + 原子消费 + Session/device 绑定 | 共享状态故障必须 fail closed |
+| ECDH 公钥替换 | 设备签名覆盖完整 transcript | transcript 编码必须规范 |
+| API 请求重放 | channel sequence + 原子 replay window | 多实例必须共享一致状态 |
+| 跨用户/Session 通道挪用 | channel 绑定 user/session/device | 每次请求重新检查状态 |
+| 设备丢失 | 不可导出私钥 + 设备撤销 | 设备解锁时恶意软件仍可调用密钥 |
+| XSS | CSP、输出编码、依赖审计 | 同源恶意脚本仍可读取明文 |
+| 明文降级 | 移除旧路由、fail closed | 发布阶段需防旧客户端绕过 |
+| 服务端/DB/KMS 被攻陷 | 最小权限、密钥隔离、审计 | 服务端能解密业务数据，不是 E2EE |
+
+## 13. 分阶段实施与验收
+
+| 阶段 | 内容 | 验收门槛 |
+|---|---|---|
+| 0. 预研收口 | 完成 #69 Chrome 恢复、多标签页、撤销和自动化回归；评审 OPAQUE 库 | 20/20 Node tests；Chrome 实测通过；限制记录完整 |
+| 1. 认证/密钥基础设施 | OPAQUE key version、KMS、credential model、Session version、设备表 | 密钥不进源码/镜像；轮换和灾备演练通过 |
+| 2. OPAQUE 新账号登录 | 新测试账号注册/登录，保留旧用户路径 | 错误密码、未知用户、限流、并发登录、Session 撤销通过 |
+| 3. 设备恢复生产化 | 持久化 Challenge、server pin/rotation、ECDH、设备管理 | 多实例并发、重放、撤销、过期、节点故障测试通过 |
+| 4. Secure API 样板 | 选一个低风险业务 API 抽离 service，接入 /api/secure | 加密请求/响应、错误、RBAC、资源权限、审计和限流通过 |
+| 5. 全业务 API 迁移 | 逐个迁移登录后业务 handler | API 清单 100% 覆盖；明文路径不可访问；无降级 |
+| 6. 旧用户自动迁移 | 首次登录状态机和并发/中断/重置处理 | 幂等、失败恢复、并发测试达标；旧 hash 清除 |
+| 7. 收敛清理 | 移除 legacy 登录、旧 endpoint 和临时开关 | 无 legacy 流量；回滚与数据恢复演练通过 |
+
+每阶段独立 PR；先测试环境，再内部账号/小流量，再全量。认证核心、设备恢复和 API 网关不得塞进一个大 PR。
+
+## 14. 上线前 P0 阻断项
+
+- [ ] 生产 OPAQUE 库完成维护活跃度、依赖树、协议参数、安全审查和浏览器性能评估。
+- [ ] OPAQUE setup、服务端签名私钥和 KEK 接入 KMS/HSM，并有轮换/灾备方案。
+- [ ] 前端 signing public key pin 与可信轮换机制完成。
+- [ ] Session、Device、Challenge、Channel、Replay 跨实例持久化且具备原子语义。
+- [ ] secure gateway 覆盖所有登录后业务 API，旧明文路由不可绕过。
+- [ ] 解密后现有 RBAC、资源归属、Zod、Origin/CSRF 和限流仍有效。
+- [ ] 旧用户迁移覆盖并发、中断、重试、密码修改和密码重置。
+- [ ] XSS/CSP、日志脱敏、审计、监控、备份恢复和安全测试完成。
+- [ ] Chrome 目标版本完成真实生产构建测试；其他浏览器不在当前承诺范围，除非产品另行要求。
+
+## 15. 当前原型证据与限制
+
+关联 PR #69 的用户实测（2026-12-14）：
+
+- Node 自动化测试 20/20 通过。
+- Chrome 设备私钥不可导出；服务端签名验证和 HTTP 设备恢复成功。
+- 两个标签页获得不同 channelId，序号独立，均完成加密请求/响应。
+- 一个标签页撤销设备后，另一个标签页的既有通道请求被拒绝。
+- 页面刷新后重新恢复，旧通道密钥不持久化。
+
+这些结果证明原型路径可行，不证明生产安全或容量达标。Demo 仍使用公开测试签名 fixture、模拟 Session 和单进程内存状态；没有接入真实 OPAQUE 登录、正式日历 API、生产 KMS 或多实例共享状态。Node benchmark 也不代表浏览器 Argon2 峰值内存或生产负载。
+
+## 16. 评审时需确认的事项
+
+1. 生产部署是否已有 KMS/Secret Manager？若无，先选云厂商托管密钥服务或自托管 HSM。
+2. 预期实例数量、并发在线用户和峰值 API QPS，以决定 PostgreSQL replay state 是否足够、何时引入 Redis。
+3. SecureChannel 绝对 TTL、空闲 TTL、设备数上限和“退出所有设备”策略。
+4. 是否接受首次登录时短暂 legacy 验证步骤，以及迁移兼容窗口截止策略。
+5. 头像/文件 API 是否纳入第一批 secure gateway，还是作为独立分块协议阶段处理。
+
+**评审建议：** 先批准架构原则和分阶段路线，不批准直接上线。下一份实现 PR 从“认证/密钥基础设施与 OPAQUE 新账号登录”开始；此前保持现有生产登录流程不变。
