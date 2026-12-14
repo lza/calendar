@@ -32,6 +32,7 @@ model User {
   settings                CalendarSettings?
   festivals               CustomFestival[]
   sessions                AuthSession[]
+  passwordResetTokens     PasswordResetToken[]
   importedStatutoryRules  StatutoryRuleSet[]       @relation("StatutoryRuleImporter")
   importedAnnualSchedules AnnualHolidaySchedule[] @relation("AnnualScheduleImporter")
 }
@@ -132,4 +133,14 @@ model AnnualHolidaySchedule {
   importedBy      User     @relation("AnnualScheduleImporter", fields: [importedById], references: [id], onDelete: Restrict)
   @@unique([country, year, version])
   @@index([country, year, isActive])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique @db.VarChar(64)
+  userId    String   @db.Uuid
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, expiresAt])
 }
