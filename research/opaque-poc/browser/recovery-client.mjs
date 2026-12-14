@@ -80,8 +80,13 @@ export async function runHttpDeviceRecovery() {
   const clientEphemeralSpki = btoa(String.fromCharCode(...new Uint8Array(
     await crypto.subtle.exportKey("spki", clientEphemeral.publicKey),
   ))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+  // Bind the client ephemeral ECDH key to the enrolled device signature.
+  // Without this transcript binding, an intermediary could substitute its own
+  // ECDH public key after observing a valid signature over the challenge alone.
   const deviceSignature = await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" }, identity.privateKey, canonical(challenge),
+    { name: "ECDSA", hash: "SHA-256" },
+    identity.privateKey,
+    canonical({ challenge, clientEphemeralSpki }),
   );
   const deviceSignatureBase64Url = btoa(String.fromCharCode(...new Uint8Array(deviceSignature)))
     .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
