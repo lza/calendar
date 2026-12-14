@@ -88,7 +88,7 @@ export default function AccountSettings({ user }: { user: AuthUser }) {
   const shownAvatar = previewUrl ?? (hasAvatar ? `/api/account/avatar?v=${avatarVersion}` : null);
 
   return <main className="account-page">
-    <div className="account-page-heading"><div><span className="account-eyebrow">ACCOUNT SETTINGS</span><h1>个人信息</h1><p>管理你的账号资料与登录密码。</p></div></div>
+    <div className="account-page-heading"><div><h1>个人信息</h1><p>管理你的账号资料与登录密码。</p></div></div>
     <div className="account-settings-grid">
       <section className="account-panel">
         <div className="account-panel-heading"><UserRound size={17} /><div><h2>基本资料</h2><p>昵称和头像会展示在系统顶部导航中。</p></div></div>
