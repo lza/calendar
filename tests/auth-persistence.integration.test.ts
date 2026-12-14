@@ -92,3 +92,17 @@ test("device revocation atomically invalidates sessions, channels, and pending c
     assert.equal(recovery, null);
   });
 });
+
+test("failed recovery completion rolls back challenge consumption", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    await assert.rejects(
+      () => completeRecoveryWithChallenge(db, { ...ids }, async () => {
+        throw new Error("simulated channel persistence failure");
+      }),
+      /simulated channel persistence failure/,
+    );
+    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    assert.equal(challenge.status, "PENDING");
+    assert.equal(challenge.consumedAt, null);
+  });
+});
