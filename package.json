@@ -29,8 +29,7 @@
     "dotenv": "^16.6.1",
     "pg": "^8.16.3",
     "zod": "^4.1.12",
-    "yaml": "^2.8.1",
-    "nodemailer": "^10.6.6"
+    "yaml": "^2.8.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
