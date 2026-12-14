@@ -68,7 +68,7 @@ function getLunarLabel(lunar: ReturnType<ReturnType<typeof Solar.fromYmd>["getLu
   return lunar.getDay() === 1 ? monthPrefix : dayName;
 }
 
-function getDayFestival(date: Date, lunar: ReturnType<ReturnType<typeof Solar.fromYmd>["getLunar"]>, rules: readonly ChinaFestivalRule[]) {
+function getDayFestival(date: Date, rules: readonly ChinaFestivalRule[]) {
   const names = rules.filter(({ dateRule }) => {
     for (let dayOffset = 0; dayOffset < dateRule.durationDays; dayOffset += 1) {
       const candidateDate = new Date(
@@ -135,7 +135,7 @@ export function buildCalendarYear(config: CalendarConfig, customFestivals: reado
         const lunar = solar.getLunar();
         // Show the lunar date for every day.
         lunarLabel = getLunarLabel(lunar, lunarFormat);
-        festival = getDayFestival(date, lunar, chinaFestivals);
+        festival = getDayFestival(date, chinaFestivals);
         solarTerm = lunar.getJieQi?.() ?? "";
         const chinaHoliday = getChinaHolidayInfo(date, solar, lunar, { ruleSets: holidayRuleSets, schedule: holidaySchedule });
         chinaHolidayStatus = chinaHoliday.status;
