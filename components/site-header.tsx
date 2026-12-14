@@ -11,7 +11,7 @@ function NavLink({ href, children, active }: { href: string; children: React.Rea
 
 export default function SiteHeader({ user }: { user: AuthUser | null }) {
   const pathname = usePathname();
-  const yearMatch = pathname.match(/^\\/calendar\\/(\\d{4})/);
+  const yearMatch = pathname.match(/^\/calendar\/(\d{4})/);
   const year = yearMatch ? Number(yearMatch[1]) : 2027;
   const onCalendar = pathname.startsWith("/calendar/");
   const calendarHref = `/calendar/${year}`;
