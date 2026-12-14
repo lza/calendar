@@ -29,6 +29,8 @@ test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async
       () => provider.unwrapDek(wrapped, "user:456:opaque-record"),
     );
     assert.deepEqual(await provider.healthCheck(), { ok: true, provider: "file" });
+    assert.equal((await provider.getKey("OPAQUE_SERVER_SETUP", "opaque-setup-v1")).material.length, 32);
+    assert.match((await provider.getKey("SERVER_SIGNING", "server-signing-v1")).material.toString(), /BEGIN PRIVATE KEY/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
