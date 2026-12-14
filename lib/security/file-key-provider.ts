@@ -43,9 +43,9 @@ export class FileKeyProvider implements KeyProvider {
     if (resolvedPath !== filePath) throw new Error("AUTH_KEY_FILE must use a normalized absolute path");
     const directory = path.dirname(filePath);
     const resolvedDirectory = await realpath(directory);
-    if (resolvedDirectory !== directory) throw new Error("Key directory path must not contain symlinks");
-    const projectRoot = path.resolve(process.cwd());
-    const relativeToProject = path.relative(projectRoot, filePath);
+    const projectRoot = await realpath(process.cwd());
+    const resolvedFilePath = path.join(resolvedDirectory, path.basename(filePath));
+    const relativeToProject = path.relative(projectRoot, resolvedFilePath);
     if (relativeToProject === "" || (!relativeToProject.startsWith(".." + path.sep) && relativeToProject !== ".." && !path.isAbsolute(relativeToProject))) {
       throw new Error("Key file must be stored outside the project directory");
     }
