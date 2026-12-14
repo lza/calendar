@@ -30,7 +30,9 @@ test("authenticated device recovery verifies server pin and device signature, th
 
   const clientEphemeral = await createClientEphemeral();
   const deviceSignature = await signRecoveryChallenge({
-    challenge: issued.challenge, devicePrivateKey: device.privateKey,
+    challenge: issued.challenge,
+    clientEphemeralSpki: clientEphemeral.publicKeySpki,
+    devicePrivateKey: device.privateKey,
   });
   const serverKeys = await service.completeRecovery({
     ...session, challengeId: issued.challenge.challengeId,
@@ -73,7 +75,9 @@ test("recovery challenge is one-time and bound to the authenticated session", as
   const issued = await service.createChallenge(session);
   const client = await createClientEphemeral();
   const signature = await signRecoveryChallenge({
-    challenge: issued.challenge, devicePrivateKey: device.privateKey,
+    challenge: issued.challenge,
+    clientEphemeralSpki: client.publicKeySpki,
+    devicePrivateKey: device.privateKey,
   });
   await assert.rejects(() => service.completeRecovery({
     ...session, sessionId: "session-B", challengeId: issued.challenge.challengeId,
@@ -124,7 +128,9 @@ test("expired challenge and revoked device cannot recover", async () => {
   now += 60_001;
   const client = await createClientEphemeral();
   const signature = await signRecoveryChallenge({
-    challenge: issued.challenge, devicePrivateKey: device.privateKey,
+    challenge: issued.challenge,
+    clientEphemeralSpki: client.publicKeySpki,
+    devicePrivateKey: device.privateKey,
   });
   await assert.rejects(() => service.completeRecovery({
     userId: "user-1", sessionId: "session-A", deviceId: "device-1",
