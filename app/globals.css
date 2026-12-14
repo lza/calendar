@@ -2163,3 +2163,39 @@ body {
   .account-page { padding: 20px 13px 28px; }
   .account-panel { padding: 16px; }
 }
+
+
+/* Database-backed avatar upload */
+.account-avatar-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.account-avatar-upload input[type="file"] {
+  width: min(100%, 250px);
+  color: #78838d;
+  font-size: 10px;
+}
+.account-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.account-secondary-button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid #dfe5e9;
+  border-radius: 7px;
+  color: #536575;
+  background: #fff;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.account-secondary-button:disabled { opacity: .5; cursor: not-allowed; }
+.account-secondary-button.danger { color: #a35d5d; }
