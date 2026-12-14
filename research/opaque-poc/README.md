@@ -220,3 +220,34 @@ They cover authenticated-session gating, same-origin enforcement, full recovery,
 encrypted request/response interoperability, one-time challenge consumption,
 and replay rejection. The demo still does not integrate OPAQUE login or modify
 the calendar application's production authentication or business APIs.
+
+
+## Latest manual browser validation (user-run, 2026-12-14)
+
+Environment: Google Chrome 159.0.8154.58 (stable), macOS x86_64.
+
+- Device-key creation reported `privateKeyExtractable: false`.
+- After a page reload, the IndexedDB-backed device key signed a fresh challenge;
+  verification returned `true`.
+- Browser Web Crypto reported a successful secure-channel round trip and
+  separated directional keys.
+- Browser-to-Node HTTP recovery completed successfully, including server
+  challenge-signature verification and encrypted request/response.
+- The user fully quit Chrome (ensuring the browser process had exited), reopened
+  it, and repeated the HTTP recovery twice. Both attempts succeeded with
+  non-extractable device keys and distinct channel IDs.
+
+This validates the reported Chrome environment only; it is not cross-browser
+coverage and does not validate production key management or a real login flow.
+
+## Device-revocation lifecycle follow-up
+
+The HTTP demo now records the owning user and device on each established channel.
+Revoking a device invalidates all channels belonging to that device across the
+user's authenticated sessions, rather than deleting only channels from the
+session that issued the revoke request. Secure requests also verify the
+user/session/device binding. A regression test covers cross-session revocation.
+
+The new regression test has been added but has **not yet been executed** at the
+time of this commit. Re-run `pnpm --dir research/opaque-poc test` locally and
+report the complete result before treating this change as validated.
