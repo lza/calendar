@@ -51,7 +51,9 @@ test("HTTP device recovery establishes a browser-compatible channel and rejects 
   );
   const clientEphemeralSpki = toB64(await webcrypto.subtle.exportKey("spki", clientEphemeral.publicKey));
   const deviceSignature = toB64(await webcrypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" }, deviceKeys.privateKey, canonical(challenge),
+    { name: "ECDSA", hash: "SHA-256" },
+    deviceKeys.privateKey,
+    canonical({ challenge, clientEphemeralSpki }),
   ));
   const complete = await call("/api/poc/device/complete", {
     cookie, body: { challengeId: challenge.challengeId, clientEphemeralSpki, deviceSignature },
@@ -166,7 +168,9 @@ test("revoking a device invalidates its channels across authenticated sessions",
     );
     const clientEphemeralSpki = toB64(await webcrypto.subtle.exportKey("spki", ephemeral.publicKey));
     const deviceSignature = toB64(await webcrypto.subtle.sign(
-      { name: "ECDSA", hash: "SHA-256" }, deviceKeys.privateKey, canonical(challenge),
+      { name: "ECDSA", hash: "SHA-256" },
+      deviceKeys.privateKey,
+      canonical({ challenge, clientEphemeralSpki }),
     ));
     const completed = await call("/api/poc/device/complete", cookie, {
       challengeId: challenge.challengeId, clientEphemeralSpki, deviceSignature,
