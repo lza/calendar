@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LockKeyhole, Mail, UserRoundPlus, LogIn, UserRound, ImagePlus } from "lucide-react";
+import { LockKeyhole, Mail, UserRoundPlus, LogIn, UserRound } from "lucide-react";
 import { authResponseSchema, loginSchema, registerSchema } from "@/lib/schemas/auth";
 
 type Props = { mode: "login" | "register"; nextPath: string };
@@ -11,7 +11,6 @@ export default function AuthForm({ mode, nextPath }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [nickname, setNickname] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const isRegister = mode === "register";
@@ -19,7 +18,7 @@ export default function AuthForm({ mode, nextPath }: Props) {
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError("");
     const schema = isRegister ? registerSchema : loginSchema;
-    const parsed = schema.safeParse(isRegister ? { email, password, nickname, avatarUrl } : { email, password });
+    const parsed = schema.safeParse(isRegister ? { email, password, nickname } : { email, password });
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "请检查填写内容"); return; }
     setBusy(true);
     try {
@@ -46,8 +45,6 @@ export default function AuthForm({ mode, nextPath }: Props) {
       <form onSubmit={submit} className="auth-form">
         {isRegister && <>
           <label><span>昵称</span><div className="auth-input-wrap"><UserRound size={16} /><input value={nickname} onChange={(e) => setNickname(e.target.value)} autoComplete="nickname" maxLength={40} placeholder="请输入昵称" required /></div></label>
-          <label><span>头像图片地址（选填）</span><div className="auth-input-wrap"><ImagePlus size={16} /><input type="url" value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder="https://example.com/avatar.png" /></div></label>
-          {avatarUrl && <div className="account-avatar-preview"><img src={avatarUrl} alt="头像预览" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /></div>}
         </>}
         <label><span>邮箱地址</span><div className="auth-input-wrap"><Mail size={16} /><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="name@example.com" required /></div>{isRegister && <small className="account-field-note">邮箱是账号唯一标识，注册成功后不可修改。</small>}</label>
         <label><span>密码</span><div className="auth-input-wrap"><LockKeyhole size={16} /><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={isRegister ? "new-password" : "current-password"} placeholder={isRegister ? "至少10位，包含大小写字母和数字" : "请输入密码"} required /></div></label>

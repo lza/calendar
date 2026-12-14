@@ -13,14 +13,14 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   if (!token || !/^[a-f0-9]{64}$/i.test(token)) return null;
   const session = await prisma.authSession.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { id: true, email: true, nickname: true, avatarUrl: true, role: true } } },
+    include: { user: { select: { id: true, email: true, nickname: true, avatarMimeType: true, role: true } } },
   });
   if (!session) return null;
   if (session.expiresAt <= new Date() || !session.user.email) {
     await prisma.authSession.deleteMany({ where: { id: session.id } });
     return null;
   }
-  return { id: session.user.id, email: session.user.email, nickname: session.user.nickname, avatarUrl: session.user.avatarUrl, role: session.user.role };
+  return { id: session.user.id, email: session.user.email, nickname: session.user.nickname, hasAvatar: Boolean(session.user.avatarMimeType), role: session.user.role };
 }
 
 export async function createAuthSession(userId: string) {

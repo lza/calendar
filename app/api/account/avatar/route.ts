@@ -1,0 +1,55 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/session";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+
+function detectImageMime(bytes: Uint8Array): string | null {
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "image/png";
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";
+  return null;
+}
+
+export async function GET() {
+  const current = await getCurrentUser();
+  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const avatar = await prisma.user.findUnique({ where: { id: current.id }, select: { avatarData: true, avatarMimeType: true } });
+  if (!avatar?.avatarData || !avatar.avatarMimeType) return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+  return new Response(Buffer.from(avatar.avatarData), {
+    headers: { "Content-Type": avatar.avatarMimeType, "Content-Length": String(avatar.avatarData.byteLength), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+  });
+}
+
+export async function POST(request: Request) {
+  const current = await getCurrentUser();
+  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  try {
+    const form = await request.formData();
+    const file = form.get("avatar");
+    if (!(file instanceof File)) return NextResponse.json({ message: "请选择头像图片" }, { status: 400 });
+    if (file.size <= 0 || file.size > MAX_AVATAR_BYTES) return NextResponse.json({ message: "头像大小必须在 1 B 至 2 MB 之间" }, { status: 413 });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const mimeType = detectImageMime(bytes);
+    if (!mimeType) return NextResponse.json({ message: "仅支持有效的 JPG、PNG 或 WebP 图片" }, { status: 415 });
+    await prisma.user.update({ where: { id: current.id }, data: { avatarData: bytes, avatarMimeType: mimeType, avatarUpdatedAt: new Date() } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Avatar upload failed", error);
+    return NextResponse.json({ message: "头像上传失败，请稍后重试" }, { status: 500 });
+  }
+}
+
+export async function DELETE() {
+  const current = await getCurrentUser();
+  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  try {
+    await prisma.user.update({ where: { id: current.id }, data: { avatarData: null, avatarMimeType: null, avatarUpdatedAt: null } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Avatar deletion failed", error);
+    return NextResponse.json({ message: "头像删除失败，请稍后重试" }, { status: 500 });
+  }
+}
