@@ -42,7 +42,7 @@ export class DeviceRecoveryService {
 
   static async create(options = {}) {
     const signingKeys = await subtle.generateKey(
-      { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"],
+      { name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"],
     );
     return new DeviceRecoveryService({ ...options, signingKeys });
   }
@@ -68,7 +68,7 @@ export class DeviceRecoveryService {
     if (!sessionId) throw new TypeError("Authenticated session binding is required");
 
     const ephemeral = await subtle.generateKey(
-      { name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"],
+      { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"],
     );
     const serverEphemeralSpki = b64url(await subtle.exportKey("spki", ephemeral.publicKey));
     const challenge = {
