@@ -182,3 +182,39 @@ server-side device-recovery protocol has been implemented or independently
 verified. Cross-browser coverage, real server challenge verification, server
 ephemeral-key authentication, one-time challenge/replay handling, and device
 revocation remain open validation items.
+
+
+## Browser ↔ Node.js HTTP recovery integration
+
+The browser page now includes **执行完整 HTTP 设备恢复**. Start it with:
+
+```sh
+pnpm --dir research/opaque-poc browser
+```
+
+Open http://localhost:4179, create the device key if needed, and run the complete
+recovery button. It creates/reuses a local demo HttpOnly session cookie, enrolls
+the IndexedDB public key, obtains a server-signed one-time challenge, verifies
+the signature against a client-side fixture pin, signs the challenge with the
+non-extractable device key, and exchanges ephemeral P-256 ECDH public keys.
+Both peers derive directional AES-256-GCM keys and the browser sends an encrypted
+HTTP request to the Node server, which decrypts it and returns an encrypted
+response. Refresh the page and run it again: a fresh channel is negotiated using
+the persisted device key; the prior channel keys are not persisted.
+
+The demo session endpoint is deliberately unauthenticated and simulates an
+already-authenticated local user. It is not a login implementation. The server
+uses an in-memory session/device/challenge/channel store and a fixed public test
+signing-key fixture whose matching private key is committed in this POC for
+repeatability. Therefore the signature pin only tests the cryptographic wiring;
+it is **not a security trust anchor**. Never reuse these keys or endpoints in
+production. Production must use a separately protected signing key and a
+trusted distribution/rotation mechanism for its public key, real HttpOnly
+sessions, CSRF/Origin controls, atomic shared replay/challenge storage, expiry,
+rate limits, device lifecycle management, and TLS.
+
+HTTP integration tests are included in `pnpm --dir research/opaque-poc test`.
+They cover authenticated-session gating, same-origin enforcement, full recovery,
+encrypted request/response interoperability, one-time challenge consumption,
+and replay rejection. The demo still does not integrate OPAQUE login or modify
+the calendar application's production authentication or business APIs.
