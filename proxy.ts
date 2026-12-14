@@ -21,7 +21,8 @@ function isSameOrigin(request: NextRequest) {
     }
   }
 
-  return request.headers.get("sec-fetch-site") !== "cross-site";
+  const fetchSite = request.headers.get("sec-fetch-site");
+  return fetchSite === "same-origin" || fetchSite === "same-site";
 }
 
 function applySecurityHeaders(response: NextResponse) {
