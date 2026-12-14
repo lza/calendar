@@ -42,7 +42,7 @@ Application Server
     encrypt response
   PostgreSQL: credentials, sessions, devices, challenges,
               channel metadata, migration state, audit
-  KMS/Secret Manager: OPAQUE setup, signing keys, wrapping KEKs
+  KeyProvider: FileKeyProvider（首期）或 KMS/HSM Provider；托管 OPAQUE setup、签名私钥和 wrapping KEKs
   Optional Redis: atomic replay coordination/cache
 ~~~
 
@@ -52,7 +52,7 @@ Application Server
 
 | 材料 | 用途 | 持久化规则 |
 |---|---|---|
-| OPAQUE server setup material | OPAQUE 服务端运算 | KMS/Secret Manager 托管、版本化 |
+| OPAQUE server setup material | OPAQUE 服务端运算 | 通过 KeyProvider 托管、版本化；首期可用服务器独立密钥文件保护 |
 | OPAQUE registration record | 用户注册状态 | 数据库保存；不保存明文密码 |
 | OPAQUE session_key | 当前认证会话的派生输入 | 仅内存短暂使用；不写日志或数据库 |
 | OPAQUE export_key | 独立应用用途（如未来需要） | 与 session_key 分离；本方案不依赖它恢复通道 |
@@ -60,7 +60,7 @@ Application Server
 | Device signing public key | 设备身份验证 | 数据库保存并绑定 userId、状态和生命周期 |
 | Ephemeral ECDH private key | 单次恢复握手 | 仅内存；完成后销毁 |
 | Traffic keys | SecureChannel 双向加密 | 客户端仅内存；服务端多实例场景以 KMS KEK 包装后短期保存 |
-| Server signing private key | 签署恢复握手 | KMS/HSM 托管，禁止进入源码或镜像 |
+| Server signing private key | 签署恢复握手 | 通过 KeyProvider 托管；首期可由服务器独立密钥文件提供，禁止进入源码或镜像 |
 | Server signing public key | 浏览器验证服务端身份 | 随可信前端发布并 pin；轮换必须有可信迁移链 |
 
 从握手共享秘密使用 HKDF-SHA-256 派生不同方向的 client_to_server_key 和 server_to_client_key，使用不同 context label。AES-256-GCM 使用 96-bit nonce；同一密钥下 nonce 绝不重复。nonce 前缀与 sequence 的组合必须保证并发原子分配，并在序号上限前轮换通道。
@@ -118,7 +118,7 @@ Challenge 一次性消费、Session/设备绑定、服务端身份 pin、transcr
 
 ### 服务端签名密钥信任与轮换
 
-生产私钥只能由 KMS/HSM/Secret Manager 管理。浏览器 pin 的公钥必须经受信任应用发布渠道进入前端。轮换使用 key id、有效期和重叠窗口；新公钥由仍受信任的旧密钥签署，或随可信前端版本发布。pin 验证失败必须 fail closed，不得回退未签名握手或明文 API。PR #69 中公开的测试私钥绝不可复用。
+生产私钥必须由受控 KeyProvider 管理。首期没有 KMS/HSM/Secret Manager 时，允许使用服务器独立密钥文件（FileKeyProvider），但必须满足本节后文的文件隔离、权限、备份和轮换要求；不得把密钥放入项目目录、Git、镜像或数据库明文。浏览器 pin 的公钥必须经受信任应用发布渠道进入前端。轮换使用 key id、有效期和重叠窗口；新公钥由仍受信任的旧密钥签署，或随可信前端版本发布。pin 验证失败必须 fail closed，不得回退未签名握手或明文 API。PR #69 中公开的测试私钥绝不可复用。
 
 ## 6. 统一加密业务 API 网关
 
@@ -197,7 +197,7 @@ Challenge 一次性消费、Session/设备绑定、服务端身份 pin、transcr
 - Challenge 消费使用条件更新（consumedAt IS NULL 且 expiresAt > now）或事务锁，保证并发只有一个成功。
 - 设备撤销在事务中更新状态并使所有关联 Channel 失效；撤销后请求在解密前拒绝。
 - Replay/sequence 必须跨进程原子更新。首阶段可用 PostgreSQL 行锁/条件更新；压测后再决定是否引入 Redis Lua/事务脚本。生产不能依赖每个 Node 进程各自的内存 Map。
-- 多实例解密需要的服务端 traffic key 以 KMS KEK 包装后短期保存，设置 TTL；实例内存缓存只能是优化。
+- 多实例解密需要的服务端 traffic key 以当前 KeyProvider 提供的 KEK 包装后短期保存，设置 TTL；实例内存缓存只能是优化。FileKeyProvider 场景下所有实例必须安全获得同一活动 KEK 版本，且不能依赖本地各自生成的不同密钥。
 - 密码修改、重置、凭据迁移或高风险事件可递增 credentialVersion，使旧 Session/Channel 按策略失效。
 - 状态变化使用幂等键或唯一约束，避免重试产生重复设备/通道。
 
@@ -298,7 +298,7 @@ ACTIVE
 ## 11. 部署与运维要求
 
 - 全站 HTTPS、HSTS；反向代理可信头只信任明确代理。
-- KMS/HSM/Secret Manager 托管 OPAQUE setup、服务端签名私钥和 wrapping KEK；分环境、分用途、分版本。
+- 通过统一 KeyProvider 托管 OPAQUE setup、服务端签名私钥和 wrapping KEK；分环境、分用途、分版本。首期可使用 FileKeyProvider，后续替换为 KMS/HSM Provider。
 - 开发 fixture 与生产构建完全隔离。
 - 数据库最小权限、加密备份和恢复演练。
 - CSP、严格输出编码、依赖审计、CSRF/Origin、登录/注册/恢复/secure gateway 限流。
@@ -306,7 +306,7 @@ ACTIVE
 - 监控 OPAQUE 成功/失败、迁移成功/中断、设备恢复失败、pin 验证失败、重放拒绝、设备撤销、通道过期和密钥轮换。
 - 多实例必须共享 Session、Device、Challenge、Channel 和 Replay 状态；不能依赖 sticky session 保证安全正确性。
 - 首阶段可用 PostgreSQL 事务，避免为单实例过早引入 Redis；压测后再决定是否迁移高频 replay window。
-- KMS 不可用时新登录/恢复 fail closed，不退化到测试私钥或明文业务 API。
+- 当前 KeyProvider 不可用、密钥文件缺失/权限异常或版本不匹配时，新登录/恢复 fail closed，不退化到测试私钥或明文业务 API。
 
 ## 12. 威胁与控制矩阵
 
@@ -329,7 +329,7 @@ ACTIVE
 | 阶段 | 内容 | 验收门槛 |
 |---|---|---|
 | 0. 预研收口 | 完成 #69 Chrome 恢复、多标签页、撤销和自动化回归；评审 OPAQUE 库 | 20/20 Node tests；Chrome 实测通过；限制记录完整 |
-| 1. 认证/密钥基础设施 | OPAQUE key version、KMS、credential model、Session version、设备表 | 密钥不进源码/镜像；轮换和灾备演练通过 |
+| 1. 认证/密钥基础设施 | KeyProvider、OPAQUE key version、credential model、Session version、设备表 | 密钥不进源码/镜像/数据库明文；文件权限、轮换和灾备演练通过 |
 | 2. OPAQUE 新账号登录 | 新测试账号注册/登录，保留旧用户路径 | 错误密码、未知用户、限流、并发登录、Session 撤销通过 |
 | 3. 设备恢复生产化 | 持久化 Challenge、server pin/rotation、ECDH、设备管理 | 多实例并发、重放、撤销、过期、节点故障测试通过 |
 | 4. Secure API 样板 | 选一个低风险业务 API 抽离 service，接入 /api/secure | 加密请求/响应、错误、RBAC、资源权限、审计和限流通过 |
@@ -342,7 +342,7 @@ ACTIVE
 ## 14. 上线前 P0 阻断项
 
 - [ ] 生产 OPAQUE 库完成维护活跃度、依赖树、协议参数、安全审查和浏览器性能评估。
-- [ ] OPAQUE setup、服务端签名私钥和 KEK 接入 KMS/HSM，并有轮换/灾备方案。
+- [ ] OPAQUE setup、服务端签名私钥和 KEK 接入受控 KeyProvider；首期 FileKeyProvider 必须通过文件权限、备份恢复、轮换和灾备验收，未来切换 KMS/HSM 不改变上层接口。
 - [ ] 前端 signing public key pin 与可信轮换机制完成。
 - [ ] Session、Device、Challenge、Channel、Replay 跨实例持久化且具备原子语义。
 - [ ] secure gateway 覆盖所有登录后业务 API，旧明文路由不可绕过。
@@ -365,10 +365,71 @@ ACTIVE
 
 ## 16. 评审时需确认的事项
 
-1. 生产部署是否已有 KMS/Secret Manager？若无，先选云厂商托管密钥服务或自托管 HSM。
+1. 首期采用服务器独立密钥文件（FileKeyProvider）还是直接接入 KMS？后续 KMS Provider 的目标部署与迁移窗口是什么？
 2. 预期实例数量、并发在线用户和峰值 API QPS，以决定 PostgreSQL replay state 是否足够、何时引入 Redis。
 3. SecureChannel 生命周期参数默认值、允许调整范围、配置发布/回滚方式、设备数上限和“退出所有设备”策略。
 4. 是否接受首次登录时短暂 legacy 验证步骤，以及迁移兼容窗口截止策略。
 5. 头像/文件 API 是否纳入第一批 secure gateway，还是作为独立分块协议阶段处理。
 
 **评审建议：** 先批准架构原则和分阶段路线，不批准直接上线。下一份实现 PR 从“认证/密钥基础设施与 OPAQUE 新账号登录”开始；此前保持现有生产登录流程不变。
+
+
+## 17. 首期密钥托管：FileKeyProvider
+
+当部署环境暂时没有 KMS、HSM 或 Secret Manager 时，首期允许使用服务器独立密钥文件作为 KeyProvider 的实现。它是受控部署环境下的过渡方案，不等同于 KMS，也不能抵御已经取得服务器 root 权限或应用运行账户完整控制权的攻击者。
+
+### Provider 抽象
+
+上层密钥管理逻辑只依赖统一接口，不直接读取文件或环境变量：
+
+- `FileKeyProvider`：首期实现，从服务器受限目录加载密钥材料。
+- `EnvironmentKeyProvider`：仅用于本地开发/自动化测试或受控部署；不作为生产默认方案，避免环境变量进入进程诊断、崩溃转储或运维输出。
+- `SystemdCredentialProvider`：Linux systemd 部署可优先考虑，利用 systemd credentials 将凭据安全交付给服务进程。
+- `KmsKeyProvider`：后续接入云 KMS/HSM/Secret Manager，实现替换而不改变上层业务接口。
+
+Provider 至少提供按 key purpose 与 key version 读取、包装/解包 DEK、查询活动版本和健康检查的能力。调用方不能请求任意文件路径，也不能直接取得不必要的主密钥明文；优先将加解密操作封装在 Provider 内。
+
+### 文件布局与权限
+
+生产密钥放在项目目录之外，例如：
+
+```text
+/etc/carve-time/
+  app.env
+  secrets/
+    kek-v1.key
+    opaque-server-setup-v1.key
+    server-signing-v1.pem
+```
+
+建议目录由 root 管理，应用服务账户只获得读取所需密钥文件的最小权限。例如：
+
+```bash
+sudo chown -R root:carve-time /etc/carve-time
+sudo chmod 750 /etc/carve-time
+sudo chmod 750 /etc/carve-time/secrets
+sudo chmod 640 /etc/carve-time/secrets/*
+```
+
+实际权限应按部署用户和组调整；如果某个密钥只在启动时加载，可进一步收紧访问面。密钥文件不得位于仓库、工作目录、Web 静态目录、容器镜像层或可被普通应用用户写入的目录。部署流程不得在日志中打印文件内容或密钥环境变量。
+
+### 信封加密约束
+
+- PostgreSQL 只保存密文、wrapped DEK、nonce、认证标签、算法标识、key purpose 和 KEK version；禁止保存 KEK 明文。
+- 每份待保护材料使用独立随机 DEK；DEK 由 KEK 包装。AEAD 的 nonce 必须按算法要求唯一，密文需绑定用途、记录 ID、算法和版本等 AAD。
+- KEK 文件丢失或损坏会使对应密文不可恢复；必须有独立、加密、离线且访问受控的灾备副本，并定期进行恢复演练。
+- 数据库备份与 KEK 备份应分离存放、分权访问。仅备份数据库而没有匹配 KEK 版本，不构成可恢复备份；把明文 KEK 与数据库备份放在同一备份包中也不可接受。
+- 应用启动时验证必需 key id、算法、版本和文件权限；密钥缺失、权限过宽、格式错误或版本不匹配时，相关认证/恢复能力必须 fail closed 并告警，不得自动生成替代生产密钥。
+- 文件轮换应采用原子发布：先部署新版本并验证可用，再将其设为 active；保留旧版本用于解包历史 DEK，完成重新包装、备份验证和回滚窗口后才允许退役旧版本。
+
+### 轮换与多实例
+
+KEK 从 v1 轮换到 v2 时，新 DEK 使用 v2 包装；历史记录通过 v1 解包 DEK，再用 v2 重新包装 DEK。通常不需要重新加密底层密钥材料。数据库记录必须保存准确的 kekVersion，解包时按版本选择密钥，不允许尝试任意密钥或静默回退。
+
+多实例部署必须通过安全配置管理向所有实例分发一致的 key id/version 和密钥文件，使用原子发布及版本检查。禁止每个实例独立生成 KEK。实例启动和周期性健康检查应确认活动版本一致；不一致时拒绝创建依赖该密钥的新凭据/通道，并告警。
+
+### 风险边界与升级路线
+
+FileKeyProvider 能降低数据库单独泄露造成的密钥暴露风险，但不能防止服务器 root、部署系统、应用进程或应用运行账户被攻陷后读取密钥。文件权限、磁盘加密和备份加密是纵深防御，不替代密钥隔离。对于更高风险环境，应升级到 KMS/HSM，并使用独立 IAM 权限和审计。
+
+因此首期推荐：PostgreSQL 保存密钥密文及元数据；服务器独立文件保存 KEK 和必要的长期服务端秘密；应用内存只在必要时短暂使用明文；浏览器设备私钥仍留在 IndexedDB；SecureChannel traffic keys 默认不持久化，只有经多实例设计评审确有必要时才以 KEK 包装并设置短 TTL。
