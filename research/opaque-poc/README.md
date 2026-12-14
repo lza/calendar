@@ -272,3 +272,12 @@ the module-level `authenticatedSession` helper still referenced the old module
 scope. It now receives the per-server `sessions` Map explicitly. The two
 reported 401 failures were consistent with that unresolved reference. This
 latest correction is committed but has not yet been rerun locally.
+
+
+A subsequent run reached 16/17 tests. The remaining cross-session revocation
+assertion exposed an HTTP status-classification bug: the generic error text
+"Secure channel is not active for this session and device" contains the word
+"session", so the catch handler incorrectly mapped a channel-state failure to
+401. Authentication failures and origin failures now carry explicit status
+codes (401 and 403); other protocol/channel failures default to 400. This
+correction is committed but awaits another local test run.
