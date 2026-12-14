@@ -11,7 +11,7 @@ sudo chown root:carve-time /etc/carve-time/secrets/keys.json
 sudo chmod 0640 /etc/carve-time/secrets/keys.json
 ```
 
-> 当前 FileKeyProvider 的默认策略要求密钥文件权限为 0600 或更严格、目录权限为 0700 或更严格。若由 root 创建并交付给应用组读取，请在后续实现中显式配置受控组读取策略；不要自行放宽权限检查。
+> 当前 FileKeyProvider 的默认策略要求密钥目录由应用服务账户可访问且权限为 0700 或更严格，密钥文件权限为 0600 或更严格。不要自行放宽权限检查。
 
 生成的 KEK 是随机 256-bit AES 密钥。该脚本使用独占创建，不会覆盖已有文件。请将密钥文件备份到独立的受控介质，并演练恢复；丢失 KEK 会导致已包装 DEK 无法解包。密钥轮换应先添加新版本、验证解包旧数据，再切换活动版本，最后在确认没有旧密钥引用后退役旧版本。
 
