@@ -98,7 +98,17 @@ export default function AccountSettings({ user }: { user: AuthUser }) {
             <div><div>头像预览</div><small>支持 JPG、PNG、WebP，最大 2 MB</small></div>
           </div>
           <div className="account-avatar-upload">
-            <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="选择头像图片" onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)} />
+            <input
+              id="account-avatar-file"
+              className="account-avatar-file-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-label="选择头像图片"
+              onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
+            />
+            <label className="account-file-picker" htmlFor="account-avatar-file">
+              选择文件
+            </label>
             <div className="account-avatar-actions">
               <button className="account-secondary-button" type="button" onClick={uploadAvatar} disabled={avatarBusy || !avatarFile}><Upload size={14} />{avatarBusy ? "正在上传…" : "上传头像"}</button>
               {hasAvatar && <button className="account-secondary-button danger" type="button" onClick={deleteAvatar} disabled={avatarBusy}><Trash2 size={14} />删除头像</button>}
