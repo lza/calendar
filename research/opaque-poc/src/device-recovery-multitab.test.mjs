@@ -60,7 +60,9 @@ test("two tabs sharing one device identity keep independent channels and concurr
     );
     const clientEphemeralSpki = toB64(await webcrypto.subtle.exportKey("spki", ephemeral.publicKey));
     const deviceSignature = toB64(await webcrypto.subtle.sign(
-      { name: "ECDSA", hash: "SHA-256" }, deviceKeys.privateKey, canonical(challenge),
+      { name: "ECDSA", hash: "SHA-256" },
+      deviceKeys.privateKey,
+      canonical({ challenge, clientEphemeralSpki }),
     ));
     const completed = await call("/api/poc/device/complete", cookie, {
       challengeId: challenge.challengeId, clientEphemeralSpki, deviceSignature,
