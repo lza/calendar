@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { passwordSchema } from "@/lib/schemas/auth";
+import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -10,6 +11,11 @@ const resetSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/i), passw
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function POST(request: Request) {
+  const ipLimit = await enforceAuthRateLimit(request, [
+    { scope: "reset-password:ip", identifier: "$ip", limit: 10, windowMs: 60 * 60 * 1000 },
+  ]);
+  if (ipLimit) return ipLimit;
+
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 }); }
   const parsed = resetSchema.safeParse(body);
