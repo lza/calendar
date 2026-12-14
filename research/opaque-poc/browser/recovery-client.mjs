@@ -6,6 +6,7 @@ import { decryptEnvelope, encryptEnvelope } from "../src/secure-channel.mjs";
 const PINNED_SERVER_PUBLIC_KEY_SPKI = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKLD4azzYrS7U9t-9urqVyLjoD5LlH1rVQm6awyrEexygLHiaZxoAX2iSA_FOh74Nesnt99SPsZTt2dlxxR33Tg";
 const SECURE_PATH = "/api/poc/secure-echo";
 const encoder = new TextEncoder();
+let activeChannel = null;
 
 function fromBase64Url(value) {
   const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
@@ -124,12 +125,63 @@ export async function runHttpDeviceRecovery() {
     },
   });
 
+  activeChannel = {
+    channelId: completed.channelId,
+    keys,
+    clientNoncePrefix: fromBase64Url(completed.clientNoncePrefix),
+    serverNoncePrefix: fromBase64Url(completed.serverNoncePrefix),
+    nextSequence: 2n,
+  };
+
   return {
     status: "http-device-recovery-ok",
     serverSignatureVerified: true,
     devicePrivateKeyExtractable: identity.privateKey.extractable,
     channelId: completed.channelId,
     encryptedRequestRoundTrip: responsePayload,
-    note: "刷新页面后再次运行会使用 IndexedDB 设备密钥建立全新的通道；OPAQUE session_key 未被保存。",
+    note: "本标签页内存中保留当前通道；刷新页面后需要重新恢复，旧通道密钥不会持久化。",
   };
+}
+
+export async function sendActiveSecureRequest(message = "browser-multi-tab-request-ok") {
+  if (!activeChannel) throw new Error("当前标签页尚未建立安全通道，请先执行设备恢复");
+  const sequence = activeChannel.nextSequence++;
+  const context = {
+    channelId: activeChannel.channelId,
+    direction: "client-to-server",
+    method: "POST",
+    path: SECURE_PATH,
+  };
+  const envelope = await encryptEnvelope({
+    key: activeChannel.keys.clientToServer,
+    noncePrefix: activeChannel.clientNoncePrefix,
+    sequence,
+    context,
+    payload: { message, sentAt: new Date().toISOString() },
+  });
+  const response = await post(SECURE_PATH, { channelId: activeChannel.channelId, envelope });
+  const payload = await decryptEnvelope({
+    key: activeChannel.keys.serverToClient,
+    noncePrefix: activeChannel.serverNoncePrefix,
+    envelope: response.envelope,
+    context: {
+      channelId: activeChannel.channelId,
+      direction: "server-to-client",
+      method: "POST",
+      path: SECURE_PATH,
+      status: 200,
+    },
+  });
+  return {
+    status: "secure-request-ok",
+    channelId: activeChannel.channelId,
+    sequence: sequence.toString(),
+    response: payload,
+  };
+}
+
+export async function revokeDevice() {
+  const result = await post("/api/poc/device/revoke");
+  activeChannel = null;
+  return { status: "device-revoked", ...result };
 }
