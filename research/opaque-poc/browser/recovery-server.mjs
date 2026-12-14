@@ -36,12 +36,20 @@ async function readJson(request, maxBytes = 64 * 1024) {
 function assertSameOrigin(request) {
   const origin = request.headers.origin;
   const host = request.headers.host;
-  if (!origin || new URL(origin).host !== host) throw new Error("Cross-origin request rejected");
+  if (!origin || new URL(origin).host !== host) {
+    const error = new Error("Cross-origin request rejected");
+    error.statusCode = 403;
+    throw error;
+  }
 }
 function authenticatedSession(request, sessions) {
   const token = parseCookies(request.headers.cookie).poc_session;
   const session = token && sessions.get(token);
-  if (!session) throw new Error("Missing or expired demo session");
+  if (!session) {
+    const error = new Error("Missing or expired demo session");
+    error.statusCode = 401;
+    throw error;
+  }
   return session;
 }
 
@@ -155,7 +163,7 @@ export async function createRecoveryServer() {
       });
       response.end(content);
     } catch (error) {
-      const status = error.message === "Cross-origin request rejected" ? 403 : error.message.includes("session") || error.message.includes("Session") ? 401 : 400;
+      const status = error.statusCode ?? 400;
       if (!response.headersSent) sendJson(response, status, { error: error.message });
       else response.destroy();
     }
