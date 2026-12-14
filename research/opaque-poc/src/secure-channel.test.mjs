@@ -114,6 +114,18 @@ test("replay window accepts limited reordering but rejects duplicates and stale 
   assert.equal(window.accept(12n), false);
 });
 
+test("replay window enforces the exact 64-sequence boundary and uint64 limits", () => {
+  const window = new ReplayWindow();
+  assert.equal(window.accept(0n), true);
+  assert.equal(window.accept(63n), true);
+  assert.equal(window.accept(0n), false, "distance 63 remains inside the window");
+  assert.equal(window.accept(64n), true);
+  assert.equal(window.accept(0n), false, "distance 64 is outside the window");
+  assert.equal(window.accept(0xffffffffffffffffn), true);
+  assert.equal(window.accept(0x10000000000000000n), false, "values above uint64 are invalid");
+  assert.equal(window.accept(-1n), false);
+});
+
 test("HKDF and AES-GCM use the Web Crypto implementation", async () => {
   assert.ok(webcrypto.subtle);
   const keys = await deriveDirectionalKeys(
