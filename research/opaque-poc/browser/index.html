@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>设备密钥持久化预研</title>
+    <style>
+      body { font: 16px/1.6 system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; }
+      button { padding: 9px 14px; margin: 4px 8px 4px 0; cursor: pointer; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f4f5; padding: 16px; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>设备密钥持久化预研</h1>
+    <p>生成不可导出的 ECDSA P-256 设备私钥，并将 CryptoKey 保存到 IndexedDB。</p>
+    <p>生成后刷新页面，再执行签名测试，以验证密钥能否跨页面加载继续使用。</p>
+    <button id="create">生成并保存设备密钥</button>
+    <button id="sign">签署一次性测试挑战</button>
+    <pre id="output">等待操作…</pre>
+    <script type="module">
+      import { createAndStoreDeviceIdentity, signDeviceChallenge, loadDeviceIdentity } from "./device-key.mjs";
+
+      const output = document.querySelector("#output");
+      const show = (value) => { output.textContent = JSON.stringify(value, null, 2); };
+
+      document.querySelector("#create").addEventListener("click", async () => {
+        try {
+          const result = await createAndStoreDeviceIdentity();
+          show({ status: "created", ...result, note: "现在可以刷新页面，再点击签名测试。" });
+        } catch (error) {
+          show({ status: "error", message: error.message });
+        }
+      });
+
+      document.querySelector("#sign").addEventListener("click", async () => {
+        try {
+          const identity = await loadDeviceIdentity();
+          if (!identity) throw new Error("请先生成设备密钥");
+          const challenge = crypto.randomUUID() + ":" + Date.now();
+          const result = await signDeviceChallenge(challenge);
+          show({ status: "signed-after-load", challenge, ...result });
+        } catch (error) {
+          show({ status: "error", message: error.message });
+        }
+      });
+    </script>
+  </body>
+</html>

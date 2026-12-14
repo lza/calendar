@@ -1,0 +1,15 @@
+{
+  "name": "carve-time-opaque-poc",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "test": "node --test ./src/*.test.mjs",
+    "browser": "node ./browser/server.mjs"
+  },
+  "dependencies": {
+    "@serenity-kit/opaque": "1.1.0"
+  }
+}
