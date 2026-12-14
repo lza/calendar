@@ -249,3 +249,19 @@ session that issued the revoke request. Secure requests also verify the
 user/session/device binding. A regression test covers cross-session revocation.
 
 The cross-session revocation regression and an in-memory server-restart invalidation test have been added. These new tests have **not yet been executed** at the time of this commit. Re-run `pnpm --dir research/opaque-poc test` locally and report the complete result before treating these changes as validated. Multi-tab concurrent request stress testing remains an open follow-up.
+
+
+## Lifecycle test failure follow-up (2026-12-14)
+
+The first user-run execution of the two new lifecycle tests reported 15/17 passing.
+The failures exposed test-harness state-lifetime issues rather than evidence that
+the intended security checks had passed:
+
+- The HTTP demo's `sessions` and `channels` Maps were module-scoped. Creating a
+  second server in the same Node.js process therefore incorrectly retained state,
+  unlike a real process restart. They are now scoped to each server instance.
+- The cross-session revocation test now explicitly forces two fresh, distinct
+  demo session cookies and verifies that the second session is valid before
+  revocation. This makes the test's cross-session precondition observable.
+
+These fixes are committed but **not yet verified by a subsequent test run**.
