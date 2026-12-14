@@ -366,7 +366,7 @@ ACTIVE
 ## 16. 评审时需确认的事项
 
 1. 首期采用服务器独立密钥文件（FileKeyProvider）还是直接接入 KMS？后续 KMS Provider 的目标部署与迁移窗口是什么？
-2. 预期实例数量、并发在线用户和峰值 API QPS，以决定 PostgreSQL replay state 是否足够、何时引入 Redis。
+2. 预期实例数量、并发在线用户和峰值 API QPS，用于验证第一阶段 PostgreSQL 事务方案的容量边界；Redis 仅在压测证明有必要时再评估。
 3. SecureChannel 生命周期参数默认值、允许调整范围、配置发布/回滚方式、设备数上限和“退出所有设备”策略。
 4. 是否接受首次登录时短暂 legacy 验证步骤，以及迁移兼容窗口截止策略。
 5. 头像/文件 API 是否纳入第一批 secure gateway，还是作为独立分块协议阶段处理。
