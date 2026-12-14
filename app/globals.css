@@ -2331,3 +2331,13 @@ body {
   .global-account-menu { margin-left: auto; }
   .global-account-dropdown { top: calc(100% + 6px); }
 }
+
+
+/* Password recovery links and feedback */
+.auth-forgot-link,
+.auth-back-link { margin: -5px 0 0; color: #89939c; font-size: 11px; text-align: right; }
+.auth-forgot-link a,
+.auth-back-link a { color: var(--calendar-accent); font-weight: 650; text-decoration: none; }
+.auth-forgot-link a:hover,
+.auth-back-link a:hover { text-decoration: underline; }
+.auth-back-link { margin: 20px 0 0; text-align: center; }
