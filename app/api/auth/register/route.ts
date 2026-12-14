@@ -15,8 +15,8 @@ export async function POST(request: Request) {
     if (existing) return NextResponse.json({ message: "该邮箱已注册，请直接登录" }, { status: 409 });
     const passwordHash = await hashPassword(parsed.data.password);
     const user = await prisma.user.create({
-      data: { email: parsed.data.email, passwordHash, nickname: parsed.data.nickname, avatarUrl: parsed.data.avatarUrl, role: "USER", settings: { create: {} } },
-      select: { id: true, email: true, nickname: true, avatarUrl: true, role: true },
+      data: { email: parsed.data.email, passwordHash, nickname: parsed.data.nickname, role: "USER", settings: { create: {} } },
+      select: { id: true, email: true, nickname: true, role: true },
     });
     await createAuthSession(user.id);
     return NextResponse.json({ user }, { status: 201 });
