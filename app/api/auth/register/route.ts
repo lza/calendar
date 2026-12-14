@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       select: { id: true, email: true, nickname: true, role: true },
     });
     await createAuthSession(user.id);
-    return NextResponse.json({ user }, { status: 201 });
+    return NextResponse.json({ user: { ...user, hasAvatar: false } }, { status: 201 });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return NextResponse.json({ message: "该邮箱已注册" }, { status: 409 });
     console.error("Registration failed", error);
