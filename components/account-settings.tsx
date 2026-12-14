@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LockKeyhole, Mail, Save, UserRound, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { Camera, LockKeyhole, Mail, Save, UserRound, ShieldCheck, Trash2, Upload } from "lucide-react";
 import type { AuthUser } from "@/lib/schemas/auth";
 import { passwordChangeSchema, profilePatchSchema } from "@/lib/schemas/auth";
 
@@ -94,11 +94,28 @@ export default function AccountSettings({ user }: { user: AuthUser }) {
         <div className="account-panel-heading"><UserRound size={17} /><div><h2>基本资料</h2><p>昵称和头像会展示在系统顶部导航中。</p></div></div>
         <form className="account-form" onSubmit={saveProfile}>
           <div className="account-avatar-editor">
-            <div className="account-avatar-large">{shownAvatar ? <img src={shownAvatar} alt="当前头像预览" /> : <UserRound size={30} />}</div>
-            <div><div>头像预览</div><small>支持 JPG、PNG、WebP，最大 2 MB</small></div>
+            <div className="account-avatar-large">
+              {shownAvatar ? <img src={shownAvatar} alt="当前头像预览" /> : <UserRound size={30} />}
+              <input
+                id="account-avatar-file"
+                className="account-avatar-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-label="选择新的头像图片"
+                onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)}
+              />
+              <label className="account-avatar-change" htmlFor="account-avatar-file">
+                <Camera size={20} />
+                <span>更换头像</span>
+              </label>
+            </div>
+            <div>
+              <div>头像预览</div>
+              <small>悬浮头像并点击相机即可更换，支持 JPG、PNG、WebP，最大 2 MB。</small>
+              {avatarFile && <small className="account-avatar-filename">{avatarFile.name}</small>}
+            </div>
           </div>
           <div className="account-avatar-upload">
-            <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="选择头像图片" onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)} />
             <div className="account-avatar-actions">
               <button className="account-secondary-button" type="button" onClick={uploadAvatar} disabled={avatarBusy || !avatarFile}><Upload size={14} />{avatarBusy ? "正在上传…" : "上传头像"}</button>
               {hasAvatar && <button className="account-secondary-button danger" type="button" onClick={deleteAvatar} disabled={avatarBusy}><Trash2 size={14} />删除头像</button>}
