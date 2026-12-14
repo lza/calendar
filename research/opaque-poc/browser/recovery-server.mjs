@@ -12,8 +12,6 @@ const SERVER_PRIVATE_KEY_PKCS8 = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQ
 const SERVER_PUBLIC_KEY_SPKI = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKLD4azzYrS7U9t-9urqVyLjoD5LlH1rVQm6awyrEexygLHiaZxoAX2iSA_FOh74Nesnt99SPsZTt2dlxxR33Tg";
 const DEVICE_ID = "local-device";
 const SECURE_PATH = "/api/poc/secure-echo";
-const sessions = new Map();
-const channels = new Map();
 const types = { ".html": "text/html; charset=utf-8", ".mjs": "text/javascript; charset=utf-8" };
 
 function toBase64Url(bytes) { return Buffer.from(bytes).toString("base64url"); }
@@ -51,6 +49,10 @@ export async function createRecoveryServer() {
   const privateKey = await webcrypto.subtle.importKey("pkcs8", Buffer.from(SERVER_PRIVATE_KEY_PKCS8, "base64url"), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const publicKey = await webcrypto.subtle.importKey("spki", Buffer.from(SERVER_PUBLIC_KEY_SPKI, "base64url"), { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
   const recovery = new DeviceRecoveryService({ signingKeys: { privateKey, publicKey } });
+  // Each server instance owns its in-memory demo state. A newly created server
+  // therefore models a process restart instead of sharing stale sessions.
+  const sessions = new Map();
+  const channels = new Map();
 
   const server = createServer(async (request, response) => {
     try {
