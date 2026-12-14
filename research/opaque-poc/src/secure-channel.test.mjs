@@ -14,7 +14,10 @@ import {
 test("pinned OPAQUE session key is decoded from URL-safe Base64 to 64 bytes", () => {
   const raw = randomBytes(64);
   const encoded = raw.toString("base64url");
-  assert.deepEqual(decodeOpaqueSessionKey(encoded), raw);
+  assert.deepEqual(
+    Uint8Array.from(decodeOpaqueSessionKey(encoded)),
+    Uint8Array.from(raw),
+  );
   assert.throws(() => decodeOpaqueSessionKey(randomBytes(32).toString("base64url")), /64-byte/);
 });
 
