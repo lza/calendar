@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, chmod, writeFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { FileKeyProvider } from "../lib/security/file-key-provider";
 
@@ -11,15 +11,24 @@ test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async
   try {
     await chmod(directory, 0o700);
     const keyFile = path.join(directory, "keys.json");
+    const signingPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
     await writeFile(keyFile, JSON.stringify({
       version: 1,
       activeKekId: "kek-v1",
-      keys: [{
-        keyId: "kek-v1",
-        purpose: "KEK",
-        algorithm: "AES-256-GCM",
-        material: randomBytes(32).toString("base64"),
-      }],
+      keys: [
+        {
+          keyId: "kek-v1",
+          purpose: "KEK",
+          algorithm: "AES-256-GCM",
+          material: randomBytes(32).toString("base64"),
+        },
+        {
+          keyId: "server-signing-v1",
+          purpose: "SERVER_SIGNING",
+          algorithm: "ECDSA_P256_PEM",
+          material: signingPair.privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+        },
+      ],
     }), { mode: 0o600 });
     const provider = await FileKeyProvider.create(keyFile);
     const dek = randomBytes(32);
