@@ -1889,3 +1889,73 @@ body {
     flex: 0 0 auto !important;
   }
 }
+
+
+/* Keep the landscape 4×3 layout within its three allocated rows. The landscape
+   typography is sized for four month columns, not for the full paper width. */
+.paper-landscape .months-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  align-content: stretch;
+  min-height: 0;
+  row-gap: 1%;
+}
+.paper-landscape .month-card {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.paper-landscape .month-card h3 .month-number {
+  font-size: 1.8cqw;
+}
+.paper-landscape .month-card h3 .month-unit,
+.paper-landscape .month-card h3 .month-weekday-count {
+  font-size: .78cqw;
+}
+.paper-landscape .weekday {
+  font-size: .78cqw;
+  padding: 0;
+}
+.paper-landscape .days-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: repeat(var(--week-count, 6), minmax(0, 1fr));
+}
+.paper-landscape .day-cell {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.paper-landscape .solar-number {
+  font-size: 1.05cqw;
+  line-height: 1;
+}
+.paper-landscape .day-cell .lunar-number {
+  font-size: .72cqw;
+  line-height: 1;
+}
+.paper-landscape .day-cell .term-label,
+.paper-landscape .day-cell .festival-label,
+.paper-landscape .day-cell .china-holiday-label,
+.paper-landscape .day-cell .custom-festival-label {
+  font-size: .76cqw;
+  line-height: 1;
+  margin-top: 0;
+}
+.paper-landscape .month-card.month-weeks-4 .day-cell,
+.paper-landscape .month-card.month-weeks-5 .day-cell,
+.paper-landscape .month-card.month-weeks-6 .day-cell {
+  padding: 0;
+}
+.paper-landscape .month-card .day-cell .day-info-first {
+  margin-top: 1px;
+}
+.paper-landscape .month-card .day-cell .day-info-line + .day-info-line {
+  margin-top: 0;
+}
+.paper-landscape .day-cell .holiday-mark {
+  font-size: .65cqw;
+}
