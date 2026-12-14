@@ -78,7 +78,7 @@ test("OPAQUE registration and login derive the same 32-byte session key", async 
   assert.deepEqual(clientKey, serverKey);
 });
 
-test("wrong password produces a client message that the server rejects", async () => {
+test("wrong password is rejected by the OPAQUE client finish step", async () => {
   await opaque.ready;
 
   const serverSetup = opaque.server.createSetup();
@@ -99,7 +99,7 @@ test("wrong password produces a client message that the server rejects", async (
 
   const { clientLoginState, startLoginRequest } =
     opaque.client.startLogin({ password: "wrong-password" });
-  const { loginResponse, serverLoginState } = opaque.server.startLogin({
+  const { loginResponse } = opaque.server.startLogin({
     serverSetup,
     userIdentifier,
     registrationRecord,
@@ -114,9 +114,5 @@ test("wrong password produces a client message that the server rejects", async (
     identifiers,
   });
 
-  assert.ok(clientResult, "client may produce a KE3 for the attempted password");
-  assert.throws(() => opaque.server.finishLogin({
-    finishLoginRequest: clientResult.finishLoginRequest,
-    serverLoginState,
-  }));
+  assert.equal(clientResult, null);
 });
