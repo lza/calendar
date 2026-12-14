@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>设备密钥持久化预研</title>
+    <title>OPAQUE 安全通道与设备密钥预研</title>
     <style>
       body { font: 16px/1.6 system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; }
       button { padding: 9px 14px; margin: 4px 8px 4px 0; cursor: pointer; }
@@ -11,14 +11,16 @@
     </style>
   </head>
   <body>
-    <h1>设备密钥持久化预研</h1>
-    <p>生成不可导出的 ECDSA P-256 设备私钥，并将 CryptoKey 保存到 IndexedDB。</p>
-    <p>生成后刷新页面，再执行签名测试，以验证密钥能否跨页面加载继续使用。</p>
+    <h1>OPAQUE 安全通道与设备密钥预研</h1>
+    <p>设备密钥：生成不可导出的 ECDSA P-256 私钥，并将 CryptoKey 保存到 IndexedDB。刷新页面后仍可签署新挑战。</p>
+    <p>安全通道：使用 Web Crypto API 在浏览器中验证 HKDF 双向密钥派生和 AES-GCM 加解密。</p>
     <button id="create">生成并保存设备密钥</button>
     <button id="sign">签署一次性测试挑战</button>
+    <button id="channel">运行浏览器加密通道测试</button>
     <pre id="output">等待操作…</pre>
     <script type="module">
       import { createAndStoreDeviceIdentity, signDeviceChallenge, loadDeviceIdentity } from "./device-key.mjs";
+      import { deriveDirectionalKeys, encryptEnvelope, decryptEnvelope, randomNoncePrefix } from "../src/secure-channel.mjs";
 
       const output = document.querySelector("#output");
       const show = (value) => { output.textContent = JSON.stringify(value, null, 2); };
@@ -39,6 +41,42 @@
           const challenge = crypto.randomUUID() + ":" + Date.now();
           const result = await signDeviceChallenge(challenge);
           show({ status: "signed-after-load", challenge, ...result });
+        } catch (error) {
+          show({ status: "error", message: error.message });
+        }
+      });
+
+      document.querySelector("#channel").addEventListener("click", async () => {
+        try {
+          const sessionKey = crypto.getRandomValues(new Uint8Array(32));
+          const salt = crypto.getRandomValues(new Uint8Array(32));
+          const keys = await deriveDirectionalKeys(sessionKey, salt);
+          const noncePrefix = randomNoncePrefix();
+          const context = {
+            channelId: crypto.randomUUID(),
+            direction: "client-to-server",
+            method: "POST",
+            path: "/api/secure-poc",
+          };
+          const envelope = await encryptEnvelope({
+            key: keys.clientToServer,
+            noncePrefix,
+            sequence: 1n,
+            context,
+            payload: { message: "browser-webcrypto-ok" },
+          });
+          const payload = await decryptEnvelope({
+            key: keys.clientToServer,
+            noncePrefix,
+            envelope,
+            context,
+          });
+          show({
+            status: "browser-secure-channel-ok",
+            payload,
+            envelopeCiphertextLength: envelope.ciphertext.length,
+            directionKeysSeparated: keys.clientToServer !== keys.serverToClient,
+          });
         } catch (error) {
           show({ status: "error", message: error.message });
         }

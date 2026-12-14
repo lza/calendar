@@ -1,5 +1,3 @@
-import { webcrypto } from "node:crypto";
-
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const NONCE_PREFIX_BYTES = 4;
@@ -7,23 +5,45 @@ const NONCE_BYTES = 12;
 const WINDOW_BITS = 64n;
 const WINDOW_MASK = (1n << WINDOW_BITS) - 1n;
 
+function requireCrypto(provider) {
+  if (!provider?.subtle || typeof provider.getRandomValues !== "function") {
+    throw new Error("Web Crypto API is required");
+  }
+  return provider;
+}
+
+function toBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+function fromBase64Url(value) {
+  const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
 export function decodeOpaqueSessionKey(value) {
   if (value instanceof Uint8Array) return new Uint8Array(value);
   if (typeof value !== "string") {
     throw new TypeError("Unsupported OPAQUE session key representation");
   }
-  return new Uint8Array(Buffer.from(value, "base64url"));
+  return fromBase64Url(value);
 }
 
-export function randomNoncePrefix(cryptoProvider = webcrypto) {
+export function randomNoncePrefix(cryptoProvider = globalThis.crypto) {
+  requireCrypto(cryptoProvider);
   return cryptoProvider.getRandomValues(new Uint8Array(NONCE_PREFIX_BYTES));
 }
 
 export async function deriveDirectionalKeys(
   sessionKey,
   salt,
-  cryptoProvider = webcrypto,
+  cryptoProvider = globalThis.crypto,
 ) {
+  requireCrypto(cryptoProvider);
   const rawKey = decodeOpaqueSessionKey(sessionKey);
   if (rawKey.byteLength !== 32) {
     throw new RangeError("Expected a 32-byte OPAQUE session key");
@@ -102,22 +122,15 @@ function makeAad(context) {
   ]));
 }
 
-function toBase64Url(bytes) {
-  return Buffer.from(bytes).toString("base64url");
-}
-
-function fromBase64Url(value) {
-  return new Uint8Array(Buffer.from(value, "base64url"));
-}
-
 export async function encryptEnvelope({
   key,
   noncePrefix,
   sequence,
   context,
   payload,
-  cryptoProvider = webcrypto,
+  cryptoProvider = globalThis.crypto,
 }) {
+  requireCrypto(cryptoProvider);
   const nonce = nonceForSequence(noncePrefix, sequence);
   const plaintext = encoder.encode(JSON.stringify(payload));
   const ciphertext = await cryptoProvider.subtle.encrypt(
@@ -145,8 +158,9 @@ export async function decryptEnvelope({
   noncePrefix,
   envelope,
   context,
-  cryptoProvider = webcrypto,
+  cryptoProvider = globalThis.crypto,
 }) {
+  requireCrypto(cryptoProvider);
   if (envelope?.version !== 1 || envelope.channelId !== context.channelId) {
     throw new Error("Invalid secure envelope metadata");
   }
