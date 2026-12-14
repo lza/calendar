@@ -1,5 +1,4 @@
 import { loadDeviceIdentity, createAndStoreDeviceIdentity } from "./device-key.mjs";
-import { deriveClientRecoveryKeys } from "../src/device-recovery.mjs";
 import { decryptEnvelope, encryptEnvelope } from "../src/secure-channel.mjs";
 
 // Test fixture pin only. The matching private key is intentionally a public POC fixture;
@@ -14,6 +13,25 @@ function fromBase64Url(value) {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 function canonical(value) { return encoder.encode(JSON.stringify(value)); }
+async function deriveClientRecoveryKeys({ clientPrivateKey, serverEphemeralSpki, salt }) {
+  const serverPublicKey = await crypto.subtle.importKey(
+    "spki", fromBase64Url(serverEphemeralSpki),
+    { name: "ECDH", namedCurve: "P-256" }, false, [],
+  );
+  const sharedSecret = await crypto.subtle.deriveBits(
+    { name: "ECDH", public: serverPublicKey }, clientPrivateKey, 256,
+  );
+  const material = await crypto.subtle.importKey("raw", sharedSecret, "HKDF", false, ["deriveKey"]);
+  const hkdfSalt = fromBase64Url(salt);
+  const derive = (label) => crypto.subtle.deriveKey({
+    name: "HKDF", hash: "SHA-256", salt: hkdfSalt,
+    info: encoder.encode(`carve-time/device-recovery/v1/${label}`),
+  }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  const [clientToServer, serverToClient] = await Promise.all([
+    derive("client-to-server"), derive("server-to-client"),
+  ]);
+  return { clientToServer, serverToClient };
+}
 async function post(path, body = {}) {
   const response = await fetch(path, {
     method: "POST",
