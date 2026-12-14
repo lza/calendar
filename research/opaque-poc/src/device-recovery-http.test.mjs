@@ -183,3 +183,28 @@ test("revoking a device invalidates its channels across authenticated sessions",
   assert.equal(afterRevoke.response.status, 400);
   assert.match(afterRevoke.value.error, /not active/);
 });
+
+
+test("server restart drops in-memory demo sessions and secure channels", async (t) => {
+  const firstServer = await createRecoveryServer();
+  await new Promise((resolve) => firstServer.listen(0, "127.0.0.1", resolve));
+  const port = firstServer.address().port;
+  const origin = `http://127.0.0.1:${port}`;
+  const sessionResponse = await fetch(origin + "/api/poc/session", {
+    method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: "{}",
+  });
+  assert.equal(sessionResponse.status, 200);
+  const cookie = sessionResponse.headers.get("set-cookie").split(";")[0];
+  await new Promise((resolve, reject) => firstServer.close((error) => error ? reject(error) : resolve()));
+
+  const restartedServer = await createRecoveryServer();
+  await new Promise((resolve) => restartedServer.listen(port, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => restartedServer.close(resolve)));
+  const staleSessionRequest = await fetch(origin + "/api/poc/device/challenge", {
+    method: "POST",
+    headers: { Origin: origin, Cookie: cookie, "Content-Type": "application/json" },
+    body: "{}",
+  });
+  assert.equal(staleSessionRequest.status, 401);
+  assert.match((await staleSessionRequest.json()).error, /session/i);
+});
