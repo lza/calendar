@@ -33,7 +33,7 @@ export default function SiteHeader({ user }: { user: AuthUser | null }) {
             </>}
           </> : <><Link className="account-nav-link global-nav-link" href="/login">登录</Link><Link className="account-nav-link global-nav-link" href="/register">注册</Link></>}
         </nav>
-        {user && <Link href="/account" className="global-account-link" aria-label="个人信息"><span className="global-account-avatar">{user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : <UserCircle size={17} />}</span><span>{user.nickname}</span></Link>}
+        {user && <Link href="/account" className="global-account-link" aria-label="个人信息"><span className="global-account-avatar">{user.hasAvatar ? <img src="/api/account/avatar" alt="" /> : <UserCircle size={17} />}</span><span>{user.nickname}</span></Link>}
         {user && <button className="account-nav-link account-logout" type="button" onClick={logout}>退出登录</button>}
       </div>
     </div>
