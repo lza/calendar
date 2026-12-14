@@ -2199,3 +2199,91 @@ body {
 }
 .account-secondary-button:disabled { opacity: .5; cursor: not-allowed; }
 .account-secondary-button.danger { color: #a35d5d; }
+
+
+/* Avatar menu: keep account actions grouped under the profile image. */
+.global-account-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+.global-account-trigger {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  color: #7f8c97;
+  background: transparent;
+  cursor: pointer;
+  list-style: none;
+}
+.global-account-trigger::-webkit-details-marker { display: none; }
+.global-account-trigger::marker { content: ""; }
+.global-account-trigger:hover,
+.global-account-menu[open] .global-account-trigger {
+  border-color: #e5eaee;
+  background: #f7f9fa;
+}
+.global-account-chevron {
+  position: relative;
+  top: -2px;
+  color: #89949d;
+  font-size: 14px;
+  line-height: 1;
+}
+.global-account-dropdown {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 9px);
+  right: 0;
+  width: 184px;
+  padding: 6px;
+  border: 1px solid #e7ebee;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(31, 43, 54, .13);
+}
+.global-account-menu-user {
+  overflow: hidden;
+  padding: 8px 9px 9px;
+  border-bottom: 1px solid #eef1f3;
+  color: #34414b;
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.global-account-menu-item {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 6px;
+  color: #56636e;
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.global-account-menu-item:hover {
+  color: #344f65;
+  background: #f3f6f8;
+}
+.global-account-menu-item svg { color: #8795a0; }
+.global-account-logout { color: #a35d5d; }
+.global-account-logout svg { color: #b47777; }
+.global-account-logout:hover {
+  color: #984e4e;
+  background: #fbf3f2;
+}
+@media (max-width: 760px) {
+  .global-account-menu { margin-left: auto; }
+  .global-account-dropdown { top: calc(100% + 6px); }
+}
