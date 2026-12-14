@@ -20,7 +20,7 @@ export function ForgotPasswordForm() {
     finally { setBusy(false); }
   }
   return <main className="auth-page"><section className="auth-card">
-    <div className="auth-eyebrow">ACCOUNT RECOVERY</div><h1>找回密码</h1>
+    <h1>找回密码</h1>
     <p className="auth-description">输入注册时使用的邮箱，我们会向你发送密码重置链接。</p>
     <form onSubmit={submit} className="auth-form">
       <label><span>邮箱地址</span><div className="auth-input-wrap"><Mail size={16}/><input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" placeholder="name@example.com" required maxLength={254}/></div></label>
@@ -52,7 +52,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     finally { setBusy(false); }
   }
   return <main className="auth-page"><section className="auth-card">
-    <div className="auth-eyebrow">ACCOUNT RECOVERY</div><h1>设置新密码</h1>
+    <h1>设置新密码</h1>
     <p className="auth-description">请设置一个新的登录密码。密码至少10个字符，须包含大小写字母和数字。</p>
     <form onSubmit={submit} className="auth-form">
       <label><span>新密码</span><div className="auth-input-wrap"><LockKeyhole size={16}/><input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password" required minLength={10} maxLength={128}/></div></label>
