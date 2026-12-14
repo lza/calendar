@@ -96,6 +96,13 @@ test("HTTP device recovery establishes a browser-compatible channel and rejects 
   const replay = await call("/api/poc/secure-echo", { cookie, body: { channelId: complete.value.channelId, envelope } });
   assert.equal(replay.response.status, 400);
   assert.match(replay.value.error, /Replayed/);
+
+  const revoked = await call("/api/poc/device/revoke", { cookie });
+  assert.equal(revoked.response.status, 200);
+  assert.equal(revoked.value.revoked, true);
+  const afterRevoke = await call("/api/poc/device/challenge", { cookie });
+  assert.equal(afterRevoke.response.status, 400);
+  assert.match(afterRevoke.value.error, /revoked/);
 });
 
 test("HTTP recovery endpoints require same-origin and an authenticated demo session", async (t) => {
