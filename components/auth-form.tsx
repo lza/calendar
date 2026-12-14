@@ -30,9 +30,7 @@ export default function AuthForm({ mode, nextPath }: Props) {
       }
       const authPayload = authResponseSchema.safeParse(payload);
       if (!authPayload.success) throw new Error("服务器返回的账号信息格式不正确");
-      const defaultPath = "/calendar/2027";
-      const destination = authPayload.data.user.role === "ADMIN" && nextPath === defaultPath ? "/admin/holidays" : nextPath;
-      router.replace(destination); router.refresh();
+      router.replace(nextPath); router.refresh();
     } catch (caught) { setError(caught instanceof Error ? caught.message : "网络异常，请稍后重试"); }
     finally { setBusy(false); }
   };
