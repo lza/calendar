@@ -1,79 +1,96 @@
 # OPAQUE browser / Node.js proof of concept
 
-This is an isolated research harness. It does not modify the production login flow,
-Prisma schema, root package.json, or pnpm lockfile.
+This isolated research harness does not modify the production login flow, Prisma
+schema, root package.json, or root pnpm lockfile.
 
 ## Candidate and scope
 
-- Candidate: `@serenity-kit/opaque@1.1.0` (exact version pin for reproducibility).
-- OPAQUE implementation exposes browser and Node.js APIs and uses WebAssembly.
-- The harness verifies registration, login, client/server session-key equality,
-  server static public-key pinning, HKDF-SHA-256 directional key derivation,
-  AES-256-GCM envelopes, AAD binding, and a replay-window primitive.
-- For this pinned package version, the OPAQUE session key is URL-safe Base64
-  representing 64 bytes. The POC decodes that value before importing it into HKDF.
-- The browser page verifies that a non-extractable ECDSA P-256 private CryptoKey
-  can be persisted in IndexedDB and used after a page reload.
-- The same browser page exercises the browser-native Web Crypto implementation
-  for HKDF and AES-GCM.
-- This is not production-ready authentication or a production SecureChannel.
+- Candidate: `@serenity-kit/opaque@1.1.0`, pinned for reproducibility.
+- Verifies OPAQUE registration/login, client/server session-key equality, static
+  server-key consistency, HKDF-SHA-256 directional keys, AES-256-GCM envelopes,
+  AAD binding, nonce construction, and a replay-window primitive.
+- This package version represents its session key as URL-safe Base64 encoding
+  64 bytes; the POC decodes it before importing it into HKDF.
+- Browser demo verifies a non-extractable ECDSA P-256 CryptoKey in IndexedDB can
+  be used after reload, plus browser-native HKDF/AES-GCM.
+- This is not production authentication or a production SecureChannel.
 
-## Run the Node.js protocol and crypto tests
-
-From the repository root:
+## Node.js tests
 
 ```sh
 pnpm --dir research/opaque-poc install
 pnpm --dir research/opaque-poc test
 ```
 
-The test creates an ephemeral OPAQUE server setup and in-memory credential record.
-It does not access the calendar database or production environment variables.
+Tests use ephemeral OPAQUE setup and in-memory credentials only. They do not
+access the calendar database or production environment variables.
 
-## Run the browser device-key and Web Crypto smoke tests
+## Browser device-key and Web Crypto smoke tests
 
 ```sh
 pnpm --dir research/opaque-poc browser
 ```
 
-Open http://localhost:4179 in a modern browser. Generate the device key once,
-reload the page, then sign and verify a fresh challenge. Use the browser-channel
-button to exercise HKDF and AES-GCM in the browser. The private key is
-non-extractable and stored as a CryptoKey in IndexedDB. Clear the page's site data
-to reset the demo.
+Open http://localhost:4179 in Chrome, Safari, Firefox, and Edge where available.
+Generate the device key once, reload, then sign a fresh challenge. Run the
+browser-channel button. Record browser/version, OS, each action, and errors.
+This is a manual compatibility matrix, not automated browser coverage.
+
+## OPAQUE Node.js benchmark
+
+```sh
+pnpm --dir research/opaque-poc benchmark
+```
+
+Runs one warm-up and three measured registration/login round trips. Reports
+per-stage averages, process RSS/heap deltas, and installed package directory size.
+Set `OPAQUE_BENCH_ITERATIONS=5` for more samples. Record Node version, OS, CPU,
+and iteration count. RSS/heap deltas are coarse process-level observations, not
+precise Argon2 peak-memory measurements. Node results do not replace desktop or
+mobile browser measurements.
 
 ## Security constraints
 
-- Never use the test server setup or demo user as production credentials.
-- Never log passwords, OPAQUE session keys, export keys, or private keys.
-- Keep HTTPS mandatory outside localhost development.
-- The OPAQUE session key is decoded only in memory and is not persisted.
+- Never use test setup or demo credentials in production; never log passwords,
+  OPAQUE session keys, export keys, or private keys.
+- HTTPS remains mandatory outside localhost. OPAQUE and application encryption
+  do not replace TLS.
+- OPAQUE session key is used in memory only and is never persisted.
 - Directional traffic keys use distinct HKDF info labels.
-- A 32-bit random nonce prefix plus a 64-bit per-direction sequence forms the
-  96-bit AES-GCM nonce. Production must persist and atomically allocate sequence
-  state per channel/key, and rotate before sequence exhaustion.
-- The in-memory replay window is a test primitive only. Production needs an
-  atomic shared replay store when multiple application instances are deployed.
-- The browser device-key demo is not the complete device-resume handshake.
-  Production recovery still needs server authentication, one-time challenges,
-  device revocation, ephemeral ECDH, session binding, and abuse limits.
+- AES-GCM nonce is a 32-bit random prefix plus 64-bit sequence. Production must
+  atomically allocate sequence state per channel/key and rotate before exhaustion.
+- ReplayWindow is a single-process test primitive. Production multi-instance
+  deployment requires atomic shared replay storage.
+- Current browser device-key demo proves local persistence/signature only. It
+  does not yet authenticate a server-issued ephemeral ECDH key or establish a
+  server-verified recovery channel.
+- Production recovery requires one-time challenge consumption, server signature
+  key pinning, device revocation, ephemeral ECDH, session binding, and abuse limits.
 
-## Candidate limitations to measure
+## Production design gates
 
-The package documents Argon2id key-stretching profiles. Its RFC-recommended
-browser profile may take materially longer and use substantial memory on client
-devices. The package's documented MacBook Pro M1 figures are vendor-provided
-reference measurements, not measurements from this project. Benchmark target
-desktop and mobile browsers before selecting production parameters.
+The package's Argon2id browser profile may consume substantial time and memory.
+Vendor reference timings are not measurements from this project. Benchmark the
+actual browser/WASM build on target desktop and mobile devices before choosing
+parameters. The OPAQUE server setup is long-lived secret material; production
+backup, rotation, and disaster recovery must be designed.
 
-The package's server setup is long-lived secret material. Rotating it invalidates
-existing OPAQUE password files according to the package documentation. Production
-key backup, rotation, migration, and disaster recovery must be designed before
-deployment.
+Device recovery must not persist OPAQUE session_key. Proposed flow: authenticated
+HttpOnly session -> one-time server challenge bound to user/session/device/expiry
+-> device signature with non-extractable IndexedDB key -> authenticated ephemeral
+P-256 ECDH -> HKDF-derived fresh channel keys. Server ephemeral key must be
+authenticated by a pinned or otherwise trusted server signing key. Challenge
+consumption and device revocation must be atomic across instances.
+
+All authenticated business API payloads are intended to pass through one secure
+envelope boundary (for example, a POST secure gateway), while retaining existing
+authorization, CSRF/Origin checks, rate limits, and TLS. This POC does not refactor
+business routes. This is application-layer encryption, not E2EE: the server can
+decrypt payloads.
 
 ## References
 
 - RFC 9807: https://datatracker.ietf.org/doc/rfc9807/
 - Package: https://www.npmjs.com/package/@serenity-kit/opaque
 - Integration guide: https://opaque-auth.com/docs/get-started/add-to-existing-project
-- Upstream implementation and Next.js example: https://github.com/serenity-kit/opaque
+- Upstream implementation: https://github.com/serenity-kit/opaque
