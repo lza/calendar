@@ -1,5 +1,5 @@
 import { createDecipheriv, createCipheriv, randomBytes } from "node:crypto";
-import { lstat, readFile } from "node:fs/promises";
+import { lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import type { KeyMaterial, KeyProvider, KeyPurpose, WrappedKey } from "./key-provider";
@@ -39,7 +39,16 @@ export class FileKeyProvider implements KeyProvider {
 
   static async create(filePath: string): Promise<FileKeyProvider> {
     if (!path.isAbsolute(filePath)) throw new Error("AUTH_KEY_FILE must be an absolute path");
+    const resolvedPath = path.resolve(filePath);
+    if (resolvedPath !== filePath) throw new Error("AUTH_KEY_FILE must use a normalized absolute path");
     const directory = path.dirname(filePath);
+    const resolvedDirectory = await realpath(directory);
+    if (resolvedDirectory !== directory) throw new Error("Key directory path must not contain symlinks");
+    const projectRoot = path.resolve(process.cwd());
+    const relativeToProject = path.relative(projectRoot, filePath);
+    if (relativeToProject === "" || (!relativeToProject.startsWith(".." + path.sep) && relativeToProject !== ".." && !path.isAbsolute(relativeToProject))) {
+      throw new Error("Key file must be stored outside the project directory");
+    }
     const dirStat = await lstat(directory);
     if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) {
       throw new Error("Key directory must be a real directory, not a symlink");
@@ -51,6 +60,7 @@ export class FileKeyProvider implements KeyProvider {
     if (!fileStat.isFile() || fileStat.isSymbolicLink()) {
       throw new Error("Key file must be a regular file, not a symlink");
     }
+    if (fileStat.size > 64 * 1024) throw new Error("Key file exceeds the 64 KiB size limit");
     if ((fileStat.mode & 0o077) !== 0) {
       throw new Error("Key file permissions are too broad; expected 0600 or stricter");
     }
