@@ -38,7 +38,7 @@ function assertSameOrigin(request) {
   const host = request.headers.host;
   if (!origin || new URL(origin).host !== host) throw new Error("Cross-origin request rejected");
 }
-function authenticatedSession(request) {
+function authenticatedSession(request, sessions) {
   const token = parseCookies(request.headers.cookie).poc_session;
   const session = token && sessions.get(token);
   if (!session) throw new Error("Missing or expired demo session");
@@ -71,7 +71,7 @@ export async function createRecoveryServer() {
           });
         }
 
-        const session = authenticatedSession(request);
+        const session = authenticatedSession(request, sessions);
         if (request.method === "POST" && pathname === "/api/poc/device/enroll") {
           const body = await readJson(request);
           const result = await recovery.enrollDevice({ userId: session.userId, deviceId: DEVICE_ID, publicKeySpki: body.publicKeySpki });
