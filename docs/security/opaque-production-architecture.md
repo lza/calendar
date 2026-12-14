@@ -339,7 +339,7 @@ ACTIVE
 |---|---|---|
 | 0. 预研收口 | 完成 #69 Chrome 恢复、多标签页、撤销和自动化回归；评审 OPAQUE 库 | 20/20 Node tests；Chrome 实测通过；限制记录完整 |
 | 1. 认证/密钥基础设施 | KeyProvider、OPAQUE key version、credential model、Session version、设备表 | 密钥不进源码/镜像/数据库明文；文件权限、轮换和灾备演练通过 |
-| 2. OPAQUE 新账号登录 | 新测试账号注册/登录，保留旧用户路径 | 错误密码、未知用户、限流、并发登录、Session 撤销通过 |
+| 2. OPAQUE 新账号登录与 TOTP 2FA | 新测试账号注册/登录；接入管理员可控的全局/指定用户 TOTP 策略、绑定与 PendingAuthChallenge 状态机，保留旧用户路径 | 错误密码、TOTP 错误/重放/过期、无正式 Session、既有限流锁定、并发登录、策略变更和 Session 撤销通过 |
 | 3. 设备恢复生产化 | 持久化 Challenge、server pin/rotation、ECDH、设备管理；实现管理员用户与设备管理页面 | 多实例并发、重放、撤销、过期、节点故障测试通过；管理员可检索用户、查看设备、识别在线用户并强制撤销目标用户全部设备会话 |
 | 4. Secure API 样板 | 选一个低风险业务 API 抽离 service，接入 /api/secure | 加密请求/响应、错误、RBAC、资源权限、审计和限流通过 |
 | 5. 全业务 API 迁移 | 逐个迁移登录后业务 handler | API 清单 100% 覆盖；明文路径不可访问；无降级 |
