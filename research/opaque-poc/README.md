@@ -12,6 +12,8 @@ Prisma schema, root package.json, or pnpm lockfile.
   AES-256-GCM envelopes, AAD binding, and a replay-window primitive.
 - The browser page verifies that a non-extractable ECDSA P-256 private CryptoKey
   can be persisted in IndexedDB and used after a page reload.
+- The same browser page exercises the browser-native Web Crypto implementation
+  for HKDF and AES-GCM.
 - This is not production-ready authentication or a production SecureChannel.
 
 ## Run the Node.js protocol and crypto tests
@@ -26,14 +28,15 @@ pnpm --dir research/opaque-poc test
 The test creates an ephemeral OPAQUE server setup and in-memory credential record.
 It does not access the calendar database or production environment variables.
 
-## Run the browser device-key smoke test
+## Run the browser device-key and Web Crypto smoke tests
 
 ```sh
 pnpm --dir research/opaque-poc browser
 ```
 
 Open http://localhost:4179 in a modern browser. Generate the device key once,
-reload the page, then sign and verify a fresh challenge. The private key is
+reload the page, then sign and verify a fresh challenge. Use the browser-channel
+button to exercise HKDF and AES-GCM in the browser. The private key is
 non-extractable and stored as a CryptoKey in IndexedDB. Clear the page's site data
 to reset the demo.
 

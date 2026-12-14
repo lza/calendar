@@ -19,8 +19,8 @@
     <button id="channel">运行浏览器加密通道测试</button>
     <pre id="output">等待操作…</pre>
     <script type="module">
-      import { createAndStoreDeviceIdentity, signDeviceChallenge, loadDeviceIdentity } from "./device-key.mjs";
-      import { deriveDirectionalKeys, encryptEnvelope, decryptEnvelope, randomNoncePrefix } from "../src/secure-channel.mjs";
+      import { createAndStoreDeviceIdentity, signDeviceChallenge, loadDeviceIdentity } from "/browser/device-key.mjs";
+      import { deriveDirectionalKeys, encryptEnvelope, decryptEnvelope, randomNoncePrefix } from "/src/secure-channel.mjs";
 
       const output = document.querySelector("#output");
       const show = (value) => { output.textContent = JSON.stringify(value, null, 2); };
