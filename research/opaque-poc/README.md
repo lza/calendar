@@ -299,3 +299,20 @@ This is a server/protocol integration simulation, not a real browser automation
 test of two tabs sharing IndexedDB. Browser-level multi-tab behavior and
 cross-browser behavior still require manual validation. The new test has been
 committed but has not yet been executed by the user.
+
+
+## Replay-window and cross-tab revocation stress coverage (new, awaiting user run)
+
+The multi-tab HTTP integration test now additionally exercises:
+
+- out-of-order authenticated requests inside the replay window;
+- two simultaneous copies of the same sequence, expecting exactly one success
+  and one replay rejection;
+- advancing the 64-sequence window and rejecting a request exactly 64 behind;
+- revoking the shared device from one tab and rejecting the other tab's
+  previously established channel.
+
+A unit test also checks the exact 64-sequence boundary and unsigned 64-bit
+sequence limits. These tests exercise the current single-process in-memory
+server. They do not prove atomic replay/revocation behavior across multiple
+server instances or workers; production requires shared atomic state.
