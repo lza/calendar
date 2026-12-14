@@ -54,10 +54,22 @@ export class DeviceRecoveryService {
   async enrollDevice({ userId, deviceId, publicKeySpki }) {
     if (!userId || !deviceId || !publicKeySpki) throw new TypeError("Missing enrollment fields");
     await importEcdsaPublic(publicKeySpki);
-    this.#devices.set(deviceId, {
-      userId, publicKeySpki, revokedAt: null, enrolledAt: this.#now(),
-    });
-    return { deviceId, enrolled: true };
+    const existing = this.#devices.get(deviceId);
+    if (existing?.revokedAt) {
+      throw new Error("Revoked device cannot be re-enrolled in this demo");
+    }
+    if (existing && existing.userId !== userId) {
+      throw new Error("Device is already bound to another user");
+    }
+    if (existing && existing.publicKeySpki !== publicKeySpki) {
+      throw new Error("Device identity key cannot be replaced by enrollment");
+    }
+    if (!existing) {
+      this.#devices.set(deviceId, {
+        userId, publicKeySpki, revokedAt: null, enrolledAt: this.#now(),
+      });
+    }
+    return { deviceId, enrolled: true, alreadyEnrolled: Boolean(existing) };
   }
 
   async createChallenge({ userId, sessionId, deviceId }) {
