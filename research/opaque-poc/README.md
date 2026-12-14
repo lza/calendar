@@ -31,10 +31,11 @@ access the calendar database or production environment variables.
 pnpm --dir research/opaque-poc browser
 ```
 
-Open http://localhost:4179 in Chrome, Safari, Firefox, and Edge where available.
-Generate the device key once, reload, then sign a fresh challenge. Run the
-browser-channel button. Record browser/version, OS, each action, and errors.
-This is a manual compatibility matrix, not automated browser coverage.
+Open http://localhost:4179 in the current stable Chrome release (Chrome-first
+support scope). Generate the device key once, reload, then sign a fresh
+challenge. Run the browser-channel button. Record Chrome version, OS, each
+action, and errors. Safari, Firefox, and Edge are outside the planned validation
+scope; no compatibility claim is made for them.
 
 
 ## Device recovery protocol prototype
@@ -365,3 +366,27 @@ Device re-enrollment guard: the recovery service treats enrollment as
 idempotent only for the same user/device/public-key tuple. It rejects attempts
 to replace an enrolled key or to re-enroll a revoked device. This is a POC
 lifecycle guard, not a complete account recovery or device replacement policy.
+
+
+## Chrome-first scope and production security review
+
+The product validation scope is Chrome stable on macOS. Dedicated Safari,
+Firefox, and Edge compatibility testing is intentionally skipped by user
+decision. This is a scope decision, not a compatibility guarantee.
+
+A production security review, including prioritized blockers and implementation
+order, is maintained in [SECURITY_REVIEW.md](./SECURITY_REVIEW.md).
+
+### Recovery transcript binding hardening
+
+The device recovery protocol now has the device sign a canonical transcript
+containing both the server-signed challenge and the client's ephemeral ECDH
+public key. The server verifies that exact transcript before deriving the
+channel secret. This prevents substitution of the client ephemeral key between
+the device signature and recovery completion. A regression test attempts that
+substitution and must be included in the next local test run.
+
+This is still a research prototype. The latest transcript-binding change has
+not yet been validated by the user or by a local test run in this environment.
+Keep the PR in Draft and do not use the demo signing key or demo session flow in
+production.
