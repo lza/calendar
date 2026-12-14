@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { test } from "node:test";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../app/generated/prisma/client";
+import { completeRecoveryWithChallenge, revokeAuthDevice } from "../lib/security/auth-persistence";
+
+const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
+
+async function withFixture(run: (db: PrismaClient, ids: {
+  userId: string; deviceId: string; sessionId: string; challengeId: string; nonceHash: string;
+}) => Promise<void>) {
+  if (!databaseUrl) return;
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const userId = randomUUID();
+  const deviceId = randomUUID();
+  const sessionId = randomUUID();
+  const challengeId = randomUUID();
+  const nonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+  try {
+    await db.user.create({ data: { id: userId, email: `${userId}@auth-persistence-test.invalid` } });
+    await db.authDevice.create({
+      data: { id: deviceId, userId, publicKeySpki: randomBytes(91), status: "ACTIVE" },
+    });
+    await db.authSession.create({
+      data: {
+        id: sessionId,
+        userId,
+        deviceId,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.recoveryChallenge.create({
+      data: {
+        id: challengeId, userId, sessionId, deviceId, nonceHash,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.secureChannel.create({
+      data: {
+        id: randomUUID(), userId, sessionId, deviceId, keyVersion: "test-v1",
+        wrappedTrafficKeys: randomBytes(64), noncePrefixClient: randomBytes(4),
+        noncePrefixServer: randomBytes(4), expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await run(db, { userId, deviceId, sessionId, challengeId, nonceHash });
+  } finally {
+    await db.user.deleteMany({ where: { id: userId } });
+    await db.$disconnect();
+  }
+}
+
+test("recovery challenge is consumed exactly once under concurrent requests", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    let completed = 0;
+    const input = { ...ids };
+    const results = await Promise.all([
+      completeRecoveryWithChallenge(db, input, async () => { completed += 1; return "ok"; }),
+      completeRecoveryWithChallenge(db, input, async () => { completed += 1; return "ok"; }),
+    ]);
+    assert.equal(results.filter((value) => value === "ok").length, 1);
+    assert.equal(completed, 1);
+    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    assert.equal(challenge.status, "CONSUMED");
+    assert.ok(challenge.consumedAt);
+  });
+});
+
+test("device revocation atomically invalidates sessions, channels, and pending challenges", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const result = await revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test" });
+    assert.deepEqual(result, {
+      revoked: true, sessionsRevoked: 1, channelsRevoked: 1, challengesRevoked: 1,
+    });
+
+    const [device, session, channel, challenge] = await Promise.all([
+      db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.secureChannel.findFirstOrThrow({ where: { deviceId: ids.deviceId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+    ]);
+    assert.equal(device.status, "REVOKED");
+    assert.ok(device.revokedAt);
+    assert.ok(session.revokedAt);
+    assert.equal(channel.status, "REVOKED");
+    assert.ok(channel.revokedAt);
+    assert.equal(challenge.status, "REVOKED");
+
+    const recovery = await completeRecoveryWithChallenge(db, { ...ids }, async () => "unexpected");
+    assert.equal(recovery, null);
+  });
+});
