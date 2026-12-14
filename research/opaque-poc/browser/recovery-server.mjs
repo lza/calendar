@@ -77,8 +77,12 @@ export async function createRecoveryServer() {
         }
         if (request.method === "POST" && pathname === "/api/poc/device/revoke") {
           const result = recovery.revokeDevice({ userId: session.userId, deviceId: DEVICE_ID });
+          // Revocation is device-scoped, not session-scoped: remove channels
+          // established by this device across every authenticated session.
           for (const [channelId, channel] of channels) {
-            if (channel.sessionId === session.sessionId) channels.delete(channelId);
+            if (channel.userId === session.userId && channel.deviceId === DEVICE_ID) {
+              channels.delete(channelId);
+            }
           }
           return sendJson(response, 200, result);
         }
@@ -99,7 +103,9 @@ export async function createRecoveryServer() {
           const clientNoncePrefix = randomNoncePrefix(webcrypto);
           const serverNoncePrefix = randomNoncePrefix(webcrypto);
           channels.set(result.channelId, {
+            userId: session.userId,
             sessionId: session.sessionId,
+            deviceId: DEVICE_ID,
             clientToServer: result.clientToServer,
             serverToClient: result.serverToClient,
             clientNoncePrefix,
@@ -116,7 +122,9 @@ export async function createRecoveryServer() {
         if (request.method === "POST" && pathname === SECURE_PATH) {
           const body = await readJson(request);
           const channel = channels.get(body?.channelId);
-          if (!channel || channel.sessionId !== session.sessionId) throw new Error("Secure channel is not active for this session");
+          if (!channel || channel.userId !== session.userId || channel.sessionId !== session.sessionId || channel.deviceId !== DEVICE_ID) {
+            throw new Error("Secure channel is not active for this session and device");
+          }
           const context = { channelId: body.channelId, direction: "client-to-server", method: "POST", path: SECURE_PATH };
           const payload = await decryptEnvelope({ key: channel.clientToServer, noncePrefix: channel.clientNoncePrefix, envelope: body.envelope, context, cryptoProvider: webcrypto });
           if (!channel.replayWindow.accept(body.envelope.sequence)) throw new Error("Replayed or stale request sequence");
