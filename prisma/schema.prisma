@@ -1,7 +1,7 @@
 generator client {
   provider = "prisma-client"
-  output               = "../app/generated/prisma"
-  importFileExtension  = "ts"
+  output = "../app/generated/prisma"
+  importFileExtension = "ts"
 }
 
 datasource db {
@@ -16,6 +16,42 @@ enum UserRole {
 enum CustomFestivalScope {
   PERSONAL
   PUBLIC
+}
+
+enum AuthScheme {
+  LEGACY_SCRYPT
+  OPAQUE
+}
+
+enum AuthDeviceStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum AuthChallengeStatus {
+  PENDING
+  CONSUMED
+  REVOKED
+  EXPIRED
+}
+
+enum SecureChannelStatus {
+  ACTIVE
+  ROTATION_REQUIRED
+  REVOKED
+  EXPIRED
+}
+
+enum AuthKeyPurpose {
+  OPAQUE_SERVER_SETUP
+  SERVER_SIGNING
+  KEK
+}
+
+enum AuthKeyStatus {
+  ACTIVE
+  RETIRING
+  RETIRED
 }
 
 model User {
@@ -35,16 +71,137 @@ model User {
   passwordResetTokens     PasswordResetToken[]
   importedStatutoryRules  StatutoryRuleSet[]       @relation("StatutoryRuleImporter")
   importedAnnualSchedules AnnualHolidaySchedule[] @relation("AnnualScheduleImporter")
+  credential              UserCredential?
+  devices                 AuthDevice[]
+  recoveryChallenges      RecoveryChallenge[]
+  secureChannels          SecureChannel[]
+  authAuditEvents         AuthAuditEvent[]
+}
+
+model UserCredential {
+  id                 String     @id @default(uuid()) @db.Uuid
+  userId             String     @unique @db.Uuid
+  authScheme         AuthScheme @default(LEGACY_SCRYPT)
+  opaqueRecord       Bytes?
+  opaqueKeyId        String?    @db.VarChar(80)
+  credentialVersion  Int        @default(0)
+  migratedAt         DateTime?  @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
+  user               User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([authScheme, updatedAt])
+}
+
+model OpaqueServerKeyVersion {
+  id          String        @id @db.VarChar(80)
+  purpose     AuthKeyPurpose
+  status      AuthKeyStatus @default(ACTIVE)
+  algorithm   String        @db.VarChar(80)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  activatedAt DateTime?     @db.Timestamptz(3)
+  retiredAt   DateTime?     @db.Timestamptz(3)
+
+  @@index([purpose, status])
 }
 
 model AuthSession {
-  id        String   @id @default(uuid()) @db.Uuid
-  tokenHash String   @unique @db.VarChar(64)
-  userId    String   @db.Uuid
-  expiresAt DateTime @db.Timestamptz(3)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                 String             @id @default(uuid()) @db.Uuid
+  tokenHash          String             @unique @db.VarChar(64)
+  userId             String             @db.Uuid
+  deviceId           String?            @db.Uuid
+  credentialVersion  Int                @default(0)
+  expiresAt          DateTime           @db.Timestamptz(3)
+  revokedAt          DateTime?          @db.Timestamptz(3)
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device             AuthDevice?        @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  recoveryChallenges RecoveryChallenge[]
+  secureChannels     SecureChannel[]
+
   @@index([userId, expiresAt])
+  @@index([deviceId, revokedAt])
+}
+
+model AuthDevice {
+  id                 String          @id @default(uuid()) @db.Uuid
+  userId             String          @db.Uuid
+  publicKeySpki      Bytes
+  algorithm          String          @default("ECDSA_P256_SHA256") @db.VarChar(40)
+  status             AuthDeviceStatus @default(ACTIVE)
+  credentialVersion  Int             @default(0)
+  label              String?         @db.VarChar(100)
+  createdAt          DateTime        @default(now()) @db.Timestamptz(3)
+  lastSeenAt         DateTime?       @db.Timestamptz(3)
+  revokedAt          DateTime?       @db.Timestamptz(3)
+  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions           AuthSession[]
+  recoveryChallenges RecoveryChallenge[]
+  secureChannels     SecureChannel[]
+
+  @@index([userId, status, createdAt])
+}
+
+model RecoveryChallenge {
+  id          String               @id @default(uuid()) @db.Uuid
+  userId      String               @db.Uuid
+  sessionId   String               @db.Uuid
+  deviceId    String               @db.Uuid
+  nonceHash   String               @unique @db.VarChar(64)
+  purpose     String               @default("DEVICE_RECOVERY") @db.VarChar(40)
+  status      AuthChallengeStatus  @default(PENDING)
+  expiresAt   DateTime             @db.Timestamptz(3)
+  consumedAt  DateTime?            @db.Timestamptz(3)
+  createdAt   DateTime             @default(now()) @db.Timestamptz(3)
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session     AuthSession          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  device      AuthDevice           @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, status, expiresAt])
+  @@index([deviceId, status, expiresAt])
+  @@index([expiresAt])
+}
+
+model SecureChannel {
+  id                 String              @id @default(uuid()) @db.Uuid
+  userId             String              @db.Uuid
+  sessionId          String              @db.Uuid
+  deviceId           String              @db.Uuid
+  keyVersion         String              @db.VarChar(80)
+  wrappedTrafficKeys Bytes
+  noncePrefixClient  Bytes
+  noncePrefixServer  Bytes
+  status             SecureChannelStatus @default(ACTIVE)
+  policyVersion      Int                 @default(1)
+  requestCount       BigInt              @default(0)
+  bytesClientToServer BigInt             @default(0)
+  bytesServerToClient BigInt            @default(0)
+  lastActivityAt     DateTime            @default(now()) @db.Timestamptz(3)
+  expiresAt          DateTime            @db.Timestamptz(3)
+  revokedAt          DateTime?           @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session            AuthSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  device             AuthDevice          @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, status, expiresAt])
+  @@index([deviceId, status, expiresAt])
+  @@index([userId, status, expiresAt])
+}
+
+model AuthAuditEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String?  @db.Uuid
+  sessionId   String?  @db.Uuid
+  deviceId    String?  @db.Uuid
+  eventType   String   @db.VarChar(80)
+  result      String   @db.VarChar(24)
+  metadata    Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([eventType, createdAt])
 }
 
 model AuthRateLimit {

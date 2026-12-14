@@ -1,0 +1,134 @@
+import { createDecipheriv, createCipheriv } from "node:crypto";
+import { lstat, readFile } from "node:fs/promises";
+import path from "node:path";
+import { z } from "zod";
+import type { KeyMaterial, KeyProvider, KeyPurpose, WrappedKey } from "./key-provider";
+
+const keyEntrySchema = z.object({
+  keyId: z.string().min(1).max(80).regex(/^[a-zA-Z0-9._-]+$/),
+  purpose: z.enum(["KEK", "OPAQUE_SERVER_SETUP", "SERVER_SIGNING"]),
+  algorithm: z.string().min(1).max(80),
+  material: z.string().min(1),
+}).strict();
+
+const keyFileSchema = z.object({
+  version: z.literal(1),
+  activeKekId: z.string().min(1).max(80),
+  keys: z.array(keyEntrySchema).min(1),
+}).strict();
+
+function decodeMaterial(value: string) {
+  const decoded = Buffer.from(value, "base64");
+  if (decoded.length === 0 || decoded.toString("base64") !== value) {
+    throw new Error("Key file contains invalid base64 key material");
+  }
+  return decoded;
+}
+
+function aad(context: string, keyId: string) {
+  if (!context || context.length > 512) throw new Error("Invalid key wrapping context");
+  return Buffer.from(`carve-time:key-wrap:v1:${keyId}:${context}`, "utf8");
+}
+
+export class FileKeyProvider implements KeyProvider {
+  private constructor(
+    private readonly filePath: string,
+    private readonly entries: Map<string, KeyMaterial>,
+    private readonly activeKekId: string,
+  ) {}
+
+  static async create(filePath: string): Promise<FileKeyProvider> {
+    if (!path.isAbsolute(filePath)) throw new Error("AUTH_KEY_FILE must be an absolute path");
+    const directory = path.dirname(filePath);
+    const dirStat = await lstat(directory);
+    if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) {
+      throw new Error("Key directory must be a real directory, not a symlink");
+    }
+    if ((dirStat.mode & 0o077) !== 0) {
+      throw new Error("Key directory permissions are too broad; expected 0700 or stricter");
+    }
+    const fileStat = await lstat(filePath);
+    if (!fileStat.isFile() || fileStat.isSymbolicLink()) {
+      throw new Error("Key file must be a regular file, not a symlink");
+    }
+    if ((fileStat.mode & 0o077) !== 0) {
+      throw new Error("Key file permissions are too broad; expected 0600 or stricter");
+    }
+
+    const raw = JSON.parse(await readFile(filePath, "utf8"));
+    const parsed = keyFileSchema.safeParse(raw);
+    if (!parsed.success) throw new Error("Key file format is invalid");
+    const entries = new Map<string, KeyMaterial>();
+    for (const item of parsed.data.keys) {
+      const id = `${item.purpose}:${item.keyId}`;
+      if (entries.has(id)) throw new Error("Duplicate key purpose and key id");
+      const material = decodeMaterial(item.material);
+      if (item.purpose === "KEK" && (item.algorithm !== "AES-256-GCM" || material.length !== 32)) {
+        throw new Error("KEK must use AES-256-GCM with exactly 32 bytes");
+      }
+      if (item.purpose === "OPAQUE_SERVER_SETUP" && material.length < 32) {
+        throw new Error("OPAQUE server setup material must contain at least 32 bytes");
+      }
+      if (item.purpose === "SERVER_SIGNING" && !item.algorithm.includes("PEM")) {
+        throw new Error("Server signing key must declare a PEM algorithm");
+      }
+      entries.set(id, { keyId: item.keyId, purpose: item.purpose, algorithm: item.algorithm, material });
+    }
+    const active = entries.get(`KEK:${parsed.data.activeKekId}`);
+    if (!active) throw new Error("Active KEK is missing from the key file");
+    return new FileKeyProvider(filePath, entries, parsed.data.activeKekId);
+  }
+
+  async getKey(purpose: KeyPurpose, keyId?: string): Promise<KeyMaterial> {
+    const selected = keyId ?? (purpose === "KEK" ? this.activeKekId : undefined);
+    if (!selected) throw new Error(`A key id is required for purpose ${purpose}`);
+    const entry = this.entries.get(`${purpose}:${selected}`);
+    if (!entry) throw new Error(`Key not found for purpose ${purpose}`);
+    return { ...entry, material: Buffer.from(entry.material) };
+  }
+
+  async wrapDek(dek: Uint8Array, context: string): Promise<WrappedKey> {
+    if (dek.byteLength !== 32) throw new Error("DEK must be exactly 32 bytes");
+    const key = await this.getKey("KEK");
+    const nonce = cryptoRandomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key.material, nonce);
+    cipher.setAAD(aad(context, key.keyId));
+    const ciphertext = Buffer.concat([cipher.update(dek), cipher.final()]);
+    return {
+      version: 1,
+      algorithm: "A256GCM",
+      keyId: key.keyId,
+      nonce: nonce.toString("base64url"),
+      ciphertext: ciphertext.toString("base64url"),
+      tag: cipher.getAuthTag().toString("base64url"),
+    };
+  }
+
+  async unwrapDek(envelope: WrappedKey, context: string): Promise<Buffer> {
+    if (envelope.version !== 1 || envelope.algorithm !== "A256GCM") {
+      throw new Error("Unsupported wrapped key envelope");
+    }
+    const key = await this.getKey("KEK", envelope.keyId);
+    const nonce = Buffer.from(envelope.nonce, "base64url");
+    const ciphertext = Buffer.from(envelope.ciphertext, "base64url");
+    const tag = Buffer.from(envelope.tag, "base64url");
+    if (nonce.length !== 12 || tag.length !== 16 || ciphertext.length !== 32) {
+      throw new Error("Invalid wrapped key envelope");
+    }
+    const decipher = createDecipheriv("aes-256-gcm", key.material, nonce);
+    decipher.setAAD(aad(context, envelope.keyId));
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  }
+
+  async healthCheck() {
+    await this.getKey("KEK");
+    return { ok: true as const, provider: "file" };
+  }
+
+  get sourcePath() {
+    return this.filePath;
+  }
+}
+
+import { randomBytes as cryptoRandomBytes } from "node:crypto";
