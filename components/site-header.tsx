@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { CalendarDays, LogOut, UserCircle, UserRound } from "lucide-react";
 import type { AuthUser } from "@/lib/schemas/auth";
 
@@ -11,6 +12,29 @@ function NavLink({ href, children, active }: { href: string; children: React.Rea
 
 export default function SiteHeader({ user }: { user: AuthUser | null }) {
   const pathname = usePathname();
+  const accountMenuRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const menu = accountMenuRef.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) {
+        menu.open = false;
+      }
+    };
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && accountMenuRef.current?.open) {
+        accountMenuRef.current.open = false;
+      }
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
   const yearMatch = pathname.match(/^\/calendar\/(\d{4})/);
   const year = yearMatch ? Number(yearMatch[1]) : 2027;
   const onCalendar = pathname.startsWith("/calendar/");
@@ -35,7 +59,7 @@ export default function SiteHeader({ user }: { user: AuthUser | null }) {
             </>}
           </> : <><Link className="account-nav-link global-nav-link" href="/login">登录</Link><Link className="account-nav-link global-nav-link" href="/register">注册</Link></>}
         </nav>
-        {user && <details className="global-account-menu">
+        {user && <details ref={accountMenuRef} className="global-account-menu">
           <summary className="global-account-trigger" aria-label="打开个人菜单" title="个人菜单">
             <span className="global-account-avatar">{user.hasAvatar ? <img src="/api/account/avatar" alt="" /> : <UserCircle size={18} />}</span>
             <span className="global-account-nickname">{user.nickname}</span>
