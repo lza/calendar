@@ -20,6 +20,15 @@ function canonical(value) {
   return encoder.encode(JSON.stringify(value));
 }
 
+// The device signature must authenticate the client ephemeral ECDH key as well
+// as the server-issued challenge; otherwise that key could be substituted.
+function recoveryTranscript(challenge, clientEphemeralSpki) {
+  if (typeof clientEphemeralSpki !== "string" || !clientEphemeralSpki) {
+    throw new TypeError("Client ephemeral public key is required");
+  }
+  return canonical({ challenge, clientEphemeralSpki });
+}
+
 async function importEcdsaPublic(spki) {
   return subtle.importKey("spki", fromB64url(spki), {
     name: "ECDSA", namedCurve: "P-256",
@@ -126,7 +135,7 @@ export class DeviceRecoveryService {
       { name: "ECDSA", hash: "SHA-256" },
       devicePublicKey,
       fromB64url(deviceSignature),
-      canonical(challenge),
+      recoveryTranscript(challenge, clientEphemeralSpki),
     );
     if (!signatureValid) throw new Error("Device signature verification failed");
 
@@ -192,9 +201,11 @@ export async function verifyServerChallenge({ challenge, serverSignature, pinned
   );
 }
 
-export async function signRecoveryChallenge({ challenge, devicePrivateKey }) {
+export async function signRecoveryChallenge({ challenge, clientEphemeralSpki, devicePrivateKey }) {
   return b64url(new Uint8Array(await subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" }, devicePrivateKey, canonical(challenge),
+    { name: "ECDSA", hash: "SHA-256" },
+    devicePrivateKey,
+    recoveryTranscript(challenge, clientEphemeralSpki),
   )));
 }
 
