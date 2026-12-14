@@ -71,7 +71,16 @@ function getLunarLabel(lunar: ReturnType<ReturnType<typeof Solar.fromYmd>["getLu
 function getDayFestival(solar: ReturnType<typeof Solar.fromYmd>, lunar: ReturnType<ReturnType<typeof Solar.fromYmd>["getLunar"]>, rules: readonly ChinaFestivalRule[]) {
   const names = rules.filter(({ dateRule }) => {
     for (let dayOffset = 0; dayOffset < dateRule.durationDays; dayOffset += 1) {
-      const candidate = solar.next(-(dateRule.offsetDays + dayOffset));
+      const candidateDate = new Date(
+        solar.getYear(),
+        solar.getMonth() - 1,
+        solar.getDay() - (dateRule.offsetDays + dayOffset),
+      );
+      const candidate = Solar.fromYmd(
+        candidateDate.getFullYear(),
+        candidateDate.getMonth() + 1,
+        candidateDate.getDate(),
+      );
       const candidateLunar = candidate.getLunar();
       if (dateRule.type === "solar-fixed" && candidate.getMonth() === dateRule.month && candidate.getDay() === dateRule.day) return true;
       if (dateRule.type === "lunar-fixed" && Math.abs(candidateLunar.getMonth()) === dateRule.month && candidateLunar.getDay() === dateRule.day && (dateRule.includeLeapMonth || candidateLunar.getMonth() > 0)) return true;
