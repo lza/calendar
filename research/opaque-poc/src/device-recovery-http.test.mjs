@@ -145,8 +145,13 @@ test("revoking a device invalidates its channels across authenticated sessions",
   );
 
   async function establishSessionChannel() {
-    const session = await call("/api/poc/session", null);
-    const cookie = session.response.headers.get("set-cookie").split(";")[0];
+    // A deliberately invalid cookie forces the demo endpoint to issue a
+    // distinct authenticated session for each simulated browser session.
+    const session = await call("/api/poc/session", "poc_session=force-new-session");
+    assert.equal(session.response.status, 200);
+    const setCookie = session.response.headers.get("set-cookie");
+    assert.ok(setCookie, "session endpoint must issue a fresh HttpOnly cookie");
+    const cookie = setCookie.split(";")[0];
     const enroll = await call("/api/poc/device/enroll", cookie, { publicKeySpki });
     assert.equal(enroll.response.status, 200);
     const issued = await call("/api/poc/device/challenge", cookie);
@@ -172,6 +177,9 @@ test("revoking a device invalidates its channels across authenticated sessions",
 
   const first = await establishSessionChannel();
   const second = await establishSessionChannel();
+  assert.notEqual(first.cookie, second.cookie, "the test must use two distinct authenticated sessions");
+  const secondSessionStillValid = await call("/api/poc/device/challenge", second.cookie);
+  assert.equal(secondSessionStillValid.response.status, 200);
   const revoked = await call("/api/poc/device/revoke", first.cookie);
   assert.equal(revoked.response.status, 200);
   assert.equal(revoked.value.revoked, true);
