@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, chmod, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, chmod, writeFile, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
@@ -73,6 +73,30 @@ test("FileKeyProvider rejects a missing active KEK", async () => {
     const keyFile = path.join(directory, "keys.json");
     await writeFile(keyFile, JSON.stringify({ version: 1, activeKekId: "missing", keys: [] }), { mode: 0o600 });
     await assert.rejects(() => FileKeyProvider.create(keyFile), /format is invalid|Active KEK is missing/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("FileKeyProvider rejects a key file symlink", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
+  try {
+    await chmod(directory, 0o700);
+    const realFile = path.join(directory, "real-keys.json");
+    const linkedFile = path.join(directory, "keys.json");
+    await writeFile(realFile, JSON.stringify({
+      version: 1,
+      activeKekId: "kek-v1",
+      keys: [{
+        keyId: "kek-v1",
+        purpose: "KEK",
+        algorithm: "AES-256-GCM",
+        material: randomBytes(32).toString("base64"),
+      }],
+    }), { mode: 0o600 });
+    await symlink(realFile, linkedFile);
+    await assert.rejects(() => FileKeyProvider.create(linkedFile), /ELOOP|symbolic link/i);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
