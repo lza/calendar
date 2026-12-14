@@ -75,6 +75,13 @@ export async function createRecoveryServer() {
           const result = await recovery.enrollDevice({ userId: session.userId, deviceId: DEVICE_ID, publicKeySpki: body.publicKeySpki });
           return sendJson(response, 200, result);
         }
+        if (request.method === "POST" && pathname === "/api/poc/device/revoke") {
+          const result = recovery.revokeDevice({ userId: session.userId, deviceId: DEVICE_ID });
+          for (const [channelId, channel] of channels) {
+            if (channel.sessionId === session.sessionId) channels.delete(channelId);
+          }
+          return sendJson(response, 200, result);
+        }
         if (request.method === "POST" && pathname === "/api/poc/device/challenge") {
           const result = await recovery.createChallenge({ userId: session.userId, sessionId: session.sessionId, deviceId: DEVICE_ID });
           return sendJson(response, 200, result);
