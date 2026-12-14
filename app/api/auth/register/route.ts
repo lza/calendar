@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       select: { id: true, email: true, nickname: true, role: true },
     });
     await createAuthSession(user.id);
-    await Promise.all([
+    await Promise.allSettled([
       clearAuthRateLimit("register:ip", getClientIp(request)),
       clearAuthRateLimit("register:email", parsed.data.email),
     ]);
