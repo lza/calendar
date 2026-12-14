@@ -49,8 +49,7 @@ export default function AuthForm({ mode, nextPath }: Props) {
         <label><span>邮箱地址</span><div className="auth-input-wrap"><Mail size={16} /><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="name@example.com" required /></div>{isRegister && <small className="account-field-note">邮箱是账号唯一标识，注册成功后不可修改。</small>}</label>
         <label><span>密码</span><div className="auth-input-wrap"><LockKeyhole size={16} /><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={isRegister ? "new-password" : "current-password"} placeholder={isRegister ? "至少10位，包含大小写字母和数字" : "请输入密码"} required /></div></label>
         {isRegister && <div className="auth-hint">密码至少10个字符，须包含大写字母、小写字母和数字。</div>}
-        {!isRegister && <div className="auth-forgot-link"><a href="/forgot-password">忘记密码？</a></div>}
-        {error && <p className="manager-message error-message">{error}</p>
+        {error && <p className="manager-message error-message">{error}</p>}
         <button className="auth-submit" disabled={busy} type="submit">{isRegister ? <UserRoundPlus size={16} /> : <LogIn size={16} />}{busy ? "正在处理…" : isRegister ? "创建账号" : "登录"}</button>
       </form>
     </section>
