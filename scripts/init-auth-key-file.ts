@@ -23,12 +23,6 @@ const payload = {
       material: randomBytes(32).toString("base64"),
     },
     {
-      keyId: "opaque-setup-v1",
-      purpose: "OPAQUE_SERVER_SETUP",
-      algorithm: "OPAQUE-SETUP-V1",
-      material: randomBytes(32).toString("base64"),
-    },
-    {
       keyId: "server-signing-v1",
       purpose: "SERVER_SIGNING",
       algorithm: "ECDSA_P256_PEM",
