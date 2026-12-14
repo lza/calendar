@@ -196,7 +196,7 @@ Challenge 一次性消费、Session/设备绑定、服务端身份 pin、transcr
 
 - Challenge 消费使用条件更新（consumedAt IS NULL 且 expiresAt > now）或事务锁，保证并发只有一个成功。
 - 设备撤销在事务中更新状态并使所有关联 Channel 失效；撤销后请求在解密前拒绝。
-- Replay/sequence 必须跨进程原子更新。首阶段可用 PostgreSQL 行锁/条件更新；压测后再决定是否引入 Redis Lua/事务脚本。生产不能依赖每个 Node 进程各自的内存 Map。
+- Replay/sequence 必须跨进程原子更新。第一阶段明确只使用 PostgreSQL 事务、行锁和条件更新保证一致性，暂不引入 Redis。生产不能依赖每个 Node 进程各自的内存 Map。只有在代表性并发/峰值压测证明 PostgreSQL 无法满足吞吐或延迟目标后，才评估 Redis；引入后仍须定义权威状态边界、故障策略和原子语义，不能削弱防重放与撤销正确性。
 - 多实例解密需要的服务端 traffic key 以当前 KeyProvider 提供的 KEK 包装后短期保存，设置 TTL；实例内存缓存只能是优化。FileKeyProvider 场景下所有实例必须安全获得同一活动 KEK 版本，且不能依赖本地各自生成的不同密钥。
 - 密码修改、重置、凭据迁移或高风险事件可递增 credentialVersion，使旧 Session/Channel 按策略失效。
 - 状态变化使用幂等键或唯一约束，避免重试产生重复设备/通道。
