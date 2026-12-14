@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "typecheck": "prisma generate && tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "prisma generate && tsx --test tests/*.test.ts",
     "check": "pnpm typecheck && pnpm test && pnpm build",
     "db:init": "prisma migrate deploy && prisma generate && pnpm db:seed-festivals",
     "db:reset": "prisma migrate reset && prisma generate && pnpm db:seed-festivals",
