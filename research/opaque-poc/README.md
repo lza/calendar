@@ -281,3 +281,21 @@ assertion exposed an HTTP status-classification bug: the generic error text
 401. Authentication failures and origin failures now carry explicit status
 codes (401 and 403); other protocol/channel failures default to 400. This
 correction is committed but awaits another local test run.
+
+
+## Multi-tab channel isolation test (new, awaiting user run)
+
+A new Node HTTP integration test models two tabs sharing the same device
+identity/public key while establishing separate authenticated sessions and
+independent recovery channels. It checks:
+
+- distinct session cookies, channel IDs, and directional nonce prefixes;
+- concurrent requests from both channels, including independent sequence
+  values beginning at 1 and advancing to 2;
+- successful decryption of each tab's own response;
+- rejection when one tab attempts to use the other tab's channel.
+
+This is a server/protocol integration simulation, not a real browser automation
+test of two tabs sharing IndexedDB. Browser-level multi-tab behavior and
+cross-browser behavior still require manual validation. The new test has been
+committed but has not yet been executed by the user.
