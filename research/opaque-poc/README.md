@@ -341,11 +341,13 @@ Open `http://localhost:4179` in two tabs in the **same browser profile**.
    fail with an inactive-channel error, proving the server invalidated the
    other tab's channel. Tab B should then run recovery again; it should fail
    because the device is revoked.
-6. To test persistence after browser restart, clear the revoked demo device
-   state using browser DevTools only if needed for a fresh run, or use a fresh
-   browser profile. Create the device key, complete recovery, fully quit the
-   browser, reopen the same profile, and recover again. The new channel ID
-   should differ; the device private key should remain non-extractable.
+6. The demo intentionally rejects re-enrollment of a revoked device, even
+   when the same key is submitted again. To start a clean lifecycle test, stop
+   and restart the Node demo server (its device/session/channel state is
+   in-memory), then use the same browser profile. Create/enroll the key, complete
+   recovery, fully quit the browser, reopen the same profile, and recover again.
+   The new channel ID should differ; the device private key should remain
+   non-extractable.
 
 Record browser name/version, OS, whether tabs shared a profile, both channel IDs,
 request sequence observations, revoke result, post-revocation error, and
@@ -357,3 +359,9 @@ and provides explicit encrypted-request and device-revoke controls. A page
 reload intentionally discards the in-memory traffic keys and requires a fresh
 recovery handshake. This makes the two-tab lifecycle observable without
 persisting traffic keys in IndexedDB.
+
+
+Device re-enrollment guard: the recovery service treats enrollment as
+idempotent only for the same user/device/public-key tuple. It rejects attempts
+to replace an enrolled key or to re-enroll a revoked device. This is a POC
+lifecycle guard, not a complete account recovery or device replacement policy.
