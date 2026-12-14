@@ -47,6 +47,14 @@ model AuthSession {
   @@index([userId, expiresAt])
 }
 
+model AuthRateLimit {
+  key             String   @id @db.VarChar(64)
+  count           Int      @default(1)
+  windowStartedAt DateTime @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @db.Timestamptz(3)
+  @@index([updatedAt])
+}
+
 model CalendarSettings {
   id                  String   @id @default(uuid()) @db.Uuid
   userId              String   @unique @db.Uuid
