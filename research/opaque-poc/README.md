@@ -49,6 +49,35 @@ and iteration count. RSS/heap deltas are coarse process-level observations, not
 precise Argon2 peak-memory measurements. Node results do not replace desktop or
 mobile browser measurements.
 
+## Initial benchmark result (user-run)
+
+Environment: Node.js v22.12.0, macOS (darwin) x64, three measured samples
+after one warm-up. CPU model was not included in the report.
+
+| Measurement | Result |
+| --- | ---: |
+| Installed package directory | 891,437 bytes (0.85 MiB) |
+| Client registration start | 0.28 ms average |
+| Server registration | 0.46 ms average |
+| Client registration finish | 280.50 ms average |
+| Client login start | 0.54 ms average |
+| Server login | 1.57 ms average |
+| Client login finish | 208.60 ms average |
+| Server login finish | 0.06 ms average |
+| Registration + login round trip | 492.00 ms average |
+| Process RSS delta across run | +69,623,808 bytes (about 66.4 MiB) |
+| Process heap-used delta | -790,928 bytes |
+
+Interpretation: in this small Node.js sample, most measured cryptographic work
+appears in the client-side registration-finish and login-finish steps; server
+steps were comparatively short. Client registration-finish varied substantially
+(about 198.5–431.9 ms across three samples), so these averages are preliminary,
+not an SLO or a capacity estimate. The RSS delta is a process-level before/after
+difference and must not be interpreted as Argon2 peak memory or per-request
+incremental memory. Repeat with more iterations and benchmark the actual browser
+WASM profile on target desktop/mobile devices before selecting production
+parameters. This result is specific to the reported Node/macOS x64 environment.
+
 ## Security constraints
 
 - Never use test setup or demo credentials in production; never log passwords,
