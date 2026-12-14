@@ -1,4 +1,4 @@
-import { Lunar, Solar } from "lunar-javascript";
+import { Solar } from "lunar-javascript";
 import { getChinaHolidayInfo, type ChinaHolidayStatus } from "@/lib/china-holidays";
 import type { CustomFestivalDto } from "@/lib/schemas/calendar";
 import type { ChinaHolidaySchedule, StatutoryRuleSetData } from "@/lib/holiday-types";
@@ -68,13 +68,13 @@ function getLunarLabel(lunar: ReturnType<ReturnType<typeof Solar.fromYmd>["getLu
   return lunar.getDay() === 1 ? monthPrefix : dayName;
 }
 
-function getDayFestival(solar: ReturnType<typeof Solar.fromYmd>, lunar: ReturnType<ReturnType<typeof Solar.fromYmd>["getLunar"]>, rules: readonly ChinaFestivalRule[]) {
+function getDayFestival(date: Date, lunar: ReturnType<ReturnType<typeof Solar.fromYmd>["getLunar"]>, rules: readonly ChinaFestivalRule[]) {
   const names = rules.filter(({ dateRule }) => {
     for (let dayOffset = 0; dayOffset < dateRule.durationDays; dayOffset += 1) {
       const candidateDate = new Date(
-        solar.getYear(),
-        solar.getMonth() - 1,
-        solar.getDay() - (dateRule.offsetDays + dayOffset),
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate() - dateRule.offsetDays - dayOffset,
       );
       const candidate = Solar.fromYmd(
         candidateDate.getFullYear(),
@@ -82,9 +82,13 @@ function getDayFestival(solar: ReturnType<typeof Solar.fromYmd>, lunar: ReturnTy
         candidateDate.getDate(),
       );
       const candidateLunar = candidate.getLunar();
-      if (dateRule.type === "solar-fixed" && candidate.getMonth() === dateRule.month && candidate.getDay() === dateRule.day) return true;
+      if (dateRule.type === "solar-fixed" && candidateDate.getMonth() + 1 === dateRule.month && candidateDate.getDate() === dateRule.day) return true;
       if (dateRule.type === "lunar-fixed" && Math.abs(candidateLunar.getMonth()) === dateRule.month && candidateLunar.getDay() === dateRule.day && (dateRule.includeLeapMonth || candidateLunar.getMonth() > 0)) return true;
-      if (dateRule.type === "lunar-last-day" && Math.abs(candidateLunar.getMonth()) === dateRule.month && candidateLunar.getDay() === candidateLunar.getDayCount()) return true;
+      if (dateRule.type === "lunar-last-day") {
+        const nextDate = new Date(candidateDate.getFullYear(), candidateDate.getMonth(), candidateDate.getDate() + 1);
+        const nextLunar = Solar.fromYmd(nextDate.getFullYear(), nextDate.getMonth() + 1, nextDate.getDate()).getLunar();
+        if (Math.abs(candidateLunar.getMonth()) === dateRule.month && nextLunar.getDay() === 1) return true;
+      }
       if (dateRule.type === "solar-term" && candidateLunar.getJieQi?.() === dateRule.term) return true;
     }
     return false;
@@ -131,7 +135,7 @@ export function buildCalendarYear(config: CalendarConfig, customFestivals: reado
         const lunar = solar.getLunar();
         // Show the lunar date for every day.
         lunarLabel = getLunarLabel(lunar, lunarFormat);
-        festival = getDayFestival(solar, lunar, chinaFestivals);
+        festival = getDayFestival(date, lunar, chinaFestivals);
         solarTerm = lunar.getJieQi?.() ?? "";
         const chinaHoliday = getChinaHolidayInfo(date, solar, lunar, { ruleSets: holidayRuleSets, schedule: holidaySchedule });
         chinaHolidayStatus = chinaHoliday.status;
