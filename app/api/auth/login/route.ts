@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const valid = await verifyPassword(parsed.data.password, user?.passwordHash ?? null);
     if (!user || !valid || !user.email) return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     await createAuthSession(user.id);
-    return NextResponse.json({ user: { id: user.id, email: user.email, nickname: user.nickname, avatarUrl: user.avatarUrl, role: user.role } });
+    return NextResponse.json({ user: { id: user.id, email: user.email, nickname: user.nickname, hasAvatar: Boolean(user.avatarMimeType), role: user.role } });
   } catch (error) {
     console.error("Login failed", error);
     return NextResponse.json({ message: "登录失败，请稍后重试" }, { status: 500 });
