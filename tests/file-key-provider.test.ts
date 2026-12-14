@@ -12,6 +12,7 @@ test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async
     await chmod(directory, 0o700);
     const keyFile = path.join(directory, "keys.json");
     const signingPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+    const signingPrivateKeyPem = signingPair.privateKey.export({ type: "pkcs8", format: "pem" }).toString("utf8");
     await writeFile(keyFile, JSON.stringify({
       version: 1,
       activeKekId: "kek-v1",
@@ -26,7 +27,7 @@ test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async
           keyId: "server-signing-v1",
           purpose: "SERVER_SIGNING",
           algorithm: "ECDSA_P256_PEM",
-          material: signingPair.privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+          material: Buffer.from(signingPrivateKeyPem, "utf8").toString("base64"),
         },
       ],
     }), { mode: 0o600 });
