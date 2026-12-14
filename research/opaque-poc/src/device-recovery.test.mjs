@@ -41,18 +41,29 @@ test("authenticated device recovery verifies server pin and device signature, th
     serverEphemeralSpki: issued.challenge.serverEphemeralSpki,
     salt: serverKeys.salt,
   });
-  assert.deepEqual(
-    new Uint8Array(await webcrypto.subtle.exportKey("raw", serverKeys.clientToServer)),
-    new Uint8Array(await webcrypto.subtle.exportKey("raw", clientKeys.clientToServer)),
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const plaintext = new TextEncoder().encode("recovery-channel-key-match");
+  const clientToServerCiphertext = await webcrypto.subtle.encrypt(
+    { name: "AES-GCM", iv }, serverKeys.clientToServer, plaintext,
   );
   assert.deepEqual(
-    new Uint8Array(await webcrypto.subtle.exportKey("raw", serverKeys.serverToClient)),
-    new Uint8Array(await webcrypto.subtle.exportKey("raw", clientKeys.serverToClient)),
+    new Uint8Array(await webcrypto.subtle.decrypt(
+      { name: "AES-GCM", iv }, clientKeys.clientToServer, clientToServerCiphertext,
+    )),
+    plaintext,
   );
-  assert.notDeepEqual(
-    new Uint8Array(await webcrypto.subtle.exportKey("raw", serverKeys.clientToServer)),
-    new Uint8Array(await webcrypto.subtle.exportKey("raw", serverKeys.serverToClient)),
+  const serverToClientCiphertext = await webcrypto.subtle.encrypt(
+    { name: "AES-GCM", iv }, clientKeys.serverToClient, plaintext,
   );
+  assert.deepEqual(
+    new Uint8Array(await webcrypto.subtle.decrypt(
+      { name: "AES-GCM", iv }, serverKeys.serverToClient, serverToClientCiphertext,
+    )),
+    plaintext,
+  );
+  await assert.rejects(() => webcrypto.subtle.decrypt(
+    { name: "AES-GCM", iv }, serverKeys.serverToClient, clientToServerCiphertext,
+  ));
   assert.equal(service.hasDevice("device-1"), true);
 });
 
