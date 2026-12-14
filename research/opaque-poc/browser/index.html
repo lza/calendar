@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OPAQUE 安全通道与设备密钥预研</title>
+    <style>
+      body { font: 16px/1.6 system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; }
+      button { padding: 9px 14px; margin: 4px 8px 4px 0; cursor: pointer; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f4f5; padding: 16px; border-radius: 8px; }
+      .note { color: #666; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <h1>OPAQUE 安全通道与设备密钥预研</h1>
+    <p>设备密钥：生成不可导出的 ECDSA P-256 私钥，并将 CryptoKey 保存到 IndexedDB。刷新页面后仍可使用。</p>
+    <p>完整恢复：通过本地模拟的 HttpOnly Session、服务端挑战签名、设备签名和临时 ECDH 建立新通道。恢复成功后，可在当前标签页持续发送加密请求，或撤销设备以验证其他标签页的旧通道失效。</p>
+    <p class="note">仅限本地预研。此 Demo 的服务端密钥是公开测试夹具，不具备生产信任能力，也不连接正式登录系统。</p>
+    <button id="create">生成并保存设备密钥</button>
+    <button id="sign">签署本地测试挑战</button>
+    <button id="channel">运行浏览器加密通道测试</button>
+    <button id="recover">执行完整 HTTP 设备恢复</button>
+    <button id="send">使用当前通道发送加密请求</button>
+    <button id="revoke">撤销当前设备</button>
+    <pre id="output">等待操作…</pre>
+    <script type="module" src="/browser/app.mjs"></script>
+  </body>
+</html>
