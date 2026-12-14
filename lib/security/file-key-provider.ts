@@ -1,4 +1,4 @@
-import { createDecipheriv, createCipheriv, randomBytes } from "node:crypto";
+import { createDecipheriv, createCipheriv, createPrivateKey, randomBytes } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -79,8 +79,12 @@ export class FileKeyProvider implements KeyProvider {
       if (item.purpose === "OPAQUE_SERVER_SETUP" && material.length < 32) {
         throw new Error("OPAQUE server setup material must contain at least 32 bytes");
       }
-      if (item.purpose === "SERVER_SIGNING" && !item.algorithm.includes("PEM")) {
-        throw new Error("Server signing key must declare a PEM algorithm");
+      if (item.purpose === "SERVER_SIGNING") {
+        if (!item.algorithm.includes("PEM")) throw new Error("Server signing key must declare a PEM algorithm");
+        const privateKey = createPrivateKey(material);
+        if (privateKey.asymmetricKeyType !== "ec" || privateKey.asymmetricKeyDetails?.namedCurve !== "prime256v1") {
+          throw new Error("Server signing key must be an ECDSA P-256 private key");
+        }
       }
       entries.set(id, { keyId: item.keyId, purpose: item.purpose, algorithm: item.algorithm, material });
     }
@@ -115,7 +119,11 @@ export class FileKeyProvider implements KeyProvider {
   }
 
   async unwrapDek(envelope: WrappedKey, context: string): Promise<Buffer> {
-    if (envelope.version !== 1 || envelope.algorithm !== "A256GCM") {
+    if (envelope.version !== 1 || envelope.algorithm !== "A256GCM" ||
+        !/^[a-zA-Z0-9._-]{1,80}$/.test(envelope.keyId) ||
+        !/^[A-Za-z0-9_-]+$/.test(envelope.nonce) ||
+        !/^[A-Za-z0-9_-]+$/.test(envelope.ciphertext) ||
+        !/^[A-Za-z0-9_-]+$/.test(envelope.tag)) {
       throw new Error("Unsupported wrapped key envelope");
     }
     const key = await this.getKey("KEK", envelope.keyId);
