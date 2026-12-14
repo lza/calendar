@@ -265,3 +265,10 @@ the intended security checks had passed:
   revocation. This makes the test's cross-session precondition observable.
 
 These fixes are committed but **not yet verified by a subsequent test run**.
+
+
+A follow-up user run exposed a regression in the previous isolation refactor:
+the module-level `authenticatedSession` helper still referenced the old module
+scope. It now receives the per-server `sessions` Map explicitly. The two
+reported 401 failures were consistent with that unresolved reference. This
+latest correction is committed but has not yet been rerun locally.
