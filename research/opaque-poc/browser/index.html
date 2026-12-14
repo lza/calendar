@@ -5,83 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>OPAQUE 安全通道与设备密钥预研</title>
     <style>
-      body { font: 16px/1.6 system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; }
+      body { font: 16px/1.6 system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; }
       button { padding: 9px 14px; margin: 4px 8px 4px 0; cursor: pointer; }
       pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f4f5; padding: 16px; border-radius: 8px; }
+      .note { color: #666; font-size: 14px; }
     </style>
   </head>
   <body>
     <h1>OPAQUE 安全通道与设备密钥预研</h1>
-    <p>设备密钥：生成不可导出的 ECDSA P-256 私钥，并将 CryptoKey 保存到 IndexedDB。刷新页面后仍可签署新挑战。</p>
-    <p>安全通道：使用 Web Crypto API 在浏览器中验证 HKDF 双向密钥派生和 AES-GCM 加解密。</p>
+    <p>设备密钥：生成不可导出的 ECDSA P-256 私钥，并将 CryptoKey 保存到 IndexedDB。刷新页面后仍可使用。</p>
+    <p>完整恢复：通过本地模拟的 HttpOnly Session、服务端挑战签名、设备签名和临时 ECDH 建立新通道，并发送真实 AES-GCM 加密 HTTP 请求。</p>
+    <p class="note">仅限本地预研。此 Demo 的服务端密钥是公开测试夹具，不具备生产信任能力，也不连接正式登录系统。</p>
     <button id="create">生成并保存设备密钥</button>
-    <button id="sign">签署一次性测试挑战</button>
+    <button id="sign">签署本地测试挑战</button>
     <button id="channel">运行浏览器加密通道测试</button>
+    <button id="recover">执行完整 HTTP 设备恢复</button>
     <pre id="output">等待操作…</pre>
-    <script type="module">
-      import { createAndStoreDeviceIdentity, signDeviceChallenge, loadDeviceIdentity } from "/browser/device-key.mjs";
-      import { deriveDirectionalKeys, encryptEnvelope, decryptEnvelope, randomNoncePrefix } from "/src/secure-channel.mjs";
-
-      const output = document.querySelector("#output");
-      const show = (value) => { output.textContent = JSON.stringify(value, null, 2); };
-
-      document.querySelector("#create").addEventListener("click", async () => {
-        try {
-          const result = await createAndStoreDeviceIdentity();
-          show({ status: "created", ...result, note: "现在可以刷新页面，再点击签名测试。" });
-        } catch (error) {
-          show({ status: "error", message: error.message });
-        }
-      });
-
-      document.querySelector("#sign").addEventListener("click", async () => {
-        try {
-          const identity = await loadDeviceIdentity();
-          if (!identity) throw new Error("请先生成设备密钥");
-          const challenge = crypto.randomUUID() + ":" + Date.now();
-          const result = await signDeviceChallenge(challenge);
-          show({ status: "signed-after-load", challenge, ...result });
-        } catch (error) {
-          show({ status: "error", message: error.message });
-        }
-      });
-
-      document.querySelector("#channel").addEventListener("click", async () => {
-        try {
-          // @serenity-kit/opaque@1.1.0 session keys decode to 64 bytes.
-          const sessionKey = crypto.getRandomValues(new Uint8Array(64));
-          const salt = crypto.getRandomValues(new Uint8Array(32));
-          const keys = await deriveDirectionalKeys(sessionKey, salt);
-          const noncePrefix = randomNoncePrefix();
-          const context = {
-            channelId: crypto.randomUUID(),
-            direction: "client-to-server",
-            method: "POST",
-            path: "/api/secure-poc",
-          };
-          const envelope = await encryptEnvelope({
-            key: keys.clientToServer,
-            noncePrefix,
-            sequence: 1n,
-            context,
-            payload: { message: "browser-webcrypto-ok" },
-          });
-          const payload = await decryptEnvelope({
-            key: keys.clientToServer,
-            noncePrefix,
-            envelope,
-            context,
-          });
-          show({
-            status: "browser-secure-channel-ok",
-            payload,
-            envelopeCiphertextLength: envelope.ciphertext.length,
-            directionKeysSeparated: keys.clientToServer !== keys.serverToClient,
-          });
-        } catch (error) {
-          show({ status: "error", message: error.message });
-        }
-      });
-    </script>
+    <script type="module" src="/browser/app.mjs"></script>
   </body>
 </html>
