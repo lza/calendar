@@ -134,6 +134,9 @@ test("expired challenge and revoked device cannot recover", async () => {
 
   service.revokeDevice({ userId: "user-1", deviceId: "device-1" });
   assert.equal(service.hasDevice("device-1"), false);
+  await assert.rejects(() => service.enrollDevice({
+    userId: "user-1", deviceId: "device-1", publicKeySpki,
+  }), /Revoked device cannot be re-enrolled/);
   await assert.rejects(() => service.createChallenge({
     userId: "user-1", sessionId: "session-A", deviceId: "device-1",
   }), /revoked/);
