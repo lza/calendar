@@ -8,10 +8,18 @@ import {
   randomNoncePrefix,
   nonceForSequence,
   ReplayWindow,
+  decodeOpaqueSessionKey,
 } from "./secure-channel.mjs";
 
+test("pinned OPAQUE session key is decoded from URL-safe Base64 to 64 bytes", () => {
+  const raw = randomBytes(64);
+  const encoded = raw.toString("base64url");
+  assert.deepEqual(decodeOpaqueSessionKey(encoded), raw);
+  assert.throws(() => decodeOpaqueSessionKey(randomBytes(32).toString("base64url")), /64-byte/);
+});
+
 test("directional HKDF keys encrypt and decrypt authenticated payloads", async () => {
-  const sessionKey = randomBytes(32).toString("base64url");
+  const sessionKey = randomBytes(64).toString("base64url");
   const salt = randomBytes(32);
   const keys = await deriveDirectionalKeys(sessionKey, salt);
   const clientPrefix = randomNoncePrefix();
@@ -47,7 +55,7 @@ test("directional HKDF keys encrypt and decrypt authenticated payloads", async (
 });
 
 test("AES-GCM rejects changed AAD and changed ciphertext", async () => {
-  const sessionKey = randomBytes(32).toString("base64url");
+  const sessionKey = randomBytes(64).toString("base64url");
   const keys = await deriveDirectionalKeys(sessionKey, randomBytes(32));
   const prefix = randomNoncePrefix();
   const context = {
@@ -106,7 +114,7 @@ test("replay window accepts limited reordering but rejects duplicates and stale 
 test("HKDF and AES-GCM use the Web Crypto implementation", async () => {
   assert.ok(webcrypto.subtle);
   const keys = await deriveDirectionalKeys(
-    randomBytes(32).toString("base64url"),
+    randomBytes(64).toString("base64url"),
     randomBytes(32),
     webcrypto,
   );

@@ -2,6 +2,7 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const NONCE_PREFIX_BYTES = 4;
 const NONCE_BYTES = 12;
+const OPAQUE_SESSION_KEY_BYTES = 64;
 const WINDOW_BITS = 64n;
 const WINDOW_MASK = (1n << WINDOW_BITS) - 1n;
 
@@ -19,6 +20,9 @@ function toBase64Url(bytes) {
 }
 
 function fromBase64Url(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(value)) {
+    throw new TypeError("OPAQUE session key must be URL-safe Base64");
+  }
   const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
   const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
   const binary = atob(padded);
@@ -26,11 +30,16 @@ function fromBase64Url(value) {
 }
 
 export function decodeOpaqueSessionKey(value) {
-  if (value instanceof Uint8Array) return new Uint8Array(value);
-  if (typeof value !== "string") {
-    throw new TypeError("Unsupported OPAQUE session key representation");
+  const rawKey = value instanceof Uint8Array
+    ? new Uint8Array(value)
+    : fromBase64Url(value);
+
+  if (rawKey.byteLength !== OPAQUE_SESSION_KEY_BYTES) {
+    throw new RangeError(
+      `Expected a ${OPAQUE_SESSION_KEY_BYTES}-byte session key from the pinned OPAQUE package`,
+    );
   }
-  return fromBase64Url(value);
+  return rawKey;
 }
 
 export function randomNoncePrefix(cryptoProvider = globalThis.crypto) {
@@ -45,9 +54,6 @@ export async function deriveDirectionalKeys(
 ) {
   requireCrypto(cryptoProvider);
   const rawKey = decodeOpaqueSessionKey(sessionKey);
-  if (rawKey.byteLength !== 32) {
-    throw new RangeError("Expected a 32-byte OPAQUE session key");
-  }
   if (!(salt instanceof Uint8Array) || salt.byteLength < 16) {
     throw new RangeError("HKDF salt must contain at least 16 random bytes");
   }

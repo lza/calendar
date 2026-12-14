@@ -48,7 +48,8 @@
 
       document.querySelector("#channel").addEventListener("click", async () => {
         try {
-          const sessionKey = crypto.getRandomValues(new Uint8Array(32));
+          // @serenity-kit/opaque@1.1.0 session keys decode to 64 bytes.
+          const sessionKey = crypto.getRandomValues(new Uint8Array(64));
           const salt = crypto.getRandomValues(new Uint8Array(32));
           const keys = await deriveDirectionalKeys(sessionKey, salt);
           const noncePrefix = randomNoncePrefix();

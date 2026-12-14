@@ -13,10 +13,11 @@ function decodeSessionKey(value) {
   if (typeof value !== "string") {
     throw new TypeError("Unexpected OPAQUE sessionKey representation");
   }
+  // @serenity-kit/opaque serializes keys as URL-safe Base64.
   return Buffer.from(value, "base64url");
 }
 
-test("OPAQUE registration and login derive the same 32-byte session key", async () => {
+test("OPAQUE registration and login derive the same 64-byte session key", async () => {
   await opaque.ready;
 
   const serverSetup = opaque.server.createSetup();
@@ -74,7 +75,8 @@ test("OPAQUE registration and login derive the same 32-byte session key", async 
   const clientKey = decodeSessionKey(clientResult.sessionKey);
   const serverKey = decodeSessionKey(serverResult.sessionKey);
 
-  assert.equal(clientKey.length, 32);
+  // The pinned @serenity-kit/opaque version returns a 64-byte session key.
+  assert.equal(clientKey.length, 64);
   assert.deepEqual(clientKey, serverKey);
 });
 
@@ -114,5 +116,7 @@ test("wrong password is rejected by the OPAQUE client finish step", async () => 
     identifiers,
   });
 
-  assert.equal(clientResult, null);
+  // The library signals an invalid password with a falsy result (undefined in
+  // the currently pinned package version); do not depend on null specifically.
+  assert.ok(!clientResult, "wrong password must not produce a successful login result");
 });

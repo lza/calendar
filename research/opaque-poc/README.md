@@ -10,6 +10,8 @@ Prisma schema, root package.json, or pnpm lockfile.
 - The harness verifies registration, login, client/server session-key equality,
   server static public-key pinning, HKDF-SHA-256 directional key derivation,
   AES-256-GCM envelopes, AAD binding, and a replay-window primitive.
+- For this pinned package version, the OPAQUE session key is URL-safe Base64
+  representing 64 bytes. The POC decodes that value before importing it into HKDF.
 - The browser page verifies that a non-extractable ECDSA P-256 private CryptoKey
   can be persisted in IndexedDB and used after a page reload.
 - The same browser page exercises the browser-native Web Crypto implementation
