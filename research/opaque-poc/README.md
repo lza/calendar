@@ -316,3 +316,44 @@ A unit test also checks the exact 64-sequence boundary and unsigned 64-bit
 sequence limits. These tests exercise the current single-process in-memory
 server. They do not prove atomic replay/revocation behavior across multiple
 server instances or workers; production requires shared atomic state.
+
+
+## Real-browser multi-tab manual validation (new UI controls)
+
+Start the demo:
+
+```sh
+pnpm --dir research/opaque-poc browser
+```
+
+Open `http://localhost:4179` in two tabs in the **same browser profile**.
+
+1. In tab A, click **生成并保存设备密钥** once. Confirm
+   `privateKeyExtractable: false`.
+2. In both tabs, click **执行完整 HTTP 设备恢复**. Each tab should show a
+   successful encrypted request/response and a channel ID. The browser session
+   cookie and IndexedDB device identity are shared by the tabs, while each tab's
+   JavaScript memory holds its own independently negotiated channel.
+3. In both tabs, click **使用当前通道发送加密请求** several times. Each tab
+   should succeed and its sequence should advance independently.
+4. In tab A, click **撤销当前设备**.
+5. Switch to tab B and click **使用当前通道发送加密请求**. The request should
+   fail with an inactive-channel error, proving the server invalidated the
+   other tab's channel. Tab B should then run recovery again; it should fail
+   because the device is revoked.
+6. To test persistence after browser restart, clear the revoked demo device
+   state using browser DevTools only if needed for a fresh run, or use a fresh
+   browser profile. Create the device key, complete recovery, fully quit the
+   browser, reopen the same profile, and recover again. The new channel ID
+   should differ; the device private key should remain non-extractable.
+
+Record browser name/version, OS, whether tabs shared a profile, both channel IDs,
+request sequence observations, revoke result, post-revocation error, and
+restart/recovery result. Do not interpret this local demo as production-grade
+session management: its signing key and server state are test fixtures.
+
+The browser UI now keeps the active channel only in that tab's JavaScript memory
+and provides explicit encrypted-request and device-revoke controls. A page
+reload intentionally discards the in-memory traffic keys and requires a fresh
+recovery handshake. This makes the two-tab lifecycle observable without
+persisting traffic keys in IndexedDB.
