@@ -2,20 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Sparkles, UserCircle } from "lucide-react";
+import { CalendarDays, LogOut, UserCircle, UserRound } from "lucide-react";
 import type { AuthUser } from "@/lib/schemas/auth";
 
 function NavLink({ href, children, active }: { href: string; children: React.ReactNode; active: boolean }) {
   return <Link href={href} className={`account-nav-link global-nav-link${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined}>{children}</Link>;
 }
+
 export default function SiteHeader({ user }: { user: AuthUser | null }) {
   const pathname = usePathname();
-  const yearMatch = pathname.match(/^\/calendar\/(\d{4})/);
+  const yearMatch = pathname.match(/^\\/calendar\\/(\\d{4})/);
   const year = yearMatch ? Number(yearMatch[1]) : 2027;
   const onCalendar = pathname.startsWith("/calendar/");
   const calendarHref = `/calendar/${year}`;
   const personalFestivalsHref = `/calendar/${year}/festivals`;
   const logout = async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; };
+
   return <header className="site-header no-print global-site-header">
     <div className="header-inner global-header-inner">
       <Link className="brand" href={user ? calendarHref : "/login"} aria-label="雕刻时光首页">
@@ -33,8 +35,17 @@ export default function SiteHeader({ user }: { user: AuthUser | null }) {
             </>}
           </> : <><Link className="account-nav-link global-nav-link" href="/login">登录</Link><Link className="account-nav-link global-nav-link" href="/register">注册</Link></>}
         </nav>
-        {user && <Link href="/account" className="global-account-link" aria-label="个人信息"><span className="global-account-avatar">{user.hasAvatar ? <img src="/api/account/avatar" alt="" /> : <UserCircle size={17} />}</span><span>{user.nickname}</span></Link>}
-        {user && <button className="account-nav-link account-logout" type="button" onClick={logout}>退出登录</button>}
+        {user && <details className="global-account-menu">
+          <summary className="global-account-trigger" aria-label="打开个人菜单" title="个人菜单">
+            <span className="global-account-avatar">{user.hasAvatar ? <img src="/api/account/avatar" alt="" /> : <UserCircle size={18} />}</span>
+            <span className="global-account-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div className="global-account-dropdown">
+            <div className="global-account-menu-user">{user.nickname}</div>
+            <Link href="/account" className="global-account-menu-item"><UserRound size={15} />个人信息</Link>
+            <button type="button" className="global-account-menu-item global-account-logout" onClick={logout}><LogOut size={15} />退出登录</button>
+          </div>
+        </details>}
       </div>
     </div>
   </header>;
