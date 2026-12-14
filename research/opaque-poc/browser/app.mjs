@@ -1,5 +1,5 @@
 import { createAndStoreDeviceIdentity, signDeviceChallenge, loadDeviceIdentity } from "./device-key.mjs";
-import { runHttpDeviceRecovery } from "./recovery-client.mjs";
+import { runHttpDeviceRecovery, sendActiveSecureRequest, revokeDevice } from "./recovery-client.mjs";
 import { deriveDirectionalKeys, encryptEnvelope, decryptEnvelope, randomNoncePrefix } from "../src/secure-channel.mjs";
 
 const output = document.querySelector("#output");
@@ -44,5 +44,15 @@ document.querySelector("#channel").addEventListener("click", async () => {
 
 document.querySelector("#recover").addEventListener("click", async () => {
   try { show(await runHttpDeviceRecovery()); }
+  catch (error) { show({ status: "error", message: error.message }); }
+});
+
+document.querySelector("#send").addEventListener("click", async () => {
+  try { show(await sendActiveSecureRequest()); }
+  catch (error) { show({ status: "error", message: error.message }); }
+});
+
+document.querySelector("#revoke").addEventListener("click", async () => {
+  try { show(await revokeDevice()); }
   catch (error) { show({ status: "error", message: error.message }); }
 });
