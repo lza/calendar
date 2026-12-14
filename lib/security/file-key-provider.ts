@@ -1,5 +1,6 @@
 import { createDecipheriv, createCipheriv, createPrivateKey, randomBytes } from "node:crypto";
-import { lstat, readFile, realpath } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, open, realpath } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import type { KeyMaterial, KeyProvider, KeyPurpose, WrappedKey } from "./key-provider";
@@ -56,16 +57,26 @@ export class FileKeyProvider implements KeyProvider {
     if ((dirStat.mode & 0o077) !== 0) {
       throw new Error("Key directory permissions are too broad; expected 0700 or stricter");
     }
-    const fileStat = await lstat(filePath);
-    if (!fileStat.isFile() || fileStat.isSymbolicLink()) {
-      throw new Error("Key file must be a regular file, not a symlink");
+
+    // O_NOFOLLOW plus fstat closes the lstat/readFile symlink-swap window for the key file.
+    if (constants.O_NOFOLLOW === undefined) {
+      throw new Error("The current platform does not support safe no-follow key file access");
     }
-    if (fileStat.size > 64 * 1024) throw new Error("Key file exceeds the 64 KiB size limit");
-    if ((fileStat.mode & 0o077) !== 0) {
-      throw new Error("Key file permissions are too broad; expected 0600 or stricter");
+    const fileHandle = await open(filePath, constants.O_RDONLY | constants.O_NOFOLLOW);
+    let rawText: string;
+    try {
+      const fileStat = await fileHandle.stat();
+      if (!fileStat.isFile()) throw new Error("Key file must be a regular file, not a symlink");
+      if (fileStat.size > 64 * 1024) throw new Error("Key file exceeds the 64 KiB size limit");
+      if ((fileStat.mode & 0o077) !== 0) {
+        throw new Error("Key file permissions are too broad; expected 0600 or stricter");
+      }
+      rawText = await fileHandle.readFile({ encoding: "utf8" });
+    } finally {
+      await fileHandle.close();
     }
 
-    const raw = JSON.parse(await readFile(filePath, "utf8"));
+    const raw = JSON.parse(rawText);
     const parsed = keyFileSchema.safeParse(raw);
     if (!parsed.success) throw new Error("Key file format is invalid");
     const entries = new Map<string, KeyMaterial>();
@@ -148,4 +159,3 @@ export class FileKeyProvider implements KeyProvider {
     return this.filePath;
   }
 }
-
