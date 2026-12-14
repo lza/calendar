@@ -15,7 +15,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     where: { tokenHash: hashToken(token) },
     include: { user: { select: { id: true, email: true, nickname: true, avatarMimeType: true, role: true } } },
   });
-  if (!session) return null;
+  if (!session || session.revokedAt) return null;
   if (session.expiresAt <= new Date() || !session.user.email) {
     await prisma.authSession.deleteMany({ where: { id: session.id } });
     return null;
