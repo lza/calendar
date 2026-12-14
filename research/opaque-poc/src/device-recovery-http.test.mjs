@@ -119,3 +119,67 @@ test("HTTP recovery endpoints require same-origin and an authenticated demo sess
   });
   assert.equal(crossOrigin.status, 403);
 });
+
+
+test("revoking a device invalidates its channels across authenticated sessions", async (t) => {
+  const server = await createRecoveryServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const call = async (path, cookie, body = {}) => {
+    const response = await fetch(origin + path, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify(body),
+    });
+    return { response, value: await response.json() };
+  };
+
+  const deviceKeys = await webcrypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"],
+  );
+  const publicKeySpki = toB64(await webcrypto.subtle.exportKey("spki", deviceKeys.publicKey));
+  const pinnedServerKey = await webcrypto.subtle.importKey(
+    "spki", fromB64(SERVER_PUBLIC_KEY_SPKI),
+    { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"],
+  );
+
+  async function establishSessionChannel() {
+    const session = await call("/api/poc/session", null);
+    const cookie = session.response.headers.get("set-cookie").split(";")[0];
+    const enroll = await call("/api/poc/device/enroll", cookie, { publicKeySpki });
+    assert.equal(enroll.response.status, 200);
+    const issued = await call("/api/poc/device/challenge", cookie);
+    assert.equal(issued.response.status, 200);
+    const { challenge, serverSignature } = issued.value;
+    assert.equal(await webcrypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" }, pinnedServerKey,
+      fromB64(serverSignature), canonical(challenge),
+    ), true);
+    const ephemeral = await webcrypto.subtle.generateKey(
+      { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"],
+    );
+    const clientEphemeralSpki = toB64(await webcrypto.subtle.exportKey("spki", ephemeral.publicKey));
+    const deviceSignature = toB64(await webcrypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" }, deviceKeys.privateKey, canonical(challenge),
+    ));
+    const completed = await call("/api/poc/device/complete", cookie, {
+      challengeId: challenge.challengeId, clientEphemeralSpki, deviceSignature,
+    });
+    assert.equal(completed.response.status, 200);
+    return { cookie, channelId: completed.value.channelId };
+  }
+
+  const first = await establishSessionChannel();
+  const second = await establishSessionChannel();
+  const revoked = await call("/api/poc/device/revoke", first.cookie);
+  assert.equal(revoked.response.status, 200);
+  assert.equal(revoked.value.revoked, true);
+
+  const afterRevoke = await call("/api/poc/secure-echo", second.cookie, {
+    channelId: second.channelId,
+    envelope: { version: 1, channelId: second.channelId, sequence: "1", nonce: toB64(new Uint8Array(12)), ciphertext: toB64(new Uint8Array(16)) },
+  });
+  assert.equal(afterRevoke.response.status, 400);
+  assert.match(afterRevoke.value.error, /not active/);
+});
