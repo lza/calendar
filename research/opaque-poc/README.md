@@ -123,3 +123,26 @@ decrypt payloads.
 - Package: https://www.npmjs.com/package/@serenity-kit/opaque
 - Integration guide: https://opaque-auth.com/docs/get-started/add-to-existing-project
 - Upstream implementation: https://github.com/serenity-kit/opaque
+
+
+## Browser smoke-test result (user-run, 2026-12-14)
+
+The user reported the following successful manual run (browser name/version and
+OS were not included):
+
+- Device key creation returned `status: created`; the private key was
+  `extractable: false`.
+- After a page reload, signing a fresh challenge returned
+  `status: signed-after-load`, with `verified: true` and
+  `privateKeyExtractable: false`. This supports the IndexedDB CryptoKey
+  persistence and post-reload signing assumption in the demo.
+- Browser Web Crypto returned `status: browser-secure-channel-ok`, with
+  payload `browser-webcrypto-ok`, ciphertext length 67 bytes, and
+  `directionKeysSeparated: true`.
+
+This is a successful browser-side smoke test only. The demo's `verified: true`
+is its reported verification result; it does not establish that the complete
+server-side device-recovery protocol has been implemented or independently
+verified. Cross-browser coverage, real server challenge verification, server
+ephemeral-key authentication, one-time challenge/replay handling, and device
+revocation remain open validation items.
