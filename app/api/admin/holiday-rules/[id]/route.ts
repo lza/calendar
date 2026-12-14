@@ -10,17 +10,20 @@ export async function PATCH(request: Request, context: Context) {
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以管理法定节日规则" }, { status: 403 });
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 }); }
-  if (typeof body !== "object" || body === null || !("isActive" in body) || typeof body.isActive !== "boolean" || Object.keys(body).length !== 1) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
+  const payload = body as Record<string, unknown>;
+  const isActive = payload.isActive;
+  if (typeof isActive !== "boolean" || Object.keys(payload).length !== 1) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
   const { id } = await context.params;
   const current = await prisma.statutoryRuleSet.findUnique({ where: { id } });
   if (!current) return NextResponse.json({ message: "法定节日规则版本不存在" }, { status: 404 });
   try {
     const updated = await prisma.$transaction(async (tx) => {
-      if (body.isActive) await tx.statutoryRuleSet.updateMany({
+      if (isActive) await tx.statutoryRuleSet.updateMany({
         where: { country: current.country, isActive: true, id: { not: id }, effectiveFrom: { lte: current.effectiveTo ?? new Date("9999-12-31T00:00:00.000Z") }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: current.effectiveFrom } }] },
         data: { isActive: false },
       });
-      return tx.statutoryRuleSet.update({ where: { id }, data: { isActive: body.isActive } });
+      return tx.statutoryRuleSet.update({ where: { id }, data: { isActive: isActive } });
     });
     return NextResponse.json({ id: updated.id, isActive: updated.isActive });
   } catch { return NextResponse.json({ message: "更新法定节日规则版本状态失败" }, { status: 500 }); }
