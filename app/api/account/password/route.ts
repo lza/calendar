@@ -3,11 +3,19 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser, destroyAuthSession, createAuthSession } from "@/lib/session";
 import { passwordChangeSchema } from "@/lib/schemas/auth";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
   const current = await getCurrentUser();
   if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+
+  const rateLimit = await enforceAuthRateLimit(request, [
+    { scope: "change-password:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
+    { scope: "change-password:user", identifier: current.id, limit: 10, windowMs: 60 * 60 * 1000 },
+  ]);
+  if (rateLimit) return rateLimit;
+
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 }); }
   const parsed = passwordChangeSchema.safeParse(body);
