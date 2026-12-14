@@ -17,6 +17,8 @@ export async function POST(request: Request) {
   try {
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email }, select: { id: true, email: true } });
     if (user?.email && user.id) {
+      const recentRequest = await prisma.passwordResetToken.findFirst({ where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 60 * 1000) } } });
+      if (recentRequest) return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });
       const token = randomBytes(32).toString("hex");
       const tokenHash = hashToken(token);
       await prisma.$transaction([
@@ -29,12 +31,12 @@ export async function POST(request: Request) {
       try { await sendPasswordResetEmail(user.email, resetUrl); }
       catch (error) {
         await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
-        throw error;
+        console.error("Unable to deliver password reset email", error);
       }
     }
     return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });
   } catch (error) {
     console.error("Password recovery request failed", error);
-    return NextResponse.json({ message: "暂时无法发送重置邮件，请稍后重试" }, { status: 503 });
+    return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });
   }
 }
