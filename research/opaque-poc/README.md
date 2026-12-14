@@ -126,9 +126,11 @@ parameters. This result is specific to the reported Node/macOS x64 environment.
   atomically allocate sequence state per channel/key and rotate before exhaustion.
 - ReplayWindow is a single-process test primitive. Production multi-instance
   deployment requires atomic shared replay storage.
-- Current browser device-key demo proves local persistence/signature only. It
-  does not yet authenticate a server-issued ephemeral ECDH key or establish a
-  server-verified recovery channel.
+- The original browser device-key smoke-test buttons prove local persistence and
+  signing only. A separate HTTP recovery demo now verifies a server challenge,
+  device signature, ephemeral ECDH, and encrypted request/response end to end.
+  That demo uses a public test signing-key fixture and in-memory state, so it is
+  protocol wiring evidence only, not production server authentication.
 - Production recovery requires one-time challenge consumption, server signature
   key pinning, device revocation, ephemeral ECDH, session binding, and abuse limits.
 
