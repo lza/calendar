@@ -2113,7 +2113,9 @@ body {
   font-size: 10px;
 }
 .account-avatar-large {
+  position: relative;
   display: grid;
+  flex: 0 0 58px;
   width: 58px;
   height: 58px;
   overflow: hidden;
@@ -2122,6 +2124,38 @@ body {
   border-radius: 50%;
   color: #81909d;
   background: #f2f5f7;
+  cursor: pointer;
+}
+.account-avatar-change {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: inherit;
+  color: #fff;
+  background: rgba(28, 39, 49, .68);
+  font-size: 9px;
+  font-weight: 650;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity .16s ease;
+}
+.account-avatar-large:hover .account-avatar-change,
+.account-avatar-large:focus-within .account-avatar-change {
+  opacity: 1;
+}
+.account-avatar-filename {
+  display: block;
+  max-width: 250px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  color: #536f87;
+}
+@media (hover: none) {
+  .account-avatar-change { opacity: .82; }
 }
 .account-avatar-preview {
   display: flex;
@@ -2183,25 +2217,8 @@ body {
   clip-path: inset(50%);
   border: 0;
 }
-.account-file-picker {
-  display: inline-flex;
-  min-height: 34px;
-  align-items: center;
-  justify-content: center;
-  padding: 7px 11px;
-  border: 1px solid #dce3e8;
-  border-radius: 7px;
-  color: #536879;
-  background: #fff;
-  font-size: 11px;
-  font-weight: 650;
-  cursor: pointer;
-}
-.account-file-picker:hover {
-  border-color: #aebdca;
-  background: #f7f9fa;
-}
-.account-file-picker:focus-within {
+.account-avatar-file-input:focus-visible + .account-avatar-change {
+  opacity: 1;
   outline: 2px solid var(--calendar-accent);
   outline-offset: 2px;
 }
