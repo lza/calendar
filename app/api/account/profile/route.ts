@@ -14,8 +14,8 @@ export async function PATCH(request: Request) {
   try {
     const user = await prisma.user.update({
       where: { id: current.id },
-      data: { nickname: parsed.data.nickname, avatarUrl: parsed.data.avatarUrl },
-      select: { id: true, email: true, nickname: true, avatarUrl: true, role: true },
+      data: { nickname: parsed.data.nickname },
+      select: { id: true, email: true, nickname: true, role: true },
     });
     return NextResponse.json({ user });
   } catch (error) {
