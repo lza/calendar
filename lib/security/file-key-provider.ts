@@ -1,4 +1,4 @@
-import { createDecipheriv, createCipheriv } from "node:crypto";
+import { createDecipheriv, createCipheriv, randomBytes } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -90,7 +90,7 @@ export class FileKeyProvider implements KeyProvider {
   async wrapDek(dek: Uint8Array, context: string): Promise<WrappedKey> {
     if (dek.byteLength !== 32) throw new Error("DEK must be exactly 32 bytes");
     const key = await this.getKey("KEK");
-    const nonce = cryptoRandomBytes(12);
+    const nonce = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", key.material, nonce);
     cipher.setAAD(aad(context, key.keyId));
     const ciphertext = Buffer.concat([cipher.update(dek), cipher.final()]);
@@ -131,4 +131,3 @@ export class FileKeyProvider implements KeyProvider {
   }
 }
 
-import { randomBytes as cryptoRandomBytes } from "node:crypto";
