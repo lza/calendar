@@ -248,6 +248,4 @@ user's authenticated sessions, rather than deleting only channels from the
 session that issued the revoke request. Secure requests also verify the
 user/session/device binding. A regression test covers cross-session revocation.
 
-The new regression test has been added but has **not yet been executed** at the
-time of this commit. Re-run `pnpm --dir research/opaque-poc test` locally and
-report the complete result before treating this change as validated.
+The cross-session revocation regression and an in-memory server-restart invalidation test have been added. These new tests have **not yet been executed** at the time of this commit. Re-run `pnpm --dir research/opaque-poc test` locally and report the complete result before treating these changes as validated. Multi-tab concurrent request stress testing remains an open follow-up.
