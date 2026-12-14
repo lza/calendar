@@ -36,6 +36,42 @@ Generate the device key once, reload, then sign a fresh challenge. Run the
 browser-channel button. Record browser/version, OS, each action, and errors.
 This is a manual compatibility matrix, not automated browser coverage.
 
+
+## Device recovery protocol prototype
+
+The Node test harness exercises a complete cryptographic exchange between a
+simulated authenticated server session and an enrolled device:
+
+1. Enroll an ECDSA P-256 device public key (the private key stays client-side).
+2. Issue a challenge bound to user, authenticated session, device, expiry, and
+   a server ephemeral P-256 ECDH public key; sign the complete challenge with
+   the server signing key.
+3. Verify the server signature against an independently supplied pinned public
+   key, then sign the challenge with the device key.
+4. Complete recovery once, verify the device signature, derive the ECDH secret,
+   and HKDF-derive independent client-to-server and server-to-client AES-256-GCM
+   keys. The test confirms the peers' keys interoperate through authenticated
+   encryption without exporting the non-extractable AES keys.
+5. Reject mismatched bindings, reused/consumed challenges, expired challenges,
+   invalid signatures, and revoked devices.
+
+Run it with the existing command:
+
+```sh
+pnpm --dir research/opaque-poc test
+```
+
+Important prototype boundaries: the service uses in-memory maps, a process-local
+clock, and a generated signing key; restart loses device/challenge state. The
+tests pass the pinned server public key out-of-band. This code is not connected
+to the browser demo, real HttpOnly sessions, Prisma, distributed atomic storage,
+or a production key-management system. In a real app, user/session identity must
+come from the authenticated server context, never from request-supplied identity
+fields. The server signing public key must be pinned in trusted client code or
+authenticated through a separately designed trust/rotation mechanism. ECDH
+shared-secret byte arrays are short-lived but JavaScript does not guarantee
+zeroization. No production API or login flow is changed by this prototype.
+
 ## OPAQUE Node.js benchmark
 
 ```sh
