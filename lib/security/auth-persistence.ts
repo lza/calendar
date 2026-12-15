@@ -107,7 +107,7 @@ export async function revokeAuthDevice(
       return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 };
     }
 
-    const now = input.now ?? new Date();
+    const now = new Date();
     const deviceUpdate = await tx.authDevice.updateMany({
       where: { id: input.deviceId, userId: input.userId, status: "ACTIVE", revokedAt: null },
       data: { status: "REVOKED", revokedAt: now },
