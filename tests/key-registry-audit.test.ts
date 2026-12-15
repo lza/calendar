@@ -102,3 +102,47 @@ test("key registry audit rejects purpose and algorithm mismatches", () => {
   });
   assert.ok(findings.some((finding) => finding.code === "REGISTRY_ALGORITHM_MISMATCH"));
 });
+
+test("key registry audit accepts a PREPARED KEK alongside the active KEK", () => {
+  const preparedKey = { keyId: "kek-v3", purpose: "KEK" as const, algorithm: "AES-256-GCM" };
+  const preparedRecord: KeyRegistryRecord = {
+    id: "kek-v3",
+    purpose: "KEK",
+    status: "PREPARED",
+    algorithm: "AES-256-GCM",
+  };
+  assert.deepEqual(auditKeyRegistry({
+    fileKeys: [...fileKeys, preparedKey],
+    activeKekId: "kek-v2",
+    registry: [...registry, preparedRecord],
+  }), []);
+});
+
+test("key registry audit rejects PREPARED metadata when its key material is missing", () => {
+  const findings = auditKeyRegistry({
+    fileKeys,
+    activeKekId: "kek-v2",
+    registry: [...registry, {
+      id: "kek-v3",
+      purpose: "KEK",
+      status: "PREPARED",
+      algorithm: "AES-256-GCM",
+    }],
+  });
+  assert.ok(findings.some((finding) => finding.code === "MISSING_KEY_MATERIAL" && finding.keyId === "kek-v3"));
+});
+
+test("key registry audit never treats a PREPARED KEK as the active selector", () => {
+  const preparedKey = { keyId: "kek-v3", purpose: "KEK" as const, algorithm: "AES-256-GCM" };
+  const findings = auditKeyRegistry({
+    fileKeys: [...fileKeys, preparedKey],
+    activeKekId: "kek-v3",
+    registry: [...registry, {
+      id: "kek-v3",
+      purpose: "KEK",
+      status: "PREPARED",
+      algorithm: "AES-256-GCM",
+    }],
+  });
+  assert.ok(findings.some((finding) => finding.code === "ACTIVE_KEK_NOT_REGISTERED" && finding.keyId === "kek-v3"));
+});
