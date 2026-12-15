@@ -52,6 +52,18 @@ test("key registry audit rejects an active KEK mismatch", () => {
   assert.ok(findings.some((finding) => finding.code === "ACTIVE_KEK_MISMATCH"));
 });
 
+test("key registry audit rejects a purpose mismatch", () => {
+  const changed = registry.map((record) => record.id === "server-signing-v1"
+    ? { ...record, purpose: "OPAQUE_SERVER_SETUP" as const }
+    : record);
+  const findings = auditKeyRegistry({
+    fileKeys,
+    activeKekId: "kek-v2",
+    registry: changed,
+  });
+  assert.ok(findings.some((finding) => finding.code === "REGISTRY_PURPOSE_MISMATCH"));
+});
+
 test("key registry audit rejects purpose and algorithm mismatches", () => {
   const changed = registry.map((record) => record.id === "server-signing-v1"
     ? { ...record, algorithm: "RSA_PEM" }
