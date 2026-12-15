@@ -68,6 +68,36 @@ test("recovery challenge is consumed exactly once under concurrent requests", in
   });
 });
 
+test("recovery rejects a challenge that expires while waiting for the device lock", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    let recoveryPromise: Promise<string | null> | undefined;
+
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "AuthDevice" WHERE "id" = ${ids.deviceId}::uuid FOR UPDATE
+      `;
+      await tx.recoveryChallenge.update({
+        where: { id: ids.challengeId },
+        data: { expiresAt: new Date(Date.now() + 100) },
+      });
+
+      recoveryPromise = completeRecoveryWithChallenge(
+        db,
+        { ...ids },
+        async () => "must-not-complete",
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    assert.ok(recoveryPromise);
+    assert.equal(await recoveryPromise, null);
+    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    assert.equal(challenge.status, "PENDING");
+    assert.equal(challenge.consumedAt, null);
+  });
+});
+
 test("device revocation atomically invalidates sessions, channels, and pending challenges", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     const result = await revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test" });
