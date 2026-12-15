@@ -26,7 +26,7 @@ try {
     }
   }
 
-  await prisma.$transaction(async (tx) => {
+  const registeredCount = await prisma.$transaction(async (tx) => {
     const existing = await tx.opaqueServerKeyVersion.findMany();
     const existingById = new Map(existing.map((record) => [record.id, record]));
 
@@ -65,8 +65,9 @@ try {
       });
     }
 
-    console.log(`Registered ${missing.length} missing key metadata record(s); existing lifecycle states were not changed.`);
+    return missing.length;
   }, { isolationLevel: "Serializable" });
+  console.log(`Registered ${registeredCount} missing key metadata record(s); existing lifecycle states were not changed.`);
 } catch (error) {
   const message = error instanceof Error ? error.message : "Unknown key metadata registration error";
   console.error(`Authentication key metadata registration failed: ${message}`);
