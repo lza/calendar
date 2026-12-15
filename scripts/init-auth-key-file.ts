@@ -59,7 +59,21 @@ const payload = {
   ],
 };
 
-const handle = await open(target, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+let handle: Awaited<ReturnType<typeof open>>;
+try {
+  handle = await open(
+    target,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+    0o600,
+  );
+} catch (error) {
+  if (error instanceof Error && "code" in error && error.code === "EEXIST") {
+    console.error(`Authentication key file already exists at ${target}; refusing to overwrite it.`);
+    process.exit(1);
+  }
+  throw error;
+}
+
 try {
   const fileStat = await handle.stat();
   if (!fileStat.isFile() || fileStat.uid !== process.geteuid() || (fileStat.mode & 0o077) !== 0) {
