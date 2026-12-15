@@ -3,6 +3,9 @@ import { getKeyProvider } from "../lib/security/key-provider-factory";
 import { auditKeyRegistry } from "../lib/security/key-registry-audit";
 
 try {
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL must be explicitly set to the intended database before running this command.");
+  }
   const provider = await getKeyProvider();
   const [fileKeys, activeKekId, registry] = await Promise.all([
     provider.listKeys(),
