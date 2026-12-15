@@ -133,3 +133,63 @@ test("FileKeyProvider enforces the key file byte limit", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("FileKeyProvider keeps old KEKs available for unwrap after active KEK rotation", async () => {
+  const directory = await makeCanonicalTempDir("carve-time-keys-");
+  try {
+    await chmod(directory, 0o700);
+    const keyFile = path.join(directory, "keys.json");
+    const oldKek = randomBytes(32);
+    const newKek = randomBytes(32);
+    const initialContent = JSON.parse(keyFileContent()) as {
+      version: number;
+      activeKekId: string;
+      keys: Array<{ keyId: string; purpose: string; algorithm: string; material: string }>;
+    };
+    initialContent.keys[0].material = oldKek.toString("base64");
+    await writeFile(keyFile, JSON.stringify(initialContent), { mode: 0o600 });
+
+    const oldProvider = await FileKeyProvider.create(keyFile);
+    const dek = randomBytes(32);
+    const oldEnvelope = await oldProvider.wrapDek(dek, "tenant:alpha:dek");
+
+    // Simulate a key-file rotation: retain the old KEK for reads, add a new
+    // KEK for writes, and switch only the active key id.
+    const rotatedContent = {
+      ...initialContent,
+      activeKekId: "kek-v2",
+      keys: [
+        ...initialContent.keys,
+        {
+          keyId: "kek-v2",
+          purpose: "KEK",
+          algorithm: "AES-256-GCM",
+          material: newKek.toString("base64"),
+        },
+      ],
+    };
+    await writeFile(keyFile, JSON.stringify(rotatedContent), { mode: 0o600 });
+
+    const rotatedProvider = await FileKeyProvider.create(keyFile);
+    const newEnvelope = await rotatedProvider.wrapDek(dek, "tenant:alpha:dek");
+
+    assert.equal(oldEnvelope.keyId, "kek-v1");
+    assert.equal(newEnvelope.keyId, "kek-v2");
+    assert.deepEqual(await rotatedProvider.unwrapDek(oldEnvelope, "tenant:alpha:dek"), dek);
+    assert.deepEqual(await rotatedProvider.unwrapDek(newEnvelope, "tenant:alpha:dek"), dek);
+
+    const retiredContent = {
+      ...rotatedContent,
+      keys: rotatedContent.keys.filter((entry) => entry.keyId !== "kek-v1"),
+    };
+    await writeFile(keyFile, JSON.stringify(retiredContent), { mode: 0o600 });
+    const withoutOldKek = await FileKeyProvider.create(keyFile);
+    await assert.rejects(
+      () => withoutOldKek.unwrapDek(oldEnvelope, "tenant:alpha:dek"),
+      /Key not found for purpose KEK/,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
