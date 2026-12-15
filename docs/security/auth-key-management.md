@@ -47,15 +47,17 @@ FileKeyProvider 要求应用以非 root 服务账户运行，密钥目录是规�
 
 目前该项目尚未实现自动 KEK 轮换命令、在线重新包装任务或退役前引用扫描。上面的行为由 Provider API 支持，并由单元测试覆盖，不代表已有自动化运维流程。不要手工删除旧 KEK 来“完成轮换”。
 
-### 数据库版本元数据一致性（当前限制）
+### 数据库版本元数据一致性（代码审查结论与当前限制）
 
-`OpaqueServerKeyVersion` 是预留的数据库版本登记表，包含 key ID、purpose、algorithm 和生命周期状态；但当前 FileKeyProvider 不会自动同步或校验该表。当前 `SecureChannel.keyVersion` 和 `UserCredential.opaqueKeyId` 也尚未通过数据库外键绑定到该表。因此：
+`OpaqueServerKeyVersion` 是预留的数据库版本登记表，包含 key ID、purpose、algorithm 和生命周期状态；当前 FileKeyProvider 不会自动同步或校验该表。对 PR 当前分支的代码审查确认：
 
-- 密钥文件是当前 KEK 材料和活动 KEK 的实际权威来源；数据库登记记录不能代替密钥文件，也不能证明对应密钥材料存在。
-- `ACTIVE / RETIRING / RETIRED` 状态目前只是元数据字段，尚无数据库约束确保每个 purpose 仅有一个 ACTIVE，也没有通用逻辑阻止被引用的版本进入 RETIRED。
-- 在实现一致性检查和引用约束之前，不应把数据库状态当作退役许可。轮换/退役必须由人工核对文件与数据库记录，并保留可恢复备份。
+- `UserCredential.opaqueKeyId` 目前只定义在 Prisma Schema 和迁移中；当前注册/登录路由仍使用 `passwordHash`，没有 OPAQUE 注册记录写入、读取或密钥版本选择路径。因此它现在没有运行时引用。按目标架构，它应标识创建/验证该用户 OPAQUE registration record 所使用的 `OPAQUE_SERVER_SETUP` 版本，而不是 KEK 或服务器签名密钥。
+- `SecureChannel.keyVersion` 目前也只定义在 Prisma Schema 和迁移中；当前没有 SecureChannel 创建、读取或解包实现。目标架构明确 traffic key 的包装使用 KEK，数据库需保存准确的 KEK version。因此该字段的预期语义应为包装 `wrappedTrafficKeys` 的 KEK ID；字段名 `keyVersion` 过于宽泛，建议在 SecureChannel 实现前改为 `kekKeyId`，避免与 OPAQUE setup/signing key 混淆。
+- 上述字段目前均未通过数据库外键绑定到 `OpaqueServerKeyVersion`。当前没有实际记录需要迁移，也没有运行时写入路径可用于验证引用生命周期；本次审查不贸然添加外键或伪造引用数据。
+- 新增的 partial unique index 只保证每种 purpose 最多一条 `ACTIVE` 元数据记录；它不证明该 ID 对应的密钥材料存在于 FileKeyProvider 文件中，也不保证每种 purpose 至少有一条 ACTIVE。
+- 密钥文件仍是当前密钥材料及活动 KEK 的实际权威来源；数据库登记记录不能代替密钥文件。数据库中的 `ACTIVE / RETIRING / RETIRED` 也不能单独授权密钥退役。
 
-后续实现应补齐：数据库与密钥文件的双向一致性检查、引用记录的外键/索引或明确的引用扫描，以及只有零引用时才允许退役的事务化操作。OPAQUE Setup Key 的轮换还需遵循最终 OPAQUE 库定义的密钥兼容和凭据迁移语义，不能简单套用 KEK 的 DEK 重包装流程。
+在 OPAQUE 和 SecureChannel 的实际创建/读取路径落地前，保持这些字段为预留字段，不允许用它们执行自动轮换或退役。后续实现应在同一功能阶段补齐：用途严格匹配的引用约束（或等效数据库约束）、写入时的 purpose/algorithm 校验、密钥文件与数据库登记的双向一致性检查，以及只有零引用时才允许退役的事务化操作。OPAQUE Setup Key 的轮换还需遵循最终 OPAQUE 库定义的密钥兼容和凭据迁移语义，不能套用 KEK 的 DEK 重包装流程。
 
 ## PostgreSQL 认证状态事务
 
