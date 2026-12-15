@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, chmod, writeFile, rm, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, chmod, writeFile, rm, symlink, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { FileKeyProvider } from "../lib/security/file-key-provider";
+
+async function makeCanonicalTempDir(prefix: string) {
+  const temporaryPath = await mkdtemp(path.join(os.tmpdir(), prefix));
+  return realpath(temporaryPath);
+}
 
 function keyFileContent() {
   const signingPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
@@ -30,7 +35,7 @@ function keyFileContent() {
 }
 
 test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
+  const directory = await makeCanonicalTempDir("carve-time-keys-");
   try {
     await chmod(directory, 0o700);
     const keyFile = path.join(directory, "keys.json");
@@ -50,7 +55,7 @@ test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async
 });
 
 test("FileKeyProvider rejects permissive key file permissions", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
+  const directory = await makeCanonicalTempDir("carve-time-keys-");
   try {
     await chmod(directory, 0o700);
     const keyFile = path.join(directory, "keys.json");
@@ -62,7 +67,7 @@ test("FileKeyProvider rejects permissive key file permissions", async () => {
 });
 
 test("FileKeyProvider rejects a missing active KEK", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
+  const directory = await makeCanonicalTempDir("carve-time-keys-");
   try {
     await chmod(directory, 0o700);
     const keyFile = path.join(directory, "keys.json");
@@ -74,7 +79,7 @@ test("FileKeyProvider rejects a missing active KEK", async () => {
 });
 
 test("FileKeyProvider rejects a key file symlink", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
+  const directory = await makeCanonicalTempDir("carve-time-keys-");
   try {
     await chmod(directory, 0o700);
     const realFile = path.join(directory, "real-keys.json");
@@ -88,7 +93,7 @@ test("FileKeyProvider rejects a key file symlink", async () => {
 });
 
 test("FileKeyProvider rejects a directory path containing a symbolic link", async () => {
-  const parent = await mkdtemp(path.join(os.tmpdir(), "carve-time-key-parent-"));
+  const parent = await makeCanonicalTempDir("carve-time-key-parent-");
   const realDirectory = path.join(parent, "real");
   const linkedDirectory = path.join(parent, "linked");
   try {
@@ -106,7 +111,7 @@ test("FileKeyProvider rejects a directory path containing a symbolic link", asyn
 });
 
 test("FileKeyProvider rejects permissive key directory permissions", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
+  const directory = await makeCanonicalTempDir("carve-time-keys-");
   try {
     await chmod(directory, 0o755);
     const keyFile = path.join(directory, "keys.json");
@@ -118,7 +123,7 @@ test("FileKeyProvider rejects permissive key directory permissions", async () =>
 });
 
 test("FileKeyProvider enforces the key file byte limit", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
+  const directory = await makeCanonicalTempDir("carve-time-keys-");
   try {
     await chmod(directory, 0o700);
     const keyFile = path.join(directory, "keys.json");
