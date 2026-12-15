@@ -15,7 +15,7 @@ if (typeof process.getuid !== "function" || typeof process.geteuid !== "function
 if (process.geteuid() === 0) {
   throw new Error("Run key initialization as the dedicated non-root application service account");
 }
-if (process.geteuid() !== process.geteuid()) {
+if (process.getuid() !== process.geteuid()) {
   throw new Error("Key initialization does not support mismatched real and effective user IDs");
 }
 if (constants.O_NOFOLLOW === undefined) {
