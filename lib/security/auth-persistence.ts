@@ -6,7 +6,6 @@ export type RecoveryChallengeInput = {
   userId: string;
   sessionId: string;
   deviceId: string;
-  now?: Date;
 };
 
 /**
@@ -60,7 +59,7 @@ export async function completeRecoveryWithChallenge<T>(
 
     // Evaluate expiry only after every row lock has been acquired. A request
     // may wait on the session or challenge row as well as the device row.
-    const now = input.now ?? new Date();
+    const now = new Date();
     if (sessions[0].expiresAt <= now || challenges[0].expiresAt <= now) return null;
 
     const consumed = await tx.recoveryChallenge.updateMany({
@@ -95,7 +94,7 @@ export type RevokeAuthDeviceResult = {
  */
 export async function revokeAuthDevice(
   db: PrismaClient,
-  input: { userId: string; deviceId: string; now?: Date; reason?: string },
+  input: { userId: string; deviceId: string; reason?: string },
 ): Promise<RevokeAuthDeviceResult> {
   return db.$transaction(async (tx) => {
     const devices = await tx.$queryRaw<Array<{ id: string; status: string; revokedAt: Date | null }>>`
