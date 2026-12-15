@@ -173,7 +173,7 @@ test("device revocation waits for an in-flight recovery transaction and then inv
           AND wait_event_type = 'Lock'
           AND query LIKE '%FROM "AuthDevice"%'
       `;
-      if (waiting[0]?.count > 0n) {
+      if (Number(waiting[0]?.count ?? 0) > 0) {
         lockWaitObserved = true;
         break;
       }
