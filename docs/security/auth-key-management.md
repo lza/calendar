@@ -2,6 +2,12 @@
 
 生产环境的密钥文件必须放在项目目录之外的受限目录中。不要把密钥文件提交到 Git、复制进容器镜像或放入数据库。应用进程应使用专用、非 root 的 Linux 服务账户运行。
 
+## macOS 本地开发验证
+
+本项目的 FileKeyProvider 可在 macOS 本地以当前非 root 用户运行。密钥目录需位于仓库目录之外，并由当前用户拥有，权限为 `0700`；密钥文件权限为 `0600`。例如可使用上面的 `$HOME/.config/carve-time/secrets` 路径。不要把真实密钥文件放入项目目录或提交到 Git。
+
+本地验证数据库请使用独立的 `calendar_auth_test`，先设置 `AUTH_PERSISTENCE_TEST_DATABASE_URL`，再将它赋给当前命令的 `DATABASE_URL`。密钥元数据登记和审计都针对 `DATABASE_URL` 指向的数据库执行。
+
 ## Linux 初始化与运行
 
 以下示例假设应用服务账户和用户组均为 `carve-time`。先由系统管理员创建目录，再以应用服务账户身份初始化密钥；初始化命令不会创建、修改或放宽现有目录权限：
@@ -56,8 +62,27 @@ FileKeyProvider 要求应用以非 root 服务账户运行，密钥目录是规�
 - 上述字段目前均未通过数据库外键绑定到 `OpaqueServerKeyVersion`。当前没有实际记录需要迁移，也没有运行时写入路径可用于验证引用生命周期；本次审查不贸然添加外键或伪造引用数据。
 - 新增的 partial unique index 只保证每种 purpose 最多一条 `ACTIVE` 元数据记录；它不证明该 ID 对应的密钥材料存在于 FileKeyProvider 文件中，也不保证每种 purpose 至少有一条 ACTIVE。
 - 密钥文件仍是当前密钥材料及活动 KEK 的实际权威来源；数据库登记记录不能代替密钥文件。数据库中的 `ACTIVE / RETIRING / RETIRED` 也不能单独授权密钥退役。
+- `pnpm auth:keys:register` 是受限的初始元数据登记命令：只补充缺失记录，不覆盖已有生命周期状态；当前只允许每种非 KEK 用途在文件中有一个版本，因为文件格式尚未为这些用途定义 active key selector。KEK 以文件中的 `activeKekId` 作为唯一活动版本，其余文件内 KEK 登记为 `RETIRING`。如果发现不一致、已退役密钥仍在文件中、活动 KEK 不匹配或无法唯一判断活动非 KEK 版本，命令会在事务中止且不修改数据库。
+- `pnpm auth:keys:audit` 是只读一致性检查：逐项核对文件 key ID、purpose、algorithm 与数据库元数据；检查活动/退役状态与文件清单；核对文件活动 KEK 与数据库唯一活动 KEK。任何不一致都会以非零状态退出，不会打印密钥材料，也不会修改文件或数据库。
+- 两个命令均要求 `AUTH_KEY_FILE` 和指向目标数据库的 `DATABASE_URL`。首次登记前应先对目标数据库执行迁移，再运行 register 和 audit。切勿将生产数据库 URL 用于本地测试。
 
-在 OPAQUE 和 SecureChannel 的实际创建/读取路径落地前，保持这些字段为预留字段，不允许用它们执行自动轮换或退役。后续实现应在同一功能阶段补齐：用途严格匹配的引用约束（或等效数据库约束）、写入时的 purpose/algorithm 校验、密钥文件与数据库登记的双向一致性检查，以及只有零引用时才允许退役的事务化操作。OPAQUE Setup Key 的轮换还需遵循最终 OPAQUE 库定义的密钥兼容和凭据迁移语义，不能套用 KEK 的 DEK 重包装流程。
+macOS 本地首次验证示例（使用专用测试数据库）：
+
+```bash
+export AUTH_KEY_FILE="$HOME/.config/carve-time/secrets/keys.json"
+mkdir -p "$(dirname "$AUTH_KEY_FILE")"
+chmod 700 "$(dirname "$AUTH_KEY_FILE")"
+pnpm auth:keys:init "$AUTH_KEY_FILE"
+
+export DATABASE_URL="$AUTH_PERSISTENCE_TEST_DATABASE_URL"
+pnpm prisma migrate deploy
+pnpm auth:keys:register
+pnpm auth:keys:audit
+```
+
+初始化只在目标密钥文件不存在时执行；若文件已存在，不能重新初始化覆盖。注册命令只用于初始登记，不是轮换命令。当前还没有安全的 KEK 活动版本切换/引用扫描/退役命令，不要手工修改数据库状态来模拟轮换。
+
+在 OPAQUE 和 SecureChannel 的实际创建/读取路径落地前，`UserCredential.opaqueKeyId` 与 `SecureChannel.keyVersion` 仍是预留字段，不允许用它们执行自动轮换或退役。后续应在对应功能阶段补齐用途严格匹配的引用约束（或等效数据库约束）、写入时的 purpose/algorithm 校验，以及只有零引用时才允许退役的事务化操作。OPAQUE Setup Key 的轮换还需遵循最终 OPAQUE 库定义的密钥兼容和凭据迁移语义，不能套用 KEK 的 DEK 重包装流程。
 
 ## PostgreSQL 认证状态事务
 
