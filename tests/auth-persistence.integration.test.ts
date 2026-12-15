@@ -46,6 +46,24 @@ async function withFixture(run: (db: PrismaClient, ids: {
         noncePrefixServer: randomBytes(4), expiresAt: new Date(Date.now() + 60_000),
       },
     });
+    // The persistence layer deliberately treats PostgreSQL as the authoritative
+    // clock. Generate valid fixture expiries from that same clock rather than
+    // relying on the Node process clock being synchronized with the DB host.
+    await db.$executeRaw`
+      UPDATE "AuthSession"
+      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
+      WHERE "id" = ${sessionId}::uuid
+    `;
+    await db.$executeRaw`
+      UPDATE "RecoveryChallenge"
+      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
+      WHERE "id" = ${challengeId}::uuid
+    `;
+    await db.$executeRaw`
+      UPDATE "SecureChannel"
+      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
+      WHERE "sessionId" = ${sessionId}::uuid
+    `;
     await run(db, { userId, deviceId, sessionId, challengeId, nonceHash });
   } finally {
     await db.user.deleteMany({ where: { id: userId } });
@@ -77,10 +95,11 @@ test("recovery rejects a challenge that expires while waiting for the challenge 
       await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "RecoveryChallenge" WHERE "id" = ${ids.challengeId}::uuid FOR UPDATE
       `;
-      await tx.recoveryChallenge.update({
-        where: { id: ids.challengeId },
-        data: { expiresAt: new Date(Date.now() + 100) },
-      });
+      await tx.$executeRaw`
+        UPDATE "RecoveryChallenge"
+        SET "expiresAt" = clock_timestamp() + interval '100 milliseconds'
+        WHERE "id" = ${ids.challengeId}::uuid
+      `;
 
       recoveryPromise = completeRecoveryWithChallenge(
         db,
@@ -107,10 +126,11 @@ test("recovery rejects a session that expires while waiting for the session lock
       await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "AuthSession" WHERE "id" = ${ids.sessionId}::uuid FOR UPDATE
       `;
-      await tx.authSession.update({
-        where: { id: ids.sessionId },
-        data: { expiresAt: new Date(Date.now() + 100) },
-      });
+      await tx.$executeRaw`
+        UPDATE "AuthSession"
+        SET "expiresAt" = clock_timestamp() + interval '100 milliseconds'
+        WHERE "id" = ${ids.sessionId}::uuid
+      `;
 
       recoveryPromise = completeRecoveryWithChallenge(
         db,
@@ -181,7 +201,17 @@ test("device revocation waits for an in-flight recovery transaction and then inv
       return "recovery-completed";
     });
 
-    await callbackStarted;
+    // Fail promptly if recovery returns before entering the completion callback;
+    // otherwise a regression here would leave this test waiting forever.
+    const startup = await Promise.race([
+      callbackStarted.then(() => ({ callbackStarted: true as const })),
+      recoveryPromise.then((result) => ({ callbackStarted: false as const, result })),
+    ]);
+    assert.equal(
+      startup.callbackStarted,
+      true,
+      `recovery should reach its callback before revocation starts; got ${"result" in startup ? String(startup.result) : "no result"}`,
+    );
 
     let revocationFinished = false;
     const revocationPromise = revokeAuthDevice(db, {
