@@ -32,8 +32,8 @@ export async function completeRecoveryWithChallenge<T>(
       return null;
     }
 
-    const sessions = await tx.$queryRaw<Array<{ id: string; expiresAt: Date }>>`
-      SELECT "id", "expiresAt"
+    const sessions = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
       FROM "AuthSession"
       WHERE "id" = ${input.sessionId}::uuid
         AND "userId" = ${input.userId}::uuid
@@ -43,8 +43,8 @@ export async function completeRecoveryWithChallenge<T>(
     `;
     if (sessions.length !== 1) return null;
 
-    const challenges = await tx.$queryRaw<Array<{ id: string; expiresAt: Date }>>`
-      SELECT "id", "expiresAt"
+    const challenges = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
       FROM "RecoveryChallenge"
       WHERE "id" = ${input.challengeId}::uuid
         AND "userId" = ${input.userId}::uuid
@@ -57,25 +57,31 @@ export async function completeRecoveryWithChallenge<T>(
     `;
     if (challenges.length !== 1) return null;
 
-    // Evaluate expiry only after every row lock has been acquired. A request
-    // may wait on the session or challenge row as well as the device row.
-    const now = new Date();
-    if (sessions[0].expiresAt <= now || challenges[0].expiresAt <= now) return null;
-
-    const consumed = await tx.recoveryChallenge.updateMany({
-      where: {
-        id: input.challengeId,
-        nonceHash: input.nonceHash,
-        userId: input.userId,
-        sessionId: input.sessionId,
-        deviceId: input.deviceId,
-        purpose: "DEVICE_RECOVERY",
-        status: "PENDING",
-        expiresAt: { gt: now },
-      },
-      data: { status: "CONSUMED", consumedAt: now },
-    });
-    if (consumed.count !== 1) return null;
+    // Use PostgreSQL's clock at the final conditional update, not an
+    // application-instance clock sampled before the write. This also closes
+    // the small expiry window between checking and consuming the challenge.
+    const consumed = await tx.$executeRaw`
+      UPDATE "RecoveryChallenge"
+      SET "status" = 'CONSUMED', "consumedAt" = clock_timestamp()
+      WHERE "id" = ${input.challengeId}::uuid
+        AND "nonceHash" = ${input.nonceHash}
+        AND "userId" = ${input.userId}::uuid
+        AND "sessionId" = ${input.sessionId}::uuid
+        AND "deviceId" = ${input.deviceId}::uuid
+        AND "purpose" = 'DEVICE_RECOVERY'
+        AND "status" = 'PENDING'
+        AND "expiresAt" > clock_timestamp()
+        AND EXISTS (
+          SELECT 1
+          FROM "AuthSession"
+          WHERE "id" = ${input.sessionId}::uuid
+            AND "userId" = ${input.userId}::uuid
+            AND "deviceId" = ${input.deviceId}::uuid
+            AND "revokedAt" IS NULL
+            AND "expiresAt" > clock_timestamp()
+        )
+    `;
+    if (consumed !== 1) return null;
 
     return complete(tx);
   }, { isolationLevel: "ReadCommitted" });
@@ -107,7 +113,14 @@ export async function revokeAuthDevice(
       return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 };
     }
 
-    const now = new Date();
+    // Sample the authoritative database clock only after acquiring the
+    // device lock, so all rows revoked by this transaction share one timestamp.
+    const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+      SELECT clock_timestamp() AS "now"
+    `;
+    const now = clockRows[0]?.now;
+    if (!now) throw new Error("Unable to read PostgreSQL clock");
+
     const deviceUpdate = await tx.authDevice.updateMany({
       where: { id: input.deviceId, userId: input.userId, status: "ACTIVE", revokedAt: null },
       data: { status: "REVOKED", revokedAt: now },
