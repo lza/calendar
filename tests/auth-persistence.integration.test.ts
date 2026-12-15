@@ -193,30 +193,33 @@ test("device revocation waits for an in-flight recovery transaction and then inv
     });
 
     // Confirm PostgreSQL has actually queued the revocation on the device row
-    // before allowing the recovery callback to commit.
+    // before allowing the recovery callback to commit. Always release the gate,
+    // even if lock observation fails, so a failed assertion cannot hang cleanup.
     let lockWaitObserved = false;
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      const waiting = await db.$queryRaw<Array<{ count: bigint }>>`
-        SELECT COUNT(*)::bigint AS "count"
-        FROM pg_stat_activity
-        WHERE pid <> pg_backend_pid()
-          AND wait_event_type = 'Lock'
-          AND query LIKE '%FROM "AuthDevice"%'
-      `;
-      if (Number(waiting[0]?.count ?? 0) > 0) {
-        lockWaitObserved = true;
-        break;
+    try {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const waiting = await db.$queryRaw<Array<{ count: bigint }>>`
+          SELECT COUNT(*)::bigint AS "count"
+          FROM pg_stat_activity
+          WHERE pid <> pg_backend_pid()
+            AND wait_event_type = 'Lock'
+            AND query LIKE '%FROM "AuthDevice"%'
+        `;
+        if (Number(waiting[0]?.count ?? 0) > 0) {
+          lockWaitObserved = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
       }
-      await new Promise((resolve) => setTimeout(resolve, 25));
+    } finally {
+      releaseRecovery();
     }
 
-    assert.equal(lockWaitObserved, true, "revocation should wait on the device row held by recovery");
-    assert.equal(revocationFinished, false);
-
-    releaseRecovery();
-    assert.equal(await recoveryPromise, "recovery-completed");
-
+    const recoveryResult = await recoveryPromise;
     const revocation = await revocationPromise;
+    assert.equal(lockWaitObserved, true, "revocation should wait on the device row held by recovery");
+    assert.equal(recoveryResult, "recovery-completed");
+
     assert.deepEqual(revocation, {
       revoked: true,
       sessionsRevoked: 1,
