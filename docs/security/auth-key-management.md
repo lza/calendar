@@ -40,7 +40,7 @@ FileKeyProvider 要求应用以非 root 服务账户运行，密钥目录是规�
 
 设备恢复状态操作必须使用 PostgreSQL 作为权威状态源，不得使用进程内存锁替代数据库并发控制。
 
-- `completeRecoveryWithChallenge` 先按固定顺序锁定设备、Session、Challenge 行，再通过条件更新将仍有效的 `PENDING` Challenge 原子消费。Session 和 Challenge 的有效期在取得设备、Session、Challenge 全部行锁后重新判定，避免请求等待并发事务期间使用过期的时间戳。恢复完成回调在同一事务内执行；回调失败会回滚 Challenge 消费。
+- `completeRecoveryWithChallenge` 先按固定顺序锁定设备、Session、Challenge 行，再通过条件更新将仍有效的 `PENDING` Challenge 原子消费。Session 和 Challenge 的有效期在取得设备、Session、Challenge 全部行锁后，由 PostgreSQL `clock_timestamp()` 在最终条件消费更新时重新判定；消费时间戳也由数据库生成，避免应用实例时钟偏差及检查与更新之间的过期窗口。恢复完成回调在同一事务内执行；回调失败会回滚 Challenge 消费。
 - `revokeAuthDevice` 在事务中锁定设备，并撤销其关联的全部 Session、活动 SecureChannel 和待处理 RecoveryChallenge，同时写入审计事件。
 - 两条路径均先锁设备行，因此设备撤销与恢复竞争时会串行化；多实例部署也依赖同一 PostgreSQL 锁，而不是应用实例本地状态。
 - 调用恢复完成回调时，必须在回调内完成需要与 Challenge 消费保持原子性的数据库写入；不得先提交消费，再在另一个事务创建 SecureChannel。
