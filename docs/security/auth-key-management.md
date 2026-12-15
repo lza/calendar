@@ -11,9 +11,12 @@ sudo install -d -o carve-time -g carve-time -m 0700 /etc/carve-time/secrets
 sudo -u carve-time pnpm auth:keys:init /etc/carve-time/secrets/keys.json
 sudo -u carve-time test -r /etc/carve-time/secrets/keys.json
 sudo stat -c '%U:%G %a %n' /etc/carve-time/secrets /etc/carve-time/secrets/keys.json
+sudo -u carve-time env AUTH_KEY_FILE=/etc/carve-time/secrets/keys.json pnpm --dir /srv/carve-time/app auth:keys:check
 ```
 
-预期目录由 `carve-time` 拥有且权限为 `700`，文件由 `carve-time` 拥有且权限为 `600`。在应用服务配置中设置：
+预期目录由 `carve-time` 拥有且权限为 `700`，文件由 `carve-time` 拥有且权限为 `600`。最后一条命令以实际服务账户运行 FileKeyProvider 健康检查；将 `/srv/carve-time/app` 替换为项目部署目录。成功时只输出 Provider 健康状态，不会输出密钥材料。初始化和运行时均拒绝 root 进程。
+
+在应用服务配置中设置：
 
 ```bash
 AUTH_KEY_FILE=/etc/carve-time/secrets/keys.json
@@ -23,7 +26,7 @@ AUTH_KEY_FILE=/etc/carve-time/secrets/keys.json
 
 ## 文件系统防护
 
-FileKeyProvider 要求密钥目录是规范化的真实路径，拒绝路径任意层级的符号链接；目录和密钥文件必须由当前应用服务账户拥有，目录权限为 `0700` 或更严格，文件权限为 `0600` 或更严格。密钥文件通过 `O_NOFOLLOW` 和非阻塞打开，再从同一文件句柄检查常规文件类型、所有者、权限和大小，并以 64 KiB 硬上限读取，避免检查后替换为符号链接或意外读取 FIFO。
+FileKeyProvider 要求应用以非 root 服务账户运行，密钥目录是规范化的真实路径，拒绝路径任意层级的符号链接；目录和密钥文件必须由当前应用服务账户拥有，目录权限为 `0700` 或更严格，文件权限为 `0600` 或更严格。密钥文件通过 `O_NOFOLLOW` 和非阻塞打开，再从同一文件句柄检查常规文件类型、所有者、权限和大小，并以 64 KiB 硬上限读取，避免检查后替换为符号链接或意外读取 FIFO。
 
 初始化脚本要求目标目录预先存在、由当前服务账户拥有且权限受限。它使用独占创建，不覆盖已有文件；创建后同步文件和目录元数据。若文件已存在，命令会失败，不会覆盖或修改它。若部署在不支持 POSIX 所有者元数据或 `O_NOFOLLOW` 的平台，Provider 会 fail closed。
 
