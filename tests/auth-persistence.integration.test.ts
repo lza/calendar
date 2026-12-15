@@ -138,6 +138,89 @@ test("failed recovery completion rolls back challenge consumption", integrationO
   });
 });
 
+test("device revocation waits for an in-flight recovery transaction and then invalidates its state", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    let markCallbackStarted!: () => void;
+    let releaseRecovery!: () => void;
+    const callbackStarted = new Promise<void>((resolve) => { markCallbackStarted = resolve; });
+    const recoveryGate = new Promise<void>((resolve) => { releaseRecovery = resolve; });
+
+    const recoveryPromise = completeRecoveryWithChallenge(db, { ...ids }, async () => {
+      markCallbackStarted();
+      await recoveryGate;
+      return "recovery-completed";
+    });
+
+    await callbackStarted;
+
+    let revocationFinished = false;
+    const revocationPromise = revokeAuthDevice(db, {
+      userId: ids.userId,
+      deviceId: ids.deviceId,
+      reason: "concurrent-recovery-test",
+    }).finally(() => {
+      revocationFinished = true;
+    });
+
+    // Confirm PostgreSQL has actually queued the revocation on the device row
+    // before allowing the recovery callback to commit.
+    let lockWaitObserved = false;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const waiting = await db.$queryRaw<Array<{ count: bigint }>>`
+        SELECT COUNT(*)::bigint AS "count"
+        FROM pg_stat_activity
+        WHERE pid <> pg_backend_pid()
+          AND wait_event_type = 'Lock'
+          AND query LIKE '%FROM "AuthDevice"%'
+      `;
+      if (waiting[0]?.count > 0n) {
+        lockWaitObserved = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+
+    assert.equal(lockWaitObserved, true, "revocation should wait on the device row held by recovery");
+    assert.equal(revocationFinished, false);
+
+    releaseRecovery();
+    assert.equal(await recoveryPromise, "recovery-completed");
+
+    const revocation = await revocationPromise;
+    assert.deepEqual(revocation, {
+      revoked: true,
+      sessionsRevoked: 1,
+      channelsRevoked: 1,
+      challengesRevoked: 0,
+    });
+
+    const [device, session, channel, challenge, auditEvent] = await Promise.all([
+      db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.secureChannel.findFirstOrThrow({ where: { deviceId: ids.deviceId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+      db.authAuditEvent.findFirstOrThrow({
+        where: { userId: ids.userId, eventType: "DEVICE_REVOKED" },
+      }),
+    ]);
+
+    assert.equal(device.status, "REVOKED");
+    assert.ok(device.revokedAt);
+    assert.ok(session.revokedAt);
+    assert.equal(channel.status, "REVOKED");
+    assert.ok(channel.revokedAt);
+    assert.equal(challenge.status, "CONSUMED");
+    assert.ok(challenge.consumedAt);
+    assert.equal(auditEvent.result, "SUCCESS");
+    assert.deepEqual(auditEvent.metadata, {
+      reason: "concurrent-recovery-test",
+      sessionsRevoked: 1,
+      channelsRevoked: 1,
+      challengesRevoked: 0,
+    });
+  });
+});
+
 test("database constraints reject recovery challenges and channels with mismatched session devices", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     const otherDeviceId = randomUUID();
