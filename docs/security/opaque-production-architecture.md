@@ -194,7 +194,7 @@ Challenge 一次性消费、Session/设备绑定、服务端身份 pin、transcr
 | AuthSession | tokenHash、userId、expiresAt、revokedAt、credentialVersion | 保留 token hash |
 | AuthDevice | deviceId、userId、publicKey、status、credentialVersion、lastSeenAt、revokedAt | 设备生命周期 |
 | RecoveryChallenge | challengeId、sessionId、deviceId、nonceHash、expiresAt、consumedAt | 一次性挑战 |
-| SecureChannel | channelId、sessionId、deviceId、keyVersion、wrappedTrafficKeys、expiresAt、revokedAt、sequence metadata | 短期通道状态；流量密钥只存 KMS 包装值 |
+| SecureChannel | channelId、sessionId、deviceId、kekKeyId、wrappedTrafficKeys、expiresAt、revokedAt、sequence metadata | 短期通道状态；kekKeyId 精确标识包装流量密钥的 KEK 版本 |
 | AuthAuditEvent | userId、sessionId、deviceId、eventType、result、timestamp | 不记录秘密和业务明文 |
 
 以上是逻辑模型，不是本次直接增加的 Prisma Schema。
