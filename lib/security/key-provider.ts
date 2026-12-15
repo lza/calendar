@@ -7,6 +7,8 @@ export type KeyMaterial = {
   material: Buffer;
 };
 
+export type KeyDescriptor = Pick<KeyMaterial, "keyId" | "purpose" | "algorithm">;
+
 export type WrappedKey = {
   version: 1;
   algorithm: "A256GCM";
@@ -18,6 +20,8 @@ export type WrappedKey = {
 
 export interface KeyProvider {
   getKey(purpose: KeyPurpose, keyId?: string): Promise<KeyMaterial>;
+  listKeys(): Promise<KeyDescriptor[]>;
+  getActiveKekId(): Promise<string>;
   wrapDek(dek: Uint8Array, context: string): Promise<WrappedKey>;
   unwrapDek(envelope: WrappedKey, context: string): Promise<Buffer>;
   healthCheck(): Promise<{ ok: true; provider: string }>;
