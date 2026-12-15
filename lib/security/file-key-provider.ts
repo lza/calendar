@@ -5,6 +5,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { KeyMaterial, KeyProvider, KeyPurpose, WrappedKey } from "./key-provider";
 
+const MAX_KEY_FILE_BYTES = 64 * 1024;
 const keyEntrySchema = z.object({
   keyId: z.string().min(1).max(80).regex(/^[a-zA-Z0-9._-]+$/),
   purpose: z.enum(["KEK", "OPAQUE_SERVER_SETUP", "SERVER_SIGNING"]),
@@ -31,6 +32,13 @@ function aad(context: string, keyId: string) {
   return Buffer.from(`carve-time:key-wrap:v1:${keyId}:${context}`, "utf8");
 }
 
+function currentUid() {
+  if (typeof process.getuid !== "function") {
+    throw new Error("FileKeyProvider requires POSIX ownership metadata support");
+  }
+  return process.getuid();
+}
+
 export class FileKeyProvider implements KeyProvider {
   private constructor(
     private readonly filePath: string,
@@ -42,36 +50,65 @@ export class FileKeyProvider implements KeyProvider {
     if (!path.isAbsolute(filePath)) throw new Error("AUTH_KEY_FILE must be an absolute path");
     const resolvedPath = path.resolve(filePath);
     if (resolvedPath !== filePath) throw new Error("AUTH_KEY_FILE must use a normalized absolute path");
+
+    const uid = currentUid();
     const directory = path.dirname(filePath);
     const resolvedDirectory = await realpath(directory);
+    // Reject symlinks in any parent component, not just a symlink at the final directory.
+    if (resolvedDirectory !== directory) {
+      throw new Error("Key directory path must not contain symbolic links");
+    }
+
     const projectRoot = await realpath(process.cwd());
-    const resolvedFilePath = path.join(resolvedDirectory, path.basename(filePath));
-    const relativeToProject = path.relative(projectRoot, resolvedFilePath);
+    const relativeToProject = path.relative(projectRoot, path.join(resolvedDirectory, path.basename(filePath)));
     if (relativeToProject === "" || (!relativeToProject.startsWith(".." + path.sep) && relativeToProject !== ".." && !path.isAbsolute(relativeToProject))) {
       throw new Error("Key file must be stored outside the project directory");
     }
+
     const dirStat = await lstat(directory);
     if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) {
       throw new Error("Key directory must be a real directory, not a symlink");
+    }
+    if (dirStat.uid !== uid) {
+      throw new Error("Key directory must be owned by the application service account");
     }
     if ((dirStat.mode & 0o077) !== 0) {
       throw new Error("Key directory permissions are too broad; expected 0700 or stricter");
     }
 
-    // O_NOFOLLOW plus fstat closes the lstat/readFile symlink-swap window for the key file.
     if (constants.O_NOFOLLOW === undefined) {
       throw new Error("The current platform does not support safe no-follow key file access");
     }
-    const fileHandle = await open(filePath, constants.O_RDONLY | constants.O_NOFOLLOW);
+    // O_NONBLOCK prevents an unexpected FIFO/device path from blocking before fstat.
+    const flags = constants.O_RDONLY | constants.O_NOFOLLOW | (constants.O_NONBLOCK ?? 0);
+    const fileHandle = await open(filePath, flags);
     let rawText: string;
     try {
       const fileStat = await fileHandle.stat();
       if (!fileStat.isFile()) throw new Error("Key file must be a regular file, not a symlink");
-      if (fileStat.size > 64 * 1024) throw new Error("Key file exceeds the 64 KiB size limit");
+      if (fileStat.uid !== uid) {
+        throw new Error("Key file must be owned by the application service account");
+      }
+      if (fileStat.size > MAX_KEY_FILE_BYTES) throw new Error("Key file exceeds the 64 KiB size limit");
       if ((fileStat.mode & 0o077) !== 0) {
         throw new Error("Key file permissions are too broad; expected 0600 or stricter");
       }
-      rawText = await fileHandle.readFile({ encoding: "utf8" });
+
+      // Read with a hard byte limit, even if the file grows after fstat.
+      const chunks: Buffer[] = [];
+      let totalBytes = 0;
+      const buffer = Buffer.alloc(8192);
+      while (true) {
+        const remaining = MAX_KEY_FILE_BYTES + 1 - totalBytes;
+        const { bytesRead } = await fileHandle.read(buffer, 0, Math.min(buffer.length, remaining), null);
+        if (bytesRead === 0) break;
+        totalBytes += bytesRead;
+        if (totalBytes > MAX_KEY_FILE_BYTES) {
+          throw new Error("Key file exceeds the 64 KiB size limit");
+        }
+        chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
+      }
+      rawText = Buffer.concat(chunks, totalBytes).toString("utf8");
     } finally {
       await fileHandle.close();
     }
