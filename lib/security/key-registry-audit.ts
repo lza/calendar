@@ -3,7 +3,7 @@ import type { KeyDescriptor, KeyPurpose } from "./key-provider";
 export type KeyRegistryRecord = {
   id: string;
   purpose: KeyPurpose;
-  status: "ACTIVE" | "RETIRING" | "RETIRED";
+  status: "PREPARED" | "ACTIVE" | "RETIRING" | "RETIRED";
   algorithm: string;
 };
 
