@@ -9,11 +9,14 @@ if (!target || !path.isAbsolute(target) || path.resolve(target) !== target) {
   console.error("Usage: pnpm auth:keys:init /absolute/path/to/keys.json (normalized path required)");
   process.exit(2);
 }
-if (typeof process.getuid !== "function") {
+if (typeof process.getuid !== "function" || typeof process.geteuid !== "function") {
   throw new Error("Key initialization requires POSIX ownership metadata support");
 }
-if (process.getuid() === 0) {
+if (process.geteuid() === 0) {
   throw new Error("Run key initialization as the dedicated non-root application service account");
+}
+if (process.geteuid() !== process.geteuid()) {
+  throw new Error("Key initialization does not support mismatched real and effective user IDs");
 }
 if (constants.O_NOFOLLOW === undefined) {
   throw new Error("The current platform does not support safe no-follow file creation");
@@ -28,7 +31,7 @@ const directoryStat = await lstat(directory);
 if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) {
   throw new Error("Key directory must be a real directory, not a symlink");
 }
-if (directoryStat.uid !== process.getuid()) {
+if (directoryStat.uid !== process.geteuid()) {
   throw new Error("Key directory must be owned by the application service account");
 }
 if ((directoryStat.mode & 0o077) !== 0) {
@@ -59,7 +62,7 @@ const payload = {
 const handle = await open(target, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
 try {
   const fileStat = await handle.stat();
-  if (!fileStat.isFile() || fileStat.uid !== process.getuid() || (fileStat.mode & 0o077) !== 0) {
+  if (!fileStat.isFile() || fileStat.uid !== process.geteuid() || (fileStat.mode & 0o077) !== 0) {
     throw new Error("Created key file does not have the expected owner and restrictive permissions");
   }
   await handle.writeFile(JSON.stringify(payload, null, 2) + "\n", "utf8");
