@@ -334,31 +334,54 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
   if (!databaseUrl) return;
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const suffix = randomUUID();
-  const ids = [
-    `test-kek-active-${suffix}`,
-    `test-kek-active-duplicate-${suffix}`,
-    `test-kek-retiring-${suffix}`,
-    `test-signing-active-${suffix}`,
+  const createdIds: string[] = [];
+  const purposes = [
+    { purpose: "OPAQUE_SERVER_SETUP" as const, algorithm: "OPAQUE-3DH" },
+    { purpose: "SERVER_SIGNING" as const, algorithm: "ECDSA_P256" },
+    { purpose: "KEK" as const, algorithm: "AES-256-GCM" },
   ];
+
   try {
+    for (const { purpose, algorithm } of purposes) {
+      // The dedicated persistence-test database may already contain legitimate
+      // ACTIVE metadata registered by auth:keys:register. Reuse that row as
+      // the uniqueness anchor instead of assuming the purpose is empty.
+      const existingActive = await db.opaqueServerKeyVersion.findFirst({
+        where: { purpose, status: "ACTIVE" },
+        select: { id: true },
+      });
+
+      if (!existingActive) {
+        const anchorId = `test-key-active-${purpose.toLowerCase()}-${suffix}`;
+        await db.opaqueServerKeyVersion.create({
+          data: { id: anchorId, purpose, status: "ACTIVE", algorithm },
+        });
+        createdIds.push(anchorId);
+      }
+
+      await assert.rejects(
+        () => db.opaqueServerKeyVersion.create({
+          data: {
+            id: `test-key-active-duplicate-${purpose.toLowerCase()}-${suffix}`,
+            purpose,
+            status: "ACTIVE",
+            algorithm,
+          },
+        }),
+        (error: unknown) => typeof error === "object" && error !== null &&
+          "code" in error && error.code === "P2002",
+      );
+    }
+
+    const retiringId = `test-kek-retiring-${suffix}`;
     await db.opaqueServerKeyVersion.create({
-      data: { id: ids[0], purpose: "KEK", status: "ACTIVE", algorithm: "AES-256-GCM" },
+      data: { id: retiringId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
     });
-    await assert.rejects(
-      () => db.opaqueServerKeyVersion.create({
-        data: { id: ids[1], purpose: "KEK", status: "ACTIVE", algorithm: "AES-256-GCM" },
-      }),
-      (error: unknown) => typeof error === "object" && error !== null &&
-        "code" in error && error.code === "P2002",
-    );
-    await db.opaqueServerKeyVersion.create({
-      data: { id: ids[2], purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
-    });
-    await db.opaqueServerKeyVersion.create({
-      data: { id: ids[3], purpose: "SERVER_SIGNING", status: "ACTIVE", algorithm: "ECDSA_P256" },
-    });
+    createdIds.push(retiringId);
   } finally {
-    await db.opaqueServerKeyVersion.deleteMany({ where: { id: { in: ids } } });
+    if (createdIds.length > 0) {
+      await db.opaqueServerKeyVersion.deleteMany({ where: { id: { in: createdIds } } });
+    }
     await db.$disconnect();
   }
 });
