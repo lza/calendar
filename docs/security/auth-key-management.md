@@ -72,7 +72,11 @@ macOS 本地首次验证示例（使用专用测试数据库）：
 export AUTH_KEY_FILE="$HOME/.config/carve-time/secrets/keys.json"
 mkdir -p "$(dirname "$AUTH_KEY_FILE")"
 chmod 700 "$(dirname "$AUTH_KEY_FILE")"
-pnpm auth:keys:init "$AUTH_KEY_FILE"
+# 仅在密钥文件尚不存在时初始化；已有文件不要重新生成或覆盖。
+if [ ! -e "$AUTH_KEY_FILE" ]; then
+  pnpm auth:keys:init "$AUTH_KEY_FILE"
+fi
+pnpm auth:keys:check
 
 : "${AUTH_PERSISTENCE_TEST_DATABASE_URL:?请先设置专用 calendar_auth_test 数据库连接}"
 export DATABASE_URL="$AUTH_PERSISTENCE_TEST_DATABASE_URL"
