@@ -60,28 +60,33 @@ export async function completeRecoveryWithChallenge<T>(
     // Use PostgreSQL's clock at the final conditional update, not an
     // application-instance clock sampled before the write. This also closes
     // the small expiry window between checking and consuming the challenge.
-    const consumed = await tx.$executeRaw`
-      UPDATE "RecoveryChallenge"
-      SET "status" = 'CONSUMED', "consumedAt" = clock_timestamp()
-      WHERE "id" = ${input.challengeId}::uuid
-        AND "nonceHash" = ${input.nonceHash}
-        AND "userId" = ${input.userId}::uuid
-        AND "sessionId" = ${input.sessionId}::uuid
-        AND "deviceId" = ${input.deviceId}::uuid
-        AND "purpose" = 'DEVICE_RECOVERY'
-        AND "status" = 'PENDING'
-        AND "expiresAt" > clock_timestamp()
+    const consumed = await tx.$queryRaw<Array<{ id: string }>>`
+      WITH db_clock AS MATERIALIZED (
+        SELECT clock_timestamp() AS "now"
+      )
+      UPDATE "RecoveryChallenge" AS challenge
+      SET "status" = 'CONSUMED', "consumedAt" = db_clock."now"
+      FROM db_clock
+      WHERE challenge."id" = ${input.challengeId}::uuid
+        AND challenge."nonceHash" = ${input.nonceHash}
+        AND challenge."userId" = ${input.userId}::uuid
+        AND challenge."sessionId" = ${input.sessionId}::uuid
+        AND challenge."deviceId" = ${input.deviceId}::uuid
+        AND challenge."purpose" = 'DEVICE_RECOVERY'
+        AND challenge."status" = 'PENDING'
+        AND challenge."expiresAt" > db_clock."now"
         AND EXISTS (
           SELECT 1
-          FROM "AuthSession"
-          WHERE "id" = ${input.sessionId}::uuid
-            AND "userId" = ${input.userId}::uuid
-            AND "deviceId" = ${input.deviceId}::uuid
-            AND "revokedAt" IS NULL
-            AND "expiresAt" > clock_timestamp()
+          FROM "AuthSession" AS session
+          WHERE session."id" = ${input.sessionId}::uuid
+            AND session."userId" = ${input.userId}::uuid
+            AND session."deviceId" = ${input.deviceId}::uuid
+            AND session."revokedAt" IS NULL
+            AND session."expiresAt" > db_clock."now"
         )
+      RETURNING challenge."id"
     `;
-    if (consumed !== 1) return null;
+    if (consumed.length !== 1) return null;
 
     return complete(tx);
   }, { isolationLevel: "ReadCommitted" });
