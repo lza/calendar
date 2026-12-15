@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { auditKeyRegistry, type KeyRegistryRecord } from "../lib/security/key-registry-audit";
+import type { KeyDescriptor } from "../lib/security/key-provider";
+
+const fileKeys: KeyDescriptor[] = [
+  { keyId: "kek-v1", purpose: "KEK", algorithm: "AES-256-GCM" },
+  { keyId: "kek-v2", purpose: "KEK", algorithm: "AES-256-GCM" },
+  { keyId: "server-signing-v1", purpose: "SERVER_SIGNING", algorithm: "ECDSA_P256_PEM" },
+];
+
+const registry: KeyRegistryRecord[] = [
+  { id: "kek-v1", purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+  { id: "kek-v2", purpose: "KEK", status: "ACTIVE", algorithm: "AES-256-GCM" },
+  { id: "server-signing-v1", purpose: "SERVER_SIGNING", status: "ACTIVE", algorithm: "ECDSA_P256_PEM" },
+];
+
+test("key registry audit accepts a consistent KEK rotation inventory", () => {
+  assert.deepEqual(auditKeyRegistry({ fileKeys, activeKekId: "kek-v2", registry }), []);
+});
+
+test("key registry audit reports key-file entries without database metadata", () => {
+  const findings = auditKeyRegistry({
+    fileKeys: [...fileKeys, { keyId: "orphan-key", purpose: "KEK", algorithm: "AES-256-GCM" }],
+    activeKekId: "kek-v2",
+    registry,
+  });
+  assert.ok(findings.some((finding) => finding.code === "MISSING_REGISTRY_RECORD" && finding.keyId === "orphan-key"));
+});
+
+test("key registry audit rejects active metadata whose key material is missing", () => {
+  const findings = auditKeyRegistry({
+    fileKeys: fileKeys.filter((key) => key.keyId !== "server-signing-v1"),
+    activeKekId: "kek-v2",
+    registry,
+  });
+  assert.ok(findings.some((finding) => finding.code === "MISSING_KEY_MATERIAL" && finding.keyId === "server-signing-v1"));
+});
+
+test("key registry audit rejects retired key material that remains in the file", () => {
+  const retired = registry.map((record) => record.id === "kek-v1" ? { ...record, status: "RETIRED" as const } : record);
+  const findings = auditKeyRegistry({ fileKeys, activeKekId: "kek-v2", registry: retired });
+  assert.ok(findings.some((finding) => finding.code === "RETIRED_KEY_STILL_IN_FILE" && finding.keyId === "kek-v1"));
+});
+
+test("key registry audit rejects an active KEK mismatch", () => {
+  const findings = auditKeyRegistry({
+    fileKeys,
+    activeKekId: "kek-v2",
+    registry: registry.map((record) => record.id === "kek-v1" ? { ...record, status: "ACTIVE" as const } : record),
+  });
+  assert.ok(findings.some((finding) => finding.code === "ACTIVE_KEK_MISMATCH"));
+});
+
+test("key registry audit rejects purpose and algorithm mismatches", () => {
+  const changed = registry.map((record) => record.id === "server-signing-v1"
+    ? { ...record, algorithm: "RSA_PEM" }
+    : record);
+  const findings = auditKeyRegistry({
+    fileKeys,
+    activeKekId: "kek-v2",
+    registry: changed,
+  });
+  assert.ok(findings.some((finding) => finding.code === "REGISTRY_ALGORITHM_MISMATCH"));
+});
