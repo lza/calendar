@@ -33,11 +33,14 @@ function aad(context: string, keyId: string) {
 }
 
 function currentUid() {
-  if (typeof process.getuid !== "function") {
+  if (typeof process.getuid !== "function" || typeof process.geteuid !== "function") {
     throw new Error("FileKeyProvider requires POSIX ownership metadata support");
   }
-  const uid = process.getuid();
-  if (uid === 0) throw new Error("FileKeyProvider must not run in a root-owned application process");
+  const uid = process.geteuid();
+  if (uid === 0) throw new Error("FileKeyProvider must not run with effective root privileges");
+  if (process.getuid() !== uid) {
+    throw new Error("FileKeyProvider does not support processes with mismatched real and effective user IDs");
+  }
   return uid;
 }
 
