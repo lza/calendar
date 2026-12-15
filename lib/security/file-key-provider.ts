@@ -36,7 +36,9 @@ function currentUid() {
   if (typeof process.getuid !== "function") {
     throw new Error("FileKeyProvider requires POSIX ownership metadata support");
   }
-  return process.getuid();
+  const uid = process.getuid();
+  if (uid === 0) throw new Error("FileKeyProvider must not run in a root-owned application process");
+  return uid;
 }
 
 export class FileKeyProvider implements KeyProvider {
