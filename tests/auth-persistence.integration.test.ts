@@ -336,13 +336,13 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
   const suffix = randomUUID();
   const createdIds: string[] = [];
   const purposes = [
-    { purpose: "OPAQUE_SERVER_SETUP" as const, algorithm: "OPAQUE-3DH" },
-    { purpose: "SERVER_SIGNING" as const, algorithm: "ECDSA_P256" },
-    { purpose: "KEK" as const, algorithm: "AES-256-GCM" },
+    { purpose: "OPAQUE_SERVER_SETUP" as const, code: "opaque", algorithm: "OPAQUE-3DH" },
+    { purpose: "SERVER_SIGNING" as const, code: "sign", algorithm: "ECDSA_P256" },
+    { purpose: "KEK" as const, code: "kek", algorithm: "AES-256-GCM" },
   ];
 
   try {
-    for (const { purpose, algorithm } of purposes) {
+    for (const { purpose, code, algorithm } of purposes) {
       // The dedicated persistence-test database may already contain legitimate
       // ACTIVE metadata registered by auth:keys:register. Reuse that row as
       // the uniqueness anchor instead of assuming the purpose is empty.
@@ -352,7 +352,7 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
       });
 
       if (!existingActive) {
-        const anchorId = `test-key-active-${purpose.toLowerCase()}-${suffix}`;
+        const anchorId = `tka-${code}-${suffix}`;
         await db.opaqueServerKeyVersion.create({
           data: { id: anchorId, purpose, status: "ACTIVE", algorithm },
         });
@@ -362,7 +362,7 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
       await assert.rejects(
         () => db.opaqueServerKeyVersion.create({
           data: {
-            id: `test-key-active-duplicate-${purpose.toLowerCase()}-${suffix}`,
+            id: `tkd-${code}-${suffix}`,
             purpose,
             status: "ACTIVE",
             algorithm,
@@ -373,7 +373,7 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
       );
     }
 
-    const retiringId = `test-kek-retiring-${suffix}`;
+    const retiringId = `tkr-${suffix}`;
     await db.opaqueServerKeyVersion.create({
       data: { id: retiringId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
     });
