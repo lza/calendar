@@ -104,3 +104,27 @@ test("FileKeyProvider rejects a directory path containing a symbolic link", asyn
     await rm(parent, { recursive: true, force: true });
   }
 });
+
+test("FileKeyProvider rejects permissive key directory permissions", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
+  try {
+    await chmod(directory, 0o755);
+    const keyFile = path.join(directory, "keys.json");
+    await writeFile(keyFile, keyFileContent(), { mode: 0o600 });
+    await assert.rejects(() => FileKeyProvider.create(keyFile), /directory permissions are too broad/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("FileKeyProvider enforces the key file byte limit", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
+  try {
+    await chmod(directory, 0o700);
+    const keyFile = path.join(directory, "keys.json");
+    await writeFile(keyFile, Buffer.alloc(64 * 1024 + 1, 0x20), { mode: 0o600 });
+    await assert.rejects(() => FileKeyProvider.create(keyFile), /64 KiB size limit/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
