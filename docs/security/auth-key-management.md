@@ -74,8 +74,10 @@ mkdir -p "$(dirname "$AUTH_KEY_FILE")"
 chmod 700 "$(dirname "$AUTH_KEY_FILE")"
 pnpm auth:keys:init "$AUTH_KEY_FILE"
 
+: "${AUTH_PERSISTENCE_TEST_DATABASE_URL:?请先设置专用 calendar_auth_test 数据库连接}"
 export DATABASE_URL="$AUTH_PERSISTENCE_TEST_DATABASE_URL"
 pnpm prisma migrate deploy
+pnpm prisma generate
 pnpm auth:keys:register
 pnpm auth:keys:audit
 ```
