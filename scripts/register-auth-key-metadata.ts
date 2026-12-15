@@ -2,6 +2,9 @@ import { prisma } from "../lib/prisma";
 import { getKeyProvider } from "../lib/security/key-provider-factory";
 
 try {
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL must be explicitly set to the intended database before running this command.");
+  }
   const provider = await getKeyProvider();
   const [fileKeys, activeKekId] = await Promise.all([
     provider.listKeys(),
@@ -59,7 +62,7 @@ try {
           id: key.keyId,
           purpose: key.purpose,
           algorithm: key.algorithm,
-          status: key.purpose === "KEK" && key.keyId !== activeKekId ? "RETIRING" : "ACTIVE",
+          status: key.purpose === "KEK" && key.keyId !== activeKekId ? ("RETIRING" as const) : ("ACTIVE" as const),
           activatedAt: key.purpose === "KEK" && key.keyId !== activeKekId ? null : new Date(),
         })),
       });
