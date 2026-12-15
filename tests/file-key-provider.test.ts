@@ -6,31 +6,35 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { FileKeyProvider } from "../lib/security/file-key-provider";
 
+function keyFileContent() {
+  const signingPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const signingPrivateKeyPem = signingPair.privateKey.export({ type: "pkcs8", format: "pem" }).toString("utf8");
+  return JSON.stringify({
+    version: 1,
+    activeKekId: "kek-v1",
+    keys: [
+      {
+        keyId: "kek-v1",
+        purpose: "KEK",
+        algorithm: "AES-256-GCM",
+        material: randomBytes(32).toString("base64"),
+      },
+      {
+        keyId: "server-signing-v1",
+        purpose: "SERVER_SIGNING",
+        algorithm: "ECDSA_P256_PEM",
+        material: Buffer.from(signingPrivateKeyPem, "utf8").toString("base64"),
+      },
+    ],
+  });
+}
+
 test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
   try {
     await chmod(directory, 0o700);
     const keyFile = path.join(directory, "keys.json");
-    const signingPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
-    const signingPrivateKeyPem = signingPair.privateKey.export({ type: "pkcs8", format: "pem" }).toString("utf8");
-    await writeFile(keyFile, JSON.stringify({
-      version: 1,
-      activeKekId: "kek-v1",
-      keys: [
-        {
-          keyId: "kek-v1",
-          purpose: "KEK",
-          algorithm: "AES-256-GCM",
-          material: randomBytes(32).toString("base64"),
-        },
-        {
-          keyId: "server-signing-v1",
-          purpose: "SERVER_SIGNING",
-          algorithm: "ECDSA_P256_PEM",
-          material: Buffer.from(signingPrivateKeyPem, "utf8").toString("base64"),
-        },
-      ],
-    }), { mode: 0o600 });
+    await writeFile(keyFile, keyFileContent(), { mode: 0o600 });
     const provider = await FileKeyProvider.create(keyFile);
     const dek = randomBytes(32);
     const wrapped = await provider.wrapDek(dek, "user:123:opaque-record");
@@ -50,16 +54,7 @@ test("FileKeyProvider rejects permissive key file permissions", async () => {
   try {
     await chmod(directory, 0o700);
     const keyFile = path.join(directory, "keys.json");
-    await writeFile(keyFile, JSON.stringify({
-      version: 1,
-      activeKekId: "kek-v1",
-      keys: [{
-        keyId: "kek-v1",
-        purpose: "KEK",
-        algorithm: "AES-256-GCM",
-        material: randomBytes(32).toString("base64"),
-      }],
-    }), { mode: 0o644 });
+    await writeFile(keyFile, keyFileContent(), { mode: 0o644 });
     await assert.rejects(() => FileKeyProvider.create(keyFile), /permissions are too broad/);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -78,26 +73,34 @@ test("FileKeyProvider rejects a missing active KEK", async () => {
   }
 });
 
-
 test("FileKeyProvider rejects a key file symlink", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "carve-time-keys-"));
   try {
     await chmod(directory, 0o700);
     const realFile = path.join(directory, "real-keys.json");
     const linkedFile = path.join(directory, "keys.json");
-    await writeFile(realFile, JSON.stringify({
-      version: 1,
-      activeKekId: "kek-v1",
-      keys: [{
-        keyId: "kek-v1",
-        purpose: "KEK",
-        algorithm: "AES-256-GCM",
-        material: randomBytes(32).toString("base64"),
-      }],
-    }), { mode: 0o600 });
+    await writeFile(realFile, keyFileContent(), { mode: 0o600 });
     await symlink(realFile, linkedFile);
     await assert.rejects(() => FileKeyProvider.create(linkedFile), /ELOOP|symbolic link/i);
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("FileKeyProvider rejects a directory path containing a symbolic link", async () => {
+  const parent = await mkdtemp(path.join(os.tmpdir(), "carve-time-key-parent-"));
+  const realDirectory = path.join(parent, "real");
+  const linkedDirectory = path.join(parent, "linked");
+  try {
+    await import("node:fs/promises").then(({ mkdir }) => mkdir(realDirectory, { mode: 0o700 }));
+    await chmod(realDirectory, 0o700);
+    await writeFile(path.join(realDirectory, "keys.json"), keyFileContent(), { mode: 0o600 });
+    await symlink(realDirectory, linkedDirectory, "dir");
+    await assert.rejects(
+      () => FileKeyProvider.create(path.join(linkedDirectory, "keys.json")),
+      /directory path must not contain symbolic links/i,
+    );
+  } finally {
+    await rm(parent, { recursive: true, force: true });
   }
 });
