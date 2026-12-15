@@ -115,10 +115,11 @@ model AuthSession {
   revokedAt          DateTime?          @db.Timestamptz(3)
   createdAt          DateTime           @default(now()) @db.Timestamptz(3)
   user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  device             AuthDevice?        @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  device             AuthDevice?        @relation(fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
   recoveryChallenges RecoveryChallenge[]
   secureChannels     SecureChannel[]
 
+  @@unique([userId, id, deviceId])
   @@index([userId, expiresAt])
   @@index([deviceId, revokedAt])
 }
@@ -139,6 +140,7 @@ model AuthDevice {
   recoveryChallenges RecoveryChallenge[]
   secureChannels     SecureChannel[]
 
+  @@unique([userId, id])
   @@index([userId, status, createdAt])
 }
 
@@ -154,8 +156,8 @@ model RecoveryChallenge {
   consumedAt  DateTime?            @db.Timestamptz(3)
   createdAt   DateTime             @default(now()) @db.Timestamptz(3)
   user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  session     AuthSession          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  device      AuthDevice           @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  session     AuthSession          @relation(fields: [userId, sessionId, deviceId], references: [userId, id, deviceId], onDelete: Cascade)
+  device      AuthDevice           @relation(fields: [userId, deviceId], references: [userId, id], onDelete: Cascade)
 
   @@index([sessionId, status, expiresAt])
   @@index([deviceId, status, expiresAt])
@@ -181,8 +183,8 @@ model SecureChannel {
   revokedAt          DateTime?           @db.Timestamptz(3)
   createdAt          DateTime            @default(now()) @db.Timestamptz(3)
   user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  session            AuthSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  device             AuthDevice          @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  session            AuthSession         @relation(fields: [userId, sessionId, deviceId], references: [userId, id, deviceId], onDelete: Cascade)
+  device             AuthDevice          @relation(fields: [userId, deviceId], references: [userId, id], onDelete: Cascade)
 
   @@index([sessionId, status, expiresAt])
   @@index([deviceId, status, expiresAt])
