@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import type { KeyMaterial, KeyProvider, KeyPurpose, WrappedKey } from "./key-provider";
+import type { KeyDescriptor, KeyMaterial, KeyProvider, KeyPurpose, WrappedKey } from "./key-provider";
 
 const MAX_KEY_FILE_BYTES = 64 * 1024;
 const keyEntrySchema = z.object({
@@ -152,6 +152,14 @@ export class FileKeyProvider implements KeyProvider {
     const entry = this.entries.get(`${purpose}:${selected}`);
     if (!entry) throw new Error(`Key not found for purpose ${purpose}`);
     return { ...entry, material: Buffer.from(entry.material) };
+  }
+
+  async listKeys(): Promise<KeyDescriptor[]> {
+    return [...this.entries.values()].map(({ keyId, purpose, algorithm }) => ({ keyId, purpose, algorithm }));
+  }
+
+  async getActiveKekId(): Promise<string> {
+    return this.activeKekId;
   }
 
   async wrapDek(dek: Uint8Array, context: string): Promise<WrappedKey> {
