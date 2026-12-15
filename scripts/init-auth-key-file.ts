@@ -1,16 +1,37 @@
 #!/usr/bin/env node
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { chmod, mkdir, open } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, open, realpath } from "node:fs/promises";
 import path from "node:path";
 
 const target = process.argv[2];
-if (!target || !path.isAbsolute(target)) {
-  console.error("Usage: pnpm auth:keys:init /absolute/path/to/keys.json");
+if (!target || !path.isAbsolute(target) || path.resolve(target) !== target) {
+  console.error("Usage: pnpm auth:keys:init /absolute/path/to/keys.json (normalized path required)");
   process.exit(2);
 }
+if (typeof process.getuid !== "function") {
+  throw new Error("Key initialization requires POSIX ownership metadata support");
+}
+if (constants.O_NOFOLLOW === undefined) {
+  throw new Error("The current platform does not support safe no-follow file creation");
+}
+
 const directory = path.dirname(target);
-await mkdir(directory, { recursive: true, mode: 0o700 });
-await chmod(directory, 0o700);
+const resolvedDirectory = await realpath(directory);
+if (resolvedDirectory !== directory) {
+  throw new Error("Key directory path must not contain symbolic links");
+}
+const directoryStat = await lstat(directory);
+if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) {
+  throw new Error("Key directory must be a real directory, not a symlink");
+}
+if (directoryStat.uid !== process.getuid()) {
+  throw new Error("Key directory must be owned by the application service account");
+}
+if ((directoryStat.mode & 0o077) !== 0) {
+  throw new Error("Key directory permissions are too broad; expected 0700 or stricter");
+}
+
 const signingPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const signingPrivateKeyPem = signingPair.privateKey.export({ type: "pkcs8", format: "pem" }).toString("utf8");
 const payload = {
@@ -31,12 +52,30 @@ const payload = {
     },
   ],
 };
-const handle = await open(target, "wx", 0o600);
+
+const handle = await open(target, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
 try {
+  const fileStat = await handle.stat();
+  if (!fileStat.isFile() || fileStat.uid !== process.getuid() || (fileStat.mode & 0o077) !== 0) {
+    throw new Error("Created key file does not have the expected owner and restrictive permissions");
+  }
   await handle.writeFile(JSON.stringify(payload, null, 2) + "\n", "utf8");
   await handle.sync();
+} catch (error) {
+  await handle.close();
+  const { unlink } = await import("node:fs/promises");
+  await unlink(target).catch(() => undefined);
+  throw error;
 } finally {
+  // FileHandle.close is idempotent; close even if writing succeeded.
   await handle.close();
 }
-await chmod(target, 0o600);
+
+const directoryHandle = await open(directory, constants.O_RDONLY);
+try {
+  await directoryHandle.sync();
+} finally {
+  await directoryHandle.close();
+}
+
 console.log(`Created a new authentication key file at ${target}. Back it up securely before deploying; this command never overwrites an existing file.`);
