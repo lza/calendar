@@ -68,13 +68,13 @@ test("recovery challenge is consumed exactly once under concurrent requests", in
   });
 });
 
-test("recovery rejects a challenge that expires while waiting for the device lock", integrationOptions, async () => {
+test("recovery rejects a challenge that expires while waiting for the challenge lock", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     let recoveryPromise: Promise<string | null> | undefined;
 
     await db.$transaction(async (tx) => {
       await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id" FROM "AuthDevice" WHERE "id" = ${ids.deviceId}::uuid FOR UPDATE
+        SELECT "id" FROM "RecoveryChallenge" WHERE "id" = ${ids.challengeId}::uuid FOR UPDATE
       `;
       await tx.recoveryChallenge.update({
         where: { id: ids.challengeId },
