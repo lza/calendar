@@ -1,4 +1,4 @@
-import type { KeyDescriptor, KeyPurpose } from "./key-provider";
+import type { KeyDescriptor } from "./key-provider";
 
 export type KeyRegistryRecord = {
   id: string;
