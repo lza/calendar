@@ -48,7 +48,7 @@ KEK 用于包装 DEK。轮换后，新写入必须使用新 KEK；历史 envelop
 | RETIRING | 不再用于新包装，但仍必须可解包历史数据 |
 | RETIRED | 已完成零引用检查并从活动密钥文件移除 |
 
-当前 Prisma enum 只有 `ACTIVE / RETIRING / RETIRED`，没有轮换操作表或 `PREPARED`。上述状态是后续 schema 设计建议，尚未迁移或实现。
+当前分支已新增 `PREPARED` 密钥版本状态，以及 `AuthKeyRotationStatus` 和 `AuthKeyRotation` 持久化轮换操作记录。轮换记录保存 old/new KEK ID、阶段、开始/更新时间、完成时间和非敏感失败代码，并通过外键保护两个 key version 记录不被删除。PostgreSQL partial unique index 限制同一时间最多存在一条非终态轮换记录；`RETIRED` 和 `ABORTED` 作为历史终态保留。该表/索引只提供持久化状态与并发约束，不会自行执行切换或恢复。
 
 ## 4. 轮换步骤
 
@@ -163,6 +163,6 @@ KEK 用于包装 DEK。轮换后，新写入必须使用新 KEK；历史 envelop
 - 文件与数据库元数据一致性审计 `pnpm auth:keys:audit`。
 - 每种 purpose 最多一个 ACTIVE 的数据库 partial unique index。
 
-以下尚未实现：PREPARED 状态、轮换操作记录、全局轮换锁、原子 key file mutation、轮换 preflight、prepare/switch/reconcile 命令、持久化 envelope 引用扫描、在线 rewrap、退役审批与命令。
+以下尚未实现：轮换操作服务及状态迁移校验、key purpose 必须为 KEK 的运行时校验、全局轮换锁、原子 key file mutation、轮换 preflight、prepare/switch/reconcile 命令、持久化 envelope 引用扫描、在线 rewrap、退役审批与命令。数据库外键只保证 old/new ID 指向存在的 key version 行，不保证其 purpose 是 KEK；后续服务层必须显式校验 purpose，不能把外键误认为用途约束。
 
 **在上述实现完成并通过本地验收前，不要对真实密钥文件执行 KEK 轮换，也不要手工删除旧 KEK。**
