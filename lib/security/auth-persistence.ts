@@ -22,8 +22,6 @@ export async function completeRecoveryWithChallenge<T>(
   input: RecoveryChallengeInput,
   complete: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T | null> {
-  const now = input.now ?? new Date();
-
   return db.$transaction(async (tx) => {
     const devices = await tx.$queryRaw<Array<{ id: string; status: string; revokedAt: Date | null }>>`
       SELECT "id", "status", "revokedAt"
@@ -34,6 +32,11 @@ export async function completeRecoveryWithChallenge<T>(
     if (devices.length !== 1 || devices[0].status !== "ACTIVE" || devices[0].revokedAt) {
       return null;
     }
+
+    // Capture time only after acquiring the serialization lock. Otherwise a
+    // request that waits on a concurrent revocation/operation could use a
+    // timestamp from before the wait and accept an already-expired challenge.
+    const now = input.now ?? new Date();
 
     const sessions = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id"
@@ -96,8 +99,6 @@ export async function revokeAuthDevice(
   db: PrismaClient,
   input: { userId: string; deviceId: string; now?: Date; reason?: string },
 ): Promise<RevokeAuthDeviceResult> {
-  const now = input.now ?? new Date();
-
   return db.$transaction(async (tx) => {
     const devices = await tx.$queryRaw<Array<{ id: string; status: string; revokedAt: Date | null }>>`
       SELECT "id", "status", "revokedAt"
@@ -109,6 +110,7 @@ export async function revokeAuthDevice(
       return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 };
     }
 
+    const now = input.now ?? new Date();
     const deviceUpdate = await tx.authDevice.updateMany({
       where: { id: input.deviceId, userId: input.userId, status: "ACTIVE", revokedAt: null },
       data: { status: "REVOKED", revokedAt: now },
