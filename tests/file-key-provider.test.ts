@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, chmod, writeFile, rm, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, chmod, writeFile, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
@@ -92,7 +92,7 @@ test("FileKeyProvider rejects a directory path containing a symbolic link", asyn
   const realDirectory = path.join(parent, "real");
   const linkedDirectory = path.join(parent, "linked");
   try {
-    await import("node:fs/promises").then(({ mkdir }) => mkdir(realDirectory, { mode: 0o700 }));
+    await mkdir(realDirectory, { mode: 0o700 });
     await chmod(realDirectory, 0o700);
     await writeFile(path.join(realDirectory, "keys.json"), keyFileContent(), { mode: 0o600 });
     await symlink(realDirectory, linkedDirectory, "dir");
