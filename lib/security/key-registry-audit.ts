@@ -1,4 +1,4 @@
-import type { KeyDescriptor } from "./key-provider";
+import type { KeyDescriptor, KeyPurpose } from "./key-provider";
 
 export type KeyRegistryRecord = {
   id: string;
@@ -17,7 +17,9 @@ export type KeyRegistryFinding = {
     | "RETIRED_KEY_STILL_IN_FILE"
     | "MISSING_KEY_MATERIAL"
     | "ACTIVE_KEK_MISMATCH"
-    | "ACTIVE_KEK_NOT_REGISTERED";
+    | "ACTIVE_KEK_NOT_REGISTERED"
+    | "AMBIGUOUS_ACTIVE_KEY"
+    | "NON_KEK_ACTIVE_KEY_NOT_REGISTERED";
   keyId: string;
   message: string;
 };
@@ -113,6 +115,31 @@ export function auditKeyRegistry(input: {
         keyId: record.id,
         message: `Database marks KEK ${record.id} ACTIVE but the key file selects ${input.activeKekId}.`,
       });
+    }
+  }
+
+  const nonKekPurposes: KeyPurpose[] = ["OPAQUE_SERVER_SETUP", "SERVER_SIGNING"];
+  for (const purpose of nonKekPurposes) {
+    const purposeKeys = input.fileKeys.filter((key) => key.purpose === purpose);
+    if (purposeKeys.length > 1) {
+      findings.push({
+        severity: "ERROR",
+        code: "AMBIGUOUS_ACTIVE_KEY",
+        keyId: purposeKeys.map((key) => key.keyId).join(","),
+        message: `The key file contains multiple ${purpose} versions but does not define an active-key selector for this purpose.`,
+      });
+    } else if (purposeKeys.length === 1) {
+      const activeRecord = input.registry.find(
+        (record) => record.id === purposeKeys[0].keyId && record.purpose === purpose && record.status === "ACTIVE",
+      );
+      if (!activeRecord) {
+        findings.push({
+          severity: "ERROR",
+          code: "NON_KEK_ACTIVE_KEY_NOT_REGISTERED",
+          keyId: purposeKeys[0].keyId,
+          message: `The configured ${purpose} key ${purposeKeys[0].keyId} is not registered as ACTIVE.`,
+        });
+      }
     }
   }
 
