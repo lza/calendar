@@ -28,6 +28,7 @@ async function withFixture(run: (db: PrismaClient, ids: {
         id: sessionId,
         userId,
         deviceId,
+        deviceOwnerId: userId,
         tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
         expiresAt: new Date(Date.now() + 60_000),
       },
@@ -134,5 +135,50 @@ test("failed recovery completion rolls back challenge consumption", integrationO
     const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
     assert.equal(challenge.status, "PENDING");
     assert.equal(challenge.consumedAt, null);
+  });
+});
+
+test("database constraints reject recovery challenges and channels with mismatched session devices", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const otherDeviceId = randomUUID();
+    await db.authDevice.create({
+      data: {
+        id: otherDeviceId,
+        userId: ids.userId,
+        publicKeySpki: randomBytes(91),
+        status: "ACTIVE",
+      },
+    });
+
+    await assert.rejects(
+      () => db.recoveryChallenge.create({
+        data: {
+          id: randomUUID(),
+          userId: ids.userId,
+          sessionId: ids.sessionId,
+          deviceId: otherDeviceId,
+          nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "P2003",
+    );
+
+    await assert.rejects(
+      () => db.secureChannel.create({
+        data: {
+          id: randomUUID(),
+          userId: ids.userId,
+          sessionId: ids.sessionId,
+          deviceId: otherDeviceId,
+          keyVersion: "test-v1",
+          wrappedTrafficKeys: randomBytes(64),
+          noncePrefixClient: randomBytes(4),
+          noncePrefixServer: randomBytes(4),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "P2003",
+    );
   });
 });
