@@ -18,7 +18,8 @@
     "db:seed-festivals": "tsx scripts/seed-china-festivals.ts",
     "fonts:sync": "node scripts/sync-fonts.mjs",
     "auth:keys:init": "tsx scripts/init-auth-key-file.ts",
-    "auth:keys:check": "tsx scripts/check-auth-key-file.ts"
+    "auth:keys:check": "tsx scripts/check-auth-key-file.ts",
+    "auth:keys:audit": "tsx scripts/audit-auth-key-registry.ts"
   },
   "dependencies": {
     "lunar-javascript": "^1.7.8",
