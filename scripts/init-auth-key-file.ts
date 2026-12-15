@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, open, realpath } from "node:fs/promises";
+import { lstat, open, realpath, unlink } from "node:fs/promises";
 import path from "node:path";
 
 const target = process.argv[2];
@@ -11,6 +11,9 @@ if (!target || !path.isAbsolute(target) || path.resolve(target) !== target) {
 }
 if (typeof process.getuid !== "function") {
   throw new Error("Key initialization requires POSIX ownership metadata support");
+}
+if (process.getuid() === 0) {
+  throw new Error("Run key initialization as the dedicated non-root application service account");
 }
 if (constants.O_NOFOLLOW === undefined) {
   throw new Error("The current platform does not support safe no-follow file creation");
@@ -63,13 +66,10 @@ try {
   await handle.sync();
 } catch (error) {
   await handle.close();
-  const { unlink } = await import("node:fs/promises");
   await unlink(target).catch(() => undefined);
   throw error;
-} finally {
-  // FileHandle.close is idempotent; close even if writing succeeded.
-  await handle.close();
 }
+await handle.close();
 
 const directoryHandle = await open(directory, constants.O_RDONLY);
 try {
