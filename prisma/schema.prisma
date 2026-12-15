@@ -116,6 +116,8 @@ model OpaqueServerKeyVersion {
   retiredAt   DateTime?     @db.Timestamptz(3)
 
   @@index([purpose, status])
+  rotationsAsOldKek AuthKeyRotation[] @relation("AuthKeyRotationOldKek")
+  rotationsAsNewKek AuthKeyRotation[] @relation("AuthKeyRotationNewKek")
 }
 
 model AuthKeyRotation {
