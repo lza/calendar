@@ -328,3 +328,37 @@ test("database constraints reject recovery challenges and channels with mismatch
     );
   });
 });
+
+
+test("database permits at most one ACTIVE key version per purpose", integrationOptions, async () => {
+  if (!databaseUrl) return;
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const suffix = randomUUID();
+  const ids = [
+    `test-kek-active-${suffix}`,
+    `test-kek-active-duplicate-${suffix}`,
+    `test-kek-retiring-${suffix}`,
+    `test-signing-active-${suffix}`,
+  ];
+  try {
+    await db.opaqueServerKeyVersion.create({
+      data: { id: ids[0], purpose: "KEK", status: "ACTIVE", algorithm: "AES-256-GCM" },
+    });
+    await assert.rejects(
+      () => db.opaqueServerKeyVersion.create({
+        data: { id: ids[1], purpose: "KEK", status: "ACTIVE", algorithm: "AES-256-GCM" },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null &&
+        "code" in error && error.code === "P2002",
+    );
+    await db.opaqueServerKeyVersion.create({
+      data: { id: ids[2], purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+    });
+    await db.opaqueServerKeyVersion.create({
+      data: { id: ids[3], purpose: "SERVER_SIGNING", status: "ACTIVE", algorithm: "ECDSA_P256" },
+    });
+  } finally {
+    await db.opaqueServerKeyVersion.deleteMany({ where: { id: { in: ids } } });
+    await db.$disconnect();
+  }
+});
