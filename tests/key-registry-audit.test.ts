@@ -43,6 +43,33 @@ test("key registry audit rejects retired key material that remains in the file",
   assert.ok(findings.some((finding) => finding.code === "RETIRED_KEY_STILL_IN_FILE" && finding.keyId === "kek-v1"));
 });
 
+test("key registry audit rejects multiple non-KEK versions without an active selector", () => {
+  const extraKey = { keyId: "server-signing-v2", purpose: "SERVER_SIGNING" as const, algorithm: "ECDSA_P256_PEM" };
+  const findings = auditKeyRegistry({
+    fileKeys: [...fileKeys, extraKey],
+    activeKekId: "kek-v2",
+    registry: [...registry, {
+      id: "server-signing-v2",
+      purpose: "SERVER_SIGNING",
+      status: "RETIRING",
+      algorithm: "ECDSA_P256_PEM",
+    }],
+  });
+  assert.ok(findings.some((finding) => finding.code === "AMBIGUOUS_ACTIVE_KEY"));
+});
+
+test("key registry audit requires the configured non-KEK key to be ACTIVE", () => {
+  const changed = registry.map((record) => record.id === "server-signing-v1"
+    ? { ...record, status: "RETIRING" as const }
+    : record);
+  const findings = auditKeyRegistry({
+    fileKeys,
+    activeKekId: "kek-v2",
+    registry: changed,
+  });
+  assert.ok(findings.some((finding) => finding.code === "NON_KEK_ACTIVE_KEY_NOT_REGISTERED"));
+});
+
 test("key registry audit rejects an active KEK mismatch", () => {
   const findings = auditKeyRegistry({
     fileKeys,
