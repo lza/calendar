@@ -33,25 +33,19 @@ export async function completeRecoveryWithChallenge<T>(
       return null;
     }
 
-    // Capture time only after acquiring the serialization lock. Otherwise a
-    // request that waits on a concurrent revocation/operation could use a
-    // timestamp from before the wait and accept an already-expired challenge.
-    const now = input.now ?? new Date();
-
-    const sessions = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id"
+    const sessions = await tx.$queryRaw<Array<{ id: string; expiresAt: Date }>>`
+      SELECT "id", "expiresAt"
       FROM "AuthSession"
       WHERE "id" = ${input.sessionId}::uuid
         AND "userId" = ${input.userId}::uuid
         AND "deviceId" = ${input.deviceId}::uuid
         AND "revokedAt" IS NULL
-        AND "expiresAt" > ${now}
       FOR UPDATE
     `;
     if (sessions.length !== 1) return null;
 
-    const challenges = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id"
+    const challenges = await tx.$queryRaw<Array<{ id: string; expiresAt: Date }>>`
+      SELECT "id", "expiresAt"
       FROM "RecoveryChallenge"
       WHERE "id" = ${input.challengeId}::uuid
         AND "userId" = ${input.userId}::uuid
@@ -60,10 +54,14 @@ export async function completeRecoveryWithChallenge<T>(
         AND "nonceHash" = ${input.nonceHash}
         AND "purpose" = 'DEVICE_RECOVERY'
         AND "status" = 'PENDING'
-        AND "expiresAt" > ${now}
       FOR UPDATE
     `;
     if (challenges.length !== 1) return null;
+
+    // Evaluate expiry only after every row lock has been acquired. A request
+    // may wait on the session or challenge row as well as the device row.
+    const now = input.now ?? new Date();
+    if (sessions[0].expiresAt <= now || challenges[0].expiresAt <= now) return null;
 
     const consumed = await tx.recoveryChallenge.updateMany({
       where: {
