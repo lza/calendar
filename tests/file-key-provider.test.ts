@@ -54,6 +54,25 @@ test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async
   }
 });
 
+test("FileKeyProvider exposes a metadata-only key inventory and active KEK id", async () => {
+  const directory = await makeCanonicalTempDir("carve-time-keys-");
+  try {
+    await chmod(directory, 0o700);
+    const keyFile = path.join(directory, "keys.json");
+    await writeFile(keyFile, keyFileContent(), { mode: 0o600 });
+    const provider = await FileKeyProvider.create(keyFile);
+    assert.equal(await provider.getActiveKekId(), "kek-v1");
+    const inventory = await provider.listKeys();
+    assert.deepEqual(inventory, [
+      { keyId: "kek-v1", purpose: "KEK", algorithm: "AES-256-GCM" },
+      { keyId: "server-signing-v1", purpose: "SERVER_SIGNING", algorithm: "ECDSA_P256_PEM" },
+    ]);
+    assert.equal("material" in inventory[0], false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("FileKeyProvider rejects permissive key file permissions", async () => {
   const directory = await makeCanonicalTempDir("carve-time-keys-");
   try {
