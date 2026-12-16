@@ -76,7 +76,12 @@ test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async
       () => provider.unwrapDek(tamperedTag, "user:123:opaque-record"),
     );
     assert.deepEqual(await provider.healthCheck(), { ok: true, provider: "file" });
-    assert.match((await provider.getKey("SERVER_SIGNING", "server-signing-v1")).material.toString(), /BEGIN PRIVATE KEY/);
+    const signingKey = await provider.getKey("SERVER_SIGNING", "server-signing-v1");
+    try {
+      assert.match(signingKey.material.toString(), /BEGIN PRIVATE KEY/);
+    } finally {
+      signingKey.material.fill(0);
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -249,8 +254,8 @@ test("FileKeyProvider keeps old KEKs available for unwrap after active KEK rotat
 
     assert.equal(oldEnvelope.keyId, "kek-v1");
     assert.equal(newEnvelope.keyId, "kek-v2");
-    assert.deepEqual(await rotatedProvider.unwrapDek(oldEnvelope, "tenant:alpha:dek"), dek);
-    assert.deepEqual(await rotatedProvider.unwrapDek(newEnvelope, "tenant:alpha:dek"), dek);
+    await assertUnwrapEquals(rotatedProvider, oldEnvelope, "tenant:alpha:dek", dek);
+    await assertUnwrapEquals(rotatedProvider, newEnvelope, "tenant:alpha:dek", dek);
 
     const retiredContent = {
       ...rotatedContent,
