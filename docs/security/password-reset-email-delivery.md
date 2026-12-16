@@ -27,6 +27,14 @@ The SMTP transport timeouts remain 10 seconds for connection, 10 seconds for gre
 
 ## Scope and limitations
 
-This control currently protects password-reset email only. It does not replace per-IP, per-email, or per-account rate limits and does not impose quotas on unrelated email workflows. The budget counts attempts handed to the SMTP transport, not confirmed inbox delivery. A successful SMTP response means the relay accepted the message; it cannot guarantee final delivery.
+This control currently protects password-reset email only. It does not replace per-IP, per-email, or per-account rate limits and does not impose quotas on unrelated email workflows. The budget counts attempts handed to the SMTP transport, not confirmed inbox delivery. A successful SMTP response is treated as successful only when Nodemailer reports the intended recipient in its accepted-recipient list; this means the relay accepted the message, not that the inbox received it. A transport error can be ambiguous (for example, the relay may have accepted the message before the connection failed), so the password-reset token is preserved after a send error. The token remains unguessable, expires normally, and is replaced by the next permitted reset request. This avoids sending a link that the application has already invalidated.
 
 The control row is seeded by the database migration. Do not delete it manually. Changing the policy environment variables takes effect on subsequent requests; no restart is required unless the deployment process snapshots environment configuration.
+
+
+## Token lifecycle and ambiguous SMTP outcomes
+
+- A send attempt is counted before invoking Nodemailer.
+- If Nodemailer reports the recipient as accepted, the breaker records success. If persisting that outcome fails, the token is preserved because the email may already be in the recipient's inbox; the half-open lease expires naturally if it cannot be cleared.
+- If Nodemailer throws or does not report the recipient as accepted, the breaker records failure. The token is also preserved because a transport-level error does not always prove that the relay did not accept the message. The user can use the link if the message was delivered; otherwise the unguessable token expires after its normal 30-minute lifetime and is replaced by a later permitted request.
+- Reset-token lookup and one-time consumption compare expiry against PostgreSQL `clock_timestamp()`, rather than the application host clock. Consumption is repeated inside the transaction after locking the user row, so an expired token cannot be used merely because it was valid during the initial lookup.
