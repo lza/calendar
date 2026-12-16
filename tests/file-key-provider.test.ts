@@ -44,6 +44,13 @@ test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async
     const dek = randomBytes(32);
     const wrapped = await provider.wrapDek(dek, "user:123:opaque-record");
     assert.deepEqual(await provider.unwrapDek(wrapped, "user:123:opaque-record"), dek);
+
+    // getKey returns an independently owned copy: caller cleanup must not
+    // corrupt the provider's retained key material.
+    const copiedKey = await provider.getKey("KEK");
+    copiedKey.material.fill(0);
+    const wrappedAfterCopyCleanup = await provider.wrapDek(dek, "user:123:opaque-record");
+    assert.deepEqual(await provider.unwrapDek(wrappedAfterCopyCleanup, "user:123:opaque-record"), dek);
     await assert.rejects(
       () => provider.unwrapDek(wrapped, "user:456:opaque-record"),
     );
