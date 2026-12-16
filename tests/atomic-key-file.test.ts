@@ -144,12 +144,13 @@ test("directory fsync failure leaves the visible replacement and preserves the w
     // Patch FileHandle.sync only for this test. Regular-file fsync calls still
     // reach the original implementation; only the parent-directory fsync fails.
     directoryHandle = await open(directory, "r");
+    type SyncHandle = Awaited<ReturnType<typeof open>>;
     const fileHandlePrototype = Object.getPrototypeOf(directoryHandle) as {
-      sync: () => Promise<void>;
+      sync: (this: SyncHandle) => Promise<void>;
     };
     const originalSync = fileHandlePrototype.sync;
-    t.mock.method(fileHandlePrototype, "sync", async function (this: typeof directoryHandle) {
-      if (this && (await this.stat()).isDirectory()) {
+    t.mock.method(fileHandlePrototype, "sync", async function (this: SyncHandle) {
+      if ((await this.stat()).isDirectory()) {
         throw new Error("injected parent directory fsync failure");
       }
       return originalSync.call(this);
@@ -160,7 +161,7 @@ test("directory fsync failure leaves the visible replacement and preserves the w
       (error: unknown) => {
         assert.ok(error instanceof Error);
         assert.match(error.message, /replacement is visible, but parent directory fsync failed/);
-        assert.equal("replacementVisible" in error && error.replacementVisible, true);
+        assert.equal((error as Error & { replacementVisible?: boolean }).replacementVisible, true);
         return true;
       },
     );
