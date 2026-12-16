@@ -24,8 +24,9 @@ function sha256(value: Uint8Array) {
 }
 
 async function main() {
+  const keyPath = process.env.AUTH_KEY_FILE;
+  if (!keyPath) throw new Error("AUTH_KEY_FILE must point to the existing protected authentication key file.");
   const provider = await getKeyProvider();
-  const keyPath = provider.sourcePath;
   const existingKeys = await provider.listKeys();
   if (existingKeys.some((key) => key.purpose === "OPAQUE_SERVER_SETUP")) {
     throw new Error("An OPAQUE server setup already exists. Refusing to rotate or replace it.");
