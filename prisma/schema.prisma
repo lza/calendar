@@ -116,21 +116,24 @@ model OpaqueServerKeyVersion {
   retiredAt   DateTime?     @db.Timestamptz(3)
 
   @@index([purpose, status])
+  @@unique([id, purpose])
   rotationsAsOldKek AuthKeyRotation[] @relation("AuthKeyRotationOldKek")
   rotationsAsNewKek AuthKeyRotation[] @relation("AuthKeyRotationNewKek")
 }
 
 model AuthKeyRotation {
   id          String                @id @default(uuid()) @db.Uuid
-  oldKekId    String                @db.VarChar(80)
-  newKekId    String                @db.VarChar(80)
-  status      AuthKeyRotationStatus @default(PREPARING)
+  oldKekId      String                @db.VarChar(80)
+  oldKekPurpose AuthKeyPurpose        @default(KEK)
+  newKekId      String                @db.VarChar(80)
+  newKekPurpose AuthKeyPurpose        @default(KEK)
+  status        AuthKeyRotationStatus @default(PREPARING)
   failureCode String?               @db.VarChar(80)
   startedAt   DateTime              @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime              @updatedAt @db.Timestamptz(3)
   completedAt DateTime?             @db.Timestamptz(3)
-  oldKek      OpaqueServerKeyVersion @relation("AuthKeyRotationOldKek", fields: [oldKekId], references: [id], onDelete: Restrict)
-  newKek      OpaqueServerKeyVersion @relation("AuthKeyRotationNewKek", fields: [newKekId], references: [id], onDelete: Restrict)
+  oldKek      OpaqueServerKeyVersion @relation("AuthKeyRotationOldKek", fields: [oldKekId, oldKekPurpose], references: [id, purpose], onDelete: Restrict)
+  newKek      OpaqueServerKeyVersion @relation("AuthKeyRotationNewKek", fields: [newKekId, newKekPurpose], references: [id, purpose], onDelete: Restrict)
 
   @@index([status, startedAt])
   @@index([oldKekId])
