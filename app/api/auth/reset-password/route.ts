@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { passwordSchema } from "@/lib/schemas/auth";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
+import { revokeUserAuthSessions } from "@/lib/security/auth-persistence";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
       const consumed = await tx.passwordResetToken.deleteMany({ where: { id: record.id, tokenHash, expiresAt: { gt: new Date() } } });
       if (consumed.count !== 1) throw new Error("RESET_TOKEN_INVALID");
       await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
-      await tx.authSession.deleteMany({ where: { userId: record.userId } });
+      await revokeUserAuthSessions(tx, record.userId);
       await tx.passwordResetToken.deleteMany({ where: { userId: record.userId } });
     });
     return NextResponse.json({ message: "密码已重置，请使用新密码登录。" });
