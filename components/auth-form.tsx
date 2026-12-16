@@ -44,7 +44,7 @@ export default function AuthForm({ mode, nextPath, registeredNotice = false }: P
     <section className="auth-card">
       <h1>{isRegister ? "创建你的账号" : "欢迎回来"}</h1>
       <p className="auth-description">{isRegister ? "注册后可在不同时间继续管理自己的日历和自定义节日。" : "登录后继续使用你的全年日历和节日管理空间。"}</p>
-      {registeredNotice && !isRegister && <p className="manager-message">账号创建成功，请使用刚注册的邮箱和密码登录。</p>}
+      {registeredNotice && !isRegister && <p className="manager-message">注册请求已处理：如果账号已创建，请使用邮箱和密码登录；如果邮箱已注册，请直接登录或找回密码。</p>}
       <form onSubmit={submit} className="auth-form">
         {isRegister && <>
           <label><span>昵称</span><div className="auth-input-wrap"><UserRound size={16} /><input value={nickname} onChange={(e) => setNickname(e.target.value)} autoComplete="nickname" maxLength={40} placeholder="请输入昵称" required /></div></label>
