@@ -11,6 +11,20 @@ async function makeCanonicalTempDir(prefix: string) {
   return realpath(temporaryPath);
 }
 
+async function assertUnwrapEquals(
+  provider: FileKeyProvider,
+  envelope: Awaited<ReturnType<FileKeyProvider["wrapDek"]>>,
+  context: string,
+  expected: Buffer,
+) {
+  const plaintext = await provider.unwrapDek(envelope, context);
+  try {
+    assert.deepEqual(plaintext, expected);
+  } finally {
+    plaintext.fill(0);
+  }
+}
+
 function keyFileContent() {
   const signingPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const signingPrivateKeyPem = signingPair.privateKey.export({ type: "pkcs8", format: "pem" }).toString("utf8");
@@ -43,16 +57,23 @@ test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async
     const provider = await FileKeyProvider.create(keyFile);
     const dek = randomBytes(32);
     const wrapped = await provider.wrapDek(dek, "user:123:opaque-record");
-    assert.deepEqual(await provider.unwrapDek(wrapped, "user:123:opaque-record"), dek);
+    await assertUnwrapEquals(provider, wrapped, "user:123:opaque-record", dek);
 
     // getKey returns an independently owned copy: caller cleanup must not
     // corrupt the provider's retained key material.
     const copiedKey = await provider.getKey("KEK");
     copiedKey.material.fill(0);
     const wrappedAfterCopyCleanup = await provider.wrapDek(dek, "user:123:opaque-record");
-    assert.deepEqual(await provider.unwrapDek(wrappedAfterCopyCleanup, "user:123:opaque-record"), dek);
+    await assertUnwrapEquals(provider, wrappedAfterCopyCleanup, "user:123:opaque-record", dek);
     await assert.rejects(
       () => provider.unwrapDek(wrapped, "user:456:opaque-record"),
+    );
+    const tamperedTag = {
+      ...wrapped,
+      tag: (wrapped.tag[0] === "A" ? "B" : "A") + wrapped.tag.slice(1),
+    };
+    await assert.rejects(
+      () => provider.unwrapDek(tamperedTag, "user:123:opaque-record"),
     );
     assert.deepEqual(await provider.healthCheck(), { ok: true, provider: "file" });
     assert.match((await provider.getKey("SERVER_SIGNING", "server-signing-v1")).material.toString(), /BEGIN PRIVATE KEY/);
