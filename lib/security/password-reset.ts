@@ -9,8 +9,8 @@ type ReservePasswordResetInput = {
 
 /**
  * Atomically reserves the per-account password-reset cooldown and creates
- * the token. A transaction-scoped advisory lock serializes reservations for
- * the same user across application instances.
+ * the token. PostgreSQL arbitrates concurrent reservations through a
+ * conditional UPDATE of the user's cooldown timestamp.
  */
 export async function reservePasswordResetToken(
   db: PrismaClient,
@@ -19,33 +19,21 @@ export async function reservePasswordResetToken(
   const cooldownMs = input.cooldownMs ?? 60_000;
 
   return db.$transaction(async (tx) => {
-    // Evaluate the volatile lock function directly in the SELECT expression.
-    // IS NULL converts its PostgreSQL void result to a Prisma-safe boolean;
-    // the boolean value itself is intentionally unused.
-    // Hash collisions can only serialize unrelated users, never bypass cooldown.
-    await tx.$queryRaw<Array<{ locked: boolean }>>`
-      SELECT pg_advisory_xact_lock(
-        hashtextextended('password-reset:' || ${input.userId}, 0)
-      ) IS NULL AS "locked"
-    `;
-
-    const users = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id"
-      FROM "User"
+    // A concurrent UPDATE to this user row waits, then PostgreSQL rechecks
+    // this WHERE predicate against the latest committed row version.
+    // Therefore only one transaction can claim a given cooldown window.
+    const reserved = await tx.$queryRaw<Array<{ id: string }>>`
+      UPDATE "User"
+      SET "passwordResetRequestedAt" = clock_timestamp()
       WHERE "id" = ${input.userId}::uuid
-      FOR UPDATE
+        AND (
+          "passwordResetRequestedAt" IS NULL
+          OR "passwordResetRequestedAt" <=
+            clock_timestamp() - (${cooldownMs} * INTERVAL '1 millisecond')
+        )
+      RETURNING "id"
     `;
-    if (users.length !== 1) return false;
-
-    const recentTokens = await tx.$queryRaw<Array<{ exists: boolean }>>`
-      SELECT EXISTS (
-        SELECT 1
-        FROM "PasswordResetToken"
-        WHERE "userId" = ${input.userId}::uuid
-          AND "createdAt" > clock_timestamp() - (${cooldownMs} * INTERVAL '1 millisecond')
-      ) AS "exists"
-    `;
-    if (recentTokens[0]?.exists) return false;
+    if (reserved.length !== 1) return false;
 
     await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
     await tx.passwordResetToken.create({
