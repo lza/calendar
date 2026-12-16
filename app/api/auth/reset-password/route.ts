@@ -24,9 +24,17 @@ export async function POST(request: Request) {
 
   try {
     const tokenHash = hashToken(parsed.data.token);
-    const record = await prisma.passwordResetToken.findUnique({ where: { tokenHash } });
-    if (!record || record.expiresAt <= new Date()) {
-      if (record) await prisma.passwordResetToken.deleteMany({ where: { id: record.id } });
+    // PostgreSQL is the authoritative clock for token validity. This avoids
+    // application-host clock skew changing the effective token lifetime.
+    const records = await prisma.$queryRaw<Array<{ id: string; userId: string }>>\`
+      SELECT "id", "userId"
+      FROM "PasswordResetToken"
+      WHERE "tokenHash" = ${tokenHash}
+        AND "expiresAt" > clock_timestamp()
+      LIMIT 1
+    \`;
+    const record = records[0];
+    if (!record) {
       return NextResponse.json({ message: "重置链接已失效，请重新申请。" }, { status: 400 });
     }
     const passwordHash = await hashPassword(parsed.data.password);
@@ -37,8 +45,14 @@ export async function POST(request: Request) {
         SELECT "id" FROM "User" WHERE "id" = ${record.userId}::uuid FOR UPDATE
       `;
       if (users.length !== 1) throw new Error("RESET_TOKEN_INVALID");
-      const consumed = await tx.passwordResetToken.deleteMany({ where: { id: record.id, tokenHash, expiresAt: { gt: new Date() } } });
-      if (consumed.count !== 1) throw new Error("RESET_TOKEN_INVALID");
+      const consumed = await tx.$queryRaw<Array<{ id: string }>>\`
+        DELETE FROM "PasswordResetToken"
+        WHERE "id" = ${record.id}::uuid
+          AND "tokenHash" = ${tokenHash}
+          AND "expiresAt" > clock_timestamp()
+        RETURNING "id"
+      \`;
+      if (consumed.length !== 1) throw new Error("RESET_TOKEN_INVALID");
       await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
       await revokeUserAuthSessions(tx, record.userId);
       await tx.passwordResetToken.deleteMany({ where: { userId: record.userId } });
