@@ -19,14 +19,17 @@ export async function reservePasswordResetToken(
   const cooldownMs = input.cooldownMs ?? 60_000;
 
   return db.$transaction(async (tx) => {
-    // Do not rely solely on a row lock for this workflow: the advisory lock
-    // gives the reservation operation its own stable, cross-instance mutex.
-    // hashtextextended returns a bigint; hash collisions can only serialize
-    // unrelated users and cannot grant an extra reservation.
-    await tx.$queryRaw<Array<{ pg_advisory_xact_lock: null }>>`
-      SELECT pg_advisory_xact_lock(
-        hashtextextended('password-reset:' || ${input.userId}, 0)
+    // Do not expose PostgreSQL's void return value to Prisma: the MATERIALIZED
+    // CTE performs the lock call, while the outer query returns a normal int.
+    // hash collisions can only serialize unrelated users, never bypass cooldown.
+    await tx.$queryRaw<Array<{ locked: number }>>`
+      WITH lock AS MATERIALIZED (
+        SELECT pg_advisory_xact_lock(
+          hashtextextended('password-reset:' || ${input.userId}, 0)
+        )
       )
+      SELECT 1::int AS "locked"
+      FROM lock
     `;
 
     const users = await tx.$queryRaw<Array<{ id: string }>>`
