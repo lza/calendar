@@ -48,6 +48,9 @@ export async function replaceKeyFileAtomically(
   let lockHandle: Awaited<ReturnType<typeof open>> | undefined;
   let temporaryHandle: Awaited<ReturnType<typeof open>> | undefined;
   let temporaryExists = false;
+  // Once rename succeeds but directory fsync fails, preserve the lock. The
+  // caller must reconcile durability before any subsequent writer is allowed.
+  let preserveLockForRecovery = false;
 
   try {
     try {
@@ -124,6 +127,7 @@ export async function replaceKeyFileAtomically(
         "Key file replacement is visible, but parent directory fsync failed; keep writes disabled and inspect the file",
       );
       Object.assign(error, { replacementVisible: true });
+      preserveLockForRecovery = true;
       throw error;
     }
 
@@ -137,7 +141,9 @@ export async function replaceKeyFileAtomically(
     }
     if (lockHandle) {
       await lockHandle.close().catch(() => undefined);
-      await unlink(lockPath).catch(() => undefined);
+      if (!preserveLockForRecovery) {
+        await unlink(lockPath).catch(() => undefined);
+      }
     }
   }
 }
