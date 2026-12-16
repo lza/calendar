@@ -103,14 +103,17 @@ pnpm auth:keys:audit
 - 两条路径均先锁设备行，因此设备撤销与恢复竞争时会串行化；多实例部署也依赖同一 PostgreSQL 锁，而不是应用实例本地状态。
 - 调用恢复完成回调时，必须在回调内完成需要与 Challenge 消费保持原子性的数据库写入；不得先提交消费，再在另一个事务创建 SecureChannel。
 
-可选的 PostgreSQL 集成测试使用专用测试数据库，避免误操作开发/生产数据库：
+可选的 PostgreSQL 集成测试使用专用测试数据库，避免误操作开发/生产数据库。首次运行或新增迁移后，必须先把迁移部署到该测试数据库；`pnpm test` 本身只运行测试，不会自动迁移数据库：
 
 ```bash
 export AUTH_PERSISTENCE_TEST_DATABASE_URL="postgresql://…/calendar_auth_test"
+: "${AUTH_PERSISTENCE_TEST_DATABASE_URL:?请先设置专用测试数据库连接}"
+export DATABASE_URL="$AUTH_PERSISTENCE_TEST_DATABASE_URL"
+pnpm prisma migrate deploy
 pnpm test
 ```
 
-未设置该变量时，认证持久化集成测试会跳过；不要把生产数据库配置到此变量。
+这里先将 `DATABASE_URL` 明确指向专用测试数据库，再执行迁移，避免误把测试迁移部署到日常开发数据库。未设置 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 时，认证持久化集成测试会跳过；不要把生产数据库配置到此变量。
 
 
 ### 密钥文件原子替换基础模块（基础测试已通过；本轮强化待本地验收）
