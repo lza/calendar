@@ -76,7 +76,7 @@ test("SMTP breaker opens, permits one half-open probe, and recovers only after p
     assert.equal(probes.filter((result) => result.allowed && result.probe).length, 1);
     assert.equal(probes.filter((result) => !result.allowed && result.reason === "PROBE_IN_PROGRESS").length, 11);
     const probe = probes.find((result) => result.allowed);
-    assert.ok(probe?.allowed && probe.probe);
+    if (!probe || !probe.allowed || !probe.probe) throw new Error("expected one half-open probe");
     await recordPasswordResetEmailOutcome(db, probe, false, policy);
     assert.deepEqual(await reservePasswordResetEmail(db, policy), { allowed: false, reason: "CIRCUIT_OPEN" });
 
@@ -87,11 +87,11 @@ test("SMTP breaker opens, permits one half-open probe, and recovers only after p
       WHERE "id" = 1
     `;
     const recoveryProbe = await reservePasswordResetEmail(db, policy);
-    assert.ok(recoveryProbe.allowed && recoveryProbe.probe);
+    if (!recoveryProbe.allowed || !recoveryProbe.probe) throw new Error("expected recovery probe");
     await recordPasswordResetEmailOutcome(db, recoveryProbe, true, policy);
 
     const recovered = await reservePasswordResetEmail(db, policy);
-    assert.ok(recovered.allowed && !recovered.probe);
+    if (!recovered.allowed || recovered.probe) throw new Error("expected normal reservation after recovery");
     const state = await db.$queryRaw<Array<{ consecutiveFailures: number; circuitOpenedUntil: Date | null; probeLeaseUntil: Date | null }>>`
       SELECT "consecutiveFailures", "circuitOpenedUntil", "probeLeaseUntil"
       FROM "PasswordResetEmailControl" WHERE "id" = 1
@@ -113,7 +113,7 @@ test("SMTP breaker ignores a late success from an older generation", integration
     const older = await reservePasswordResetEmail(db, policy);
     const failureOne = await reservePasswordResetEmail(db, policy);
     const failureTwo = await reservePasswordResetEmail(db, policy);
-    assert.ok(older.allowed && failureOne.allowed && failureTwo.allowed);
+    if (!older.allowed || !failureOne.allowed || !failureTwo.allowed) throw new Error("expected normal reservations");
     await recordPasswordResetEmailOutcome(db, failureOne, false, policy);
     await recordPasswordResetEmailOutcome(db, failureTwo, false, policy);
     await recordPasswordResetEmailOutcome(db, older, true, policy);
