@@ -181,3 +181,26 @@ export async function revokeAuthDevice(
     };
   }, { isolationLevel: "ReadCommitted" });
 }
+
+
+/**
+ * Revoke every still-active session for a user without deleting its audit
+ * history. The timestamp comes from PostgreSQL so all sessions in this
+ * operation share the database's authoritative clock.
+ */
+export async function revokeUserAuthSessions(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<number> {
+  const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+    SELECT clock_timestamp() AS "now"
+  `;
+  const now = clockRows[0]?.now;
+  if (!now) throw new Error("Unable to read PostgreSQL clock");
+
+  const result = await tx.authSession.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: now },
+  });
+  return result.count;
+}
