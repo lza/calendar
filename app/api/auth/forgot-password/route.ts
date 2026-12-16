@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       const reserved = await reservePasswordResetToken(prisma, {
         userId: user.id,
         tokenHash,
-        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+        expiresInMs: 30 * 60 * 1000,
       });
 
       if (reserved) {
