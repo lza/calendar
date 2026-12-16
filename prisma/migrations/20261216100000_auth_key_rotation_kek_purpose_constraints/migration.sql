@@ -6,7 +6,9 @@ ALTER TABLE "OpaqueServerKeyVersion"
 
 ALTER TABLE "AuthKeyRotation"
   ADD COLUMN "oldKekPurpose" "AuthKeyPurpose" NOT NULL DEFAULT 'KEK',
-  ADD COLUMN "newKekPurpose" "AuthKeyPurpose" NOT NULL DEFAULT 'KEK';
+  ADD COLUMN "newKekPurpose" "AuthKeyPurpose" NOT NULL DEFAULT 'KEK',
+  ADD CONSTRAINT "AuthKeyRotation_oldKekPurpose_is_KEK_check" CHECK ("oldKekPurpose" = 'KEK'),
+  ADD CONSTRAINT "AuthKeyRotation_newKekPurpose_is_KEK_check" CHECK ("newKekPurpose" = 'KEK');
 
 ALTER TABLE "AuthKeyRotation"
   DROP CONSTRAINT "AuthKeyRotation_oldKekId_fkey",
@@ -16,8 +18,8 @@ ALTER TABLE "AuthKeyRotation"
   ADD CONSTRAINT "AuthKeyRotation_oldKekId_oldKekPurpose_fkey"
     FOREIGN KEY ("oldKekId", "oldKekPurpose")
     REFERENCES "OpaqueServerKeyVersion" ("id", "purpose")
-    ON DELETE RESTRICT ON UPDATE CASCADE,
+    ON DELETE RESTRICT ON UPDATE RESTRICT,
   ADD CONSTRAINT "AuthKeyRotation_newKekId_newKekPurpose_fkey"
     FOREIGN KEY ("newKekId", "newKekPurpose")
     REFERENCES "OpaqueServerKeyVersion" ("id", "purpose")
-    ON DELETE RESTRICT ON UPDATE CASCADE;
+    ON DELETE RESTRICT ON UPDATE RESTRICT;
