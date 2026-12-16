@@ -31,11 +31,12 @@ export async function verifyPassword(password: string, storedHash: string | null
   // operation. This reduces the timing signal available for account discovery.
   const salt = isValidFormat ? parts![1] : DUMMY_SALT;
   const expected = Buffer.from(isValidFormat ? parts![2] : DUMMY_HASH, "hex");
-  const candidate = await scrypt(password, salt, KEY_LENGTH) as Buffer;
+  let candidate: Buffer | undefined;
   try {
+    candidate = await scrypt(password, salt, KEY_LENGTH) as Buffer;
     return candidate.length === expected.length && timingSafeEqual(candidate, expected);
   } finally {
-    candidate.fill(0);
+    candidate?.fill(0);
     expected.fill(0);
   }
 }
