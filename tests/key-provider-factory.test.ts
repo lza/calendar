@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -21,8 +21,11 @@ function keyFileContent(keyId: string) {
 
 test("key provider factory requires process restart when AUTH_KEY_FILE changes", async () => {
   const originalEnv = process.env.AUTH_KEY_FILE;
-  const firstDirectory = await mkdtemp(path.join(os.tmpdir(), "carve-key-factory-a-"));
-  const secondDirectory = await mkdtemp(path.join(os.tmpdir(), "carve-key-factory-b-"));
+  // macOS commonly exposes /var via a symlink to /private/var. FileKeyProvider
+  // intentionally rejects non-canonical paths, so test using each directory's
+  // resolved physical path rather than weakening the production path checks.
+  const firstDirectory = await realpath(await mkdtemp(path.join(os.tmpdir(), "carve-key-factory-a-")));
+  const secondDirectory = await realpath(await mkdtemp(path.join(os.tmpdir(), "carve-key-factory-b-")));
   const firstPath = path.join(firstDirectory, "keys.json");
   const secondPath = path.join(secondDirectory, "keys.json");
   try {
