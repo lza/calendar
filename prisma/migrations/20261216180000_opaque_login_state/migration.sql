@@ -20,3 +20,8 @@ CREATE INDEX "OpaqueLoginState_userId_expiresAt_idx"
   ON "OpaqueLoginState"("userId", "expiresAt");
 CREATE INDEX "OpaqueLoginState_expiresAt_consumedAt_idx"
   ON "OpaqueLoginState"("expiresAt", "consumedAt");
+
+-- Bound memory use from concurrent login starts: only one pending state per user.
+CREATE UNIQUE INDEX "OpaqueLoginState_one_pending_per_user_idx"
+  ON "OpaqueLoginState"("userId")
+  WHERE "consumedAt" IS NULL;
