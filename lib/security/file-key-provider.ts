@@ -218,13 +218,32 @@ export class FileKeyProvider implements KeyProvider {
       const nonce = Buffer.from(envelope.nonce, "base64url");
       const ciphertext = Buffer.from(envelope.ciphertext, "base64url");
       const tag = Buffer.from(envelope.tag, "base64url");
-      if (nonce.length !== 12 || tag.length !== 16 || ciphertext.length !== 32) {
-        throw new Error("Invalid wrapped key envelope");
+      try {
+        if (nonce.length !== 12 || tag.length !== 16 || ciphertext.length !== 32) {
+          throw new Error("Invalid wrapped key envelope");
+        }
+        const decipher = createDecipheriv("aes-256-gcm", key.material, nonce);
+        decipher.setAAD(aad(context, envelope.keyId));
+        decipher.setAuthTag(tag);
+
+        // GCM may emit unauthenticated plaintext from update() before final()
+        // verifies the authentication tag. Always clear these intermediate
+        // plaintext buffers, including when final() rejects the envelope.
+        let updateOutput: Buffer | undefined;
+        let finalOutput: Buffer | undefined;
+        try {
+          updateOutput = decipher.update(ciphertext);
+          finalOutput = decipher.final();
+          return Buffer.concat([updateOutput, finalOutput]);
+        } finally {
+          updateOutput?.fill(0);
+          finalOutput?.fill(0);
+        }
+      } finally {
+        nonce.fill(0);
+        ciphertext.fill(0);
+        tag.fill(0);
       }
-      const decipher = createDecipheriv("aes-256-gcm", key.material, nonce);
-      decipher.setAAD(aad(context, envelope.keyId));
-      decipher.setAuthTag(tag);
-      return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
     } finally {
       key.material.fill(0);
     }
