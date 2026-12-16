@@ -36,45 +36,17 @@ export async function replaceKeyFileAtomically(
     throw new Error("Expected key file SHA-256 must be a lowercase hexadecimal digest");
   }
 
-  const uid = getCurrentUid();
-  const directory = path.dirname(filePath);
-  const resolvedDirectory = await realpath(directory);
-  if (resolvedDirectory !== directory) {
-    throw new Error("Key directory path must not contain symbolic links");
-  }
-
-  const projectRoot = await realpath(process.cwd());
-  const relativeToProject = path.relative(projectRoot, filePath);
-  if (
-    relativeToProject === "" ||
-    (!relativeToProject.startsWith(".." + path.sep) &&
-      relativeToProject !== ".." &&
-      !path.isAbsolute(relativeToProject))
-  ) {
-    throw new Error("Key file must be stored outside the project directory");
-  }
-
-  const directoryStat = await lstat(directory);
-  if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) {
-    throw new Error("Key directory must be a real directory, not a symlink");
-  }
-  if (directoryStat.uid !== uid) {
-    throw new Error("Key directory must be owned by the current application account");
-  }
-  if ((directoryStat.mode & 0o077) !== 0) {
-    throw new Error("Key directory permissions are too broad; expected 0700 or stricter");
-  }
+  const uid = await validateProtectedKeyFilePath(filePath);
   if (constants.O_NOFOLLOW === undefined) {
     throw new Error("The current platform does not support safe no-follow key file access");
   }
 
   const targetName = path.basename(filePath);
-  const lockPath = path.join(directory, `. ${targetName}.lock`.replace(". ", "."));
+  const lockPath = path.join(directory, `.${targetName}.lock`);
   const temporaryPath = path.join(directory, `.${targetName}.${randomUUID()}.tmp`);
   let lockHandle: Awaited<ReturnType<typeof open>> | undefined;
   let temporaryHandle: Awaited<ReturnType<typeof open>> | undefined;
   let temporaryExists = false;
-  let renamed = false;
 
   try {
     try {
@@ -136,7 +108,6 @@ export async function replaceKeyFileAtomically(
 
     await rename(temporaryPath, filePath);
     temporaryExists = false;
-    renamed = true;
 
     try {
       const directoryHandle = await open(directory, constants.O_RDONLY);
@@ -167,10 +138,50 @@ export async function replaceKeyFileAtomically(
       await lockHandle.close().catch(() => undefined);
       await unlink(lockPath).catch(() => undefined);
     }
-    // Do not claim success if rename occurred but directory durability was
-    // not confirmed; the explicit error above is preserved for the caller.
-    void renamed;
   }
+}
+
+
+/** Returns the digest used as the compare-and-swap token for a replacement. */
+export async function getKeyFileSha256(filePath: string): Promise<string> {
+  const uid = await validateProtectedKeyFilePath(filePath);
+  return sha256(await readProtectedTarget(filePath, uid));
+}
+
+async function validateProtectedKeyFilePath(filePath: string): Promise<number> {
+  if (!path.isAbsolute(filePath) || path.resolve(filePath) !== filePath) {
+    throw new Error("Key file path must be a normalized absolute path");
+  }
+  const uid = getCurrentUid();
+  const directory = path.dirname(filePath);
+  const resolvedDirectory = await realpath(directory);
+  if (resolvedDirectory !== directory) {
+    throw new Error("Key directory path must not contain symbolic links");
+  }
+  const projectRoot = await realpath(process.cwd());
+  const relativeToProject = path.relative(projectRoot, filePath);
+  if (
+    relativeToProject === "" ||
+    (!relativeToProject.startsWith(".." + path.sep) &&
+      relativeToProject !== ".." &&
+      !path.isAbsolute(relativeToProject))
+  ) {
+    throw new Error("Key file must be stored outside the project directory");
+  }
+  const directoryStat = await lstat(directory);
+  if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) {
+    throw new Error("Key directory must be a real directory, not a symlink");
+  }
+  if (directoryStat.uid !== uid) {
+    throw new Error("Key directory must be owned by the current application account");
+  }
+  if ((directoryStat.mode & 0o077) !== 0) {
+    throw new Error("Key directory permissions are too broad; expected 0700 or stricter");
+  }
+  if (constants.O_NOFOLLOW === undefined) {
+    throw new Error("The current platform does not support safe no-follow key file access");
+  }
+  return uid;
 }
 
 async function readProtectedTarget(filePath: string, uid: number): Promise<Buffer> {
