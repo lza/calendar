@@ -34,6 +34,10 @@ AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip
 
 限流记录的过期清理按每 100 次已消费桶尝试触发，即使请求已被限流拒绝也会参与触发；清理是 best-effort，删除超过 48 小时未更新的记录。该机制限制长期累积，但不是对恶意分布式高基数流量的硬性存储配额。
 
+## 并发验证
+
+PostgreSQL 集成测试通过生产使用的 `consumeAuthRateLimitBucket()` 执行同一限流桶的并发消费，并核对放行数量及数据库最终计数。测试使用独立随机 key，完成后删除测试记录；需要设置 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 才会实际执行。
+
 ## 验证与运维
 
 - 任何生产代理配置变更，都应验证代理会覆盖 `X-Real-IP`，并从公网请求尝试伪造该头，确认应用仍按真实来源 IP 计数。
