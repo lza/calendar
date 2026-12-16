@@ -25,16 +25,18 @@
 
 协议基准：RFC 9807（OPAQUE Augmented Password-Authenticated Key Exchange，2025-07）。
 
-实现基线：先基于当前 npm 正式可用的 `@serenity-kit/opaque@1.1.0` 与配套的 `@serenity-kit/opaque-p256@1.1.0` 完成 OPAQUE 功能实现、浏览器—Node.js 互操作和项目集成；依赖版本必须精确锁定，不使用 `latest`。上游仓库当前 `main` 分支的 `CHANGELOG.md` 已记录 PR #190 / commit `d0db6d485fdd4f391ad10eccc8fb090c36c4c571` 修复错误参数形状导致的 WASM 内存泄漏，但修复尚未进入当前正式 npm 包。
+实现基线：统一采用 **Ristretto255** 套件，基于 `@serenity-kit/opaque@1.1.0` 完成 OPAQUE 功能实现、浏览器—Node.js 互操作和项目集成；不安装或混用 `@serenity-kit/opaque-p256`。依赖版本必须精确锁定，不使用 `latest`。上游仓库当前 `main` 分支的 `CHANGELOG.md` 已记录 PR #190 / commit `d0db6d485fdd4f391ad10eccc8fb090c36c4c571` 修复错误参数形状导致的 WASM 内存泄漏，但修复尚未进入当前正式 npm 包。
 
 **已知风险与当前缓解：** `1.1.0` 存在畸形参数可能导致 WASM 内存泄漏/实例失效的已知风险。因此所有服务端外部输入必须先经过 Zod 严格校验（类型、长度、编码、允许值和嵌套结构），不得将原始 request body 直接传给 WASM；对协议调用设置请求体大小限制、速率限制和资源监控；异常时隔离/重建受影响的 WASM 实例，并避免让单次异常请求拖垮进程。畸形输入压力测试仍是必须验收项。该缓解降低暴露面，但不能声称消除了库本身的缺陷。
 
-**待解决项（不阻塞实现）：** 等待 `@serenity-kit/opaque` 与配套的 `@serenity-kit/opaque-p256` 发布包含上述修复的正式版本。当前直接使用锁定的 `1.1.0` 完成实现；未来新版本发布后，再统一升级这两个包并执行回归测试，不需要因此暂停或推迟当前实现。
+**待解决项（不阻塞实现）：** 等待 `@serenity-kit/opaque` 发布包含上述修复的正式版本。当前直接使用锁定的 `1.1.0` 完成实现；未来修复版本发布后，只升级 `@serenity-kit/opaque` 并执行完整回归测试，不需要因此暂停或推迟当前实现。
 
 **未来升级验收要求：** 升级时核对 npm dist-tag、精确版本 tarball integrity 与 provenance/source commit，确认两个包的发布版本均包含修复；执行注册/登录互操作、畸形参数回归和同一 WASM 实例恢复能力测试，然后更新 lockfile。
 
 选型理由：
 
+- 本项目统一使用 RFC 9807 推荐的 Ristretto255 套件，不提供 P-256 fallback，也不在注册/登录时协商切换曲线。
+- OPAQUE credential record、server setup 与协议消息均绑定所选套件；切换曲线属于凭据迁移，不是普通配置切换。
 - 上游 README 声明实现 RFC 9807，底层基于 Rust `opaque-ke`，通过 WASM 提供 JS API。
 - 同一包提供 client/server API，覆盖浏览器和 Node.js 使用场景，避免自行维护两套协议实现。
 - API 提供注册和登录状态机，并可在客户端与服务端分别导出 `sessionKey`。
@@ -42,7 +44,7 @@
 
 暂不采用 `@cloudflare/opaque-ts`：其 README 标注实现旧版 OPAQUE draft-07，不是 RFC 9807，不能与 RFC 9807 实现混用。
 
-依赖必须锁定确切版本和 lockfile integrity；升级前重新跑跨端互操作测试。不得使用 `latest` 作为运行时依赖版本。
+依赖必须锁定 `@serenity-kit/opaque@1.1.0` 的确切版本和 lockfile integrity；升级前重新跑跨端互操作测试。不得使用 `latest` 作为运行时依赖版本。
 
 ## 3. 协议配置与服务端密钥
 
@@ -114,9 +116,9 @@
 - [ ] 未知用户与已注册用户登录响应不泄露账号状态。
 - [ ] 服务端重启后 setup 稳定，既有 credential record 仍可登录。
 - [ ] 对 RFC 推荐与 memory-constrained Argon2id 参数测量桌面浏览器、移动设备的时间和内存；在确定统一参数前不得注册真实用户。
-- [ ] （未来升级时）依赖、许可证、WASM 构建产物和上游安全报告经过审查；对候选包核对 npm dist-tag、精确版本 tarball integrity、provenance/source commit，并确认包含修复 WASM 泄漏的上游提交 `d0db6d485fdd4f391ad10eccc8fb090c36c4c571`。
+- [ ] （未来升级时）`@serenity-kit/opaque` 依赖、许可证、WASM 构建产物和上游安全报告经过审查；核对 npm dist-tag、精确版本 tarball integrity、provenance/source commit，并确认包含修复 WASM 泄漏的上游提交 `d0db6d485fdd4f391ad10eccc8fb090c36c4c571`。
 - [ ] `pn typecheck`、`pn test`、`pn build` 全部通过。
 
 ## 8. 当前结论
 
-当前按 `@serenity-kit/opaque@1.1.0` 与 `@serenity-kit/opaque-p256@1.1.0` 作为实现基线推进原型与集成；已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后再升级两个包并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。尚未安装依赖、生成 setup、实现 route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
+当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 作为实现基线推进原型与集成；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。尚未安装依赖、生成 setup、实现 route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
