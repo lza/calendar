@@ -165,18 +165,23 @@ export class FileKeyProvider implements KeyProvider {
   async wrapDek(dek: Uint8Array, context: string): Promise<WrappedKey> {
     if (dek.byteLength !== 32) throw new Error("DEK must be exactly 32 bytes");
     const key = await this.getKey("KEK");
-    const nonce = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", key.material, nonce);
-    cipher.setAAD(aad(context, key.keyId));
-    const ciphertext = Buffer.concat([cipher.update(dek), cipher.final()]);
-    return {
-      version: 1,
-      algorithm: "A256GCM",
-      keyId: key.keyId,
-      nonce: nonce.toString("base64url"),
-      ciphertext: ciphertext.toString("base64url"),
-      tag: cipher.getAuthTag().toString("base64url"),
-    };
+    try {
+      const nonce = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", key.material, nonce);
+      cipher.setAAD(aad(context, key.keyId));
+      const ciphertext = Buffer.concat([cipher.update(dek), cipher.final()]);
+      return {
+        version: 1,
+        algorithm: "A256GCM",
+        keyId: key.keyId,
+        nonce: nonce.toString("base64url"),
+        ciphertext: ciphertext.toString("base64url"),
+        tag: cipher.getAuthTag().toString("base64url"),
+      };
+    } finally {
+      // Best-effort zeroization of the caller-owned key copy on success or failure.
+      key.material.fill(0);
+    }
   }
 
   async unwrapDek(envelope: WrappedKey, context: string): Promise<Buffer> {
@@ -188,20 +193,25 @@ export class FileKeyProvider implements KeyProvider {
       throw new Error("Unsupported wrapped key envelope");
     }
     const key = await this.getKey("KEK", envelope.keyId);
-    const nonce = Buffer.from(envelope.nonce, "base64url");
-    const ciphertext = Buffer.from(envelope.ciphertext, "base64url");
-    const tag = Buffer.from(envelope.tag, "base64url");
-    if (nonce.length !== 12 || tag.length !== 16 || ciphertext.length !== 32) {
-      throw new Error("Invalid wrapped key envelope");
+    try {
+      const nonce = Buffer.from(envelope.nonce, "base64url");
+      const ciphertext = Buffer.from(envelope.ciphertext, "base64url");
+      const tag = Buffer.from(envelope.tag, "base64url");
+      if (nonce.length !== 12 || tag.length !== 16 || ciphertext.length !== 32) {
+        throw new Error("Invalid wrapped key envelope");
+      }
+      const decipher = createDecipheriv("aes-256-gcm", key.material, nonce);
+      decipher.setAAD(aad(context, envelope.keyId));
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    } finally {
+      key.material.fill(0);
     }
-    const decipher = createDecipheriv("aes-256-gcm", key.material, nonce);
-    decipher.setAAD(aad(context, envelope.keyId));
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
   }
 
   async healthCheck() {
-    await this.getKey("KEK");
+    const key = await this.getKey("KEK");
+    key.material.fill(0);
     return { ok: true as const, provider: "file" };
   }
 
