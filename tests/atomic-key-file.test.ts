@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmod, lstat, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { replaceKeyFileAtomically } from "../lib/security/atomic-key-file";
+import { getKeyFileSha256, replaceKeyFileAtomically } from "../lib/security/atomic-key-file";
 
 async function makeProtectedDirectory() {
   const created = await mkdtemp(path.join(os.tmpdir(), "carve-time-atomic-key-"));
@@ -25,8 +25,9 @@ test("atomic key file replacement writes a 0600 file and returns its digest", as
     const replacement = '{"version":1,"activeKekId":"kek-v2","keys":[]}';
     await writeFile(filePath, original, { mode: 0o600 });
 
+    assert.equal(await getKeyFileSha256(filePath), digest(original));
     const result = await replaceKeyFileAtomically(filePath, {
-      expectedSha256: digest(original),
+      expectedSha256: await getKeyFileSha256(filePath),
       content: replacement,
     });
 
@@ -34,7 +35,7 @@ test("atomic key file replacement writes a 0600 file and returns its digest", as
     assert.equal(result.sha256, digest(replacement));
     assert.equal(result.byteLength, Buffer.byteLength(replacement));
     assert.equal((await lstat(filePath)).mode & 0o777, 0o600);
-    assert.deepEqual((await (await import("node:fs/promises")).readdir(directory)).sort(), ["keys.json"]);
+    assert.deepEqual((await readdir(directory)).sort(), ["keys.json"]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -87,7 +88,6 @@ test("atomic key file replacement rejects a symlinked parent directory", async (
   const realDirectory = path.join(parent, "real");
   const linkedDirectory = path.join(parent, "linked");
   try {
-    const { mkdir } = await import("node:fs/promises");
     await mkdir(realDirectory, { mode: 0o700 });
     await chmod(realDirectory, 0o700);
     const original = '{"fixture":true}';
