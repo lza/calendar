@@ -3,7 +3,8 @@ import type { PrismaClient } from "../../app/generated/prisma/client";
 type ReservePasswordResetInput = {
   userId: string;
   tokenHash: string;
-  expiresAt: Date;
+  expiresAt?: Date;
+  expiresInMs?: number;
   cooldownMs?: number;
 };
 
@@ -17,6 +18,13 @@ export async function reservePasswordResetToken(
   input: ReservePasswordResetInput,
 ): Promise<boolean> {
   const cooldownMs = input.cooldownMs ?? 60_000;
+  if (input.expiresInMs !== undefined &&
+      (!Number.isSafeInteger(input.expiresInMs) || input.expiresInMs < 1 || input.expiresInMs > 24 * 60 * 60_000)) {
+    throw new Error("Invalid password reset token lifetime");
+  }
+  if (input.expiresInMs === undefined && !input.expiresAt) {
+    throw new Error("Password reset token expiry is required");
+  }
 
   return db.$transaction(async (tx) => {
     // A concurrent UPDATE to this user row waits, then PostgreSQL rechecks
@@ -36,11 +44,16 @@ export async function reservePasswordResetToken(
     if (reserved.length !== 1) return false;
 
     await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
+    const expiresAt = input.expiresInMs === undefined
+      ? input.expiresAt!
+      : (await tx.$queryRaw<Array<{ expiresAt: Date }>>\`
+          SELECT clock_timestamp() + (${input.expiresInMs} * INTERVAL '1 millisecond') AS "expiresAt"
+        \`)[0].expiresAt;
     await tx.passwordResetToken.create({
       data: {
         userId: input.userId,
         tokenHash: input.tokenHash,
-        expiresAt: input.expiresAt,
+        expiresAt,
       },
     });
     return true;
