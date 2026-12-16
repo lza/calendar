@@ -19,6 +19,11 @@ export type WrappedKey = {
 };
 
 export interface KeyProvider {
+  /**
+   * Returns caller-owned key material. Callers must zeroize material buffers
+   * with fill(0) as soon as the operation is complete. This is best-effort:
+   * JavaScript runtimes may retain internal copies that cannot be reliably erased.
+   */
   getKey(purpose: KeyPurpose, keyId?: string): Promise<KeyMaterial>;
   listKeys(): Promise<KeyDescriptor[]>;
   getActiveKekId(): Promise<string>;
