@@ -48,8 +48,10 @@ export async function POST(request: Request) {
           // The cooldown remains consumed, but an unsent token must not remain usable.
           await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
         } else {
+          let delivered = false;
           try {
             await sendPasswordResetEmail(user.email, resetUrl);
+            delivered = true;
           } catch {
             try {
               await recordPasswordResetEmailOutcome(prisma, emailReservation, false);
@@ -61,13 +63,14 @@ export async function POST(request: Request) {
             console.error("Password reset email delivery failed");
           }
 
-          // Do not delete a valid token if SMTP succeeded but persisting the
-          // success outcome failed; the user may already have received the link.
-          // The next request will fail closed if PostgreSQL remains unavailable.
-          try {
-            await recordPasswordResetEmailOutcome(prisma, emailReservation, true);
-          } catch {
-            console.error("Password reset email success state update failed");
+          // A successful SMTP handoff may already have delivered the link.
+          // Preserve its token even if persisting the success outcome fails.
+          if (delivered) {
+            try {
+              await recordPasswordResetEmailOutcome(prisma, emailReservation, true);
+            } catch {
+              console.error("Password reset email success state update failed");
+            }
           }
         }
       }
