@@ -4,6 +4,7 @@ import { getCurrentUser, destroyAuthSession, createAuthSession } from "@/lib/ses
 import { passwordChangeSchema } from "@/lib/schemas/auth";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
+import { revokeUserAuthSessions } from "@/lib/security/auth-persistence";
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
@@ -26,13 +27,26 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ message: "当前密码不正确" }, { status: 400 });
     }
     const passwordHash = await hashPassword(parsed.data.newPassword);
-    await prisma.user.update({ where: { id: current.id }, data: { passwordHash } });
-    // Revoke every existing session, then issue a fresh session for this browser.
-    await prisma.authSession.deleteMany({ where: { userId: current.id } });
+    await prisma.$transaction(async (tx) => {
+      // Compare-and-swap prevents two concurrent password changes from both
+      // succeeding with the same previously verified password.
+      const updated = await tx.user.updateMany({
+        where: { id: current.id, passwordHash: account.passwordHash },
+        data: { passwordHash },
+      });
+      if (updated.count !== 1) throw new Error("PASSWORD_CHANGED_CONCURRENTLY");
+      await revokeUserAuthSessions(tx, current.id);
+      await tx.passwordResetToken.deleteMany({ where: { userId: current.id } });
+    });
+    // The old cookie now points to a revoked row; clear it before issuing a
+    // fresh session for this browser.
     await destroyAuthSession();
     await createAuthSession(current.id);
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error instanceof Error && error.message === "PASSWORD_CHANGED_CONCURRENTLY") {
+      return NextResponse.json({ message: "密码状态已发生变化，请重新登录后再试。" }, { status: 409 });
+    }
     console.error("Password change failed", error);
     return NextResponse.json({ message: "密码修改失败，请稍后重试" }, { status: 500 });
   }
