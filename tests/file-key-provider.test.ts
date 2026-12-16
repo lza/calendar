@@ -61,6 +61,32 @@ test("FileKeyProvider wraps and unwraps a DEK with authenticated context", async
   }
 });
 
+test("FileKeyProvider rejects later invalid key material after decoding earlier entries", async () => {
+  const directory = await makeCanonicalTempDir("carve-time-keys-");
+  try {
+    await chmod(directory, 0o700);
+    const keyFile = path.join(directory, "keys.json");
+    const content = JSON.parse(keyFileContent()) as {
+      version: number;
+      activeKekId: string;
+      keys: Array<{ keyId: string; purpose: string; algorithm: string; material: string }>;
+    };
+
+    // The valid KEK is decoded and retained temporarily before the later
+    // signing-key validation fails. Initialization must reject the whole file.
+    content.keys[1].material = Buffer.from("not a private key", "utf8").toString("base64");
+    await writeFile(keyFile, JSON.stringify(content), { mode: 0o600 });
+    await assert.rejects(() => FileKeyProvider.create(keyFile));
+
+    // Invalid canonical Base64 is rejected by the decoder itself.
+    content.keys[1].material = "%%%";
+    await writeFile(keyFile, JSON.stringify(content), { mode: 0o600 });
+    await assert.rejects(() => FileKeyProvider.create(keyFile), /invalid base64 key material/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("FileKeyProvider exposes a metadata-only key inventory and active KEK id", async () => {
   const directory = await makeCanonicalTempDir("carve-time-keys-");
   try {
