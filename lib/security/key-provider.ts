@@ -28,6 +28,10 @@ export interface KeyProvider {
   listKeys(): Promise<KeyDescriptor[]>;
   getActiveKekId(): Promise<string>;
   wrapDek(dek: Uint8Array, context: string): Promise<WrappedKey>;
+  /**
+   * Returns caller-owned plaintext DEK bytes. Callers must zeroize the returned
+   * Buffer with fill(0) as soon as the DEK is no longer needed.
+   */
   unwrapDek(envelope: WrappedKey, context: string): Promise<Buffer>;
   healthCheck(): Promise<{ ok: true; provider: string }>;
 }
