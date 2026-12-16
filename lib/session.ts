@@ -17,7 +17,10 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   });
   if (!session || session.revokedAt) return null;
   if (session.expiresAt <= new Date() || !session.user.email) {
-    await prisma.authSession.deleteMany({ where: { id: session.id } });
+    await prisma.authSession.updateMany({
+      where: { id: session.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
     return null;
   }
   return { id: session.user.id, email: session.user.email, nickname: session.user.nickname, hasAvatar: Boolean(session.user.avatarMimeType), role: session.user.role };
