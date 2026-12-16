@@ -19,17 +19,14 @@ export async function reservePasswordResetToken(
   const cooldownMs = input.cooldownMs ?? 60_000;
 
   return db.$transaction(async (tx) => {
-    // Do not expose PostgreSQL's void return value to Prisma: the MATERIALIZED
-    // CTE performs the lock call, while the outer query returns a normal int.
-    // hash collisions can only serialize unrelated users, never bypass cooldown.
-    await tx.$queryRaw<Array<{ locked: number }>>`
-      WITH lock AS MATERIALIZED (
-        SELECT pg_advisory_xact_lock(
-          hashtextextended('password-reset:' || ${input.userId}, 0)
-        )
-      )
-      SELECT 1::int AS "locked"
-      FROM lock
+    // Evaluate the volatile lock function directly in the SELECT expression.
+    // IS NULL converts its PostgreSQL void result to a Prisma-safe boolean;
+    // the boolean value itself is intentionally unused.
+    // Hash collisions can only serialize unrelated users, never bypass cooldown.
+    await tx.$queryRaw<Array<{ locked: boolean }>>`
+      SELECT pg_advisory_xact_lock(
+        hashtextextended('password-reset:' || ${input.userId}, 0)
+      ) IS NULL AS "locked"
     `;
 
     const users = await tx.$queryRaw<Array<{ id: string }>>`
