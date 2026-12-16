@@ -58,9 +58,11 @@ export async function POST(request: Request) {
             } catch {
               console.error("Password reset email breaker state update failed");
             }
-            // Delete only this request's token; never remove a newer reservation.
-            await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
-            console.error("Password reset email delivery failed");
+            // SMTP failures can be ambiguous: the relay may have accepted the
+            // message before the connection timed out. Preserve this token so
+            // a delivered link is not invalidated. It remains unguessable,
+            // expires normally, and is replaced by the next permitted request.
+            console.error("Password reset email delivery outcome uncertain");
           }
 
           // A successful SMTP handoff may already have delivered the link.
