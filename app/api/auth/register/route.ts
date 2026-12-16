@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/schemas/auth";
 import { hashPassword } from "@/lib/password";
-import { createAuthSession } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 export const runtime = "nodejs";
 
@@ -26,12 +25,11 @@ export async function POST(request: Request) {
     const existing = await prisma.user.findUnique({ where: { email: parsed.data.email }, select: { id: true } });
     if (existing) return NextResponse.json({ message: "该邮箱已注册，请直接登录" }, { status: 409 });
     const passwordHash = await hashPassword(parsed.data.password);
-    const user = await prisma.user.create({
+    await prisma.user.create({
       data: { email: parsed.data.email, passwordHash, nickname: parsed.data.nickname, role: "USER", settings: { create: {} } },
-      select: { id: true, email: true, nickname: true, role: true },
+      select: { id: true },
     });
-    await createAuthSession(user.id);
-    return NextResponse.json({ user: { ...user, hasAvatar: false } }, { status: 201 });
+    return NextResponse.json({ message: "账号创建成功，请登录" }, { status: 201 });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return NextResponse.json({ message: "该邮箱已注册" }, { status: 409 });
     console.error("Registration failed", error);
