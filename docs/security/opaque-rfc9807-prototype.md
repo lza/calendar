@@ -52,7 +52,7 @@
 
 ### 注册
 
-1. 浏览器调用 `client.startRegistration({ password, keyStretching })`，得到短期 `clientRegistrationState` 和 `registrationRequest`。
+1. 浏览器调用 `client.startRegistration({ password })`，得到短期 `clientRegistrationState` 和 `registrationRequest`。
 2. 浏览器通过 HTTPS 将 registration request 发送给服务端。
 3. 服务端以稳定的 `serverSetup` 和不可变 user identifier 调用 `server.createRegistrationResponse`。
 4. 浏览器调用 `client.finishRegistration`，验证预期 server static public key，并得到 `registrationRecord` 与客户端专有的 `exportKey`。
@@ -61,14 +61,18 @@
 
 ### 登录
 
-1. 浏览器调用 `client.startLogin`，得到短期 `clientLoginState` 和 `startLoginRequest`。
+1. 浏览器调用 `client.startLogin({ password })`，得到短期 `clientLoginState` 和 `startLoginRequest`。
 2. 服务端按用户 credential record 调用 `server.startLogin`，返回 login response，并保留短期 `serverLoginState`。
-3. 浏览器调用 `client.finishLogin`；错误密码或认证失败时必须停止，不得向服务端提交 finish message。
+3. 浏览器调用 `client.finishLogin({ clientLoginState, loginResponse, password, identifiers, keyStretching })`；Argon2id 的 `keyStretching` 配置是在 finish 阶段传入。错误密码或认证失败时必须停止，不得向服务端提交 finish message。
 4. 浏览器提交 `finishLoginRequest`；服务端调用 `server.finishLogin`。
 5. 两端比较测试用派生结果，确认客户端和服务端 `sessionKey` 相同。真实协议中不得将 sessionKey 发送到对端。
 6. 后续会话 token 的 HKDF 派生、HttpOnly Cookie 设置、AuthSession 持久化及 SecureChannel 建立属于后续集成阶段，不能在本原型中混淆为 OPAQUE 协议本身。
 
 所有短期状态均应有 TTL、一次性消费语义和大小限制；不得把 challenge state 交给客户端作为可自行修改的可信状态。
+
+特别注意：服务端 `server.startLogin` 返回的 `serverLoginState` 是后续 `server.finishLogin` 所需的敏感协议状态。由于两步发生在不同 HTTP 请求中，必须将其保存在服务端受保护的短期存储中（例如加密后写入 PostgreSQL，绑定 user、challenge id 和过期时间），完成后原子消费；不能明文放入客户端 cookie/localStorage、日志，也不能仅依赖单进程内存，否则多实例部署或重启会导致流程不可靠。`clientLoginState` 则只保留在客户端内存中的短期流程状态，完成或取消后尽快丢弃。
+
+`identifiers` 一旦设置，注册 finish、服务端 login start、客户端 login finish 必须使用完全一致的值；它们会被协议绑定。建议 client identifier 使用规范化邮箱，server identifier 使用固定站点域名/应用标识，但 userIdentifier 仍使用不可变内部 user id，避免邮箱更名影响凭据。
 
 ## 5. 旧 scrypt 用户的首次登录迁移
 
