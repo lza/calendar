@@ -1,0 +1,110 @@
+# OPAQUE RFC 9807 技术预研与迁移方案
+
+> 状态：预研阶段；本文不代表 OPAQUE 已接入生产登录流程。
+> 关联基础设施：`feat/auth-key-infrastructure`（PR #71）。
+
+## 1. 目标与非目标
+
+目标：
+
+- 验证浏览器端与 Next.js Node.js Route Handler 端使用同一 OPAQUE 实现及配置完成注册、登录。
+- 验证客户端与服务端得到相同的 `sessionKey`，且协议中不传输明文密码或 `sessionKey`。
+- 验证错误密码、未知用户、过期/重复 challenge、并发注册、服务端重启和错误配置的行为。
+- 测量浏览器 Argon2id 的耗时与峰值内存，确定可接受的统一参数。
+- 为现有 scrypt 用户首次成功登录自动迁移制定可回滚流程。
+
+非目标：
+
+- 本阶段不替换现有注册、登录、找回密码 API。
+- 不删除现有 scrypt 验证逻辑。
+- 不在浏览器 localStorage/sessionStorage 保存长期密钥。
+- 不把 OPAQUE `sessionKey` 直接发送给服务端、写入 Cookie、数据库或日志。
+- 不把本阶段的实验结果视为生产安全认证。
+
+## 2. 标准与实现选型
+
+协议基准：RFC 9807（OPAQUE Augmented Password-Authenticated Key Exchange，2025-07）。
+
+首选候选：`@serenity-kit/opaque@1.1.0`。
+
+选型理由：
+
+- 上游 README 声明实现 RFC 9807，底层基于 Rust `opaque-ke`，通过 WASM 提供 JS API。
+- 同一包提供 client/server API，覆盖浏览器和 Node.js 使用场景，避免自行维护两套协议实现。
+- API 提供注册和登录状态机，并可在客户端与服务端分别导出 `sessionKey`。
+- 上游披露 7ASecurity 渗透测试与白盒安全审查；这不等同于对本项目集成、构建产物或部署环境的完整审计。
+
+暂不采用 `@cloudflare/opaque-ts`：其 README 标注实现旧版 OPAQUE draft-07，不是 RFC 9807，不能与 RFC 9807 实现混用。
+
+依赖必须锁定确切版本和 lockfile integrity；升级前重新跑跨端互操作测试。不得使用 `latest` 作为运行时依赖版本。
+
+## 3. 协议配置与服务端密钥
+
+- 服务器 setup 是长期秘密，必须一次生成、备份并稳定保存；更换 setup 会使现有 OPAQUE credential records 无法继续使用。
+- 不得在每次进程启动时重新生成 setup。
+- setup 不存入普通业务表或日志；后续实现应接入项目受保护的 auth key 文件/KeyProvider，并与 `OPAQUE_SERVER_SETUP` key purpose 的元数据登记保持一致。
+- 浏览器端与服务端必须固定同一 OPAQUE 套件、标识符规则和 Argon2id 参数。
+- `keyStretching` 配置必须跨注册和每次登录保持一致。参数变更应视为 credential 版本迁移，不允许仅更新服务端配置。
+- 客户端完成注册/登录后应校验服务端静态公钥与应用配置中的预期值；不能只因 TLS 请求成功就跳过协议层 server key pinning。
+- 注册流程必须通过经过认证且具备机密性、完整性的通道（本项目为 HTTPS）。
+
+## 4. 注册与登录消息流
+
+### 注册
+
+1. 浏览器调用 `client.startRegistration({ password, keyStretching })`，得到短期 `clientRegistrationState` 和 `registrationRequest`。
+2. 浏览器通过 HTTPS 将 registration request 发送给服务端。
+3. 服务端以稳定的 `serverSetup` 和不可变 user identifier 调用 `server.createRegistrationResponse`。
+4. 浏览器调用 `client.finishRegistration`，验证预期 server static public key，并得到 `registrationRecord` 与客户端专有的 `exportKey`。
+5. 浏览器将 registration record 发送回服务端；服务端验证 challenge/事务状态后原子写入 credential。
+6. 服务端不接收也不保存密码、客户端 registration state 或 export key。
+
+### 登录
+
+1. 浏览器调用 `client.startLogin`，得到短期 `clientLoginState` 和 `startLoginRequest`。
+2. 服务端按用户 credential record 调用 `server.startLogin`，返回 login response，并保留短期 `serverLoginState`。
+3. 浏览器调用 `client.finishLogin`；错误密码或认证失败时必须停止，不得向服务端提交 finish message。
+4. 浏览器提交 `finishLoginRequest`；服务端调用 `server.finishLogin`。
+5. 两端比较测试用派生结果，确认客户端和服务端 `sessionKey` 相同。真实协议中不得将 sessionKey 发送到对端。
+6. 后续会话 token 的 HKDF 派生、HttpOnly Cookie 设置、AuthSession 持久化及 SecureChannel 建立属于后续集成阶段，不能在本原型中混淆为 OPAQUE 协议本身。
+
+所有短期状态均应有 TTL、一次性消费语义和大小限制；不得把 challenge state 交给客户端作为可自行修改的可信状态。
+
+## 5. 旧 scrypt 用户的首次登录迁移
+
+迁移采用显式双阶段，不能在只完成 scrypt 校验后就将账号标记为 OPAQUE：
+
+1. 用户使用现有登录流程提交密码；服务端照常执行 scrypt 校验。
+2. 校验成功后，服务端为该 user 建立短期、一次性的 OPAQUE registration challenge。
+3. 浏览器使用同一密码完成 OPAQUE registration ceremony。
+4. 服务端收到 registration record 后，在事务中检查 challenge 未过期/未消费、用户 credentialVersion 未变化、账号仍处于 LEGACY_SCRYPT。
+5. 原子保存 OPAQUE record、OPAQUE key/config version、迁移时间，并把 auth scheme 切换为 OPAQUE。
+6. 只有迁移提交成功后，才签发新的认证 Session；若迁移失败，保留原 scrypt credential，用户可重试，不得留下半迁移状态。
+
+并发登录/密码修改/密码重置必须通过行锁或 credentialVersion 条件更新避免旧密码迁移覆盖新凭据。迁移端点必须限流并记录不含秘密的审计事件。
+
+## 6. 账号枚举与未知用户
+
+- 注册、登录和迁移接口不得因 OPAQUE record 是否存在而返回明显不同的响应结构。
+- 未知用户登录需要按 RFC/库推荐方式提供 dummy credential path，且不得为未知用户创建可被后续确认的持久账号。
+- 统一响应并不能自动保证恒定时间；需测量并避免明显的数据库/协议分支差异。
+- 对 OPAQUE 注册接口的账户存在性判断必须放在服务器端；不要将内部 user id 或 credential record 泄露给未认证客户端。
+
+## 7. 第一阶段验收门槛
+
+必须全部通过后才考虑接入业务登录：
+
+- [ ] 浏览器 bundle 可加载 WASM，Next.js server build / Node.js runtime 可正常加载 server API。
+- [ ] 浏览器注册 -> Node.js server response -> 浏览器 finish registration -> DB round-trip -> 浏览器登录 -> Node.js server finish login 全流程通过。
+- [ ] 两端 sessionKey 字节级相同；错误密码不产生有效 sessionKey/Session。
+- [ ] 篡改任一消息、错误 user identifier、错误 server setup、公钥不匹配均失败。
+- [ ] 注册和登录短期 state 一次性消费；并发重复提交仅一个成功。
+- [ ] 未知用户与已注册用户登录响应不泄露账号状态。
+- [ ] 服务端重启后 setup 稳定，既有 credential record 仍可登录。
+- [ ] 对 RFC 推荐与 memory-constrained Argon2id 参数测量桌面浏览器、移动设备的时间和内存；在确定统一参数前不得注册真实用户。
+- [ ] 依赖、许可证、WASM 构建产物和上游安全报告经过审查。
+- [ ] `pn typecheck`、`pn test`、`pn build` 全部通过。
+
+## 8. 当前结论
+
+当前仅完成协议和候选实现的桌面预研。尚未安装依赖、生成 setup、实现 route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
