@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendPasswordResetEmail } from "@/lib/password-reset-email";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
+import { reservePasswordResetToken } from "@/lib/security/password-reset";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -28,19 +29,24 @@ export async function POST(request: Request) {
   try {
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email }, select: { id: true, email: true } });
     if (user?.email && user.id) {
-      const recentRequest = await prisma.passwordResetToken.findFirst({ where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 60 * 1000) } } });
-      if (!recentRequest) {
-        const token = randomBytes(32).toString("hex");
-        const tokenHash = hashToken(token);
-        await prisma.$transaction([
-          prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
-          prisma.passwordResetToken.create({ data: { tokenHash, userId: user.id, expiresAt: new Date(Date.now() + 30 * 60 * 1000) } }),
-        ]);
-        const baseUrl = process.env.APP_URL;
-        if (!baseUrl) throw new Error("APP_URL 未配置");
+      const baseUrl = process.env.APP_URL;
+      if (!baseUrl) throw new Error("APP_URL 未配置");
+
+      const token = randomBytes(32).toString("hex");
+      const tokenHash = hashToken(token);
+      const reserved = await reservePasswordResetToken(prisma, {
+        userId: user.id,
+        tokenHash,
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      });
+
+      if (reserved) {
         const resetUrl = new URL(`/reset-password?token=${encodeURIComponent(token)}`, baseUrl).toString();
-        try { await sendPasswordResetEmail(user.email, resetUrl); }
-        catch (error) {
+        try {
+          await sendPasswordResetEmail(user.email, resetUrl);
+        } catch (error) {
+          // Delete only the token created by this request. Never remove a
+          // newer token that might have been created after this reservation.
           await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
           console.error("Unable to deliver password reset email", error);
         }
