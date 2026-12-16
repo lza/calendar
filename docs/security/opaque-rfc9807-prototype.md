@@ -31,7 +31,7 @@
 
 **待解决项（不阻塞实现）：** 等待 `@serenity-kit/opaque` 发布包含上述修复的正式版本。当前直接使用锁定的 `1.1.0` 完成实现；未来修复版本发布后，只升级 `@serenity-kit/opaque` 并执行完整回归测试，不需要因此暂停或推迟当前实现。
 
-**未来升级验收要求：** 升级时核对 npm dist-tag、精确版本 tarball integrity 与 provenance/source commit，确认两个包的发布版本均包含修复；执行注册/登录互操作、畸形参数回归和同一 WASM 实例恢复能力测试，然后更新 lockfile。
+**未来升级验收要求：** 升级时核对 npm dist-tag、精确版本 tarball integrity 与 provenance/source commit，确认 `@serenity-kit/opaque` 发布版本包含修复；执行注册/登录互操作、畸形参数回归和同一 WASM 实例恢复能力测试，然后更新 lockfile。
 
 选型理由：
 
@@ -48,9 +48,11 @@
 
 ## 3. 协议配置与服务端密钥
 
+当前已加入精确版本依赖 `@serenity-kit/opaque@1.1.0` 和 setup 初始化脚本。首次安装后需由项目维护者在本地执行 `pnpm install --lockfile-only --ignore-scripts` 更新并提交 `pnpm-lock.yaml`；在 lockfile 与 manifest 一致前，不视为依赖接入验收完成。
+
 - 服务器 setup 是长期秘密，必须一次生成、备份并稳定保存；更换 setup 会使现有 OPAQUE credential records 无法继续使用。
 - 不得在每次进程启动时重新生成 setup。
-- setup 不存入普通业务表或日志；后续实现应接入项目受保护的 auth key 文件/KeyProvider，并与 `OPAQUE_SERVER_SETUP` key purpose 的元数据登记保持一致。
+- setup 不存入普通业务表或日志；通过 `pnpm auth:opaque:setup:init` 在现有受保护的 auth key 文件中一次性生成并写入 Ristretto255 setup（原子替换、拒绝覆盖已有 setup）；随后运行 `pnpm auth:keys:register` 登记 `OPAQUE_SERVER_SETUP` 元数据。服务端操作通过 `lib/security/opaque-server.ts` 从 KeyProvider 读取 setup，禁止在应用启动时临时生成。
 - 浏览器端与服务端必须固定同一 OPAQUE 套件、标识符规则和 Argon2id 参数。
 - `keyStretching` 是客户端 `startRegistration` / `startLogin` 的参数，不是服务端参数，也不是 `finishRegistration` / `finishLogin` 的参数。注册与每次登录必须使用相同配置。参数变更应视为 credential 版本迁移，不允许仅更新客户端配置。
 - 客户端完成注册/登录后应校验服务端静态公钥与应用配置中的预期值；不能只因 TLS 请求成功就跳过协议层 server key pinning。
@@ -121,4 +123,4 @@
 
 ## 8. 当前结论
 
-当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 作为实现基线推进原型与集成；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。尚未安装依赖、生成 setup、实现 route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
+当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 作为实现基线推进原型与集成；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。依赖已写入 `package.json`，但 `pnpm-lock.yaml` 尚待本地 pnpm 生成并提交；已加入 setup 初始化脚本和 KeyProvider 读取封装。尚未生成 setup、实现 OPAQUE route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
