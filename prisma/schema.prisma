@@ -348,3 +348,15 @@ model PasswordResetToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, expiresAt])
 }
+
+
+model PasswordResetEmailControl {
+  id                    Int      @id @default(1)
+  budgetWindowStartedAt DateTime @db.Timestamptz(3)
+  budgetCount           Int      @default(0)
+  consecutiveFailures   Int      @default(0)
+  circuitOpenedUntil    DateTime? @db.Timestamptz(3)
+  probeLeaseUntil       DateTime? @db.Timestamptz(3)
+  generation            Int      @default(0)
+  updatedAt              DateTime @updatedAt @db.Timestamptz(3)
+}
