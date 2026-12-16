@@ -129,8 +129,15 @@ export class FileKeyProvider implements KeyProvider {
       await fileHandle.close();
     }
 
-    const raw = JSON.parse(rawText);
-    const parsed = keyFileSchema.safeParse(raw);
+    const parsed = (() => {
+      try {
+        return keyFileSchema.safeParse(JSON.parse(rawText));
+      } finally {
+        // Drop the JavaScript string reference promptly; strings cannot be
+        // reliably overwritten in place by the runtime.
+        rawText = "";
+      }
+    })();
     if (!parsed.success) throw new Error("Key file format is invalid");
     const entries = new Map<string, KeyMaterial>();
     let pendingMaterial: Buffer | undefined;
@@ -138,7 +145,13 @@ export class FileKeyProvider implements KeyProvider {
       for (const item of parsed.data.keys) {
         const id = `${item.purpose}:${item.keyId}`;
         if (entries.has(id)) throw new Error("Duplicate key purpose and key id");
-        pendingMaterial = decodeMaterial(item.material);
+        try {
+          pendingMaterial = decodeMaterial(item.material);
+        } finally {
+          // Release the parsed Base64 string reference after decoding, even
+          // when strict Base64 validation rejects it.
+          item.material = "";
+        }
         if (item.purpose === "KEK" && (item.algorithm !== "AES-256-GCM" || pendingMaterial.length !== 32)) {
           throw new Error("KEK must use AES-256-GCM with exactly 32 bytes");
         }
