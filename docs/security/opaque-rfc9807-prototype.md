@@ -25,11 +25,13 @@
 
 协议基准：RFC 9807（OPAQUE Augmented Password-Authenticated Key Exchange，2025-07）。
 
-首选候选：`@serenity-kit/opaque`。当前暂不安装依赖：npm 上可用版本仍存在已知 WASM 畸形参数内存泄漏风险，因此不采用当前旧版本，也不引入未正式发布版本。上游仓库当前 `main` 分支的 `CHANGELOG.md` 已记录 PR #190 / commit `d0db6d485fdd4f391ad10eccc8fb090c36c4c571` 的修复，但该修复尚未作为可确认的正式 npm 包版本使用。
+实现基线：先基于当前 npm 正式可用的 `@serenity-kit/opaque@1.1.0` 与配套的 `@serenity-kit/opaque-p256@1.1.0` 完成 OPAQUE 功能实现、浏览器—Node.js 互操作和项目集成；依赖版本必须精确锁定，不使用 `latest`。上游仓库当前 `main` 分支的 `CHANGELOG.md` 已记录 PR #190 / commit `d0db6d485fdd4f391ad10eccc8fb090c36c4c571` 修复错误参数形状导致的 WASM 内存泄漏，但修复尚未进入当前正式 npm 包。
 
-**待解决项（非当前开发阻塞）：** 等待 `@serenity-kit/opaque` 与配套的 `@serenity-kit/opaque-p256` 发布包含上述修复的正式版本。现阶段不主动追踪发布日期、不等待发布，也不因此暂停其他项目工作；待未来确有 OPAQUE 集成需求或升级窗口时，再检查两个包的发布状态并评估升级。此事项不影响现有 scrypt 认证流程。
+**已知风险与当前缓解：** `1.1.0` 存在畸形参数可能导致 WASM 内存泄漏/实例失效的已知风险。因此所有服务端外部输入必须先经过 Zod 严格校验（类型、长度、编码、允许值和嵌套结构），不得将原始 request body 直接传给 WASM；对协议调用设置请求体大小限制、速率限制和资源监控；异常时隔离/重建受影响的 WASM 实例，并避免让单次异常请求拖垮进程。畸形输入压力测试仍是必须验收项。该缓解降低暴露面，但不能声称消除了库本身的缺陷。
 
-**未来升级验收要求：** 升级时核对 npm dist-tag、精确版本 tarball integrity 与 provenance/source commit，确认发布包确实包含修复；在隔离测试中复现畸形参数回归用例，并验证同一 WASM 实例在大量失败调用后仍能完成合法注册/登录。通过后再锁定依赖并进入集成评审。
+**待解决项（不阻塞实现）：** 等待 `@serenity-kit/opaque` 与配套的 `@serenity-kit/opaque-p256` 发布包含上述修复的正式版本。当前直接使用锁定的 `1.1.0` 完成实现；未来新版本发布后，再统一升级这两个包并执行回归测试，不需要因此暂停或推迟当前实现。
+
+**未来升级验收要求：** 升级时核对 npm dist-tag、精确版本 tarball integrity 与 provenance/source commit，确认两个包的发布版本均包含修复；执行注册/登录互操作、畸形参数回归和同一 WASM 实例恢复能力测试，然后更新 lockfile。
 
 选型理由：
 
@@ -117,4 +119,4 @@
 
 ## 8. 当前结论
 
-当前仅完成协议和候选实现的桌面预研。依赖版本发布及 WASM 内存泄漏修复项已列为待解决事项，不阻塞当前其他开发；未来正式升级前必须满足第 2 节的升级验收要求。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。尚未安装依赖、生成 setup、实现 route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
+当前按 `@serenity-kit/opaque@1.1.0` 与 `@serenity-kit/opaque-p256@1.1.0` 作为实现基线推进原型与集成；已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后再升级两个包并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。尚未安装依赖、生成 setup、实现 route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
