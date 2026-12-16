@@ -46,9 +46,9 @@ export async function reservePasswordResetToken(
     await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
     const expiresAt = input.expiresInMs === undefined
       ? input.expiresAt!
-      : (await tx.$queryRaw<Array<{ expiresAt: Date }>>\`
+      : (await tx.$queryRaw<Array<{ expiresAt: Date }>>`
           SELECT clock_timestamp() + (${input.expiresInMs} * INTERVAL '1 millisecond') AS "expiresAt"
-        \`)[0].expiresAt;
+        `)[0].expiresAt;
     await tx.passwordResetToken.create({
       data: {
         userId: input.userId,
