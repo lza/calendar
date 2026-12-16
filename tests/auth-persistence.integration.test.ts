@@ -358,6 +358,14 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
       (error: unknown) => typeof error === "object" && error !== null &&
         "code" in error && error.code === "P2003",
     );
+    // Even an explicit non-KEK purpose cannot bypass the database CHECK.
+    await assert.rejects(() => db.authKeyRotation.create({
+      data: {
+        oldKekId: signingKeyId,
+        oldKekPurpose: "SERVER_SIGNING",
+        newKekId,
+      },
+    }));
 
     const first = await db.authKeyRotation.create({
       data: { oldKekId, newKekId },
