@@ -347,7 +347,7 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
         { id: oldKekId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
         { id: newKekId, purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
         { id: otherKekId, purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
-        { id: signingKeyId, purpose: "SERVER_SIGNING", status: "ACTIVE", algorithm: "ECDSA_P256" },
+        { id: signingKeyId, purpose: "SERVER_SIGNING", status: "RETIRED", algorithm: "ECDSA_P256" },
       ],
     });
 
