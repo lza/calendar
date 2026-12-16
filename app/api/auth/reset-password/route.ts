@@ -31,6 +31,12 @@ export async function POST(request: Request) {
     }
     const passwordHash = await hashPassword(parsed.data.password);
     await prisma.$transaction(async (tx) => {
+      // Keep the lock order consistent with password changes: user first,
+      // then reset tokens, then sessions. This avoids a token/user lock cycle.
+      const users = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "User" WHERE "id" = ${record.userId}::uuid FOR UPDATE
+      `;
+      if (users.length !== 1) throw new Error("RESET_TOKEN_INVALID");
       const consumed = await tx.passwordResetToken.deleteMany({ where: { id: record.id, tokenHash, expiresAt: { gt: new Date() } } });
       if (consumed.count !== 1) throw new Error("RESET_TOKEN_INVALID");
       await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
