@@ -20,7 +20,8 @@
     "auth:keys:init": "tsx scripts/init-auth-key-file.ts",
     "auth:keys:check": "tsx scripts/check-auth-key-file.ts",
     "auth:keys:audit": "tsx scripts/audit-auth-key-registry.ts",
-    "auth:keys:register": "tsx scripts/register-auth-key-metadata.ts"
+    "auth:keys:register": "tsx scripts/register-auth-key-metadata.ts",
+    "auth:opaque:setup:init": "tsx scripts/init-opaque-server-setup.ts"
   },
   "dependencies": {
     "@serenity-kit/opaque": "1.1.0",
