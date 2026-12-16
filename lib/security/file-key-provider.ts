@@ -22,6 +22,7 @@ const keyFileSchema = z.object({
 function decodeMaterial(value: string) {
   const decoded = Buffer.from(value, "base64");
   if (decoded.length === 0 || decoded.toString("base64") !== value) {
+    decoded.fill(0);
     throw new Error("Key file contains invalid base64 key material");
   }
   return decoded;
