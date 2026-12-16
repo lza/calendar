@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       }
     }
     return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });
-  } catch (error) {
+  } catch {
     console.error("Password recovery request failed");
     return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });
   }
