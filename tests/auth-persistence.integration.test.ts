@@ -365,6 +365,15 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
     rotationIds.push(first.id);
 
     await assert.rejects(
+      () => db.opaqueServerKeyVersion.update({
+        where: { id: oldKekId },
+        data: { purpose: "SERVER_SIGNING" },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null &&
+        "code" in error && error.code === "P2003",
+    );
+
+    await assert.rejects(
       () => db.authKeyRotation.create({
         data: { oldKekId, newKekId: otherKekId },
       }),
