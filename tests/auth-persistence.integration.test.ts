@@ -540,7 +540,7 @@ test("concurrent password reset requests reserve at most one token per cooldown"
       reservePasswordResetToken(db, {
         userId: ids.userId,
         tokenHash,
-        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+        expiresInMs: 30 * 60 * 1000,
       }),
     ));
 
@@ -548,5 +548,12 @@ test("concurrent password reset requests reserve at most one token per cooldown"
     const tokens = await db.passwordResetToken.findMany({ where: { userId: ids.userId } });
     assert.equal(tokens.length, 1);
     assert.ok(tokenHashes.includes(tokens[0].tokenHash));
+    const expiry = await db.$queryRaw<Array<{ validLifetime: boolean }>>\`
+      SELECT "expiresAt" > clock_timestamp() + interval '29 minutes'
+        AND "expiresAt" <= clock_timestamp() + interval '30 minutes' AS "validLifetime"
+      FROM "PasswordResetToken"
+      WHERE "id" = ${tokens[0].id}::uuid
+    \`;
+    assert.equal(expiry[0].validLifetime, true);
   });
 });
