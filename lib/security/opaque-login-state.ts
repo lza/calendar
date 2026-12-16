@@ -54,18 +54,31 @@ export async function persistOpaqueLoginState(
     const authTag = cipher.getAuthTag();
     try {
       const expiresAt = new Date(Date.now() + ttlMs);
-      await db.opaqueLoginState.create({
-        data: {
-          id,
-          userId: input.userId,
-          wrappedDek: wrappedDek as Prisma.InputJsonValue,
-          nonce,
-          ciphertext: encrypted,
-          authTag,
-          expiresAt,
-        },
-        select: { id: true },
-      });
+      await db.$transaction(async (tx) => {
+        // Remove stale rows before inserting. A partial unique index below
+        // enforces at most one unconsumed login state per user across instances.
+        await tx.opaqueLoginState.deleteMany({
+          where: {
+            userId: input.userId,
+            OR: [
+              { expiresAt: { lte: new Date() } },
+              { consumedAt: { not: null }, createdAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+            ],
+          },
+        });
+        await tx.opaqueLoginState.create({
+          data: {
+            id,
+            userId: input.userId,
+            wrappedDek: wrappedDek as Prisma.InputJsonValue,
+            nonce,
+            ciphertext: encrypted,
+            authTag,
+            expiresAt,
+          },
+          select: { id: true },
+        });
+      }, { isolationLevel: "ReadCommitted" });
       return { id, expiresAt };
     } finally {
       encrypted.fill(0);
