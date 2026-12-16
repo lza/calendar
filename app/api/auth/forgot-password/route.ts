@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { sendPasswordResetEmail } from "@/lib/password-reset-email";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { reservePasswordResetToken } from "@/lib/security/password-reset";
+import { reservePasswordResetEmail, recordPasswordResetEmailOutcome } from "@/lib/security/password-reset-email-control";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -42,19 +43,38 @@ export async function POST(request: Request) {
 
       if (reserved) {
         const resetUrl = new URL(`/reset-password?token=${encodeURIComponent(token)}`, baseUrl).toString();
-        try {
-          await sendPasswordResetEmail(user.email, resetUrl);
-        } catch (error) {
-          // Delete only the token created by this request. Never remove a
-          // newer token that might have been created after this reservation.
+        const emailReservation = await reservePasswordResetEmail(prisma);
+        if (!emailReservation.allowed) {
+          // The cooldown remains consumed, but an unsent token must not remain usable.
           await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
-          console.error("Unable to deliver password reset email", error);
+        } else {
+          try {
+            await sendPasswordResetEmail(user.email, resetUrl);
+          } catch {
+            try {
+              await recordPasswordResetEmailOutcome(prisma, emailReservation, false);
+            } catch {
+              console.error("Password reset email breaker state update failed");
+            }
+            // Delete only this request's token; never remove a newer reservation.
+            await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
+            console.error("Password reset email delivery failed");
+          }
+
+          // Do not delete a valid token if SMTP succeeded but persisting the
+          // success outcome failed; the user may already have received the link.
+          // The next request will fail closed if PostgreSQL remains unavailable.
+          try {
+            await recordPasswordResetEmailOutcome(prisma, emailReservation, true);
+          } catch {
+            console.error("Password reset email success state update failed");
+          }
         }
       }
     }
     return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });
   } catch (error) {
-    console.error("Password recovery request failed", error);
+    console.error("Password recovery request failed");
     return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });
   }
 }
