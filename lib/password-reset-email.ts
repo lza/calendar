@@ -33,10 +33,9 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string) {
 
     // Nodemailer may resolve with all recipients rejected. Treat that as a
     // delivery failure rather than resetting the breaker as a success.
-    if (!result.accepted.some((recipient) => {
-      const address = typeof recipient === "string" ? recipient : recipient.address;
-      return address.toLowerCase() === email.toLowerCase();
-    })) {
+    if (!result.accepted.some((recipient) =>
+      recipient.toLowerCase() === email.toLowerCase()
+    )) {
       throw new Error("Password reset email was not accepted by the SMTP relay");
     }
   } finally {
