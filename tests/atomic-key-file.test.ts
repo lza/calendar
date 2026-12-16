@@ -107,6 +107,30 @@ test("atomic key file replacement rejects a symlinked parent directory", async (
   }
 });
 
+test("concurrent atomic replacements allow only one writer for the same snapshot", async () => {
+  const directory = await makeProtectedDirectory();
+  try {
+    const filePath = path.join(directory, "keys.json");
+    const original = '{"fixture":"original"}';
+    const firstReplacement = '{"fixture":"first"}';
+    const secondReplacement = '{"fixture":"second"}';
+    await writeFile(filePath, original, { mode: 0o600 });
+    const expectedSha256 = await getKeyFileSha256(filePath);
+
+    const results = await Promise.allSettled([
+      replaceKeyFileAtomically(filePath, { expectedSha256, content: firstReplacement }),
+      replaceKeyFileAtomically(filePath, { expectedSha256, content: secondReplacement }),
+    ]);
+
+    assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(results.filter((result) => result.status === "rejected").length, 1);
+    assert.ok([firstReplacement, secondReplacement].includes(await readFile(filePath, "utf8")));
+    assert.deepEqual((await readdir(directory)).sort(), ["keys.json"]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("atomic key file replacement refuses an existing writer lock", async () => {
   const directory = await makeProtectedDirectory();
   try {
