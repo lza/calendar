@@ -25,7 +25,7 @@
 
 协议基准：RFC 9807（OPAQUE Augmented Password-Authenticated Key Exchange，2025-07）。
 
-首选候选：`@serenity-kit/opaque@1.1.0`。
+首选候选：`@serenity-kit/opaque`，但当前 npm latest 为 `1.1.0`，暂不锁定为生产依赖。上游仓库 changelog 已记录 `1.1.1` 修复：参数形状错误可导致 WASM 内存泄漏；该修复必须先确认已正式发布并核对 npm tarball，或由上游提供明确 backport，才能进入生产依赖评审。
 
 选型理由：
 
