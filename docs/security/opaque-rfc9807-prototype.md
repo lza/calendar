@@ -48,7 +48,7 @@
 
 ## 3. 协议配置与服务端密钥
 
-当前已加入精确版本依赖 `@serenity-kit/opaque@1.1.0` 和 setup 初始化脚本。首次安装后需由项目维护者在本地执行 `pnpm install --lockfile-only --ignore-scripts` 更新并提交 `pnpm-lock.yaml`；在 lockfile 与 manifest 一致前，不视为依赖接入验收完成。
+当前已加入精确版本依赖 `@serenity-kit/opaque@1.1.0`、setup 初始化脚本，并已生成和提交 `pnpm-lock.yaml`。本地已执行 `pnpm install --ignore-scripts`、`pn typecheck` 和 `pn test`：依赖安装成功、类型检查通过、60 项测试全部通过。
 
 - 服务器 setup 是长期秘密，必须一次生成、备份并稳定保存；更换 setup 会使现有 OPAQUE credential records 无法继续使用。
 - 不得在每次进程启动时重新生成 setup。
@@ -123,4 +123,4 @@
 
 ## 8. 当前结论
 
-当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 作为实现基线推进原型与集成；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。依赖已写入 `package.json`，但 `pnpm-lock.yaml` 尚待本地 pnpm 生成并提交；已加入 setup 初始化脚本和 KeyProvider 读取封装。尚未生成 setup、实现 OPAQUE route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
+当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 作为实现基线推进原型与集成；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。依赖已写入 `package.json` 并锁定在 `pnpm-lock.yaml`；本地依赖安装、类型检查和现有 60 项测试已通过。已加入 setup 初始化脚本和 KeyProvider 读取封装。尚未生成 setup、实现 OPAQUE route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
