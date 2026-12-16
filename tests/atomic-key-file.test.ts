@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { chmod, lstat, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { replaceKeyFileAtomically } from "../lib/security/atomic-key-file";
+
+async function makeProtectedDirectory() {
+  const created = await mkdtemp(path.join(os.tmpdir(), "carve-time-atomic-key-"));
+  const directory = await realpath(created);
+  await chmod(directory, 0o700);
+  return directory;
+}
+
+function digest(value: string | Buffer) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+test("atomic key file replacement writes a 0600 file and returns its digest", async () => {
+  const directory = await makeProtectedDirectory();
+  try {
+    const filePath = path.join(directory, "keys.json");
+    const original = Buffer.from('{"version":1,"activeKekId":"kek-v1","keys":[]}');
+    const replacement = '{"version":1,"activeKekId":"kek-v2","keys":[]}';
+    await writeFile(filePath, original, { mode: 0o600 });
+
+    const result = await replaceKeyFileAtomically(filePath, {
+      expectedSha256: digest(original),
+      content: replacement,
+    });
+
+    assert.equal(await readFile(filePath, "utf8"), replacement);
+    assert.equal(result.sha256, digest(replacement));
+    assert.equal(result.byteLength, Buffer.byteLength(replacement));
+    assert.equal((await lstat(filePath)).mode & 0o777, 0o600);
+    assert.deepEqual((await (await import("node:fs/promises")).readdir(directory)).sort(), ["keys.json"]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("atomic key file replacement rejects a stale expected digest without changing the file", async () => {
+  const directory = await makeProtectedDirectory();
+  try {
+    const filePath = path.join(directory, "keys.json");
+    const current = '{"version":1,"activeKekId":"kek-v2","keys":[]}';
+    await writeFile(filePath, current, { mode: 0o600 });
+
+    await assert.rejects(
+      () => replaceKeyFileAtomically(filePath, {
+        expectedSha256: digest("stale contents"),
+        content: '{"version":1,"activeKekId":"kek-v3","keys":[]}',
+      }),
+      /changed since it was read/,
+    );
+    assert.equal(await readFile(filePath, "utf8"), current);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("atomic key file replacement rejects a target symlink without touching its destination", async () => {
+  const directory = await makeProtectedDirectory();
+  try {
+    const realFile = path.join(directory, "real-keys.json");
+    const linkFile = path.join(directory, "keys.json");
+    const original = '{"secret":"fixture-only"}';
+    await writeFile(realFile, original, { mode: 0o600 });
+    await symlink(realFile, linkFile);
+
+    await assert.rejects(
+      () => replaceKeyFileAtomically(linkFile, {
+        expectedSha256: digest(original),
+        content: '{"secret":"replacement"}',
+      }),
+      /ELOOP|symbolic link/i,
+    );
+    assert.equal(await readFile(realFile, "utf8"), original);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("atomic key file replacement rejects a symlinked parent directory", async () => {
+  const parent = await makeProtectedDirectory();
+  const realDirectory = path.join(parent, "real");
+  const linkedDirectory = path.join(parent, "linked");
+  try {
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(realDirectory, { mode: 0o700 });
+    await chmod(realDirectory, 0o700);
+    const original = '{"fixture":true}';
+    await writeFile(path.join(realDirectory, "keys.json"), original, { mode: 0o600 });
+    await symlink(realDirectory, linkedDirectory, "dir");
+
+    await assert.rejects(
+      () => replaceKeyFileAtomically(path.join(linkedDirectory, "keys.json"), {
+        expectedSha256: digest(original),
+        content: '{"fixture":false}',
+      }),
+      /directory path must not contain symbolic links/i,
+    );
+    assert.equal(await readFile(path.join(realDirectory, "keys.json"), "utf8"), original);
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test("atomic key file replacement refuses an existing writer lock", async () => {
+  const directory = await makeProtectedDirectory();
+  try {
+    const filePath = path.join(directory, "keys.json");
+    const original = '{"fixture":true}';
+    await writeFile(filePath, original, { mode: 0o600 });
+    await writeFile(path.join(directory, ".keys.json.lock"), "pid=other\n", { mode: 0o600 });
+
+    await assert.rejects(
+      () => replaceKeyFileAtomically(filePath, {
+        expectedSha256: digest(original),
+        content: '{"fixture":false}',
+      }),
+      /Another key file update is in progress/,
+    );
+    assert.equal(await readFile(filePath, "utf8"), original);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
