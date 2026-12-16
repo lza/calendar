@@ -124,3 +124,17 @@
 ## 8. 当前结论
 
 当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 作为实现基线推进原型与集成；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。依赖已写入 `package.json` 并锁定在 `pnpm-lock.yaml`；本地依赖安装、类型检查和现有 60 项测试已通过。已加入 setup 初始化脚本和 KeyProvider 读取封装。尚未生成 setup、实现 OPAQUE route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
+
+
+## 服务端登录状态持久化（原型基础设施）
+
+为避免把 OPAQUE 的 `serverLoginState` 放在进程内存、cookie 或客户端存储中，原型新增 PostgreSQL 表 `OpaqueLoginState` 与 `lib/security/opaque-login-state.ts`：
+
+- 状态使用随机 256-bit DEK + AES-256-GCM 加密；DEK 由现有 KeyProvider 的活动 KEK 包装，密文、nonce、tag 和 wrapped-DEK 一并持久化。
+- AAD 绑定随机 state id 与 user id，wrapped-DEK 的 KeyProvider context 也绑定相同身份。
+- 默认 TTL 为 5 分钟，可配置范围限制在 10 秒至 10 分钟；协议状态大小上限 16 KiB。
+- 完成登录时通过单条 PostgreSQL 条件 UPDATE 原子 claim；过期、未知、用户不匹配或已消费的状态均返回空结果。解密失败时状态仍保持已消费，避免重放。
+- 部分唯一索引限制每个用户最多一个未消费状态，防止并发 login-start 无限积累状态；插入前清理该用户过期状态，较旧的已消费状态保留最多约 24 小时。
+- 删除用户时通过外键级联删除状态记录。状态明文和 DEK 在操作结束时尽力清零；JavaScript/WASM 内部副本无法保证完全擦除。
+
+当前提交只建立了持久化模型、迁移和加密/一次性消费 helper；**尚未接入 HTTP route handlers，也未完成跨请求 OPAQUE 互操作**。后续 route 必须先对请求体大小和协议消息结构做严格校验，再调用 WASM；必须处理唯一索引冲突并返回统一的限流/重试响应，不能把原始错误或协议状态写入日志。
