@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/schemas/auth";
 import { hashPassword } from "@/lib/password";
 import { createAuthSession } from "@/lib/session";
-import { clearAuthRateLimit, enforceAuthRateLimit, getClientIp } from "@/lib/auth-rate-limit";
+import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
@@ -31,10 +31,6 @@ export async function POST(request: Request) {
       select: { id: true, email: true, nickname: true, role: true },
     });
     await createAuthSession(user.id);
-    await Promise.allSettled([
-      clearAuthRateLimit("register:ip", getClientIp(request)),
-      clearAuthRateLimit("register:email", parsed.data.email),
-    ]);
     return NextResponse.json({ user: { ...user, hasAvatar: false } }, { status: 201 });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return NextResponse.json({ message: "该邮箱已注册" }, { status: 409 });
