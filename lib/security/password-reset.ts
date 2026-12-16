@@ -45,5 +45,11 @@ export async function reservePasswordResetToken(
       },
     });
     return true;
+  }, {
+    // The cooldown check must see tokens committed by a transaction that
+    // held the same user-row lock immediately before this transaction.
+    // Make that visibility guarantee explicit rather than inheriting a
+    // deployment-specific PostgreSQL default isolation level.
+    isolationLevel: "ReadCommitted",
   });
 }
