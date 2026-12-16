@@ -46,7 +46,7 @@
 - 不得在每次进程启动时重新生成 setup。
 - setup 不存入普通业务表或日志；后续实现应接入项目受保护的 auth key 文件/KeyProvider，并与 `OPAQUE_SERVER_SETUP` key purpose 的元数据登记保持一致。
 - 浏览器端与服务端必须固定同一 OPAQUE 套件、标识符规则和 Argon2id 参数。
-- `keyStretching` 配置必须跨注册和每次登录保持一致。参数变更应视为 credential 版本迁移，不允许仅更新服务端配置。
+- `keyStretching` 是客户端 `startRegistration` / `startLogin` 的参数，不是服务端参数，也不是 `finishRegistration` / `finishLogin` 的参数。注册与每次登录必须使用相同配置。参数变更应视为 credential 版本迁移，不允许仅更新客户端配置。
 - 客户端完成注册/登录后应校验服务端静态公钥与应用配置中的预期值；不能只因 TLS 请求成功就跳过协议层 server key pinning。
 - 注册流程必须通过经过认证且具备机密性、完整性的通道（本项目为 HTTPS）。
 
@@ -54,18 +54,18 @@
 
 ### 注册
 
-1. 浏览器调用 `client.startRegistration({ password })`，得到短期 `clientRegistrationState` 和 `registrationRequest`。
+1. 浏览器调用 `client.startRegistration({ password, keyStretching })`，得到短期 `clientRegistrationState` 和 `registrationRequest`。`keyStretching` 在 `startRegistration` 阶段配置；省略时使用库默认的 `memory-constrained`。
 2. 浏览器通过 HTTPS 将 registration request 发送给服务端。
 3. 服务端以稳定的 `serverSetup` 和不可变 user identifier 调用 `server.createRegistrationResponse`。
-4. 浏览器调用 `client.finishRegistration`，验证预期 server static public key，并得到 `registrationRecord` 与客户端专有的 `exportKey`。
+4. 浏览器调用 `client.finishRegistration`，验证预期 server static public key，并得到 `registrationRecord` 与客户端专有的 `exportKey`。`finishRegistration` 还应传入与 `startRegistration` 相同的 `identifiers`（如有设置），但不传 `keyStretching`。
 5. 浏览器将 registration record 发送回服务端；服务端验证 challenge/事务状态后原子写入 credential。
 6. 服务端不接收也不保存密码、客户端 registration state 或 export key。
 
 ### 登录
 
-1. 浏览器调用 `client.startLogin({ password })`，得到短期 `clientLoginState` 和 `startLoginRequest`。
+1. 浏览器调用 `client.startLogin({ password, keyStretching })`，得到短期 `clientLoginState` 和 `startLoginRequest`。`keyStretching` 在 `startLogin` 阶段配置，必须与注册时使用的配置一致。
 2. 服务端按用户 credential record 调用 `server.startLogin`，返回 login response，并保留短期 `serverLoginState`。
-3. 浏览器调用 `client.finishLogin({ clientLoginState, loginResponse, password, identifiers, keyStretching })`；Argon2id 的 `keyStretching` 配置是在 finish 阶段传入。错误密码或认证失败时必须停止，不得向服务端提交 finish message。
+3. 浏览器调用 `client.finishLogin({ clientLoginState, loginResponse, password, identifiers })`。这里传入与注册时相同的 `identifiers`（如有设置）；`keyStretching` 不在 finish 阶段传入。错误密码或认证失败时必须停止，不得向服务端提交 finish message。
 4. 浏览器提交 `finishLoginRequest`；服务端调用 `server.finishLogin`。
 5. 两端比较测试用派生结果，确认客户端和服务端 `sessionKey` 相同。真实协议中不得将 sessionKey 发送到对端。
 6. 后续会话 token 的 HKDF 派生、HttpOnly Cookie 设置、AuthSession 持久化及 SecureChannel 建立属于后续集成阶段，不能在本原型中混淆为 OPAQUE 协议本身。
@@ -114,4 +114,4 @@
 
 ## 8. 当前结论
 
-当前仅完成协议和候选实现的桌面预研。尚未安装依赖、生成 setup、实现 route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
+当前仅完成协议和候选实现的桌面预研。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。尚未安装依赖、生成 setup、实现 route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
