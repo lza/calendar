@@ -9,7 +9,8 @@ type ReservePasswordResetInput = {
 
 /**
  * Atomically reserves the per-account password-reset cooldown and creates
- * the token. The user row is the serialization point for concurrent requests.
+ * the token. A transaction-scoped advisory lock serializes reservations for
+ * the same user across application instances.
  */
 export async function reservePasswordResetToken(
   db: PrismaClient,
@@ -18,6 +19,16 @@ export async function reservePasswordResetToken(
   const cooldownMs = input.cooldownMs ?? 60_000;
 
   return db.$transaction(async (tx) => {
+    // Do not rely solely on a row lock for this workflow: the advisory lock
+    // gives the reservation operation its own stable, cross-instance mutex.
+    // hashtextextended returns a bigint; hash collisions can only serialize
+    // unrelated users and cannot grant an extra reservation.
+    await tx.$queryRaw<Array<{ pg_advisory_xact_lock: null }>>`
+      SELECT pg_advisory_xact_lock(
+        hashtextextended('password-reset:' || ${input.userId}, 0)
+      )
+    `;
+
     const users = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id"
       FROM "User"
@@ -46,10 +57,6 @@ export async function reservePasswordResetToken(
     });
     return true;
   }, {
-    // The cooldown check must see tokens committed by a transaction that
-    // held the same user-row lock immediately before this transaction.
-    // Make that visibility guarantee explicit rather than inheriting a
-    // deployment-specific PostgreSQL default isolation level.
     isolationLevel: "ReadCommitted",
   });
 }
