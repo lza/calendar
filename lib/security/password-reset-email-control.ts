@@ -15,7 +15,7 @@ const DEFAULT_POLICY: PasswordResetEmailPolicy = {
   hourlyBudget: 100,
   failureThreshold: 5,
   openDurationMs: 5 * 60_000,
-  probeLeaseMs: 30_000,
+  probeLeaseMs: 60_000,
 };
 
 function positiveIntegerEnv(name: string, fallback: number, max: number): number {
