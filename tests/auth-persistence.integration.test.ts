@@ -5,6 +5,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeUserAuthSessions } from "../lib/security/auth-persistence";
 import { consumeAuthRateLimitBucket } from "../lib/auth-rate-limit";
+import { reservePasswordResetToken } from "../lib/security/password-reset";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
@@ -525,4 +526,27 @@ test("rate limit bucket increments atomically under concurrent PostgreSQL reques
     await db.authRateLimit.deleteMany({ where: { key } });
     await db.$disconnect();
   }
+});
+
+
+test("concurrent password reset requests reserve at most one token per cooldown", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const tokenHashes = [
+      createHash("sha256").update(randomBytes(32)).digest("hex"),
+      createHash("sha256").update(randomBytes(32)).digest("hex"),
+    ];
+
+    const reservations = await Promise.all(tokenHashes.map((tokenHash) =>
+      reservePasswordResetToken(db, {
+        userId: ids.userId,
+        tokenHash,
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      }),
+    ));
+
+    assert.equal(reservations.filter(Boolean).length, 1);
+    const tokens = await db.passwordResetToken.findMany({ where: { userId: ids.userId } });
+    assert.equal(tokens.length, 1);
+    assert.ok(tokenHashes.includes(tokens[0].tokenHash));
+  });
 });
