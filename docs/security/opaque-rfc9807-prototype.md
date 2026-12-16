@@ -102,6 +102,7 @@
 - [ ] 浏览器注册 -> Node.js server response -> 浏览器 finish registration -> DB round-trip -> 浏览器登录 -> Node.js server finish login 全流程通过。
 - [ ] 两端 sessionKey 字节级相同；错误密码不产生有效 sessionKey/Session。
 - [ ] 篡改任一消息、错误 user identifier、错误 server setup、公钥不匹配均失败。
+- [ ] 对缺字段、错误类型、超长 Base64、畸形编码和未知 keyStretching 配置进行边界/模糊测试；大量恶意输入被拒绝后，同一 WASM 实例仍能成功完成后续合法注册/登录操作。
 - [ ] 注册和登录短期 state 一次性消费；并发重复提交仅一个成功。
 - [ ] 未知用户与已注册用户登录响应不泄露账号状态。
 - [ ] 服务端重启后 setup 稳定，既有 credential record 仍可登录。
