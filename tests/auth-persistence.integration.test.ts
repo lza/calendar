@@ -3,7 +3,7 @@ import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
-import { completeRecoveryWithChallenge, revokeAuthDevice } from "../lib/security/auth-persistence";
+import { completeRecoveryWithChallenge, revokeAuthDevice, revokeUserAuthSessions } from "../lib/security/auth-persistence";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
@@ -461,4 +461,36 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
     }
     await db.$disconnect();
   }
+});
+
+
+test("password changes revoke active sessions without deleting their audit rows", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const secondSessionId = randomUUID();
+    await db.authSession.create({
+      data: {
+        id: secondSessionId,
+        userId: ids.userId,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    const revokedCount = await db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
+    assert.equal(revokedCount, 2);
+
+    const sessions = await db.authSession.findMany({
+      where: { userId: ids.userId },
+      orderBy: { id: "asc" },
+    });
+    assert.equal(sessions.length, 2);
+    assert.ok(sessions.every((session) => session.revokedAt !== null));
+    assert.equal(sessions[0].revokedAt?.getTime(), sessions[1].revokedAt?.getTime());
+
+    // Repeated revocation is idempotent and does not rewrite history.
+    assert.equal(
+      await db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId)),
+      0,
+    );
+  });
 });
