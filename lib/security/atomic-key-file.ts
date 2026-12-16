@@ -37,6 +37,7 @@ export async function replaceKeyFileAtomically(
   }
 
   const uid = await validateProtectedKeyFilePath(filePath);
+  const directory = path.dirname(filePath);
   if (constants.O_NOFOLLOW === undefined) {
     throw new Error("The current platform does not support safe no-follow key file access");
   }
