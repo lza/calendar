@@ -101,19 +101,29 @@ export class FileKeyProvider implements KeyProvider {
 
       // Read with a hard byte limit, even if the file grows after fstat.
       const chunks: Buffer[] = [];
+      const readBuffer = Buffer.alloc(8192);
       let totalBytes = 0;
-      const buffer = Buffer.alloc(8192);
-      while (true) {
-        const remaining = MAX_KEY_FILE_BYTES + 1 - totalBytes;
-        const { bytesRead } = await fileHandle.read(buffer, 0, Math.min(buffer.length, remaining), null);
-        if (bytesRead === 0) break;
-        totalBytes += bytesRead;
-        if (totalBytes > MAX_KEY_FILE_BYTES) {
-          throw new Error("Key file exceeds the 64 KiB size limit");
+      try {
+        while (true) {
+          const remaining = MAX_KEY_FILE_BYTES + 1 - totalBytes;
+          const { bytesRead } = await fileHandle.read(readBuffer, 0, Math.min(readBuffer.length, remaining), null);
+          if (bytesRead === 0) break;
+          totalBytes += bytesRead;
+          if (totalBytes > MAX_KEY_FILE_BYTES) {
+            throw new Error("Key file exceeds the 64 KiB size limit");
+          }
+          chunks.push(Buffer.from(readBuffer.subarray(0, bytesRead)));
         }
-        chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
+        const rawBytes = Buffer.concat(chunks, totalBytes);
+        try {
+          rawText = rawBytes.toString("utf8");
+        } finally {
+          rawBytes.fill(0);
+        }
+      } finally {
+        readBuffer.fill(0);
+        for (const chunk of chunks) chunk.fill(0);
       }
-      rawText = Buffer.concat(chunks, totalBytes).toString("utf8");
     } finally {
       await fileHandle.close();
     }
@@ -122,28 +132,38 @@ export class FileKeyProvider implements KeyProvider {
     const parsed = keyFileSchema.safeParse(raw);
     if (!parsed.success) throw new Error("Key file format is invalid");
     const entries = new Map<string, KeyMaterial>();
-    for (const item of parsed.data.keys) {
-      const id = `${item.purpose}:${item.keyId}`;
-      if (entries.has(id)) throw new Error("Duplicate key purpose and key id");
-      const material = decodeMaterial(item.material);
-      if (item.purpose === "KEK" && (item.algorithm !== "AES-256-GCM" || material.length !== 32)) {
-        throw new Error("KEK must use AES-256-GCM with exactly 32 bytes");
-      }
-      if (item.purpose === "OPAQUE_SERVER_SETUP" && material.length < 32) {
-        throw new Error("OPAQUE server setup material must contain at least 32 bytes");
-      }
-      if (item.purpose === "SERVER_SIGNING") {
-        if (!item.algorithm.includes("PEM")) throw new Error("Server signing key must declare a PEM algorithm");
-        const privateKey = createPrivateKey(material);
-        if (privateKey.asymmetricKeyType !== "ec" || privateKey.asymmetricKeyDetails?.namedCurve !== "prime256v1") {
-          throw new Error("Server signing key must be an ECDSA P-256 private key");
+    let pendingMaterial: Buffer | undefined;
+    try {
+      for (const item of parsed.data.keys) {
+        const id = `${item.purpose}:${item.keyId}`;
+        if (entries.has(id)) throw new Error("Duplicate key purpose and key id");
+        pendingMaterial = decodeMaterial(item.material);
+        if (item.purpose === "KEK" && (item.algorithm !== "AES-256-GCM" || pendingMaterial.length !== 32)) {
+          throw new Error("KEK must use AES-256-GCM with exactly 32 bytes");
         }
+        if (item.purpose === "OPAQUE_SERVER_SETUP" && pendingMaterial.length < 32) {
+          throw new Error("OPAQUE server setup material must contain at least 32 bytes");
+        }
+        if (item.purpose === "SERVER_SIGNING") {
+          if (!item.algorithm.includes("PEM")) throw new Error("Server signing key must declare a PEM algorithm");
+          const privateKey = createPrivateKey(pendingMaterial);
+          if (privateKey.asymmetricKeyType !== "ec" || privateKey.asymmetricKeyDetails?.namedCurve !== "prime256v1") {
+            throw new Error("Server signing key must be an ECDSA P-256 private key");
+          }
+        }
+        entries.set(id, { keyId: item.keyId, purpose: item.purpose, algorithm: item.algorithm, material: pendingMaterial });
+        // Ownership transfers to entries only after every validation for this key succeeds.
+        pendingMaterial = undefined;
       }
-      entries.set(id, { keyId: item.keyId, purpose: item.purpose, algorithm: item.algorithm, material });
+      const active = entries.get(`KEK:${parsed.data.activeKekId}`);
+      if (!active) throw new Error("Active KEK is missing from the key file");
+      return new FileKeyProvider(filePath, entries, parsed.data.activeKekId);
+    } catch (error) {
+      pendingMaterial?.fill(0);
+      for (const entry of entries.values()) entry.material.fill(0);
+      entries.clear();
+      throw error;
     }
-    const active = entries.get(`KEK:${parsed.data.activeKekId}`);
-    if (!active) throw new Error("Active KEK is missing from the key file");
-    return new FileKeyProvider(filePath, entries, parsed.data.activeKekId);
   }
 
   async getKey(purpose: KeyPurpose, keyId?: string): Promise<KeyMaterial> {
