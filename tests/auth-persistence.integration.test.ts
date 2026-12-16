@@ -464,7 +464,7 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
 });
 
 
-test("password changes revoke active sessions without deleting their audit rows", integrationOptions, async () => {
+test("password changes revoke active sessions without deleting session records", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     const secondSessionId = randomUUID();
     await db.authSession.create({
