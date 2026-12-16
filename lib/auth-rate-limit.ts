@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import type { PrismaClient } from "@/app/generated/prisma/client";
 import { getTrustedClientIp } from "@/lib/security/client-ip";
 
 type RateLimitBucket = {
@@ -24,9 +25,9 @@ export function getClientIp(request: Request) {
   return getTrustedClientIp(request, process.env.AUTH_TRUSTED_CLIENT_IP_HEADER);
 }
 
-async function consumeBucket(bucket: RateLimitBucket) {
+export async function consumeAuthRateLimitBucket(db: PrismaClient, bucket: RateLimitBucket) {
   const key = hashKey(bucket.scope, bucket.identifier);
-  const rows = await prisma.$queryRaw<RateLimitRow[]>`
+  const rows = await db.$queryRaw<RateLimitRow[]>`
     INSERT INTO "AuthRateLimit" ("key", "count", "windowStartedAt", "updatedAt")
     VALUES (${key}, 1, NOW(), NOW())
     ON CONFLICT ("key") DO UPDATE SET
@@ -48,7 +49,7 @@ async function consumeBucket(bucket: RateLimitBucket) {
   // rejected by a limit. Otherwise blocked traffic can prevent cleanup forever.
   cleanupCounter += 1;
   if (cleanupCounter % 100 === 0) {
-    void prisma.authRateLimit.deleteMany({
+    void db.authRateLimit.deleteMany({
       where: { updatedAt: { lt: new Date(Date.now() - 48 * 60 * 60 * 1000) } },
     }).catch(() => undefined);
   }
@@ -59,7 +60,7 @@ async function consumeBucket(bucket: RateLimitBucket) {
 export async function enforceAuthRateLimit(request: Request, buckets: RateLimitBucket[]) {
   const ip = getClientIp(request);
   for (const bucket of buckets) {
-    const result = await consumeBucket({
+    const result = await consumeAuthRateLimitBucket(prisma, {
       ...bucket,
       identifier: bucket.identifier === "$ip" ? ip : bucket.identifier,
     });
