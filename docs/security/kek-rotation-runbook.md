@@ -179,6 +179,6 @@ KEK 用于包装 DEK。轮换后，新写入必须使用新 KEK；历史 envelop
 - 文件与数据库元数据一致性审计 `pnpm auth:keys:audit`。
 - 每种 purpose 最多一个 ACTIVE 的数据库 partial unique index。
 
-以下尚未实现：轮换操作服务及状态迁移校验、key purpose 必须为 KEK 的运行时校验、跨进程/数据库全局轮换锁、轮换 preflight、prepare/switch/reconcile 命令、持久化 envelope 引用扫描、在线 rewrap、退役审批与命令。数据库外键只保证 old/new ID 指向存在的 key version 行，不保证其 purpose 是 KEK；后续服务层必须显式校验 purpose，不能把外键误认为用途约束。
+以下尚未实现：轮换操作服务及状态迁移校验、跨进程/数据库全局轮换锁、轮换 preflight、prepare/switch/reconcile 命令、持久化 envelope 引用扫描、在线 rewrap、退役审批与命令。轮换记录的 old/new 端点现由 PostgreSQL 复合外键约束为 `purpose = KEK`，即使直接 SQL 写入也不能把签名密钥或 OPAQUE Setup Key 作为 KEK 轮换端点；未来服务层仍须验证状态转换和活动 selector，不能把用途外键误认为完整轮换安全协议。
 
 **在上述实现完成并通过本地验收前，不要对真实密钥文件执行 KEK 轮换，也不要手工删除旧 KEK。**
