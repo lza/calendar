@@ -23,6 +23,7 @@
     "auth:keys:register": "tsx scripts/register-auth-key-metadata.ts"
   },
   "dependencies": {
+    "@serenity-kit/opaque": "1.1.0",
     "lunar-javascript": "^1.7.8",
     "lucide-react": "^0.468.0",
     "next": "16.4.6",
