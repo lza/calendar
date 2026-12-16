@@ -138,7 +138,21 @@ KEK 用于包装 DEK。轮换后，新写入必须使用新 KEK；历史 envelop
 - 清理临时文件；失败时不删除唯一有效文件。
 - 不能把普通 `writeFile` 覆盖视为原子、安全更新。
 
-## 7. 后续实现拆分
+## 7.1 安全文件替换模块（已实现；待 macOS 本地验收）
+
+新增 `lib/security/atomic-key-file.ts`，提供独立的受保护密钥文件原子替换能力：
+
+- `getKeyFileSha256(filePath)`：通过 no-follow 文件句柄读取现有文件并返回 SHA-256 compare-and-swap token；不返回或记录密钥材料。
+- `replaceKeyFileAtomically(filePath, { expectedSha256, content })`：只接受规范化绝对路径、项目目录外的密钥文件；校验父目录为当前账户拥有的真实目录且权限不宽于 0700。
+- 使用同目录随机临时文件，独占创建并设置 0600；写入完整内容后 fsync 临时文件，再通过 rename 原子替换目标，最后 fsync 父目录。
+- 目标文件通过 `O_NOFOLLOW` 打开并验证为当前账户拥有的普通文件，拒绝符号链接、宽松权限和超过 64 KiB 的文件。
+- 同目录独占 lock file 串行化使用本模块的写入者；获取锁后以及 rename 前再次核对预期 SHA-256，拒绝过期快照覆盖新版本。
+- 出错时清理临时文件和锁文件。若 rename 已发生但父目录 fsync 失败，会明确报出“替换已可见但持久性未确认”，不尝试危险回滚；调用方必须保持写入关闭并人工检查。
+- 崩溃遗留的 lock file 不会被自动判定为过期或强制清除；应先确认没有写入进程，再人工检查并处理。compare-and-swap 仅对遵循该模块锁协议的协作写入者提供并发保护；不得绕过模块直接编辑密钥文件。
+
+本模块不解析或修改 key file JSON，不生成密钥，也不执行 KEK prepare/switch/rewrap/retire。调用方必须在替换前自行完成完整 schema 和业务不变量校验。当前实现仅待 macOS 本地单元测试验收；在验收通过前不得用于真实密钥文件。
+
+## 8. 后续实现拆分
 
 建议按以下顺序独立提交并逐项本地验收：
 
@@ -153,7 +167,7 @@ KEK 用于包装 DEK。轮换后，新写入必须使用新 KEK；历史 envelop
 
 每一步都要有单元测试和专用 PostgreSQL 集成测试。不得在本 PR 直接实现“自动轮换并自动删除旧密钥”的一键命令。
 
-## 8. 当前实现状态
+## 9. 当前实现状态
 
 截至本文编写时，现有实现只提供：
 
@@ -163,6 +177,6 @@ KEK 用于包装 DEK。轮换后，新写入必须使用新 KEK；历史 envelop
 - 文件与数据库元数据一致性审计 `pnpm auth:keys:audit`。
 - 每种 purpose 最多一个 ACTIVE 的数据库 partial unique index。
 
-以下尚未实现：轮换操作服务及状态迁移校验、key purpose 必须为 KEK 的运行时校验、全局轮换锁、原子 key file mutation、轮换 preflight、prepare/switch/reconcile 命令、持久化 envelope 引用扫描、在线 rewrap、退役审批与命令。数据库外键只保证 old/new ID 指向存在的 key version 行，不保证其 purpose 是 KEK；后续服务层必须显式校验 purpose，不能把外键误认为用途约束。
+以下尚未实现：轮换操作服务及状态迁移校验、key purpose 必须为 KEK 的运行时校验、跨进程/数据库全局轮换锁、轮换 preflight、prepare/switch/reconcile 命令、持久化 envelope 引用扫描、在线 rewrap、退役审批与命令。数据库外键只保证 old/new ID 指向存在的 key version 行，不保证其 purpose 是 KEK；后续服务层必须显式校验 purpose，不能把外键误认为用途约束。
 
 **在上述实现完成并通过本地验收前，不要对真实密钥文件执行 KEK 轮换，也不要手工删除旧 KEK。**
