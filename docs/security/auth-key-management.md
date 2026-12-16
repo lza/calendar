@@ -125,3 +125,13 @@ pnpm test
 - 本轮增加同一快照的并发写入测试；并增加 Provider 工厂保护，防止运行中 `AUTH_KEY_FILE` 路径变化时静默继续使用缓存的旧 Provider。
 
 该模块只负责安全替换字节内容，不解析 key file、不生成密钥、不改变活动 selector，也不执行轮换。调用方必须先完成 JSON schema 和密钥生命周期不变量校验。此前基础测试已由用户在 macOS 通过；本轮新增代码和测试尚待本地验收，完成前不要用于真实密钥文件。详细约束见 [KEK 轮换设计与运维流程](./kek-rotation-runbook.md)。
+
+
+### Key material 的进程内存生命周期（审查补强）
+
+- `FileKeyProvider` 的内部 `entries` 持有从密钥文件解码出的密钥 Buffer，生命周期与 Provider 实例一致。工厂在 Node.js 进程内缓存 Provider；当前没有热加载或显式销毁 API。因此密钥文件更新后必须停止并重新启动所有持有旧 Provider 的进程，不能期待文件变化自动清除旧内存副本。
+- `getKey()` 返回独立的调用方所有 Buffer 副本。调用方必须在完成操作后尽快执行 `material.fill(0)`，不得把 `KeyMaterial` 长期缓存、写入日志、序列化或传入不受信任代码。清零副本不会影响 Provider 内部材料。
+- `wrapDek()`、`unwrapDek()` 和 `healthCheck()` 已在内部通过 `finally` 或紧邻检查完成后清零其临时 KEK 副本。`unwrapDek()` 返回的明文 DEK Buffer 归调用方所有；调用方必须在完成使用后尽快清零，并避免复制或长期保留。
+- 这是尽力缩短 Buffer 驻留时间，不是可靠的进程内存擦除保证。Node.js/V8、JSON 解析、UTF-8 字符串、Base64 字符串、加密库内部和垃圾回收可能产生不可控副本；JavaScript 字符串不可原地清零。不能据此声称进程 dump、swap、崩溃转储或同 UID 内存读取风险已消除。
+- 当前尚无 `KeyProvider.close()/destroy()` 生命周期协议；不要在 Provider 仍被请求使用时自行清空其内部 Map。当前可依赖的边界是受控终止并重启整个 Node.js 进程。若未来需要长时间运行进程内轮换或热替换，必须先设计并发请求排空、旧 Provider 引用失效、密钥 Buffer 清理和失败回滚的生命周期协议。
+- 当前尚未发现业务路由调用 `getKey()`、`wrapDek()` 或 `unwrapDek()` 的完整持久化消费路径；这些 API 仍是基础设施能力。任何新增调用点都必须遵守调用方 Buffer 清理契约，并通过测试验证异常路径也会清理临时副本。
