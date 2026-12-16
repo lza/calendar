@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -127,6 +127,59 @@ test("concurrent atomic replacements allow only one writer for the same snapshot
     assert.ok([firstReplacement, secondReplacement].includes(await readFile(filePath, "utf8")));
     assert.deepEqual((await readdir(directory)).sort(), ["keys.json"]);
   } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("directory fsync failure leaves the visible replacement and preserves the writer lock", async (t) => {
+  const directory = await makeProtectedDirectory();
+  let directoryHandle: Awaited<ReturnType<typeof open>> | undefined;
+  try {
+    const filePath = path.join(directory, "keys.json");
+    const original = '{"fixture":"before"}';
+    const replacement = '{"fixture":"after"}';
+    await writeFile(filePath, original, { mode: 0o600 });
+    const expectedSha256 = await getKeyFileSha256(filePath);
+
+    // Patch FileHandle.sync only for this test. Regular-file fsync calls still
+    // reach the original implementation; only the parent-directory fsync fails.
+    directoryHandle = await open(directory, "r");
+    const fileHandlePrototype = Object.getPrototypeOf(directoryHandle) as {
+      sync: () => Promise<void>;
+    };
+    const originalSync = fileHandlePrototype.sync;
+    t.mock.method(fileHandlePrototype, "sync", async function (this: typeof directoryHandle) {
+      if (this && (await this.stat()).isDirectory()) {
+        throw new Error("injected parent directory fsync failure");
+      }
+      return originalSync.call(this);
+    });
+
+    await assert.rejects(
+      () => replaceKeyFileAtomically(filePath, { expectedSha256, content: replacement }),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /replacement is visible, but parent directory fsync failed/);
+        assert.equal("replacementVisible" in error && error.replacementVisible, true);
+        return true;
+      },
+    );
+
+    assert.equal(await readFile(filePath, "utf8"), replacement);
+    assert.deepEqual((await readdir(directory)).sort(), [".keys.json.lock", "keys.json"]);
+    assert.match(await readFile(path.join(directory, ".keys.json.lock"), "utf8"), /^pid=\d+\n$/);
+
+    // The retained lock is the fail-closed barrier: a later writer cannot
+    // proceed until an operator completes the documented recovery procedure.
+    await assert.rejects(
+      () => replaceKeyFileAtomically(filePath, {
+        expectedSha256: digest(replacement),
+        content: '{"fixture":"third"}',
+      }),
+      /Another key file update is in progress/,
+    );
+  } finally {
+    await directoryHandle?.close().catch(() => undefined);
     await rm(directory, { recursive: true, force: true });
   }
 });
