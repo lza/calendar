@@ -133,7 +133,7 @@ model AuthKeyRotation {
   updatedAt   DateTime              @updatedAt @db.Timestamptz(3)
   completedAt DateTime?             @db.Timestamptz(3)
   oldKek      OpaqueServerKeyVersion @relation("AuthKeyRotationOldKek", fields: [oldKekId, oldKekPurpose], references: [id, purpose], onDelete: Restrict, onUpdate: Restrict)
-  newKek      OpaqueServerKeyVersion @relation("AuthKeyRotationNewKek", fields: [newKekId, newKekPurpose], references: [id, purpose], onDelete: Restrict)
+  newKek      OpaqueServerKeyVersion @relation("AuthKeyRotationNewKek", fields: [newKekId, newKekPurpose], references: [id, purpose], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([status, startedAt])
   @@index([oldKekId])
