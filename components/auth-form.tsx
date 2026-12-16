@@ -29,7 +29,7 @@ export default function AuthForm({ mode, nextPath, registeredNotice = false }: P
         throw new Error(message);
       }
       if (isRegister) {
-        router.replace("/login?registered=1");
+        router.replace(`/login?registered=1&next=${encodeURIComponent(nextPath)}`);
         router.refresh();
         return;
       }
