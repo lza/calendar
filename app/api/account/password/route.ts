@@ -35,8 +35,8 @@ export async function PATCH(request: Request) {
         data: { passwordHash },
       });
       if (updated.count !== 1) throw new Error("PASSWORD_CHANGED_CONCURRENTLY");
-      await revokeUserAuthSessions(tx, current.id);
       await tx.passwordResetToken.deleteMany({ where: { userId: current.id } });
+      await revokeUserAuthSessions(tx, current.id);
     });
     // The old cookie now points to a revoked row; clear it before issuing a
     // fresh session for this browser.
