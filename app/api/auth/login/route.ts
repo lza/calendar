@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/schemas/auth";
 import { verifyPassword } from "@/lib/password";
 import { createAuthSession } from "@/lib/session";
-import { clearAuthRateLimit, enforceAuthRateLimit, getClientIp } from "@/lib/auth-rate-limit";
+import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
@@ -30,10 +30,6 @@ export async function POST(request: Request) {
     }
 
     await createAuthSession(user.id);
-    await Promise.allSettled([
-      clearAuthRateLimit("login:ip", getClientIp(request)),
-      clearAuthRateLimit("login:email", parsed.data.email),
-    ]);
     return NextResponse.json({ user: { id: user.id, email: user.email, nickname: user.nickname, hasAvatar: Boolean(user.avatarMimeType), role: user.role } });
   } catch (error) {
     console.error("Login failed", error);
