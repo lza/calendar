@@ -21,7 +21,7 @@ const DEFAULT_POLICY: PasswordResetEmailPolicy = {
 function positiveIntegerEnv(name: string, fallback: number, max: number): number {
   const raw = process.env[name];
   if (raw === undefined || raw.trim() === "") return fallback;
-  if (!/^\\d+$/.test(raw)) throw new Error(`Invalid ${name} configuration`);
+  if (!/^\d+$/.test(raw)) throw new Error(`Invalid ${name} configuration`);
   const value = Number(raw);
   if (!Number.isSafeInteger(value) || value < 1 || value > max) {
     throw new Error(`Invalid ${name} configuration`);
@@ -58,14 +58,14 @@ export async function reservePasswordResetEmail(
   policy: PasswordResetEmailPolicy = getPasswordResetEmailPolicy(),
 ): Promise<PasswordResetEmailReservation> {
   return db.$transaction(async (tx) => {
-    const rows = await tx.$queryRaw<ControlRow[]>\`
+    const rows = await tx.$queryRaw<ControlRow[]>`
       SELECT "budgetWindowStartedAt", "budgetCount", "consecutiveFailures",
              "circuitOpenedUntil", "probeLeaseUntil", "generation",
              clock_timestamp() AS "databaseNow"
       FROM "PasswordResetEmailControl"
       WHERE "id" = 1
       FOR UPDATE
-    \`;
+    `;
     const row = rows[0];
     if (!row) throw new Error("Password reset email control row is missing");
 
@@ -75,9 +75,9 @@ export async function reservePasswordResetEmail(
     const windowStart = windowExpired ? now : row.budgetWindowStartedAt;
     if (count >= policy.hourlyBudget) {
       if (windowExpired) {
-        await tx.$executeRaw\`UPDATE "PasswordResetEmailControl"
+        await tx.$executeRaw`UPDATE "PasswordResetEmailControl"
           SET "budgetWindowStartedAt" = ${windowStart}, "budgetCount" = 0, "updatedAt" = clock_timestamp()
-          WHERE "id" = 1\`;
+          WHERE "id" = 1`;
       }
       return { allowed: false, reason: "BUDGET_EXHAUSTED" };
     }
@@ -91,14 +91,14 @@ export async function reservePasswordResetEmail(
 
     const probe = opened;
     const nextLease = probe ? new Date(now.getTime() + policy.probeLeaseMs) : null;
-    await tx.$executeRaw\`
+    await tx.$executeRaw`
       UPDATE "PasswordResetEmailControl"
       SET "budgetWindowStartedAt" = ${windowStart},
           "budgetCount" = ${count + 1},
           "probeLeaseUntil" = ${nextLease},
           "updatedAt" = clock_timestamp()
       WHERE "id" = 1
-    \`;
+    `;
     return { allowed: true, generation: row.generation, probe };
   }, { isolationLevel: "ReadCommitted" });
 }
@@ -115,17 +115,17 @@ export async function recordPasswordResetEmailOutcome(
   policy: PasswordResetEmailPolicy = getPasswordResetEmailPolicy(),
 ): Promise<void> {
   await db.$transaction(async (tx) => {
-    const rows = await tx.$queryRaw<Array<{ generation: number; consecutiveFailures: number }>>\`
+    const rows = await tx.$queryRaw<Array<{ generation: number; consecutiveFailures: number }>>`
       SELECT "generation", "consecutiveFailures"
       FROM "PasswordResetEmailControl"
       WHERE "id" = 1
       FOR UPDATE
-    \`;
+    `;
     const row = rows[0];
     if (!row || row.generation !== reservation.generation) return;
 
     if (succeeded) {
-      await tx.$executeRaw\`
+      await tx.$executeRaw`
         UPDATE "PasswordResetEmailControl"
         SET "consecutiveFailures" = 0,
             "circuitOpenedUntil" = CASE WHEN ${reservation.probe} THEN NULL ELSE "circuitOpenedUntil" END,
@@ -133,13 +133,13 @@ export async function recordPasswordResetEmailOutcome(
             "generation" = CASE WHEN ${reservation.probe} THEN "generation" + 1 ELSE "generation" END,
             "updatedAt" = clock_timestamp()
         WHERE "id" = 1 AND "generation" = ${reservation.generation}
-      \`;
+      `;
       return;
     }
 
     const failures = row.consecutiveFailures + 1;
     const opens = reservation.probe || failures >= policy.failureThreshold;
-    await tx.$executeRaw\`
+    await tx.$executeRaw`
       UPDATE "PasswordResetEmailControl"
       SET "consecutiveFailures" = ${opens ? policy.failureThreshold : failures},
           "circuitOpenedUntil" = CASE WHEN ${opens} THEN clock_timestamp() + (${policy.openDurationMs} * INTERVAL '1 millisecond') ELSE "circuitOpenedUntil" END,
@@ -147,6 +147,6 @@ export async function recordPasswordResetEmailOutcome(
           "generation" = CASE WHEN ${opens} THEN "generation" + 1 ELSE "generation" END,
           "updatedAt" = clock_timestamp()
       WHERE "id" = 1 AND "generation" = ${reservation.generation}
-    \`;
+    `;
   }, { isolationLevel: "ReadCommitted" });
 }
