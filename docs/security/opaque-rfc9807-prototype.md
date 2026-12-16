@@ -25,7 +25,9 @@
 
 协议基准：RFC 9807（OPAQUE Augmented Password-Authenticated Key Exchange，2025-07）。
 
-首选候选：`@serenity-kit/opaque`，但当前 npm latest 为 `1.1.0`，暂不锁定为生产依赖。上游仓库 changelog 已记录 `1.1.1` 修复：参数形状错误可导致 WASM 内存泄漏；该修复必须先确认已正式发布并核对 npm tarball，或由上游提供明确 backport，才能进入生产依赖评审。
+首选候选：`@serenity-kit/opaque`，但截至 2026-12-16，npm 页面仍将 `1.1.0` 标记为 latest，暂不安装或锁定为项目依赖。上游仓库当前 `main` 分支的 `CHANGELOG.md` 已出现 `1.1.1` 条目，其中 PR #190 / commit `d0db6d485fdd4f391ad10eccc8fb090c36c4c571` 修复了错误参数形状导致的 WASM 内存泄漏；但 changelog 出现在源码仓库不等于对应版本已经发布到 npm。当前 npm 页面仍只列出 `1.1.0`，因此该修复尚不能作为可安装包的安全保证。
+
+发布门槛：必须先确认 `@serenity-kit/opaque` 和配套的 `@serenity-kit/opaque-p256` 的目标版本均已正式发布；检查 npm dist-tag、版本元数据、tarball integrity 与 provenance/source commit；确认发布源码确实包含上述修复，而非仅仅版本号或 changelog 变更；下载精确版本 tarball，在隔离测试中复现畸形参数回归用例，并验证同一 WASM 实例在大量失败调用后仍能完成合法注册/登录。只有这些检查全部通过，才可进入依赖锁定与集成评审。
 
 选型理由：
 
@@ -107,7 +109,7 @@
 - [ ] 未知用户与已注册用户登录响应不泄露账号状态。
 - [ ] 服务端重启后 setup 稳定，既有 credential record 仍可登录。
 - [ ] 对 RFC 推荐与 memory-constrained Argon2id 参数测量桌面浏览器、移动设备的时间和内存；在确定统一参数前不得注册真实用户。
-- [ ] 依赖、许可证、WASM 构建产物和上游安全报告经过审查。
+- [ ] 依赖、许可证、WASM 构建产物和上游安全报告经过审查；对候选包核对 npm dist-tag、精确版本 tarball integrity、provenance/source commit，并确认包含修复 WASM 泄漏的上游提交 `d0db6d485fdd4f391ad10eccc8fb090c36c4c571`。
 - [ ] `pn typecheck`、`pn test`、`pn build` 全部通过。
 
 ## 8. 当前结论
