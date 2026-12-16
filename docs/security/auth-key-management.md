@@ -131,6 +131,7 @@ pnpm test
 
 - `FileKeyProvider` 的内部 `entries` 持有从密钥文件解码出的密钥 Buffer，生命周期与 Provider 实例一致。工厂在 Node.js 进程内缓存 Provider；当前没有热加载或显式销毁 API。因此密钥文件更新后必须停止并重新启动所有持有旧 Provider 的进程，不能期待文件变化自动清除旧内存副本。
 - `getKey()` 返回独立的调用方所有 Buffer 副本。调用方必须在完成操作后尽快执行 `material.fill(0)`，不得把 `KeyMaterial` 长期缓存、写入日志、序列化或传入不受信任代码。清零副本不会影响 Provider 内部材料。
+- Provider 初始化时，文件读取使用的临时 Buffer、分块副本和拼接后的原始字节 Buffer 会在读取结束后清零。每个已解码密钥在完成用途/算法校验前由初始化流程临时持有；若当前密钥校验失败，或后续条目/活动 KEK 校验失败，会清零尚未转移的 Buffer 及此前已加入临时 Map 的全部密钥 Buffer，并清空 Map。Base64 解码结果若格式校验失败，也会立即清零。只有整个文件验证成功后，密钥 Buffer 才转移给 Provider 实例。
 - `wrapDek()`、`unwrapDek()` 和 `healthCheck()` 已在内部通过 `finally` 或紧邻检查完成后清零其临时 KEK 副本。`unwrapDek()` 返回的明文 DEK Buffer 归调用方所有；调用方必须在完成使用后尽快清零，并避免复制或长期保留。
 - 这是尽力缩短 Buffer 驻留时间，不是可靠的进程内存擦除保证。Node.js/V8、JSON 解析、UTF-8 字符串、Base64 字符串、加密库内部和垃圾回收可能产生不可控副本；JavaScript 字符串不可原地清零。不能据此声称进程 dump、swap、崩溃转储或同 UID 内存读取风险已消除。
 - 当前尚无 `KeyProvider.close()/destroy()` 生命周期协议；不要在 Provider 仍被请求使用时自行清空其内部 Map。当前可依赖的边界是受控终止并重启整个 Node.js 进程。若未来需要长时间运行进程内轮换或热替换，必须先设计并发请求排空、旧 Provider 引用失效、密钥 Buffer 清理和失败回滚的生命周期协议。
