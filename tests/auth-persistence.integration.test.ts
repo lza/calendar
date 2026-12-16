@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeUserAuthSessions } from "../lib/security/auth-persistence";
+import { consumeAuthRateLimitBucket } from "../lib/auth-rate-limit";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
@@ -493,4 +494,35 @@ test("password changes revoke active sessions without deleting session records",
       0,
     );
   });
+});
+
+
+test("rate limit bucket increments atomically under concurrent PostgreSQL requests", integrationOptions, async () => {
+  if (!databaseUrl) return;
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const identifier = `concurrent-rate-limit-${randomUUID()}`;
+  const scope = "integration-test";
+  const key = createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
+  const requestCount = 40;
+  const limit = 7;
+
+  try {
+    const results = await Promise.all(
+      Array.from({ length: requestCount }, () =>
+        consumeAuthRateLimitBucket(db, { scope, identifier, limit, windowMs: 60_000 }),
+      ),
+    );
+
+    assert.equal(results.filter((result) => result.allowed).length, limit);
+    assert.equal(results.filter((result) => !result.allowed).length, requestCount - limit);
+
+    const rows = await db.$queryRaw<Array<{ count: number }>>`
+      SELECT "count" FROM "AuthRateLimit" WHERE "key" = ${key}
+    `;
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].count, requestCount);
+  } finally {
+    await db.authRateLimit.deleteMany({ where: { key } });
+    await db.$disconnect();
+  }
 });
