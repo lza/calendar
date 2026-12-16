@@ -330,6 +330,66 @@ test("database constraints reject recovery challenges and channels with mismatch
 });
 
 
+test("key rotation records require KEK endpoints and only one in-flight rotation", integrationOptions, async () => {
+  if (!databaseUrl) return;
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const suffix = randomUUID();
+  const oldKekId = `rot-old-${suffix}`;
+  const newKekId = `rot-new-${suffix}`;
+  const otherKekId = `rot-next-${suffix}`;
+  const signingKeyId = `rot-sign-${suffix}`;
+  const rotationIds: string[] = [];
+  const keyIds = [oldKekId, newKekId, otherKekId, signingKeyId];
+
+  try {
+    await db.opaqueServerKeyVersion.createMany({
+      data: [
+        { id: oldKekId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+        { id: newKekId, purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+        { id: otherKekId, purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+        { id: signingKeyId, purpose: "SERVER_SIGNING", status: "ACTIVE", algorithm: "ECDSA_P256" },
+      ],
+    });
+
+    await assert.rejects(
+      () => db.authKeyRotation.create({
+        data: { oldKekId: signingKeyId, newKekId },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null &&
+        "code" in error && error.code === "P2003",
+    );
+
+    const first = await db.authKeyRotation.create({
+      data: { oldKekId, newKekId },
+    });
+    rotationIds.push(first.id);
+
+    await assert.rejects(
+      () => db.authKeyRotation.create({
+        data: { oldKekId, newKekId: otherKekId },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null &&
+        "code" in error && error.code === "P2002",
+    );
+
+    await db.authKeyRotation.update({
+      where: { id: first.id },
+      data: { status: "ABORTED", completedAt: new Date() },
+    });
+
+    const second = await db.authKeyRotation.create({
+      data: { oldKekId, newKekId: otherKekId },
+    });
+    rotationIds.push(second.id);
+  } finally {
+    if (rotationIds.length > 0) {
+      await db.authKeyRotation.deleteMany({ where: { id: { in: rotationIds } } });
+    }
+    await db.opaqueServerKeyVersion.deleteMany({ where: { id: { in: keyIds } } });
+    await db.$disconnect();
+  }
+});
+
 test("database permits at most one ACTIVE key version per purpose", integrationOptions, async () => {
   if (!databaseUrl) return;
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
