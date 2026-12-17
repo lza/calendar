@@ -31,6 +31,9 @@ async function main() {
   if (existingKeys.some((key) => key.purpose === "OPAQUE_SERVER_SETUP")) {
     throw new Error("An OPAQUE server setup already exists. Refusing to rotate or replace it.");
   }
+  if (existingKeys.some((key) => key.purpose === "OPAQUE_DUMMY_RECORD")) {
+    throw new Error("An OPAQUE dummy record exists without its server setup. Restore the matching setup from a protected backup; do not generate a replacement.");
+  }
 
   await opaque.ready;
   const setup = opaque.server.createSetup();
