@@ -99,18 +99,18 @@ export async function consumeOpaqueLoginState(
   db: PrismaClient,
   input: { id: string; userId: string },
 ): Promise<string | null> {
-  // Prisma updateMany emits one conditional UPDATE. The predicate and write
-  // execute atomically in PostgreSQL, so concurrent consumers cannot both win.
-  const claimed = await db.opaqueLoginState.updateMany({
-    where: {
-      id: input.id,
-      userId: input.userId,
-      consumedAt: null,
-      expiresAt: { gt: new Date() },
-    },
-    data: { consumedAt: new Date() },
-  });
-  if (claimed.count !== 1) return null;
+  // Claim against PostgreSQL's clock in one conditional UPDATE. Using the
+  // database clock for both expiry and consumption avoids app/DB clock skew;
+  // the affected-row count makes concurrent claims mutually exclusive.
+  const claimed = await db.$executeRaw`
+    UPDATE "OpaqueLoginState"
+    SET "consumedAt" = clock_timestamp()
+    WHERE "id" = ${input.id}::uuid
+      AND "userId" = ${input.userId}::uuid
+      AND "consumedAt" IS NULL
+      AND "expiresAt" > clock_timestamp()
+  `;
+  if (claimed !== 1) return null;
 
   // Read only after the atomic claim. The row is now single-use, so no other
   // request can claim it while the encrypted payload is loaded.
