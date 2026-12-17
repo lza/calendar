@@ -11,3 +11,6 @@ export const OPAQUE_IDENTIFIERS = {
   server: "calendar.carve-time",
 } as const;
 export const OPAQUE_DUMMY_USER_IDENTIFIER = "carve-time:opaque-dummy-user:v1";
+
+/** Fixed Argon2id profile for every Ristretto255 prototype credential. */
+export const OPAQUE_KEY_STRETCHING = "memory-constrained" as const;
