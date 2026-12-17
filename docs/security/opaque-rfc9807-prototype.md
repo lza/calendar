@@ -153,6 +153,6 @@
 
 注册完成后，registration record 暂存到 `UserCredential.opaqueRecord`，key id 为 `opaque-ristretto255-v1`；`authScheme` 仍保持 `LEGACY_SCRYPT`，不设置 `migratedAt`，不清除旧 scrypt hash，也不改变现有登录路径。也就是说，这只是隔离的注册协议原型记录，不代表账号已迁移或 OPAQUE 已成为有效登录方式。
 
-挑战由 PostgreSQL 持久化，绑定用户和 credentialVersion，5 分钟过期；每个用户最多一个待处理挑战。finish 在事务中锁定用户并原子消费挑战，只有凭据版本未变化且账号仍为 LEGACY_SCRYPT 才能写入。失败时事务回滚，挑战不会被部分消费。
+挑战由 PostgreSQL 持久化，绑定用户和 credentialVersion，5 分钟过期；每个用户最多一个待处理挑战。start 与 finish 都先锁定 User 行，再操作 credential/challenge；密码修改和密码重置会递增 credentialVersion，使并发中的旧挑战失效。finish 在事务中原子消费挑战，只有凭据版本未变化且账号仍为 LEGACY_SCRYPT 才能写入。客户端 identifier 是由内部 user id 派生的稳定 SHA-256 标识，不直接暴露数据库 user id。失败时事务回滚，挑战不会被部分消费。
 
 新增 `lib/security/read-limited-json.ts` 及单元测试，验证声明长度、实际流长度、无效 JSON 和无效 UTF-8 的拒绝行为。此类校验仅缩小 WASM 攻击面，不消除 1.1.0 已知缺陷。
