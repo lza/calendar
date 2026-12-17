@@ -13,7 +13,7 @@ const keyFileSchema = z.object({
   activeKekId: z.string().min(1).max(80),
   keys: z.array(z.object({
     keyId: z.string().min(1).max(80),
-    purpose: z.enum(["KEK", "OPAQUE_SERVER_SETUP", "SERVER_SIGNING"]),
+    purpose: z.enum(["KEK", "OPAQUE_SERVER_SETUP", "OPAQUE_DUMMY_RECORD", "SERVER_SIGNING"]),
     algorithm: z.string().min(1).max(80),
     material: z.string().min(1),
   }).strict()).min(1),
