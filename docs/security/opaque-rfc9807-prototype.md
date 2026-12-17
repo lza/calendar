@@ -142,19 +142,23 @@
 当前已建立持久化模型、迁移和加密/一次性消费 helper，并新增 `tests/opaque-login-state.integration.test.ts` 覆盖密文存储、身份绑定、过期、单用户待处理状态限制、并发原子消费和密文篡改后的不可重放行为；**专项集成测试尚待本地执行验证，且尚未接入 HTTP route handlers，也未完成跨请求 OPAQUE 互操作**。后续 route 必须先对请求体大小和协议消息结构做严格校验，再调用 WASM；必须处理唯一索引冲突并返回统一的限流/重试响应，不能把原始错误或协议状态写入日志。
 
 
-## OPAQUE 注册 HTTP 原型（默认关闭）
+## OPAQUE 注册与登录 HTTP 原型（默认关闭）
 
 已新增以下 Node.js Route Handler：
 
 - `POST /api/auth/opaque/registration/start`
 - `POST /api/auth/opaque/registration/finish`
+- `POST /api/auth/opaque/login/start`
+- `POST /api/auth/opaque/login/finish`
 
-两个端点都要求已有有效的 `calendar_auth` Session，并分别使用 IP 与用户维度限流。registration/start 还要求用户再次提交当前 scrypt 密码并由服务端重新验证；这是旧凭据迁移的重新认证步骤，不属于 OPAQUE 消息本身。请求体通过流式读取器限制大小；消息字段使用严格 Zod schema 校验，协议消息只接受受限长度的 Base64/Base64URL 字符串。服务端注册开始阶段只通过 `withOpaqueServer` 读取稳定 Ristretto255 setup。
+注册端点要求已有有效的 `calendar_auth` Session，并分别使用 IP 与用户维度限流。registration/start 还要求用户再次提交当前 scrypt 密码并由服务端重新验证；registration/finish 原子消费 PostgreSQL challenge，绑定用户和 credentialVersion，5 分钟过期；每个用户最多一个待处理挑战。密码修改和密码重置会递增 credentialVersion，使并发中的旧挑战失效。注册记录暂存到 `UserCredential.opaqueRecord`，key id 为 `opaque-ristretto255-v1`；`authScheme` 仍保持 `LEGACY_SCRYPT`，不设置 `migratedAt`，不清除旧 scrypt hash，也不改变现有登录路径。
 
-**默认安全状态：** 两个端点只有在显式设置 `OPAQUE_PROTOTYPE_ENABLED=true` 时才会开放；默认返回 404。当前仍未完成登录端点、浏览器互操作、统一 Argon2id 参数和 WASM 畸形输入压力验收，因此不要在生产环境启用该开关。
+登录 start 对真实 OPAQUE 凭据调用 `server.startLogin`，并将 `serverLoginState` 通过现有 AES-256-GCM + wrapped DEK 机制加密持久化；状态载荷绑定 credentialVersion。对未知用户、LEGACY_SCRYPT 用户或无效 OPAQUE record，使用受保护 key file 中固定 dummy record，并使用固定 dummy user identifier 执行相同的 OPAQUE start 路径；响应字段结构一致，但不为这些路径持久化可成功消费的状态。finish 只接受真实 OPAQUE 账户的有效、未消费状态，校验 credentialVersion 后调用 `server.finishLogin`。
 
-注册完成后，registration record 暂存到 `UserCredential.opaqueRecord`，key id 为 `opaque-ristretto255-v1`；`authScheme` 仍保持 `LEGACY_SCRYPT`，不设置 `migratedAt`，不清除旧 scrypt hash，也不改变现有登录路径。也就是说，这只是隔离的注册协议原型记录，不代表账号已迁移或 OPAQUE 已成为有效登录方式。
+应用 Session 使用独立随机 token 创建，不把 OPAQUE `sessionKey` 用作 Cookie、Session token 或数据库字段。Session 创建时在 User 行锁内再次检查 `authScheme`、OPAQUE key id 和 credentialVersion，避免凭据变更与签发会话竞态。
 
-挑战由 PostgreSQL 持久化，绑定用户和 credentialVersion，5 分钟过期；每个用户最多一个待处理挑战。start 与 finish 都先锁定 User 行，再操作 credential/challenge；密码修改和密码重置会递增 credentialVersion，使并发中的旧挑战失效。finish 在事务中原子消费挑战，只有凭据版本未变化且账号仍为 LEGACY_SCRYPT 才能写入。客户端 identifier 是由内部 user id 派生的稳定 SHA-256 标识，不直接暴露数据库 user id。失败时事务回滚，挑战不会被部分消费。
+注册与登录使用固定协议 identifiers（`calendar.carve-time-client-v1` / `calendar.carve-time`），而不是按账户派生 client identifier。真实用户仍以不可变内部 user id 作为服务端 `userIdentifier`；dummy record 使用固定 dummy user identifier。更改 identifiers 会使此前原型生成的记录失效，因此旧原型记录需重新注册；这些记录尚未启用为生产凭据。
 
-新增 `lib/security/read-limited-json.ts` 及单元测试，验证声明长度、实际流长度、无效 JSON 和无效 UTF-8 的拒绝行为。此类校验仅缩小 WASM 攻击面，不消除 1.1.0 已知缺陷。
+所有端点均使用流式请求体大小限制、严格 Zod schema、Base64 校验和 IP/用户限流。此类校验仅缩小 WASM 攻击面，不消除 `1.1.0` 已知缺陷。
+
+**默认安全状态：** 所有四个端点只有在显式设置 `OPAQUE_PROTOTYPE_ENABLED=true` 时才会开放；默认返回 404。现有 LEGACY_SCRYPT 登录接口保持不变。前端 fallback/迁移编排、真实凭据切换、浏览器—Node.js 端到端互操作、统一 Argon2id 参数和 WASM 畸形输入压力验收尚未完成，因此不要在生产环境启用该开关。
