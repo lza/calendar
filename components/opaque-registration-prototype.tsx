@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import * as opaque from "@serenity-kit/opaque";
-import { OPAQUE_IDENTIFIERS } from "@/lib/security/opaque-identifiers";
+import { OPAQUE_IDENTIFIERS, OPAQUE_KEY_STRETCHING } from "@/lib/security/opaque-identifiers";
 
-const KEY_STRETCHING = "memory-constrained" as const;
 
 type StartResponse = {
   challengeId: string;
@@ -39,7 +38,7 @@ export default function OpaqueRegistrationPrototype({ email }: { email: string }
       const { clientRegistrationState, registrationRequest } =
         opaque.client.startRegistration({
           password,
-          keyStretching: KEY_STRETCHING,
+          keyStretching: OPAQUE_KEY_STRETCHING,
         });
 
       const startResponse = await fetch("/api/auth/opaque/registration/start", {
