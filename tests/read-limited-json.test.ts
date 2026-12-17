@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readLimitedJson } from "../lib/security/read-limited-json.ts";
+import { isCanonicalBase64, readLimitedJson } from "../lib/security/read-limited-json.ts";
 
 test("readLimitedJson parses a bounded JSON request", async () => {
   const request = new Request("https://example.test/api", {
@@ -39,4 +39,13 @@ test("readLimitedJson rejects malformed JSON and invalid UTF-8", async () => {
     body: new Uint8Array([0xff, 0xfe]),
   });
   assert.deepEqual(await readLimitedJson(invalidUtf8, 32), { ok: false, reason: "invalid_json" });
+});
+
+test("isCanonicalBase64 accepts standard and URL-safe canonical encodings only", () => {
+  assert.equal(isCanonicalBase64("AQIDBA=="), true);
+  assert.equal(isCanonicalBase64("AQIDBA"), true);
+  assert.equal(isCanonicalBase64("____"), true);
+  assert.equal(isCanonicalBase64("%%%"), false);
+  assert.equal(isCanonicalBase64("AQ=ID"), false);
+  assert.equal(isCanonicalBase64("AQIDBA="), false);
 });
