@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -7,6 +6,7 @@ import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
 import { withOpaqueServer } from "@/lib/security/opaque-server";
 import { verifyPassword } from "@/lib/password";
+import { OPAQUE_IDENTIFIERS } from "@/lib/security/opaque-identifiers";
 
 export const runtime = "nodejs";
 
@@ -119,10 +119,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       challengeId: enrollment.challengeId,
       registrationResponse,
-      identifiers: {
-        client: createHash("sha256").update(`carve-time:opaque-client:v1:${accountId}`).digest("hex"),
-        server: "calendar.carve-time",
-      },
+      identifiers: OPAQUE_IDENTIFIERS,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof Error && (error.message === "OPAQUE_ACCOUNT_UNAVAILABLE" || error.message === "OPAQUE_SCHEME_UNAVAILABLE")) {
