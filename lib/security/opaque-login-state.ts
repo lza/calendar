@@ -53,19 +53,26 @@ export async function persistOpaqueLoginState(
     const encrypted = Buffer.concat([cipher.update(stateBytes), cipher.final()]);
     const authTag = cipher.getAuthTag();
     try {
-      const expiresAt = new Date(Date.now() + ttlMs);
-      await db.$transaction(async (tx) => {
-        // Remove stale rows before inserting. A partial unique index below
-        // enforces at most one unconsumed login state per user across instances.
-        await tx.opaqueLoginState.deleteMany({
-          where: {
-            userId: input.userId,
-            OR: [
-              { expiresAt: { lte: new Date() } },
-              { consumedAt: { not: null }, createdAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
-            ],
-          },
-        });
+      const expiresAt = await db.$transaction(async (tx) => {
+        // Use PostgreSQL's clock as the single time authority for both expiry
+        // creation and consumption. Application hosts may have clock skew.
+        const [{ expiresAt: databaseExpiresAt }] = await tx.$queryRaw<Array<{ expiresAt: Date }>>`
+          SELECT clock_timestamp() + (${ttlMs} * INTERVAL '1 millisecond') AS "expiresAt"
+        `;
+
+        // Remove stale rows using the same database clock. A partial unique
+        // index below enforces one unconsumed login state per user across instances.
+        await tx.$executeRaw`
+          DELETE FROM "OpaqueLoginState"
+          WHERE "userId" = ${input.userId}::uuid
+            AND (
+              "expiresAt" <= clock_timestamp()
+              OR (
+                "consumedAt" IS NOT NULL
+                AND "createdAt" < clock_timestamp() - INTERVAL '24 hours'
+              )
+            )
+        `;
         await tx.opaqueLoginState.create({
           data: {
             id,
@@ -74,10 +81,11 @@ export async function persistOpaqueLoginState(
             nonce,
             ciphertext: encrypted,
             authTag,
-            expiresAt,
+            expiresAt: databaseExpiresAt,
           },
           select: { id: true },
         });
+        return databaseExpiresAt;
       }, { isolationLevel: "ReadCommitted" });
       return { id, expiresAt };
     } finally {
