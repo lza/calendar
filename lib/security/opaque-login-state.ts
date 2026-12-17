@@ -102,17 +102,18 @@ export async function consumeOpaqueLoginState(
   // Claim against PostgreSQL's clock in one conditional UPDATE. Using the
   // database clock for both expiry and consumption avoids app/DB clock skew;
   // the affected-row count makes concurrent claims mutually exclusive.
-  const claimed = await db.$executeRaw`
+  const claimed = await db.$queryRaw<Array<{ id: string }>>`
     UPDATE "OpaqueLoginState"
     SET "consumedAt" = clock_timestamp()
     WHERE "id" = ${input.id}::uuid
       AND "userId" = ${input.userId}::uuid
       AND "consumedAt" IS NULL
       AND "expiresAt" > clock_timestamp()
+    RETURNING "id"
   `;
-  // Keep this comparison tolerant of adapter-specific numeric return types
-  // (for example, a bigint row count) while preserving the exact-one-row rule.
-  if (Number(claimed) !== 1) return null;
+  // RETURNING makes the claim decision depend on the actual row returned,
+  // rather than adapter-specific affected-row-count semantics.
+  if (claimed.length !== 1) return null;
 
   // Read only after the atomic claim. The row is now single-use, so no other
   // request can claim it while the encrypted payload is loaded.
