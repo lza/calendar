@@ -36,10 +36,7 @@ export default function OpaqueRegistrationPrototype({ email }: { email: string }
 
       // The short-lived client state stays in this function's memory only.
       const { clientRegistrationState, registrationRequest } =
-        opaque.client.startRegistration({
-          password,
-          keyStretching: OPAQUE_KEY_STRETCHING,
-        });
+        opaque.client.startRegistration({ password });
 
       const startResponse = await fetch("/api/auth/opaque/registration/start", {
         method: "POST",
@@ -88,6 +85,7 @@ export default function OpaqueRegistrationPrototype({ email }: { email: string }
         registrationResponse: payload.registrationResponse,
         password,
         identifiers: OPAQUE_IDENTIFIERS,
+        keyStretching: OPAQUE_KEY_STRETCHING,
       });
 
       // Pin the protocol key against a build-time application value. Never
