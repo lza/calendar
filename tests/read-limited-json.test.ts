@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isCanonicalBase64, readLimitedJson } from "../lib/security/read-limited-json.ts";
+import { isCanonicalBase64, readLimitedJson } from "../lib/security/read-limited-json";
 
 test("readLimitedJson parses a bounded JSON request", async () => {
   const request = new Request("https://example.test/api", {
