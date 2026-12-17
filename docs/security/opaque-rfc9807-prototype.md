@@ -138,3 +138,21 @@
 - 删除用户时通过外键级联删除状态记录。状态明文和 DEK 在操作结束时尽力清零；JavaScript/WASM 内部副本无法保证完全擦除。
 
 当前已建立持久化模型、迁移和加密/一次性消费 helper，并新增 `tests/opaque-login-state.integration.test.ts` 覆盖密文存储、身份绑定、过期、单用户待处理状态限制、并发原子消费和密文篡改后的不可重放行为；**专项集成测试尚待本地执行验证，且尚未接入 HTTP route handlers，也未完成跨请求 OPAQUE 互操作**。后续 route 必须先对请求体大小和协议消息结构做严格校验，再调用 WASM；必须处理唯一索引冲突并返回统一的限流/重试响应，不能把原始错误或协议状态写入日志。
+
+
+## OPAQUE 注册 HTTP 原型（默认关闭）
+
+已新增以下 Node.js Route Handler：
+
+- `POST /api/auth/opaque/registration/start`
+- `POST /api/auth/opaque/registration/finish`
+
+两个端点都要求已有有效的 `calendar_auth` Session，并分别使用 IP 与用户维度限流。请求体通过流式读取器限制大小；消息字段使用严格 Zod schema 校验，协议消息只接受受限长度的 Base64/Base64URL 字符串。服务端注册开始阶段只通过 `withOpaqueServer` 读取稳定 Ristretto255 setup。
+
+**默认安全状态：** 两个端点只有在显式设置 `OPAQUE_PROTOTYPE_ENABLED=true` 时才会开放；默认返回 404。当前仍未完成登录端点、浏览器互操作、统一 Argon2id 参数和 WASM 畸形输入压力验收，因此不要在生产环境启用该开关。
+
+注册完成后，registration record 暂存到 `UserCredential.opaqueRecord`，key id 为 `opaque-ristretto255-v1`；`authScheme` 仍保持 `LEGACY_SCRYPT`，不设置 `migratedAt`，不清除旧 scrypt hash，也不改变现有登录路径。也就是说，这只是隔离的注册协议原型记录，不代表账号已迁移或 OPAQUE 已成为有效登录方式。
+
+挑战由 PostgreSQL 持久化，绑定用户和 credentialVersion，5 分钟过期；每个用户最多一个待处理挑战。finish 在事务中锁定用户并原子消费挑战，只有凭据版本未变化且账号仍为 LEGACY_SCRYPT 才能写入。失败时事务回滚，挑战不会被部分消费。
+
+新增 `lib/security/read-limited-json.ts` 及单元测试，验证声明长度、实际流长度、无效 JSON 和无效 UTF-8 的拒绝行为。此类校验仅缩小 WASM 攻击面，不消除 1.1.0 已知缺陷。
