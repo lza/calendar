@@ -6,10 +6,12 @@ import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
 import { withOpaqueServer } from "@/lib/security/opaque-server";
+import { verifyPassword } from "@/lib/password";
 
 export const runtime = "nodejs";
 
 const requestSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
   registrationRequest: z.string()
     .min(1)
     .max(8192)
@@ -47,6 +49,18 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ message: "OPAQUE 注册请求不合法" }, { status: 422 });
 
   try {
+    const initialAccount = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { email: true, passwordHash: true },
+    });
+    if (
+      !initialAccount?.email ||
+      !initialAccount.passwordHash ||
+      !(await verifyPassword(parsed.data.currentPassword, initialAccount.passwordHash))
+    ) {
+      return NextResponse.json({ message: "当前密码不正确" }, { status: 401 });
+    }
+
     const enrollment = await prisma.$transaction(async (tx) => {
       // Match password-change/reset lock order: User first, then credential and challenge.
       const lockedUsers = await tx.$queryRaw<Array<{ id: string }>>`
@@ -57,7 +71,11 @@ export async function POST(request: Request) {
         where: { id: user.id },
         select: { id: true, email: true, passwordHash: true },
       });
-      if (!account?.email || !account.passwordHash) throw new Error("OPAQUE_ACCOUNT_UNAVAILABLE");
+      if (
+        !account?.email ||
+        !account.passwordHash ||
+        account.passwordHash !== initialAccount.passwordHash
+      ) throw new Error("OPAQUE_ACCOUNT_UNAVAILABLE");
 
       const credential = await tx.userCredential.upsert({
         where: { userId: account.id },
