@@ -162,7 +162,10 @@ test("FileKeyProvider rejects permissive key file permissions", async () => {
   try {
     await chmod(directory, 0o700);
     const keyFile = path.join(directory, "keys.json");
+    // Explicit chmod is required because the caller's umask may remove
+    // group/other permission bits from writeFile's requested mode.
     await writeFile(keyFile, keyFileContent(), { mode: 0o644 });
+    await chmod(keyFile, 0o644);
     await assert.rejects(() => FileKeyProvider.create(keyFile), /permissions are too broad/);
   } finally {
     await rm(directory, { recursive: true, force: true });
