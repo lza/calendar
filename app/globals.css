@@ -2341,3 +2341,29 @@ body {
 .auth-forgot-link a:hover,
 .auth-back-link a:hover { text-decoration: underline; }
 .auth-back-link { margin: 20px 0 0; text-align: center; }
+
+
+/* Account page owns its vertical scrolling because the calendar shell locks body scrolling on desktop. */
+@media (min-width: 761px) {
+  .account-page {
+    height: calc(100svh - 48px);
+    min-height: 0;
+    overflow-x: clip;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+}
+.account-panel-opaque {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .account-page {
+    height: auto;
+    min-height: calc(100svh - 56px);
+    overflow: visible;
+  }
+  .account-panel-opaque {
+    grid-column: auto;
+  }
+}
