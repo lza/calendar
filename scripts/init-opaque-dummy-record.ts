@@ -4,7 +4,7 @@ import { z } from "zod";
 import * as opaque from "@serenity-kit/opaque";
 import { getKeyProvider } from "../lib/security/key-provider-factory";
 import { withOpaqueServer } from "../lib/security/opaque-server";
-import { OPAQUE_DUMMY_USER_IDENTIFIER, OPAQUE_IDENTIFIERS } from "../lib/security/opaque-identifiers";
+import { OPAQUE_DUMMY_USER_IDENTIFIER, OPAQUE_IDENTIFIERS, OPAQUE_KEY_STRETCHING } from "../lib/security/opaque-identifiers";
 import { getKeyFileSha256, replaceKeyFileAtomically } from "../lib/security/atomic-key-file";
 
 const DUMMY_KEY_ID = "opaque-ristretto255-dummy-v1";
@@ -41,7 +41,7 @@ async function main() {
   let password = passwordBytes.toString("base64url");
   try {
     const { clientRegistrationState, registrationRequest } =
-      opaque.client.startRegistration({ password });
+      opaque.client.startRegistration({ password, keyStretching: OPAQUE_KEY_STRETCHING });
     const { registrationResponse } = await withOpaqueServer((server, serverSetup) =>
       server.createRegistrationResponse({
         serverSetup,
