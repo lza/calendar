@@ -90,17 +90,15 @@ export async function POST(request: Request) {
       });
     }
 
-    let serverLoginState: string;
-    let credentialVersion: number;
-    try {
-      const state = stateSchema.safeParse(JSON.parse(encryptedState));
-      if (!state.success) throw new Error("OPAQUE_LOGIN_STATE_INVALID");
-      serverLoginState = state.data.serverLoginState;
-      credentialVersion = state.data.credentialVersion;
-    } finally {
-      // JSON strings cannot be reliably zeroized in the JS runtime.
-      encryptedState.slice(0, 0);
+    const state = stateSchema.safeParse(JSON.parse(encryptedState));
+    if (!state.success) {
+      return NextResponse.json(INVALID_CREDENTIALS, {
+        status: 401,
+        headers: { "Cache-Control": "no-store" },
+      });
     }
+    const serverLoginState = state.data.serverLoginState;
+    const credentialVersion = state.data.credentialVersion;
 
     if (credentialVersion !== credential.credentialVersion) {
       return NextResponse.json(INVALID_CREDENTIALS, {
