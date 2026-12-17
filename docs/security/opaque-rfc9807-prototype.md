@@ -123,7 +123,7 @@
 
 ## 8. 当前结论
 
-当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 作为实现基线推进原型与集成；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。依赖已写入 `package.json` 并锁定在 `pnpm-lock.yaml`；本地依赖安装、类型检查和现有 60 项测试已通过。已加入 setup 初始化脚本和 KeyProvider 读取封装。尚未生成 setup、实现 OPAQUE route handlers、修改 Prisma schema、改变登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。
+当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 作为实现基线推进原型与集成；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。依赖已写入 `package.json` 并锁定在 `pnpm-lock.yaml`；本地依赖安装、类型检查和现有 60 项测试已通过。已加入 setup 初始化脚本和 KeyProvider 读取封装。尚未生成 setup、实现 OPAQUE route handlers、改变生产登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。当前已加入 `OpaqueLoginState` schema、迁移、加密存储 helper 和专项 PostgreSQL 集成测试；专项测试仍需由本地环境执行验证。
 
 
 ## 服务端登录状态持久化（原型基础设施）
@@ -137,4 +137,4 @@
 - 部分唯一索引限制每个用户最多一个未消费状态，防止并发 login-start 无限积累状态；插入前清理该用户过期状态，较旧的已消费状态保留最多约 24 小时。
 - 删除用户时通过外键级联删除状态记录。状态明文和 DEK 在操作结束时尽力清零；JavaScript/WASM 内部副本无法保证完全擦除。
 
-当前提交只建立了持久化模型、迁移和加密/一次性消费 helper；**尚未接入 HTTP route handlers，也未完成跨请求 OPAQUE 互操作**。后续 route 必须先对请求体大小和协议消息结构做严格校验，再调用 WASM；必须处理唯一索引冲突并返回统一的限流/重试响应，不能把原始错误或协议状态写入日志。
+当前已建立持久化模型、迁移和加密/一次性消费 helper，并新增 `tests/opaque-login-state.integration.test.ts` 覆盖密文存储、身份绑定、过期、单用户待处理状态限制、并发原子消费和密文篡改后的不可重放行为；**专项集成测试尚待本地执行验证，且尚未接入 HTTP route handlers，也未完成跨请求 OPAQUE 互操作**。后续 route 必须先对请求体大小和协议消息结构做严格校验，再调用 WASM；必须处理唯一索引冲突并返回统一的限流/重试响应，不能把原始错误或协议状态写入日志。
