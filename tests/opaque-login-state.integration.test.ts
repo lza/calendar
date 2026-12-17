@@ -56,39 +56,13 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     const stored = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: roundTrip.id } });
     assert.equal(Buffer.from(stored.ciphertext).toString("utf8").includes(marker), false);
     assert.equal(JSON.stringify(stored.wrappedDek).includes(marker), false);
-    // Capture the exact database-side claim predicates before calling the
-    // helper. If the claim returns null, inspect whether the row was updated.
-    const [claimBefore] = await db.$queryRaw<Array<{
-      id: string;
-      userId: string;
-      isUnconsumed: boolean;
-      isNotExpired: boolean;
-      expiresAt: Date;
-      databaseNow: Date;
-    }>>`
-      SELECT
-        "id"::text AS "id",
-        "userId"::text AS "userId",
-        ("consumedAt" IS NULL) AS "isUnconsumed",
-        ("expiresAt" > clock_timestamp()) AS "isNotExpired",
-        "expiresAt" AS "expiresAt",
-        clock_timestamp() AS "databaseNow"
-      FROM "OpaqueLoginState"
-      WHERE "id" = ${roundTrip.id}::uuid
+    const [{ databaseNow }] = await db.$queryRaw<Array<{ databaseNow: Date }>>`
+      SELECT clock_timestamp() AS "databaseNow"
     `;
-    const firstConsume = await consumeOpaqueLoginState(db, { id: roundTrip.id, userId });
-    const [claimAfter] = await db.$queryRaw<Array<{
-      consumedAt: Date | null;
-      userId: string;
-    }>>`
-      SELECT "consumedAt" AS "consumedAt", "userId"::text AS "userId"
-      FROM "OpaqueLoginState"
-      WHERE "id" = ${roundTrip.id}::uuid
-    `;
+    assert.ok(roundTrip.expiresAt.getTime() > databaseNow.getTime());
     assert.equal(
-      firstConsume,
+      await consumeOpaqueLoginState(db, { id: roundTrip.id, userId }),
       marker,
-      `OPAQUE state claim diagnostics: before=${JSON.stringify(claimBefore)} after=${JSON.stringify(claimAfter)}`,
     );
     assert.equal(await consumeOpaqueLoginState(db, { id: roundTrip.id, userId }), null);
 
