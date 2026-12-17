@@ -23,13 +23,39 @@ function sha256(value: Uint8Array) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+function printServerPublicKey(setup: string) {
+  const serverPublicKey = opaque.server.getPublicKey(setup);
+  if (
+    typeof serverPublicKey !== "string" ||
+    serverPublicKey.length < 40 ||
+    serverPublicKey.length > 200 ||
+    !/^[A-Za-z0-9_+/=-]+$/.test(serverPublicKey)
+  ) {
+    throw new Error("OPAQUE library returned an unexpected server static public key format.");
+  }
+  console.log("Set NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY to this exact public value before building the browser bundle:");
+  console.log(serverPublicKey);
+}
+
 async function main() {
   const keyPath = process.env.AUTH_KEY_FILE;
   if (!keyPath) throw new Error("AUTH_KEY_FILE must point to the existing protected authentication key file.");
   const provider = await getKeyProvider();
   const existingKeys = await provider.listKeys();
   if (existingKeys.some((key) => key.purpose === "OPAQUE_SERVER_SETUP")) {
-    throw new Error("An OPAQUE server setup already exists. Refusing to rotate or replace it.");
+    await opaque.ready;
+    const existingSetupKey = await provider.getKey("OPAQUE_SERVER_SETUP", SETUP_KEY_ID);
+    try {
+      const existingSetup = existingSetupKey.material.toString("utf8");
+      if (existingSetup.length !== 171) {
+        throw new Error("Stored OPAQUE server setup has an invalid format.");
+      }
+      console.log("An existing OPAQUE server setup was found. It was not changed.");
+      printServerPublicKey(existingSetup);
+    } finally {
+      existingSetupKey.material.fill(0);
+    }
+    return;
   }
   if (existingKeys.some((key) => key.purpose === "OPAQUE_DUMMY_RECORD")) {
     throw new Error("An OPAQUE dummy record exists without its server setup. Restore the matching setup from a protected backup; do not generate a replacement.");
@@ -39,16 +65,6 @@ async function main() {
   const setup = opaque.server.createSetup();
   if (typeof setup !== "string" || setup.length !== 171) {
     throw new Error("OPAQUE library returned an unexpected server setup format; refusing to persist it.");
-  }
-
-  const serverPublicKey = opaque.server.getPublicKey(setup);
-  if (
-    typeof serverPublicKey !== "string" ||
-    serverPublicKey.length < 40 ||
-    serverPublicKey.length > 200 ||
-    !/^[A-Za-z0-9_+/=-]+$/.test(serverPublicKey)
-  ) {
-    throw new Error("OPAQUE library returned an unexpected server static public key format.");
   }
 
   const currentBytes = await readFile(keyPath);
@@ -75,8 +91,7 @@ async function main() {
     const result = await replaceKeyFileAtomically(keyPath, { expectedSha256, content: replacement });
     console.log(`Initialized the Ristretto255 OPAQUE server setup in the protected key file (sha256=${result.sha256}).`);
     console.log("Back up the updated key file securely, then run pnpm auth:keys:register to register metadata.");
-    console.log("Set NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY to this exact public value before building the browser bundle:");
-    console.log(serverPublicKey);
+    printServerPublicKey(setup);
   } finally {
     currentBytes.fill(0);
   }
