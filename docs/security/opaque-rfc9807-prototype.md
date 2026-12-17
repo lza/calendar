@@ -53,6 +53,8 @@
 - 服务器 setup 是长期秘密，必须一次生成、备份并稳定保存；更换 setup 会使现有 OPAQUE credential records 无法继续使用。
 - 不得在每次进程启动时重新生成 setup。
 - setup 不存入普通业务表或日志；通过 `pnpm auth:opaque:setup:init` 在现有受保护的 auth key 文件中一次性生成并写入 Ristretto255 setup（原子替换、拒绝覆盖已有 setup）；随后运行 `pnpm auth:keys:register` 登记 `OPAQUE_SERVER_SETUP` 元数据。服务端操作通过 `lib/security/opaque-server.ts` 从 KeyProvider 读取 setup，禁止在应用启动时临时生成。
+- 未知用户登录所需的 dummy registration record 单独通过 `pnpm auth:opaque:dummy:init` 一次生成；脚本使用现有稳定 setup 和随机临时密码生成 Ristretto255 record，将其写入同一受保护 key file 的 `OPAQUE_DUMMY_RECORD` 项，拒绝覆盖已有记录。随后运行 `pnpm auth:keys:register` 和 `pnpm auth:keys:audit`。dummy record 不是服务器 setup，二者使用不同 key purpose、key id 和算法标识。
+- 注册与登录使用固定的协议 identifiers（`calendar.carve-time-client-v1` / `calendar.carve-time`），而不是按账户派生 client identifier。这样 dummy record 可走相同 identifiers 路径；真实用户仍以不可变内部 user id 作为服务端 `userIdentifier`。更改 identifiers 会使此前原型生成的记录失效，因此现有原型记录需重新注册；当前记录尚未启用为生产凭据。
 - 浏览器端与服务端必须固定同一 OPAQUE 套件、标识符规则和 Argon2id 参数。
 - `keyStretching` 是客户端 `startRegistration` / `startLogin` 的参数，不是服务端参数，也不是 `finishRegistration` / `finishLogin` 的参数。注册与每次登录必须使用相同配置。参数变更应视为 credential 版本迁移，不允许仅更新客户端配置。
 - 客户端完成注册/登录后应校验服务端静态公钥与应用配置中的预期值；不能只因 TLS 请求成功就跳过协议层 server key pinning。
