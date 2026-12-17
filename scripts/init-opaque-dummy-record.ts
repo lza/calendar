@@ -41,7 +41,7 @@ async function main() {
   let password = passwordBytes.toString("base64url");
   try {
     const { clientRegistrationState, registrationRequest } =
-      opaque.client.startRegistration({ password, keyStretching: OPAQUE_KEY_STRETCHING });
+      opaque.client.startRegistration({ password });
     const { registrationResponse } = await withOpaqueServer((server, serverSetup) =>
       server.createRegistrationResponse({
         serverSetup,
@@ -57,6 +57,7 @@ async function main() {
       registrationResponse,
       password,
       identifiers: OPAQUE_IDENTIFIERS,
+      keyStretching: OPAQUE_KEY_STRETCHING,
     });
     if (typeof registrationRecord !== "string" ||
         registrationRecord.length < 1 ||
