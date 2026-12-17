@@ -169,7 +169,7 @@
 
 ### 服务端静态公钥 pin
 
-OPAQUE server static public key 是公开验证材料，不是 server setup 私钥。初始化脚本在成功保存 setup 后会额外打印该公钥：
+OPAQUE server static public key 是公开验证材料，不是 server setup 私钥。初始化脚本会打印该公钥：首次运行时在安全保存 setup 后打印；若 setup 已存在，重复运行只从现有 setup 派生并打印公钥，不会重新生成、覆盖或轮换 setup。
 
 ```bash
 pnpm auth:opaque:setup:init
@@ -179,7 +179,7 @@ pnpm auth:opaque:setup:init
 
 ### 本地运行步骤
 
-1. 按项目现有方式初始化受保护的 auth key file，并执行一次 `pnpm auth:opaque:setup:init`。
+1. 按项目现有方式初始化受保护的 auth key file，执行 `pnpm auth:opaque:setup:init`。若此前已经初始化过 OPAQUE setup，可安全重复执行该命令来重新导出公钥 pin；不会轮换 setup。
 2. 复制命令输出的 server public key 到 `.env` 的 `NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY`。
 3. 执行 `pnpm auth:keys:register`；如需测试 login dummy 路径，再按原有流程初始化 dummy record 并执行 registry audit。
 4. 仅在本地隔离环境将 `OPAQUE_PROTOTYPE_ENABLED=true`，重启 `pnpm dev`。不要在生产环境设置此开关。
