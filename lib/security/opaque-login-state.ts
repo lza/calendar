@@ -99,24 +99,33 @@ export async function consumeOpaqueLoginState(
   db: PrismaClient,
   input: { id: string; userId: string },
 ): Promise<string | null> {
-  const rows = await db.$queryRaw<Array<{
-    id: string;
-    userId: string;
-    wrappedDek: Prisma.JsonValue;
-    nonce: Buffer;
-    ciphertext: Buffer;
-    authTag: Buffer;
-  }>>`
-    UPDATE "OpaqueLoginState"
-    SET "consumedAt" = clock_timestamp()
-    WHERE "id" = ${input.id}::uuid
-      AND "userId" = ${input.userId}::uuid
-      AND "consumedAt" IS NULL
-      AND "expiresAt" > clock_timestamp()
-    RETURNING "id", "userId", "wrappedDek", "nonce", "ciphertext", "authTag"
-  `;
-  const row = rows[0];
-  if (!row) return null;
+  // Prisma updateMany emits one conditional UPDATE. The predicate and write
+  // execute atomically in PostgreSQL, so concurrent consumers cannot both win.
+  const claimed = await db.opaqueLoginState.updateMany({
+    where: {
+      id: input.id,
+      userId: input.userId,
+      consumedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    data: { consumedAt: new Date() },
+  });
+  if (claimed.count !== 1) return null;
+
+  // Read only after the atomic claim. The row is now single-use, so no other
+  // request can claim it while the encrypted payload is loaded.
+  const row = await db.opaqueLoginState.findUnique({
+    where: { id: input.id },
+    select: {
+      id: true,
+      userId: true,
+      wrappedDek: true,
+      nonce: true,
+      ciphertext: true,
+      authTag: true,
+    },
+  });
+  if (!row || row.userId !== input.userId) return null;
 
   // Once a row has been claimed, clear all database-returned byte buffers on
   // every exit path, including malformed envelopes and KEK unwrap failures.
