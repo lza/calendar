@@ -24,6 +24,8 @@ export async function readLimitedJson(
       total += value.byteLength;
       if (total > maxBytes) {
         await reader.cancel().catch(() => undefined);
+        for (const chunk of chunks) chunk.fill(0);
+        value.fill(0);
         return { ok: false, reason: "too_large" };
       }
       chunks.push(value);
