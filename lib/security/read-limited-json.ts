@@ -55,6 +55,8 @@ export function isCanonicalBase64(value: string): boolean {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const decoded = Buffer.from(normalized, "base64");
   if (decoded.length === 0) return false;
-  const canonical = decoded.toString("base64").replace(/=+$/, "");
-  return canonical === normalized.replace(/=+$/, "");
+  const canonical = decoded.toString("base64");
+  const suppliedWithoutPadding = normalized.replace(/=+$/, "");
+  if (canonical.replace(/=+$/, "") !== suppliedWithoutPadding) return false;
+  return normalized.includes("=") ? normalized === canonical : true;
 }
