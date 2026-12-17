@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
-import { readLimitedJson } from "@/lib/security/read-limited-json";
+import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
 import { withOpaqueServer } from "@/lib/security/opaque-server";
 
 export const runtime = "nodejs";
@@ -12,7 +12,7 @@ const requestSchema = z.object({
   registrationRequest: z.string()
     .min(1)
     .max(8192)
-    .regex(/^[A-Za-z0-9_+/-]+={0,2}$/),
+    .refine(isCanonicalBase64),
 }).strict();
 
 const PROTOTYPE_ENABLED = process.env.OPAQUE_PROTOTYPE_ENABLED === "true";
