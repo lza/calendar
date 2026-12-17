@@ -35,6 +35,10 @@ export async function PATCH(request: Request) {
         data: { passwordHash },
       });
       if (updated.count !== 1) throw new Error("PASSWORD_CHANGED_CONCURRENTLY");
+      await tx.userCredential.updateMany({
+        where: { userId: current.id },
+        data: { credentialVersion: { increment: 1 } },
+      });
       await tx.passwordResetToken.deleteMany({ where: { userId: current.id } });
       await revokeUserAuthSessions(tx, current.id);
     });
