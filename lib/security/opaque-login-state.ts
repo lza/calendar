@@ -131,7 +131,10 @@ export async function consumeOpaqueLoginState(
   // Once a row has been claimed, clear all database-returned byte buffers on
   // every exit path, including expiry, malformed envelopes, and KEK unwrap failures.
   try {
-    if (row.userId !== input.userId || row.expiresAt.getTime() <= Date.now()) return null;
+    const [{ now: databaseNow }] = await db.$queryRaw<Array<{ now: Date }>>`
+      SELECT clock_timestamp() AS now
+    `;
+    if (row.userId !== input.userId || row.expiresAt.getTime() <= databaseNow.getTime()) return null;
     const parsedEnvelope = wrappedKeySchema.safeParse(row.wrappedDek);
     if (!parsedEnvelope.success || row.nonce.length !== 12 || row.authTag.length !== 16 ||
         row.ciphertext.length === 0 || row.ciphertext.length > MAX_STATE_BYTES) {
