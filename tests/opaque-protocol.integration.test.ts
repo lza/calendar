@@ -5,6 +5,7 @@ import * as opaque from "@serenity-kit/opaque";
 import {
   OPAQUE_DUMMY_USER_IDENTIFIER,
   OPAQUE_IDENTIFIERS,
+  OPAQUE_KEY_STRETCHING,
 } from "../lib/security/opaque-identifiers";
 
 test("Ristretto255 OPAQUE client and server derive the same session key", async () => {
@@ -14,7 +15,7 @@ test("Ristretto255 OPAQUE client and server derive the same session key", async 
   const password = randomBytes(24).toString("base64url");
 
   const { clientRegistrationState, registrationRequest } =
-    opaque.client.startRegistration({ password });
+    opaque.client.startRegistration({ password, keyStretching: OPAQUE_KEY_STRETCHING });
   const { registrationResponse } = opaque.server.createRegistrationResponse({
     serverSetup,
     userIdentifier,
@@ -28,7 +29,7 @@ test("Ristretto255 OPAQUE client and server derive the same session key", async 
   });
 
   const { clientLoginState, startLoginRequest } =
-    opaque.client.startLogin({ password });
+    opaque.client.startLogin({ password, keyStretching: OPAQUE_KEY_STRETCHING });
   const { loginResponse, serverLoginState } = opaque.server.startLogin({
     serverSetup,
     userIdentifier,
@@ -57,7 +58,7 @@ test("Ristretto255 dummy credential rejects an arbitrary user's password", async
   const attemptedPassword = randomBytes(32).toString("base64url");
 
   const { clientRegistrationState, registrationRequest } =
-    opaque.client.startRegistration({ password: dummyPassword });
+    opaque.client.startRegistration({ password: dummyPassword, keyStretching: OPAQUE_KEY_STRETCHING });
   const { registrationResponse } = opaque.server.createRegistrationResponse({
     serverSetup,
     userIdentifier: OPAQUE_DUMMY_USER_IDENTIFIER,
@@ -71,7 +72,7 @@ test("Ristretto255 dummy credential rejects an arbitrary user's password", async
   });
 
   const { clientLoginState, startLoginRequest } =
-    opaque.client.startLogin({ password: attemptedPassword });
+    opaque.client.startLogin({ password: attemptedPassword, keyStretching: OPAQUE_KEY_STRETCHING });
   const { loginResponse } = opaque.server.startLogin({
     serverSetup,
     userIdentifier: OPAQUE_DUMMY_USER_IDENTIFIER,
