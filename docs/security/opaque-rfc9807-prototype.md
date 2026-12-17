@@ -10,7 +10,7 @@
 - 验证浏览器端与 Next.js Node.js Route Handler 端使用同一 OPAQUE 实现及配置完成注册、登录。
 - 验证客户端与服务端得到相同的 `sessionKey`，且协议中不传输明文密码或 `sessionKey`。
 - 验证错误密码、未知用户、过期/重复 challenge、并发注册、服务端重启和错误配置的行为。
-- 测量浏览器 Argon2id 的耗时与峰值内存，确定可接受的统一参数。
+- 原型阶段固定使用 `memory-constrained`；继续测量桌面与移动浏览器耗时/峰值内存，生产参数仍需独立安全评估。
 - 为现有 scrypt 用户首次成功登录自动迁移制定可回滚流程。
 
 非目标：
@@ -55,7 +55,7 @@
 - setup 不存入普通业务表或日志；通过 `pnpm auth:opaque:setup:init` 在现有受保护的 auth key 文件中一次性生成并写入 Ristretto255 setup（原子替换、拒绝覆盖已有 setup）；随后运行 `pnpm auth:keys:register` 登记 `OPAQUE_SERVER_SETUP` 元数据。服务端操作通过 `lib/security/opaque-server.ts` 从 KeyProvider 读取 setup，禁止在应用启动时临时生成。
 - 未知用户登录所需的 dummy registration record 单独通过 `pnpm auth:opaque:dummy:init` 一次生成；脚本使用现有稳定 setup 和随机临时密码生成 Ristretto255 record，将其写入同一受保护 key file 的 `OPAQUE_DUMMY_RECORD` 项，拒绝覆盖已有记录。随后运行 `pnpm auth:keys:register` 和 `pnpm auth:keys:audit`。dummy record 不是服务器 setup，二者使用不同 key purpose、key id 和算法标识。
 - 注册与登录使用固定的协议 identifiers（`calendar.carve-time-client-v1` / `calendar.carve-time`），而不是按账户派生 client identifier。这样 dummy record 可走相同 identifiers 路径；真实用户仍以不可变内部 user id 作为服务端 `userIdentifier`。更改 identifiers 会使此前原型生成的记录失效，因此现有原型记录需重新注册；当前记录尚未启用为生产凭据。
-- 浏览器端与服务端必须固定同一 OPAQUE 套件、标识符规则和 Argon2id 参数。
+- 浏览器端与服务端必须固定同一 OPAQUE 套件、标识符规则和 Argon2id 参数。本原型已选择 `memory-constrained`（Argon2id memory=2^16 KiB、iterations=3、parallelism=4），注册与未来登录必须使用同一配置；切换参数必须按凭据版本迁移处理。
 - `keyStretching` 是客户端 `startRegistration` / `startLogin` 的参数，不是服务端参数，也不是 `finishRegistration` / `finishLogin` 的参数。注册与每次登录必须使用相同配置。参数变更应视为 credential 版本迁移，不允许仅更新客户端配置。
 - 客户端完成注册/登录后应校验服务端静态公钥与应用配置中的预期值；不能只因 TLS 请求成功就跳过协议层 server key pinning。
 - 注册流程必须通过经过认证且具备机密性、完整性的通道（本项目为 HTTPS）。
@@ -161,4 +161,32 @@
 
 所有端点均使用流式请求体大小限制、严格 Zod schema、Base64 校验和 IP/用户限流。此类校验仅缩小 WASM 攻击面，不消除 `1.1.0` 已知缺陷。
 
-**默认安全状态：** 所有四个端点只有在显式设置 `OPAQUE_PROTOTYPE_ENABLED=true` 时才会开放；默认返回 404。现有 LEGACY_SCRYPT 登录接口保持不变。前端 fallback/迁移编排、真实凭据切换、浏览器—Node.js 端到端互操作、统一 Argon2id 参数和 WASM 畸形输入压力验收尚未完成，因此不要在生产环境启用该开关。
+**默认安全状态：** 所有四个端点只有在显式设置 `OPAQUE_PROTOTYPE_ENABLED=true` 时才会开放；默认返回 404。现有 LEGACY_SCRYPT 登录接口保持不变。当前已提供账户页浏览器注册原型，使用 `memory-constrained` 参数并校验静态服务端公钥 pin；但真实凭据切换、浏览器登录端到端互操作、生产迁移编排和 WASM 畸形输入压力验收仍未完成，因此不要在生产环境启用该开关。
+
+## 浏览器注册互操作原型（已选 memory-constrained）
+
+原型统一使用 `keyStretching: "memory-constrained"`，即 Argon2id memory=2^16 KiB（64 MiB）、iterations=3、parallelism=4。该配置在注册 `startRegistration` 和未来登录 `startLogin` 时使用；不要在 `finishRegistration` / `finishLogin` 中传入该参数。注册和登录必须保持完全一致，已有记录不能通过简单修改客户端配置切换到另一组参数。
+
+### 服务端静态公钥 pin
+
+OPAQUE server static public key 是公开验证材料，不是 server setup 私钥。初始化脚本在成功保存 setup 后会额外打印该公钥：
+
+```bash
+pnpm auth:opaque:setup:init
+```
+
+将输出的公钥原样写入 `.env` 的 `NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY`，然后重启 Next.js 开发服务器或重新构建浏览器 bundle。该值会进入客户端构建产物，因此只允许放公钥，绝不能放 server setup 或其他秘密。客户端会将 `finishRegistration` 返回的 `serverStaticPublicKey` 与该构建时 pin 做精确比较；不匹配或未配置时停止提交 registration record。不能把同一个 HTTP 响应动态返回的公钥直接当成 pin。
+
+### 本地运行步骤
+
+1. 按项目现有方式初始化受保护的 auth key file，并执行一次 `pnpm auth:opaque:setup:init`。
+2. 复制命令输出的 server public key 到 `.env` 的 `NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY`。
+3. 执行 `pnpm auth:keys:register`；如需测试 login dummy 路径，再按原有流程初始化 dummy record 并执行 registry audit。
+4. 仅在本地隔离环境将 `OPAQUE_PROTOTYPE_ENABLED=true`，重启 `pnpm dev`。不要在生产环境设置此开关。
+5. 登录后打开 `/account`，在“OPAQUE 注册互操作原型”区域输入当前密码并提交。
+6. 浏览器执行 OPAQUE client start，服务端 Node.js route 生成 registration response，浏览器执行 finish 并校验静态公钥 pin，最后将 registration record 提交到 PostgreSQL。
+7. 成功后账号仍保持 `authScheme=LEGACY_SCRYPT`，scrypt hash 和现有登录流程均不变。可重复测试前需按现有 challenge/凭据状态处理，不应直接覆盖或删除生产记录。
+
+**重要隐私边界：** 这是现有 scrypt 账号的重新验证式注册原型。为了证明当前登录用户确实掌握旧凭据，浏览器还会把当前密码作为 `currentPassword` 通过 HTTPS 发给 registration/start，服务端使用既有 scrypt hash 再验证一次。因此本阶段并不等同于“服务端从未接触密码”的完整 OPAQUE 登录体验；OPAQUE 的 registration request/response 和 registration record 仍按协议流转，客户端短期 state 仅保留在当前函数内存中，不写入 localStorage/sessionStorage。正式迁移应设计为经现有登录验证后的短时一次性授权，避免把本原型端点直接用于生产。
+
+当前原型只完成浏览器注册到 Node.js 服务端的互操作与 DB 保存，不提供 OPAQUE 浏览器登录。registration/finish 故意不把 `authScheme` 改成 `OPAQUE`，因此即使记录保存成功，现有 scrypt 登录仍是唯一可用登录方式，OPAQUE login endpoints 不会对该账号签发 Session。
