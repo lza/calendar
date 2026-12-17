@@ -78,13 +78,13 @@
 3. 浏览器调用 `client.finishLogin({ clientLoginState, loginResponse, password, identifiers })`。这里传入与注册时相同的 `identifiers`（如有设置）；`keyStretching` 不在 finish 阶段传入。错误密码或认证失败时必须停止，不得向服务端提交 finish message。
 4. 浏览器提交 `finishLoginRequest`；服务端调用 `server.finishLogin`。
 5. 两端比较测试用派生结果，确认客户端和服务端 `sessionKey` 相同。真实协议中不得将 sessionKey 发送到对端。
-6. 后续会话 token 的 HKDF 派生、HttpOnly Cookie 设置、AuthSession 持久化及 SecureChannel 建立属于后续集成阶段，不能在本原型中混淆为 OPAQUE 协议本身。
+6. 应用 Session 使用服务端独立随机 token、HttpOnly Cookie 和 AuthSession 持久化；OPAQUE `sessionKey` 仅作为协议验证结果，不直接用作 Session token。SecureChannel 建立属于后续集成阶段，不能与 OPAQUE 协议本身混淆。
 
 所有短期状态均应有 TTL、一次性消费语义和大小限制；不得把 challenge state 交给客户端作为可自行修改的可信状态。
 
 特别注意：服务端 `server.startLogin` 返回的 `serverLoginState` 是后续 `server.finishLogin` 所需的敏感协议状态。由于两步发生在不同 HTTP 请求中，必须将其保存在服务端受保护的短期存储中（例如加密后写入 PostgreSQL，绑定 user、challenge id 和过期时间），完成后原子消费；不能明文放入客户端 cookie/localStorage、日志，也不能仅依赖单进程内存，否则多实例部署或重启会导致流程不可靠。`clientLoginState` 则只保留在客户端内存中的短期流程状态，完成或取消后尽快丢弃。
 
-`identifiers` 一旦设置，注册 finish、服务端 login start、客户端 login finish 必须使用完全一致的值；它们会被协议绑定。建议 client identifier 使用规范化邮箱，server identifier 使用固定站点域名/应用标识，但 userIdentifier 仍使用不可变内部 user id，避免邮箱更名影响凭据。
+`identifiers` 一旦设置，注册 finish、服务端 login start、客户端 login finish 必须使用完全一致的值；它们会被协议绑定。本项目固定 client identifier 为 `calendar.carve-time-client-v1`，server identifier 为 `calendar.carve-time`；真实账户的 `userIdentifier` 使用不可变内部 user id，dummy 路径使用固定 dummy user identifier。
 
 ## 5. 旧 scrypt 用户的首次登录迁移
 
@@ -125,7 +125,7 @@
 
 ## 8. 当前结论
 
-当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 作为实现基线推进原型与集成；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验和隔离策略缓解但未消除。修复版本发布后升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。API 阶段以候选库上游 README 当前版本为准：`keyStretching` 在 `client.startRegistration` 和 `client.startLogin` 传入；`identifiers` 在 `client.finishRegistration`、`server.startLogin` 和 `client.finishLogin` 使用。依赖已写入 `package.json` 并锁定在 `pnpm-lock.yaml`；本地依赖安装、类型检查和现有 60 项测试已通过。已加入 setup 初始化脚本和 KeyProvider 读取封装。尚未生成 setup、实现 OPAQUE route handlers、改变生产登录行为或执行浏览器互操作测试。生产登录继续使用现有实现，直到第一阶段验收全部通过并经过独立审查。当前已加入 `OpaqueLoginState` schema、迁移、加密存储 helper 和专项 PostgreSQL 集成测试；专项测试仍需由本地环境执行验证。
+当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 推进原型；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验、请求限额和限流降低暴露面，但尚未消除。修复版本发布后只升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。`keyStretching` 在客户端 `startRegistration` / `startLogin` 阶段配置；固定 identifiers 在注册 finish、服务端 login start 和客户端 login finish 中保持一致。当前已加入 setup 与 dummy record 的受保护密钥初始化、KeyProvider 和 registry 支持，四个 guarded HTTP endpoints，以及 Node.js client/server 协议一致性与 dummy-password 失败测试。**本轮新增代码尚未经过用户本地 typecheck、test、build 和 migration 验收。** 生产登录继续使用现有 scrypt 流程；注册原型不会自动迁移凭据，当前 login endpoints 也尚未由前端调用。浏览器—Node.js 互操作、真实账号迁移、WASM 畸形输入压力和 Argon2id 性能验收仍未完成。
 
 
 ## 服务端登录状态持久化（原型基础设施）
