@@ -119,13 +119,13 @@
 - [ ] 注册和登录短期 state 一次性消费；并发重复提交仅一个成功。
 - [ ] 未知用户与已注册用户登录响应不泄露账号状态。
 - [ ] 服务端重启后 setup 稳定，既有 credential record 仍可登录。
-- [ ] 对 RFC 推荐与 memory-constrained Argon2id 参数测量桌面浏览器、移动设备的时间和内存；在确定统一参数前不得注册真实用户。
+- [ ] 对已选 memory-constrained Argon2id 参数测量桌面浏览器、移动设备的时间和内存；生产启用前仍须完成安全评估与全部验收。
 - [ ] （未来升级时）`@serenity-kit/opaque` 依赖、许可证、WASM 构建产物和上游安全报告经过审查；核对 npm dist-tag、精确版本 tarball integrity、provenance/source commit，并确认包含修复 WASM 泄漏的上游提交 `d0db6d485fdd4f391ad10eccc8fb090c36c4c571`。
 - [ ] `pn typecheck`、`pn test`、`pn build` 全部通过。
 
 ## 8. 当前结论
 
-当前统一按 Ristretto255 套件和 `@serenity-kit/opaque@1.1.0` 推进原型；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验、请求限额和限流降低暴露面，但尚未消除。修复版本发布后只升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。`keyStretching` 在客户端 `startRegistration` / `startLogin` 阶段配置；固定 identifiers 在注册 finish、服务端 login start 和客户端 login finish 中保持一致。当前已加入 setup 与 dummy record 的受保护密钥初始化、KeyProvider 和 registry 支持，四个 guarded HTTP endpoints，以及 Node.js client/server 协议一致性与 dummy-password 失败测试。**本轮新增代码尚未经过用户本地 typecheck、test、build 和 migration 验收。** 生产登录继续使用现有 scrypt 流程；注册原型不会自动迁移凭据，当前 login endpoints 也尚未由前端调用。浏览器—Node.js 互操作、真实账号迁移、WASM 畸形输入压力和 Argon2id 性能验收仍未完成。
+当前统一按 Ristretto255 套件、`@serenity-kit/opaque@1.1.0` 和 `memory-constrained` Argon2id profile 推进原型；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验、请求限额和限流降低暴露面，但尚未消除。修复版本发布后只升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。固定 identifiers 在注册 finish、服务端 login start 和客户端 login finish 中保持一致。当前已加入 setup 与 dummy record 的受保护密钥初始化、KeyProvider 和 registry 支持，四个 guarded HTTP endpoints，以及 Node.js client/server 协议一致性与 dummy-password 失败测试；账户页浏览器注册原型已验证 client start/finish 与 Node.js registration response/record 保存路径，并校验 server static public key pin。**本轮新增代码尚未经过用户本地 typecheck、test 和 build 验收。** 生产登录继续使用现有 scrypt 流程；注册原型不会自动迁移凭据，当前 OPAQUE login endpoints 仍未由浏览器前端调用。浏览器登录端到端互操作、真实账号迁移、WASM 畸形输入压力和 Argon2id 性能验收仍未完成。
 
 
 ## 服务端登录状态持久化（原型基础设施）
