@@ -79,7 +79,8 @@ export async function POST(request: Request) {
     let loginResponse: string;
     let serverLoginState: string | undefined;
     if (hasOpaqueCredential && account && credential?.opaqueRecord) {
-      const registrationRecord = Buffer.from(credential.opaqueRecord).toString("utf8");
+      const recordBytes = Buffer.from(credential.opaqueRecord);
+      const registrationRecord = recordBytes.toString("utf8");
       try {
         const result = await withOpaqueServer((server, serverSetup) =>
           server.startLogin({
@@ -93,8 +94,7 @@ export async function POST(request: Request) {
         loginResponse = result.loginResponse;
         serverLoginState = result.serverLoginState;
       } finally {
-        // The Buffer copy is best-effort zeroized; the decoded JS string cannot be overwritten.
-        Buffer.from(registrationRecord, "utf8").fill(0);
+        recordBytes.fill(0);
       }
     } else {
       const result = await withOpaqueServer((server, serverSetup) =>
