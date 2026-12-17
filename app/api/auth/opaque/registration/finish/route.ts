@@ -8,7 +8,7 @@ import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-
 export const runtime = "nodejs";
 
 const requestSchema = z.object({
-  challengeId: z.uuid(),
+  challengeId: z.string().uuid(),
   registrationRecord: z.string()
     .min(1)
     .max(32768)
