@@ -23,10 +23,15 @@ const PROTOTYPE_ENABLED = process.env.OPAQUE_PROTOTYPE_ENABLED === "true";
 
 function isOpaqueRecord(value: Uint8Array | null | undefined): value is Uint8Array {
   if (!value || value.length < 1 || value.length > 16 * 1024) return false;
-  const encoded = Buffer.from(value).toString("utf8");
-  return encoded.length > 0 &&
-    encoded.length <= 32768 &&
-    /^[A-Za-z0-9_-]+$/.test(encoded);
+  const bytes = Buffer.from(value);
+  try {
+    const encoded = bytes.toString("utf8");
+    return encoded.length > 0 &&
+      encoded.length <= 32768 &&
+      /^[A-Za-z0-9_-]+$/.test(encoded);
+  } finally {
+    bytes.fill(0);
+  }
 }
 
 export async function POST(request: Request) {
