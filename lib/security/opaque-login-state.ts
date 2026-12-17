@@ -123,9 +123,10 @@ export async function consumeOpaqueLoginState(
       nonce: true,
       ciphertext: true,
       authTag: true,
+      expiresAt: true,
     },
   });
-  if (!row || row.userId !== input.userId) return null;
+  if (!row || row.userId !== input.userId || row.expiresAt.getTime() <= Date.now()) return null;
 
   // Once a row has been claimed, clear all database-returned byte buffers on
   // every exit path, including malformed envelopes and KEK unwrap failures.
