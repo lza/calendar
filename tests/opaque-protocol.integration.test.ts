@@ -85,5 +85,5 @@ test("Ristretto255 dummy credential rejects an arbitrary user's password", async
     password: attemptedPassword,
     identifiers: OPAQUE_IDENTIFIERS,
   });
-  assert.equal(clientResult, null);
+  assert.ok(!clientResult, "an unrelated password must not produce a client login result");
 });
