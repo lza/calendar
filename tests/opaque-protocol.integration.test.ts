@@ -60,7 +60,7 @@ test("Ristretto255 dummy credential rejects an arbitrary user's password", async
   const attemptedPassword = randomBytes(32).toString("base64url");
 
   const { clientRegistrationState, registrationRequest } =
-    opaque.client.startRegistration({ password: dummyPassword, keyStretching: OPAQUE_KEY_STRETCHING });
+    opaque.client.startRegistration({ password: dummyPassword });
   const { registrationResponse } = opaque.server.createRegistrationResponse({
     serverSetup,
     userIdentifier: OPAQUE_DUMMY_USER_IDENTIFIER,
@@ -71,10 +71,11 @@ test("Ristretto255 dummy credential rejects an arbitrary user's password", async
     registrationResponse,
     password: dummyPassword,
     identifiers: OPAQUE_IDENTIFIERS,
+    keyStretching: OPAQUE_KEY_STRETCHING,
   });
 
   const { clientLoginState, startLoginRequest } =
-    opaque.client.startLogin({ password: attemptedPassword, keyStretching: OPAQUE_KEY_STRETCHING });
+    opaque.client.startLogin({ password: attemptedPassword });
   const { loginResponse } = opaque.server.startLogin({
     serverSetup,
     userIdentifier: OPAQUE_DUMMY_USER_IDENTIFIER,
@@ -87,6 +88,7 @@ test("Ristretto255 dummy credential rejects an arbitrary user's password", async
     loginResponse,
     password: attemptedPassword,
     identifiers: OPAQUE_IDENTIFIERS,
+    keyStretching: OPAQUE_KEY_STRETCHING,
   });
   assert.ok(!clientResult, "an unrelated password must not produce a client login result");
 });
