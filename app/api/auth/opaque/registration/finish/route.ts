@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
-import { readLimitedJson } from "@/lib/security/read-limited-json";
+import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
 
 export const runtime = "nodejs";
 
@@ -12,7 +12,7 @@ const requestSchema = z.object({
   registrationRecord: z.string()
     .min(1)
     .max(32768)
-    .regex(/^[A-Za-z0-9_+/-]+={0,2}$/),
+    .refine(isCanonicalBase64),
 }).strict();
 
 const PROTOTYPE_ENABLED = process.env.OPAQUE_PROTOTYPE_ENABLED === "true";
@@ -45,7 +45,8 @@ export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(body.value);
   if (!parsed.success) return NextResponse.json({ message: "OPAQUE 注册结果不合法" }, { status: 422 });
 
-  const record = Buffer.from(parsed.data.registrationRecord, "base64");
+  const normalizedRecord = parsed.data.registrationRecord.replace(/-/g, "+").replace(/_/g, "/");
+  const record = Buffer.from(normalizedRecord, "base64");
   if (record.length < 1 || record.length > 16 * 1024) {
     record.fill(0);
     return NextResponse.json({ message: "OPAQUE 注册结果不合法" }, { status: 422 });
