@@ -110,7 +110,9 @@ export async function consumeOpaqueLoginState(
       AND "consumedAt" IS NULL
       AND "expiresAt" > clock_timestamp()
   `;
-  if (claimed !== 1) return null;
+  // Keep this comparison tolerant of adapter-specific numeric return types
+  // (for example, a bigint row count) while preserving the exact-one-row rule.
+  if (Number(claimed) !== 1) return null;
 
   // Read only after the atomic claim. The row is now single-use, so no other
   // request can claim it while the encrypted payload is loaded.
