@@ -131,7 +131,7 @@ export default function OpaqueRegistrationPrototype({ email }: { email: string }
   };
 
   return (
-    <section className="account-panel">
+    <section className="account-panel account-panel-opaque">
       <div className="account-panel-heading">
         <span aria-hidden="true">◈</span>
         <div>
