@@ -44,9 +44,9 @@ enum SecureChannelStatus {
 
 enum AuthKeyPurpose {
   OPAQUE_SERVER_SETUP
-  OPAQUE_DUMMY_RECORD
   SERVER_SIGNING
   KEK
+  OPAQUE_DUMMY_RECORD
 }
 
 enum AuthKeyStatus {
