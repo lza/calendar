@@ -41,6 +41,16 @@ async function main() {
     throw new Error("OPAQUE library returned an unexpected server setup format; refusing to persist it.");
   }
 
+  const serverPublicKey = opaque.server.getPublicKey(setup);
+  if (
+    typeof serverPublicKey !== "string" ||
+    serverPublicKey.length < 40 ||
+    serverPublicKey.length > 200 ||
+    !/^[A-Za-z0-9_+/=-]+$/.test(serverPublicKey)
+  ) {
+    throw new Error("OPAQUE library returned an unexpected server static public key format.");
+  }
+
   const currentBytes = await readFile(keyPath);
   try {
     const expectedSha256 = sha256(currentBytes);
@@ -65,6 +75,8 @@ async function main() {
     const result = await replaceKeyFileAtomically(keyPath, { expectedSha256, content: replacement });
     console.log(`Initialized the Ristretto255 OPAQUE server setup in the protected key file (sha256=${result.sha256}).`);
     console.log("Back up the updated key file securely, then run pnpm auth:keys:register to register metadata.");
+    console.log("Set NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY to this exact public value before building the browser bundle:");
+    console.log(serverPublicKey);
   } finally {
     currentBytes.fill(0);
   }
