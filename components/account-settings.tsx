@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera, LockKeyhole, Mail, Save, UserRound, ShieldCheck, Trash2, Upload } from "lucide-react";
 import type { AuthUser } from "@/lib/schemas/auth";
 import { passwordChangeSchema, profilePatchSchema } from "@/lib/schemas/auth";
+import OpaqueRegistrationPrototype from "@/components/opaque-registration-prototype";
 
 export default function AccountSettings({ user }: { user: AuthUser }) {
   const router = useRouter();
@@ -138,6 +139,7 @@ export default function AccountSettings({ user }: { user: AuthUser }) {
           <button className="account-primary-button" disabled={passwordBusy} type="submit"><ShieldCheck size={15} />{passwordBusy ? "正在修改…" : "修改密码"}</button>
         </form>
       </section>
+      <OpaqueRegistrationPrototype email={user.email} />
     </div>
   </main>;
 }
