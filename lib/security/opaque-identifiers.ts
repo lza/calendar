@@ -10,3 +10,4 @@ export const OPAQUE_IDENTIFIERS = {
   client: "calendar.carve-time-client-v1",
   server: "calendar.carve-time",
 } as const;
+export const OPAQUE_DUMMY_USER_IDENTIFIER = "carve-time:opaque-dummy-user:v1";
