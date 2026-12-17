@@ -54,7 +54,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // serverLoginState plaintext.
     const roundTrip = await persistOpaqueLoginState(db, { userId, serverLoginState: marker });
     const stored = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: roundTrip.id } });
-    assert.equal(stored.ciphertext.includes(Buffer.from(marker)), false);
+    assert.equal(stored.ciphertext.toString("utf8").includes(marker), false);
     assert.equal(JSON.stringify(stored.wrappedDek).includes(marker), false);
     assert.equal(await consumeOpaqueLoginState(db, { id: roundTrip.id, userId }), marker);
     assert.equal(await consumeOpaqueLoginState(db, { id: roundTrip.id, userId }), null);
