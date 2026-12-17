@@ -126,7 +126,7 @@ export async function POST(request: Request) {
 
     // The response shape and challenge id are identical for real, legacy and
     // unknown accounts. Only a real OPAQUE credential gets a persisted state.
-    let challengeId = randomUUID();
+    let challengeId: string = randomUUID();
     if (serverLoginState && account && credential) {
       const persisted = await persistOpaqueLoginState(prisma, {
         userId: account.id,
