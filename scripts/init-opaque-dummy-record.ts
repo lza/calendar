@@ -4,16 +4,12 @@ import { z } from "zod";
 import * as opaque from "@serenity-kit/opaque";
 import { getKeyProvider } from "../lib/security/key-provider-factory";
 import { withOpaqueServer } from "../lib/security/opaque-server";
+import { OPAQUE_IDENTIFIERS } from "../lib/security/opaque-identifiers";
 import { getKeyFileSha256, replaceKeyFileAtomically } from "../lib/security/atomic-key-file";
 
 const DUMMY_KEY_ID = "opaque-ristretto255-dummy-v1";
 const DUMMY_ALGORITHM = "OPAQUE_RISTRETTO255_DUMMY_RECORD_V1";
 const DUMMY_USER_IDENTIFIER = "carve-time:opaque-dummy-user:v1";
-export const OPAQUE_IDENTIFIERS = {
-  client: "calendar.carve-time-client-v1",
-  server: "calendar.carve-time",
-} as const;
-
 const keyFileSchema = z.object({
   version: z.literal(1),
   activeKekId: z.string().min(1).max(80),
