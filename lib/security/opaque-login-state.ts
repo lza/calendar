@@ -118,42 +118,47 @@ export async function consumeOpaqueLoginState(
   const row = rows[0];
   if (!row) return null;
 
-  const parsedEnvelope = wrappedKeySchema.safeParse(row.wrappedDek);
-  if (!parsedEnvelope.success || row.nonce.length !== 12 || row.authTag.length !== 16 ||
-      row.ciphertext.length === 0 || row.ciphertext.length > MAX_STATE_BYTES) {
-    throw new Error("Stored OPAQUE login state envelope is invalid");
-  }
-
-  const wrappedDek = parsedEnvelope.data as WrappedKey;
-  const context = `opaque-login-state:v1:${row.id}:${row.userId}`;
-  const provider = await getKeyProvider();
-  const dek = await provider.unwrapDek(wrappedDek, context);
+  // Once a row has been claimed, clear all database-returned byte buffers on
+  // every exit path, including malformed envelopes and KEK unwrap failures.
   try {
-    if (dek.length !== 32) throw new Error("Unwrapped OPAQUE login-state DEK has an invalid length");
-    const decipher = createDecipheriv("aes-256-gcm", dek, row.nonce);
-    decipher.setAAD(aad(row.id, row.userId));
-    decipher.setAuthTag(row.authTag);
-    let partial: Buffer | undefined;
-    let final: Buffer | undefined;
+    const parsedEnvelope = wrappedKeySchema.safeParse(row.wrappedDek);
+    if (!parsedEnvelope.success || row.nonce.length !== 12 || row.authTag.length !== 16 ||
+        row.ciphertext.length === 0 || row.ciphertext.length > MAX_STATE_BYTES) {
+      throw new Error("Stored OPAQUE login state envelope is invalid");
+    }
+
+    const wrappedDek = parsedEnvelope.data as WrappedKey;
+    const context = `opaque-login-state:v1:${row.id}:${row.userId}`;
+    const provider = await getKeyProvider();
+    const dek = await provider.unwrapDek(wrappedDek, context);
     try {
-      partial = decipher.update(row.ciphertext);
-      final = decipher.final();
-      const plaintext = Buffer.concat([partial, final]);
+      if (dek.length !== 32) throw new Error("Unwrapped OPAQUE login-state DEK has an invalid length");
+      const decipher = createDecipheriv("aes-256-gcm", dek, row.nonce);
+      decipher.setAAD(aad(row.id, row.userId));
+      decipher.setAuthTag(row.authTag);
+      let partial: Buffer | undefined;
+      let final: Buffer | undefined;
       try {
-        const state = plaintext.toString("utf8");
-        if (!state || Buffer.from(state, "utf8").compare(plaintext) !== 0) {
-          throw new Error("Stored OPAQUE login state is not valid UTF-8");
+        partial = decipher.update(row.ciphertext);
+        final = decipher.final();
+        const plaintext = Buffer.concat([partial, final]);
+        try {
+          const state = plaintext.toString("utf8");
+          if (!state || Buffer.from(state, "utf8").compare(plaintext) !== 0) {
+            throw new Error("Stored OPAQUE login state is not valid UTF-8");
+          }
+          return state;
+        } finally {
+          plaintext.fill(0);
         }
-        return state;
       } finally {
-        plaintext.fill(0);
+        partial?.fill(0);
+        final?.fill(0);
       }
     } finally {
-      partial?.fill(0);
-      final?.fill(0);
+      dek.fill(0);
     }
   } finally {
-    dek.fill(0);
     row.nonce.fill(0);
     row.ciphertext.fill(0);
     row.authTag.fill(0);
