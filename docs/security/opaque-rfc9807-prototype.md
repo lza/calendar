@@ -147,7 +147,7 @@
 - `POST /api/auth/opaque/registration/start`
 - `POST /api/auth/opaque/registration/finish`
 
-两个端点都要求已有有效的 `calendar_auth` Session，并分别使用 IP 与用户维度限流。请求体通过流式读取器限制大小；消息字段使用严格 Zod schema 校验，协议消息只接受受限长度的 Base64/Base64URL 字符串。服务端注册开始阶段只通过 `withOpaqueServer` 读取稳定 Ristretto255 setup。
+两个端点都要求已有有效的 `calendar_auth` Session，并分别使用 IP 与用户维度限流。registration/start 还要求用户再次提交当前 scrypt 密码并由服务端重新验证；这是旧凭据迁移的重新认证步骤，不属于 OPAQUE 消息本身。请求体通过流式读取器限制大小；消息字段使用严格 Zod schema 校验，协议消息只接受受限长度的 Base64/Base64URL 字符串。服务端注册开始阶段只通过 `withOpaqueServer` 读取稳定 Ristretto255 setup。
 
 **默认安全状态：** 两个端点只有在显式设置 `OPAQUE_PROTOTYPE_ENABLED=true` 时才会开放；默认返回 404。当前仍未完成登录端点、浏览器互操作、统一 Argon2id 参数和 WASM 畸形输入压力验收，因此不要在生产环境启用该开关。
 
