@@ -48,3 +48,13 @@ export async function readLimitedJson(
     for (const chunk of chunks) chunk.fill(0);
   }
 }
+
+/** Accept only canonical standard or URL-safe Base64 encodings. */
+export function isCanonicalBase64(value: string): boolean {
+  if (!/^[A-Za-z0-9_+/-]+={0,2}$/.test(value)) return false;
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const decoded = Buffer.from(normalized, "base64");
+  if (decoded.length === 0) return false;
+  const canonical = decoded.toString("base64").replace(/=+$/, "");
+  return canonical === normalized.replace(/=+$/, "");
+}
