@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -46,25 +47,26 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ message: "OPAQUE 注册请求不合法" }, { status: 422 });
 
   try {
-    const account = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { id: true, email: true, passwordHash: true },
-    });
-    if (!account?.email || !account.passwordHash) {
-      return NextResponse.json({ message: "当前账号不支持 OPAQUE 原型注册" }, { status: 409 });
-    }
+    const enrollment = await prisma.$transaction(async (tx) => {
+      // Match password-change/reset lock order: User first, then credential and challenge.
+      const lockedUsers = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "User" WHERE "id" = ${user.id}::uuid FOR UPDATE
+      `;
+      if (lockedUsers.length !== 1) throw new Error("OPAQUE_ACCOUNT_UNAVAILABLE");
+      const account = await tx.user.findUnique({
+        where: { id: user.id },
+        select: { id: true, email: true, passwordHash: true },
+      });
+      if (!account?.email || !account.passwordHash) throw new Error("OPAQUE_ACCOUNT_UNAVAILABLE");
 
-    const credential = await prisma.userCredential.upsert({
-      where: { userId: account.id },
-      update: {},
-      create: { userId: account.id, authScheme: "LEGACY_SCRYPT" },
-      select: { authScheme: true, credentialVersion: true },
-    });
-    if (credential.authScheme !== "LEGACY_SCRYPT") {
-      return NextResponse.json({ message: "当前账号已启用其他认证凭据" }, { status: 409 });
-    }
+      const credential = await tx.userCredential.upsert({
+        where: { userId: account.id },
+        update: {},
+        create: { userId: account.id, authScheme: "LEGACY_SCRYPT" },
+        select: { authScheme: true, credentialVersion: true },
+      });
+      if (credential.authScheme !== "LEGACY_SCRYPT") throw new Error("OPAQUE_SCHEME_UNAVAILABLE");
 
-    const challenge = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`DELETE FROM "OpaqueRegistrationChallenge"
         WHERE "userId" = ${account.id}::uuid AND "consumedAt" IS NULL`;
       const rows = await tx.$queryRaw<Array<{ expiresAt: Date }>>`
@@ -72,7 +74,7 @@ export async function POST(request: Request) {
       `;
       const expiresAt = rows[0]?.expiresAt;
       if (!expiresAt) throw new Error("Unable to read PostgreSQL clock");
-      return tx.opaqueRegistrationChallenge.create({
+      const challenge = await tx.opaqueRegistrationChallenge.create({
         data: {
           userId: account.id,
           credentialVersion: credential.credentialVersion,
@@ -80,12 +82,14 @@ export async function POST(request: Request) {
         },
         select: { id: true },
       });
+      return { accountId: account.id, challengeId: challenge.id };
     });
+    const accountId = enrollment.accountId;
 
     const { registrationResponse } = await withOpaqueServer((server, serverSetup) =>
       server.createRegistrationResponse({
         serverSetup,
-        userIdentifier: account.id,
+        userIdentifier: accountId,
         registrationRequest: parsed.data.registrationRequest,
       }),
     );
@@ -95,11 +99,17 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({
-      challengeId: challenge.id,
+      challengeId: enrollment.challengeId,
       registrationResponse,
-      identifiers: { client: account.id, server: "calendar.carve-time" },
+      identifiers: {
+        client: createHash("sha256").update(`carve-time:opaque-client:v1:${accountId}`).digest("hex"),
+        server: "calendar.carve-time",
+      },
     }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && (error.message === "OPAQUE_ACCOUNT_UNAVAILABLE" || error.message === "OPAQUE_SCHEME_UNAVAILABLE")) {
+      return NextResponse.json({ message: "当前账号不支持 OPAQUE 原型注册" }, { status: 409 });
+    }
     console.error("OPAQUE registration start failed");
     return NextResponse.json({ message: "暂时无法开始 OPAQUE 注册，请稍后重试" }, { status: 503 });
   }
