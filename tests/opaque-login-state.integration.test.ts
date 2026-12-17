@@ -132,6 +132,40 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     changedCiphertext.fill(0);
     await assert.rejects(() => consumeOpaqueLoginState(db, { id: tampered.id, userId }));
     assert.equal(await consumeOpaqueLoginState(db, { id: tampered.id, userId }), null);
+
+    // A modified GCM authentication tag must also fail closed and remain consumed.
+    const badTag = await persistOpaqueLoginState(db, {
+      userId,
+      serverLoginState: `bad-tag-${suffix}`,
+    });
+    const badTagRow = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: badTag.id } });
+    const changedTag = Buffer.from(badTagRow.authTag);
+    changedTag[0] ^= 0xff;
+    await db.opaqueLoginState.update({
+      where: { id: badTag.id },
+      data: { authTag: changedTag },
+    });
+    changedTag.fill(0);
+    await assert.rejects(() => consumeOpaqueLoginState(db, { id: badTag.id, userId }));
+    assert.equal(await consumeOpaqueLoginState(db, { id: badTag.id, userId }), null);
+
+    // A malformed wrapped-DEK envelope is rejected after atomic claim and cannot be replayed.
+    const malformedEnvelope = await persistOpaqueLoginState(db, {
+      userId,
+      serverLoginState: `malformed-envelope-${suffix}`,
+    });
+    await db.opaqueLoginState.update({
+      where: { id: malformedEnvelope.id },
+      data: { wrappedDek: { version: 1, algorithm: "A256GCM", unexpected: true } },
+    });
+    await assert.rejects(() => consumeOpaqueLoginState(db, {
+      id: malformedEnvelope.id,
+      userId,
+    }));
+    assert.equal(await consumeOpaqueLoginState(db, {
+      id: malformedEnvelope.id,
+      userId,
+    }), null);
   } finally {
     await db.user.deleteMany({ where: { id: { in: [userId, otherUserId] } } });
     await db.$disconnect();
