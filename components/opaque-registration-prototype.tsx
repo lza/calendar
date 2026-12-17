@@ -22,7 +22,7 @@ export default function OpaqueRegistrationPrototype({ email }: { email: string }
     setMessage("");
 
     const expectedServerPublicKey = process.env.NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY;
-    if (!expectedServerPublicKey || !/^[A-Za-z0-9_-]{40,200}$/.test(expectedServerPublicKey)) {
+    if (!expectedServerPublicKey || !/^[A-Za-z0-9_+/=-]{40,200}$/.test(expectedServerPublicKey)) {
       setMessage("尚未配置 OPAQUE 服务端公钥 pin；请先完成服务端初始化和环境配置。");
       return;
     }
@@ -74,6 +74,10 @@ export default function OpaqueRegistrationPrototype({ email }: { email: string }
       if (
         typeof payload.challengeId !== "string" ||
         typeof payload.registrationResponse !== "string" ||
+        payload.registrationResponse.length < 1 ||
+        payload.registrationResponse.length > 8192 ||
+        !/^[A-Za-z0-9_-]+$/.test(payload.registrationResponse) ||
+        !/^[0-9a-f-]{36}$/i.test(payload.challengeId) ||
         payload.identifiers?.client !== OPAQUE_IDENTIFIERS.client ||
         payload.identifiers?.server !== OPAQUE_IDENTIFIERS.server
       ) {
@@ -91,6 +95,15 @@ export default function OpaqueRegistrationPrototype({ email }: { email: string }
       // trust a key merely because the same API response supplied it.
       if (registration.serverStaticPublicKey !== expectedServerPublicKey) {
         throw new Error("OPAQUE 服务端静态公钥校验失败；注册结果未提交。");
+      }
+
+      if (
+        typeof registration.registrationRecord !== "string" ||
+        registration.registrationRecord.length < 1 ||
+        registration.registrationRecord.length > 32768 ||
+        !/^[A-Za-z0-9_-]+$/.test(registration.registrationRecord)
+      ) {
+        throw new Error("浏览器生成的 OPAQUE 注册记录格式不正确。");
       }
 
       const finishResponse = await fetch("/api/auth/opaque/registration/finish", {
