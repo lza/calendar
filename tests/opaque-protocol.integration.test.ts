@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { test } from "node:test";
+import * as opaque from "@serenity-kit/opaque";
+import {
+  OPAQUE_DUMMY_USER_IDENTIFIER,
+  OPAQUE_IDENTIFIERS,
+} from "../lib/security/opaque-identifiers";
+
+test("Ristretto255 OPAQUE client and server derive the same session key", async () => {
+  await opaque.ready;
+  const serverSetup = opaque.server.createSetup();
+  const userIdentifier = randomUUID();
+  const password = randomBytes(24).toString("base64url");
+
+  const { clientRegistrationState, registrationRequest } =
+    opaque.client.startRegistration({ password });
+  const { registrationResponse } = opaque.server.createRegistrationResponse({
+    serverSetup,
+    userIdentifier,
+    registrationRequest,
+  });
+  const { registrationRecord } = opaque.client.finishRegistration({
+    clientRegistrationState,
+    registrationResponse,
+    password,
+    identifiers: OPAQUE_IDENTIFIERS,
+  });
+
+  const { clientLoginState, startLoginRequest } =
+    opaque.client.startLogin({ password });
+  const { loginResponse, serverLoginState } = opaque.server.startLogin({
+    serverSetup,
+    userIdentifier,
+    registrationRecord,
+    startLoginRequest,
+    identifiers: OPAQUE_IDENTIFIERS,
+  });
+  const clientResult = opaque.client.finishLogin({
+    clientLoginState,
+    loginResponse,
+    password,
+    identifiers: OPAQUE_IDENTIFIERS,
+  });
+  assert.ok(clientResult);
+  const serverResult = opaque.server.finishLogin({
+    finishLoginRequest: clientResult.finishLoginRequest,
+    serverLoginState,
+  });
+  assert.equal(clientResult.sessionKey, serverResult.sessionKey);
+});
+
+test("Ristretto255 dummy credential rejects an arbitrary user's password", async () => {
+  await opaque.ready;
+  const serverSetup = opaque.server.createSetup();
+  const dummyPassword = randomBytes(32).toString("base64url");
+  const attemptedPassword = randomBytes(32).toString("base64url");
+
+  const { clientRegistrationState, registrationRequest } =
+    opaque.client.startRegistration({ password: dummyPassword });
+  const { registrationResponse } = opaque.server.createRegistrationResponse({
+    serverSetup,
+    userIdentifier: OPAQUE_DUMMY_USER_IDENTIFIER,
+    registrationRequest,
+  });
+  const { registrationRecord } = opaque.client.finishRegistration({
+    clientRegistrationState,
+    registrationResponse,
+    password: dummyPassword,
+    identifiers: OPAQUE_IDENTIFIERS,
+  });
+
+  const { clientLoginState, startLoginRequest } =
+    opaque.client.startLogin({ password: attemptedPassword });
+  const { loginResponse } = opaque.server.startLogin({
+    serverSetup,
+    userIdentifier: OPAQUE_DUMMY_USER_IDENTIFIER,
+    registrationRecord,
+    startLoginRequest,
+    identifiers: OPAQUE_IDENTIFIERS,
+  });
+  const clientResult = opaque.client.finishLogin({
+    clientLoginState,
+    loginResponse,
+    password: attemptedPassword,
+    identifiers: OPAQUE_IDENTIFIERS,
+  });
+  assert.equal(clientResult, null);
+});
