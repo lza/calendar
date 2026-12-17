@@ -15,7 +15,7 @@ test("Ristretto255 OPAQUE client and server derive the same session key", async 
   const password = randomBytes(24).toString("base64url");
 
   const { clientRegistrationState, registrationRequest } =
-    opaque.client.startRegistration({ password, keyStretching: OPAQUE_KEY_STRETCHING });
+    opaque.client.startRegistration({ password });
   const { registrationResponse } = opaque.server.createRegistrationResponse({
     serverSetup,
     userIdentifier,
@@ -26,10 +26,11 @@ test("Ristretto255 OPAQUE client and server derive the same session key", async 
     registrationResponse,
     password,
     identifiers: OPAQUE_IDENTIFIERS,
+    keyStretching: OPAQUE_KEY_STRETCHING,
   });
 
   const { clientLoginState, startLoginRequest } =
-    opaque.client.startLogin({ password, keyStretching: OPAQUE_KEY_STRETCHING });
+    opaque.client.startLogin({ password });
   const { loginResponse, serverLoginState } = opaque.server.startLogin({
     serverSetup,
     userIdentifier,
@@ -42,6 +43,7 @@ test("Ristretto255 OPAQUE client and server derive the same session key", async 
     loginResponse,
     password,
     identifiers: OPAQUE_IDENTIFIERS,
+    keyStretching: OPAQUE_KEY_STRETCHING,
   });
   assert.ok(clientResult);
   const serverResult = opaque.server.finishLogin({
