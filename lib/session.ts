@@ -34,6 +34,49 @@ export async function createAuthSession(userId: string) {
   store.set(AUTH_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_MAX_AGE_SECONDS });
 }
 
+/**
+ * Creates an OPAQUE-authenticated session only while the credential version
+ * verified by the protocol is still current. The User row lock serializes
+ * this with password changes/resets, which use the same lock order.
+ */
+export async function createOpaqueAuthSession(userId: string, expectedCredentialVersion: number) {
+  const token = randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000);
+  await prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
+    `;
+    if (locked.length !== 1) throw new Error("OPAQUE_ACCOUNT_UNAVAILABLE");
+    const credential = await tx.userCredential.findUnique({
+      where: { userId },
+      select: { authScheme: true, credentialVersion: true, opaqueKeyId: true },
+    });
+    if (
+      credential?.authScheme !== "OPAQUE" ||
+      credential.credentialVersion !== expectedCredentialVersion ||
+      credential.opaqueKeyId !== "opaque-ristretto255-v1"
+    ) {
+      throw new Error("OPAQUE_CREDENTIAL_CHANGED");
+    }
+    await tx.authSession.create({
+      data: {
+        tokenHash: hashToken(token),
+        userId,
+        credentialVersion: expectedCredentialVersion,
+        expiresAt,
+      },
+    });
+  });
+  const store = await cookies();
+  store.set(AUTH_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: SESSION_MAX_AGE_SECONDS,
+  });
+}
+
 export async function destroyAuthSession() {
   const store = await cookies();
   const token = store.get(AUTH_COOKIE)?.value;
