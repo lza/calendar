@@ -324,3 +324,19 @@ pnpm auth:opaque:stress
 - 压力测试脚本保留在仓库，作为 1.1.1 发布后的验收工具，不作为当前日常测试门槛。
 
 **此暂停仅针对 OPAQUE SDK 畸形输入压力测试。** 其他独立认证、安全、文档和工程工作继续推进。生产环境仍保持 `OPAQUE_PROTOTYPE_ENABLED=false`；本 PR 继续 Draft。
+
+
+## 用户本地回归验收（2026-12-18，最新 HTTP 回归）
+
+用户在当前分支完成以下本地验收：
+
+- [x] `pn typecheck`：通过，Prisma Client 7.10.1 生成成功，TypeScript 无错误。
+- [x] 普通 `pn test`：76 项中 75 通过、0 失败、1 项按设计跳过；OPAQUE HTTP 集成测试因未设置显式开关而跳过。
+- [x] `OPAQUE_HTTP_TEST_ENABLED=true pn test`：76/76 通过，0 失败、0 跳过；OPAQUE HTTP 集成测试实际执行并通过。
+- [x] HTTP 回归包括错误密码路径不创建应用 Session，以及 Next.js 服务进程重启后继续完成原登录 challenge；同时覆盖已有有效 challenge、Cookie 签发和一次性消费路径。
+- [x] 两轮测试使用 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 指向的隔离测试数据库；测试完成后执行 `unset DATABASE_URL`。未执行数据库 reset，未修改正式密钥文件。
+- [ ] 本轮未提供 `pn build` 结果，因此不更新 build 验收状态。
+- [ ] 本轮没有执行真实浏览器自动化端到端测试；Node.js SDK client 调用真实 Next.js HTTP routes 的集成测试不能替代浏览器运行时验收。
+- [ ] OPAQUE SDK 1.1.0 畸形输入压力测试仍按用户决定暂停，既有失败记录保持不变；等待正式 1.1.1 发布并完成包完整性与上游修复对应关系核验后再恢复。
+
+**结论：** 当前代码的类型检查、普通测试和启用 OPAQUE HTTP 集成测试均通过。此结果不改变 SDK 1.1.0 已知 WASM 风险及压力测试暂停结论，也不代表 OPAQUE 已具备生产部署条件。生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`；PR 继续保持 Draft、Open、未合并。
