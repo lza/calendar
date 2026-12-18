@@ -92,13 +92,17 @@ export async function consumeOpaqueRecoveryCode(
       FOR UPDATE
     `;
     const recovery = recoveries[0];
-    if (
-      recoveries.length !== 1 ||
-      recovery.status !== "EMAIL_VERIFIED" ||
-      recovery.credentialVersion !== input.credentialVersion ||
-      !recovery.isUnexpired
-    ) {
-      return reject("recovery-transaction-precondition-failed");
+    if (recoveries.length !== 1) {
+      return reject("recovery-row-not-found");
+    }
+    if (recovery.status !== "EMAIL_VERIFIED") {
+      return reject("recovery-status-mismatch");
+    }
+    if (recovery.credentialVersion !== input.credentialVersion) {
+      return reject("recovery-credential-version-mismatch");
+    }
+    if (recovery.isUnexpired !== true) {
+      return reject("recovery-expiry-check-failed");
     }
 
     const codes = await tx.$queryRaw<Array<{ id: string }>>`
