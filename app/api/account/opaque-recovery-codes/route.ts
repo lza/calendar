@@ -87,18 +87,23 @@ export async function POST(request: Request) {
           return false;
         }
 
-        const finish = await withOpaqueServer((server) =>
-          server.finishLogin({
-            finishLoginRequest: parsed.data.finishLoginRequest,
-            serverLoginState: state.data.serverLoginState,
-          }),
-        );
-        return Boolean(
-          finish &&
-          typeof finish.sessionKey === "string" &&
-          finish.sessionKey.length > 0 &&
-          finish.sessionKey.length <= 512
-        );
+        try {
+          const finish = await withOpaqueServer((server) =>
+            server.finishLogin({
+              finishLoginRequest: parsed.data.finishLoginRequest,
+              serverLoginState: state.data.serverLoginState,
+            }),
+          );
+          return Boolean(
+            finish &&
+            typeof finish.sessionKey === "string" &&
+            finish.sessionKey.length > 0 &&
+            finish.sessionKey.length <= 512
+          );
+        } catch {
+          // A failed proof still commits the one-time state consumption.
+          return false;
+        }
       },
     );
 
