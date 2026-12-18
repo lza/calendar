@@ -398,8 +398,9 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     });
     assert.equal(enrolledCredential?.authScheme, "LEGACY_SCRYPT");
     assert.equal(enrolledCredential?.credentialVersion, 1);
-    assert.ok(enrolledCredential?.opaqueRecord, "L1 enrollment record must remain present after password change");
-    assert.equal(new TextDecoder().decode(enrolledCredential.opaqueRecord), "test-enrollment-record");
+    const enrolledRecord = enrolledCredential?.opaqueRecord;
+    assert.ok(enrolledRecord, "L1 enrollment record must remain present after password change");
+    assert.equal(new TextDecoder().decode(enrolledRecord), "test-enrollment-record");
 
     // A historical account without a credential row can still use the
     // legacy reset flow; the transaction provisions version 1 atomically.
