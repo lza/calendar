@@ -148,12 +148,24 @@ export async function completeOpaqueAccountRecovery(
       where: { userId, revokedAt: null },
       data: { revokedAt: now },
     });
+    await tx.$executeRaw`
+      UPDATE "OpaqueAccountRecoveryToken" token
+      SET "consumedAt" = ${now}
+      FROM "OpaqueAccountRecovery" recovery
+      WHERE token."recoveryId" = recovery."id"
+        AND recovery."userId" = ${userId}::uuid
+        AND token."consumedAt" IS NULL
+    `;
     await tx.authSession.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: now },
     });
     await tx.secureChannel.updateMany({
       where: { userId, revokedAt: null },
+      data: { status: "REVOKED", revokedAt: now },
+    });
+    await tx.authDevice.updateMany({
+      where: { userId, status: "ACTIVE" },
       data: { status: "REVOKED", revokedAt: now },
     });
     await tx.opaqueLoginState.updateMany({
