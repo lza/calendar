@@ -340,3 +340,15 @@ pnpm auth:opaque:stress
 - [ ] OPAQUE SDK 1.1.0 畸形输入压力测试仍按用户决定暂停，既有失败记录保持不变；等待正式 1.1.1 发布并完成包完整性与上游修复对应关系核验后再恢复。
 
 **结论：** 当前代码的类型检查、普通测试和启用 OPAQUE HTTP 集成测试均通过。此结果不改变 SDK 1.1.0 已知 WASM 风险及压力测试暂停结论，也不代表 OPAQUE 已具备生产部署条件。生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`；PR 继续保持 Draft、Open、未合并。
+
+
+## 用户本地生产构建验收（2026-12-18，HEAD `885c53db44b874af5fe931bb1189282b44a78e13`）
+
+- [x] 用户执行 `pn build`，Prisma Client 7.10.1 生成成功。
+- [x] Next.js 16.4.6 production build 编译成功，TypeScript 检查通过，19/19 静态页面生成成功。
+- [x] 构建输出包含日历、后台管理、账户、常规认证及 OPAQUE prototype API 路由。
+- [x] 构建期间出现 Turbopack 提示：仓库上级目录的 `/Users/leon/workspace/package-lock.json` 被忽略，因为它位于 Git 仓库外。该提示未影响构建结果；本次不为消除提示而修改 Turbopack root。
+- [ ] 本轮未执行真实浏览器登录端到端验收。
+- [ ] OPAQUE 1.1.0 畸形输入压力测试继续按用户决定暂停；生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
+
+**结论：** 当前 HEAD 的 typecheck、普通测试、启用 OPAQUE HTTP 集成测试及 production build 均已由用户本地验证通过。此结论不解除 OPAQUE SDK 1.1.0 已知 WASM 风险，也不构成生产启用许可。
