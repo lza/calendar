@@ -138,7 +138,10 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Origin": baseUrl,
+      // Node's fetch does not automatically send browser Fetch Metadata.
+      // Exercise the proxy's explicit same-origin metadata fallback instead
+      // of assuming Next's normalized request origin matches the raw URL host.
+      "Sec-Fetch-Site": "same-origin",
       "X-Real-IP": testIp,
     },
     body: JSON.stringify(body),
