@@ -100,6 +100,10 @@ L1 是当前原型实际实现的状态。L1 不等于迁移成功，也不能�
 
 ## 6. 密码变更、重置与恢复
 
+> OPAQUE 账号凭据恢复的独立安全设计见 [OPAQUE 账号恢复设计](./opaque-account-recovery-plan.md)。该文档目前仍为提案，尚未实现 API、数据库 migration 或 UI。
+
+
+
 - L0/L1：现有密码修改/重置流程可继续更新 scrypt hash；必须递增 credentialVersion、撤销全部 Sessions、清除重置 token，并使所有待处理 OPAQUE enrollment challenge 失效。L1 的 OPAQUE record 因绑定旧密码而不应继续被视为可用凭据；需要删除并重新登记，或设计经验证的同步更新流程。
 - O1：不得通过现有 scrypt 密码接口只更新 passwordHash。密码变更必须通过 OPAQUE credential update 流程，在同一事务内替换 record、递增 credentialVersion、撤销 Sessions/挑战并审计。
 - O1 遗失 OPAQUE 客户端状态/密码：走独立的恢复流程。恢复成功后必须轮换/替换 OPAQUE record、递增 credentialVersion、撤销全部 Sessions 和旧挑战。不能因为找回邮箱或管理员身份就直接把 authScheme 改回 LEGACY_SCRYPT。
