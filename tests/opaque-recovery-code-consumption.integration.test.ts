@@ -1,0 +1,233 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../app/generated/prisma/client";
+import { replaceOpaqueRecoveryCodeSet } from "../lib/security/opaque-recovery-code-store";
+import { consumeOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code-consumption";
+
+const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+const integrationOptions = {
+  skip: !databaseUrl,
+  timeout: 45_000,
+};
+
+async function createRecoveryFixture() {
+  if (!databaseUrl) throw new Error("AUTH_PERSISTENCE_TEST_DATABASE_URL is required");
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const userId = randomUUID();
+  const recoveryId = randomUUID();
+  const credentialVersion = 11;
+
+  await db.user.create({
+    data: {
+      id: userId,
+      email: `${userId}@opaque-recovery-consumption-test.invalid`,
+      credential: {
+        create: {
+          authScheme: "OPAQUE",
+          opaqueRecord: Buffer.from("opaque-record-fixture"),
+          opaqueKeyId: "opaque-test-key-v1",
+          credentialVersion,
+        },
+      },
+    },
+  });
+
+  try {
+    await db.opaqueAccountRecovery.create({
+      data: {
+        id: recoveryId,
+        userId,
+        credentialVersion,
+        status: "EMAIL_VERIFIED",
+        expiresAt: new Date(Date.now() + 10 * 60_000),
+        emailVerifiedAt: new Date(),
+      },
+    });
+    const issued = await replaceOpaqueRecoveryCodeSet(
+      db,
+      { userId, credentialVersion, mode: "INITIAL" },
+      async () => true,
+    );
+    assert.ok(issued);
+    return { db, userId, recoveryId, credentialVersion, codes: issued.codes };
+  } catch (error) {
+    await db.user.deleteMany({ where: { id: userId } });
+    await db.$disconnect();
+    throw error;
+  }
+}
+
+async function closeFixture(fixture: Awaited<ReturnType<typeof createRecoveryFixture>>) {
+  await fixture.db.user.deleteMany({ where: { id: fixture.userId } });
+  await fixture.db.$disconnect();
+}
+
+test("valid recovery code is consumed once and advances the recovery transaction", integrationOptions, async () => {
+  const fixture = await createRecoveryFixture();
+  try {
+    const accepted = await consumeOpaqueRecoveryCode(fixture.db, {
+      userId: fixture.userId,
+      recoveryId: fixture.recoveryId,
+      credentialVersion: fixture.credentialVersion,
+      code: fixture.codes[0],
+    });
+    assert.equal(accepted, true);
+
+    const recovery = await fixture.db.opaqueAccountRecovery.findUniqueOrThrow({
+      where: { id: fixture.recoveryId },
+    });
+    assert.equal(recovery.status, "FACTOR_VERIFIED");
+    assert.ok(recovery.factorVerifiedAt);
+
+    const row = await fixture.db.opaqueRecoveryCode.findFirstOrThrow({
+      where: { userId: fixture.userId, consumedByRecoveryId: fixture.recoveryId },
+    });
+    assert.ok(row.consumedAt);
+    assert.equal(row.codeHash === fixture.codes[0], false);
+
+    const auditCount = await fixture.db.authAuditEvent.count({
+      where: { userId: fixture.userId, eventType: "OPAQUE_RECOVERY_CODE_CONSUMED", result: "SUCCESS" },
+    });
+    assert.equal(auditCount, 1);
+  } finally {
+    await closeFixture(fixture);
+  }
+});
+
+test("a consumed recovery code cannot be replayed", integrationOptions, async () => {
+  const fixture = await createRecoveryFixture();
+  try {
+    const input = {
+      userId: fixture.userId,
+      recoveryId: fixture.recoveryId,
+      credentialVersion: fixture.credentialVersion,
+      code: fixture.codes[0],
+    };
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, input), true);
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, input), false);
+    assert.equal(await fixture.db.authAuditEvent.count({
+      where: { userId: fixture.userId, eventType: "OPAQUE_RECOVERY_CODE_CONSUMED" },
+    }), 1);
+  } finally {
+    await closeFixture(fixture);
+  }
+});
+
+test("wrong-user, malformed, and stale-version recovery codes are rejected", integrationOptions, async () => {
+  const fixture = await createRecoveryFixture();
+  const otherUserId = randomUUID();
+  const otherRecoveryId = randomUUID();
+  try {
+    await fixture.db.user.create({
+      data: {
+        id: otherUserId,
+        email: `${otherUserId}@opaque-recovery-consumption-test.invalid`,
+        credential: {
+          create: {
+            authScheme: "OPAQUE",
+            opaqueRecord: Buffer.from("other-opaque-record"),
+            opaqueKeyId: "opaque-test-key-v1",
+            credentialVersion: fixture.credentialVersion,
+          },
+        },
+      },
+    });
+    await fixture.db.opaqueAccountRecovery.create({
+      data: {
+        id: otherRecoveryId,
+        userId: otherUserId,
+        credentialVersion: fixture.credentialVersion,
+        status: "EMAIL_VERIFIED",
+        expiresAt: new Date(Date.now() + 10 * 60_000),
+        emailVerifiedAt: new Date(),
+      },
+    });
+
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
+      userId: otherUserId,
+      recoveryId: otherRecoveryId,
+      credentialVersion: fixture.credentialVersion,
+      code: fixture.codes[0],
+    }), false);
+
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
+      userId: fixture.userId,
+      recoveryId: fixture.recoveryId,
+      credentialVersion: fixture.credentialVersion,
+      code: "NOT-A-VALID-RECOVERY-CODE",
+    }), false);
+
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
+      userId: fixture.userId,
+      recoveryId: fixture.recoveryId,
+      credentialVersion: fixture.credentialVersion + 1,
+      code: fixture.codes[0],
+    }), false);
+
+    assert.equal(await fixture.db.opaqueRecoveryCode.count({
+      where: { userId: fixture.userId, consumedAt: { not: null } },
+    }), 0);
+  } finally {
+    await fixture.db.user.deleteMany({ where: { id: otherUserId } });
+    await closeFixture(fixture);
+  }
+});
+
+test("expired or non-email-verified recovery transactions cannot consume a code", integrationOptions, async () => {
+  const fixture = await createRecoveryFixture();
+  try {
+    await fixture.db.opaqueAccountRecovery.update({
+      where: { id: fixture.recoveryId },
+      data: { expiresAt: new Date(Date.now() - 60_000) },
+    });
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
+      userId: fixture.userId,
+      recoveryId: fixture.recoveryId,
+      credentialVersion: fixture.credentialVersion,
+      code: fixture.codes[0],
+    }), false);
+
+    await fixture.db.opaqueAccountRecovery.update({
+      where: { id: fixture.recoveryId },
+      data: { expiresAt: new Date(Date.now() + 10 * 60_000), status: "PENDING_EMAIL" },
+    });
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
+      userId: fixture.userId,
+      recoveryId: fixture.recoveryId,
+      credentialVersion: fixture.credentialVersion,
+      code: fixture.codes[0],
+    }), false);
+    assert.equal(await fixture.db.opaqueRecoveryCode.count({
+      where: { userId: fixture.userId, consumedAt: { not: null } },
+    }), 0);
+  } finally {
+    await closeFixture(fixture);
+  }
+});
+
+test("concurrent attempts to consume the same recovery code have one winner", integrationOptions, async () => {
+  const fixture = await createRecoveryFixture();
+  try {
+    const input = {
+      userId: fixture.userId,
+      recoveryId: fixture.recoveryId,
+      credentialVersion: fixture.credentialVersion,
+      code: fixture.codes[0],
+    };
+    const results = await Promise.all([
+      consumeOpaqueRecoveryCode(fixture.db, input),
+      consumeOpaqueRecoveryCode(fixture.db, input),
+    ]);
+    assert.equal(results.filter(Boolean).length, 1);
+    assert.equal(await fixture.db.opaqueRecoveryCode.count({
+      where: { userId: fixture.userId, consumedAt: { not: null } },
+    }), 1);
+    assert.equal(await fixture.db.authAuditEvent.count({
+      where: { userId: fixture.userId, eventType: "OPAQUE_RECOVERY_CODE_CONSUMED", result: "SUCCESS" },
+    }), 1);
+  } finally {
+    await closeFixture(fixture);
+  }
+});
