@@ -59,6 +59,7 @@ export async function POST(request: Request) {
   ]);
   if (emailLimit) return emailLimit;
 
+  let failureStage = "account_lookup";
   try {
     const account = await prisma.user.findUnique({
       where: { email: parsed.data.email },
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
 
     let loginResponse: string;
     let serverLoginState: string | undefined;
+    failureStage = "opaque_protocol";
     if (hasOpaqueCredential && account && credential?.opaqueRecord) {
       const recordBytes = Buffer.from(credential.opaqueRecord);
       const registrationRecord = recordBytes.toString("utf8");
@@ -128,6 +130,7 @@ export async function POST(request: Request) {
     // unknown accounts. Only a real OPAQUE credential gets a persisted state.
     let challengeId: string = randomUUID();
     if (serverLoginState && account && credential) {
+      failureStage = "persist_login_state";
       const persisted = await persistOpaqueLoginState(prisma, {
         userId: account.id,
         serverLoginState: JSON.stringify({
@@ -143,9 +146,13 @@ export async function POST(request: Request) {
       { challengeId, loginResponse, identifiers: OPAQUE_IDENTIFIERS },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
-    // Never log protocol input, registration records, or serverLoginState.
-    console.error("OPAQUE login start failed");
+  } catch (error) {
+    // Log only a coarse stage and error class; never log protocol input,
+    // registration records, serverLoginState, account identifiers, or secrets.
+    console.error("OPAQUE login start failed", {
+      stage: failureStage,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     return NextResponse.json({ message: "暂时无法登录，请稍后重试" }, {
       status: 503,
       headers: { "Cache-Control": "no-store" },
