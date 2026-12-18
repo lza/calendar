@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 
     const user = await prisma.user.findUnique({
       where: { email: parsed.data.email },
-      include: { credential: { select: { authScheme: true } } },
+      include: { credential: { select: { authScheme: true, credentialVersion: true } } },
     });
     // Accounts without a credential row predate the auth-scheme table and
     // remain legacy-compatible. Once a row exists, only LEGACY_SCRYPT may
@@ -44,9 +44,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     }
 
-    await createAuthSession(user.id);
+    await createAuthSession(user.id, user.credential?.credentialVersion ?? 0);
     return NextResponse.json({ user: { id: user.id, email: user.email, nickname: user.nickname, hasAvatar: Boolean(user.avatarMimeType), role: user.role } });
   } catch (error) {
+    if (error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED") {
+      return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
+    }
     console.error("Login failed", error);
     return NextResponse.json({ message: "登录失败，请稍后重试" }, { status: 500 });
   }
