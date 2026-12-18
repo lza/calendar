@@ -10,6 +10,10 @@ export const runtime = "nodejs";
 const requestSchema = z.object({ token: z.string().regex(/^[0-9a-f]{64}$/) }).strict();
 
 export async function POST(request: Request) {
+  if (process.env.OPAQUE_PROTOTYPE_ENABLED !== "true") {
+    return NextResponse.json({ message: "Not found" }, { status: 404 });
+  }
+
   const ipLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-recovery-confirm:ip", identifier: "$ip", limit: 20, windowMs: 60 * 60 * 1000 },
   ]);
