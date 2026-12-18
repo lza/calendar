@@ -45,6 +45,13 @@ async function createRecoveryFixture() {
         emailVerifiedAt: new Date(),
       },
     });
+    // Use PostgreSQL's clock for timestamptz fixtures. The adapter's Date
+    // parameter serialization can otherwise inherit a local UTC+8 offset.
+    await db.$executeRaw`
+      UPDATE "OpaqueAccountRecovery"
+      SET "expiresAt" = clock_timestamp() + INTERVAL '10 minutes'
+      WHERE "id" = ${recoveryId}::uuid
+    `;
     const issued = await replaceOpaqueRecoveryCodeSet(
       db,
       { userId, credentialVersion, mode: "INITIAL" },
@@ -210,10 +217,11 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
 test("expired or non-email-verified recovery transactions cannot consume a code", integrationOptions, async () => {
   const fixture = await createRecoveryFixture();
   try {
-    await fixture.db.opaqueAccountRecovery.update({
-      where: { id: fixture.recoveryId },
-      data: { expiresAt: new Date(Date.now() - 60_000) },
-    });
+    await fixture.db.$executeRaw`
+      UPDATE "OpaqueAccountRecovery"
+      SET "expiresAt" = clock_timestamp() - INTERVAL '1 minute'
+      WHERE "id" = ${fixture.recoveryId}::uuid
+    `;
     assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
@@ -221,10 +229,12 @@ test("expired or non-email-verified recovery transactions cannot consume a code"
       code: fixture.codes[0],
     }), false);
 
-    await fixture.db.opaqueAccountRecovery.update({
-      where: { id: fixture.recoveryId },
-      data: { expiresAt: new Date(Date.now() + 10 * 60_000), status: "PENDING_EMAIL" },
-    });
+    await fixture.db.$executeRaw`
+      UPDATE "OpaqueAccountRecovery"
+      SET "expiresAt" = clock_timestamp() + INTERVAL '10 minutes',
+          "status" = 'PENDING_EMAIL'
+      WHERE "id" = ${fixture.recoveryId}::uuid
+    `;
     assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
