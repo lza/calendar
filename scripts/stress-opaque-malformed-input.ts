@@ -71,7 +71,19 @@ function invokeMalformed(
   process.stdout.write(JSON.stringify({ entrypoint: label, iterations, exceptionsCaught: rejected }) + "\n");
 }
 
-async function runChild() {
+const entrypoints = [
+  "client.startRegistration",
+  "client.startLogin",
+  "client.finishRegistration",
+  "client.finishLogin",
+  "server.createRegistrationResponse",
+  "server.startLogin",
+  "server.finishLogin",
+] as const;
+
+type Entrypoint = (typeof entrypoints)[number];
+
+async function runChild(entrypoint: Entrypoint) {
   await opaque.ready;
   const serverSetup = opaque.server.createSetup();
   const password = randomBytes(24).toString("base64url");
@@ -112,54 +124,64 @@ async function runChild() {
   const clientRegistrationState = opaque.client.startRegistration({ password }).clientRegistrationState;
   const clientLoginState = opaque.client.startLogin({ password }).clientLoginState;
 
-  invokeMalformed("client.startRegistration", ITERATIONS_PER_ENTRYPOINT, (value) =>
-    opaque.client.startRegistration({ password: value as string }), baseline, malformedPasswordValues);
+  switch (entrypoint) {
+    case "client.startRegistration":
+      invokeMalformed(entrypoint, ITERATIONS_PER_ENTRYPOINT, (value) =>
+        opaque.client.startRegistration({ password: value as string }), baseline, malformedPasswordValues);
+      break;
+    case "client.startLogin":
+      invokeMalformed(entrypoint, ITERATIONS_PER_ENTRYPOINT, (value) =>
+        opaque.client.startLogin({ password: value as string }), baseline, malformedPasswordValues);
+      break;
+    case "client.finishRegistration":
+      invokeMalformed(entrypoint, ITERATIONS_PER_ENTRYPOINT, (value) =>
+        opaque.client.finishRegistration({
+          clientRegistrationState,
+          registrationResponse: value as string,
+          password: null as never,
+          identifiers: OPAQUE_IDENTIFIERS,
+          keyStretching: OPAQUE_KEY_STRETCHING,
+        }), baseline);
+      break;
+    case "client.finishLogin":
+      invokeMalformed(entrypoint, ITERATIONS_PER_ENTRYPOINT, (value) =>
+        opaque.client.finishLogin({
+          clientLoginState,
+          loginResponse: value as string,
+          password: null as never,
+          identifiers: OPAQUE_IDENTIFIERS,
+          keyStretching: OPAQUE_KEY_STRETCHING,
+        }), baseline);
+      break;
+    case "server.createRegistrationResponse":
+      invokeMalformed(entrypoint, ITERATIONS_PER_ENTRYPOINT, (value) =>
+        opaque.server.createRegistrationResponse({
+          serverSetup,
+          userIdentifier,
+          registrationRequest: value as string,
+        }), baseline);
+      break;
+    case "server.startLogin":
+      invokeMalformed(entrypoint, ITERATIONS_PER_ENTRYPOINT, (value) =>
+        opaque.server.startLogin({
+          serverSetup,
+          userIdentifier,
+          registrationRecord,
+          startLoginRequest: value as string,
+          identifiers: OPAQUE_IDENTIFIERS,
+        }), baseline);
+      break;
+    case "server.finishLogin":
+      invokeMalformed(entrypoint, ITERATIONS_PER_ENTRYPOINT, (value) =>
+        opaque.server.finishLogin({
+          finishLoginRequest: value as string,
+          serverLoginState: loginResponse.serverLoginState,
+        }), baseline);
+      break;
+  }
 
-  invokeMalformed("client.startLogin", ITERATIONS_PER_ENTRYPOINT, (value) =>
-    opaque.client.startLogin({ password: value as string }), baseline, malformedPasswordValues);
-
-  invokeMalformed("client.finishRegistration", ITERATIONS_PER_ENTRYPOINT, (value) =>
-    opaque.client.finishRegistration({
-      clientRegistrationState,
-      registrationResponse: value as string,
-      password: null as never,
-      identifiers: OPAQUE_IDENTIFIERS,
-      keyStretching: OPAQUE_KEY_STRETCHING,
-    }), baseline);
-
-  invokeMalformed("client.finishLogin", ITERATIONS_PER_ENTRYPOINT, (value) =>
-    opaque.client.finishLogin({
-      clientLoginState,
-      loginResponse: value as string,
-      password: null as never,
-      identifiers: OPAQUE_IDENTIFIERS,
-      keyStretching: OPAQUE_KEY_STRETCHING,
-    }), baseline);
-
-  invokeMalformed("server.createRegistrationResponse", ITERATIONS_PER_ENTRYPOINT, (value) =>
-    opaque.server.createRegistrationResponse({
-      serverSetup,
-      userIdentifier,
-      registrationRequest: value as string,
-    }), baseline);
-
-  invokeMalformed("server.startLogin", ITERATIONS_PER_ENTRYPOINT, (value) =>
-    opaque.server.startLogin({
-      serverSetup,
-      userIdentifier,
-      registrationRecord,
-      startLoginRequest: value as string,
-      identifiers: OPAQUE_IDENTIFIERS,
-    }), baseline);
-
-  invokeMalformed("server.finishLogin", ITERATIONS_PER_ENTRYPOINT, (value) =>
-    opaque.server.finishLogin({
-      finishLoginRequest: value as string,
-      serverLoginState: loginResponse.serverLoginState,
-    }), baseline);
-
-  // A valid full ceremony after all malformed calls proves that the same
-  // initialized WASM runtime remains usable; this is not a fresh process.
+  // Each entrypoint runs in its own process. This valid ceremony detects whether
+  // that entrypoint's malformed-input handling leaves its WASM instance unusable.
   const recoveryPassword = randomBytes(24).toString("base64url");
   const recoveryUserId = randomUUID();
   const recoveryRegistration = opaque.client.startRegistration({ password: recoveryPassword });
@@ -199,57 +221,70 @@ async function runChild() {
   sampleMemory(baseline, "post-stress valid recovery ceremony");
   process.stdout.write(JSON.stringify({
     result: "passed",
-    totalMalformedCalls: ITERATIONS_PER_ENTRYPOINT * 7,
+    entrypoint,
+    malformedCalls: ITERATIONS_PER_ENTRYPOINT,
     recoveryHandshake: "passed",
     rssBytes: process.memoryUsage().rss,
   }) + "\n");
 }
 
 async function runParent() {
-  const child = spawn(process.execPath, [
-    "--max-old-space-size=512",
-    "--import",
-    "tsx",
-    fileURLToPath(import.meta.url),
-    "--child",
-  ], {
-    cwd: process.cwd(),
-    // Do not pass database URLs, AUTH_KEY_FILE, or application secrets to the stress child.
-    env: { PATH: process.env.PATH ?? "", NODE_ENV: "test" },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let stdout = "";
-  let stderr = "";
-  child.stdout?.setEncoding("utf8");
-  child.stderr?.setEncoding("utf8");
-  child.stdout?.on("data", (chunk: string) => { stdout = (stdout + chunk).slice(-20_000); });
-  child.stderr?.on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-8_000); });
+  for (const entrypoint of entrypoints) {
+    const child = spawn(process.execPath, [
+      "--max-old-space-size=512",
+      "--import",
+      "tsx",
+      fileURLToPath(import.meta.url),
+      "--child",
+      entrypoint,
+    ], {
+      cwd: process.cwd(),
+      // Do not pass database URLs, AUTH_KEY_FILE, or application secrets to the stress child.
+      env: { PATH: process.env.PATH ?? "", NODE_ENV: "test" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout?.setEncoding("utf8");
+    child.stderr?.setEncoding("utf8");
+    child.stdout?.on("data", (chunk: string) => { stdout = (stdout + chunk).slice(-20_000); });
+    child.stderr?.on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-8_000); });
 
-  let timedOut = false;
-  const timeout = setTimeout(() => {
-    timedOut = true;
-    child.kill("SIGKILL");
-  }, CHILD_TIMEOUT_MS);
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, CHILD_TIMEOUT_MS);
 
-  const exitCode = await new Promise<number | null>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("close", (code) => resolve(code));
-  }).finally(() => clearTimeout(timeout));
+    const exitCode = await new Promise<number | null>((resolve, reject) => {
+      child.once("error", reject);
+      child.once("close", (code) => resolve(code));
+    }).finally(() => clearTimeout(timeout));
 
-  if (timedOut) throw new Error("OPAQUE stress child exceeded the 10-minute timeout");
-  if (exitCode !== 0) {
-    throw new Error(`OPAQUE stress child failed (exit ${exitCode}). stdout: ${stdout}\nstderr: ${stderr}`);
+    if (timedOut) throw new Error(\`OPAQUE stress child for \${entrypoint} exceeded the 10-minute timeout\`);
+    if (exitCode !== 0) {
+      throw new Error(\`OPAQUE stress child for \${entrypoint} failed (exit \${exitCode}). stdout: \${stdout}\\nstderr: \${stderr}\`);
+    }
+    const lines = stdout.trim().split("\n").filter(Boolean);
+    const summary = JSON.parse(lines.at(-1) ?? "{}") as {
+      result?: string;
+      entrypoint?: string;
+      malformedCalls?: number;
+      recoveryHandshake?: string;
+    };
+    assert.equal(summary.result, "passed");
+    assert.equal(summary.entrypoint, entrypoint);
+    assert.equal(summary.malformedCalls, ITERATIONS_PER_ENTRYPOINT);
+    assert.equal(summary.recoveryHandshake, "passed");
+    process.stdout.write(stdout);
   }
-  const lines = stdout.trim().split("\n").filter(Boolean);
-  const summary = JSON.parse(lines.at(-1) ?? "{}") as { result?: string; totalMalformedCalls?: number };
-  assert.equal(summary.result, "passed");
-  assert.equal(summary.totalMalformedCalls, ITERATIONS_PER_ENTRYPOINT * 7);
-  process.stdout.write(stdout);
-  process.stdout.write("OPAQUE malformed-input stress passed in an isolated child process.\n");
+  process.stdout.write("OPAQUE malformed-input stress passed in seven isolated child processes.\n");
 }
 
 if (process.argv.includes("--child")) {
-  await runChild();
+  const entrypoint = process.argv.at(-1);
+  assert.ok(entrypoints.includes(entrypoint as Entrypoint), "child must receive a known entrypoint");
+  await runChild(entrypoint as Entrypoint);
 } else {
   await runParent();
 }
