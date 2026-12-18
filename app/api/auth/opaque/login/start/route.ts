@@ -84,26 +84,28 @@ export async function POST(request: Request) {
 
     let loginResponse: string;
     let serverLoginState: string | undefined;
-    failureStage = "opaque_protocol";
     if (hasOpaqueCredential && account && credential?.opaqueRecord) {
       const recordBytes = Buffer.from(credential.opaqueRecord);
       const registrationRecord = recordBytes.toString("utf8");
       try {
-        const result = await withOpaqueServer((server, serverSetup) =>
-          server.startLogin({
+        failureStage = "opaque_server_setup_load";
+        const result = await withOpaqueServer((server, serverSetup) => {
+          failureStage = "opaque_sdk_start_login";
+          return server.startLogin({
             serverSetup,
             userIdentifier: account.id,
             registrationRecord,
             startLoginRequest: parsed.data.startLoginRequest,
             identifiers: OPAQUE_IDENTIFIERS,
-          }),
-        );
+          });
+        });
         loginResponse = result.loginResponse;
         serverLoginState = result.serverLoginState;
       } finally {
         recordBytes.fill(0);
       }
     } else {
+      failureStage = "opaque_dummy_setup_load";
       const result = await withOpaqueServer((server, serverSetup) =>
         withOpaqueDummyRecord((registrationRecord) =>
           server.startLogin({
