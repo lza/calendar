@@ -201,7 +201,8 @@ async function runParent() {
     "--child",
   ], {
     cwd: process.cwd(),
-    env: { ...process.env },
+    // Do not pass database URLs, AUTH_KEY_FILE, or application secrets to the stress child.
+    env: { PATH: process.env.PATH ?? "", NODE_ENV: "test" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stdout = "";
