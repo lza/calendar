@@ -300,3 +300,16 @@ pnpm auth:opaque:stress
 - [ ] SDK 1.1.0 的畸形输入 WASM 压力测试仍未通过（此前在 `client.finishRegistration` 入口后恢复握手触发 memory access out of bounds）；本轮回归测试通过不改变这一结论。
 
 **解释：** 当前 HTTP routes 的 strict Zod 输入校验回归通过，说明新增的错误 JSON 形状在进入 SDK 前被拒绝；这并不修复或证明 SDK WASM 参数边界安全。生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`，PR 继续 Draft。
+
+
+## 畸形输入压力测试暂停安排（用户确认，2026-12-18）
+
+用户明确决定：暂时搁置当前 SDK 1.1.0 的畸形输入压力测试，等待 `@serenity-kit/opaque@1.1.1` 正式发布后再执行。
+
+- 当前 1.1.0 的失败结果和上游根因记录保留，不删除、不改写为通过。
+- 1.1.1 发布前不再要求用户重复运行 `pnpm auth:opaque:stress`，也不在 1.1.0 上反复尝试相同压力测试。
+- 不修改依赖版本、不接入未发布 Git 源码或自建 WASM 包。
+- 1.1.1 发布后先核验 npm dist-tag、版本元数据、tarball integrity / provenance，以及包内 WASM 与上游修复 commit `d0db6d485fdd4f391ad10eccc8fb090c36c4c571` 的对应关系；确认后在隔离分支升级，再恢复 7 个入口压力与合法恢复握手回归。
+- 压力测试脚本保留在仓库，作为 1.1.1 发布后的验收工具，不作为当前日常测试门槛。
+
+**此暂停仅针对 OPAQUE SDK 畸形输入压力测试。** 其他独立认证、安全、文档和工程工作继续推进。生产环境仍保持 `OPAQUE_PROTOTYPE_ENABLED=false`；本 PR 继续 Draft。
