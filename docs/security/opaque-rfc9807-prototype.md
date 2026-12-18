@@ -265,3 +265,17 @@ pnpm auth:opaque:stress
 - 升级分支必须先运行当前 7 个 API 入口各 5,000 次的畸形参数压力测试及合法恢复握手，再运行协议测试、普通测试、HTTP 集成测试、typecheck、production build 和真实浏览器登录回归。
 
 **当前状态仍为阻断项：** 1.1.0 的压力测试已由用户实测失败。即使 npm 发布 1.1.1，也必须由本项目实际跑完上述回归后才能重新评估，不因版本号或上游 changelog 自动解除风险。
+
+
+## 项目 HTTP 输入边界复核（2026-12-18）
+
+针对上游缺陷的可触发条件，进一步逐一检查本项目四个 OPAQUE HTTP routes：
+
+- login/start：请求体先经 12 KiB 限制、严格 JSON 读取及 strict Zod schema；`email`、`startLoginRequest` 必须是字符串，后者还需 canonical Base64 校验。调用 SDK 时构造固定对象，不把原始 request body 传入 SDK。
+- login/finish：同样先做请求体限制和 strict Zod schema；`challengeId` 必须为 UUID，`finishLoginRequest` 必须为 canonical Base64 字符串。SDK `server.finishLogin` 收到的是固定字段对象，`serverLoginState` 来自已消费的服务端持久化状态，不来自客户端 JSON。
+- registration/start：先验证 Session、请求体大小和 strict Zod schema；`currentPassword` 与 `registrationRequest` 都必须是字符串，registrationRequest 还要通过 canonical Base64 校验。SDK 收到由服务端构造的固定对象。
+- registration/finish：请求体先经大小限制和 strict Zod schema；challenge ID 必须是 UUID，registrationRecord 必须是 canonical Base64 字符串。此 route 不直接调用 OPAQUE SDK。
+
+因此，按当前代码路径，外部 HTTP 请求不能直接把 `null`、数字、数组或缺失字段等错误形状透传给 SDK 参数反序列化边界；Zod 会在调用 SDK 之前拒绝。合法字符串但协议内容无效的消息，则在 SDK 函数体的 Base64 / protocol decode 阶段处理，与本次 `from_wasm_abi` 参数形状反序列化缺陷不是同一条路径。
+
+这只是对当前 routes 的代码审查结论，不是对所有未来调用点的保证，也不证明 SDK 无风险：浏览器代码、内部脚本或未来新增 route 若把未验证的对象传给 SDK，仍可能触发旧版缺陷。保持严格 schema、禁止将原始 JSON 对象 spread/透传给 SDK，并尽快升级到经过核验的修复版本仍是必要措施。由于 OPAQUE endpoints 默认关闭，生产环境继续保持关闭。
