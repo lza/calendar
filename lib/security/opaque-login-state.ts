@@ -60,13 +60,17 @@ export async function persistOpaqueLoginState(
           SELECT clock_timestamp() + (${ttlMs} * INTERVAL '1 millisecond') AS "expiresAt"
         `;
 
-        // Remove stale rows using the same database clock. A partial unique
-        // index below enforces one unconsumed login state per user across instances.
+        // A new start supersedes any older pending challenge for this user.
+        // Without this replacement, an unauthenticated caller could occupy the
+        // unique pending-state slot and block the account owner until TTL expiry.
+        // The partial unique index still bounds the account to one pending row
+        // across instances; concurrent starts serialize through PostgreSQL.
         await tx.$executeRaw`
           DELETE FROM "OpaqueLoginState"
           WHERE "userId" = ${input.userId}::uuid
             AND (
-              "expiresAt" <= clock_timestamp()
+              "consumedAt" IS NULL
+              OR "expiresAt" <= clock_timestamp()
               OR (
                 "consumedAt" IS NOT NULL
                 AND "createdAt" < clock_timestamp() - INTERVAL '24 hours'
