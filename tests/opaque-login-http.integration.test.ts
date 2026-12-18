@@ -324,6 +324,24 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(await db.authSession.count({ where: { userId: account.id } }), 0);
     assert.equal(legacyFallback.headers.get("set-cookie"), null);
 
+    // Historical accounts without a UserCredential row remain compatible
+    // with legacy login until an explicit credential row is provisioned.
+    const legacyPassword = randomBytes(24).toString("base64url");
+    const legacyUser = await db.user.create({
+      data: {
+        email: `legacy-http-${randomUUID()}@example.invalid`,
+        passwordHash: await hashPassword(legacyPassword),
+      },
+      select: { id: true, email: true },
+    });
+    userIds.push(legacyUser.id);
+    const legacyLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
+      email: legacyUser.email,
+      password: legacyPassword,
+    });
+    assert.equal(legacyLogin.status, 200);
+    assert.equal(await db.authSession.count({ where: { userId: legacyUser.id } }), 1);
+
     // A wrong password must fail in the client ceremony. It must not submit
     // a finish message or create an application session. The next valid start
     // supersedes this abandoned pending challenge for the same account.
