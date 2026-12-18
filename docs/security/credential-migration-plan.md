@@ -26,11 +26,11 @@
 - `User.passwordHash` 保存现有 scrypt 哈希。
 - `UserCredential` 保存 `authScheme`、`opaqueRecord`、`opaqueKeyId`、`credentialVersion`、`migratedAt`。
 - OPAQUE 注册完成只写入 record 与 key id，且明确保留 `authScheme=LEGACY_SCRYPT`。
-- 传统 `POST /api/auth/login` 当前直接验证 `User.passwordHash`，并未按 `UserCredential.authScheme` 限制认证方式。
+- 传统 `POST /api/auth/login` 按 `UserCredential.authScheme` 限制认证方式；仅无凭据行的历史账号或 `LEGACY_SCRYPT` 可走 scrypt，`OPAQUE` 不会回退到旧哈希。
 - OPAQUE 登录只接受 `authScheme=OPAQUE` 且 key id 匹配的凭据，并在创建 Session 时重新检查 credentialVersion。
 - 密码修改和密码重置会递增 credentialVersion 并撤销现有 Sessions；但当前两条密码流程仍然只更新 scrypt 哈希。
-- `getCurrentUser()` 当前检查 Session 撤销、过期和用户邮箱，不会在每次读取 Session 时比较 Session 与当前 credentialVersion。
-- `AuthSession.credentialVersion` 已存在；传统 Session 创建目前使用数据库默认值。
+- `getCurrentUser()` 检查 Session 撤销、过期、用户邮箱，并比较 Session 与当前 `credentialVersion`；版本不一致时拒绝并撤销该 Session。
+- `AuthSession.credentialVersion` 已存在；传统 Session 创建会显式写入当前版本，并在密码验证与 Session 持久化之间通过 User 行锁和预期版本检查防止竞态。
 - OPAQUE 登记 challenge 绑定 credentialVersion，并在 finish 时消费；数据库约束保证 opaqueRecord 与 opaqueKeyId 同时为空或同时非空。
 
 以上意味着：**不能只把 authScheme 更新为 OPAQUE 就认为迁移安全完成。** 传统登录路由目前不会因 authScheme 改变而拒绝 scrypt；同时，密码修改/重置路由尚未按认证方案分流。迁移前必须先补齐这些强制边界。
