@@ -93,21 +93,23 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     `;
     assert.equal(await consumeOpaqueLoginState(db, { id: expired.id, userId }), null);
 
-    // The partial unique index prevents two outstanding login states for one
-    // user, including concurrent application instances.
+    // A new start supersedes the previous pending state so an abandoned
+    // challenge cannot block the account owner until the old TTL expires.
+    // The partial unique index still ensures at most one pending state per user.
     const pending = await persistOpaqueLoginState(db, {
       userId,
       serverLoginState: `pending-${suffix}`,
     });
-    await assert.rejects(
-      () => persistOpaqueLoginState(db, {
-        userId,
-        serverLoginState: `second-pending-${suffix}`,
-      }),
-      (error: unknown) => typeof error === "object" && error !== null &&
-        "code" in error && error.code === "P2002",
+    const replacement = await persistOpaqueLoginState(db, {
+      userId,
+      serverLoginState: `replacement-${suffix}`,
+    });
+    assert.notEqual(replacement.id, pending.id);
+    assert.equal(await consumeOpaqueLoginState(db, { id: pending.id, userId }), null);
+    assert.equal(
+      await consumeOpaqueLoginState(db, { id: replacement.id, userId }),
+      `replacement-${suffix}`,
     );
-    assert.equal(await consumeOpaqueLoginState(db, { id: pending.id, userId }), `pending-${suffix}`);
 
     // Competing finish requests can atomically consume the same state only once.
     const concurrent = await persistOpaqueLoginState(db, {
