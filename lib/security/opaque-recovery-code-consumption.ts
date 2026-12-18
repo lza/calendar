@@ -79,12 +79,16 @@ export async function consumeOpaqueRecoveryCode(
       id: string;
       status: string;
       credentialVersion: number;
+      expiresAt: Date;
+      databaseNow: Date;
       isUnexpired: boolean;
     }>>`
       SELECT
         "id",
         "status",
         "credentialVersion",
+        "expiresAt",
+        clock_timestamp() AS "databaseNow",
         ("expiresAt" > clock_timestamp()) AS "isUnexpired"
       FROM "OpaqueAccountRecovery"
       WHERE "id" = ${input.recoveryId}::uuid
@@ -102,7 +106,9 @@ export async function consumeOpaqueRecoveryCode(
       return reject("recovery-credential-version-mismatch");
     }
     if (recovery.isUnexpired !== true) {
-      return reject("recovery-expiry-check-failed");
+      return reject(
+        `recovery-expiry-check-failed:isUnexpired=${String(recovery.isUnexpired)};expiresAt=${recovery.expiresAt.toISOString()};databaseNow=${recovery.databaseNow.toISOString()}`,
+      );
     }
 
     const codes = await tx.$queryRaw<Array<{ id: string }>>`
