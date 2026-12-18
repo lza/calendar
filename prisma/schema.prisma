@@ -35,6 +35,17 @@ enum AuthChallengeStatus {
   EXPIRED
 }
 
+enum OpaqueAccountRecoveryStatus {
+  PENDING_EMAIL
+  EMAIL_VERIFIED
+  FACTOR_VERIFIED
+  CREDENTIAL_PREPARED
+  COMPLETED
+  EXPIRED
+  REVOKED
+  FAILED
+}
+
 enum SecureChannelStatus {
   ACTIVE
   ROTATION_REQUIRED
@@ -93,6 +104,8 @@ model User {
   authAuditEvents         AuthAuditEvent[]
   opaqueLoginStates       OpaqueLoginState[]
   opaqueRegistrationChallenges OpaqueRegistrationChallenge[]
+  opaqueAccountRecoveries OpaqueAccountRecovery[]
+  opaqueRecoveryCodes OpaqueRecoveryCode[]
 }
 
 model UserCredential {
@@ -396,4 +409,57 @@ model OpaqueRegistrationChallenge {
 
   @@index([userId, expiresAt])
   @@index([expiresAt, consumedAt])
+}
+
+
+/// Short-lived account-level recovery transaction; separate from device RecoveryChallenge.
+model OpaqueAccountRecovery {
+  id                String                       @id @default(uuid()) @db.Uuid
+  userId            String                       @db.Uuid
+  credentialVersion Int
+  status            OpaqueAccountRecoveryStatus  @default(PENDING_EMAIL)
+  expiresAt         DateTime                     @db.Timestamptz(3)
+  emailVerifiedAt   DateTime?                    @db.Timestamptz(3)
+  factorVerifiedAt  DateTime?                    @db.Timestamptz(3)
+  completedAt       DateTime?                    @db.Timestamptz(3)
+  revokedAt         DateTime?                    @db.Timestamptz(3)
+  createdAt         DateTime                     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                     @updatedAt @db.Timestamptz(3)
+  user              User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailToken        OpaqueAccountRecoveryToken?
+  recoveryCodes     OpaqueRecoveryCode[]
+
+  @@unique([userId, id])
+  @@index([userId, status, expiresAt])
+  @@index([expiresAt, status])
+}
+
+/// One email confirmation token per recovery transaction; only its digest is stored.
+model OpaqueAccountRecoveryToken {
+  id          String                @id @default(uuid()) @db.Uuid
+  recoveryId String                @unique @db.Uuid
+  tokenHash   String                @unique @db.VarChar(64)
+  expiresAt   DateTime              @db.Timestamptz(3)
+  consumedAt  DateTime?             @db.Timestamptz(3)
+  createdAt   DateTime              @default(now()) @db.Timestamptz(3)
+  recovery    OpaqueAccountRecovery @relation(fields: [recoveryId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt, consumedAt])
+}
+
+/// One-time high-entropy recovery codes; plaintext is never persisted.
+model OpaqueRecoveryCode {
+  id                 String                @id @default(uuid()) @db.Uuid
+  userId             String                @db.Uuid
+  credentialVersion  Int
+  codeHash           String                @unique @db.VarChar(64)
+  consumedAt         DateTime?             @db.Timestamptz(3)
+  revokedAt          DateTime?             @db.Timestamptz(3)
+  consumedByRecoveryId String?              @db.Uuid
+  createdAt          DateTime              @default(now()) @db.Timestamptz(3)
+  user               User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consumedByRecovery OpaqueAccountRecovery? @relation(fields: [consumedByRecoveryId], references: [id], onDelete: SetNull)
+
+  @@index([userId, credentialVersion, consumedAt, revokedAt])
+  @@index([consumedByRecoveryId])
 }
