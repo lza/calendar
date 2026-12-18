@@ -81,9 +81,12 @@ export async function POST(request: Request) {
         where: { userId: account.id },
         update: {},
         create: { userId: account.id, authScheme: "LEGACY_SCRYPT" },
-        select: { authScheme: true, credentialVersion: true },
+        select: { authScheme: true, credentialVersion: true, opaqueRecord: true, opaqueKeyId: true },
       });
       if (credential.authScheme !== "LEGACY_SCRYPT") throw new Error("OPAQUE_SCHEME_UNAVAILABLE");
+      if (credential.opaqueRecord !== null || credential.opaqueKeyId !== null) {
+        throw new Error("OPAQUE_ALREADY_REGISTERED");
+      }
 
       await tx.$executeRaw`DELETE FROM "OpaqueRegistrationChallenge"
         WHERE "userId" = ${account.id}::uuid AND "consumedAt" IS NULL`;
@@ -122,6 +125,9 @@ export async function POST(request: Request) {
       identifiers: OPAQUE_IDENTIFIERS,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (error instanceof Error && error.message === "OPAQUE_ALREADY_REGISTERED") {
+      return NextResponse.json({ message: "当前账号已有 OPAQUE 原型凭据；为避免覆盖，已阻止重复注册。" }, { status: 409 });
+    }
     if (error instanceof Error && (error.message === "OPAQUE_ACCOUNT_UNAVAILABLE" || error.message === "OPAQUE_SCHEME_UNAVAILABLE")) {
       return NextResponse.json({ message: "当前账号不支持 OPAQUE 原型注册" }, { status: 409 });
     }
