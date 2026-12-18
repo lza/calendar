@@ -153,8 +153,10 @@ export default function AuthForm({ mode, nextPath, registeredNotice = false, opa
         {!isRegister && <div className="auth-forgot-link"><a href="/forgot-password">忘记密码？</a></div>}
         {error && <p className="manager-message error-message">{error}</p>}
         <button className="auth-submit" disabled={busy} type="submit">{isRegister ? <UserRoundPlus size={16} /> : <LogIn size={16} />}{busy ? "正在处理…" : isRegister ? "创建账号" : "登录"}</button>
-        {!isRegister && opaquePrototypeEnabled && <small className="account-field-note">仅适用于已登记 OPAQUE 凭据且 authScheme 已明确设为 OPAQUE 的隔离测试账号；现有 LEGACY_SCRYPT 账号继续使用普通登录。</small>
-        <button className="account-secondary-button" type="button" disabled={busy} onClick={submitOpaqueLogin}>{busy ? "正在执行 OPAQUE 协议…" : "使用 OPAQUE 原型登录"}</button>}
+        {!isRegister && opaquePrototypeEnabled && <>
+          <small className="account-field-note">仅适用于已登记 OPAQUE 凭据且 authScheme 已明确设为 OPAQUE 的隔离测试账号；现有 LEGACY_SCRYPT 账号继续使用普通登录。</small>
+          <button className="account-secondary-button" type="button" disabled={busy} onClick={submitOpaqueLogin}>{busy ? "正在执行 OPAQUE 协议…" : "使用 OPAQUE 原型登录"}</button>
+        </>}
       </form>
     </section>
     <p className="auth-footer">账号数据保存在应用配置的 PostgreSQL 数据库中</p>
