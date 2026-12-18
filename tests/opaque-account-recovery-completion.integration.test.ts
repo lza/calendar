@@ -15,8 +15,9 @@ async function fixture() {
   const recoveryId = randomUUID();
   const challengeId = randomUUID();
   const credentialVersion = 12;
-  const now = new Date(Date.now() + 10 * 60_000);
   try {
+    const databaseClock = await db.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS "now"`;
+    const now = new Date(databaseClock[0].now.getTime() + 10 * 60_000);
     await db.user.create({
       data: {
         id: userId,
@@ -113,7 +114,7 @@ test("recovery finish atomically replaces the credential and revokes prior autho
     const credential = await f.db.userCredential.findUniqueOrThrow({ where: { userId: f.userId } });
     assert.equal(credential.authScheme, "OPAQUE");
     assert.equal(credential.credentialVersion, f.credentialVersion + 1);
-    assert.deepEqual(credential.opaqueRecord, nextRecord);
+    assert.deepEqual(Buffer.from(credential.opaqueRecord ?? []), nextRecord);
 
     const recovery = await f.db.opaqueAccountRecovery.findUniqueOrThrow({ where: { id: f.recoveryId } });
     assert.equal(recovery.status, "COMPLETED");
@@ -182,7 +183,7 @@ test("recovery finish rejects expired challenges, stale credentials, and unsuppo
 
     const credential = await f.db.userCredential.findUniqueOrThrow({ where: { userId: f.userId } });
     assert.equal(credential.credentialVersion, f.credentialVersion);
-    assert.deepEqual(credential.opaqueRecord, Buffer.from("old-opaque-record"));
+    assert.deepEqual(Buffer.from(credential.opaqueRecord ?? []), Buffer.from("old-opaque-record"));
     assert.equal(await f.db.authSession.count({ where: { userId: f.userId, revokedAt: null } }), 1);
   } finally {
     await close(f);
