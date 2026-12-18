@@ -1,0 +1,231 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { realpath } from "node:fs/promises";
+import { test } from "node:test";
+import * as opaque from "@serenity-kit/opaque";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../app/generated/prisma/client";
+import { completeOpaqueLogin } from "../lib/security/opaque-login";
+import { persistOpaqueLoginState } from "../lib/security/opaque-login-state";
+import { OPAQUE_IDENTIFIERS, OPAQUE_KEY_STRETCHING } from "../lib/security/opaque-identifiers";
+import { persistOpaqueAuthSession } from "../lib/session";
+
+const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+const canUseFileKeyProvider =
+  typeof process.geteuid === "function" && process.geteuid() !== 0;
+
+type ProtocolFixture = {
+  registrationRecord: string;
+  serverLoginState: string;
+  finishLoginRequest: string;
+};
+
+async function createProtocolFixture(): Promise<ProtocolFixture> {
+  const serverSetup = opaque.server.createSetup();
+  const userIdentifier = randomUUID();
+  const password = randomBytes(24).toString("base64url");
+  const { clientRegistrationState, registrationRequest } =
+    opaque.client.startRegistration({ password });
+  const { registrationResponse } = opaque.server.createRegistrationResponse({
+    serverSetup,
+    userIdentifier,
+    registrationRequest,
+  });
+  const { registrationRecord } = opaque.client.finishRegistration({
+    clientRegistrationState,
+    registrationResponse,
+    password,
+    identifiers: OPAQUE_IDENTIFIERS,
+    keyStretching: OPAQUE_KEY_STRETCHING,
+  });
+  const { clientLoginState, startLoginRequest } = opaque.client.startLogin({ password });
+  const { loginResponse, serverLoginState } = opaque.server.startLogin({
+    serverSetup,
+    userIdentifier,
+    registrationRecord,
+    startLoginRequest,
+    identifiers: OPAQUE_IDENTIFIERS,
+  });
+  const clientResult = opaque.client.finishLogin({
+    clientLoginState,
+    loginResponse,
+    password,
+    identifiers: OPAQUE_IDENTIFIERS,
+    keyStretching: OPAQUE_KEY_STRETCHING,
+  });
+  assert.ok(clientResult);
+  return {
+    registrationRecord,
+    serverLoginState,
+    finishLoginRequest: clientResult.finishLoginRequest,
+  };
+}
+
+test("OPAQUE login completion consumes challenges once and persists sessions only after protocol and version checks", {
+  skip: !databaseUrl || !canUseFileKeyProvider,
+  timeout: 60_000,
+}, async () => {
+  if (!databaseUrl) return;
+  await opaque.ready;
+
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const previousKeyFile = process.env.AUTH_KEY_FILE;
+  const keyDirectory = await mkdtemp(path.join(await realpath(tmpdir()), "carve-opaque-login-"));
+  const keyFile = path.join(keyDirectory, "auth-keys.json");
+  const userIds: string[] = [];
+
+  const createUser = async (fixture: ProtocolFixture) => {
+    const userId = randomUUID();
+    userIds.push(userId);
+    await db.user.create({
+      data: {
+        id: userId,
+        email: `${userId}@opaque-login-test.invalid`,
+        credential: {
+          create: {
+            authScheme: "OPAQUE",
+            opaqueRecord: Buffer.from(fixture.registrationRecord, "utf8"),
+            opaqueKeyId: "opaque-ristretto255-v1",
+            credentialVersion: 7,
+          },
+        },
+      },
+    });
+    return userId;
+  };
+
+  const createChallenge = async (userId: string, serverLoginState: string, credentialVersion = 7) => {
+    const persisted = await persistOpaqueLoginState(db, {
+      userId,
+      serverLoginState: JSON.stringify({ version: 1, credentialVersion, serverLoginState }),
+    });
+    return persisted.id;
+  };
+
+  const sessionWriter = (userId: string, expectedCredentialVersion: number) => async () => {
+    await persistOpaqueAuthSession(db, {
+      userId,
+      expectedCredentialVersion,
+      tokenHash: randomBytes(32).toString("hex"),
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+  };
+
+  try {
+    await writeFile(keyFile, JSON.stringify({
+      version: 1,
+      activeKekId: "opaque-login-test-kek",
+      keys: [{
+        keyId: "opaque-login-test-kek",
+        purpose: "KEK",
+        algorithm: "AES-256-GCM",
+        material: randomBytes(32).toString("base64"),
+      }],
+    }), { mode: 0o600 });
+    process.env.AUTH_KEY_FILE = keyFile;
+
+    // A valid protocol finish creates exactly one application session.
+    const validFixture = await createProtocolFixture();
+    const validUserId = await createUser(validFixture);
+    const validChallengeId = await createChallenge(validUserId, validFixture.serverLoginState);
+    await completeOpaqueLogin({
+      userId: validUserId,
+      challengeId: validChallengeId,
+      credentialVersion: 7,
+      finishLoginRequest: validFixture.finishLoginRequest,
+    }, {
+      consumeState: (input) => import("../lib/security/opaque-login-state").then((m) => m.consumeOpaqueLoginState(db, input)),
+      finishLogin: async (input) => opaque.server.finishLogin(input),
+      createSession: sessionWriter(validUserId, 7),
+    });
+    assert.equal(await db.authSession.count({ where: { userId: validUserId } }), 1);
+
+    // Two finish requests racing for one challenge cannot both issue sessions.
+    const concurrentFixture = await createProtocolFixture();
+    const concurrentUserId = await createUser(concurrentFixture);
+    const concurrentChallengeId = await createChallenge(concurrentUserId, concurrentFixture.serverLoginState);
+    const dependencies = {
+      consumeState: (input: { id: string; userId: string }) =>
+        import("../lib/security/opaque-login-state").then((m) => m.consumeOpaqueLoginState(db, input)),
+      finishLogin: async (input: { finishLoginRequest: string; serverLoginState: string }) =>
+        opaque.server.finishLogin(input),
+      createSession: sessionWriter(concurrentUserId, 7),
+    };
+    const concurrentResults = await Promise.allSettled([1, 2].map(() => completeOpaqueLogin({
+      userId: concurrentUserId,
+      challengeId: concurrentChallengeId,
+      credentialVersion: 7,
+      finishLoginRequest: concurrentFixture.finishLoginRequest,
+    }, dependencies)));
+    assert.equal(concurrentResults.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(await db.authSession.count({ where: { userId: concurrentUserId } }), 1);
+
+    // A challenge minted against an older credential version is consumed but cannot authenticate.
+    const staleFixture = await createProtocolFixture();
+    const staleUserId = await createUser(staleFixture);
+    const staleChallengeId = await createChallenge(staleUserId, staleFixture.serverLoginState, 6);
+    await assert.rejects(() => completeOpaqueLogin({
+      userId: staleUserId,
+      challengeId: staleChallengeId,
+      credentialVersion: 7,
+      finishLoginRequest: staleFixture.finishLoginRequest,
+    }, {
+      consumeState: (input) => import("../lib/security/opaque-login-state").then((m) => m.consumeOpaqueLoginState(db, input)),
+      finishLogin: async (input) => opaque.server.finishLogin(input),
+      createSession: sessionWriter(staleUserId, 7),
+    }));
+    assert.equal(await db.authSession.count({ where: { userId: staleUserId } }), 0);
+
+    // A malformed finish is rejected and cannot create an application session.
+    const invalidFixture = await createProtocolFixture();
+    const invalidUserId = await createUser(invalidFixture);
+    const invalidChallengeId = await createChallenge(invalidUserId, invalidFixture.serverLoginState);
+    const tampered = Buffer.from(invalidFixture.finishLoginRequest, "base64url");
+    tampered[0] ^= 0xff;
+    const tamperedFinish = tampered.toString("base64url");
+    tampered.fill(0);
+    await assert.rejects(() => completeOpaqueLogin({
+      userId: invalidUserId,
+      challengeId: invalidChallengeId,
+      credentialVersion: 7,
+      finishLoginRequest: tamperedFinish,
+    }, {
+      consumeState: (input) => import("../lib/security/opaque-login-state").then((m) => m.consumeOpaqueLoginState(db, input)),
+      finishLogin: async (input) => opaque.server.finishLogin(input),
+      createSession: sessionWriter(invalidUserId, 7),
+    }));
+    assert.equal(await db.authSession.count({ where: { userId: invalidUserId } }), 0);
+
+    // Simulate a password reset racing after OPAQUE verification but before session persistence.
+    const raceFixture = await createProtocolFixture();
+    const raceUserId = await createUser(raceFixture);
+    const raceChallengeId = await createChallenge(raceUserId, raceFixture.serverLoginState);
+    await assert.rejects(() => completeOpaqueLogin({
+      userId: raceUserId,
+      challengeId: raceChallengeId,
+      credentialVersion: 7,
+      finishLoginRequest: raceFixture.finishLoginRequest,
+    }, {
+      consumeState: (input) => import("../lib/security/opaque-login-state").then((m) => m.consumeOpaqueLoginState(db, input)),
+      finishLogin: async (input) => {
+        const result = opaque.server.finishLogin(input);
+        await db.userCredential.update({
+          where: { userId: raceUserId },
+          data: { credentialVersion: { increment: 1 } },
+        });
+        return result;
+      },
+      createSession: sessionWriter(raceUserId, 7),
+    }));
+    assert.equal(await db.authSession.count({ where: { userId: raceUserId } }), 0);
+  } finally {
+    await db.user.deleteMany({ where: { id: { in: userIds } } });
+    await db.$disconnect();
+    if (previousKeyFile === undefined) delete process.env.AUTH_KEY_FILE;
+    else process.env.AUTH_KEY_FILE = previousKeyFile;
+    await rm(keyDirectory, { recursive: true, force: true });
+  }
+});
