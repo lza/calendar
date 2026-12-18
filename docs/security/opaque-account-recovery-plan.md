@@ -208,3 +208,22 @@
 - 恢复码验证 HTTP API、浏览器输入界面，以及 FACTOR_VERIFIED 后的新 OPAQUE registration/finish challenge、凭据原子替换和旧 Session/Channel 全量撤销仍未实现。
 - 本轮代码尚未由用户执行 `pn typecheck`、定点集成测试、普通测试、显式 OPAQUE HTTP 测试及 `pn build`；不得标记验收通过。
 - OPAQUE 1.1.0 WASM 畸形输入压力测试继续按用户决定暂停；生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
+
+
+## 阶段 B 实现进度：恢复码验证入口（2026-12-18，待本地验收）
+
+已在 PR #72 新增第二段恢复因子验证链路：
+
+- `POST /api/auth/opaque/recovery/verify-code`：受 `OPAQUE_PROTOTYPE_ENABLED=true` 保护；使用有界 JSON、严格请求结构、IP 限流及恢复事务级限流。恢复码错误、事务不存在、过期、状态不符或凭据版本过期均使用统一失败响应。
+- 客户端只提交 `recoveryId` 与恢复码；不接受客户端提供的 `userId` 或 `credentialVersion`。服务端先从恢复事务读取 owner/version，再调用现有消费服务；消费服务在固定行锁顺序中重新验证 OPAQUE 凭据、版本、事务状态和有效期，避免信任客户端身份字段。
+- 成功后恢复事务原子推进到 `FACTOR_VERIFIED`，恢复码只消费一次并写入非敏感审计事件；不签发 Session、不替换 OPAQUE record、不递增 credentialVersion，也不撤销现有会话。
+- 邮箱确认页面现在可输入恢复码；错误时保留当前恢复事务并允许重试。恢复码成功后明确提示：新凭据创建与原子替换尚未完成，现有凭据和会话保持不变。
+- 新增数据库集成测试覆盖服务端解析恢复事务 owner/version、成功推进状态、未知事务与非法 ID 拒绝。
+- 本次没有新增 migration。
+
+### 本阶段仍未完成
+
+- 当前仅完成邮箱确认和恢复码验证；没有创建新 OPAQUE registration challenge，也没有新凭据提交/finish API。
+- 尚未实现凭据原子替换、credentialVersion 递增、全量 Session/Channel/挑战撤销及恢复完成通知。
+- 尚未实现 durable email outbox；阶段 B 邮件仍使用 Next.js `after()`，不是持久化队列。
+- 上述新增代码尚未用户本地验收；不得标记通过。生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
