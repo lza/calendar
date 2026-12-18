@@ -218,13 +218,14 @@ export default function OpaqueRecoveryConfirmPage() {
       // The finish endpoint deliberately issues no session cookie.
       window.location.replace("/login?recovered=1");
     } catch (error) {
-      setNewPassword("");
-      setConfirmPassword("");
+      // Keep the password in memory after an ambiguous network failure: the
+      // server may have committed the atomic replacement before the response
+      // was lost. The user can try the new password at login before retrying.
       setState({
         status: "factor-verified",
         recoveryId,
         message: "恢复因子已验证。",
-        error: error instanceof Error ? error.message : "恢复注册失败，请重新尝试。",
+        error: `${error instanceof Error ? error.message : "恢复注册失败，请重新尝试。"} 如果提交时网络中断，请先尝试使用刚设置的新密码登录；不要连续重复提交。`,
       });
     }
   }
