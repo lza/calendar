@@ -9,6 +9,7 @@ import { test } from "node:test";
 import * as opaque from "@serenity-kit/opaque";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
+import { hashPassword } from "../lib/password";
 import {
   OPAQUE_DUMMY_USER_IDENTIFIER,
   OPAQUE_IDENTIFIERS,
@@ -126,6 +127,9 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       data: {
         id,
         email,
+        // Simulate the controlled rollback window: an OPAQUE account may
+        // still retain its old scrypt hash, but password login must reject it.
+        passwordHash: await hashPassword(userPassword),
         credential: {
           create: {
             authScheme: "OPAQUE",
@@ -309,6 +313,16 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       );
       assert.equal(response.status, 422, `malformed login/finish shape should be rejected: ${JSON.stringify(malformedBody)}`);
     }
+
+    // Even while a legacy hash is retained for a controlled rollback window,
+    // the legacy password endpoint must not authenticate an OPAQUE account.
+    const legacyFallback = await jsonRequest(`${baseUrl}/api/auth/login`, {
+      email: account.email,
+      password: account.password,
+    });
+    assert.equal(legacyFallback.status, 401);
+    assert.equal(await db.authSession.count({ where: { userId: account.id } }), 0);
+    assert.equal(legacyFallback.headers.get("set-cookie"), null);
 
     // A wrong password must fail in the client ceremony. It must not submit
     // a finish message or create an application session. The next valid start
