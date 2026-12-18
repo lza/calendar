@@ -187,3 +187,24 @@
 - 不进行真实账号迁移，不清除现有账号 hash，不修改 `authScheme`。
 - OPAQUE 1.1.0 压力测试继续暂停；正式 1.1.1 未核验前生产开关保持关闭。
 - PR #71 与 PR #72 保持 Open + Draft + 未合并。
+
+
+## 阶段 B 实现进度：邮箱恢复请求（2026-12-18，待本地验收）
+
+已在 PR #72 新增第一段邮箱确认链路：
+
+- `POST /api/auth/opaque/recovery/start`：严格 Zod 输入、16 KiB 有界 JSON、IP 与邮箱限流；只为当前 `authScheme=OPAQUE` 且同时具有 OPAQUE record/key id 的账号启动事务。未知邮箱、传统账号和有效 OPAQUE 账号返回相同公开响应。
+- 恢复请求在事务内按 `User -> UserCredential -> OpaqueAccountRecovery -> token` 顺序锁定；新请求撤销该账号之前尚未完成的恢复事务，但不改变当前凭据、不撤销 Session。事务绑定当前 credentialVersion，生成 256-bit CSPRNG 邮箱令牌；数据库只保存带用途域分离前缀的 SHA-256 摘要。
+- 邮件通过现有 SMTP 配置发送，并复用全局密码重置邮件预算与 SMTP breaker。邮件投递在 Next.js `after()` 中执行，公开响应不等待 SMTP；链接令牌放在 URL fragment，不进入初始 HTTP 请求、服务器访问日志或 Referer。
+- `POST /api/auth/opaque/recovery/confirm-email`：重新锁定 User、UserCredential、恢复事务和令牌；检查 OPAQUE 状态、credentialVersion、状态和数据库时钟有效期；原子消费令牌并将事务从 `PENDING_EMAIL` 推进到 `EMAIL_VERIFIED`，写入不含秘密的审计事件。重复提交、过期、撤销和凭据版本变化均拒绝。
+- 新增 `/opaque-recovery/confirm` 页面。页面不会在加载时自动消费令牌，用户必须显式点击“确认邮箱并继续”，以降低邮件安全扫描器自动打开链接造成令牌提前消费的风险。
+- 两个 API 均受 `OPAQUE_PROTOTYPE_ENABLED=true` 显式开关保护；生产默认关闭。邮箱确认不签发 Session、不替换 OPAQUE record、不改变 credentialVersion、不撤销现有 Session。
+- 新增 5 项隔离 PostgreSQL 集成测试，覆盖 token 摘要持久化、邮箱确认单次消费、旧事务撤销、过期/旧 credentialVersion 拒绝和并发确认单赢家；**尚待用户在隔离测试数据库运行**。
+
+### 当前边界与后续事项
+
+- 现有 User 模型没有独立的 `emailVerifiedAt` 字段，注册流程也没有全局邮箱验证。因此本阶段的邮箱令牌只证明用户在本次恢复请求期间能够访问账号当前登记邮箱；它不会把账号邮箱标记为全局已验证。恢复仍必须继续通过独立的一次性恢复码。
+- 邮件发送目前复用 SMTP 全局预算和 breaker，并在 `after()` 中发送；尚未建立持久化通知 outbox。进程在事务提交后、邮件发送前终止时，用户可重新发起请求，但系统不会自动重试该封邮件。后续应评估具备加密载荷/可重试语义的通知 outbox。
+- 恢复码验证 HTTP API、浏览器输入界面，以及 FACTOR_VERIFIED 后的新 OPAQUE registration/finish challenge、凭据原子替换和旧 Session/Channel 全量撤销仍未实现。
+- 本轮代码尚未由用户执行 `pn typecheck`、定点集成测试、普通测试、显式 OPAQUE HTTP 测试及 `pn build`；不得标记验收通过。
+- OPAQUE 1.1.0 WASM 畸形输入压力测试继续按用户决定暂停；生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
