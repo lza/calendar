@@ -173,7 +173,21 @@ L1 是当前原型实际实现的状态。L1 不等于迁移成功，也不能�
 - `POST /api/auth/reset-password` 在锁定 User 行后重新读取认证方案；若为 OPAQUE，则原子消费可能在切换前签发的旧 reset token，但不修改保留的 scrypt hash、不递增凭据版本，也不撤销 OPAQUE Sessions。该请求返回通用不可用提示。
 - 历史账号（无 UserCredential 行）与 L1（`LEGACY_SCRYPT` 且已有 OPAQUE enrollment record）仍可使用传统密码修改/重置；L1 不会因密码变更而丢失 OPAQUE record 或自动切换认证方案。
 - 新增 HTTP 集成覆盖：OPAQUE 账号修改拒绝、旧 reset token 消费但不改 hash、forgot-password 不签发 token；同时覆盖 L1 密码修改和历史账号 reset 的兼容性。
-- [ ] 上述实现与新增 HTTP 集成用例尚待用户在隔离 PostgreSQL 测试库执行 typecheck、普通测试、显式 HTTP 测试及 production build。
+- [x] 上述实现与新增 HTTP 集成用例已由用户在隔离 PostgreSQL 测试库完成 typecheck、普通测试、显式 HTTP 测试及 production build；详细结果见下方“本地验收记录”。
 - [ ] OPAQUE 专用密码修改/恢复流程尚未设计或实现；OPAQUE 账号在该流程上线前需使用经评审的人工恢复支持流程，不得回退到 scrypt。
 
 OPAQUE 1.1.0 压力测试继续暂停，生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
+
+
+### 本地验收记录（PR #72 HEAD `5a999dca21a64764920463e13c93e96b0b8bf503`）
+
+用户于该提交执行以下命令，且测试期间将 `DATABASE_URL` 指向隔离测试数据库 `AUTH_PERSISTENCE_TEST_DATABASE_URL`，结束后执行 `unset DATABASE_URL`：
+
+- `pn typecheck`：通过。
+- `pn test`：78 项，77 通过、0 失败、1 跳过；跳过项为需显式启用的 OPAQUE HTTP route 集成测试。
+- `OPAQUE_HTTP_TEST_ENABLED=true pn test`：78 项全部通过，0 失败、0 跳过；OPAQUE login HTTP route 集成测试实际运行并通过。
+- `pn build`：成功；Next.js 16.4.6 production build 完成，TypeScript 检查通过，19/19 静态页面生成完成。
+
+构建仅显示 Next.js 在仓库父目录发现 `package-lock.json` 的提示；本次构建成功。以上是该提交的用户本地隔离测试结果，不代表 GitHub CI 已通过，也不代表 OPAQUE 1.1.0 压力测试通过或具备生产启用条件。
+
+OPAQUE 1.1.0 压力测试仍按用户决定暂停，等待正式 1.1.1 发布及完整供应链核验。生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
