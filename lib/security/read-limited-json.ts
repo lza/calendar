@@ -8,8 +8,12 @@ export async function readLimitedJson(
   request: Request,
   maxBytes = DEFAULT_MAX_BODY_BYTES,
 ): Promise<LimitedJsonResult> {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
+    throw new RangeError("maxBytes must be a positive safe integer");
+  }
+
   const declaredLength = request.headers.get("content-length");
-  if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > maxBytes) {
+  if (declaredLength && /^\\d+$/.test(declaredLength) && Number(declaredLength) > maxBytes) {
     return { ok: false, reason: "too_large" };
   }
   if (!request.body) return { ok: false, reason: "invalid_json" };
@@ -19,16 +23,23 @@ export async function readLimitedJson(
   let total = 0;
   try {
     while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
+      let part: ReadableStreamReadResult<Uint8Array>;
+      try {
+        part = await reader.read();
+      } catch {
+        for (const chunk of chunks) chunk.fill(0);
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, reason: "invalid_json" };
+      }
+      if (part.done) break;
+      total += part.value.byteLength;
       if (total > maxBytes) {
         await reader.cancel().catch(() => undefined);
         for (const chunk of chunks) chunk.fill(0);
-        value.fill(0);
+        part.value.fill(0);
         return { ok: false, reason: "too_large" };
       }
-      chunks.push(value);
+      chunks.push(part.value);
     }
   } finally {
     reader.releaseLock();
