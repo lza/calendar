@@ -12,3 +12,10 @@ The maximum request body is 16 KiB. The reader checks a valid declared `Content-
 The size limit is deliberately shared across these endpoints to keep the boundary predictable. It is not a substitute for per-IP/per-account rate limiting, password KDF limits, or reverse-proxy request limits; deployments should also configure an appropriate ingress body-size ceiling.
 
 The streaming reader clears temporary byte buffers after parsing and on the oversized-body path. JavaScript strings and parsed values are immutable/managed by the runtime and cannot be reliably zeroized.
+
+
+## Regression coverage
+
+The bounded reader tests also cover invalid configured limits and a request stream that errors while being read. Stream read failures are treated as invalid request bodies rather than escaping as an unhandled route error; temporary chunks already read are cleared.
+
+The opt-in isolated HTTP integration test sends an oversized JSON body to each of the four public password-auth endpoints and asserts HTTP 413. These checks run only with `OPAQUE_HTTP_TEST_ENABLED=true` and the dedicated authentication test database. They do not replace ingress-level body-size limits.
