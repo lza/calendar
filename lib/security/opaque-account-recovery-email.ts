@@ -3,7 +3,6 @@ import type { PrismaClient } from "@/app/generated/prisma/client";
 
 const TOKEN_BYTES = 32;
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
-const ACTIVE_STATUSES = ["PENDING_EMAIL", "EMAIL_VERIFIED", "FACTOR_VERIFIED", "CREDENTIAL_PREPARED"] as const;
 
 function hashToken(token: string): string {
   return createHash("sha256").update("carve-time:opaque-account-recovery-email:v1:", "utf8").update(token, "ascii").digest("hex");
