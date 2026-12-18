@@ -153,3 +153,14 @@ L1 是当前原型实际实现的状态。L1 不等于迁移成功，也不能�
 - HTTP 集成测试增加了上述 OPAQUE 拒绝旧哈希、无凭据行 legacy 账号仍可登录，以及 L1（LEGACY_SCRYPT + 已登记 OPAQUE record）继续使用 scrypt 登录的覆盖。
 
 该改动尚未由本地隔离 PostgreSQL 测试或 CI 验证；不能据此宣称测试通过。后续仍需完成 OPAQUE 认证状态完整性检查、Session credentialVersion 读取校验，以及密码修改/重置的认证方案分流。生产开关仍须关闭。
+
+
+### 第二阶段：Session credentialVersion 强制校验（代码已提交，待验证）
+
+- `getCurrentUser()` 读取 Session 时同时读取用户当前 `credentialVersion`；无 `UserCredential` 的历史账号按版本 `0` 处理。Session 版本不一致时拒绝认证并将该 Session 标记为 revoked。
+- 传统登录在验证密码时读取凭据版本，并在创建 Session 时传入该版本。Session 持久化会先锁定 User 行，再读取当前凭据版本；若密码验证期间凭据已变化，则不签发 Session。
+- 新建的传统 Session 显式保存当前版本，不再依赖数据库默认值。
+- 密码修改和重置现在使用 `UserCredential.upsert` 递增版本；对历史上没有凭据行的账号也会创建版本 `1`，避免版本一直停留在 `0`。
+- 新增隔离 PostgreSQL 集成测试，覆盖历史账号版本兼容、凭据版本变化后旧版本登录被拒绝，以及 Session 创建与凭据更新竞争时的行锁串行化。
+
+此阶段只完成代码与测试用例提交，尚未由用户在隔离 PostgreSQL 环境执行验证，也没有 CI 结果；不得宣称测试通过。密码修改/重置按 `authScheme` 分流仍是下一项工作，生产 OPAQUE 开关保持关闭。
