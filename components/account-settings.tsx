@@ -6,6 +6,7 @@ import { Camera, LockKeyhole, Mail, Save, UserRound, ShieldCheck, Trash2, Upload
 import type { AuthUser } from "@/lib/schemas/auth";
 import { passwordChangeSchema, profilePatchSchema } from "@/lib/schemas/auth";
 import OpaqueRegistrationPrototype from "@/components/opaque-registration-prototype";
+import OpaqueRecoveryCodes from "@/components/opaque-recovery-codes";
 
 export default function AccountSettings({ user, opaquePrototypeEnabled = false }: { user: AuthUser; opaquePrototypeEnabled?: boolean }) {
   const router = useRouter();
@@ -139,7 +140,10 @@ export default function AccountSettings({ user, opaquePrototypeEnabled = false }
           <button className="account-primary-button" disabled={passwordBusy} type="submit"><ShieldCheck size={15} />{passwordBusy ? "正在修改…" : "修改密码"}</button>
         </form>
       </section>
-      {opaquePrototypeEnabled && <OpaqueRegistrationPrototype email={user.email} />}
+      {opaquePrototypeEnabled && <>
+        <OpaqueRegistrationPrototype email={user.email} />
+        <OpaqueRecoveryCodes email={user.email} />
+      </>}
     </div>
   </main>;
 }
