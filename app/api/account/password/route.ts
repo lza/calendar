@@ -28,12 +28,32 @@ export async function PATCH(request: Request) {
   const parsed = passwordChangeSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "密码参数不合法" }, { status: 422 });
   try {
-    const account = await prisma.user.findUnique({ where: { id: current.id }, select: { passwordHash: true } });
+    const account = await prisma.user.findUnique({
+      where: { id: current.id },
+      select: { passwordHash: true, credential: { select: { authScheme: true } } },
+    });
+    if (account?.credential?.authScheme === "OPAQUE") {
+      return NextResponse.json(
+        { message: "该账号使用 OPAQUE 凭据，暂不支持通过传统密码接口修改密码。" },
+        { status: 409 },
+      );
+    }
     if (!account || !(await verifyPassword(parsed.data.currentPassword, account.passwordHash))) {
       return NextResponse.json({ message: "当前密码不正确" }, { status: 400 });
     }
     const passwordHash = await hashPassword(parsed.data.newPassword);
     const credentialVersion = await prisma.$transaction(async (tx) => {
+      // Serialize with credential cutover and password resets before checking
+      // the scheme again; the preflight read above is not authoritative.
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "User" WHERE "id" = ${current.id}::uuid FOR UPDATE
+      `;
+      if (locked.length !== 1) throw new Error("PASSWORD_CHANGED_CONCURRENTLY");
+      const credentialState = await tx.userCredential.findUnique({
+        where: { userId: current.id },
+        select: { authScheme: true },
+      });
+      if (credentialState?.authScheme === "OPAQUE") throw new Error("PASSWORD_SCHEME_UNSUPPORTED");
       // Compare-and-swap prevents two concurrent password changes from both
       // succeeding with the same previously verified password.
       const updated = await tx.user.updateMany({
@@ -57,6 +77,12 @@ export async function PATCH(request: Request) {
     await createAuthSession(current.id, credentialVersion);
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error instanceof Error && error.message === "PASSWORD_SCHEME_UNSUPPORTED") {
+      return NextResponse.json(
+        { message: "该账号使用 OPAQUE 凭据，暂不支持通过传统密码接口修改密码。" },
+        { status: 409 },
+      );
+    }
     if (error instanceof Error && error.message === "PASSWORD_CHANGED_CONCURRENTLY") {
       return NextResponse.json({ message: "密码状态已发生变化，请重新登录后再试。" }, { status: 409 });
     }
