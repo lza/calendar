@@ -141,3 +141,15 @@ L1 是当前原型实际实现的状态。L1 不等于迁移成功，也不能�
 - 不运行 OPAQUE 1.1.0 压力测试；等待正式 1.1.1 并按用户确认的流程重新核验。
 - 生产环境保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
 - PR #71 和 PR #72 均保持 Open + Draft + 未合并。
+
+
+## 11. 实施进度记录
+
+### 已完成（仅代码层面的第一道隔离）
+
+- 传统密码登录现在读取 `UserCredential.authScheme`；存在凭据记录时，仅 `LEGACY_SCRYPT` 可通过 scrypt 登录。
+- 历史上尚无 `UserCredential` 行的账号继续按 LEGACY_SCRYPT 兼容，避免部署后锁定旧账号。
+- OPAQUE 账号即使在受控回滚窗口仍保留旧 `passwordHash`，传统密码登录也会走统一的 401 失败路径，不签发应用 Session。
+- HTTP 集成测试增加了上述 OPAQUE 拒绝旧哈希、无凭据行 legacy 账号仍可登录的覆盖。
+
+该改动尚未由本地隔离 PostgreSQL 测试或 CI 验证；不能据此宣称测试通过。后续仍需完成 OPAQUE 认证状态完整性检查、Session credentialVersion 读取校验，以及密码修改/重置的认证方案分流。生产开关仍须关闭。
