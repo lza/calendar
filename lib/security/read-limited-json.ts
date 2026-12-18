@@ -4,17 +4,12 @@ export type LimitedJsonResult =
   | { ok: true; value: unknown }
   | { ok: false; reason: "too_large" | "invalid_json" };
 
-/** Read JSON with a hard streaming byte limit before parsing it. */
 export async function readLimitedJson(
   request: Request,
   maxBytes = DEFAULT_MAX_BODY_BYTES,
 ): Promise<LimitedJsonResult> {
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) {
-    throw new Error("Invalid JSON body size limit");
-  }
-
   const declaredLength = request.headers.get("content-length");
-  if (declaredLength && /^\\d+$/.test(declaredLength) && Number(declaredLength) > maxBytes) {
+  if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > maxBytes) {
     return { ok: false, reason: "too_large" };
   }
   if (!request.body) return { ok: false, reason: "invalid_json" };
@@ -54,4 +49,16 @@ export async function readLimitedJson(
     bytes.fill(0);
     for (const chunk of chunks) chunk.fill(0);
   }
+}
+
+/** Accept only canonical standard or URL-safe Base64 encodings. */
+export function isCanonicalBase64(value: string): boolean {
+  if (!/^[A-Za-z0-9_+/-]+={0,2}$/.test(value)) return false;
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const decoded = Buffer.from(normalized, "base64");
+  if (decoded.length === 0) return false;
+  const canonical = decoded.toString("base64");
+  const suppliedWithoutPadding = normalized.replace(/=+$/, "");
+  if (canonical.replace(/=+$/, "") !== suppliedWithoutPadding) return false;
+  return normalized.includes("=") ? normalized === canonical : true;
 }
