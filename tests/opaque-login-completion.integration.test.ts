@@ -9,7 +9,7 @@ import * as opaque from "@serenity-kit/opaque";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { completeOpaqueLogin } from "../lib/security/opaque-login";
-import { persistOpaqueLoginState } from "../lib/security/opaque-login-state";
+import { consumeOpaqueLoginState, persistOpaqueLoginState } from "../lib/security/opaque-login-state";
 import { OPAQUE_IDENTIFIERS, OPAQUE_KEY_STRETCHING } from "../lib/security/opaque-identifiers";
 import { persistOpaqueAuthSession } from "../lib/session";
 
@@ -23,9 +23,8 @@ type ProtocolFixture = {
   finishLoginRequest: string;
 };
 
-async function createProtocolFixture(): Promise<ProtocolFixture> {
+async function createProtocolFixture(userIdentifier: string): Promise<ProtocolFixture> {
   const serverSetup = opaque.server.createSetup();
-  const userIdentifier = randomUUID();
   const password = randomBytes(24).toString("base64url");
   const { clientRegistrationState, registrationRequest } =
     opaque.client.startRegistration({ password });
@@ -77,8 +76,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
   const keyFile = path.join(keyDirectory, "auth-keys.json");
   const userIds: string[] = [];
 
-  const createUser = async (fixture: ProtocolFixture) => {
-    const userId = randomUUID();
+  const createUser = async (fixture: ProtocolFixture, userId: string) => {
     userIds.push(userId);
     await db.user.create({
       data: {
@@ -128,8 +126,9 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     process.env.AUTH_KEY_FILE = keyFile;
 
     // A valid protocol finish creates exactly one application session.
-    const validFixture = await createProtocolFixture();
-    const validUserId = await createUser(validFixture);
+    const validUserId = randomUUID();
+    const validFixture = await createProtocolFixture(validUserId);
+    await createUser(validFixture, validUserId);
     const validChallengeId = await createChallenge(validUserId, validFixture.serverLoginState);
     await completeOpaqueLogin({
       userId: validUserId,
@@ -137,19 +136,20 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
       credentialVersion: 7,
       finishLoginRequest: validFixture.finishLoginRequest,
     }, {
-      consumeState: (input) => import("../lib/security/opaque-login-state").then((m) => m.consumeOpaqueLoginState(db, input)),
+      consumeState: (input) => consumeOpaqueLoginState(db, input),
       finishLogin: async (input) => opaque.server.finishLogin(input),
       createSession: sessionWriter(validUserId, 7),
     });
     assert.equal(await db.authSession.count({ where: { userId: validUserId } }), 1);
 
     // Two finish requests racing for one challenge cannot both issue sessions.
-    const concurrentFixture = await createProtocolFixture();
-    const concurrentUserId = await createUser(concurrentFixture);
+    const concurrentUserId = randomUUID();
+    const concurrentFixture = await createProtocolFixture(concurrentUserId);
+    await createUser(concurrentFixture, concurrentUserId);
     const concurrentChallengeId = await createChallenge(concurrentUserId, concurrentFixture.serverLoginState);
     const dependencies = {
       consumeState: (input: { id: string; userId: string }) =>
-        import("../lib/security/opaque-login-state").then((m) => m.consumeOpaqueLoginState(db, input)),
+        consumeOpaqueLoginState(db, input),
       finishLogin: async (input: { finishLoginRequest: string; serverLoginState: string }) =>
         opaque.server.finishLogin(input),
       createSession: sessionWriter(concurrentUserId, 7),
@@ -164,8 +164,9 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     assert.equal(await db.authSession.count({ where: { userId: concurrentUserId } }), 1);
 
     // A challenge minted against an older credential version is consumed but cannot authenticate.
-    const staleFixture = await createProtocolFixture();
-    const staleUserId = await createUser(staleFixture);
+    const staleUserId = randomUUID();
+    const staleFixture = await createProtocolFixture(staleUserId);
+    await createUser(staleFixture, staleUserId);
     const staleChallengeId = await createChallenge(staleUserId, staleFixture.serverLoginState, 6);
     await assert.rejects(() => completeOpaqueLogin({
       userId: staleUserId,
@@ -173,15 +174,16 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
       credentialVersion: 7,
       finishLoginRequest: staleFixture.finishLoginRequest,
     }, {
-      consumeState: (input) => import("../lib/security/opaque-login-state").then((m) => m.consumeOpaqueLoginState(db, input)),
+      consumeState: (input) => consumeOpaqueLoginState(db, input),
       finishLogin: async (input) => opaque.server.finishLogin(input),
       createSession: sessionWriter(staleUserId, 7),
     }));
     assert.equal(await db.authSession.count({ where: { userId: staleUserId } }), 0);
 
     // A malformed finish is rejected and cannot create an application session.
-    const invalidFixture = await createProtocolFixture();
-    const invalidUserId = await createUser(invalidFixture);
+    const invalidUserId = randomUUID();
+    const invalidFixture = await createProtocolFixture(invalidUserId);
+    await createUser(invalidFixture, invalidUserId);
     const invalidChallengeId = await createChallenge(invalidUserId, invalidFixture.serverLoginState);
     const tampered = Buffer.from(invalidFixture.finishLoginRequest, "base64url");
     tampered[0] ^= 0xff;
@@ -193,15 +195,16 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
       credentialVersion: 7,
       finishLoginRequest: tamperedFinish,
     }, {
-      consumeState: (input) => import("../lib/security/opaque-login-state").then((m) => m.consumeOpaqueLoginState(db, input)),
+      consumeState: (input) => consumeOpaqueLoginState(db, input),
       finishLogin: async (input) => opaque.server.finishLogin(input),
       createSession: sessionWriter(invalidUserId, 7),
     }));
     assert.equal(await db.authSession.count({ where: { userId: invalidUserId } }), 0);
 
     // Simulate a password reset racing after OPAQUE verification but before session persistence.
-    const raceFixture = await createProtocolFixture();
-    const raceUserId = await createUser(raceFixture);
+    const raceUserId = randomUUID();
+    const raceFixture = await createProtocolFixture(raceUserId);
+    await createUser(raceFixture, raceUserId);
     const raceChallengeId = await createChallenge(raceUserId, raceFixture.serverLoginState);
     await assert.rejects(() => completeOpaqueLogin({
       userId: raceUserId,
@@ -209,7 +212,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
       credentialVersion: 7,
       finishLoginRequest: raceFixture.finishLoginRequest,
     }, {
-      consumeState: (input) => import("../lib/security/opaque-login-state").then((m) => m.consumeOpaqueLoginState(db, input)),
+      consumeState: (input) => consumeOpaqueLoginState(db, input),
       finishLogin: async (input) => {
         const result = opaque.server.finishLogin(input);
         await db.userCredential.update({
