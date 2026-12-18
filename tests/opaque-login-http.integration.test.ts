@@ -56,15 +56,14 @@ async function waitForServer(child: ChildProcess, url: string) {
 
 async function stopServer(child: ChildProcess) {
   if (child.exitCode !== null || child.signalCode !== null) return;
-  const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
-  child.kill("SIGTERM");
-  await Promise.race([
-    closed,
-    new Promise<void>((resolve) => setTimeout(() => {
-      child.kill("SIGKILL");
+  await new Promise<void>((resolve) => {
+    const forceKill = setTimeout(() => child.kill("SIGKILL"), 8_000);
+    child.once("close", () => {
+      clearTimeout(forceKill);
       resolve();
-    }, 8_000)),
-  ]);
+    });
+    child.kill("SIGTERM");
+  });
 }
 
 test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challenge", {
