@@ -248,7 +248,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       "/api/auth/forgot-password",
       "/api/auth/reset-password",
     ]) {
-      const response = await fetch(`${baseUrl}${route}`, {
+      const accountResponse: Response = await fetch(`${baseUrl}${route}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -257,8 +257,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         },
         body: oversizedJson,
       });
-      assert.equal(response.status, 413, `${route} must reject request bodies over 16 KiB`);
-      assert.deepEqual(await response.json(), { message: "请求内容过大" });
+      assert.equal(accountResponse.status, 413, `${route} must reject request bodies over 16 KiB`);
+      assert.deepEqual(await accountResponse.json(), { message: "请求内容过大" });
     }
 
     // Wrong JSON shapes must be rejected by the route schema before any OPAQUE SDK call.
