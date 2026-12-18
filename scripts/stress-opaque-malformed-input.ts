@@ -121,9 +121,6 @@ async function runChild(entrypoint: Entrypoint) {
   assert.ok(finishLogin);
   const baseline = process.memoryUsage().rss;
 
-  const clientRegistrationState = opaque.client.startRegistration({ password }).clientRegistrationState;
-  const clientLoginState = opaque.client.startLogin({ password }).clientLoginState;
-
   switch (entrypoint) {
     case "client.startRegistration":
       invokeMalformed(entrypoint, ITERATIONS_PER_ENTRYPOINT, (value) =>
@@ -136,7 +133,8 @@ async function runChild(entrypoint: Entrypoint) {
     case "client.finishRegistration":
       invokeMalformed(entrypoint, ITERATIONS_PER_ENTRYPOINT, (value) =>
         opaque.client.finishRegistration({
-          clientRegistrationState,
+          // OPAQUE client state is single-ceremony state; never reuse it across fuzz iterations.
+          clientRegistrationState: opaque.client.startRegistration({ password }).clientRegistrationState,
           registrationResponse: value as string,
           password: null as never,
           identifiers: OPAQUE_IDENTIFIERS,
@@ -146,7 +144,8 @@ async function runChild(entrypoint: Entrypoint) {
     case "client.finishLogin":
       invokeMalformed(entrypoint, ITERATIONS_PER_ENTRYPOINT, (value) =>
         opaque.client.finishLogin({
-          clientLoginState,
+          // OPAQUE client state is single-ceremony state; never reuse it across fuzz iterations.
+          clientLoginState: opaque.client.startLogin({ password }).clientLoginState,
           loginResponse: value as string,
           password: null as never,
           identifiers: OPAQUE_IDENTIFIERS,
