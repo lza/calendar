@@ -189,3 +189,73 @@ test("recovery finish rejects expired challenges, stale credentials, and unsuppo
     await close(f);
   }
 });
+
+
+async function installRecoveryFinishFailureTrigger(
+  db: PrismaClient,
+  table: "AuthAuditEvent" | "AuthSession",
+) {
+  const suffix = randomUUID().replace(/-/g, "");
+  const functionName = `test_opaque_recovery_abort_${suffix}`;
+  const triggerName = `test_opaque_recovery_abort_trigger_${suffix}`;
+  const operation = table === "AuthAuditEvent" ? "INSERT" : "UPDATE";
+  const condition = table === "AuthAuditEvent"
+    ? `NEW."eventType" = 'OPAQUE_ACCOUNT_RECOVERY_COMPLETED'`
+    : `NEW."revokedAt" IS NOT NULL`;
+
+  await db.$executeRawUnsafe(`
+    CREATE FUNCTION "${functionName}"() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+    BEGIN
+      IF ${condition} THEN
+        RAISE EXCEPTION 'injected OPAQUE recovery completion failure';
+      END IF;
+      RETURN NEW;
+    END;
+    $$
+  `);
+  await db.$executeRawUnsafe(`
+    CREATE TRIGGER "${triggerName}"
+    BEFORE ${operation} ON "${table}"
+    FOR EACH ROW EXECUTE FUNCTION "${functionName}"()
+  `);
+
+  return async () => {
+    await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON "${table}"`);
+    await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${functionName}"()`);
+  };
+}
+
+for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {
+  test(`recovery finish rolls back every mutation when ${failureTable} persistence fails`, integrationOptions, async () => {
+    const f = await fixture();
+    let removeFailureTrigger: (() => Promise<void>) | undefined;
+    try {
+      removeFailureTrigger = await installRecoveryFinishFailureTrigger(f.db, failureTable);
+      await assert.rejects(completeOpaqueAccountRecovery(f.db, {
+        challengeId: f.challengeId,
+        registrationRecord: Buffer.from("new-opaque-record"),
+        opaqueKeyId: "opaque-ristretto255-v1",
+      }));
+
+      const credential = await f.db.userCredential.findUniqueOrThrow({ where: { userId: f.userId } });
+      assert.equal(credential.credentialVersion, f.credentialVersion);
+      assert.deepEqual(Buffer.from(credential.opaqueRecord ?? []), Buffer.from("old-opaque-record"));
+
+      const recovery = await f.db.opaqueAccountRecovery.findUniqueOrThrow({ where: { id: f.recoveryId } });
+      assert.equal(recovery.status, "FACTOR_VERIFIED");
+      assert.equal(recovery.completedAt, null);
+
+      const challenge = await f.db.opaqueRecoveryRegistrationChallenge.findUniqueOrThrow({ where: { id: f.challengeId } });
+      assert.equal(challenge.consumedAt, null);
+      assert.equal(await f.db.authSession.count({ where: { userId: f.userId, revokedAt: null } }), 1);
+      assert.equal(await f.db.opaqueRecoveryCode.count({ where: { userId: f.userId, revokedAt: null } }), 1);
+      assert.equal(await f.db.authAuditEvent.count({
+        where: { userId: f.userId, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED" },
+      }), 0);
+    } finally {
+      await removeFailureTrigger?.();
+      await close(f);
+    }
+  });
+}
