@@ -56,10 +56,10 @@ test("readLimitedJson rejects invalid limits and failed request streams", async 
       controller.error(new Error("upstream stream failed"));
     },
   });
-  const failedRequest = new Request("https://example.test/api", {
-    method: "POST",
+  const failedRequest = {
+    headers: new Headers(),
     body: failedStream,
-  });
+  } as unknown as Request;
   assert.deepEqual(
     await readLimitedJson(failedRequest, 32),
     { ok: false, reason: "invalid_json" },
