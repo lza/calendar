@@ -1,0 +1,316 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createServer } from "node:net";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import * as opaque from "@serenity-kit/opaque";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../app/generated/prisma/client";
+import {
+  OPAQUE_DUMMY_USER_IDENTIFIER,
+  OPAQUE_IDENTIFIERS,
+  OPAQUE_KEY_STRETCHING,
+} from "../lib/security/opaque-identifiers";
+
+const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+const explicitlyEnabled = process.env.OPAQUE_HTTP_TEST_ENABLED === "true";
+const canUseFileKeyProvider =
+  typeof process.geteuid === "function" && process.geteuid() !== 0;
+
+function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+async function reservePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Unable to reserve an HTTP test port");
+  const port = address.port;
+  await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  return port;
+}
+
+async function waitForServer(child: ChildProcess, url: string) {
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error("Isolated Next.js server exited before becoming ready");
+    }
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(1_500) });
+      if (response.status > 0) return;
+    } catch {
+      // The dev server is still compiling or binding its local port.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("Timed out waiting for the isolated Next.js HTTP server");
+}
+
+async function stopServer(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
+  child.kill("SIGTERM");
+  await Promise.race([
+    closed,
+    new Promise<void>((resolve) => setTimeout(() => {
+      child.kill("SIGKILL");
+      resolve();
+    }, 8_000)),
+  ]);
+}
+
+test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challenge", {
+  skip: !explicitlyEnabled || !databaseUrl || !canUseFileKeyProvider,
+  timeout: 180_000,
+}, async () => {
+  if (!databaseUrl) return;
+  await opaque.ready;
+
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const userIds: string[] = [];
+  const keyDirectory = await mkdtemp(path.join(tmpdir(), "carve-opaque-http-"));
+  const keyFile = path.join(keyDirectory, "auth-keys.json");
+  const distDir = ".next-opaque-http-" + randomUUID();
+  const port = await reservePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const testIp = `198.51.100.${1 + Math.floor(Math.random() * 253)}`;
+  let child: ChildProcess | undefined;
+
+  const password = randomBytes(24).toString("base64url");
+  const serverSetup = opaque.server.createSetup();
+  const dummyPassword = randomBytes(32).toString("base64url");
+  const dummyRegistration = opaque.client.startRegistration({ password: dummyPassword });
+  const dummyResponse = opaque.server.createRegistrationResponse({
+    serverSetup,
+    userIdentifier: OPAQUE_DUMMY_USER_IDENTIFIER,
+    registrationRequest: dummyRegistration.registrationRequest,
+  });
+  const dummyRecord = opaque.client.finishRegistration({
+    clientRegistrationState: dummyRegistration.clientRegistrationState,
+    registrationResponse: dummyResponse.registrationResponse,
+    password: dummyPassword,
+    identifiers: OPAQUE_IDENTIFIERS,
+    keyStretching: OPAQUE_KEY_STRETCHING,
+  }).registrationRecord;
+
+  const createOpaqueUser = async (email: string, userPassword: string) => {
+    const id = randomUUID();
+    const registration = opaque.client.startRegistration({ password: userPassword });
+    const response = opaque.server.createRegistrationResponse({
+      serverSetup,
+      userIdentifier: id,
+      registrationRequest: registration.registrationRequest,
+    });
+    const record = opaque.client.finishRegistration({
+      clientRegistrationState: registration.clientRegistrationState,
+      registrationResponse: response.registrationResponse,
+      password: userPassword,
+      identifiers: OPAQUE_IDENTIFIERS,
+      keyStretching: OPAQUE_KEY_STRETCHING,
+    }).registrationRecord;
+    await db.user.create({
+      data: {
+        id,
+        email,
+        credential: {
+          create: {
+            authScheme: "OPAQUE",
+            opaqueRecord: Buffer.from(record, "utf8"),
+            opaqueKeyId: "opaque-ristretto255-v1",
+            credentialVersion: 4,
+          },
+        },
+      },
+    });
+    userIds.push(id);
+    return { id, email, password: userPassword };
+  };
+
+  const jsonRequest = (url: string, body: unknown) => fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Real-IP": testIp,
+    },
+    body: JSON.stringify(body),
+  });
+
+  const startLogin = async (account: { email: string; password: string }) => {
+    const client = opaque.client.startLogin({ password: account.password });
+    const response = await jsonRequest(`${baseUrl}/api/auth/opaque/login/start`, {
+      email: account.email,
+      startLoginRequest: client.startLoginRequest,
+    });
+    assert.equal(response.status, 200);
+    const payload = await response.json() as {
+      challengeId: string;
+      loginResponse: string;
+      identifiers: typeof OPAQUE_IDENTIFIERS;
+    };
+    assert.match(payload.challengeId, /^[0-9a-f-]{36}$/i);
+    assert.deepEqual(payload.identifiers, OPAQUE_IDENTIFIERS);
+    const finish = opaque.client.finishLogin({
+      clientLoginState: client.clientLoginState,
+      loginResponse: payload.loginResponse,
+      password: account.password,
+      identifiers: OPAQUE_IDENTIFIERS,
+      keyStretching: OPAQUE_KEY_STRETCHING,
+    });
+    return { challengeId: payload.challengeId, finishLoginRequest: finish.finishLoginRequest };
+  };
+
+  try {
+    await writeFile(keyFile, JSON.stringify({
+      version: 1,
+      activeKekId: "opaque-http-test-kek",
+      keys: [
+        {
+          keyId: "opaque-http-test-kek",
+          purpose: "KEK",
+          algorithm: "AES-256-GCM",
+          material: randomBytes(32).toString("base64"),
+        },
+        {
+          keyId: "opaque-ristretto255-v1",
+          purpose: "OPAQUE_SERVER_SETUP",
+          algorithm: "OPAQUE_RISTRETTO255_SETUP_V1",
+          material: Buffer.from(serverSetup, "utf8").toString("base64"),
+        },
+        {
+          keyId: "opaque-ristretto255-dummy-v1",
+          purpose: "OPAQUE_DUMMY_RECORD",
+          algorithm: "OPAQUE_RISTRETTO255_DUMMY_RECORD_V1",
+          material: Buffer.from(dummyRecord, "utf8").toString("base64"),
+        },
+      ],
+    }), { mode: 0o600 });
+    await chmod(keyFile, 0o600);
+
+    const account = await createOpaqueUser(
+      `opaque-http-${randomUUID()}@example.invalid`,
+      password,
+    );
+
+    child = spawn(process.execPath, [
+      path.join(process.cwd(), "node_modules/next/dist/bin/next"),
+      "dev",
+      "--hostname", "127.0.0.1",
+      "--port", String(port),
+    ], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl,
+        AUTH_KEY_FILE: keyFile,
+        AUTH_TRUSTED_CLIENT_IP_HEADER: "X-Real-IP",
+        OPAQUE_PROTOTYPE_ENABLED: "true",
+        NEXT_DIST_DIR: distDir,
+        NEXT_TELEMETRY_DISABLED: "1",
+      },
+      stdio: "ignore",
+    });
+    await waitForServer(child, baseUrl);
+
+    // Correct protocol completion returns a real HttpOnly application cookie
+    // and persists only the hash of its independent random session token.
+    const valid = await startLogin(account);
+    const finishBody = {
+      email: account.email,
+      challengeId: valid.challengeId,
+      finishLoginRequest: valid.finishLoginRequest,
+    };
+    const [firstFinish, concurrentFinish] = await Promise.all([
+      jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, finishBody),
+      jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, finishBody),
+    ]);
+    const statuses = [firstFinish.status, concurrentFinish.status].sort();
+    assert.deepEqual(statuses, [200, 401]);
+    const success = firstFinish.status === 200 ? firstFinish : concurrentFinish;
+    const failure = firstFinish.status === 401 ? firstFinish : concurrentFinish;
+    assert.deepEqual(await failure.json(), { message: "邮箱或密码不正确" });
+    assert.equal(failure.headers.get("set-cookie"), null);
+    assert.equal(success.headers.get("cache-control"), "no-store");
+
+    const cookie = success.headers.get("set-cookie");
+    assert.ok(cookie, "successful login must return Set-Cookie");
+    assert.match(cookie, /(?:^|[,; ])calendar_auth=[a-f0-9]{64}(?:;|$)/i);
+    assert.match(cookie, /HttpOnly/i);
+    assert.match(cookie, /SameSite=Lax/i);
+    assert.match(cookie, /Path=\//i);
+    const token = cookie.match(/(?:^|[,; ])calendar_auth=([a-f0-9]{64})(?:;|$)/i)?.[1];
+    assert.ok(token, "application session cookie token must be present");
+    const session = await db.authSession.findUnique({ where: { tokenHash: hashToken(token) } });
+    assert.ok(session);
+    assert.equal(session.userId, account.id);
+    assert.equal(session.credentialVersion, 4);
+    assert.equal(await db.authSession.count({ where: { userId: account.id } }), 1);
+
+    // Replaying the already consumed challenge cannot issue another cookie/session.
+    const replay = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, finishBody);
+    assert.equal(replay.status, 401);
+    assert.equal(replay.headers.get("set-cookie"), null);
+    assert.equal(await db.authSession.count({ where: { userId: account.id } }), 1);
+
+    // A tampered protocol message is rejected without a cookie or session.
+    const tamperAccount = await createOpaqueUser(
+      `opaque-http-tamper-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const tamper = await startLogin(tamperAccount);
+    const tamperedBytes = Buffer.from(tamper.finishLoginRequest, "base64url");
+    tamperedBytes[0] ^= 0xff;
+    const tamperedFinish = tamperedBytes.toString("base64url");
+    tamperedBytes.fill(0);
+    const tamperResponse = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, {
+      email: tamperAccount.email,
+      challengeId: tamper.challengeId,
+      finishLoginRequest: tamperedFinish,
+    });
+    assert.equal(tamperResponse.status, 401);
+    assert.equal(tamperResponse.headers.get("set-cookie"), null);
+    assert.equal(await db.authSession.count({ where: { userId: tamperAccount.id } }), 0);
+
+    // A credential-version change after start invalidates the old challenge.
+    const staleAccount = await createOpaqueUser(
+      `opaque-http-stale-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const stale = await startLogin(staleAccount);
+    await db.userCredential.update({
+      where: { userId: staleAccount.id },
+      data: { credentialVersion: { increment: 1 } },
+    });
+    const staleResponse = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, {
+      email: staleAccount.email,
+      challengeId: stale.challengeId,
+      finishLoginRequest: stale.finishLoginRequest,
+    });
+    assert.equal(staleResponse.status, 401);
+    assert.equal(staleResponse.headers.get("set-cookie"), null);
+    assert.equal(await db.authSession.count({ where: { userId: staleAccount.id } }), 0);
+
+    // Unknown users take the dummy OPAQUE start path with the same response shape.
+    const unknownClient = opaque.client.startLogin({ password: randomBytes(24).toString("base64url") });
+    const unknownStart = await jsonRequest(`${baseUrl}/api/auth/opaque/login/start`, {
+      email: `unknown-${randomUUID()}@example.invalid`,
+      startLoginRequest: unknownClient.startLoginRequest,
+    });
+    assert.equal(unknownStart.status, 200);
+    const unknownPayload = await unknownStart.json() as Record<string, unknown>;
+    assert.deepEqual(Object.keys(unknownPayload).sort(), ["challengeId", "identifiers", "loginResponse"]);
+  } finally {
+    if (child) await stopServer(child);
+    await db.user.deleteMany({ where: { id: { in: userIds } } });
+    await db.$disconnect();
+    await rm(keyDirectory, { recursive: true, force: true });
+    await rm(path.join(process.cwd(), distDir), { recursive: true, force: true });
+  }
+});
