@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { replaceOpaqueRecoveryCodeSet } from "../lib/security/opaque-recovery-code-store";
-import { consumeOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code-consumption";
+import { consumeOpaqueRecoveryCode, consumeOpaqueRecoveryCodeForTransaction } from "../lib/security/opaque-recovery-code-consumption";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = {
@@ -268,6 +268,38 @@ test("concurrent attempts to consume the same recovery code have one winner", in
     }), 1);
     assert.equal(await fixture.db.authAuditEvent.count({
       where: { userId: fixture.userId, eventType: "OPAQUE_RECOVERY_CODE_CONSUMED", result: "SUCCESS" },
+    }), 1);
+  } finally {
+    await closeFixture(fixture);
+  }
+});
+
+
+test("recovery code transaction lookup derives its owner and version server-side", integrationOptions, async () => {
+  const fixture = await createRecoveryFixture();
+  try {
+    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
+      recoveryId: fixture.recoveryId,
+      code: fixture.codes[0],
+    }), true);
+
+    const recovery = await fixture.db.opaqueAccountRecovery.findUniqueOrThrow({
+      where: { id: fixture.recoveryId },
+    });
+    assert.equal(recovery.userId, fixture.userId);
+    assert.equal(recovery.credentialVersion, fixture.credentialVersion);
+    assert.equal(recovery.status, "FACTOR_VERIFIED");
+
+    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
+      recoveryId: randomUUID(),
+      code: fixture.codes[1],
+    }), false);
+    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
+      recoveryId: "not-a-uuid",
+      code: fixture.codes[1],
+    }), false);
+    assert.equal(await fixture.db.opaqueRecoveryCode.count({
+      where: { userId: fixture.userId, consumedAt: { not: null } },
     }), 1);
   } finally {
     await closeFixture(fixture);
