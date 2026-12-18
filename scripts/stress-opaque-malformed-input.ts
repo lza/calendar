@@ -206,10 +206,10 @@ async function runParent() {
   });
   let stdout = "";
   let stderr = "";
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
-  child.stdout.on("data", (chunk: string) => { stdout = (stdout + chunk).slice(-20_000); });
-  child.stderr.on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-8_000); });
+  child.stdout?.setEncoding("utf8");
+  child.stderr?.setEncoding("utf8");
+  child.stdout?.on("data", (chunk: string) => { stdout = (stdout + chunk).slice(-20_000); });
+  child.stderr?.on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-8_000); });
 
   let timedOut = false;
   const timeout = setTimeout(() => {
