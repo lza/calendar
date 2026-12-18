@@ -367,6 +367,55 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(enrolledLegacyLogin.status, 200);
     assert.equal(await db.authSession.count({ where: { userId: enrolledLegacyUser.id } }), 1);
 
+    // L1 remains a legacy-authenticated account: password change is allowed
+    // until an explicit OPAQUE cutover changes authScheme.
+    const enrolledCookie = enrolledLegacyLogin.headers.get("set-cookie");
+    assert.ok(enrolledCookie);
+    const enrolledNewPassword = randomBytes(24).toString("base64url");
+    const enrolledChange = await fetch(`${baseUrl}/api/account/password`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp,
+        Cookie: enrolledCookie.split(";")[0],
+      },
+      body: JSON.stringify({
+        currentPassword: enrolledLegacyPassword,
+        newPassword: enrolledNewPassword,
+      }),
+    });
+    assert.equal(enrolledChange.status, 200);
+    const enrolledCredential = await db.userCredential.findUnique({
+      where: { userId: enrolledLegacyUser.id },
+      select: { authScheme: true, credentialVersion: true, opaqueRecord: true },
+    });
+    assert.equal(enrolledCredential?.authScheme, "LEGACY_SCRYPT");
+    assert.equal(enrolledCredential?.credentialVersion, 1);
+    assert.equal(enrolledCredential?.opaqueRecord?.toString("utf8"), "test-enrollment-record");
+
+    // A historical account without a credential row can still use the
+    // legacy reset flow; the transaction provisions version 1 atomically.
+    const legacyResetToken = randomBytes(32).toString("hex");
+    await db.passwordResetToken.create({
+      data: {
+        userId: legacyUser.id,
+        tokenHash: hashToken(legacyResetToken),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const legacyReset = await jsonRequest(`${baseUrl}/api/auth/reset-password`, {
+      token: legacyResetToken,
+      password: randomBytes(24).toString("base64url"),
+    });
+    assert.equal(legacyReset.status, 200);
+    const resetCredential = await db.userCredential.findUnique({
+      where: { userId: legacyUser.id },
+      select: { authScheme: true, credentialVersion: true },
+    });
+    assert.equal(resetCredential?.authScheme, "LEGACY_SCRYPT");
+    assert.equal(resetCredential?.credentialVersion, 1);
+
     // A wrong password must fail in the client ceremony. It must not submit
     // a finish message or create an application session. The next valid start
     // supersedes this abandoned pending challenge for the same account.
