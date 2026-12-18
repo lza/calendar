@@ -272,3 +272,17 @@
 - 当前 start API 只是签发新 OPAQUE registration response 和短期 challenge，不会更改现有凭据、credentialVersion 或 Session。
 - 下一阶段 finish 必须重新校验 challenge、recovery、当前凭据版本，并在一个事务内替换 record、递增版本、撤销旧 Session/SecureChannel/认证挑战与恢复码、完成恢复和写审计；不能自动签发 Session。
 - 生产继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
+
+
+## 恢复码签发与轮换入口（2026-12-18）
+
+账户页在原型开关开启时提供恢复码管理入口。首次签发和轮换均要求客户端执行一次新的 OPAQUE login ceremony；只持有长期应用 Session 不足以授权。
+
+- 浏览器使用当前 OPAQUE 密码执行 login start/finish 的客户端步骤，并校验构建时固定的服务端公钥 pin。
+- 服务端将 login challenge 的一次性消费、OPAQUE finish 验证、恢复码写入和审计事件放在同一个 PostgreSQL 事务内。
+- 事务锁顺序为 User -> UserCredential -> OpaqueLoginState / recovery code records；账号凭据版本在事务中重新核对。
+- OPAQUE proof 失败时仍消费该 login state；成功签发的 10 个明文恢复码只在当前 HTTP 响应中返回，响应设置 no-store。
+- 数据库只保存域分离 SHA-256 摘要；INITIAL 对当前 credentialVersion 永久只允许一次，ROTATE 原子撤销旧码并写入新的一组。
+- HTTP 集成测试覆盖首次签发、仅存摘要、同一 proof 重放拒绝和轮换撤销旧码；需在隔离 PostgreSQL + 临时 key provider 的 opt-in HTTP suite 中运行。
+
+此入口目前只适用于隔离 OPAQUE 原型账号。OPAQUE_PROTOTYPE_ENABLED 在生产必须保持 false；OPAQUE 1.1.0 WASM malformed-input 风险仍未解决。
