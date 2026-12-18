@@ -51,10 +51,12 @@ export async function POST(request: Request) {
         where: { email: parsed.data.email },
         select: { id: true, credential: { select: { authScheme: true, opaqueRecord: true, opaqueKeyId: true } } },
       });
+      const credential = user?.credential;
       if (
-        user?.credential?.authScheme !== "OPAQUE" ||
-        !user.credential.opaqueRecord ||
-        !user.credential.opaqueKeyId
+        !user ||
+        credential?.authScheme !== "OPAQUE" ||
+        !credential.opaqueRecord ||
+        !credential.opaqueKeyId
       ) return;
 
       const baseUrl = process.env.APP_URL;
