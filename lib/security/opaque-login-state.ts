@@ -116,7 +116,7 @@ export async function persistOpaqueLoginState(
  * finish request receives null; failed decryption still leaves it consumed.
  */
 export async function consumeOpaqueLoginState(
-  db: PrismaClient,
+  db: PrismaClient | Prisma.TransactionClient,
   input: { id: string; userId: string },
 ): Promise<string | null> {
   // Claim against PostgreSQL's clock in one conditional UPDATE. Using the
