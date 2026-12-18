@@ -75,6 +75,12 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
   await opaque.ready;
 
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const databaseFutureDate = async () => {
+    const [row] = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+      SELECT clock_timestamp() + INTERVAL '5 minutes' AS "expiresAt"
+    `;
+    return row.expiresAt;
+  };
   const userIds: string[] = [];
   // FileKeyProvider rejects symlinked directory paths. macOS may expose
   // os.tmpdir() through a symlink (for example /var -> /private/var), so
@@ -392,7 +398,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     });
     assert.equal(enrolledCredential?.authScheme, "LEGACY_SCRYPT");
     assert.equal(enrolledCredential?.credentialVersion, 1);
-    assert.equal(new TextDecoder().decode(enrolledCredential?.opaqueRecord), "test-enrollment-record");
+    assert.ok(enrolledCredential?.opaqueRecord, "L1 enrollment record must remain present after password change");
+    assert.equal(new TextDecoder().decode(enrolledCredential.opaqueRecord), "test-enrollment-record");
 
     // A historical account without a credential row can still use the
     // legacy reset flow; the transaction provisions version 1 atomically.
@@ -401,7 +408,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       data: {
         userId: legacyUser.id,
         tokenHash: hashToken(legacyResetToken),
-        expiresAt: new Date(Date.now() + 60_000),
+        expiresAt: await databaseFutureDate(),
       },
     });
     const legacyReset = await jsonRequest(`${baseUrl}/api/auth/reset-password`, {
@@ -533,7 +540,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       data: {
         userId: account.id,
         tokenHash: resetTokenHash,
-        expiresAt: new Date(Date.now() + 60_000),
+        expiresAt: await databaseFutureDate(),
       },
     });
     const legacyPasswordReset = await jsonRequest(`${baseUrl}/api/auth/reset-password`, {
