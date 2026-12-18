@@ -1,0 +1,179 @@
+# OPAQUE 账号恢复设计（提案）
+
+> 状态：安全设计提案，尚未实现。本文不创建恢复 API、数据库 migration、UI 或生产配置，不改变任何现有账号认证行为。
+>
+> 当前生产环境必须保持 `OPAQUE_PROTOTYPE_ENABLED=false`。OPAQUE 1.1.0 畸形输入压力测试按用户决定继续暂停，等待正式 1.1.1 发布并完成供应链核验。本文不构成恢复测试通过或生产启用批准。
+
+## 1. 范围与术语
+
+本文只讨论用户遗失 OPAQUE 密码/客户端状态后，如何重新建立账号主凭据。
+
+它与现有的设备恢复（`RecoveryChallenge`、设备公钥签名、SecureChannel 恢复）是两种不同流程：
+
+- **设备恢复**：用户仍拥有可用的账号认证 Session 或其他已授权设备，恢复某台设备的安全通道。
+- **账号凭据恢复**：用户无法再使用当前 OPAQUE 凭据，需要通过独立恢复因子证明身份，并替换 OPAQUE record。
+
+不得复用现有 `RecoveryChallenge` 来承载账号凭据恢复，也不得把设备通道恢复成功视为已经证明用户可以更改 OPAQUE 主凭据。
+
+## 2. 不可妥协的安全原则
+
+1. **邮箱链接不是充分证明。** 邮箱链接只用于确认恢复请求的投递通道、通知用户或定位恢复事务；单独持有邮箱/重置链接不能替换 OPAQUE record、切换认证方案或签发正式 Session。
+2. **不允许降级。** OPAQUE 账号始终保持 `authScheme=OPAQUE`。恢复期间不允许 scrypt 登录，不允许用保留的 `passwordHash` 作为 fallback；正式迁移完成后应按既定保留策略清除旧哈希。
+3. **独立恢复因子。** 正常自助恢复必须要求用户预先配置并仍可持有的独立因子，例如一次性恢复码，或未来正式实现的 TOTP/其他经评审因素。不能把同一邮箱的两个链接算作两个因素。
+4. **先准备、后原子切换。** 新 OPAQUE record 必须先在客户端成功生成并提交；只有所有证明和新 record 都验证通过后，才在一个数据库事务中消费恢复授权、替换 record、递增版本并撤销旧状态。
+5. **不因恢复请求锁死账号。** 发起、邮件发送、客户端生成或提交失败不得删除/覆盖当前凭据；旧凭据在成功提交前保持原状。
+6. **管理员不能代用户生成秘密。** 管理员不能查看/导出 OPAQUE record、恢复码或密码，也不能仅凭管理员角色直接将账号改为 LEGACY_SCRYPT。
+7. **Fail closed。** 恢复因子校验、密钥 Provider、数据库事务、版本检查或审计写入任一失败，都不得签发 Session 或留下半完成状态。
+
+## 3. 恢复等级与准入策略
+
+### R0：仍能使用当前 OPAQUE 凭据
+
+这不是账号找回，而是已认证用户主动更改密码/轮换凭据：
+
+- 要求当前 OPAQUE 凭据重新认证（fresh OPAQUE proof），不能仅凭长期 Session。
+- 在已认证 Session 上发起短时、一次性更新 challenge。
+- 客户端使用新密码在本地生成新 OPAQUE registration record。
+- 事务内校验原 credentialVersion、消费 challenge、替换 record、递增 credentialVersion、撤销其他 Sessions/Channels 并写审计。
+- 仅在事务提交后签发新的应用 Session。
+
+不得将传统 `PATCH /api/account/password` 接口扩展成只更新 scrypt hash 的方式。
+
+### R1：遗失 OPAQUE 凭据，但仍持有预先配置的恢复因子
+
+建议的首期自助恢复策略：
+
+- 恢复码：在账号完成 OPAQUE 凭据设置时生成一组高熵、不可预测、一次性恢复码；明文只展示一次，服务端仅保存不可逆校验值。每个恢复码只能成功消费一次。
+- 邮箱：已验证邮箱只用于发出短时恢复链接、恢复通知和异常告警；它不替代恢复码。
+- 未来如上线 TOTP，可将“邮箱恢复链接 + 当前 TOTP”作为另一条策略路径；若用户已启用 TOTP，不得因忘记 OPAQUE 密码而静默跳过 TOTP。恢复码可以作为明确的 TOTP 丢失恢复路径，但必须消费一次并触发重新绑定要求。
+- 每个账号的恢复码应支持整体轮换；重新生成时必须要求 fresh OPAQUE proof 或已完成的高保证恢复，旧恢复码全部失效。
+
+恢复码是高价值 bearer secret：应采用足够熵（建议至少 128 bit），分组显示便于人工输入；数据库只保存带域分离的 HMAC 摘要或等价安全校验值，HMAC 密钥通过专用 KeyProvider purpose 管理，不与 Session、KEK 或 OPAQUE setup key 混用。日志、分析事件、邮件和客户端持久化中均不得出现恢复码明文。
+
+### R2：遗失 OPAQUE 凭据，也没有可用恢复因子
+
+不提供“仅凭邮箱链接”的自动恢复。
+
+进入人工协助流程前，必须制定并评审独立身份核验标准。建议要求：
+- 有明确、可审计的工单与风险等级；
+- 身份核验材料由授权支持流程处理，不写入普通应用日志或 AuthAuditEvent；
+- 至少双人审批（发起人与批准人分离），管理员不能单人绕过；
+- 采用冷静期/延迟通知策略，向原验证邮箱和已有安全通知渠道告知恢复申请；
+- 高风险或证据不足时拒绝恢复，不提供后台直接改写 `authScheme`、`opaqueRecord` 或 passwordHash 的手工 SQL 途径。
+
+具体身份核验材料、冷静期长度、审批角色和例外处理需在产品/法务/安全评审中单独确认；本提案不虚构或预设已经存在的人工核验能力。
+
+## 4. 推荐的 R1 自助恢复流程
+
+1. **发起**：用户提交邮箱。接口对存在/不存在账号返回相同状态码、响应结构和近似时序；对 OPAQUE 账号创建短期恢复事务并发送邮件。不得泄露账号是否存在或当前认证方案。
+2. **邮箱确认**：用户打开邮件链接。链接包含高熵随机 token；服务端只存 token 摘要。token 绑定 userId、credentialVersion、恢复事务 ID、用途和过期时间。链接确认只把事务推进到“邮箱已确认”，不签发 Session、不替换凭据。
+3. **恢复因子验证**：用户在受信任页面输入一个尚未使用的恢复码；若未来支持 TOTP，则按该账号启用的策略校验 TOTP 或符合政策的恢复码。错误响应不得暴露账号状态或剩余恢复码内容。
+4. **客户端创建新凭据**：只有恢复因子验证成功后，服务端签发绑定该恢复事务的短时 finish challenge。浏览器本地使用用户新密码完成 OPAQUE Registration，提交新的 registration record。明文密码和 OPAQUE session key 不发送到服务器。
+5. **完成事务**：服务端重新锁定 User 行并验证：
+   - 账号仍为 `OPAQUE`；
+   - 当前 credentialVersion 与事务记录版本完全一致；
+   - 邮箱 token、恢复码和 finish challenge 均属于同一 user/transaction，未消费、未撤销且未过期；
+   - 新 record 格式、大小、套件及 key id 合法；
+   - 恢复事务状态允许完成。
+6. **原子切换**：同一个 PostgreSQL 事务内消费邮箱授权、消费恢复码、消费 finish challenge，条件更新 OPAQUE record 和 credentialVersion，撤销全部现有 Sessions，撤销/失效所有 SecureChannels、OPAQUE login states、registration challenges、其他恢复事务和待处理设备恢复挑战，按政策撤销旧设备信任，并写入不含秘密的审计事件。
+7. **完成通知**：事务提交后向验证邮箱发送凭据已更换通知。若通知发送失败，不回滚已提交的凭据变更；记录可重试的通知任务并告警。恢复完成响应不自动签发应用 Session，用户必须使用新 OPAQUE 凭据重新登录。
+8. **客户端收尾**：清除本地旧 OPAQUE 状态、旧 Session cookie 和 SecureChannel 缓存；跳转登录页。客户端清理仅是体验措施，不能替代服务端撤销。
+
+## 5. 持久化模型建议
+
+不要把账号恢复记录混入现有 `RecoveryChallenge` 或 `PasswordResetToken`：
+
+- `OpaqueAccountRecovery`：userId、transactionId、credentialVersion、状态、发起时间、过期时间、邮箱确认时间、完成时间、失败/撤销原因码、必要的策略版本。
+- `OpaqueAccountRecoveryToken`（或等价独立 token 字段）：tokenHash、恢复事务 ID、用途、expiresAt、consumedAt；数据库只存摘要。
+- `OpaqueRecoveryCode`：userId、codeHash、createdAt、consumedAt、revokedAt、credentialVersion；每个 codeHash 唯一，按 userId/status 建索引。
+- 可选 `OpaqueRecoveryNotification` outbox：通知类型、恢复事务 ID、投递状态、重试次数和下次重试时间；不得存 token 或恢复码明文。
+
+状态至少区分 `PENDING_EMAIL`、`EMAIL_VERIFIED`、`FACTOR_VERIFIED`、`CREDENTIAL_PREPARED`、`COMPLETED`、`EXPIRED`、`REVOKED`、`FAILED`。状态只能单向推进；失败或过期事务不能复活。完成操作使用条件更新/CAS，确保并发 finish 只有一个成功。
+
+这些是逻辑模型建议，不表示当前 Prisma schema 已包含这些表；正式实现时应先检查现有索引、外键和 migration 命名，再单独提交 migration。
+
+## 6. 并发、锁顺序与失效规则
+
+所有涉及凭据的写事务采用统一锁顺序：
+
+1. User 行；
+2. UserCredential 行；
+3. OpaqueAccountRecovery 行；
+4. 邮箱 token / recovery code / finish challenge；
+5. AuthSession、SecureChannel、AuthDevice 及其他待处理挑战。
+
+并发规则：
+
+- 同一账号最多允许一个可完成的 R1 恢复事务；新事务可撤销旧 pending 事务，但不能影响当前凭据。
+- 两个 finish 并发时，只有一个事务能消费 token/code/challenge 并完成 credentialVersion CAS。
+- 恢复开始后发生密码/凭据变更时，credentialVersion 不匹配，旧恢复事务全部失效。
+- 恢复因子消费与新凭据替换必须同事务提交；事务回滚时恢复码不能被单独消耗。
+- 数据库不可用、锁超时、KeyProvider 异常或审计写入失败时，不返回成功、不签发 Session。
+- 过期清理任务可重入；安全性不能依赖定时清理，所有 API 必须实时检查 expiresAt 和状态。
+
+## 7. 限流、隐私与滥用控制
+
+- 发起接口按 IP、账号标识摘要、设备/风险信号限流；对未知邮箱也执行等价成本路径。
+- 邮件发送使用既有全局预算和 SMTP breaker；恢复邮件不能绕过现有发送预算。
+- 邮箱 token、恢复码、OPAQUE record、协议消息、密码、Session token、密钥材料不得写日志。
+- 审计只记录 userId、eventType、result、时间、策略版本和非敏感原因码。
+- 账号枚举防护必须覆盖状态码、响应体、邮件提示和可观察的处理时序。
+- 恢复成功、失败、撤销和新恢复码生成均发送安全通知；通知不能包含秘密。
+- 支持人员查询只展示恢复事务状态与非敏感事件，不展示恢复因子、token 摘要或凭据材料。
+
+## 8. 设备、Session 与管理员策略
+
+- 恢复成功后撤销全部 AuthSession，并使所有关联 SecureChannel 失效；旧 cookie 即使仍存在也不能通过服务端校验。
+- 默认将所有现存设备标记为需要重新验证/重新绑定；是否保留某个用于证明身份的设备，必须作为明确策略，并且只能保留经过独立签名验证的设备。不能仅因设备记录仍在数据库中就继续信任它。
+- 撤销所有待处理 OPAQUE 登录、注册和账号恢复挑战；旧的 email token 与恢复码全部失效。
+- 管理员账号执行相同或更严格的恢复因子要求，不允许管理员通过角色权限跳过步骤。
+- 恢复成功后不自动改变角色、邮箱、用户资料或权限；这些操作需单独认证和审计。
+
+## 9. 验收矩阵（实现前必须转成自动化测试）
+
+- 邮箱链接单独使用：不能验证恢复因子、不能替换 record、不能签发 Session。
+- 错误/过期/已消费恢复码：统一拒绝，当前 OPAQUE record、credentialVersion 和 Sessions 不变。
+- 正确恢复码 + 邮箱确认：可生成新 record 并完成一次恢复。
+- 同一恢复码并发提交：最多一个成功。
+- 两个恢复事务并发 finish：最多一个成功；另一个不能覆盖新 record。
+- 恢复中途密码/凭据版本变化：旧事务失效。
+- 新 record 无效、套件/key id 不支持或 payload 超限：拒绝且不消费可重试的合法授权（具体消费语义需在实现时明确，建议所有校验先完成再同事务消费）。
+- DB/KeyProvider/审计故障：不签发 Session、不产生半完成状态。
+- 恢复成功：旧 Sessions、Channels、登录/注册挑战和恢复挑战全部失效；旧密码/旧恢复码不可用。
+- 邮件投递失败：凭据事务结果保持一致，通知进入可重试 outbox。
+- 未知邮箱与已知邮箱的公开响应不可区分；限流和邮件预算生效。
+- 管理员账号不具备绕过恢复因子的路径。
+- 恢复成功后必须使用新 OPAQUE 凭据重新登录；传统 scrypt 登录仍拒绝。
+
+## 10. 分阶段实现建议
+
+**阶段 A — schema 与策略**
+- 完成恢复因子生命周期与 TOTP 兼容策略评审。
+- 新增独立 recovery transaction/token/code 模型及 migration。
+- 定义 KeyProvider 新 purpose、token digest、恢复码格式、TTL、限流和审计事件字典。
+- 不开放任何 API。
+
+**阶段 B — 邮箱确认与恢复因子**
+- 实现 start/verify API、邮件模板和 outbox。
+- 实现恢复码生成、展示一次、摘要保存、轮换、撤销和原子消费。
+- 仅测试环境开放；公开接口不暴露账号存在状态。
+
+**阶段 C — OPAQUE record 替换**
+- 实现客户端新凭据生成、finish API、原子替换和全量撤销。
+- 补充并发、故障注入、账号枚举、重放、过期和浏览器 E2E。
+- 只有完成依赖版本核验和安全评审后才允许进入预生产。
+
+**阶段 D — 人工恢复与运营**
+- 定义双人审批、身份核验、冷静期、通知和审计查询流程。
+- 在操作规程、权限模型和告警上线前，不开放无恢复因子账号的人工恢复。
+
+## 11. 当前决策与明确未实现事项
+
+- 本文只定义建议架构；没有新增恢复 endpoint、UI、Prisma model 或 migration。
+- 现有 `PasswordResetToken` 仅服务传统密码流程，不得直接复用为 OPAQUE recovery token。
+- 现有设备 `RecoveryChallenge` 仅服务设备恢复，不得复用为账号凭据恢复。
+- OPAQUE 账号不能通过传统 scrypt 密码修改/重置流程更换凭据。
+- 邮箱链接单独不能恢复 OPAQUE 账号；无恢复因子用户暂时只能进入尚待评审的人工协助流程。
+- 不进行真实账号迁移，不清除现有账号 hash，不修改 `authScheme`。
+- OPAQUE 1.1.0 压力测试继续暂停；正式 1.1.1 未核验前生产开关保持关闭。
+- PR #71 与 PR #72 保持 Open + Draft + 未合并。
