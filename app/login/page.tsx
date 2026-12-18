@@ -15,6 +15,7 @@ export default async function LoginPage({ searchParams }: Props) {
       mode="login"
       nextPath={parsed.success ? parsed.data : "/calendar/2027"}
       registeredNotice={params.registered === "1"}
+      opaquePrototypeEnabled={process.env.OPAQUE_PROTOTYPE_ENABLED === "true"}
     />
   );
 }

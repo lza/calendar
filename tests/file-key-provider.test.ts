@@ -44,6 +44,12 @@ function keyFileContent() {
         algorithm: "ECDSA_P256_PEM",
         material: Buffer.from(signingPrivateKeyPem, "utf8").toString("base64"),
       },
+      {
+        keyId: "opaque-ristretto255-dummy-v1",
+        purpose: "OPAQUE_DUMMY_RECORD",
+        algorithm: "OPAQUE_RISTRETTO255_DUMMY_RECORD_V1",
+        material: Buffer.from("ZmFrZV9vcGFxdWVfcmVjb3Jk", "utf8").toString("base64"),
+      },
     ],
   });
 }
@@ -125,8 +131,27 @@ test("FileKeyProvider exposes a metadata-only key inventory and active KEK id", 
     assert.deepEqual(inventory, [
       { keyId: "kek-v1", purpose: "KEK", algorithm: "AES-256-GCM" },
       { keyId: "server-signing-v1", purpose: "SERVER_SIGNING", algorithm: "ECDSA_P256_PEM" },
+      { keyId: "opaque-ristretto255-dummy-v1", purpose: "OPAQUE_DUMMY_RECORD", algorithm: "OPAQUE_RISTRETTO255_DUMMY_RECORD_V1" },
     ]);
     assert.equal("material" in inventory[0], false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("FileKeyProvider rejects an OPAQUE dummy record with an unexpected algorithm", async () => {
+  const directory = await makeCanonicalTempDir("carve-time-keys-");
+  try {
+    await chmod(directory, 0o700);
+    const keyFile = path.join(directory, "keys.json");
+    const content = JSON.parse(keyFileContent()) as {
+      version: number;
+      activeKekId: string;
+      keys: Array<{ keyId: string; purpose: string; algorithm: string; material: string }>;
+    };
+    content.keys.find((entry) => entry.purpose === "OPAQUE_DUMMY_RECORD")!.algorithm = "OPAQUE_P256_DUMMY_RECORD_V1";
+    await writeFile(keyFile, JSON.stringify(content), { mode: 0o600 });
+    await assert.rejects(() => FileKeyProvider.create(keyFile), /dummy credential record has an invalid Ristretto255 format/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -137,9 +162,9 @@ test("FileKeyProvider rejects permissive key file permissions", async () => {
   try {
     await chmod(directory, 0o700);
     const keyFile = path.join(directory, "keys.json");
-    await writeFile(keyFile, keyFileContent(), { mode: 0o600 });
-    // writeFile(mode) is filtered by the process umask; chmod explicitly so
-    // this fixture is permissive even when the test runner uses umask 077.
+    // Explicit chmod is required because the caller's umask may remove
+    // group/other permission bits from writeFile's requested mode.
+    await writeFile(keyFile, keyFileContent(), { mode: 0o644 });
     await chmod(keyFile, 0o644);
     await assert.rejects(() => FileKeyProvider.create(keyFile), /permissions are too broad/);
   } finally {

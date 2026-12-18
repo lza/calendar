@@ -19,6 +19,25 @@ test("key registry audit accepts a consistent KEK rotation inventory", () => {
   assert.deepEqual(auditKeyRegistry({ fileKeys, activeKekId: "kek-v2", registry }), []);
 });
 
+test("key registry audit accepts a separately registered OPAQUE dummy record", () => {
+  const dummyKey: KeyDescriptor = {
+    keyId: "opaque-ristretto255-dummy-v1",
+    purpose: "OPAQUE_DUMMY_RECORD",
+    algorithm: "OPAQUE_RISTRETTO255_DUMMY_RECORD_V1",
+  };
+  const dummyRecord: KeyRegistryRecord = {
+    id: dummyKey.keyId,
+    purpose: dummyKey.purpose,
+    status: "ACTIVE",
+    algorithm: dummyKey.algorithm,
+  };
+  assert.deepEqual(auditKeyRegistry({
+    fileKeys: [...fileKeys, dummyKey],
+    activeKekId: "kek-v2",
+    registry: [...registry, dummyRecord],
+  }), []);
+});
+
 test("key registry audit reports key-file entries without database metadata", () => {
   const findings = auditKeyRegistry({
     fileKeys: [...fileKeys, { keyId: "orphan-key", purpose: "KEK", algorithm: "AES-256-GCM" }],

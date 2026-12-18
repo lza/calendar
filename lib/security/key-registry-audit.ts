@@ -118,7 +118,7 @@ export function auditKeyRegistry(input: {
     }
   }
 
-  const nonKekPurposes: KeyPurpose[] = ["OPAQUE_SERVER_SETUP", "SERVER_SIGNING"];
+  const nonKekPurposes: KeyPurpose[] = ["OPAQUE_SERVER_SETUP", "OPAQUE_DUMMY_RECORD", "SERVER_SIGNING"];
   for (const purpose of nonKekPurposes) {
     const purposeKeys = input.fileKeys.filter((key) => key.purpose === purpose);
     if (purposeKeys.length > 1) {

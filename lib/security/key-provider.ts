@@ -1,4 +1,4 @@
-export type KeyPurpose = "KEK" | "OPAQUE_SERVER_SETUP" | "SERVER_SIGNING";
+export type KeyPurpose = "KEK" | "OPAQUE_SERVER_SETUP" | "OPAQUE_DUMMY_RECORD" | "SERVER_SIGNING";
 
 export type KeyMaterial = {
   keyId: string;
