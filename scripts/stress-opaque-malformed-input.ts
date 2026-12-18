@@ -263,7 +263,7 @@ async function runParent() {
 
     if (timedOut) throw new Error(`OPAQUE stress child for ${entrypoint} exceeded the 10-minute timeout`);
     if (exitCode !== 0) {
-      throw new Error(`OPAQUE stress child for ${entrypoint} failed (exit ${exitCode}). stdout: ${stdout}\\nstderr: ${stderr}`);
+      throw new Error(`OPAQUE stress child for ${entrypoint} failed (exit ${exitCode}). stdout: ${stdout}\nstderr: ${stderr}`);
     }
     const lines = stdout.trim().split("\n").filter(Boolean);
     const summary = JSON.parse(lines.at(-1) ?? "{}") as {
