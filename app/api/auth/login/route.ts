@@ -30,8 +30,16 @@ export async function POST(request: Request) {
     ]);
     if (emailLimit) return emailLimit;
 
-    const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-    const valid = await verifyPassword(parsed.data.password, user?.passwordHash ?? null);
+    const user = await prisma.user.findUnique({
+      where: { email: parsed.data.email },
+      include: { credential: { select: { authScheme: true } } },
+    });
+    // Accounts without a credential row predate the auth-scheme table and
+    // remain legacy-compatible. Once a row exists, only LEGACY_SCRYPT may
+    // use this endpoint; never fall back from OPAQUE to a retained old hash.
+    const authScheme = user?.credential?.authScheme ?? "LEGACY_SCRYPT";
+    const legacyPasswordHash = authScheme === "LEGACY_SCRYPT" ? user?.passwordHash ?? null : null;
+    const valid = await verifyPassword(parsed.data.password, legacyPasswordHash);
     if (!user || !valid || !user.email) {
       return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     }
