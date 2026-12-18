@@ -3,30 +3,39 @@
 import { useEffect, useState } from "react";
 
 type ConfirmationState =
-  | { status: "loading" }
+  | { status: "ready" }
+  | { status: "submitting" }
   | { status: "success"; message: string; recoveryId: string }
   | { status: "error"; message: string };
 
 export default function OpaqueRecoveryConfirmPage() {
-  const [state, setState] = useState<ConfirmationState>({ status: "loading" });
+  const [token, setToken] = useState<string | null>(null);
+  const [state, setState] = useState<ConfirmationState>({ status: "ready" });
 
   useEffect(() => {
-    const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
-    if (!token) {
+    const value = new URLSearchParams(window.location.hash.slice(1)).get("token");
+    // Remove the bearer token from the visible address bar. The fragment is
+    // never sent in the initial HTTP request or Referer headers.
+    window.history.replaceState(null, "", window.location.pathname);
+    if (!value || !/^[0-9a-f]{64}$/.test(value)) {
       setState({ status: "error", message: "恢复链接无效或缺少确认令牌。" });
       return;
     }
+    setToken(value);
+  }, []);
 
-    // Remove the bearer token from the visible address bar before making the
-    // request. The fragment is never sent in the initial HTTP request.
-    window.history.replaceState(null, "", window.location.pathname);
-    void fetch("/api/auth/opaque/recovery/confirm-email", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      cache: "no-store",
-      body: JSON.stringify({ token }),
-    }).then(async (response) => {
+  async function confirmEmail() {
+    if (!token || state.status === "submitting") return;
+    setState({ status: "submitting" });
+    try {
+      const response = await fetch("/api/auth/opaque/recovery/confirm-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ token }),
+      });
       const body = await response.json().catch(() => ({}));
+      setToken(null);
       if (!response.ok) {
         setState({ status: "error", message: body.message ?? "恢复链接无效、已过期或已使用。" });
         return;
@@ -36,18 +45,30 @@ export default function OpaqueRecoveryConfirmPage() {
         message: body.message ?? "邮箱确认成功。",
         recoveryId: body.recoveryId,
       });
-    }).catch(() => {
+    } catch {
       setState({ status: "error", message: "暂时无法确认恢复请求，请稍后重试。" });
-    });
-  }, []);
+    }
+  }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12">
       <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <p className="text-sm font-medium tracking-wide text-slate-500">雕刻时光 · 账号安全</p>
         <h1 className="mt-3 text-2xl font-semibold text-slate-900">确认账号恢复请求</h1>
-        {state.status === "loading" ? (
-          <p className="mt-6 text-sm text-slate-600">正在验证恢复链接…</p>
+        {state.status === "ready" ? (
+          <div className="mt-6 space-y-4">
+            <p className="text-sm leading-6 text-slate-700">请确认你本人发起了本次账号恢复请求。打开此页面不会自动消费邮件令牌。</p>
+            <button
+              type="button"
+              onClick={confirmEmail}
+              disabled={!token}
+              className="w-full rounded-lg bg-slate-800 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              确认邮箱并继续
+            </button>
+          </div>
+        ) : state.status === "submitting" ? (
+          <p className="mt-6 text-sm text-slate-600">正在确认恢复请求…</p>
         ) : state.status === "success" ? (
           <div className="mt-6 space-y-3">
             <p className="text-sm leading-6 text-slate-700">{state.message}</p>
