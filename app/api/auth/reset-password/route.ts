@@ -61,9 +61,10 @@ export async function POST(request: Request) {
       `;
       if (consumed.length !== 1) throw new Error("RESET_TOKEN_INVALID");
       await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
-      await tx.userCredential.updateMany({
+      await tx.userCredential.upsert({
         where: { userId: record.userId },
-        data: { credentialVersion: { increment: 1 } },
+        update: { credentialVersion: { increment: 1 } },
+        create: { userId: record.userId, credentialVersion: 1 },
       });
       await revokeUserAuthSessions(tx, record.userId);
       await tx.passwordResetToken.deleteMany({ where: { userId: record.userId } });
