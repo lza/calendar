@@ -450,6 +450,69 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       assert.deepEqual(await accountMutationResponse.json(), { message: "请求内容过大" });
     }
 
+    // Legacy password mutation endpoints must not alter an OPAQUE account,
+    // even while its historical scrypt hash is retained for a controlled rollback.
+    const opaqueHashBefore = (await db.user.findUnique({
+      where: { id: account.id },
+      select: { passwordHash: true },
+    }))?.passwordHash;
+    const legacyPasswordChange = await fetch(`${baseUrl}/api/account/password`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp,
+        Cookie: cookie.split(";")[0],
+      },
+      body: JSON.stringify({
+        currentPassword: account.password,
+        newPassword: randomBytes(24).toString("base64url"),
+      }),
+    });
+    assert.equal(legacyPasswordChange.status, 409);
+    assert.equal((await db.user.findUnique({
+      where: { id: account.id },
+      select: { passwordHash: true },
+    }))?.passwordHash, opaqueHashBefore);
+    assert.equal(await db.authSession.count({ where: { userId: account.id, revokedAt: null } }), 1);
+
+    // A reset token created before a possible credential cutover is consumed
+    // but cannot mutate the retained scrypt hash after the account is OPAQUE.
+    const resetToken = randomBytes(32).toString("hex");
+    const resetTokenHash = hashToken(resetToken);
+    await db.passwordResetToken.create({
+      data: {
+        userId: account.id,
+        tokenHash: resetTokenHash,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const legacyPasswordReset = await jsonRequest(`${baseUrl}/api/auth/reset-password`, {
+      token: resetToken,
+      password: randomBytes(24).toString("base64url"),
+    });
+    assert.equal(legacyPasswordReset.status, 400);
+    assert.equal(await db.passwordResetToken.count({ where: { tokenHash: resetTokenHash } }), 0);
+    assert.equal((await db.user.findUnique({
+      where: { id: account.id },
+      select: { passwordHash: true },
+    }))?.passwordHash, opaqueHashBefore);
+
+    // Forgot-password remains enumeration-safe and does not issue a legacy
+    // reset token for an OPAQUE account.
+    const resetCountBeforeRequest = await db.passwordResetToken.count({ where: { userId: account.id } });
+    const forgotOpaque = await jsonRequest(`${baseUrl}/api/auth/forgot-password`, {
+      email: account.email,
+    });
+    assert.equal(forgotOpaque.status, 200);
+    assert.deepEqual(await forgotOpaque.json(), {
+      message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。",
+    });
+    assert.equal(
+      await db.passwordResetToken.count({ where: { userId: account.id } }),
+      resetCountBeforeRequest,
+    );
+
     // Replaying the already consumed challenge cannot issue another cookie/session.
     const replay = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, finishBody);
     assert.equal(replay.status, 401);
