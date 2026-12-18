@@ -138,6 +138,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      "Origin": baseUrl,
       "X-Real-IP": testIp,
     },
     body: JSON.stringify(body),
@@ -164,6 +165,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       identifiers: OPAQUE_IDENTIFIERS,
       keyStretching: OPAQUE_KEY_STRETCHING,
     });
+    assert.ok(finish && typeof finish.finishLoginRequest === "string");
     return { challengeId: payload.challengeId, finishLoginRequest: finish.finishLoginRequest };
   };
 
