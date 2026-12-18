@@ -45,13 +45,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "重置链接已失效，请重新申请。" }, { status: 400 });
     }
     const passwordHash = await hashPassword(parsed.data.password);
-    await prisma.$transaction(async (tx) => {
+    const resetApplied = await prisma.$transaction(async (tx) => {
       // Keep the lock order consistent with password changes: user first,
       // then reset tokens, then sessions. This avoids a token/user lock cycle.
       const users = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "User" WHERE "id" = ${record.userId}::uuid FOR UPDATE
       `;
       if (users.length !== 1) throw new Error("RESET_TOKEN_INVALID");
+      const credential = await tx.userCredential.findUnique({
+        where: { userId: record.userId },
+        select: { authScheme: true },
+      });
       const consumed = await tx.$queryRaw<Array<{ id: string }>>`
         DELETE FROM "PasswordResetToken"
         WHERE "id" = ${record.id}::uuid
@@ -60,6 +64,9 @@ export async function POST(request: Request) {
         RETURNING "id"
       `;
       if (consumed.length !== 1) throw new Error("RESET_TOKEN_INVALID");
+      // An OPAQUE account must never have its retained legacy hash changed by
+      // this recovery path. Consume any pre-cutover token to prevent replay.
+      if (credential?.authScheme === "OPAQUE") return false;
       await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
       await tx.userCredential.upsert({
         where: { userId: record.userId },
@@ -68,7 +75,11 @@ export async function POST(request: Request) {
       });
       await revokeUserAuthSessions(tx, record.userId);
       await tx.passwordResetToken.deleteMany({ where: { userId: record.userId } });
+      return true;
     });
+    if (!resetApplied) {
+      return NextResponse.json({ message: "重置链接已失效或当前账号不支持此重置方式，请联系管理员。" }, { status: 400 });
+    }
     return NextResponse.json({ message: "密码已重置，请使用新密码登录。" });
   } catch (error) {
     if (error instanceof Error && error.message === "RESET_TOKEN_INVALID") return NextResponse.json({ message: "重置链接已失效，请重新申请。" }, { status: 400 });
