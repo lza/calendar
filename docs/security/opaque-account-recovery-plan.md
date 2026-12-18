@@ -43,12 +43,13 @@
 
 建议的首期自助恢复策略：
 
-- 恢复码：在账号完成 OPAQUE 凭据设置时生成一组高熵、不可预测、一次性恢复码；明文只展示一次，服务端仅保存不可逆校验值。每个恢复码只能成功消费一次。
+- 恢复码：每个账号生成 10 个独立随机恢复码，每个至少 128 bit 熵；使用 CSPRNG 生成 16 字节随机值，再以不易混淆的 Crockford Base32 编码（26 个字符，建议按 5-5-5-5-6 分组）。明文只展示一次，服务端仅保存摘要。每个恢复码只能成功消费一次。
+- 恢复码轮换：必须通过 fresh OPAQUE proof 或已完成的高保证账号恢复授权；在事务中撤销该账号当前 credentialVersion 的全部未消费恢复码并插入新的一组 10 个码。旧码不可恢复。若生成响应丢失，用户必须重新认证并轮换，不提供取回明文旧码的接口。
 - 邮箱：已验证邮箱只用于发出短时恢复链接、恢复通知和异常告警；它不替代恢复码。
 - 未来如上线 TOTP，可将“邮箱恢复链接 + 当前 TOTP”作为另一条策略路径；若用户已启用 TOTP，不得因忘记 OPAQUE 密码而静默跳过 TOTP。恢复码可以作为明确的 TOTP 丢失恢复路径，但必须消费一次并触发重新绑定要求。
 - 每个账号的恢复码应支持整体轮换；重新生成时必须要求 fresh OPAQUE proof 或已完成的高保证恢复，旧恢复码全部失效。
 
-恢复码是高价值 bearer secret：应采用足够熵（建议至少 128 bit），分组显示便于人工输入；数据库只保存带域分离的 HMAC 摘要或等价安全校验值，HMAC 密钥通过专用 KeyProvider purpose 管理，不与 Session、KEK 或 OPAQUE setup key 混用。日志、分析事件、邮件和客户端持久化中均不得出现恢复码明文。
+恢复码是高价值 bearer secret：应采用足够熵（建议至少 128 bit），分组显示便于人工输入；数据库保存带用途域分离前缀的 SHA-256 摘要（例如对固定版本前缀与规范化恢复码拼接后求摘要）。由于恢复码具有至少 128 bit 的随机熵，数据库泄露后无法通过现实可行的离线穷举恢复明文；此设计避免引入额外 HMAC 主密钥及其轮换依赖。不得使用用户密码或低熵 PIN 作为恢复码。日志、分析事件、邮件和客户端持久化中均不得出现恢复码明文。
 
 ### R2：遗失 OPAQUE 凭据，也没有可用恢复因子
 
@@ -85,7 +86,7 @@
 
 - `OpaqueAccountRecovery`：userId、transactionId、credentialVersion、状态、发起时间、过期时间、邮箱确认时间、完成时间、失败/撤销原因码、必要的策略版本。
 - `OpaqueAccountRecoveryToken`（或等价独立 token 字段）：tokenHash、恢复事务 ID、用途、expiresAt、consumedAt；数据库只存摘要。
-- `OpaqueRecoveryCode`：userId、codeHash、createdAt、consumedAt、revokedAt、credentialVersion；每个 codeHash 唯一，按 userId/status 建索引。
+- `OpaqueRecoveryCode`：userId、codeHash、createdAt、consumedAt、revokedAt、credentialVersion、可选 consumedByRecoveryId；每个 codeHash 唯一，按 userId/credentialVersion/消费状态建索引。恢复码摘要采用版本化用途域分离 SHA-256。
 - 可选 `OpaqueRecoveryNotification` outbox：通知类型、恢复事务 ID、投递状态、重试次数和下次重试时间；不得存 token 或恢复码明文。
 
 状态至少区分 `PENDING_EMAIL`、`EMAIL_VERIFIED`、`FACTOR_VERIFIED`、`CREDENTIAL_PREPARED`、`COMPLETED`、`EXPIRED`、`REVOKED`、`FAILED`。状态只能单向推进；失败或过期事务不能复活。完成操作使用条件更新/CAS，确保并发 finish 只有一个成功。
@@ -147,11 +148,13 @@
 
 ## 10. 分阶段实现建议
 
-**阶段 A — schema 与策略**
-- 完成恢复因子生命周期与 TOTP 兼容策略评审。
-- 新增独立 recovery transaction/token/code 模型及 migration。
-- 定义 KeyProvider 新 purpose、token digest、恢复码格式、TTL、限流和审计事件字典。
-- 不开放任何 API。
+**阶段 A — schema 与策略（持久化骨架已提交，尚待本地验证）**
+- 已新增独立 `OpaqueAccountRecovery`、`OpaqueAccountRecoveryToken`、`OpaqueRecoveryCode` 模型及 migration；不复用设备恢复挑战或传统密码重置 token。
+- 已增加每账号一个活动恢复事务的部分唯一索引；活动状态覆盖邮件确认、恢复因子确认和凭据准备阶段。
+- 恢复码策略收敛为每组 10 个、每个 128 bit CSPRNG 随机值、Crockford Base32 展示一次；仅保存带用途域分离前缀的 SHA-256 摘要。轮换需 fresh OPAQUE proof 或高保证恢复授权，并原子撤销旧码。
+- 邮箱 token 使用独立 256 bit CSPRNG 随机值，数据库仅存 SHA-256 摘要；其用途仅限邮箱确认。
+- 首期不实现 TOTP；当前 schema 不代表已有 TOTP 能力。
+- 本阶段不开放任何 API，也不改变认证行为；须完成 Prisma schema/migration 验证后才能进入阶段 B。
 
 **阶段 B — 邮箱确认与恢复因子**
 - 实现 start/verify API、邮件模板和 outbox。
@@ -169,7 +172,7 @@
 
 ## 11. 当前决策与明确未实现事项
 
-- 本文只定义建议架构；没有新增恢复 endpoint、UI、Prisma model 或 migration。
+- 本文定义设计及阶段 A 实施边界。当前分支已新增 Prisma 持久化模型和 migration，但尚未完成用户本地 Prisma 校验/迁移验证；没有新增恢复 endpoint、UI 或运行时恢复逻辑。
 - 现有 `PasswordResetToken` 仅服务传统密码流程，不得直接复用为 OPAQUE recovery token。
 - 现有设备 `RecoveryChallenge` 仅服务设备恢复，不得复用为账号凭据恢复。
 - OPAQUE 账号不能通过传统 scrypt 密码修改/重置流程更换凭据。
