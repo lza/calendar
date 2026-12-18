@@ -185,7 +185,7 @@ pnpm auth:opaque:setup:init
 4. 仅在本地隔离环境将 `OPAQUE_PROTOTYPE_ENABLED=true`，重启 `pnpm dev`。不要在生产环境设置此开关。
 5. 登录后打开 `/account`，在“OPAQUE 注册互操作原型”区域输入当前密码并提交。
 6. 浏览器执行 OPAQUE client start，服务端 Node.js route 生成 registration response，浏览器执行 finish 并校验静态公钥 pin，最后将 registration record 提交到 PostgreSQL。
-7. 成功后账号仍保持 `authScheme=LEGACY_SCRYPT`，scrypt hash 和现有登录流程均不变。可重复测试前需按现有 challenge/凭据状态处理，不应直接覆盖或删除生产记录。
+7. 成功后账号仍保持 `authScheme=LEGACY_SCRYPT`，scrypt hash 和现有登录流程均不变。每个账号只允许保存一份原型 registration record；start 阶段发现已有 record/key id 时返回 409，finish 阶段再次检查并通过 `opaqueRecord IS NULL AND opaqueKeyId IS NULL` 条件更新防止并发覆盖。重复注册不会替换既有记录；如需重新做协议测试，应使用隔离测试账号/数据库，不要直接覆盖或删除生产记录。
 
 **重要隐私边界：** 这是现有 scrypt 账号的重新验证式注册原型。为了证明当前登录用户确实掌握旧凭据，浏览器还会把当前密码作为 `currentPassword` 通过 HTTPS 发给 registration/start，服务端使用既有 scrypt hash 再验证一次。因此本阶段并不等同于“服务端从未接触密码”的完整 OPAQUE 登录体验；OPAQUE 的 registration request/response 和 registration record 仍按协议流转，客户端短期 state 仅保留在当前函数内存中，不写入 localStorage/sessionStorage。正式迁移应设计为经现有登录验证后的短时一次性授权，避免把本原型端点直接用于生产。
 
