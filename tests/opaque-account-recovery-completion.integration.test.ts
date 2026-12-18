@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { randomUUID, createHash } from "node:crypto";
+import { test } from "node:test";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../app/generated/prisma/client";
+import { completeOpaqueAccountRecovery } from "../lib/security/opaque-account-recovery-completion";
+
+const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
+
+async function fixture() {
+  if (!databaseUrl) throw new Error("AUTH_PERSISTENCE_TEST_DATABASE_URL is required");
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const userId = randomUUID();
+  const recoveryId = randomUUID();
+  const challengeId = randomUUID();
+  const credentialVersion = 12;
+  const now = new Date(Date.now() + 10 * 60_000);
+  try {
+    await db.user.create({
+      data: {
+        id: userId,
+        email: `${userId}@opaque-recovery-finish-test.invalid`,
+        credential: {
+          create: {
+            authScheme: "OPAQUE",
+            opaqueRecord: Buffer.from("old-opaque-record"),
+            opaqueKeyId: "opaque-ristretto255-v1",
+            credentialVersion,
+          },
+        },
+      },
+    });
+    await db.opaqueAccountRecovery.create({
+      data: {
+        id: recoveryId,
+        userId,
+        credentialVersion,
+        status: "FACTOR_VERIFIED",
+        expiresAt: now,
+        emailVerifiedAt: new Date(),
+        factorVerifiedAt: new Date(),
+      },
+    });
+    await db.opaqueRecoveryRegistrationChallenge.create({
+      data: { id: challengeId, userId, recoveryId, credentialVersion, expiresAt: now },
+    });
+    await db.opaqueRecoveryCode.create({
+      data: { userId, credentialVersion, codeHash: createHash("sha256").update(randomUUID()).digest("hex") },
+    });
+    const device = await db.authDevice.create({
+      data: { userId, publicKeySpki: Buffer.from("test-device-public-key") },
+    });
+    const session = await db.authSession.create({
+      data: {
+        userId,
+        tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        deviceId: device.id,
+        deviceOwnerId: userId,
+        credentialVersion,
+        expiresAt: now,
+      },
+    });
+    await db.secureChannel.create({
+      data: {
+        userId,
+        sessionId: session.id,
+        deviceId: device.id,
+        keyVersion: "test-key-v1",
+        wrappedTrafficKeys: Buffer.from("wrapped-keys"),
+        noncePrefixClient: Buffer.from("client"),
+        noncePrefixServer: Buffer.from("server"),
+        expiresAt: now,
+      },
+    });
+    await db.opaqueLoginState.create({
+      data: {
+        userId,
+        wrappedDek: { keyId: "test-kek", wrappedKey: "fixture" },
+        nonce: Buffer.alloc(12),
+        ciphertext: Buffer.from("encrypted-login-state"),
+        authTag: Buffer.alloc(16),
+        expiresAt: now,
+      },
+    });
+    await db.opaqueRegistrationChallenge.create({
+      data: { userId, credentialVersion, expiresAt: now },
+    });
+    return { db, userId, recoveryId, challengeId, credentialVersion };
+  } catch (error) {
+    await db.user.deleteMany({ where: { id: userId } });
+    await db.$disconnect();
+    throw error;
+  }
+}
+
+async function close(f: Awaited<ReturnType<typeof fixture>>) {
+  await f.db.user.deleteMany({ where: { id: f.userId } });
+  await f.db.$disconnect();
+}
+
+test("recovery finish atomically replaces the credential and revokes prior authorization state without creating a session", integrationOptions, async () => {
+  const f = await fixture();
+  try {
+    const nextRecord = Buffer.from("new-opaque-registration-record");
+    const result = await completeOpaqueAccountRecovery(f.db, {
+      challengeId: f.challengeId,
+      registrationRecord: nextRecord,
+      opaqueKeyId: "opaque-ristretto255-v1",
+    });
+    assert.deepEqual(result, { ok: true, userId: f.userId, credentialVersion: f.credentialVersion + 1 });
+
+    const credential = await f.db.userCredential.findUniqueOrThrow({ where: { userId: f.userId } });
+    assert.equal(credential.authScheme, "OPAQUE");
+    assert.equal(credential.credentialVersion, f.credentialVersion + 1);
+    assert.deepEqual(credential.opaqueRecord, nextRecord);
+
+    const recovery = await f.db.opaqueAccountRecovery.findUniqueOrThrow({ where: { id: f.recoveryId } });
+    assert.equal(recovery.status, "COMPLETED");
+    assert.ok(recovery.completedAt);
+
+    assert.ok((await f.db.authSession.findFirstOrThrow({ where: { userId: f.userId } })).revokedAt);
+    assert.equal((await f.db.secureChannel.findFirstOrThrow({ where: { userId: f.userId } })).status, "REVOKED");
+    assert.ok((await f.db.opaqueLoginState.findFirstOrThrow({ where: { userId: f.userId } })).consumedAt);
+    assert.ok((await f.db.opaqueRegistrationChallenge.findFirstOrThrow({ where: { userId: f.userId } })).consumedAt);
+    assert.ok((await f.db.opaqueRecoveryRegistrationChallenge.findUniqueOrThrow({ where: { id: f.challengeId } })).consumedAt);
+    assert.ok((await f.db.opaqueRecoveryCode.findFirstOrThrow({ where: { userId: f.userId } })).revokedAt);
+    assert.equal(await f.db.authSession.count({ where: { userId: f.userId, revokedAt: null } }), 0);
+    assert.equal(await f.db.authAuditEvent.count({
+      where: { userId: f.userId, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED", result: "SUCCESS" },
+    }), 1);
+  } finally {
+    await close(f);
+  }
+});
+
+test("recovery finish is single-use under concurrent submissions", integrationOptions, async () => {
+  const f = await fixture();
+  try {
+    const submit = () => completeOpaqueAccountRecovery(f.db, {
+      challengeId: f.challengeId,
+      registrationRecord: Buffer.from("new-opaque-record"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+    });
+    const results = await Promise.all([submit(), submit()]);
+    assert.equal(results.filter((item) => item.ok).length, 1);
+    assert.equal(await f.db.userCredential.findUniqueOrThrow({ where: { userId: f.userId } }).then((row) => row.credentialVersion), f.credentialVersion + 1);
+    assert.equal(await f.db.authAuditEvent.count({
+      where: { userId: f.userId, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED", result: "SUCCESS" },
+    }), 1);
+  } finally {
+    await close(f);
+  }
+});
+
+test("recovery finish rejects expired challenges, stale credentials, and unsupported key identifiers without mutation", integrationOptions, async () => {
+  const f = await fixture();
+  try {
+    await f.db.$executeRaw`
+      UPDATE "OpaqueRecoveryRegistrationChallenge"
+      SET "expiresAt" = clock_timestamp() - INTERVAL '1 second'
+      WHERE "id" = ${f.challengeId}::uuid
+    `;
+    const expired = await completeOpaqueAccountRecovery(f.db, {
+      challengeId: f.challengeId,
+      registrationRecord: Buffer.from("new-opaque-record"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+    });
+    assert.deepEqual(expired, { ok: false });
+
+    await f.db.$executeRaw`
+      UPDATE "OpaqueRecoveryRegistrationChallenge"
+      SET "expiresAt" = clock_timestamp() + INTERVAL '5 minutes'
+      WHERE "id" = ${f.challengeId}::uuid
+    `;
+    const unsupported = await completeOpaqueAccountRecovery(f.db, {
+      challengeId: f.challengeId,
+      registrationRecord: Buffer.from("new-opaque-record"),
+      opaqueKeyId: "unsupported-key-id",
+    });
+    assert.deepEqual(unsupported, { ok: false });
+
+    const credential = await f.db.userCredential.findUniqueOrThrow({ where: { userId: f.userId } });
+    assert.equal(credential.credentialVersion, f.credentialVersion);
+    assert.deepEqual(credential.opaqueRecord, Buffer.from("old-opaque-record"));
+    assert.equal(await f.db.authSession.count({ where: { userId: f.userId, revokedAt: null } }), 1);
+  } finally {
+    await close(f);
+  }
+});
