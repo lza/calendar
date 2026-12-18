@@ -112,21 +112,22 @@
 
 - [x] 用户已通过浏览器注册原型验证 WASM 加载及浏览器 client / Next.js Node.js registration API 互操作；Next.js production build 通过。
 - [x] 浏览器注册 -> Node.js server response -> 浏览器 finish registration -> Node.js registration/finish -> PostgreSQL 保存记录的注册互操作路径已由用户本地验证。
-- [ ] 浏览器登录 -> Node.js server finish login 的浏览器端到端互操作尚未完成。
-- [ ] 两端 sessionKey 字节级相同；错误密码不产生有效 sessionKey/Session。
+- [ ] 登录页 `AuthForm` 已接入浏览器 OPAQUE client flow（start、finish、公钥 pin 校验和服务端 finish）；真实浏览器自动化端到端验收仍未完成。
+- [x] Node.js OPAQUE client/server 协议测试验证双方 `sessionKey` 字节级相同，错误密码不产生客户端登录结果。
+- [ ] 浏览器实际运行时与 Node.js 服务端之间的跨运行时 `sessionKey` 一致性仍待浏览器端到端验收。
 - [ ] 篡改任一消息、错误 user identifier、错误 server setup、公钥不匹配均失败。
 - [ ] 对缺字段、错误类型、超长 Base64、畸形编码和未知 `keyStretching` 配置进行边界/模糊测试；服务端入口先用 Zod 对每个字段的类型、长度、编码和允许值做严格校验，绝不把未经校验的 request body 直接传给 WASM。
 - [ ] 已新增隔离子进程压力测试脚本：对 7 个客户端/服务端公开 API 入口分别执行 5,000 次畸形参数调用，并在同一 WASM runtime 中完成合法注册和登录恢复握手；尚待用户本地实际运行。测试通过仅代表固定语料回归通过，不证明缺陷已修复。
 - [ ] 注册和登录短期 state 一次性消费；并发重复提交仅一个成功。
 - [ ] 未知用户与已注册用户登录响应不泄露账号状态。
-- [ ] 服务端重启后 setup 稳定，既有 credential record 仍可登录。
+- [ ] 已新增 HTTP 回归：登录 start 后重启 Next.js，再用原 challenge 完成登录，以验证加密 `serverLoginState` 和稳定 setup 的跨进程连续性；待本地执行验收。
 - [ ] 对已选 memory-constrained Argon2id 参数测量桌面浏览器、移动设备的时间和内存；生产启用前仍须完成安全评估与全部验收。
 - [ ] （未来升级时）`@serenity-kit/opaque` 依赖、许可证、WASM 构建产物和上游安全报告经过审查；核对 npm dist-tag、精确版本 tarball integrity、provenance/source commit，并确认包含修复 WASM 泄漏的上游提交 `d0db6d485fdd4f391ad10eccc8fb090c36c4c571`。
 - [x] 本轮本地验收：测试数据库 19 个 migration 全部应用、`prisma migrate status` 显示 up to date、`pn typecheck` 通过、`pn test` 69/69 通过、`pn build` 通过。
 
 ## 8. 当前结论
 
-当前统一按 Ristretto255 套件、`@serenity-kit/opaque@1.1.0` 和 `memory-constrained` Argon2id profile 推进原型；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验、请求限额和限流降低暴露面，但尚未消除。修复版本发布后只升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。固定 identifiers 在注册 finish、服务端 login start 和客户端 login finish 中保持一致。当前已加入 setup 与 dummy record 的受保护密钥初始化、KeyProvider 和 registry 支持，四个 guarded HTTP endpoints，以及 Node.js client/server 协议一致性与 dummy-password 失败测试；账户页浏览器注册原型已验证 client start/finish 与 Node.js registration response/record 保存路径，并校验 server static public key pin。**用户本地已完成本轮数据库 migration、typecheck、69 项测试和 production build 验收。** 生产登录继续使用现有 scrypt 流程；注册原型不会自动迁移凭据，当前 OPAQUE login endpoints 仍未由浏览器前端调用。浏览器登录端到端互操作、真实账号迁移、WASM 畸形输入压力和 Argon2id 性能验收仍未完成。
+当前统一按 Ristretto255 套件、`@serenity-kit/opaque@1.1.0` 和 `memory-constrained` Argon2id profile 推进原型；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验、请求限额和限流降低暴露面，但尚未消除。修复版本发布后只升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。固定 identifiers 在注册 finish、服务端 login start 和客户端 login finish 中保持一致。当前已加入 setup 与 dummy record 的受保护密钥初始化、KeyProvider 和 registry 支持，四个 guarded HTTP endpoints，以及 Node.js client/server 协议一致性与 dummy-password 失败测试；账户页浏览器注册原型已验证 client start/finish 与 Node.js registration response/record 保存路径，并校验 server static public key pin。登录页也已接入独立的浏览器 OPAQUE 登录原型入口：浏览器完成 client start/finish、公钥 pin 校验后才提交 finish message，服务端仅签发独立随机应用 Session；该入口仅在显式启用原型开关时显示。**本地最新回归验收仍以用户已提供的结果为准。** 生产登录继续使用现有 scrypt 流程；注册原型不会自动迁移凭据，只有 `authScheme=OPAQUE` 的隔离测试账号可走 OPAQUE 登录原型。真实浏览器自动化端到端验收、账号迁移、WASM 畸形输入压力和 Argon2id 性能验收仍未完成。
 
 
 ## 服务端登录状态持久化（原型基础设施）
@@ -191,10 +192,20 @@ pnpm auth:opaque:setup:init
 
 **重要隐私边界：** 这是现有 scrypt 账号的重新验证式注册原型。为了证明当前登录用户确实掌握旧凭据，浏览器还会把当前密码作为 `currentPassword` 通过 HTTPS 发给 registration/start，服务端使用既有 scrypt hash 再验证一次。因此本阶段并不等同于“服务端从未接触密码”的完整 OPAQUE 登录体验；OPAQUE 的 registration request/response 和 registration record 仍按协议流转，客户端短期 state 仅保留在当前函数内存中，不写入 localStorage/sessionStorage。正式迁移应设计为经现有登录验证后的短时一次性授权，避免把本原型端点直接用于生产。
 
-当前原型只完成浏览器注册到 Node.js 服务端的互操作与 DB 保存，不提供 OPAQUE 浏览器登录。registration/finish 故意不把 `authScheme` 改成 `OPAQUE`，因此即使记录保存成功，现有 scrypt 登录仍是唯一可用登录方式，OPAQUE login endpoints 不会对该账号签发 Session。
+浏览器登录原型已接入登录页，但仅适用于 `authScheme=OPAQUE` 的账号。当前浏览器注册流程仍故意不把 `authScheme` 改成 `OPAQUE`，因此注册记录保存成功后，账号仍使用现有 scrypt 登录；如需验证 OPAQUE 登录，应使用 `pnpm auth:opaque:test-account` 在隔离测试数据库创建专用账号。该浏览器登录代码尚需真实浏览器端到端验收，不代表已具备生产登录能力。
 
 
 数据库完整性：新增 migration 为 `UserCredential.opaqueRecord` 与 `opaqueKeyId` 添加 CHECK constraint，要求两者同时为空或同时非空。
+
+## OPAQUE 登录客户端与服务端重启回归（新增待运行）
+
+登录页 `AuthForm` 已包含显式的“使用 OPAQUE 原型登录”按钮，仅在 `OPAQUE_PROTOTYPE_ENABLED=true` 时显示。浏览器端在内存中执行 `client.startLogin` / `client.finishLogin`，检查固定 identifiers、Argon2id 配置和构建时 server public key pin；只有客户端协议验证成功后才向 `/api/auth/opaque/login/finish` 提交 `finishLoginRequest`。`sessionKey` 不发送给服务端、不写入浏览器存储；服务端签发独立随机 HttpOnly 应用 Session。
+
+新增的 HTTP 集成回归覆盖两项边界：
+- 错误密码时，客户端 OPAQUE finish 不产生有效结果，因此不提交 finish message，也不创建应用 Session；随后正确的 start 会替换该账号先前未消费的挑战。
+- 正确登录 start 后停止 Next.js 进程，再用相同 PostgreSQL 测试库和受保护 key file 启动新进程；原 challenge 仍应可完成，验证服务端加密状态没有依赖单进程内存。
+
+上述测试已提交，**等待用户在隔离测试数据库环境本地执行**。它使用 Node.js SDK client 调用真实 Next.js HTTP routes，不等同于真实浏览器自动化测试；后者仍需单独验收。
 
 ## 畸形输入压力测试（隔离子进程）
 
