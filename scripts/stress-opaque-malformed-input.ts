@@ -58,7 +58,7 @@ function invokeMalformed(
     let result: unknown;
     let threw = false;
     try {
-      result = operation(malformedValues[i % malformedValues.length]);
+      result = operation(values[i % values.length]);
     } catch {
       threw = true;
     }
