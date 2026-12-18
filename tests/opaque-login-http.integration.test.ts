@@ -83,6 +83,10 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
   const baseUrl = `http://127.0.0.1:${port}`;
   const testIp = `198.51.100.${1 + Math.floor(Math.random() * 253)}`;
   let child: ChildProcess | undefined;
+  let serverOutput = "";
+  const appendServerOutput = (chunk: Buffer | string) => {
+    serverOutput = (serverOutput + chunk.toString()).slice(-24_000);
+  };
 
   const password = randomBytes(24).toString("base64url");
   const serverSetup = opaque.server.createSetup();
@@ -153,8 +157,13 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       email: account.email,
       startLoginRequest: client.startLoginRequest,
     });
-    assert.equal(response.status, 200);
-    const payload = await response.json() as {
+    const responseBody = await response.text();
+    assert.equal(
+      response.status,
+      200,
+      `OPAQUE login start returned ${response.status}: ${responseBody}\nNext.js server output:\n${serverOutput}`,
+    );
+    const payload = JSON.parse(responseBody) as {
       challengeId: string;
       loginResponse: string;
       identifiers: typeof OPAQUE_IDENTIFIERS;
@@ -220,8 +229,10 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         NEXT_DIST_DIR: distDir,
         NEXT_TELEMETRY_DISABLED: "1",
       },
-      stdio: "ignore",
+      stdio: ["ignore", "pipe", "pipe"],
     });
+    child.stdout?.on("data", appendServerOutput);
+    child.stderr?.on("data", appendServerOutput);
     await waitForServer(child, baseUrl);
 
     // Correct protocol completion returns a real HttpOnly application cookie
