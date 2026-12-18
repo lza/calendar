@@ -111,6 +111,20 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       `replacement-${suffix}`,
     );
 
+    // Concurrent starts for one account are serialized by the User row lock.
+    // Both callers should complete; only the last persisted challenge remains usable.
+    const concurrentStarts = await Promise.all([
+      persistOpaqueLoginState(db, { userId, serverLoginState: `concurrent-start-a-${suffix}` }),
+      persistOpaqueLoginState(db, { userId, serverLoginState: `concurrent-start-b-${suffix}` }),
+    ]);
+    const concurrentStartStates = await Promise.all(
+      concurrentStarts.map((item) => consumeOpaqueLoginState(db, { id: item.id, userId })),
+    );
+    assert.equal(concurrentStartStates.filter((value) =>
+      value === `concurrent-start-a-${suffix}` || value === `concurrent-start-b-${suffix}`
+    ).length, 1);
+    assert.equal(concurrentStartStates.filter((value) => value === null).length, 1);
+
     // Competing finish requests can atomically consume the same state only once.
     const concurrent = await persistOpaqueLoginState(db, {
       userId,
