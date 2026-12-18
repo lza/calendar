@@ -227,3 +227,28 @@
 - 尚未实现凭据原子替换、credentialVersion 递增、全量 Session/Channel/挑战撤销及恢复完成通知。
 - 尚未实现 durable email outbox；阶段 B 邮件仍使用 Next.js `after()`，不是持久化队列。
 - 上述新增代码尚未用户本地验收；不得标记通过。生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
+
+
+## 阶段 B 验收记录与阶段 C 设计边界（2026-12-18）
+
+用户已在提交 `11fc6d4ba6efca00a9907fdd35c7981f7b6bcf4b` 上完成本地验收，使用隔离 PostgreSQL 测试库：
+
+- 恢复码消费定点集成测试：6/6 通过。
+- `pn typecheck`：通过。
+- 普通 `pn test`：98 pass、0 fail、1 skip（显式启用的 OPAQUE HTTP 路由集成测试）。
+- `OPAQUE_HTTP_TEST_ENABLED=true pn test`：99/99 pass、0 fail、0 skip。
+- `pn build`：成功，23/23 页面生成。
+- 测试结束后执行 `unset DATABASE_URL`。
+- Next.js 仅提示忽略仓库外层的 `/Users/leon/workspace/package-lock.json`；不影响本次构建。
+- 以上不代表 OPAQUE 1.1.0 malformed-input 压力测试通过，也不代表恢复凭据替换已实现。
+
+### 阶段 C 的实现约束
+
+- 恢复流程不能调用现有需要登录 Session 的 `/api/auth/opaque/registration/start` 与 `finish`；必须建立独立的 recovery registration start/finish API。
+- 不能复用当前 `OpaqueRegistrationChallenge`：它面向已登录用户的普通注册/迁移，只有 userId 与 credentialVersion，没有绑定恢复事务及 `FACTOR_VERIFIED` 状态。阶段 C 应新增专用恢复注册挑战模型，并通过数据库外键/约束绑定同一 userId 与 recoveryId。
+- 新挑战只能在服务端确认恢复事务为 `FACTOR_VERIFIED`、尚未过期、credentialVersion 与当前 OPAQUE 凭据一致后签发；finish 必须重新验证同一组条件及 challenge 单次有效性。
+- finish 事务统一按 `User -> UserCredential -> OpaqueAccountRecovery -> recovery registration challenge -> recovery token/code -> sessions/channels/challenges` 的锁顺序；在同一事务内替换 OPAQUE record、更新 key id、递增 credentialVersion、标记 recovery COMPLETED、撤销旧 Sessions/SecureChannels/未完成登录与注册状态、撤销其他恢复事务与恢复码，并写入审计事件。
+- 不创建或设置应用 Session cookie；成功后客户端清理本地状态并跳转登录页，必须用新 OPAQUE 凭据重新登录。
+- 对新 record 的协议格式、长度、字符集、静态公钥 pin 与 key id 必须在消费 challenge/code 之前完成可完成的输入验证；任何失败不得留下半完成状态。数据库更新、审计写入或撤销失败必须整体回滚。
+- 需要覆盖单次 finish、并发 finish 单赢家、过期/旧版本/跨用户挑战拒绝、事务回滚、旧 Session 与 Channel 失效、旧恢复码/旧登录状态失效，以及恢复成功后不签发 cookie 的 HTTP 集成测试。
+- 此阶段仍不做真实账号迁移、不删除旧 passwordHash，不更改生产认证配置；生产 `OPAQUE_PROTOTYPE_ENABLED=false`。
