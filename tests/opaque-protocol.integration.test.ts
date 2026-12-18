@@ -132,7 +132,7 @@ test("Ristretto255 OPAQUE client rejects an incorrect password for a real creden
     keyStretching: OPAQUE_KEY_STRETCHING,
   });
 
-  assert.equal(clientResult, null);
+  assert.equal(clientResult, undefined, "an incorrect password must not produce a client login result");
 });
 
 test("Ristretto255 OPAQUE server rejects a tampered client finish message", async () => {
