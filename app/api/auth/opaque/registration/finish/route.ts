@@ -73,12 +73,12 @@ export async function POST(request: Request) {
 
       let credential = await tx.userCredential.findUnique({
         where: { userId: user.id },
-        select: { authScheme: true, credentialVersion: true },
+        select: { authScheme: true, credentialVersion: true, opaqueRecord: true, opaqueKeyId: true },
       });
       if (!credential) {
         credential = await tx.userCredential.create({
           data: { userId: user.id, authScheme: "LEGACY_SCRYPT" },
-          select: { authScheme: true, credentialVersion: true },
+          select: { authScheme: true, credentialVersion: true, opaqueRecord: true, opaqueKeyId: true },
         });
       }
       if (
@@ -87,12 +87,17 @@ export async function POST(request: Request) {
       ) {
         throw new Error("OPAQUE_CREDENTIAL_CHANGED");
       }
+      if (credential.opaqueRecord !== null || credential.opaqueKeyId !== null) {
+        throw new Error("OPAQUE_ALREADY_REGISTERED");
+      }
 
       const updated = await tx.userCredential.updateMany({
         where: {
           userId: user.id,
           authScheme: "LEGACY_SCRYPT",
           credentialVersion: challenge.credentialVersion,
+          opaqueRecord: null,
+          opaqueKeyId: null,
         },
         data: {
           opaqueRecord: record,
@@ -107,6 +112,9 @@ export async function POST(request: Request) {
       message: "OPAQUE 凭据原型记录已保存；当前账号仍使用原有 scrypt 登录。",
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (error instanceof Error && error.message === "OPAQUE_ALREADY_REGISTERED") {
+      return NextResponse.json({ message: "当前账号已有 OPAQUE 原型凭据；为避免覆盖，已阻止重复注册。" }, { status: 409 });
+    }
     if (error instanceof Error && (error.message === "OPAQUE_CHALLENGE_INVALID" || error.message === "OPAQUE_CREDENTIAL_CHANGED")) {
       return NextResponse.json({ message: "注册挑战已失效，请重新开始。" }, { status: 409 });
     }
