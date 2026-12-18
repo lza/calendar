@@ -279,3 +279,10 @@ pnpm auth:opaque:stress
 因此，按当前代码路径，外部 HTTP 请求不能直接把 `null`、数字、数组或缺失字段等错误形状透传给 SDK 参数反序列化边界；Zod 会在调用 SDK 之前拒绝。合法字符串但协议内容无效的消息，则在 SDK 函数体的 Base64 / protocol decode 阶段处理，与本次 `from_wasm_abi` 参数形状反序列化缺陷不是同一条路径。
 
 这只是对当前 routes 的代码审查结论，不是对所有未来调用点的保证，也不证明 SDK 无风险：浏览器代码、内部脚本或未来新增 route 若把未验证的对象传给 SDK，仍可能触发旧版缺陷。保持严格 schema、禁止将原始 JSON 对象 spread/透传给 SDK，并尽快升级到经过核验的修复版本仍是必要措施。由于 OPAQUE endpoints 默认关闭，生产环境继续保持关闭。
+
+
+## HTTP 参数形状拒绝回归测试（2026-12-18，新增待运行）
+
+在真实 Next.js HTTP 集成测试中新增 12 个畸形请求体用例：login/start 与 login/finish 各覆盖 JSON 顶层 null、数字、数组、必填字段为 null、缺少必填字段、额外未知字段。所有用例预期在 Zod schema 层返回 422；这些用例使用隔离 HTTP 测试服务，不进入数据库查找或 OPAQUE SDK 调用路径。
+
+该测试补强当前 route 的输入边界证据，但尚未由用户本地执行。待隔离测试数据库环境下运行 `OPAQUE_HTTP_TEST_ENABLED=true pn test`，确认新增用例与既有成功登录、Cookie、并发消费、重放、篡改消息、credentialVersion 测试一并通过。此项不替代对 SDK 修复版本的升级和畸形输入压力测试。
