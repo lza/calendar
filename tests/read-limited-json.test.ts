@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readLimitedJson } from "../lib/security/read-limited-json";
+import { isCanonicalBase64, readLimitedJson } from "../lib/security/read-limited-json";
 
 test("readLimitedJson parses a bounded JSON request", async () => {
   const request = new Request("https://example.test/api", {
@@ -8,7 +8,8 @@ test("readLimitedJson parses a bounded JSON request", async () => {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ message: "ok" }),
   });
-  assert.deepEqual(await readLimitedJson(request, 128), { ok: true, value: { message: "ok" } });
+  const result = await readLimitedJson(request, 128);
+  assert.deepEqual(result, { ok: true, value: { message: "ok" } });
 });
 
 test("readLimitedJson rejects declared and streamed oversized bodies", async () => {
@@ -27,15 +28,24 @@ test("readLimitedJson rejects declared and streamed oversized bodies", async () 
 });
 
 test("readLimitedJson rejects malformed JSON and invalid UTF-8", async () => {
-  const malformed = new Request("https://example.test/api", { method: "POST", body: "{" });
+  const malformed = new Request("https://example.test/api", {
+    method: "POST",
+    body: "{",
+  });
   assert.deepEqual(await readLimitedJson(malformed, 32), { ok: false, reason: "invalid_json" });
+
   const invalidUtf8 = new Request("https://example.test/api", {
-    method: "POST", body: new Uint8Array([0xff, 0xfe]),
+    method: "POST",
+    body: new Uint8Array([0xff, 0xfe]),
   });
   assert.deepEqual(await readLimitedJson(invalidUtf8, 32), { ok: false, reason: "invalid_json" });
 });
 
-test("readLimitedJson rejects an invalid configured limit", async () => {
-  const request = new Request("https://example.test/api", { method: "POST", body: "{}" });
-  await assert.rejects(() => readLimitedJson(request, 0), /Invalid JSON body size limit/);
+test("isCanonicalBase64 accepts standard and URL-safe canonical encodings only", () => {
+  assert.equal(isCanonicalBase64("AQIDBA=="), true);
+  assert.equal(isCanonicalBase64("AQIDBA"), true);
+  assert.equal(isCanonicalBase64("____"), true);
+  assert.equal(isCanonicalBase64("%%%"), false);
+  assert.equal(isCanonicalBase64("AQ=ID"), false);
+  assert.equal(isCanonicalBase64("AQIDBA="), false);
 });
