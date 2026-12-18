@@ -22,7 +22,8 @@
     "auth:keys:audit": "tsx scripts/audit-auth-key-registry.ts",
     "auth:keys:register": "tsx scripts/register-auth-key-metadata.ts",
     "auth:opaque:setup:init": "tsx scripts/init-opaque-server-setup.ts",
-    "auth:opaque:dummy:init": "tsx scripts/init-opaque-dummy-record.ts"
+    "auth:opaque:dummy:init": "tsx scripts/init-opaque-dummy-record.ts",
+    "auth:opaque:test-account": "tsx scripts/seed-opaque-test-account.ts"
   },
   "dependencies": {
     "@serenity-kit/opaque": "1.1.0",
