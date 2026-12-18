@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, destroyAuthSession, createAuthSession } from "@/lib/session";
 import { passwordChangeSchema } from "@/lib/schemas/auth";
@@ -17,9 +18,14 @@ export async function PATCH(request: Request) {
   ]);
   if (rateLimit) return rateLimit;
 
-  let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 }); }
-  const parsed = passwordChangeSchema.safeParse(body);
+  const bodyResult = await readLimitedJson(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" },
+      { status: bodyResult.reason === "too_large" ? 413 : 400 },
+    );
+  }
+  const parsed = passwordChangeSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "密码参数不合法" }, { status: 422 });
   try {
     const account = await prisma.user.findUnique({ where: { id: current.id }, select: { passwordHash: true } });
