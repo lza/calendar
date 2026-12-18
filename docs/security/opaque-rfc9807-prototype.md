@@ -217,3 +217,30 @@ pnpm auth:opaque:stress
 ```
 
 本测试是针对固定畸形输入语料的重复压力回归，不是覆盖率导向的通用 fuzzing，也不证明已知 WASM 缺陷已修复。若进程异常退出或超过内存/时间限制，应保留完整终端输出并停止进一步扩大请求量。
+
+
+## 2026-12-18 最新压力复测与上游根因确认（HEAD `fec58c067b3576f53140667eb0a8d8b2ceaf55d5`）
+
+用户在最新 HEAD 实际执行 `pn typecheck`：通过；随后在 `unset DATABASE_URL` 环境下执行 `pnpm auth:opaque:stress`，结果如下：
+
+- `client.startRegistration`：5,000 次异常全部捕获，合法恢复握手通过，RSS 163,565,568 bytes。
+- `client.startLogin`：5,000 次异常全部捕获，合法恢复握手通过，RSS 162,971,648 bytes。
+- `client.finishRegistration`：5,000 次异常全部捕获后，在下一次创建新的 registration state 时，WASM 触发 `RuntimeError: memory access out of bounds`；栈包含 `panic_already_borrowed`、`__externref_table_alloc` 和 `startClientRegistration`。该入口恢复握手失败，父进程以 exit 1 结束，因此本轮压力测试**失败**。其余 4 个入口尚未执行，不能推断它们通过或失败。
+
+### 根因已与上游修复提交对应
+
+进一步检查上游 `serenity-kit/opaque` 的提交 `d0db6d485fdd4f391ad10eccc8fb090c36c4c571`（2026-10-23，PR #190，标题 *Pass params across the WASM boundary as tsify::Ts*）后，发现其提交说明精确描述了本次现象：旧版 `tsify` 的 `from_wasm_abi` 在 WASM 参数边界执行 Serde 反序列化；当参数形状错误时，`wasm_bindgen::throw_str` 抛出的 JS 异常会越过 Rust 栈帧，导致析构函数未运行、栈指针未恢复，反复调用约 3,000–5,500 次后实例以 `memory access out of bounds` 失效。该提交将所有 client/server API 参数改为 `Ts<T>`，并在函数体内通过 `from_ts(params)` 反序列化，使错误以正常 `Result::Err` 返回、析构流程得以执行；同时增加 20,000 次错误调用后再执行合法调用的回归测试。上游当前 `main` 的 `src/lib.rs` 已包含这一实现和对应注释。
+
+这与本项目当前观察到的 5,000 次错误参数调用、之后在同一 WASM runtime 中出现内存越界的次数范围及症状高度吻合。**目前可将问题定位为当前锁定 SDK 构建所使用的 WASM 参数反序列化边界缺陷；不能把它归因于复用 ceremony state。** 每轮 fresh state 的修正仍然正确，但并未修复 SDK 边界问题。
+
+上游修复提交：<https://github.com/serenity-kit/opaque/commit/d0db6d485fdd4f391ad10eccc8fb090c36c4c571>
+上游修复源文件：<https://github.com/serenity-kit/opaque/blob/main/src/lib.rs>
+
+截至本次记录，npm 上 `@serenity-kit/opaque` 的 latest 仍为 `1.1.0`，尚未发现包含该修复的正式 npm 发布版本。因此不要只因上游 main 已修复就假设当前安装包包含修复，也不要在本 PR 中直接依赖未发布的 git commit。需要等待并核验正式发布包（包括 tarball integrity / provenance / 对应 source commit），再升级并重跑全部协议、HTTP、浏览器及畸形输入回归。
+
+### 验收与运行边界
+
+- `pn typecheck`：用户在 HEAD `fec58c0` 验收通过。
+- `pnpm auth:opaque:stress`：**失败**；已确认的失败入口为 `client.finishRegistration`。脚本在第 3 个入口退出，剩余入口未运行。
+- 压力测试没有设置或连接数据库，不读取或修改 `AUTH_KEY_FILE`；此次故障不涉及 PostgreSQL 或应用密钥。
+- 在含有该修复的正式依赖版本发布并通过回归之前，不能把 OPAQUE 原型视为可部署认证实现；生产环境继续禁止设置 `OPAQUE_PROTOTYPE_ENABLED=true`。
