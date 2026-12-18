@@ -164,3 +164,16 @@ L1 是当前原型实际实现的状态。L1 不等于迁移成功，也不能�
 - 新增隔离 PostgreSQL 集成测试，覆盖历史账号版本兼容、凭据版本变化后旧版本登录被拒绝，以及 Session 创建与凭据更新竞争时的行锁串行化。
 
 此阶段只完成代码与测试用例提交，尚未由用户在隔离 PostgreSQL 环境执行验证，也没有 CI 结果；不得宣称测试通过。密码修改/重置按 `authScheme` 分流仍是下一项工作，生产 OPAQUE 开关保持关闭。
+
+## 认证方案分流：传统密码修改与重置（新增实现，待本地验收）
+
+- `PATCH /api/account/password` 在密码验证前检查 `UserCredential.authScheme`；OPAQUE 主凭据账号返回 409，不使用保留的 scrypt hash 修改密码。
+- 密码修改事务先锁定 User 行，再重新读取认证方案，防止预检后并发切换到 OPAQUE；仅在仍为历史兼容状态或 `LEGACY_SCRYPT` 时执行原有密码哈希 CAS、credentialVersion 递增和 Session 撤销。
+- `POST /api/auth/forgot-password` 对 OPAQUE 主凭据账号保持与其他账号相同的公开响应，但不签发传统密码重置 token，也不发送无法完成的 scrypt 重置邮件。
+- `POST /api/auth/reset-password` 在锁定 User 行后重新读取认证方案；若为 OPAQUE，则原子消费可能在切换前签发的旧 reset token，但不修改保留的 scrypt hash、不递增凭据版本，也不撤销 OPAQUE Sessions。该请求返回通用不可用提示。
+- 历史账号（无 UserCredential 行）与 L1（`LEGACY_SCRYPT` 且已有 OPAQUE enrollment record）仍可使用传统密码修改/重置；L1 不会因密码变更而丢失 OPAQUE record 或自动切换认证方案。
+- 新增 HTTP 集成覆盖：OPAQUE 账号修改拒绝、旧 reset token 消费但不改 hash、forgot-password 不签发 token；同时覆盖 L1 密码修改和历史账号 reset 的兼容性。
+- [ ] 上述实现与新增 HTTP 集成用例尚待用户在隔离 PostgreSQL 测试库执行 typecheck、普通测试、显式 HTTP 测试及 production build。
+- [ ] OPAQUE 专用密码修改/恢复流程尚未设计或实现；OPAQUE 账号在该流程上线前需使用经评审的人工恢复支持流程，不得回退到 scrypt。
+
+OPAQUE 1.1.0 压力测试继续暂停，生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
