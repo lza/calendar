@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendPasswordResetEmail } from "@/lib/password-reset-email";
@@ -17,8 +18,14 @@ export async function POST(request: Request) {
   ]);
   if (ipLimit) return ipLimit;
 
-  let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 }); }
+  const bodyResult = await readLimitedJson(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" },
+      { status: bodyResult.reason === "too_large" ? 413 : 400 },
+    );
+  }
+  const body = bodyResult.value;
   const parsed = requestSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ message: "请输入有效的邮箱地址" }, { status: 422 });
 
