@@ -90,12 +90,6 @@ export async function replaceOpaqueRecoveryCodeSet(
         return null;
       }
 
-      const authorized = await consumeFreshAuthorization(tx, {
-        userId: input.userId,
-        credentialVersion: input.credentialVersion,
-      });
-      if (!authorized) return null;
-
       const existingCount = await tx.opaqueRecoveryCode.count({
         where: {
           userId: input.userId,
@@ -104,6 +98,12 @@ export async function replaceOpaqueRecoveryCodeSet(
       });
       if (input.mode === "INITIAL" && existingCount !== 0) return null;
       if (input.mode === "ROTATE" && existingCount === 0) return null;
+
+      const authorized = await consumeFreshAuthorization(tx, {
+        userId: input.userId,
+        credentialVersion: input.credentialVersion,
+      });
+      if (!authorized) return null;
 
       const [{ now }] = await tx.$queryRaw<Array<{ now: Date }>>`
         SELECT clock_timestamp() AS "now"
