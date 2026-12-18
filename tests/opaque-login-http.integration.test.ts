@@ -342,7 +342,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
 
     // Authenticated account JSON endpoints share the same 16 KiB streaming body limit.
     for (const route of ["/api/account/password", "/api/account/profile"]) {
-      const response = await fetch(`${baseUrl}${route}`, {
+      const accountMutationResponse: Response = await fetch(`${baseUrl}${route}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -352,8 +352,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         },
         body: oversizedJson,
       });
-      assert.equal(response.status, 413, `${route} must reject request bodies over 16 KiB`);
-      assert.deepEqual(await response.json(), { message: "请求内容过大" });
+      assert.equal(accountMutationResponse.status, 413, `${route} must reject request bodies over 16 KiB`);
+      assert.deepEqual(await accountMutationResponse.json(), { message: "请求内容过大" });
     }
 
     // Replaying the already consumed challenge cannot issue another cookie/session.
