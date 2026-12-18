@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/schemas/auth";
 import { verifyPassword } from "@/lib/password";
 import { createAuthSession } from "@/lib/session";
-import { clearAuthRateLimit, enforceAuthRateLimit, getClientIp } from "@/lib/auth-rate-limit";
+import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
@@ -13,8 +14,14 @@ export async function POST(request: Request) {
     ]);
     if (ipLimit) return ipLimit;
 
-    let body: unknown;
-    try { body = await request.json(); } catch { return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 }); }
+    const bodyResult = await readLimitedJson(request);
+    if (!bodyResult.ok) {
+      return NextResponse.json(
+        { message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" },
+        { status: bodyResult.reason === "too_large" ? 413 : 400 },
+      );
+    }
+    const body = bodyResult.value;
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ message: "登录信息不合法", issues: parsed.error.issues }, { status: 422 });
 
@@ -30,10 +37,6 @@ export async function POST(request: Request) {
     }
 
     await createAuthSession(user.id);
-    await Promise.allSettled([
-      clearAuthRateLimit("login:ip", getClientIp(request)),
-      clearAuthRateLimit("login:email", parsed.data.email),
-    ]);
     return NextResponse.json({ user: { id: user.id, email: user.email, nickname: user.nickname, hasAvatar: Boolean(user.avatarMimeType), role: user.role } });
   } catch (error) {
     console.error("Login failed", error);

@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { LockKeyhole, Mail, UserRoundPlus, LogIn, UserRound } from "lucide-react";
 import { authResponseSchema, loginSchema, registerSchema } from "@/lib/schemas/auth";
 
-type Props = { mode: "login" | "register"; nextPath: string };
-export default function AuthForm({ mode, nextPath }: Props) {
+type Props = { mode: "login" | "register"; nextPath: string; registeredNotice?: boolean };
+export default function AuthForm({ mode, nextPath, registeredNotice = false }: Props) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,6 +28,11 @@ export default function AuthForm({ mode, nextPath }: Props) {
         const message = typeof payload === "object" && payload !== null && "message" in payload ? String(payload.message) : "请求失败，请重试";
         throw new Error(message);
       }
+      if (isRegister) {
+        router.replace(`/login?registered=1&next=${encodeURIComponent(nextPath)}`);
+        router.refresh();
+        return;
+      }
       const authPayload = authResponseSchema.safeParse(payload);
       if (!authPayload.success) throw new Error("服务器返回的账号信息格式不正确");
       router.replace(nextPath); router.refresh();
@@ -39,6 +44,7 @@ export default function AuthForm({ mode, nextPath }: Props) {
     <section className="auth-card">
       <h1>{isRegister ? "创建你的账号" : "欢迎回来"}</h1>
       <p className="auth-description">{isRegister ? "注册后可在不同时间继续管理自己的日历和自定义节日。" : "登录后继续使用你的全年日历和节日管理空间。"}</p>
+      {registeredNotice && !isRegister && <p className="manager-message">注册请求已处理：如果账号已创建，请使用邮箱和密码登录；如果邮箱已注册，请直接登录或找回密码。</p>}
       <form onSubmit={submit} className="auth-form">
         {isRegister && <>
           <label><span>昵称</span><div className="auth-input-wrap"><UserRound size={16} /><input value={nickname} onChange={(e) => setNickname(e.target.value)} autoComplete="nickname" maxLength={40} placeholder="请输入昵称" required /></div></label>

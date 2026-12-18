@@ -1,0 +1,559 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { test } from "node:test";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../app/generated/prisma/client";
+import { completeRecoveryWithChallenge, revokeAuthDevice, revokeUserAuthSessions } from "../lib/security/auth-persistence";
+import { consumeAuthRateLimitBucket } from "../lib/auth-rate-limit";
+import { reservePasswordResetToken } from "../lib/security/password-reset";
+
+const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
+
+async function withFixture(run: (db: PrismaClient, ids: {
+  userId: string; deviceId: string; sessionId: string; challengeId: string; nonceHash: string;
+}) => Promise<void>) {
+  if (!databaseUrl) return;
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const userId = randomUUID();
+  const deviceId = randomUUID();
+  const sessionId = randomUUID();
+  const challengeId = randomUUID();
+  const nonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+  try {
+    await db.user.create({ data: { id: userId, email: `${userId}@auth-persistence-test.invalid` } });
+    await db.authDevice.create({
+      data: { id: deviceId, userId, publicKeySpki: randomBytes(91), status: "ACTIVE" },
+    });
+    await db.authSession.create({
+      data: {
+        id: sessionId,
+        userId,
+        deviceId,
+        deviceOwnerId: userId,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.recoveryChallenge.create({
+      data: {
+        id: challengeId, userId, sessionId, deviceId, nonceHash,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.secureChannel.create({
+      data: {
+        id: randomUUID(), userId, sessionId, deviceId, keyVersion: "test-v1",
+        wrappedTrafficKeys: randomBytes(64), noncePrefixClient: randomBytes(4),
+        noncePrefixServer: randomBytes(4), expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    // The persistence layer deliberately treats PostgreSQL as the authoritative
+    // clock. Generate valid fixture expiries from that same clock rather than
+    // relying on the Node process clock being synchronized with the DB host.
+    await db.$executeRaw`
+      UPDATE "AuthSession"
+      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
+      WHERE "id" = ${sessionId}::uuid
+    `;
+    await db.$executeRaw`
+      UPDATE "RecoveryChallenge"
+      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
+      WHERE "id" = ${challengeId}::uuid
+    `;
+    await db.$executeRaw`
+      UPDATE "SecureChannel"
+      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
+      WHERE "sessionId" = ${sessionId}::uuid
+    `;
+    await run(db, { userId, deviceId, sessionId, challengeId, nonceHash });
+  } finally {
+    await db.user.deleteMany({ where: { id: userId } });
+    await db.$disconnect();
+  }
+}
+
+test("recovery challenge is consumed exactly once under concurrent requests", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    let completed = 0;
+    const input = { ...ids };
+    const results = await Promise.all([
+      completeRecoveryWithChallenge(db, input, async () => { completed += 1; return "ok"; }),
+      completeRecoveryWithChallenge(db, input, async () => { completed += 1; return "ok"; }),
+    ]);
+    assert.equal(results.filter((value) => value === "ok").length, 1);
+    assert.equal(completed, 1);
+    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    assert.equal(challenge.status, "CONSUMED");
+    assert.ok(challenge.consumedAt);
+  });
+});
+
+test("recovery rejects a challenge that expires while waiting for the challenge lock", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    let recoveryPromise: Promise<string | null> | undefined;
+
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "RecoveryChallenge" WHERE "id" = ${ids.challengeId}::uuid FOR UPDATE
+      `;
+      await tx.$executeRaw`
+        UPDATE "RecoveryChallenge"
+        SET "expiresAt" = clock_timestamp() + interval '100 milliseconds'
+        WHERE "id" = ${ids.challengeId}::uuid
+      `;
+
+      recoveryPromise = completeRecoveryWithChallenge(
+        db,
+        { ...ids },
+        async () => "must-not-complete",
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    assert.ok(recoveryPromise);
+    assert.equal(await recoveryPromise, null);
+    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    assert.equal(challenge.status, "PENDING");
+    assert.equal(challenge.consumedAt, null);
+  });
+});
+
+test("recovery rejects a session that expires while waiting for the session lock", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    let recoveryPromise: Promise<string | null> | undefined;
+
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "AuthSession" WHERE "id" = ${ids.sessionId}::uuid FOR UPDATE
+      `;
+      await tx.$executeRaw`
+        UPDATE "AuthSession"
+        SET "expiresAt" = clock_timestamp() + interval '100 milliseconds'
+        WHERE "id" = ${ids.sessionId}::uuid
+      `;
+
+      recoveryPromise = completeRecoveryWithChallenge(
+        db,
+        { ...ids },
+        async () => "must-not-complete",
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    assert.ok(recoveryPromise);
+    assert.equal(await recoveryPromise, null);
+    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    assert.equal(challenge.status, "PENDING");
+    assert.equal(challenge.consumedAt, null);
+  });
+});
+
+test("device revocation atomically invalidates sessions, channels, and pending challenges", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const result = await revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test" });
+    assert.deepEqual(result, {
+      revoked: true, sessionsRevoked: 1, channelsRevoked: 1, challengesRevoked: 1,
+    });
+
+    const [device, session, channel, challenge] = await Promise.all([
+      db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.secureChannel.findFirstOrThrow({ where: { deviceId: ids.deviceId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+    ]);
+    assert.equal(device.status, "REVOKED");
+    assert.ok(device.revokedAt);
+    assert.ok(session.revokedAt);
+    assert.equal(channel.status, "REVOKED");
+    assert.ok(channel.revokedAt);
+    assert.equal(challenge.status, "REVOKED");
+
+    const recovery = await completeRecoveryWithChallenge(db, { ...ids }, async () => "unexpected");
+    assert.equal(recovery, null);
+  });
+});
+
+test("failed recovery completion rolls back challenge consumption", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    await assert.rejects(
+      () => completeRecoveryWithChallenge(db, { ...ids }, async () => {
+        throw new Error("simulated channel persistence failure");
+      }),
+      /simulated channel persistence failure/,
+    );
+    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    assert.equal(challenge.status, "PENDING");
+    assert.equal(challenge.consumedAt, null);
+  });
+});
+
+test("device revocation waits for an in-flight recovery transaction and then invalidates its state", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    let markCallbackStarted!: () => void;
+    let releaseRecovery!: () => void;
+    const callbackStarted = new Promise<void>((resolve) => { markCallbackStarted = resolve; });
+    const recoveryGate = new Promise<void>((resolve) => { releaseRecovery = resolve; });
+
+    const recoveryPromise = completeRecoveryWithChallenge(db, { ...ids }, async () => {
+      markCallbackStarted();
+      await recoveryGate;
+      return "recovery-completed";
+    });
+
+    // Fail promptly if recovery returns before entering the completion callback;
+    // otherwise a regression here would leave this test waiting forever.
+    const startup = await Promise.race([
+      callbackStarted.then(() => ({ callbackStarted: true as const })),
+      recoveryPromise.then((result) => ({ callbackStarted: false as const, result })),
+    ]);
+    assert.equal(
+      startup.callbackStarted,
+      true,
+      `recovery should reach its callback before revocation starts; got ${"result" in startup ? String(startup.result) : "no result"}`,
+    );
+
+    let revocationFinished = false;
+    const revocationPromise = revokeAuthDevice(db, {
+      userId: ids.userId,
+      deviceId: ids.deviceId,
+      reason: "concurrent-recovery-test",
+    }).finally(() => {
+      revocationFinished = true;
+    });
+
+    // Confirm PostgreSQL has actually queued the revocation on the device row
+    // before allowing the recovery callback to commit. Always release the gate,
+    // even if lock observation fails, so a failed assertion cannot hang cleanup.
+    let lockWaitObserved = false;
+    try {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const waiting = await db.$queryRaw<Array<{ count: bigint }>>`
+          SELECT COUNT(*)::bigint AS "count"
+          FROM pg_stat_activity
+          WHERE pid <> pg_backend_pid()
+            AND wait_event_type = 'Lock'
+            AND query LIKE '%FROM "AuthDevice"%'
+        `;
+        if (Number(waiting[0]?.count ?? 0) > 0) {
+          lockWaitObserved = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    } finally {
+      releaseRecovery();
+    }
+
+    const recoveryResult = await recoveryPromise;
+    const revocation = await revocationPromise;
+    assert.equal(lockWaitObserved, true, "revocation should wait on the device row held by recovery");
+    assert.equal(recoveryResult, "recovery-completed");
+
+    assert.deepEqual(revocation, {
+      revoked: true,
+      sessionsRevoked: 1,
+      channelsRevoked: 1,
+      challengesRevoked: 0,
+    });
+
+    const [device, session, channel, challenge, auditEvent] = await Promise.all([
+      db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.secureChannel.findFirstOrThrow({ where: { deviceId: ids.deviceId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+      db.authAuditEvent.findFirstOrThrow({
+        where: { userId: ids.userId, eventType: "DEVICE_REVOKED" },
+      }),
+    ]);
+
+    assert.equal(device.status, "REVOKED");
+    assert.ok(device.revokedAt);
+    assert.ok(session.revokedAt);
+    assert.equal(channel.status, "REVOKED");
+    assert.ok(channel.revokedAt);
+    assert.equal(challenge.status, "CONSUMED");
+    assert.ok(challenge.consumedAt);
+    assert.equal(auditEvent.result, "SUCCESS");
+    assert.deepEqual(auditEvent.metadata, {
+      reason: "concurrent-recovery-test",
+      sessionsRevoked: 1,
+      channelsRevoked: 1,
+      challengesRevoked: 0,
+    });
+  });
+});
+
+test("database constraints reject recovery challenges and channels with mismatched session devices", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const otherDeviceId = randomUUID();
+    await db.authDevice.create({
+      data: {
+        id: otherDeviceId,
+        userId: ids.userId,
+        publicKeySpki: randomBytes(91),
+        status: "ACTIVE",
+      },
+    });
+
+    await assert.rejects(
+      () => db.recoveryChallenge.create({
+        data: {
+          id: randomUUID(),
+          userId: ids.userId,
+          sessionId: ids.sessionId,
+          deviceId: otherDeviceId,
+          nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "P2003",
+    );
+
+    await assert.rejects(
+      () => db.secureChannel.create({
+        data: {
+          id: randomUUID(),
+          userId: ids.userId,
+          sessionId: ids.sessionId,
+          deviceId: otherDeviceId,
+          keyVersion: "test-v1",
+          wrappedTrafficKeys: randomBytes(64),
+          noncePrefixClient: randomBytes(4),
+          noncePrefixServer: randomBytes(4),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "P2003",
+    );
+  });
+});
+
+
+test("key rotation records require KEK endpoints and only one in-flight rotation", integrationOptions, async () => {
+  if (!databaseUrl) return;
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const suffix = randomUUID();
+  const oldKekId = `rot-old-${suffix}`;
+  const newKekId = `rot-new-${suffix}`;
+  const otherKekId = `rot-next-${suffix}`;
+  const signingKeyId = `rot-sign-${suffix}`;
+  const rotationIds: string[] = [];
+  const keyIds = [oldKekId, newKekId, otherKekId, signingKeyId];
+
+  try {
+    await db.opaqueServerKeyVersion.createMany({
+      data: [
+        { id: oldKekId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+        { id: newKekId, purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+        { id: otherKekId, purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+        { id: signingKeyId, purpose: "SERVER_SIGNING", status: "RETIRED", algorithm: "ECDSA_P256" },
+      ],
+    });
+
+    await assert.rejects(
+      () => db.authKeyRotation.create({
+        data: { oldKekId: signingKeyId, newKekId },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null &&
+        "code" in error && error.code === "P2003",
+    );
+    // Even an explicit non-KEK purpose cannot bypass the database CHECK.
+    await assert.rejects(() => db.authKeyRotation.create({
+      data: {
+        oldKekId: signingKeyId,
+        oldKekPurpose: "SERVER_SIGNING",
+        newKekId,
+      },
+    }));
+
+    const first = await db.authKeyRotation.create({
+      data: { oldKekId, newKekId },
+    });
+    rotationIds.push(first.id);
+
+    await assert.rejects(
+      () => db.opaqueServerKeyVersion.update({
+        where: { id: oldKekId },
+        data: { purpose: "SERVER_SIGNING" },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null &&
+        "code" in error && error.code === "P2003",
+    );
+
+    await assert.rejects(
+      () => db.authKeyRotation.create({
+        data: { oldKekId, newKekId: otherKekId },
+      }),
+      (error: unknown) => typeof error === "object" && error !== null &&
+        "code" in error && error.code === "P2002",
+    );
+
+    await db.authKeyRotation.update({
+      where: { id: first.id },
+      data: { status: "ABORTED", completedAt: new Date() },
+    });
+
+    const second = await db.authKeyRotation.create({
+      data: { oldKekId, newKekId: otherKekId },
+    });
+    rotationIds.push(second.id);
+  } finally {
+    if (rotationIds.length > 0) {
+      await db.authKeyRotation.deleteMany({ where: { id: { in: rotationIds } } });
+    }
+    await db.opaqueServerKeyVersion.deleteMany({ where: { id: { in: keyIds } } });
+    await db.$disconnect();
+  }
+});
+
+test("database permits at most one ACTIVE key version per purpose", integrationOptions, async () => {
+  if (!databaseUrl) return;
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const suffix = randomUUID();
+  const createdIds: string[] = [];
+  const purposes = [
+    { purpose: "OPAQUE_SERVER_SETUP" as const, code: "opaque", algorithm: "OPAQUE-3DH" },
+    { purpose: "SERVER_SIGNING" as const, code: "sign", algorithm: "ECDSA_P256" },
+    { purpose: "KEK" as const, code: "kek", algorithm: "AES-256-GCM" },
+  ];
+
+  try {
+    for (const { purpose, code, algorithm } of purposes) {
+      // The dedicated persistence-test database may already contain legitimate
+      // ACTIVE metadata registered by auth:keys:register. Reuse that row as
+      // the uniqueness anchor instead of assuming the purpose is empty.
+      const existingActive = await db.opaqueServerKeyVersion.findFirst({
+        where: { purpose, status: "ACTIVE" },
+        select: { id: true },
+      });
+
+      if (!existingActive) {
+        const anchorId = `tka-${code}-${suffix}`;
+        await db.opaqueServerKeyVersion.create({
+          data: { id: anchorId, purpose, status: "ACTIVE", algorithm },
+        });
+        createdIds.push(anchorId);
+      }
+
+      await assert.rejects(
+        () => db.opaqueServerKeyVersion.create({
+          data: {
+            id: `tkd-${code}-${suffix}`,
+            purpose,
+            status: "ACTIVE",
+            algorithm,
+          },
+        }),
+        (error: unknown) => typeof error === "object" && error !== null &&
+          "code" in error && error.code === "P2002",
+      );
+    }
+
+    const retiringId = `tkr-${suffix}`;
+    await db.opaqueServerKeyVersion.create({
+      data: { id: retiringId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+    });
+    createdIds.push(retiringId);
+  } finally {
+    if (createdIds.length > 0) {
+      await db.opaqueServerKeyVersion.deleteMany({ where: { id: { in: createdIds } } });
+    }
+    await db.$disconnect();
+  }
+});
+
+
+test("password changes revoke active sessions without deleting session records", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const secondSessionId = randomUUID();
+    await db.authSession.create({
+      data: {
+        id: secondSessionId,
+        userId: ids.userId,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    const revokedCount = await db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
+    assert.equal(revokedCount, 2);
+
+    const sessions = await db.authSession.findMany({
+      where: { userId: ids.userId },
+      orderBy: { id: "asc" },
+    });
+    assert.equal(sessions.length, 2);
+    assert.ok(sessions.every((session) => session.revokedAt !== null));
+    assert.equal(sessions[0].revokedAt?.getTime(), sessions[1].revokedAt?.getTime());
+
+    // Repeated revocation is idempotent and does not rewrite history.
+    assert.equal(
+      await db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId)),
+      0,
+    );
+  });
+});
+
+
+test("rate limit bucket increments atomically under concurrent PostgreSQL requests", integrationOptions, async () => {
+  if (!databaseUrl) return;
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const identifier = `concurrent-rate-limit-${randomUUID()}`;
+  const scope = "integration-test";
+  const key = createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
+  const requestCount = 40;
+  const limit = 7;
+
+  try {
+    const results = await Promise.all(
+      Array.from({ length: requestCount }, () =>
+        consumeAuthRateLimitBucket(db, { scope, identifier, limit, windowMs: 60_000 }),
+      ),
+    );
+
+    assert.equal(results.filter((result) => result.allowed).length, limit);
+    assert.equal(results.filter((result) => !result.allowed).length, requestCount - limit);
+
+    const rows = await db.$queryRaw<Array<{ count: number }>>`
+      SELECT "count" FROM "AuthRateLimit" WHERE "key" = ${key}
+    `;
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].count, requestCount);
+  } finally {
+    await db.authRateLimit.deleteMany({ where: { key } });
+    await db.$disconnect();
+  }
+});
+
+
+test("concurrent password reset requests reserve at most one token per cooldown", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const tokenHashes = [
+      createHash("sha256").update(randomBytes(32)).digest("hex"),
+      createHash("sha256").update(randomBytes(32)).digest("hex"),
+    ];
+
+    const reservations = await Promise.all(tokenHashes.map((tokenHash) =>
+      reservePasswordResetToken(db, {
+        userId: ids.userId,
+        tokenHash,
+        expiresInMs: 30 * 60 * 1000,
+      }),
+    ));
+
+    assert.equal(reservations.filter(Boolean).length, 1);
+    const tokens = await db.passwordResetToken.findMany({ where: { userId: ids.userId } });
+    assert.equal(tokens.length, 1);
+    assert.ok(tokenHashes.includes(tokens[0].tokenHash));
+    const expiry = await db.$queryRaw<Array<{ validLifetime: boolean }>>`
+      SELECT "expiresAt" > clock_timestamp() + interval '29 minutes'
+        AND "expiresAt" <= clock_timestamp() + interval '30 minutes' AS "validLifetime"
+      FROM "PasswordResetToken"
+      WHERE "id" = ${tokens[0].id}::uuid
+    `;
+    assert.equal(expiry[0].validLifetime, true);
+  });
+});

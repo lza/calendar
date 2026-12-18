@@ -1,0 +1,206 @@
+import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
+
+export type RecoveryChallengeInput = {
+  challengeId: string;
+  nonceHash: string;
+  userId: string;
+  sessionId: string;
+  deviceId: string;
+};
+
+/**
+ * Consumes a recovery challenge and performs the recovery completion inside
+ * the same PostgreSQL transaction. The callback must create the resulting
+ * channel/session state before it returns; throwing rolls the consumption back.
+ *
+ * Lock order is device -> session -> challenge. Device revocation uses the
+ * same first lock, serializing recovery against revocation across instances.
+ */
+export async function completeRecoveryWithChallenge<T>(
+  db: PrismaClient,
+  input: RecoveryChallengeInput,
+  complete: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T | null> {
+  return db.$transaction(async (tx) => {
+    const devices = await tx.$queryRaw<Array<{ id: string; status: string; revokedAt: Date | null }>>`
+      SELECT "id", "status", "revokedAt"
+      FROM "AuthDevice"
+      WHERE "id" = ${input.deviceId}::uuid AND "userId" = ${input.userId}::uuid
+      FOR UPDATE
+    `;
+    if (devices.length !== 1 || devices[0].status !== "ACTIVE" || devices[0].revokedAt) {
+      return null;
+    }
+
+    const sessions = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "AuthSession"
+      WHERE "id" = ${input.sessionId}::uuid
+        AND "userId" = ${input.userId}::uuid
+        AND "deviceId" = ${input.deviceId}::uuid
+        AND "revokedAt" IS NULL
+      FOR UPDATE
+    `;
+    if (sessions.length !== 1) return null;
+
+    const challenges = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "RecoveryChallenge"
+      WHERE "id" = ${input.challengeId}::uuid
+        AND "userId" = ${input.userId}::uuid
+        AND "sessionId" = ${input.sessionId}::uuid
+        AND "deviceId" = ${input.deviceId}::uuid
+        AND "nonceHash" = ${input.nonceHash}
+        AND "purpose" = 'DEVICE_RECOVERY'
+        AND "status" = 'PENDING'
+      FOR UPDATE
+    `;
+    if (challenges.length !== 1) return null;
+
+    // Use PostgreSQL's clock at the final conditional update, not an
+    // application-instance clock sampled before the write. This also closes
+    // the small expiry window between checking and consuming the challenge.
+    const consumed = await tx.$queryRaw<Array<{ id: string }>>`
+      WITH db_clock AS MATERIALIZED (
+        SELECT clock_timestamp() AS "now"
+      )
+      UPDATE "RecoveryChallenge" AS challenge
+      SET "status" = 'CONSUMED', "consumedAt" = db_clock."now"
+      FROM db_clock
+      WHERE challenge."id" = ${input.challengeId}::uuid
+        AND challenge."nonceHash" = ${input.nonceHash}
+        AND challenge."userId" = ${input.userId}::uuid
+        AND challenge."sessionId" = ${input.sessionId}::uuid
+        AND challenge."deviceId" = ${input.deviceId}::uuid
+        AND challenge."purpose" = 'DEVICE_RECOVERY'
+        AND challenge."status" = 'PENDING'
+        AND challenge."expiresAt" > db_clock."now"
+        AND EXISTS (
+          SELECT 1
+          FROM "AuthSession" AS session
+          WHERE session."id" = ${input.sessionId}::uuid
+            AND session."userId" = ${input.userId}::uuid
+            AND session."deviceId" = ${input.deviceId}::uuid
+            AND session."revokedAt" IS NULL
+            AND session."expiresAt" > db_clock."now"
+        )
+      RETURNING challenge."id"
+    `;
+    if (consumed.length !== 1) return null;
+
+    return complete(tx);
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+export type RevokeAuthDeviceResult = {
+  revoked: boolean;
+  sessionsRevoked: number;
+  channelsRevoked: number;
+  challengesRevoked: number;
+};
+
+/**
+ * Revokes a device and all server-side state that could authorize it.
+ * This is idempotent: a missing or already-revoked device returns revoked=false.
+ */
+export async function revokeAuthDevice(
+  db: PrismaClient,
+  input: { userId: string; deviceId: string; reason?: string },
+): Promise<RevokeAuthDeviceResult> {
+  return db.$transaction(async (tx) => {
+    const devices = await tx.$queryRaw<Array<{ id: string; status: string; revokedAt: Date | null }>>`
+      SELECT "id", "status", "revokedAt"
+      FROM "AuthDevice"
+      WHERE "id" = ${input.deviceId}::uuid AND "userId" = ${input.userId}::uuid
+      FOR UPDATE
+    `;
+    if (devices.length !== 1 || devices[0].status !== "ACTIVE" || devices[0].revokedAt) {
+      return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 };
+    }
+
+    // Sample the authoritative database clock only after acquiring the
+    // device lock, so all rows revoked by this transaction share one timestamp.
+    const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+      SELECT clock_timestamp() AS "now"
+    `;
+    const now = clockRows[0]?.now;
+    if (!now) throw new Error("Unable to read PostgreSQL clock");
+
+    const deviceUpdate = await tx.authDevice.updateMany({
+      where: { id: input.deviceId, userId: input.userId, status: "ACTIVE", revokedAt: null },
+      data: { status: "REVOKED", revokedAt: now },
+    });
+    if (deviceUpdate.count !== 1) {
+      return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 };
+    }
+
+    const [sessions, channels, challenges] = await Promise.all([
+      tx.authSession.updateMany({
+        where: { userId: input.userId, deviceId: input.deviceId, revokedAt: null },
+        data: { revokedAt: now },
+      }),
+      tx.secureChannel.updateMany({
+        where: {
+          userId: input.userId,
+          deviceId: input.deviceId,
+          status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
+          revokedAt: null,
+        },
+        data: { status: "REVOKED", revokedAt: now },
+      }),
+      tx.recoveryChallenge.updateMany({
+        where: {
+          userId: input.userId,
+          deviceId: input.deviceId,
+          status: "PENDING",
+        },
+        data: { status: "REVOKED" },
+      }),
+    ]);
+
+    await tx.authAuditEvent.create({
+      data: {
+        userId: input.userId,
+        deviceId: input.deviceId,
+        eventType: "DEVICE_REVOKED",
+        result: "SUCCESS",
+        metadata: {
+          reason: input.reason ?? "unspecified",
+          sessionsRevoked: sessions.count,
+          channelsRevoked: channels.count,
+          challengesRevoked: challenges.count,
+        },
+      },
+    });
+
+    return {
+      revoked: true,
+      sessionsRevoked: sessions.count,
+      channelsRevoked: channels.count,
+      challengesRevoked: challenges.count,
+    };
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+
+/**
+ * Revoke every still-active session for a user without deleting its audit
+ * history. The timestamp comes from PostgreSQL so all sessions in this
+ * operation share the database's authoritative clock.
+ */
+export async function revokeUserAuthSessions(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<number> {
+  const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+    SELECT clock_timestamp() AS "now"
+  `;
+  const now = clockRows[0]?.now;
+  if (!now) throw new Error("Unable to read PostgreSQL clock");
+
+  const result = await tx.authSession.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: now },
+  });
+  return result.count;
+}

@@ -1,8 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
+import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendPasswordResetEmail } from "@/lib/password-reset-email";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
+import { reservePasswordResetToken } from "@/lib/security/password-reset";
+import { reservePasswordResetEmail, recordPasswordResetEmailOutcome } from "@/lib/security/password-reset-email-control";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -15,8 +18,14 @@ export async function POST(request: Request) {
   ]);
   if (ipLimit) return ipLimit;
 
-  let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 }); }
+  const bodyResult = await readLimitedJson(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" },
+      { status: bodyResult.reason === "too_large" ? 413 : 400 },
+    );
+  }
+  const body = bodyResult.value;
   const parsed = requestSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ message: "请输入有效的邮箱地址" }, { status: 422 });
 
@@ -28,27 +37,56 @@ export async function POST(request: Request) {
   try {
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email }, select: { id: true, email: true } });
     if (user?.email && user.id) {
-      const recentRequest = await prisma.passwordResetToken.findFirst({ where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 60 * 1000) } } });
-      if (!recentRequest) {
-        const token = randomBytes(32).toString("hex");
-        const tokenHash = hashToken(token);
-        await prisma.$transaction([
-          prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
-          prisma.passwordResetToken.create({ data: { tokenHash, userId: user.id, expiresAt: new Date(Date.now() + 30 * 60 * 1000) } }),
-        ]);
-        const baseUrl = process.env.APP_URL;
-        if (!baseUrl) throw new Error("APP_URL 未配置");
+      const baseUrl = process.env.APP_URL;
+      if (!baseUrl) throw new Error("APP_URL 未配置");
+
+      const token = randomBytes(32).toString("hex");
+      const tokenHash = hashToken(token);
+      const reserved = await reservePasswordResetToken(prisma, {
+        userId: user.id,
+        tokenHash,
+        expiresInMs: 30 * 60 * 1000,
+      });
+
+      if (reserved) {
         const resetUrl = new URL(`/reset-password?token=${encodeURIComponent(token)}`, baseUrl).toString();
-        try { await sendPasswordResetEmail(user.email, resetUrl); }
-        catch (error) {
+        const emailReservation = await reservePasswordResetEmail(prisma);
+        if (!emailReservation.allowed) {
+          // The cooldown remains consumed, but an unsent token must not remain usable.
           await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
-          console.error("Unable to deliver password reset email", error);
+        } else {
+          let delivered = false;
+          try {
+            await sendPasswordResetEmail(user.email, resetUrl);
+            delivered = true;
+          } catch {
+            try {
+              await recordPasswordResetEmailOutcome(prisma, emailReservation, false);
+            } catch {
+              console.error("Password reset email breaker state update failed");
+            }
+            // SMTP failures can be ambiguous: the relay may have accepted the
+            // message before the connection timed out. Preserve this token so
+            // a delivered link is not invalidated. It remains unguessable,
+            // expires normally, and is replaced by the next permitted request.
+            console.error("Password reset email delivery outcome uncertain");
+          }
+
+          // A successful SMTP handoff may already have delivered the link.
+          // Preserve its token even if persisting the success outcome fails.
+          if (delivered) {
+            try {
+              await recordPasswordResetEmailOutcome(prisma, emailReservation, true);
+            } catch {
+              console.error("Password reset email success state update failed");
+            }
+          }
         }
       }
     }
     return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });
-  } catch (error) {
-    console.error("Password recovery request failed", error);
+  } catch {
+    console.error("Password recovery request failed");
     return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });
   }
 }

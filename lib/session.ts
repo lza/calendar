@@ -15,9 +15,12 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     where: { tokenHash: hashToken(token) },
     include: { user: { select: { id: true, email: true, nickname: true, avatarMimeType: true, role: true } } },
   });
-  if (!session) return null;
+  if (!session || session.revokedAt) return null;
   if (session.expiresAt <= new Date() || !session.user.email) {
-    await prisma.authSession.deleteMany({ where: { id: session.id } });
+    await prisma.authSession.updateMany({
+      where: { id: session.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
     return null;
   }
   return { id: session.user.id, email: session.user.email, nickname: session.user.nickname, hasAvatar: Boolean(session.user.avatarMimeType), role: session.user.role };
@@ -34,6 +37,18 @@ export async function createAuthSession(userId: string) {
 export async function destroyAuthSession() {
   const store = await cookies();
   const token = store.get(AUTH_COOKIE)?.value;
-  if (token && /^[a-f0-9]{64}$/i.test(token)) await prisma.authSession.deleteMany({ where: { tokenHash: hashToken(token) } });
+  if (token && /^[a-f0-9]{64}$/i.test(token)) {
+    await prisma.$transaction(async (tx) => {
+      const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+        SELECT clock_timestamp() AS "now"
+      `;
+      const now = clockRows[0]?.now;
+      if (!now) throw new Error("Unable to read PostgreSQL clock");
+      await tx.authSession.updateMany({
+        where: { tokenHash: hashToken(token), revokedAt: null },
+        data: { revokedAt: now },
+      });
+    });
+  }
   store.delete(AUTH_COOKIE);
 }

@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import type { PrismaClient } from "@/app/generated/prisma/client";
+import { getTrustedClientIp } from "@/lib/security/client-ip";
 
 type RateLimitBucket = {
   scope: string;
@@ -17,17 +19,15 @@ function hashKey(scope: string, identifier: string) {
 }
 
 export function getClientIp(request: Request) {
-  // Configure the edge proxy to overwrite these headers; never trust client-supplied
-  // forwarding headers when the application is directly exposed to the internet.
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || "unknown";
+  // Opt in only when a trusted reverse proxy overwrites X-Real-IP from the
+  // actual peer address. Without that deployment guarantee, share one
+  // conservative bucket rather than trusting spoofable client headers.
+  return getTrustedClientIp(request, process.env.AUTH_TRUSTED_CLIENT_IP_HEADER);
 }
 
-async function consumeBucket(bucket: RateLimitBucket) {
+export async function consumeAuthRateLimitBucket(db: PrismaClient, bucket: RateLimitBucket) {
   const key = hashKey(bucket.scope, bucket.identifier);
-  const rows = await prisma.$queryRaw<RateLimitRow[]>`
+  const rows = await db.$queryRaw<RateLimitRow[]>`
     INSERT INTO "AuthRateLimit" ("key", "count", "windowStartedAt", "updatedAt")
     VALUES (${key}, 1, NOW(), NOW())
     ON CONFLICT ("key") DO UPDATE SET
@@ -44,13 +44,23 @@ async function consumeBucket(bucket: RateLimitBucket) {
   `;
   const row = rows[0];
   const retryAfterMs = Math.max(1000, bucket.windowMs - (Date.now() - row.windowStartedAt.getTime()));
+
+  // Run cleanup after every hundred consumed buckets, including requests
+  // rejected by a limit. Otherwise blocked traffic can prevent cleanup forever.
+  cleanupCounter += 1;
+  if (cleanupCounter % 100 === 0) {
+    void db.authRateLimit.deleteMany({
+      where: { updatedAt: { lt: new Date(Date.now() - 48 * 60 * 60 * 1000) } },
+    }).catch(() => undefined);
+  }
+
   return { allowed: row.count <= bucket.limit, retryAfterSeconds: Math.ceil(retryAfterMs / 1000) };
 }
 
 export async function enforceAuthRateLimit(request: Request, buckets: RateLimitBucket[]) {
   const ip = getClientIp(request);
   for (const bucket of buckets) {
-    const result = await consumeBucket({
+    const result = await consumeAuthRateLimitBucket(prisma, {
       ...bucket,
       identifier: bucket.identifier === "$ip" ? ip : bucket.identifier,
     });
@@ -68,16 +78,6 @@ export async function enforceAuthRateLimit(request: Request, buckets: RateLimitB
     }
   }
 
-  // Best-effort bounded cleanup so random identifiers cannot grow the table forever.
-  cleanupCounter += 1;
-  if (cleanupCounter % 100 === 0) {
-    void prisma.authRateLimit.deleteMany({
-      where: { updatedAt: { lt: new Date(Date.now() - 48 * 60 * 60 * 1000) } },
-    }).catch(() => undefined);
-  }
   return null;
 }
 
-export async function clearAuthRateLimit(scope: string, identifier: string) {
-  await prisma.authRateLimit.deleteMany({ where: { key: hashKey(scope, identifier) } });
-}

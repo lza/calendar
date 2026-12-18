@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "typecheck": "prisma generate && tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "prisma generate && tsx --test tests/*.test.ts",
     "check": "pnpm typecheck && pnpm test && pnpm build",
     "db:init": "prisma migrate deploy && prisma generate && pnpm db:seed-festivals",
     "db:reset": "prisma migrate reset && prisma generate && pnpm db:seed-festivals",
@@ -16,7 +16,11 @@
     "db:studio": "prisma studio",
     "db:seed-admin": "tsx scripts/seed-admin.ts",
     "db:seed-festivals": "tsx scripts/seed-china-festivals.ts",
-    "fonts:sync": "node scripts/sync-fonts.mjs"
+    "fonts:sync": "node scripts/sync-fonts.mjs",
+    "auth:keys:init": "tsx scripts/init-auth-key-file.ts",
+    "auth:keys:check": "tsx scripts/check-auth-key-file.ts",
+    "auth:keys:audit": "tsx scripts/audit-auth-key-registry.ts",
+    "auth:keys:register": "tsx scripts/register-auth-key-metadata.ts"
   },
   "dependencies": {
     "lunar-javascript": "^1.7.8",
