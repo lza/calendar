@@ -6,6 +6,7 @@ import { createOpaqueAuthSession } from "@/lib/session";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
 import { consumeOpaqueLoginState } from "@/lib/security/opaque-login-state";
 import { withOpaqueServer } from "@/lib/security/opaque-server";
+import { completeOpaqueLogin } from "@/lib/security/opaque-login";
 
 export const runtime = "nodejs";
 
@@ -13,12 +14,6 @@ const requestSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()).refine((value) => value.length <= 254),
   challengeId: z.string().uuid(),
   finishLoginRequest: z.string().min(1).max(8192).refine(isCanonicalBase64),
-}).strict();
-
-const stateSchema = z.object({
-  version: z.literal(1),
-  credentialVersion: z.number().int().nonnegative(),
-  serverLoginState: z.string().min(1).max(16 * 1024),
 }).strict();
 
 const PROTOTYPE_ENABLED = process.env.OPAQUE_PROTOTYPE_ENABLED === "true";
@@ -79,47 +74,17 @@ export async function POST(request: Request) {
       });
     }
 
-    const encryptedState = await consumeOpaqueLoginState(prisma, {
-      id: parsed.data.challengeId,
+    await completeOpaqueLogin({
       userId: account.id,
+      challengeId: parsed.data.challengeId,
+      credentialVersion: credential.credentialVersion,
+      finishLoginRequest: parsed.data.finishLoginRequest,
+    }, {
+      consumeState: (input) => consumeOpaqueLoginState(prisma, input),
+      finishLogin: (input) => withOpaqueServer((server) => server.finishLogin(input)),
+      createSession: () => createOpaqueAuthSession(account.id, credential.credentialVersion),
     });
-    if (!encryptedState) {
-      return NextResponse.json(INVALID_CREDENTIALS, {
-        status: 401,
-        headers: { "Cache-Control": "no-store" },
-      });
-    }
 
-    const state = stateSchema.safeParse(JSON.parse(encryptedState));
-    if (!state.success) {
-      return NextResponse.json(INVALID_CREDENTIALS, {
-        status: 401,
-        headers: { "Cache-Control": "no-store" },
-      });
-    }
-    const serverLoginState = state.data.serverLoginState;
-    const credentialVersion = state.data.credentialVersion;
-
-    if (credentialVersion !== credential.credentialVersion) {
-      return NextResponse.json(INVALID_CREDENTIALS, {
-        status: 401,
-        headers: { "Cache-Control": "no-store" },
-      });
-    }
-
-    const result = await withOpaqueServer((server) =>
-      server.finishLogin({
-        finishLoginRequest: parsed.data.finishLoginRequest,
-        serverLoginState,
-      }),
-    );
-    // OPAQUE sessionKey is only a protocol confirmation value. It is never
-    // used as the application's cookie/session token or stored.
-    if (typeof result.sessionKey !== "string" || result.sessionKey.length < 1 || result.sessionKey.length > 512) {
-      throw new Error("OPAQUE_SESSION_KEY_INVALID");
-    }
-
-    await createOpaqueAuthSession(account.id, credentialVersion);
     return NextResponse.json({
       user: {
         id: account.id,
