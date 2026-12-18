@@ -173,3 +173,35 @@ export async function consumeOpaqueRecoveryCode(
     return true;
   }, { isolationLevel: "ReadCommitted" });
 }
+
+
+const RECOVERY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolves the owner and credential version from the recovery transaction.
+ * Neither value is accepted from the HTTP client; the consuming service then
+ * revalidates both under its normal row-lock sequence.
+ */
+export async function consumeOpaqueRecoveryCodeForTransaction(
+  db: PrismaClient,
+  input: { recoveryId: string; code: string },
+): Promise<boolean> {
+  if (typeof input.recoveryId !== "string" || !RECOVERY_ID_PATTERN.test(input.recoveryId)) {
+    return false;
+  }
+
+  const rows = await db.$queryRaw<Array<{ userId: string; credentialVersion: number }>>`
+    SELECT "userId", "credentialVersion"
+    FROM "OpaqueAccountRecovery"
+    WHERE "id" = ${input.recoveryId}::uuid
+  `;
+  const recovery = rows[0];
+  if (rows.length !== 1) return false;
+
+  return consumeOpaqueRecoveryCode(db, {
+    userId: recovery.userId,
+    recoveryId: input.recoveryId,
+    credentialVersion: recovery.credentialVersion,
+    code: input.code,
+  });
+}
