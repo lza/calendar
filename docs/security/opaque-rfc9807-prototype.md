@@ -205,9 +205,9 @@ pnpm auth:opaque:setup:init
 
 测试不连接 PostgreSQL，不读取或修改 `AUTH_KEY_FILE`，在内存中临时生成 server setup 和测试凭据。父进程设置 10 分钟超时；子进程限制 V8 heap，并在批次间监测 RSS，超过 1 GiB 或相对基线增长超过 512 MiB 时失败。任何子进程崩溃、超时、异常未捕获或畸形输入被接受都会返回非零退出码。
 
-每个 API 入口现在分别运行在独立 Node.js 子进程中：每个子进程只对一个入口执行 5,000 次畸形调用，然后在**同一个子进程、同一个已初始化 WASM runtime** 中重新完成一次合法注册和登录，并比较双方 sessionKey。这样既检查单个入口的运行时恢复能力，也避免一个入口的异常状态污染其他入口的诊断结果。七个子进程依次执行，总计仍为 35,000 次畸形调用。该恢复握手通过不等同于证明 WASM 不存在内存泄漏，也不替代上游修复版本审查。
+每个 API 入口现在分别运行在独立 Node.js 子进程中：每个子进程只对一个入口执行 5,000 次畸形调用，然后在**同一个子进程、同一个已初始化 WASM runtime** 中重新完成一次合法注册和登录，并比较双方 sessionKey。对 `client.finishRegistration` 和 `client.finishLogin`，每次迭代都会创建新的 client ceremony state，避免重复消费同一份握手状态造成测试干扰。这样既检查单个入口的运行时恢复能力，也避免一个入口的异常状态污染其他入口的诊断结果。七个子进程依次执行，总计仍为 35,000 次畸形调用。该恢复握手通过不等同于证明 WASM 不存在内存泄漏，也不替代上游修复版本审查。
 
-**已观察到的失败（2026-12-18，SDK `@serenity-kit/opaque@1.1.0`，Node.js 22.12.0）：** 用户首次运行旧版合并进程压力测试时，七个入口各 5,000 次调用均捕获异常，但随后同一 WASM runtime 的合法恢复握手触发 `RuntimeError: memory access out of bounds`，调用栈包含 `panic_already_borrowed`、`__externref_table_alloc` 和 `startClientRegistration`。这说明“畸形输入抛出异常”本身不足以证明 runtime 健康。当前将每个入口拆分到独立子进程以定位触发来源；在用户重新运行并得到结果前，不能判断是某个特定入口、调用累计效应或 SDK/WASM 内部状态问题，也不能宣称压力测试通过。
+**已观察到的失败（2026-12-18，SDK `@serenity-kit/opaque@1.1.0`，Node.js 22.12.0）：** 用户首次运行旧版合并进程压力测试时，七个入口各 5,000 次调用均捕获异常，但随后同一 WASM runtime 的合法恢复握手触发 `RuntimeError: memory access out of bounds`，调用栈包含 `panic_already_borrowed`、`__externref_table_alloc` 和 `startClientRegistration`。这说明“畸形输入抛出异常”本身不足以证明 runtime 健康。当前将每个入口拆分到独立子进程以定位触发来源。随后审查发现，旧版 `client.finishRegistration` / `client.finishLogin` 测试在 5,000 次迭代中重复传入同一份 client ceremony state；这会让测试重复消费同一握手状态，属于测试设计缺陷，不能据此单独归因于 SDK/WASM。现已改为每次迭代创建新状态，并保留同进程合法恢复握手；用户需重新运行以判断修正后的结果。在新结果出现前，不能宣称压力测试通过。
 
 执行前无需设置 `DATABASE_URL`；建议显式确认当前没有覆盖数据库环境变量：
 
