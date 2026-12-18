@@ -63,8 +63,16 @@ export async function persistOpaqueLoginState(
         // A new start supersedes any older pending challenge for this user.
         // Without this replacement, an unauthenticated caller could occupy the
         // unique pending-state slot and block the account owner until TTL expiry.
-        // The partial unique index still bounds the account to one pending row
-        // across instances; concurrent starts serialize through PostgreSQL.
+        // Lock the owning account before replacing its pending state. This
+        // serializes concurrent starts across application instances; without the
+        // row lock, two ReadCommitted transactions can both miss each other's
+        // uncommitted insert and race on the partial unique index.
+        const lockedUser = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "User" WHERE "id" = ${input.userId}::uuid FOR UPDATE
+        `;
+        if (lockedUser.length !== 1) throw new Error("OPAQUE login account is unavailable");
+
+        // The partial unique index remains a final database-level invariant.
         await tx.$executeRaw`
           DELETE FROM "OpaqueLoginState"
           WHERE "userId" = ${input.userId}::uuid
