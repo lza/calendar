@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
@@ -18,6 +18,10 @@ const PUBLIC_RESPONSE = {
 };
 
 export async function POST(request: Request) {
+  if (process.env.OPAQUE_PROTOTYPE_ENABLED !== "true") {
+    return NextResponse.json({ message: "Not found" }, { status: 404 });
+  }
+
   const ipLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-recovery-start:ip", identifier: "$ip", limit: 10, windowMs: 60 * 60 * 1000 },
   ]);
@@ -38,52 +42,58 @@ export async function POST(request: Request) {
   ]);
   if (emailLimit) return emailLimit;
 
-  try {
-    const user = await prisma.user.findUnique({
-      where: { email: parsed.data.email },
-      select: { id: true, credential: { select: { authScheme: true, opaqueRecord: true, opaqueKeyId: true } } },
-    });
-    if (
-      user?.credential?.authScheme === "OPAQUE" &&
-      user.credential.opaqueRecord &&
-      user.credential.opaqueKeyId
-    ) {
+  // Run account lookup and SMTP work after returning the same public response
+  // for unknown, legacy, and OPAQUE addresses. This avoids making SMTP latency
+  // an account-enumeration signal on the request itself.
+  after(async () => {
+    try {
+      const user = await prisma.user.findUnique({
+        where: { email: parsed.data.email },
+        select: { id: true, credential: { select: { authScheme: true, opaqueRecord: true, opaqueKeyId: true } } },
+      });
+      if (
+        user?.credential?.authScheme !== "OPAQUE" ||
+        !user.credential.opaqueRecord ||
+        !user.credential.opaqueKeyId
+      ) return;
+
       const baseUrl = process.env.APP_URL;
       if (!baseUrl) throw new Error("APP_URL is not configured");
       const emailReservation = await reservePasswordResetEmail(prisma);
-      if (emailReservation.allowed) {
-        const recovery = await startOpaqueAccountRecovery(prisma, { userId: user.id });
-        if (recovery) {
-          const link = new URL("/opaque-recovery/confirm", baseUrl);
-          // Keep the bearer token in the URL fragment so it is not sent in
-          // HTTP requests, server access logs, or Referer headers.
-          link.hash = new URLSearchParams({ token: recovery.token }).toString();
-          let delivered = false;
-          try {
-            await sendOpaqueAccountRecoveryEmail(recovery.email, link.toString());
-            delivered = true;
-          } catch {
-            try {
-              await recordPasswordResetEmailOutcome(prisma, emailReservation, false);
-            } catch {
-              console.error("OPAQUE recovery email breaker state update failed");
-            }
-            // SMTP delivery may be ambiguous; retain the token until expiry.
-            console.error("OPAQUE recovery email delivery outcome uncertain");
-          }
-          if (delivered) {
-            try {
-              await recordPasswordResetEmailOutcome(prisma, emailReservation, true);
-            } catch {
-              console.error("OPAQUE recovery email success state update failed");
-            }
-          }
+      if (!emailReservation.allowed) return;
+
+      const recovery = await startOpaqueAccountRecovery(prisma, { userId: user.id });
+      if (!recovery) return;
+
+      const link = new URL("/opaque-recovery/confirm", baseUrl);
+      // Keep the bearer token in the URL fragment so it is not sent in HTTP
+      // requests, server access logs, or Referer headers.
+      link.hash = new URLSearchParams({ token: recovery.token }).toString();
+
+      let delivered = false;
+      try {
+        await sendOpaqueAccountRecoveryEmail(recovery.email, link.toString());
+        delivered = true;
+      } catch {
+        try {
+          await recordPasswordResetEmailOutcome(prisma, emailReservation, false);
+        } catch {
+          console.error("OPAQUE recovery email breaker state update failed");
+        }
+        // SMTP delivery may be ambiguous; retain the token until expiry.
+        console.error("OPAQUE recovery email delivery outcome uncertain");
+      }
+      if (delivered) {
+        try {
+          await recordPasswordResetEmailOutcome(prisma, emailReservation, true);
+        } catch {
+          console.error("OPAQUE recovery email success state update failed");
         }
       }
+    } catch {
+      console.error("OPAQUE account recovery start failed");
     }
-    return NextResponse.json(PUBLIC_RESPONSE, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    console.error("OPAQUE account recovery start failed");
-    return NextResponse.json(PUBLIC_RESPONSE, { headers: { "Cache-Control": "no-store" } });
-  }
+  });
+
+  return NextResponse.json(PUBLIC_RESPONSE, { headers: { "Cache-Control": "no-store" } });
 }
