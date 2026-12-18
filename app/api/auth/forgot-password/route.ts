@@ -35,8 +35,13 @@ export async function POST(request: Request) {
   if (emailLimit) return emailLimit;
 
   try {
-    const user = await prisma.user.findUnique({ where: { email: parsed.data.email }, select: { id: true, email: true } });
-    if (user?.email && user.id) {
+    const user = await prisma.user.findUnique({
+      where: { email: parsed.data.email },
+      select: { id: true, email: true, credential: { select: { authScheme: true } } },
+    });
+    // Keep the public response identical, but do not issue a legacy reset
+    // token for an account whose primary credential is OPAQUE.
+    if (user?.email && user.id && user.credential?.authScheme !== "OPAQUE") {
       const baseUrl = process.env.APP_URL;
       if (!baseUrl) throw new Error("APP_URL 未配置");
 
