@@ -286,3 +286,17 @@ pnpm auth:opaque:stress
 在真实 Next.js HTTP 集成测试中新增 12 个畸形请求体用例：login/start 与 login/finish 各覆盖 JSON 顶层 null、数字、数组、必填字段为 null、缺少必填字段、额外未知字段。所有用例预期在 Zod schema 层返回 422；这些用例使用隔离 HTTP 测试服务，不进入数据库查找或 OPAQUE SDK 调用路径。
 
 该测试补强当前 route 的输入边界证据，但尚未由用户本地执行。待隔离测试数据库环境下运行 `OPAQUE_HTTP_TEST_ENABLED=true pn test`，确认新增用例与既有成功登录、Cookie、并发消费、重放、篡改消息、credentialVersion 测试一并通过。此项不替代对 SDK 修复版本的升级和畸形输入压力测试。
+
+
+## 用户本地回归验收（2026-12-18，HEAD `d7035c0ec6234d78a43f4aeaa5c86e44ac15ea45`）
+
+用户在本地完成以下验收：
+
+- [x] `pn typecheck`：通过（Prisma Client 7.10.1 生成成功，TypeScript 无错误）。
+- [x] 普通 `pn test`：75 项中 74 通过、0 失败、1 项按设计跳过；OPAQUE HTTP 测试因未设置显式开关而跳过。
+- [x] `OPAQUE_HTTP_TEST_ENABLED=true pn test`：75/75 通过，0 失败、0 跳过；真实 HTTP 集成测试执行并通过，覆盖有效单次 challenge 的 Cookie 签发、并发/重放拒绝、篡改消息、credentialVersion 变化、未知用户 dummy 路径，以及新增的 12 个畸形 JSON 参数形状拒绝场景。
+- [x] 两轮测试使用隔离的 `AUTH_PERSISTENCE_TEST_DATABASE_URL`；第二轮前已取消 `DATABASE_URL`，测试完成后再次执行 `unset DATABASE_URL`。没有执行数据库 reset，也没有修改正式密钥文件。
+- [ ] 本轮未提供 `pn build` 结果，故不更新 build 验收状态。
+- [ ] SDK 1.1.0 的畸形输入 WASM 压力测试仍未通过（此前在 `client.finishRegistration` 入口后恢复握手触发 memory access out of bounds）；本轮回归测试通过不改变这一结论。
+
+**解释：** 当前 HTTP routes 的 strict Zod 输入校验回归通过，说明新增的错误 JSON 形状在进入 SDK 前被拒绝；这并不修复或证明 SDK WASM 参数边界安全。生产环境继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`，PR 继续 Draft。
