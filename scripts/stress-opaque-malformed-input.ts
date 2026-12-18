@@ -12,7 +12,19 @@ const ITERATIONS_PER_ENTRYPOINT = 5_000;
 const MAX_RSS_BYTES = 1024 * 1024 * 1024;
 const CHILD_TIMEOUT_MS = 10 * 60 * 1000;
 
-const malformedValues: unknown[] = [
+// Password inputs are opaque byte strings at this API boundary: the SDK accepts
+// arbitrary strings (including the empty string). Keep password type-confusion
+// cases separate from malformed protocol-message encodings.
+const malformedPasswordValues: unknown[] = [
+  null,
+  undefined,
+  0,
+  1,
+  {},
+  [],
+];
+
+const malformedMessageValues: unknown[] = [
   null,
   undefined,
   0,
@@ -39,6 +51,7 @@ function invokeMalformed(
   iterations: number,
   operation: (value: unknown) => unknown,
   baseline: number,
+  values: unknown[] = malformedMessageValues,
 ) {
   let rejected = 0;
   for (let i = 0; i < iterations; i += 1) {
@@ -100,10 +113,10 @@ async function runChild() {
   const clientLoginState = opaque.client.startLogin({ password }).clientLoginState;
 
   invokeMalformed("client.startRegistration", ITERATIONS_PER_ENTRYPOINT, (value) =>
-    opaque.client.startRegistration({ password: value as string }), baseline);
+    opaque.client.startRegistration({ password: value as string }), baseline, malformedPasswordValues);
 
   invokeMalformed("client.startLogin", ITERATIONS_PER_ENTRYPOINT, (value) =>
-    opaque.client.startLogin({ password: value as string }), baseline);
+    opaque.client.startLogin({ password: value as string }), baseline, malformedPasswordValues);
 
   invokeMalformed("client.finishRegistration", ITERATIONS_PER_ENTRYPOINT, (value) =>
     opaque.client.finishRegistration({
