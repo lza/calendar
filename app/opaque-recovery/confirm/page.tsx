@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type ConfirmationState =
   | { status: "ready" }
   | { status: "submitting" }
-  | { status: "email-confirmed"; message: string; recoveryId: string }
+  | { status: "email-confirmed"; message: string; recoveryId: string; error?: string }
   | { status: "verifying-code"; recoveryId: string }
   | { status: "factor-verified"; message: string }
   | { status: "error"; message: string };
@@ -65,17 +65,27 @@ export default function OpaqueRecoveryConfirmPage() {
         body: JSON.stringify({ recoveryId, code: recoveryCode }),
       });
       const body = await response.json().catch(() => ({}));
-      setRecoveryCode("");
       if (!response.ok) {
-        setState({ status: "error", message: body.message ?? "恢复码无效或恢复请求已过期。" });
+        setState({
+          status: "email-confirmed",
+          recoveryId,
+          message: "邮箱确认成功。",
+          error: body.message ?? "恢复码无效或恢复请求已过期。",
+        });
         return;
       }
+      setRecoveryCode("");
       setState({
         status: "factor-verified",
         message: body.message ?? "恢复码验证成功。",
       });
     } catch {
-      setState({ status: "error", message: "暂时无法验证恢复码，请稍后重试。" });
+      setState({
+        status: "email-confirmed",
+        recoveryId,
+        message: "邮箱确认成功。",
+        error: "暂时无法验证恢复码，请稍后重试。",
+      });
     }
   }
 
@@ -113,6 +123,7 @@ export default function OpaqueRecoveryConfirmPage() {
               placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX"
               className="w-full rounded-lg border border-slate-300 px-3 py-3 font-mono text-sm tracking-wide text-slate-900 outline-none focus:border-slate-600"
             />
+            {state.error ? <p role="alert" className="text-sm text-red-700">{state.error}</p> : null}
             <p className="text-xs leading-5 text-slate-500">恢复码只会提交用于本次验证，不会保存到浏览器本地。</p>
             <button
               type="button"
