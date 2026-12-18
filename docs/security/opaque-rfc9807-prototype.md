@@ -48,7 +48,7 @@
 
 ## 3. 协议配置与服务端密钥
 
-当前已加入精确版本依赖 `@serenity-kit/opaque@1.1.0`、setup 初始化脚本，并已生成和提交 `pnpm-lock.yaml`。本地已执行 `pnpm install --ignore-scripts`、`pn typecheck` 和 `pn test`：依赖安装成功、类型检查通过、60 项测试全部通过。
+当前已加入精确版本依赖 `@serenity-kit/opaque@1.1.0`、setup 初始化脚本，并已生成和提交 `pnpm-lock.yaml`。最新本地验收中，测试数据库的 19 个 migration 全部应用且 schema up to date；`pn typecheck`、`pn test`（69 项全部通过）和 `pn build` 均通过。
 
 - 服务器 setup 是长期秘密，必须一次生成、备份并稳定保存；更换 setup 会使现有 OPAQUE credential records 无法继续使用。
 - 不得在每次进程启动时重新生成 setup。
@@ -56,7 +56,7 @@
 - 未知用户登录所需的 dummy registration record 单独通过 `pnpm auth:opaque:dummy:init` 一次生成；脚本使用现有稳定 setup 和随机临时密码生成 Ristretto255 record，将其写入同一受保护 key file 的 `OPAQUE_DUMMY_RECORD` 项，拒绝覆盖已有记录。随后运行 `pnpm auth:keys:register` 和 `pnpm auth:keys:audit`。dummy record 不是服务器 setup，二者使用不同 key purpose、key id 和算法标识。
 - 注册与登录使用固定的协议 identifiers（`calendar.carve-time-client-v1` / `calendar.carve-time`），而不是按账户派生 client identifier。这样 dummy record 可走相同 identifiers 路径；真实用户仍以不可变内部 user id 作为服务端 `userIdentifier`。更改 identifiers 会使此前原型生成的记录失效，因此现有原型记录需重新注册；当前记录尚未启用为生产凭据。
 - 浏览器端与服务端必须固定同一 OPAQUE 套件、标识符规则和 Argon2id 参数。本原型已选择 `memory-constrained`（Argon2id memory=2^16 KiB、iterations=3、parallelism=4），注册与未来登录必须使用同一配置；切换参数必须按凭据版本迁移处理。
-- `keyStretching` 是客户端 `startRegistration` / `startLogin` 的参数，不是服务端参数，也不是 `finishRegistration` / `finishLogin` 的参数。注册与每次登录必须使用相同配置。参数变更应视为 credential 版本迁移，不允许仅更新客户端配置。
+- `@serenity-kit/opaque@1.1.0` 的本项目调用将 `keyStretching: OPAQUE_KEY_STRETCHING` 传入客户端 `finishRegistration` / `finishLogin`，而不是 `startRegistration` / `startLogin`；服务端不接收该参数。注册与每次登录必须使用相同配置。参数变更应视为 credential 版本迁移，不允许仅更新客户端配置。
 - 客户端完成注册/登录后应校验服务端静态公钥与应用配置中的预期值；不能只因 TLS 请求成功就跳过协议层 server key pinning。
 - 注册流程必须通过经过认证且具备机密性、完整性的通道（本项目为 HTTPS）。
 
@@ -64,18 +64,18 @@
 
 ### 注册
 
-1. 浏览器调用 `client.startRegistration({ password, keyStretching })`，得到短期 `clientRegistrationState` 和 `registrationRequest`。`keyStretching` 在 `startRegistration` 阶段配置；省略时使用库默认的 `memory-constrained`。
+1. 浏览器调用 `client.startRegistration({ password })`，得到短期 `clientRegistrationState` 和 `registrationRequest`。
 2. 浏览器通过 HTTPS 将 registration request 发送给服务端。
 3. 服务端以稳定的 `serverSetup` 和不可变 user identifier 调用 `server.createRegistrationResponse`。
-4. 浏览器调用 `client.finishRegistration`，验证预期 server static public key，并得到 `registrationRecord` 与客户端专有的 `exportKey`。`finishRegistration` 还应传入与 `startRegistration` 相同的 `identifiers`（如有设置），但不传 `keyStretching`。
+4. 浏览器调用 `client.finishRegistration`，传入固定 `identifiers` 和 `keyStretching: OPAQUE_KEY_STRETCHING`，验证预期 server static public key，并得到 `registrationRecord` 与客户端专有的 `exportKey`。
 5. 浏览器将 registration record 发送回服务端；服务端验证 challenge/事务状态后原子写入 credential。
-6. 服务端不接收也不保存密码、客户端 registration state 或 export key。
+6. 本原型的 registration/start 会额外通过 HTTPS 接收 `currentPassword`，用于重新验证现有 scrypt 凭据；服务端不持久化或记录该密码，也不接收/保存客户端 registration state 或 export key。
 
 ### 登录
 
-1. 浏览器调用 `client.startLogin({ password, keyStretching })`，得到短期 `clientLoginState` 和 `startLoginRequest`。`keyStretching` 在 `startLogin` 阶段配置，必须与注册时使用的配置一致。
+1. 浏览器调用 `client.startLogin({ password })`，得到短期 `clientLoginState` 和 `startLoginRequest`。
 2. 服务端按用户 credential record 调用 `server.startLogin`，返回 login response，并保留短期 `serverLoginState`。
-3. 浏览器调用 `client.finishLogin({ clientLoginState, loginResponse, password, identifiers })`。这里传入与注册时相同的 `identifiers`（如有设置）；`keyStretching` 不在 finish 阶段传入。错误密码或认证失败时必须停止，不得向服务端提交 finish message。
+3. 浏览器调用 `client.finishLogin({ clientLoginState, loginResponse, password, identifiers, keyStretching: OPAQUE_KEY_STRETCHING })`。错误密码或认证失败时必须停止，不得向服务端提交 finish message。
 4. 浏览器提交 `finishLoginRequest`；服务端调用 `server.finishLogin`。
 5. 两端比较测试用派生结果，确认客户端和服务端 `sessionKey` 相同。真实协议中不得将 sessionKey 发送到对端。
 6. 应用 Session 使用服务端独立随机 token、HttpOnly Cookie 和 AuthSession 持久化；OPAQUE `sessionKey` 仅作为协议验证结果，不直接用作 Session token。SecureChannel 建立属于后续集成阶段，不能与 OPAQUE 协议本身混淆。
@@ -111,7 +111,8 @@
 必须全部通过后才考虑接入业务登录：
 
 - [ ] 浏览器 bundle 可加载 WASM，Next.js server build / Node.js runtime 可正常加载 server API。
-- [ ] 浏览器注册 -> Node.js server response -> 浏览器 finish registration -> DB round-trip -> 浏览器登录 -> Node.js server finish login 全流程通过。
+- [x] 浏览器注册 -> Node.js server response -> 浏览器 finish registration -> Node.js registration/finish -> PostgreSQL 保存记录的注册互操作路径已由用户本地验证。
+- [ ] 浏览器登录 -> Node.js server finish login 的浏览器端到端互操作尚未完成。
 - [ ] 两端 sessionKey 字节级相同；错误密码不产生有效 sessionKey/Session。
 - [ ] 篡改任一消息、错误 user identifier、错误 server setup、公钥不匹配均失败。
 - [ ] 对缺字段、错误类型、超长 Base64、畸形编码和未知 `keyStretching` 配置进行边界/模糊测试；服务端入口先用 Zod 对每个字段的类型、长度、编码和允许值做严格校验，绝不把未经校验的 request body 直接传给 WASM。
@@ -121,11 +122,11 @@
 - [ ] 服务端重启后 setup 稳定，既有 credential record 仍可登录。
 - [ ] 对已选 memory-constrained Argon2id 参数测量桌面浏览器、移动设备的时间和内存；生产启用前仍须完成安全评估与全部验收。
 - [ ] （未来升级时）`@serenity-kit/opaque` 依赖、许可证、WASM 构建产物和上游安全报告经过审查；核对 npm dist-tag、精确版本 tarball integrity、provenance/source commit，并确认包含修复 WASM 泄漏的上游提交 `d0db6d485fdd4f391ad10eccc8fb090c36c4c571`。
-- [ ] `pn typecheck`、`pn test`、`pn build` 全部通过。
+- [x] 本轮本地验收：测试数据库 19 个 migration 全部应用、`prisma migrate status` 显示 up to date、`pn typecheck` 通过、`pn test` 69/69 通过、`pn build` 通过。
 
 ## 8. 当前结论
 
-当前统一按 Ristretto255 套件、`@serenity-kit/opaque@1.1.0` 和 `memory-constrained` Argon2id profile 推进原型；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验、请求限额和限流降低暴露面，但尚未消除。修复版本发布后只升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。固定 identifiers 在注册 finish、服务端 login start 和客户端 login finish 中保持一致。当前已加入 setup 与 dummy record 的受保护密钥初始化、KeyProvider 和 registry 支持，四个 guarded HTTP endpoints，以及 Node.js client/server 协议一致性与 dummy-password 失败测试；账户页浏览器注册原型已验证 client start/finish 与 Node.js registration response/record 保存路径，并校验 server static public key pin。**本轮新增代码尚未经过用户本地 typecheck、test 和 build 验收。** 生产登录继续使用现有 scrypt 流程；注册原型不会自动迁移凭据，当前 OPAQUE login endpoints 仍未由浏览器前端调用。浏览器登录端到端互操作、真实账号迁移、WASM 畸形输入压力和 Argon2id 性能验收仍未完成。
+当前统一按 Ristretto255 套件、`@serenity-kit/opaque@1.1.0` 和 `memory-constrained` Argon2id profile 推进原型；不安装 `@serenity-kit/opaque-p256`。已知 WASM 畸形参数风险通过严格输入校验、请求限额和限流降低暴露面，但尚未消除。修复版本发布后只升级 `@serenity-kit/opaque` 并执行第 2 节的升级验收。固定 identifiers 在注册 finish、服务端 login start 和客户端 login finish 中保持一致。当前已加入 setup 与 dummy record 的受保护密钥初始化、KeyProvider 和 registry 支持，四个 guarded HTTP endpoints，以及 Node.js client/server 协议一致性与 dummy-password 失败测试；账户页浏览器注册原型已验证 client start/finish 与 Node.js registration response/record 保存路径，并校验 server static public key pin。**用户本地已完成本轮数据库 migration、typecheck、69 项测试和 production build 验收。** 生产登录继续使用现有 scrypt 流程；注册原型不会自动迁移凭据，当前 OPAQUE login endpoints 仍未由浏览器前端调用。浏览器登录端到端互操作、真实账号迁移、WASM 畸形输入压力和 Argon2id 性能验收仍未完成。
 
 
 ## 服务端登录状态持久化（原型基础设施）
@@ -139,7 +140,7 @@
 - 部分唯一索引限制每个用户最多一个未消费状态，防止并发 login-start 无限积累状态；插入前清理该用户过期状态，较旧的已消费状态保留最多约 24 小时。
 - 删除用户时通过外键级联删除状态记录。状态明文和 DEK 在操作结束时尽力清零；JavaScript/WASM 内部副本无法保证完全擦除。
 
-当前已建立持久化模型、迁移和加密/一次性消费 helper，并新增 `tests/opaque-login-state.integration.test.ts` 覆盖密文存储、身份绑定、过期、单用户待处理状态限制、并发原子消费和密文篡改后的不可重放行为；**专项集成测试尚待本地执行验证，且尚未接入 HTTP route handlers，也未完成跨请求 OPAQUE 互操作**。后续 route 必须先对请求体大小和协议消息结构做严格校验，再调用 WASM；必须处理唯一索引冲突并返回统一的限流/重试响应，不能把原始错误或协议状态写入日志。
+当前已建立持久化模型、迁移和加密/一次性消费 helper，并新增 `tests/opaque-login-state.integration.test.ts` 覆盖密文存储、身份绑定、过期、单用户待处理状态限制、并发原子消费和密文篡改后的不可重放行为；该集成测试已在本轮 69 项通过的本地测试中执行。四个 guarded HTTP route handlers 已接入该状态存储；浏览器登录端到端互操作仍未完成。后续测试仍需覆盖唯一索引冲突、路由重放/失败路径和端到端 Session，不得把原始错误或协议状态写入日志。
 
 
 ## OPAQUE 注册与登录 HTTP 原型（默认关闭）
@@ -165,7 +166,7 @@
 
 ## 浏览器注册互操作原型（已选 memory-constrained）
 
-原型统一使用 `keyStretching: "memory-constrained"`，即 Argon2id memory=2^16 KiB（64 MiB）、iterations=3、parallelism=4。该配置在注册 `startRegistration` 和未来登录 `startLogin` 时使用；不要在 `finishRegistration` / `finishLogin` 中传入该参数。注册和登录必须保持完全一致，已有记录不能通过简单修改客户端配置切换到另一组参数。
+原型统一使用 `OPAQUE_KEY_STRETCHING = "memory-constrained"`，即 Argon2id memory=2^16 KiB（64 MiB）、iterations=3、parallelism=4。当前 SDK 集成在客户端 `finishRegistration` / `finishLogin` 调用中传入该参数；注册和登录必须保持完全一致，已有记录不能通过简单修改客户端配置切换到另一组参数。
 
 ### 服务端静态公钥 pin
 
