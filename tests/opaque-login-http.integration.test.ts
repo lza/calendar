@@ -10,6 +10,7 @@ import * as opaque from "@serenity-kit/opaque";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { hashPassword } from "../lib/password";
+import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
 import {
   OPAQUE_DUMMY_USER_IDENTIFIER,
   OPAQUE_IDENTIFIERS,
@@ -490,6 +491,78 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(session.userId, account.id);
     assert.equal(session.credentialVersion, 4);
     assert.equal(await db.authSession.count({ where: { userId: account.id } }), 1);
+
+    // Recovery-code issuance requires a fresh OPAQUE proof, not merely the
+    // authenticated application Session. The proof is consumed atomically
+    // with the one-time code set and only code digests are persisted.
+    const authenticatedJsonRequest = (url: string, body: unknown) => fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp,
+        Cookie: cookie.split(";")[0],
+      },
+      body: JSON.stringify(body),
+    });
+    const initialRecoveryProof = await startLogin(account);
+    const initialRecoveryResponse = await authenticatedJsonRequest(
+      `${baseUrl}/api/account/opaque-recovery-codes`,
+      { mode: "INITIAL", ...initialRecoveryProof },
+    );
+    assert.equal(
+      initialRecoveryResponse.status,
+      200,
+      `initial recovery-code issue failed: ${await initialRecoveryResponse.clone().text()}\n${serverOutput}`,
+    );
+    const initialRecoveryPayload = await initialRecoveryResponse.json() as { codes: string[] };
+    assert.equal(initialRecoveryPayload.codes.length, 10);
+    assert.equal(new Set(initialRecoveryPayload.codes).size, 10);
+    const initialRecoveryRows = await db.opaqueRecoveryCode.findMany({
+      where: { userId: account.id, credentialVersion: 4 },
+    });
+    assert.equal(initialRecoveryRows.length, 10);
+    assert.deepEqual(
+      new Set(initialRecoveryRows.map((row) => row.codeHash)),
+      new Set(initialRecoveryPayload.codes.map(hashOpaqueRecoveryCode)),
+    );
+    assert.ok(initialRecoveryRows.every((row) =>
+      !initialRecoveryPayload.codes.includes(row.codeHash) &&
+      row.consumedAt === null && row.revokedAt === null
+    ));
+
+    // Replaying the same OPAQUE proof must not create or rotate another set.
+    const recoveryProofReplay = await authenticatedJsonRequest(
+      `${baseUrl}/api/account/opaque-recovery-codes`,
+      { mode: "INITIAL", ...initialRecoveryProof },
+    );
+    assert.equal(recoveryProofReplay.status, 409);
+    assert.equal(await db.opaqueRecoveryCode.count({ where: { userId: account.id } }), 10);
+
+    const rotationProof = await startLogin(account);
+    const rotationResponse = await authenticatedJsonRequest(
+      `${baseUrl}/api/account/opaque-recovery-codes`,
+      { mode: "ROTATE", ...rotationProof },
+    );
+    assert.equal(
+      rotationResponse.status,
+      200,
+      `recovery-code rotation failed: ${await rotationResponse.clone().text()}\n${serverOutput}`,
+    );
+    const rotatedPayload = await rotationResponse.json() as { codes: string[] };
+    assert.equal(rotatedPayload.codes.length, 10);
+    assert.equal(new Set(rotatedPayload.codes).size, 10);
+    assert.equal(rotatedPayload.codes.some((code) => initialRecoveryPayload.codes.includes(code)), false);
+    const allRecoveryRows = await db.opaqueRecoveryCode.findMany({
+      where: { userId: account.id, credentialVersion: 4 },
+    });
+    assert.equal(allRecoveryRows.length, 20);
+    assert.equal(allRecoveryRows.filter((row) => row.revokedAt !== null).length, 10);
+    assert.equal(allRecoveryRows.filter((row) => row.revokedAt === null && row.consumedAt === null).length, 10);
+    assert.deepEqual(
+      new Set(allRecoveryRows.filter((row) => row.revokedAt === null).map((row) => row.codeHash)),
+      new Set(rotatedPayload.codes.map(hashOpaqueRecoveryCode)),
+    );
 
     // Authenticated account JSON endpoints share the same 16 KiB streaming body limit.
     for (const route of ["/api/account/password", "/api/account/profile"]) {
