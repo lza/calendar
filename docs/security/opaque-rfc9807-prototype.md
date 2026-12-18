@@ -190,3 +190,6 @@ pnpm auth:opaque:setup:init
 **重要隐私边界：** 这是现有 scrypt 账号的重新验证式注册原型。为了证明当前登录用户确实掌握旧凭据，浏览器还会把当前密码作为 `currentPassword` 通过 HTTPS 发给 registration/start，服务端使用既有 scrypt hash 再验证一次。因此本阶段并不等同于“服务端从未接触密码”的完整 OPAQUE 登录体验；OPAQUE 的 registration request/response 和 registration record 仍按协议流转，客户端短期 state 仅保留在当前函数内存中，不写入 localStorage/sessionStorage。正式迁移应设计为经现有登录验证后的短时一次性授权，避免把本原型端点直接用于生产。
 
 当前原型只完成浏览器注册到 Node.js 服务端的互操作与 DB 保存，不提供 OPAQUE 浏览器登录。registration/finish 故意不把 `authScheme` 改成 `OPAQUE`，因此即使记录保存成功，现有 scrypt 登录仍是唯一可用登录方式，OPAQUE login endpoints 不会对该账号签发 Session。
+
+
+数据库完整性：新增 migration 为 `UserCredential.opaqueRecord` 与 `opaqueKeyId` 添加 CHECK constraint，要求两者同时为空或同时非空。
