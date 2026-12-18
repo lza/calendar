@@ -98,13 +98,14 @@ test("valid recovery code is consumed once and advances the recovery transaction
     });
     assert.ok(storedCode, "matching unused recovery-code digest must exist");
 
+    const diagnostics: { rejectionReason?: string } = {};
     const accepted = await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
       code: fixture.codes[0],
-    });
-    assert.equal(accepted, true);
+    }, diagnostics);
+    assert.equal(accepted, true, diagnostics.rejectionReason ?? "unexpected recovery-code rejection");
 
     const recovery = await fixture.db.opaqueAccountRecovery.findUniqueOrThrow({
       where: { id: fixture.recoveryId },
