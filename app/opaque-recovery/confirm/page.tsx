@@ -5,11 +5,14 @@ import { useEffect, useState } from "react";
 type ConfirmationState =
   | { status: "ready" }
   | { status: "submitting" }
-  | { status: "success"; message: string; recoveryId: string }
+  | { status: "email-confirmed"; message: string; recoveryId: string }
+  | { status: "verifying-code"; recoveryId: string }
+  | { status: "factor-verified"; message: string }
   | { status: "error"; message: string };
 
 export default function OpaqueRecoveryConfirmPage() {
   const [token, setToken] = useState<string | null>(null);
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [state, setState] = useState<ConfirmationState>({ status: "ready" });
 
   useEffect(() => {
@@ -41,12 +44,38 @@ export default function OpaqueRecoveryConfirmPage() {
         return;
       }
       setState({
-        status: "success",
+        status: "email-confirmed",
         message: body.message ?? "邮箱确认成功。",
         recoveryId: body.recoveryId,
       });
     } catch {
       setState({ status: "error", message: "暂时无法确认恢复请求，请稍后重试。" });
+    }
+  }
+
+  async function verifyRecoveryCode() {
+    if (state.status !== "email-confirmed" || !recoveryCode.trim()) return;
+    const recoveryId = state.recoveryId;
+    setState({ status: "verifying-code", recoveryId });
+    try {
+      const response = await fetch("/api/auth/opaque/recovery/verify-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ recoveryId, code: recoveryCode }),
+      });
+      const body = await response.json().catch(() => ({}));
+      setRecoveryCode("");
+      if (!response.ok) {
+        setState({ status: "error", message: body.message ?? "恢复码无效或恢复请求已过期。" });
+        return;
+      }
+      setState({
+        status: "factor-verified",
+        message: body.message ?? "恢复码验证成功。",
+      });
+    } catch {
+      setState({ status: "error", message: "暂时无法验证恢复码，请稍后重试。" });
     }
   }
 
@@ -69,13 +98,40 @@ export default function OpaqueRecoveryConfirmPage() {
           </div>
         ) : state.status === "submitting" ? (
           <p className="mt-6 text-sm text-slate-600">正在确认恢复请求…</p>
-        ) : state.status === "success" ? (
-          <div className="mt-6 space-y-3">
+        ) : state.status === "email-confirmed" ? (
+          <div className="mt-6 space-y-4">
             <p className="text-sm leading-6 text-slate-700">{state.message}</p>
-            <p className="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-900">
-              邮箱确认不是账号恢复的充分证明。下一步仍须输入此前保存的一次性恢复码；在完成恢复因子验证和新凭据提交前，当前账号凭据及登录会话不会被替换或撤销。
-            </p>
+            <label htmlFor="opaque-recovery-code" className="block text-sm font-medium text-slate-700">
+              输入此前保存的一次性恢复码
+            </label>
+            <input
+              id="opaque-recovery-code"
+              autoComplete="off"
+              spellCheck={false}
+              value={recoveryCode}
+              onChange={(event) => setRecoveryCode(event.target.value)}
+              placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX"
+              className="w-full rounded-lg border border-slate-300 px-3 py-3 font-mono text-sm tracking-wide text-slate-900 outline-none focus:border-slate-600"
+            />
+            <p className="text-xs leading-5 text-slate-500">恢复码只会提交用于本次验证，不会保存到浏览器本地。</p>
+            <button
+              type="button"
+              onClick={verifyRecoveryCode}
+              disabled={!recoveryCode.trim()}
+              className="w-full rounded-lg bg-slate-800 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              验证恢复码
+            </button>
             <p className="text-xs text-slate-500">恢复事务编号：{state.recoveryId}</p>
+          </div>
+        ) : state.status === "verifying-code" ? (
+          <p className="mt-6 text-sm text-slate-600">正在验证恢复码…</p>
+        ) : state.status === "factor-verified" ? (
+          <div className="mt-6 space-y-3">
+            <p className="text-sm leading-6 text-emerald-800">{state.message}</p>
+            <p className="rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-900">
+              恢复因子已验证，但新 OPAQUE 凭据创建与原子替换尚未完成。当前凭据和登录会话仍保持不变；请勿关闭页面以外的安全通知。
+            </p>
           </div>
         ) : (
           <p className="mt-6 text-sm leading-6 text-red-700">{state.message}</p>
