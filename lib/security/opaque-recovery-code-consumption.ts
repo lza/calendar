@@ -16,21 +16,26 @@ export type ConsumeOpaqueRecoveryCodeInput = {
 export async function consumeOpaqueRecoveryCode(
   db: PrismaClient,
   input: ConsumeOpaqueRecoveryCodeInput,
+  diagnostics?: { rejectionReason?: string },
 ): Promise<boolean> {
+  const reject = (reason: string): false => {
+    if (diagnostics) diagnostics.rejectionReason = reason;
+    return false;
+  };
   if (
     !Number.isSafeInteger(input.credentialVersion) ||
     input.credentialVersion < 0 ||
     typeof input.userId !== "string" ||
     typeof input.recoveryId !== "string"
   ) {
-    return false;
+    return reject("invalid-input");
   }
 
   let codeHash: string;
   try {
     codeHash = hashOpaqueRecoveryCode(input.code);
   } catch {
-    return false;
+    return reject("invalid-recovery-code-format");
   }
 
   return db.$transaction(async (tx) => {
@@ -42,7 +47,7 @@ export async function consumeOpaqueRecoveryCode(
       WHERE "id" = ${input.userId}::uuid
       FOR UPDATE
     `;
-    if (users.length !== 1) return false;
+    if (users.length !== 1) return reject("user-row-not-found");
 
     const credentials = await tx.$queryRaw<Array<{
       authScheme: string;
@@ -67,7 +72,7 @@ export async function consumeOpaqueRecoveryCode(
       !credential.hasOpaqueRecord ||
       !credential.hasOpaqueKeyId
     ) {
-      return false;
+      return reject("opaque-credential-precondition-failed");
     }
 
     const recoveries = await tx.$queryRaw<Array<{
@@ -93,7 +98,7 @@ export async function consumeOpaqueRecoveryCode(
       recovery.credentialVersion !== input.credentialVersion ||
       !recovery.isUnexpired
     ) {
-      return false;
+      return reject("recovery-transaction-precondition-failed");
     }
 
     const codes = await tx.$queryRaw<Array<{ id: string }>>`
@@ -106,7 +111,7 @@ export async function consumeOpaqueRecoveryCode(
         AND "revokedAt" IS NULL
       FOR UPDATE
     `;
-    if (codes.length !== 1) return false;
+    if (codes.length !== 1) return reject("recovery-code-row-not-found-or-unavailable");
 
     const [{ now }] = await tx.$queryRaw<Array<{ now: Date }>>`
       SELECT clock_timestamp() AS "now"
@@ -124,7 +129,7 @@ export async function consumeOpaqueRecoveryCode(
         consumedByRecoveryId: input.recoveryId,
       },
     });
-    if (consumed.count !== 1) return false;
+    if (consumed.count !== 1) return reject("recovery-code-conditional-consume-lost");
 
     const advanced = await tx.opaqueAccountRecovery.updateMany({
       where: {
