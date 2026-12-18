@@ -41,6 +41,31 @@ test("readLimitedJson rejects malformed JSON and invalid UTF-8", async () => {
   assert.deepEqual(await readLimitedJson(invalidUtf8, 32), { ok: false, reason: "invalid_json" });
 });
 
+test("readLimitedJson rejects invalid limits and failed request streams", async () => {
+  const request = new Request("https://example.test/api", {
+    method: "POST",
+    body: "{}",
+  });
+  await assert.rejects(() => readLimitedJson(request, 0), RangeError);
+  await assert.rejects(() => readLimitedJson(request, Number.NaN), RangeError);
+  await assert.rejects(() => readLimitedJson(request, Number.MAX_SAFE_INTEGER + 1), RangeError);
+
+  const failedStream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("{"));
+      controller.error(new Error("upstream stream failed"));
+    },
+  });
+  const failedRequest = new Request("https://example.test/api", {
+    method: "POST",
+    body: failedStream,
+  });
+  assert.deepEqual(
+    await readLimitedJson(failedRequest, 32),
+    { ok: false, reason: "invalid_json" },
+  );
+});
+
 test("isCanonicalBase64 accepts standard and URL-safe canonical encodings only", () => {
   assert.equal(isCanonicalBase64("AQIDBA=="), true);
   assert.equal(isCanonicalBase64("AQIDBA"), true);
