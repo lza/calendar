@@ -33,7 +33,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ message: "当前密码不正确" }, { status: 400 });
     }
     const passwordHash = await hashPassword(parsed.data.newPassword);
-    await prisma.$transaction(async (tx) => {
+    const credentialVersion = await prisma.$transaction(async (tx) => {
       // Compare-and-swap prevents two concurrent password changes from both
       // succeeding with the same previously verified password.
       const updated = await tx.user.updateMany({
@@ -41,18 +41,20 @@ export async function PATCH(request: Request) {
         data: { passwordHash },
       });
       if (updated.count !== 1) throw new Error("PASSWORD_CHANGED_CONCURRENTLY");
-      await tx.userCredential.upsert({
+      const credential = await tx.userCredential.upsert({
         where: { userId: current.id },
         update: { credentialVersion: { increment: 1 } },
         create: { userId: current.id, credentialVersion: 1 },
+        select: { credentialVersion: true },
       });
       await tx.passwordResetToken.deleteMany({ where: { userId: current.id } });
       await revokeUserAuthSessions(tx, current.id);
+      return credential.credentialVersion;
     });
     // The old cookie now points to a revoked row; clear it before issuing a
     // fresh session for this browser.
     await destroyAuthSession();
-    await createAuthSession(current.id);
+    await createAuthSession(current.id, credentialVersion);
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Error && error.message === "PASSWORD_CHANGED_CONCURRENTLY") {
