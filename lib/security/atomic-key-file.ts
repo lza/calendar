@@ -48,6 +48,7 @@ export async function replaceKeyFileAtomically(
   let lockHandle: Awaited<ReturnType<typeof open>> | undefined;
   let temporaryHandle: Awaited<ReturnType<typeof open>> | undefined;
   let temporaryExists = false;
+  let nextBytes: Buffer | undefined;
   // Once rename succeeds but directory fsync fails, preserve the lock. The
   // caller must reconcile durability before any subsequent writer is allowed.
   let preserveLockForRecovery = false;
@@ -74,12 +75,16 @@ export async function replaceKeyFileAtomically(
     await lockHandle.sync();
 
     const currentBytes = await readProtectedTarget(filePath, uid);
-    const currentSha256 = sha256(currentBytes);
-    if (currentSha256 !== replacement.expectedSha256) {
-      throw new Error("Key file changed since it was read; refusing to overwrite a newer version");
+    try {
+      const currentSha256 = sha256(currentBytes);
+      if (currentSha256 !== replacement.expectedSha256) {
+        throw new Error("Key file changed since it was read; refusing to overwrite a newer version");
+      }
+    } finally {
+      currentBytes.fill(0);
     }
 
-    const nextBytes = Buffer.from(replacement.content);
+    nextBytes = Buffer.from(replacement.content);
     if (nextBytes.length === 0 || nextBytes.length > MAX_KEY_FILE_BYTES) {
       throw new Error("Replacement key file must contain between 1 byte and 64 KiB");
     }
@@ -106,8 +111,12 @@ export async function replaceKeyFileAtomically(
     // Re-read under the cooperative lock so a stale caller cannot replace a
     // file changed by another module writer while the temporary file was built.
     const latestBytes = await readProtectedTarget(filePath, uid);
-    if (sha256(latestBytes) !== replacement.expectedSha256) {
-      throw new Error("Key file changed before atomic replacement; refusing to overwrite it");
+    try {
+      if (sha256(latestBytes) !== replacement.expectedSha256) {
+        throw new Error("Key file changed before atomic replacement; refusing to overwrite it");
+      }
+    } finally {
+      latestBytes.fill(0);
     }
 
     await rename(temporaryPath, filePath);
@@ -133,6 +142,7 @@ export async function replaceKeyFileAtomically(
 
     return { sha256: sha256(nextBytes), byteLength: nextBytes.length };
   } finally {
+    nextBytes?.fill(0);
     if (temporaryHandle) {
       await temporaryHandle.close().catch(() => undefined);
     }
@@ -152,7 +162,12 @@ export async function replaceKeyFileAtomically(
 /** Returns the digest used as the compare-and-swap token for a replacement. */
 export async function getKeyFileSha256(filePath: string): Promise<string> {
   const uid = await validateProtectedKeyFilePath(filePath);
-  return sha256(await readProtectedTarget(filePath, uid));
+  const bytes = await readProtectedTarget(filePath, uid);
+  try {
+    return sha256(bytes);
+  } finally {
+    bytes.fill(0);
+  }
 }
 
 async function validateProtectedKeyFilePath(filePath: string): Promise<number> {
@@ -208,15 +223,20 @@ async function readProtectedTarget(filePath: string, uid: number): Promise<Buffe
     const chunks: Buffer[] = [];
     let total = 0;
     const buffer = Buffer.alloc(8192);
-    while (true) {
-      const remaining = MAX_KEY_FILE_BYTES + 1 - total;
-      const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, remaining), null);
-      if (bytesRead === 0) break;
-      total += bytesRead;
-      if (total > MAX_KEY_FILE_BYTES) throw new Error("Key file exceeds the 64 KiB size limit");
-      chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
+    try {
+      while (true) {
+        const remaining = MAX_KEY_FILE_BYTES + 1 - total;
+        const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, remaining), null);
+        if (bytesRead === 0) break;
+        total += bytesRead;
+        if (total > MAX_KEY_FILE_BYTES) throw new Error("Key file exceeds the 64 KiB size limit");
+        chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
+      }
+      return Buffer.concat(chunks, total);
+    } finally {
+      buffer.fill(0);
+      for (const chunk of chunks) chunk.fill(0);
     }
-    return Buffer.concat(chunks, total);
   } finally {
     await handle.close();
   }
