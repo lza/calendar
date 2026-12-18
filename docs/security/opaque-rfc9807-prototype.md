@@ -110,7 +110,7 @@
 
 必须全部通过后才考虑接入业务登录：
 
-- [ ] 浏览器 bundle 可加载 WASM，Next.js server build / Node.js runtime 可正常加载 server API。
+- [x] 用户已通过浏览器注册原型验证 WASM 加载及浏览器 client / Next.js Node.js registration API 互操作；Next.js production build 通过。
 - [x] 浏览器注册 -> Node.js server response -> 浏览器 finish registration -> Node.js registration/finish -> PostgreSQL 保存记录的注册互操作路径已由用户本地验证。
 - [ ] 浏览器登录 -> Node.js server finish login 的浏览器端到端互操作尚未完成。
 - [ ] 两端 sessionKey 字节级相同；错误密码不产生有效 sessionKey/Session。
