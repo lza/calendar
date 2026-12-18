@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -76,7 +76,10 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
 
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const userIds: string[] = [];
-  const keyDirectory = await mkdtemp(path.join(tmpdir(), "carve-opaque-http-"));
+  // FileKeyProvider rejects symlinked directory paths. macOS may expose
+  // os.tmpdir() through a symlink (for example /var -> /private/var), so
+  // canonicalize the isolated test directory before passing its key file path.
+  const keyDirectory = await realpath(await mkdtemp(path.join(tmpdir(), "carve-opaque-http-")));
   const keyFile = path.join(keyDirectory, "auth-keys.json");
   const distDir = ".next-opaque-http-" + randomUUID();
   const port = await reservePort();
