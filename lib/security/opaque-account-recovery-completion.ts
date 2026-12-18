@@ -57,9 +57,11 @@ export async function completeOpaqueAccountRecovery(
     const recoveries = await tx.$queryRaw<Array<{
       status: string;
       credentialVersion: number;
+      hasFactorVerification: boolean;
       isUnexpired: boolean;
     }>>`
       SELECT "status", "credentialVersion",
+        ("factorVerifiedAt" IS NOT NULL) AS "hasFactorVerification",
         ("expiresAt" > clock_timestamp()) AS "isUnexpired"
       FROM "OpaqueAccountRecovery"
       WHERE "id" = ${recoveryId}::uuid AND "userId" = ${userId}::uuid
@@ -69,6 +71,7 @@ export async function completeOpaqueAccountRecovery(
     const recovery = recoveries[0];
     if (
       recovery.status !== "FACTOR_VERIFIED" ||
+      recovery.hasFactorVerification !== true ||
       recovery.credentialVersion !== credential.credentialVersion ||
       recovery.isUnexpired !== true
     ) return { ok: false };
@@ -92,7 +95,14 @@ export async function completeOpaqueAccountRecovery(
     ) return { ok: false };
 
     // Lock dependent authorization and revocation rows in a deterministic order before mutation.
-    await tx.$queryRaw`SELECT "id" FROM "OpaqueAccountRecoveryToken" WHERE "recoveryId" = ${recoveryId}::uuid FOR UPDATE`;
+    await tx.$queryRaw`
+      SELECT token."id"
+      FROM "OpaqueAccountRecoveryToken" token
+      JOIN "OpaqueAccountRecovery" recovery ON recovery."id" = token."recoveryId"
+      WHERE recovery."userId" = ${userId}::uuid
+      ORDER BY token."id"
+      FOR UPDATE OF token
+    `;
     await tx.$queryRaw`SELECT "id" FROM "OpaqueRecoveryCode" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "AuthSession" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "SecureChannel" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
