@@ -342,6 +342,31 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(legacyLogin.status, 200);
     assert.equal(await db.authSession.count({ where: { userId: legacyUser.id } }), 1);
 
+    // The explicit L1 state (LEGACY_SCRYPT plus an enrolled OPAQUE record)
+    // must continue to authenticate with scrypt until the user opts into cutover.
+    const enrolledLegacyPassword = randomBytes(24).toString("base64url");
+    const enrolledLegacyUser = await db.user.create({
+      data: {
+        email: `legacy-enrolled-${randomUUID()}@example.invalid`,
+        passwordHash: await hashPassword(enrolledLegacyPassword),
+        credential: {
+          create: {
+            authScheme: "LEGACY_SCRYPT",
+            opaqueRecord: Buffer.from("test-enrollment-record", "utf8"),
+            opaqueKeyId: "opaque-ristretto255-v1",
+          },
+        },
+      },
+      select: { id: true, email: true },
+    });
+    userIds.push(enrolledLegacyUser.id);
+    const enrolledLegacyLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
+      email: enrolledLegacyUser.email,
+      password: enrolledLegacyPassword,
+    });
+    assert.equal(enrolledLegacyLogin.status, 200);
+    assert.equal(await db.authSession.count({ where: { userId: enrolledLegacyUser.id } }), 1);
+
     // A wrong password must fail in the client ceremony. It must not submit
     // a finish message or create an application session. The next valid start
     // supersedes this abandoned pending challenge for the same account.
