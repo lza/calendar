@@ -195,3 +195,23 @@ pnpm auth:opaque:setup:init
 
 
 数据库完整性：新增 migration 为 `UserCredential.opaqueRecord` 与 `opaqueKeyId` 添加 CHECK constraint，要求两者同时为空或同时非空。
+
+## 畸形输入压力测试（隔离子进程）
+
+运行 `pnpm auth:opaque:stress` 可启动独立 Node.js 子进程，对以下 7 个 OPAQUE API 入口分别执行 5,000 次畸形参数调用（共 35,000 次）：
+
+- 客户端：`startRegistration`、`startLogin`、`finishRegistration`、`finishLogin`
+- 服务端：`createRegistrationResponse`、`startLogin`、`finishLogin`
+
+测试不连接 PostgreSQL，不读取或修改 `AUTH_KEY_FILE`，在内存中临时生成 server setup 和测试凭据。父进程设置 10 分钟超时；子进程限制 V8 heap，并在批次间监测 RSS，超过 1 GiB 或相对基线增长超过 512 MiB 时失败。任何子进程崩溃、超时、异常未捕获或畸形输入被接受都会返回非零退出码。
+
+所有畸形调用结束后，测试会在**同一个子进程、同一个已初始化 WASM runtime** 中重新完成一次合法注册和登录，并比较双方 sessionKey，以检测运行时是否仍可正常工作。该恢复握手通过不等同于证明 WASM 不存在内存泄漏，也不替代上游修复版本审查。
+
+执行前无需设置 `DATABASE_URL`；建议显式确认当前没有覆盖数据库环境变量：
+
+```bash
+unset DATABASE_URL
+pnpm auth:opaque:stress
+```
+
+本测试是针对固定畸形输入语料的重复压力回归，不是覆盖率导向的通用 fuzzing，也不证明已知 WASM 缺陷已修复。若进程异常退出或超过内存/时间限制，应保留完整终端输出并停止进一步扩大请求量。
