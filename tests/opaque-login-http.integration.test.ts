@@ -216,26 +216,31 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       password,
     );
 
-    child = spawn(process.execPath, [
-      path.join(process.cwd(), "node_modules/next/dist/bin/next"),
-      "dev",
-      "--hostname", "127.0.0.1",
-      "--port", String(port),
-    ], {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        DATABASE_URL: databaseUrl,
-        AUTH_KEY_FILE: keyFile,
-        AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
-        OPAQUE_PROTOTYPE_ENABLED: "true",
-        NEXT_DIST_DIR: distDir,
-        NEXT_TELEMETRY_DISABLED: "1",
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    child.stdout?.on("data", appendServerOutput);
-    child.stderr?.on("data", appendServerOutput);
+    const launchServer = () => {
+      const server = spawn(process.execPath, [
+        path.join(process.cwd(), "node_modules/next/dist/bin/next"),
+        "dev",
+        "--hostname", "127.0.0.1",
+        "--port", String(port),
+      ], {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          DATABASE_URL: databaseUrl,
+          AUTH_KEY_FILE: keyFile,
+          AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
+          OPAQUE_PROTOTYPE_ENABLED: "true",
+          NEXT_DIST_DIR: distDir,
+          NEXT_TELEMETRY_DISABLED: "1",
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      server.stdout?.on("data", appendServerOutput);
+      server.stderr?.on("data", appendServerOutput);
+      return server;
+    };
+
+    child = launchServer();
     await waitForServer(child, baseUrl);
 
     // All four public password-auth endpoints must enforce the shared 16 KiB
@@ -306,9 +311,42 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       assert.equal(response.status, 422, `malformed login/finish shape should be rejected: ${JSON.stringify(malformedBody)}`);
     }
 
+    // A wrong password must fail in the client ceremony. It must not submit
+    // a finish message or create an application session. The next valid start
+    // supersedes this abandoned pending challenge for the same account.
+    const wrongPassword = randomBytes(24).toString("base64url");
+    const wrongClient = opaque.client.startLogin({ password: wrongPassword });
+    const wrongStart = await jsonRequest(`${baseUrl}/api/auth/opaque/login/start`, {
+      email: account.email,
+      startLoginRequest: wrongClient.startLoginRequest,
+    });
+    assert.equal(wrongStart.status, 200);
+    const wrongPayload = await wrongStart.json() as {
+      loginResponse: string;
+      identifiers: typeof OPAQUE_IDENTIFIERS;
+    };
+    assert.deepEqual(wrongPayload.identifiers, OPAQUE_IDENTIFIERS);
+    const wrongFinish = opaque.client.finishLogin({
+      clientLoginState: wrongClient.clientLoginState,
+      loginResponse: wrongPayload.loginResponse,
+      password: wrongPassword,
+      identifiers: OPAQUE_IDENTIFIERS,
+      keyStretching: OPAQUE_KEY_STRETCHING,
+    });
+    assert.equal(wrongFinish, undefined);
+    assert.equal(await db.authSession.count({ where: { userId: account.id } }), 0);
+
     // Correct protocol completion returns a real HttpOnly application cookie
     // and persists only the hash of its independent random session token.
     const valid = await startLogin(account);
+
+    // serverLoginState is encrypted in PostgreSQL and its DEK is wrapped by
+    // the stable local key file. The challenge must remain usable after the
+    // Next.js process exits and a fresh process reloads the same key file.
+    await stopServer(child);
+    child = launchServer();
+    await waitForServer(child, baseUrl);
+
     const finishBody = {
       email: account.email,
       challengeId: valid.challengeId,
