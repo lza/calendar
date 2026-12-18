@@ -95,9 +95,10 @@ test("legacy session persistence serializes with credential changes on the User 
       await new Promise((resolve) => setTimeout(resolve, 100));
     });
 
-    assert.ok(stalePersistence);
+    const persistence = stalePersistence;
+    assert.ok(persistence);
     await assert.rejects(
-      () => stalePersistence,
+      persistence,
       (error: unknown) => error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED",
     );
     assert.equal(await db.authSession.count({ where: { userId } }), 0);
