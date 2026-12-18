@@ -252,3 +252,23 @@
 - 对新 record 的协议格式、长度、字符集、静态公钥 pin 与 key id 必须在消费 challenge/code 之前完成可完成的输入验证；任何失败不得留下半完成状态。数据库更新、审计写入或撤销失败必须整体回滚。
 - 需要覆盖单次 finish、并发 finish 单赢家、过期/旧版本/跨用户挑战拒绝、事务回滚、旧 Session 与 Channel 失效、旧恢复码/旧登录状态失效，以及恢复成功后不签发 cookie 的 HTTP 集成测试。
 - 此阶段仍不做真实账号迁移、不删除旧 passwordHash，不更改生产认证配置；生产 `OPAQUE_PROTOTYPE_ENABLED=false`。
+
+
+## 阶段 C1：专用恢复注册挑战与 start API（2026-12-18，待本地验收）
+
+已新增恢复注册挑战持久化模型与 migration：
+
+- `OpaqueRecoveryRegistrationChallenge` 独立于普通 `OpaqueRegistrationChallenge`，通过复合外键 `(userId, recoveryId)` 绑定恢复事务及其 owner。
+- 挑战快照保存 `credentialVersion`，有效期 5 分钟，使用 `consumedAt` 实现单次消费。
+- 每个恢复事务最多一个未消费挑战；重新开始会先消费旧挑战，再创建新挑战。
+- 新服务 `startOpaqueRecoveryRegistration` 按 `User -> UserCredential -> OpaqueAccountRecovery -> recovery challenge` 顺序加锁，必须满足 OPAQUE 凭据存在、版本匹配、恢复状态为 `FACTOR_VERIFIED` 且恢复事务未过期。
+- 新接口 `POST /api/auth/opaque/recovery/registration/start` 不要求现有登录 Session；仅接受 recoveryId 和 OPAQUE registrationRequest，返回服务端 registrationResponse 与 challengeId。接口受 `OPAQUE_PROTOTYPE_ENABLED=true` 控制，使用 IP 与恢复事务限流、有界 JSON 和严格 Zod schema。
+- 新增隔离 PostgreSQL 集成测试覆盖 owner/version 绑定、状态/过期/版本拒绝、重新开始替换旧挑战及并发启动时唯一 pending 挑战。
+- 新增 migration：`20261218150000_opaque_recovery_registration_challenge`。仅此 migration；本阶段尚未实现 finish、凭据替换或旧会话撤销。
+
+### 验收前提与未完成项
+
+- 本地测试库必须先应用新 migration；仅允许对 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 指向的隔离库执行。
+- 当前 start API 只是签发新 OPAQUE registration response 和短期 challenge，不会更改现有凭据、credentialVersion 或 Session。
+- 下一阶段 finish 必须重新校验 challenge、recovery、当前凭据版本，并在一个事务内替换 record、递增版本、撤销旧 Session/SecureChannel/认证挑战与恢复码、完成恢复和写审计；不能自动签发 Session。
+- 生产继续保持 `OPAQUE_PROTOTYPE_ENABLED=false`。
