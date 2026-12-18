@@ -416,7 +416,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       token: legacyResetToken,
       password: randomBytes(24).toString("base64url"),
     });
-    assert.equal(legacyReset.status, 200);
+    assert.equal(legacyReset.status, 200, `legacy reset failed: ${await legacyReset.clone().text()}`);
     const resetCredential = await db.userCredential.findUnique({
       where: { userId: legacyUser.id },
       select: { authScheme: true, credentialVersion: true },
