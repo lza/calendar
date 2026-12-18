@@ -238,6 +238,29 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     child.stderr?.on("data", appendServerOutput);
     await waitForServer(child, baseUrl);
 
+    // All four public password-auth endpoints must enforce the shared 16 KiB
+    // body limit before schema parsing or password/database work.
+    const oversizedJson = JSON.stringify({ payload: "x".repeat(16 * 1024) });
+    assert.ok(Buffer.byteLength(oversizedJson, "utf8") > 16 * 1024);
+    for (const route of [
+      "/api/auth/login",
+      "/api/auth/register",
+      "/api/auth/forgot-password",
+      "/api/auth/reset-password",
+    ]) {
+      const response = await fetch(`${baseUrl}${route}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Sec-Fetch-Site": "same-origin",
+          "X-Real-IP": testIp,
+        },
+        body: oversizedJson,
+      });
+      assert.equal(response.status, 413, `${route} must reject request bodies over 16 KiB`);
+      assert.deepEqual(await response.json(), { message: "请求内容过大" });
+    }
+
     // Wrong JSON shapes must be rejected by the route schema before any OPAQUE SDK call.
     const malformedStartBodies: unknown[] = [
       null,
