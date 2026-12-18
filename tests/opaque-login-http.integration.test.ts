@@ -210,7 +210,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         ...process.env,
         DATABASE_URL: databaseUrl,
         AUTH_KEY_FILE: keyFile,
-        AUTH_TRUSTED_CLIENT_IP_HEADER: "X-Real-IP",
+        AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
         OPAQUE_PROTOTYPE_ENABLED: "true",
         NEXT_DIST_DIR: distDir,
         NEXT_TELEMETRY_DISABLED: "1",
