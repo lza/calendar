@@ -238,6 +238,51 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     child.stderr?.on("data", appendServerOutput);
     await waitForServer(child, baseUrl);
 
+    // Wrong JSON shapes must be rejected by the route schema before any OPAQUE SDK call.
+    const malformedStartBodies: unknown[] = [
+      null,
+      7,
+      [],
+      { email: `opaque-shape-${randomUUID()}@example.invalid`, startLoginRequest: null },
+      { email: `opaque-shape-${randomUUID()}@example.invalid` },
+      { email: `opaque-shape-${randomUUID()}@example.invalid`, startLoginRequest: "YQ==", unexpected: true },
+    ];
+    for (const malformedBody of malformedStartBodies) {
+      const response = await jsonRequest(
+        `${baseUrl}/api/auth/opaque/login/start`,
+        malformedBody,
+      );
+      assert.equal(response.status, 422, `malformed login/start shape should be rejected: ${JSON.stringify(malformedBody)}`);
+    }
+
+    const malformedFinishBodies: unknown[] = [
+      null,
+      7,
+      [],
+      {
+        email: `opaque-shape-${randomUUID()}@example.invalid`,
+        challengeId: randomUUID(),
+        finishLoginRequest: null,
+      },
+      {
+        email: `opaque-shape-${randomUUID()}@example.invalid`,
+        challengeId: randomUUID(),
+      },
+      {
+        email: `opaque-shape-${randomUUID()}@example.invalid`,
+        challengeId: randomUUID(),
+        finishLoginRequest: "YQ==",
+        unexpected: true,
+      },
+    ];
+    for (const malformedBody of malformedFinishBodies) {
+      const response = await jsonRequest(
+        `${baseUrl}/api/auth/opaque/login/finish`,
+        malformedBody,
+      );
+      assert.equal(response.status, 422, `malformed login/finish shape should be rejected: ${JSON.stringify(malformedBody)}`);
+    }
+
     // Correct protocol completion returns a real HttpOnly application cookie
     // and persists only the hash of its independent random session token.
     const valid = await startLogin(account);
