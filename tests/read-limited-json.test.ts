@@ -18,6 +18,7 @@ test("readLimitedJson rejects declared and streamed oversized bodies", async () 
     headers: { "content-length": "1000" },
     body: "{}",
   });
+  assert.equal(declared.headers.get("content-length"), "1000");
   assert.deepEqual(await readLimitedJson(declared, 16), { ok: false, reason: "too_large" });
 
   const streamed = new Request("https://example.test/api", {
