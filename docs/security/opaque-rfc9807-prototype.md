@@ -244,3 +244,24 @@ pnpm auth:opaque:stress
 - `pnpm auth:opaque:stress`：**失败**；已确认的失败入口为 `client.finishRegistration`。脚本在第 3 个入口退出，剩余入口未运行。
 - 压力测试没有设置或连接数据库，不读取或修改 `AUTH_KEY_FILE`；此次故障不涉及 PostgreSQL 或应用密钥。
 - 在含有该修复的正式依赖版本发布并通过回归之前，不能把 OPAQUE 原型视为可部署认证实现；生产环境继续禁止设置 `OPAQUE_PROTOTYPE_ENABLED=true`。
+
+
+## 上游 1.1.1 修复版本发布状态复核（2026-12-18）
+
+继续核验上游 GitHub 后，确认修复已经进入上游 main，且上游随后有版本化提交 `e7b7664bcd0ad80453a4fa256b08f7f67791f949`（PR #191，Version Packages）：
+
+- 上游 `build/ristretto/package.json` 已将 `@serenity-kit/opaque` 版本标记为 `1.1.1`。
+- 上游 `build/ristretto/CHANGELOG.md` 的 1.1.1 patch changes 明确列出 PR #190 / commit `d0db6d4` 的畸形参数 WASM 内存泄漏修复。
+- 但截至本次复核，npm 页面仍显示 latest / 最新发布为 `1.1.0`；尚无可验证的 npm 1.1.1 发布包。因此 **1.1.1 当前只能确认是上游仓库准备好的版本变更，不能视为已发布可安装依赖**。
+- 上游仓库的 `build/ristretto` 目录只提交了 package.json 与 CHANGELOG 等元数据；生成的 `cjs/index.js`、`esm/index.js`、声明文件及内嵌 WASM 构建产物并未作为完整可安装包提交。因此不能简单把依赖改为 GitHub commit / git URL 就得到可用、可审计的 npm 包；从源码构建还需要 Rust、wasm32 target、wasm-bindgen CLI 及完整构建链。
+
+验证来源：上游 PR #190（<https://github.com/serenity-kit/opaque/pull/190>）、版本提交 #191（<https://github.com/serenity-kit/opaque/commit/e7b7664bcd0ad80453a4fa256b08f7f67791f949>）、1.1.1 changelog（<https://github.com/serenity-kit/opaque/blob/e7b7664bcd0ad80453a4fa256b08f7f67791f949/build/ristretto/CHANGELOG.md>）、npm package page（<https://www.npmjs.com/package/@serenity-kit/opaque>）。
+
+### 接入决策
+
+- 保持当前正式依赖精确锁定 `@serenity-kit/opaque@1.1.0`，不修改 lockfile，不接入未发布源码构建。
+- 不在本 PR 的主功能分支引入未经本项目独立构建、完整性核验及测试的第三方 WASM 二进制。
+- 待 npm 1.1.1 正式发布后，先核验 registry dist-tags、版本元数据、tarball integrity、发布 provenance、包内 WASM 与上游修复提交的对应关系，再在隔离分支升级。
+- 升级分支必须先运行当前 7 个 API 入口各 5,000 次的畸形参数压力测试及合法恢复握手，再运行协议测试、普通测试、HTTP 集成测试、typecheck、production build 和真实浏览器登录回归。
+
+**当前状态仍为阻断项：** 1.1.0 的压力测试已由用户实测失败。即使 npm 发布 1.1.1，也必须由本项目实际跑完上述回归后才能重新评估，不因版本号或上游 changelog 自动解除风险。
