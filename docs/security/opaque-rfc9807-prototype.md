@@ -117,7 +117,7 @@
 - [ ] 浏览器实际运行时与 Node.js 服务端之间的跨运行时 `sessionKey` 一致性仍待浏览器端到端验收。
 - [ ] 篡改任一消息、错误 user identifier、错误 server setup、公钥不匹配均失败。
 - [ ] 对缺字段、错误类型、超长 Base64、畸形编码和未知 `keyStretching` 配置进行边界/模糊测试；服务端入口先用 Zod 对每个字段的类型、长度、编码和允许值做严格校验，绝不把未经校验的 request body 直接传给 WASM。
-- [ ] 已新增隔离子进程压力测试脚本：对 7 个客户端/服务端公开 API 入口分别执行 5,000 次畸形参数调用，并在同一 WASM runtime 中完成合法注册和登录恢复握手；尚待用户本地实际运行。测试通过仅代表固定语料回归通过，不证明缺陷已修复。
+- [ ] SDK `1.1.0` 畸形输入压力测试曾在 `client.finishRegistration` 后的同进程恢复握手中触发 WASM `memory access out of bounds`；按用户决定暂停复测，等待正式 `1.1.1` 发布并完成包完整性、provenance 和上游修复对应关系核验后再恢复。
 - [ ] 注册和登录短期 state 一次性消费；并发重复提交仅一个成功。
 - [ ] 未知用户与已注册用户登录响应不泄露账号状态。
 - [ ] 已新增 HTTP 回归：登录 start 后重启 Next.js，再用原 challenge 完成登录，以验证加密 `serverLoginState` 和稳定 setup 的跨进程连续性；待本地执行验收。
