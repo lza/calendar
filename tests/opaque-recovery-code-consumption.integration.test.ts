@@ -67,6 +67,37 @@ async function closeFixture(fixture: Awaited<ReturnType<typeof createRecoveryFix
 test("valid recovery code is consumed once and advances the recovery transaction", integrationOptions, async () => {
   const fixture = await createRecoveryFixture();
   try {
+    // Assert each persisted precondition independently before exercising the
+    // service. This makes a fixture/schema mismatch fail at its exact boundary.
+    const credential = await fixture.db.userCredential.findUniqueOrThrow({
+      where: { userId: fixture.userId },
+    });
+    assert.equal(credential.authScheme, "OPAQUE", "fixture credential scheme");
+    assert.equal(credential.credentialVersion, fixture.credentialVersion, "fixture credential version");
+    assert.ok(credential.opaqueRecord, "fixture OPAQUE record");
+    assert.ok(credential.opaqueKeyId, "fixture OPAQUE key id");
+
+    const recoveryBefore = await fixture.db.opaqueAccountRecovery.findUniqueOrThrow({
+      where: { id: fixture.recoveryId },
+    });
+    assert.equal(recoveryBefore.userId, fixture.userId, "recovery owner");
+    assert.equal(recoveryBefore.status, "EMAIL_VERIFIED", "recovery status");
+    assert.equal(recoveryBefore.credentialVersion, fixture.credentialVersion, "recovery credential version");
+    assert.ok(recoveryBefore.expiresAt.getTime() > Date.now(), "recovery expiry");
+
+    const expectedHash = (await import("../lib/security/opaque-recovery-code"))
+      .hashOpaqueRecoveryCode(fixture.codes[0]);
+    const storedCode = await fixture.db.opaqueRecoveryCode.findFirst({
+      where: {
+        userId: fixture.userId,
+        credentialVersion: fixture.credentialVersion,
+        codeHash: expectedHash,
+        consumedAt: null,
+        revokedAt: null,
+      },
+    });
+    assert.ok(storedCode, "matching unused recovery-code digest must exist");
+
     const accepted = await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
