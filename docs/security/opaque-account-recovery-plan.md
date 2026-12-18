@@ -154,8 +154,8 @@
 - 恢复码策略收敛为每组 10 个、每个 128 bit CSPRNG 随机值、Crockford Base32 展示一次；仅保存带用途域分离前缀的 SHA-256 摘要。轮换需 fresh OPAQUE proof 或高保证恢复授权，并原子撤销旧码。
 - 邮箱 token 使用独立 256 bit CSPRNG 随机值，数据库仅存 SHA-256 摘要；其用途仅限邮箱确认。
 - 首期不实现 TOTP；当前 schema 不代表已有 TOTP 能力。
-- 本阶段不开放任何 API，也不改变认证行为。用户已在隔离 PostgreSQL `calendar_auth_test` 上完成 `prisma validate`、`generate`、`migrate deploy`、`migrate status`、`typecheck` 与普通测试；恢复 migration 成功应用，20 个 migration 均已应用。普通测试 78 项中 77 通过、0 失败、1 项按设计跳过（需显式启用的 OPAQUE HTTP route 集成测试）。
-- 后续完整性加固 migration（摘要格式检查与同用户触发器）是在上述验收之后新增，尚待同一隔离数据库验证；阶段 A 的最终验收仍待该 migration 验证。
+- 本阶段不开放任何 API，也不改变认证行为。用户已在隔离 PostgreSQL `calendar_auth_test` 上完成 `prisma validate`、`generate`、`migrate deploy`、`migrate status`、`typecheck` 与普通测试；恢复及完整性加固 migration 均已应用，21 个 migration 均已应用。后续在提交 `6f1516313ed865836b970c2447ad7b18a3e4d41a` 上，`pn typecheck` 通过，`pn test` 共 83 项，82 通过、0 失败、1 项按设计跳过。
+- 完整性加固 migration（摘要格式检查与同用户触发器）也已由用户在隔离数据库成功应用；阶段 A 的数据库验收完成。
 
 **阶段 B — 邮箱确认与恢复因子**
 
@@ -163,8 +163,8 @@
 - 该模块当前不连接数据库、不写日志、不提供 API；调用方必须只持久化摘要，并且只在创建/轮换时向用户展示明文一次。该模块已通过上述 TypeScript 类型检查与单元测试验收。
 - 已添加单元测试覆盖编码长度/字符集、批量唯一性、格式化归一化、摘要稳定性及非法输入拒绝。用户已在提交 `6f1516313ed865836b970c2447ad7b18a3e4d41a` 上完成本地验收：`pn typecheck` 通过；`pn test` 共 83 项，82 通过、0 失败、1 项按设计跳过（需显式启用的 OPAQUE HTTP route 集成测试）。新增的 5 项恢复码测试全部通过。测试使用隔离测试数据库配置，结束后已执行 `unset DATABASE_URL`。
 - 实现 start/verify API、邮件模板和 outbox。
-- 实现恢复码生成、展示一次、摘要保存、轮换、撤销和原子消费。
-- 仅测试环境开放；公开接口不暴露账号存在状态。
+- 已实现恢复码生成、一次性展示数据返回、仅摘要持久化、初次签发与轮换；User/UserCredential 行锁、credentialVersion 与 OPAQUE 状态校验、同事务 fresh-proof 授权消费、旧码撤销、新码插入和非敏感审计写入在一个事务中完成。
+- 已添加持久化服务集成测试，覆盖仅保存摘要、初次签发不可重复、轮换撤销旧码、版本过期拒绝、授权失败及同一一次性授权的并发竞争；这些新增集成测试尚待用户本地执行。服务尚未接入 HTTP API，也没有实现恢复码消费/账号恢复完成流程。
 
 **阶段 C — OPAQUE record 替换**
 - 实现客户端新凭据生成、finish API、原子替换和全量撤销。
@@ -177,7 +177,7 @@
 
 ## 11. 当前决策与明确未实现事项
 
-- 本文定义设计及阶段 A 实施边界。当前分支已新增 Prisma 持久化模型、migration 与跨表完整性约束；核心 schema/migration 已由用户在隔离 PostgreSQL 验证，最新追加的完整性加固 migration 尚待验证。没有新增恢复 endpoint、UI 或运行时恢复逻辑。
+- 本文定义设计及阶段 A 实施边界。当前分支已新增 Prisma 持久化模型、migration 与跨表完整性约束，且用户已在隔离 PostgreSQL 验证 21 个 migration。已新增恢复码生成工具及独立持久化服务，但尚未新增恢复 endpoint、UI 或账号恢复完成流程。
 - 现有 `PasswordResetToken` 仅服务传统密码流程，不得直接复用为 OPAQUE recovery token。
 - 现有设备 `RecoveryChallenge` 仅服务设备恢复，不得复用为账号凭据恢复。
 - OPAQUE 账号不能通过传统 scrypt 密码修改/重置流程更换凭据。
