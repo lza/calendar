@@ -340,6 +340,22 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(session.credentialVersion, 4);
     assert.equal(await db.authSession.count({ where: { userId: account.id } }), 1);
 
+    // Authenticated account JSON endpoints share the same 16 KiB streaming body limit.
+    for (const route of ["/api/account/password", "/api/account/profile"]) {
+      const response = await fetch(`${baseUrl}${route}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "Sec-Fetch-Site": "same-origin",
+          "X-Real-IP": testIp,
+          Cookie: cookie.split(";")[0],
+        },
+        body: oversizedJson,
+      });
+      assert.equal(response.status, 413, `${route} must reject request bodies over 16 KiB`);
+      assert.deepEqual(await response.json(), { message: "请求内容过大" });
+    }
+
     // Replaying the already consumed challenge cannot issue another cookie/session.
     const replay = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, finishBody);
     assert.equal(replay.status, 401);
