@@ -105,6 +105,7 @@ model User {
   opaqueLoginStates       OpaqueLoginState[]
   opaqueRegistrationChallenges OpaqueRegistrationChallenge[]
   opaqueAccountRecoveries OpaqueAccountRecovery[]
+  opaqueRecoveryRegistrationChallenges OpaqueRecoveryRegistrationChallenge[]
   opaqueRecoveryCodes OpaqueRecoveryCode[]
 }
 
@@ -428,6 +429,7 @@ model OpaqueAccountRecovery {
   user              User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
   emailToken        OpaqueAccountRecoveryToken?
   recoveryCodes     OpaqueRecoveryCode[]
+  registrationChallenges OpaqueRecoveryRegistrationChallenge[]
 
   @@unique([userId, id])
   @@index([userId, status, expiresAt])
@@ -462,4 +464,20 @@ model OpaqueRecoveryCode {
 
   @@index([userId, credentialVersion, consumedAt, revokedAt])
   @@index([consumedByRecoveryId])
+}
+
+model OpaqueRecoveryRegistrationChallenge {
+  id                String                @id @default(uuid()) @db.Uuid
+  userId            String                @db.Uuid
+  recoveryId        String                @db.Uuid
+  credentialVersion Int
+  expiresAt         DateTime              @db.Timestamptz(3)
+  consumedAt        DateTime?             @db.Timestamptz(3)
+  createdAt         DateTime              @default(now()) @db.Timestamptz(3)
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recovery          OpaqueAccountRecovery @relation(fields: [userId, recoveryId], references: [userId, id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([recoveryId, expiresAt])
+  @@index([expiresAt, consumedAt])
 }
