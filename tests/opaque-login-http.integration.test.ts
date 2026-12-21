@@ -130,6 +130,10 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       identifiers: OPAQUE_IDENTIFIERS,
       keyStretching: OPAQUE_KEY_STRETCHING,
     }).registrationRecord;
+    const recordBytes = Buffer.from(
+      record.replace(/-/g, "+").replace(/_/g, "/"),
+      "base64",
+    );
     await db.user.create({
       data: {
         id,
@@ -140,13 +144,20 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         credential: {
           create: {
             authScheme: "OPAQUE",
-            opaqueRecord: Buffer.from(record, "utf8"),
+            // Match production registration routes: persist decoded binary bytes.
+            opaqueRecord: recordBytes,
             opaqueKeyId: "opaque-ristretto255-v1",
             credentialVersion: 4,
           },
         },
       },
     });
+    const storedCredential = await db.userCredential.findUniqueOrThrow({
+      where: { userId: id },
+      select: { opaqueRecord: true },
+    });
+    assert.deepEqual(Buffer.from(storedCredential.opaqueRecord ?? []), recordBytes);
+    recordBytes.fill(0);
     userIds.push(id);
     return { id, email, password: userPassword };
   };
