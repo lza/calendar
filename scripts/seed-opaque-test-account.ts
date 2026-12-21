@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import "dotenv/config";
 import * as opaque from "@serenity-kit/opaque";
+import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { withOpaqueServer } from "../lib/security/opaque-server";
 import {
@@ -36,11 +37,24 @@ async function main() {
   assertIsolatedTestDatabase();
   await opaque.ready;
 
-  const email = (process.env.OPAQUE_TEST_EMAIL ?? `opaque-browser-${randomUUID()}@example.invalid`)
-    .trim()
-    .toLowerCase();
-  if (!/^[^\s@]+@example\.invalid$/.test(email) || email.length > 254) {
-    throw new Error("OPAQUE_TEST_EMAIL must be a valid address in the reserved example.invalid domain.");
+  const externalEmailOptIn = process.env.OPAQUE_TEST_ALLOW_EXTERNAL_EMAIL;
+  if (externalEmailOptIn !== undefined && externalEmailOptIn !== "true" && externalEmailOptIn !== "false") {
+    throw new Error("OPAQUE_TEST_ALLOW_EXTERNAL_EMAIL must be exactly true or false.");
+  }
+  const allowExternalEmail = externalEmailOptIn === "true";
+  const configuredEmail = process.env.OPAQUE_TEST_EMAIL?.trim();
+  if (allowExternalEmail && !configuredEmail) {
+    throw new Error("OPAQUE_TEST_EMAIL must be explicitly set when external-email opt-in is enabled.");
+  }
+  const email = (configuredEmail || `opaque-browser-${randomUUID()}@example.invalid`).toLowerCase();
+  const emailValidation = z.email().safeParse(email);
+  if (!emailValidation.success || email.length > 254) {
+    throw new Error("OPAQUE_TEST_EMAIL must be a valid email address no longer than 254 characters.");
+  }
+  if (!allowExternalEmail && !email.endsWith("@example.invalid")) {
+    throw new Error(
+      "External email addresses are disabled. Use an @example.invalid address or explicitly set OPAQUE_TEST_ALLOW_EXTERNAL_EMAIL=true for a local recovery test.",
+    );
   }
   const passwordBytes = randomBytes(32);
   const password = process.env.OPAQUE_TEST_PASSWORD ?? passwordBytes.toString("base64url");
