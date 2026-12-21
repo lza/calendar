@@ -15,38 +15,71 @@
 
 ## 2. Monorepo 目录目标
 
-建议目录（按迁移阶段逐步形成）：
+建议目标目录如下。该结构是逐步迁移后的目标，不要求在一次提交中创建全部目录：
 
 ```text
 /
 ├─ apps/
-│  ├─ sso/                    # 独立 SSO 身份/授权/审计平台（独立部署）
-│  └─ calendar/               # 雕刻时光业务应用（独立部署）
+│  ├─ sso/                         # 独立身份、授权、资源注册、审计与 Dashboard
+│  │  ├─ app/                      # SSO Next.js 页面与 Route Handlers
+│  │  ├─ components/
+│  │  ├─ lib/                      # SSO 专属领域逻辑与服务
+│  │  ├─ prisma/                   # SSO 专属 schema、migrations、seed
+│  │  ├─ prisma.config.ts
+│  │  ├─ package.json
+│  │  └─ .env.example
+│  └─ calendar/                    # 雕刻时光，独立部署的业务应用
+│     ├─ app/
+│     ├─ components/
+│     ├─ lib/                      # Calendar 专属业务逻辑
+│     ├─ prisma/                   # Calendar 专属 schema、migrations、seed
+│     ├─ prisma.config.ts
+│     ├─ package.json
+│     └─ .env.example
 ├─ packages/
-│  ├─ sso-contracts/          # API、事件、资源清单、权限决策的类型与 Zod schema
-│  ├─ sso-sdk/                # 业务应用接入 SDK：会话解析、授权、审计、前端权限视图
-│  ├─ sso-resource-manifest/  # 资源注册清单工具、校验器、兼容性检查
-│  ├─ sso-server/             # SSO 服务端领域逻辑（仅 SSO app 可组合写入能力）
-│  ├─ sso-client/             # 浏览器端安全接入能力（不暴露秘密）
-│  ├─ ui/                     # 可选：共享、无业务授权逻辑的 UI 基础组件
-│  └─ config/                 # 共享 lint/tsconfig 等
+│  ├─ sso-contracts/                # 稳定 API/事件/manifest/授权决策契约与 Zod schema
+│  ├─ sso-sdk/                      # 业务应用 PEP、服务端接入和浏览器权限视图
+│  └─ config/                       # 共享 TypeScript/ESLint 等开发配置
 ├─ tooling/
-│  ├─ scripts/
-│  └─ generators/             # 新业务子项目脚手架与资源清单模板
+│  └─ generators/                   # 后续需要时再增加应用脚手架
 ├─ pnpm-workspace.yaml
 ├─ pnpm-lock.yaml
-└─ package.json               # workspace 根脚本与工具链
+└─ package.json                     # 仅 workspace 编排与开发工具
+```
+
+第一阶段刻意保持共享包数量少：
+
+- `@platform/sso-contracts`：包含 OIDC/授权 API 类型、Resource Manifest schema、Overview Contract、审计事件 schema、错误码和版本兼容规则。使用 TypeScript + Zod；不依赖 Next.js、Prisma、React 或任何 app。
+- `@platform/sso-sdk`：为业务应用提供服务端 PEP（如 `requirePermission`、身份/委托上下文验证、审计提交）及浏览器端授权视图能力。通过明确的 package exports 分离 server/browser 入口，浏览器入口不得打包服务端依赖或秘密。
+- `@platform/config`：只放共享开发工具配置，不放业务运行时代码。
+
+第一阶段**不单独创建** `sso-server`、`sso-client`、`sso-resource-manifest` 等多个细碎包：SSO 的身份认证、PDP、资源注册、RBAC、审计领域逻辑直接归 `apps/sso`；manifest 的 schema 放在 contracts；业务接入能力统一由 SDK 暴露。只有出现明确独立发布、复用或依赖隔离需求时，才拆出新包。
+
+依赖方向：
+
+```text
+apps/sso ───────────────► @platform/sso-contracts
+   │
+   └── SSO 专属领域逻辑（不作为共享包发布）
+
+apps/calendar ──────────► @platform/sso-contracts
+       │                 @platform/sso-sdk
+       └── Calendar 专属领域逻辑
+
+@platform/sso-sdk ──────► @platform/sso-contracts
+@platform/sso-contracts  ──► Zod（及必要的纯类型依赖）
 ```
 
 边界要求：
 
-- `apps/sso` 是唯一身份与权限数据的权威写入方。
-- `apps/calendar` 不直接导入 SSO Prisma Client，不直接读写 SSO 数据库。
-- `sso-sdk` 只调用稳定的 SSO API/协议；服务端 SDK 提供 Policy Enforcement Point（PEP），SSO 服务提供 Policy Decision Point（PDP）。
-- `sso-contracts` 不依赖 Next.js、Prisma 或具体业务应用。
-- 业务包不得反向依赖 `apps/*`；禁止循环依赖。
-- 每个 app 独立 build、test、typecheck、deploy；根目录提供递归命令和受影响包检查。
-
+- `apps/sso` 是身份、凭据、会话、授权、资源注册和平台审计数据的唯一权威写入方。
+- `apps/calendar` 不导入 SSO Prisma Client、不读写 SSO 数据库，也不复制 SSO 用户凭据或角色表。
+- SSO 领域实现留在 `apps/sso`；不为了“复用”而把内部服务抽到共享包。
+- `sso-sdk` 只通过稳定的 SSO API/协议工作，不直接访问 SSO 数据库；服务端入口提供 PEP，SSO 服务提供 PDP。
+- `sso-contracts` 不依赖 Next.js、Prisma、React 或具体业务应用。
+- 业务包不得反向依赖 `apps/*`；禁止循环依赖和跨应用源码导入。
+- 每个 app 独立 build、test、typecheck、deploy；根目录只负责编排，不隐式合并应用配置或数据库连接。
+- 共享 UI 包暂不建立；出现多个应用真实复用同一无业务语义组件时再评估。
 ## 3. SSO 领域边界
 
 SSO 是平台控制面，至少包含以下领域：
@@ -228,28 +261,41 @@ SSO 维护平台级统一 AuditEvent，事件至少包含：
 
 ## 6. 数据库与迁移边界
 
-建议逻辑上分离 SSO 与业务数据所有权，即使初期部署在同一个 PostgreSQL 实例：
+SSO 与每个业务应用采用**独立 PostgreSQL server/cluster 级别的物理隔离**，不是初期逻辑隔离、以后再拆：
 
-- SSO 数据库/Schema：用户、凭据、会话、设备、恢复、应用注册、资源注册、Role/Permission/Assignment、策略版本、授权审计。
-- Calendar 数据库/Schema：日历设置、个人节日、中国节日、法定规则、年度调休安排等业务数据。
-- Calendar 业务表不再通过数据库外键直接引用 SSO User 表；使用不可变 subject/user ID，并通过 SSO claims/服务端 introspection 验证身份。
-- 每个 app 拥有自己的 Prisma schema、migration history、seed、连接配置和数据访问层；SSO 不直接运行 Calendar migration。
-- SSO、Calendar 及每个未来业务应用必须使用独立 PostgreSQL server/cluster；不同 database/schema 不构成物理隔离，具体要求见第 12 节。
-- 禁止跨应用直接读写对方数据库；跨边界使用 SSO API 或明确的事件契约。
-- 用户迁移采用双阶段：先迁移身份与安全数据并验证，再切换 Calendar 认证；保留可回滚窗口和一致性校验。不得把生产 OPAQUE 原型开关随目录移动而开启。
+- SSO 数据库：用户、凭据、会话、设备、恢复、安全策略、应用注册、资源注册、Role/Permission/Assignment、策略版本和平台审计。
+- Calendar 数据库：日历设置、个人节日、中国节日、法定规则、年度调休安排等 Calendar 业务数据。
+- 每个未来应用拥有自己的独立数据库实例、Prisma schema、migration history、seed、连接配置和数据访问层。
+- Calendar 业务表不通过数据库外键引用 SSO User 表；使用不可变 SSO subject ID，并通过 OIDC/受认证 API 验证身份。
+- SSO 不直接运行 Calendar migration；Calendar 不导入 SSO Prisma Client。
+- 禁止跨应用直接读写对方数据库、跨库 SQL、FDW/dblink、共享数据库账号或跨应用外键。
+- 跨应用数据交换只通过认证 HTTPS API、OIDC/OAuth 或明确版本化的异步事件契约。
+- 用户迁移采用双阶段：先迁移身份与安全数据并核对，再切换 Calendar 身份接入；保留可回滚窗口和一致性校验。不得把生产 OPAQUE 原型开关随目录移动而开启。
 
+数据库配置约定：
+
+| 应用 | 唯一连接变量 | Prisma schema / migrations |
+|---|---|---|
+| SSO | `SSO_DATABASE_URL` | `apps/sso/prisma/` |
+| Calendar | `CALENDAR_DATABASE_URL` | `apps/calendar/prisma/` |
+| Future App X | `PROJECT_X_DATABASE_URL` | `apps/project-x/prisma/` |
+
+每个 app 的 `prisma.config.ts` 必须显式读取本应用连接变量，不再使用语义模糊的全局 `DATABASE_URL`。连接变量缺失时，生成 Prisma Client 可以使用不连接数据库的配置路径；迁移、seed 和运行时连接必须明确失败，不能静默回退到另一个 app 或默认数据库。
+
+本地开发继续使用用户现有的本地 PostgreSQL 工作流，不引入 Docker Compose。由于物理隔离是架构硬要求，本地验收时 SSO 与 Calendar 应连接不同的 PostgreSQL server/cluster（可由本机独立 PostgreSQL 集群分别管理）；仅使用同一实例中的不同 database/schema 不能作为物理隔离验收通过的证据。所有测试数据库同样必须与生产实例隔离。
 ## 7. pnpm workspace 与工程约束
 
-- 根 `package.json` 使用 `private: true`，统一 `packageManager` 和 Node engine。
-- `pnpm-workspace.yaml` 声明 `apps/*`、`packages/*`。
-- 每个 workspace package 使用唯一 `name`、显式 exports、声明依赖；禁止依赖 hoist 偶然可用。
-- 使用 `workspace:*` 引用内部包；统一 lockfile。
-- 根脚本提供 `dev`、`build`、`typecheck`、`test`、`lint`、`check`；支持 `--filter` 与 affected package。
-- Prisma Client 输出到各自 app/package 的生成目录，不共享跨领域 Prisma Client。
-- 环境变量按 app 划分：SSO_* 与 CALENDAR_*；根目录只放非秘密公共配置模板。密钥文件仍按用途、服务身份隔离。
-- CI 分别构建/测试 SSO、Calendar 和共享包；检查依赖图、资源 manifest、migration 与 API contract。
-- 新子项目脚手架应自动生成 app skeleton、SSO client registration manifest、API/page binding、权限测试模板和独立数据库迁移目录。
-
+- 根 `package.json` 使用 `private: true`，固定 `packageManager` 和 Node engine；根目录不再承载 SSO 或 Calendar 的运行时依赖。
+- `pnpm-workspace.yaml` 声明 `apps/*`、`packages/*`；统一使用根 `pnpm-lock.yaml`。
+- 每个 app/package 有唯一 package name、显式 exports 和自己的依赖声明；内部依赖使用 `workspace:*`，禁止依赖 hoist 偶然可用。
+- 根脚本只做 workspace 编排：`dev`、`build`、`typecheck`、`test`、`lint`、`check`。根命令不得隐式对所有 app 执行数据库迁移、seed 或 reset。
+- 每个 app 自己定义 `db:generate`、`db:migrate`、`db:deploy`、`db:seed`、`db:studio`；调用时必须显式指定 workspace，例如 `pnpm --filter @platform/calendar db:deploy`。
+- Prisma Client 输出到所属 app 的生成目录；SSO 和 Calendar 不共享 Prisma Client、schema 或 migration history。
+- 环境变量按 app 划分：SSO 只读取 `SSO_*`，Calendar 只读取 `CALENDAR_*`；各 app 提供自己的 `.env.example`。根目录只放非秘密 workspace 工具配置，不放可被多个 app 误读的数据库连接变量。
+- 密钥文件、SMTP 凭据、OIDC client secret 等按服务身份和用途隔离；浏览器 bundle 不得包含服务端秘密。
+- CI 分别构建/测试 SSO、Calendar 和共享包；检查 workspace 依赖图、Resource Manifest、migration 和 API contract。
+- 只有当至少第二个业务应用接入、且脚手架模式已稳定后，才实现应用 generator；第一阶段不为尚不存在的应用引入复杂生成器。
+- 不使用 Docker Compose 替代用户现有的本地 PostgreSQL 开发流程。
 ## 8. 新增子项目接入流程
 
 新增应用不改 SSO 核心模型，只新增应用配置和资源清单：
@@ -574,3 +620,103 @@ Create standard containers and load app-provided overview frontends
 7. 概览服务不可用时单卡片降级，不影响其他应用入口。
 8. 用户权限撤销、应用停用和会话撤销均能阻止后续受保护概览请求；缓存不能绕过撤销。
 9. 每个应用数据库迁移、seed、备份和恢复命令必须通过对应 workspace app 显式调用，禁止根脚本对所有数据库盲目 reset/deploy。
+
+
+## 16. Monorepo 依赖边界与落地迁移清单
+
+本节将目标结构转换为可执行的工程约束。除非某项验收明确通过，不跨阶段同时搬迁目录、重构身份协议和切换生产数据库。
+
+### 16.1 共享包最小集合
+
+第一阶段只维护两个运行时共享包：
+
+| 包 | 内容 | 明确禁止 |
+|---|---|---|
+| `@platform/sso-contracts` | Zod schema、DTO、错误码、事件、Resource Manifest、Overview Contract、授权决策类型 | Prisma model/client、Next.js、React、数据库访问、业务规则 |
+| `@platform/sso-sdk` | SSO API client、服务端 PEP、浏览器权限视图、审计提交适配 | 直接连接 SSO DB、内嵌平台密钥、在业务应用自行决策角色授权 |
+
+SSO 的认证、OPAQUE、OIDC Provider、PDP、RBAC、资源审核、角色分配、审计持久化和 Dashboard 全部留在 `apps/sso`。Calendar 的日历计算、节日、调休、导入导出和概览组件全部留在 `apps/calendar`。
+
+### 16.2 依赖规则
+
+允许：
+
+- `apps/sso -> @platform/sso-contracts`
+- `apps/calendar -> @platform/sso-contracts`
+- `apps/calendar -> @platform/sso-sdk`
+- `@platform/sso-sdk -> @platform/sso-contracts`
+
+禁止：
+
+- `packages/* -> apps/*`
+- `apps/sso -> apps/calendar` 或 `apps/calendar -> apps/sso`
+- Calendar 导入 SSO Prisma Client、内部 service 或源码路径。
+- SSO 导入 Calendar Prisma Client、日历领域模块或业务组件。
+- contracts/sdk 通过动态 import 反向依赖业务 app。
+- 共享包暴露可绕过 PDP 的“本地管理员角色判断”接口。
+
+依赖图检查应进入 CI；新增例外必须在架构评审中说明原因，不能用路径别名绕过规则。
+
+### 16.3 当前单体依赖迁移映射
+
+当前根目录 Next.js 项目同时包含 Calendar 与认证基础设施。迁移时按业务所有权拆分：
+
+- Calendar 保留日历页面、节日/节气计算、年度放假规则、个人/全站自定义节日、Calendar API、Calendar Prisma schema/migrations、日历 UI、日历 seed。
+- SSO 接收 User、UserCredential、AuthSession、AuthDevice、RecoveryChallenge、SecureChannel、OPAQUE 登录/注册/恢复、认证密钥元数据、密码恢复、OIDC、应用/资源注册、RBAC、PDP 和平台安全审计。
+- Calendar 用户外键改为不可变 SSO subject ID；Calendar 业务表不再关联 SSO User Prisma relation。
+- 业务操作审计与平台认证/授权审计分清所有权；Calendar 通过受认证 SDK/事件契约提交业务审计，SSO 负责统一检索与平台审计策略。
+- 不在机械搬迁阶段拆分 Prisma User 表或重写认证 route；先保持当前单体可运行，再在身份迁移阶段实施数据所有权切换。
+
+### 16.4 数据库配置和脚本验收
+
+每个 app 的 Prisma 配置必须只读取本 app 的连接变量。禁止保留会让 Calendar 误读 `SSO_DATABASE_URL` 或让 SSO 误读 `CALENDAR_DATABASE_URL` 的 fallback。
+
+根脚本只负责调用：
+
+```sh
+pnpm --filter @platform/calendar db:deploy
+pnpm --filter @platform/sso db:deploy
+
+pnpm --filter @platform/calendar test
+pnpm --filter @platform/sso test
+pnpm --filter @platform/contracts test
+```
+
+以上命令为目标 workspace 结构示例；实际 package name 与脚本以迁移提交为准。任何 reset 命令都必须在 app 内显式定义，并要求连接目标为隔离测试/开发数据库；不得提供不带 app filter 的全局 reset。
+
+### 16.5 迁移阶段门禁
+
+**Gate A — 盘点完成**
+
+- 产出当前文件/路由/服务/Prisma model 的 Calendar 与 SSO 归属清单。
+- 产出所有 User 外键、跨领域事务、role 判断、session 读取、审计写入调用点清单。
+- 确认 OPAQUE 风险约束、生产开关和密钥文件路径在搬迁中保持不变。
+- 未完成前不移动目录。
+
+**Gate B — Calendar 机械迁移完成**
+
+- 当前根应用整体移动到 `apps/calendar`，保留页面、API、组件、静态资源、字体、Prisma schema、全部 migration 和 seed 的语义。
+- 仅调整相对路径、Next.js 配置、Prisma 配置和 workspace scripts；不拆 User、不切换 OIDC、不改变认证行为。
+- 本地现有 PostgreSQL 开发流程保留；测试只连接隔离测试数据库。
+- 在独立分支通过 typecheck、tests、build 和关键登录/日历手工回归后，才进入下阶段。
+
+**Gate C — Contracts/SDK 建立**
+
+- contracts 不依赖框架和数据库；schema 有版本、兼容性测试。
+- SDK 通过 HTTP/标准协议访问 SSO，不读取 SSO 数据库。
+- Calendar 可在不改变当前身份数据所有权的前提下完成 SDK 适配试点。
+
+**Gate D — 独立 SSO 与身份数据迁移**
+
+- SSO 独立部署、独立 PostgreSQL 实例、独立 Prisma schema/migrations。
+- 身份/凭据/设备/会话/恢复/密钥元数据迁移有行数、摘要、关联完整性核对。
+- 先在隔离环境完整演练，再单独审批生产迁移、备份、回滚和切换窗口。
+- 生产 OPAQUE 方案和开关不因 Monorepo 搬迁自动变化。
+
+**Gate E — Calendar 接入授权与 Dashboard**
+
+- OIDC、Resource Manifest、RBAC/PDP、服务端 PEP 和统一审计完成。
+- 前端页面、组件和按钮有细粒度权限视图；每个 API 独立授权。
+- Dashboard 第一阶段只实现 Web Components + Shadow DOM Renderer。
+- Calendar 概览组件及 Overview API 完成跨用户隔离、权限撤销和组件卸载测试。
+
