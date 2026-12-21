@@ -631,6 +631,55 @@ Create standard containers and load app-provided overview frontends
 9. 用户权限撤销、应用停用和会话撤销均能阻止后续受保护概览请求；缓存不能绕过撤销。
 10. 每个应用数据库迁移、seed、备份和恢复命令必须通过对应 workspace app 显式调用；根脚本不得盲目 reset/deploy 所有数据库。
 
+### 16.6 当前仓库 Phase 0 初步盘点快照
+
+以下盘点基于本分支当前代码树与根配置文件，作为拆分前基线；它不是完整的调用图或权限矩阵，后续还需要逐个追踪导入关系、Prisma relation、事务和 route handler 的调用链。
+
+当前仓库概况：
+
+| 项目 | 当前数量/状态 | 初步归属 |
+|---|---:|---|
+| Next.js 页面入口 | 12 | Calendar 业务页面与 SSO 账户/认证页面混合 |
+| API Route Handler | 27 | Calendar 业务 API 与 SSO 认证/账户 API 混合 |
+| Prisma Model | 23 | 18 个身份/认证/安全相关模型，5 个 Calendar 业务模型 |
+| Prisma Enum | 10 | 认证/密钥状态与 Calendar 业务枚举混合 |
+| `lib/` 文件 | 39 | Calendar 领域、认证、安全和邮件能力混合 |
+| UI Components | 10 | Calendar 管理/日历 UI 与认证/账户 UI 混合 |
+| Tests | 24 | Calendar 计算测试与认证/OPAQUE/密钥持久化测试混合 |
+| Scripts | 14 | Calendar seed、认证密钥管理、OPAQUE 初始化和 DB 运维脚本混合 |
+
+#### Prisma Model 初步归属
+
+**迁入 SSO 的 18 个身份/认证/安全模型：**
+
+`User`、`UserCredential`、`OpaqueServerKeyVersion`、`AuthKeyRotation`、`AuthSession`、`AuthDevice`、`RecoveryChallenge`、`SecureChannel`、`AuthAuditEvent`、`AuthRateLimit`、`PasswordResetToken`、`PasswordResetEmailControl`、`OpaqueLoginState`、`OpaqueRegistrationChallenge`、`OpaqueAccountRecovery`、`OpaqueAccountRecoveryToken`、`OpaqueRecoveryCode`、`OpaqueRecoveryRegistrationChallenge`。
+
+**留在 Calendar 的 5 个业务模型：**
+
+`CalendarSettings`、`CustomFestival`、`ChinaFestival`、`StatutoryRuleSet`、`AnnualHolidaySchedule`。
+
+这只是所有权初判。迁移前必须进一步检查 `StatutoryRuleSet.importedById`、`AnnualHolidaySchedule.importedById`、`CalendarSettings.userId`、`CustomFestival.userId` 等字段：SSO User relation 需在数据迁移阶段转换为不可变 subject ID，不能在机械搬迁阶段直接删除或改写生产关系。
+
+#### 页面与 API 初步归属
+
+- Calendar 页面：`/calendar/[year]`、`/calendar/[year]/festivals`、`/admin/china-festivals`、`/admin/festivals`、`/admin/holidays`。
+- SSO 页面：`/login`、`/register`、`/forgot-password`、`/reset-password`、`/opaque-recovery/confirm`、`/account`。账户页面未来由 SSO 提供；Calendar 只保留跳转至 SSO 账户中心的入口。
+- Calendar API：`/api/festivals`、`/api/settings`、`/api/admin/annual-schedules/**`、`/api/admin/china-festivals/**`、`/api/admin/holiday-rules/**`。
+- SSO API：`/api/auth/**`、`/api/account/**`。其中 OPAQUE 登录、注册、恢复、密码恢复和设备/恢复码管理必须归 SSO。
+- 上述页面/API 路由归属是目标边界，不代表当前已经拆分或完成 OIDC 迁移。
+
+#### 配置与迁移风险点
+
+1. 当前根 `package.json` 同时承载 Next.js、Calendar、OPAQUE、Prisma 和邮件依赖；拆分后应按 app 归属依赖，根目录只保留 workspace 工具。
+2. 当前 `prisma.config.ts` 使用全局 `DATABASE_URL`，并在缺失时回退到本地 `calendar` 数据库；拆分后必须改为 app 专属变量，且禁止跨 app fallback。
+3. 当前根 `.env.example` 混合数据库、SMTP、密钥和 OPAQUE 原型配置；迁移后分别拆为 SSO 与 Calendar 的环境模板，敏感值不进入共享配置。
+4. 当前根 `tsconfig.json` 使用 `@/* -> ./*` 路径别名；搬入 `apps/calendar` 后必须确认别名根、Next 类型生成路径和共享包 exports，避免 alias 指向 workspace 根目录。
+5. 当前 Next.js `next.config.ts`、PostCSS、字体同步脚本、public assets、部署脚本和数据库备份/恢复脚本都假设单体根目录；必须在机械迁移阶段逐项调整路径，不可遗漏静态资源和运维脚本。
+6. 当前认证/OPAQUE 集成测试依赖专用测试数据库和环境开关；迁移后测试配置应归属 SSO，并继续强制隔离数据库，不能因为 workspace filter 而退回生产连接。
+7. 当前仓库存在 Docker 相关文件，但本项目本地开发与数据库验证继续沿用现有本地 PostgreSQL 工作流；本架构迁移不要求使用 Docker Compose。
+
+**Phase 0 尚未完成的工作：** 建立所有 27 个 API 的身份读取、数据访问、授权检查和事务调用图；检查所有 Prisma relation 与 migration 对 User 的依赖；确认哪些共享组件实际含认证语义；形成逐文件搬迁清单。只有这份清单评审通过后，才开始 Phase 1 的目录移动。
+
 ## 16. Monorepo 依赖边界与落地迁移清单
 
 本节将目标结构转换为可执行的工程约束。除非某项验收明确通过，不跨阶段同时搬迁目录、重构身份协议和切换生产数据库。
