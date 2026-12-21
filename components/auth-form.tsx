@@ -29,12 +29,15 @@ export default function AuthForm({ mode, nextPath, registeredNotice = false, opa
     }
 
     setBusy(true);
+    let failureStage = "opaque_runtime_ready";
     try {
       await opaque.ready;
       // Client protocol state and the OPAQUE session key remain transient in
       // this function. Only the independent HttpOnly application session is
       // retained by the server; never persist sessionKey in browser storage.
+      failureStage = "client_start_login";
       const client = opaque.client.startLogin({ password: parsed.data.password });
+      failureStage = "server_start_request";
       const startResponse = await fetch("/api/auth/opaque/login/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -44,6 +47,7 @@ export default function AuthForm({ mode, nextPath, registeredNotice = false, opa
           startLoginRequest: client.startLoginRequest,
         }),
       });
+      failureStage = "server_start_response";
       const startPayload: unknown = await startResponse.json();
       if (!startResponse.ok) {
         const message = typeof startPayload === "object" && startPayload !== null && "message" in startPayload
@@ -69,6 +73,7 @@ export default function AuthForm({ mode, nextPath, registeredNotice = false, opa
         throw new Error("服务端返回的 OPAQUE 协议配置与客户端不一致");
       }
 
+      failureStage = "client_finish_login";
       const result = opaque.client.finishLogin({
         clientLoginState: client.clientLoginState,
         loginResponse: payload.loginResponse,
@@ -76,15 +81,18 @@ export default function AuthForm({ mode, nextPath, registeredNotice = false, opa
         identifiers: OPAQUE_IDENTIFIERS,
         keyStretching: OPAQUE_KEY_STRETCHING,
       });
+      failureStage = "client_finish_result_validation";
       if (!result || typeof result.finishLoginRequest !== "string" ||
           result.finishLoginRequest.length < 1 || result.finishLoginRequest.length > 8192 ||
           !/^[A-Za-z0-9_-]+$/.test(result.finishLoginRequest)) {
         throw new Error("邮箱或密码不正确");
       }
+      failureStage = "server_static_key_pin";
       if (result.serverStaticPublicKey !== expectedServerPublicKey) {
         throw new Error("OPAQUE 服务端静态公钥校验失败，已中止登录");
       }
 
+      failureStage = "server_finish_request";
       const finishResponse = await fetch("/api/auth/opaque/login/finish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -107,6 +115,10 @@ export default function AuthForm({ mode, nextPath, registeredNotice = false, opa
       router.replace(nextPath);
       router.refresh();
     } catch (caught) {
+      console.error("OPAQUE login client failed", {
+        stage: failureStage,
+        errorName: caught instanceof Error ? caught.name : "UnknownError",
+      });
       setError(caught instanceof Error ? caught.message : "OPAQUE 登录失败，请稍后重试");
     } finally {
       setBusy(false);
