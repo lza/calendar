@@ -184,6 +184,8 @@ resources:
 6. CI 校验业务代码中受保护的 route/page/action 是否都能映射到 manifest，防止出现未登记接口。
 7. 资源注册可由部署流水线提交候选版本，但生产生效必须经过 SSO 控制的审批/签名流程。
 
+> Resource Manifest、三类注册中心、Calendar 首批资源目录、PDP/PEP 协议及注册审核流程的详细规范见 [SSO Resource Manifest 与 RBAC 注册模型](./sso-resource-manifest-rbac.md)。该文档是本方案第 3、4、8 节的实施细化，不改变本文件确定的边界。
+
 ## 4. 统一 RBAC 与细粒度授权
 
 ### 4.1 角色和授权作用域
