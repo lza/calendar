@@ -324,3 +324,178 @@ SSO 维护平台级统一 AuditEvent，事件至少包含：
 8. 审计统一记录跨应用 actor、resource、action、outcome 和 requestId，且不泄漏秘密。
 9. 新增示例应用只需注册应用和 manifest、接入 SDK，不修改 SSO 数据模型与核心授权逻辑。
 10. 全部数据库验证仅使用隔离 PostgreSQL；生产认证与生产数据行为保持不变。
+
+
+## 12. 物理隔离的数据库拓扑（强制约束）
+
+数据库隔离从“逻辑所有权”提升为**独立 PostgreSQL 实例级物理隔离**。不同应用不得共用同一个 PostgreSQL server/cluster，也不得仅用不同 database/schema 冒充物理隔离。
+
+目标拓扑：
+
+```text
+                    SSO Platform
+                 ┌──────────────────┐
+                 │ apps/sso         │
+                 │ Identity / RBAC  │
+                 │ Resource Registry│
+                 │ Audit / Dashboard│
+                 └────────┬─────────┘
+                          │
+                 PostgreSQL Instance A
+                    SSO Database
+
+
+  Calendar App                         Future App X
+┌─────────────────────┐             ┌─────────────────────┐
+│ apps/calendar       │             │ apps/project-x      │
+│ Calendar business   │             │ Project-X business  │
+└──────────┬──────────┘             └──────────┬──────────┘
+           │                                   │
+ PostgreSQL Instance B                  PostgreSQL Instance C
+   Calendar Database                      Project-X Database
+```
+
+强制规则：
+
+1. SSO、Calendar、每一个未来业务应用分别拥有独立 PostgreSQL 实例（独立 server/cluster、独立备份恢复域和独立凭据），不是同一实例中的不同 schema/database。
+2. 每个应用独立拥有数据库管理员/运行时账号、网络访问策略、连接池、迁移流水线、备份、恢复、监控和密钥；运行时账号仅授予本应用数据库权限。
+3. Calendar 凭据不得连接 SSO 数据库；SSO 凭据不得连接 Calendar 业务数据库；其他应用同理。禁止跨实例 FDW、dblink、共享只读账号或跨应用 SQL。
+4. 应用间只通过认证的 HTTPS API、OIDC/OAuth 令牌或明确的异步事件契约交换数据；禁止数据库外键跨应用引用。
+5. 业务记录引用用户时仅保存不可变的 SSO subject ID（必要时保存应用侧最小化的非权威展示快照）；用户状态、认证状态和角色以 SSO 为权威来源。应用侧快照不能用于身份认证或权限决策。
+6. SSO 不保存日历事件/节日业务数据；Calendar 不复制用户凭据、密码哈希、认证设备或 SSO 角色表。
+7. SSO Dashboard 访问 Calendar 概览时调用 Calendar 受认证的 Overview API；不得由 SSO 直接连接 Calendar 数据库。
+8. 实例隔离需在部署/IaC 层验证：不同实例标识、网络策略、凭据、备份策略和故障域；本地开发也应使用独立 PostgreSQL 实例或隔离的独立容器/进程集群，不以 schema 区分替代。
+9. 若开发/CI 环境因资源限制采用临时模拟，必须明确标注为测试替身，不能作为生产架构或隔离验收通过的证据。
+10. SSO 实例故障不应破坏业务数据库完整性；授权/身份服务不可用时，业务应用对受保护数据与操作 fail closed。是否允许短时已验证只读访问必须由单独的风险策略定义，不默认放行。
+
+每个应用的数据库配置必须独立命名，例如 `SSO_DATABASE_URL`、`CALENDAR_DATABASE_URL`、`PROJECT_X_DATABASE_URL`。禁止继续用含义模糊的全局 `DATABASE_URL` 让不同 app 意外连接同一数据库。根目录脚本通过 workspace filter 调用具体应用脚本，避免错误地对所有数据库执行同一 migration/reset。
+
+## 13. SSO Dashboard 与应用入口中心
+
+SSO 新增面向已登录用户的 Dashboard，作为所有已授权子应用的统一入口。它不仅是应用链接列表，还聚合每个子应用提供的轻量级“应用功能概览视图”。
+
+### 13.1 Dashboard 职责
+
+- 只展示当前用户有权访问且状态为 ACTIVE 的应用。
+- 每个应用入口包含名称、图标、简要说明、主要功能入口、最近状态（如应用不可用）和该应用提供的 Overview 视图。
+- 应用是否显示由 SSO 对该用户执行应用级访问授权决定；不能仅根据前端传入的 appId 或客户端缓存判断。
+- 应用被暂停、用户授权被撤销、应用注册失效时，入口应从有效列表中消失；进入应用时仍须重新认证/授权。
+- Dashboard 不授予任何业务权限。点击入口后，业务应用仍需建立自己的安全会话并对每个 API 独立授权。
+- SSO 自身的用户资料、安全设置、设备/会话管理等平台功能也可作为平台入口，但平台权限与业务应用权限分开管理。
+
+### 13.2 统一 Application Overview Contract
+
+每个子应用必须实现一个受控的 Overview 提供能力，并在 SSO 应用注册时登记：
+
+- `overview.enabled`、`overview.version`、展示名称、图标、摘要和目标应用 URL。
+- Overview API 地址、协议版本、允许返回的字段/组件类型、缓存策略、超时和最大响应体大小。
+- 需要的应用级权限声明（例如 `calendar.dashboard.overview.read`）；SSO 还要确认用户对相应应用和概览资源有访问权。
+- SSO 通过应用专属服务凭据调用应用 Overview API，并以短时、受众限定的用户委托凭证传递当前 subject 和最小权限上下文。不得把 SSO 管理员密钥、服务端凭据或长期 token 发送到浏览器。
+- 应用端再次验证调用方、audience、签名/令牌有效期、用户授权上下文和数据范围；不能仅信任请求头中的 userId。
+- 返回结构化、版本化、经过 schema 校验的数据，不允许业务应用向 SSO 返回任意 HTML/脚本并在 SSO 页面执行。图表/卡片由 SSO 的受控组件渲染。
+- Overview 只返回摘要所需的最少数据；不得返回用户无权读取的字段或其他用户数据。
+- Overview 失败或超时时，Dashboard 仍显示应用入口和“概览暂不可用”状态，不应导致整个 Dashboard 失败。
+- Overview 的访问、数据敏感级别、缓存命中和错误应按策略审计；缓存必须按用户、应用、授权版本隔离，权限撤销时失效。
+
+### 13.3 Calendar Overview：当前月份日历卡片
+
+日历是第一个实现 Overview Contract 的应用。在 SSO Dashboard 的日历入口卡片中展示当前月份的月历摘要：
+
+- 展示当前月份完整月视图，按 Calendar 应用当前正式配置的周起始日排列。
+- 高亮当前日期；当前日期的视觉状态必须清晰，且不能只依赖颜色区分。
+- 显示该月日历核心信息：公历日期；在卡片空间允许且 Overview 权限允许时显示农历、节气、节日及放假调休标记。
+- 当天格子展示更突出的日期数字和简要信息摘要；如果当天存在节日、节气或放假信息，可显示有限数量的摘要标签。
+- 月份与“今天”的判定由 Calendar 服务端按用户/应用配置的时区计算；若用户未设置时区，使用应用明确配置的默认时区。服务端返回 `asOf`、`timeZone`、`month` 和 `today`，避免 SSO 与 Calendar 两台服务器时区不同导致高亮错日。
+- Dashboard 卡片是只读预览，不允许在卡片内直接编辑日历数据；点击后进入 Calendar 的正式页面，由 Calendar 自身会话和授权规则保护。
+- SSO 不自行计算农历、节气、法定节假日，也不复制日历数据；日期和节日数据由 Calendar Overview API 提供。
+- 响应示例字段：`schemaVersion`、`applicationId`、`asOf`、`timeZone`、`month`、`today`、`weekStartsOn`、`weeks[]`、`days[]`；每个 day 包含 date、inCurrentMonth、isToday、lunarLabel、solarTerms、festivals、holidayStatus 等经授权允许展示的字段。
+- 月历卡片需要可访问性：当前日提供文字标识/语义标签；键盘可达；窄屏适配；不把整张卡片渲染成无法操作的单一点击区域。
+
+### 13.4 Dashboard 的授权和数据流
+
+```text
+User Browser
+    │
+    ▼
+SSO Dashboard (BFF)
+    │ 1. authenticate user
+    │ 2. query accessible ACTIVE applications
+    │ 3. authorize application + overview.read
+    │
+    ├──► Calendar Overview API
+    │       service authentication
+    │       + short-lived delegated user context
+    │       + calendar-side authorization
+    │       + read Calendar DB only
+    │
+    ├──► Future App X Overview API
+    │       service authentication
+    │       + delegated user context
+    │       + app-side authorization
+    │       + read its own DB only
+    │
+    ▼
+Validate response contracts
+    │
+    ▼
+Render safe SSO-owned overview cards
+```
+
+浏览器不直接持有子应用 Overview API 的服务凭据，也不直接跨应用请求数据库。Dashboard 聚合调用必须设置并发上限、超时、熔断/降级、响应大小限制和 trace/request ID。SSO 不可用时不提供新的受保护应用入口；缓存不能绕过撤销和权限版本检查。
+
+## 14. 新增应用的 Dashboard 接入要求
+
+每个新子项目除注册 OAuth/OIDC client 和 Resource Manifest 外，还必须提供：
+
+1. 独立数据库实例及其迁移、备份、恢复和运行时凭据策略。
+2. 受认证的 Overview API，遵循统一 Overview Contract。
+3. 概览数据所需的最小资源动作，例如 `<appId>.dashboard.overview.read`，由 SSO 注册和授权。
+4. 应用入口元数据（名称、图标、摘要、目标 URL）及受控版本。
+5. Overview 响应 schema、隐私分级、字段白名单、缓存和超时配置。
+6. 当前用户身份委托校验与应用侧数据授权逻辑。
+7. Dashboard 卡片的契约测试、跨用户数据隔离测试、权限撤销测试和故障降级测试。
+
+接入完成后，SSO Dashboard 自动根据应用注册信息和用户授权列出该应用并展示其概览；不需要为每个新应用修改 Dashboard 核心代码或 SSO 数据模型。SSO 可以提供通用卡片容器和受控组件类型，但不承载具体业务计算逻辑。
+
+## 15. 更新后的阶段与验收标准
+
+### Phase 0：边界盘点与物理隔离部署设计
+- 盘点身份数据、业务数据、外键、事务和跨库查询。
+- 确定 SSO、Calendar 的独立 PostgreSQL 实例、网络拓扑、凭据和备份恢复边界。
+- 明确 subject ID、OIDC、授权决策、事件和 Overview 契约。
+
+### Phase 1：Monorepo 机械迁移
+- 日历迁入 `apps/calendar`，独立应用配置、Prisma schema 和 migration。
+- 建立 workspace 工具链和按 app 执行的 DB 命令。
+- 保证目录迁移不改变业务行为。
+
+### Phase 2：SSO 平台与独立数据库
+- 建立 `apps/sso` 和独立 SSO PostgreSQL 实例。
+- 迁移用户及安全数据，完成身份/API 契约和数据核对。
+- 生产切换必须单独审批、备份、演练和回滚，不与目录迁移同时实施。
+
+### Phase 3：统一应用/资源注册、RBAC、审计
+- 应用注册、版本化 Resource Manifest、PDP、SDK 和统一审计可运行。
+- Calendar 先完成 SSO 接入与细粒度授权。
+
+### Phase 4：Dashboard 与 Overview
+- SSO Dashboard 仅列出当前用户有权访问的 ACTIVE 应用。
+- Calendar Overview 在 SSO 展示当前月份月历，准确高亮当前日期。
+- 其他应用按统一 Overview Contract 接入，无需修改 Dashboard 核心逻辑。
+
+### Phase 5：多应用验证
+- 新建示例应用，验证独立数据库、SSO 登录、资源注册、RBAC、审计和 Dashboard 概览。
+- 验证任一业务数据库故障不会造成其他业务数据库数据损坏或跨库访问。
+- 验证权限撤销、用户禁用、应用暂停后 Dashboard 入口和 Overview 数据及时失效。
+
+新增验收条件：
+
+1. SSO、Calendar 和未来每个 app 运行在不同 PostgreSQL server/cluster；不同凭据、网络规则和备份恢复域可验证。
+2. 数据库网络策略禁止业务 app 连接其他 app 的数据库。
+3. SSO Dashboard 只展示当前用户可访问的 ACTIVE 应用；手动伪造 appId 不能读取其他应用概览。
+4. Calendar 概览显示当前月份完整月历，并准确标记服务端按用户时区计算的今天。
+5. SSO 不直接查询 Calendar 数据库；Calendar Overview API 只返回允许的最小摘要数据。
+6. 新应用实现 Overview Contract 后可自动出现在 Dashboard，不需要新增专属 Dashboard 代码。
+7. 概览服务不可用时单卡片降级，不影响其他应用入口。
+8. 用户权限撤销、应用停用和会话撤销均能阻止后续受保护概览请求；缓存不能绕过撤销。
+9. 每个应用数据库迁移、seed、备份和恢复命令必须通过对应 workspace app 显式调用，禁止根脚本对所有数据库盲目 reset/deploy。
