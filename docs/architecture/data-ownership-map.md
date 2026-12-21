@@ -69,3 +69,25 @@
 - [ ] 头像二进制由 SSO 所有；Calendar 如需展示则通过受控 API，不复制身份数据。
 - [ ] User.role 到 SSO RoleAssignment 的映射与最小权限策略。
 - [ ] AuthAuditEvent metadata 的敏感字段审查。
+
+## 7. Migration SQL 审查发现
+
+已读取当前分支全部 22 个 migration SQL 文件。以下是对拆分最重要的数据库事实：
+
+1. 初始 migration 将 `CalendarSettings.userId` 与 `CustomFestival.userId` 外键指向 `User.id`，删除 User 会级联删除两类 Calendar 数据（`ON DELETE CASCADE`）。
+2. 后续导入数据 migration 将 `StatutoryRuleSet.importedById` 与 `AnnualHolidaySchedule.importedById` 指向 User，并采用 `ON DELETE RESTRICT`。删除用户会被历史导入者引用阻止。
+3. 身份安全 migration 将 `UserCredential`、`AuthSession`、`AuthDevice`、`RecoveryChallenge`、`SecureChannel`、密码重置与 OPAQUE 状态关联到 User；这些关系应完整留在 SSO 同一数据库。
+4. `20261215100000_auth_composite_ownership_constraints` 将 Session/Device/RecoveryChallenge/SecureChannel 绑定关系提升为复合外键，约束 owner、session、device 必须一致。迁移不能退化成只按单列 ID 导入。
+5. KEK rotation migration 使用对旧/新 key version 的复合外键，并在后续 migration 中增加 purpose 约束；必须按引用顺序保留完整性。
+6. OPAQUE recovery migrations 建立 Recovery -> Token/RecoveryCode/RegistrationChallenge 的关系，并用额外完整性约束保护 user/recovery 归属。应作为一个完整 SSO 安全域迁移。
+7. 当前 migration SQL 未发现 Calendar 表直接引用认证子表（Session/Credential/Device）的证据；已确认的跨域耦合集中在 User 外键。但原始 SQL、运行时事务和实际数据仍需进一步核验。
+
+## 8. 用户删除与历史归属策略（迁移前必须决策）
+
+跨库后无法继续依赖数据库外键级联/限制行为，必须明确：
+
+- 用户停用：保留 subject ID 与 Calendar 历史数据；停用/撤权由 SSO PDP 生效。
+- 用户删除：不得由 SSO 删除动作直接触发 Calendar 数据级联；应定义保留、匿名化、转移或合规删除流程，并通过明确服务端事件/任务执行。
+- 个人 CalendarSettings 与 CustomFestival：确定删除账号后是匿名化保留、转移给指定主体还是按保留期删除；不能默认沿用旧 CASCADE。
+- StatutoryRuleSet/AnnualHolidaySchedule 导入者：历史版本属于业务审计记录，导入者 subject ID 应保留；展示名称如需保留应是非权威快照，不能反向依赖 SSO User 行。
+- 跨服务删除/匿名化需要幂等任务、重试、失败告警和可审计结果；不能假设跨库原子事务。
