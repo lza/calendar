@@ -202,5 +202,22 @@ export async function revokeUserAuthSessions(
     where: { userId, revokedAt: null },
     data: { revokedAt: now },
   });
+
+  // Session revocation must also invalidate every dependent authorization
+  // artifact. Keep the same database timestamp so the whole user-wide
+  // revocation has one auditable boundary.
+  await tx.secureChannel.updateMany({
+    where: {
+      userId,
+      status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
+      revokedAt: null,
+    },
+    data: { status: "REVOKED", revokedAt: now },
+  });
+  await tx.recoveryChallenge.updateMany({
+    where: { userId, status: "PENDING" },
+    data: { status: "REVOKED" },
+  });
+
   return result.count;
 }
