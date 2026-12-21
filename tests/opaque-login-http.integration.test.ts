@@ -130,10 +130,9 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       identifiers: OPAQUE_IDENTIFIERS,
       keyStretching: OPAQUE_KEY_STRETCHING,
     }).registrationRecord;
-    const recordBytes = Buffer.from(
-      record.replace(/-/g, "+").replace(/_/g, "/"),
-      "base64",
-    );
+    assert.match(record, /^[A-Za-z0-9_-]+$/);
+    const recordBytes = Buffer.from(record, "base64url");
+    assert.equal(recordBytes.toString("base64url"), record);
     await db.user.create({
       data: {
         id,
