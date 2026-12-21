@@ -8,6 +8,10 @@ export type ConsumeOpaqueRecoveryCodeInput = {
   code: string;
 };
 
+export type OpaqueRecoveryCodeDiagnostics = {
+  rejectionReason?: string;
+};
+
 /**
  * Verifies and consumes one recovery code for an email-verified recovery
  * transaction. A code is bound to its owner and credential version and can
@@ -16,7 +20,7 @@ export type ConsumeOpaqueRecoveryCodeInput = {
 export async function consumeOpaqueRecoveryCode(
   db: PrismaClient,
   input: ConsumeOpaqueRecoveryCodeInput,
-  diagnostics?: { rejectionReason?: string },
+  diagnostics?: OpaqueRecoveryCodeDiagnostics,
 ): Promise<boolean> {
   const reject = (reason: string): false => {
     if (diagnostics) diagnostics.rejectionReason = reason;
@@ -79,16 +83,12 @@ export async function consumeOpaqueRecoveryCode(
       id: string;
       status: string;
       credentialVersion: number;
-      expiresAt: Date;
-      databaseNow: Date;
       isUnexpired: boolean;
     }>>`
       SELECT
         "id",
         "status",
         "credentialVersion",
-        "expiresAt",
-        clock_timestamp() AS "databaseNow",
         ("expiresAt" > clock_timestamp()) AS "isUnexpired"
       FROM "OpaqueAccountRecovery"
       WHERE "id" = ${input.recoveryId}::uuid
@@ -106,9 +106,7 @@ export async function consumeOpaqueRecoveryCode(
       return reject("recovery-credential-version-mismatch");
     }
     if (recovery.isUnexpired !== true) {
-      return reject(
-        `recovery-expiry-check-failed:isUnexpired=${String(recovery.isUnexpired)};expiresAt=${recovery.expiresAt.toISOString()};databaseNow=${recovery.databaseNow.toISOString()}`,
-      );
+      return reject("recovery-expired");
     }
 
     const codes = await tx.$queryRaw<Array<{ id: string }>>`
@@ -121,7 +119,7 @@ export async function consumeOpaqueRecoveryCode(
         AND "revokedAt" IS NULL
       FOR UPDATE
     `;
-    if (codes.length !== 1) return reject("recovery-code-row-not-found-or-unavailable");
+    if (codes.length !== 1) return reject("recovery-code-not-found-or-unavailable");
 
     const [{ now }] = await tx.$queryRaw<Array<{ now: Date }>>`
       SELECT clock_timestamp() AS "now"
@@ -139,7 +137,7 @@ export async function consumeOpaqueRecoveryCode(
         consumedByRecoveryId: input.recoveryId,
       },
     });
-    if (consumed.count !== 1) return reject("recovery-code-conditional-consume-lost");
+    if (consumed.count !== 1) return reject("recovery-code-consume-race");
 
     const advanced = await tx.opaqueAccountRecovery.updateMany({
       where: {
@@ -185,8 +183,10 @@ const RECOVERY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-
 export async function consumeOpaqueRecoveryCodeForTransaction(
   db: PrismaClient,
   input: { recoveryId: string; code: string },
+  diagnostics?: OpaqueRecoveryCodeDiagnostics,
 ): Promise<boolean> {
   if (typeof input.recoveryId !== "string" || !RECOVERY_ID_PATTERN.test(input.recoveryId)) {
+    if (diagnostics) diagnostics.rejectionReason = "invalid-recovery-id";
     return false;
   }
 
@@ -196,12 +196,15 @@ export async function consumeOpaqueRecoveryCodeForTransaction(
     WHERE "id" = ${input.recoveryId}::uuid
   `;
   const recovery = rows[0];
-  if (rows.length !== 1) return false;
+  if (rows.length !== 1) {
+    if (diagnostics) diagnostics.rejectionReason = "recovery-lookup-not-found";
+    return false;
+  }
 
   return consumeOpaqueRecoveryCode(db, {
     userId: recovery.userId,
     recoveryId: input.recoveryId,
     credentialVersion: recovery.credentialVersion,
     code: input.code,
-  });
+  }, diagnostics);
 }
