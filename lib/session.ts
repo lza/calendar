@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import type { AuthUser } from "@/lib/schemas/auth";
 import type { PrismaClient } from "@/app/generated/prisma/client";
+import { revokeAuthSession } from "@/lib/security/auth-persistence";
 
 const AUTH_COOKIE = "calendar_auth";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
@@ -154,17 +155,7 @@ export async function destroyAuthSession() {
   const store = await cookies();
   const token = store.get(AUTH_COOKIE)?.value;
   if (token && /^[a-f0-9]{64}$/i.test(token)) {
-    await prisma.$transaction(async (tx) => {
-      const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
-        SELECT clock_timestamp() AS "now"
-      `;
-      const now = clockRows[0]?.now;
-      if (!now) throw new Error("Unable to read PostgreSQL clock");
-      await tx.authSession.updateMany({
-        where: { tokenHash: hashToken(token), revokedAt: null },
-        data: { revokedAt: now },
-      });
-    });
+    await revokeAuthSession(prisma, hashToken(token));
   }
   store.delete(AUTH_COOKIE);
 }
