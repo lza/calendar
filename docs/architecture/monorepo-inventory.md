@@ -97,3 +97,68 @@
 - Calendar Settings 更新必须限定当前 subject 的记录及允许写入字段。
 - 中国节日库、法定规则和年度安排需要区分 list/read/create/import/activate/deactivate/delete/export 等动作。
 - 页面和 API 的授权结果应由同一资源 Manifest 定义，但每个 API/Server Action 必须独立重新执行服务端授权。
+
+
+## 10. API Route Handler 逐路由授权初审（27 个路由）
+
+本节是静态代码审查，不代表已实现 SSO PDP/PEP。当前所有 Route Handler 仍运行在单体 Next.js/单 Prisma Client 内。
+
+### 10.1 身份账户 API（4）
+
+| 路由 | 当前身份/对象边界 | 迁移归属与后续要求 |
+|---|---|---|
+| `/api/account/avatar` GET/POST/DELETE | `getCurrentUser()`；查询/更新均绑定 `current.id` | SSO；动作拆为 profile.avatar.read/update/delete；头像数据留 SSO |
+| `/api/account/profile` PATCH | 仅更新当前用户 nickname | SSO；profile.update，字段白名单保留 |
+| `/api/account/password` PATCH | 当前用户 ID；事务锁 User、验证旧密码、更新凭据并撤销会话 | SSO；credential.password.change，保留原子事务 |
+| `/api/account/opaque-recovery-codes` POST | 当前会话用户 + rate limit + 新鲜 OPAQUE 证明；credentialVersion/挑战归属校验 | SSO；recovery-code.issue，强证明和一次性消费不可弱化 |
+
+### 10.2 管理业务数据 API（8）
+
+| 路由 | 当前身份/对象边界 | 迁移归属与后续要求 |
+|---|---|---|
+| `/api/admin/annual-schedules` GET/POST/import | 管理员角色检查；导入记录 importedById=user.id | Calendar；schedule.list/import，导入动作独立授权 |
+| `/api/admin/annual-schedules/[id]` PATCH/DELETE | 管理员角色检查；按全局 ID 查找/修改/删除 | Calendar；schedule.activate/deactivate/delete，逐对象检查 |
+| `/api/admin/holiday-rules/import` POST | 管理员角色检查；导入事务维护版本有效期 | Calendar；statutory-rules.import |
+| `/api/admin/holiday-rules/[id]` PATCH/DELETE | 管理员角色检查；按全局 ID 修改/删除 | Calendar；statutory-rules.activate/deactivate/delete |
+| `/api/admin/china-festivals` GET/POST | 管理员角色检查；分页搜索/创建，country 固定 CN | Calendar；china-festival.list/create |
+| `/api/admin/china-festivals/[id]` PATCH/DELETE | 管理员角色检查；按 ID + country=CN 修改/删除；启用状态单独分支 | Calendar；china-festival.update/toggle/delete |
+
+注意：这里“8”按业务路由文件统计（含导入与资源项），实际 HTTP method 数量更多。现有实现没有 SSO Resource Manifest，也没有细分角色 scope；后续要按动作注册资源，不可将 ADMIN 直接映射为全部权限。
+
+### 10.3 认证与恢复 API（13）
+
+| 路由 | 当前边界 | 迁移归属与后续要求 |
+|---|---|---|
+| `/api/auth/register` | Zod 注册输入；服务端固定 USER；按 email 查重 | SSO；registration.create，角色不能由客户端指定 |
+| `/api/auth/login` | 按 email 查用户、验证 legacy 密码、创建 Session | SSO；OIDC 登录流程最终由 SSO 持有 |
+| `/api/auth/logout` | 撤销当前 Cookie 对应 Session | SSO；统一会话注销 |
+| `/api/auth/forgot-password` | Zod 邮箱输入、限流/防枚举、只为适用凭据发邮件 | SSO；恢复请求不泄露账户存在性 |
+| `/api/auth/reset-password` | 一次性 token 摘要查找；事务锁 User、更新凭据、撤销会话并消费 token | SSO；保持一次性和事务顺序 |
+| `/api/auth/opaque/login/start` | 公共入口；按 email 取 OPAQUE 记录，不存在时走 dummy record | SSO；保留账户枚举防护 |
+| `/api/auth/opaque/login/finish` | 验证登录状态/账户凭据版本后创建认证 Session | SSO；认证成功后签发 SSO 会话/OIDC code |
+| `/api/auth/opaque/registration/start` | 当前用户会话发起注册挑战 | SSO；需要认证用户上下文 |
+| `/api/auth/opaque/registration/finish` | 当前用户 + 限流 + 数据库行锁 + challenge/credential 归属验证 | SSO；保留防重放和并发控制 |
+| `/api/auth/opaque/recovery/start` | 公共入口；邮箱查找后发起恢复，但对外统一响应 | SSO；不得泄露账号存在性 |
+| `/api/auth/opaque/recovery/confirm-email` | 依赖恢复 token/挑战状态 | SSO；一次性 token 校验 |
+| `/api/auth/opaque/recovery/verify-code` | 依赖恢复交易 ID、限流和恢复码原子消费 | SSO；恢复码不可重放 |
+| `/api/auth/opaque/recovery/registration/start`、`finish` | 恢复流程授权挑战；绑定 recovery/user 并限流 | SSO；保留复合归属约束 |
+
+### 10.4 Calendar API（2）
+
+| 路由 | 当前身份/对象边界 | 迁移归属与后续要求 |
+|---|---|---|
+| `/api/festivals` GET/POST | GET 按 ADMIN/本人 PERSONAL/ADMIN 创建 PUBLIC 过滤；POST 服务端决定 PERSONAL/PUBLIC | Calendar；festival.list/create，所有查询都需按 subject ID 限定 |
+| `/api/festivals/[id]` PATCH/DELETE | 通过 editableFestivalWhere 将 USER 限定为本人 PERSONAL，ADMIN 可管理全局 | Calendar；festival.update/delete，PDP 动作 + SQL 对象条件双重执行 |
+| `/api/settings` PATCH | upsert 使用当前 user.id；输入为完整 settings schema | Calendar；settings.update；字段级允许列表需要在 schema 与授权策略中明确 |
+
+注：按文件路径实际为 27 个 Route Handler；其中 OPAQUE recovery registration start/finish 是两个独立文件，认证与业务路由数量应以目录树为准。表格中管理业务项以路由文件而非 HTTP 方法计数。
+
+### 10.5 发现的统一授权缺口
+
+- 绝大多数业务 API 使用本地 `getCurrentUser()`，并在管理员路由直接判断 `role === "ADMIN"`；尚无统一 PDP 决策 ID、Resource Manifest 版本或授权审计关联。
+- Calendar API 的对象级保护目前集中在自定义节日和设置；管理数据按全局 ID 操作，未来需让 PEP 在操作前向 PDP 提供 resource type、resource ID、action、subject、application、tenant/context。
+- Calendar Settings schema 允许整组设置字段更新；如果将来需要细粒度授权，应明确字段组/字段动作，不应只靠一个 `settings.update`。
+- 中国节日编辑 schema 对输入字段有约束，但需要区分字段更新与启停动作，避免一个 PATCH 动作覆盖所有操作。
+- API 的 Zod 校验解决输入形状，不等同于授权；所有 API/Server Action 必须独立检查身份、应用访问权、资源动作和对象范围。
+- 当前用户/Session 查询仍通过单一 Prisma User/Session 关系；拆分后 Calendar SDK 必须验证来自 SSO 的签名主体上下文，不能信任客户端传来的 userId。
+- 新增逻辑删除状态后，SSO 登录/会话恢复和 OIDC code/token 签发都必须拒绝已逻辑删除主体；Calendar 侧不得删除/改写其 subject ID 外键式引用。现有业务 API 不应把“用户存在”作为删除子应用数据的条件。
