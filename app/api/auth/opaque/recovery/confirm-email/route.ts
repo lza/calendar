@@ -58,10 +58,22 @@ export async function POST(request: Request) {
       typeof rawCode === "string" && (/^P[0-9]{4}$/.test(rawCode) || /^[0-9A-Z]{5}$/.test(rawCode))
         ? rawCode
         : undefined;
+    const meta =
+      error !== null && typeof error === "object" && "meta" in error &&
+      (error as { meta?: unknown }).meta !== null &&
+      typeof (error as { meta?: unknown }).meta === "object"
+        ? (error as { meta: Record<string, unknown> }).meta
+        : undefined;
+    const rawDatabaseCode = meta?.code;
+    const databaseCode =
+      typeof rawDatabaseCode === "string" && /^[0-9A-Z]{5}$/.test(rawDatabaseCode)
+        ? rawDatabaseCode
+        : undefined;
 
     console.error("OPAQUE account recovery email confirmation failed", {
       errorName,
       ...(errorCode ? { errorCode } : {}),
+      ...(databaseCode ? { databaseCode } : {}),
     });
     return NextResponse.json({ message: "暂时无法确认恢复请求，请稍后重试" }, { status: 503 });
   }
