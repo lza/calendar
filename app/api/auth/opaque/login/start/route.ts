@@ -22,16 +22,11 @@ const requestSchema = z.object({
 const PROTOTYPE_ENABLED = process.env.OPAQUE_PROTOTYPE_ENABLED === "true";
 
 function isOpaqueRecord(value: Uint8Array | null | undefined): value is Uint8Array {
-  if (!value || value.length < 1 || value.length > 16 * 1024) return false;
-  const bytes = Buffer.from(value);
-  try {
-    const encoded = bytes.toString("utf8");
-    return encoded.length > 0 &&
-      encoded.length <= 32768 &&
-      /^[A-Za-z0-9_-]+$/.test(encoded);
-  } finally {
-    bytes.fill(0);
-  }
+  // UserCredential.opaqueRecord stores the decoded binary registration record,
+  // not its Base64 transport representation.
+  return value instanceof Uint8Array &&
+    value.byteLength > 0 &&
+    value.byteLength <= 16 * 1024;
 }
 
 export async function POST(request: Request) {
@@ -86,7 +81,9 @@ export async function POST(request: Request) {
     let serverLoginState: string | undefined;
     if (hasOpaqueCredential && account && credential?.opaqueRecord) {
       const recordBytes = Buffer.from(credential.opaqueRecord);
-      const registrationRecord = recordBytes.toString("utf8");
+      // OPAQUE SDK APIs exchange the registration record as Base64 text.
+      // The database stores decoded bytes, so restore the transport encoding.
+      const registrationRecord = recordBytes.toString("base64");
       try {
         failureStage = "opaque_server_setup_load";
         const result = await withOpaqueServer((server, serverSetup) => {
