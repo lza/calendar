@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as opaque from "@serenity-kit/opaque";
 import { OPAQUE_IDENTIFIERS, OPAQUE_KEY_STRETCHING } from "@/lib/security/opaque-identifiers";
 
@@ -22,12 +22,19 @@ type RegistrationStartResponse = {
 
 export default function OpaqueRecoveryConfirmPage() {
   const [token, setToken] = useState<string | null>(null);
+  const tokenReadRef = useRef(false);
   const [recoveryCode, setRecoveryCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [state, setState] = useState<ConfirmationState>({ status: "ready" });
 
   useEffect(() => {
+    // React Strict Mode replays effects in development. Read the one-time URL
+    // fragment only once, otherwise the second setup sees the already-cleared
+    // fragment and overwrites the valid token state with an error.
+    if (tokenReadRef.current) return;
+    tokenReadRef.current = true;
+
     const value = new URLSearchParams(window.location.hash.slice(1)).get("token");
     // Remove the bearer token from the visible address bar. The fragment is
     // never sent in the initial HTTP request or Referer headers.
