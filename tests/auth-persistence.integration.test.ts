@@ -3,7 +3,7 @@ import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
-import { completeRecoveryWithChallenge, revokeAuthDevice, revokeUserAuthSessions } from "../lib/security/auth-persistence";
+import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
 import { consumeAuthRateLimitBucket } from "../lib/auth-rate-limit";
 import { reservePasswordResetToken } from "../lib/security/password-reset";
 
@@ -11,7 +11,7 @@ const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
 
 async function withFixture(run: (db: PrismaClient, ids: {
-  userId: string; deviceId: string; sessionId: string; challengeId: string; nonceHash: string;
+  userId: string; deviceId: string; sessionId: string; challengeId: string; nonceHash: string; tokenHash: string;
 }) => Promise<void>) {
   if (!databaseUrl) return;
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
@@ -20,6 +20,7 @@ async function withFixture(run: (db: PrismaClient, ids: {
   const sessionId = randomUUID();
   const challengeId = randomUUID();
   const nonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+  const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
   try {
     await db.user.create({ data: { id: userId, email: `${userId}@auth-persistence-test.invalid` } });
     await db.authDevice.create({
@@ -31,7 +32,7 @@ async function withFixture(run: (db: PrismaClient, ids: {
         userId,
         deviceId,
         deviceOwnerId: userId,
-        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        tokenHash,
         expiresAt: new Date(Date.now() + 60_000),
       },
     });
@@ -66,7 +67,7 @@ async function withFixture(run: (db: PrismaClient, ids: {
       SET "expiresAt" = clock_timestamp() + interval '60 seconds'
       WHERE "sessionId" = ${sessionId}::uuid
     `;
-    await run(db, { userId, deviceId, sessionId, challengeId, nonceHash });
+    await run(db, { userId, deviceId, sessionId, challengeId, nonceHash, tokenHash });
   } finally {
     await db.user.deleteMany({ where: { id: userId } });
     await db.$disconnect();
@@ -148,6 +149,24 @@ test("recovery rejects a session that expires while waiting for the session lock
     const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
     assert.equal(challenge.status, "PENDING");
     assert.equal(challenge.consumedAt, null);
+  });
+});
+
+test("single-session logout atomically revokes its channels and pending challenges", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    assert.equal(await revokeAuthSession(db, ids.tokenHash), true);
+
+    const [session, channel, challenge] = await Promise.all([
+      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.secureChannel.findFirstOrThrow({ where: { sessionId: ids.sessionId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+    ]);
+    assert.ok(session.revokedAt);
+    assert.equal(channel.status, "REVOKED");
+    assert.ok(channel.revokedAt);
+    assert.equal(challenge.status, "REVOKED");
+
+    assert.equal(await revokeAuthSession(db, ids.tokenHash), false);
   });
 });
 
