@@ -116,7 +116,7 @@
 
 | 路由 | 当前身份/对象边界 | 迁移归属与后续要求 |
 |---|---|---|
-| `/api/admin/annual-schedules` GET/POST/import | 管理员角色检查；导入记录 importedById=user.id | Calendar；schedule.list/import，导入动作独立授权 |
+| `/api/admin/annual-schedules/import` POST | 管理员角色检查；导入记录 importedById=user.id | Calendar；schedule.import，导入动作独立授权 |
 | `/api/admin/annual-schedules/[id]` PATCH/DELETE | 管理员角色检查；按全局 ID 查找/修改/删除 | Calendar；schedule.activate/deactivate/delete，逐对象检查 |
 | `/api/admin/holiday-rules/import` POST | 管理员角色检查；导入事务维护版本有效期 | Calendar；statutory-rules.import |
 | `/api/admin/holiday-rules/[id]` PATCH/DELETE | 管理员角色检查；按全局 ID 修改/删除 | Calendar；statutory-rules.activate/deactivate/delete |
