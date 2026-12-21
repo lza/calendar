@@ -65,44 +65,59 @@ export async function POST(request: Request) {
     const meta = asRecord(asRecord(error)?.meta);
     const cause = asRecord(asRecord(error)?.cause);
     const nestedCause = asRecord(cause?.cause);
-    const codeCandidates = [
-      meta?.code,
-      meta?.sqlState,
-      meta?.sqlstate,
-      cause?.code,
-      cause?.sqlState,
-      cause?.sqlstate,
-      cause?.originalCode,
-      nestedCause?.code,
-      nestedCause?.sqlState,
-      nestedCause?.sqlstate,
-      nestedCause?.originalCode,
-    ];
+    const driverAdapterError = asRecord(meta?.driverAdapterError);
+    const driverCause = asRecord(driverAdapterError?.cause);
+    const driverNestedCause = asRecord(driverCause?.cause);
+    const diagnosticRecords = [
+      meta,
+      cause,
+      nestedCause,
+      driverAdapterError,
+      driverCause,
+      driverNestedCause,
+    ].filter((value): value is Record<string, unknown> => value !== undefined);
+    const codeCandidates = diagnosticRecords.flatMap((record) => [
+      record.code,
+      record.sqlState,
+      record.sqlstate,
+      record.originalCode,
+    ]);
     let databaseCode = codeCandidates.find(
       (value): value is string =>
         typeof value === "string" && /^[0-9A-Z]{5}$/.test(value) && !/^P[0-9]{4}$/.test(value),
     );
     if (!databaseCode) {
-      // Some Prisma adapter versions embed the driver code in a message.
-      // Extract only a five-character SQLSTATE; never emit the message itself.
-      const safeMetaMessage = meta?.message;
-      if (typeof safeMetaMessage === "string") {
-        const match = safeMetaMessage.match(/\\b(?:SQLSTATE\\s*|Code:\\s*[`']?)([0-9A-Z]{5})\\b/i);
-        if (match && !/^P[0-9]{4}$/.test(match[1])) databaseCode = match[1];
+      // Adapter errors may expose only originalMessage. Extract a SQLSTATE
+      // without logging the message, SQL text, or bound parameters.
+      for (const record of diagnosticRecords) {
+        const message = [record.message, record.originalMessage].find(
+          (value): value is string => typeof value === "string",
+        );
+        if (!message) continue;
+        const match = message.match(/(?:SQLSTATE\\s*|Code:\\s*[\`']?)([0-9A-Z]{5})\\b/i);
+        if (match && !/^P[0-9]{4}$/.test(match[1])) {
+          databaseCode = match[1];
+          break;
+        }
       }
     }
-    const metadataKeys = meta ? Object.keys(meta).filter((key) => /^[a-zA-Z0-9_]{1,40}$/.test(key)).sort() : [];
-    const causeName =
-      cause && typeof cause.name === "string" && knownNames.has(cause.name)
-        ? cause.name
-        : undefined;
+    const safeKeys = (record: Record<string, unknown> | undefined) =>
+      record
+        ? Object.keys(record).filter((key) => /^[a-zA-Z0-9_]{1,40}$/.test(key)).sort()
+        : [];
+    const metadataKeys = safeKeys(meta);
+    const driverAdapterErrorKeys = safeKeys(driverAdapterError);
+    const driverCauseKeys = safeKeys(driverCause);
+    const driverNestedCauseKeys = safeKeys(driverNestedCause);
 
     console.error("OPAQUE account recovery email confirmation failed", {
       errorName,
       ...(errorCode ? { errorCode } : {}),
       ...(databaseCode ? { databaseCode } : {}),
       ...(metadataKeys.length ? { metadataKeys } : {}),
-      ...(causeName ? { causeName } : {}),
+      ...(driverAdapterErrorKeys.length ? { driverAdapterErrorKeys } : {}),
+      ...(driverCauseKeys.length ? { driverCauseKeys } : {}),
+      ...(driverNestedCauseKeys.length ? { driverNestedCauseKeys } : {}),
     });
     return NextResponse.json({ message: "暂时无法确认恢复请求，请稍后重试" }, { status: 503 });
   }
