@@ -1,0 +1,378 @@
+# SSO Application、Resource Manifest 与 RBAC 注册模型
+
+> 状态：架构设计稿，供 Phase 2/3 实施前评审。本文不代表相关数据库表、API 或控制台已经实现。
+
+## 1. 设计目标与不可突破的边界
+
+SSO 是应用、资源、动作、角色、授权分配和授权决策的唯一控制面。业务应用只负责声明自身有哪些资源、动作和执行绑定，并在服务端执行 SSO 的授权决策。
+
+必须满足：
+
+1. 应用注册、资源注册、角色定义、角色权限关系和角色分配统一由 SSO 管理。
+2. 应用可以提交 Resource Manifest，但不能通过 Manifest 给自己或用户授予权限。
+3. Resource Manifest 定义“有什么资源、动作和执行点”；RBAC/ABAC 策略定义“谁在什么条件下可以做什么”。
+4. 页面、导航、组件、按钮、字段和后端 API 都能映射到同一组稳定的 resource/action 标识。
+5. 前端授权视图只是展示提示；Route Handler、Server Action 和服务端数据访问入口必须独立调用 PEP/PDP。
+6. 默认拒绝。未知应用、未审核 Manifest、未知资源/动作、过期版本、策略服务不可用、授权上下文不完整均拒绝受保护操作。
+7. SSO 不连接业务应用数据库；业务应用不连接 SSO 数据库。PDP 接收可信上下文，不直接查询 Calendar 数据库。
+8. 账号逻辑删除只改变 SSO 主体状态；所有子应用原有 subject ID 引用和业务数据保持不变，不级联删除、不改写、不匿名化。
+9. 第一阶段 Dashboard Renderer 仅使用 Web Components + Shadow DOM；Manifest 可声明概览组件，但不能因此引入 iframe、Module Federation 或其他运行时。
+
+## 2. 三类注册中心
+
+### 2.1 Application Registry
+
+负责登记“哪个应用可以接入平台”，不负责声明业务数据权限。
+
+建议字段：
+
+| 字段 | 说明 |
+|---|---|
+| appId | 全局不可变应用标识，例如 `calendar` |
+| clientId | OIDC client 标识，与 appId 分开管理 |
+| displayName / description | 控制台和 Dashboard 展示信息 |
+| owner / maintainers | 应用责任人或维护团队 |
+| lifecycleStatus | DRAFT、PENDING_REVIEW、ACTIVE、SUSPENDED、RETIRED |
+| environments | DEV、STAGING、PRODUCTION 的独立配置 |
+| redirectUris / postLogoutRedirectUris | 精确登记的 OIDC 回调与登出地址 |
+| allowedOrigins | 仅登记确实需要的浏览器来源 |
+| audience | 应用 API 的令牌受众 |
+| serviceIdentity | 服务端调用 PDP、审计和概览 API 的应用身份 |
+| manifestVersion | 当前生效的资源清单版本 |
+| overviewContract | 概览组件与 API 的版本化注册信息 |
+| createdAt / approvedAt / approvedBy | 注册与审核记录 |
+
+应用状态变化由 SSO 管理并审计。SUSPENDED 或 RETIRED 应阻止新授权码、令牌和 PDP 请求；不自动删除其业务数据或历史审计。
+
+环境隔离要求：DEV、STAGING、PRODUCTION 使用不同 client credentials、redirect URI、audience 和服务身份。测试环境不得复用生产密钥。
+
+### 2.2 Resource Registry
+
+Resource Registry 是经审核的应用资源清单的规范化注册结果。
+
+建议概念实体：
+
+| 实体 | 关键字段/职责 |
+|---|---|
+| ResourceManifestSubmission | appId、提交版本、提交者、提交时间、源文件摘要、验证结果 |
+| ResourceManifestVersion | appId、version、contentHash、状态、审核人、生效时间、兼容性信息 |
+| ResourceDefinition | 稳定 resourceKey、appId、module、resourceType、说明、敏感级别 |
+| ResourceAction | resourceKey、actionKey、风险等级、是否要求 step-up、是否审计 |
+| ResourceBinding | resource/action 与 page、navigation、component、UI action、API route、Server Action 的绑定 |
+| AttributeDefinition | 属性名、类型、可信来源、是否必需、是否可供策略比较 |
+| ResourceDeprecation | 旧 resource/action 到替代标识的映射、生效期限、迁移说明 |
+
+注册中心要区分**稳定资源身份**与**某个版本的绑定配置**。resourceKey/actionKey 不应随路由重构随意改变；路由、组件名可随 Manifest 新版本更新。废弃动作需要明确迁移窗口，不能悄悄删除后让既有 RolePermission 失去语义。
+
+### 2.3 Role Binding Registry
+
+角色和权限关系仍然集中在 SSO：
+
+| 实体 | 关键字段/职责 |
+|---|---|
+| Role | roleId、namespace（PLATFORM 或 appId）、roleKey、名称、状态、版本 |
+| Permission | permissionId、appId、resourceKey、actionKey；必须引用已审核资源动作 |
+| RolePermission | roleId、permissionId、有效期/状态；显式授权，不隐式继承 |
+| RoleAssignment | subjectId、roleId、scopeType、scopeId、授予者、有效期、撤销信息 |
+| DelegationPolicy | 哪些角色可向哪些主体授予哪些角色；默认禁止自我提权 |
+| AuthorizationPolicy | ABAC/关系条件、策略版本、适用资源动作和优先级 |
+| AuthorizationVersion | 主体/应用/角色授权版本，用于缓存失效和即时撤权 |
+
+Role namespace 约束：
+
+- PLATFORM 角色只管理平台控制面，不能因为是平台角色就自动拥有 Calendar 业务数据的所有权限。
+- APPLICATION 角色必须绑定一个 appId，例如 `calendar.CONTENT_ADMIN`。
+- ORGANIZATION/TENANT、RESOURCE scope 预留；当前可以不启用，但数据模型需保留 scopeType/scopeId。
+- RoleAssignment 必须指定 scope，不能存在含义不清的“全局管理员”默认传播到所有应用。
+- 应用 Manifest 不能声明 Role、RolePermission 或 RoleAssignment，也不能申请时自动生成授权。
+
+## 3. Resource Manifest 契约
+
+### 3.1 文件结构
+
+Manifest 是应用提交给 SSO 的版本化声明。由 `@carve-time/sso-contracts` 提供 Zod schema 校验；业务应用仓库保存源文件，SSO 保存审核通过的版本和摘要。
+
+建议 YAML 结构：
+
+```yaml
+manifestVersion: 1
+applicationId: calendar
+applicationRelease: 0.1.0
+
+resources:
+  - key: festival.personal
+    module: festivals
+    type: record-collection
+    displayName: 个人节日
+    sensitivity: personal
+    attributes:
+      ownerSubjectId:
+        type: subject-id
+        source: resource
+        required: true
+      visibility:
+        type: enum
+        values: [PERSONAL, PUBLIC]
+        source: resource
+        required: true
+    actions:
+      - key: list
+        risk: low
+        audit: false
+      - key: create
+        risk: normal
+        audit: true
+      - key: read
+        risk: low
+        audit: false
+      - key: update
+        risk: normal
+        audit: true
+      - key: delete
+        risk: high
+        stepUp: false
+        audit: true
+    bindings:
+      ui:
+        - kind: page
+          key: festivals.personal.page
+          route: /calendar/festivals
+          action: list
+        - kind: component-action
+          key: festival.create.button
+          component: festival-manager
+          action: create
+      api:
+        - method: GET
+          route: /api/festivals
+          action: list
+        - method: POST
+          route: /api/festivals
+          action: create
+        - method: PATCH
+          route: /api/festivals/{id}
+          action: update
+        - method: DELETE
+          route: /api/festivals/{id}
+          action: delete
+```
+
+示例只说明契约形状；实际资源、动作与 API 路由必须以代码审查后的 Manifest 为准。不要把示例中的动作当作已注册权限。
+
+### 3.2 Manifest 可以声明什么
+
+- 应用内稳定的 resourceKey、actionKey、模块、类型和说明。
+- 资源属性 schema、属性可信来源和是否必需。
+- UI 页面、导航、组件/按钮动作绑定。
+- API method/path、Server Action 标识与对应 resource/action。
+- 风险级别、是否要求 step-up、是否要求审计。
+- 概览组件的 Custom Element 名称、模块 URL、版本、标准容器规格和 Overview API 契约。
+
+### 3.3 Manifest 不可以声明什么
+
+- 哪个用户、部门或角色拥有权限。
+- 默认给应用管理员或提交者授予权限。
+- 可执行的任意 JavaScript/SQL/Prisma 查询作为授权策略。
+- 可以由客户端传入并被 PDP 当成可信的 ownerSubjectId、tenantId、classification。
+- 绕过 SSO 的角色继承、通配符权限或隐式管理员权限。
+- 子应用自定义 PDP 决策结果或自行签发 SSO 授权凭据。
+
+应用可声明属性 schema，但属性值的可信来源必须明确。比如 ownerSubjectId 应由 Calendar 服务端从已验证的 subject 和数据库对象中取得，不能接受客户端请求体的 ownerSubjectId。
+
+## 4. Calendar 第一版资源目录建议
+
+下面是供首轮 Manifest 评审的候选清单，不是已授权清单。
+
+| Resource Key | 候选动作 | 说明 |
+|---|---|---|
+| `calendar.settings` | read、update | 当前主体自己的日历设置；update 还需字段白名单 |
+| `calendar.festival.personal` | list、read、create、update、delete | 仅本人 PERSONAL 记录；必须 ownerSubjectId = subjectId |
+| `calendar.festival.public` | list、read | 全站可见数据；写入权限另行按管理职责授予 |
+| `calendar.festival.catalog` | list、read、create、update、toggle、delete | 中国节日库管理 |
+| `calendar.statutory_rule` | list、read、import、activate、deactivate、delete、export | 法定节假日规则版本 |
+| `calendar.annual_schedule` | list、read、import、activate、deactivate、delete、export | 年度放假调休安排 |
+| `calendar.overview` | overview.read | SSO Dashboard 中的日历概览，独立于完整 Calendar 访问权 |
+
+动作必须细分到可独立授予和审计的程度。例：PATCH 不能自动意味着 update + activate + deactivate；若一个 HTTP endpoint 接受多种业务命令，应按实际命令选择不同 action，或拆分 endpoint。
+
+个人节日查询应在 Calendar 数据访问层强制 subject scope；PDP 允许操作也不能取代 SQL where 条件。管理员跨用户管理需要显式资源动作和相应对象范围策略。
+
+## 5. 页面、组件、字段与 API 的一致映射
+
+### 5.1 页面与导航
+
+- 页面 route 映射到页面级 read/list action。
+- 导航只根据授权视图决定是否展示；隐藏导航不代表页面路由安全。
+- 页面 Server Component 加载数据前必须执行服务端 PEP。
+- 深链访问同样执行页面授权，不依赖用户是否从导航进入。
+
+### 5.2 组件和按钮
+
+- 组件交互动作映射到相同 resource/action。
+- 浏览器权限视图可返回 canRead/canCreate/canUpdate 等展示布尔值，但不能作为 API 凭证。
+- 对于需要 step-up 的动作，前端可提示重新认证；后端仍要验证 SSO step-up 状态与有效期。
+
+### 5.3 字段级控制
+
+字段级授权优先通过动作的 obligations/field policy 表达，而不是为每个普通字段建立独立 Role。
+
+例：`calendar.settings.update` 可附带允许更新的字段集合；服务端 schema 只接受当前策略允许字段。读取接口可按字段分类执行脱敏或裁剪。客户端传入的字段列表不能扩大授权。
+
+### 5.4 API 与 Server Actions
+
+每个 Route Handler/Server Action 必须声明一个或多个受保护 binding，并在服务端独立调用 PEP。PEP 至少验证：
+
+- 已认证 subject、有效 SSO 会话/应用会话和应用 audience。
+- 应用状态 ACTIVE，Manifest 版本已批准且与运行版本兼容。
+- resource/action 已注册且当前未弃用。
+- RoleAssignment 在正确 scope 内有效。
+- ABAC/关系条件满足。
+- 所需 step-up 仍有效。
+- 决策未过期，且撤权版本仍是最新。
+
+缺少 binding 的受保护 endpoint 应由 CI 静态检查阻止合并；公开健康检查等例外需显式声明为 public，并禁止返回敏感数据。
+
+## 6. PDP / PEP 授权协议
+
+### 6.1 决策请求
+
+建议 contracts 定义：
+
+```ts
+type AuthorizationRequest = {
+  requestId: string;
+  subject: {
+    subjectId: string;
+    sessionId: string;
+    deviceId?: string;
+    authTime: string;
+    assuranceLevel: string;
+  };
+  applicationId: string;
+  manifestVersion: number;
+  resource: {
+    key: string;
+    action: string;
+    resourceId?: string;
+    attributes?: Record<string, unknown>;
+  };
+  environment: {
+    requestTime: string;
+    ipRisk?: string;
+    userAgentClass?: string;
+  };
+};
+```
+
+此请求只能由受认证的服务端 SDK/PEP 发给 SSO。subject、session、device、assurance 等身份声明来自已验证的 SSO 令牌/服务端会话；资源属性来自业务应用服务端读取的数据。浏览器不能直接调用 PDP 并指定 subjectId 来取得授权。
+
+### 6.2 决策响应
+
+```ts
+type AuthorizationDecision = {
+  decisionId: string;
+  outcome: "ALLOW" | "DENY";
+  reasonCode: string;
+  decidedAt: string;
+  expiresAt: string;
+  policyVersion: number;
+  authorizationVersion: number;
+  manifestVersion: number;
+  obligations?: {
+    stepUp?: { required: true; maxAgeSeconds: number };
+    allowedFields?: string[];
+    maskedFields?: string[];
+    auditLevel?: "NONE" | "STANDARD" | "HIGH";
+  };
+};
+```
+
+客户端不应获得内部策略表达式、角色枚举细节或敏感 reason 文本。外部响应使用稳定、非泄漏 reasonCode；完整决策详情写入受保护审计记录。
+
+### 6.3 可信属性与对象所有权
+
+- subjectId 来自 SSO 签发且经验证的身份上下文。
+- resourceId 来自路由参数，但只用于定位；对象属性必须由业务应用 DB 读取。
+- ownerSubjectId、tenantId、status、visibility 等关键属性必须由 Calendar 服务端查库得到。
+- PDP 返回 ALLOW 后，Calendar 仍需以相同 subject scope 执行写入，例如 update where id = resourceId AND ownerSubjectId = subjectId。
+- 对象不存在与无权访问的外部响应可按隐私策略统一，避免 IDOR 和资源枚举。
+
+### 6.4 撤权和缓存
+
+第一阶段建议受保护写操作及敏感读取实时向 PDP 查询。若后续引入短时缓存，缓存键至少包含 subjectId、sessionId、applicationId、manifestVersion、resource/action、resourceId/属性摘要和 authorizationVersion。
+
+角色分配撤销、账号逻辑删除、Session 撤销、应用停用和 Manifest 紧急撤销必须推进对应版本或失效事件。缓存不能跨 subject、跨 app 或跨对象复用。PDP 不可用时 fail closed；不得用旧 JWT 中的角色继续授权。
+
+## 7. 注册、审核、发布与回滚流程
+
+1. 应用维护者在自身仓库提交 Manifest 文件及版本变更。
+2. CI 执行 Zod schema、命名空间、重复 key、动作引用、UI/API binding、未登记受保护 endpoint 和兼容性检查。
+3. 应用以受认证 service identity 将候选 Manifest 提交 SSO；提交者身份由 SSO 验证，不能信任 YAML 自报。
+4. SSO 校验 appId、应用状态、命名空间所有权、版本单调性、字段来源、风险等级和弃用关系。
+5. 有权限的资源审核员审批；提交者不能审批自己的高风险变更。审批记录、摘要和审核理由写入 SSO AuditEvent。
+6. 审核通过后生成不可变 ManifestVersion，绑定 contentHash、app release 和生效状态。
+7. RolePermission 只能引用已批准且 ACTIVE 的 resource/action。新增资源不会自动给任何角色增加权限。
+8. 部署时应用声明自己运行的 manifestVersion；与 SSO 当前兼容版本不匹配时拒绝受保护调用。
+9. 回滚必须选择之前已批准的 ManifestVersion；不能回滚授权数据库以恢复已撤销的用户权限。
+10. 资源弃用前检查所有 RolePermission、Policy、Binding、Dashboard Overview 引用；完成迁移窗口后才可停用。
+
+紧急撤销流程允许 SSO 立即停用存在风险的 resource/action 或应用版本，并记录操作者、原因、影响范围和后续恢复审批。
+
+## 8. Dashboard 概览权限与应用访问权限分离
+
+Calendar 概览资源 `calendar.overview:overview.read` 与 Calendar 完整业务页面/API 权限分开管理：
+
+- 用户可以有权看到某个应用的 Dashboard 概览，但不一定拥有进入完整业务应用的权限（若产品策略允许此模式）。
+- 用户拥有应用访问权限，不代表自动获得该应用全部资源动作。
+- SSO Dashboard 只读取注册信息、用户授权视图和标准容器元数据；不读取 Calendar 数据库。
+- Calendar 自己提供 Web Component 与 Overview API。Overview API 通过 SSO 认证的服务身份/用户委托上下文验证，并按 overview.read 做服务端授权。
+- 概览 API 只返回最小摘要数据，不返回完整用户数据或管理数据。
+- 组件的 module URL、Custom Element 名称、版本、允许来源、容器规格和 API contract 经过 SSO 审核；Shadow DOM 只隔离 DOM/CSS，不是 JS 安全边界。
+- 子应用负责组件 UI、月历数据、用户时区下的今日高亮及其 API；SSO 不添加 appId 专属渲染分支。
+
+## 9. 账号逻辑删除与 Subject 生命周期
+
+账号删除采用逻辑删除，不物理删除主体记录：
+
+- SSO 保留主体记录和原始 subjectId，标记 `deletedAt` / `lifecycleStatus=DELETED`；subjectId 永不复用。
+- 删除后禁止新登录、授权码/令牌签发、Session 恢复和新授权决策；现有会话按 SSO 策略撤销。
+- 各子应用的 subjectId 引用保持原值，不级联删除、不改写、不匿名化、不转移所有权。
+- 历史业务数据和审计关联保持完整；子应用可以通过受控状态快照展示“账号已删除”，但不能因此重写业务行。
+- 账号停用、逻辑删除和单应用权限撤销是不同操作，分别建模、分别审计。
+- 如支持恢复账号，恢复同一 subjectId；不能创建新 subject 替换历史引用。
+
+## 10. 首期实施顺序
+
+1. **Contracts**：定义 Application/Manifest/Resource/Action/Decision/Audit/Overview Zod schema 与版本兼容测试。
+2. **Application Registry**：应用注册、环境、client、回调、服务身份和生命周期管理。
+3. **Resource Registry**：Manifest 提交、校验、审核、版本、绑定和弃用管理。
+4. **Role Binding Registry**：Role、Permission、RolePermission、RoleAssignment、DelegationPolicy。
+5. **PDP**：默认拒绝的 RBAC + ABAC/ownership 决策、授权版本和审计。
+6. **PEP SDK**：服务端身份验证、授权请求、对象范围辅助方法、fail-closed 行为；浏览器只消费授权视图。
+7. **Calendar 首批接入**：按第 4 节候选清单逐页面、组件、API 接入，补齐跨用户和字段级测试。
+8. **Dashboard Overview**：单独注册 overview.read 和组件契约，按既定 Web Components + Shadow DOM 方案接入。
+
+### 第一版验收门槛
+
+- 应用无法自行批准自己的 Manifest 或给自身角色授予权限。
+- 未审核/未知 resource/action 默认拒绝。
+- Manifest 新增动作不会自动生成 RolePermission。
+- 用户没有应用访问权时不能调用其 API 或 Overview API。
+- 页面/按钮隐藏后，直接构造 API 请求仍然被服务端拒绝。
+- 用户 A 不能通过替换 resourceId/ownerSubjectId 访问用户 B 的个人节日。
+- 修改 ownerSubjectId 等关键属性不能通过客户端请求体完成。
+- 角色撤销、Session 撤销、账号逻辑删除和应用停用在受保护操作上及时生效。
+- PDP 不可用时受保护操作失败关闭。
+- 审计包含 actor、app、resource/action、对象、结果、requestId、policyVersion 和 authorizationVersion，不包含秘密凭据。
+- 子应用数据库保留逻辑删除用户的原始 subjectId 引用，不产生级联清理。
+- Dashboard 仅使用已批准的应用概览注册信息；新增应用不需要修改 SSO Dashboard 业务代码。
+
+## 11. 当前明确不做的事情
+
+- 不在 Manifest 中嵌入任意可执行策略代码。
+- 不在第一阶段引入 ABAC DSL 编辑器或通用策略编程语言；先使用受控、版本化的策略类型。
+- 不引入 Redis；授权版本和必要状态先使用 PostgreSQL。
+- 不在 Calendar 复制用户角色表或自行缓存长期有效的角色授权。
+- 不把应用概览权限等同于完整应用访问权限。
+- 不因这份设计启用生产 OPAQUE 原型，也不执行 OPAQUE 1.1.0 压力测试。
+- 不在此阶段移动目录、修改数据库 schema 或变更生产登录行为。
