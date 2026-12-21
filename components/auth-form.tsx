@@ -82,12 +82,27 @@ export default function AuthForm({ mode, nextPath, registeredNotice = false, opa
         keyStretching: OPAQUE_KEY_STRETCHING,
       });
       failureStage = "client_finish_result_validation";
-      if (!result || typeof result.finishLoginRequest !== "string" ||
-          result.finishLoginRequest.length < 1 || result.finishLoginRequest.length > 8192 ||
-          !/^[A-Za-z0-9_-]+$/.test(result.finishLoginRequest)) {
+      const finishRequest = result && typeof result === "object"
+        ? result.finishLoginRequest
+        : undefined;
+      const finishRequestIsString = typeof finishRequest === "string";
+      const finishRequestLength = finishRequestIsString ? finishRequest.length : null;
+      const finishRequestAlphabetValid = finishRequestIsString
+        ? /^[A-Za-z0-9_-]+$/.test(finishRequest)
+        : false;
+      if (!result || !finishRequestIsString ||
+          finishRequestLength === 0 || (finishRequestLength !== null && finishRequestLength > 8192) ||
+          !finishRequestAlphabetValid) {
+        console.error("OPAQUE login client finish result rejected", {
+          resultType: result === null ? "null" : typeof result,
+          resultKeys: result && typeof result === "object" ? Object.keys(result).sort() : [],
+          finishLoginRequestType: typeof finishRequest,
+          finishLoginRequestLength: finishRequestLength,
+          finishLoginRequestAlphabetValid: finishRequestAlphabetValid,
+          hasServerStaticPublicKey: Boolean(result && typeof result === "object" && "serverStaticPublicKey" in result),
+        });
         throw new Error("邮箱或密码不正确");
       }
-      failureStage = "server_static_key_pin";
       if (result.serverStaticPublicKey !== expectedServerPublicKey) {
         throw new Error("OPAQUE 服务端静态公钥校验失败，已中止登录");
       }
