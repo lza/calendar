@@ -515,6 +515,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       200,
       `initial recovery-code issue failed: ${await initialRecoveryResponse.clone().text()}\n${serverOutput}`,
     );
+    assert.equal(initialRecoveryResponse.headers.get("set-cookie"), null);
+    assert.equal(initialRecoveryResponse.headers.get("cache-control"), "no-store");
     const initialRecoveryPayload = await initialRecoveryResponse.json() as { codes: string[] };
     assert.equal(initialRecoveryPayload.codes.length, 10);
     assert.equal(new Set(initialRecoveryPayload.codes).size, 10);
@@ -549,6 +551,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       200,
       `recovery-code rotation failed: ${await rotationResponse.clone().text()}\n${serverOutput}`,
     );
+    assert.equal(rotationResponse.headers.get("set-cookie"), null);
+    assert.equal(rotationResponse.headers.get("cache-control"), "no-store");
     const rotatedPayload = await rotationResponse.json() as { codes: string[] };
     assert.equal(rotatedPayload.codes.length, 10);
     assert.equal(new Set(rotatedPayload.codes).size, 10);
@@ -563,6 +567,12 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       new Set(allRecoveryRows.filter((row) => row.revokedAt === null).map((row) => row.codeHash)),
       new Set(rotatedPayload.codes.map(hashOpaqueRecoveryCode)),
     );
+    assert.equal(await db.authAuditEvent.count({
+      where: { userId: account.id, eventType: "OPAQUE_RECOVERY_CODES_CREATED", result: "SUCCESS" },
+    }), 1);
+    assert.equal(await db.authAuditEvent.count({
+      where: { userId: account.id, eventType: "OPAQUE_RECOVERY_CODES_ROTATED", result: "SUCCESS" },
+    }), 1);
 
     // Authenticated account JSON endpoints share the same 16 KiB streaming body limit.
     for (const route of ["/api/account/password", "/api/account/profile"]) {
