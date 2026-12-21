@@ -58,22 +58,51 @@ export async function POST(request: Request) {
       typeof rawCode === "string" && (/^P[0-9]{4}$/.test(rawCode) || /^[0-9A-Z]{5}$/.test(rawCode))
         ? rawCode
         : undefined;
-    const meta =
-      error !== null && typeof error === "object" && "meta" in error &&
-      (error as { meta?: unknown }).meta !== null &&
-      typeof (error as { meta?: unknown }).meta === "object"
-        ? (error as { meta: Record<string, unknown> }).meta
+    const asRecord = (value: unknown): Record<string, unknown> | undefined =>
+      value !== null && typeof value === "object"
+        ? (value as Record<string, unknown>)
         : undefined;
-    const rawDatabaseCode = meta?.code;
-    const databaseCode =
-      typeof rawDatabaseCode === "string" && /^[0-9A-Z]{5}$/.test(rawDatabaseCode)
-        ? rawDatabaseCode
+    const meta = asRecord(asRecord(error)?.meta);
+    const cause = asRecord(asRecord(error)?.cause);
+    const nestedCause = asRecord(cause?.cause);
+    const codeCandidates = [
+      meta?.code,
+      meta?.sqlState,
+      meta?.sqlstate,
+      cause?.code,
+      cause?.sqlState,
+      cause?.sqlstate,
+      cause?.originalCode,
+      nestedCause?.code,
+      nestedCause?.sqlState,
+      nestedCause?.sqlstate,
+      nestedCause?.originalCode,
+    ];
+    let databaseCode = codeCandidates.find(
+      (value): value is string =>
+        typeof value === "string" && /^[0-9A-Z]{5}$/.test(value) && !/^P[0-9]{4}$/.test(value),
+    );
+    if (!databaseCode) {
+      // Some Prisma adapter versions embed the driver code in a message.
+      // Extract only a five-character SQLSTATE; never emit the message itself.
+      const safeMetaMessage = meta?.message;
+      if (typeof safeMetaMessage === "string") {
+        const match = safeMetaMessage.match(/\\b(?:SQLSTATE\\s*|Code:\\s*[`']?)([0-9A-Z]{5})\\b/i);
+        if (match && !/^P[0-9]{4}$/.test(match[1])) databaseCode = match[1];
+      }
+    }
+    const metadataKeys = meta ? Object.keys(meta).filter((key) => /^[a-zA-Z0-9_]{1,40}$/.test(key)).sort() : [];
+    const causeName =
+      cause && typeof cause.name === "string" && knownNames.has(cause.name)
+        ? cause.name
         : undefined;
 
     console.error("OPAQUE account recovery email confirmation failed", {
       errorName,
       ...(errorCode ? { errorCode } : {}),
       ...(databaseCode ? { databaseCode } : {}),
+      ...(metadataKeys.length ? { metadataKeys } : {}),
+      ...(causeName ? { causeName } : {}),
     });
     return NextResponse.json({ message: "暂时无法确认恢复请求，请稍后重试" }, { status: 503 });
   }
