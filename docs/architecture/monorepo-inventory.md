@@ -112,7 +112,7 @@
 | `/api/account/password` PATCH | 当前用户 ID；事务锁 User、验证旧密码、更新凭据并撤销会话 | SSO；credential.password.change，保留原子事务 |
 | `/api/account/opaque-recovery-codes` POST | 当前会话用户 + rate limit + 新鲜 OPAQUE 证明；credentialVersion/挑战归属校验 | SSO；recovery-code.issue，强证明和一次性消费不可弱化 |
 
-### 10.2 管理业务数据 API（8）
+### 10.2 管理业务数据 API（6）
 
 | 路由 | 当前身份/对象边界 | 迁移归属与后续要求 |
 |---|---|---|
@@ -125,7 +125,7 @@
 
 注意：这里“8”按业务路由文件统计（含导入与资源项），实际 HTTP method 数量更多。现有实现没有 SSO Resource Manifest，也没有细分角色 scope；后续要按动作注册资源，不可将 ADMIN 直接映射为全部权限。
 
-### 10.3 认证与恢复 API（13）
+### 10.3 认证与恢复 API（14）
 
 | 路由 | 当前边界 | 迁移归属与后续要求 |
 |---|---|---|
@@ -143,7 +143,7 @@
 | `/api/auth/opaque/recovery/verify-code` | 依赖恢复交易 ID、限流和恢复码原子消费 | SSO；恢复码不可重放 |
 | `/api/auth/opaque/recovery/registration/start`、`finish` | 恢复流程授权挑战；绑定 recovery/user 并限流 | SSO；保留复合归属约束 |
 
-### 10.4 Calendar API（2）
+### 10.4 Calendar API（3）
 
 | 路由 | 当前身份/对象边界 | 迁移归属与后续要求 |
 |---|---|---|
@@ -151,7 +151,7 @@
 | `/api/festivals/[id]` PATCH/DELETE | 通过 editableFestivalWhere 将 USER 限定为本人 PERSONAL，ADMIN 可管理全局 | Calendar；festival.update/delete，PDP 动作 + SQL 对象条件双重执行 |
 | `/api/settings` PATCH | upsert 使用当前 user.id；输入为完整 settings schema | Calendar；settings.update；字段级允许列表需要在 schema 与授权策略中明确 |
 
-注：按文件路径实际为 27 个 Route Handler；其中 OPAQUE recovery registration start/finish 是两个独立文件，认证与业务路由数量应以目录树为准。表格中管理业务项以路由文件而非 HTTP 方法计数。
+注：当前目录树共 27 个 Route Handler 文件：账户 4、管理业务 6、认证/恢复 14、Calendar 3。表格按路由文件计数，不按 HTTP 方法计数。
 
 ### 10.5 发现的统一授权缺口
 
@@ -162,3 +162,65 @@
 - API 的 Zod 校验解决输入形状，不等同于授权；所有 API/Server Action 必须独立检查身份、应用访问权、资源动作和对象范围。
 - 当前用户/Session 查询仍通过单一 Prisma User/Session 关系；拆分后 Calendar SDK 必须验证来自 SSO 的签名主体上下文，不能信任客户端传来的 userId。
 - 新增逻辑删除状态后，SSO 登录/会话恢复和 OIDC code/token 签发都必须拒绝已逻辑删除主体；Calendar 侧不得删除/改写其 subject ID 外键式引用。现有业务 API 不应把“用户存在”作为删除子应用数据的条件。
+
+
+## 11. 逐目录迁移映射（Phase 0 规划基线）
+
+以下为路径归属建议；WP1 只做机械迁移，不在同一提交中改变认证协议、授权语义或数据结构。
+
+### 11.1 根目录与 workspace
+
+| 当前路径 | 目标位置/处理 |
+|---|---|
+| `package.json`、`pnpm-lock.yaml` | 根 workspace；脚本改为显式 `--filter` 或 workspace 命令 |
+| `pnpm-workspace.yaml` | 新增根 workspace 清单，纳入 apps 与 packages |
+| `tsconfig.json`、`next.config.ts`、`postcss.config.mjs` | Next.js 应用配置分别进入 apps；根只保留必要的共享 TS 基础配置 |
+| `.env.example` | 根提供变量索引；apps/sso 与 apps/calendar 各自提供专属示例，明确 `SSO_DATABASE_URL` / `CALENDAR_DATABASE_URL` |
+| `README.md`、`AGENTS.md`、`PRODUCT_ANALYSIS.md` | 根级项目说明与协作规范，按需拆分子应用说明 |
+| `docs/**` | 保留根目录，架构与安全规范作为全仓统一规范 |
+| `Dockerfile`、`docker-compose.yml`、`install.sh`、`deploy/**` | 先盘点生产部署依赖再调整；本地开发继续使用现有本地 PostgreSQL，不引入 Docker Compose 工作流 |
+
+### 11.2 apps/sso
+
+| 当前路径 | 目标位置 |
+|---|---|
+| `app/login`、`app/register`、`app/forgot-password`、`app/reset-password`、`app/opaque-recovery` | `apps/sso/app/**` |
+| `app/account` | `apps/sso/app/account` |
+| `app/api/auth/**`、`app/api/account/**` | `apps/sso/app/api/**` |
+| `components/auth-form.tsx`、`components/password-recovery-form.tsx`、`components/account-settings.tsx`、`components/opaque-recovery-codes.tsx`、`components/opaque-registration-prototype.tsx` | `apps/sso/components/**` |
+| `lib/session.ts`、`lib/password.ts`、`lib/auth-rate-limit.ts`、`lib/security/**`、`lib/opaque-account-recovery-email.ts`、`lib/password-reset-email.ts` | `apps/sso/lib/**` |
+| `scripts/init-auth-key-file.ts`、`scripts/check-auth-key-file.ts`、`scripts/audit-auth-key-registry.ts`、`scripts/register-auth-key-metadata.ts`、`scripts/init-opaque-*.ts`、`scripts/seed-admin.ts` | `apps/sso/scripts/**` |
+| `tests/auth-*.test.ts`、`tests/opaque-*.test.ts`、`tests/password*.test.ts`、密钥/恢复相关测试 | `apps/sso/tests/**` |
+| `prisma/schema.prisma` 中 18 个身份/认证/安全模型 | `apps/sso/prisma/schema.prisma`，独立 migration 历史和生成客户端 |
+
+### 11.3 apps/calendar
+
+| 当前路径 | 目标位置 |
+|---|---|
+| `app/calendar/**`、`app/admin/**` | `apps/calendar/app/**` |
+| `app/api/festivals/**`、`app/api/settings/**`、`app/api/admin/**` | `apps/calendar/app/api/**` |
+| `components/calendar-studio.tsx`、`components/festival-manager.tsx`、`components/china-festival-manager.tsx`、`components/admin-holiday-manager.tsx` | `apps/calendar/components/**` |
+| `lib/calendar.ts`、`lib/calendar-bootstrap.ts`、`lib/china-holidays.ts`、`lib/festival-dto.ts`、`lib/holiday-*.ts`、`lib/server/holiday-import.ts`、Calendar schemas | `apps/calendar/lib/**` |
+| `data/holiday-standards/**` | `apps/calendar/data/holiday-standards/**` |
+| `public/favicon.svg`、`public/fonts/**`、`app/globals.css`、`app/fonts.generated.css` | `apps/calendar/**` |
+| `scripts/seed-china-festivals.ts`、`scripts/sync-fonts.mjs`、Calendar 测试 | `apps/calendar/scripts/**`、`apps/calendar/tests/**` |
+| `prisma/schema.prisma` 中 5 个 Calendar 模型 | `apps/calendar/prisma/schema.prisma`，独立 migration 历史和生成客户端 |
+
+### 11.4 跨应用共享 packages
+
+- `packages/sso-contracts`：OIDC claims、Subject ID、应用注册 Manifest、资源/动作标识、PDP request/decision、审计事件 schema；纯类型/协议，不包含 Prisma Client。
+- `packages/sso-sdk`：Calendar 服务端验证 SSO 身份上下文、调用 PDP、构造 PEP helper；不暴露可由浏览器伪造的 userId 授权入口。
+- `packages/config`：仅共享稳定的 lint/tsconfig/build 配置；不把业务逻辑或 DB client 放入共享包。
+- 不提前抽取更多 packages；只有存在真实跨应用复用时再拆。
+
+### 11.5 迁移边界提醒
+
+- `app/layout.tsx` 不能机械复制其当前 `getCurrentUser()` 调用；Calendar layout 应消费 SSO SDK 提供的最小身份上下文。
+- 根路径 `app/page.tsx` 的最终职责应重新定义为 SSO Dashboard 或应用入口，不在 WP1 机械移动时擅自改变路由体验。
+- `app/api/admin/**` 全部是 Calendar 业务数据 API，不因路径含 admin 就迁入 SSO；SSO 提供 PDP，Calendar 保留业务 PEP 和数据库操作。
+- `app/api/account/**` 是身份账户与凭据管理，迁入 SSO；头像也属于身份档案。
+- `proxy.ts` 当前安全头与重定向逻辑需分别归属；不要将其当作授权中枢。
+- `lib/prisma.ts` / `prisma.config.ts` 不应成为跨应用共享模块；每个 app 有自己的 Prisma Client、schema、migration、连接环境变量。
+- `types/lunar-javascript.d.ts` 属于 Calendar。
+- 字体、节日标准 YAML、节日 seed 不应进入 SSO。
+- 数据迁移采用原始 Subject ID 保留策略；用户逻辑删除不触发子应用数据变更。
