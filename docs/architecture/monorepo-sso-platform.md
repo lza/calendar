@@ -234,7 +234,7 @@ SSO 维护平台级统一 AuditEvent，事件至少包含：
 - Calendar 数据库/Schema：日历设置、个人节日、中国节日、法定规则、年度调休安排等业务数据。
 - Calendar 业务表不再通过数据库外键直接引用 SSO User 表；使用不可变 subject/user ID，并通过 SSO claims/服务端 introspection 验证身份。
 - 每个 app 拥有自己的 Prisma schema、migration history、seed、连接配置和数据访问层；SSO 不直接运行 Calendar migration。
-- 初期可以同一 PostgreSQL 实例、不同 database/schema；后续可独立实例部署，不改变应用契约。
+- SSO、Calendar 及每个未来业务应用必须使用独立 PostgreSQL server/cluster；不同 database/schema 不构成物理隔离，具体要求见第 12 节。
 - 禁止跨应用直接读写对方数据库；跨边界使用 SSO API 或明确的事件契约。
 - 用户迁移采用双阶段：先迁移身份与安全数据并验证，再切换 Calendar 认证；保留可回滚窗口和一致性校验。不得把生产 OPAQUE 原型开关随目录移动而开启。
 
@@ -383,42 +383,91 @@ SSO 新增面向已登录用户的 Dashboard，作为所有已授权子应用的
 - Dashboard 不授予任何业务权限。点击入口后，业务应用仍需建立自己的安全会话并对每个 API 独立授权。
 - SSO 自身的用户资料、安全设置、设备/会话管理等平台功能也可作为平台入口，但平台权限与业务应用权限分开管理。
 
-### 13.2 标准概览容器与子应用提供契约
+### 13.2 标准概览容器与 Web Components 接入契约
 
-SSO Dashboard **只实现通用应用入口和标准概览展示容器，不实现任何子应用的专属概览内容、业务计算、前端组件或数据接口**。SSO 不得内置 Calendar 月历、项目管理看板等业务专属视图，也不得按 appId 编写条件分支来渲染特定应用。
+第一阶段采用**单一前端实现：Web Components + Shadow DOM**。这是内部 ToB 系统，子应用均由组织内部团队开发、审核和维护；当前不引入多套微前端运行时或多种隔离机制。架构只预留轻量 Renderer 扩展点，不提前实现其他 Renderer。
 
-SSO 统一定义并维护容器规范，至少包括：
+职责边界：
 
-- 概览展示区域的标准尺寸、宽高比、最小/最大尺寸、响应式断点、布局位置和可滚动规则。
-- 应用入口元数据：appId、名称、图标、摘要、目标应用 URL、状态和排序信息。
-- 概览提供能力的启用状态、契约版本、加载策略、超时、最大资源占用和失败降级行为。
-- 前端概览提供物的加载协议、来源校验、隔离边界、生命周期、通信接口和卸载规则。
-- 后台概览 API 的调用协议、服务身份认证、用户委托上下文、响应大小限制、超时、速率限制和 Schema 校验要求。
-- 统一安全要求：最小权限、CSP/来源限制、禁止不可信脚本越权访问 SSO 页面、禁止概览组件读取 SSO 凭据或其他应用数据。
+- SSO 负责应用入口元数据、应用级/概览级权限检查、标准概览容器、组件模块加载、Custom Element 实例创建与卸载、加载状态和错误降级。
+- 子应用负责提供并发布自己的 Custom Element 模块、Shadow DOM 内部 UI、业务逻辑、概览数据 API、时区与业务数据计算。
+- SSO 不实现任何子应用专属概览内容，不按 appId 编写专属渲染分支，也不解析业务概览数据。
+- Shadow DOM 用于隔离组件 DOM 结构和 CSS 样式；它不是 JavaScript 安全沙箱。组件代码仍运行在宿主页面的 JavaScript 环境中，因此第一阶段仅适用于经过审核的内部可信子应用。
 
-每个子应用在注册或更新 Application Manifest 时，必须一次性提交完整的概览接入描述：
+#### 13.2.1 子应用注册信息
 
-- 前端展示入口：可版本化的远程组件/微前端入口，或符合统一协议的独立嵌入页面；声明加载地址、发布版本、完整性/来源校验信息、所需浏览器能力和通信接口。
-- 后台接口：Overview API 地址、协议版本、请求/响应 Schema、字段白名单、超时与缓存策略。
-- 应用入口信息：名称、图标、摘要、目标 URL、标准概览容器所需的尺寸配置档（只能在 SSO 允许的规格范围内选择）。
-- 权限资源：概览所需的 Resource Manifest 动作、前端绑定和后端 API 绑定；例如 `<appId>.dashboard.overview.read`。
-- 安全与运维信息：服务端调用身份、用户委托验证方式、内容安全策略、数据隐私分级、健康检查和降级策略。
+每个子应用在 Application Manifest 中注册概览组件信息，至少包含：
 
-SSO 在应用注册审核时验证上述契约、版本兼容性、来源和权限绑定。应用激活后，Dashboard 根据注册信息自动创建标准容器，并加载子应用提供的前端概览；SSO BFF 按注册协议调用其后台接口，或由子应用前端通过受控协议访问其应用端点。具体采用哪种模式由统一契约规定，不能让浏览器接触服务端凭据。
+- `renderer`：第一阶段固定为 `web-component`。
+- `elementName`：符合 Custom Element 命名规则且全局唯一的标签名，建议使用应用前缀，例如 `calendar-overview`。
+- `moduleUrl`：经审核的组件模块入口地址，必须属于该应用登记的可信来源。
+- `version`：组件发布版本；模块地址应采用不可变版本路径，避免同一 URL 内容静默变化。
+- `contractVersion`：SSO 与组件之间的上下文/生命周期契约版本。
+- `containerProfile`：从 SSO 支持的标准尺寸规格中选择，不允许应用任意改变 Dashboard 布局。
+- `permission`：查看概览所需的已注册资源动作，例如 `calendar.dashboard.overview.read`。
 
-**前端和后台均由子应用提供并负责**：子应用决定展示什么、如何布局容器内部内容、如何获取和计算数据、如何处理用户时区和业务交互。SSO 只负责容器、契约执行、身份委托、权限门禁和安全隔离，不解析或重写业务概览内容。
+SSO 只保存并审核上述元数据，不保存、不执行应用的业务渲染逻辑。组件模块应由子应用自身的静态资源服务发布；发布、回滚和缓存策略由应用发布流程管理。
 
-不得允许未经审核的任意 HTML/JavaScript 直接获得 SSO 页面同源权限。远程前端必须采用经安全评估的隔离机制（优先独立 origin 的 iframe 或等效沙箱），通过窄化、版本化、可验证的 postMessage/消息桥通信；如采用 Module Federation 等远程组件方式，必须有等效的供应链完整性、CSP、权限隔离和运行时安全论证。概览组件不得访问 SSO Cookie、令牌、DOM 私有状态或其他应用的概览上下文。
+#### 13.2.2 最小 Renderer 扩展点
+
+SSO 内部定义稳定的 Renderer 接口和简单注册表。第一阶段只实现并注册 `web-component`：
+
+```ts
+interface OverviewRenderer {
+  readonly type: string;
+  mount(
+    container: HTMLElement,
+    registration: OverviewRegistration,
+    context: OverviewContext,
+  ): Promise<OverviewInstance>;
+}
+
+interface OverviewInstance {
+  unmount(): Promise<void>;
+}
+```
+
+`OverviewRenderer` 是未来扩展点，不代表第一阶段需要实现多种策略。第一阶段只提供一个 `WebComponentRenderer`，Dashboard 通过注册表按 `renderer` 选择实现。不要提前建设通用插件运行时、动态策略引擎、多个加载器或复杂适配层；新增隔离策略时再增加对应实现和必要的契约版本。
+
+Web Component Renderer 的职责限制为：
+
+1. 校验注册信息中的 renderer、组件名、版本和模块来源。
+2. 按需加载已审核的模块，并对相同模块/版本进行去重加载。
+3. 等待 `customElements.whenDefined(elementName)`，再创建自定义元素实例。
+4. 通过版本化、最小化的组件属性或属性对象传入非秘密上下文。
+5. 将组件挂载到 SSO 提供的标准容器，处理加载中、加载失败和卸载。
+6. 卸载时移除组件，并由组件通过 `disconnectedCallback` 清理监听器、请求和订阅。
+
+组件注册遵循浏览器 Custom Element Registry 的约束：同一页面中的自定义元素名称只能定义一次，不能注销或重复定义。模块应使用稳定的唯一标签名和不可变版本 URL；升级时通过发布版本管理及页面生命周期切换，避免在同一页面重复定义同名元素。
+
+#### 13.2.3 子应用组件规范
+
+每个子应用提供独立的概览 Custom Element，例如 Calendar 提供 `<calendar-overview>`。组件至少应：
+
+- 在 `connectedCallback` 中启动概览初始化，在 `disconnectedCallback` 中清理事件监听、请求和订阅。
+- 使用 Shadow DOM 封装内部 DOM 和样式；样式不得依赖 SSO 页面内部 class 或全局 CSS。
+- 遵循 SSO 标准容器尺寸和响应式约束；容器内部布局完全由子应用负责。
+- 通过自身后端 API 获取业务数据，不访问其他应用数据库或 SSO 内部状态。
+- 只接收完成概览所需的最小上下文，不接收 SSO Cookie、私钥、服务端凭据或可跨应用使用的长期令牌。
+- 对加载失败、API 超时、空数据和组件卸载提供可预测行为。
+
+#### 13.2.4 身份、权限与信任边界
+
+- Dashboard 仅在用户具备应用访问权限、概览读取权限且应用状态为 ACTIVE 时加载组件。
+- 概览展示权限不等于该应用的其他业务权限；组件不能凭成功加载获得额外权限。
+- 子应用前端调用概览 API 时，采用 SSO 定义的短时、限定 audience 和 scope 的用户委托方式；不得把 SSO 服务端凭据或长期令牌交给浏览器。
+- 子应用后端必须独立验证调用身份、用户 subject、应用 audience、概览权限和数据范围；对象归属/租户条件由子应用从可信数据源读取并执行。
+- 前端隐藏组件或按钮不构成授权。每个后端 API 仍必须独立执行 PDP/PEP 授权检查。
+- 由于 Shadow DOM 不隔离 JavaScript 全局对象、网络请求或宿主可访问状态，第一阶段必须将组件代码视为宿主页面的可信代码。SSO 应限制模块来源、审核发布版本、执行 CSP/依赖供应链管理，并避免在浏览器暴露敏感凭据；不能把 Shadow DOM 描述为安全沙箱。
+- 后续若引入第三方或低信任子应用，再通过新增 Renderer 实现独立隔离策略；不改变现有业务应用的 Overview 契约和 Dashboard 业务逻辑。
 
 注册治理规则：
 
-1. 应用提交完整 Application Manifest 和 Overview Contract；SSO 校验后进入审核，不接受运行时自助注册。
-2. SSO 审核应用身份、资源清单、前端入口、后台 API、Schema、来源/完整性、权限和隐私策略。
-3. 子应用只能声明自身概览需要的资源动作，不能借此给自己或用户授予权限。
-4. Manifest/Overview Contract 更新必须版本化、审计并重新审核；兼容性不满足时拒绝激活。
-5. 未注册、未批准、已停用或版本不兼容的概览一律不加载；概览权限被撤销时停止后续数据请求并清理对应缓存。
-6. CI 校验前端入口和后台 API 与已批准 manifest 一致，禁止未登记端点或未批准来源。
-7. Dashboard 不为任何具体 app 编写业务适配代码；新增应用仅通过注册契约接入。
+1. 应用提交 Application Manifest、组件入口、版本和所需概览权限；SSO 审核来源、组件契约和权限绑定。
+2. 运行时不能自助注册组件或为自身授予权限。
+3. Manifest/组件版本更新必须可追踪、可回滚，并遵循审核流程。
+4. 未注册、未批准、已停用或版本不兼容的概览不加载。
+5. 新应用只需实现约定的 Custom Element 和概览 API，并提交注册信息；不得要求修改 SSO Dashboard 页面或增加 appId 专属代码。
 
 ### 13.3 Calendar Overview：由 Calendar 自主提供的示例
 
@@ -468,17 +517,20 @@ Create standard containers and load app-provided overview frontends
 
 ## 14. 新增应用的 Dashboard 接入要求
 
-每个新子项目除注册 OIDC client 和 Resource Manifest 外，还必须在 Application Manifest 中一次性提交：
+每个新子项目除注册 OIDC client 和 Resource Manifest 外，还必须在 Application Manifest 中提交：
 
 1. 独立数据库实例及其迁移、备份、恢复和运行时凭据策略。
 2. 应用入口元数据：名称、图标、摘要、目标 URL、状态和排序信息。
-3. 概览前端提供物：版本化加载入口、来源/完整性校验信息、容器规格档、隔离与通信协议。
-4. 受认证的 Overview API：请求/响应 Schema、字段白名单、数据隐私分级、缓存、超时和最大响应体配置。
-5. 概览资源动作及其前端/API binding；由 SSO 审核注册，再由 SSO RBAC 管理授权。
-6. 用户委托身份校验、应用侧数据授权和权限撤销处理。
-7. 前端概览契约测试、跨用户数据隔离测试、权限撤销测试、内容安全测试和故障降级测试。
+3. Web Component 概览入口：全局唯一的 `elementName`、不可变版本 `moduleUrl`、组件版本和 `contractVersion`。
+4. 容器规格档：从 SSO 定义的标准尺寸和响应式规则中选择。
+5. 受认证的 Overview API：请求/响应 Schema、字段白名单、数据隐私分级、缓存、超时和最大响应体配置。
+6. 概览资源动作及其前端/API binding；由 SSO 审核注册，再由 SSO RBAC 管理授权。
+7. 用户委托身份校验、应用侧数据授权和权限撤销处理。
+8. 组件生命周期、加载失败/卸载清理、概览契约测试、跨用户数据隔离测试和权限撤销测试。
 
-SSO Dashboard 只根据已审核的应用注册信息创建标准容器、检查当前用户访问权限并加载对应子应用提供的前端概览；SSO 按统一协议协调后台接口访问。**新应用接入不得要求修改 SSO Dashboard 页面、增加 appId 专属分支、开发专属卡片组件或修改 SSO 核心数据模型。**SSO 允许扩展通用契约版本，但必须保持向后兼容并通过统一审核流程。
+第一阶段 SSO 只实现 `web-component` Renderer。SSO Dashboard 根据审核通过的注册信息创建标准容器、检查用户权限、加载对应 Custom Element，并管理其生命周期；组件内部展示和业务逻辑由子应用负责。Renderer 扩展接口只作为未来扩展点，不要求当前实现其他隔离机制。
+
+**新应用接入不得要求修改 SSO Dashboard 页面、增加 appId 专属分支、开发专属 Dashboard 卡片组件或修改 SSO 核心数据模型。**未来新增 Renderer 时，只新增对应实现并通过注册表接入；是否需要扩展注册契约应另行评估兼容性，不预先引入多套运行时。
 
 ## 15. 更新后的阶段与验收标准
 
@@ -503,7 +555,7 @@ SSO Dashboard 只根据已审核的应用注册信息创建标准容器、检查
 
 ### Phase 4：Dashboard 与 Overview
 - SSO Dashboard 仅列出当前用户有权访问的 ACTIVE 应用。
-- SSO Dashboard 在标准容器中加载 Calendar 自主提供的当前月份月历概览前端；月历数据由 Calendar Overview API 提供，当前日期由 Calendar 侧准确计算和高亮。
+- SSO Dashboard 通过唯一的第一阶段 Web Component Renderer，在标准 Shadow DOM 容器中加载 Calendar 自主提供的当前月份月历概览组件；月历数据由 Calendar Overview API 提供，当前日期由 Calendar 侧准确计算和高亮。
 - 其他应用按统一 Overview Contract 接入，无需修改 Dashboard 核心逻辑。
 
 ### Phase 5：多应用验证
@@ -516,9 +568,9 @@ SSO Dashboard 只根据已审核的应用注册信息创建标准容器、检查
 1. SSO、Calendar 和未来每个 app 运行在不同 PostgreSQL server/cluster；不同凭据、网络规则和备份恢复域可验证。
 2. 数据库网络策略禁止业务 app 连接其他 app 的数据库。
 3. SSO Dashboard 只展示当前用户可访问的 ACTIVE 应用；手动伪造 appId 不能读取其他应用概览。
-4. SSO 仅提供标准概览容器；Calendar 自主提供当前月份月历前端和后台 API，并准确标记 Calendar 服务端按用户时区计算的今天。
+4. 第一阶段 SSO 仅实现 Web Components + Shadow DOM Renderer；Calendar 自主提供 Custom Element、当前月份月历前端和后台 API，并准确标记 Calendar 服务端按用户时区计算的今天。
 5. SSO 不直接查询 Calendar 数据库；Calendar Overview API 只返回允许的最小摘要数据。
-6. 新应用实现 Overview Contract 后可自动出现在 Dashboard，不需要新增专属 Dashboard 代码。
+6. 新应用实现 Web Component Overview Contract 并通过审核后可出现在 Dashboard，不需要新增专属 Dashboard 代码；未来其他 Renderer 仅通过预留接口扩展。
 7. 概览服务不可用时单卡片降级，不影响其他应用入口。
 8. 用户权限撤销、应用停用和会话撤销均能阻止后续受保护概览请求；缓存不能绕过撤销。
 9. 每个应用数据库迁移、seed、备份和恢复命令必须通过对应 workspace app 显式调用，禁止根脚本对所有数据库盲目 reset/deploy。
