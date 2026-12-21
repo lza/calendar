@@ -221,3 +221,52 @@ export async function revokeUserAuthSessions(
 
   return result.count;
 }
+
+/**
+ * Revoke one application session and every authorization artifact bound to it.
+ * The session row is locked first so logout serializes with recovery completion.
+ */
+export async function revokeAuthSession(
+  db: PrismaClient,
+  tokenHash: string,
+): Promise<boolean> {
+  return db.$transaction(async (tx) => {
+    const sessions = await tx.$queryRaw<Array<{ id: string; userId: string; revokedAt: Date | null }>>`
+      SELECT "id", "userId", "revokedAt"
+      FROM "AuthSession"
+      WHERE "tokenHash" = ${tokenHash}
+      FOR UPDATE
+    `;
+    if (sessions.length !== 1 || sessions[0].revokedAt) return false;
+
+    const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+      SELECT clock_timestamp() AS "now"
+    `;
+    const now = clockRows[0]?.now;
+    if (!now) throw new Error("Unable to read PostgreSQL clock");
+
+    const sessionId = sessions[0].id;
+    const updated = await tx.authSession.updateMany({
+      where: { id: sessionId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    if (updated.count !== 1) return false;
+
+    await Promise.all([
+      tx.secureChannel.updateMany({
+        where: {
+          sessionId,
+          status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
+          revokedAt: null,
+        },
+        data: { status: "REVOKED", revokedAt: now },
+      }),
+      tx.recoveryChallenge.updateMany({
+        where: { sessionId, status: "PENDING" },
+        data: { status: "REVOKED" },
+      }),
+    ]);
+
+    return true;
+  }, { isolationLevel: "ReadCommitted" });
+}
