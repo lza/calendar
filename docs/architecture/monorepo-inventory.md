@@ -76,3 +76,24 @@
 - [ ] Server Component、Server Action、组件身份依赖全量审查。
 - [ ] migration 与原始 SQL 跨域依赖审查。
 - [ ] 逐文件迁移映射和迁移前测试基线。
+
+## 8. 页面与身份依赖审查（已核验路径）
+
+- `app/layout.tsx` 调用 `getCurrentUser()` 并把用户传入全局布局；未来 SSO/Calendar 分离后，必须定义由 SSO 登录跳转、Calendar BFF/SDK 校验后的应用身份上下文，不能让 Calendar 直接查询 SSO Prisma。
+- `app/calendar/[year]/page.tsx` 同时调用 `getCurrentUser()` 和 Calendar Prisma（读取 ChinaFestival）。这是最典型的双域页面：身份由 SSO 提供，节日数据由 Calendar 本地 DB 提供。
+- `app/calendar/[year]/festivals/page.tsx` 根据 `user.role` 分支重定向，未来改为 SSO PDP 的页面访问决策/权限视图；API 仍须单独鉴权。
+- `app/admin/china-festivals/page.tsx`、`app/admin/festivals/page.tsx`、`app/admin/holidays/page.tsx` 直接判断 `user.role === ADMIN`，并直接查询 Calendar Prisma。拆分后应由 Calendar PEP 请求 SSO PDP 检查具体资源动作，再访问 Calendar DB。
+- `app/account/page.tsx` 与 `components/site-header.tsx` 使用身份用户上下文；账户功能目标归 SSO，Calendar 顶栏只消费最小化的应用用户上下文。
+- `components/site-header.tsx` 目前直接调用 `/api/auth/logout`，并按 USER/ADMIN 显示菜单；未来退出应走 SSO OIDC logout/应用会话清理流程，菜单显示由权限视图驱动。
+- `components/calendar-studio.tsx` 调用 `/api/settings`；`festival-manager.tsx` 调用 `/api/festivals`；`china-festival-manager.tsx` 与 `admin-holiday-manager.tsx` 调用各自 Calendar API。业务组件可留 Calendar，但所有写 API 必须在服务端执行 PEP/PDP 授权与对象范围校验。
+- 当前 `proxy.ts` 主要处理安全响应头、规范化重定向和 API 响应头；不能将它视为完整的页面或 API 授权层。
+- 当前仓库未发现独立 Server Action 文件；需在迁移时继续检查 Route Handler 之外的 Server Component 数据访问与组件内 fetch 调用。
+
+## 9. API/组件权限边界补充
+
+- 前端按钮/菜单的显示控制只能改善交互，不是安全边界。
+- 管理端导入、启用/禁用、删除、导出等操作应拆成独立资源动作；不可用一个粗粒度 ADMIN 权限代替。
+- 个人节日读取需区分本人私有记录与管理员公开记录；更新/删除必须在 Calendar DB 查询条件中同时绑定目标 subject ID，不能只依赖先前 UI 检查。
+- Calendar Settings 更新必须限定当前 subject 的记录及允许写入字段。
+- 中国节日库、法定规则和年度安排需要区分 list/read/create/import/activate/deactivate/delete/export 等动作。
+- 页面和 API 的授权结果应由同一资源 Manifest 定义，但每个 API/Server Action 必须独立重新执行服务端授权。
