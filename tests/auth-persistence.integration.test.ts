@@ -489,6 +489,14 @@ test("password changes revoke active sessions without deleting session records",
     assert.ok(sessions.every((session) => session.revokedAt !== null));
     assert.equal(sessions[0].revokedAt?.getTime(), sessions[1].revokedAt?.getTime());
 
+    const [channel, challenge] = await Promise.all([
+      db.secureChannel.findFirstOrThrow({ where: { userId: ids.userId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+    ]);
+    assert.equal(channel.status, "REVOKED");
+    assert.ok(channel.revokedAt);
+    assert.equal(challenge.status, "REVOKED");
+
     // Repeated revocation is idempotent and does not rewrite history.
     assert.equal(
       await db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId)),
