@@ -25,12 +25,12 @@ function encodeRecoveryCode(bytes: Buffer): string {
   return digits.join("");
 }
 
-/** Normalize only the documented presentation separators and letter case. */
+/** Normalize documented presentation separators, surrounding whitespace, and letter case. */
 function normalizeRecoveryCode(code: string): string {
   if (typeof code !== "string") {
     throw new Error("OPAQUE recovery code must be a string");
   }
-  const normalized = code.replaceAll("-", "").toUpperCase();
+  const normalized = code.trim().replaceAll("-", "").toUpperCase();
   if (!RECOVERY_CODE_PATTERN.test(normalized)) {
     throw new Error("OPAQUE recovery code has an invalid format");
   }
