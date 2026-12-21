@@ -778,3 +778,96 @@ pnpm --filter @platform/contracts test
 - Dashboard 第一阶段只实现 Web Components + Shadow DOM Renderer。
 - Calendar 概览组件及 Overview API 完成跨用户隔离、权限撤销和组件卸载测试。
 
+
+
+## 16. 工程实施工作包与阶段门禁
+
+本节将前述架构阶段转化为可执行的工程工作包。每个工作包必须单独提交、单独验收；不得把目录迁移、认证协议切换、数据库迁移和 RBAC 重构合并成一次大规模变更。
+
+### Work Package 0：迁移前盘点（当前工作）
+
+**目标：建立可核验的现状基线，不改变运行行为。**
+
+需要形成以下盘点清单：
+
+1. **工程入口**
+   - 根目录 \`package.json\`、pnpm 版本、Node engine、锁文件和全部 scripts。
+   - Next.js、TypeScript、Tailwind、Prisma、测试工具和构建配置。
+   - \`tsconfig\` 路径别名、Next.js 配置、静态资源、字体、public 文件和构建期生成文件。
+   - CI workflow、部署脚本、环境变量读取位置及运行时启动入口。
+
+2. **应用代码归属**
+   - 页面、布局、组件、Route Handler、Server Action。
+   - 日历领域服务、日期/农历/节气/节日计算、导入导出和管理功能。
+   - 用户资料、登录注册、密码重置、OPAQUE、设备、会话、恢复、安全密钥和审计代码。
+   - 共享工具函数按“平台身份安全 / Calendar 业务 / 纯通用工具”分类；不因目录相似而提前抽包。
+
+3. **数据库所有权**
+   - 列出全部 Prisma model、enum、migration、seed 和数据库脚本。
+   - 标记每个表归 SSO 还是 Calendar 所有。
+   - 标记跨域外键、事务内跨域写入、查询联表、原始 SQL 和后台任务依赖。
+   - 明确当前数据库连接变量在代码、脚本、CI 和部署环境中的读取路径。
+   - 输出身份数据与 Calendar 业务数据的迁移映射；此阶段不执行生产迁移。
+
+4. **身份与授权调用点**
+   - 搜索并列出所有 session/user 获取入口、登录态判断、\`role\`/\`ADMIN\` 判断和 API 权限检查。
+   - 记录每个页面、组件操作、API 和 Server Action 对应的资源动作候选项。
+   - 标记需要 step-up、对象所有权、字段级限制和审计的高风险操作。
+   - 记录 OPAQUE 生产开关、密钥提供方、恢复流程和兼容旧凭据的边界；目录迁移不得改变这些行为。
+
+5. **数据与部署边界**
+   - 盘点 SSO 与 Calendar 各自需要的环境变量、密钥、邮件配置、存储和外部服务。
+   - 明确独立 PostgreSQL server/cluster 的部署拓扑、网络访问策略、备份恢复域和本地开发方式。
+   - 本地和 CI 的隔离测试库与生产数据库分别登记；任何测试、重置和迁移演练不得指向生产实例。
+
+**Work Package 0 交付物：**
+
+- \`docs/architecture/monorepo-inventory.md\`：文件/模块归属、Prisma model 归属、认证授权调用点、环境变量和脚本清单。
+- \`docs/architecture/data-ownership-map.md\`：SSO 与 Calendar 数据所有权、跨域关系、迁移映射和回滚约束。
+- Phase 1 的文件移动映射表：旧路径 -> \`apps/calendar\` 新路径。
+- 一份迁移前基线记录：当前分支/提交、typecheck、测试、build 结果及其数据库目标。没有实际运行证据的项目必须标记为“待验证”，不得推定通过。
+
+### Work Package 1：pnpm workspace 机械迁移
+
+只有 Work Package 0 盘点完成并审核后才开始：
+
+1. 新增根 \`pnpm-workspace.yaml\` 和最小根 \`package.json\`。
+2. 将现有应用整体移动到 \`apps/calendar\`，保持内部文件相对结构，避免顺手重命名或重写业务模块。
+3. 为 Calendar 建立独立 \`package.json\`，明确声明它实际使用的依赖和脚本。
+4. 调整 Next.js、TypeScript、Tailwind、Prisma、测试和 CI 的路径引用。
+5. 先保持 Calendar 现有数据库 schema、migration、seed 和连接变量语义；独立数据库连接变量切换应作为单独、可回滚的后续工作，不与机械搬迁混合。
+6. 根脚本只通过 pnpm workspace filter 编排；数据库迁移、seed、reset 必须明确指定目标 app。
+7. 机械迁移提交不得同时删除旧认证实现、启用 OIDC、改写权限判定或变更生产数据库结构。
+
+### Work Package 2：最小共享契约与 SDK
+
+1. 先抽取无框架依赖的 TypeScript + Zod contracts。
+2. 只包含被 SSO 和 Calendar 同时需要的稳定协议；业务 DTO 和日历领域类型留在 Calendar。
+3. SDK 先提供最小服务端 PEP 与浏览器授权视图入口；不得直接依赖 SSO Prisma Client。
+4. SSO PDP、RBAC、审计和应用注册的领域实现仍留在 \`apps/sso\`，不提前拆成多个小包。
+5. 先通过兼容适配层接入，不立即替换生产身份来源。
+
+### Work Package 3：独立 SSO 与数据库所有权迁移
+
+1. 建立 \`apps/sso\` 应用和独立 PostgreSQL server/cluster。
+2. 将身份、凭据、设备、会话、恢复、安全密钥元数据、应用注册、授权和平台审计数据迁入 SSO。
+3. Calendar 业务数据留在 Calendar 独立数据库；Calendar 仅保存不可变 SSO subject ID。
+4. 使用双阶段迁移、数量核对、抽样校验、回滚窗口和切换审批。
+5. 只有迁移验收通过后，才逐步移除 Calendar 对旧身份表的读写依赖。
+
+### Work Package 4：OIDC、统一授权和 Dashboard
+
+1. 先接入 OIDC Authorization Code + PKCE，再逐步将 Calendar 登录会话切换到应用自身会话/BFF。
+2. 按资源清单逐页面、组件、API、Server Action 接入统一授权。
+3. SSO 统一提供 Dashboard、应用注册、权限过滤和 Web Component Renderer。
+4. Calendar 自主提供概览 Custom Element 和 Overview API。
+5. 完成撤权即时生效、跨用户/对象越权、审计完整性和组件生命周期验收。
+
+### 阶段门禁与禁止事项
+
+- 每个 Work Package 使用独立 PR 或清晰独立提交，保持 Draft 状态直到对应验收完成。
+- 不 force-push、不重写现有 PR 历史；不合并 PR #71 或 PR #72，除非用户明确授权。
+- 不在生产数据库上执行测试、迁移演练、reset 或 seed。
+- 不把同一 PostgreSQL 实例中的不同 database/schema 作为物理隔离验收通过。
+- 不因 Monorepo 搬迁启用生产 OPAQUE 原型；OPAQUE 1.1.0 畸形输入压力测试继续暂停，等待正式 1.1.1 包及来源完整性核验。
+- 任何“通过”状态必须来自该工作包当前提交的实际测试或 CI 证据；旧提交的测试结果不能自动覆盖新改动。
