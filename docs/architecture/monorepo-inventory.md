@@ -123,7 +123,7 @@
 | `/api/admin/china-festivals` GET/POST | 管理员角色检查；分页搜索/创建，country 固定 CN | Calendar；china-festival.list/create |
 | `/api/admin/china-festivals/[id]` PATCH/DELETE | 管理员角色检查；按 ID + country=CN 修改/删除；启用状态单独分支 | Calendar；china-festival.update/toggle/delete |
 
-注意：这里“8”按业务路由文件统计（含导入与资源项），实际 HTTP method 数量更多。现有实现没有 SSO Resource Manifest，也没有细分角色 scope；后续要按动作注册资源，不可将 ADMIN 直接映射为全部权限。
+现有实现没有 SSO Resource Manifest，也没有细分角色 scope；后续要按动作注册资源，不可将 ADMIN 直接映射为全部权限。
 
 ### 10.3 认证与恢复 API（14）
 
