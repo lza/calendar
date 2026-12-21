@@ -194,6 +194,10 @@ pnpm auth:opaque:setup:init
 
 浏览器登录原型已接入登录页，但仅适用于 `authScheme=OPAQUE` 的账号。当前浏览器注册流程仍故意不把 `authScheme` 改成 `OPAQUE`，因此注册记录保存成功后，账号仍使用现有 scrypt 登录；如需验证 OPAQUE 登录，应使用 `pnpm auth:opaque:test-account` 在隔离测试数据库创建专用账号。该浏览器登录代码尚需真实浏览器端到端验收，不代表已具备生产登录能力。
 
+### 浏览器发起 OPAQUE 恢复请求
+
+当 `OPAQUE_PROTOTYPE_ENABLED=true` 时，`/forgot-password` 页面会额外显示“发送 OPAQUE 账号恢复邮件”入口；它调用专用 `/api/auth/opaque/recovery/start`，不复用传统 scrypt 密码重置接口。原型开关关闭时，该入口不渲染，专用 API 返回 404。
+
 ### 隔离恢复流程的真实邮箱测试账号
 
 `pnpm auth:opaque:test-account` 默认只接受 `@example.invalid` 邮箱；如未指定 `OPAQUE_TEST_EMAIL`，会自动生成该保留域名下的随机地址。只有显式设置 `OPAQUE_TEST_ALLOW_EXTERNAL_EMAIL=true` 才允许指定真实邮箱，并且必须同时显式提供 `OPAQUE_TEST_EMAIL`。该开关只放宽测试账号邮箱校验，不放宽数据库保护：脚本仍要求 `DATABASE_URL` 与 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 完全一致、数据库名为本机 `calendar_auth_test`，并要求已有 `AUTH_KEY_FILE`。真实邮箱必须是操作者本人控制的测试邮箱；不要使用他人邮箱或生产账号地址。
