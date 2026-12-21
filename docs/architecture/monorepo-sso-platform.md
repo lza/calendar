@@ -458,10 +458,10 @@ SSO Dashboard (BFF)
     │       + read its own DB only
     │
     ▼
-Validate response contracts
+Validate registered contracts and permissions
     │
     ▼
-Render safe SSO-owned overview cards
+Create standard containers and load app-provided overview frontends
 ```
 
 浏览器不直接持有子应用 Overview API 的服务凭据，也不直接跨应用请求数据库。Dashboard 聚合调用必须设置并发上限、超时、熔断/降级、响应大小限制和 trace/request ID。SSO 不可用时不提供新的受保护应用入口；缓存不能绕过撤销和权限版本检查。
@@ -503,7 +503,7 @@ SSO Dashboard 只根据已审核的应用注册信息创建标准容器、检查
 
 ### Phase 4：Dashboard 与 Overview
 - SSO Dashboard 仅列出当前用户有权访问的 ACTIVE 应用。
-- Calendar Overview 在 SSO 展示当前月份月历，准确高亮当前日期。
+- SSO Dashboard 在标准容器中加载 Calendar 自主提供的当前月份月历概览前端；月历数据由 Calendar Overview API 提供，当前日期由 Calendar 侧准确计算和高亮。
 - 其他应用按统一 Overview Contract 接入，无需修改 Dashboard 核心逻辑。
 
 ### Phase 5：多应用验证
@@ -516,7 +516,7 @@ SSO Dashboard 只根据已审核的应用注册信息创建标准容器、检查
 1. SSO、Calendar 和未来每个 app 运行在不同 PostgreSQL server/cluster；不同凭据、网络规则和备份恢复域可验证。
 2. 数据库网络策略禁止业务 app 连接其他 app 的数据库。
 3. SSO Dashboard 只展示当前用户可访问的 ACTIVE 应用；手动伪造 appId 不能读取其他应用概览。
-4. Calendar 概览显示当前月份完整月历，并准确标记服务端按用户时区计算的今天。
+4. SSO 仅提供标准概览容器；Calendar 自主提供当前月份月历前端和后台 API，并准确标记 Calendar 服务端按用户时区计算的今天。
 5. SSO 不直接查询 Calendar 数据库；Calendar Overview API 只返回允许的最小摘要数据。
 6. 新应用实现 Overview Contract 后可自动出现在 Dashboard，不需要新增专属 Dashboard 代码。
 7. 概览服务不可用时单卡片降级，不影响其他应用入口。
