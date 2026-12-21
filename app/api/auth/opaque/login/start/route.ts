@@ -83,7 +83,7 @@ export async function POST(request: Request) {
       const recordBytes = Buffer.from(credential.opaqueRecord);
       // OPAQUE SDK APIs exchange the registration record as Base64 text.
       // The database stores decoded bytes, so restore the transport encoding.
-      const registrationRecord = recordBytes.toString("base64");
+      const registrationRecord = recordBytes.toString("base64url");
       try {
         failureStage = "opaque_server_setup_load";
         const result = await withOpaqueServer((server, serverSetup) => {
