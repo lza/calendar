@@ -36,8 +36,33 @@ export async function POST(request: Request) {
       message: "邮箱确认成功。下一步仍需验证你此前保存的一次性恢复码。",
       recoveryId: confirmed.recoveryId,
     }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    console.error("OPAQUE account recovery email confirmation failed");
+  } catch (error) {
+    // Log only bounded error metadata. Never log the token, its digest,
+    // request body, SQL parameters, or the raw error message.
+    const knownNames = new Set([
+      "Error",
+      "TypeError",
+      "PrismaClientKnownRequestError",
+      "PrismaClientUnknownRequestError",
+      "PrismaClientRustPanicError",
+      "PrismaClientInitializationError",
+      "PrismaClientValidationError",
+    ]);
+    const errorName =
+      error instanceof Error && knownNames.has(error.name) ? error.name : "UnknownError";
+    const rawCode =
+      error !== null && typeof error === "object" && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+    const errorCode =
+      typeof rawCode === "string" && (/^P[0-9]{4}$/.test(rawCode) || /^[0-9A-Z]{5}$/.test(rawCode))
+        ? rawCode
+        : undefined;
+
+    console.error("OPAQUE account recovery email confirmation failed", {
+      errorName,
+      ...(errorCode ? { errorCode } : {}),
+    });
     return NextResponse.json({ message: "暂时无法确认恢复请求，请稍后重试" }, { status: 503 });
   }
 }
