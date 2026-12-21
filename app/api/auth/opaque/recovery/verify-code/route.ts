@@ -3,13 +3,18 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
-import { consumeOpaqueRecoveryCodeForTransaction } from "@/lib/security/opaque-recovery-code-consumption";
+import {
+  consumeOpaqueRecoveryCodeForTransaction,
+  type OpaqueRecoveryCodeDiagnostics,
+} from "@/lib/security/opaque-recovery-code-consumption";
 
 export const runtime = "nodejs";
 
 const requestSchema = z.object({
   recoveryId: z.uuid(),
-  code: z.string().min(26).max(30),
+  // Copy/paste may include surrounding line breaks or spaces. Trim only the
+  // edges; the recovery-code parser still rejects internal whitespace.
+  code: z.string().trim().min(26).max(30),
 }).strict();
 
 export async function POST(request: Request) {
@@ -32,6 +37,7 @@ export async function POST(request: Request) {
 
   const parsed = requestSchema.safeParse(bodyResult.value);
   if (!parsed.success) {
+    console.warn("OPAQUE recovery code verification rejected", { reason: "request-validation-failed" });
     return NextResponse.json({ message: "恢复码无效或恢复请求已过期。" }, {
       status: 400,
       headers: { "Cache-Control": "no-store" },
@@ -49,8 +55,14 @@ export async function POST(request: Request) {
   if (transactionLimit) return transactionLimit;
 
   try {
-    const accepted = await consumeOpaqueRecoveryCodeForTransaction(prisma, parsed.data);
+    const diagnostics: OpaqueRecoveryCodeDiagnostics = {};
+    const accepted = await consumeOpaqueRecoveryCodeForTransaction(prisma, parsed.data, diagnostics);
     if (!accepted) {
+      // Log only a fixed internal reason code. Never log the submitted code,
+      // its digest, email address, token, or other recovery secret.
+      console.warn("OPAQUE recovery code verification rejected", {
+        reason: diagnostics.rejectionReason ?? "unknown-rejection",
+      });
       return NextResponse.json({ message: "恢复码无效或恢复请求已过期。" }, {
         status: 400,
         headers: { "Cache-Control": "no-store" },
