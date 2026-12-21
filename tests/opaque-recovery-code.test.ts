@@ -27,6 +27,7 @@ test("recovery code hashing is deterministic and accepts presentation separators
   const formatted = formatOpaqueRecoveryCode(code);
   assert.equal(formatted.length, 30);
   assert.equal(hashOpaqueRecoveryCode(formatted), hashOpaqueRecoveryCode(code));
+  assert.equal(hashOpaqueRecoveryCode(` \n${formatted}\t `), hashOpaqueRecoveryCode(code));
   assert.match(hashOpaqueRecoveryCode(code), /^[0-9a-f]{64}$/);
 });
 
