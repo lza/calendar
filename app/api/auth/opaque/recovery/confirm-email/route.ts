@@ -109,11 +109,18 @@ export async function POST(request: Request) {
     const driverAdapterErrorKeys = safeKeys(driverAdapterError);
     const driverCauseKeys = safeKeys(driverCause);
     const driverNestedCauseKeys = safeKeys(driverNestedCause);
+    // PostgreSQL adapter exposes the undefined relation name as cause.table.
+    // Log only a strictly validated identifier; never log originalMessage.
+    const rawDatabaseTable = [driverCause?.table, driverNestedCause?.table].find(
+      (value): value is string =>
+        typeof value === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(value),
+    );
 
     console.error("OPAQUE account recovery email confirmation failed", {
       errorName,
       ...(errorCode ? { errorCode } : {}),
       ...(databaseCode ? { databaseCode } : {}),
+      ...(rawDatabaseTable ? { databaseTable: rawDatabaseTable } : {}),
       ...(metadataKeys.length ? { metadataKeys } : {}),
       ...(driverAdapterErrorKeys.length ? { driverAdapterErrorKeys } : {}),
       ...(driverCauseKeys.length ? { driverCauseKeys } : {}),
