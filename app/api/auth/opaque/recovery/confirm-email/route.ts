@@ -94,7 +94,7 @@ export async function POST(request: Request) {
           (value): value is string => typeof value === "string",
         );
         if (!message) continue;
-        const match = message.match(/(?:SQLSTATE\\s*|Code:\\s*[\`']?)([0-9A-Z]{5})\\b/i);
+        const match = message.match(/(?:SQLSTATE\s*|Code:\s*[\`']?)([0-9A-Z]{5})\b/i);
         if (match && !/^P[0-9]{4}$/.test(match[1])) {
           databaseCode = match[1];
           break;
