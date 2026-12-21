@@ -49,8 +49,8 @@
 
 第一阶段刻意保持共享包数量少：
 
-- `@platform/sso-contracts`：包含 OIDC/授权 API 类型、Resource Manifest schema、Overview Contract、审计事件 schema、错误码和版本兼容规则。使用 TypeScript + Zod；不依赖 Next.js、Prisma、React 或任何 app。
-- `@platform/sso-sdk`：为业务应用提供服务端 PEP（如 `requirePermission`、身份/委托上下文验证、审计提交）及浏览器端授权视图能力。通过明确的 package exports 分离 server/browser 入口，浏览器入口不得打包服务端依赖或秘密。
+- `@carve-time/sso-contracts`：包含 OIDC/授权 API 类型、Resource Manifest schema、Overview Contract、审计事件 schema、错误码和版本兼容规则。使用 TypeScript + Zod；不依赖 Next.js、Prisma、React 或任何 app。
+- `@carve-time/sso-sdk`：为业务应用提供服务端 PEP（如 `requirePermission`、身份/委托上下文验证、审计提交）及浏览器端授权视图能力。通过明确的 package exports 分离 server/browser 入口，浏览器入口不得打包服务端依赖或秘密。
 - `@platform/config`：只放共享开发工具配置，不放业务运行时代码。
 
 第一阶段**不单独创建** `sso-server`、`sso-client`、`sso-resource-manifest` 等多个细碎包：SSO 的身份认证、PDP、资源注册、RBAC、审计领域逻辑直接归 `apps/sso`；manifest 的 schema 放在 contracts；业务接入能力统一由 SDK 暴露。只有出现明确独立发布、复用或依赖隔离需求时，才拆出新包。
@@ -58,16 +58,16 @@
 依赖方向：
 
 ```text
-apps/sso ───────────────► @platform/sso-contracts
+apps/sso ───────────────► @carve-time/sso-contracts
    │
    └── SSO 专属领域逻辑（不作为共享包发布）
 
-apps/calendar ──────────► @platform/sso-contracts
-       │                 @platform/sso-sdk
+apps/calendar ──────────► @carve-time/sso-contracts
+       │                 @carve-time/sso-sdk
        └── Calendar 专属领域逻辑
 
-@platform/sso-sdk ──────► @platform/sso-contracts
-@platform/sso-contracts  ──► Zod（及必要的纯类型依赖）
+@carve-time/sso-sdk ──────► @carve-time/sso-contracts
+@carve-time/sso-contracts  ──► Zod（及必要的纯类型依赖）
 ```
 
 边界要求：
@@ -289,7 +289,7 @@ SSO 与每个业务应用采用**独立 PostgreSQL server/cluster 级别的物�
 - `pnpm-workspace.yaml` 声明 `apps/*`、`packages/*`；统一使用根 `pnpm-lock.yaml`。
 - 每个 app/package 有唯一 package name、显式 exports 和自己的依赖声明；内部依赖使用 `workspace:*`，禁止依赖 hoist 偶然可用。
 - 根脚本只做 workspace 编排：`dev`、`build`、`typecheck`、`test`、`lint`、`check`。根命令不得隐式对所有 app 执行数据库迁移、seed 或 reset。
-- 每个 app 自己定义 `db:generate`、`db:migrate`、`db:deploy`、`db:seed`、`db:studio`；调用时必须显式指定 workspace，例如 `pnpm --filter @platform/calendar db:deploy`。
+- 每个 app 自己定义 `db:generate`、`db:migrate`、`db:deploy`、`db:seed`、`db:studio`；调用时必须显式指定 workspace，例如 `pnpm --filter @carve-time/calendar db:deploy`。
 - Prisma Client 输出到所属 app 的生成目录；SSO 和 Calendar 不共享 Prisma Client、schema 或 migration history。
 - 环境变量按 app 划分：SSO 只读取 `SSO_*`，Calendar 只读取 `CALENDAR_*`；各 app 提供自己的 `.env.example`。根目录只放非秘密 workspace 工具配置，不放可被多个 app 误读的数据库连接变量。
 - 密钥文件、SMTP 凭据、OIDC client secret 等按服务身份和用途隔离；浏览器 bundle 不得包含服务端秘密。
@@ -580,47 +580,56 @@ Create standard containers and load app-provided overview frontends
 
 ## 15. 更新后的阶段与验收标准
 
+本节与第 9 节采用同一迁移顺序，避免“先拆 SSO”与“先抽 contracts”两种不同顺序并存。
+
 ### Phase 0：边界盘点与物理隔离部署设计
-- 盘点身份数据、业务数据、外键、事务和跨库查询。
+- 盘点身份数据、业务数据、外键、事务、跨库查询、认证入口和权限检查点。
 - 确定 SSO、Calendar 的独立 PostgreSQL 实例、网络拓扑、凭据和备份恢复边界。
-- 明确 subject ID、OIDC、授权决策、事件和 Overview 契约。
+- 明确不可变 subject ID、OIDC、授权决策、事件和 Overview 契约。
+- 产出目录归属、数据库归属、迁移映射和回滚方案；不改变生产行为。
 
-### Phase 1：Monorepo 机械迁移
-- 日历迁入 `apps/calendar`，独立应用配置、Prisma schema 和 migration。
-- 建立 workspace 工具链和按 app 执行的 DB 命令。
-- 保证目录迁移不改变业务行为。
+### Phase 1：pnpm Monorepo 机械迁移
+- 引入 workspace，将当前 Next.js 应用整体迁入 `apps/calendar`。
+- 保留 Calendar 页面、API、Prisma schema/migrations、seed、认证行为和环境变量语义。
+- 不在本阶段拆分 User/认证数据，不启用 OIDC，不改变生产认证协议。
+- 完成独立 app 脚本、路径配置和 CI 后，通过回归验收。
 
-### Phase 2：SSO 平台与独立数据库
-- 建立 `apps/sso` 和独立 SSO PostgreSQL 实例。
-- 迁移用户及安全数据，完成身份/API 契约和数据核对。
-- 生产切换必须单独审批、备份、演练和回滚，不与目录迁移同时实施。
+### Phase 2：提取最小 Contracts 与 SDK
+- 建立 `@carve-time/sso-contracts` 与 `@carve-time/sso-sdk`。
+- Resource Manifest、授权决策、审计事件和 Overview Contract schema 由 contracts 统一定义。
+- SDK 通过稳定 API/协议接入，不读取 SSO 数据库。
+- Calendar 先做兼容适配，身份和数据权威仍暂时保持在现有实现中。
 
-### Phase 3：统一应用/资源注册、RBAC、审计
-- 应用注册、版本化 Resource Manifest、PDP、SDK 和统一审计可运行。
-- Calendar 先完成 SSO 接入与细粒度授权。
+### Phase 3：建立独立 SSO 应用与数据库
+- 建立 `apps/sso` 和独立 PostgreSQL server/cluster。
+- 迁移用户、凭据、会话、设备、恢复、安全密钥元数据和平台审计数据。
+- 建立 OIDC Authorization Code + PKCE、Application Registry、Resource Registry、RBAC/PDP 和审计服务。
+- 身份迁移必须单独备份、演练、核对、审批并具备回滚方案；OPAQUE 仍是 SSO 内部认证方式，生产开关不因目录迁移而变化。
 
-### Phase 4：Dashboard 与 Overview
-- SSO Dashboard 仅列出当前用户有权访问的 ACTIVE 应用。
-- SSO Dashboard 通过唯一的第一阶段 Web Component Renderer，在标准 Shadow DOM 容器中加载 Calendar 自主提供的当前月份月历概览组件；月历数据由 Calendar Overview API 提供，当前日期由 Calendar 侧准确计算和高亮。
-- 其他应用按统一 Overview Contract 接入，无需修改 Dashboard 核心逻辑。
+### Phase 4：Calendar 接入统一身份与细粒度授权
+- Calendar 通过 OIDC 和 SDK 接入 SSO。
+- 将 Calendar 业务记录对用户的引用改为不可变 SSO subject ID，不保留跨库外键。
+- 逐页面、组件、按钮、API 和 Server Action 迁移到统一资源动作。
+- 后端逐请求执行 PEP/PDP 授权，补齐 ABAC/ownership、审计和撤销即时生效测试。
 
-### Phase 5：多应用验证
-- 新建示例应用，验证独立数据库、SSO 登录、资源注册、RBAC、审计和 Dashboard 概览。
-- 验证任一业务数据库故障不会造成其他业务数据库数据损坏或跨库访问。
-- 验证权限撤销、用户禁用、应用暂停后 Dashboard 入口和 Overview 数据及时失效。
+### Phase 5：Dashboard、Overview 与多应用验证
+- SSO Dashboard 仅展示当前用户有权访问且状态 ACTIVE 的应用。
+- 第一阶段仅实现 Web Components + Shadow DOM Renderer；Calendar 自主提供 Custom Element、概览 UI 和 Overview API。
+- 验证概览权限独立、组件卸载、加载失败降级、用户时区下的今天高亮和跨用户数据隔离。
+- 使用最小示例应用验证新应用只需注册 Application Manifest、Resource Manifest 和 Overview Contract，不修改 SSO Dashboard 核心代码。
 
-新增验收条件：
+验收条件：
 
 1. SSO、Calendar 和未来每个 app 运行在不同 PostgreSQL server/cluster；不同凭据、网络规则和备份恢复域可验证。
 2. 数据库网络策略禁止业务 app 连接其他 app 的数据库。
-3. SSO Dashboard 只展示当前用户可访问的 ACTIVE 应用；手动伪造 appId 不能读取其他应用概览。
-4. 第一阶段 SSO 仅实现 Web Components + Shadow DOM Renderer；Calendar 自主提供 Custom Element、当前月份月历前端和后台 API，并准确标记 Calendar 服务端按用户时区计算的今天。
-5. SSO 不直接查询 Calendar 数据库；Calendar Overview API 只返回允许的最小摘要数据。
-6. 新应用实现 Web Component Overview Contract 并通过审核后可出现在 Dashboard，不需要新增专属 Dashboard 代码；未来其他 Renderer 仅通过预留接口扩展。
-7. 概览服务不可用时单卡片降级，不影响其他应用入口。
-8. 用户权限撤销、应用停用和会话撤销均能阻止后续受保护概览请求；缓存不能绕过撤销。
-9. 每个应用数据库迁移、seed、备份和恢复命令必须通过对应 workspace app 显式调用，禁止根脚本对所有数据库盲目 reset/deploy。
-
+3. workspace 可按 app 独立安装依赖、构建、测试、类型检查和部署。
+4. SSO Dashboard 只展示当前用户可访问的 ACTIVE 应用；伪造 appId 不能读取其他应用概览。
+5. 第一阶段 SSO 仅实现 Web Components + Shadow DOM Renderer；Calendar 自主提供 Custom Element、当前月份月历前端和后台 API，并准确标记 Calendar 服务端按用户时区计算的今天。
+6. SSO 不直接查询 Calendar 数据库；Calendar Overview API 只返回允许的最小摘要数据。
+7. 新应用实现 Web Component Overview Contract 并通过审核后可出现在 Dashboard，不需要新增专属 Dashboard 代码；未来其他 Renderer 仅通过预留接口扩展。
+8. 概览服务不可用时单卡片降级，不影响其他应用入口。
+9. 用户权限撤销、应用停用和会话撤销均能阻止后续受保护概览请求；缓存不能绕过撤销。
+10. 每个应用数据库迁移、seed、备份和恢复命令必须通过对应 workspace app 显式调用；根脚本不得盲目 reset/deploy 所有数据库。
 
 ## 16. Monorepo 依赖边界与落地迁移清单
 
@@ -632,8 +641,8 @@ Create standard containers and load app-provided overview frontends
 
 | 包 | 内容 | 明确禁止 |
 |---|---|---|
-| `@platform/sso-contracts` | Zod schema、DTO、错误码、事件、Resource Manifest、Overview Contract、授权决策类型 | Prisma model/client、Next.js、React、数据库访问、业务规则 |
-| `@platform/sso-sdk` | SSO API client、服务端 PEP、浏览器权限视图、审计提交适配 | 直接连接 SSO DB、内嵌平台密钥、在业务应用自行决策角色授权 |
+| `@carve-time/sso-contracts` | Zod schema、DTO、错误码、事件、Resource Manifest、Overview Contract、授权决策类型 | Prisma model/client、Next.js、React、数据库访问、业务规则 |
+| `@carve-time/sso-sdk` | SSO API client、服务端 PEP、浏览器权限视图、审计提交适配 | 直接连接 SSO DB、内嵌平台密钥、在业务应用自行决策角色授权 |
 
 SSO 的认证、OPAQUE、OIDC Provider、PDP、RBAC、资源审核、角色分配、审计持久化和 Dashboard 全部留在 `apps/sso`。Calendar 的日历计算、节日、调休、导入导出和概览组件全部留在 `apps/calendar`。
 
@@ -641,10 +650,10 @@ SSO 的认证、OPAQUE、OIDC Provider、PDP、RBAC、资源审核、角色分�
 
 允许：
 
-- `apps/sso -> @platform/sso-contracts`
-- `apps/calendar -> @platform/sso-contracts`
-- `apps/calendar -> @platform/sso-sdk`
-- `@platform/sso-sdk -> @platform/sso-contracts`
+- `apps/sso -> @carve-time/sso-contracts`
+- `apps/calendar -> @carve-time/sso-contracts`
+- `apps/calendar -> @carve-time/sso-sdk`
+- `@carve-time/sso-sdk -> @carve-time/sso-contracts`
 
 禁止：
 
@@ -674,11 +683,11 @@ SSO 的认证、OPAQUE、OIDC Provider、PDP、RBAC、资源审核、角色分�
 根脚本只负责调用：
 
 ```sh
-pnpm --filter @platform/calendar db:deploy
-pnpm --filter @platform/sso db:deploy
+pnpm --filter @carve-time/calendar db:deploy
+pnpm --filter @carve-time/sso db:deploy
 
-pnpm --filter @platform/calendar test
-pnpm --filter @platform/sso test
+pnpm --filter @carve-time/calendar test
+pnpm --filter @carve-time/sso test
 pnpm --filter @platform/contracts test
 ```
 
