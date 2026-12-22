@@ -221,7 +221,7 @@ attributes:
     mutability: IMMUTABLE
     writePolicy: CREATE_ONLY
     required: true
-    usableIn: [ORGANIZATION]
+    usableIn: []
   currentOrganizationId:
     type: organization-id
     source: APPLICATION_BUSINESS_STATE
