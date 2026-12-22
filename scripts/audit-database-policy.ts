@@ -26,7 +26,7 @@ async function listSqlFiles(directory: string): Promise<string[]> {
 // findings point to the original migration source and comment examples are not
 // mistaken for executable DDL.
 function stripSqlComments(source: string): string {
-  const chars = [...source];
+  const chars = source.split("");
   let state: "normal" | "single" | "double" | "line" | "block" | "dollar" = "normal";
   let blockDepth = 0;
   let dollarDelimiter = "";
