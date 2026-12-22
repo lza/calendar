@@ -78,6 +78,34 @@ test("OPAQUE session persistence requires the exact current credential version",
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED",
     );
     assert.equal(await db.authSession.count({ where: { tokenHash: outdatedTokenHash } }), 0);
+
+    const expiredTokenHash = randomBytes(32).toString("hex");
+    await assert.rejects(
+      () => persistOpaqueAuthSession(db, {
+        userId,
+        expectedCredentialVersion: 8,
+        tokenHash: expiredTokenHash,
+        expiresAt: new Date(Date.now() - 60_000),
+      }),
+      (error: unknown) => error instanceof Error && error.message === "OPAQUE_SESSION_EXPIRY_INVALID",
+    );
+    assert.equal(await db.authSession.count({ where: { tokenHash: expiredTokenHash } }), 0);
+
+    await db.userCredential.update({
+      where: { userId },
+      data: { opaqueRecord: null },
+    });
+    const missingRecordTokenHash = randomBytes(32).toString("hex");
+    await assert.rejects(
+      () => persistOpaqueAuthSession(db, {
+        userId,
+        expectedCredentialVersion: 8,
+        tokenHash: missingRecordTokenHash,
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+      (error: unknown) => error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED",
+    );
+    assert.equal(await db.authSession.count({ where: { tokenHash: missingRecordTokenHash } }), 0);
   } finally {
     await deleteUserFixtures(db, userId);
     await db.$disconnect();
