@@ -131,3 +131,16 @@
 - 会话撤销、过期、邮箱缺失和 Credential Version 不匹配时仍按原逻辑拒绝，并对过期/版本不匹配的会话执行条件撤销。
 - 本项仅移除了一个运行路径中的 Prisma 关系导航，不代表 Schema 的 `@relation` 已移除，也不代表其他 API 的关系导航已清理。
 - 尚待隔离 PostgreSQL 上执行 `pn typecheck`、相关集成测试及全量测试；在验证前不标记为运行时通过。
+
+### 后续关系导航清理清单
+
+静态检索还发现以下认证入口通过 `User.credential` 导航读取 `UserCredential`，尚未整改：
+
+- `app/api/auth/login/route.ts`：登录时读取 authScheme 与 credentialVersion。
+- `app/api/auth/forgot-password/route.ts`：决定是否允许签发传统密码重置令牌。
+- `app/api/account/password/route.ts`：密码变更前读取 authScheme；事务内已有按 userId 的独立查询与二次校验。
+- `app/api/auth/opaque/login/start/route.ts`：读取 OPAQUE record、keyId 和 credentialVersion。
+- `app/api/auth/opaque/login/finish/route.ts`：读取 OPAQUE scheme、keyId 和 credentialVersion。
+- `app/api/auth/opaque/recovery/start/route.ts`：读取 OPAQUE scheme、record 和 keyId。
+
+下一批应逐个改成按 `User.id` / `User.email` 显式 JOIN `UserCredential.userId` 的查询。涉及登录和恢复的关键读取应优先保持单条 SQL 语句快照；密码变更仍须保留事务内 User 行锁及二次 authScheme 检查。此清单来自静态检索，不能视为已完成整改。
