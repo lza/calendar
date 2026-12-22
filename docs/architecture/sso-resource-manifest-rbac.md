@@ -181,7 +181,7 @@ resources:
 | 字段 | 允许值 | 语义 |
 |---|---|---|
 | `source` | `AUTHENTICATED_SUBJECT` | SSO 验证后的当前 Subject 身份；不能由请求体指定 |
-| `source` | `SSO_CONTEXT` | SSO 服务端验证并签发的上下文事实，例如当前有效 Tenant/Organization |
+| `source` | `SSO_CONTEXT` | SSO 服务端验证并签发的上下文事实，例如当前有效 Tenant/Organization；涉及组织时必须确认当前 TenantMembership/组织成员关系有效 |
 | `source` | `APPLICATION_BUSINESS_STATE` | 子应用从自身可信数据库读取并维护的业务事实 |
 | `source` | `APPLICATION_RELATION` | 子应用维护并验证的业务关系事实，供 RELATION 契约使用 |
 | `assignment` | `CREATE_CONTEXT` | 创建资源时由服务端从已验证上下文赋值 |
@@ -326,6 +326,8 @@ const ResourceDefinitionSchema = z.object({
   }
   const created = resource.attributes.createdOrganizationId;
   if (created && (created.type !== "organization-id" ||
+      created.source !== "SSO_CONTEXT" ||
+      created.assignment !== "CREATE_CONTEXT" ||
       created.mutability !== "IMMUTABLE" ||
       created.writePolicy !== "CREATE_ONLY" ||
       created.usableIn.includes("ORGANIZATION"))) {
