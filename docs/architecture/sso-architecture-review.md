@@ -497,9 +497,7 @@ SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要
 
 已在 `sso-database-er-model.md` 第 15 节记录 P0/P1/P2 发现。主要修正：首期 TenantMembership、ApplicationTenant、RoleAssignment Tenant 上下文、管理员只读审计查询权限、单人执行/审批语义、仅 confidential BFF 与 JWT Access Token。
 
-尚待用户/产品确认的两项关键设计：
-1. 用户申请撤销单项 Permission 时，是撤销授予它的整个 RoleAssignment，还是增加 Subject 级 DENY Permission Override（显式 DENY 优先于 ALLOW）。
-2. 个人注册申请如何合法确定目标 Tenant：邀请、管理员预创建、邮箱域名规则或默认 Tenant。全局注册开关和审核策略不按 Tenant 区分。
+本轮审查前待确认的两项产品语义现已由用户明确：单项 Permission 撤销采用 SubjectPermissionOverride DENY；自助注册和管理员开户均从 ACTIVE Tenant 清单中选择一个或多个 Tenant。对应模型和安全约束已补入架构文档。
 
 本轮只进行概念 ER/文档静态审查，没有修改 Prisma Schema、执行数据库迁移、连接生产数据库或运行测试。
 
