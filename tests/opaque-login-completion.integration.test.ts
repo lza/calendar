@@ -111,7 +111,9 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
       userId,
       expectedCredentialVersion,
       tokenHash: randomBytes(32).toString("hex"),
-      expiresAt: new Date(Date.now() + 60_000),
+      expiresAt: (await db.$queryRaw<Array<{ expiresAt: Date }>>`
+  SELECT clock_timestamp() + INTERVAL '60 seconds' AS "expiresAt"
+`)[0].expiresAt,
     });
   };
 
