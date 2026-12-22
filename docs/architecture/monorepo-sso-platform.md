@@ -883,3 +883,23 @@ pnpm --filter @platform/contracts test
 - 不把同一 PostgreSQL 实例中的不同 database/schema 作为物理隔离验收通过。
 - 不因 Monorepo 搬迁启用生产 OPAQUE 原型；OPAQUE 1.1.0 畸形输入压力测试继续暂停，等待正式 1.1.1 包及来源完整性核验。
 - 任何“通过”状态必须来自该工作包当前提交的实际测试或 CI 证据；旧提交的测试结果不能自动覆盖新改动。
+
+
+## 首期平台决策补充（2026-12-22）
+
+### 多租户是首期能力
+
+- SSO 首期即支持 Tenant；Tenant 不是仅为未来预留的扩展字段。
+- Tenant、Organization/Department 分层建模：Tenant 是租户边界，Organization/Department 是租户内部组织结构。
+- SSO Dashboard、Application Registry、Resource Manifest、RoleAssignment、PDP/PEP 和 AuditEvent 均需定义 tenant 上下文及跨租户边界。
+- 子应用数据库中的业务记录必须有可信 tenant 归属；应用 PEP 同时校验 subject、tenant、resource 和业务关系，禁止仅信任浏览器提交的 tenantId。
+- 首期多租户成员规则（一个 Subject 是否可加入多个 Tenant、默认 Tenant 选择、跨租户平台管理）作为实施参数确定，但不能推迟 Tenant 数据模型。
+
+### 账号、审计与认证策略
+
+- 账号逻辑删除后个人资料永久保留，并允许恢复同一 Subject；不物理删除、不匿名化、不改写子应用用户引用。
+- 审计日志永久保留，采用追加式事件、不可变归档、完整性校验、独立备份和恢复演练；不配置自动 TTL 清理。
+- 首期 OIDC 仅支持服务端 confidential BFF Web Client；ID Token 为签名 JWT，Access Token 为短有效期 JWT，Refresh Token 为 opaque rotating token；每个受保护 API 请求仍查询 PDP。
+- 撤权提交后新 PDP 决策拒绝，已 ALLOW 的在途请求允许完成当前事务；首期不缓存 ALLOW。
+- 对平台安全管理员/超级管理员权限提升、密钥轮换、应用信任变更和 Manifest 高风险变更执行双人审批，发起者不得自批。
+- 首期部署基线为单区域多实例、自动备份/PITR 和定期恢复演练；具体 RTO/RPO 在容量评估阶段确定。
