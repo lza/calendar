@@ -100,7 +100,7 @@ test("OPAQUE session persistence requires the exact current credential version",
 
     await db.userCredential.update({
       where: { userId },
-      data: { opaqueRecord: null },
+      data: { opaqueRecord: null, opaqueKeyId: null },
     });
     const missingRecordTokenHash = randomBytes(32).toString("hex");
     const missingRecordExpiresAt = await databaseExpiry(60_000);
