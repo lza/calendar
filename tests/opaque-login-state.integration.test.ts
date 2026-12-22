@@ -1,3 +1,4 @@
+import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -190,7 +191,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       userId,
     }), null);
   } finally {
-    await db.user.deleteMany({ where: { id: { in: [userId, otherUserId] } } });
+    await deleteUserFixtures(db, [userId, otherUserId]);
     await db.$disconnect();
     if (previousKeyFile === undefined) delete process.env.AUTH_KEY_FILE;
     else process.env.AUTH_KEY_FILE = previousKeyFile;
