@@ -47,11 +47,24 @@ export async function POST(request: Request) {
   // an account-enumeration signal on the request itself.
   after(async () => {
     try {
-      const user = await prisma.user.findUnique({
-        where: { email: parsed.data.email },
-        select: { id: true, credential: { select: { authScheme: true, opaqueRecord: true, opaqueKeyId: true } } },
-      });
-      const credential = user?.credential;
+      const users = await prisma.$queryRaw<Array<{
+        id: string;
+        authScheme: string | null;
+        opaqueRecord: Uint8Array | null;
+        opaqueKeyId: string | null;
+      }>>`
+        SELECT u."id", c."authScheme", c."opaqueRecord", c."opaqueKeyId"
+        FROM "User" u
+        LEFT JOIN "UserCredential" c ON c."userId" = u."id"
+        WHERE u."email" = ${parsed.data.email}
+        LIMIT 1
+      `;
+      const user = users[0];
+      const credential = user?.authScheme ? {
+        authScheme: user.authScheme,
+        opaqueRecord: user.opaqueRecord,
+        opaqueKeyId: user.opaqueKeyId,
+      } : null;
       if (
         !user ||
         credential?.authScheme !== "OPAQUE" ||
