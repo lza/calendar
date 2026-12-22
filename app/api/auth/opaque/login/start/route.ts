@@ -137,6 +137,8 @@ export async function POST(request: Request) {
       failureStage = "persist_login_state";
       const persisted = await persistOpaqueLoginState(prisma, {
         userId: account.id,
+        expectedCredentialVersion: credential.credentialVersion,
+        expectedOpaqueKeyId: credential.opaqueKeyId ?? "",
         serverLoginState: JSON.stringify({
           version: 1,
           credentialVersion: credential.credentialVersion,
