@@ -44,58 +44,58 @@ export async function reservePasswordResetToken(
 
   try {
     return await db.$transaction(async (tx) => {
-    // A concurrent UPDATE to this user row waits, then PostgreSQL rechecks
-    // this WHERE predicate against the latest committed row version.
-    // Therefore only one transaction can claim a given cooldown window.
-    const reserved = await tx.$queryRaw<Array<{ id: string }>>`
-      UPDATE "User"
-      SET "passwordResetRequestedAt" = clock_timestamp()
-      WHERE "id" = ${input.userId}::uuid
-        AND (
-          "passwordResetRequestedAt" IS NULL
-          OR "passwordResetRequestedAt" <=
-            clock_timestamp() - (${cooldownMs} * INTERVAL '1 millisecond')
-        )
-      RETURNING "id"
-    `;
-    if (reserved.length !== 1) return false;
+      // A concurrent UPDATE to this user row waits, then PostgreSQL rechecks
+      // this WHERE predicate against the latest committed row version.
+      // Therefore only one transaction can claim a given cooldown window.
+      const reserved = await tx.$queryRaw<Array<{ id: string }>>`
+        UPDATE "User"
+        SET "passwordResetRequestedAt" = clock_timestamp()
+        WHERE "id" = ${input.userId}::uuid
+          AND (
+            "passwordResetRequestedAt" IS NULL
+            OR "passwordResetRequestedAt" <=
+              clock_timestamp() - (${cooldownMs} * INTERVAL '1 millisecond')
+          )
+        RETURNING "id"
+      `;
+      if (reserved.length !== 1) return false;
 
-    // The User UPDATE above owns the same row lock as credential transitions.
-    // Recheck the scheme after acquiring it so a stale forgot-password read
-    // cannot issue a legacy token after OPAQUE enrollment/recovery commits.
-    const credential = await tx.userCredential.findUnique({
-      where: { userId: input.userId },
-      select: { authScheme: true },
-    });
-    if (credential && credential.authScheme !== "LEGACY_SCRYPT") {
-      throw new Error("PASSWORD_RESET_UNSUPPORTED_SCHEME");
-    }
+      // The User UPDATE above owns the same row lock as credential transitions.
+      // Recheck the scheme after acquiring it so a stale forgot-password read
+      // cannot issue a legacy token after OPAQUE enrollment/recovery commits.
+      const credential = await tx.userCredential.findUnique({
+        where: { userId: input.userId },
+        select: { authScheme: true },
+      });
+      if (credential && credential.authScheme !== "LEGACY_SCRYPT") {
+        throw new Error("PASSWORD_RESET_UNSUPPORTED_SCHEME");
+      }
 
-    // Replacing a token and creating its successor are one transaction:
-    // a failed insert rolls back both the cooldown claim and prior-token deletion.
-    await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
-    const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
-      SELECT clock_timestamp() AS "now"
-    `;
-    const databaseNow = clockRows[0]?.now;
-    if (!databaseNow) throw new Error("Unable to read PostgreSQL clock");
-    const expiresAt = input.expiresInMs === undefined
-      ? input.expiresAt!
-      : (await tx.$queryRaw<Array<{ expiresAt: Date }>>`
-          SELECT clock_timestamp() + (${input.expiresInMs} * INTERVAL '1 millisecond') AS "expiresAt"
-        `)[0]?.expiresAt;
-    if (!expiresAt || expiresAt.getTime() <= databaseNow.getTime()) {
-      throw new Error("Password reset token expiry must be in the future");
-    }
+      // Replacing a token and creating its successor are one transaction:
+      // a failed insert rolls back both the cooldown claim and prior-token deletion.
+      await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
+      const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+        SELECT clock_timestamp() AS "now"
+      `;
+      const databaseNow = clockRows[0]?.now;
+      if (!databaseNow) throw new Error("Unable to read PostgreSQL clock");
+      const expiresAt = input.expiresInMs === undefined
+        ? input.expiresAt!
+        : (await tx.$queryRaw<Array<{ expiresAt: Date }>>`
+            SELECT clock_timestamp() + (${input.expiresInMs} * INTERVAL '1 millisecond') AS "expiresAt"
+          `)[0]?.expiresAt;
+      if (!expiresAt || expiresAt.getTime() <= databaseNow.getTime()) {
+        throw new Error("Password reset token expiry must be in the future");
+      }
 
-    await tx.passwordResetToken.create({
-      data: {
-        userId: input.userId,
-        tokenHash: input.tokenHash,
-        expiresAt,
-      },
-    });
-    return true;
+      await tx.passwordResetToken.create({
+        data: {
+          userId: input.userId,
+          tokenHash: input.tokenHash,
+          expiresAt,
+        },
+      });
+      return true;
     }, {
       isolationLevel: "ReadCommitted",
     });
