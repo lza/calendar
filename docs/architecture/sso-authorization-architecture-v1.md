@@ -227,7 +227,7 @@ RESOURCE_SET 是数据范围约束，不是 Permission，也不授予 Action。
 
 - AuthorizationGrantScope：授权范围配置及 DSL 元数据。
 - AuthorizationGrantScopeResource：grant/scope 与 ResourceInstance 的关联。
-- 使用复合外键或等价约束，保证资源实例与 grant 的 applicationId/resourceDefinitionId 一致。
+- 使用应用层复合引用校验或等价约束，保证资源实例与 grant 的 applicationId/resourceDefinitionId 一致。
 - 查询接口仍可向 PEP 返回规范化的外部资源 ID 集合或受限集合表达式。
 
 ## 5. 授权对象、Grant 与角色模型
@@ -824,7 +824,7 @@ SSO AuditEvent 追加式、永久保留。记录：
 
 ## 13. 核心 ER 实体清单（概念级）
 
-下表是领域模型清单，不是最终 Prisma Schema。Resource Manifest 的详细 ER 关系、复合外键、唯一约束、发布指针和不可变性要求以同目录《sso-resource-manifest-rbac.md》第 3.6 节为准；ResourceManifestVersion 是授权版本向量中的版本维度，不等同于 Manifest 快照表。
+下表是领域模型清单，不是最终 Prisma Schema。Resource Manifest 的详细 ER 关系、应用层复合引用校验、唯一约束、发布指针和不可变性要求以同目录《sso-resource-manifest-rbac.md》第 3.6 节为准；ResourceManifestVersion 是授权版本向量中的版本维度，不等同于 Manifest 快照表。
 
 | 领域 | 核心实体 |
 |---|---|
@@ -886,3 +886,45 @@ SSO AuditEvent 追加式、永久保留。记录：
 - 执行中撤权与实际业务 commit 的竞态必须通过选定协议和故障注入测试验证；不能只以正常路径测试通过作为证明。
 - 审计查询、详情、导出本身均追加访问审计，历史事件不可由管理 API 修改。
 - 文档、schema、API、代码和测试状态分别标注，不把架构草案描述为已经实施。
+
+
+## 全局数据库约束：禁止物理外键（2026-12-22，最高优先级）
+
+本节是 SSO、Calendar 及所有未来子应用数据库的全局强制约束；与本文其他章节中任何“外键”“复合外键”“typed FK”“级联删除”或数据库引用约束的旧表述冲突时，以本节为准。
+
+### 1. 禁止范围
+
+- 所有数据库均不得创建或依赖物理外键约束（Foreign Key Constraint）。
+- 禁止在 Prisma Schema、SQL migration、手写 DDL 或数据库管理脚本中声明 `FOREIGN KEY`、`REFERENCES`、`ON DELETE CASCADE`、`ON DELETE SET NULL` 等物理外键及其级联行为。
+- 不得以 Prisma 默认 relation mode、ORM 自动迁移或其他工具在数据库中隐式生成物理外键。Prisma 若需要表达模型间导航关系，必须采用不会创建数据库外键的配置（例如适用时使用 `relationMode = "prisma"`），并验证最终 migration/数据库目录中不存在物理外键。
+- 本规则适用于同一数据库内的表间关系，也适用于 SSO 与子应用之间的跨数据库关系；跨数据库本来就不得建立物理引用。
+- 禁止物理外键不等于禁止逻辑关联。Subject、Tenant、Organization、Application、ResourceDefinition、Role、Permission、Grant、ManifestVersion、AuditEvent 等标识仍可作为普通标量字段保存和引用。
+
+### 2. 应用层完整性责任
+
+所有过去通常由外键表达的约束，必须由所属服务的应用层显式实现，包括：
+
+- 引用目标存在性、目标状态有效性和生命周期校验；
+- 同一 Application、Tenant、Environment、ResourceDefinition 等作用域的一致性校验；
+- 多列组合引用的类型/归属匹配，防止跨应用、跨租户或跨版本错误关联；
+- 创建、更新、撤销、停用、逻辑删除和恢复时的引用处理；
+- 不允许删除仍被有效对象引用的定义；停用/退役采用状态和 tombstone 保留历史引用；
+- 原本由 CASCADE/SET NULL 隐式完成的行为，必须改为明确、可审计的应用服务流程；不得以后台清理任务悄悄删除或改写历史引用；
+- 对跨数据库引用，只通过稳定 ID、经过认证的服务间协议和必要的版本/状态校验协作；SSO 不直接访问子应用数据库。
+
+### 3. 并发与事务要求
+
+- 在单个数据库边界内，引用校验与写入必须置于同一事务，并根据竞争风险使用唯一约束、行锁、条件更新、版本号或适当隔离级别，避免“先检查存在、并发删除后仍写入”的竞态。
+- 对需要保护的目标记录，应用服务应在事务中重新读取并校验状态；必要时锁定目标行或使用带状态/版本条件的原子写入。
+- 对跨服务/跨数据库引用，不宣称跨库原子性；使用既定的服务端校验、版本向量、Transactional Outbox/Receipt、幂等消费和执行前授权协调。
+- 唯一约束、主键、非外键性质的 CHECK 约束和索引仍可使用；本规则只禁止物理外键及其隐式级联，不要求放弃数据库原生唯一性和单行数据约束。
+- 任何无法确认引用完整性的情况必须拒绝写入或返回明确的 INDETERMINATE/冲突结果，不得 fail open。
+
+### 4. ER、Prisma 与迁移表达规则
+
+- ER 图中的连线、基数、组合键及“引用”仅描述逻辑关系，不代表数据库物理外键。
+- 文档中旧有的“复合外键”“typed FK”“外键保证”等表述，统一解释为应用层复合引用校验；实施文档、Prisma Schema 和 SQL migration 必须写出对应的服务层校验、事务边界及并发保护。
+- Prisma 模型可以保留普通 ID 标量字段；不得因为声明 `@relation` 就让迁移生成物理外键。若使用 ORM 关系导航，必须显式配置并测试无物理外键模式。
+- 每个逻辑引用都应在设计中标注：引用方、目标方、所属权威服务、存在性/状态校验位置、作用域一致性规则、事务/并发策略及目标停用/删除行为。
+- 验收必须检查生成 migration 和数据库目录，确认没有物理外键；同时用集成测试覆盖目标不存在、目标状态失效、跨作用域引用、并发目标状态变化和历史引用保留。
+
