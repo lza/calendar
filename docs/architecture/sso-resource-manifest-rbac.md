@@ -507,3 +507,21 @@ SSO 提供统一的个人授权中心，至少包含：
 - Audit Explorer 仅允许读取、筛选和查看，不提供修改、删除、覆盖或补写历史事件的 API。导出属于单独的只读数据输出动作，必须独立授权、限量并审计。
 - 每次查询、详情读取和导出都追加 AuditEvent，记录查询者、Session、scope、过滤条件摘要、时间范围、结果数和导出摘要。访问日志不可修改，写入通过独立 Audit Writer 完成。
 - 查询接口使用 SELECT-only 数据库身份；普通管理 API 身份没有 AuditEvent UPDATE/DELETE/TRUNCATE 权限。
+
+## Subject 级 Permission DENY Override 与 Tenant 加入流程（已确认，2026-12-22）
+
+### 单项 Permission 撤销
+
+- SSO 增加 SubjectPermissionOverride，首期只允许显式 DENY，不允许 Subject 级 ALLOW。
+- Override 绑定 Subject、Application、Permission 和 typed scope；非 PLATFORM scope 必须绑定有效 TenantMembership。租户成员关系、应用开放范围和资源 scope 均由服务端复核。
+- 用户申请撤销单项 Permission 时提交 REVOKE_PERMISSION AuthorizationChangeRequest；申请本身不改变 PDP 决策。由一名有权管理员审批，申请人不得自批。
+- 审批通过后由 SSO Authorization Service 创建 DENY Override、推进 AuthorizationVersion 并追加永久 AuditEvent。不得删除共享 RolePermission，也不得撤销同一 RoleAssignment 的其他权限。
+- PDP 中有效 DENY Override 优先于 RBAC、ABAC、ReBAC 的任何 ALLOW；其他授权来源不能覆盖显式 DENY。Override 到期/撤销只移除该拒绝，不自动授予权限。
+- 所有页面、按钮、API 和 Server Action 继续使用统一 Permission key；前端展示只是体验，后端 PEP 每次请求都必须由 SSO PDP 作出决策。
+
+### Tenant 选择
+
+- 自助注册时，SSO 提供 ACTIVE Tenant 清单供申请人勾选，可选择一个或多个；后端提交时重新验证 Tenant 状态和清单成员资格，不信任客户端 tenantId。
+- 管理员开户时，管理员从同一 Tenant 清单选择一个或多个 Tenant，由 SSO 在开户流程创建 TenantMembership。
+- 不引入租户级注册开关或注册审核策略；是否开放个人注册、是否要求管理员审核仍由全局配置决定。
+- TenantMembership 仅代表租户成员关系，不自动授予任何应用、Role 或 Permission；应用访问仍需 ApplicationTenant 与显式 RoleAssignment/授权决策。
