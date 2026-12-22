@@ -56,21 +56,26 @@ export async function POST(request: Request) {
 
   let failureStage = "account_lookup";
   try {
-    const account = await prisma.user.findUnique({
-      where: { email: parsed.data.email },
-      select: {
-        id: true,
-        credential: {
-          select: {
-            authScheme: true,
-            opaqueRecord: true,
-            opaqueKeyId: true,
-            credentialVersion: true,
-          },
-        },
-      },
-    });
-    const credential = account?.credential;
+    const accounts = await prisma.$queryRaw<Array<{
+      id: string;
+      authScheme: string | null;
+      opaqueRecord: Uint8Array | null;
+      opaqueKeyId: string | null;
+      credentialVersion: number | null;
+    }>>`
+      SELECT u."id", c."authScheme", c."opaqueRecord", c."opaqueKeyId", c."credentialVersion"
+      FROM "User" u
+      LEFT JOIN "UserCredential" c ON c."userId" = u."id"
+      WHERE u."email" = ${parsed.data.email}
+      LIMIT 1
+    `;
+    const account = accounts[0];
+    const credential = account?.authScheme ? {
+      authScheme: account.authScheme,
+      opaqueRecord: account.opaqueRecord,
+      opaqueKeyId: account.opaqueKeyId,
+      credentialVersion: account.credentialVersion ?? 0,
+    } : null;
     const hasOpaqueCredential =
       Boolean(account) &&
       credential?.authScheme === "OPAQUE" &&
