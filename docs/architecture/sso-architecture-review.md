@@ -130,7 +130,7 @@ SSO 与 Calendar 必须使用不同 PostgreSQL server/cluster、凭据、网络�
 #### 3.5 MFA、step-up 与高风险审批不能只停留在文字要求
 
 ER 模型补入：
-- MfaPolicy、SubjectMfaFactor、MfaRecoveryCode、StepUpChallenge。
+- MfaPolicy、SubjectMfaPolicyOverride、SubjectMfaFactor、MfaRecoveryCode、StepUpChallenge。沿用已确定的全局 MFA 策略 + 管理员按用户强制开关；密码步骤成功后，策略要求时必须完成 TOTP。用户不能自行关闭管理员要求的 MFA。
 - ApprovalRequest、ApprovalDecision，用于平台权限提升、关键密钥/应用信任变更、Manifest 高风险审批等。
 - TOTP secret 加密保存；恢复码只保存摘要；TOTP 时间步重放保护需要事务内检查。
 - 高风险审批必须职责分离，发起者不能批准自己的请求；审批达标后才执行变更。
@@ -212,6 +212,7 @@ SSO 是平台控制面和 PDP，故障会影响所有受保护应用。实施前
 - PostgreSQL 备份、PITR、恢复演练和密钥文件备份/恢复方案。
 - OIDC Signing Key、OPAQUE Server Key、服务身份凭据分别轮换和紧急撤销演练。
 - PDP 不可用时 fail closed；健康检查、告警和恢复演练必须覆盖应用侧表现。
+- 需要确定 SSO 的可用性目标、RTO/RPO、单区/多可用区部署要求和维护窗口；否则无法判断 PostgreSQL HA、备份频率和故障降级方案。
 - 不能让 Calendar 通过直连 SSO DB 作为降级方案。
 
 ## 4. 整体数据模型分区
@@ -339,6 +340,10 @@ SSO 是平台控制面和 PDP，故障会影响所有受保护应用。实施前
 **推荐：** 首期只支持服务端 confidential BFF Web Client；暂不开放纯 SPA/public client。未来原生客户端或确有必要的纯 SPA 再扩展 public client。
 
 请确认首期是否只有 Next.js 等服务端 Web 子应用。
+
+### 7.8 SSO 可用性与恢复目标
+
+SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要求多可用区，以及可接受的 RTO（恢复时间目标）和 RPO（数据恢复点目标）。若暂时没有正式指标，建议先采用单区域多实例、自动备份/PITR 和定期恢复演练，不提前引入跨区域复杂架构。
 
 ## 8. 当前不应做的事情
 
