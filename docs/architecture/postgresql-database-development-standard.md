@@ -469,7 +469,7 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 
 - [ ] 当前 Prisma Schema 尚未配置经验证的无物理外键模式。
 - [ ] 现有历史 Migration 中仍包含物理外键和外键动作；尚未通过新增前向 Migration 移除。
-- [ ] `20261218130000_opaque_account_recovery_integrity` 仍包含用于同账号归属校验的 Trigger/Function；尚未移除。
+- [x] 已新增前向 Migration `20261222181000_remove_opaque_recovery_owner_trigger` 删除历史同账号归属 Trigger/Function，并增加跨用户恢复事务引用拒绝集成断言；[ ] 尚未在隔离 PostgreSQL 上执行 Migration 和回归测试。
 - [ ] 尚未完成所有 Prisma 写入路径、原生 SQL、批处理和并发路径的应用层引用完整性审计。
 - [ ] 尚未生成覆盖所有现存逻辑引用的应用层校验矩阵和负向测试。
 - [ ] 尚未建立 Schema/Migration 自动化禁止物理外键和外键模拟 Trigger 的最终门禁。
@@ -518,7 +518,7 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 1. 按 29 个 Prisma relation 建立“引用字段—写入入口—校验服务—事务边界—并发保护—负向测试”矩阵。
 2. 逐项确认所有 `onDelete` 行为对应的业务语义，删除所有依赖级联删除/置空的业务假设。
 3. 先补应用层校验与集成测试，再调整 Prisma relation 配置。
-4. 对恢复码 Trigger 的同账号校验先在应用事务中实现并测试，再通过新增 Migration 移除 Trigger/Function。
+4. 恢复码消费服务已在同一事务中按 User ID 查询 Recovery，并以同一 User ID 定位/更新 RecoveryCode；已补充跨用户 recoveryId 负向集成断言，并新增前向 Migration 删除 Trigger/Function。必须先在隔离测试库验证该负向测试，再将 Migration 应用到其他环境。
 5. 对全部历史外键通过新增前向 Migration 移除；不得修改已经应用的历史 Migration。
 6. 在隔离 PostgreSQL 测试实例上执行完整 Migration、并发和数据完整性回归；本地无测试库时先提示用户手动创建。
 7. 静态审计 `pnpm db:audit-policy` 报告确认无遗留后，再启用 `pnpm db:check-policy` 严格门禁。
