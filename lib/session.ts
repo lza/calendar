@@ -49,17 +49,11 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   const session = rows[0];
   if (!session || session.sessionRevokedAt) return null;
   if (session.sessionCredentialVersion !== session.currentCredentialVersion) {
-    await prisma.authSession.updateMany({
-      where: { id: session.sessionId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await revokeAuthSession(prisma, hashToken(token));
     return null;
   }
   if (session.expiresAt <= new Date() || !session.email) {
-    await prisma.authSession.updateMany({
-      where: { id: session.sessionId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await revokeAuthSession(prisma, hashToken(token));
     return null;
   }
   return {
