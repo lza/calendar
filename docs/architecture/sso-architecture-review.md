@@ -485,3 +485,20 @@ SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要
 - 用户账号停用/删除、Tenant 迁移、管理员角色授予等高影响操作应使用稳定 operation key 单独绑定风险策略，不以页面名称或 URL 作为策略标识。
 - 审计保留策略、AuditEvent 写入能力、Tenant 隔离、默认拒绝、PDP/PEP 强制执行、秘密字段禁止入日志等不可由管理员风险配置关闭。
 - 若管理员降低某个操作的风险级别或移除 step-up/确认/通知要求，必须把策略变更本身标记为 HIGH，要求 MFA、填写理由并立即审计；变更后的策略版本应延迟生效或经重新认证后生效，避免当前会话即时削弱保护。
+
+
+## 10. 管理员只读审计查询与 ER 全面复审（2026-12-22）
+
+### 审计查询功能
+
+已纳入首期 SSO 管理后台：Audit Explorer 只读查询/筛选/详情；导出单独授权。按 Tenant/PLATFORM scope 限制可见范围。每次查询、详情读取和导出均追加 AuditEvent；查询数据库身份仅 SELECT，独立 Audit Writer 负责追加访问事件；禁止应用/管理身份 UPDATE/DELETE/TRUNCATE 历史审计事件。
+
+### 本轮 ER 全面复审
+
+已在 `sso-database-er-model.md` 第 15 节记录 P0/P1/P2 发现。主要修正：首期 TenantMembership、ApplicationTenant、RoleAssignment Tenant 上下文、管理员只读审计查询权限、单人执行/审批语义、仅 confidential BFF 与 JWT Access Token。
+
+尚待用户/产品确认的两项关键设计：
+1. 用户申请撤销单项 Permission 时，是撤销授予它的整个 RoleAssignment，还是增加 Subject 级 DENY Permission Override（显式 DENY 优先于 ALLOW）。
+2. 个人注册申请如何合法确定目标 Tenant：邀请、管理员预创建、邮箱域名规则或默认 Tenant。全局注册开关和审核策略不按 Tenant 区分。
+
+本轮只进行概念 ER/文档静态审查，没有修改 Prisma Schema、执行数据库迁移、连接生产数据库或运行测试。
