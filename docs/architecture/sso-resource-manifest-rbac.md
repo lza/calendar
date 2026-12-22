@@ -465,3 +465,15 @@ SSO 提供统一的个人授权中心，至少包含：
 ### 13.4 注册和凭据迁移
 
 个人注册由 SSO 全局开关控制；后端必须强制检查开关。审核开关开启时，邮箱验证后的申请进入 PENDING_REVIEW，批准后才启用；拒绝后通知申请人。管理员开户采用短时一次性传统临时密码，仅用于首次认证并强制 OPAQUE 升级，绝不作为 OPAQUE 降级通道。
+
+
+## 操作风险策略与授权申请（全局 SSO 治理补充，2026-12-22）
+
+- 每个可执行资源动作使用稳定 operation/resource-action key，并在 SSO 风险策略目录中登记风险等级。
+- 用户个人授权中心可对目录中允许申请的角色/权限发起 GRANT 或 REVOKE 请求；请求仅形成 AuthorizationChangeRequest，不直接修改 RoleAssignment。
+- 所有用户授权/撤权申请由一名具备相应 Tenant、Application、scope 审批权限的管理员审批；申请人不得自批。审批通过后由 SSO Authorization Service 重新校验并执行 RoleAssignment 变更。
+- 管理员直接创建、调整或撤销 RoleAssignment 时，由一名具备委派权限的管理员执行，不要求第二名管理员审批；所有操作均写入永久 AuditEvent。
+- 风险等级（LOW/MEDIUM/HIGH/CRITICAL）与审批人数分离。管理员可配置风险级别、step-up/MFA、理由、二次确认、冷却、通知和审计细节；管理员直接操作不启用双人审批。
+- 风险策略与 OperationRiskBinding 由 SSO 集中管理，子应用只能声明资源动作及必要属性，不得自行降低风险级别、绕过审批或修改最终授权策略。
+- 风险策略变更必须版本化并审计；平台安全底线（默认拒绝、Tenant 隔离、服务端 PEP、永久审计、秘密不入日志）不可由普通策略配置关闭。
+- 注册政策和风险策略均为 SSO 全局标准，不提供 Tenant 级注册策略或风险策略覆盖。
