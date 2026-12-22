@@ -26,13 +26,22 @@ function aad(id: string, userId: string) {
  */
 export async function persistOpaqueLoginState(
   db: PrismaClient,
-  input: { userId: string; serverLoginState: string; ttlMs?: number },
+  input: { userId: string; expectedCredentialVersion: number; expectedOpaqueKeyId: string; serverLoginState: string; ttlMs?: number },
 ): Promise<{ id: string; expiresAt: Date }> {
   const stateBytes = Buffer.from(input.serverLoginState, "utf8");
   if (stateBytes.length === 0 || stateBytes.length > MAX_STATE_BYTES ||
       stateBytes.toString("utf8") !== input.serverLoginState) {
     stateBytes.fill(0);
     throw new Error("OPAQUE server login state has an invalid size or encoding");
+  }
+
+  if (
+    !Number.isSafeInteger(input.expectedCredentialVersion) ||
+    input.expectedCredentialVersion < 0 ||
+    input.expectedOpaqueKeyId !== "opaque-ristretto255-v1"
+  ) {
+    stateBytes.fill(0);
+    throw new Error("OPAQUE login state credential binding is invalid");
   }
 
   const ttlMs = input.ttlMs ?? DEFAULT_TTL_MS;
@@ -71,6 +80,32 @@ export async function persistOpaqueLoginState(
           SELECT "id" FROM "User" WHERE "id" = ${input.userId}::uuid FOR UPDATE
         `;
         if (lockedUser.length !== 1) throw new Error("OPAQUE login account is unavailable");
+
+        // Bind persistence to the exact credential snapshot used by OPAQUE
+        // startLogin. A credential rotation between account lookup/protocol
+        // work and this transaction must not leave a stale usable challenge.
+        const credentials = await tx.$queryRaw<Array<{
+          authScheme: string;
+          credentialVersion: number;
+          opaqueKeyId: string | null;
+          hasOpaqueRecord: boolean;
+        }>>`
+          SELECT "authScheme", "credentialVersion", "opaqueKeyId",
+                 ("opaqueRecord" IS NOT NULL) AS "hasOpaqueRecord"
+          FROM "UserCredential"
+          WHERE "userId" = ${input.userId}::uuid
+          FOR UPDATE
+        `;
+        const credential = credentials[0];
+        if (
+          credentials.length !== 1 ||
+          credential.authScheme !== "OPAQUE" ||
+          credential.credentialVersion !== input.expectedCredentialVersion ||
+          credential.opaqueKeyId !== input.expectedOpaqueKeyId ||
+          !credential.hasOpaqueRecord
+        ) {
+          throw new Error("OPAQUE_CREDENTIAL_CHANGED");
+        }
 
         // The partial unique index remains a final database-level invariant.
         await tx.$executeRaw`
