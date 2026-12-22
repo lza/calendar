@@ -421,7 +421,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 ### Tenant 首期启用
 
 - Tenant 是首期实体，不得只作为 nullable 字段或未来预留。
-- Subject 的 TenantMembership 应显式建模，并明确成员状态、有效期、加入/离开审计及默认 Tenant 选择规则；不要假定 Subject 只能属于一个 Tenant，具体多租户成员规则在实施参数阶段确定。
+- Subject 的 TenantMembership 是首期正式实体：Subject 可加入多个 Tenant，成员状态/有效期/加入离开审计均需持久化；同一 Subject 最多一个 ACTIVE 默认 Tenant，当前 Tenant 由服务端会话维护。
 - Organization/Department 独立于 Tenant。组织必须属于明确 Tenant；部门不是 Tenant，组织成员关系不自动授予平台或应用管理员权限。
 - Application 的可用范围、RoleAssignment scope、授权策略和 PDP 输入必须带有可验证的 Tenant 上下文。所有 tenant-owned 唯一键应将 tenantId 纳入唯一性边界；跨租户关联使用复合外键或等价数据库约束。
 - PLATFORM scope 仅适用于 SSO 控制面专用角色。平台管理员跨租户动作必须由独立平台权限显式允许并审计；不把平台角色自动映射为业务应用角色。
@@ -447,10 +447,10 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 - ID Token 为签名 JWT；Access Token 为短有效期 JWT；Refresh Token 为 opaque rotating token，服务端仅保存摘要并检测重放。
 - API 不能仅凭 JWT claims 决定业务权限；每次受保护请求调用 PDP，失败时 fail closed。
 
-### 高风险双人审批
+### 高风险操作与单人执行
 
-- ApprovalRequest 与 ApprovalDecision 必须支持发起人/审批人分离，禁止自批。
-- 管理员直接执行所有管理操作采用单人执行，不要求第二名管理员审批；高风险操作通过 step-up/MFA、理由、二次确认、冷却/通知和增强审计控制。用户授权/撤权申请由一名有权限管理员审批。
+- 管理员直接执行所有管理操作采用单人执行，不要求第二名管理员审批；高风险操作通过 step-up/MFA、理由、二次确认、冷却/通知和增强审计控制。
+- 用户授权/撤权申请由一名有权限管理员审批，申请人不得自批；审批决定和执行结果必须永久审计。
 - 审批通过和实际执行必须可关联，执行前校验审批未撤销、未过期且目标版本/参数未变化；变更参数变化时重新审批。
 
 ### 可用性与恢复基线
