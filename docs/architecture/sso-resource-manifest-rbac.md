@@ -161,6 +161,135 @@ resources:
 
 示例只说明契约形状；实际资源、动作与 API 路由必须以代码审查后的 Manifest 为准。不要把示例中的动作当作已注册权限。
 
+### 3.1.1 属性声明的可信来源、赋值时机与可变性
+
+每个参与 PDP/PEP 授权的数据属性，必须明确声明三个彼此独立的维度，不能只写一个含义模糊的 source：
+
+1. `source`：属性事实的权威来源，说明谁有权提供该值。
+2. `assignment`：属性值在资源生命周期中的赋值方式，说明何时以及由谁从可信上下文确定初始值。
+3. `mutability`：属性创建后的可变性，以及对应的写入策略。
+
+首期允许的枚举值：
+
+| 字段 | 允许值 | 语义 |
+|---|---|---|
+| `source` | `AUTHENTICATED_SUBJECT` | SSO 验证后的当前 Subject 身份；不能由请求体指定 |
+| `source` | `SSO_CONTEXT` | SSO 服务端验证并签发的上下文事实，例如当前有效 Tenant/Organization |
+| `source` | `APPLICATION_BUSINESS_STATE` | 子应用从自身可信数据库读取并维护的业务事实 |
+| `source` | `APPLICATION_RELATION` | 子应用维护并验证的业务关系事实，供 RELATION 契约使用 |
+| `assignment` | `CREATE_CONTEXT` | 创建资源时由服务端从已验证上下文赋值 |
+| `assignment` | `SERVER_DERIVED` | 每次授权时由服务端从权威来源读取或推导，不接受客户端覆盖 |
+| `assignment` | `APPLICATION_MANAGED` | 由子应用的受保护业务流程维护；授权读取仍必须来自服务端可信数据 |
+| `mutability` | `IMMUTABLE` | 创建后不得改变；应用 API、后台任务和管理工具均不得提供修改路径 |
+| `mutability` | `MUTABLE` | 可按已审核的业务规则改变；每次写入仍须经过对应 Permission/PEP |
+| `writePolicy` | `CREATE_ONLY` | 只允许资源创建流程写入初始值，之后禁止更新 |
+| `writePolicy` | `AUTHORIZED_UPDATE` | 仅允许经授权的业务更新流程修改 |
+
+契约交叉约束：
+
+- `IMMUTABLE` 必须配对 `CREATE_ONLY`；`MUTABLE` 必须配对 `AUTHORIZED_UPDATE`。
+- `AUTHENTICATED_SUBJECT` 属性的 `assignment` 必须是 `CREATE_CONTEXT` 或 `SERVER_DERIVED`，不能是客户端可控的 `APPLICATION_MANAGED`。
+- `SSO_CONTEXT` 属性只能由 SSO 可信上下文赋值或推导，不能接受浏览器提交值作为权威值。
+- `APPLICATION_BUSINESS_STATE` 与 `APPLICATION_RELATION` 的值必须由子应用服务端读取或维护；不能把客户端传入值直接送入 PDP 作为可信属性。
+- `IMMUTABLE` 表示资源实例字段不可变，不代表该属性的外部权威事实永远不变。例如 Subject 当前组织关系可以变化，但资源创建时保存的组织快照不变。
+- Manifest Schema 只验证声明结构和组合规则；运行时 PEP/数据库写入路径仍必须落实不可变约束。不能把通过 Zod 校验视为运行时字段已受到保护。
+- 首期不允许在属性声明中嵌入 SQL、JavaScript、Prisma where、任意表达式或自定义可执行转换器。
+
+Creator/Owner 与组织归属的标准声明示例：
+
+```yaml
+attributes:
+  ownerSubjectId:
+    type: subject-id
+    source: AUTHENTICATED_SUBJECT
+    assignment: CREATE_CONTEXT
+    mutability: IMMUTABLE
+    writePolicy: CREATE_ONLY
+    required: true
+    usableIn: [OWNER]
+  createdOrganizationId:
+    type: organization-id
+    source: SSO_CONTEXT
+    assignment: CREATE_CONTEXT
+    mutability: IMMUTABLE
+    writePolicy: CREATE_ONLY
+    required: true
+    usableIn: [ORGANIZATION]
+  currentOrganizationId:
+    type: organization-id
+    source: APPLICATION_BUSINESS_STATE
+    assignment: CREATE_CONTEXT
+    mutability: MUTABLE
+    writePolicy: AUTHORIZED_UPDATE
+    required: true
+    usableIn: [ORGANIZATION]
+```
+
+说明：`createdOrganizationId` 是创建时组织快照；`currentOrganizationId` 是资源当前业务组织归属。Owner 的组织成员关系变化不得自动更新后者。若某资源定义不采用组织归属，可不声明这两个组织属性；若采用 ORGANIZATION 数据范围，则必须明确声明其用于授权判断的当前组织属性及可信来源。
+
+### 3.1.2 Zod Contract 校验设计（规范草案）
+
+以下为 `@carve-time/sso-contracts` 的目标校验语义，不是已落地的运行时代码。实现时使用严格对象校验，拒绝未知字段；下例展示关键字段和跨字段规则，完整 schema 还需复用既有 ResourceDefinition/Action/Binding schema。
+
+```ts
+const AttributeSource = z.enum([
+  "AUTHENTICATED_SUBJECT",
+  "SSO_CONTEXT",
+  "APPLICATION_BUSINESS_STATE",
+  "APPLICATION_RELATION",
+]);
+
+const AttributeAssignment = z.enum([
+  "CREATE_CONTEXT",
+  "SERVER_DERIVED",
+  "APPLICATION_MANAGED",
+]);
+
+const AttributeMutability = z.enum(["IMMUTABLE", "MUTABLE"]);
+const AttributeWritePolicy = z.enum(["CREATE_ONLY", "AUTHORIZED_UPDATE"]);
+
+const AttributeDefinitionSchema = z.object({
+  type: AttributeTypeSchema,
+  source: AttributeSource,
+  assignment: AttributeAssignment,
+  mutability: AttributeMutability,
+  writePolicy: AttributeWritePolicy,
+  required: z.boolean(),
+  usableIn: z.array(ScopeTypeSchema).default([]),
+}).strict().superRefine((attribute, ctx) => {
+  if (attribute.mutability === "IMMUTABLE" && attribute.writePolicy !== "CREATE_ONLY") {
+    ctx.addIssue({ code: "custom", path: ["writePolicy"], message: "IMMUTABLE requires CREATE_ONLY" });
+  }
+  if (attribute.mutability === "MUTABLE" && attribute.writePolicy !== "AUTHORIZED_UPDATE") {
+    ctx.addIssue({ code: "custom", path: ["writePolicy"], message: "MUTABLE requires AUTHORIZED_UPDATE" });
+  }
+  if (attribute.source === "AUTHENTICATED_SUBJECT" && attribute.assignment === "APPLICATION_MANAGED") {
+    ctx.addIssue({ code: "custom", path: ["assignment"], message: "Authenticated Subject cannot be client/application supplied" });
+  }
+  if (attribute.source === "SSO_CONTEXT" && attribute.assignment === "APPLICATION_MANAGED") {
+    ctx.addIssue({ code: "custom", path: ["assignment"], message: "SSO context facts must be server-derived" });
+  }
+});
+```
+
+ResourceDefinition 级别还必须执行语义校验，而不只是字段类型校验：
+
+- 若 `usableIn` 包含 `OWNER`，必须声明且只允许一个规范 Owner 属性 `ownerSubjectId`；其类型为 `subject-id`、source 为 `AUTHENTICATED_SUBJECT`、assignment 为 `CREATE_CONTEXT`、mutability 为 `IMMUTABLE`、writePolicy 为 `CREATE_ONLY`。
+- 禁止在同一 ResourceDefinition 中另行声明可变的 `ownerId`、`creatorId` 或第二个 Owner 属性，避免出现多套所有权事实。若业务需要创建者展示字段，应引用同一 Subject 身份，不得产生第二个可独立变化的 Owner。
+- 若 `usableIn` 包含 `ORGANIZATION`，必须声明一个明确的当前组织属性映射；该映射必须来自 SSO 可信上下文或子应用可信业务状态，不能以 Owner 当前所属组织替代资源组织归属。
+- 若声明 `createdOrganizationId`，必须是 `organization-id`、`IMMUTABLE`、`CREATE_ONLY`；它是历史快照，不得被配置为当前 ORGANIZATION 过滤属性。
+- `currentOrganizationId` 可以是 `MUTABLE`，但必须为 `organization-id`、`AUTHORIZED_UPDATE`，且其变更只能走子应用受保护业务操作；Owner 个人组织关系变化不得触发自动改写。
+- 所有 `usableIn` 引用的范围类型必须存在于统一 ScopeType 枚举；OWNER/ORGANIZATION 等范围到属性的映射必须唯一且类型兼容。
+- 同一 ResourceDefinition 内属性 key 唯一；引用未声明属性、类型不匹配、缺少可信来源或违反上述固定语义时，整个 Manifest 拒绝发布。
+
+审核与运行时职责：
+
+- Zod：校验结构、枚举、必填项、跨字段不变量和 ResourceDefinition 级语义。
+- SSO Manifest 审核：确认应用声明的来源是否真实可信、属性是否与已登记 ResourceDefinition/ScopeContract 匹配，并审核版本发布。
+- 子应用 PEP：从可信数据库/服务端上下文加载属性；执行 OWNER/ORGANIZATION 等范围过滤。
+- 子应用写入层：对 `IMMUTABLE` 属性实施创建后禁止更新；禁止客户端、普通 API、后台任务或管理脚本绕过。违反时拒绝并产生安全审计。
+- SSO 不直接访问子应用数据库，也不以 Manifest 声明替代子应用的数据库约束。
+
 ### 3.2 Manifest 可以声明什么
 
 - 应用内稳定的 resourceKey、actionKey、模块、类型和说明。
