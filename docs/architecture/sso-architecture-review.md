@@ -57,7 +57,9 @@ SSO 与 Calendar 必须使用不同 PostgreSQL server/cluster、凭据、网络�
 
 **业务应用负责资源声明和业务事实：**
 - 在自身仓库声明资源、动作、属性 schema，以及页面/菜单/按钮/字段/API/Server Action binding。
-- 提供从自身业务数据库可信读取的 owner、tenant、status、membership 等属性/关系。
+- 提供从自身业务数据库可信读取的 ownerSubjectId、tenant、status、membership 等属性/关系。
+- 资源 Creator 与唯一 Owner 是同一 Subject；ownerSubjectId 创建后不可变，不存在 Owner 转让或重新指定。其他维护者、负责人、成员、协作者等通过业务 RELATION 表达。
+- 资源组织归属独立于 Owner 的个人组织关系：createdOrganizationId 保留创建时组织快照，currentOrganizationId 表示资源当前组织归属；Owner 调岗不自动改变资源组织归属。
 - 通过服务端 SDK/PEP 执行 SSO PDP 决策，并在本地 SQL/ORM 查询中强制对象和数据范围。
 - 可以提供权限管理 UI，但 UI 调用 SSO 授权 API；不得另建独立的最终 Role -> Button/API 权限映射表。
 
@@ -114,7 +116,7 @@ SSO 与 Calendar 必须使用不同 PostgreSQL server/cluster、凭据、网络�
 - CHECK 保证 scopeType 与恰好一个目标列匹配；PLATFORM scope 不携带目标列。
 - 目标列使用真实 FK；应用/资源作用域再用复合 FK 保证与 Role.applicationId 一致。
 - RESOURCE 作用域定义为 RESOURCE_DEFINITION（资源类型/集合），不表示业务库中的单条记录。
-- 单条业务记录 owner/member/shared-with 关系留在业务应用数据库，由 PEP 提供可信 ReBAC 属性。
+- 单条业务记录的不可变 Owner 通过 ownerSubjectId/OWNER 范围属性表达；member/manager/shared-with 等可变化业务关系留在业务应用数据库，由 PEP 提供可信 ReBAC 属性。
 - Tenant 与 Organization 分开建模；部门不是租户，部门成员关系也不会自动成为管理员权限。
 
 #### 3.4 OIDC 协议状态必须持久化建模
@@ -185,7 +187,7 @@ ER 模型补入：
 采用 RBAC + 受限 ABAC + 基础 ReBAC，但不要首期实现通用策略语言：
 - RBAC：岗位/职责和授权范围。
 - ABAC：主体、资源、环境、风险和 step-up 属性。
-- ReBAC：owner/member/manager/shared-with 等业务关系，关系事实由业务应用提供。
+- ReBAC：member/manager/shared-with 等业务关系由业务应用提供；Creator/唯一 Owner 通过不可变 ownerSubjectId 和 OWNER 标准范围表达，不作为可转让的普通关系。
 - 显式 DENY 规则只用于受控策略；默认无匹配即 DENY，禁止应用自定义覆盖 SSO 决策。
 - Role 不隐式继承；RolePermission 必须显式授权；DelegationPolicy 默认禁止委派。
 - 字段权限采用 obligations + 服务端输出/输入 schema 执行，不能只在前端隐藏字段。
