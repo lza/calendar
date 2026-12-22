@@ -452,3 +452,37 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 - 部署目标为单区域多实例；数据库自动备份和 PITR；必须定期执行恢复演练并保存演练审计。
 - RTO/RPO 数值、备份频率、PITR 窗口、实例数和恢复演练周期作为实施参数另行确定，不在本 ER 文档中臆定。
+
+
+## 注册治理、临时凭据与用户授权申请（ER 增量，2026-12-22）
+
+以下为逻辑模型要求；落地时应与现有模型命名和复合约束统一，不代表 Prisma Schema 已实施。
+
+### 注册策略与申请
+
+- `SystemSetting`（或等价强类型配置模型）保存全局 `selfServiceRegistrationEnabled` 与 `selfServiceRegistrationApprovalRequired`；修改需权限校验、版本号和 AuditEvent。
+- `RegistrationApplication` 记录注册来源、邮箱规范化值、Tenant 目标、邮箱验证状态、申请状态、创建/过期时间及幂等标识。唯一性和重试策略必须防止并发重复开户。
+- `RegistrationReview` 记录审核决定、审核主体、理由分类、时间和申请版本；审核拒绝触发安全邮件通知，但内部备注不进入邮件。
+- 个人注册关闭时，后端创建接口必须拒绝；开关变化与已存在申请之间按显式状态规则处理，不自动批准历史待审申请。
+
+### 管理员开户与 OPAQUE 升级
+
+- `UserProvisioning` 记录 ADMIN_CREATED 来源、创建管理员、目标 Tenant/组织、开户状态和邮件投递关联。
+- `TemporaryCredential` 仅存 Argon2id 哈希、credential version、expiresAt、consumedAt、revokedAt 和失败计数/锁定状态；禁止保存明文。
+- `CredentialUpgradeTransaction` 绑定 subjectId、temporaryCredentialId、credentialVersion、认证事务、OPAQUE registration transaction、expiresAt、consumedAt；并发消费必须由数据库唯一约束/条件更新保证单赢家。
+- 临时凭据过期后只能由有权限管理员重新签发；重新签发在同一事务中撤销旧凭据。首次临时密码认证只能进入 OPAQUE 升级，不创建普通长期登录会话。
+- 邮件通过事务 Outbox 投递；Outbox payload 应避免长期持久化明文临时密码。若投递设计短暂需要机密载荷，必须采用一次性 envelope encryption、严格 TTL/访问控制并在投递后销毁密文密钥；优先采用可验证的短时交付设计。
+
+### 用户授权申请与目录
+
+- `AuthorizationChangeRequest` 记录申请主体、目标 Subject、Tenant、申请类型（GRANT/REVOKE）、Role/Permission、scope、理由、状态、审批结果、版本和时间。
+- `AuthorizationChangeDecision` 或统一 `ApprovalRequest/ApprovalDecision` 关联申请与审批人；申请人不得自批。批准与 RoleAssignment 变更必须在同一 SSO 数据库事务中提交，并记录变更前后状态。
+- 用户提交 GRANT/REVOKE 请求不直接写入或撤销 RoleAssignment；只有批准后的授权执行事务才改变有效授权。
+- 用户可读的权限目录从已发布 Resource Manifest/Role/Permission 生成视图；必须按公开可见性过滤，不能暴露内部策略代码、敏感属性条件或管理专用资源。
+- 我的权限视图基于当前有效 RoleAssignment、RolePermission、scope 和 PDP 结果生成；必须显示 Tenant/组织/资源范围，不能仅按角色名称推断用户实际拥有全部权限。
+
+### 管理员开户时显式授权
+
+- 管理员创建用户时可在同一流程选择多个 RoleAssignment；没有选择时不生成任何业务角色分配。
+- 每个 RoleAssignment 仍校验管理员对目标 Tenant、应用和 role scope 的分配权限；超出管理员可委派范围时拒绝或进入更高权限审批。
+- 用户创建与每项角色分配应分别留痕；适用双人审批的授权不能因其发生在开户流程中而绕过审批。
