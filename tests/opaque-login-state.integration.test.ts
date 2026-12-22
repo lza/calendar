@@ -45,10 +45,28 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     process.env.AUTH_KEY_FILE = keyFile;
 
     await db.user.create({
-      data: { id: userId, email: `${userId}@opaque-state-test.invalid` },
+      data: {
+        id: userId,
+        email: `${userId}@opaque-state-test.invalid`,
+        credential: { create: {
+          authScheme: "OPAQUE",
+          opaqueRecord: Buffer.from("opaque-state-record"),
+          opaqueKeyId: "opaque-ristretto255-v1",
+          credentialVersion: 3,
+        } },
+      },
     });
     await db.user.create({
-      data: { id: otherUserId, email: `${otherUserId}@opaque-state-test.invalid` },
+      data: {
+        id: otherUserId,
+        email: `${otherUserId}@opaque-state-test.invalid`,
+        credential: { create: {
+          authScheme: "OPAQUE",
+          opaqueRecord: Buffer.from("other-opaque-state-record"),
+          opaqueKeyId: "opaque-ristretto255-v1",
+          credentialVersion: 3,
+        } },
+      },
     });
 
     // The database must contain only ciphertext and a wrapped DEK, never the
@@ -71,6 +89,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // consume it afterwards.
     const identityBound = await persistOpaqueLoginState(db, {
       userId,
+      expectedCredentialVersion: 3,
+      expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `identity-bound-${suffix}`,
     });
     assert.equal(await consumeOpaqueLoginState(db, {
@@ -85,6 +105,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // Expired state cannot be claimed even if its row has not yet been cleaned.
     const expired = await persistOpaqueLoginState(db, {
       userId,
+      expectedCredentialVersion: 3,
+      expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `expired-${suffix}`,
     });
     await db.$executeRaw`
@@ -99,10 +121,14 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // The partial unique index still ensures at most one pending state per user.
     const pending = await persistOpaqueLoginState(db, {
       userId,
+      expectedCredentialVersion: 3,
+      expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `pending-${suffix}`,
     });
     const replacement = await persistOpaqueLoginState(db, {
       userId,
+      expectedCredentialVersion: 3,
+      expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `replacement-${suffix}`,
     });
     assert.notEqual(replacement.id, pending.id);
@@ -129,6 +155,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // Competing finish requests can atomically consume the same state only once.
     const concurrent = await persistOpaqueLoginState(db, {
       userId,
+      expectedCredentialVersion: 3,
+      expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `concurrent-${suffix}`,
     });
     const results = await Promise.all([
@@ -142,6 +170,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // reusable: the first consume rejects and the second returns null.
     const tampered = await persistOpaqueLoginState(db, {
       userId,
+      expectedCredentialVersion: 3,
+      expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `tampered-${suffix}`,
     });
     const tamperedRow = await db.opaqueLoginState.findUniqueOrThrow({
@@ -160,6 +190,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // A modified GCM authentication tag must also fail closed and remain consumed.
     const badTag = await persistOpaqueLoginState(db, {
       userId,
+      expectedCredentialVersion: 3,
+      expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `bad-tag-${suffix}`,
     });
     const badTagRow = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: badTag.id } });
@@ -173,9 +205,24 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     await assert.rejects(() => consumeOpaqueLoginState(db, { id: badTag.id, userId }));
     assert.equal(await consumeOpaqueLoginState(db, { id: badTag.id, userId }), null);
 
+    // Credential rotation between protocol start and persistence must reject
+    // the stale snapshot rather than creating a challenge that can never finish.
+    await db.userCredential.update({
+      where: { userId },
+      data: { credentialVersion: { increment: 1 } },
+    });
+    await assert.rejects(() => persistOpaqueLoginState(db, {
+      userId,
+      expectedCredentialVersion: 3,
+      expectedOpaqueKeyId: "opaque-ristretto255-v1",
+      serverLoginState: `stale-credential-${suffix}`,
+    }), /OPAQUE_CREDENTIAL_CHANGED/);
+
     // A malformed wrapped-DEK envelope is rejected after atomic claim and cannot be replayed.
     const malformedEnvelope = await persistOpaqueLoginState(db, {
       userId,
+      expectedCredentialVersion: 3,
+      expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `malformed-envelope-${suffix}`,
     });
     await db.opaqueLoginState.update({
