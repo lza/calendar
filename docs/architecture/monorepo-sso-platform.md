@@ -186,6 +186,8 @@ resources:
 
 > Resource Manifest、三类注册中心、Calendar 首批资源目录、PDP/PEP 协议及注册审核流程的详细规范见 [SSO Resource Manifest 与 RBAC 注册模型](./sso-resource-manifest-rbac.md)。该文档是本方案第 3、4、8 节的实施细化，不改变本文件确定的边界。
 
+> 安全总纲、威胁模型、OIDC/JOSE、Session/Device、混合授权治理、密钥生命周期、应用信任、审计与安全验收约束见 [SSO 安全架构总纲](../security/sso-security-architecture.md)。
+
 ## 4. 统一 RBAC 与细粒度授权
 
 ### 4.1 角色和授权作用域
