@@ -893,7 +893,7 @@ pnpm --filter @platform/contracts test
 - Tenant、Organization/Department 分层建模：Tenant 是租户边界，Organization/Department 是租户内部组织结构。
 - SSO Dashboard、Application Registry、Resource Manifest、RoleAssignment、PDP/PEP 和 AuditEvent 均需定义 tenant 上下文及跨租户边界。
 - 子应用数据库中的业务记录必须有可信 tenant 归属；应用 PEP 同时校验 subject、tenant、resource 和业务关系，禁止仅信任浏览器提交的 tenantId。
-- 首期多租户成员规则（一个 Subject 是否可加入多个 Tenant、默认 Tenant 选择、跨租户平台管理）作为实施参数确定，但不能推迟 Tenant 数据模型。
+- 首期多租户为正式能力：一个 Subject 可加入多个 Tenant，通过 TenantMembership 管理；登录后由服务端维护当前 Tenant；跨租户平台管理必须显式授权。
 
 ### 账号、审计与认证策略
 
@@ -901,7 +901,7 @@ pnpm --filter @platform/contracts test
 - 审计日志永久保留，采用追加式事件、不可变归档、完整性校验、独立备份和恢复演练；不配置自动 TTL 清理。
 - 首期 OIDC 仅支持服务端 confidential BFF Web Client；ID Token 为签名 JWT，Access Token 为短有效期 JWT，Refresh Token 为 opaque rotating token；每个受保护 API 请求仍查询 PDP。
 - 撤权提交后新 PDP 决策拒绝，已 ALLOW 的在途请求允许完成当前事务；首期不缓存 ALLOW。
-- 对平台安全管理员/超级管理员权限提升、密钥轮换、应用信任变更和 Manifest 高风险变更执行双人审批，发起者不得自批。
+- 管理员直接执行管理操作采用单人执行，不要求第二名管理员审批；用户授权/撤权申请由一名有权管理员审批，申请人不得自批。所有管理员操作永久审计。
 - 首期部署基线为单区域多实例、自动备份/PITR 和定期恢复演练；具体 RTO/RPO 在容量评估阶段确定。
 
 
