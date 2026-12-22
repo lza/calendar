@@ -133,3 +133,20 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 已将 `getCurrentUser()` 的两处失效分支改为调用 `revokeAuthSession(prisma, hashToken(token))`，统一执行 Session、SecureChannel、RecoveryChallenge 的原子撤销，不再保留只撤销 Session 的第二套实现。
 
 现有集成测试 `single-session logout atomically revokes its channels and pending challenges` 已覆盖被复用服务的事务行为；但本次没有增加直接驱动 Next.js `cookies()` 上下文的 `getCurrentUser()` 路由级测试。此次代码修改仍需用户本地重新运行 typecheck 和 integration tests 验收。
+
+## 9. AuthDevice / SecureChannel / RecoveryChallenge 写入入口盘点补充（2026-12-22）
+
+在本轮检查的认证服务、认证 API 路由和相关集成测试范围内，写入入口呈现以下状态：
+
+| 模型 | 当前已定位的生产写入入口 | 当前结论 |
+|---|---|---|
+| AuthDevice | 本轮检查的生产认证服务中未发现 `create/createMany/upsert`；`revokeAuthDevice()` 负责撤销 | 当前设备创建/注册流程尚未在已检查的生产路径中落地；测试通过 fixture 直接创建 |
+| AuthSession | `persistAuthSession()`、`persistOpaqueAuthSession()` | 两个生产创建入口均先锁 User，再读取并验证当前 credential version；当前写入不绑定 AuthDevice |
+| SecureChannel | 本轮检查的生产认证服务中未发现创建入口；撤销由设备/会话撤销服务负责 | 当前安全通道创建/轮换流程尚未在已检查的生产路径中落地；测试通过 fixture 创建 |
+| RecoveryChallenge | 本轮检查的生产认证服务中未发现创建入口；`completeRecoveryWithChallenge()` 消费挑战，设备/会话撤销服务将待处理挑战置为 REVOKED | 当前 DEVICE_RECOVERY 挑战签发入口尚未在已检查的生产路径中落地；测试通过 fixture 创建 |
+
+因此，不能把这些模型的测试 fixture 当成已实现的生产写入流程。未来真正启用设备注册、安全通道建立或设备恢复挑战签发时，必须先实现统一领域服务，并在同一事务中校验 User、AuthDevice、AuthSession 的归属和状态；不能让 API route 直接写入这些表。
+
+另外，`persistAuthSession()` 和 `persistOpaqueAuthSession()` 当前只创建不绑定设备的 Session。这与未来完整的设备绑定会话模型之间仍有实施差距，不能提前宣称设备级认证已经完整接入。
+
+本节结论限定于本轮实际检查的认证服务/API 路由范围；仍需在全仓库写入入口审计中复核脚本、后台任务和未来新增路径。
