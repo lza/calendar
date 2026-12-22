@@ -17,7 +17,13 @@ test("OPAQUE session persistence requires the exact current credential version",
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const userId = randomUUID();
   const email = `${userId}@opaque-session-test.invalid`;
-  const expiresAt = new Date(Date.now() + 60_000);
+  const databaseExpiry = async (offsetMs: number) => {
+    const rows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+      SELECT clock_timestamp() + (${offsetMs} * INTERVAL '1 millisecond') AS "expiresAt"
+    `;
+    return rows[0].expiresAt;
+  };
+  const expiresAt = await databaseExpiry(60_000);
 
   try {
     await db.user.create({
@@ -85,7 +91,7 @@ test("OPAQUE session persistence requires the exact current credential version",
         userId,
         expectedCredentialVersion: 8,
         tokenHash: expiredTokenHash,
-        expiresAt: new Date(Date.now() - 60_000),
+        expiresAt: await databaseExpiry(-60_000),
       }),
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_SESSION_EXPIRY_INVALID",
     );
