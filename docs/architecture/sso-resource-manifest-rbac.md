@@ -608,6 +608,171 @@ ResourceDefinition 或 ResourceAction 的停用/废弃必须通过新的、审�
 | 紧急停用后尝试继续使用旧 Manifest | 对被停用资源/动作返回 DENY；其他未受影响资源不被无差别停用 |
 | 发布新 Manifest 后应用 PEP 仍不兼容 | 对不兼容请求 fail closed，不回退旧授权缓存 |
 
+
+### 3.6 Resource Manifest ER 模型与数据库完整性约束（概念设计）
+
+本节将 3.1—3.5 的契约和生命周期映射为 SSO PostgreSQL 概念模型。它是 Prisma Schema 实施前的数据库设计，不代表相关表、迁移或 API 已经创建。
+
+设计原则：
+
+- 一份提交快照、一份审核记录、一份不可变发布快照；不引入通用工作流引擎。
+- Manifest 的完整规范化 JSON 快照是发布内容的权威载体；关系表是同一事务生成的查询投影，不能独立修改或与快照产生第二套事实。
+- ResourceDefinition / ResourceAction 的稳定身份与每个发布版本中的定义快照分离。版本更新不会创建新的资源身份；标识停用后永不复用。
+- SSO 只保存应用声明和授权治理元数据，不保存或读取子应用业务资源的实际数据。
+
+#### 3.6.1 核心实体关系
+
+概念关系如下（基数以一个应用、一个部署环境为范围）：
+
+```text
+Application
+  └── 1:N ManifestSubmission
+          └── 1:N ManifestReview
+          └── 0:1..N PublishedManifestVersion
+                         ├── 1:N PublishedResourceDefinition
+                         │       ├── 1:N PublishedResourceAction
+                         │       ├── 1:N PublishedAttributeDefinition
+                         │       └── 1:N PublishedResourceBinding
+                         └── canonicalManifest (immutable JSON)
+
+Application + environment
+  └── 1:1 ApplicationManifestChannel
+          └── currentPublishedManifestVersionId
+                 └── PublishedManifestVersion
+
+Application
+  └── 1:N ResourceDefinitionIdentity
+          └── 1:N ResourceActionIdentity
+                  └── 1:1 Permission identity
+```
+
+说明：
+
+- ManifestSubmission 是应用一次提交的不可变内容快照；其状态字段可按状态机推进，但提交内容、contentHash、Schema 版本和 applicationRelease 不可修改。
+- ManifestReview 是追加式审核决定。一个提交可以有多条审核事件，例如批准后追加撤销批准事件；不能覆盖原审核结论。
+- PublishedManifestVersion 是成功发布的不可变版本。发布失败不创建半成品可见版本。
+- ApplicationManifestChannel 是某个应用/环境的当前发布指针。PDP 只读取该指针指向的发布版本。
+- ResourceDefinitionIdentity、ResourceActionIdentity 和 Permission 是跨发布版本稳定的身份登记；Published* 子表保存该版本的具体定义、属性、绑定和状态。
+- 同一份已批准提交可按发布策略分别发布到不同环境；每个环境有独立发布版本号和当前指针。若首期只部署单一环境，仍保留 environmentKey 维度，不需要实现复杂的多环境晋级流水线。
+
+#### 3.6.2 建议的最小表集合
+
+| 表 | 关键字段 | 作用 |
+|---|---|---|
+| ManifestSubmission | submissionId、applicationId、submissionRevision、manifestSchemaVersion、applicationRelease、canonicalManifest、contentHash、validationStatus、validationReport、submissionStatus、submittedBy、submittedAt | 保存不可变提交内容及当前流程状态 |
+| ManifestReview | reviewId、submissionId、reviewerSubjectId、decision、reason、contentHash、impactReportHash、supersedesReviewId、createdAt | 追加式保存审核/撤销批准决定 |
+| PublishedManifestVersion | publishedManifestVersionId、applicationId、environmentKey、versionNumber、sourceSubmissionId、manifestSchemaVersion、applicationRelease、canonicalManifest、contentHash、publishedBy、publishedAt | 不可变发布快照 |
+| ApplicationManifestChannel | applicationId、environmentKey、currentPublishedManifestVersionId、nextVersionNumber、updatedAt | 保存当前版本指针和该环境的单调版本序号 |
+| ResourceDefinitionIdentity | resourceDefinitionId、applicationId、resourceKey、createdAt、retiredAt | 跨版本稳定的资源身份与永不复用登记 |
+| ResourceActionIdentity | resourceActionId、applicationId、resourceDefinitionId、actionKey、createdAt、retiredAt | 跨版本稳定的动作身份 |
+| Permission | permissionId、applicationId、resourceDefinitionId、resourceActionId、permissionKey、createdAt、retiredAt | 由同一资源定义和动作形成的稳定授权单元 |
+| PublishedResourceDefinition | publishedManifestVersionId、applicationId、resourceDefinitionId、definitionType、displayName、sensitivity、lifecycleStatus、definitionSnapshot | 某发布版本中的资源定义投影 |
+| PublishedResourceAction | publishedManifestVersionId、applicationId、resourceDefinitionId、resourceActionId、permissionId、riskLevel、auditRequirement、lifecycleStatus、actionSnapshot | 某发布版本中的动作和权限映射投影 |
+| PublishedAttributeDefinition | publishedManifestVersionId、applicationId、resourceDefinitionId、attributeKey、type、source、assignment、mutability、writePolicy、required、usableIn、definitionSnapshot | 某发布版本中的可信属性定义 |
+| PublishedResourceBinding | publishedManifestVersionId、applicationId、resourceDefinitionId、resourceActionId、bindingKind、bindingKey、bindingSnapshot | 页面、组件、字段、API 与统一动作的绑定 |
+
+上述是逻辑表集合。首期可以将 PublishedAttributeDefinition 和 PublishedResourceBinding 作为 PublishedManifestVersion 的 JSONB 子结构保存，不必为了完全规范化而拆表；但 ResourceDefinition、Action、Permission 的稳定身份及发布版本索引必须可由关系约束验证。若采用 JSONB 子结构，PDP 仍必须读取已校验的规范化快照，不能绕过 Schema 校验。
+
+validationReport、impactReport 和 actionSnapshot 可使用受限 JSONB 保存机器可读结果；审核理由、决定、contentHash、操作者和时间等审计关键字段必须独立列存储，不能只藏在 JSONB 中。
+
+#### 3.6.3 唯一键与外键
+
+至少建立以下约束：
+
+1. ManifestSubmission：UNIQUE(applicationId, submissionRevision)；并建立 (submissionId, applicationId) 复合唯一键，供下游复合外键引用。
+2. ManifestReview：外键指向同一 application 的提交；supersedesReviewId 只能指向同一 submission 的更早审核事件。审核事件只 INSERT，不 UPDATE/DELETE。
+3. PublishedManifestVersion：UNIQUE(applicationId, environmentKey, versionNumber)；UNIQUE(applicationId, environmentKey, sourceSubmissionId)，防止同一提交在同一环境重复发布；外键保证来源提交属于同一 application。
+4. ApplicationManifestChannel：主键为 (applicationId, environmentKey)；当前版本使用复合外键 (applicationId, environmentKey, currentPublishedManifestVersionId) 指向同一应用、同一环境的发布版本，禁止指针跨应用或跨环境。
+5. ResourceDefinitionIdentity：UNIQUE(applicationId, resourceKey)；该记录即使 retired 也保留，禁止相同 key 在同一应用内重新登记。
+6. ResourceActionIdentity：UNIQUE(applicationId, resourceDefinitionId, actionKey)；复合外键保证 ResourceDefinition 属于相同 application。
+7. Permission：UNIQUE(applicationId, resourceDefinitionId, resourceActionId) 和 UNIQUE(applicationId, permissionKey)；复合外键保证 Action 属于同一 ResourceDefinition 和 Application。Permission 不由另一个独立资源类型体系定义。
+8. 所有 Published* 投影表都必须同时引用 PublishedManifestVersion 和对应稳定身份表，并以 (publishedManifestVersionId, applicationId, resourceDefinitionId) 等复合键保证应用与版本一致。
+9. PublishedResourceAction 必须引用同版本、同应用、同 ResourceDefinition 的 PublishedResourceDefinition，并引用相同身份下的 ResourceActionIdentity 和 Permission。
+10. PublishedResourceBinding 引用同版本有效的 ResourceDefinition/Action；UI/API binding 的 actionKey 必须能解析到该发布版本中同一资源定义下的 Action。
+
+禁止仅使用单列 resourceDefinitionId 或 resourceActionId 作为跨表关联而省略 applicationId/versionId 的一致性校验。Prisma 若不能直接表达某项复合约束，应使用 SQL migration 增加数据库级 UNIQUE、FOREIGN KEY、CHECK 或必要触发器，并在测试中验证。
+
+#### 3.6.4 版本指针与不可变性
+
+- ApplicationManifestChannel.currentPublishedManifestVersionId 是 ACTIVE 的唯一权威判据；不再在 PublishedManifestVersion 重复存储一个可独立修改的 ACTIVE 状态字段。当前指针指向的版本即 ACTIVE，其他成功发布的历史版本即 SUPERSEDED。这样避免状态字段和指针双写不一致。
+- nextVersionNumber 由发布事务锁定对应 Channel 行后分配并递增，避免并发发布产生重复版本号；不能由应用提交方指定。
+- 发布事务必须验证提交状态为 APPROVED、审核决定仍有效、contentHash 一致、应用/环境状态有效、所有引用完整，并验证目标应用版本兼容要求。
+- 同一事务中插入 PublishedManifestVersion 和投影行、更新 Channel 指针/序号、推进 ResourceManifestVersion、更新 Submission 发布关联、写入 Outbox 与永久 AuditEvent。
+- 指针更新使用旧指针或版本号作为条件执行 compare-and-swap；并发发布若发现目标版本已变化，必须重新计算 diff/影响分析并重新审核，不允许覆盖新版本。
+- 已发布快照及投影行禁止 UPDATE/DELETE。应用数据库角色没有发布表写权限；发布服务仅通过受控事务写入。必要时由数据库触发器拒绝已发布快照修改，并以独立 migration/运维权限管理触发器。
+- canonicalManifest 的规范化算法和 Schema 版本必须可追溯；contentHash 对规范化后的确定性字节计算。JSONB 读取后重新序列化不能被当作原始 hash 输入，避免键排序、数值格式或 Unicode 规范化差异。
+
+#### 3.6.5 稳定身份与版本快照的职责边界
+
+ResourceDefinitionIdentity / ResourceActionIdentity 只回答“这是哪个永不复用的资源/动作标识”；PublishedResourceDefinition / PublishedResourceAction 回答“该标识在某个已发布版本中的定义和状态”。
+
+- Manifest 新增 resource/action：在发布事务中登记新身份，并写入对应发布版本投影。
+- Manifest 后续修改展示名或兼容字段：复用原身份，生成新的发布版本投影。
+- resourceKey/actionKey 重命名：创建新的身份 key，并通过 3.4 的显式 deprecation mapping 关联旧身份；不得 UPDATE 原 key。
+- 资源/动作废弃或停用：在新发布版本中记录 DEPRECATED/DISABLED；稳定身份登记保留 tombstone，旧版本内容不变。
+- 删除 Manifest 中的条目不能物理删除身份、Permission、RolePermission、Grant、Policy 或审计引用；若条目仍被引用，发布前按 3.4 规则执行影响分析，无法证明安全则拒绝。
+- Permission 是 ResourceDefinition + ResourceAction 的稳定授权单元。新 Action 发布只登记 Permission，不自动创建 RolePermission 或 AuthorizationGrant。
+
+#### 3.6.6 提交、审核与发布的事务边界
+
+**提交事务：**
+
+1. 校验应用 service identity 和 applicationId 绑定。
+2. 分配单调 submissionRevision（或以应用修订号为输入并检查唯一性）。
+3. 保存规范化提交快照、contentHash、Schema 版本和验证结果。
+4. 校验失败则状态为 VALIDATION_FAILED；通过则状态为 PENDING_REVIEW。
+5. 写入提交审计事件和 Outbox。重复提交使用 idempotency key 或唯一修订约束幂等处理。
+
+**审核事务：**
+
+1. 校验操作者拥有对应应用范围的 Manifest review 权限及必要 step-up。
+2. 锁定提交行，确认仍为 PENDING_REVIEW，确认审核 contentHash 与提交快照一致。
+3. 写入不可变 ManifestReview 和审核审计事件。
+4. 同事务推进 submissionStatus 为 APPROVED 或 REJECTED。
+5. 若批准已撤销或提交已撤回，不允许后续发布。
+
+**发布事务：**
+
+1. 锁定 ApplicationManifestChannel 行。
+2. 重新校验 APPROVED 状态、有效审核决定、hash、引用、兼容证明及目标环境。
+3. 分配版本号，写入不可变发布快照和关系投影。
+4. 切换当前指针、推进 ResourceManifestVersion、更新提交关联。
+5. 写入 Outbox 与 AuditEvent 后提交。
+6. 任一步骤失败全部回滚；发布接口按 submissionId + environmentKey 幂等，重试不得产生第二个版本或重复审计业务结果。
+
+上述事务只覆盖 SSO 数据库。子应用部署、数据库迁移和业务数据转换仍是独立部署步骤；必须通过兼容窗口、PEP 支持版本和 fail-closed 校验协作，不宣称跨库原子发布。
+
+#### 3.6.7 访问控制与数据库角色
+
+- 应用 service identity 仅可调用本应用 Manifest 提交、撤回和状态查询 API；不能直接 INSERT/UPDATE 发布快照、审核记录或当前指针。
+- 审核员通过 SSO 管理 API 写入 ManifestReview；应用凭证不得伪装为审核员。
+- 发布服务是唯一能够推进 ApplicationManifestChannel 的业务服务。
+- PDP 运行身份对当前发布快照拥有只读权限；不应从待审核 Submission 读取授权定义。
+- 普通 SSO API 角色不能 UPDATE/DELETE 已发布快照和审核历史。
+- 数据库管理员/迁移身份属于受控运维边界，其操作仍须纳入永久审计；不能把应用运行账号授予 DDL 或绕过不可变约束的权限。
+
+#### 3.6.8 最小验收矩阵
+
+| 场景 | 数据库/服务端预期 |
+|---|---|
+| 同一应用重复提交相同修订号 | 唯一约束拒绝或按幂等键返回原提交，不产生第二份快照 |
+| 应用修改已提交 Manifest 内容 | 无更新接口；必须新建 submissionRevision |
+| 审核记录被 UPDATE/DELETE | 数据库权限/触发器拒绝，追加新事件保留历史 |
+| 同一应用重复 resourceKey/actionKey | 身份表唯一约束拒绝，即使旧身份已 retired |
+| Action 指向其他应用或其他 ResourceDefinition | 复合外键拒绝 |
+| Permission 关联其他 ResourceDefinition 的 Action | 复合外键拒绝 |
+| Published 投影引用其他应用/版本身份 | 复合外键拒绝 |
+| 当前版本指针指向其他应用/环境 | 复合外键拒绝 |
+| 两个发布请求并发分配同一环境版本号 | Channel 行锁/唯一约束保证只产生一个顺序 |
+| 发布中途失败 | 事务回滚；旧指针保持不变，无部分 ACTIVE 版本 |
+| 同一提交在同一环境重复发布 | 幂等返回已发布版本，不创建新版本 |
+| 审核后 contentHash 变化 | 发布拒绝，要求新提交与重新审核 |
+| 已发布快照或投影被应用运行账号修改 | 数据库权限/不可变保护拒绝 |
+| 新 Action 发布 | 创建稳定 Permission 身份，但不自动创建 RolePermission/Grant |
+| 旧资源标识废弃后再次提交同 key | 身份唯一约束拒绝，必须使用新 key |
+| PDP 读取待审核提交 | 权限边界拒绝；只能读取当前 Channel 指针所指发布版本 |
+
+
 ## 4. Calendar 第一版资源目录建议
 
 下面是供首轮 Manifest 评审的候选清单，不是已授权清单。
