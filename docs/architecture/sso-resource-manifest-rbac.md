@@ -73,7 +73,7 @@ Resource Registry 是经审核的应用资源清单的规范化注册结果。
 | Role | roleId、namespaceType、applicationId、roleKey、名称、状态、版本；PLATFORM 角色归属保留的 SSO 控制面 Application |
 | Permission | permissionId、applicationId、resourceActionId；必须引用已审核资源动作 |
 | RolePermission | applicationId、roleId、permissionId、有效期/状态；应用层复合引用校验保证同一应用命名空间 |
-| RoleAssignment | subjectId、roleId、scopeType、typed scope FK、授予者、有效期、撤销信息 |
+| RoleAssignment | subjectId、roleId、scopeType、typed scope reference、授予者、有效期、撤销信息 |
 | DelegationPolicy | 哪些角色可向哪些主体授予哪些角色；默认禁止自我提权 |
 | AuthorizationPolicy | ABAC/关系条件、策略版本、适用资源动作和优先级 |
 | AuthorizationVersion | 主体/应用/角色授权版本，用于缓存失效和即时撤权 |
