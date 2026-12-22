@@ -15,6 +15,7 @@ async function fixture() {
   const userId = randomUUID();
   const recoveryId = randomUUID();
   const challengeId = randomUUID();
+  const legacyChallengeId = randomUUID();
   const credentialVersion = 12;
   try {
     const databaseClock = await db.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS "now"`;
@@ -75,6 +76,16 @@ async function fixture() {
         expiresAt: now,
       },
     });
+    await db.recoveryChallenge.create({
+      data: {
+        id: legacyChallengeId,
+        userId,
+        sessionId: session.id,
+        deviceId: device.id,
+        nonceHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        expiresAt: now,
+      },
+    });
     await db.opaqueLoginState.create({
       data: {
         userId,
@@ -88,7 +99,7 @@ async function fixture() {
     await db.opaqueRegistrationChallenge.create({
       data: { userId, credentialVersion, expiresAt: now },
     });
-    return { db, userId, recoveryId, challengeId, credentialVersion };
+    return { db, userId, recoveryId, challengeId, legacyChallengeId, deviceId: device.id, sessionId: session.id, credentialVersion };
   } catch (error) {
     await deleteUserFixtures(db, userId);
     await db.$disconnect();
@@ -127,6 +138,7 @@ test("recovery finish atomically replaces the credential and revokes prior autho
     assert.ok((await f.db.opaqueRegistrationChallenge.findFirstOrThrow({ where: { userId: f.userId } })).consumedAt);
     assert.ok((await f.db.opaqueRecoveryRegistrationChallenge.findUniqueOrThrow({ where: { id: f.challengeId } })).consumedAt);
     assert.ok((await f.db.opaqueRecoveryCode.findFirstOrThrow({ where: { userId: f.userId } })).revokedAt);
+    assert.equal((await f.db.recoveryChallenge.findUniqueOrThrow({ where: { id: f.legacyChallengeId } })).status, "REVOKED");
     assert.equal(await f.db.authSession.count({ where: { userId: f.userId, revokedAt: null } }), 0);
     assert.equal(await f.db.authAuditEvent.count({
       where: { userId: f.userId, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED", result: "SUCCESS" },
