@@ -116,6 +116,13 @@ test("recovery finish atomically replaces the credential and revokes prior autho
   const f = await fixture();
   try {
     const nextRecord = Buffer.from("new-opaque-registration-record");
+    const legacyResetTokenHash = createHash("sha256").update(randomUUID()).digest("hex");
+    const resetExpiry = await f.db.$queryRaw<Array<{ expiresAt: Date }>>`
+      SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
+    `;
+    await f.db.passwordResetToken.create({
+      data: { userId: f.userId, tokenHash: legacyResetTokenHash, expiresAt: resetExpiry[0].expiresAt },
+    });
     const result = await completeOpaqueAccountRecovery(f.db, {
       challengeId: f.challengeId,
       registrationRecord: nextRecord,
@@ -133,6 +140,7 @@ test("recovery finish atomically replaces the credential and revokes prior autho
     assert.ok(recovery.completedAt);
 
     assert.ok((await f.db.authSession.findFirstOrThrow({ where: { userId: f.userId } })).revokedAt);
+    assert.equal(await f.db.passwordResetToken.count({ where: { userId: f.userId } }), 0);
     assert.equal((await f.db.secureChannel.findFirstOrThrow({ where: { userId: f.userId } })).status, "REVOKED");
     assert.ok((await f.db.opaqueLoginState.findFirstOrThrow({ where: { userId: f.userId } })).consumedAt);
     assert.ok((await f.db.opaqueRegistrationChallenge.findFirstOrThrow({ where: { userId: f.userId } })).consumedAt);
