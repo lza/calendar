@@ -153,6 +153,12 @@ export async function POST(request: Request) {
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
+    if (error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED") {
+      return NextResponse.json({ message: "账号凭据已发生变化，请重新开始登录。" }, {
+        status: 409,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     // Log only a coarse stage and error class; never log protocol input,
     // registration records, serverLoginState, account identifiers, or secrets.
     console.error("OPAQUE login start failed", {
