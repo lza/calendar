@@ -310,7 +310,11 @@ scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOUR
 
 AuthorizationPolicy 表示受控策略身份；PolicyVersion 保存不可变 typed condition AST/JSON、版本状态、审批元数据和摘要。PolicyActionBinding 将 PolicyVersion 绑定到明确 ResourceAction。
 
-策略条件只允许 schema 定义的运算符与属性类型；禁止任意 JS、SQL、模板执行或 Prisma where 注入。ReBAC 关系类型（owner/member/manager/shared-with）需定义方向、主体/对象类型和可信来源。策略评估失败、属性缺失或类型不匹配时 DENY。
+策略条件只允许 schema 定义的运算符与属性类型；禁止任意 JS、SQL、模板执行或 Prisma where 注入。ReBAC 关系类型（member/manager/shared-with 等）需定义方向、主体/对象类型和可信来源。策略评估失败、属性缺失或类型不匹配时 DENY。
+
+资源 Creator 与唯一 Owner 是同一身份，由子应用在创建资源时从已验证的 subjectId 写入 ownerSubjectId；该字段不可变，不存在 Owner 转让或重新指定。owner 作为 OWNER 标准范围属性处理，不作为可变的普通 ReBAC 关系。其他维护者、负责人、成员、协作者等身份仍由子应用通过经审核的关系契约维护。
+
+资源若采用组织归属，应分别保留 createdOrganizationId（创建时组织快照）和 currentOrganizationId（资源当前业务组织归属）。Owner 的组织成员关系变化不自动改变资源的 currentOrganizationId；资源组织归属变化属于独立业务/组织治理事实。
 
 ### 8.7 AuthorizationVersion 与撤权一致性
 
