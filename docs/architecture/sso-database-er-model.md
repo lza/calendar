@@ -377,7 +377,7 @@ Audit Explorer 不创建可变审计副本。管理员 list/read/export 操作�
 | AuditEvent | eventId 全局幂等；occurredAt、tenant、actor、app、operation/risk、target、requestId 索引；不可变 |
 | AuditEventIdentity | eventId PK；sourceApplicationId+sourceEventId 唯一；payloadHash 索引 |
 | AuditIngestionReceipt | sourceApplicationId+sourceEventId 唯一；receivedAt/result 索引 |
-| AuditOutbox / AuditIngestionReceipt | sourceApplicationId+sourceEventId 唯一；status/nextAttemptAt/receivedAt 索引 |
+| AuditOutbox | eventId 唯一；status/nextAttemptAt 索引 |
 
 时间范围、防止有效期重叠、typed scope CHECK、复合外键和部分唯一索引，Prisma schema 可能无法完整表达；需要独立 migration SQL 与集成测试，不能为了 Prisma 表达方便弱化数据库约束。
 
