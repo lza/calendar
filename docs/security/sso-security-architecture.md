@@ -50,7 +50,8 @@ SSO 是多子应用平台的统一身份、信任、授权和审计控制面。�
 ## 3. 身份认证与账户生命周期
 
 - OPAQUE 是 SSO 内部的密码认证协议；业务应用不自行实现 OPAQUE。
-- MFA、设备登记、恢复流程、Session、SecureChannel 和 credentialVersion 统一由 SSO 管理。
+- MFA、设备登记、恢复流程、Session、SecureChannel 和 credentialVersion 统一由 SSO 管理；MFA 支持平台全局策略和管理员按用户强制开关，用户不能自行关闭管理员要求的 MFA。
+- 首期 TOTP 在密码步骤成功后按全局/用户策略要求执行；TOTP secret 加密保存，恢复码只保存摘要，并防止时间步重放。
 - 登录、恢复、设备变更、凭据变更和高风险操作按风险要求执行 step-up authentication。
 - 账号停用、逻辑删除、单应用授权撤销是不同状态和操作，分别建模、分别审计。
 - 逻辑删除保留 Subject 记录和不可变 ID；禁止登录、授权码/令牌签发、Session 恢复和新授权决策；按删除状态机撤销活动会话。所有子应用的原始 Subject 引用保持不变。
