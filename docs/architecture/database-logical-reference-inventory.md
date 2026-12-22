@@ -125,3 +125,11 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 新增并发锁顺序测试：持有设备行锁期间启动恢复完成，确认恢复事务等待设备行锁时尚未锁定 Session；释放设备锁后恢复流程应完成。
 
 该修正已提交代码和测试，但尚未在用户本地测试数据库运行。需要执行定向集成测试、全量 `pn typecheck` 和 `pn test:integration` 后才能验收。
+
+## 8. 会话失效统一撤销路径（2026-12-22）
+
+复核 `lib/session.ts:getCurrentUser()` 时发现，凭据版本不匹配、Session 过期或账户邮箱不可用时，原实现只更新 `AuthSession.revokedAt`；而主动退出使用的 `revokeAuthSession()` 会在同一事务中同时撤销该 Session 下的 SecureChannel，并将关联的 PENDING RecoveryChallenge 标记为 REVOKED。
+
+已将 `getCurrentUser()` 的两处失效分支改为调用 `revokeAuthSession(prisma, hashToken(token))`，统一执行 Session、SecureChannel、RecoveryChallenge 的原子撤销，不再保留只撤销 Session 的第二套实现。
+
+现有集成测试 `single-session logout atomically revokes its channels and pending challenges` 已覆盖被复用服务的事务行为；但本次没有增加直接驱动 Next.js `cookies()` 上下文的 `getCurrentUser()` 路由级测试。此次代码修改仍需用户本地重新运行 typecheck 和 integration tests 验收。
