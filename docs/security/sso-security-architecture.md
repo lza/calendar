@@ -72,7 +72,7 @@ SSO 是多子应用平台的统一身份、信任、授权和审计控制面。�
 
 ### 4.2 JOSE 使用边界
 
-使用维护中的 JOSE 实现库统一处理 JWS/JWK/JWKS/JWT；业务应用优先通过 SSO SDK 验证令牌，不自行复制密码学逻辑。
+推荐使用维护中的 `jose` npm 库统一处理 JWS/JWK/JWKS/JWT：SSO Provider 负责签名和 JWKS 发布，SDK 的服务端入口负责验证；浏览器权限视图入口不应引入服务端密钥或不必要的令牌验证依赖。业务应用优先通过 SSO SDK 验证令牌，不自行复制密码学逻辑。`jose` 只负责令牌密码学验证/签名，不负责 RBAC、ABAC、ReBAC 或 PDP 决策。
 
 - ID Token 使用 OIDC 规定的签名 JWT。
 - Access Token 可在签名 JWT 与不透明令牌间按撤销和部署需求选择；不得为使用 JWT 而强制所有令牌 JWT 化。
