@@ -407,3 +407,48 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 - 不引入 Redis、OpenFGA、SpiceDB、OPA、KMS/HSM 作为首期强依赖。
 - 不运行 OPAQUE 1.1.0 压力测试。
 - 不把概念 ER 图误称为已实施数据库结构。
+
+
+## 用户确认的首期领域约束补充（2026-12-22）
+
+以下约束是 ER 模型进入 Prisma Schema 前的正式输入：
+
+### Tenant 首期启用
+
+- Tenant 是首期实体，不得只作为 nullable 字段或未来预留。
+- Subject 的 TenantMembership 应显式建模，并明确成员状态、有效期、加入/离开审计及默认 Tenant 选择规则；不要假定 Subject 只能属于一个 Tenant，具体多租户成员规则在实施参数阶段确定。
+- Organization/Department 独立于 Tenant。组织必须属于明确 Tenant；部门不是 Tenant，组织成员关系不自动授予平台或应用管理员权限。
+- Application 的可用范围、RoleAssignment scope、授权策略和 PDP 输入必须带有可验证的 Tenant 上下文。所有 tenant-owned 唯一键应将 tenantId 纳入唯一性边界；跨租户关联使用复合外键或等价数据库约束。
+- PLATFORM scope 可执行跨租户控制面动作，但必须使用专门平台权限、明确的跨租户动作绑定和审批；普通应用角色不得跨 Tenant。
+
+### Subject 逻辑删除、资料保留和恢复
+
+- Subject 逻辑删除不执行物理删除；邮箱、昵称、头像等个人资料永久保留。
+- Subject 必须有可审计的 lifecycle 状态/时间字段，区分 ACTIVE、DISABLED、DELETED 等语义；DELETED 不允许登录、恢复 Session、签发 OIDC code/token 或获得 PDP ALLOW。
+- 恢复账号时恢复同一 Subject ID，不创建新主体，不改写任何业务应用中的 Subject 引用。
+- 个人资料永久保留不意味着删除后继续开放读取；访问必须由专门的恢复/平台管理权限保护，并记录审计。
+- Subject、审计事件、凭据安全历史及业务应用 Subject 引用不得通过 FK CASCADE 删除。新 Schema 对关键身份和审计引用使用 RESTRICT/NO ACTION。
+
+### 永久审计
+
+- AuditEvent 不设置自动 TTL 删除；数据库权限层禁止应用身份 UPDATE/DELETE。
+- AuditEvent 仍应保留事件类型白名单、字段级脱敏和禁止写入 secret/token/OPAQUE payload 的规则。
+- 若引入归档，归档是可检索的持久保留层，不是删除源事件的许可；需定义不可篡改/可验证完整性、独立副本、备份恢复和访问审计。
+- ApprovalRequest/ApprovalDecision、账号删除/恢复、Tenant 生命周期、跨租户操作、授权变更和审计归档访问均须进入审计模型。
+
+### Token 与首期 OIDC Client
+
+- 首期只支持服务端 confidential Web BFF Client，不建纯 SPA/public client 的首期路径。
+- ID Token 为签名 JWT；Access Token 为短有效期 JWT；Refresh Token 为 opaque rotating token，服务端仅保存摘要并检测重放。
+- API 不能仅凭 JWT claims 决定业务权限；每次受保护请求调用 PDP，失败时 fail closed。
+
+### 高风险双人审批
+
+- ApprovalRequest 与 ApprovalDecision 必须支持发起人/审批人分离，禁止自批。
+- 首期至少对平台安全管理员/超级管理员权限提升、关键密钥轮换、应用信任变更和 Manifest 高风险变更启用双人审批。
+- 审批通过和实际执行必须可关联，执行前校验审批未撤销、未过期且目标版本/参数未变化；变更参数变化时重新审批。
+
+### 可用性与恢复基线
+
+- 部署目标为单区域多实例；数据库自动备份和 PITR；必须定期执行恢复演练并保存演练审计。
+- RTO/RPO 数值、备份频率、PITR 窗口、实例数和恢复演练周期作为实施参数另行确定，不在本 ER 文档中臆定。
