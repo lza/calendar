@@ -249,3 +249,22 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 账号逻辑删除目前尚未形成统一 SSO Subject 状态模型；未来账号停用/逻辑删除服务必须显式撤销 PasswordResetToken，不能依赖 Prisma Cascade。
 - UserCredential 与 PasswordResetToken 的 Prisma relation / 存量物理 FK 尚未在本轮移除；须等待所有调用方审计、relationMode 策略和全库 FK 清理批次。
 - 本轮只提交代码和测试，尚无本地 typecheck / integration test 结果。
+
+
+## 16. PasswordResetToken 消费端事务边界与凭据类型隔离（2026-12-22）
+
+本轮将密码重置消费逻辑从 Next.js route 移入 \`lib/security/password-reset-consumption.ts\`，由单一领域服务负责 User 行锁、Token 单次消费、凭据更新、授权状态撤销和剩余 Token 清理。
+
+- 消费事务采用固定锁顺序：User -> UserCredential -> PasswordResetToken -> AuthSession / SecureChannel / RecoveryChallenge。
+- 条件删除同时验证 token ID、userId、token digest 和 PostgreSQL 当前时间；同一 Token 的并发提交只能有一个事务成功。
+- 只有 \`LEGACY_SCRYPT\`（或尚未创建 UserCredential 的旧账户）才会更新 User.passwordHash 并递增 credentialVersion。
+- OPAQUE 账户的遗留密码重置 Token 会被单次消费，但不会修改保留的 legacy hash、OPAQUE record、opaqueKeyId 或 credentialVersion，也不会撤销现有会话。
+- 成功修改密码时，User.passwordHash、UserCredential.credentialVersion、AuthSession、SecureChannel、RecoveryChallenge 撤销和剩余 Token 清理处于同一事务；任一步骤失败均整体回滚。
+- 领域服务允许集成测试注入会话撤销失败，以验证事务回滚；生产路由使用默认的 \`revokeUserAuthSessions()\` 实现。
+
+新增 PostgreSQL 集成测试覆盖：
+- 两个并发请求消费同一 Token，恰好一个成功；同时验证 credentialVersion 递增、Session/Channel/Challenge 全部撤销、其他 Token 清理。
+- 模拟会话撤销失败，验证 Token、密码、credentialVersion、Session、Channel、Challenge 全部恢复原状。
+- OPAQUE 账号旧式 Token 被消费，但 OPAQUE 凭据、保留的 legacy hash 和 Session 均不改变。
+
+以上为代码与测试新增记录；尚待用户本地 typecheck 和集成测试验收。此处的集成失败注入只验证数据库事务回滚，不模拟 PostgreSQL/网络故障的所有类别。
