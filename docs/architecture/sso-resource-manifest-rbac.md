@@ -70,10 +70,10 @@ Resource Registry 是经审核的应用资源清单的规范化注册结果。
 
 | 实体 | 关键字段/职责 |
 |---|---|
-| Role | roleId、namespace（PLATFORM 或 appId）、roleKey、名称、状态、版本 |
-| Permission | permissionId、appId、resourceKey、actionKey；必须引用已审核资源动作 |
-| RolePermission | roleId、permissionId、有效期/状态；显式授权，不隐式继承 |
-| RoleAssignment | subjectId、roleId、scopeType、scopeId、授予者、有效期、撤销信息 |
+| Role | roleId、namespaceType、applicationId、roleKey、名称、状态、版本；PLATFORM 角色归属保留的 SSO 控制面 Application |
+| Permission | permissionId、applicationId、resourceActionId；必须引用已审核资源动作 |
+| RolePermission | applicationId、roleId、permissionId、有效期/状态；复合外键保证同一应用命名空间 |
+| RoleAssignment | subjectId、roleId、scopeType、typed scope FK、授予者、有效期、撤销信息 |
 | DelegationPolicy | 哪些角色可向哪些主体授予哪些角色；默认禁止自我提权 |
 | AuthorizationPolicy | ABAC/关系条件、策略版本、适用资源动作和优先级 |
 | AuthorizationVersion | 主体/应用/角色授权版本，用于缓存失效和即时撤权 |
@@ -82,7 +82,9 @@ Role namespace 约束：
 
 - PLATFORM 角色只管理平台控制面，不能因为是平台角色就自动拥有 Calendar 业务数据的所有权限。
 - APPLICATION 角色必须绑定一个 appId，例如 `calendar.CONTENT_ADMIN`。
-- ORGANIZATION/TENANT、RESOURCE scope 预留；当前可以不启用，但数据模型需保留 scopeType/scopeId。
+- ORGANIZATION/TENANT scope 可按业务需要启用；Tenant 与部门 Organization 是不同实体。
+- RESOURCE_DEFINITION scope 只指已注册资源类型/集合，不指业务数据库中的单条记录；单条记录 owner/member/shared-with 关系由业务应用提供给 PDP。
+- RoleAssignment 使用 applicationScopeId、organizationScopeId、tenantScopeId、resourceDefinitionScopeId 等 typed nullable FK，并由 CHECK 保证 scopeType 与目标列严格匹配；不使用无 FK 的自由多态 scopeId。
 - RoleAssignment 必须指定 scope，不能存在含义不清的“全局管理员”默认传播到所有应用。
 - 应用 Manifest 不能声明 Role、RolePermission 或 RoleAssignment，也不能申请时自动生成授权。
 
