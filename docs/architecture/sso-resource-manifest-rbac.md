@@ -110,12 +110,19 @@ resources:
     attributes:
       ownerSubjectId:
         type: subject-id
-        source: resource
+        source: AUTHENTICATED_SUBJECT
+        assignment: CREATE_CONTEXT
+        mutability: IMMUTABLE
+        writePolicy: CREATE_ONLY
         required: true
+        usableIn: [OWNER]
       visibility:
         type: enum
         values: [PERSONAL, PUBLIC]
-        source: resource
+        source: APPLICATION_BUSINESS_STATE
+        assignment: APPLICATION_MANAGED
+        mutability: MUTABLE
+        writePolicy: AUTHORIZED_UPDATE
         required: true
     actions:
       - key: list
