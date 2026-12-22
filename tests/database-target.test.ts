@@ -58,8 +58,13 @@ test("test reset requires a dedicated *_test database and exact test URL", () =>
     DATABASE_RESET_CONFIRMATION: "calendar_auth_test",
   };
   assert.equal(validateDatabaseTarget(env, "reset").databaseName, "calendar_auth_test");
+  const otherTestUrl = "postgresql://calendar_test:secret@localhost:5432/other_calendar_test?schema=public";
   assert.throws(
-    () => validateDatabaseTarget({ ...env, DATABASE_URL: localDev.DATABASE_URL, DATABASE_RESET_CONFIRMATION: "calendar" }, "reset"),
+    () => validateDatabaseTarget({
+      ...env,
+      DATABASE_URL: otherTestUrl,
+      DATABASE_RESET_CONFIRMATION: "other_calendar_test",
+    }, "reset"),
     /exactly match AUTH_PERSISTENCE_TEST_DATABASE_URL/,
   );
   assert.throws(
