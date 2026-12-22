@@ -191,6 +191,15 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
       code: fixture.codes[0],
     }), false);
 
+    // A recovery transaction owned by another user must not be attached to
+    // this user's recovery code, even without a database trigger/FK.
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
+      userId: fixture.userId,
+      recoveryId: otherRecoveryId,
+      credentialVersion: fixture.credentialVersion,
+      code: fixture.codes[0],
+    }), false);
+
     assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
