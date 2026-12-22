@@ -577,3 +577,77 @@ test("concurrent password reset requests reserve at most one token per cooldown"
     assert.equal(expiry[0].validLifetime, true);
   });
 });
+
+
+test("password reset reservations accept only SHA-256 digests and bounded timing policy", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    await assert.rejects(
+      () => reservePasswordResetToken(db, {
+        userId: ids.userId,
+        tokenHash: "plaintext-token",
+        expiresInMs: 30 * 60 * 1000,
+      }),
+      /Invalid password reset token digest/,
+    );
+    await assert.rejects(
+      () => reservePasswordResetToken(db, {
+        userId: ids.userId,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresInMs: 30 * 60 * 1000,
+        cooldownMs: 0,
+      }),
+      /Invalid password reset cooldown/,
+    );
+    await assert.rejects(
+      () => reservePasswordResetToken(db, {
+        userId: ids.userId,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresInMs: 24 * 60 * 60 * 1000 + 1,
+      }),
+      /Invalid password reset token lifetime/,
+    );
+    assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId } }), 0);
+  });
+});
+
+test("password reset token replacement is atomic and rejects expired caller-supplied expiry", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const oldHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    const nextHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    assert.equal(await reservePasswordResetToken(db, {
+      userId: ids.userId,
+      tokenHash: oldHash,
+      expiresInMs: 30 * 60 * 1000,
+    }), true);
+
+    // An invalid successor must roll back both the previous-token deletion
+    // and the cooldown reservation.
+    await assert.rejects(
+      () => reservePasswordResetToken(db, {
+        userId: ids.userId,
+        tokenHash: nextHash,
+        expiresAt: new Date(0),
+        cooldownMs: 1,
+      }),
+      /Password reset token expiry must be in the future/,
+    );
+    assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId, tokenHash: oldHash } }), 1);
+    assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId, tokenHash: nextHash } }), 0);
+
+    await db.$executeRaw`
+      UPDATE "User"
+      SET "passwordResetRequestedAt" = clock_timestamp() - interval '2 minutes'
+      WHERE "id" = ${ids.userId}::uuid
+    `;
+    assert.equal(await reservePasswordResetToken(db, {
+      userId: ids.userId,
+      tokenHash: nextHash,
+      expiresInMs: 30 * 60 * 1000,
+    }), true);
+    const tokens = await db.passwordResetToken.findMany({
+      where: { userId: ids.userId },
+      select: { tokenHash: true },
+    });
+    assert.deepEqual(tokens.map((token) => token.tokenHash), [nextHash]);
+  });
+});
