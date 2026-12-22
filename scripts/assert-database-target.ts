@@ -3,8 +3,8 @@ import { Client } from "pg";
 import { validateDatabaseTarget, type DatabaseTargetOperation } from "../lib/database-target";
 
 const operation = process.argv[2] as DatabaseTargetOperation | undefined;
-if (!operation || !["development", "seed", "reset", "deploy"].includes(operation)) {
-  throw new Error("Usage: tsx scripts/assert-database-target.ts <development|seed|reset|deploy>");
+if (!operation || !["development", "seed", "seed-reference", "reset", "deploy"].includes(operation)) {
+  throw new Error("Usage: tsx scripts/assert-database-target.ts <development|seed|seed-reference|reset|deploy>");
 }
 
 const target = validateDatabaseTarget(process.env, operation);
