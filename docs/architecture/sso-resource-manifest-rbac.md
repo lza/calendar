@@ -376,3 +376,59 @@ Calendar 概览资源 `calendar.overview:overview.read` 与 Calendar 完整业�
 - 不把应用概览权限等同于完整应用访问权限。
 - 不因这份设计启用生产 OPAQUE 原型，也不执行 OPAQUE 1.1.0 压力测试。
 - 不在此阶段移动目录、修改数据库 schema 或变更生产登录行为。
+
+
+## 12. 粗细结合的授权治理边界（已确认）
+
+本项目采用**集中治理、分层管理、分布式执行**，而不是“SSO 只管粗粒度、每个业务应用各自维护最终细粒度权限映射”的双重授权体系。
+
+### 12.1 SSO 统一管理的授权事实
+
+SSO 是以下信息的权威写入方和最终决策方：
+
+- Subject、组织/部门成员关系及其状态。
+- PLATFORM 与 APPLICATION 命名空间的 Role。
+- 应用访问授权、RoleAssignment 及其 scope。
+- 已审核 Resource Manifest、ResourceDefinition、ResourceAction、ResourceBinding。
+- Permission、RolePermission 和受控 ABAC/ReBAC policy。
+- 授权版本、撤权状态、PDP 决策和统一授权审计。
+
+组织/部门是 Subject 的属性或关系，不应简单等同于角色。平台管理员角色不自动继承所有业务应用的管理员权限。应用角色必须处于明确 appId 命名空间，禁止不同应用的同名角色发生隐式权限传播。
+
+### 12.2 业务应用负责的内容
+
+业务应用在自己的代码仓库声明业务资源、动作、属性 schema，以及页面、菜单、组件、按钮、字段、API、Server Action 的执行绑定。SSO 审核并注册这些声明。
+
+业务应用同时是本地业务数据及其关系的权威来源，负责提供由服务端可信加载的 ownerSubjectId、tenantId、status、membership 等事实，并通过统一 SDK/PEP 执行授权决策和数据范围过滤。
+
+业务应用可以提供权限管理 UI，但该 UI 必须调用 SSO 授权 API；不得另建一套与 SSO 不一致的 Role -> Button/API 权限最终映射表。Manifest 声明资源不代表获得权限，新增 action 不自动授予任何角色。
+
+### 12.3 前后端统一资源绑定
+
+同一稳定 resource/action 可以绑定多个执行点，例如：
+
+`calendar.festival.personal:delete`
+- 前端：删除按钮和相关菜单动作。
+- 页面：对应管理页面的访问要求。
+- API：`DELETE /api/festivals/{id}`。
+- 服务端：Server Action 或领域服务中的删除操作。
+
+前端授权视图仅用于 UX；服务端页面、Route Handler、Server Action、后台任务和数据访问入口必须独立执行 PEP。后端仍须按 subject/object scope 构造数据库条件，不能以 PDP ALLOW 替代对象级 SQL 约束。
+
+### 12.4 授权模型与拒绝语义
+
+RBAC 表达平台/应用/组织岗位职责；ABAC 表达账号、资源、环境和风险属性条件；ReBAC 表达 owner、member、manager、shared-with 等关系。三者由 SSO PDP 统一决策，业务 PEP 执行。
+
+默认拒绝：未注册资源/动作、Manifest 未批准、RoleAssignment scope 不匹配、属性/关系来源不可信、授权上下文不完整、PDP 不可用或版本过期，均不得放行。撤权不得只依赖 JWT 中的长期角色声明。
+
+### 12.5 数据模型约束
+
+SSO ER 模型必须表达组织/成员关系、角色命名空间、应用 scope、Manifest 版本、资源/动作、binding、Permission、RolePermission、RoleAssignment、受限策略、授权版本和审计关系。业务数据库只保留业务数据、Subject ID 和本地资源关系，不复制 SSO 权威角色/权限表。
+
+验收至少证明：
+- 业务应用不能自行授予用户权限或批准自己的 Manifest。
+- 新增资源/动作不会自动增加 RolePermission。
+- UI 隐藏按钮后，直接请求 API 仍由后端拒绝。
+- 同名应用角色不会跨 app 生效。
+- 用户对某类资源的 action 权限不自动绕过 owner/tenant/object scope。
+- 角色、会话、账号状态或应用撤销后，敏感操作按授权版本/在线 PDP 检查及时拒绝。
