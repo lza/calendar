@@ -652,6 +652,10 @@ test("OPAQUE password reset token is consumed without changing the OPAQUE creden
     const token = await db.passwordResetToken.create({
       data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
     });
+    const secondTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    await db.passwordResetToken.create({
+      data: { userId: ids.userId, tokenHash: secondTokenHash, expiresAt: expiry[0].expiresAt },
+    });
 
     const result = await consumePasswordResetToken(db, {
       tokenId: token.id,
