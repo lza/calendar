@@ -71,7 +71,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
 
     // The database must contain only ciphertext and a wrapped DEK, never the
     // serverLoginState plaintext.
-    const roundTrip = await persistOpaqueLoginState(db, { userId, serverLoginState: marker });
+    const roundTrip = await persistOpaqueLoginState(db, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: marker });
     const stored = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: roundTrip.id } });
     assert.equal(Buffer.from(stored.ciphertext).toString("utf8").includes(marker), false);
     assert.equal(JSON.stringify(stored.wrappedDek).includes(marker), false);
@@ -141,8 +141,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // Concurrent starts for one account are serialized by the User row lock.
     // Both callers should complete; only the last persisted challenge remains usable.
     const concurrentStarts = await Promise.all([
-      persistOpaqueLoginState(db, { userId, serverLoginState: `concurrent-start-a-${suffix}` }),
-      persistOpaqueLoginState(db, { userId, serverLoginState: `concurrent-start-b-${suffix}` }),
+      persistOpaqueLoginState(db, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: `concurrent-start-a-${suffix}` }),
+      persistOpaqueLoginState(db, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: `concurrent-start-b-${suffix}` }),
     ]);
     const concurrentStartStates = await Promise.all(
       concurrentStarts.map((item) => consumeOpaqueLoginState(db, { id: item.id, userId })),
