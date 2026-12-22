@@ -289,6 +289,68 @@ ResourceDefinition 级别还必须执行语义校验，而不只是字段类型�
 - 所有 `usableIn` 引用的范围类型必须存在于统一 ScopeType 枚举；OWNER/ORGANIZATION 等范围到属性的映射必须唯一且类型兼容。
 - 同一 ResourceDefinition 内属性 key 唯一；引用未声明属性、类型不匹配、缺少可信来源或违反上述固定语义时，整个 Manifest 拒绝发布。
 
+ResourceDefinition 级 Zod 语义校验可按以下逻辑实现（示意代码，复用实际项目中的既有 schema 类型）：
+
+```ts
+const ResourceDefinitionSchema = z.object({
+  key: ResourceKeySchema,
+  attributes: z.record(z.string(), AttributeDefinitionSchema),
+}).strict().superRefine((resource, ctx) => {
+  const ownerBindings = Object.entries(resource.attributes)
+    .filter(([, attribute]) => attribute.usableIn.includes("OWNER"));
+  if (ownerBindings.length > 0) {
+    const owner = resource.attributes.ownerSubjectId;
+    if (ownerBindings.length !== 1 || !owner ||
+        owner.type !== "subject-id" ||
+        owner.source !== "AUTHENTICATED_SUBJECT" ||
+        owner.assignment !== "CREATE_CONTEXT" ||
+        owner.mutability !== "IMMUTABLE" ||
+        owner.writePolicy !== "CREATE_ONLY" ||
+        !owner.usableIn.includes("OWNER")) {
+      ctx.addIssue({ code: "custom", path: ["attributes"], message: "OWNER requires one immutable ownerSubjectId from authenticated Subject" });
+    }
+  }
+  if (resource.attributes.ownerId || resource.attributes.creatorId) {
+    ctx.addIssue({ code: "custom", path: ["attributes"], message: "Use ownerSubjectId as the single Creator/Owner identity" });
+  }
+  const organizationBindings = Object.entries(resource.attributes)
+    .filter(([, attribute]) => attribute.usableIn.includes("ORGANIZATION"));
+  if (organizationBindings.length > 0) {
+    const current = resource.attributes.currentOrganizationId;
+    if (organizationBindings.length !== 1 || !current ||
+        current.type !== "organization-id" ||
+        !current.usableIn.includes("ORGANIZATION") ||
+        !["SSO_CONTEXT", "APPLICATION_BUSINESS_STATE"].includes(current.source)) {
+      ctx.addIssue({ code: "custom", path: ["attributes"], message: "ORGANIZATION requires one trusted currentOrganizationId binding" });
+    }
+  }
+  const created = resource.attributes.createdOrganizationId;
+  if (created && (created.type !== "organization-id" ||
+      created.mutability !== "IMMUTABLE" ||
+      created.writePolicy !== "CREATE_ONLY" ||
+      created.usableIn.includes("ORGANIZATION"))) {
+    ctx.addIssue({ code: "custom", path: ["attributes", "createdOrganizationId"], message: "Creation snapshot cannot be used as current organization scope" });
+  }
+});
+```
+
+首期验收用例至少覆盖：
+
+| 输入/场景 | 预期结果 |
+|---|---|
+| `ownerSubjectId` 来自 `AUTHENTICATED_SUBJECT`，创建时赋值且不可变 | 接受 |
+| OWNER 绑定缺少 `ownerSubjectId` | 拒绝整个 Manifest |
+| `ownerSubjectId` 声明为 `MUTABLE` 或 `AUTHORIZED_UPDATE` | 拒绝 |
+| OWNER 绑定指向 `ownerId`、`creatorId` 或第二个 Owner 属性 | 拒绝 |
+| `ownerSubjectId` 声明为 `APPLICATION_MANAGED` | 拒绝 |
+| `createdOrganizationId` 为不可变创建快照，不参与当前 ORGANIZATION 过滤 | 接受 |
+| ORGANIZATION 绑定指向可信 `currentOrganizationId` | 接受 |
+| ORGANIZATION 绑定只提供 `createdOrganizationId`，没有当前组织属性 | 拒绝 |
+| `createdOrganizationId` 声明为可变或可用于 ORGANIZATION 当前范围过滤 | 拒绝 |
+| 属性包含未知字段、未知枚举或不兼容的 source/assignment/writePolicy 组合 | 拒绝 |
+
+其中，Zod 用例验证的是 Manifest 声明；资源创建后尝试更新 `ownerSubjectId` 或 `createdOrganizationId` 的运行时测试，必须在未来 PEP/数据写入实现阶段另行完成，不能由 Manifest 单元测试替代。
+
 审核与运行时职责：
 
 - Zod：校验结构、枚举、必填项、跨字段不变量和 ResourceDefinition 级语义。
