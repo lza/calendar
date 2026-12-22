@@ -45,8 +45,9 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 - ResourceDefinition 是应用内稳定身份，不隶属于单个 ManifestVersion；ResourceDefinition 1:N ResourceAction、AttributeDefinition。
 - ManifestResourceSnapshot 将某一 ManifestVersion 与当时声明的 ResourceAction/属性契约关联；ResourceBinding 必须引用同一应用、同一版本中的 Snapshot 和 Action。
 - ResourceAction 1:N Permission；Permission 通过 RolePermission 授予 Role。
-- Role 与 Permission 通过 RolePermission 多对多关联；Subject 与 Role 通过 RoleAssignment 关联并带 scope。
+- Role 与 Permission 通过 RolePermission 多对多关联；Role 与允许的作用域通过 RoleAllowedScope 关联；Subject 与 Role 通过带 typed scope FK 的 RoleAssignment 关联。
 - AuthorizationPolicy 1:N PolicyVersion；PolicyVersion 通过 PolicyActionBinding 关联 ResourceAction。
+- ApprovalRequest 1:N ApprovalDecision；SubjectMfaPolicyOverride/SubjectMfaFactor/StepUpChallenge 关联 Subject 与认证会话。
 - Subject/Application/Role/Scope 授权变更推进 AuthorizationVersion。
 - AuditEvent 记录主体、应用、资源动作和授权决策；AuditOutbox 支持可靠投递。
 
