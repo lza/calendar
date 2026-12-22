@@ -660,7 +660,7 @@ Application
 | 表 | 关键字段 | 作用 |
 |---|---|---|
 | ManifestSubmission | submissionId、applicationId、submissionRevision、manifestSchemaVersion、applicationRelease、canonicalManifest、contentHash、validationStatus、validationReport、submissionStatus、submittedBy、submittedAt | 保存不可变提交内容及当前流程状态 |
-| ManifestReview | reviewId、submissionId、reviewerSubjectId、decision、reason、contentHash、impactReportHash、supersedesReviewId、createdAt | 追加式保存审核/撤销批准决定 |
+| ManifestReview | reviewId、applicationId、submissionId、reviewerSubjectId、decision、reason、contentHash、impactReportHash、supersedesReviewId、createdAt | 追加式保存审核/撤销批准决定 |
 | PublishedManifestVersion | publishedManifestVersionId、applicationId、environmentKey、versionNumber、sourceSubmissionId、manifestSchemaVersion、applicationRelease、canonicalManifest、contentHash、publishedBy、publishedAt | 不可变发布快照 |
 | ApplicationManifestChannel | applicationId、environmentKey、currentPublishedManifestVersionId、nextVersionNumber、updatedAt | 保存当前版本指针和该环境的单调版本序号 |
 | ResourceDefinitionIdentity | resourceDefinitionId、applicationId、resourceKey、createdAt、retiredAt | 跨版本稳定的资源身份与永不复用登记 |
@@ -680,8 +680,8 @@ validationReport、impactReport 和 actionSnapshot 可使用受限 JSONB 保存�
 至少建立以下约束：
 
 1. ManifestSubmission：UNIQUE(applicationId, submissionRevision)；并建立 (submissionId, applicationId) 复合唯一键，供下游复合外键引用。
-2. ManifestReview：外键指向同一 application 的提交；supersedesReviewId 只能指向同一 submission 的更早审核事件。审核事件只 INSERT，不 UPDATE/DELETE。
-3. PublishedManifestVersion：UNIQUE(applicationId, environmentKey, versionNumber)；UNIQUE(applicationId, environmentKey, sourceSubmissionId)，防止同一提交在同一环境重复发布；外键保证来源提交属于同一 application。
+2. ManifestReview：以 (submissionId, applicationId) 复合外键指向同一 application 的提交；supersedesReviewId 只能指向同一 submission 的更早审核事件。审核事件只 INSERT，不 UPDATE/DELETE。
+3. PublishedManifestVersion：UNIQUE(applicationId, environmentKey, versionNumber)、UNIQUE(applicationId, environmentKey, publishedManifestVersionId) 和 UNIQUE(publishedManifestVersionId, applicationId)；UNIQUE(applicationId, environmentKey, sourceSubmissionId)，防止同一提交在同一环境重复发布；复合外键保证来源提交属于同一 application。
 4. ApplicationManifestChannel：主键为 (applicationId, environmentKey)；当前版本使用复合外键 (applicationId, environmentKey, currentPublishedManifestVersionId) 指向同一应用、同一环境的发布版本，禁止指针跨应用或跨环境。
 5. ResourceDefinitionIdentity：UNIQUE(applicationId, resourceKey)；该记录即使 retired 也保留，禁止相同 key 在同一应用内重新登记。
 6. ResourceActionIdentity：UNIQUE(applicationId, resourceDefinitionId, actionKey)；复合外键保证 ResourceDefinition 属于相同 application。
