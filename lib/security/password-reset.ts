@@ -62,18 +62,17 @@ export async function reservePasswordResetToken(
     // Replacing a token and creating its successor are one transaction:
     // a failed insert rolls back both the cooldown claim and prior-token deletion.
     await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
-    const expiryRows = input.expiresInMs === undefined
-      ? await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS "now"`
-      : await tx.$queryRaw<Array<{ expiresAt: Date }>>`
-          SELECT clock_timestamp() + (${input.expiresInMs} * INTERVAL '1 millisecond') AS "expiresAt"
-        `;
+    const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+      SELECT clock_timestamp() AS "now"
+    `;
+    const databaseNow = clockRows[0]?.now;
+    if (!databaseNow) throw new Error("Unable to read PostgreSQL clock");
     const expiresAt = input.expiresInMs === undefined
       ? input.expiresAt!
-      : (expiryRows[0] as { expiresAt: Date } | undefined)?.expiresAt;
-    if (!expiresAt || expiresAt.getTime() <=
-      (input.expiresInMs === undefined
-        ? (expiryRows[0] as { now: Date } | undefined)?.now.getTime() ?? Number.POSITIVE_INFINITY
-        : 0)) {
+      : (await tx.$queryRaw<Array<{ expiresAt: Date }>>`
+          SELECT clock_timestamp() + (${input.expiresInMs} * INTERVAL '1 millisecond') AS "expiresAt"
+        `)[0]?.expiresAt;
+    if (!expiresAt || expiresAt.getTime() <= databaseNow.getTime()) {
       throw new Error("Password reset token expiry must be in the future");
     }
 
