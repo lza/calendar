@@ -7,6 +7,7 @@ import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
 import { consumeAuthRateLimitBucket } from "../lib/auth-rate-limit";
 import { reservePasswordResetToken } from "../lib/security/password-reset";
+import { consumePasswordResetToken } from "../lib/security/password-reset-consumption";
 import { startAuthKeyRotation } from "../lib/security/auth-key-rotation";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
@@ -548,6 +549,130 @@ test("rate limit bucket increments atomically under concurrent PostgreSQL reques
   }
 });
 
+
+test("password reset consumption is single-use and atomically revokes authorization state", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    const oldPasswordHash = "legacy-password-hash-before-reset";
+    const nextPasswordHash = "legacy-password-hash-after-reset";
+    await db.user.update({ where: { id: ids.userId }, data: { passwordHash: oldPasswordHash } });
+    await db.userCredential.create({
+      data: { userId: ids.userId, authScheme: "LEGACY_SCRYPT", credentialVersion: 5 },
+    });
+    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>\`
+      SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
+    \`;
+    const token = await db.passwordResetToken.create({
+      data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
+    });
+
+    const input = { tokenId: token.id, tokenHash, userId: ids.userId, passwordHash: nextPasswordHash };
+    const results = await Promise.all([
+      consumePasswordResetToken(db, input),
+      consumePasswordResetToken(db, input),
+    ]);
+    assert.equal(results.filter((result) => result === "APPLIED").length, 1);
+    assert.equal(results.filter((result) => result === "INVALID").length, 1);
+
+    const [user, credential, session, channel, challenge, remainingTokens] = await Promise.all([
+      db.user.findUniqueOrThrow({ where: { id: ids.userId }, select: { passwordHash: true } }),
+      db.userCredential.findUniqueOrThrow({ where: { userId: ids.userId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.secureChannel.findFirstOrThrow({ where: { sessionId: ids.sessionId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+      db.passwordResetToken.count({ where: { userId: ids.userId } }),
+    ]);
+    assert.equal(user.passwordHash, nextPasswordHash);
+    assert.equal(credential.credentialVersion, 6);
+    assert.ok(session.revokedAt);
+    assert.equal(channel.status, "REVOKED");
+    assert.equal(challenge.status, "REVOKED");
+    assert.equal(remainingTokens, 0);
+  });
+});
+
+test("password reset consumption rolls back token, credential, and session changes when revocation fails", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    const oldPasswordHash = "legacy-password-hash-before-reset";
+    await db.user.update({ where: { id: ids.userId }, data: { passwordHash: oldPasswordHash } });
+    await db.userCredential.create({
+      data: { userId: ids.userId, authScheme: "LEGACY_SCRYPT", credentialVersion: 8 },
+    });
+    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>\`
+      SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
+    \`;
+    const token = await db.passwordResetToken.create({
+      data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
+    });
+
+    await assert.rejects(
+      () => consumePasswordResetToken(
+        db,
+        { tokenId: token.id, tokenHash, userId: ids.userId, passwordHash: "should-rollback" },
+        { revokeSessions: async () => { throw new Error("INJECTED_SESSION_REVOCATION_FAILURE"); } },
+      ),
+      /INJECTED_SESSION_REVOCATION_FAILURE/,
+    );
+
+    const [user, credential, session, channel, challenge, remainingTokens] = await Promise.all([
+      db.user.findUniqueOrThrow({ where: { id: ids.userId }, select: { passwordHash: true } }),
+      db.userCredential.findUniqueOrThrow({ where: { userId: ids.userId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.secureChannel.findFirstOrThrow({ where: { sessionId: ids.sessionId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+      db.passwordResetToken.count({ where: { userId: ids.userId } }),
+    ]);
+    assert.equal(user.passwordHash, oldPasswordHash);
+    assert.equal(credential.credentialVersion, 8);
+    assert.equal(session.revokedAt, null);
+    assert.equal(channel.status, "ACTIVE");
+    assert.equal(challenge.status, "PENDING");
+    assert.equal(remainingTokens, 1);
+  });
+});
+
+test("OPAQUE password reset token is consumed without changing the OPAQUE credential", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    const oldPasswordHash = "retained-legacy-hash";
+    await db.user.update({ where: { id: ids.userId }, data: { passwordHash: oldPasswordHash } });
+    await db.userCredential.create({
+      data: {
+        userId: ids.userId,
+        authScheme: "OPAQUE",
+        opaqueRecord: randomBytes(128),
+        opaqueKeyId: "opaque-ristretto255-v1",
+        credentialVersion: 11,
+      },
+    });
+    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>\`
+      SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
+    \`;
+    const token = await db.passwordResetToken.create({
+      data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
+    });
+
+    const result = await consumePasswordResetToken(db, {
+      tokenId: token.id,
+      tokenHash,
+      userId: ids.userId,
+      passwordHash: "must-not-be-applied",
+    });
+    assert.equal(result, "UNSUPPORTED_SCHEME");
+    const [user, credential, session, remainingTokens] = await Promise.all([
+      db.user.findUniqueOrThrow({ where: { id: ids.userId }, select: { passwordHash: true } }),
+      db.userCredential.findUniqueOrThrow({ where: { userId: ids.userId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.passwordResetToken.count({ where: { userId: ids.userId } }),
+    ]);
+    assert.equal(user.passwordHash, oldPasswordHash);
+    assert.equal(credential.credentialVersion, 11);
+    assert.equal(credential.authScheme, "OPAQUE");
+    assert.equal(session.revokedAt, null);
+    assert.equal(remainingTokens, 0);
+  });
+});
 
 test("concurrent password reset requests reserve at most one token per cooldown", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
