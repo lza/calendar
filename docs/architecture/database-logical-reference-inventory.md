@@ -182,3 +182,14 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - AuthAuditEvent.userId 的 SetNull 与不可变 Subject 引用保留原则冲突；OpaqueRecoveryCode.consumedByRecoveryId 的 SetNull 同样冲突，需在 Schema/调用方整改阶段一并处理。
 - PasswordResetToken、UserCredential、CalendarSettings、CustomFestival、StatutoryRuleSet、AnnualHolidaySchedule 等写入入口仍需完成系统审查。
 - 以上代码变更尚待用户本地 typecheck、全量 integration tests 验收；未运行 OPAQUE 压力测试。
+
+## 11. Session 签发前置条件与数据库时钟统一（2026-12-22）
+
+在同一批 P0 认证审查中，继续收紧 Session 创建与读取边界：
+
+- `persistAuthSession()`、`persistOpaqueAuthSession()` 均校验 tokenHash 为 64 位小写十六进制摘要、expiresAt 为有效 Date，并在持有 User 行锁及核验凭据后，使用 PostgreSQL `clock_timestamp()` 拒绝已过期 Session。
+- OPAQUE Session 签发除检查 authScheme、credentialVersion 和 opaqueKeyId 外，还要求当前 opaqueRecord 存在且非空，避免仅凭元数据状态签发 Session。
+- `getCurrentUser()` 在同一条 JOIN 查询中使用 PostgreSQL 时钟计算 Session 是否有效，不再使用 Next.js 应用进程的本地时钟判断 expiresAt；失效时继续调用统一撤销服务。
+- 新增集成断言：传统 Session 和 OPAQUE Session 均不得持久化已过期记录；OPAQUE 凭据缺失 registration record 时不得签发 Session。
+
+以上不改变 Session 的 30 天业务期限，也不改变生产认证方式；数据库时钟只用于验证传入的绝对过期时间是否仍有效。应用层仍需保证 Session 过期时间由受信任服务端生成。
