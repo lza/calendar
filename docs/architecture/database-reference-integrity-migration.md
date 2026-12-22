@@ -100,3 +100,25 @@
 - 本轮没有连接数据库、没有运行 Migration/Seed/Reset、没有运行集成测试。
 - 历史 Migration 不得修改；所有约束移除都必须新增前向 Migration。
 - 在引用矩阵、负向测试和数据库迁移回归完成前，不得配置 `relationMode = "prisma"` 以免下一次 Migration 意外删除现有约束。
+
+
+## 6. 集成测试夹具清理整改（2026-12-22）
+
+新增 `tests/helpers/delete-user-fixtures.ts`，将测试用户及其关联记录的清理改为显式事务操作，不再通过删除 User 触发数据库级联。
+
+已接入该清理函数的集成测试：
+- `auth-persistence.integration.test.ts`
+- `auth-session-version.integration.test.ts`
+- `opaque-account-recovery-completion.integration.test.ts`
+- `opaque-account-recovery-email.integration.test.ts`
+- `opaque-auth-session.integration.test.ts`
+- `opaque-login-completion.integration.test.ts`
+- `opaque-login-http.integration.test.ts`
+- `opaque-login-state.integration.test.ts`
+- `opaque-recovery-code-consumption.integration.test.ts`
+- `opaque-recovery-code-store.integration.test.ts`
+- `opaque-recovery-registration.integration.test.ts`
+
+清理顺序先删除恢复事务、恢复码和恢复令牌等关联记录，再删除会话通道、恢复挑战、会话和设备，最后删除用户及其他用户关联数据。多用户 fixture 按明确 ID 集合清理，避免影响并行测试。
+
+该整改仅覆盖上述测试 fixture 清理路径，不代表所有测试、脚本和生产业务写入路径已完成逻辑引用整改；仍需继续检查其他删除入口，并在隔离测试数据库中验证。
