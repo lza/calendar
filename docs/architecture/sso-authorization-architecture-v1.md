@@ -119,7 +119,7 @@ Application
 - ResourceDefinition：resourceType、displayName、描述、敏感级别。
 - ResourceAction：action、permissionKey、动作说明和风险 operationKey。
 - ResourceBinding：UI route/page/component、API route/method、Server Action/后台任务绑定。
-- AttributeDefinition / AttributeBinding：属性类型、来源、可信等级、可用于哪些约束。
+- AttributeDefinition / AttributeBinding：属性类型、权威来源（source）、赋值方式（assignment）、可变性（mutability）、写入策略（writePolicy）及可用于哪些约束；必须遵循 `docs/architecture/sso-resource-manifest-rbac.md` 第 3.1.1–3.1.2 节定义的 Zod Contract 语义。
 - RelationContract：关系名称、主体/对象类型、关系语义、ACTIVE 状态语义及查询契约。
 - supportsResourceSet：该 ResourceDefinition 是否允许登记具体实例并用于精确资源集合授权。
 
