@@ -45,24 +45,30 @@ export async function POST(request: Request) {
   if (emailLimit) return emailLimit;
 
   try {
-    const account = await prisma.user.findUnique({
-      where: { email: parsed.data.email },
-      select: {
-        id: true,
-        email: true,
-        nickname: true,
-        avatarMimeType: true,
-        role: true,
-        credential: {
-          select: {
-            authScheme: true,
-            opaqueKeyId: true,
-            credentialVersion: true,
-          },
-        },
-      },
-    });
-    const credential = account?.credential;
+    const accounts = await prisma.$queryRaw<Array<{
+      id: string;
+      email: string | null;
+      nickname: string;
+      avatarMimeType: string | null;
+      role: "USER" | "ADMIN";
+      authScheme: string | null;
+      opaqueKeyId: string | null;
+      credentialVersion: number | null;
+    }>>`
+      SELECT
+        u."id", u."email", u."nickname", u."avatarMimeType", u."role",
+        c."authScheme", c."opaqueKeyId", c."credentialVersion"
+      FROM "User" u
+      LEFT JOIN "UserCredential" c ON c."userId" = u."id"
+      WHERE u."email" = ${parsed.data.email}
+      LIMIT 1
+    `;
+    const account = accounts[0];
+    const credential = account?.authScheme ? {
+      authScheme: account.authScheme,
+      opaqueKeyId: account.opaqueKeyId,
+      credentialVersion: account.credentialVersion ?? 0,
+    } : null;
     if (
       !account?.email ||
       credential?.authScheme !== "OPAQUE" ||
