@@ -131,9 +131,17 @@ function locations(source: string, pattern: RegExp, originalSource = source) {
 const schema = await readFile(schemaPath, "utf8");
 const relationModeEnabled = /^\s*relationMode\s*=\s*"prisma"\s*$/m.test(schema);
 const prismaRelations = locations(schema, /@relation\s*\(/g);
+const unsafePrismaDeleteActions = locations(
+  schema,
+  /\bonDelete\s*:\s*(?:Cascade|SetNull|SetDefault)\b/g,
+);
 console.log("PostgreSQL schema policy audit (static; no database connection)");
 console.log(`Prisma relationMode=prisma: ${relationModeEnabled ? "present" : "MISSING"}`);
 console.log(`Prisma @relation declarations: ${prismaRelations.length}`);
+console.log(`Prisma unsafe onDelete actions (Cascade/SetNull/SetDefault): ${unsafePrismaDeleteActions.length}`);
+for (const item of unsafePrismaDeleteActions) {
+  console.log(`- PRISMA REFERENTIAL ACTION: prisma/schema.prisma:${item.line}: ${item.text}`);
+}
 
 const checks = [
   { label: "Physical FOREIGN KEY declarations", pattern: /\bFOREIGN\s+KEY\b/gi },
@@ -187,6 +195,9 @@ console.log(`Trigger/function cleanup migration present: ${hasTriggerCleanupMigr
 if (strict) {
   const failures: string[] = [];
   if (!relationModeEnabled) failures.push("Prisma relationMode=prisma is not configured.");
+  if (unsafePrismaDeleteActions.length > 0) {
+    failures.push(`${unsafePrismaDeleteActions.length} Prisma onDelete Cascade/SetNull/SetDefault actions remain; these can delete or rewrite referenced rows in Prisma Client even when relationMode=prisma is enabled.`);
+  }
   if (futureViolationCount > 0) failures.push(`${futureViolationCount} new physical foreign-key/trigger declarations found after the historical baseline.`);
   if (!hasForeignKeyCleanupMigration) failures.push("No forward migration removing historical physical foreign keys has been found.");
   if (!hasTriggerCleanupMigration) failures.push("No forward migration removing the historical trigger/function has been found.");
