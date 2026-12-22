@@ -469,6 +469,145 @@ SSO 在授权语义变更发布前必须生成可审查的影响报告，至少�
 | 回滚旧 Manifest | 生成新的发布事件和版本；不恢复已撤销授权或已删除主体状态 |
 | 同一标识被重新用于不同资源/动作 | 永久拒绝 |
 
+
+### 3.5 Resource Manifest 注册、审核与发布生命周期
+
+本节定义 Resource Manifest 的唯一治理生命周期。它与 3.4 的版本兼容规则配合：3.4 规定“变更内容如何判断和安全发布”，本节规定“提交物由谁推进到什么状态”。首期采用提交快照、审核记录和不可变发布快照三层概念，不引入通用工作流引擎。
+
+#### 3.5.1 三类对象及状态
+
+**A. ManifestSubmission：一次不可变的提交快照**
+
+每次提交都创建新的 ManifestSubmission，至少记录：
+
+- submissionId、appId、submissionRevision。
+- 提交者的 SSO service identity、提交时间。
+- manifestSchemaVersion、applicationRelease。
+- 规范化内容摘要，以及供审核的完整提交内容或不可变内容引用。
+- validationStatus、验证器版本、验证结果摘要。
+- submissionStatus、当前审核决定引用。
+- 可选的 publishedManifestVersionId，仅在该提交成功发布后填写。
+
+提交快照一经创建不可原地编辑。修改内容必须产生新的 submissionRevision 和新的提交快照。应用本地尚未提交的草稿属于应用自己的源码管理，不作为 SSO 生命周期状态。
+
+提交状态采用最小集合：
+
+| submissionStatus | 含义 | 后续允许动作 |
+|---|---|---|
+| VALIDATION_FAILED | SSO 契约、命名空间、引用或安全静态检查未通过；尚未进入人工审核 | 应用修正后创建新修订并重新提交 |
+| PENDING_REVIEW | 自动校验通过，等待 SSO 资源审核 | 审核通过、拒绝；应用可在审核决定前撤回 |
+| APPROVED | 已有权审核员批准，尚未成功发布 | 执行发布；发布失败可安全重试 |
+| REJECTED | 审核员拒绝，记录原因和审核决定 | 应用修改后创建新修订 |
+| WITHDRAWN | 应用在审核决定前主动撤回 | 创建新修订后重新提交 |
+
+validationStatus 与 submissionStatus 不重复建模：校验失败是提交结果；只有校验通过的提交才进入 PENDING_REVIEW。审核通过不等于已经生效，APPROVED 也不允许直接参与 PDP 决策。
+
+**B. ManifestReview：审核决定记录**
+
+审核决定应记录在独立、追加式的审核记录中，至少包含：
+
+- reviewId、submissionId、审核人 Subject ID。
+- 决定：APPROVE 或 REJECT。
+- 审核理由、审核时间。
+- 本次审核对应的 contentHash、变更分类和影响分析报告摘要。
+- 适用的专项安全检查/PEP 兼容证明引用（授权语义变更时必需）。
+
+审核记录不可覆盖。若批准后、发布前发现问题，不得修改原审核结论来掩盖历史；应通过追加的撤销批准事件记录原因，再要求应用提交新修订。首期不需要额外的通用审批状态机。
+
+**C. PublishedManifestVersion：不可变的已发布快照**
+
+发布成功时生成新的 PublishedManifestVersion，保存完整规范化 Manifest、publishedManifestVersion、contentHash、Schema 版本、来源 submission、审核记录、发布者和生效时间。
+
+已发布版本只使用以下生命周期标记：
+
+| publishedVersionStatus | 含义 |
+|---|---|
+| ACTIVE | 当前应用正在使用的已发布版本；同一应用同一环境最多一个 |
+| SUPERSEDED | 曾经生效，但已被后续版本替代；永久保留供审计、比较和受控回滚 |
+
+历史版本不做物理删除，也不因被替代而失去审计价值。当前版本由 SSO 中该应用/环境的 publishedManifestVersion 指针确定；指针切换和旧版本转为 SUPERSEDED 必须在同一 SSO 数据库事务中完成。
+
+#### 3.5.2 状态转移
+
+主流程如下：
+
+1. 应用通过已登记的 service identity 提交完整 Manifest 快照。
+2. SSO 校验提交身份、应用状态、Schema、命名空间、资源/动作引用、属性可信来源、Binding、标识唯一性和修订号。
+3. 校验失败：保存 VALIDATION_FAILED 结果和错误摘要，不进入人工审核；应用修正后提交新修订。
+4. 校验通过：提交进入 PENDING_REVIEW，生成结构化 diff、变更分类和所需影响分析。
+5. 有权限的 SSO 资源审核员作出 APPROVE 或 REJECT。拒绝必须记录理由；批准后进入 APPROVED。
+6. 发布服务再次检查批准记录、contentHash、引用完整性、当前 Manifest 版本、PEP 兼容证明和必要迁移条件。
+7. 全部满足后，在一个 SSO 数据库事务内创建 PublishedManifestVersion、切换当前版本指针、将旧版本标记为 SUPERSEDED、推进 ResourceManifestVersion 并写入 Outbox 与永久审计事件。
+8. 发布事务失败则整体回滚，当前 ACTIVE 版本保持不变；原提交仍为 APPROVED，可在修复发布故障后幂等重试。
+9. 发布成功后，提交记录关联新发布版本；PDP 只读取当前 ACTIVE 的发布快照。
+
+审核前撤回只允许将 PENDING_REVIEW 转为 WITHDRAWN。已批准提交不能通过普通撤回抹去批准历史；需要停止已批准但尚未发布的候选版本时，记录明确的批准撤销事件。已发布版本不能被“撤回”或原地改写；需要紧急停止时使用资源/动作停用，或发布新的安全修订。
+
+#### 3.5.3 资源和动作自身的生命周期
+
+Manifest 提交版本的生命周期与单个 ResourceDefinition / ResourceAction 的可用状态分开管理。资源/动作状态首期只定义：
+
+- ACTIVE：可被新授权策略、RolePermission 和 Grant 引用；实际访问仍须 PDP/PEP 决策。
+- DEPRECATED：已宣布废弃并进入迁移窗口。禁止新增授权引用；既有引用按已审核的迁移计划和明确截止时间处理。是否继续服务既有授权必须在废弃记录中明确，不得默认扩大权限。
+- DISABLED：立即停止新的授权决策和执行；PDP 对其返回 DENY。保留标识、定义、历史引用和审计记录，不物理删除。
+
+废弃记录应关联原 resource/action key、替代标识（如有）、原因、公告时间、迁移截止时间和迁移说明。迁移截止后，未完成迁移的旧资源/动作必须转为 DISABLED，而不是静默映射到替代项。
+
+ResourceDefinition 或 ResourceAction 的停用/废弃必须通过新的、审核发布的 Manifest 变更表达；紧急安全停用可以由具备专门权限的 SSO 管理员直接执行即时控制面操作，记录理由、影响范围、操作者和永久审计，再补充后续 Manifest 修订。紧急停用不得删除历史授权关系。
+
+#### 3.5.4 操作权限边界
+
+| 操作主体 | 允许操作 | 明确禁止 |
+|---|---|---|
+| 应用 service identity | 提交本应用的新 Manifest 修订；在审核决定前撤回本应用提交；查询本应用提交/发布状态 | 审核、批准、发布、修改已发布快照、操作其他应用、创建 Role/RolePermission/AuthorizationGrant/RoleAssignment |
+| SSO 资源审核员 | 查看提交、校验结果、diff、影响分析；批准或拒绝其有权管理范围内的提交 | 通过审核直接授予业务权限；绕过校验或缺失的迁移/兼容证明 |
+| SSO Manifest 发布服务 | 对已批准且再次校验通过的提交执行原子发布 | 发布未经批准、摘要不一致或引用失效的提交 |
+| SSO 资源治理管理员 | 对资源/动作执行受控废弃、停用、紧急停用和恢复；管理迁移记录 | 物理删除已发布标识或改写历史版本；借资源治理隐式授予权限 |
+
+应用提交凭证只能代表应用身份，不能代表 SSO 管理员。资源审核/发布权限由 SSO 自身的管理权限目录控制，并按应用范围授权。首期由一名具备相应权限的管理员完成审核/治理操作即可，不要求第二名管理员审批；用户权限变更申请中的“申请人不得自批”规则不扩展为 Manifest 双人审批要求。
+
+#### 3.5.5 审核门槛
+
+所有提交均必须通过自动校验。人工审核强度按 3.4 的变更分类执行：
+
+- 展示性变更：允许简化审核，但仍需有审核决定、版本记录和审计。
+- 兼容性扩展：由 SSO 资源审核员确认新资源/动作独立、引用完整，且没有自动扩大任何角色或授权。
+- 授权语义变更：必须有影响分析、迁移计划、PEP/SDK 兼容证明和专项安全检查；缺一项不得批准。
+- 涉及 Owner 不可变规则、可信属性来源降级、Tenant 隔离削弱、跨应用标识混用或默认拒绝被破坏的变更：直接拒绝，不得通过普通管理员配置豁免。
+
+审核不是对应用业务数据真实性的替代验证。SSO 不连接子应用数据库；应用必须通过已审核的属性/关系契约，在运行时由自己的 PEP 提供可信事实。
+
+#### 3.5.6 失败恢复与安全不变量
+
+- 自动校验失败不会生成可发布版本，也不会影响当前 ACTIVE Manifest。
+- 审核拒绝、撤回或批准撤销不改变当前 ACTIVE Manifest。
+- 发布事务失败时当前指针和旧版本状态保持原样，不允许出现“新版本已 ACTIVE 但指针未切换”的部分状态。
+- 发布成功后 Outbox 通知可重复投递；接收方按事件 ID 幂等处理。通知失败不能回滚已提交的 SSO 发布事务，也不能替代运行时版本向量校验。
+- 子应用部署未兼容新 Manifest 时，PEP 必须 fail closed；发布前应先完成向后兼容部署或证明运行版本兼容。
+- DEPRECATED / DISABLED 不删除 RolePermission、AuthorizationGrant、Policy、AuditEvent、ResourceInstance 历史记录；不能通过停用资源来改写既有授权历史。
+- Manifest 发布、回滚、资源停用均不得自动创建、扩大、转移或恢复 AuthorizationGrant/RolePermission。
+- 任何新请求只使用当前 ACTIVE 的 publishedManifestVersion；历史版本只用于审计、比较和经过重新校验的回滚发布。
+
+#### 3.5.7 最小验收矩阵
+
+| 场景 | 预期结果 |
+|---|---|
+| 未登记应用提交 Manifest | 拒绝；不创建可审核提交 |
+| 应用提交未知字段、重复 key 或非法属性来源 | VALIDATION_FAILED；当前 ACTIVE 版本不变 |
+| 自动校验通过 | 进入 PENDING_REVIEW，生成 diff/影响分析 |
+| 应用在审核决定前撤回 | WITHDRAWN；不可发布 |
+| 审核员拒绝 | REJECTED，保存理由；修订后必须创建新提交 |
+| 审核员批准但尚未发布 | APPROVED，PDP 仍继续使用旧 ACTIVE 版本 |
+| contentHash 在审核后与批准摘要不一致 | 发布拒绝，要求重新提交/审核 |
+| 发布事务中途失败 | 事务回滚，旧 ACTIVE 版本和指针不变 |
+| 新版本发布成功 | 新版本 ACTIVE，旧版本 SUPERSEDED，版本指针与授权版本同事务推进 |
+| 应用凭证尝试批准或发布 | 拒绝并审计安全事件 |
+| 新增 ResourceAction | 新 Permission 不自动进入任何 RolePermission/Grant |
+| 资源/动作进入 DEPRECATED | 阻止新增授权引用；按迁移计划处理既有引用 |
+| 资源/动作进入 DISABLED | 新 PDP 决策拒绝；历史关系保留 |
+| 紧急停用后尝试继续使用旧 Manifest | 对被停用资源/动作返回 DENY；其他未受影响资源不被无差别停用 |
+| 发布新 Manifest 后应用 PEP 仍不兼容 | 对不兼容请求 fail closed，不回退旧授权缓存 |
+
 ## 4. Calendar 第一版资源目录建议
 
 下面是供首轮 Manifest 评审的候选清单，不是已授权清单。
@@ -597,6 +736,8 @@ type AuthorizationDecision = {
 角色分配撤销、账号逻辑删除、Session 撤销、应用停用和 Manifest 紧急撤销必须推进对应版本或失效事件。缓存不能跨 subject、跨 app 或跨对象复用。PDP 不可用时 fail closed；不得用旧 JWT 中的角色继续授权。
 
 ## 7. 注册、审核、发布与回滚流程
+
+本节为流程概览；提交快照、状态转移、审核权限、资源/动作停用及失败恢复的规范定义以 **3.5 Resource Manifest 注册、审核与发布生命周期** 为准。
 
 1. 应用维护者在自身仓库提交 Manifest 文件及版本变更。
 2. CI 执行 Zod schema、命名空间、重复 key、动作引用、UI/API binding、未登记受保护 endpoint 和兼容性检查。
