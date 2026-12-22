@@ -57,6 +57,18 @@ test("legacy sessions capture and enforce the current credential version", optio
       where: { tokenHash: currentToken },
     });
     assert.equal(currentSession.credentialVersion, 1);
+
+    const expiredToken = tokenHash();
+    await assert.rejects(
+      () => persistAuthSession(db, {
+        userId,
+        expectedCredentialVersion: 1,
+        tokenHash: expiredToken,
+        expiresAt: new Date(Date.now() - 60_000),
+      }),
+      (error: unknown) => error instanceof Error && error.message === "AUTH_SESSION_EXPIRY_INVALID",
+    );
+    assert.equal(await db.authSession.count({ where: { tokenHash: expiredToken } }), 0);
   } finally {
     await deleteUserFixtures(db, userId);
     await db.$disconnect();
