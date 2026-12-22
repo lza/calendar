@@ -46,6 +46,7 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 - ManifestResourceSnapshot 将某一 ManifestVersion 与当时声明的 ResourceAction/属性契约关联；ResourceBinding 必须引用同一应用、同一版本中的 Snapshot 和 Action。
 - ResourceAction 1:N Permission；Permission 通过 RolePermission 授予 Role。
 - Role 与 Permission 通过 RolePermission 多对多关联；Role 与允许的作用域通过 RoleAllowedScope 关联；Subject 与 Role 通过带 typed scope FK 的 RoleAssignment 关联。
+- Subject 1:N SubjectPermissionOverride；Override 仅表达经审批的显式 DENY，并绑定 Permission、Application 和 typed scope。
 - AuthorizationPolicy 1:N PolicyVersion；PolicyVersion 通过 PolicyActionBinding 关联 ResourceAction。
 - ApprovalRequest 1:N ApprovalDecision；SubjectMfaPolicyOverride/SubjectMfaFactor/StepUpChallenge 关联 Subject 与认证会话。
 - Subject/Application/Role/Scope 授权变更推进 AuthorizationVersion。
@@ -57,7 +58,7 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 
 主要字段：
 - id：PK，不可变、永不复用。
-- email：展示/联系邮箱；emailNormalized：服务端规范化后的登录查重键；emailVerifiedAt：邮箱验证时间。规范化规则需固定，emailNormalized 建唯一约束，不能只依赖原始 email 字符串的大小写敏感唯一索引。
+- email：展示/联系邮箱；emailNormalized：服务端规范化后的全局唯一用户标识键；emailVerifiedAt：邮箱验证时间。产品逻辑层以规范化邮箱作为用户唯一标识，所有注册、登录、找回和用户检索均使用该值；内部关联和跨服务身份仍使用不可变 Subject ID。规范化规则固定为去除首尾空白并统一转小写，不做 Gmail 点号/加号等供应商特定折叠；emailNormalized 对全部 Subject（包括 DELETED）建立全局唯一约束。邮箱变更必须验证新邮箱并审计，逻辑删除不释放邮箱。
 - nickname、avatar metadata：账户资料，不作为授权事实；头像二进制可独立存储/保留策略管理。
 - lifecycleStatus、deletedAt、deletedBySubjectId、deletionReasonCode。
 - createdAt、updatedAt、version。
@@ -71,6 +72,8 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 ### 4.2 Tenant、TenantMembership、Organization 与 ApplicationTenant
 
 `Tenant` 表示业务隔离/客户租户边界。首期必须启用多租户。`TenantMembership` 是 Subject 加入 Tenant 的权威关系：字段至少包括 id、subjectId、tenantId、status、membershipType、validFrom、validUntil、isDefault、createdBySubjectId、createdAt、updatedAt、endedAt；UNIQUE `(subjectId, tenantId)`，并提供 `(subjectId, tenantId, status)` 复合唯一键供其他表引用。一个 Subject 可以加入多个 Tenant；同一 Subject 最多一个 ACTIVE 默认 Tenant（部分唯一索引）。登录后由服务端会话维护当前 Tenant，客户端传入的 tenantId 只能作为选择提示，必须重新验证有效 TenantMembership。
+
+**Tenant 加入流程（已确认）：**个人自助注册页面从 SSO 返回的 Tenant 清单中展示 ACTIVE Tenant，申请人可勾选一个或多个；提交时后端重新读取并验证每个 Tenant 的状态，禁止信任客户端任意传入的 tenantId。邮箱验证和全局注册审核流程完成前，所选 TenantMembership 保持待生效；账号获准启用后才转为 ACTIVE。管理员后台开户由管理员从同一 Tenant 清单中勾选一个或多个 Tenant，并在开户事务中创建对应 TenantMembership。两种入口使用同一成员关系模型和审计规则。不引入租户级注册开关/注册政策；全局注册开关与审核策略对所有 Tenant 一致。用户选择 Tenant 只建立成员关系，不授予任何应用或资源权限。
 
 `Organization` 表示部门/组织树，字段包括 id、tenantId NOT NULL、parentOrganizationId、organizationKey、displayName、status、version；UNIQUE `(tenantId, organizationKey)`。parent 必须属于同一 Tenant。`OrganizationMembership` 通过 subjectId、tenantId、organizationId 关联，复合 FK 确保 Subject 有该 Tenant 的 ACTIVE membership，且 Organization 属于同一 Tenant；组织归属不自动授予角色。
 
@@ -266,7 +269,22 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 - Permission 必须引用已批准且当前有效的 ResourceAction；发布/撤销流程须在同一事务内维护状态和授权版本。
 - 新资源/动作不会自动加入任何 RolePermission。
 
-### 8.3 RoleAssignment 与显式作用域目标
+### 8.3 SubjectPermissionOverride（单项 Permission 显式拒绝）
+
+用户已确认采用 Subject 级权限覆盖，以支持撤销单项 Permission 而保留同一 RoleAssignment 中的其他权限。该实体仅允许 DENY，不提供 Subject 级 ALLOW。
+
+字段至少包括：id、subjectId、applicationId、permissionId、tenantId、tenantMembershipId、scopeType、与 scopeType 对应的 typed nullable target FK、status、validFrom、validUntil、reasonCode、sourceRequestId、approvedBySubjectId、createdAt、revokedAt、revokedBySubjectId、authorizationVersion。
+
+约束与语义：
+- Permission 必须属于 applicationId；subjectId 必须引用 Subject。非 PLATFORM scope 必须绑定该 Subject 的 TenantMembership，并以复合 FK (tenantMembershipId, subjectId, tenantId) -> TenantMembership(id, subjectId, tenantId) 保证租户成员关系一致；PDP 仍须检查 membership 当前 ACTIVE。
+- scopeType 采用与 RoleAssignment 相同的 typed scope 枚举和 CHECK/FK 约束；PLATFORM scope 不得带 tenant/member/target 字段，其他 scope 必须带 tenantId、tenantMembershipId 和恰好一个与 scopeType 匹配的目标。
+- 记录语义固定为 DENY；不需要可写的 effect 字段，或必须由数据库 CHECK 将 effect 限定为 DENY。禁止通过该表创建 ALLOW。
+- 用户申请撤销单项 Permission 时创建 AuthorizationChangeRequest（REVOKE_PERMISSION），审批前不写入 Override。由一名有权管理员审批，申请人不得自批；审批通过后由唯一 Authorization Service 在事务中创建 DENY Override、推进 AuthorizationVersion 并追加 AuditEvent。
+- PDP 评估必须保证有效 SubjectPermissionOverride DENY 优先于 RolePermission/RBAC、ABAC、ReBAC 或任何其他 ALLOW；显式 DENY 不可被其他角色授权抵消。默认拒绝仍适用。
+- Override 仅影响指定 Subject、Permission 和 scope，不修改共享 RolePermission，不撤销来源 RoleAssignment 的其他权限。撤销/到期只使该 DENY 不再生效，恢复该权限仍须重新评估其他授权来源并按策略审批，不能自动创建 ALLOW。
+- 对相同 subject/permission/scope 禁止重叠的有效 DENY 记录；采用唯一/排他约束或事务锁定。所有创建、审批、撤销、到期和恢复相关操作均审计。
+- Override 变化必须推进 AuthorizationVersion；首期不缓存 ALLOW，确保撤销提交后新 PDP 决策立即看到 DENY。
+### 8.4 RoleAssignment 与显式作用域目标
 
 RoleAssignment 字段：`id` PK、`subjectId`、`tenantId`（非 PLATFORM scope 必填）、`tenantMembershipId`（非 PLATFORM scope 必填）、`applicationId`、`roleId`、`scopeType`、`applicationScopeId` nullable、`organizationScopeId` nullable、`tenantScopeId` nullable、`resourceDefinitionScopeId` nullable、`grantedBySubjectId`、`validFrom`、`validUntil`、`status`、`revokedAt`、`revokedBySubjectId`、`reasonCode`、`sourceType`（ADMIN_DIRECT/USER_REQUEST/SYSTEM_POLICY）、`sourceRequestId` nullable、`authorizationVersion`。
 
@@ -488,9 +506,9 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 ### 用户授权申请与目录
 
-- `AuthorizationChangeRequest` 记录申请主体、目标 Subject、Tenant、申请类型（GRANT/REVOKE）、Role/Permission、scope、理由、状态、审批结果、版本和时间。
+- `AuthorizationChangeRequest` 记录申请主体、目标 Subject、Tenant、申请类型（GRANT_ROLE/REVOKE_ROLE/GRANT_PERMISSION/REVOKE_PERMISSION）、Role/Permission、scope、理由、状态、审批结果、版本和时间。REVOKE_PERMISSION 批准后创建 SubjectPermissionOverride DENY；REVOKE_ROLE 批准后撤销对应 RoleAssignment。
 - `AuthorizationChangeDecision` 或统一 `ApprovalRequest/ApprovalDecision` 关联申请与审批人；申请人不得自批。批准与 RoleAssignment 变更必须在同一 SSO 数据库事务中提交，并记录变更前后状态。
-- 用户提交 GRANT/REVOKE 请求不直接写入或撤销 RoleAssignment；只有批准后的授权执行事务才改变有效授权。
+- 用户提交 GRANT/REVOKE 请求不直接写入或撤销 RoleAssignment，也不直接创建 SubjectPermissionOverride；只有批准后的授权执行事务才改变有效授权。单项 Permission 撤销创建 DENY Override，不删除共享 RolePermission。
 - 用户可读的权限目录从已发布 Resource Manifest/Role/Permission 生成视图；必须按公开可见性过滤，不能暴露内部策略代码、敏感属性条件或管理专用资源。
 - 我的权限视图基于当前有效 RoleAssignment、RolePermission、scope 和 PDP 结果生成；必须显示 Tenant/组织/资源范围，不能仅按角色名称推断用户实际拥有全部权限。
 
@@ -583,9 +601,9 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 **P1：需要在 Prisma Schema 设计/实施前完成**
 
-1. **用户申请撤销单项 Permission 的语义。** RolePermission 是共享 Role 的权限映射；用户不能直接删除共享 RolePermission 来撤销自己的单项权限。建议 AuthorizationChangeRequest 记录申请的 permission 和当前授权来源 RoleAssignment；审批界面展示撤销影响范围。若用户只撤销一个 permission 而保留同一 Role 的其他权限，需要新增 SubjectPermissionDeny/PermissionOverride（显式 DENY 优先于 ALLOW），并明确其 scope、有效期和撤销/恢复语义；否则首期只允许申请撤销授予该权限的整个 RoleAssignment。此项需要在实施前定案。
+1. **单项 Permission 撤销语义已确认并纳入模型。** 新增 SubjectPermissionOverride，仅允许 DENY，按 Subject、Permission 和 typed scope 生效；经一名有权管理员审批后写入，PDP 显式 DENY 优先。它不修改共享 RolePermission，也不撤销同一 RoleAssignment 的其他权限。
 2. **注册目标 Tenant 的准入方式未定。** 全局注册开关统一不代表任意用户可以自行加入任意 Tenant。需要明确采用邀请链接、管理员预创建申请、邮箱域名规则或默认 Tenant；注册申请 tenantId 必须由服务端根据准入规则确定，不信任客户端任意指定。
-3. **Subject 邮箱唯一性与恢复后的邮箱占用规则。** 建议 emailNormalized 全局唯一，包括 DELETED Subject，避免删除后邮箱被新 Subject 重用导致身份混淆；若邮箱变更需验证新邮箱并保留审计。用户已确认个人资料永久保留及原 Subject 可恢复。
+3. **Subject 邮箱唯一性与恢复后的邮箱占用规则。** 已确认 emailNormalized 全局唯一，包括 DELETED Subject；邮箱作为产品逻辑用户标识，Subject ID 仍是内部主键和跨服务引用。邮箱变更必须验证并审计。
 4. **OIDC nonce 存储语义。** nonce 不是登录凭证，只有 digest 无法在签发 ID Token 时原样放入 nonce claim；建议将 nonce 作为短期交易数据加密/受限存储，state 仍保存 digest，或以可安全恢复的方式存储 nonce。必须绑定 client、redirect URI、PKCE S256、浏览器 BFF transaction 和 AuthorizationCode。
 5. **OAuthGrant/RefreshTokenFamily/RefreshToken 复合完整性约束。** family 必须与同一 subject/client/grant 一致；parentTokenId 必须属于同一 family；generation 唯一、递增；旧 token 消费和新 token 创建原子提交；检测重放时撤销整个 family。
 
@@ -607,4 +625,4 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 ### 15.3 当前审查结论
 
-当前 ER 已具备进入“实施级 ER 定稿”的基础，但不能直接据此生成 Prisma Schema。P1 第 1 项（单项 Permission 撤销模型）和第 2 项（注册加入 Tenant 准入）需要产品决策；邮箱唯一性建议按全局 Subject 唯一、删除后仍占用处理。OIDC nonce 存储、Refresh Token 复合约束、邮件临时秘密交付、审计分区与完整性链等应由实施级 ER 给出明确约束。当前审查只基于架构文档与现有 Prisma Schema 的静态检查，不包含生产数据库 introspection、迁移演练、代码实现或运行时测试。
+当前 ER 已纳入本轮已确认的单项 Permission DENY Override、注册用户选择 Tenant、管理员开户选择 Tenant，以及邮箱全局唯一标识规则。剩余实施级审查重点为 OIDC nonce 存储、Refresh Token 复合约束、邮件临时秘密交付、审计分区与完整性链等；本轮不代表 Prisma Schema 或数据库迁移已实施。当前审查只基于架构文档与现有 Prisma Schema 的静态检查，不包含生产数据库 introspection、迁移演练、代码实现或运行时测试。
