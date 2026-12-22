@@ -59,7 +59,7 @@ test("test reset requires a dedicated *_test database and exact test URL", () =>
   };
   assert.equal(validateDatabaseTarget(env, "reset").databaseName, "calendar_auth_test");
   assert.throws(
-    () => validateDatabaseTarget({ ...env, DATABASE_URL: localDev.DATABASE_URL }, "reset"),
+    () => validateDatabaseTarget({ ...env, DATABASE_URL: localDev.DATABASE_URL, DATABASE_RESET_CONFIRMATION: "calendar" }, "reset"),
     /exactly match AUTH_PERSISTENCE_TEST_DATABASE_URL/,
   );
   assert.throws(
