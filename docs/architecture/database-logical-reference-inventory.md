@@ -1,0 +1,114 @@
+# Prisma 逻辑引用整改清单（初始盘点）
+
+> 基线：`feat/opaque-rfc9807-prototype`，提交 `8062f434c4c54354a01ba98e49603bdaea2fca36`。
+>
+> 本文是基于当前 `prisma/schema.prisma` 的静态结构盘点，不代表业务写入入口、并发校验或测试已全部审查。不得将“已列入清单”解释为“应用层完整性已实现”。
+
+## 1. 当前 Schema 统计
+
+- Prisma `@relation` 声明：29 条。
+- 其中反向导航字段：4 条（User 2 条、OpaqueServerKeyVersion 2 条）；带逻辑引用字段的正向关系：25 条。
+- 显式 Prisma referential action：19 条 `Cascade`、2 条 `SetNull`、2 条 `Restrict`；其余关系需结合 Schema 和 Prisma 默认行为继续核对。
+- 当前尚未配置 `relationMode = "prisma"`。
+- 该统计是 Schema 级统计，不等于数据库目录中物理 FK 数量。物理 FK 的现存情况必须分别通过 Migration 静态审计和隔离数据库目录查询确认。
+
+## 2. 逐模型逻辑引用矩阵
+
+| 模型 | 引用字段 / 目标 | 当前 Prisma 动作 | 应用层必须承担的完整性语义 | 优先级 / 状态 |
+|---|---|---|---|---|
+| User | 反向导航：StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById | 仅反向导航 | 无需为反向导航创建字段；写入端必须验证导入人存在、可执行管理员导入操作，并保留导入历史 | P2，入口待逐项审查 |
+| UserCredential | userId → User.id | Cascade | 创建/更新凭据时验证 User 存在且账号状态允许；凭据 userId 唯一；账号逻辑删除不得级联删除凭据 | P0，认证路径已部分改为显式 JOIN；写入入口待审 |
+| OpaqueServerKeyVersion | 反向导航：AuthKeyRotation.oldKek/newKek | 仅反向导航 | 反向导航本身不构成完整性保障；轮换服务必须校验 KEK 的存在、purpose、状态及轮换状态 | P0，写入服务部分已实现 |
+| AuthKeyRotation | oldKekId + oldKekPurpose、newKekId + newKekPurpose → OpaqueServerKeyVersion(id,purpose) | Restrict / Restrict | 在同一事务内验证两端 KeyVersion 存在、purpose=KEK、旧/新状态符合轮换状态机；禁止并发创建冲突轮换；生产轮换入口必须统一调用 startAuthKeyRotation | P0，服务已新增但生产入口接入未确认 |
+| AuthSession | userId → User.id；deviceOwnerId + deviceId → AuthDevice(userId,id) | Cascade / Cascade | 创建 Session 时验证用户状态、设备属于同一用户且可用；设备字段允许空值时校验二者成对；会话恢复、撤销必须按 userId 约束 | P0，部分持久化路径已加应用层约束 |
+| AuthDevice | userId → User.id | Cascade | 创建设备时验证用户可用；设备 ID 在用户范围内唯一；撤销/删除设备必须显式处理其会话、通道和挑战，不能依赖 Cascade | P0，入口与并发语义待完整审查 |
+| RecoveryChallenge | userId → User.id；(userId,sessionId,deviceId) → AuthSession；(userId,deviceId) → AuthDevice | Cascade ×3 | 一个事务内验证 User、Session、Device 存在且三者属于同一用户；Session 绑定的 deviceId 必须与挑战一致；消费必须单次、过期和版本状态校验 | P0，恢复路径已有多项集成测试 |
+| SecureChannel | userId → User.id；(userId,sessionId,deviceId) → AuthSession；(userId,deviceId) → AuthDevice | Cascade ×3 | 创建通道时验证同用户的有效 Session 和 ACTIVE Device；更新/撤销按 userId + sessionId + deviceId 限定；会话或设备撤销时显式失效相关通道 | P0，部分持久化路径已显式限定用户 |
+| AuthAuditEvent | userId? → User.id | SetNull | 审计事件必须保留原始 subject/user ID，不因用户删除而清空或改写；账号逻辑删除保留 User 行，审计查询按原 ID 关联 | P0，当前 SetNull 与永久保留规则冲突，需移除 |
+| CalendarSettings | userId → User.id | Cascade | 设置只能属于存在的用户；创建时按 userId 幂等；删除用户不得自动删除设置（账号逻辑删除保留数据） | P1，写入入口待审 |
+| CustomFestival | userId → User.id | Cascade | 个人节日必须绑定真实创建者；PERSONAL 数据读写必须按 userId 隔离；全站范围与个人范围必须按 scope 校验；账号逻辑删除保留记录 | P1，写入入口待审 |
+| StatutoryRuleSet | importedById → User.id | Restrict | 导入人必须存在且具备管理员权限；导入历史必须保留原 importedById，不得因账号删除级联或改写 | P1，写入入口待审 |
+| AnnualHolidaySchedule | importedById → User.id | Restrict | 与 StatutoryRuleSet 相同；验证管理员身份、导入人存在并保留历史引用 | P1，写入入口待审 |
+| PasswordResetToken | userId → User.id | Cascade | 签发前验证用户状态和邮箱；消费时在同一事务内验证 token、用户和 credential version；撤销/清理必须显式执行，账号逻辑删除不级联删除历史 | P0，密码重置路径需审计 |
+| OpaqueLoginState | userId → User.id | Cascade | 创建时绑定已识别用户；消费时校验用户、状态、过期时间和单次使用；账号停用/删除后拒绝使用；清理显式执行 | P0，状态服务需核验 |
+| OpaqueRegistrationChallenge | userId → User.id | Cascade | 创建时验证用户和注册前置条件；finish 时重新验证用户状态、challenge 归属、版本和单次使用；清理显式执行 | P0，注册服务需核验 |
+| OpaqueAccountRecovery | userId → User.id | Cascade | 恢复事务必须绑定同一 Subject、当前 credential version 和恢复状态机；用户逻辑删除/停用后不得继续签发或完成；保留审计历史 | P0，恢复事务已有较多集成测试 |
+| OpaqueAccountRecoveryToken | recoveryId → OpaqueAccountRecovery.id | Cascade | 创建/确认时验证恢复事务存在、状态、期限和 token 单次使用；recovery 与 token 的创建、撤销、消费必须在同一事务显式处理 | P0，邮件恢复流程已有集成测试 |
+| OpaqueRecoveryCode | userId → User.id；consumedByRecoveryId? → OpaqueAccountRecovery.id | Cascade / SetNull | code 必须归属同一 Subject；消费事务验证恢复事务 userId 与 code userId 一致；保留 consumedByRecoveryId 历史关联，不得 SetNull | P0，跨用户消费已有负向测试；SetNull 待移除 |
+| OpaqueRecoveryRegistrationChallenge | (userId,recoveryId) → OpaqueAccountRecovery(userId,id) | Cascade | 创建/完成时在事务内验证恢复记录属于 userId、factor 已验证、版本/期限有效、challenge 单次使用；不得仅凭客户端 recoveryId 信任归属 | P0，已有恢复注册集成测试，需审查所有写入路径 |
+
+## 3. 不能直接替换的关系动作
+
+### Cascade
+
+不能简单地把所有 Cascade 替换为“不做任何事情”。每个调用方必须明确选择：
+- 保留历史数据：账号逻辑删除、审计、日历用户数据和安全事件记录。
+- 显式撤销/失效：Session、Device、SecureChannel、Challenge、Token 等有生命周期的数据。
+- 显式清理：仅限有明确保留期限且允许物理清理的临时数据，并由事务服务显式执行。
+
+所有显式清理必须在应用服务事务中按确定顺序完成，不能依赖 ORM 隐式动作或数据库 Trigger。
+
+### SetNull
+
+当前两个 SetNull 与“保留不可变 Subject ID / 恢复关联历史”的原则不一致：
+- AuthAuditEvent.userId 不应被置空。
+- OpaqueRecoveryCode.consumedByRecoveryId 应保留消费该码的恢复事务引用。
+
+后续应改为保留原标量 ID，并在读取展示时处理目标记录不存在或状态变化；不得通过删除目标记录来触发置空。
+
+### Restrict
+
+AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证：被轮换记录引用的 KeyVersion 不得在存在活动轮换或历史审计要求时被删除/改写。StatutoryRuleSet、AnnualHolidaySchedule 的 importedById 应保留导入人历史引用，不允许账号删除时级联删除或改写。
+
+## 4. 应用层引用校验统一要求
+
+1. 单数据库内，目标存在性、归属、状态、版本检查与写入应处于同一事务；必要时锁定目标行或使用条件更新，避免检查后并发改变。
+2. 多字段归属引用必须整体验证。例如 Session、Device、Challenge、SecureChannel 不能分别验证 ID 存在就算通过，必须验证它们属于同一个 userId。
+3. 所有服务端写入入口必须调用同一领域服务或共享校验函数；不能只在某一个 API route 校验。
+4. Prisma scalar ID 写入、原生 SQL、批处理、后台脚本、seed、测试 fixture 都必须纳入审查。
+5. 账号逻辑删除不得级联删除 UserCredential、AuthAuditEvent、CalendarSettings、CustomFestival、导入历史或恢复历史。
+6. 不能用 Trigger、物理 FK、跨库事务或隐式 Prisma referential action 代替应用层校验。
+7. 对外部/跨应用引用只能通过服务端协议、版本校验和 Outbox/Receipt 管理，不声称跨数据库原子性。
+
+## 5. 整改顺序与验收门槛
+
+### P0：身份与认证安全引用
+- UserCredential、AuthSession、AuthDevice、RecoveryChallenge、SecureChannel。
+- OpaqueLoginState、OpaqueRegistrationChallenge、OpaqueAccountRecovery、OpaqueAccountRecoveryToken、OpaqueRecoveryCode、OpaqueRecoveryRegistrationChallenge。
+- AuthKeyRotation、OpaqueServerKeyVersion。
+- AuthAuditEvent。
+
+验收：每个引用写入入口可追踪；跨用户/跨设备负向测试；并发竞争测试；事务回滚测试；无 ORM Cascade/SetNull 依赖；账号逻辑删除不破坏历史引用。
+
+### P1：日历用户数据与密码重置
+- CalendarSettings、CustomFestival、PasswordResetToken。
+
+验收：所有权隔离、账号逻辑删除保留、token 消费单次、并发和事务回滚测试。
+
+### P2：导入历史
+- StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById。
+
+验收：管理员权限服务端验证；导入人历史 ID 保留；管理员账号逻辑删除不破坏历史记录。
+
+### Schema 切换前的统一门槛
+- 所有 25 条正向引用的创建、更新、删除和读取路径已审查并登记。
+- 所有应用层校验和并发保护已有对应测试。
+- 所有 Cascade / SetNull / Restrict 行为已由明确业务逻辑替代或确认不需要。
+- Prisma schema 设置 `relationMode = "prisma"` 后，Prisma Client 不再对业务产生未经审查的破坏性模拟行为。
+- 新增 Migration 删除存量物理 FK；不得修改历史 Migration。
+- 独立测试数据库中确认无物理 FK、无模拟外键 Trigger。
+- 自动化门禁检查后续 Migration 不得新增 FK/Trigger，Schema 不得引入破坏性 referential actions。
+- 全量 typecheck、unit、integration、必要 E2E 通过后，才可标记完成。
+
+## 6. 当前进度边界
+
+已知已有部分应用层整改：
+- 恢复完成路径增加 Session/Device 用户归属校验。
+- Recovery Code 消费校验恢复事务与 code 的 userId 一致，并有跨用户负向测试。
+- AuthKeyRotation 新增事务服务，校验 KEK 端点和 in-flight rotation；生产轮换入口接入情况尚未确认。
+- 11 个集成测试文件已改为显式 fixture 清理，不再依赖 User 级 Prisma 删除动作。
+- 7 条认证读取路径已移除 User/UserCredential 嵌套关系导航，并在本地通过 typecheck 和当前集成测试。
+
+以上不表示所有 25 条引用均已完成应用层校验。尤其 AuthDevice、RecoveryChallenge、SecureChannel、OpaqueRegistrationChallenge、PasswordResetToken、CalendarSettings、CustomFestival、导入记录等写入入口仍须逐项审查。
+
+本轮只新增此静态整改清单，不修改 Prisma Schema、Migration 或业务代码。
