@@ -65,6 +65,8 @@ SSO 是多子应用平台的统一身份、信任、授权和审计控制面。�
 - Authorization Code 短时、单次消费，并绑定 client、redirect URI、PKCE challenge 和 OIDC transaction。
 - 严格校验 state、nonce、issuer、audience、签名、有效期及适用的 token type。
 - 每个应用、环境使用独立 client_id、凭据、redirect URI 和 audience；禁止 DEV/STAGING/PRODUCTION 共用生产密钥。
+- 首期 Web 子应用默认采用服务端 confidential BFF client：Authorization Code 在服务端兑换，浏览器只持有应用自己的 Secure/HttpOnly/SameSite Session Cookie；不把长期 Access/Refresh Token 放入浏览器、localStorage 或 Web Component 上下文。public client 需另行评估批准。
+- SSO AuthSession 与每个子应用的 ApplicationSession 是不同会话域；子应用维护自己的服务端 Session，不共享 SSO Cookie，也不访问 SSO 数据库。
 - OIDC 登录成功不代表获得应用全部业务权限；应用访问权和每个 resource/action 权限分别检查。
 
 ### 4.2 JOSE 使用边界
@@ -83,12 +85,15 @@ SSO 是多子应用平台的统一身份、信任、授权和审计控制面。�
 
 - Authorization Code 单次消费；检测重复兑换。
 - Refresh Token rotation，检测旧 token 再次使用；检测到重放时撤销关联 token family 并审计。
-- Access Token 生命周期保持短；敏感 API 仍通过 PDP/Session/授权版本检查即时状态。
+- Access Token 生命周期保持短；敏感 API 仍通过 PDP/Session/授权版本检查即时状态，不能仅凭 JWT 内嵌角色授权。
+- 撤权事务在 SSO 数据库提交后，之后开始的 PDP 决策必须读取新版本并拒绝；已在撤权提交前取得 ALLOW 的在途请求可能完成当前业务事务。物理隔离的 SSO/业务数据库不存在普通跨库事务可原子取消在途写入。高风险操作可增加短时 step-up/提交前二次 PDP 检查，但必须明确最后一次授权检查的线性化点。
+- 第一阶段不缓存 ALLOW；如后续引入缓存，必须绑定完整授权版本向量并可失效。版本无法确认时 fail closed。
 - DPoP 或 mTLS sender-constrained token 作为高风险场景的后续增强，不作为第一阶段所有 API 的硬依赖。
 - 不将长期 token、client secret 或服务端密钥放入 localStorage 或浏览器 bundle。
 
 ## 5. Session、Cookie 与设备安全
 
+- SSO 维护自身认证 Session；每个业务应用维护独立的本地 BFF/ApplicationSession。二者通过 OIDC code/token 契约关联，不共享数据库、Cookie 或会话表。
 - Web 应用优先采用服务端 BFF/session 模式；浏览器 Cookie 使用 Secure、HttpOnly、适当的 SameSite 策略，并实施 CSRF 防护和 Origin/Fetch Metadata 校验。
 - Cookie 不承载可被客户端脚本读取的长期 Refresh Token。
 - Session 具备 idle timeout、absolute lifetime、credentialVersion、设备绑定和撤销状态。
