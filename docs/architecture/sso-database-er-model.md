@@ -248,7 +248,7 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 
 ### 8.2 RolePermission
 
-另增加 `RoleAllowedScope`（applicationId、roleId、scopeType），UNIQUE `(roleId, scopeType)`，复合 FK `(roleId, applicationId)` -> Role。RoleAssignment 通过 `(roleId, applicationId, scopeType)` 复合 FK 引用该表，确保每个角色只能被分配到明确允许的 scope。
+另增加 `RoleAllowedScope`（applicationId、roleId、scopeType），UNIQUE `(roleId, applicationId, scopeType)`，复合 FK `(roleId, applicationId)` -> Role。RoleAssignment 通过 `(roleId, applicationId, scopeType)` 复合 FK 引用该表，确保每个角色只能被分配到明确允许的 scope。
 
 字段：`id`、`applicationId`、`roleId`、`permissionId`、`grantedBySubjectId`、`createdAt`、`validFrom`、`validUntil`、`status`。UNIQUE `(roleId, permissionId)`。
 
@@ -263,7 +263,7 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 
 RoleAssignment 字段：`id` PK、`subjectId`、`applicationId`、`roleId`、`scopeType`、`applicationScopeId` nullable、`organizationScopeId` nullable、`tenantScopeId` nullable、`resourceDefinitionScopeId` nullable、`grantedBySubjectId`、`validFrom`、`validUntil`、`status`、`revokedAt`、`revokedBySubjectId`、`reasonCode`。
 
-scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOURCE_DEFINITION。使用 CHECK 保证：PLATFORM 时所有目标列为空；其他类型恰好一个目标列非空且与 scopeType 对应。各目标列使用真实 FK；应用/资源目标另用复合 FK 保证与 Role.applicationId 一致。
+scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOURCE_DEFINITION。RoleAssignment 还必须以 `(roleId, applicationId)` 复合 FK 引用 Role，并以 `(roleId, applicationId, scopeType)` 复合 FK 引用 RoleAllowedScope。使用 CHECK 保证：PLATFORM 时所有目标列为空；其他类型恰好一个目标列非空且与 scopeType 对应；APPLICATION 时 applicationScopeId 必须等于 applicationId。各目标列使用真实 FK；资源目标另用复合 FK 保证与 Role.applicationId 一致。
 
 - `Tenant` 是独立实体，不把客户租户与内部部门混为一谈；若首期只有一个内部租户，可只创建一个受控 internal tenant，不开放业务侧自助管理。
 - `Organization` 表示部门/组织树；可关联 tenant，但部门归属本身不自动产生角色。
@@ -339,6 +339,8 @@ Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本
 | AuthorizationCode | codeDigest 唯一；clientId/subjectId/expiresAt 索引；单次消费状态 |
 | OAuthGrant | clientId+subjectId+audience/status 索引 |
 | RefreshToken | tokenDigest 唯一；familyId/generation 唯一；重放检测索引 |
+| MfaPolicy | policyKey/status/version 唯一或查询索引；全局策略版本 |
+| SubjectMfaPolicyOverride | subjectId 唯一或按有效期索引；操作者/状态索引 |
 | SubjectMfaFactor | subjectId/factorType/status 索引；秘密仅加密存储 |
 | StepUpChallenge | challengeDigest 唯一；subjectId/sessionId/expiresAt/status 索引 |
 | ApprovalRequest | status/expiresAt/targetType 索引；payloadHash 唯一性按业务定义 |
