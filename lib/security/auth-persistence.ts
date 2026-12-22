@@ -38,6 +38,7 @@ export async function completeRecoveryWithChallenge<T>(
       WHERE "id" = ${input.sessionId}::uuid
         AND "userId" = ${input.userId}::uuid
         AND "deviceId" = ${input.deviceId}::uuid
+        AND "deviceOwnerId" = ${input.userId}::uuid
         AND "revokedAt" IS NULL
       FOR UPDATE
     `;
@@ -81,6 +82,7 @@ export async function completeRecoveryWithChallenge<T>(
           WHERE session."id" = ${input.sessionId}::uuid
             AND session."userId" = ${input.userId}::uuid
             AND session."deviceId" = ${input.deviceId}::uuid
+            AND session."deviceOwnerId" = ${input.userId}::uuid
             AND session."revokedAt" IS NULL
             AND session."expiresAt" > db_clock."now"
         )
@@ -136,7 +138,7 @@ export async function revokeAuthDevice(
 
     const [sessions, channels, challenges] = await Promise.all([
       tx.authSession.updateMany({
-        where: { userId: input.userId, deviceId: input.deviceId, revokedAt: null },
+        where: { userId: input.userId, deviceOwnerId: input.userId, deviceId: input.deviceId, revokedAt: null },
         data: { revokedAt: now },
       }),
       tx.secureChannel.updateMany({
@@ -246,6 +248,7 @@ export async function revokeAuthSession(
     if (!now) throw new Error("Unable to read PostgreSQL clock");
 
     const sessionId = sessions[0].id;
+    const sessionUserId = sessions[0].userId;
     const updated = await tx.authSession.updateMany({
       where: { id: sessionId, revokedAt: null },
       data: { revokedAt: now },
@@ -255,6 +258,7 @@ export async function revokeAuthSession(
     await Promise.all([
       tx.secureChannel.updateMany({
         where: {
+          userId: sessionUserId,
           sessionId,
           status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
           revokedAt: null,
@@ -262,7 +266,7 @@ export async function revokeAuthSession(
         data: { status: "REVOKED", revokedAt: now },
       }),
       tx.recoveryChallenge.updateMany({
-        where: { sessionId, status: "PENDING" },
+        where: { userId: sessionUserId, sessionId, status: "PENDING" },
         data: { status: "REVOKED" },
       }),
     ]);
