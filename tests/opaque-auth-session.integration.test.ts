@@ -103,12 +103,13 @@ test("OPAQUE session persistence requires the exact current credential version",
       data: { opaqueRecord: null },
     });
     const missingRecordTokenHash = randomBytes(32).toString("hex");
+    const missingRecordExpiresAt = await databaseExpiry(60_000);
     await assert.rejects(
       () => persistOpaqueAuthSession(db, {
         userId,
         expectedCredentialVersion: 8,
         tokenHash: missingRecordTokenHash,
-        expiresAt: await databaseExpiry(60_000),
+        expiresAt: missingRecordExpiresAt,
       }),
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED",
     );
