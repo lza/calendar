@@ -11,6 +11,7 @@
 - [SSO 数据库 ER 模型](./sso-database-er-model.md)
 - [PostgreSQL 数据库设计与开发规范](./postgresql-database-development-standard.md)
 - [Monorepo 自动化测试架构与质量门禁](./monorepo-testing-strategy.md)
+- [测试拆分实施基线与迁移清单](./monorepo-testing-migration-baseline.md)
 - [SSO / Monorepo 整体架构审查与待确认事项](./sso-architecture-review.md)
 
 核心原则：
