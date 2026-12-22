@@ -389,19 +389,24 @@ ALL 必须显式配置并经过 SSO 授权治理。它可以单独作为某个�
 
 资源的 tenantId 必须由 PEP 从可信业务记录读取或由受审核的数据访问层提供，不能信任请求体、URL 参数或 Web Component 属性。
 
-#### 6.3.3 OWNER — 当前 Subject 拥有的数据
+#### 6.3.3 OWNER — Creator/唯一 Owner 的不可变身份
 
-**语义：** 仅允许访问可信所有者属性等于当前认证 Subject ID 的资源。
+**语义：** 资源的 Creator 与唯一 Owner 是同一个身份。OWNER 范围只允许访问可信 ownerSubjectId 等于当前认证 Subject ID 的资源。
 
-- Subject ID 是 SSO 分配的不可变、永不复用标识；不得用邮箱、昵称或客户端 ownerId 代替。
-- 每个支持 OWNER 的 ResourceDefinition 必须登记对应 AttributeBinding，例如 \`ownerSubjectId\`，并声明其类型、来源和适用操作。
-- 所有权事实由业务应用维护，PEP 必须从可信数据库读取；不得采用浏览器提交的 owner 值。
-- 普通用户创建资源时，所有者默认由服务端认证上下文中的 subjectId 确定。允许指定其他所有者的管理操作必须有独立 Permission、风险控制和审计。
-- 所有权转移必须是明确的业务操作，记录原所有者、新所有者、操作者、理由和时间；不得因为授权来源变化而隐式转移资源所有权。
-- 账号逻辑删除不清除或改写 ownerSubjectId，不自动转移资源。恢复账号仍使用原 Subject ID。
-- OWNER 与 TENANT_SET、ORGANIZATION、RELATION 等同时出现时必须同时满足；OWNER 不得绕过 Tenant 或其他强制边界。
+- 资源创建时，服务端从认证上下文取得 subjectId，同时写入 Creator/Owner 身份；Creator 与 Owner 不允许分别指定。
+- ownerSubjectId 是不可变字段，创建后永不变更、永不转让、永不重新指定。不得用邮箱、昵称或客户端提交的 ownerId 代替 Subject ID。
+- 每个支持 OWNER 的 ResourceDefinition 必须登记 ownerSubjectId AttributeBinding，并声明其类型、可信来源和适用操作；PEP 必须从子应用可信数据库读取，不得采用浏览器提交的 owner 值。
+- 不设置“指定其他 Owner”或“所有权转移”业务操作。其他人员的维护者、负责人、成员、协作者、审批人等身份均属于业务关系，应通过经过审核的 RELATION 契约表达，不改变 Creator/Owner。
+- 账号停用或逻辑删除不清除、不改写 ownerSubjectId，也不自动转移资源。账号不可用期间，原 Owner 不能凭 OWNER 范围访问；恢复时使用同一 Subject ID，仍按当前权限重新判定。
+- OWNER 与 TENANT_SET、ORGANIZATION、RELATION 等约束同时出现时必须同时满足；OWNER 不得绕过 Tenant 或其他强制边界。
 
-首期只定义单一主所有者属性。多所有者、共同所有权和委托所有权不隐含在 OWNER 中；确有需要时通过经过审核的 RELATION 契约表达。
+**Owner 组织变化与资源组织归属相互独立：**
+
+- createdOrganizationId（创建时组织归属）是资源创建时的组织快照；若资源定义采用组织归属，该字段应保留创建时的可信组织 ID，不随 Owner 后续调岗、转部门或离开组织而改写。
+- currentOrganizationId（当前资源组织归属）是资源自身的业务属性，与 Owner 当前所属组织不是同一个字段。Owner 个人组织关系变化，不自动改变资源的 currentOrganizationId。
+- 资源当前组织归属如确有业务需要，可以由独立的资源业务/组织治理操作调整；该操作只改变资源组织属性，不改变 Owner，并按对应应用权限和审计规则执行。首期不额外引入所有权转让或复杂审批工作流。
+- 组织仅改名或调整父子层级而组织 ID 不变时，不改写资源保存的组织 ID；ORGANIZATION 范围的匹配结果按 SSO 当前组织树计算。组织合并、撤销等组织治理事件如需调整资源归属，应作为独立业务/组织治理变更处理，不以 Owner 个人调动作为触发条件。
+- 因此，OWNER(A) 只匹配 ownerSubjectId = A；ORGANIZATION(R) 则匹配资源自身的 currentOrganizationId（及 SSO 组织树规则）。两者分别判断，不互相推导。
 
 #### 6.3.4 ORGANIZATION — SSO 平台组织范围
 
