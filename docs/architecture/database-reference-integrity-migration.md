@@ -1,0 +1,102 @@
+# 存量数据库逻辑引用完整性审计矩阵
+
+> 状态：静态代码审计工作底稿（2026-12-22）。  
+> 适用范围：当前单体 Prisma Schema 的 23 个 Model、29 个 `@relation` 声明和对应应用写入路径。  
+> 重要：本文不代表已移除数据库外键；所有历史物理约束仍需经前向 Migration 整改。
+
+## 1. 审计目标与口径
+
+当前 Schema 有 29 个 Prisma `@relation` 声明，其中 4 个是反向导航字段，形成 25 个实际持有引用字段的关系。审计目标不是机械删除关系字段，而是逐一确认：
+
+- 哪个服务负责写入引用；
+- 目标记录是否存在、状态是否合法；
+- 复合引用的所有者/用途/版本是否一致；
+- 检查与写入是否在同一事务；
+- 并发状态变化是否通过行锁、条件更新或唯一约束保护；
+- 原生 SQL、批量写入和脚本是否绕过应用校验；
+- 是否有负向测试证明跨用户/跨用途引用被拒绝。
+
+## 2. 关系矩阵
+
+| 引用关系 | 当前写入/校验入口（静态观察） | 当前状态与整改要求 |
+|---|---|---|
+| UserCredential.userId → User.id | OPAQUE 注册开始/完成、密码重置、Session 持久化 | Session 持久化会锁 User；注册和密码重置也有 User 行检查/锁。仍需逐一验证所有 Credential 写入入口和并发测试。 |
+| AuthSession.userId → User.id | `lib/session.ts` 的 `persistAuthSession`、`persistOpaqueAuthSession` | 两个服务均在事务中锁定 User，并检查凭据版本；可作为应用层校验基线。 |
+| AuthSession(deviceOwnerId, deviceId) → AuthDevice(userId, id) | `lib/security/auth-persistence.ts` | 设备恢复/撤销路径按 userId + deviceId 查询并锁定设备；需要补齐 Session 创建路径审计，确认没有未校验的设备绑定写入。 |
+| AuthDevice.userId → User.id | 设备恢复/撤销服务 | 撤销服务会按 userId + deviceId 锁定设备；当前树中尚未定位完整生产设备创建入口，需继续核查。 |
+| RecoveryChallenge.userId → User.id | `completeRecoveryWithChallenge` | 完成服务先锁定 AuthDevice，再按 userId/sessionId/deviceId 查询 Session 和 Challenge；校验关系与状态。Challenge 创建入口仍需完整定位。 |
+| RecoveryChallenge(userId, sessionId, deviceId) → AuthSession(userId, id, deviceId) | `completeRecoveryWithChallenge` | 完成时按完整三元组校验 Session；必须确保所有 Challenge 写入入口采用同一约束。 |
+| RecoveryChallenge(userId, deviceId) → AuthDevice(userId, id) | `completeRecoveryWithChallenge` | 完成时按 userId + deviceId 校验并锁定设备；撤销路径按同一设备范围更新。 |
+| SecureChannel.userId → User.id | `auth-persistence.ts`、OPAQUE 恢复完成 | 撤销/恢复路径按 userId 批量更新；需定位 SecureChannel 创建入口并验证 User/Session/Device 复合关系。 |
+| SecureChannel(userId, sessionId, deviceId) → AuthSession(userId, id, deviceId) | `auth-persistence.ts` | Session 撤销与恢复服务按 sessionId/userId/deviceId 处理；创建入口仍需定位和补测。 |
+| SecureChannel(userId, deviceId) → AuthDevice(userId, id) | `auth-persistence.ts` | 设备撤销按 userId/deviceId 撤销 Channels；创建入口仍需定位和补测。 |
+| AuthAuditEvent.userId → User.id | 多个认证/恢复服务 | 事件写入使用服务端用户上下文；尚无账号逻辑删除实现。目标是保留 Subject ID，不允许 SET NULL；需要为未来逻辑删除验证审计关联。 |
+| CalendarSettings.userId → User.id | `calendar-bootstrap.ts`、`app/api/settings/route.ts` | 使用已认证用户 ID 执行 upsert；需要将身份存在/ACTIVE 状态校验收口到 Calendar 服务端认证上下文，不能依赖物理 FK。 |
+| CustomFestival.userId → User.id | `app/api/festivals/*` | 创建/更新按当前认证用户 ID 和 PERSONAL scope 过滤；需检查所有写入路径及管理员 PUBLIC 数据语义。 |
+| StatutoryRuleSet.importedById → User.id | `app/api/admin/holiday-rules/import/route.ts` | 写入者来自已认证管理员；需要保留导入者历史 ID，不依赖删除/级联。 |
+| AnnualHolidaySchedule.importedById → User.id | `app/api/admin/annual-schedules/import/route.ts` | 写入者来自已认证管理员；需要保留导入者历史 ID，不依赖删除/级联。 |
+| PasswordResetToken.userId → User.id | `password-reset.ts`、忘记/重置密码 routes | 预留 Token 时先条件更新 User，再同事务写 Token；消费时锁 User 并校验 Token。应用层校验较完整，仍需测试无 User/并发过期路径。 |
+| OpaqueLoginState.userId → User.id | `opaque-login-state.ts` | 创建时锁 User 并替换待处理状态；消费时按 id + userId 原子领取。 |
+| OpaqueRegistrationChallenge.userId → User.id | OPAQUE registration start/finish routes | 开始时锁 User、创建 Challenge；完成时锁 User 并按 challengeId + userId + 未消费状态校验。 |
+| OpaqueAccountRecovery.userId → User.id | `opaque-account-recovery-email.ts`、恢复完成服务 | 创建/确认/完成流程锁 User，并复核 credentialVersion、状态和有效期。 |
+| OpaqueAccountRecoveryToken.recoveryId → OpaqueAccountRecovery.id | `opaque-account-recovery-email.ts` | Recovery 与 Token 在同一事务创建；确认流程联合读取并校验 Recovery/User 归属。需增加跨恢复事务负向覆盖。 |
+| OpaqueRecoveryCode.userId → User.id | `opaque-recovery-code-store.ts`、`opaque-recovery-code-consumption.ts` | 创建和消费前锁 User，并校验 OPAQUE credential/version；有集成测试覆盖消费、重放和错误用户。 |
+| OpaqueRecoveryCode.consumedByRecoveryId → OpaqueAccountRecovery.id | `opaque-recovery-code-consumption.ts` | 同一事务先按 id + userId + credentialVersion 锁定 Recovery，再按同一 userId 锁定 Code 后写入 consumedByRecoveryId；已补充跨用户 recoveryId 负向断言。历史模拟外键 Trigger 已有前向删除 Migration，尚待隔离 DB 验证。 |
+| OpaqueRecoveryRegistrationChallenge(userId, recoveryId) → OpaqueAccountRecovery(userId, id) | `opaque-recovery-registration.ts`、恢复完成服务 | 开始时由 Recovery 解析 userId 并锁 User/Recovery；完成时按 userId + recoveryId + challengeId 复核。需补齐跨用户和并发状态负向测试。 |
+| AuthKeyRotation.oldKekId/oldKekPurpose → OpaqueServerKeyVersion(id, purpose) | 当前代码树未定位到生产写入服务 | 当前为 Schema/Migration 关系；先确认密钥轮换功能是否启用/是否有脚本写入，再决定服务层校验与迁移。 |
+| AuthKeyRotation.newKekId/newKekPurpose → OpaqueServerKeyVersion(id, purpose) | 当前代码树未定位到生产写入服务 | 同上；必须同时校验 key ID、purpose、状态和轮换生命周期。 |
+
+反向导航声明（User 的导入记录集合、OpaqueServerKeyVersion 的轮换集合）不额外形成独立数据库引用，但会影响 Prisma Client 查询导航。
+
+## 3. 已发现的重点风险
+
+### 3.1 用户数据级联行为
+
+现有历史 Migration 多处使用 `ON DELETE CASCADE`，包括凭据、Session、设备、恢复记录、日历设置和自定义节日。该行为与已确定的账号逻辑删除和永久保留历史资料/引用原则冲突。
+
+整改原则：
+
+- 账号删除只更新 SSO Subject 状态，不物理删除 User/Subject 行。
+- 子应用中的 Subject ID、导入者 ID、审计主体 ID 和业务归属全部保留。
+- 不通过删除用户来清理 Session、Challenge、Credential；使用显式状态变更和撤销事务。
+- 不将级联动作转换成另一个数据库 Trigger。
+
+### 3.2 SET NULL 历史引用
+
+- `AuthAuditEvent.userId` 不得因账号删除而置空；审计主体引用必须保留。
+- `OpaqueRecoveryCode.consumedByRecoveryId` 的历史关系应保留；恢复事务记录采用明确生命周期，而不是删除后清空引用。
+
+### 3.3 复合引用
+
+复合引用必须在同一事务中检查完整业务身份，不能只检查目标主键存在：
+
+- Session / Device：同一 User。
+- RecoveryChallenge / Session / Device：三者 userId、sessionId、deviceId 一致。
+- SecureChannel / Session / Device：三者 userId、sessionId、deviceId 一致。
+- KeyRotation / KeyVersion：keyId 与 purpose 同时匹配，且状态符合轮换状态机。
+- RecoveryRegistrationChallenge / Recovery：userId 与 recoveryId 同时匹配。
+- RecoveryCode / consuming Recovery：同一 userId，且 Recovery 状态/credentialVersion/有效期满足消费规则。
+
+## 4. 已实施的 Trigger 移除前置工作
+
+- [x] 恢复码消费服务在同一事务内校验 User、Credential、Recovery、RecoveryCode 的归属与版本。
+- [x] 增加跨用户 recoveryId 负向集成断言，证明应用服务拒绝把用户 A 的恢复码绑定到用户 B 的 Recovery。
+- [x] 新增 `20261222181000_remove_opaque_recovery_owner_trigger` 前向 Migration，删除历史 Trigger/Function。
+- [ ] 尚未在隔离 PostgreSQL 上执行该 Migration 和集成测试。
+- [ ] 尚未应用到其他数据库环境。
+
+## 5. 仍需补齐的审计
+
+1. 定位 AuthDevice、RecoveryChallenge、SecureChannel 的全部创建路径。
+2. 定位 AuthKeyRotation 的实际写入路径；若功能尚未启用，明确标记为未使用模型并避免留下未经保护的写入口。
+3. 对 CalendarSettings、CustomFestival、导入者和 AuthAuditEvent 写入路径，验证认证主体有效性和账号逻辑删除后的行为。
+4. 对所有原生 SQL、`createMany`、批量更新和脚本进行绕过检查。
+5. 为每项引用补齐目标不存在、跨用户、跨用途、状态失效、并发删除/撤销和重复请求测试。
+6. 测试通过后，才能在新 Migration 中移除其余历史物理外键。
+
+## 6. 验收边界
+
+- 本矩阵是基于 Git 仓库源码的静态审计，不代表数据库实际约束已被删除。
+- 本轮没有连接数据库、没有运行 Migration/Seed/Reset、没有运行集成测试。
+- 历史 Migration 不得修改；所有约束移除都必须新增前向 Migration。
+- 在引用矩阵、负向测试和数据库迁移回归完成前，不得配置 `relationMode = "prisma"` 以免下一次 Migration 意外删除现有约束。
