@@ -148,6 +148,50 @@ test("recovery finish atomically replaces the credential and revokes prior autho
   }
 });
 
+test("OPAQUE recovery completion locks devices before sessions to match device revocation order", integrationOptions, async () => {
+  const f = await fixture();
+  let completion: ReturnType<typeof completeOpaqueAccountRecovery> | undefined;
+  try {
+    await f.db.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(
+        'SELECT "id" FROM "AuthDevice" WHERE "id" = $1::uuid FOR UPDATE',
+        f.deviceId,
+      );
+
+      completion = completeOpaqueAccountRecovery(f.db, {
+        challengeId: f.challengeId,
+        registrationRecord: Buffer.from("new-opaque-record"),
+        opaqueKeyId: "opaque-ristretto255-v1",
+      });
+
+      let waitingForDevice = false;
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const waiting = await f.db.$queryRawUnsafe<Array<{ count: bigint }>>(
+          "SELECT COUNT(*)::bigint AS count FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query LIKE '%\"AuthDevice\"%'",
+        );
+        if (Number(waiting[0]?.count ?? 0) > 0) {
+          waitingForDevice = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      assert.equal(waitingForDevice, true, "recovery completion should wait for the device lock first");
+
+      const sessionLock = await tx.$queryRawUnsafe<Array<{ id: string }>>(
+        'SELECT "id" FROM "AuthSession" WHERE "id" = $1::uuid FOR UPDATE NOWAIT',
+        f.sessionId,
+      );
+      assert.equal(sessionLock.length, 1, "session must remain unlocked while recovery waits for device");
+    });
+
+    assert.ok(completion);
+    const result = await completion;
+    assert.equal(result.ok, true);
+  } finally {
+    await close(f);
+  }
+});
+
 test("recovery finish is single-use under concurrent submissions", integrationOptions, async () => {
   const f = await fixture();
   try {
