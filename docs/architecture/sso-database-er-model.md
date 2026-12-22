@@ -110,6 +110,7 @@ OrganizationMembership 字段：id、subjectId、organizationId、membershipType
 迁移发现的数据库约束处理：
 - 当前 User -> UserCredential/AuthSession/AuthDevice/RecoveryChallenge/SecureChannel/PasswordResetToken/OpaqueLoginState/OpaqueRegistrationChallenge/OpaqueAccountRecovery/OpaqueRecoveryCode 等外键存在 CASCADE；新 SSO schema 应对 Subject 和安全历史记录使用 RESTRICT/NO ACTION，账号逻辑删除只走状态机。
 - 当前 AuthAuditEvent.userId 使用 SET NULL；统一 AuditEvent 必须保留 actorSubjectId，Subject 记录永久保留，禁止因物理删除而丢失历史操作者关联。
+- OpaqueAccountRecoveryToken 与 OpaqueRecoveryRegistrationChallenge 当前对 Recovery 使用 CASCADE；新 schema 不应通过删除 RecoveryCase 清除 token/challenge 历史，短期状态只能按显式 TTL/保留策略清理并保留必要审计摘要。
 - 当前 AuthSession/RecoveryChallenge/SecureChannel 已有若干 subject/session/device 复合唯一键、复合外键和 CHECK；必须迁移并扩展，不可退化为仅靠单列 FK。
 - 当前 User.email 是可空字段并对原始字符串建立唯一约束；新 Subject 需要明确邮箱规范化、大小写处理、验证状态和唯一性策略。
 - 当前 AuthSession 只有单一 expiresAt，缺少独立 idle timeout、absolute lifetime、authTime 和 assuranceLevel；这些是新 Session 模型需要补齐的字段。
@@ -117,7 +118,7 @@ OrganizationMembership 字段：id、subjectId、organizationId、membershipType
 - 当前 AuthAuditEvent.metadata 为通用 JSON 字段；迁移时必须经过事件 schema 白名单/脱敏转换，不能原样复制未知元数据。
 - 当前 AuthKeyRotation 已有 old/new key purpose 复合外键、purpose CHECK 和单个进行中轮换的部分唯一约束；这些必须保留。
 - 当前 UserCredential 的 OPAQUE record/keyId 一致性检查、OpaqueAccountRecoveryToken/OpaqueRecoveryCode 的摘要格式检查必须保留。
-- 当前 OpaqueRecoveryCode.consumedByRecoveryId 只关联 Recovery ID，尚未以 userId + recoveryId 复合 FK 保证消费恢复事务属于同一 Subject；新 schema 应补足该复合约束。
+- 当前 OpaqueRecoveryCode.consumedByRecoveryId 只关联 Recovery ID，尚未以 userId + recoveryId 复合 FK 保证消费恢复事务属于同一 Subject；新 schema 应补足该复合约束，并保留消费恢复事务关联，避免 SET NULL 丢失历史。
 - CalendarSettings/CustomFestival 当前 userId -> User 为 CASCADE；拆库后删除跨库 FK，改为不可变 subjectId scalar，逐行保留原 UUID。StatutoryRuleSet/AnnualHolidaySchedule 的 importedById 同样保留原 UUID，不建立跨库 FK。
 - 以上是对当前 Prisma Schema 与 23 个历史 migration SQL 的静态核对；生产数据、部署数据库约束和运行时 SQL 仍需在迁移演练阶段核验。
 
