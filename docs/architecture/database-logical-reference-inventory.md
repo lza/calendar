@@ -271,3 +271,28 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - OPAQUE 凭据下的重置 Token 预留被拒绝，且不会消耗密码重置 cooldown。
 
 以上为代码与测试新增记录；尚待用户本地 typecheck 和集成测试验收。此处的集成失败注入只验证数据库事务回滚，不模拟 PostgreSQL/网络故障的所有类别。
+
+
+## 17. 设备恢复与撤销的锁顺序及凭据版本复核（2026-12-22）
+
+本轮继续审查 AuthDevice、AuthSession、SecureChannel、RecoveryChallenge 的现有事务边界：
+
+- `completeRecoveryWithChallenge()` 现在先锁 User，再锁 UserCredential，读取当前 credentialVersion；随后按 Device -> Session -> Challenge 锁定归属记录。
+- 恢复挑战只有在 Session 的 credentialVersion 与当前 UserCredential 版本一致时才能消费；即使某条旧 Session 因历史异常未设置 revokedAt，也不能绕过凭据版本失效。
+- 缺少 UserCredential 的历史账户按既有兼容语义使用版本 0；新建凭据行后必须与 Session 版本精确匹配。
+- `revokeAuthDevice()` 明确按 Session -> SecureChannel -> RecoveryChallenge 顺序依次更新，不再用 Promise.all 并发发起行更新。
+- `revokeAuthSession()` 同样按 SecureChannel -> RecoveryChallenge 顺序依次撤销，避免依赖 ORM 对事务内 Promise.all 请求的调度顺序。
+- User 级 Session 撤销保持 Session -> SecureChannel -> RecoveryChallenge 顺序。
+- 设备撤销仍以 AuthDevice 行作为并发仲裁点；它不需要反向锁 User，因此恢复路径新增 User / Credential 前置锁不会与设备撤销形成循环等待。
+
+新增集成测试：即使 Session.revokedAt 仍为空，只要 UserCredential.credentialVersion 已变化，恢复挑战也必须拒绝消费，回调不得执行，挑战仍保持 PENDING。
+
+### 当前生产写入入口边界
+
+再次核查 `app/api`、`lib/security` 和 `lib/session.ts`：
+- AuthSession 只有 `persistAuthSession()` / `persistOpaqueAuthSession()` 两个已定位生产创建入口，均锁 User 并验证凭据版本。
+- AuthDevice、SecureChannel、RecoveryChallenge 尚未定位到生产创建入口；目前创建只存在于集成测试 Fixture。
+- 因此本轮不新增设备注册、通道建立或恢复挑战签发 API，也不把测试 Fixture 描述为生产能力。
+- 未来实现上述功能时，应在单一事务服务中验证 User -> UserCredential -> AuthDevice -> AuthSession 的归属和状态，再创建下游挑战/通道记录；API route 不得直接写表。
+
+本轮只修改应用层事务与集成测试，没有修改 Prisma Schema 或 Migration。物理外键清理仍属于后续独立批次。
