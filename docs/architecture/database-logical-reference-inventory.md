@@ -234,7 +234,7 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - cooldown 必须是 1 毫秒至 24 小时之间的安全整数；有效期必须是 1 毫秒至 24 小时之间的安全整数，拒绝负数、零值、非整数和超范围配置。
 - token 过期时间与 cooldown 统一使用 PostgreSQL 时钟；调用方传入绝对 expiresAt 时，服务在事务内验证它仍晚于数据库当前时间。
 - 预留、删除旧 token、创建新 token 在同一事务内完成。新 token 创建失败或 expiresAt 无效时，旧 token 和 cooldown 更新一起回滚。
-- 并发预留仍通过 User 行条件 UPDATE 仲裁；同一 cooldown 窗口最多一个请求获得 token。
+- 并发预留仍通过 User 行条件 UPDATE 仲裁；同一 cooldown 窗口最多一个请求获得 token。预留事务在持有 User 行锁后再次读取 UserCredential，只有 LEGACY_SCRYPT 或尚未建立凭据行的旧账户可以签发，避免 forgot-password 的过期预检与 OPAQUE 凭据切换竞态。
 - 密码重置消费路径在同一事务内锁定 User、读取凭据类型、条件删除未过期 token，再更新密码/credentialVersion、撤销旧 Session 和删除其余 token。OPAQUE 账号的旧式重置 token 会被消费但不会修改 OPAQUE 凭据。
 - OPAQUE 注册 start/finish 与密码重置均先锁 User，再处理 UserCredential；注册 finish 通过 challenge 的 credentialVersion 和条件更新防止覆盖已变化凭据。此锁顺序使两条写入路径串行化。
 
