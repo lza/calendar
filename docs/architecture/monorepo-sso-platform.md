@@ -141,7 +141,7 @@ Application
 - ResourceType：资源类型、描述、所属模块、敏感级别、是否包含个人数据。
 - ResourceAction：动作定义（read/create/update/delete/export/approve/revoke 等可扩展动作）。
 - ResourceBinding：资源动作与页面、组件、API route、Server Action 的绑定。
-- AttributeDefinition：对象属性/关系约束的 schema（如 ownerId、tenantId、status、classification）。
+- AttributeDefinition：对象属性/关系约束的 schema（如 ownerSubjectId、tenantId、status、classification）。
 - ResourceManifestVersion：完整清单、版本、摘要、提交者、审核者、生效时间和兼容状态。
 - ResourceDeprecation：弃用/迁移映射，防止移除资源时遗留未清理授权。
 
@@ -155,7 +155,7 @@ resources:
     module: calendar
     actions: [read, create, update, delete]
     attributes:
-      ownerId: { type: user-id, required: true }
+      ownerSubjectId: { type: subject-id, required: true }
     bindings:
       ui:
         - route: /calendar/settings/festivals
