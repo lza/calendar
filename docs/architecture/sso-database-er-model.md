@@ -178,12 +178,13 @@ SigningKeyVersion 字段：id、issuer、kid、purpose、algorithm、publicJwk�
 
 当前架构已要求支持全局 MFA 策略、按主体启停/强制策略及高风险操作 step-up，ER 模型必须为此留出持久化实体：
 
-- `MfaPolicy`：平台默认策略、应用覆盖策略（如允许）、是否强制、适用主体/角色范围、版本、生效状态。不得由业务应用自行降低平台最低要求。
+- `MfaPolicy`：平台全局默认策略、是否全局强制、适用的 assurance level、版本和生效状态。首期不允许业务应用降低平台最低要求。
+- `SubjectMfaPolicyOverride`：按主体记录管理员控制的 per-user MFA 强制开关、原因、操作者、有效期和版本；用户本人不能自行关闭管理员要求的 MFA。全局强制策略优先级高于 per-user override。
 - `SubjectMfaFactor`：subjectId、factorType（首期 TOTP）、加密后的 factor secret/provider reference、状态、绑定/验证/撤销时间、最后成功计数/时间。TOTP secret 不得明文保存。
 - `MfaRecoveryCode`：只保存高熵恢复码摘要、消费/撤销状态和所属 subject/factor；不得回显或写入审计日志。
 - `StepUpChallenge`：绑定 subject、session、device、目标 action/transaction、要求的 assurance level、过期时间、一次性消费状态和验证结果。
 
-MFA 因子注册、替换、禁用和恢复码轮换必须要求适当的现有认证强度/step-up，并写审计。TOTP 重放防护必须记录最后接受的时间步/计数并在事务内比较更新。
+密码步骤成功后，若平台全局策略或该主体管理员配置要求 MFA，则必须完成 TOTP 才能完成登录/签发 OIDC code。MFA 因子注册、替换、禁用和恢复码轮换必须要求适当的现有认证强度/step-up，并写审计。TOTP 重放防护必须记录最后接受的时间步/计数并在事务内比较更新。
 
 ### 6.7 OIDC/OAuth 协议状态
 
