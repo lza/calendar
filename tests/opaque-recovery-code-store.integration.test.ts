@@ -1,3 +1,4 @@
+import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -37,7 +38,7 @@ async function withOpaqueCredential(
     });
     await run(db, { userId, credentialVersion });
   } finally {
-    await db.user.deleteMany({ where: { id: userId } });
+    await deleteUserFixtures(db, userId);
     await db.$disconnect();
   }
 }
