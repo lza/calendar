@@ -68,16 +68,21 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 - 不因删除 Subject 级联删除 Credential、Session、Device、Recovery、AuditEvent；安全状态机单独撤销会话/凭据并保留证据。
 - 恢复账号时沿用同一个 id。
 
-### 4.2 Tenant、Organization 与 OrganizationMembership
+### 4.2 Tenant、TenantMembership、Organization 与 ApplicationTenant
 
-`Tenant` 表示业务隔离/客户租户边界；`Organization` 表示租户或平台内部的部门、组织节点。二者不能混为一个概念。Tenant 字段：id PK、tenantKey UNIQUE、displayName、status、createdAt、updatedAt。Organization 字段：id PK、tenantId nullable FK、parentOrganizationId nullable self-FK、organizationKey、displayName、status、version；UNIQUE `(tenantId, organizationKey)`，并限制 parent 必须属于同一 tenant/组织树。
+`Tenant` 表示业务隔离/客户租户边界。首期必须启用多租户。`TenantMembership` 是 Subject 加入 Tenant 的权威关系：字段至少包括 id、subjectId、tenantId、status、membershipType、validFrom、validUntil、isDefault、createdBySubjectId、createdAt、updatedAt、endedAt；UNIQUE `(subjectId, tenantId)`，并提供 `(subjectId, tenantId, status)` 复合唯一键供其他表引用。一个 Subject 可以加入多个 Tenant；同一 Subject 最多一个 ACTIVE 默认 Tenant（部分唯一索引）。登录后由服务端会话维护当前 Tenant，客户端传入的 tenantId 只能作为选择提示，必须重新验证有效 TenantMembership。
 
-首期如果只有内部单一组织域，可建立受控 `internal` Tenant 或暂不开放 Tenant 级业务授权；不得为了预留而把 Tenant scope 默认授给任何角色。是否首期启用多租户由平台部署/业务边界决定。
+`Organization` 表示部门/组织树，字段包括 id、tenantId NOT NULL、parentOrganizationId、organizationKey、displayName、status、version；UNIQUE `(tenantId, organizationKey)`。parent 必须属于同一 Tenant。`OrganizationMembership` 通过 subjectId、tenantId、organizationId 关联，复合 FK 确保 Subject 有该 Tenant 的 ACTIVE membership，且 Organization 属于同一 Tenant；组织归属不自动授予角色。
 
-OrganizationMembership 字段：id、subjectId、organizationId、membershipType、status、validFrom、validUntil、createdBySubjectId、createdAt、updatedAt。
+`ApplicationTenant`（或 `TenantApplication`）显式表示某应用是否对某 Tenant 开放：applicationId、tenantId、status、enabledAt、disabledAt、createdBySubjectId；UNIQUE `(applicationId, tenantId)`。应用注册本身不代表对所有 Tenant 开放。RoleAssignment 的非平台作用域必须关联一个有效 ApplicationTenant。
+
+Tenant 字段：id PK、tenantKey UNIQUE、displayName、status、createdAt、updatedAt。Tenant lifecycle 停用时，相关 membership、应用访问和授权决策必须 fail closed，但历史关系保留。
 
 约束：
-- subjectId FK -> Subject.id；organizationId FK -> Organization.id。
+- TenantMembership 的 Subject 与 Tenant 使用真实 FK；组织成员关系必须复合约束 subjectId+tenantId 和 organizationId+tenantId。
+- 一个 Subject 可以属于多个 Tenant；不得把 TenantMembership 与 OrganizationMembership 混为一张表。
+- 所有 tenant-owned 唯一键、引用和查询索引包含 tenantId；跨租户关联通过复合 FK 强制一致性。
+- 防止同一主体、组织和成员类型出现重叠 ACTIVE membership；可采用 exclusion constraint 或事务逻辑加集成测试。
 - 建立 subjectId/organizationId/status/validity 查询索引。
 - 对同一主体、组织和成员类型防止重叠 ACTIVE membership；可采用 PostgreSQL exclusion constraint 或事务逻辑加集成测试。
 - 组织归属是主体属性/关系，不自动等同于角色，不自动产生管理员权限。
@@ -155,7 +160,7 @@ OrganizationMembership 字段：id、subjectId、organizationId、membershipType
 
 ### 6.3 OIDCClient 与回调
 
-OIDCClient 字段：id PK、environmentId FK、clientId UNIQUE、clientType（CONFIDENTIAL/PUBLIC）、tokenEndpointAuthMethod、status、createdAt、updatedAt。
+OIDCClient 字段：id PK、environmentId FK、clientId UNIQUE、clientType 固定为 CONFIDENTIAL（首期仅服务端 Web BFF）、tokenEndpointAuthMethod、status、createdAt、updatedAt。首期不创建 PUBLIC/纯 SPA Client 路径。
 
 OIDCRedirectURI 字段：id PK、clientId FK、uri、kind（LOGIN/POST_LOGOUT）、status。精确匹配，不使用宽泛通配符；UNIQUE(clientId, kind, uri)。
 
@@ -197,7 +202,7 @@ Application/Client 注册并不等于已经具备安全的 Authorization Code Fl
 - `OAuthGrant`：subjectId、clientId、application/environment、允许的 scopes/audiences、状态、授权时间、撤销时间。内部 ToB 可按组织策略免除交互式 consent，但授权关系仍需持久化和可撤销。
 - `RefreshTokenFamily`：grantId、clientId、subjectId、family 状态、创建/过期/撤销时间。
 - `RefreshToken`：tokenDigest（唯一）、familyId、generation、parentTokenId、issuedAt、expiresAt、consumedAt、revokedAt。轮换时必须在同一事务中消费旧 token 并创建新 token；旧 token 再次使用时撤销整个 family 并审计。
-- 若选择 opaque Access Token，再增加 `OpaqueAccessToken` 摘要/状态表；若选择 JWT Access Token，不必逐 token 入库，但必须依靠短有效期、Session/授权版本和 PDP 检查控制撤销。
+- 首期 Access Token 固定为短有效期签名 JWT，不建立 opaque Access Token 分支。每个受保护 API 请求仍须验证 JWT、当前 Subject/Session 状态和 Tenant membership，并调用 PDP；不能仅凭 JWT 中的角色/权限 claims 放行。
 
 授权码、Refresh Token 和 opaque Access Token 只存摘要，不存可重放原文。ID Token 是签名 JWT；JOSE 库统一处理签名、验证、JWK/JWKS 和算法白名单。首期 Web 应用默认采用服务端 BFF/confidential client，浏览器不持有长期 Access/Refresh Token；public client 仅在明确需要原生/纯 SPA 场景时另行批准。
 
@@ -263,11 +268,11 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 
 ### 8.3 RoleAssignment 与显式作用域目标
 
-RoleAssignment 字段：`id` PK、`subjectId`、`applicationId`、`roleId`、`scopeType`、`applicationScopeId` nullable、`organizationScopeId` nullable、`tenantScopeId` nullable、`resourceDefinitionScopeId` nullable、`grantedBySubjectId`、`validFrom`、`validUntil`、`status`、`revokedAt`、`revokedBySubjectId`、`reasonCode`。
+RoleAssignment 字段：`id` PK、`subjectId`、`tenantId`（非 PLATFORM scope 必填）、`applicationId`、`roleId`、`scopeType`、`applicationScopeId` nullable、`organizationScopeId` nullable、`tenantScopeId` nullable、`resourceDefinitionScopeId` nullable、`grantedBySubjectId`、`validFrom`、`validUntil`、`status`、`revokedAt`、`revokedBySubjectId`、`reasonCode`、`sourceType`（ADMIN_DIRECT/USER_REQUEST/SYSTEM_POLICY）、`sourceRequestId` nullable、`authorizationVersion`。
 
-scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOURCE_DEFINITION。RoleAssignment 还必须以 `(roleId, applicationId)` 复合 FK 引用 Role，并以 `(roleId, applicationId, scopeType)` 复合 FK 引用 RoleAllowedScope。使用 CHECK 保证：PLATFORM 时所有目标列为空；其他类型恰好一个目标列非空且与 scopeType 对应；APPLICATION 时 applicationScopeId 必须等于 applicationId。各目标列使用真实 FK；资源目标另用复合 FK 保证与 Role.applicationId 一致。
+scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOURCE_DEFINITION。RoleAssignment 还必须以 `(roleId, applicationId)` 复合 FK 引用 Role，并以 `(roleId, applicationId, scopeType)` 复合 FK 引用 RoleAllowedScope。使用 CHECK 保证：PLATFORM 时 tenantId 和所有目标列为空；其他类型 tenantId 必填且 subjectId+tenantId 必须引用有效 TenantMembership；非 PLATFORM 时恰好一个 scope target 非空且与 scopeType 对应；TENANT 时 tenantScopeId=tenantId；ORGANIZATION 时 organization 必须属于 tenantId；APPLICATION 时 applicationScopeId=applicationId 且存在 ApplicationTenant；RESOURCE_DEFINITION 时资源定义必须属于 applicationId，tenantId 表示该授权生效的租户上下文。各目标列使用真实 FK/复合 FK。
 
-- `Tenant` 是独立实体，不把客户租户与内部部门混为一谈；若首期只有一个内部租户，可只创建一个受控 internal tenant，不开放业务侧自助管理。
+- `Tenant` 是首期强制启用的隔离实体；`TenantMembership` 是主体加入租户的唯一权威关系；`ApplicationTenant` 控制应用在租户中的可用性。
 - `Organization` 表示部门/组织树；可关联 tenant，但部门归属本身不自动产生角色。
 - RESOURCE_DEFINITION scope 只表示对某个已注册资源类型/集合的授权，不表示业务数据库中的单条记录。
 - 单条业务记录的 owner/member/shared-with 关系由业务应用本地保存并作为可信 ReBAC 属性提交 PDP；SSO 不存跨库业务记录外键。
@@ -296,9 +301,9 @@ AuthorizationVersion 使用明确的版本域记录，而不是一个含义不�
 
 撤权一致性语义必须明确：SSO 撤权事务提交后，**之后开始的 PDP 决策**必须看到新版本并 DENY；已经在撤权提交前取得 ALLOW 的在途请求，可能继续完成其本地业务事务。SSO 与业务数据库物理隔离，不存在普通跨库事务可以保证撤权与业务写入原子排序。高风险动作可要求短时 step-up/二次 PDP 检查，但仍需定义最后一次授权检查作为请求的授权线性化点。不得对外宣称撤权能回滚或取消已经开始的业务事务。
 
-### 8.7 高风险操作审批
+### 8.7 审批与授权变更
 
-对平台权限提升、SECURITY_ADMIN 授予、OIDC/Signing Key 轮换、Application 信任配置变更、Manifest 高风险审批和审计导出等操作，可使用通用 `ApprovalRequest` / `ApprovalDecision`：请求保存目标动作、规范化 payload hash、发起人、有效期、要求审批人数/角色、状态；决策保存审批人、结果、理由和时间。CHECK/服务层规则确保发起人不能批准自己的请求，审批人必须具备独立授权；达到批准门槛后才执行实际变更，并在同一事务中写 AuditEvent、更新业务状态和授权版本。
+`ApprovalRequest` / `ApprovalDecision` 用于用户授权/撤权申请，以及明确配置为需要审批的用户发起流程。每个用户授权/撤权申请由一名有权限管理员审批，申请人不得自批；`ApprovalDecision.requestId` 只允许一个有效决定。管理员直接执行管理操作采用一名有权管理员单人执行，不创建等待第二管理员的审批流程。审批通过后由唯一 Authorization Service 在同一 SSO 数据库事务中重新验证 Subject、Tenant membership、Role/Permission 版本、typed scope、DelegationPolicy 和风险策略版本，再写入 RoleAssignment/权限例外、推进 AuthorizationVersion 并追加 AuditEvent。审批人数模型只允许 0（无需审批）或 1（单人审批），不得配置双人管理员审批。高风险管理员操作通过 step-up/MFA、理由、二次确认、冷却/通知和强化审计控制。
 
 ## 9. Audit 与 Outbox
 
@@ -394,7 +399,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 8. 明确 ABAC typed condition schema 和 ReBAC 关系来源，不实现任意执行表达式。
 9. 明确 AuthorizationVersion 版本域、撤权线性化点、在途请求语义和缓存策略。
 10. 明确 AuditEvent 追加式权限边界、来源应用幂等、保留策略、归档和敏感字段白名单。
-11. 明确高风险 ApprovalRequest/Decision 的职责分离、双人审批范围和事务边界。
+11. 明确用户授权申请的单人管理员审批、管理员直接操作单人执行、风险策略和事务边界。
 12. 对 Subject 逻辑删除、Session/Device/MFA 撤销和所有子应用 Subject 引用保留做集成验收。
 13. 对数据库级联规则做 schema/migration 检查；核心历史表不得出现误删级联。
 14. 使用隔离 SSO 测试 PostgreSQL 验证复合约束、并发角色授予/撤销、OIDC code/token 重放、Refresh Token reuse、MFA 重放、审批并发和 outbox 幂等；绝不连接生产数据库。
@@ -419,7 +424,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 - Subject 的 TenantMembership 应显式建模，并明确成员状态、有效期、加入/离开审计及默认 Tenant 选择规则；不要假定 Subject 只能属于一个 Tenant，具体多租户成员规则在实施参数阶段确定。
 - Organization/Department 独立于 Tenant。组织必须属于明确 Tenant；部门不是 Tenant，组织成员关系不自动授予平台或应用管理员权限。
 - Application 的可用范围、RoleAssignment scope、授权策略和 PDP 输入必须带有可验证的 Tenant 上下文。所有 tenant-owned 唯一键应将 tenantId 纳入唯一性边界；跨租户关联使用复合外键或等价数据库约束。
-- PLATFORM scope 可执行跨租户控制面动作，但必须使用专门平台权限、明确的跨租户动作绑定和审批；普通应用角色不得跨 Tenant。
+- PLATFORM scope 仅适用于 SSO 控制面专用角色。平台管理员跨租户动作必须由独立平台权限显式允许并审计；不把平台角色自动映射为业务应用角色。
 
 ### Subject 逻辑删除、资料保留和恢复
 
@@ -445,7 +450,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 ### 高风险双人审批
 
 - ApprovalRequest 与 ApprovalDecision 必须支持发起人/审批人分离，禁止自批。
-- 首期至少对平台安全管理员/超级管理员权限提升、关键密钥轮换、应用信任变更和 Manifest 高风险变更启用双人审批。
+- 管理员直接执行所有管理操作采用单人执行，不要求第二名管理员审批；高风险操作通过 step-up/MFA、理由、二次确认、冷却/通知和增强审计控制。用户授权/撤权申请由一名有权限管理员审批。
 - 审批通过和实际执行必须可关联，执行前校验审批未撤销、未过期且目标版本/参数未变化；变更参数变化时重新审批。
 
 ### 可用性与恢复基线
@@ -485,7 +490,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 - 管理员创建用户时可在同一流程选择多个 RoleAssignment；没有选择时不生成任何业务角色分配。
 - 每个 RoleAssignment 仍校验管理员对目标 Tenant、应用和 role scope 的分配权限；超出管理员可委派范围时拒绝或进入更高权限审批。
-- 用户创建与每项角色分配应分别留痕；适用双人审批的授权不能因其发生在开户流程中而绕过审批。
+- 用户创建与每项角色分配应分别留痕；管理员在开户流程中显式授予角色仍由一名有权管理员执行，并按风险策略要求 step-up/理由/确认，不增加第二名管理员审批。
 
 
 ## 管理审计、操作风险策略与用户授权申请（已确认，2026-12-22）
@@ -507,7 +512,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 - 审批决定和授权变更应具备幂等键/唯一约束，防止重复点击、并发审批或重放产生重复授权。
 - 用户申请审批人数固定为一名授权管理员；申请人自批禁止。拒绝、撤回、过期、撤销审批和执行失败均保留状态及审计。
 - 管理员直接执行操作由一名有权管理员完成，不要求另一管理员批准。高风险策略可要求执行前 step-up/MFA、原因、二次确认、冷却期和通知。
-- 管理员操作不使用双人审批；不要将 ApprovalDecision 的审批人数设计成默认 2。审批规则的当前实现基线为 0（无需审批）或 1（单人审批），不得配置为 2 人管理员审批。
+- 审批人数只允许 0 或 1；管理员直接执行操作为单人执行（不创建第二审批任务），用户授权/撤权申请为一名管理员审批。
 - 风险策略变更必须带版本号，写入 AuditEvent，并在变更事务中推进授权/策略版本，确保新请求使用新策略。
 - 永久审计不配置 TTL；AuditEvent 的 UPDATE/DELETE 权限仅保留给受控数据库维护角色之外的主体均禁止，归档保留可验证完整性证明。
 
@@ -534,3 +539,57 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 - 用户账号停用/删除、Tenant 迁移、管理员角色授予等高影响操作应使用稳定 operation key 单独绑定风险策略，不以页面名称或 URL 作为策略标识。
 - 审计保留策略、AuditEvent 写入能力、Tenant 隔离、默认拒绝、PDP/PEP 强制执行、秘密字段禁止入日志等不可由管理员风险配置关闭。
 - 若管理员降低某个操作的风险级别或移除 step-up/确认/通知要求，必须把策略变更本身标记为 HIGH，要求 MFA、填写理由并立即审计；变更后的策略版本应延迟生效或经重新认证后生效，避免当前会话即时削弱保护。
+
+
+## 15. 管理员只读审计查询与 ER 全面复审结论（2026-12-22）
+
+本节是本轮完整复审的规范性补充；若前文仍有与本节或用户已确认决策冲突的旧描述，以本节及对应决策为准。复审是概念模型静态审查，不是 Prisma Schema 实施或数据库运行验证。
+
+### 15.1 管理员审计查询中心（只读）
+
+- SSO 管理后台提供 Audit Explorer：仅查询、筛选、查看详情；可单独授权导出。不得提供修改、删除、覆盖、补写或手工伪造审计事件的管理界面/API。
+- 建议资源权限：`sso.audit.events` 的 `list`、`read`、`export`；查看与导出分开授权。任何管理员角色不因其管理员身份自动获得全局审计读取权。
+- 租户管理员仅能查询其被授权 Tenant 范围内的事件；平台审计角色只有在显式授予 PLATFORM scope 时才能跨 Tenant 查询。查询 API 必须由服务端执行 Tenant/Scope 过滤，不能信任浏览器传入的 tenantId 或任意 SQL/JSON path。
+- 支持按时间范围、actor Subject/类型、Tenant、来源 Application/Service、operationKey/eventType、风险等级、结果、target 类型/ID、requestId/correlationId 等过滤；敏感字段仅显示 schema 白名单脱敏字段。使用 keyset/cursor pagination，限制最大时间跨度、结果量和导出大小。
+- 审计查询本身属于管理员敏感读取操作：每次查询、详情读取和导出都向同一 AuditEvent 追加审计事件，记录操作者、会话、授权 scope、查询时间范围、规范化过滤条件摘要、结果数、导出任务/文件摘要和结果。不要把查询结果中的敏感内容复制进查询访问事件。查询访问事件在本次结果快照生成后追加，避免递归结果集。
+- 审计查询访问事件只能追加，不能改变被查询的历史事件。管理员查询 API 使用 SELECT-only 数据库身份；审计写入由独立受控 Audit Writer/ingestion path 完成。业务/管理 API 身份不得对 AuditEvent 执行 UPDATE、DELETE 或 TRUNCATE。
+- 数据库层撤销普通应用/管理 API 对 AuditEvent 的 UPDATE/DELETE/TRUNCATE 权限，并以触发器/受控写入接口作为纵深防护。数据库超级用户仍属于信任边界，必须通过独立归档副本、完整性校验和运维访问审计检测越权篡改。
+- AuditEvent 建议字段补齐 schemaVersion、tenantId、sourceApplicationId、operationKey、riskLevel、actorSessionId、actorTenantMembershipId、targetType、targetId、sourceEventId、eventHash/previousHash 或等价完整性字段。actor 类型必须与 Subject/Application/ServiceIdentity 外键组合一致；system actor 使用明确 system identity，不允许伪装普通 Subject。
+- 永久保留不设置 TTL。若按 occurredAt 分区，需注意 PostgreSQL 分区表的 UNIQUE/PRIMARY KEY 必须包含分区键：全局 eventId 幂等由独立不分区 AuditEventIdentity/Receipt 表保证，或采用其他数据库可验证的全局去重方案。分区不得作为删除历史事件的理由。
+- 哈希链/签名检查点应按可并发写入的明确 stream/partition 建模；避免无序并发导致 previousHash 竞态。定期将签名检查点和事件归档到独立、不可变/WORM 保留层，备份与 PITR 不替代独立归档。密钥轮换和完整性验证过程也需审计。
+- 跨应用审计通过受认证 ServiceIdentity + Outbox/Receipt 接入；源应用只能提交自身事件，不能代表其他应用或伪造 SSO actor。每个 sourceApplicationId+sourceEventId 幂等；AuditIngestionReceipt 保存接收状态/摘要，防止重复摄入。
+
+### 15.2 完整 ER 复审发现与修正项
+
+**P0：必须在 Prisma Schema 前修正**
+
+1. **TenantMembership 先前只有增量提及，没有完整实体定义。** 已补充 TenantMembership、单一默认 Tenant 约束、OrganizationMembership 复合租户归属和 ApplicationTenant；Subject 可以属于多个 Tenant。
+2. **RoleAssignment 缺少所有非平台授权的 Tenant 上下文。** 已要求 tenantId + Subject TenantMembership 复合约束；Organization/tenant/resource/application scope 均校验同一 Tenant；PLATFORM scope 单独约束。
+3. **审计只读查询权限与审计事件不可变性此前未落入 ER。** 已补充只读查询资源权限、租户范围过滤、查询/详情/导出访问审计、SELECT-only 查询身份、独立 Audit Writer 和数据库 UPDATE/DELETE/TRUNCATE 防护。
+4. **旧审批章节仍残留双人审批描述。** 已将模型基线统一为：管理员直接操作单人执行；用户授权/撤权申请由一名管理员审批；不配置第二名管理员审批。
+5. **首期 OIDC Client 仍允许 PUBLIC 类型，Access Token 仍保留 opaque 分支。** 已收敛为仅 CONFIDENTIAL Web BFF、JWT ID Token、短期 JWT Access Token、opaque rotating Refresh Token。
+
+**P1：需要在 Prisma Schema 设计/实施前完成**
+
+1. **用户申请撤销单项 Permission 的语义。** RolePermission 是共享 Role 的权限映射；用户不能直接删除共享 RolePermission 来撤销自己的单项权限。建议 AuthorizationChangeRequest 记录申请的 permission 和当前授权来源 RoleAssignment；审批界面展示撤销影响范围。若用户只撤销一个 permission 而保留同一 Role 的其他权限，需要新增 SubjectPermissionDeny/PermissionOverride（显式 DENY 优先于 ALLOW），并明确其 scope、有效期和撤销/恢复语义；否则首期只允许申请撤销授予该权限的整个 RoleAssignment。此项需要在实施前定案。
+2. **注册目标 Tenant 的准入方式未定。** 全局注册开关统一不代表任意用户可以自行加入任意 Tenant。需要明确采用邀请链接、管理员预创建申请、邮箱域名规则或默认 Tenant；注册申请 tenantId 必须由服务端根据准入规则确定，不信任客户端任意指定。
+3. **Subject 邮箱唯一性与恢复后的邮箱占用规则。** 建议 emailNormalized 全局唯一，包括 DELETED Subject，避免删除后邮箱被新 Subject 重用导致身份混淆；若邮箱变更需验证新邮箱并保留审计。用户已确认个人资料永久保留及原 Subject 可恢复。
+4. **OIDC nonce 存储语义。** nonce 不是登录凭证，只有 digest 无法在签发 ID Token 时原样放入 nonce claim；建议将 nonce 作为短期交易数据加密/受限存储，state 仍保存 digest，或以可安全恢复的方式存储 nonce。必须绑定 client、redirect URI、PKCE S256、浏览器 BFF transaction 和 AuthorizationCode。
+5. **OAuthGrant/RefreshTokenFamily/RefreshToken 复合完整性约束。** family 必须与同一 subject/client/grant 一致；parentTokenId 必须属于同一 family；generation 唯一、递增；旧 token 消费和新 token 创建原子提交；检测重放时撤销整个 family。
+6. **管理员开户邮件与临时密码交付。** EmailOutbox 不得长期保存明文临时密码；短时 envelope encryption、一次性解密材料、严格 TTL 和发送后销毁必须形成明确状态机。邮件发送失败时不得误标凭据已交付。
+7. **授权变更审批与 RoleAssignment 原子关系。** AuthorizationChangeRequest 应与 ApprovalRequest 形成 1:1 或明确一对多关系；批准、执行、RoleAssignment 变更、AuthorizationVersion 和 AuditEvent 必须在同一 SSO DB 事务中提交，或用明确状态/outbox 处理非原子外部副作用。
+8. **审计完整性与查询性能。** 需要确定事件 schema/version、eventId 全局幂等、分区唯一约束、hash-chain 并发策略、归档检索方式、索引/分区保留和独立副本。永久保留意味着分区归档但不删除。
+9. **跨应用审计可靠性。** 增加接收回执/去重实体或等价机制，记录来源应用、sourceEventId、摘要、接收时间和处理状态；跨库不能声称原子提交。
+10. **MFA/Step-up 与管理员风险策略。** 将风险策略版本快照记录在操作事件；审批人对高风险用户申请执行 step-up。管理员直接操作仍单人执行，不因风险级别变成双人审批。
+
+**P2：实施阶段需定义**
+
+1. Audit Explorer 的查询时间跨度、每页上限、导出大小、速率限制、脱敏显示、审计查询访问日志字段和归档检索 SLA。
+2. 审计归档的具体 WORM/对象锁技术、密钥管理、检查点频率、RTO/RPO 和恢复演练周期。
+3. ApplicationTenant 停用时现有 OAuthGrant、RoleAssignment、RefreshTokenFamily 的统一撤销/冻结策略。
+4. Tenant 关闭、合并（如未来支持）、成员移除和默认 Tenant 切换的状态机；首期不自动合并历史主体或改写跨应用 Subject 引用。
+5. Manifest Overview component 注册与 Web Component artifact provenance 的版本/哈希/来源字段，确保 Dashboard 只加载已审核应用发布的组件。
+
+### 15.3 当前审查结论
+
+当前 ER 已具备进入“实施级 ER 定稿”的基础，但不能直接据此生成 Prisma Schema。P1 第 1 项（单项 Permission 撤销模型）、第 2 项（注册加入 Tenant 准入）、第 4 项（OIDC nonce 存储）应在 Prisma Schema 前明确；其余 P1 项可由 ER 定稿方案给出默认实现约束。当前审查只基于架构文档与现有 Prisma Schema 的静态检查，不包含生产数据库 introspection、迁移演练、代码实现或运行时测试。
