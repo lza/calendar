@@ -138,7 +138,7 @@
 
 - `app/api/auth/login/route.ts`：登录时读取 authScheme 与 credentialVersion。
 - `app/api/auth/forgot-password/route.ts`：决定是否允许签发传统密码重置令牌。
-- `app/api/account/password/route.ts`：密码变更前读取 authScheme；事务内已有按 userId 的独立查询与二次校验。
+- [x] `app/api/account/password/route.ts`：密码变更前改为按 `UserCredential.userId` 显式查询 authScheme；事务内保留按 userId 的二次校验、User 行锁和并发保护。
 - `app/api/auth/opaque/login/start/route.ts`：读取 OPAQUE record、keyId 和 credentialVersion。
 - `app/api/auth/opaque/login/finish/route.ts`：读取 OPAQUE scheme、keyId 和 credentialVersion。
 - `app/api/auth/opaque/recovery/start/route.ts`：读取 OPAQUE scheme、record 和 keyId。
