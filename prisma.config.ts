@@ -18,8 +18,8 @@ if (prismaCommand === "studio") {
   validateDatabaseTarget(process.env, "development");
 }
 
-if (prismaCommand === "db" && prismaSubcommand === "push") {
-  throw new Error("prisma db push is disabled. Use reviewed, versioned Prisma migrations.");
+if (prismaCommand === "db" && ["push", "execute", "seed"].includes(prismaSubcommand ?? "")) {
+  throw new Error("Direct prisma db push/execute/seed commands are disabled. Use reviewed migrations and guarded project scripts.");
 }
 
 const databaseUrl =
