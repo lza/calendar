@@ -64,8 +64,8 @@ for (const file of sqlFiles) {
   if (historical) historicalFiles.push(relative);
   else futureFiles.push(relative);
 
-  if (/DROP\s+CONSTRAINT[\s\S]{0,120}(?:FOREIGN KEY|fkey)|drop_constraint/i.test(source) ||
-      /DROP\s+CONSTRAINT[\s\S]{0,120}REFERENCES/i.test(source)) {
+  if (/pg_constraint[\s\S]*?contype\s*=\s*'f'/i.test(source) ||
+      /DROP\s+CONSTRAINT[\s\S]{0,120}(?:FOREIGN KEY|fkey)/i.test(source)) {
     hasForeignKeyCleanupMigration = true;
   }
   if (/DROP\s+TRIGGER/i.test(source) && /DROP\s+FUNCTION/i.test(source)) {
