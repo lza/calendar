@@ -150,3 +150,35 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 另外，`persistAuthSession()` 和 `persistOpaqueAuthSession()` 当前只创建不绑定设备的 Session。这与未来完整的设备绑定会话模型之间仍有实施差距，不能提前宣称设备级认证已经完整接入。
 
 本节结论限定于本轮实际检查的认证服务/API 路由范围；仍需在全仓库写入入口审计中复核脚本、后台任务和未来新增路径。
+
+## 10. OPAQUE 登录状态与凭据版本原子绑定（2026-12-22）
+
+本轮扩大审查 OPAQUE 登录、注册和账户恢复子域后，发现 `persistOpaqueLoginState()` 原先只在事务内锁定 User，并未锁定/核验 UserCredential。登录开始路由在执行 OPAQUE 协议运算前读取 credentialVersion 和 opaqueKeyId；如果期间发生凭据轮换，旧协议状态仍可能被写入数据库，尽管登录完成阶段的二次版本检查会阻止它签发 Session。
+
+已完成以下修正：
+- `persistOpaqueLoginState()` 现在要求调用方传入 `expectedCredentialVersion` 和 `expectedOpaqueKeyId`。
+- 事务锁顺序明确为 User -> UserCredential -> OpaqueLoginState 清理/创建。
+- 在 User 行锁之后，使用 `SELECT ... FOR UPDATE` 锁定 UserCredential，并验证 authScheme=OPAQUE、credentialVersion 精确匹配、opaqueKeyId 精确匹配、opaqueRecord 非空。
+- 凭据快照不匹配时拒绝写入，抛出 `OPAQUE_CREDENTIAL_CHANGED`；登录开始路由返回 409，要求客户端重新开始登录。
+- 更新 OPAQUE 登录开始路由，传入实际协议运算使用的凭据快照。
+- 更新 OPAQUE 登录状态和登录完成集成测试 Fixture，均建立明确 OPAQUE 凭据记录。
+- 新增测试：模拟凭据版本已轮换，再用旧版本尝试持久化，必须拒绝且不能留下登录状态。
+
+这属于创建端的并发边界收紧；登录完成仍保留原有挑战单次消费、OPAQUE 协议验证、credentialVersion 二次检查和 Session 签发时再次校验。没有改变生产环境 OPAQUE 功能开关，也没有启用 OPAQUE 压力测试。
+
+### 本轮扩展审查结论
+
+已检查以下 P0 子域的主要服务实现：
+- OpaqueLoginState：单次 claim、User 绑定、数据库时钟、加密 Envelope 校验；本轮补上创建时 credentialVersion / keyId 原子校验。
+- OpaqueAccountRecovery / OpaqueAccountRecoveryToken：User -> UserCredential -> Recovery -> Token 锁顺序；邮件 token 只存摘要、单次消费、版本和期限复核。
+- OpaqueRecoveryCode：User -> UserCredential -> Recovery -> Code 锁顺序；跨用户归属校验、单次消费、并发竞争测试。
+- OpaqueRecoveryRegistrationChallenge：由恢复事务服务端解析 userId，重新锁定 User、Credential、Recovery 并校验 FACTOR_VERIFIED、版本、期限；旧挑战显式消费。
+- OpaqueRegistrationChallenge：注册 start/finish 均先锁 User；finish 条件消费挑战并重新验证凭据状态与版本。
+- AuthSession / SecureChannel / RecoveryChallenge：撤销路径显式更新依赖状态；设备恢复与设备撤销共享 device -> session -> channel/challenge 锁顺序。
+
+仍未满足第 4 阶段整体验收门槛：
+- AuthDevice、SecureChannel、RecoveryChallenge 尚无已定位的完整生产创建入口；不能将测试 Fixture 当成生产功能。
+- AuthKeyRotation 服务已有应用层校验，但生产密钥轮换入口是否全部统一调用该服务仍未确认。
+- AuthAuditEvent.userId 的 SetNull 与不可变 Subject 引用保留原则冲突；OpaqueRecoveryCode.consumedByRecoveryId 的 SetNull 同样冲突，需在 Schema/调用方整改阶段一并处理。
+- PasswordResetToken、UserCredential、CalendarSettings、CustomFestival、StatutoryRuleSet、AnnualHolidaySchedule 等写入入口仍需完成系统审查。
+- 以上代码变更尚待用户本地 typecheck、全量 integration tests 验收；未运行 OPAQUE 压力测试。
