@@ -42,7 +42,8 @@ export async function reservePasswordResetToken(
     }
   }
 
-  return db.$transaction(async (tx) => {
+  try {
+    return await db.$transaction(async (tx) => {
     // A concurrent UPDATE to this user row waits, then PostgreSQL rechecks
     // this WHERE predicate against the latest committed row version.
     // Therefore only one transaction can claim a given cooldown window.
@@ -58,6 +59,17 @@ export async function reservePasswordResetToken(
       RETURNING "id"
     `;
     if (reserved.length !== 1) return false;
+
+    // The User UPDATE above owns the same row lock as credential transitions.
+    // Recheck the scheme after acquiring it so a stale forgot-password read
+    // cannot issue a legacy token after OPAQUE enrollment/recovery commits.
+    const credential = await tx.userCredential.findUnique({
+      where: { userId: input.userId },
+      select: { authScheme: true },
+    });
+    if (credential && credential.authScheme !== "LEGACY_SCRYPT") {
+      throw new Error("PASSWORD_RESET_UNSUPPORTED_SCHEME");
+    }
 
     // Replacing a token and creating its successor are one transaction:
     // a failed insert rolls back both the cooldown claim and prior-token deletion.
@@ -84,7 +96,11 @@ export async function reservePasswordResetToken(
       },
     });
     return true;
-  }, {
-    isolationLevel: "ReadCommitted",
-  });
+    }, {
+      isolationLevel: "ReadCommitted",
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "PASSWORD_RESET_UNSUPPORTED_SCHEME") return false;
+    throw error;
+  }
 }
