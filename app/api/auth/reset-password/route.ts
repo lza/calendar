@@ -59,7 +59,6 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ message: "密码已重置，请使用新密码登录。" });
   } catch (error) {
-    if (error instanceof Error && error.message === "RESET_TOKEN_INVALID") return NextResponse.json({ message: "重置链接已失效，请重新申请。" }, { status: 400 });
     console.error("Password reset failed");
     return NextResponse.json({ message: "密码重置失败，请稍后重试" }, { status: 500 });
   }
