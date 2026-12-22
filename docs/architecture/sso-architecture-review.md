@@ -1,0 +1,341 @@
+# SSO / Monorepo 整体架构审查与待确认事项
+
+> 状态：基于当前分支架构文档进行的设计审查记录。本文是文档级架构审查，不代表代码安全审计、渗透测试、数据库迁移或生产控制已完成。
+
+## 1. 审查范围与结论
+
+本次审查交叉核对：
+
+- monorepo-sso-platform.md：Monorepo、独立部署、数据库物理隔离、Dashboard、Web Components Renderer 和 WP0-WP4。
+- monorepo-inventory.md：当前单体工程、页面/API、身份入口和迁移映射。
+- data-ownership-map.md：现有 18 个 SSO Prisma Model、5 个 Calendar Model 和跨库身份引用。
+- sso-resource-manifest-rbac.md：Application/Resource Manifest、RBAC、PDP/PEP 和粗细结合治理边界。
+- sso-security-architecture.md：威胁模型、OPAQUE、OIDC/JOSE、Session/Device、混合授权、密钥、审计和组件供应链。
+- sso-database-er-model.md：SSO 概念实体、关系、复合约束、OIDC/MFA 状态、审批和审计模型。
+
+**总体结论：方向合理，可以继续推进，但 ER 模型在进入 Prisma Schema 前必须先完成本次修订和若干业务决策。** 不建议现在直接创建 Prisma Schema 或把所有模型一次性落库。
+
+架构主线应保持：
+
+```text
+pnpm Monorepo
+  ├── apps/sso       身份、认证、应用信任、资源注册、授权、审计、Dashboard
+  ├── apps/calendar  日历业务、业务数据、业务关系、Overview Web Component/API
+  └── packages
+      ├── sso-contracts  稳定协议、Zod schemas、DTO
+      └── sso-sdk        服务端身份验证、PDP client、PEP helpers、审计 outbox client
+
+SSO PostgreSQL Cluster  <--- HTTPS/OIDC/API --->  Calendar PostgreSQL Cluster
+        |                                          |
+  SSO 权威数据                                Calendar 业务数据
+```
+
+SSO 与 Calendar 必须使用不同 PostgreSQL server/cluster、凭据、网络访问策略和备份恢复域；不能以同一实例中的不同 database/schema 代替。子应用数据库保留稳定 Subject ID 标量，不建跨库 FK。
+
+## 2. 已确认的架构决策（本轮不再反复询问）
+
+### 2.1 身份与数据所有权
+
+- SSO 是唯一身份权威；Subject ID 不可变、永不复用。
+- Calendar 和未来子应用只保存 Subject ID，不复制密码、OPAQUE record、Session、设备或权威角色表。
+- 账号删除只做逻辑删除；SSO 和所有子应用的用户引用不级联删除、不改写、不匿名化、不转移所有权。
+- 账号删除、账号停用、单应用权限撤销是不同操作，分别建模和审计。
+- SSO 与每个业务应用数据库物理隔离，不建立跨库 FK、FDW、dblink 或跨库 SQL。
+- 迁移必须保留原 User.id 值作为 Subject ID，Calendar 原有个人节日、设置、导入者和历史归属不改变。
+
+### 2.2 授权治理边界：集中治理、分层管理、分布式执行
+
+此前“粗细结合”的讨论已确认采用以下最终边界，而不是“SSO 只管粗粒度 RBAC、每个业务应用各自维护最终按钮/数据权限映射”的双重授权体系：
+
+**SSO 集中管理授权事实和最终决策：**
+- Subject、组织/部门关系。
+- 平台角色、应用角色、角色分配和授权作用域。
+- 应用访问权、Resource Manifest 审核和版本。
+- Resource/Action、Permission、RolePermission、RoleAssignment。
+- 受控 ABAC/ReBAC Policy、DelegationPolicy、AuthorizationVersion。
+- PDP 最终决策、撤权和统一授权审计。
+
+**业务应用负责资源声明和业务事实：**
+- 在自身仓库声明资源、动作、属性 schema，以及页面/菜单/按钮/字段/API/Server Action binding。
+- 提供从自身业务数据库可信读取的 owner、tenant、status、membership 等属性/关系。
+- 通过服务端 SDK/PEP 执行 SSO PDP 决策，并在本地 SQL/ORM 查询中强制对象和数据范围。
+- 可以提供权限管理 UI，但 UI 调用 SSO 授权 API；不得另建独立的最终 Role -> Button/API 权限映射表。
+
+因此：菜单隐藏不是安全边界；每个服务端入口独立鉴权；PDP ALLOW 也不能替代业务数据库中的对象范围条件。
+
+### 2.3 Dashboard Renderer
+
+- 第一阶段只实现 Web Components + Shadow DOM。
+- SSO 提供标准容器、注册审核、模块加载、实例生命周期和应用入口元数据。
+- 子应用提供自己的概览 Custom Element、Overview API 和业务逻辑。
+- 不实现 iframe、Module Federation、Worker/WASM、多 Renderer 或复杂插件运行时。
+- Shadow DOM 只隔离 DOM/CSS，不是 JavaScript 安全边界；内部可信应用代码必须审核、固定版本、限制来源并受 CSP/供应链控制。
+
+### 2.4 工程与迁移约束
+
+- WP0 盘点 -> WP1 Monorepo 机械迁移 -> WP2 Contracts/SDK -> WP3 独立 SSO 与数据库 -> WP4 OIDC/授权/Dashboard。
+- 每个工作包独立提交和验收，不把目录搬迁、认证切换、数据库迁移和授权重构合成一次大改。
+- 保留本地 PostgreSQL 工作流，不引入 Docker Compose。
+- 不接触生产数据库；测试只使用隔离测试数据库。
+- PR #71/#72 保持 Open + Draft + 未合并，除非用户明确授权。
+- OPAQUE 1.1.0 压力测试继续暂停，等待正式 1.1.1 发布并核验来源、tarball、WASM 和上游修复。
+
+## 3. 本次审查发现并要求修正的设计缺口
+
+### P0 — 进入 Prisma Schema 前必须解决
+
+#### 3.1 Manifest 版本与稳定资源身份的关系
+
+原 ER 描述存在歧义：一处把 ResourceDefinition 放在 ManifestVersion 之下，另一处又要求 resourceKey/actionKey 跨版本稳定。
+
+修订后规则：
+- ResourceDefinition/ResourceAction 是 Application 命名空间下的稳定身份。
+- ManifestVersion 只保存不可变的 ManifestResourceSnapshot 和 ResourceBinding。
+- ResourceBinding 必须引用同一 application、同一 ManifestVersion 中的 Snapshot 和 ResourceAction。
+- Permission 引用稳定 ResourceAction；资源废弃需迁移/停用流程，不能因路由变更静默破坏既有授权。
+- 关键关系使用 applicationId 复合外键，不只依赖服务层检查。
+
+#### 3.2 Role / Permission / Action 跨应用约束
+
+修订后建议：
+- Role 对所有命名空间都具有 NOT NULL applicationId。
+- 平台角色归属保留的 SSO 控制面 Application（appKey=sso）。
+- 业务角色归属唯一业务 Application。
+- RolePermission 同时携带 applicationId，并分别复合 FK 到 Role 和 Permission 的 (id, applicationId)。
+- PLATFORM Role 只能关联 SSO 控制面 Permission；业务 Role 不能关联其他应用的 Permission。
+- 禁止“同名角色”跨应用隐式继承。
+
+这是防止 A 应用角色误授 B 应用权限的数据库级防线。
+
+#### 3.3 RoleAssignment 作用域必须有真实外键
+
+不应把自由的 scopeType + scopeId 当作完整约束。修订方案：
+- 使用 typed nullable FK：applicationScopeId、organizationScopeId、tenantScopeId、resourceDefinitionScopeId。
+- CHECK 保证 scopeType 与恰好一个目标列匹配；PLATFORM scope 不携带目标列。
+- 目标列使用真实 FK；应用/资源作用域再用复合 FK 保证与 Role.applicationId 一致。
+- RESOURCE 作用域定义为 RESOURCE_DEFINITION（资源类型/集合），不表示业务库中的单条记录。
+- 单条业务记录 owner/member/shared-with 关系留在业务应用数据库，由 PEP 提供可信 ReBAC 属性。
+- Tenant 与 Organization 分开建模；部门不是租户，部门成员关系也不会自动成为管理员权限。
+
+#### 3.4 OIDC 协议状态必须持久化建模
+
+仅有 OIDCClient、RedirectURI 和 SigningKey 不足以安全实现 Authorization Code Flow。ER 设计已补入：
+- OIDCLoginTransaction：state/nonce 摘要、PKCE S256 challenge、精确 redirect URI、有效期和单次消费。
+- AuthorizationCode：code 摘要、client/subject/session/redirect/PKCE 绑定、短时有效、单次消费。
+- OAuthGrant：subject、client、scope、audience 和撤销状态。
+- RefreshTokenFamily/RefreshToken：token 摘要、generation、parent、消费/撤销状态；轮换必须原子消费旧 token 并创建新 token，检测重放时撤销整个 family。
+- opaque Access Token 才需要逐 token 状态表；JWT Access Token 采用短有效期并结合 Session/授权版本/PDP 控制撤销。
+- 原始 code、Refresh Token、opaque Access Token 不得入库。
+
+#### 3.5 MFA、step-up 与高风险审批不能只停留在文字要求
+
+ER 模型补入：
+- MfaPolicy、SubjectMfaFactor、MfaRecoveryCode、StepUpChallenge。
+- ApprovalRequest、ApprovalDecision，用于平台权限提升、关键密钥/应用信任变更、Manifest 高风险审批等。
+- TOTP secret 加密保存；恢复码只保存摘要；TOTP 时间步重放保护需要事务内检查。
+- 高风险审批必须职责分离，发起者不能批准自己的请求；审批达标后才执行变更。
+
+#### 3.6 撤权的真实一致性语义
+
+“立即撤权”不能被解释为跨两个物理隔离数据库的原子回滚。
+
+推荐语义：
+- 撤权事务在 SSO DB 提交后，之后开始的 PDP 决策必须看到新授权版本并拒绝。
+- 已在撤权提交前取得 ALLOW 的在途请求，可能继续完成本地业务事务。
+- 第一阶段每次受保护请求实时查询 PDP，不缓存 ALLOW；版本变更在 SSO 同库事务中推进。
+- 高风险操作可在提交前增加一次短时 step-up/PDP 检查，但不能声称它与业务 DB commit 跨库原子。
+- 决策应有短有效期和版本向量/可校验版本；PDP 不可用、版本不一致、属性缺失时 fail closed。
+
+这是跨库架构必须明确的边界，不应使用“所有撤权瞬间取消所有正在执行的请求”这样的承诺。
+
+### P1 — 开始实现前需要明确
+
+#### 3.7 每个 Web 应用的 OIDC/BFF 会话
+
+推荐首期 Web 子应用默认采用 confidential OIDC client + 服务端 BFF：
+- 浏览器只持有应用自己的 Secure/HttpOnly/SameSite session cookie。
+- Authorization Code 在服务端兑换；Access/Refresh Token 留在服务端，Refresh Token 加密保存并轮换。
+- 不把长期 token 放入 localStorage、Web Component 属性或 Dashboard 浏览器上下文。
+- 子应用维护自己的本地 ApplicationSession；SSO AuthSession 和子应用会话是两个不同会话域。
+- public client 只在明确需要原生应用/纯 SPA 时单独批准，不作为默认。
+
+#### 3.8 授权模型的最小实现范围
+
+采用 RBAC + 受限 ABAC + 基础 ReBAC，但不要首期实现通用策略语言：
+- RBAC：岗位/职责和授权范围。
+- ABAC：主体、资源、环境、风险和 step-up 属性。
+- ReBAC：owner/member/manager/shared-with 等业务关系，关系事实由业务应用提供。
+- 显式 DENY 规则只用于受控策略；默认无匹配即 DENY，禁止应用自定义覆盖 SSO 决策。
+- Role 不隐式继承；RolePermission 必须显式授权；DelegationPolicy 默认禁止委派。
+- 字段权限采用 obligations + 服务端输出/输入 schema 执行，不能只在前端隐藏字段。
+
+#### 3.9 审计来源、可靠投递与保留
+
+- SSO 自身状态变更、AuditEvent 和 Outbox 同库事务提交。
+- 子应用业务事务写本地 outbox，再通过认证 service identity 投递 SSO；以 (sourceApplicationId,eventId) 幂等。
+- SSO 统一检索不意味着业务 DB 与 SSO DB 的审计写入是跨库原子。
+- AuditEvent 应用角色只允许 INSERT/SELECT，不允许 UPDATE/DELETE；外部 WORM/独立归档是防数据库管理员篡改的后续控制。
+- 必须确定在线保留、归档保留、删除/法律保全和敏感字段脱敏策略。
+
+#### 3.10 Web Component 供应链与运行时
+
+- module URL 应使用不可变版本路径；注册版本绑定产物 SHA-256、来源仓库/构建版本和依赖清单。
+- 审核组件名称、来源域、依赖、CSP、构建来源；版本变更走 Manifest 审核。
+- 组件不接收 SSO Cookie、client secret、Refresh Token 或可跨应用复用的长期 token。
+- 组件只能访问最小 Overview API；Overview 权限与完整应用权限分开。
+- 组件崩溃/超时只影响自身概览容器，不得影响 SSO 权限判定。
+
+#### 3.11 可用性、备份恢复和密钥演练
+
+SSO 是平台控制面和 PDP，故障会影响所有受保护应用。实施前必须有：
+- SSO 多实例部署、健康检查、限流、超时、熔断和容量基线。
+- PostgreSQL 备份、PITR、恢复演练和密钥文件备份/恢复方案。
+- OIDC Signing Key、OPAQUE Server Key、服务身份凭据分别轮换和紧急撤销演练。
+- PDP 不可用时 fail closed；健康检查、告警和恢复演练必须覆盖应用侧表现。
+- 不能让 Calendar 通过直连 SSO DB 作为降级方案。
+
+## 4. 整体数据模型分区
+
+| 数据域 | SSO 持有 | 业务应用持有 |
+|---|---|---|
+| 身份 | Subject、资料、生命周期、组织成员关系 | 不复制身份主表；保存 Subject ID |
+| 认证 | Credential、OPAQUE、MFA、Device、Session、Recovery、Step-up | 本地 BFF/ApplicationSession |
+| 应用信任 | Application、Environment、OIDC Client、Service Identity、SigningKey 元数据 | 本应用部署配置和服务端凭据副本（受控） |
+| 资源注册 | Manifest、稳定 Resource/Action、Snapshot、Binding、Attribute schema | Manifest 源文件、实际路由/API/组件实现 |
+| 授权 | Role、Permission、RolePermission、RoleAssignment、Policy、AuthorizationVersion | 本地业务关系事实和 PEP 调用 |
+| 审计 | 平台身份/授权/注册/密钥事件及子应用接收的业务审计 | 业务事务 outbox 和必要的本地业务审计 |
+| 业务数据 | 不保存 | Calendar、项目、财务等各自数据 |
+
+## 5. 推荐 OIDC / Token 方案
+
+为降低首期复杂度，推荐：
+
+1. SSO 作为 OIDC Provider，业务应用使用 Authorization Code Flow + PKCE S256。
+2. 首期 Next.js Web 子应用默认 confidential BFF client；所有 code exchange 在服务端完成。
+3. ID Token 使用签名 JWT；jose 作为统一 JOSE 实现库，集中处理签名、验证、JWK/JWKS、算法白名单和 claim 校验。
+4. Access Token 首期优先采用短有效期 JWT，受保护 API 每次仍向 PDP 查询；不能仅凭 JWT 中角色声明授权。
+5. Refresh Token 使用高熵 opaque token、服务端摘要存储、rotation 和 reuse detection；子应用 BFF 服务端安全保存。
+6. JWE 不默认启用；只有存在明确 token 内容保密需求时再评估。
+7. 不把 OIDC ID Token 当作 API Access Token；严格区分 issuer、audience、token type 和用途。
+
+该方案让 JOSE 处理标准令牌密码学，SSO PDP 负责实时授权；不把 JWT 签名验证误当成权限判定。
+
+## 6. 迁移与实施顺序审查
+
+建议保持 WP0-WP4，但增加以下门禁：
+
+### Gate 0：架构冻结前
+
+- 本次 ER 复合 FK、Manifest Snapshot、OIDC 状态、MFA/Step-up、Approval、AuthorizationVersion 设计完成。
+- 用户确认第 7 节列出的业务/风险策略决策。
+- 对现有 18 个 SSO Model 和全部 migration SQL 做逐表映射；不能只按 Prisma schema 名称推断。
+- 明确 OIDC Provider/Client、BFF Session 和部署信任边界。
+
+### WP1：pnpm Monorepo 机械迁移
+
+- 仅移动现有工程到 apps/calendar，保持业务行为和认证协议不变。
+- 根 workspace、scripts、Next/Prisma/Tailwind/CI 路径调整。
+- 不在此阶段删除 User、Session 或重写授权。
+
+### WP2：Contracts 与 SDK
+
+- contracts 只包含跨 app 的稳定协议/Zod schema，不包含 Prisma/Next/业务规则。
+- SDK 提供服务端身份验证、PDP client、PEP helper、授权视图和审计 outbox client。
+- 对 contract version 和兼容性建立测试。
+
+### WP3：SSO 独立部署与数据迁移
+
+- 建立独立 SSO PostgreSQL cluster；Calendar 使用独立 Calendar cluster。
+- 逐表迁移 18 个身份模型；新增 OIDC/MFA/RBAC 模型独立建迁移。
+- Calendar 业务数据迁移到独立实例，原 User UUID 保留为 subjectId。
+- 使用冻结写入/一致性快照、数量与摘要核验、关联完整性核验、切换审批和回滚窗口；不做跨库双写伪原子方案。
+- 生产迁移前在隔离环境完整演练；生产切换另行审批。
+
+### WP4：OIDC、授权、审计与 Dashboard
+
+- 先让 Calendar 通过 OIDC 登录并建立本地 BFF Session。
+- 再按 Manifest 逐页面/API/Server Action 接入 PEP。
+- 最后接入 Dashboard Overview Web Component。
+- 用跨用户、跨 app、跨组织、字段级、撤权竞态、token 重放、审计 outbox 和组件供应链测试验收。
+
+## 7. 需要用户确认的事项
+
+以下不是技术实现细节，而是会改变数据模型、风险边界或产品行为的决策。标注“推荐”是当前建议，不代表已获用户批准。
+
+### 7.1 撤权与在途请求语义
+
+**推荐：** SSO 撤权事务提交后，所有新 PDP 决策立即拒绝；已经在撤权提交前取得 ALLOW 的在途请求允许完成当前业务事务。高风险操作额外要求短时 step-up 和提交前二次 PDP 检查。
+
+原因：SSO 与业务数据库物理隔离，无法通过普通 PostgreSQL 事务原子取消已经进入业务 DB 的操作。
+
+**请确认是否接受这一语义。**
+
+### 7.2 首期是否启用 Tenant 多租户
+
+**推荐：** 首期启用 Organization/Department 关系；Tenant 表保留但仅建立内部 Tenant，不开放多租户管理 UI，也不默认启用 TENANT 角色 scope。未来确有多个独立客户/租户时再开放。
+
+请确认第一阶段是否只有一个内部组织域，还是需要从一开始就支持多个独立租户。
+
+### 7.3 高风险操作是否强制双人审批
+
+**推荐：** 以下操作启用发起人与审批人分离：
+- 授予/提升 PLATFORM SECURITY_ADMIN 或 SUPER_ADMIN。
+- OIDC Signing Key / OPAQUE Server Key 的轮换、紧急撤销。
+- Application 新增、来源域/回调/服务身份等信任配置变更。
+- Resource Manifest 高风险权限变更/紧急恢复。
+- 审计导出、批量敏感数据导出。
+
+普通应用角色授予是否也需要双人审批，可按风险等级单独配置。
+
+请确认双人审批范围。
+
+### 7.4 账号逻辑删除后的个人资料保留
+
+已确认所有 Subject ID 和子应用用户引用必须保持原值；但还需确定 SSO 个人资料字段：
+- 邮箱、昵称是否保留用于历史审计和归属展示？
+- 头像二进制是否保留，还是只清除头像内容而保留 Subject ID？
+- 是否允许管理员在特定流程中恢复同一 Subject？
+
+建议保留 Subject ID、历史审计关联和必要的操作者/归属快照；个人资料字段按明确的内部数据保留制度处理。不要在未确认前自动清除或匿名化。
+
+### 7.5 审计保留期限
+
+需要确定：
+- 在线可检索审计保留期限。
+- 归档保留期限和归档介质。
+- 是否要求 WORM/独立账号/独立存储。
+- 哪些业务事件必须同步确认审计成功后才能提交，哪些允许 outbox 异步补投。
+
+建议先按事件风险分级，不要把所有日常读取都写成高频审计，也不要把所有审计永久留在主 PostgreSQL 热表。
+
+### 7.6 首期 Access Token 类型
+
+**推荐：** ID Token 使用 JWT；Access Token 首期使用短有效期 JWT，服务端仍逐请求查询 PDP；Refresh Token 使用 opaque rotation。这样 jose 可统一处理 JWT/JWKS，且不需要首期额外维护 opaque Access Token introspection 表。
+
+请确认是否接受此默认方案；如果要求 Access Token 本身在 SSO 撤销后立即失效，则需要采用 opaque introspection 或额外的在线状态检查，不能只依赖 JWT 签名。
+
+### 7.7 首期客户端类型
+
+**推荐：** 首期只支持服务端 confidential BFF Web Client；暂不开放纯 SPA/public client。未来原生客户端或确有必要的纯 SPA 再扩展 public client。
+
+请确认首期是否只有 Next.js 等服务端 Web 子应用。
+
+## 8. 当前不应做的事情
+
+- 不直接生成最终 Prisma Schema；先完成 Gate 0 决策和现有 migration 逐表映射。
+- 不把所有 ABAC/ReBAC 做成可编程策略平台。
+- 不在业务应用复制 SSO 角色/权限最终映射。
+- 不把 Subject ID 改写为每个应用自己的用户 ID。
+- 不允许子应用访问 SSO 数据库或 SSO 访问业务数据库。
+- 不用长寿命 JWT 内嵌角色代替 PDP。
+- 不宣称跨数据库审计/撤权天然原子。
+- 不把 Shadow DOM 当成 JS 沙箱。
+- 不引入 Redis、OpenFGA、SpiceDB、OPA、KMS/HSM 作为首期强依赖。
+- 不改变生产 OPAQUE 开关，不运行 OPAQUE 1.1.0 压力测试。
+
+## 9. 审查状态
+
+- 已完成：架构文档交叉审查、ER 关键关系修订、OIDC/MFA/Approval 概念实体补充、授权作用域和撤权语义明确化。
+- 待完成：用户确认第 7 节决策；对现有全部 SSO migration SQL 做逐表审查；将 ER 设计转化为最终 Prisma Schema 设计。
+- 未实施：Monorepo 目录搬迁、SSO 独立服务、独立数据库部署、OIDC Provider、PDP/PEP 代码、MFA、审批流、审计 outbox、Dashboard Renderer。
+- 未运行：本轮没有运行代码测试、数据库迁移或生产操作。
