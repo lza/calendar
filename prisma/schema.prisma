@@ -101,7 +101,6 @@ model User {
   devices                 AuthDevice[]
   recoveryChallenges      RecoveryChallenge[]
   secureChannels          SecureChannel[]
-  authAuditEvents         AuthAuditEvent[]
   opaqueLoginStates       OpaqueLoginState[]
   opaqueRegistrationChallenges OpaqueRegistrationChallenge[]
   opaqueAccountRecoveries OpaqueAccountRecovery[]
@@ -253,7 +252,6 @@ model AuthAuditEvent {
   result      String   @db.VarChar(24)
   metadata    Json?
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
   @@index([eventType, createdAt])
@@ -427,7 +425,6 @@ model OpaqueAccountRecovery {
   updatedAt         DateTime                     @updatedAt @db.Timestamptz(3)
   user              User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
   emailToken        OpaqueAccountRecoveryToken?
-  recoveryCodes     OpaqueRecoveryCode[]
   registrationChallenges OpaqueRecoveryRegistrationChallenge[]
 
   @@unique([userId, id])
@@ -459,7 +456,6 @@ model OpaqueRecoveryCode {
   consumedByRecoveryId String?              @db.Uuid
   createdAt          DateTime              @default(now()) @db.Timestamptz(3)
   user               User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  consumedByRecovery OpaqueAccountRecovery? @relation(fields: [consumedByRecoveryId], references: [id], onDelete: SetNull)
 
   @@index([userId, credentialVersion, consumedAt, revokedAt])
   @@index([consumedByRecoveryId])
