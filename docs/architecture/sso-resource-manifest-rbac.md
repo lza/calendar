@@ -232,6 +232,8 @@ attributes:
     usableIn: [ORGANIZATION]
 ```
 
+`usableIn` 是应用在 Manifest 中声明的范围用途白名单；SSO 审核发布时将其规范化为内部 AttributeBinding 记录。每个范围类型到资源属性的绑定必须唯一、类型兼容且来源可信。未列入 `usableIn` 的属性不得被 PDP 用于该范围判断；`createdOrganizationId` 因此不绑定 ORGANIZATION 当前范围。
+
 说明：`createdOrganizationId` 是创建时组织快照；`currentOrganizationId` 是资源当前业务组织归属。Owner 的组织成员关系变化不得自动更新后者。若某资源定义不采用组织归属，可不声明这两个组织属性；若采用 ORGANIZATION 数据范围，则必须明确声明其用于授权判断的当前组织属性及可信来源。
 
 ### 3.1.2 Zod Contract 校验设计（规范草案）
