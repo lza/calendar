@@ -13,8 +13,9 @@ export type RecoveryChallengeInput = {
  * the same PostgreSQL transaction. The callback must create the resulting
  * channel/session state before it returns; throwing rolls the consumption back.
  *
- * Lock order is device -> session -> challenge. Device revocation uses the
- * same first lock, serializing recovery against revocation across instances.
+ * Lock order is User -> UserCredential -> device -> session -> challenge.
+ * Device revocation begins at the device row and follows the same dependent
+ * session/channel/challenge order; it never needs to acquire the User row.
  */
 export async function completeRecoveryWithChallenge<T>(
   db: PrismaClient,
@@ -22,6 +23,19 @@ export async function completeRecoveryWithChallenge<T>(
   complete: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T | null> {
   return db.$transaction(async (tx) => {
+    const users = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "User" WHERE "id" = ${input.userId}::uuid FOR UPDATE
+    `;
+    if (users.length !== 1) return null;
+
+    const credentials = await tx.$queryRaw<Array<{ credentialVersion: number }>>`
+      SELECT "credentialVersion"
+      FROM "UserCredential"
+      WHERE "userId" = ${input.userId}::uuid
+      FOR UPDATE
+    `;
+    const currentCredentialVersion = credentials[0]?.credentialVersion ?? 0;
+
     const devices = await tx.$queryRaw<Array<{ id: string; status: string; revokedAt: Date | null }>>`
       SELECT "id", "status", "revokedAt"
       FROM "AuthDevice"
@@ -32,8 +46,8 @@ export async function completeRecoveryWithChallenge<T>(
       return null;
     }
 
-    const sessions = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id"
+    const sessions = await tx.$queryRaw<Array<{ id: string; credentialVersion: number }>>`
+      SELECT "id", "credentialVersion"
       FROM "AuthSession"
       WHERE "id" = ${input.sessionId}::uuid
         AND "userId" = ${input.userId}::uuid
@@ -42,7 +56,7 @@ export async function completeRecoveryWithChallenge<T>(
         AND "revokedAt" IS NULL
       FOR UPDATE
     `;
-    if (sessions.length !== 1) return null;
+    if (sessions.length !== 1 || sessions[0].credentialVersion !== currentCredentialVersion) return null;
 
     const challenges = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id"
@@ -136,29 +150,29 @@ export async function revokeAuthDevice(
       return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 };
     }
 
-    const [sessions, channels, challenges] = await Promise.all([
-      tx.authSession.updateMany({
-        where: { userId: input.userId, deviceOwnerId: input.userId, deviceId: input.deviceId, revokedAt: null },
-        data: { revokedAt: now },
-      }),
-      tx.secureChannel.updateMany({
-        where: {
-          userId: input.userId,
-          deviceId: input.deviceId,
-          status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
-          revokedAt: null,
-        },
-        data: { status: "REVOKED", revokedAt: now },
-      }),
-      tx.recoveryChallenge.updateMany({
-        where: {
-          userId: input.userId,
-          deviceId: input.deviceId,
-          status: "PENDING",
-        },
-        data: { status: "REVOKED" },
-      }),
-    ]);
+    // Acquire dependent rows in the same deterministic order used by
+    // recovery completion: session -> channel -> challenge.
+    const sessions = await tx.authSession.updateMany({
+      where: { userId: input.userId, deviceOwnerId: input.userId, deviceId: input.deviceId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    const channels = await tx.secureChannel.updateMany({
+      where: {
+        userId: input.userId,
+        deviceId: input.deviceId,
+        status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
+        revokedAt: null,
+      },
+      data: { status: "REVOKED", revokedAt: now },
+    });
+    const challenges = await tx.recoveryChallenge.updateMany({
+      where: {
+        userId: input.userId,
+        deviceId: input.deviceId,
+        status: "PENDING",
+      },
+      data: { status: "REVOKED" },
+    });
 
     await tx.authAuditEvent.create({
       data: {
@@ -255,21 +269,20 @@ export async function revokeAuthSession(
     });
     if (updated.count !== 1) return false;
 
-    await Promise.all([
-      tx.secureChannel.updateMany({
-        where: {
-          userId: sessionUserId,
-          sessionId,
-          status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
-          revokedAt: null,
-        },
-        data: { status: "REVOKED", revokedAt: now },
-      }),
-      tx.recoveryChallenge.updateMany({
-        where: { userId: sessionUserId, sessionId, status: "PENDING" },
-        data: { status: "REVOKED" },
-      }),
-    ]);
+    // Preserve channel -> challenge lock order used by device revocation.
+    await tx.secureChannel.updateMany({
+      where: {
+        userId: sessionUserId,
+        sessionId,
+        status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
+        revokedAt: null,
+      },
+      data: { status: "REVOKED", revokedAt: now },
+    });
+    await tx.recoveryChallenge.updateMany({
+      where: { userId: sessionUserId, sessionId, status: "PENDING" },
+      data: { status: "REVOKED" },
+    });
 
     return true;
   }, { isolationLevel: "ReadCommitted" });
