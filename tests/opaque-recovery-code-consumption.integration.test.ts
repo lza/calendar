@@ -1,3 +1,4 @@
+import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -60,14 +61,14 @@ async function createRecoveryFixture() {
     assert.ok(issued);
     return { db, userId, recoveryId, credentialVersion, codes: issued.codes };
   } catch (error) {
-    await db.user.deleteMany({ where: { id: userId } });
+    await deleteUserFixtures(db, userId);
     await db.$disconnect();
     throw error;
   }
 }
 
 async function closeFixture(fixture: Awaited<ReturnType<typeof createRecoveryFixture>>) {
-  await fixture.db.user.deleteMany({ where: { id: fixture.userId } });
+  await deleteUserFixtures(fixture.db, fixture.userId);
   await fixture.db.$disconnect();
 }
 
@@ -218,7 +219,7 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
       where: { userId: fixture.userId, consumedAt: { not: null } },
     }), 0);
   } finally {
-    await fixture.db.user.deleteMany({ where: { id: otherUserId } });
+    await deleteUserFixtures(fixture.db, otherUserId);
     await closeFixture(fixture);
   }
 });
