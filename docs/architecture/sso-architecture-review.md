@@ -381,7 +381,7 @@ SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要
 ### 8.2 仍需在实施阶段确定的参数（不阻塞本轮架构方向）
 
 - Tenant 的创建、停用、跨租户用户成员资格及用户是否允许加入多个 Tenant 的业务规则。
-- 单项 Permission 撤销是撤销来源 RoleAssignment，还是新增 Subject 级 DENY Override；该语义需在最终授权 ER 前确认。
+- 单项 Permission 撤销已确认采用 SubjectPermissionOverride DENY；该模型已纳入 ER，具体数据库约束在 Prisma Schema 设计阶段落实。
 - 永久保留个人资料的访问授权、账号恢复验证强度、法律请求处理和加密密钥生命周期。
 - 审计在线热存储与归档介质、归档格式、校验频率、检索 SLA、独立副本数量和灾难恢复 RPO。
 - JWT Access Token 的精确有效期、issuer/audience、key rotation overlap 和 Refresh Token family 生命周期。
@@ -502,3 +502,11 @@ SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要
 2. 个人注册申请如何合法确定目标 Tenant：邀请、管理员预创建、邮箱域名规则或默认 Tenant。全局注册开关和审核策略不按 Tenant 区分。
 
 本轮只进行概念 ER/文档静态审查，没有修改 Prisma Schema、执行数据库迁移、连接生产数据库或运行测试。
+
+## 10. 本轮新增决策关闭项（2026-12-22）
+
+- **单项权限撤销：已关闭。** 采用 SubjectPermissionOverride，仅允许 DENY，绑定 Subject + Permission + Application + typed scope；经一名有权管理员审批后生效。PDP 显式 DENY 优先于任何 ALLOW，不改变共享 RolePermission，也不影响同一角色的其他权限。
+- **Tenant 加入：已关闭。** 自助注册用户在注册时从 SSO 提供的 ACTIVE Tenant 清单中勾选一个或多个；管理员开户时由管理员在同一清单中选择。后端重新验证所有 Tenant ID，TenantMembership 只表示成员关系，不授予应用访问权。
+- **邮箱唯一性：已关闭。** 规范化邮箱全局唯一，包括逻辑删除账号；产品逻辑层使用邮箱作为用户唯一标识，内部主键、授权关系和跨服务引用仍使用不可变 Subject ID。逻辑删除不释放邮箱。
+
+上述决定仍属于概念 ER/架构层；尚未生成 Prisma Schema、migration 或业务代码。本轮文档审查不构成运行时验证。
