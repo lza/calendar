@@ -366,3 +366,13 @@ CI 与测试至少覆盖：
 - 查询、详情读取、导出均作为敏感读取操作追加 AuditEvent；记录过滤条件摘要、时间范围、结果数量、操作者/会话/scope 和导出摘要，不复制被查询事件的敏感正文。
 - 查询服务使用 SELECT-only DB 身份；独立 Audit Writer 负责追加写入查询访问事件。应用/管理身份禁止 UPDATE/DELETE/TRUNCATE AuditEvent。
 - 永久审计需要独立不可变归档、完整性检查点、备份恢复和归档访问审计。数据库超级用户仍在信任边界内，需用独立归档副本与校验检测绕过应用权限的篡改。
+
+## Subject Permission Override 与 Tenant 注册选择安全约束（2026-12-22）
+
+- SubjectPermissionOverride 首期只允许 DENY；不提供 Subject 级 ALLOW。任何写入必须来自已批准的 REVOKE_PERMISSION 申请或经授权管理员直接执行的管理操作，并记录操作者、审批/操作理由、scope、版本和永久审计。
+- PDP 必须识别适用的有效 DENY Override；显式 DENY 优先于 RBAC、ABAC、ReBAC 和其他 ALLOW，不能通过另一个角色或策略覆盖 DENY。
+- Override 仅影响目标 Subject、Permission 和 scope；不得修改共享 RolePermission 或连带撤销同一角色的其他权限。DENY 撤销/到期不等于自动授予 ALLOW。
+- 自助注册页面展示 SSO 返回的 ACTIVE Tenant 清单，允许用户勾选一个或多个 Tenant；后端必须重新验证每个 ID、Tenant 状态及注册事务状态，防止伪造、停用 Tenant 和跨请求替换。
+- 管理员开户时由管理员从同一 Tenant 清单选择一个或多个 Tenant；操作必须检查管理员对目标 Tenant 的管理权限并审计。
+- 不提供租户级注册开关或审核政策。全局注册配置统一作用于所有 Tenant；TenantMembership 不等于应用授权，不能据此创建默认 RoleAssignment 或绕过 ApplicationTenant。
+- 邮箱规范化值全局唯一，包括 DELETED Subject；邮箱用于产品逻辑用户标识，但内部授权与跨应用主体引用必须使用不可变 Subject ID。删除账号不得释放邮箱或匿名化个人资料。
