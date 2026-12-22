@@ -93,3 +93,21 @@ test("seed scripts cannot target production", () => {
     /blocked for production/,
   );
 });
+
+test("production reference-data seed requires exact database confirmation", () => {
+  const production = {
+    DATABASE_URL: "postgresql://seed_user:secret@db.example.com:5432/calendar",
+    DATABASE_ENVIRONMENT: "production",
+  };
+  assert.throws(
+    () => validateDatabaseTarget(production, "seed-reference"),
+    /DATABASE_SEED_CONFIRMATION/,
+  );
+  assert.equal(
+    validateDatabaseTarget({
+      ...production,
+      DATABASE_SEED_CONFIRMATION: "calendar",
+    }, "seed-reference").databaseName,
+    "calendar",
+  );
+});
