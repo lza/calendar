@@ -193,3 +193,16 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 新增集成断言：传统 Session 和 OPAQUE Session 均不得持久化已过期记录；OPAQUE 凭据缺失 registration record 时不得签发 Session。
 
 以上不改变 Session 的 30 天业务期限，也不改变生产认证方式；数据库时钟只用于验证传入的绝对过期时间是否仍有效。应用层仍需保证 Session 过期时间由受信任服务端生成。
+
+
+## 12. Session 过期时间的数据库时钟生成（2026-12-22）
+
+上一版只在 Session 持久化时使用 PostgreSQL 时钟验证绝对过期时间，但生产创建 helper 和部分集成测试仍以 Node.js `Date.now()` 生成 expiresAt。应用主机与数据库主机存在时钟偏差时，短期有效期可能被错误判定为已过期。
+
+本轮调整：
+- `createAuthSession()` 与 `createOpaqueAuthSession()` 在签发前通过 PostgreSQL `clock_timestamp()` 计算 30 天 expiresAt，再将该绝对时间传入持久化事务。
+- 持久化服务继续在锁定 User、复核凭据版本/OPAQUE record 后，再使用 PostgreSQL 时钟检查 expiresAt；不放宽过期拒绝规则。
+- 相关集成测试改为通过 PostgreSQL 时钟构造未来和过去时间，避免测试依赖应用主机时钟。
+- OPAQUE 登录状态测试在模拟 credentialVersion 从 3 递增到 4 后，损坏 Envelope 测试数据改用版本 4；旧版本 3 的负向断言仍保留。
+
+本节仅记录实现与测试基准调整。待用户在隔离 PostgreSQL 上重新执行完整测试前，不标记为通过。
