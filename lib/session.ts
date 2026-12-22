@@ -9,6 +9,17 @@ const AUTH_COOKIE = "calendar_auth";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 function hashToken(token: string) { return createHash("sha256").update(token).digest("hex"); }
 
+async function getDatabaseSessionExpiry(db: PrismaClient): Promise<Date> {
+  const rows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+    SELECT clock_timestamp() + (${SESSION_MAX_AGE_SECONDS} * INTERVAL '1 second') AS "expiresAt"
+  `;
+  const expiresAt = rows[0]?.expiresAt;
+  if (!(expiresAt instanceof Date) || !Number.isFinite(expiresAt.getTime())) {
+    throw new Error("AUTH_SESSION_EXPIRY_UNAVAILABLE");
+  }
+  return expiresAt;
+}
+
 export async function getCurrentUser(): Promise<AuthUser | null> {
   const store = await cookies();
   const token = store.get(AUTH_COOKIE)?.value;
@@ -122,7 +133,7 @@ export async function persistAuthSession(
 
 export async function createAuthSession(userId: string, expectedCredentialVersion?: number) {
   const token = randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000);
+  const expiresAt = await getDatabaseSessionExpiry(prisma);
   await persistAuthSession(prisma, {
     userId,
     expectedCredentialVersion,
@@ -191,7 +202,7 @@ export async function persistOpaqueAuthSession(
 
 export async function createOpaqueAuthSession(userId: string, expectedCredentialVersion: number) {
   const token = randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000);
+  const expiresAt = await getDatabaseSessionExpiry(prisma);
   await persistOpaqueAuthSession(prisma, {
     userId,
     expectedCredentialVersion,
