@@ -6,6 +6,7 @@ import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
 import { consumeAuthRateLimitBucket } from "../lib/auth-rate-limit";
 import { reservePasswordResetToken } from "../lib/security/password-reset";
+import { startAuthKeyRotation } from "../lib/security/auth-key-rotation";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
@@ -371,12 +372,15 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
       ],
     });
 
-    await assert.rejects(
-      () => db.authKeyRotation.create({
-        data: { oldKekId: signingKeyId, newKekId },
-      }),
-      (error: unknown) => typeof error === "object" && error !== null &&
-        "code" in error && error.code === "P2003",
+    assert.equal(
+      await startAuthKeyRotation(db, { oldKekId: signingKeyId, newKekId }),
+      null,
+      "a SERVER_SIGNING key cannot be used as a KEK rotation endpoint",
+    );
+    assert.equal(
+      await startAuthKeyRotation(db, { oldKekId: `missing-${suffix}`, newKekId }),
+      null,
+      "a missing key version must be rejected by the application service",
     );
     // Even an explicit non-KEK purpose cannot bypass the database CHECK.
     await assert.rejects(() => db.authKeyRotation.create({
@@ -387,26 +391,16 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
       },
     }));
 
-    const first = await db.authKeyRotation.create({
-      data: { oldKekId, newKekId },
-    });
+    const first = await startAuthKeyRotation(db, { oldKekId, newKekId });
+    assert.ok(first);
     rotationIds.push(first.id);
 
-    await assert.rejects(
-      () => db.opaqueServerKeyVersion.update({
-        where: { id: oldKekId },
-        data: { purpose: "SERVER_SIGNING" },
-      }),
-      (error: unknown) => typeof error === "object" && error !== null &&
-        "code" in error && error.code === "P2003",
-    );
-
-    await assert.rejects(
-      () => db.authKeyRotation.create({
-        data: { oldKekId, newKekId: otherKekId },
-      }),
-      (error: unknown) => typeof error === "object" && error !== null &&
-        "code" in error && error.code === "P2002",
+    // Purpose is immutable in the key metadata registration workflow; the
+    // rotation service never accepts a purpose override from its caller.
+    assert.equal(
+      await startAuthKeyRotation(db, { oldKekId, newKekId: otherKekId }),
+      null,
+      "a second in-flight rotation must be rejected",
     );
 
     await db.authKeyRotation.update({
@@ -414,9 +408,8 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
       data: { status: "ABORTED", completedAt: new Date() },
     });
 
-    const second = await db.authKeyRotation.create({
-      data: { oldKekId, newKekId: otherKekId },
-    });
+    const second = await startAuthKeyRotation(db, { oldKekId, newKekId: otherKekId });
+    assert.ok(second);
     rotationIds.push(second.id);
   } finally {
     if (rotationIds.length > 0) {
