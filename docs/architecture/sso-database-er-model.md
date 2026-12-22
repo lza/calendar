@@ -310,10 +310,10 @@ AuthorizationVersion 使用明确的版本域记录，而不是一个含义不�
 ### 9.1 AuditEvent
 
 建议字段：
-- id PK、eventId UNIQUE（幂等）、occurredAt、recordedAt。
+- occurredAt、eventId、recordedAt、schemaVersion；eventId 由独立 AuditEventIdentity 全局唯一登记，分区表主键/唯一约束按 occurredAt 分区键设计。
 - actorType（SUBJECT/APPLICATION/SERVICE/SYSTEM）、actorSubjectId nullable FK、actorApplicationId nullable FK、serviceIdentityId nullable FK。
 - targetSubjectId nullable FK、applicationId nullable FK、resourceActionId nullable FK、resourceId（业务对象标识，仅作为值，不跨库 FK）。
-- eventType、outcome、reasonCode、requestId、correlationId、policyVersion、authorizationVersion、manifestVersion。
+- eventType、operationKey、riskLevel、outcome、reasonCode、requestId、correlationId、policyVersion、authorizationVersion、manifestVersion、tenantId、sourceApplicationId、sourceEventId、streamId、streamSequence、previousHash、eventHash。
 - metadataRedacted JSONB，只允许 schema 白名单中的脱敏字段。
 
 禁止记录密码、OPAQUE 消息/record、恢复码、token、Cookie、client secret、私钥和原始敏感 body。Subject 逻辑删除不删除 AuditEvent；历史 actor/target 引用使用 RESTRICT/NO ACTION。
@@ -322,9 +322,15 @@ AuthorizationVersion 使用明确的版本域记录，而不是一个含义不�
 
 SSO 同库状态变更与 AuditEvent/Outbox 在一个 PostgreSQL 事务内提交。Outbox 支持 eventId 幂等、投递次数、下次重试时间、确认时间和失败状态。
 
-Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本地业务事务中写入本地 outbox，再通过受认证 service identity/API 投递 SSO；SSO 按 `(sourceApplicationId, eventId)` 去重并返回持久化回执，业务应用收到回执后标记已确认。事件必须带来源应用、requestId/correlationId、actor/subject、resource/action、结果和脱敏摘要；SSO 校验来源应用和幂等 ID，不能信任客户端直接上报的审计事件。
+Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本地业务事务中写入本地 outbox，再通过受认证 service identity/API 投递 SSO；SSO 按 `(sourceApplicationId, sourceEventId)` 去重并返回持久化 AuditIngestionReceipt，业务应用收到回执后标记已确认。事件必须带来源应用、requestId/correlationId、actor/subject、resource/action、结果和脱敏摘要；SSO 校验来源应用和幂等 ID，不能信任客户端直接上报的审计事件。
 
 跨数据库不宣称原子性。若审计服务不可用，业务应用按事件风险等级决定阻断高风险操作或进入可靠 outbox 重试；具体策略需在实施前定级。
+
+
+
+### 9.3 Audit Explorer 查询访问审计
+
+Audit Explorer 不创建可变审计副本。管理员 list/read/export 操作都通过统一 AuditEvent 记录访问审计；查询访问事件至少包括 actorSubjectId、actorSessionId、tenantId/scope、queryRange、normalizedFilterDigest、resultCount、exportArtifactDigest（如适用）、outcome 和 requestId。查询结果只显示脱敏白名单字段。访问事件在当前查询结果形成后追加，避免把本次查询日志本身递归加入结果。Audit Explorer 使用只读 SELECT 数据库身份，Audit Writer 使用独立最小权限身份追加事件；管理员/普通 API 角色均无 AuditEvent UPDATE/DELETE/TRUNCATE 权限。
 
 ## 10. 索引与唯一约束清单
 
@@ -580,6 +586,9 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 3. **Subject 邮箱唯一性与恢复后的邮箱占用规则。** 建议 emailNormalized 全局唯一，包括 DELETED Subject，避免删除后邮箱被新 Subject 重用导致身份混淆；若邮箱变更需验证新邮箱并保留审计。用户已确认个人资料永久保留及原 Subject 可恢复。
 4. **OIDC nonce 存储语义。** nonce 不是登录凭证，只有 digest 无法在签发 ID Token 时原样放入 nonce claim；建议将 nonce 作为短期交易数据加密/受限存储，state 仍保存 digest，或以可安全恢复的方式存储 nonce。必须绑定 client、redirect URI、PKCE S256、浏览器 BFF transaction 和 AuthorizationCode。
 5. **OAuthGrant/RefreshTokenFamily/RefreshToken 复合完整性约束。** family 必须与同一 subject/client/grant 一致；parentTokenId 必须属于同一 family；generation 唯一、递增；旧 token 消费和新 token 创建原子提交；检测重放时撤销整个 family。
+
+
+6. **管理员开户邮箱验证状态缺少专用挑战实体。** 管理员开户已确认必须由用户完成邮箱所有权验证；应新增 EmailVerificationChallenge（仅 token digest、subjectId、purpose、expiresAt、consumedAt、attempt counters），并与 UserProvisioning/TemporaryCredential/CredentialUpgradeTransaction 关联。用户完成邮箱验证和 OPAQUE 升级前，账号保持 PENDING_ACTIVATION，不能进入正常应用会话。
 6. **管理员开户邮件与临时密码交付。** EmailOutbox 不得长期保存明文临时密码；短时 envelope encryption、一次性解密材料、严格 TTL 和发送后销毁必须形成明确状态机。邮件发送失败时不得误标凭据已交付。
 7. **授权变更审批与 RoleAssignment 原子关系。** AuthorizationChangeRequest 应与 ApprovalRequest 形成 1:1 或明确一对多关系；批准、执行、RoleAssignment 变更、AuthorizationVersion 和 AuditEvent 必须在同一 SSO DB 事务中提交，或用明确状态/outbox 处理非原子外部副作用。
 8. **审计完整性与查询性能。** 需要确定事件 schema/version、eventId 全局幂等、分区唯一约束、hash-chain 并发策略、归档检索方式、索引/分区保留和独立副本。永久保留意味着分区归档但不删除。
