@@ -308,6 +308,30 @@ test("device revocation waits for an in-flight recovery transaction and then inv
   });
 });
 
+test("recovery rejects a session whose credential version is stale even when it was not revoked", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    await db.userCredential.create({
+      data: { userId: ids.userId, authScheme: "LEGACY_SCRYPT", credentialVersion: 1 },
+    });
+
+    let callbackCalled = false;
+    const result = await completeRecoveryWithChallenge(db, { ...ids }, async () => {
+      callbackCalled = true;
+      return "must-not-complete";
+    });
+
+    assert.equal(result, null);
+    assert.equal(callbackCalled, false);
+    const [session, challenge] = await Promise.all([
+      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+    ]);
+    assert.equal(session.revokedAt, null);
+    assert.equal(session.credentialVersion, 0);
+    assert.equal(challenge.status, "PENDING");
+    assert.equal(challenge.consumedAt, null);
+  });
+});
 test("application recovery guard rejects mismatched session and device references", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     const otherDeviceId = randomUUID();
