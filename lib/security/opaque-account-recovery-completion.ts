@@ -104,8 +104,13 @@ export async function completeOpaqueAccountRecovery(
       FOR UPDATE OF token
     `;
     await tx.$queryRaw`SELECT "id" FROM "OpaqueRecoveryCode" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
+    // Device revocation locks device -> session -> channel -> challenge.
+    // Acquire the same rows in the same order before mutating any of them;
+    // otherwise recovery completion and device revocation can deadlock.
+    await tx.$queryRaw`SELECT "id" FROM "AuthDevice" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "AuthSession" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "SecureChannel" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "RecoveryChallenge" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "OpaqueLoginState" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "OpaqueRegistrationChallenge" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "OpaqueRecoveryRegistrationChallenge" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
@@ -177,6 +182,10 @@ export async function completeOpaqueAccountRecovery(
     await tx.authDevice.updateMany({
       where: { userId, status: "ACTIVE" },
       data: { status: "REVOKED", revokedAt: now },
+    });
+    await tx.recoveryChallenge.updateMany({
+      where: { userId, status: "PENDING" },
+      data: { status: "REVOKED" },
     });
     await tx.opaqueLoginState.updateMany({
       where: { userId, consumedAt: null },
