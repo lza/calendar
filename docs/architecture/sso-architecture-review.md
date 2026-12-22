@@ -148,6 +148,26 @@ ER 模型补入：
 
 这是跨库架构必须明确的边界，不应使用“所有撤权瞬间取消所有正在执行的请求”这样的承诺。
 
+#### 3.7 现有 Prisma Schema 与 23 个历史 Migration 的静态审查
+
+本次核对当前 prisma/schema.prisma 与 prisma/migrations 下 23 个 migration.sql，并对照 data-ownership-map.md 的 18 个 SSO + 5 个 Calendar 模型清单。发现：
+
+- 多个 Subject/User 子表当前使用 ON DELETE CASCADE：UserCredential、AuthSession、AuthDevice、RecoveryChallenge、SecureChannel、PasswordResetToken、OpaqueLoginState、OpaqueRegistrationChallenge、OpaqueAccountRecovery、OpaqueRecoveryCode 等。
+- AuthSession、RecoveryChallenge、SecureChannel 已有重要的 subject/session/device 复合唯一键、复合外键和 CHECK；这是当前实现中值得保留的完整性控制。
+- AuthKeyRotation 已有 old/new KEK purpose 复合外键、purpose CHECK 和单个进行中轮换的部分唯一约束。
+- UserCredential 已有 OPAQUE record/keyId 一致性 CHECK；OpaqueAccountRecoveryToken 和 OpaqueRecoveryCode 已有摘要格式 CHECK。
+- AuthAuditEvent.userId 当前使用 ON DELETE SET NULL，会在物理删除时丢失 actor Subject 关联；新架构应保留 Subject，并以 RESTRICT/NO ACTION 保留审计引用。
+- OpaqueRecoveryCode.consumedByRecoveryId 当前只关联 Recovery ID，没有同时约束 code.userId 与 recovery.userId 相同；新 schema 应补充 subjectId + recoveryId 复合 FK。
+- CalendarSettings、CustomFestival 当前 userId -> User 为 CASCADE；拆库时移除跨库 FK，改为 scalar subjectId 并逐行保留 UUID。StatutoryRuleSet、AnnualHolidaySchedule 的 importedById 当前 RESTRICT，拆库后也改为保留原值的 scalar subjectId。
+- 当前 User.email 可空，并对原始字符串建立唯一约束；新 Subject 需要明确 emailNormalized、大小写规范化、验证状态和唯一性。
+- 当前 User.role 仍为 USER/ADMIN；迁移必须使用显式角色映射和人工复核，不得把 ADMIN 自动转成无限制的平台管理员或所有应用管理员。
+- 当前 AuthSession 只有单一 expiresAt，缺少独立 idle timeout、absolute lifetime、authTime 和 assuranceLevel；新模型必须补齐。
+- 当前 AuthAuditEvent.metadata 是通用 JSON；迁移时必须按事件类型做白名单/脱敏转换，不能无条件原样复制。
+
+这些级联约束不会被解释为当前逻辑删除会执行物理删除；但它们不应原样成为新 SSO Schema 的最终约束。新 Subject 及安全历史关联应禁止物理删除。短期挑战/一次性状态若要 TTL 清理，必须有单独的保留规则和审计摘要，不得通过删除 Subject 触发级联。
+
+本次只是静态核对 Schema 与迁移文件；没有连接数据库执行 introspection，也没有验证生产实例中的实际约束或数据。
+
 ### P1 — 开始实现前需要明确
 
 #### 3.7 每个 Web 应用的 OIDC/BFF 会话
