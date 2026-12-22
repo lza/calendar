@@ -434,6 +434,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 - [x] `db:reset` 禁止生产环境；开发环境仅允许 loopback PostgreSQL，且必须把 `DATABASE_RESET_CONFIRMATION` 设置为目标数据库名；测试环境必须使用 `*_test` 数据库，且 `DATABASE_URL` 与 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 完全一致。
 - [x] 测试环境 Seed 仅允许写入与专用测试 URL 完全匹配的 `*_test` 数据库；Seed 命令禁止生产环境。
 - [x] 新增纯单元测试覆盖缺失连接串、环境不匹配、远程开发库、危险重置确认、测试库名称/连接串和生产 Seed 拒绝等规则。
+- [x] 新增 `pnpm db:audit-policy` 静态盘点 Schema/Migration 中的 Prisma relation、FOREIGN KEY、REFERENCES、级联动作、Trigger 和 Function；`pnpm db:check-policy` 提供后续严格门禁入口。当前历史遗留项尚未清理，因此严格模式预期失败，暂不接入 CI。
 - [x] `.env.example` 已补充 `DATABASE_ENVIRONMENT=development`、专用测试数据库变量和 reset 确认变量说明。
 
 本轮没有连接 PostgreSQL、没有执行 Migration/Seed/Reset，没有访问或修改任何真实数据库。
