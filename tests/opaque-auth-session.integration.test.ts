@@ -86,12 +86,13 @@ test("OPAQUE session persistence requires the exact current credential version",
     assert.equal(await db.authSession.count({ where: { tokenHash: outdatedTokenHash } }), 0);
 
     const expiredTokenHash = randomBytes(32).toString("hex");
+    const expiredAt = await databaseExpiry(-60_000);
     await assert.rejects(
       () => persistOpaqueAuthSession(db, {
         userId,
         expectedCredentialVersion: 8,
         tokenHash: expiredTokenHash,
-        expiresAt: await databaseExpiry(-60_000),
+        expiresAt: expiredAt,
       }),
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_SESSION_EXPIRY_INVALID",
     );
@@ -107,7 +108,7 @@ test("OPAQUE session persistence requires the exact current credential version",
         userId,
         expectedCredentialVersion: 8,
         tokenHash: missingRecordTokenHash,
-        expiresAt: new Date(Date.now() + 60_000),
+        expiresAt: await databaseExpiry(60_000),
       }),
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED",
     );
