@@ -620,6 +620,14 @@ test("password reset token replacement is atomic and rejects expired caller-supp
       expiresInMs: 30 * 60 * 1000,
     }), true);
 
+    // Expire the cooldown deterministically so the next attempt reaches
+    // the token-expiry validation rather than being rejected by throttling.
+    await db.$executeRaw`
+      UPDATE "User"
+      SET "passwordResetRequestedAt" = clock_timestamp() - interval '2 minutes'
+      WHERE "id" = ${ids.userId}::uuid
+    `;
+
     // An invalid successor must roll back both the previous-token deletion
     // and the cooldown reservation.
     await assert.rejects(
@@ -634,11 +642,13 @@ test("password reset token replacement is atomic and rejects expired caller-supp
     assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId, tokenHash: oldHash } }), 1);
     assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId, tokenHash: nextHash } }), 0);
 
-    await db.$executeRaw`
-      UPDATE "User"
-      SET "passwordResetRequestedAt" = clock_timestamp() - interval '2 minutes'
+    const cooldown = await db.$queryRaw<Array<{ stillExpired: boolean }>>`
+      SELECT "passwordResetRequestedAt" <= clock_timestamp() - interval '1 minute' AS "stillExpired"
+      FROM "User"
       WHERE "id" = ${ids.userId}::uuid
     `;
+    assert.equal(cooldown[0]?.stillExpired, true);
+
     assert.equal(await reservePasswordResetToken(db, {
       userId: ids.userId,
       tokenHash: nextHash,
