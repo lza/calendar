@@ -50,6 +50,9 @@ export async function completeOpaqueAccountRecovery(
     `;
     if (credentials.length !== 1) return { ok: false };
     const credential = credentials[0];
+
+    // Legacy password-reset links must not survive an OPAQUE credential recovery.
+    await tx.$queryRaw`SELECT "id" FROM "PasswordResetToken" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     if (credential.authScheme !== "OPAQUE" || !credential.hasOpaqueRecord || !credential.hasOpaqueKeyId) {
       return { ok: false };
     }
@@ -163,6 +166,7 @@ export async function completeOpaqueAccountRecovery(
       where: { userId, revokedAt: null },
       data: { revokedAt: now },
     });
+    await tx.passwordResetToken.deleteMany({ where: { userId } });
     await tx.$executeRaw`
       UPDATE "OpaqueAccountRecoveryToken" token
       SET "consumedAt" = ${now}
