@@ -973,3 +973,26 @@ pnpm --filter @platform/contracts test
 - 审计查询权限按 Tenant scope 控制；跨租户查询需要明确 PLATFORM audit permission。
 - 查询、详情读取、导出本身都追加审计事件；审计访问事件记录过滤摘要和结果数，不包含敏感查询结果。
 - 查询 API 使用只读数据库身份，审计追加写入由独立 Audit Writer 负责。永久保留、不可变归档、完整性校验和独立备份仍是硬约束。
+
+## 用户标识、Tenant 加入与单项权限撤销（已确认，2026-12-22）
+
+### 邮箱与 Subject 身份
+
+- 邮箱规范化值全局唯一，并在产品逻辑层作为用户唯一标识；规范化规则统一，所有注册、登录、找回和用户检索使用同一规则。
+- 内部数据库主键、RoleAssignment、审计主体和所有子应用用户引用仍使用不可变、永不复用的 Subject ID。邮箱不是跨数据库外键，也不替代 Subject ID。
+- 逻辑删除后 Subject 及全部个人资料永久保留，邮箱仍被原 Subject 占用；恢复时恢复原 Subject，不允许新账号复用该邮箱。
+
+### Tenant 加入方式
+
+- 自助注册用户在注册页面从 SSO 返回的 ACTIVE Tenant 清单中勾选一个或多个 Tenant。
+- 管理员后台开户时，由管理员从同一 Tenant 清单中选择一个或多个 Tenant。
+- 后端必须重新验证 Tenant ID 与 ACTIVE 状态，创建 TenantMembership；不信任浏览器提交的租户列表。
+- 全局个人注册开关和审核开关继续统一适用于所有 Tenant，不增加租户级注册政策。TenantMembership 只建立租户成员关系，不自动授予应用或资源权限。
+
+### SubjectPermissionOverride
+
+- 首期增加 SubjectPermissionOverride，仅表达显式 DENY，不允许 Subject 级 ALLOW。
+- 该记录绑定 Subject、Application、Permission 和 typed scope；非平台作用域关联对应 TenantMembership。
+- 用户撤销单项 Permission 必须创建申请并经一名有权管理员审批；批准后 SSO 授权服务创建 DENY Override、推进 AuthorizationVersion 并审计。
+- PDP 中显式 DENY 优先于 RBAC、ABAC、ReBAC 的任何 ALLOW；该机制只撤销目标 Permission，不修改共享 RolePermission 或同一 RoleAssignment 的其他权限。
+- Override 到期或撤销只移除 DENY，不自动生成 ALLOW；恢复访问仍需按现有授权流程重新评估。
