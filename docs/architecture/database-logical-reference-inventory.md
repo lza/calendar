@@ -206,3 +206,14 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - OPAQUE 登录状态测试在模拟 credentialVersion 从 3 递增到 4 后，损坏 Envelope 测试数据改用版本 4；旧版本 3 的负向断言仍保留。
 
 本节仅记录实现与测试基准调整。待用户在隔离 PostgreSQL 上重新执行完整测试前，不标记为通过。
+
+
+## 13. 移除两处 SetNull 历史引用关系（2026-12-22）
+
+本轮将两处与历史引用保留原则冲突的 Prisma 关系改为纯标量 ID：
+- `AuthAuditEvent.userId` 保留可空原始 Subject ID，不再声明到 User 的 Prisma relation。
+- `OpaqueRecoveryCode.consumedByRecoveryId` 保留消费该码的恢复事务 ID，不再声明到 OpaqueAccountRecovery 的 Prisma relation。
+
+新增 migration `20261222190000_remove_set_null_reference_actions` 只删除这两条存量物理约束，不删除、不置空、不改写任何业务记录或标量 ID。对应反向导航字段也从 Prisma Schema 移除，避免 Prisma Client 再模拟 SetNull。
+
+应用层继续负责创建时验证引用目标及归属；读取历史记录时按标量 ID 展示关联状态。该 migration 仅清理两处 SetNull，不代表整个数据库已无物理外键。其余 FK 和 Cascade/Restrict 关系仍按逻辑引用整改矩阵继续处理。
