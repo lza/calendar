@@ -71,9 +71,9 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 
 ### 4.2 Tenant、TenantMembership、Organization 与 ApplicationTenant
 
-`Tenant` 表示业务隔离/客户租户边界。首期必须启用多租户。`TenantMembership` 是 Subject 加入 Tenant 的权威关系：字段至少包括 id、subjectId、tenantId、status、membershipType、validFrom、validUntil、isDefault、createdBySubjectId、createdAt、updatedAt、endedAt；UNIQUE `(subjectId, tenantId)`，并提供 `(subjectId, tenantId, status)` 复合唯一键供其他表引用。一个 Subject 可以加入多个 Tenant；同一 Subject 最多一个 ACTIVE 默认 Tenant（部分唯一索引）。登录后由服务端会话维护当前 Tenant，客户端传入的 tenantId 只能作为选择提示，必须重新验证有效 TenantMembership。
+`Tenant` 表示业务隔离/客户租户边界。首期必须启用多租户。`TenantMembership` 是 Subject 加入 Tenant 的权威关系：字段至少包括 id、subjectId、tenantId、status（PENDING_ACTIVATION/ACTIVE/SUSPENDED/ENDED）、membershipType、validFrom、validUntil、isDefault、createdBySubjectId、createdAt、updatedAt、endedAt；UNIQUE `(subjectId, tenantId)`，并提供 `(subjectId, tenantId, status)` 复合唯一键供其他表引用。一个 Subject 可以加入多个 Tenant；同一 Subject 最多一个 ACTIVE 默认 Tenant（部分唯一索引）。登录后由服务端会话维护当前 Tenant，客户端传入的 tenantId 只能作为选择提示，必须重新验证有效 TenantMembership。
 
-**Tenant 加入流程（已确认）：**个人自助注册页面从 SSO 返回的 Tenant 清单中展示 ACTIVE Tenant，申请人可勾选一个或多个；提交时后端重新读取并验证每个 Tenant 的状态，禁止信任客户端任意传入的 tenantId。邮箱验证和全局注册审核流程完成前，所选 TenantMembership 保持待生效；账号获准启用后才转为 ACTIVE。管理员后台开户由管理员从同一 Tenant 清单中勾选一个或多个 Tenant，并在开户事务中创建对应 TenantMembership。两种入口使用同一成员关系模型和审计规则。不引入租户级注册开关/注册政策；全局注册开关与审核策略对所有 Tenant 一致。用户选择 Tenant 只建立成员关系，不授予任何应用或资源权限。
+**Tenant 加入流程（已确认）：**个人自助注册页面从 SSO 返回的 Tenant 清单中展示 ACTIVE Tenant，申请人可勾选一个或多个；提交时后端重新读取并验证每个 Tenant 的状态，禁止信任客户端任意传入的 tenantId。邮箱验证和全局注册审核流程完成前，所选 TenantMembership 保持 PENDING_ACTIVATION；账号获准启用后才转为 ACTIVE。注册申请需通过 RegistrationApplicationTenant（applicationId、tenantId、requestedAt）保存用户选择，待审批/验证完成后再创建或激活 TenantMembership，确保待处理申请不会提前形成有效租户成员资格。管理员后台开户由管理员从同一 Tenant 清单中勾选一个或多个 Tenant；开户事务创建对应 PENDING_ACTIVATION TenantMembership，用户完成邮箱验证和 OPAQUE 升级后才转为 ACTIVE。两种入口使用同一成员关系模型和审计规则。不引入租户级注册开关/注册政策；全局注册开关与审核策略对所有 Tenant 一致。用户选择 Tenant 只建立成员关系，不授予任何应用或资源权限。
 
 `Organization` 表示部门/组织树，字段包括 id、tenantId NOT NULL、parentOrganizationId、organizationKey、displayName、status、version；UNIQUE `(tenantId, organizationKey)`。parent 必须属于同一 Tenant。`OrganizationMembership` 通过 subjectId、tenantId、organizationId 关联，复合 FK 确保 Subject 有该 Tenant 的 ACTIVE membership，且 Organization 属于同一 Tenant；组织归属不自动授予角色。
 
