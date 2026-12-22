@@ -486,3 +486,31 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 - 管理员创建用户时可在同一流程选择多个 RoleAssignment；没有选择时不生成任何业务角色分配。
 - 每个 RoleAssignment 仍校验管理员对目标 Tenant、应用和 role scope 的分配权限；超出管理员可委派范围时拒绝或进入更高权限审批。
 - 用户创建与每项角色分配应分别留痕；适用双人审批的授权不能因其发生在开户流程中而绕过审批。
+
+
+## 管理审计、操作风险策略与用户授权申请（已确认，2026-12-22）
+
+本节为 ER 中审批、审计和注册策略实体的补充约束，并取代早期双人审批建议。管理员人力有限，管理员直接执行操作采用单人执行；不要求第二名管理员审批。
+
+### 建议实体与关系
+
+- **AuthorizationChangeRequest**：用户提交的授权变更申请。字段至少包括 subjectId、requestType（GRANT/REVOKE）、applicationId、roleId/permissionId（按申请类型约束）、typed scope、reason、status、submittedAt、resolvedAt、createdAuthorizationVersion。申请本身不改变 RoleAssignment。
+- **ApprovalRequest / ApprovalDecision**：承载需要审批的用户授权申请及其他明确配置为需审批的工作流。当前授权/撤权申请由一名具备审批权限的管理员作出决定；ApprovalDecision 对 requestId 保留唯一有效决定，并记录 approverSubjectId、decision、reason、时间和策略版本。申请人不得审批自己的申请。
+- **OperationRiskPolicy**：风险策略定义及版本，包含风险级别、step-up/MFA 要求、理由要求、二次确认、冷却期、通知策略、审计级别，以及用户发起请求是否需要管理员审批等可配置属性。
+- **OperationRiskBinding**：将稳定 operationKey（与 ResourceAction/resource action key 对应）绑定到风险策略版本；支持全局默认策略和明确的操作级覆盖，但不支持 Tenant 级覆盖。
+- **AuditEvent**：继续作为统一权威审计事件表；管理员操作、用户授权申请、审批、策略修改、审计读取/导出均写入该表。不要另建可绕过 AuditEvent 的管理员日志表。
+
+### 约束与事务语义
+
+- 用户的 GRANT/REVOKE 申请只创建 AuthorizationChangeRequest，不创建/删除 RoleAssignment。
+- 批准时重新验证申请人 Subject 状态、目标 Tenant、角色/权限版本、scope、管理员当前委派/审批权限和策略版本；随后由唯一 SSO Authorization Service 执行 RoleAssignment 变更。
+- 审批决定和授权变更应具备幂等键/唯一约束，防止重复点击、并发审批或重放产生重复授权。
+- 用户申请审批人数固定为一名授权管理员；申请人自批禁止。拒绝、撤回、过期、撤销审批和执行失败均保留状态及审计。
+- 管理员直接执行操作由一名有权管理员完成，不要求另一管理员批准。高风险策略可要求执行前 step-up/MFA、原因、二次确认、冷却期和通知。
+- 管理员操作不使用双人审批；不要将 ApprovalDecision 的审批人数设计成默认 2。审批规则的当前实现基线为 0（无需审批）或 1（单人审批），不得配置为 2 人管理员审批。
+- 风险策略变更必须带版本号，写入 AuditEvent，并在变更事务中推进授权/策略版本，确保新请求使用新策略。
+- 永久审计不配置 TTL；AuditEvent 的 UPDATE/DELETE 权限仅保留给受控数据库维护角色之外的主体均禁止，归档保留可验证完整性证明。
+
+### 全局注册策略
+
+个人注册是否开放、是否需要审核由 SSO 全局配置控制，所有 Tenant 共享同一配置。ER 不增加 TenantRegistrationPolicy 或租户级 override 关系。Tenant 仍然参与成员资格、授权 scope 和 PDP 隔离，但不参与注册政策选择。
