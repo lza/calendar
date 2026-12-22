@@ -365,3 +365,37 @@ SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要
 - 待完成：用户确认第 7 节决策；对现有全部 SSO migration SQL 做逐表审查；将 ER 设计转化为最终 Prisma Schema 设计。
 - 未实施：Monorepo 目录搬迁、SSO 独立服务、独立数据库部署、OIDC Provider、PDP/PEP 代码、MFA、审批流、审计 outbox、Dashboard Renderer。
 - 未运行：本轮没有运行代码测试、数据库迁移或生产操作。
+
+
+## 8. 用户已确认的最终决策（2026-12-22）
+
+本节为第 3.7、3.9、3.11 节及旧第 7 节“待确认事项”的正式决策更新；如旧段落仍写有“待确认”，以本节为准。
+
+1. **撤权语义：确认采用推荐方案。** SSO 撤权事务提交后，之后开始的 PDP 决策必须拒绝；撤权提交前已取得 ALLOW 的在途请求允许完成当前业务事务。首期不缓存 ALLOW。跨物理隔离数据库不承诺原子取消在途写入。
+2. **多租户：首期支持。** Tenant 是首期真实领域实体，不是仅预留字段。身份归属、组织关系、应用启用、角色作用域、授权决策和审计上下文均须明确 tenant 维度；跨租户默认拒绝，平台级操作必须显式定义跨租户权限。
+3. **双人审批：确认。** 至少覆盖 PLATFORM SECURITY_ADMIN/SUPER_ADMIN 权限提升、关键密钥轮换、应用信任变更和 Manifest 高风险变更。发起者不得批准自己的请求；达到审批条件后才执行变更，并记录完整审批链。
+4. **逻辑删除后的资料保留：永久保留并允许恢复。** 邮箱、昵称、头像等个人资料永久保留；逻辑删除不物理删除 Subject、不修改或匿名化资料、不改变子应用 Subject 引用。恢复原账号时沿用原 Subject ID。删除、停用、应用权限撤销仍是不同状态/操作。该决定意味着必须保护永久保留资料的访问权限、备份和恢复能力。
+5. **审计日志：永久保留。** 不设置自动到期删除。AuditEvent 追加式、不可由应用身份 UPDATE/DELETE；必须设计在线检索、归档、完整性校验、独立备份/恢复、访问审计和法律保全。永久保留不等于所有事件都应无限制保存原始敏感数据；事件字段仍须白名单、最小化和脱敏。
+6. **Token：确认推荐方案。** ID Token 使用签名 JWT；Access Token 使用短有效期 JWT；Refresh Token 使用 opaque rotating token、服务端摘要存储和重放检测。每次受保护 API 请求仍查询 PDP，不能只依赖 Token 中的角色或权限声明。
+7. **客户端类型：首期仅支持 Web Client。** 使用服务端 confidential BFF；Authorization Code + PKCE。首期不开放纯 SPA/public client。浏览器只持有应用自己的安全 Session Cookie，长期 Access/Refresh Token 留在服务端。
+8. **可用性与恢复：确认推荐基线。** 首期按单区域多实例设计，配置自动备份和 PostgreSQL PITR，并进行定期恢复演练；RTO/RPO 具体数值后续在容量和业务影响分析后制定。
+
+### 8.1 对 ER、部署和验收的直接影响
+
+- Tenant 及其唯一性边界必须进入首期 ER；Organization/Department 与 Tenant 分开，部门不能被当作租户。
+- 角色分配、资源授权和 PDP 请求必须携带并验证 tenant 上下文；必须防止调用方伪造 tenantId。平台控制面跨租户操作采用明确的 platform scope 与审批策略。
+- Subject 逻辑删除状态必须可恢复；恢复只能恢复原 Subject，不重新分配身份 ID。永久保留 PII 与 Subject 的约束需通过 RESTRICT/NO ACTION、权限控制和备份策略落实。
+- AuditEvent 与归档数据均不得配置自动清除 TTL；审计归档需具备可验证完整性和独立恢复能力。
+- BFF 是首期唯一 OIDC client 模式；不为 public SPA 设计首期授权码兑换或浏览器 Token 存储路径。
+- 可用性方案以单区域多实例 + 自动备份/PITR + 恢复演练为基线，不代表已完成 HA 部署或 RTO/RPO 验收。
+
+### 8.2 仍需在实施阶段确定的参数（不阻塞本轮架构方向）
+
+- Tenant 的创建、停用、跨租户用户成员资格及用户是否允许加入多个 Tenant 的业务规则。
+- 双人审批的具体人数、审批角色组合、超时/撤回/紧急 break-glass 规则和审批 SLA。
+- 永久保留个人资料的访问授权、账号恢复验证强度、法律请求处理和加密密钥生命周期。
+- 审计在线热存储与归档介质、归档格式、校验频率、检索 SLA、独立副本数量和灾难恢复 RPO。
+- JWT Access Token 的精确有效期、issuer/audience、key rotation overlap 和 Refresh Token family 生命周期。
+- 具体 RTO/RPO、实例数量、备份频率、PITR 窗口和恢复演练周期。
+
+这些是参数和运维策略的细化，不改变上述八项已确认方向。
