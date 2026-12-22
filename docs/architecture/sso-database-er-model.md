@@ -73,7 +73,7 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 
 `Tenant` 表示业务隔离/客户租户边界。首期必须启用多租户。`TenantMembership` 是 Subject 加入 Tenant 的权威关系：字段至少包括 id、subjectId、tenantId、status（PENDING_ACTIVATION/ACTIVE/SUSPENDED/ENDED）、membershipType、validFrom、validUntil、isDefault、createdBySubjectId、createdAt、updatedAt、endedAt；UNIQUE `(subjectId, tenantId)`，并提供 `(subjectId, tenantId, status)` 复合唯一键供其他表引用。一个 Subject 可以加入多个 Tenant；同一 Subject 最多一个 ACTIVE 默认 Tenant（部分唯一索引）。登录后由服务端会话维护当前 Tenant，客户端传入的 tenantId 只能作为选择提示，必须重新验证有效 TenantMembership。
 
-**Tenant 加入流程（已确认）：**个人自助注册页面从 SSO 返回的 Tenant 清单中展示 ACTIVE Tenant，申请人可勾选一个或多个；提交时后端重新读取并验证每个 Tenant 的状态，禁止信任客户端任意传入的 tenantId。邮箱验证和全局注册审核流程完成前，所选 TenantMembership 保持 PENDING_ACTIVATION；账号获准启用后才转为 ACTIVE。注册申请需通过 RegistrationApplicationTenant（applicationId、tenantId、requestedAt）保存用户选择，待审批/验证完成后再创建或激活 TenantMembership，确保待处理申请不会提前形成有效租户成员资格。管理员后台开户由管理员从同一 Tenant 清单中勾选一个或多个 Tenant；开户事务创建对应 PENDING_ACTIVATION TenantMembership，用户完成邮箱验证和 OPAQUE 升级后才转为 ACTIVE。两种入口使用同一成员关系模型和审计规则。不引入租户级注册开关/注册政策；全局注册开关与审核策略对所有 Tenant 一致。用户选择 Tenant 只建立成员关系，不授予任何应用或资源权限。
+**Tenant 加入流程（已确认）：**个人自助注册页面从 SSO 返回的 Tenant 清单中展示 ACTIVE Tenant，申请人可勾选一个或多个；提交时后端重新读取并验证每个 Tenant 的状态，禁止信任客户端任意传入的 tenantId。邮箱验证和全局注册审核流程完成前，所选 TenantMembership 保持 PENDING_ACTIVATION；账号获准启用后才转为 ACTIVE。注册申请需通过 RegistrationApplicationTenant（registrationApplicationId、tenantId、requestedAt）保存用户选择，待审批/验证完成后再创建或激活 TenantMembership，确保待处理申请不会提前形成有效租户成员资格。管理员后台开户由管理员从同一 Tenant 清单中勾选一个或多个 Tenant；开户事务创建对应 PENDING_ACTIVATION TenantMembership，用户完成邮箱验证和 OPAQUE 升级后才转为 ACTIVE。两种入口使用同一成员关系模型和审计规则。不引入租户级注册开关/注册政策；全局注册开关与审核策略对所有 Tenant 一致。用户选择 Tenant 只建立成员关系，不授予任何应用或资源权限。
 
 `Organization` 表示部门/组织树，字段包括 id、tenantId NOT NULL、parentOrganizationId、organizationKey、displayName、status、version；UNIQUE `(tenantId, organizationKey)`。parent 必须属于同一 Tenant。`OrganizationMembership` 通过 subjectId、tenantId、organizationId 关联，复合 FK 确保 Subject 有该 Tenant 的 ACTIVE membership，且 Organization 属于同一 Tenant；组织归属不自动授予角色。
 
@@ -603,7 +603,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 **P1：需要在 Prisma Schema 设计/实施前完成**（已确认的产品语义不再列为待决策）
 
 1. **单项 Permission 撤销语义已确认并纳入模型。** 新增 SubjectPermissionOverride，仅允许 DENY，按 Subject、Permission 和 typed scope 生效；经一名有权管理员审批后写入，PDP 显式 DENY 优先。它不修改共享 RolePermission，也不撤销同一 RoleAssignment 的其他权限。
-2. **注册目标 Tenant 的准入方式未定。** 全局注册开关统一不代表任意用户可以自行加入任意 Tenant。需要明确采用邀请链接、管理员预创建申请、邮箱域名规则或默认 Tenant；注册申请 tenantId 必须由服务端根据准入规则确定，不信任客户端任意指定。
+2. **注册目标 Tenant 的准入方式已确认。** 自助注册用户从 SSO 返回的 ACTIVE Tenant 清单中勾选一个或多个；管理员开户由管理员从同一清单选择。后端重新验证 Tenant ID 和状态；全局注册审核策略统一适用，不提供租户级注册政策；TenantMembership 不自动授予应用权限。
 3. **Subject 邮箱唯一性与恢复后的邮箱占用规则。** 已确认 emailNormalized 全局唯一，包括 DELETED Subject；邮箱作为产品逻辑用户标识，Subject ID 仍是内部主键和跨服务引用。邮箱变更必须验证并审计。
 4. **OIDC nonce 存储语义。** nonce 不是登录凭证，只有 digest 无法在签发 ID Token 时原样放入 nonce claim；建议将 nonce 作为短期交易数据加密/受限存储，state 仍保存 digest，或以可安全恢复的方式存储 nonce。必须绑定 client、redirect URI、PKCE S256、浏览器 BFF transaction 和 AuthorizationCode。
 5. **OAuthGrant/RefreshTokenFamily/RefreshToken 复合完整性约束。** family 必须与同一 subject/client/grant 一致；parentTokenId 必须属于同一 family；generation 唯一、递增；旧 token 消费和新 token 创建原子提交；检测重放时撤销整个 family。
