@@ -478,3 +478,49 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 **后续执行顺序：** 先逐类审计现有引用写入路径和并发不变量，补齐应用层校验与自动化测试；再新增前向 Migration 移除历史物理外键和模拟 Trigger；最后加入自动化门禁。不得直接删除约束后再补业务校验，也不得修改已应用的历史 Migration。
 
 以上进度只表示保护性代码已提交；尚未经过本地 typecheck、单元测试、集成测试或数据库实测验收。
+
+
+### 17.4 现有 Prisma Schema / Migration 静态审计结果（2026-12-22）
+
+本次逐文件读取当前 PR 分支中的 Schema 和全部历史 Migration，得到以下仓库级事实：
+
+| 检查项 | 静态结果 |
+|---|---:|
+| Prisma Model | 23 |
+| Prisma Enum | 10 |
+| Prisma `@relation` 声明 | 29 |
+| Prisma `relationMode = "prisma"` | 未配置 |
+| 历史 SQL Migration | 22 |
+| 历史物理外键约束定义 | 32 |
+| 用于同账号归属校验的 Trigger | 1 |
+| 对应 Trigger Function | 1 |
+
+32 个物理外键定义主要分布在：
+
+- 初始用户设置/自定义节日与 User 的关联。
+- Session、Credential、Device、RecoveryChallenge、SecureChannel 与 User/Session/Device 的关联。
+- StatutoryRuleSet、AnnualHolidaySchedule 的导入者关联。
+- AuthKeyRotation 与 OpaqueServerKeyVersion 的单列及复合用途关联。
+- OpaqueLoginState、OpaqueRegistrationChallenge、OpaqueAccountRecovery、OpaqueRecoveryCode 和恢复注册挑战之间的关联。
+
+需要特别注意的语义冲突：
+
+1. 多处 `ON DELETE CASCADE` 与账号逻辑删除、永久保留个人资料及用户引用的已确认规则冲突。后续必须先确认账号删除/停用只改变状态，不通过物理删除 User 触发关联数据删除。
+2. `AuthAuditEvent.userId` 使用 `ON DELETE SET NULL`，与审计主体引用永久保留的要求冲突；必须保留原 Subject ID。
+3. `OpaqueRecoveryCode.consumedByRecoveryId` 使用 `ON DELETE SET NULL`，需要确认恢复记录保留策略和引用完整性，不能简单清空历史引用。
+4. AuthSession/AuthDevice、AuthKeyRotation/KeyVersion、OpaqueRecoveryCode/Recovery 等复合关联，需要将“目标存在、同一用户、同一用途/版本、状态合法”的校验落实到服务层事务。
+5. 当前 Trigger `enforce_opaque_recovery_code_owner` 负责阻止恢复码和消费恢复事务属于不同 User。移除前必须确认消费服务在同一事务中完成相同校验，并有跨用户、并发和原生 SQL 绕过路径的负向测试。
+
+**审计边界：** 上述数字来自 Git 仓库中的 Prisma Schema 和 22 个 Migration 文件，不代表当前 PostgreSQL 实例的实际约束数量。本轮没有连接数据库系统目录查询 `pg_constraint`、`pg_trigger`，没有执行 `EXPLAIN ANALYZE`，也没有验证存量数据是否存在孤儿引用。
+
+### 17.5 下一步结构性整改任务
+
+1. 按 29 个 Prisma relation 建立“引用字段—写入入口—校验服务—事务边界—并发保护—负向测试”矩阵。
+2. 逐项确认所有 `onDelete` 行为对应的业务语义，删除所有依赖级联删除/置空的业务假设。
+3. 先补应用层校验与集成测试，再调整 Prisma relation 配置。
+4. 对恢复码 Trigger 的同账号校验先在应用事务中实现并测试，再通过新增 Migration 移除 Trigger/Function。
+5. 对全部历史外键通过新增前向 Migration 移除；不得修改已经应用的历史 Migration。
+6. 在隔离 PostgreSQL 测试实例上执行完整 Migration、并发和数据完整性回归；本地无测试库时先提示用户手动创建。
+7. 静态审计 `pnpm db:audit-policy` 报告确认无遗留后，再启用 `pnpm db:check-policy` 严格门禁。
+
+在以上任务完成前，不得将“禁止物理外键”描述为已经在数据库实例中落实。
