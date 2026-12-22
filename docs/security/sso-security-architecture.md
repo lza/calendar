@@ -113,7 +113,7 @@ SSO 是多子应用平台的统一身份、信任、授权和审计控制面。�
 
 SSO 统一管理：
 - 平台身份、组织/部门关系及其生命周期。
-- PLATFORM 与 APPLICATION 角色；角色分配及 PLATFORM/APPLICATION/ORGANIZATION/TENANT/RESOURCE scope。
+- PLATFORM 与 APPLICATION 角色；角色分配及 PLATFORM/APPLICATION/ORGANIZATION/TENANT/RESOURCE_DEFINITION scope。
 - 应用注册、资源/动作注册、Manifest 审核和版本。
 - Permission、RolePermission、RoleAssignment、受控 AuthorizationPolicy。
 - PDP 最终决策、授权版本、撤权和统一授权审计。
