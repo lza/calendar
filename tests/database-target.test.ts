@@ -68,7 +68,7 @@ test("test reset requires a dedicated *_test database and exact test URL", () =>
     /exactly match AUTH_PERSISTENCE_TEST_DATABASE_URL/,
   );
   assert.throws(
-    () => validateDatabaseTarget({ ...env, DATABASE_URL: "postgresql://u:p@localhost:5432/calendar" }, "reset"),
+    () => validateDatabaseTarget({ ...env, DATABASE_URL: "postgresql://u:p@localhost:5432/calendar", DATABASE_RESET_CONFIRMATION: "calendar" }, "reset"),
     /ending in _test/,
   );
 });
