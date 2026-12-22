@@ -383,6 +383,92 @@ const ResourceDefinitionSchema = z.object({
 
 应用可声明属性 schema，但属性值的可信来源必须明确。比如 ownerSubjectId 应由 Calendar 服务端从已验证的 subject 和数据库对象中取得，不能接受客户端请求体的 ownerSubjectId。
 
+### 3.4 Manifest 版本兼容、变更审核与发布
+
+Manifest 更新必须区分 Schema 格式版本、应用提交修订和 SSO 已发布版本，避免把三个概念混为一谈：
+
+- `manifestSchemaVersion`：Manifest 文件格式/契约版本，决定由哪个 Zod Schema 解析。它不是应用发布版本，也不是授权版本。
+- `submissionRevision`：应用提交的单调递增修订号，用于标识一次提交及其审核记录；同一修订内容摘要不可变。
+- `publishedManifestVersion`：SSO 审核发布后分配的不可变版本标识。授权决策、审计、PEP 兼容检查和版本向量均引用该版本。
+- `applicationRelease`：应用软件发布版本，仅用于应用交付兼容性描述，不能替代 Manifest 版本。
+
+每个已发布 Manifest 必须保存完整规范化内容、contentHash、Schema 版本、审核记录、发布者/审核者和生效时间。已发布版本不可原地修改；任何修改都产生新的提交和候选发布版本。
+
+#### 3.4.1 变更分类
+
+| 分类 | 典型变化 | 处理规则 |
+|---|---|---|
+| 展示性变更 | displayName、description、文案、非安全性展示顺序 | 仍需 Schema 校验和版本记录；可走简化审核，但不得改变资源标识或授权语义 |
+| 兼容性扩展 | 新增不参与授权的可选展示属性；新增独立 resource/action；新增不替换既有绑定的 UI 展示入口 | 新版本审核发布；新 Permission 不自动授予任何角色；既有 Permission/Grant 语义保持不变 |
+| 授权语义变更 | 属性类型/来源/赋值方式/可变性变化、required 变化、usableIn 或 AttributeBinding 变化、OWNER/ORGANIZATION/RELATION 语义变化、Action 与 Permission 绑定变化、资源标识替换、风险级别或审计要求变化 | 必须执行影响分析和专项安全审核；未完成迁移方案不得发布 |
+
+不能仅根据字段是否“新增/删除”判断兼容性。凡可能扩大访问范围、削弱可信来源、改变资源归属或让既有 Permission 指向不同操作的变化，都属于授权语义变更。
+
+#### 3.4.2 必须视为授权语义变更的情况
+
+- `ownerSubjectId` 的类型、source、assignment、mutability、writePolicy 或 OWNER 绑定发生任何变化；首期不允许将 Owner 改为可变、客户端指定、其他 Subject 字段或多 Owner。
+- 属性的 source 从 SSO/认证可信来源改为应用可写来源，或反向改变可信边界。
+- 属性从 IMMUTABLE 改为 MUTABLE，或从 CREATE_ONLY 改为 AUTHORIZED_UPDATE；反向收紧也需评估现有写入流程与存量数据。
+- `required`、属性类型、枚举取值、可信属性映射、usableIn 或范围类型到属性的绑定发生变化。
+- `createdOrganizationId` 与 `currentOrganizationId` 的语义互换，或将创建时快照用作当前 ORGANIZATION 范围。
+- RELATION 契约的关系主体/对象、ACTIVE 状态语义、查询条件或权威来源发生变化。
+- ResourceAction 对应的 permissionKey、resourceKey、API/UI/Server Action 绑定发生变化，可能导致既有授权覆盖不同执行点。
+- Action 的风险等级、step-up、审计要求降低或提高；风险降低尤其不得作为普通兼容更新处理。
+- 删除或停用资源/动作/属性，或改变其数据范围解释。
+
+#### 3.4.3 发布前影响分析
+
+SSO 在授权语义变更发布前必须生成可审查的影响报告，至少包括：
+
+1. 变更前后 Manifest 的结构化差异和 contentHash。
+2. 受影响的 ResourceDefinition、ResourceAction、Permission、RolePermission、AuthorizationGrant、AuthorizationPolicy、AttributeBinding、ResourceInstance 和 ResourceDeprecation。
+3. 现有角色/主体/Tenant 授权中哪些将继续有效、哪些可能变为 DENY/INDETERMINATE，哪些引用将失效。
+4. 可信来源、Owner 不可变约束、Tenant/Organization 范围、RELATION 契约和数据范围 DSL 的安全影响。
+5. 子应用 PEP/SDK、数据库字段、查询映射和应用发布版本是否满足新契约。
+6. 迁移步骤、兼容窗口、回滚目标、负责人和验证结果。
+
+影响报告是审核材料，不是自动修改授权的指令。SSO 不得因 Manifest 更新而自动创建、扩大、转移或重新授予 AuthorizationGrant/RolePermission；业务数据也不得因属性定义变化而被自动改写或转移 Owner。
+
+#### 3.4.4 发布与运行时切换
+
+- 候选版本先完成严格 Zod 校验，再进行与当前已发布版本的结构化 diff、引用完整性检查和影响分析。
+- 展示性变更可走简化审核；兼容性扩展和授权语义变更均需 SSO 审核通过。涉及授权语义的变更必须有明确迁移计划及 PEP 兼容证明。
+- SSO 以单个数据库事务切换该应用的当前 `publishedManifestVersion` 指针，并推进 `ResourceManifestVersion`。该切换不宣称与子应用数据库发布构成跨库原子事务。
+- PDP 只基于当前 ACTIVE 的已发布 Manifest 版本作出新决策。版本不匹配、PEP 未声明支持当前版本、必要 AttributeBinding 不存在或属性校验失败时，返回 INDETERMINATE 并由 PEP fail closed。
+- 发布后通过 Outbox 通知子应用和缓存层失效；通知仅用于加速，不能代替每次授权所需的版本向量校验。
+- 已开始的普通操作遵循既定授权线性化规则；敏感操作仍遵循 Authorization Execution Fence 和 COMMIT_GRANTED / REVOKE_COMMITTED 的既定仲裁语义。Manifest 发布不另造一套执行竞态规则。
+
+#### 3.4.5 标识迁移、废弃和存量授权
+
+- `resourceKey`、`actionKey`、`permissionKey` 一经发布不得复用；停用后保留 tombstone 和历史引用。
+- 重命名应使用新标识并声明显式 `ResourceDeprecation` 映射、迁移期限和替代标识。旧标识在迁移窗口内的行为必须明确；不得静默把旧 Permission 映射到语义不同的新 Action。
+- 新增 Action/Permission 不自动授予任何角色或主体。若需将旧授权迁移到新 Permission，必须作为独立授权变更，经授权治理流程审批、记录理由并审计；不得由 Manifest 发布自动完成。
+- 删除或停用 Action 前，必须先处理所有 RolePermission、Grant、Policy、Binding 和在途操作引用；无法证明无引用或无法安全迁移时拒绝发布。
+- 属性删除或重命名必须先完成所有策略、范围绑定、PEP 和数据查询映射迁移；不能在仍有有效策略引用时直接移除。
+- Manifest 变更不得修改资源实例的 `ownerSubjectId`、历史创建组织快照或业务数据所有权；数据迁移如确有业务必要，必须是独立业务操作并遵守既定不可变 Owner 原则。
+
+#### 3.4.6 回滚规则
+
+- 只能回滚到曾经审核发布且内容摘要完整的历史 Manifest 版本，不能对已发布版本做原地编辑。
+- 回滚本身也是一次新发布事件，必须重新执行引用完整性和兼容性检查，并推进 Manifest 版本及相关授权版本。
+- 回滚只恢复 Manifest 声明/绑定配置，不回滚用户撤权、Grant 撤销、Role 停用、审计事件或已完成的业务操作。
+- 如果新版本已经引入新 Permission 或新资源标识，回滚不得自动授予旧 Permission，也不得抹除新版本期间发生的授权治理记录。
+- 若旧版本已不再被当前 PEP/应用版本支持，或回滚会恢复已知不安全的属性来源/绑定，则禁止回滚，必须发布修复版本。
+
+#### 3.4.7 最小验收矩阵
+
+| 场景 | 预期结果 |
+|---|---|
+| 只修改展示名称 | 新版本记录；不改变 Permission/Grant |
+| 新增独立 Action | 新 Permission 待治理；任何角色均不自动获得 |
+| 修改 ownerSubjectId 的可信来源或可变性 | 拒绝普通发布；要求专项安全评审，违反 Creator/Owner 不变量时直接拒绝 |
+| 将 createdOrganizationId 绑定为当前 ORGANIZATION 范围 | Zod/Manifest 语义校验拒绝 |
+| 修改 currentOrganizationId 的类型或可信来源 | 授权语义变更，要求影响分析、PEP 兼容证明和审核 |
+| 删除仍被 RolePermission/Policy/Binding 引用的 Action | 拒绝发布 |
+| 新版本已生效但 PEP 仍支持旧版本 | PEP 对受保护请求 fail closed，直到完成兼容升级 |
+| 回滚旧 Manifest | 生成新的发布事件和版本；不恢复已撤销授权或已删除主体状态 |
+| 同一标识被重新用于不同资源/动作 | 永久拒绝 |
+
 ## 4. Calendar 第一版资源目录建议
 
 下面是供首轮 Manifest 评审的候选清单，不是已授权清单。
