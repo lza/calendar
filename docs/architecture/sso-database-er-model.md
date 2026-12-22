@@ -37,10 +37,14 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 - RecoveryCase 1:N RecoveryToken、RecoveryCode、RecoveryRegistrationChallenge；子表必须复合约束 recoveryId 与 subjectId。
 - Organization 可形成受控 parent-child 树；Subject 与 Organization 通过 OrganizationMembership 多对多关联。
 - Application 1:N ApplicationEnvironment；Environment 1:N OIDCClient、ServiceIdentity。
-- OIDCClient 1:N OIDCRedirectURI、ClientCredentialVersion。
+- OIDCClient 1:N OIDCRedirectURI、ClientCredentialVersion、OIDCLoginTransaction、AuthorizationCode、OAuthGrant。
+- OAuthGrant 1:N RefreshTokenFamily；RefreshTokenFamily 1:N RefreshToken。
 - ServiceIdentity 1:N ServiceCredentialVersion。
-- Application 1:N ManifestSubmission、ManifestVersion；ManifestVersion 1:N ResourceDefinition/ResourceBinding。
-- ResourceDefinition 1:N ResourceAction、AttributeDefinition；ResourceAction 1:N ResourceBinding、Permission。
+- Subject 1:N SubjectMfaFactor、StepUpChallenge。
+- Application 1:N ManifestSubmission、ManifestVersion；ManifestVersion 1:N ManifestResourceSnapshot、ResourceBinding。
+- ResourceDefinition 是应用内稳定身份，不隶属于单个 ManifestVersion；ResourceDefinition 1:N ResourceAction、AttributeDefinition。
+- ManifestResourceSnapshot 将某一 ManifestVersion 与当时声明的 ResourceAction/属性契约关联；ResourceBinding 必须引用同一应用、同一版本中的 Snapshot 和 Action。
+- ResourceAction 1:N Permission；Permission 通过 RolePermission 授予 Role。
 - Role 与 Permission 通过 RolePermission 多对多关联；Subject 与 Role 通过 RoleAssignment 关联并带 scope。
 - AuthorizationPolicy 1:N PolicyVersion；PolicyVersion 通过 PolicyActionBinding 关联 ResourceAction。
 - Subject/Application/Role/Scope 授权变更推进 AuthorizationVersion。
@@ -122,79 +126,112 @@ ServiceIdentity 属于 ApplicationEnvironment，具有独立 serviceIdentityKey 
 
 ### 6.5 SigningKey
 
-SigningKeyVersion 字段：id、kid、purpose、algorithm、publicJwk、privateKeyProviderRef、status、validFrom、validUntil、rotatedFromId、createdAt、activatedAt、retiredAt。
+SigningKeyVersion 字段：id、issuer、kid、purpose、algorithm、publicJwk、privateKeyProviderRef、status、validFrom、validUntil、rotatedFromId、createdAt、activatedAt、retiredAt。
 
 约束：
-- issuer + kid 唯一；purpose 与 algorithm 必须匹配服务端允许列表。
+- `(issuer, kid)` 唯一；purpose 与 algorithm 必须匹配服务端允许列表。
 - 数据库不保存明文私钥；privateKeyProviderRef 指向受控 Key Provider 的密钥句柄/元数据。
 - OIDC Signing Key 与 OPAQUE Server Key、Device Key、Data Encryption Key 等用途隔离。
 - JWKS 只发布当前及验证过渡期需要的公钥；旧 key 按令牌最大寿命和缓存窗口保留验证公钥。
 - 轮换、紧急撤销和访问均产生 AuditEvent。
 
+### 6.6 MFA 与 Step-up
+
+当前架构已要求支持全局 MFA 策略、按主体启停/强制策略及高风险操作 step-up，ER 模型必须为此留出持久化实体：
+
+- `MfaPolicy`：平台默认策略、应用覆盖策略（如允许）、是否强制、适用主体/角色范围、版本、生效状态。不得由业务应用自行降低平台最低要求。
+- `SubjectMfaFactor`：subjectId、factorType（首期 TOTP）、加密后的 factor secret/provider reference、状态、绑定/验证/撤销时间、最后成功计数/时间。TOTP secret 不得明文保存。
+- `MfaRecoveryCode`：只保存高熵恢复码摘要、消费/撤销状态和所属 subject/factor；不得回显或写入审计日志。
+- `StepUpChallenge`：绑定 subject、session、device、目标 action/transaction、要求的 assurance level、过期时间、一次性消费状态和验证结果。
+
+MFA 因子注册、替换、禁用和恢复码轮换必须要求适当的现有认证强度/step-up，并写审计。TOTP 重放防护必须记录最后接受的时间步/计数并在事务内比较更新。
+
+### 6.7 OIDC/OAuth 协议状态
+
+Application/Client 注册并不等于已经具备安全的 Authorization Code Flow。至少需要以下协议状态实体：
+
+- `OIDCLoginTransaction`：clientId、精确 redirectUri、stateDigest、nonceDigest、PKCE challenge（仅 S256）、发起时间、过期时间、绑定浏览器/服务端事务上下文和消费状态。state/nonce 不保存明文可复用秘密；短期交易必须单次消费。
+- `AuthorizationCode`：codeDigest（唯一）、clientId、subjectId、sessionId、redirectUri 快照、PKCE challenge/method、OIDC transaction、授权范围/audience、issuedAt、expiresAt、consumedAt、revokedAt。授权码必须短时有效、单次消费，并在事务中原子标记消费与创建/返回令牌结果。
+- `OAuthGrant`：subjectId、clientId、application/environment、允许的 scopes/audiences、状态、授权时间、撤销时间。内部 ToB 可按组织策略免除交互式 consent，但授权关系仍需持久化和可撤销。
+- `RefreshTokenFamily`：grantId、clientId、subjectId、family 状态、创建/过期/撤销时间。
+- `RefreshToken`：tokenDigest（唯一）、familyId、generation、parentTokenId、issuedAt、expiresAt、consumedAt、revokedAt。轮换时必须在同一事务中消费旧 token 并创建新 token；旧 token 再次使用时撤销整个 family 并审计。
+- 若选择 opaque Access Token，再增加 `OpaqueAccessToken` 摘要/状态表；若选择 JWT Access Token，不必逐 token 入库，但必须依靠短有效期、Session/授权版本和 PDP 检查控制撤销。
+
+授权码、Refresh Token 和 opaque Access Token 只存摘要，不存可重放原文。ID Token 是签名 JWT；JOSE 库统一处理签名、验证、JWK/JWKS 和算法白名单。首期 Web 应用默认采用服务端 BFF/confidential client，浏览器不持有长期 Access/Refresh Token；public client 仅在明确需要原生/纯 SPA 场景时另行批准。
+
 ## 7. Resource Registry 领域
 
 ### 7.1 ManifestSubmission 与 ManifestVersion
 
-ManifestSubmission 记录 app、environment/release、提交者 service identity、源文件摘要、验证结果、审批状态和提交时间。
+ManifestSubmission 记录 application、environment/release、提交者 service identity、源文件摘要、验证结果、审批状态和提交时间。
 
 ManifestVersion 是审核通过的不可变版本：
-- applicationId FK -> Application.id。
-- manifestVersion、contentHash、applicationRelease、status、提交/审核者、审批时间、生效时间、撤销原因。
-- UNIQUE(applicationId, manifestVersion)。
+- `id` PK、`applicationId` FK、`manifestVersion`、`contentHash`、`applicationRelease`、状态、提交/审核者、审批时间、生效时间、撤销原因。
+- UNIQUE `(applicationId, manifestVersion)`；另设 UNIQUE `(id, applicationId)` 供复合外键引用。
 - 同一应用同一时刻只有一个当前 ACTIVE 版本（部分唯一索引）。
 - 内容变化必须创建新版本；已批准版本不原地修改。回滚不能回滚 RoleAssignment 历史。
 
-### 7.2 ResourceDefinition、ResourceAction、ResourceBinding
+### 7.2 稳定资源身份与版本快照
 
-ResourceDefinition：id PK、applicationId FK、resourceKey、moduleKey、resourceType、sensitivity、status。UNIQUE(applicationId, resourceKey)。
+`ResourceDefinition` 是应用内稳定资源身份，不属于某个 Manifest 版本：`id`、`applicationId`、`resourceKey`、`moduleKey`、`resourceType`、`sensitivity`、`status`。UNIQUE `(applicationId, resourceKey)`，并设 UNIQUE `(id, applicationId)`。
 
-ResourceAction：id PK、resourceDefinitionId FK、actionKey、riskLevel、requiresStepUp、auditLevel、status。UNIQUE(resourceDefinitionId, actionKey)。
+`ResourceAction` 是稳定可授权动作：`id`、`applicationId`、`resourceDefinitionId`、`actionKey`、`riskLevel`、`requiresStepUp`、`auditLevel`、`status`。UNIQUE `(resourceDefinitionId, actionKey)`，并设 UNIQUE `(id, applicationId)`。使用复合 FK `(resourceDefinitionId, applicationId)` 保证资源与动作属于同一应用。
 
-ResourceBinding：id PK、manifestVersionId FK、resourceActionId FK、bindingKind、bindingKey、httpMethod、routePattern、componentKey、status。UNIQUE(manifestVersionId, bindingKind, bindingKey)；另约束同版本 method+route/action 不产生歧义。
+`ManifestResourceSnapshot` 表示某个 ManifestVersion 声明的资源/动作及属性契约快照：`id`、`applicationId`、`manifestVersionId`、`resourceActionId`、`metadataHash`、兼容性/状态信息。UNIQUE `(manifestVersionId, resourceActionId)`，并设复合唯一键供 Binding 引用。复合 FK 必须保证 ManifestVersion、ResourceAction、Snapshot 的 applicationId 一致。
 
-AttributeDefinition：id PK、resourceDefinitionId FK、attributeKey、valueType、trustedSource、required、sensitivity。UNIQUE(resourceDefinitionId, attributeKey)。
+`ResourceBinding` 版本化保存执行绑定：`id`、`applicationId`、`manifestVersionId`、`manifestResourceSnapshotId`、`resourceActionId`、`bindingKind`、`bindingKey`、`httpMethod`、规范化 `routePattern`、`componentKey`、`status`。必须通过复合 FK 保证 manifest、snapshot、action 属于同一 application 和 manifestVersion。UNIQUE `(manifestVersionId, bindingKind, bindingKey)`；另设 endpoint 唯一/冲突检查，防止同一版本同一 method+route 映射到多个互相冲突的 action。
 
-稳定 ResourceDefinition/Action 与版本化 Binding 分离：路由/组件可随发布变化，稳定 resourceKey/actionKey 不随意改变。Manifest 新增 action 不自动创建 RolePermission。
+`AttributeDefinition`：`id`、`applicationId`、`resourceDefinitionId`、`attributeKey`、`valueType`、`trustedSource`、`required`、`sensitivity`。UNIQUE `(resourceDefinitionId, attributeKey)`；复合 FK 保证同一 app。
+
+关键原则：ManifestVersion 只拥有版本快照和绑定，不拥有稳定 ResourceDefinition/ResourceAction。资源 key/action key 跨版本稳定；路由、组件名和属性契约变化必须产生新版本快照。新 action 只有经审核后才能被 Permission 引用，且不会自动创建 RolePermission。
 
 ### 7.3 Permission
 
-Permission 是 SSO 对已注册 ResourceAction 的可授权引用，不是自由文本权限。字段：id PK、applicationId FK、resourceActionId FK、permissionKey、status。
+Permission 是 SSO 对已注册 ResourceAction 的可授权引用，不是自由文本权限。字段：`id` PK、`applicationId` FK、`resourceActionId` FK、`permissionKey`、`status`。
 
-约束：UNIQUE(applicationId, permissionKey)、UNIQUE(applicationId, resourceActionId)。使用复合 FK/唯一约束保证 ResourceAction 所属 Application 与 Permission.applicationId 一致，防止跨应用误绑定。
+约束：UNIQUE `(applicationId, permissionKey)`、UNIQUE `(applicationId, resourceActionId)`；复合 FK `(resourceActionId, applicationId)` -> ResourceAction，保证 Permission 与 Action 属于同一应用。Permission 必须引用当前已批准且未撤销的资源动作。
 
 ## 8. Authorization 领域
 
 ### 8.1 Role
 
-字段：id PK、namespaceType（PLATFORM/APPLICATION）、applicationId nullable、roleKey、displayName、status、version。
+Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`applicationId`、`roleKey`、`displayName`、`status`、`version`。
 
-约束：
-- PLATFORM Role 的 applicationId IS NULL；APPLICATION Role 必须有 applicationId。
-- 平台角色按 roleKey 唯一；应用角色按 applicationId+roleKey 唯一（使用部分唯一索引处理 NULL 语义）。
-- PLATFORM 角色只作用于 SSO 控制面，不隐式获得所有子应用权限。
-- APPLICATION Role 只能关联同一 appId 的 Permission；同名 role key 不跨应用传播。
+为使跨应用约束可由数据库强制执行，建议 `applicationId` 对所有 Role 均为 NOT NULL：
+- PLATFORM Role 归属保留的 SSO 控制面 Application（`appKey=sso`）。
+- APPLICATION Role 归属一个具体业务 Application。
+- CHECK 约束禁止 PLATFORM Role 归属非 SSO Application，也禁止 APPLICATION Role 归属 SSO 控制面 Application。
+- UNIQUE `(applicationId, roleKey)`；另设 UNIQUE `(id, applicationId)` 供复合外键。
+- PLATFORM 角色只作用于 SSO 控制面，不隐式获得任何业务应用权限。
+
+这一做法避免 NULL 唯一语义和平台角色跨应用授权的特殊分支；所有 RolePermission 都可以用同一套 applicationId 复合外键约束。
 
 ### 8.2 RolePermission
 
-字段：roleId、permissionId、grantedBySubjectId、createdAt、validFrom、validUntil、status。UNIQUE(roleId, permissionId)。
+字段：`id`、`applicationId`、`roleId`、`permissionId`、`grantedBySubjectId`、`createdAt`、`validFrom`、`validUntil`、`status`。UNIQUE `(roleId, permissionId)`。
 
-必须通过复合 FK 或事务级约束保证：
-- APPLICATION Role 与 Permission 属于同一 Application。
-- PLATFORM Role 只能关联明确允许的 SSO 控制面 Permission。
-- Permission 必须引用已批准且当前有效的 ResourceAction。
+数据库约束必须包含：
+- FK `(roleId, applicationId)` -> Role `(id, applicationId)`。
+- FK `(permissionId, applicationId)` -> Permission `(id, applicationId)`。
+- 因此角色和权限必须属于同一个应用命名空间；平台角色只可能关联 SSO 控制面 Permission。
+- Permission 必须引用已批准且当前有效的 ResourceAction；发布/撤销流程须在同一事务内维护状态和授权版本。
 - 新资源/动作不会自动加入任何 RolePermission。
 
-### 8.3 RoleAssignment
+### 8.3 RoleAssignment 与显式作用域目标
 
-字段：id PK、subjectId FK、roleId FK、scopeType、scopeId、grantedBySubjectId FK、validFrom、validUntil、status、revokedAt、revokedBySubjectId、reasonCode。
+RoleAssignment 字段：`id` PK、`subjectId`、`applicationId`、`roleId`、`scopeType`、`applicationScopeId` nullable、`organizationScopeId` nullable、`tenantScopeId` nullable、`resourceDefinitionScopeId` nullable、`grantedBySubjectId`、`validFrom`、`validUntil`、`status`、`revokedAt`、`revokedBySubjectId`、`reasonCode`。
 
-scopeType：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOURCE。
+scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOURCE_DEFINITION。使用 CHECK 保证：PLATFORM 时所有目标列为空；其他类型恰好一个目标列非空且与 scopeType 对应。各目标列使用真实 FK；应用/资源目标另用复合 FK 保证与 Role.applicationId 一致。
 
-多态 scopeId 不能仅靠普通 FK 保证；推荐按 scopeType 使用受控关联表/专用 nullable FK，并用 CHECK 保证恰好一个 scope 目标与 scopeType 匹配。若采用 polymorphic scopeId，事务服务层必须验证目标存在且属于正确 app/namespace，并有完整性测试。
+- `Tenant` 是独立实体，不把客户租户与内部部门混为一谈；若首期只有一个内部租户，可只创建一个受控 internal tenant，不开放业务侧自助管理。
+- `Organization` 表示部门/组织树；可关联 tenant，但部门归属本身不自动产生角色。
+- RESOURCE_DEFINITION scope 只表示对某个已注册资源类型/集合的授权，不表示业务数据库中的单条记录。
+- 单条业务记录的 owner/member/shared-with 关系由业务应用本地保存并作为可信 ReBAC 属性提交 PDP；SSO 不存跨库业务记录外键。
+- APPLICATION scope 必须等于 Role.applicationId；PLATFORM scope 只允许 SSO 控制面角色。
 
 约束：
-- 禁止自我授予高权限角色；授予者必须符合 DelegationPolicy。
-- 有效期使用半开区间；按主体、角色、scope 防止重复/重叠有效分配。
+- 禁止自我授予高权限角色；授予者必须符合 DelegationPolicy 和分离职责规则。
+- 有效期使用半开区间；按主体、角色、scope 防止重复/重叠有效分配，使用 exclusion constraint 或事务级串行化保护。
 - 撤销更新状态和元数据，不物理删除 assignment。
 
 ### 8.4 DelegationPolicy
@@ -207,11 +244,17 @@ AuthorizationPolicy 表示受控策略身份；PolicyVersion 保存不可变 typ
 
 策略条件只允许 schema 定义的运算符与属性类型；禁止任意 JS、SQL、模板执行或 Prisma where 注入。ReBAC 关系类型（owner/member/manager/shared-with）需定义方向、主体/对象类型和可信来源。策略评估失败、属性缺失或类型不匹配时 DENY。
 
-### 8.6 AuthorizationVersion
+### 8.6 AuthorizationVersion 与撤权一致性
 
-维护主体级、应用级、角色/作用域级版本。角色分配/撤销、Subject 状态、Session 撤销、应用停用、Manifest 紧急撤销和策略发布必须推进相关版本或产生同步失效记录。
+AuthorizationVersion 使用明确的版本域记录，而不是一个含义不清的全局计数器。至少覆盖 SUBJECT、SUBJECT_APPLICATION、APPLICATION、ROLE、MANIFEST、POLICY 等 scope；每条记录有稳定 scope key、单调递增 version、updatedAt。对主体在某应用中的角色分配变更，应在同一 SSO DB 事务中推进 SUBJECT_APPLICATION 与相关 ROLE 版本；应用级策略/Manifest 变更推进 APPLICATION/MANIFEST/POLICY 版本；账号删除推进主体全局版本。
 
-第一阶段不引入 Redis。敏感请求实时查询 PDP；若未来缓存，键必须包含 subject、session、app、manifest、resource/action、resourceId/属性摘要和 authorizationVersion。版本无法确认时拒绝。
+第一阶段不引入 Redis，受保护请求每次实时查询 PDP，不缓存 ALLOW。PDP 决策应返回参与判定的版本向量或可校验的 aggregate authorizationVersion，且 decision 有很短的有效期。后续如引入缓存，缓存键必须包含 subject、session、app、manifest、resource/action、resourceId/属性摘要和全部相关版本；版本无法确认时拒绝。
+
+撤权一致性语义必须明确：SSO 撤权事务提交后，**之后开始的 PDP 决策**必须看到新版本并 DENY；已经在撤权提交前取得 ALLOW 的在途请求，可能继续完成其本地业务事务。SSO 与业务数据库物理隔离，不存在普通跨库事务可以保证撤权与业务写入原子排序。高风险动作可要求短时 step-up/二次 PDP 检查，但仍需定义最后一次授权检查作为请求的授权线性化点。不得对外宣称撤权能回滚或取消已经开始的业务事务。
+
+### 8.7 高风险操作审批
+
+对平台权限提升、SECURITY_ADMIN 授予、OIDC/Signing Key 轮换、Application 信任配置变更、Manifest 高风险审批和审计导出等操作，可使用通用 `ApprovalRequest` / `ApprovalDecision`：请求保存目标动作、规范化 payload hash、发起人、有效期、要求审批人数/角色、状态；决策保存审批人、结果、理由和时间。CHECK/服务层规则确保发起人不能批准自己的请求，审批人必须具备独立授权；达到批准门槛后才执行实际变更，并在同一事务中写 AuditEvent、更新业务状态和授权版本。
 
 ## 9. Audit 与 Outbox
 
@@ -226,11 +269,13 @@ AuthorizationPolicy 表示受控策略身份；PolicyVersion 保存不可变 typ
 
 禁止记录密码、OPAQUE 消息/record、恢复码、token、Cookie、client secret、私钥和原始敏感 body。Subject 逻辑删除不删除 AuditEvent；历史 actor/target 引用使用 RESTRICT/NO ACTION。
 
-### 9.2 AuditOutbox
+### 9.2 AuditOutbox 与跨应用审计接收
 
 SSO 同库状态变更与 AuditEvent/Outbox 在一个 PostgreSQL 事务内提交。Outbox 支持 eventId 幂等、投递次数、下次重试时间、确认时间和失败状态。
 
-Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本地事务中写 outbox，再通过受认证 SDK/API 投递 SSO；SSO 回执后标记已确认。不得宣称跨数据库原子性。
+Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本地业务事务中写入本地 outbox，再通过受认证 service identity/API 投递 SSO；SSO 按 `(sourceApplicationId, eventId)` 去重并返回持久化回执，业务应用收到回执后标记已确认。事件必须带来源应用、requestId/correlationId、actor/subject、resource/action、结果和脱敏摘要；SSO 校验来源应用和幂等 ID，不能信任客户端直接上报的审计事件。
+
+跨数据库不宣称原子性。若审计服务不可用，业务应用按事件风险等级决定阻断高风险操作或进入可靠 outbox 重试；具体策略需在实施前定级。
 
 ## 10. 索引与唯一约束清单
 
@@ -282,17 +327,20 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 ## 13. Prisma Schema 前的评审门槛
 
-1. 对照现有全部 SSO Prisma Model 和 migration SQL，逐项映射，保留复合 FK、purpose 约束、唯一性和恢复状态机。
-2. 对每个表确定 UUID/稳定 key、nullability、状态机、时间字段和版本语义。
-3. 明确 Role/Permission/Application 复合约束，防止跨应用角色授权。
-4. 明确 RoleAssignment 多态 scope 的数据库强约束方案。
-5. 明确 Manifest 稳定资源身份与不可变版本绑定的存储方式。
-6. 明确 ABAC typed condition schema 和 ReBAC 关系来源，不实现任意执行表达式。
-7. 明确 AuthorizationVersion 粒度、同步撤权路径和缓存失效测试。
-8. 明确 AuditEvent 追加式权限边界、保留策略、归档和敏感字段白名单。
-9. 对 Subject 逻辑删除、Session/Device 撤销和所有子应用 Subject 引用保留做集成验收。
-10. 对数据库级联规则做 schema/migration 检查；核心历史表不得出现误删级联。
-11. 使用隔离 SSO 测试 PostgreSQL 验证约束、并发角色授予/撤销、token 消费和 outbox 幂等；绝不连接生产数据库。
+1. 对照现有全部 18 个 SSO Prisma Model 和 migration SQL，逐项映射，保留复合 FK、purpose 约束、唯一性和恢复状态机。
+2. 为新增 OIDC code/grant/refresh token、MFA factor、step-up、approval、manifest snapshot 等实体建立独立迁移设计，不把概念实体误当成现有表。
+3. 对每个表确定 UUID/稳定 key、nullability、状态机、时间字段和版本语义。
+4. 用复合 FK 实际强制 Role/Permission/ResourceAction/Application 的同 app 关系，并对错误跨 app 组合写数据库集成测试。
+5. RoleAssignment scope 采用 typed nullable FK + CHECK；不使用未经数据库约束的自由多态 scopeId。
+6. 明确 Tenant 与 Organization 的语义；单条业务记录授权留在应用本地 ReBAC 关系中。
+7. 明确 Manifest 稳定资源身份、版本快照和 Binding 的复合外键。
+8. 明确 ABAC typed condition schema 和 ReBAC 关系来源，不实现任意执行表达式。
+9. 明确 AuthorizationVersion 版本域、撤权线性化点、在途请求语义和缓存策略。
+10. 明确 AuditEvent 追加式权限边界、来源应用幂等、保留策略、归档和敏感字段白名单。
+11. 明确高风险 ApprovalRequest/Decision 的职责分离、双人审批范围和事务边界。
+12. 对 Subject 逻辑删除、Session/Device/MFA 撤销和所有子应用 Subject 引用保留做集成验收。
+13. 对数据库级联规则做 schema/migration 检查；核心历史表不得出现误删级联。
+14. 使用隔离 SSO 测试 PostgreSQL 验证复合约束、并发角色授予/撤销、OIDC code/token 重放、Refresh Token reuse、MFA 重放、审批并发和 outbox 幂等；绝不连接生产数据库。
 
 ## 14. 当前不做
 
