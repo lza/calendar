@@ -168,21 +168,31 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     assert.equal(concurrentResults.filter((result) => result.status === "fulfilled").length, 1);
     assert.equal(await db.authSession.count({ where: { userId: concurrentUserId } }), 1);
 
-    // A challenge minted against an older credential version is consumed but cannot authenticate.
+    // A challenge created against version 7 becomes stale after the credential advances to version 8.
+    // Completion must consume the one-time challenge but must not authenticate or create a session.
     const staleUserId = randomUUID();
     const staleFixture = await createProtocolFixture(staleUserId);
     await createUser(staleFixture, staleUserId);
-    const staleChallengeId = await createChallenge(staleUserId, staleFixture.serverLoginState, 6);
+    const staleChallengeId = await createChallenge(staleUserId, staleFixture.serverLoginState);
+    await db.userCredential.update({
+      where: { userId: staleUserId },
+      data: { credentialVersion: { increment: 1 } },
+    });
     await assert.rejects(() => completeOpaqueLogin({
       userId: staleUserId,
       challengeId: staleChallengeId,
-      credentialVersion: 7,
+      credentialVersion: 8,
       finishLoginRequest: staleFixture.finishLoginRequest,
     }, {
       consumeState: (input) => consumeOpaqueLoginState(db, input),
       finishLogin: async (input) => opaque.server.finishLogin(input),
-      createSession: sessionWriter(staleUserId, 7),
-    }));
+      createSession: sessionWriter(staleUserId, 8),
+    }), (error: unknown) => error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED");
+    const staleChallenge = await db.opaqueLoginState.findUniqueOrThrow({
+      where: { id: staleChallengeId },
+      select: { consumedAt: true },
+    });
+    assert.ok(staleChallenge.consumedAt);
     assert.equal(await db.authSession.count({ where: { userId: staleUserId } }), 0);
 
     // A malformed finish is rejected and cannot create an application session.
