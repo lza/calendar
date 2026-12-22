@@ -708,7 +708,7 @@ test("concurrent password reset requests reserve at most one token per cooldown"
 });
 
 
-test("password reset reservation refuses OPAQUE credentials even after a stale preflight read", integrationOptions, async () => {
+test("password reset reservation refuses OPAQUE credentials without consuming the cooldown", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     await db.userCredential.create({
       data: {
@@ -734,6 +734,7 @@ test("password reset reservation refuses OPAQUE credentials even after a stale p
     assert.equal(rows[0]?.cooldownUnused, true);
   });
 });
+
 test("password reset reservations accept only SHA-256 digests and bounded timing policy", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     await assert.rejects(
