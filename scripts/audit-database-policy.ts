@@ -22,12 +22,107 @@ async function listSqlFiles(directory: string): Promise<string[]> {
   return files.sort();
 }
 
-function locations(source: string, pattern: RegExp) {
+// Remove SQL comments without changing offsets or line numbers, so policy
+// findings point to the original migration source and comment examples are not
+// mistaken for executable DDL.
+function stripSqlComments(source: string): string {
+  const chars = [...source];
+  let state: "normal" | "single" | "double" | "line" | "block" | "dollar" = "normal";
+  let blockDepth = 0;
+  let dollarDelimiter = "";
+
+  const blank = (index: number) => {
+    if (chars[index] !== "\n" && chars[index] !== "\r") chars[index] = " ";
+  };
+
+  for (let i = 0; i < source.length; i += 1) {
+    const current = source[i];
+    const next = source[i + 1];
+
+    if (state === "line") {
+      if (current === "\n" || current === "\r") state = "normal";
+      else blank(i);
+      continue;
+    }
+
+    if (state === "block") {
+      if (current === "/" && next === "*") {
+        blank(i);
+        blank(i + 1);
+        blockDepth += 1;
+        i += 1;
+      } else if (current === "*" && next === "/") {
+        blank(i);
+        blank(i + 1);
+        blockDepth -= 1;
+        i += 1;
+        if (blockDepth === 0) state = "normal";
+      } else {
+        blank(i);
+      }
+      continue;
+    }
+
+    if (state === "single") {
+      if (current === "'" && next === "'") {
+        i += 1;
+      } else if (current === "'") {
+        state = "normal";
+      }
+      continue;
+    }
+
+    if (state === "double") {
+      if (current === '"' && next === '"') {
+        i += 1;
+      } else if (current === '"') {
+        state = "normal";
+      }
+      continue;
+    }
+
+    if (state === "dollar") {
+      if (source.startsWith(dollarDelimiter, i)) {
+        i += dollarDelimiter.length - 1;
+        state = "normal";
+      }
+      continue;
+    }
+
+    if (current === "-" && next === "-") {
+      blank(i);
+      blank(i + 1);
+      i += 1;
+      state = "line";
+    } else if (current === "/" && next === "*") {
+      blank(i);
+      blank(i + 1);
+      i += 1;
+      blockDepth = 1;
+      state = "block";
+    } else if (current === "'") {
+      state = "single";
+    } else if (current === '"') {
+      state = "double";
+    } else if (current === "$") {
+      const delimiter = source.slice(i).match(/^\$[A-Za-z_][A-Za-z0-9_]*\$|^\$\$/)?.[0];
+      if (delimiter) {
+        dollarDelimiter = delimiter;
+        i += delimiter.length - 1;
+        state = "dollar";
+      }
+    }
+  }
+
+  return chars.join("");
+}
+
+function locations(source: string, pattern: RegExp, originalSource = source) {
   const matches: Array<{ line: number; text: string }> = [];
   for (const match of source.matchAll(pattern)) {
     const offset = match.index ?? 0;
     const line = source.slice(0, offset).split("\n").length;
-    const lineText = source.split("\n")[line - 1]?.trim() ?? "";
+    const lineText = originalSource.split("\n")[line - 1]?.trim() ?? "";
     matches.push({ line, text: lineText });
   }
   return matches;
@@ -58,6 +153,7 @@ let hasTriggerCleanupMigration = false;
 
 for (const file of sqlFiles) {
   const source = await readFile(file, "utf8");
+  const scanSource = stripSqlComments(source);
   const relative = path.relative(root, file);
   const migrationName = path.basename(path.dirname(file));
   const historical = migrationName.slice(0, 14) <= historicalBaseline;
@@ -73,7 +169,7 @@ for (const file of sqlFiles) {
   }
 
   for (const check of checks) {
-    const found = locations(source, check.pattern);
+    const found = locations(scanSource, check.pattern, source);
     totals.set(check.label, (totals.get(check.label) ?? 0) + found.length);
     for (const item of found) {
       const isCreationRule = check.label !== "Function definitions (manual review)";
