@@ -497,3 +497,13 @@ SSO 提供统一的个人授权中心，至少包含：
 - 用户账号停用/删除、Tenant 迁移、管理员角色授予等高影响操作应使用稳定 operation key 单独绑定风险策略，不以页面名称或 URL 作为策略标识。
 - 审计保留策略、AuditEvent 写入能力、Tenant 隔离、默认拒绝、PDP/PEP 强制执行、秘密字段禁止入日志等不可由管理员风险配置关闭。
 - 若管理员降低某个操作的风险级别或移除 step-up/确认/通知要求，必须把策略变更本身标记为 HIGH，要求 MFA、填写理由并立即审计；变更后的策略版本应延迟生效或经重新认证后生效，避免当前会话即时削弱保护。
+
+
+## 14. SSO 管理员审计查询资源（只读）
+
+- SSO 提供 Audit Explorer，使用统一 Resource Manifest 注册管理端资源：`sso.audit.events`。
+- 动作至少包括 `list`、`read`、`export`；查询/详情读取与导出分别授权。管理员身份本身不自动授予全局审计可见权。
+- Tenant-scoped audit role 只能查询其授权 Tenant；PLATFORM 审计角色须显式授予跨租户读取权限。服务端 PDP/PEP 必须强制 tenant/scope 过滤。
+- Audit Explorer 仅允许读取、筛选和查看，不提供修改、删除、覆盖或补写历史事件的 API。导出属于单独的只读数据输出动作，必须独立授权、限量并审计。
+- 每次查询、详情读取和导出都追加 AuditEvent，记录查询者、Session、scope、过滤条件摘要、时间范围、结果数和导出摘要。访问日志不可修改，写入通过独立 Audit Writer 完成。
+- 查询接口使用 SELECT-only 数据库身份；普通管理 API 身份没有 AuditEvent UPDATE/DELETE/TRUNCATE 权限。
