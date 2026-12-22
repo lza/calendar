@@ -1,3 +1,4 @@
+import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -718,7 +719,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.deepEqual(Object.keys(unknownPayload).sort(), ["challengeId", "identifiers", "loginResponse"]);
   } finally {
     if (child) await stopServer(child);
-    await db.user.deleteMany({ where: { id: { in: userIds } } });
+    await deleteUserFixtures(db, userIds);
     await db.$disconnect();
     await rm(keyDirectory, { recursive: true, force: true });
     await rm(path.join(process.cwd(), distDir), { recursive: true, force: true });
