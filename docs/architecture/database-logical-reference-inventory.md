@@ -112,3 +112,16 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 以上不表示所有 25 条引用均已完成应用层校验。尤其 AuthDevice、RecoveryChallenge、SecureChannel、OpaqueRegistrationChallenge、PasswordResetToken、CalendarSettings、CustomFestival、导入记录等写入入口仍须逐项审查。
 
 本轮只新增此静态整改清单，不修改 Prisma Schema、Migration 或业务代码。
+
+## 7. P0 写入路径复核补充（2026-12-22）
+
+继续检查 `completeOpaqueAccountRecovery()` 与 `revokeAuthDevice()` 后，发现两条事务原先采用不同锁顺序：设备撤销先锁 AuthDevice 再处理 AuthSession；OPAQUE 恢复完成原先先锁 AuthSession，随后才更新 AuthDevice。并发时可能出现锁等待环。
+
+已在当前分支调整 `completeOpaqueAccountRecovery()`：
+- 在锁定 AuthSession 前，按 ID 顺序显式锁定该用户的 AuthDevice。
+- 随后按设备撤销路径的顺序锁定 AuthSession、SecureChannel、RecoveryChallenge。
+- 恢复完成时显式将该用户仍为 PENDING 的 RecoveryChallenge 更新为 REVOKED，避免遗留可见的待处理挑战状态。
+- 集成测试 fixture 增加 RecoveryChallenge，并断言恢复完成后状态为 REVOKED。
+- 新增并发锁顺序测试：持有设备行锁期间启动恢复完成，确认恢复事务等待设备行锁时尚未锁定 Session；释放设备锁后恢复流程应完成。
+
+该修正已提交代码和测试，但尚未在用户本地测试数据库运行。需要执行定向集成测试、全量 `pn typecheck` 和 `pn test:integration` 后才能验收。
