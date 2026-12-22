@@ -205,14 +205,14 @@ resources:
 - PLATFORM：平台全局权限，仅适用于 SSO 控制面。
 - APPLICATION：某个 appId 内的权限。
 - ORGANIZATION/TENANT：某个组织/租户内的权限（预留，当前可不启用）。
-- RESOURCE：特定资源实例/资源集合的权限（必要时采用，不默认给每条记录建角色）。
+- RESOURCE_DEFINITION：某个已注册资源类型/集合的授权范围；不用于给业务数据库中的单条记录建立角色分配。单条记录的 owner/member/shared-with 关系由业务应用本地维护并作为可信 ReBAC 属性提交 PDP。
 
 核心实体：
 
 - Role：角色定义及命名空间（平台角色或 app 角色）。
 - Permission：指向已注册的 ResourceAction，不再维护与资源注册脱节的自由文本权限。
 - RolePermission：角色包含的显式资源动作。
-- RoleAssignment：主体、角色、scopeType、scopeId、授予者、有效期、撤销信息。
+- RoleAssignment：主体、角色、scopeType、typed scope FK、授予者、有效期、撤销信息；使用真实外键和 CHECK 约束，不使用无外键的自由多态 scopeId。
 - DelegationPolicy：允许某角色将哪些角色/权限委派给谁；默认不可委派。
 - AuthorizationPolicy：ABAC/关系条件，如 ownerId = subject.id、tenantId 匹配、资源状态允许。
 - AuthorizationVersion：主体/角色/应用授权版本，用于及时失效缓存。
