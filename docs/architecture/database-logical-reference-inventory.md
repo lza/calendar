@@ -24,7 +24,7 @@
 | AuthDevice | userId → User.id | Cascade | 创建设备时验证用户可用；设备 ID 在用户范围内唯一；撤销/删除设备必须显式处理其会话、通道和挑战，不能依赖 Cascade | P0，入口与并发语义待完整审查 |
 | RecoveryChallenge | userId → User.id；(userId,sessionId,deviceId) → AuthSession；(userId,deviceId) → AuthDevice | Cascade ×3 | 一个事务内验证 User、Session、Device 存在且三者属于同一用户；Session 绑定的 deviceId 必须与挑战一致；消费必须单次、过期和版本状态校验 | P0，恢复路径已有多项集成测试 |
 | SecureChannel | userId → User.id；(userId,sessionId,deviceId) → AuthSession；(userId,deviceId) → AuthDevice | Cascade ×3 | 创建通道时验证同用户的有效 Session 和 ACTIVE Device；更新/撤销按 userId + sessionId + deviceId 限定；会话或设备撤销时显式失效相关通道 | P0，部分持久化路径已显式限定用户 |
-| AuthAuditEvent | userId? → User.id | SetNull | 审计事件必须保留原始 subject/user ID，不因用户删除而清空或改写；账号逻辑删除保留 User 行，审计查询按原 ID 关联 | P0，当前 SetNull 与永久保留规则冲突，需移除 |
+| AuthAuditEvent | userId? → User.id | 纯标量 ID（已移除 Prisma relation） | 审计事件必须保留原始 subject/user ID，不因用户删除而清空或改写；账号逻辑删除保留 User 行，审计查询按原 ID 关联 | P0，Schema 已调整；待测试库应用 SetNull 清理 migration |
 | CalendarSettings | userId → User.id | Cascade | 设置只能属于存在的用户；创建时按 userId 幂等；删除用户不得自动删除设置（账号逻辑删除保留数据） | P1，写入入口待审 |
 | CustomFestival | userId → User.id | Cascade | 个人节日必须绑定真实创建者；PERSONAL 数据读写必须按 userId 隔离；全站范围与个人范围必须按 scope 校验；账号逻辑删除保留记录 | P1，写入入口待审 |
 | StatutoryRuleSet | importedById → User.id | Restrict | 导入人必须存在且具备管理员权限；导入历史必须保留原 importedById，不得因账号删除级联或改写 | P1，写入入口待审 |
@@ -34,7 +34,7 @@
 | OpaqueRegistrationChallenge | userId → User.id | Cascade | 创建时验证用户和注册前置条件；finish 时重新验证用户状态、challenge 归属、版本和单次使用；清理显式执行 | P0，注册服务需核验 |
 | OpaqueAccountRecovery | userId → User.id | Cascade | 恢复事务必须绑定同一 Subject、当前 credential version 和恢复状态机；用户逻辑删除/停用后不得继续签发或完成；保留审计历史 | P0，恢复事务已有较多集成测试 |
 | OpaqueAccountRecoveryToken | recoveryId → OpaqueAccountRecovery.id | Cascade | 创建/确认时验证恢复事务存在、状态、期限和 token 单次使用；recovery 与 token 的创建、撤销、消费必须在同一事务显式处理 | P0，邮件恢复流程已有集成测试 |
-| OpaqueRecoveryCode | userId → User.id；consumedByRecoveryId? → OpaqueAccountRecovery.id | Cascade / SetNull | code 必须归属同一 Subject；消费事务验证恢复事务 userId 与 code userId 一致；保留 consumedByRecoveryId 历史关联，不得 SetNull | P0，跨用户消费已有负向测试；SetNull 待移除 |
+| OpaqueRecoveryCode | userId → User.id；consumedByRecoveryId? → OpaqueAccountRecovery.id | userId 仍为 Prisma relation；consumedByRecoveryId 为纯标量 ID | code 必须归属同一 Subject；消费事务验证恢复事务 userId 与 code userId 一致；保留 consumedByRecoveryId 历史关联 | P0，跨用户消费已有负向测试；Schema 已移除 SetNull 导航，待测试库应用清理 migration |
 | OpaqueRecoveryRegistrationChallenge | (userId,recoveryId) → OpaqueAccountRecovery(userId,id) | Cascade | 创建/完成时在事务内验证恢复记录属于 userId、factor 已验证、版本/期限有效、challenge 单次使用；不得仅凭客户端 recoveryId 信任归属 | P0，已有恢复注册集成测试，需审查所有写入路径 |
 
 ## 3. 不能直接替换的关系动作
@@ -217,3 +217,10 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 新增 migration `20261222190000_remove_set_null_reference_actions` 只删除这两条存量物理约束，不删除、不置空、不改写任何业务记录或标量 ID。对应反向导航字段也从 Prisma Schema 移除，避免 Prisma Client 再模拟 SetNull。
 
 应用层继续负责创建时验证引用目标及归属；读取历史记录时按标量 ID 展示关联状态。该 migration 仅清理两处 SetNull，不代表整个数据库已无物理外键。其余 FK 和 Cascade/Restrict 关系仍按逻辑引用整改矩阵继续处理。
+
+
+## 14. AuthKeyRotation 生产入口状态复核（2026-12-22）
+
+当前分支存在 `lib/security/auth-key-rotation.ts` 的 `startAuthKeyRotation()` 事务服务：在一个 Serializable 事务中按固定顺序锁定旧/新 KeyVersion，验证两者存在、purpose=KEK、旧状态为 ACTIVE/RETIRING、新状态为 PREPARED，并拒绝已有 in-flight rotation；唯一索引负责最后并发保护。
+
+本轮检查的认证 API 路由、认证服务和密钥管理脚本范围内，尚未定位到生产轮换流程调用该服务的入口，也未发现独立的生产 AuthKeyRotation 创建流程。因此该服务当前属于已实现的安全领域原语，不代表密钥轮换产品工作流已经接通。后续若增加轮换入口，必须统一调用该服务，禁止 route/script 直接创建 AuthKeyRotation；在轮换流程真正设计和接入前，不增加占位 API。
