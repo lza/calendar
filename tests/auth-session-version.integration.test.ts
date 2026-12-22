@@ -14,7 +14,13 @@ test("legacy sessions capture and enforce the current credential version", optio
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const userId = randomUUID();
   const tokenHash = () => randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + 60_000);
+  const databaseExpiry = async (offsetMs: number) => {
+    const rows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+      SELECT clock_timestamp() + (${offsetMs} * INTERVAL '1 millisecond') AS "expiresAt"
+    `;
+    return rows[0].expiresAt;
+  };
+  const expiresAt = await databaseExpiry(60_000);
 
   try {
     await db.user.create({
@@ -64,7 +70,7 @@ test("legacy sessions capture and enforce the current credential version", optio
         userId,
         expectedCredentialVersion: 1,
         tokenHash: expiredToken,
-        expiresAt: new Date(Date.now() - 60_000),
+        expiresAt: await databaseExpiry(-60_000),
       }),
       (error: unknown) => error instanceof Error && error.message === "AUTH_SESSION_EXPIRY_INVALID",
     );
@@ -79,7 +85,7 @@ test("legacy session persistence serializes with credential changes on the User 
   if (!databaseUrl) return;
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const userId = randomUUID();
-  const expiresAt = new Date(Date.now() + 60_000);
+  const expiresAt = await databaseExpiry(60_000);
 
   try {
     await db.user.create({
