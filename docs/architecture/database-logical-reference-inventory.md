@@ -260,12 +260,14 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 只有 `LEGACY_SCRYPT`（或尚未创建 UserCredential 的旧账户）才会更新 User.passwordHash 并递增 credentialVersion。
 - OPAQUE 账户的遗留密码重置 Token 会被单次消费并清理该账户所有残留重置 Token，但不会修改保留的 legacy hash、OPAQUE record、opaqueKeyId 或 credentialVersion，也不会撤销现有会话。
 - OPAQUE 账户恢复完成时，在同一事务中锁定并清理遗留 PasswordResetToken，避免凭据恢复后仍保留旧式密码重置入口。
+- Token 签发也在取得 User 行锁后重新检查 UserCredential；若账户已切换到 OPAQUE，则回滚 cooldown 预留并拒绝创建 legacy reset token，覆盖 forgot-password 预检与凭据切换之间的竞态。
 - 成功修改密码时，User.passwordHash、UserCredential.credentialVersion、AuthSession、SecureChannel、RecoveryChallenge 撤销和剩余 Token 清理处于同一事务；任一步骤失败均整体回滚。
 - 领域服务允许集成测试注入会话撤销失败，以验证事务回滚；生产路由使用默认的 `revokeUserAuthSessions()` 实现。
 
 新增 PostgreSQL 集成测试覆盖：
 - 两个并发请求消费同一 Token，恰好一个成功；同时验证 credentialVersion 递增、Session/Channel/Challenge 全部撤销、其他 Token 清理。
 - 模拟会话撤销失败，验证 Token、密码、credentialVersion、Session、Channel、Challenge 全部恢复原状。
-- OPAQUE 账号旧式 Token 被消费，但 OPAQUE 凭据、保留的 legacy hash 和 Session 均不改变。
+- OPAQUE 账号旧式 Token 被消费且同账户其他残留 Token 一并清理，但 OPAQUE 凭据、保留的 legacy hash 和 Session 均不改变。
+- OPAQUE 凭据下的重置 Token 预留被拒绝，且不会消耗密码重置 cooldown。
 
 以上为代码与测试新增记录；尚待用户本地 typecheck 和集成测试验收。此处的集成失败注入只验证数据库事务回滚，不模拟 PostgreSQL/网络故障的所有类别。
