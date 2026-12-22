@@ -56,8 +56,8 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 
 主要字段：
 - id：PK，不可变、永不复用。
-- emailNormalized：按邮箱验证状态和产品规则建立唯一约束。
-- nickname、avatar metadata：账户资料，不作为授权事实。
+- email：展示/联系邮箱；emailNormalized：服务端规范化后的登录查重键；emailVerifiedAt：邮箱验证时间。规范化规则需固定，emailNormalized 建唯一约束，不能只依赖原始 email 字符串的大小写敏感唯一索引。
+- nickname、avatar metadata：账户资料，不作为授权事实；头像二进制可独立存储/保留策略管理。
 - lifecycleStatus、deletedAt、deletedBySubjectId、deletionReasonCode。
 - createdAt、updatedAt、version。
 
@@ -110,6 +110,10 @@ OrganizationMembership 字段：id、subjectId、organizationId、membershipType
 - 当前 User -> UserCredential/AuthSession/AuthDevice/RecoveryChallenge/SecureChannel/PasswordResetToken/OpaqueLoginState/OpaqueRegistrationChallenge/OpaqueAccountRecovery/OpaqueRecoveryCode 等外键存在 CASCADE；新 SSO schema 应对 Subject 和安全历史记录使用 RESTRICT/NO ACTION，账号逻辑删除只走状态机。
 - 当前 AuthAuditEvent.userId 使用 SET NULL；统一 AuditEvent 必须保留 actorSubjectId，Subject 记录永久保留，禁止因物理删除而丢失历史操作者关联。
 - 当前 AuthSession/RecoveryChallenge/SecureChannel 已有若干 subject/session/device 复合唯一键、复合外键和 CHECK；必须迁移并扩展，不可退化为仅靠单列 FK。
+- 当前 User.email 是可空字段并对原始字符串建立唯一约束；新 Subject 需要明确邮箱规范化、大小写处理、验证状态和唯一性策略。
+- 当前 AuthSession 只有单一 expiresAt，缺少独立 idle timeout、absolute lifetime、authTime 和 assuranceLevel；这些是新 Session 模型需要补齐的字段。
+- 当前 User.role 是 USER/ADMIN 旧枚举；需有显式迁移映射表和管理员人工复核，禁止把 ADMIN 转成不受限的平台/所有应用管理员。
+- 当前 AuthAuditEvent.metadata 为通用 JSON 字段；迁移时必须经过事件 schema 白名单/脱敏转换，不能原样复制未知元数据。
 - 当前 AuthKeyRotation 已有 old/new key purpose 复合外键、purpose CHECK 和单个进行中轮换的部分唯一约束；这些必须保留。
 - 当前 UserCredential 的 OPAQUE record/keyId 一致性检查、OpaqueAccountRecoveryToken/OpaqueRecoveryCode 的摘要格式检查必须保留。
 - 当前 OpaqueRecoveryCode.consumedByRecoveryId 只关联 Recovery ID，尚未以 userId + recoveryId 复合 FK 保证消费恢复事务属于同一 Subject；新 schema 应补足该复合约束。
@@ -118,9 +122,9 @@ OrganizationMembership 字段：id、subjectId、organizationId、membershipType
 
 概念层不要求机械合并现有模型：
 
-- SubjectCredential 对应 UserCredential，保存凭据类型、credentialVersion、OPAQUE record 或 legacy verifier 的受保护数据。
+- SubjectCredential 对应 UserCredential，保存凭据类型、credentialVersion、OPAQUE record 或 legacy verifier 的受保护数据。User.role 是旧单字段角色，迁移时必须映射为经审核的初始 RoleAssignment/RolePermission；不得把旧 ADMIN 自动解释为所有未来应用、资源和动作的通配权限。
 - OpaqueServerKeyVersion、AuthKeyRotation 保留用途、版本、状态及 old/new key version 复合约束。
-- AuthSession 绑定 Subject、credentialVersion、认证时间/强度、空闲和绝对过期、撤销状态及设备上下文。
+- AuthSession 绑定 Subject、credentialVersion、authTime、assuranceLevel/authenticationMethods、idleExpiresAt、absoluteExpiresAt、撤销状态及设备上下文。当前旧 AuthSession 主要只有 expiresAt，迁移时需明确拆分空闲超时与绝对寿命，并补认证强度/时间字段；不能把单一 expiresAt 当作完整 Session 安全策略。
 - AuthDevice 绑定 Subject、公钥/设备元数据、注册与撤销状态。
 - RecoveryChallenge、OpaqueAccountRecovery、OpaqueAccountRecoveryToken、OpaqueRecoveryCode、OpaqueRecoveryRegistrationChallenge 保留完整恢复状态机。
 - SecureChannel 复合约束保证 subject/session/device 一致。
