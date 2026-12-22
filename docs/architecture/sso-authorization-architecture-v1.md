@@ -115,7 +115,7 @@ Application
 每个应用提交版本化 Resource Manifest。Manifest 至少声明：
 
 - applicationKey / applicationId。
-- manifestVersion、contentHash、兼容版本信息。
+- `manifestSchemaVersion`、`submissionRevision`、`publishedManifestVersion`、`contentHash` 与 PEP 兼容范围；三种版本标识含义不同，具体兼容/变更/审核/发布/回滚规则以 `docs/architecture/sso-resource-manifest-rbac.md` 第 3.4 节为准。
 - ResourceDefinition：resourceType、displayName、描述、敏感级别。
 - ResourceAction：action、permissionKey、动作说明和风险 operationKey。
 - ResourceBinding：UI route/page/component、API route/method、Server Action/后台任务绑定。
@@ -687,7 +687,7 @@ PostgreSQL RLS 可用于稳定 Tenant 隔离等纵深防御，但不替代应用
 - TenantMembershipVersion。
 - RoleVersion。
 - PolicyVersion。
-- ResourceManifestVersion。
+- ResourceManifestVersion（指向当前已发布且不可变的 `publishedManifestVersion`；切换发布版本或回滚发布时均推进）。
 
 子应用关系变化维护自己的 ApplicationRelationshipVersion，不冒充 SSO 版本。
 
