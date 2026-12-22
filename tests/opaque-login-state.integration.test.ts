@@ -221,7 +221,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // A malformed wrapped-DEK envelope is rejected after atomic claim and cannot be replayed.
     const malformedEnvelope = await persistOpaqueLoginState(db, {
       userId,
-      expectedCredentialVersion: 3,
+      expectedCredentialVersion: 4,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `malformed-envelope-${suffix}`,
     });
