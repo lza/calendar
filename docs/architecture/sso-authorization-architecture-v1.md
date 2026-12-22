@@ -286,41 +286,308 @@ USER/TENANT、ROLE/PERMISSION 四种组合统一使用 AuthorizationGrant：
 - 到期或撤销 DENY 只移除拒绝，不自动产生 ALLOW。
 - DENY 的创建/撤销推进相应授权版本并永久审计。
 
-## 6. 数据范围 DSL 与来源合并
+## 6. 数据范围 DSL、六种标准范围类型与来源合并
 
-### 6.1 约束类型
+本节定义首期唯一的数据范围约束模型。六种范围类型不是六套独立授权机制，而是同一套版本化 DSL 的标准约束类型。SSO 统一治理其语义、登记契约和授权配置；业务应用维护本地业务事实；PEP 将经验证的约束落实为本地数据库查询和写入条件。
 
-数据范围使用受限、版本化 JSON DSL。首期约束类型：
+### 6.1 统一安全语义
 
-- ALL：在明确授权范围内允许全部目标资源。
-- TENANT_SET：SSO 管理的 Tenant ID 集合。
-- OWNER：按可信 ownerSubjectId 等应用属性映射限制。
-- ORGANIZATION：按 SSO 平台 Organization/Department 及下级组织范围限制。
-- RESOURCE_SET：SSO 管理的静态、有限、已登记 ResourceInstance ID 集合。
-- RELATION：按子应用本地维护并验证的业务关系契约限制。
+必须区分：
 
-组合首期仅支持 AND / OR 的规定结构；不开放任意深度嵌套、SQL、JavaScript、模板代码或用户自定义可执行表达式。
+- Permission：主体是否有权对某种 ResourceDefinition 执行某个 ResourceAction。
+- Data Scope：该 Permission 可以作用于哪些资源实例。
+- Resource/Business Guard：资源是否真实存在、状态是否允许、Tenant 隔离和业务不变量是否满足。
+- Operation Authorization：某次具体敏感操作是否满足完整授权、风险义务和执行栅栏要求。
 
-每个约束至少包含 schemaVersion、constraintId、type、authority、resourceAttribute/contractKey 和受 schema 校验的 value。
+数据范围不能创建 Permission，也不能代替对象级授权。没有有效 Permission 时，即使范围为 ALL，也不得访问资源。
 
-### 6.2 属性与关系权威
+**默认拒绝规则：**
 
-- PLATFORM_MANAGED：TENANT_SET、ORGANIZATION 等由 SSO 管理的身份/组织事实。
-- APPLICATION_MANAGED：OWNER、RELATION 等由子应用本地维护和验证的业务事实。
-- RESOURCE_SET：资源 ID 清单由 SSO 授权管理；资源实例的业务存在与真实状态仍由子应用验证。
-- 浏览器提交的 owner、tenant、organization、membership 或 relation 不得作为可信属性。
-- SSO 不返回 SQL，不理解子应用 Prisma schema；PEP 负责把受限 DSL 映射到本地查询。
+1. 没有有效 Permission，拒绝。
+2. 没有显式、有效且可解释的数据范围配置，不得推导为 ALL，拒绝受范围控制的数据访问。
+3. 空集合表示零条资源，不表示不限制范围。
+4. 未登记的 ResourceDefinition、属性映射、RelationContract、范围类型或 DSL 版本均拒绝。
+5. 约束无法验证、数据来源不可信、版本不一致或 PDP/PEP 依赖不可用时，拒绝本次访问。
+6. PEP 只能收紧 SSO 返回的范围，不得删除约束、扩大集合或改变组合语义。
 
-### 6.3 授权来源合并
+### 6.2 统一 DSL 结构
 
-- 每个有效 ALLOW 来源独立计算。
-- 单个来源内部的多个范围限制取交集（AND）。
-- 多个有效 ALLOW 来源之间取并集（OR）。
-- 任一有效显式 DENY 优先于所有 ALLOW。
-- 撤销某一来源只影响该来源。
-- TenantMembership 非 ACTIVE 时，该 Tenant 的 Grant 不再继承。
-- 最终列表、分页、搜索、统计和导出必须使用相同的合并范围语义；PEP 必须在一个受约束的最终数据库查询中执行，不能先查全量数据再在应用内过滤。
-- 未识别约束、空范围、属性缺失、关系不可验证或 DSL 版本不兼容时拒绝，不得放宽范围。
+首期统一使用受限 JSON 声明式结构。单条约束的概念结构如下：
+
+\`\`\`ts
+type DataScopeConstraint = {
+  schemaVersion: number;
+  constraintId: string;
+  type:
+    | "ALL"
+    | "TENANT_SET"
+    | "OWNER"
+    | "ORGANIZATION"
+    | "RESOURCE_SET"
+    | "RELATION";
+  resourceDefinitionKey: string;
+  authority: "PLATFORM_MANAGED" | "APPLICATION_MANAGED";
+  bindingKey?: string;
+  value?: Record<string, unknown>;
+};
+\`\`\`
+
+字段约束：
+
+- \`schemaVersion\`：该约束结构版本；不兼容版本必须拒绝，不能猜测兼容。
+- \`constraintId\`：稳定标识，用于策略引用、审计、差异比较和故障追踪。
+- \`type\`：只能取本节登记的六种标准类型。
+- \`resourceDefinitionKey\`：必须引用当前 applicationKey 下已审核发布的唯一 ResourceDefinition。
+- \`authority\`：由 SSO 根据已审核 Manifest 和约束契约确定，应用和客户端不能在运行时自行指定。
+- \`bindingKey\`：引用已审核的 AttributeBinding 或 RelationContract；不适用时省略。
+- \`value\`：按类型使用严格 schema 校验的参数；不得包含 SQL、脚本、模板或任意表达式。
+
+一个授权来源的范围配置使用固定结构：
+
+\`\`\`ts
+type DataScopeExpression = {
+  schemaVersion: number;
+  operator: "AND";
+  constraints: DataScopeConstraint[];
+};
+\`\`\`
+
+同一来源内部首期只允许顶层 AND。多个有效 ALLOW 来源由授权服务在来源之间执行 OR。不得允许应用自行提交任意深度嵌套的 AND/OR 树。PDP 的响应还必须绑定 applicationKey、permissionKey、resourceDefinitionKey、decisionId 和版本向量；这些上下文不是约束 value 的自由字段。
+
+\`constraints\` 不得为空。若业务确实需要不施加额外数据范围限制，必须由有权管理员显式配置 ALL，而不是用空数组表达。
+
+### 6.3 六种标准范围类型
+
+#### 6.3.1 ALL — 当前授权边界内的全部资源
+
+**语义：** 对当前 Permission 和 ResourceDefinition，不增加额外的数据范围收窄条件。
+
+ALL 不是平台超级管理员权限，也不是跨应用、跨资源类型或跨 Tenant 的通行证。它始终受以下强制边界约束：
+
+- 当前 applicationKey 和 ResourceDefinition。
+- 当前有效 Permission、AuthorizationGrant、Policy 和显式 DENY。
+- 当前会话的可信 Tenant 上下文及应用开放范围。
+- 资源实例存在、状态有效和业务不变量。
+- 数据库 RLS（如已启用）及其他不可由 Data Scope 取消的安全边界。
+
+对于 Tenant-bound 资源，ALL 默认只在当前已验证的活动 Tenant 操作上下文内生效；需要跨 Tenant 访问时，必须由独立、明确的授权和 TENANT_SET 等范围表达，不能通过 ALL 隐式跨越 Tenant。非 Tenant-bound 资源须在 ResourceDefinition/Manifest 中明确声明，不能由 PEP 临时推断。
+
+ALL 必须显式配置并经过 SSO 授权治理。它可以单独作为某个授权来源的范围，也可以与其他约束共同出现；在同一来源内，\`ALL AND OWNER\` 的结果是 OWNER，\`ALL AND TENANT_SET\` 的结果是 TENANT_SET。ALL 不会扩大其他约束。
+
+#### 6.3.2 TENANT_SET — 指定 Tenant 集合
+
+**语义：** 仅允许访问资源 Tenant 归属属于指定、有效 Tenant 集合的资源。
+
+- Tenant ID 必须来自 SSO 管理的 Tenant 目录。
+- 每个适用的 ResourceDefinition 必须登记可信 Tenant 属性映射；Tenant-bound 资源不得缺少该映射。
+- 授权创建/变更时，SSO 必须验证 Tenant 存在、状态有效、应用已开放给该 Tenant，且操作者有权管理该授权范围。
+- Tenant 授予的 Role/Permission 只有在对应 TenantMembership 为 ACTIVE 时才由用户动态继承；Membership 本身不自动产生应用权限。
+- 当前活动 Tenant 是服务端会话上下文；TENANT_SET 是授权范围。两者不能互相替代。客户端 tenantId 只能作为切换提示，服务端必须重新验证 ACTIVE Membership 和 ApplicationTenant。
+- 普通 Tenant 内操作默认使用当前活动 Tenant；跨 Tenant 查询必须具有明确的跨 Tenant 授权，并由服务端构造经过验证的 Tenant 集合上下文。
+- Tenant 停用、Membership 非 ACTIVE、ApplicationTenant 关闭或授权撤销后，相关继承/范围立即按授权版本规则失效。不得依赖旧缓存 ALLOW。
+- 空 Tenant 集合表示无资源可访问。
+
+资源的 tenantId 必须由 PEP 从可信业务记录读取或由受审核的数据访问层提供，不能信任请求体、URL 参数或 Web Component 属性。
+
+#### 6.3.3 OWNER — 当前 Subject 拥有的数据
+
+**语义：** 仅允许访问可信所有者属性等于当前认证 Subject ID 的资源。
+
+- Subject ID 是 SSO 分配的不可变、永不复用标识；不得用邮箱、昵称或客户端 ownerId 代替。
+- 每个支持 OWNER 的 ResourceDefinition 必须登记对应 AttributeBinding，例如 \`ownerSubjectId\`，并声明其类型、来源和适用操作。
+- 所有权事实由业务应用维护，PEP 必须从可信数据库读取；不得采用浏览器提交的 owner 值。
+- 普通用户创建资源时，所有者默认由服务端认证上下文中的 subjectId 确定。允许指定其他所有者的管理操作必须有独立 Permission、风险控制和审计。
+- 所有权转移必须是明确的业务操作，记录原所有者、新所有者、操作者、理由和时间；不得因为授权来源变化而隐式转移资源所有权。
+- 账号逻辑删除不清除或改写 ownerSubjectId，不自动转移资源。恢复账号仍使用原 Subject ID。
+- OWNER 与 TENANT_SET、ORGANIZATION、RELATION 等同时出现时必须同时满足；OWNER 不得绕过 Tenant 或其他强制边界。
+
+首期只定义单一主所有者属性。多所有者、共同所有权和委托所有权不隐含在 OWNER 中；确有需要时通过经过审核的 RELATION 契约表达。
+
+#### 6.3.4 ORGANIZATION — SSO 平台组织范围
+
+**语义：** 仅允许访问归属于指定 SSO Organization/Department 节点及按配置包含的下级节点的资源。
+
+- Tenant、Organization、Department、组织上下级关系及用户平台组织归属由 SSO 统一维护。
+- 每个 Organization 必须属于明确 Tenant；组织范围不得越过 Tenant 边界。
+- ResourceDefinition 必须登记可信组织属性映射，例如 \`organizationId\`。
+- 约束必须显式声明组织 ID 和 \`includeDescendants\`，不得默认包含下级组织。
+- 组织 ID 必须存在、有效，且属于该授权允许的 Tenant。
+- 组织树调整、组织停用、用户调岗、用户组织归属变化和资源组织归属变化必须触发相应版本推进或缓存失效；后续请求必须使用最新组织事实。
+- 首期资源使用单一主组织归属。多组织归属及其 OR/AND 语义不在首期隐式支持。
+- 业务应用内的项目组、项目成员、工作小组等不属于 SSO 平台组织树，应通过 RELATION 表达，不能复制进 SSO Organization。
+
+PEP 必须将组织范围转换为数据库查询条件；不得把组织过滤放在全量查询后的内存阶段。
+
+#### 6.3.5 RESOURCE_SET — 指定资源实例集合
+
+**语义：** 仅允许访问明确列出的、属于同一 Application 和 ResourceDefinition 的有限资源实例。
+
+- 只有 Manifest 声明支持精确实例授权且经 SSO 审核的 ResourceDefinition 才能使用 RESOURCE_SET。
+- 成员必须引用 SSO 已登记、ACTIVE 的 ResourceInstance；资源 ID 不得跨应用或跨 ResourceDefinition 混用。
+- SSO 管理授权集合及成员关系；业务应用维护实例真实存在、业务状态和本地对象事实。
+- 集合是静态有限集合，新创建资源不会自动进入既有集合。
+- 资源 ID 必须稳定且不可复用；资源删除后保留 SSO 授权历史/墓碑，不得把旧 ID 分配给另一个业务对象。
+- 资源被停用或删除后，PEP 立即依据本地事实拒绝；SSO 收到 Outbox 状态事件后同步登记状态。登记状态不能替代本地对象检查。
+- 新增、移除、整体替换集合成员均须经统一 Authorization Service 校验、版本推进和审计。
+- 集合成员建议规范化存储，不把无界 ID 数组塞入单个 JSON。必须设置统一的集合大小上限；超过上限应改用 TENANT_SET、OWNER、ORGANIZATION 或 RELATION 等动态范围。
+- PEP 必须验证资源对象真实存在且属于对应 ResourceDefinition；仅凭 ID 出现在集合中不能放行。
+- 空集合表示零条资源。
+
+#### 6.3.6 RELATION — 子应用业务关系范围
+
+**语义：** 仅允许访问满足已审核 RelationContract 所定义的主体—资源关系的资源。
+
+Relation 必须区分定义与事实：
+
+- RelationDefinition/RelationContract：关系标识、主体类型、客体 ResourceDefinition、语义、状态/有效期规则、权威维护方和 PEP 查询契约。由子应用在 Resource Manifest 中声明，SSO 审核、版本化发布；策略只能引用已审核版本。
+- Relation Facts：实际项目成员、负责人、参与者、共享关系等事实，由对应子应用数据库维护，不上传、不复制到 SSO。
+- Relation Evaluation：由业务应用 PEP 基于本地可信数据库事实执行；SSO 不连接业务数据库，也不代替应用判断项目成员关系。
+
+首期 RelationContract 至少明确：
+
+- 稳定 relationKey 和契约版本。
+- subjectType（首期以 USER 为主）。
+- objectResourceDefinitionKey。
+- 关系语义和适用 Permission/ResourceDefinition。
+- 有效状态规则及生效/到期规则。
+- 关系事实维护方和本地查询契约标识。
+- 关系事实变化所推进的 ApplicationRelationshipVersion。
+
+关系记录不能只判断“存在”；必须按契约验证状态和有效期。关系查询超时、数据库不可用、版本无法确认、契约不兼容或事实无法验证时均拒绝本次访问。
+
+新增或修改 RelationContract 必须走 Manifest 提交、SSO 审核、版本发布和兼容性迁移；应用不得悄悄改变已发布关系的语义。首期不建设通用关系图数据库、独立关系服务或任意对象图执行引擎。
+
+### 6.4 六种类型的权威归属与 Manifest 登记
+
+| 类型 | 授权语义/配置治理 | 事实权威 | PEP 执行 |
+|---|---|---|---|
+| ALL | SSO | 不依赖业务关系事实；仍依赖强制资源边界 | 应用 PEP |
+| TENANT_SET | SSO | SSO Tenant/Membership；应用资源 Tenant 属性 | 应用 PEP |
+| OWNER | SSO 审核约束和映射 | 子应用所有权事实 | 应用 PEP |
+| ORGANIZATION | SSO | SSO 组织事实；应用资源组织属性 | 应用 PEP |
+| RESOURCE_SET | SSO 管理集合 | 子应用资源实例真实状态 | 应用 PEP |
+| RELATION | SSO 审核 RelationContract | 子应用关系事实 | 应用 PEP |
+
+Resource Manifest 必须为每个 ResourceDefinition 声明：
+
+- 支持的标准范围类型；未声明即不支持。
+- 每种类型所需的 AttributeBinding 或 RelationContract。
+- 属性的类型、可信来源、维护方、可用操作和校验方式。
+- Tenant-bound / non-Tenant-bound 资源属性及其边界规则。
+- 是否支持 RESOURCE_SET 和对应实例登记能力。
+- RelationContract 的版本与兼容策略。
+
+应用只能声明“支持什么”和“如何提供可信业务事实”，不能自行决定哪些用户或角色获得授权，也不能自行批准 Manifest。SSO 审核后的 Manifest 是 PDP 和 PEP 共同遵循的唯一资源/属性/关系契约来源。
+
+### 6.5 组合规则与授权来源合并
+
+统一采用以下确定性语义：
+
+1. 每个有效 ALLOW 授权来源独立计算。
+2. 单个来源内部所有约束取交集（AND）。
+3. 多个有效 ALLOW 来源之间取并集（OR）。
+4. 任一适用的有效显式 DENY 优先于全部 ALLOW。
+5. 撤销、到期或停用一个来源只影响该来源，不删除其他来源。
+6. Tenant Membership 非 ACTIVE 时停止继承该 Tenant 来源。
+7. 任何强制安全边界均不能被 ALL 或其他 ALLOW 来源取消。
+8. 约束缺失、空集合、属性缺失、关系无法验证或版本不兼容均不得被解释为无限制范围。
+
+概念表达：
+
+\`\`\`text
+EffectiveScope =
+  (SourceA.Constraint1 AND SourceA.Constraint2)
+  OR
+  (SourceB.Constraint1 AND SourceB.Constraint2)
+  OR
+  ...
+
+FinalAccess =
+  EffectivePermission
+  AND EffectiveScope
+  AND MandatorySecurityGuards
+  AND NOT ApplicableExplicitDeny
+\`\`\`
+
+同一用户从个人直接授权、多个 Tenant 授权和多个角色获得相同 Permission 时，逻辑能力可合并展示，但必须保留每个授权来源及其独立范围。撤销一个来源不能删除其他来源的有效能力。
+
+显式 DENY 必须按其绑定的 Permission、资源定义和 typed scope 判断适用性；不能将一个局部 DENY 错误扩大为全局 DENY，也不能让任何 ALLOW 范围抵消有效 DENY。DENY 的范围事实无法验证时，相关访问应拒绝，而不是忽略该 DENY。
+
+### 6.6 PEP 查询执行要求
+
+PEP 必须将最终范围落实为数据库层条件，并在同一最终查询中完成来源内 AND、来源间 OR 和强制边界合并。
+
+- 列表、分页、搜索、统计、报表、导出、批量读取和批量修改共用同一范围构造器。
+- 不允许先执行无范围的全量查询，再在内存中筛选。
+- 不允许只保护页面而遗漏 API、Server Action、后台任务或数据写入。
+- 不允许把客户端传入的 tenantId、ownerId、organizationId、resourceId 或 relation 结果直接当作可信授权事实。
+- PEP 必须验证 SSO 响应的 applicationKey、permissionKey、resourceDefinitionKey、decisionId、schemaVersion 和版本向量。
+- 未识别约束、属性映射缺失、集合不完整或查询条件构造失败时拒绝。
+- 数据库查询必须保留强制 Tenant/应用隔离、对象状态和本地业务不变量；RLS 是纵深防御，不替代 PEP。
+- 分页总数、聚合、导出文件和实际返回行必须使用相同范围语义，不能出现统计或导出越权。
+- 批量操作首期默认整批授权、整批执行；任一对象不满足授权则整批拒绝，不得静默跳过未授权对象后报告全部成功。未来如支持部分成功，必须逐项授权、逐项审计并明确返回部分结果。
+- 敏感操作仍必须调用 authorizeOperation 并遵循 Execution Fence；读取列表时得到的范围不能充当后续敏感操作许可。
+
+### 6.7 空值、错误和故障语义
+
+| 情况 | 统一处理 |
+|---|---|
+| 未配置范围 | DENY |
+| constraints 为空 | DENY |
+| TENANT_SET / ORGANIZATION / RESOURCE_SET 为空集合 | 零条资源 |
+| OWNER 属性缺失或类型错误 | DENY |
+| ORGANIZATION 节点不存在/跨 Tenant | DENY |
+| ResourceSet 引用未登记、停用或其他资源类型的实例 | DENY |
+| RelationContract 未登记或版本不兼容 | DENY |
+| 关系事实查询无结果 | DENY |
+| 关系查询超时/数据库不可用 | DENY |
+| 未知约束类型/未知字段/未知 schemaVersion | DENY |
+| PDP 不可用、响应不完整或版本不一致 | INDETERMINATE，PEP 拒绝 |
+| 约束转换或最终 SQL 构造失败 | DENY |
+
+不得将 null、空数组、未知字段或解析失败转换为“跳过该条件”。不得在故障时退化成 ALL。
+
+### 6.8 版本、一致性与缓存
+
+SSO 授权版本向量继续使用已确认的 SubjectAuthorizationVersion、TenantAuthorizationVersion、TenantMembershipVersion、RoleVersion、PolicyVersion、ResourceManifestVersion。子应用另行维护 ApplicationRelationshipVersion 和必要的业务资源版本；不得把应用本地版本冒充 SSO 版本。
+
+- TENANT_SET 依赖 Tenant 授权、Membership 和 ApplicationTenant 的最新状态。
+- ORGANIZATION 依赖组织树、用户组织归属和资源组织属性的最新事实。
+- OWNER 依赖业务所有权事实及对应业务版本。
+- RESOURCE_SET 依赖 Grant/范围集合、ResourceInstance 登记状态和本地资源状态。
+- RELATION 依赖 RelationContract 版本、ApplicationRelationshipVersion 和本地关系事实。
+- ALL 仍依赖 Permission/Grant/Policy/Manifest 版本及所有强制安全边界，不得缓存为跨上下文的永久放行结果。
+
+Outbox 用于传播变更和加速缓存失效，不替代请求时版本校验。任何必要版本无法确认或不匹配时 fail closed。不得复用旧 ALLOW。普通读取与敏感操作仍遵循本架构已确认的授权变更生效和 Execution Fence 语义。
+
+### 6.9 生命周期、治理与审计
+
+范围配置及其引用的契约必须经过统一生命周期治理：
+
+- 创建/提案：管理员或经授权的应用提交。
+- 校验：检查 ResourceDefinition、属性映射、Tenant、组织、ResourceInstance、RelationContract 和 schema。
+- 审核/发布：由 SSO 有权管理员发布；应用不得自行使其生效。
+- 变更：创建新版本或新授权变更，不静默覆盖历史语义。
+- 停用/撤销/到期：停止后续授权使用，保留历史记录。
+- 兼容性迁移：Manifest/DSL 不兼容变更必须显式迁移或停止受影响策略。
+- 审计：记录操作者、理由、对象、变更前后摘要、来源、审批、版本和生效时间；不得记录密钥、Token 或敏感业务数据正文。
+
+范围变更通过唯一 Authorization Service 完成；与 Grant、授权版本和 SSO AuditEvent 的一致性遵循同一 SSO DB 事务规则。跨应用关系/资源事实仍由本地 Outbox 和 SSO Receipt 协作，不宣称跨数据库原子提交。
+
+### 6.10 首期实现边界
+
+首期只实现六种标准类型及上述固定组合语义。明确不实现：
+
+- 任意 SQL、JavaScript、模板或用户可执行策略。
+- 任意深层嵌套布尔表达式。
+- 通用关系图数据库或独立关系服务。
+- 自动将业务应用的项目组/团队同步为 SSO Organization。
+- 多所有者 OWNER 的隐式语义。
+- 任意跨应用资源集合。
+- 通过空范围、缺失约束或错误降级获得 ALL。
+- 将 Data Scope 决策缓存为长期授权凭证。
+
+如未来新增范围类型，必须先扩展统一 DSL、Manifest schema、PDP/PEP SDK、版本兼容和审计规范；不得只在单个子应用中增加私有类型并宣称其为平台标准。
 
 ## 7. PDP / PEP 统一接口
 
