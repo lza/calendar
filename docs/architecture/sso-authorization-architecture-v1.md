@@ -824,15 +824,16 @@ SSO AuditEvent 追加式、永久保留。记录：
 
 ## 13. 核心 ER 实体清单（概念级）
 
-下表是领域模型清单，不是最终 Prisma Schema。
+下表是领域模型清单，不是最终 Prisma Schema。Resource Manifest 的详细 ER 关系、复合外键、唯一约束、发布指针和不可变性要求以同目录《sso-resource-manifest-rbac.md》第 3.6 节为准；ResourceManifestVersion 是授权版本向量中的版本维度，不等同于 Manifest 快照表。
 
 | 领域 | 核心实体 |
 |---|---|
 | 身份与租户 | Subject、Tenant、TenantMembership、Organization、Department、OrganizationMembership、ApplicationTenant |
 | 应用注册 | Application、ServiceIdentity、ApplicationCredential、ApplicationRelease |
-| 资源定义 | ResourceManifestVersion、ResourceDefinition、ResourceAction、ResourceBinding、AttributeDefinition、AttributeBinding、RelationContract |
+| Manifest 治理 | ManifestSubmission、ManifestReview、PublishedManifestVersion、ApplicationManifestChannel、ResourceDefinitionIdentity、ResourceActionIdentity |
+| 版本化资源定义 | PublishedResourceDefinition、PublishedResourceAction、PublishedAttributeDefinition、PublishedResourceBinding、Permission、RelationContract |
 | 资源实例登记 | ResourceInstance、ResourceInstanceSyncReceipt |
-| 角色权限 | Permission、Role、RolePermission、AuthorizationSubject、AuthorizationGrant、AuthorizationGrantScope、AuthorizationGrantScopeResource |
+| 角色权限 | Role、RolePermission、AuthorizationSubject、AuthorizationGrant、AuthorizationGrantScope、AuthorizationGrantScopeResource |
 | 申请审批 | AuthorizationChangeRequest、ApprovalRequest、ApprovalDecision |
 | 显式拒绝 | SubjectPermissionOverride |
 | 策略与版本 | AuthorizationPolicy、OperationRiskPolicy、OperationRiskBinding、AuthorizationVersion |
