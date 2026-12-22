@@ -708,6 +708,32 @@ test("concurrent password reset requests reserve at most one token per cooldown"
 });
 
 
+test("password reset reservation refuses OPAQUE credentials even after a stale preflight read", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    await db.userCredential.create({
+      data: {
+        userId: ids.userId,
+        authScheme: "OPAQUE",
+        opaqueRecord: randomBytes(128),
+        opaqueKeyId: "opaque-ristretto255-v1",
+        credentialVersion: 4,
+      },
+    });
+    const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    const reserved = await reservePasswordResetToken(db, {
+      userId: ids.userId,
+      tokenHash,
+      expiresInMs: 30 * 60 * 1000,
+    });
+    assert.equal(reserved, false);
+    assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId } }), 0);
+    const rows = await db.$queryRaw<Array<{ cooldownUnused: boolean }>>`
+      SELECT "passwordResetRequestedAt" IS NULL AS "cooldownUnused"
+      FROM "User" WHERE "id" = ${ids.userId}::uuid
+    `;
+    assert.equal(rows[0]?.cooldownUnused, true);
+  });
+});
 test("password reset reservations accept only SHA-256 digests and bounded timing policy", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     await assert.rejects(
