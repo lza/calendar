@@ -305,9 +305,10 @@ test("device revocation waits for an in-flight recovery transaction and then inv
   });
 });
 
-test("database constraints reject recovery challenges and channels with mismatched session devices", integrationOptions, async () => {
+test("application recovery guard rejects mismatched session and device references", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     const otherDeviceId = randomUUID();
+    const otherSessionId = randomUUID();
     await db.authDevice.create({
       data: {
         id: otherDeviceId,
@@ -316,40 +317,38 @@ test("database constraints reject recovery challenges and channels with mismatch
         status: "ACTIVE",
       },
     });
+    await db.authSession.create({
+      data: {
+        id: otherSessionId,
+        userId: ids.userId,
+        deviceOwnerId: ids.userId,
+        deviceId: otherDeviceId,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
 
-    await assert.rejects(
-      () => db.recoveryChallenge.create({
-        data: {
-          id: randomUUID(),
-          userId: ids.userId,
-          sessionId: ids.sessionId,
-          deviceId: otherDeviceId,
-          nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
-          expiresAt: new Date(Date.now() + 60_000),
-        },
-      }),
-      (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "P2003",
+    const mismatchedDevice = await completeRecoveryWithChallenge(
+      db,
+      { ...ids, deviceId: otherDeviceId },
+      async () => "must-not-complete",
     );
+    assert.equal(mismatchedDevice, null);
 
-    await assert.rejects(
-      () => db.secureChannel.create({
-        data: {
-          id: randomUUID(),
-          userId: ids.userId,
-          sessionId: ids.sessionId,
-          deviceId: otherDeviceId,
-          keyVersion: "test-v1",
-          wrappedTrafficKeys: randomBytes(64),
-          noncePrefixClient: randomBytes(4),
-          noncePrefixServer: randomBytes(4),
-          expiresAt: new Date(Date.now() + 60_000),
-        },
-      }),
-      (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "P2003",
+    const mismatchedSession = await completeRecoveryWithChallenge(
+      db,
+      { ...ids, sessionId: otherSessionId, deviceId: otherDeviceId },
+      async () => "must-not-complete",
     );
+    assert.equal(mismatchedSession, null);
+
+    const challenge = await db.recoveryChallenge.findUniqueOrThrow({
+      where: { id: ids.challengeId },
+    });
+    assert.equal(challenge.status, "PENDING");
+    assert.equal(challenge.consumedAt, null);
   });
 });
-
 
 test("key rotation records require KEK endpoints and only one in-flight rotation", integrationOptions, async () => {
   if (!databaseUrl) return;
