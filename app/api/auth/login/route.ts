@@ -30,21 +30,38 @@ export async function POST(request: Request) {
     ]);
     if (emailLimit) return emailLimit;
 
-    const user = await prisma.user.findUnique({
-      where: { email: parsed.data.email },
-      include: { credential: { select: { authScheme: true, credentialVersion: true } } },
-    });
+    type LoginAccountRow = {
+      id: string;
+      email: string | null;
+      passwordHash: string | null;
+      nickname: string;
+      avatarMimeType: string | null;
+      role: "USER" | "ADMIN";
+      authScheme: string | null;
+      credentialVersion: number | null;
+    };
+    const rows = await prisma.$queryRaw<LoginAccountRow[]>`
+      SELECT
+        u."id", u."email", u."passwordHash", u."nickname",
+        u."avatarMimeType", u."role",
+        c."authScheme", c."credentialVersion"
+      FROM "User" u
+      LEFT JOIN "UserCredential" c ON c."userId" = u."id"
+      WHERE u."email" = ${parsed.data.email}
+      LIMIT 1
+    `;
+    const user = rows[0];
     // Accounts without a credential row predate the auth-scheme table and
     // remain legacy-compatible. Once a row exists, only LEGACY_SCRYPT may
     // use this endpoint; never fall back from OPAQUE to a retained old hash.
-    const authScheme = user?.credential?.authScheme ?? "LEGACY_SCRYPT";
+    const authScheme = user?.authScheme ?? "LEGACY_SCRYPT";
     const legacyPasswordHash = authScheme === "LEGACY_SCRYPT" ? user?.passwordHash ?? null : null;
     const valid = await verifyPassword(parsed.data.password, legacyPasswordHash);
     if (!user || !valid || !user.email) {
       return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     }
 
-    await createAuthSession(user.id, user.credential?.credentialVersion ?? 0);
+    await createAuthSession(user.id, user.credentialVersion ?? 0);
     return NextResponse.json({ user: { id: user.id, email: user.email, nickname: user.nickname, hasAvatar: Boolean(user.avatarMimeType), role: user.role } });
   } catch (error) {
     if (error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED") {
