@@ -306,21 +306,22 @@ Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本
 | ClientCredentialVersion | clientId+version 唯一；kid/指纹按用途唯一 |
 | ServiceIdentity | environmentId+serviceIdentityKey 唯一 |
 | SigningKeyVersion | issuer+kid 唯一；purpose/status 索引 |
-| ManifestVersion | applicationId+manifestVersion 唯一；每 app 一个 ACTIVE 版本 |
-| ResourceDefinition | applicationId+resourceKey 唯一 |
-| ResourceAction | resourceDefinitionId+actionKey 唯一 |
-| ResourceBinding | manifestVersionId+bindingKind+bindingKey 唯一 |
-| AttributeDefinition | resourceDefinitionId+attributeKey 唯一 |
-| Permission | applicationId+permissionKey 唯一；applicationId+resourceActionId 唯一 |
-| Role | 平台 roleKey 唯一；应用 applicationId+roleKey 唯一 |
-| RolePermission | roleId+permissionId 唯一 |
-| RoleAssignment | subject/role/scope/status/validity 查询索引；防重叠有效授权 |
+| ManifestVersion | applicationId+manifestVersion 唯一；每 app 一个 ACTIVE 版本；(id, applicationId) 复合唯一 |
+| ManifestResourceSnapshot | manifestVersionId+resourceActionId 唯一；复合键包含 applicationId |
+| ResourceDefinition | applicationId+resourceKey 唯一；(id, applicationId) 复合唯一 |
+| ResourceAction | resourceDefinitionId+actionKey 唯一；(id, applicationId) 复合唯一 |
+| ResourceBinding | manifestVersionId+bindingKind+bindingKey 唯一；同版本 method+route/action 冲突检查 |
+| AttributeDefinition | resourceDefinitionId+attributeKey 唯一；复合 FK 校验 applicationId |
+| Permission | applicationId+permissionKey 唯一；applicationId+resourceActionId 唯一；(id, applicationId) 复合唯一 |
+| Role | applicationId+roleKey 唯一；(id, applicationId) 复合唯一 |
+| RolePermission | roleId+permissionId 唯一；复合 FK 强制 Role 与 Permission 同 app |
+| RoleAssignment | subjectId/roleId/scope/status/validity 查询索引；typed scope FK；防重叠有效授权 |
 | PolicyVersion | policyId+version 唯一；当前 ACTIVE 版本部分唯一 |
-| AuthorizationVersion | versionType+subject/app/scope key 唯一 |
+| AuthorizationVersion | scopeType+scopeKey 唯一；单调递增版本 |
 | AuditEvent | eventId 唯一；occurredAt、actor、app、resource/action、requestId 索引 |
-| AuditOutbox | eventId 唯一；status/nextAttemptAt 索引 |
+| AuditOutbox | sourceApplicationId+eventId 唯一；status/nextAttemptAt 索引 |
 
-时间范围、防止有效期重叠和多态 scope 的约束，Prisma schema 可能无法完整表达；需要独立 migration SQL 与集成测试，不能为了 Prisma 表达方便弱化数据库约束。
+时间范围、防止有效期重叠、typed scope CHECK、复合外键和部分唯一索引，Prisma schema 可能无法完整表达；需要独立 migration SQL 与集成测试，不能为了 Prisma 表达方便弱化数据库约束。
 
 ## 11. 外键与删除策略
 
