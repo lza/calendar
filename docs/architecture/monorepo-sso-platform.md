@@ -195,7 +195,7 @@ resources:
 
 > 安全总纲、威胁模型、OIDC/JOSE、Session/Device、混合授权治理、密钥生命周期、应用信任、审计与安全验收约束见 [SSO 安全架构总纲](../security/sso-security-architecture.md)。
 
-> SSO 数据库概念实体、ER 关系、唯一约束、复合外键、授权作用域、密钥/令牌生命周期及审计/outbox 边界见 [SSO 数据库 ER 模型设计](./sso-database-er-model.md)。
+> SSO 数据库概念实体、ER 关系、唯一约束、应用层复合引用校验、授权作用域、密钥/令牌生命周期及审计/outbox 边界见 [SSO 数据库 ER 模型设计](./sso-database-er-model.md)。
 
 ## 4. 统一 RBAC 与细粒度授权
 
@@ -999,3 +999,45 @@ pnpm --filter @platform/contracts test
 - 用户撤销单项 Permission 必须创建申请并经一名有权管理员审批；批准后 SSO 授权服务创建 DENY Override、推进 AuthorizationVersion 并审计。
 - PDP 中显式 DENY 优先于 RBAC、ABAC、ReBAC 的任何 ALLOW；该机制只撤销目标 Permission，不修改共享 RolePermission 或同一 RoleAssignment 的其他权限。
 - Override 到期或撤销只移除 DENY，不自动生成 ALLOW；恢复访问仍需按现有授权流程重新评估。
+
+
+## 全局数据库约束：禁止物理外键（2026-12-22，最高优先级）
+
+本节是 SSO、Calendar 及所有未来子应用数据库的全局强制约束；与本文其他章节中任何“外键”“复合外键”“typed FK”“级联删除”或数据库引用约束的旧表述冲突时，以本节为准。
+
+### 1. 禁止范围
+
+- 所有数据库均不得创建或依赖物理外键约束（Foreign Key Constraint）。
+- 禁止在 Prisma Schema、SQL migration、手写 DDL 或数据库管理脚本中声明 `FOREIGN KEY`、`REFERENCES`、`ON DELETE CASCADE`、`ON DELETE SET NULL` 等物理外键及其级联行为。
+- 不得以 Prisma 默认 relation mode、ORM 自动迁移或其他工具在数据库中隐式生成物理外键。Prisma 若需要表达模型间导航关系，必须采用不会创建数据库外键的配置（例如适用时使用 `relationMode = "prisma"`），并验证最终 migration/数据库目录中不存在物理外键。
+- 本规则适用于同一数据库内的表间关系，也适用于 SSO 与子应用之间的跨数据库关系；跨数据库本来就不得建立物理引用。
+- 禁止物理外键不等于禁止逻辑关联。Subject、Tenant、Organization、Application、ResourceDefinition、Role、Permission、Grant、ManifestVersion、AuditEvent 等标识仍可作为普通标量字段保存和引用。
+
+### 2. 应用层完整性责任
+
+所有过去通常由外键表达的约束，必须由所属服务的应用层显式实现，包括：
+
+- 引用目标存在性、目标状态有效性和生命周期校验；
+- 同一 Application、Tenant、Environment、ResourceDefinition 等作用域的一致性校验；
+- 多列组合引用的类型/归属匹配，防止跨应用、跨租户或跨版本错误关联；
+- 创建、更新、撤销、停用、逻辑删除和恢复时的引用处理；
+- 不允许删除仍被有效对象引用的定义；停用/退役采用状态和 tombstone 保留历史引用；
+- 原本由 CASCADE/SET NULL 隐式完成的行为，必须改为明确、可审计的应用服务流程；不得以后台清理任务悄悄删除或改写历史引用；
+- 对跨数据库引用，只通过稳定 ID、经过认证的服务间协议和必要的版本/状态校验协作；SSO 不直接访问子应用数据库。
+
+### 3. 并发与事务要求
+
+- 在单个数据库边界内，引用校验与写入必须置于同一事务，并根据竞争风险使用唯一约束、行锁、条件更新、版本号或适当隔离级别，避免“先检查存在、并发删除后仍写入”的竞态。
+- 对需要保护的目标记录，应用服务应在事务中重新读取并校验状态；必要时锁定目标行或使用带状态/版本条件的原子写入。
+- 对跨服务/跨数据库引用，不宣称跨库原子性；使用既定的服务端校验、版本向量、Transactional Outbox/Receipt、幂等消费和执行前授权协调。
+- 唯一约束、主键、非外键性质的 CHECK 约束和索引仍可使用；本规则只禁止物理外键及其隐式级联，不要求放弃数据库原生唯一性和单行数据约束。
+- 任何无法确认引用完整性的情况必须拒绝写入或返回明确的 INDETERMINATE/冲突结果，不得 fail open。
+
+### 4. ER、Prisma 与迁移表达规则
+
+- ER 图中的连线、基数、组合键及“引用”仅描述逻辑关系，不代表数据库物理外键。
+- 文档中旧有的“复合外键”“typed FK”“外键保证”等表述，统一解释为应用层复合引用校验；实施文档、Prisma Schema 和 SQL migration 必须写出对应的服务层校验、事务边界及并发保护。
+- Prisma 模型可以保留普通 ID 标量字段；不得因为声明 `@relation` 就让迁移生成物理外键。若使用 ORM 关系导航，必须显式配置并测试无物理外键模式。
+- 每个逻辑引用都应在设计中标注：引用方、目标方、所属权威服务、存在性/状态校验位置、作用域一致性规则、事务/并发策略及目标停用/删除行为。
+- 验收必须检查生成 migration 和数据库目录，确认没有物理外键；同时用集成测试覆盖目标不存在、目标状态失效、跨作用域引用、并发目标状态变化和历史引用保留。
+
