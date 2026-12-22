@@ -139,8 +139,8 @@
 - [x] `app/api/auth/login/route.ts`：改为单条显式 SQL JOIN 读取用户与凭据方案/版本，保留无凭据旧账号兼容和 `persistAuthSession` 的版本二次校验。
 - [x] `app/api/auth/forgot-password/route.ts`：改为单条显式 SQL JOIN 读取 authScheme，保留 OPAQUE 账号不签发传统密码重置令牌的规则。
 - [x] `app/api/account/password/route.ts`：密码变更前改为按 `UserCredential.userId` 显式查询 authScheme；事务内保留按 userId 的二次校验、User 行锁和并发保护。
-- `app/api/auth/opaque/login/start/route.ts`：读取 OPAQUE record、keyId 和 credentialVersion。
-- `app/api/auth/opaque/login/finish/route.ts`：读取 OPAQUE scheme、keyId 和 credentialVersion。
-- `app/api/auth/opaque/recovery/start/route.ts`：读取 OPAQUE scheme、record 和 keyId。
+- [x] `app/api/auth/opaque/login/start/route.ts`：改为单条显式 SQL JOIN 读取 OPAQUE record、keyId 和 credentialVersion。
+- [x] `app/api/auth/opaque/login/finish/route.ts`：改为单条显式 SQL JOIN 读取 OPAQUE scheme、keyId 和 credentialVersion。
+- [x] `app/api/auth/opaque/recovery/start/route.ts`：改为单条显式 SQL JOIN 读取 OPAQUE scheme、record 和 keyId。
 
 下一批应逐个改成按 `User.id` / `User.email` 显式 JOIN `UserCredential.userId` 的查询。涉及登录和恢复的关键读取应优先保持单条 SQL 语句快照；密码变更仍须保留事务内 User 行锁及二次 authScheme 检查。此清单来自静态检索，不能视为已完成整改。
