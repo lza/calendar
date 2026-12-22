@@ -215,7 +215,7 @@ resources:
 - RolePermission：角色包含的显式资源动作。
 - RoleAssignment：主体、角色、scopeType、typed scope FK、授予者、有效期、撤销信息；使用真实外键和 CHECK 约束，不使用无外键的自由多态 scopeId。
 - DelegationPolicy：允许某角色将哪些角色/权限委派给谁；默认不可委派。
-- AuthorizationPolicy：ABAC/关系条件，如 ownerId = subject.id、tenantId 匹配、资源状态允许。
+- AuthorizationPolicy：ABAC/关系条件，如 ownerSubjectId = authenticated subjectId、tenantId 匹配、资源状态允许。
 - AuthorizationVersion：主体/角色/应用授权版本，用于及时失效缓存。
 
 授权判定：
@@ -240,7 +240,7 @@ authorize({
   applicationId: "calendar",
   resource: "festival.personal",
   action: "update",
-  resourceContext: { resourceId, ownerId, status },
+  resourceContext: { resourceId, ownerSubjectId, status },
   requestContext: { requestId, ip, userAgent },
 }): Promise<AuthorizationDecision>
 ```
@@ -253,7 +253,9 @@ authorize({
 - 页面加载使用 page-level resource/action；组件使用 action-level resource/action；字段展示遵循 field-level obligations。
 - 服务端 route handler、Server Action、数据访问入口使用 `requirePermission/authorize`；每个请求都必须绑定明确的 appId/resource/action。
 - 业务应用的 UI/API binding 必须与已批准 manifest 一致；CI 检查未登记绑定。
-- 资源实例仍需传入可信服务端加载的 ownerId/tenantId/status；不能信任客户端传来的 ownerId 或角色。
+- 资源实例仍需传入可信服务端加载的 ownerSubjectId/tenantId/status；不能信任客户端传来的 ownerSubjectId 或角色。
+- 对支持 OWNER 的资源，Creator 与唯一 Owner 是同一 Subject：创建时由服务端从认证上下文写入 ownerSubjectId，之后不可变，不允许所有权转让或指定其他 Owner。维护者、负责人、成员、协作者等其他身份通过业务 RELATION 表达。
+- 资源的 createdOrganizationId 是创建时组织归属快照；currentOrganizationId 是资源自身的当前组织归属。Owner 的个人组织关系变化不自动改变资源组织归属；资源组织归属如需调整，必须由独立业务/组织治理操作完成。
 - 高风险操作执行 step-up，并对角色授予、权限变更、导出、跨用户操作等启用职责分离。
 - 权限撤销语义：撤权事务在 SSO DB 提交后，之后开始的 PDP 决策必须看到新版本并拒绝；已在撤权提交前取得 ALLOW 的在途请求可能完成当前业务事务。首期不缓存 ALLOW；不能依赖长寿命 JWT 内嵌角色作为唯一授权依据。
 - SSO 不可用时，受保护操作 fail closed；可单独定义不涉及敏感数据的公开只读页面例外。
