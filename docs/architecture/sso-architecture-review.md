@@ -233,7 +233,7 @@ SSO 是平台控制面和 PDP，故障会影响所有受保护应用。实施前
 
 1. SSO 作为 OIDC Provider，业务应用使用 Authorization Code Flow + PKCE S256。
 2. 首期 Next.js Web 子应用默认 confidential BFF client；所有 code exchange 在服务端完成。
-3. ID Token 使用签名 JWT；jose 作为统一 JOSE 实现库，集中处理签名、验证、JWK/JWKS、算法白名单和 claim 校验。
+3. ID Token 使用签名 JWT；推荐使用 jose 作为统一 JOSE 实现库，集中处理签名、验证、JWK/JWKS、算法白名单和 claim 校验。当前根 package.json 尚未安装 jose；应在 SSO/OIDC 实施工作包中加入 apps/sso 和 SDK 服务端入口，而不是在 Monorepo 机械搬迁阶段提前添加。浏览器 SDK 不暴露服务端密钥，也不应无必要地打包服务端依赖。
 4. Access Token 首期优先采用短有效期 JWT，受保护 API 每次仍向 PDP 查询；不能仅凭 JWT 中角色声明授权。
 5. Refresh Token 使用高熵 opaque token、服务端摘要存储、rotation 和 reuse detection；子应用 BFF 服务端安全保存。
 6. JWE 不默认启用；只有存在明确 token 内容保密需求时再评估。
