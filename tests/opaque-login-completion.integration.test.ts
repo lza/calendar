@@ -99,6 +99,8 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
   const createChallenge = async (userId: string, serverLoginState: string, credentialVersion = 7) => {
     const persisted = await persistOpaqueLoginState(db, {
       userId,
+      expectedCredentialVersion: credentialVersion,
+      expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: JSON.stringify({ version: 1, credentialVersion, serverLoginState }),
     });
     return persisted.id;
