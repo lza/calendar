@@ -284,6 +284,7 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 - Override 仅影响指定 Subject、Permission 和 scope，不修改共享 RolePermission，不撤销来源 RoleAssignment 的其他权限。撤销/到期只使该 DENY 不再生效，恢复该权限仍须重新评估其他授权来源并按策略审批，不能自动创建 ALLOW。
 - 对相同 subject/permission/scope 禁止重叠的有效 DENY 记录；采用唯一/排他约束或事务锁定。所有创建、审批、撤销、到期和恢复相关操作均审计。
 - Override 变化必须推进 AuthorizationVersion；首期不缓存 ALLOW，确保撤销提交后新 PDP 决策立即看到 DENY。
+
 ### 8.4 RoleAssignment 与显式作用域目标
 
 RoleAssignment 字段：`id` PK、`subjectId`、`tenantId`（非 PLATFORM scope 必填）、`tenantMembershipId`（非 PLATFORM scope 必填）、`applicationId`、`roleId`、`scopeType`、`applicationScopeId` nullable、`organizationScopeId` nullable、`tenantScopeId` nullable、`resourceDefinitionScopeId` nullable、`grantedBySubjectId`、`validFrom`、`validUntil`、`status`、`revokedAt`、`revokedBySubjectId`、`reasonCode`、`sourceType`（ADMIN_DIRECT/USER_REQUEST/SYSTEM_POLICY）、`sourceRequestId` nullable、`authorizationVersion`。
@@ -301,17 +302,17 @@ scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOUR
 - 有效期使用半开区间；按主体、角色、scope 防止重复/重叠有效分配，使用 exclusion constraint 或事务级串行化保护。
 - 撤销更新状态和元数据，不物理删除 assignment。
 
-### 8.4 DelegationPolicy
+### 8.5 DelegationPolicy
 
 定义哪些角色可以授予哪些角色、适用 scope、是否允许委派/再委派、有效期和审批要求。默认不可委派；禁止通过低风险权限授予更高权限。
 
-### 8.5 AuthorizationPolicy、PolicyVersion 与关系策略
+### 8.6 AuthorizationPolicy、PolicyVersion 与关系策略
 
 AuthorizationPolicy 表示受控策略身份；PolicyVersion 保存不可变 typed condition AST/JSON、版本状态、审批元数据和摘要。PolicyActionBinding 将 PolicyVersion 绑定到明确 ResourceAction。
 
 策略条件只允许 schema 定义的运算符与属性类型；禁止任意 JS、SQL、模板执行或 Prisma where 注入。ReBAC 关系类型（owner/member/manager/shared-with）需定义方向、主体/对象类型和可信来源。策略评估失败、属性缺失或类型不匹配时 DENY。
 
-### 8.6 AuthorizationVersion 与撤权一致性
+### 8.7 AuthorizationVersion 与撤权一致性
 
 AuthorizationVersion 使用明确的版本域记录，而不是一个含义不清的全局计数器。至少覆盖 SUBJECT、SUBJECT_APPLICATION、APPLICATION、ROLE、MANIFEST、POLICY 等 scope；每条记录有稳定 scope key、单调递增 version、updatedAt。对主体在某应用中的角色分配变更，应在同一 SSO DB 事务中推进 SUBJECT_APPLICATION 与相关 ROLE 版本；应用级策略/Manifest 变更推进 APPLICATION/MANIFEST/POLICY 版本；账号删除推进主体全局版本。
 
@@ -319,7 +320,7 @@ AuthorizationVersion 使用明确的版本域记录，而不是一个含义不�
 
 撤权一致性语义必须明确：SSO 撤权事务提交后，**之后开始的 PDP 决策**必须看到新版本并 DENY；已经在撤权提交前取得 ALLOW 的在途请求，可能继续完成其本地业务事务。SSO 与业务数据库物理隔离，不存在普通跨库事务可以保证撤权与业务写入原子排序。高风险动作可要求短时 step-up/二次 PDP 检查，但仍需定义最后一次授权检查作为请求的授权线性化点。不得对外宣称撤权能回滚或取消已经开始的业务事务。
 
-### 8.7 审批与授权变更
+### 8.8 审批与授权变更
 
 `ApprovalRequest` / `ApprovalDecision` 用于用户授权/撤权申请，以及明确配置为需要审批的用户发起流程。每个用户授权/撤权申请由一名有权限管理员审批，申请人不得自批；`ApprovalDecision.requestId` 只允许一个有效决定。管理员直接执行管理操作采用一名有权管理员单人执行，不创建等待第二管理员的审批流程。审批通过后由唯一 Authorization Service 在同一 SSO 数据库事务中重新验证 Subject、Tenant membership、Role/Permission 版本、typed scope、DelegationPolicy 和风险策略版本，再写入 RoleAssignment/权限例外、推进 AuthorizationVersion 并追加 AuditEvent。审批人数模型只允许 0（无需审批）或 1（单人审批），不得配置双人管理员审批。高风险管理员操作通过 step-up/MFA、理由、二次确认、冷却/通知和强化审计控制。
 
@@ -599,7 +600,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 4. **旧审批章节仍残留双人审批描述。** 已将模型基线统一为：管理员直接操作单人执行；用户授权/撤权申请由一名管理员审批；不配置第二名管理员审批。
 5. **首期 OIDC Client 仍允许 PUBLIC 类型，Access Token 仍保留 opaque 分支。** 已收敛为仅 CONFIDENTIAL Web BFF、JWT ID Token、短期 JWT Access Token、opaque rotating Refresh Token。
 
-**P1：需要在 Prisma Schema 设计/实施前完成**
+**P1：需要在 Prisma Schema 设计/实施前完成**（已确认的产品语义不再列为待决策）
 
 1. **单项 Permission 撤销语义已确认并纳入模型。** 新增 SubjectPermissionOverride，仅允许 DENY，按 Subject、Permission 和 typed scope 生效；经一名有权管理员审批后写入，PDP 显式 DENY 优先。它不修改共享 RolePermission，也不撤销同一 RoleAssignment 的其他权限。
 2. **注册目标 Tenant 的准入方式未定。** 全局注册开关统一不代表任意用户可以自行加入任意 Tenant。需要明确采用邀请链接、管理员预创建申请、邮箱域名规则或默认 Tenant；注册申请 tenantId 必须由服务端根据准入规则确定，不信任客户端任意指定。
