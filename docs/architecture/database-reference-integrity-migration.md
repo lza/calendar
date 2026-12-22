@@ -122,3 +122,12 @@
 清理顺序先删除恢复事务、恢复码和恢复令牌等关联记录，再删除会话通道、恢复挑战、会话和设备，最后删除用户及其他用户关联数据。多用户 fixture 按明确 ID 集合清理，避免影响并行测试。
 
 该整改仅覆盖上述测试 fixture 清理路径，不代表所有测试、脚本和生产业务写入路径已完成逻辑引用整改；仍需继续检查其他删除入口，并在隔离测试数据库中验证。
+
+
+## 7. Prisma 关系导航逐步移除（2026-12-22）
+
+- [x] `lib/session.ts:getCurrentUser()` 已将 `AuthSession → User → UserCredential` 嵌套 `include` 改为显式 SQL `JOIN`。
+- 查询仍在单条 PostgreSQL 语句中读取 Session、User 和 Credential Version，避免拆分查询后产生不同语句快照；关联条件只使用标量 ID。
+- 会话撤销、过期、邮箱缺失和 Credential Version 不匹配时仍按原逻辑拒绝，并对过期/版本不匹配的会话执行条件撤销。
+- 本项仅移除了一个运行路径中的 Prisma 关系导航，不代表 Schema 的 `@relation` 已移除，也不代表其他 API 的关系导航已清理。
+- 尚待隔离 PostgreSQL 上执行 `pn typecheck`、相关集成测试及全量测试；在验证前不标记为运行时通过。
