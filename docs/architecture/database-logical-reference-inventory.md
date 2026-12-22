@@ -224,3 +224,28 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 当前分支存在 `lib/security/auth-key-rotation.ts` 的 `startAuthKeyRotation()` 事务服务：在一个 Serializable 事务中按固定顺序锁定旧/新 KeyVersion，验证两者存在、purpose=KEK、旧状态为 ACTIVE/RETIRING、新状态为 PREPARED，并拒绝已有 in-flight rotation；唯一索引负责最后并发保护。
 
 本轮检查的认证 API 路由、认证服务和密钥管理脚本范围内，尚未定位到生产轮换流程调用该服务的入口，也未发现独立的生产 AuthKeyRotation 创建流程。因此该服务当前属于已实现的安全领域原语，不代表密钥轮换产品工作流已经接通。后续若增加轮换入口，必须统一调用该服务，禁止 route/script 直接创建 AuthKeyRotation；在轮换流程真正设计和接入前，不增加占位 API。
+
+
+## 15. PasswordResetToken 生命周期复核（2026-12-22）
+
+本轮将密码重置 token 作为完整生命周期审查，而不是只检查 API 的单次消费：
+
+- 签发仍只保存 SHA-256 token digest；预留服务现在拒绝非 64 位小写十六进制摘要，避免调用方误将明文 token 写入数据库。
+- cooldown 必须是 1 毫秒至 24 小时之间的安全整数；有效期必须是 1 毫秒至 24 小时之间的安全整数，拒绝负数、零值、非整数和超范围配置。
+- token 过期时间与 cooldown 统一使用 PostgreSQL 时钟；调用方传入绝对 expiresAt 时，服务在事务内验证它仍晚于数据库当前时间。
+- 预留、删除旧 token、创建新 token 在同一事务内完成。新 token 创建失败或 expiresAt 无效时，旧 token 和 cooldown 更新一起回滚。
+- 并发预留仍通过 User 行条件 UPDATE 仲裁；同一 cooldown 窗口最多一个请求获得 token。
+- 密码重置消费路径在同一事务内锁定 User、读取凭据类型、条件删除未过期 token，再更新密码/credentialVersion、撤销旧 Session 和删除其余 token。OPAQUE 账号的旧式重置 token 会被消费但不会修改 OPAQUE 凭据。
+- OPAQUE 注册 start/finish 与密码重置均先锁 User，再处理 UserCredential；注册 finish 通过 challenge 的 credentialVersion 和条件更新防止覆盖已变化凭据。此锁顺序使两条写入路径串行化。
+
+新增/扩展集成覆盖：
+- 摘要格式与 cooldown/lifetime 边界校验。
+- 过期 expiresAt 被拒绝时，旧 token 保留且 cooldown 事务回滚。
+- cooldown 到期后新 token 替换旧 token，用户只保留一个有效 token。
+- 既有并发预留测试继续验证同一窗口单一赢家。
+
+本轮尚未完成：
+- 还需在集成测试中直接验证 reset-password 消费端的并发双提交、凭据更新与 Session 撤销整体回滚。
+- 账号逻辑删除目前尚未形成统一 SSO Subject 状态模型；未来账号停用/逻辑删除服务必须显式撤销 PasswordResetToken，不能依赖 Prisma Cascade。
+- UserCredential 与 PasswordResetToken 的 Prisma relation / 存量物理 FK 尚未在本轮移除；须等待所有调用方审计、relationMode 策略和全库 FK 清理批次。
+- 本轮只提交代码和测试，尚无本地 typecheck / integration test 结果。
