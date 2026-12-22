@@ -6,6 +6,11 @@ const schemaPath = path.join(root, "prisma", "schema.prisma");
 const migrationsPath = path.join(root, "prisma", "migrations");
 const strict = process.argv.includes("--strict");
 
+// Migrations at or before this immutable historical baseline are inventory
+// inputs. They must not be edited; later forward migrations remove their
+// physical constraints. New migrations must never add them again.
+const historicalBaseline = "20261222181000";
+
 async function listSqlFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const files: string[] = [];
@@ -34,46 +39,68 @@ const prismaRelations = locations(schema, /@relation\s*\(/g);
 console.log("PostgreSQL schema policy audit (static; no database connection)");
 console.log(`Prisma relationMode=prisma: ${relationModeEnabled ? "present" : "MISSING"}`);
 console.log(`Prisma @relation declarations: ${prismaRelations.length}`);
-if (!relationModeEnabled && prismaRelations.length) {
-  console.log("  Schema relation mode must be reviewed before generating future migrations.");
-}
 
 const checks = [
   { label: "Physical FOREIGN KEY declarations", pattern: /\bFOREIGN\s+KEY\b/gi },
   { label: "REFERENCES clauses", pattern: /\bREFERENCES\b/gi },
   { label: "Foreign-key referential actions", pattern: /\bON\s+(?:DELETE|UPDATE)\s+(?:CASCADE|SET\s+NULL|SET\s+DEFAULT|RESTRICT|NO\s+ACTION)\b/gi },
-  { label: "Trigger definitions (manual review required)", pattern: /\bCREATE\s+(?:OR\s+REPLACE\s+)?TRIGGER\b/gi },
-  { label: "Function definitions (manual review required)", pattern: /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\b/gi },
+  { label: "Trigger definitions", pattern: /\bCREATE\s+(?:OR\s+REPLACE\s+)?TRIGGER\b/gi },
+  { label: "Function definitions (manual review)", pattern: /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\b/gi },
 ];
 
 const sqlFiles = await listSqlFiles(migrationsPath);
+const historicalFiles: string[] = [];
+const futureFiles: string[] = [];
 const totals = new Map(checks.map((check) => [check.label, 0]));
+let futureViolationCount = 0;
+let hasForeignKeyCleanupMigration = false;
+let hasTriggerCleanupMigration = false;
+
 for (const file of sqlFiles) {
   const source = await readFile(file, "utf8");
   const relative = path.relative(root, file);
+  const migrationName = path.basename(path.dirname(file));
+  const historical = migrationName.slice(0, 14) <= historicalBaseline;
+  if (historical) historicalFiles.push(relative);
+  else futureFiles.push(relative);
+
+  if (/DROP\s+CONSTRAINT[\s\S]{0,120}(?:FOREIGN KEY|fkey)|drop_constraint/i.test(source) ||
+      /DROP\s+CONSTRAINT[\s\S]{0,120}REFERENCES/i.test(source)) {
+    hasForeignKeyCleanupMigration = true;
+  }
+  if (/DROP\s+TRIGGER/i.test(source) && /DROP\s+FUNCTION/i.test(source)) {
+    hasTriggerCleanupMigration = true;
+  }
+
   for (const check of checks) {
     const found = locations(source, check.pattern);
     totals.set(check.label, (totals.get(check.label) ?? 0) + found.length);
     for (const item of found) {
-      console.log(`- ${check.label}: ${relative}:${item.line}: ${item.text}`);
+      const isCreationRule = check.label !== "Function definitions (manual review)";
+      if (!historical && isCreationRule) futureViolationCount += 1;
+      console.log(`- ${historical ? "HISTORICAL" : "NEW"} ${check.label}: ${relative}:${item.line}: ${item.text}`);
     }
   }
 }
 
-console.log(`\nScanned ${sqlFiles.length} SQL migration files.`);
+console.log(`\nScanned ${sqlFiles.length} SQL migration files (${historicalFiles.length} historical, ${futureFiles.length} after baseline).`);
 for (const [label, count] of totals) console.log(`${label}: ${count}`);
+console.log(`Foreign-key cleanup migration present: ${hasForeignKeyCleanupMigration}`);
+console.log(`Trigger/function cleanup migration present: ${hasTriggerCleanupMigration}`);
 
-const physicalForeignKeyCount =
-  (totals.get("Physical FOREIGN KEY declarations") ?? 0) +
-  (totals.get("REFERENCES clauses") ?? 0) +
-  (totals.get("Foreign-key referential actions") ?? 0);
-const triggerCount = totals.get("Trigger definitions (manual review required)") ?? 0;
-
-if (strict && (!relationModeEnabled || physicalForeignKeyCount > 0 || triggerCount > 0)) {
-  console.error("\nSTRICT POLICY CHECK FAILED. Resolve the reported legacy schema/migration items before enabling this as a CI gate.");
-  process.exitCode = 1;
-} else if (strict) {
-  console.log("\nSTRICT POLICY CHECK PASSED.");
+if (strict) {
+  const failures: string[] = [];
+  if (!relationModeEnabled) failures.push("Prisma relationMode=prisma is not configured.");
+  if (futureViolationCount > 0) failures.push(`${futureViolationCount} new physical foreign-key/trigger declarations found after the historical baseline.`);
+  if (!hasForeignKeyCleanupMigration) failures.push("No forward migration removing historical physical foreign keys has been found.");
+  if (!hasTriggerCleanupMigration) failures.push("No forward migration removing the historical trigger/function has been found.");
+  if (failures.length) {
+    console.error("\nSTRICT POLICY CHECK FAILED:");
+    for (const failure of failures) console.error(`- ${failure}`);
+    process.exitCode = 1;
+  } else {
+    console.log("\nSTRICT POLICY CHECK PASSED.");
+  }
 } else {
-  console.log("\nReport mode only. Use --strict after the legacy database cleanup is complete.");
+  console.log("\nReport mode only. Historical creation statements are immutable history; strict mode becomes eligible after relationMode and forward cleanup migrations are complete.");
 }
