@@ -283,3 +283,17 @@ CI 与测试至少覆盖：
 - 不在第一阶段部署 KMS/HSM、Service Mesh 或新的 Renderer。
 - 不执行已明确暂停的 OPAQUE 1.1.0 压力测试，也不改变生产 OPAQUE 开关。
 - 本文只定义架构，不表示任何代码、数据库迁移或生产配置已经完成。
+
+
+## 已确认的安全策略决策（2026-12-22）
+
+1. **撤权边界**：撤权事务提交后，新 PDP 决策必须拒绝；提交前已取得 ALLOW 的在途请求可完成当前业务事务。首期不缓存 ALLOW。高风险操作可在提交前再次执行 step-up/PDP 校验，但不宣称跨数据库原子撤销。
+2. **多租户**：首期启用 Tenant。所有应用访问、资源授权和 PDP 请求必须验证 tenant 上下文；跨租户默认拒绝。Tenant 与 Organization/Department 是不同概念。
+3. **双人审批**：平台安全管理员/超级管理员权限提升、关键密钥轮换、应用信任变更和 Manifest 高风险变更至少需要双人审批；发起人不得批准自己的请求。紧急操作也必须留下可追溯审计并受专门 break-glass 规则约束。
+4. **账号删除与恢复**：账号逻辑删除后邮箱、昵称、头像等资料永久保留；允许恢复原账号并沿用同一 Subject ID。删除状态下拒绝认证、Session 恢复、OIDC 签发和授权。不得物理删除、匿名化或改写子应用中的 Subject 引用。删除、停用和应用权限撤销必须分开处理。
+5. **永久审计**：AuditEvent 永久保留、追加写入；应用身份不得 UPDATE/DELETE。审计数据仍必须最小化、字段白名单和脱敏，禁止记录密码、Token、Cookie、OPAQUE 消息/record、恢复码、密钥和原始请求 body。归档必须保留完整性证明、独立备份和可恢复能力。
+6. **Token**：签名 JWT ID Token、短有效期 JWT Access Token、opaque rotating Refresh Token。Refresh Token 服务端摘要存储、原子轮换并检测重放；每个受保护 API 请求仍需 PDP 决策。
+7. **OIDC Client**：首期仅支持服务端 confidential BFF Web Client，不支持纯 SPA/public client。浏览器只持有本应用安全 Session Cookie，长期 Token 不进入浏览器存储或 Web Component。
+8. **可用性与恢复**：单区域多实例、自动备份/PITR 和定期恢复演练为首期基线；具体 RTO/RPO 待实施容量评估确定。PDP 不可用时 fail closed。
+
+永久保留个人资料与审计数据会扩大长期数据保护责任：必须实施严格的恢复权限、审计访问控制、加密和密钥轮换、备份隔离及访问告警。永久保留不意味着扩大日常用户或应用对已删除账号资料的读取权限。
