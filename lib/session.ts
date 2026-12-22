@@ -13,27 +13,62 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   const store = await cookies();
   const token = store.get(AUTH_COOKIE)?.value;
   if (!token || !/^[a-f0-9]{64}$/i.test(token)) return null;
-  const session = await prisma.authSession.findUnique({
-    where: { tokenHash: hashToken(token) },
-    include: { user: { select: { id: true, email: true, nickname: true, avatarMimeType: true, role: true, credential: { select: { credentialVersion: true } } } } },
-  });
-  if (!session || session.revokedAt) return null;
-  const currentCredentialVersion = session.user.credential?.credentialVersion ?? 0;
-  if (session.credentialVersion !== currentCredentialVersion) {
+  type CurrentSessionRow = {
+    sessionId: string;
+    sessionRevokedAt: Date | null;
+    sessionCredentialVersion: number;
+    expiresAt: Date;
+    userId: string;
+    email: string | null;
+    nickname: string;
+    avatarMimeType: string | null;
+    role: AuthUser["role"];
+    currentCredentialVersion: number;
+  };
+  // Keep session, account profile, and credential-version reads in one SQL
+  // statement so they share a PostgreSQL statement snapshot. Scalar IDs and an
+  // explicit JOIN avoid relying on Prisma relation navigation/emulation.
+  const rows = await prisma.$queryRaw<CurrentSessionRow[]>`
+    SELECT
+      s."id" AS "sessionId",
+      s."revokedAt" AS "sessionRevokedAt",
+      s."credentialVersion" AS "sessionCredentialVersion",
+      s."expiresAt" AS "expiresAt",
+      u."id" AS "userId",
+      u."email" AS "email",
+      u."nickname" AS "nickname",
+      u."avatarMimeType" AS "avatarMimeType",
+      u."role" AS "role",
+      COALESCE(c."credentialVersion", 0)::int AS "currentCredentialVersion"
+    FROM "AuthSession" s
+    INNER JOIN "User" u ON u."id" = s."userId"
+    LEFT JOIN "UserCredential" c ON c."userId" = u."id"
+    WHERE s."tokenHash" = ${hashToken(token)}
+    LIMIT 1
+  `;
+  const session = rows[0];
+  if (!session || session.sessionRevokedAt) return null;
+  if (session.sessionCredentialVersion !== session.currentCredentialVersion) {
     await prisma.authSession.updateMany({
-      where: { id: session.id, revokedAt: null },
+      where: { id: session.sessionId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
     return null;
   }
-  if (session.expiresAt <= new Date() || !session.user.email) {
+  if (session.expiresAt <= new Date() || !session.email) {
     await prisma.authSession.updateMany({
-      where: { id: session.id, revokedAt: null },
+      where: { id: session.sessionId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
     return null;
   }
-  return { id: session.user.id, email: session.user.email, nickname: session.user.nickname, hasAvatar: Boolean(session.user.avatarMimeType), role: session.user.role };
+  return {
+    id: session.userId,
+    email: session.email,
+    nickname: session.nickname,
+    hasAvatar: Boolean(session.avatarMimeType),
+    role: session.role,
+  };
 }
 
 /**
