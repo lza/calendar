@@ -4,6 +4,12 @@
 
 将当前单体“雕刻时光”应用演进为 pnpm workspace Monorepo。SSO 是独立、可部署的公共身份与访问控制平台；日历是第一个业务子项目。后续业务应用通过标准接入协议和 SDK 接入，不复制用户、认证、RBAC、审计实现。
 
+配套设计文档：
+- [SSO 安全架构总纲](../security/sso-security-architecture.md)
+- [SSO Resource Manifest 与 RBAC 模型](./sso-resource-manifest-rbac.md)
+- [SSO 数据库 ER 模型](./sso-database-er-model.md)
+- [SSO / Monorepo 整体架构审查与待确认事项](./sso-architecture-review.md)
+
 核心原则：
 
 1. **身份、授权、资源注册和安全审计集中归属 SSO。** 业务应用不维护独立用户体系、角色表或权限判定规则。
