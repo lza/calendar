@@ -1,0 +1,122 @@
+# 测试拆分实施基线与迁移清单
+
+> 盘点日期：2026-12-22  
+> 对应 PR：#72  
+> 状态：现状盘点与实施顺序；不是代码拆分完成声明。
+
+## 1. 当前仓库事实
+
+本次检查 PR #72 当前 HEAD 的 Git tree、根 package、Prisma 配置和部分测试文件后，确认：
+
+- PR #72 当前 HEAD 为 `d8ba285a848471b04863264d5b6574c3a9e35a05`，仍为 Open + Draft + 未合并。
+- 当前分支仍是单一 Next.js 应用布局：仓库根目录有 `app/`、`components/`、`lib/`、`prisma/`、`tests/`。
+- 当前没有 `pnpm-workspace.yaml`，没有 `apps/sso/`、`apps/calendar/` 或 `packages/`。因此不能把当前代码描述为已经完成 pnpm Monorepo 拆分。
+- 根 `package.json` 仍是单应用包 `carve-time-calendar`；`test` 脚本为 `prisma generate && tsx --test tests/*.test.ts`，尚未区分 unit、integration、contract、E2E，也没有项目 filter。
+- 当前 `prisma.config.ts` 在缺少 `DATABASE_URL` 时回退到本机 `calendar` 数据库占位连接；这只允许在 Prisma generate 需要占位时存在，迁移/测试入口必须先行 fail-closed，不能把它当作测试数据库配置。
+- 当前根脚本 `db:reset` 直接执行 `prisma migrate reset`，没有在脚本层显式验证目标数据库身份。未来必须在各项目自己的受保护脚本中替代，不得把这个无保护 reset 命令带入测试流程。
+- 当前树中存在 `docker-compose.yml`，但本测试策略不以它作为本地或 CI 测试数据库的前提，也不要求使用它。
+- 当前树没有 `.github/workflows/` 下的 CI workflow 文件。
+
+以上均为仓库静态检查结果；没有连接任何数据库，没有运行 Migration、Seed、测试或 Build。
+
+## 2. 当前测试文件清单与初步归属
+
+当前根目录共发现 24 个测试文件。归属是基于文件名、测试描述和抽样读取形成的迁移初判；搬迁前仍须逐文件检查 import、fixture、数据库访问和测试环境依赖。
+
+### 2.1 SSO / Identity / Security 候选（21 个）
+
+| 当前路径 | 初步归属 |
+|---|---|
+| `tests/atomic-key-file.test.ts` | SSO：密钥文件原子操作 |
+| `tests/auth-persistence.integration.test.ts` | SSO：认证持久化集成 |
+| `tests/auth-session-version.integration.test.ts` | SSO：Session/凭据版本集成 |
+| `tests/file-key-provider.test.ts` | SSO：密钥 Provider |
+| `tests/init-auth-key-file.test.ts` | SSO：密钥初始化 |
+| `tests/key-provider-factory.test.ts` | SSO：密钥 Provider 工厂 |
+| `tests/key-registry-audit.test.ts` | SSO：密钥注册表审计 |
+| `tests/opaque-account-recovery-completion.integration.test.ts` | SSO：OPAQUE 账户恢复 |
+| `tests/opaque-account-recovery-email.integration.test.ts` | SSO：邮件恢复流程 |
+| `tests/opaque-auth-session.integration.test.ts` | SSO：OPAQUE Session |
+| `tests/opaque-login-completion.integration.test.ts` | SSO：OPAQUE 登录完成 |
+| `tests/opaque-login-http.integration.test.ts` | SSO：真实 HTTP 登录集成 |
+| `tests/opaque-login-routes.test.ts` | SSO：OPAQUE 路由 |
+| `tests/opaque-login-state.integration.test.ts` | SSO：OPAQUE 登录状态 |
+| `tests/opaque-protocol.integration.test.ts` | SSO：OPAQUE 协议 |
+| `tests/opaque-recovery-code-consumption.integration.test.ts` | SSO：恢复码消费 |
+| `tests/opaque-recovery-code-store.integration.test.ts` | SSO：恢复码存储 |
+| `tests/opaque-recovery-code.test.ts` | SSO：恢复码纯逻辑 |
+| `tests/opaque-recovery-registration.integration.test.ts` | SSO：恢复注册 |
+| `tests/password-reset-email-control.integration.test.ts` | SSO：密码重置邮件控制 |
+| `tests/password.test.ts` | SSO：密码纯逻辑 |
+
+### 2.2 Calendar 候选（1 个）
+
+| 当前路径 | 初步归属 |
+|---|---|
+| `tests/calendar.test.ts` | Calendar：日历和节日规则纯逻辑 |
+
+### 2.3 共享候选（2 个，暂不提前抽包）
+
+| 当前路径 | 初步归属 |
+|---|---|
+| `tests/client-ip.test.ts` | 待确认：若仅为 SSO 登录风控逻辑则归 SSO；若确实是无业务语义工具再评估共享 |
+| `tests/read-limited-json.test.ts` | 待确认：先归属当前调用它的权威项目；只有存在真实跨项目复用时才考虑 shared package |
+
+**迁移原则：** 不按文件名直接移动后就认为完成。先核对每个测试 import 的源码归属、数据库连接、测试 setup/teardown、密钥和临时目录副作用，再确定最终路径。第一阶段不为两个通用测试提前创建共享 package。
+
+## 3. 已确认的阻塞项
+
+当前测试拆分不能先做成两个项目的独立测试命令，因为代码和 workspace 边界尚未建立。必须先完成或至少明确以下依赖顺序：
+
+1. Work Package 0：完整应用/数据/环境变量/测试资产盘点，建立当前提交基线。
+2. Work Package 1：创建 pnpm workspace，将现有应用机械迁移到 `apps/calendar`，保持业务行为和现有测试语义；这一阶段不把 SSO 数据迁移和 OIDC 切换混进来。
+3. 在 Calendar 独立包可运行后，将 Calendar 测试迁入 `apps/calendar/tests` 并建立独立 unit/integration 命令。
+4. 建立 `apps/sso` 后，再把认证、凭据、Session、OPAQUE、恢复和审计测试迁入 SSO；SSO 测试只能使用 SSO 专属测试数据库。
+5. 共享 contracts/SDK 出现后，增加独立契约测试；最后才增加需要同时启动两个项目的系统 E2E。
+
+不能在当前单体根目录里仅靠重命名测试文件，伪造出 SSO 与 Calendar 已经独立的测试边界。
+
+## 4. 测试数据库保护实施顺序
+
+每个项目都必须有独立的测试连接变量和独立 PostgreSQL 实例/集群。变量名以最终 app package 配置为准，目标约定为：
+
+- SSO：专属 SSO 测试 PostgreSQL 实例和专属凭据。
+- Calendar：专属 Calendar 测试 PostgreSQL 实例和专属凭据。
+- 跨项目 E2E：同时使用上述两个独立实例，不允许共用。
+
+本地没有 CI 工具或自动提供的临时 PostgreSQL 时：
+
+1. 先运行不依赖数据库的 unit tests，不提示创建数据库。
+2. 只有用户准备运行 integration/E2E 时，才提示手动创建对应项目的测试 PostgreSQL 实例。
+3. 提供创建 SQL/命令、连接身份验证和项目专属环境变量设置步骤。
+4. 用户创建后，测试脚本必须在 Migration/Seed/写入之前校验 server identity、database、专属用户和项目标识。
+5. 缺失、无法识别或不匹配时立即终止；不自动创建、不猜测、不回退到开发库或生产库。
+
+CI 可使用临时 PostgreSQL 服务或专用隔离环境；不依赖 Docker Compose。单元测试不得因为数据库暂不可用而失败。
+
+## 5. 第一轮代码实施的最小范围
+
+待 Work Package 0 的完整盘点与基线确认后，第一轮代码 PR 应只做：
+
+- workspace 根配置和 Calendar package 的机械迁移；
+- Calendar 自己的 package scripts；
+- 测试目录迁移时保持现有测试断言和行为；
+- 为 Calendar integration tests 加入明确的测试 DB guard；
+- 禁止缺失连接配置时运行任何数据库写入/迁移/清理；
+- 不创建 SSO 业务代码，不迁移 SSO 用户数据，不改变生产认证方式；
+- 不引入 Docker Compose；
+- 不创建尚无实际用途的共享测试工具包。
+
+SSO 测试拆分应在 SSO 应用包和独立测试数据库边界建立后实施，不能提前将现有认证代码伪装成 `apps/sso` 已存在。
+
+## 6. 当前未完成事项
+
+- [ ] 完整读取并审查 24 个测试文件的所有 import 和 setup/teardown。
+- [ ] 盘点所有 Prisma 访问入口和实际测试数据库保护逻辑。
+- [ ] 记录当前分支的 typecheck、测试、build 基线（尚未在本轮执行）。
+- [ ] 建立完整的应用文件、Prisma Model、Migration、环境变量和脚本归属表。
+- [ ] 完成 pnpm workspace 和 Calendar 机械迁移。
+- [ ] 建立 SSO 独立应用和 SSO 测试数据库。
+- [ ] 分别建立项目级 CI 与跨项目契约/E2E 工作流。
+
+本文件是迁移计划和静态盘点，不代表上述代码、数据库隔离或自动化工作流已经实现。
