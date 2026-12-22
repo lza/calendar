@@ -24,6 +24,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     avatarMimeType: string | null;
     role: AuthUser["role"];
     currentCredentialVersion: number;
+    isUnexpired: boolean;
   };
   // Keep session, account profile, and credential-version reads in one SQL
   // statement so they share a PostgreSQL statement snapshot. Scalar IDs and an
@@ -39,7 +40,8 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
       u."nickname" AS "nickname",
       u."avatarMimeType" AS "avatarMimeType",
       u."role" AS "role",
-      COALESCE(c."credentialVersion", 0)::int AS "currentCredentialVersion"
+      COALESCE(c."credentialVersion", 0)::int AS "currentCredentialVersion",
+      (s."expiresAt" > clock_timestamp()) AS "isUnexpired"
     FROM "AuthSession" s
     INNER JOIN "User" u ON u."id" = s."userId"
     LEFT JOIN "UserCredential" c ON c."userId" = u."id"
@@ -52,7 +54,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     await revokeAuthSession(prisma, hashToken(token));
     return null;
   }
-  if (session.expiresAt <= new Date() || !session.email) {
+  if (!session.isUnexpired || !session.email) {
     await revokeAuthSession(prisma, hashToken(token));
     return null;
   }
@@ -79,6 +81,12 @@ export async function persistAuthSession(
     expiresAt: Date;
   },
 ): Promise<number> {
+  if (
+    !/^[a-f0-9]{64}$/.test(input.tokenHash) ||
+    !(input.expiresAt instanceof Date) ||
+    !Number.isFinite(input.expiresAt.getTime())
+  ) throw new Error("AUTH_SESSION_INPUT_INVALID");
+
   return db.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "User" WHERE "id" = ${input.userId}::uuid FOR UPDATE
@@ -95,6 +103,11 @@ export async function persistAuthSession(
     ) {
       throw new Error("AUTH_CREDENTIAL_CHANGED");
     }
+    const expiry = await tx.$queryRaw<Array<{ valid: boolean }>>`
+      SELECT (${input.expiresAt}::timestamptz > clock_timestamp()) AS "valid"
+    `;
+    if (expiry[0]?.valid !== true) throw new Error("AUTH_SESSION_EXPIRY_INVALID");
+
     await tx.authSession.create({
       data: {
         tokenHash: input.tokenHash,
@@ -134,6 +147,14 @@ export async function persistOpaqueAuthSession(
     expiresAt: Date;
   },
 ): Promise<void> {
+  if (
+    !/^[a-f0-9]{64}$/.test(input.tokenHash) ||
+    !Number.isSafeInteger(input.expectedCredentialVersion) ||
+    input.expectedCredentialVersion < 0 ||
+    !(input.expiresAt instanceof Date) ||
+    !Number.isFinite(input.expiresAt.getTime())
+  ) throw new Error("OPAQUE_SESSION_INPUT_INVALID");
+
   await db.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "User" WHERE "id" = ${input.userId}::uuid FOR UPDATE
@@ -141,15 +162,22 @@ export async function persistOpaqueAuthSession(
     if (locked.length !== 1) throw new Error("OPAQUE_ACCOUNT_UNAVAILABLE");
     const credential = await tx.userCredential.findUnique({
       where: { userId: input.userId },
-      select: { authScheme: true, credentialVersion: true, opaqueKeyId: true },
+      select: { authScheme: true, credentialVersion: true, opaqueKeyId: true, opaqueRecord: true },
     });
     if (
       credential?.authScheme !== "OPAQUE" ||
       credential.credentialVersion !== input.expectedCredentialVersion ||
-      credential.opaqueKeyId !== "opaque-ristretto255-v1"
+      credential.opaqueKeyId !== "opaque-ristretto255-v1" ||
+      !(credential.opaqueRecord instanceof Uint8Array) ||
+      credential.opaqueRecord.byteLength === 0
     ) {
       throw new Error("OPAQUE_CREDENTIAL_CHANGED");
     }
+    const expiry = await tx.$queryRaw<Array<{ valid: boolean }>>`
+      SELECT (${input.expiresAt}::timestamptz > clock_timestamp()) AS "valid"
+    `;
+    if (expiry[0]?.valid !== true) throw new Error("OPAQUE_SESSION_EXPIRY_INVALID");
+
     await tx.authSession.create({
       data: {
         tokenHash: input.tokenHash,
