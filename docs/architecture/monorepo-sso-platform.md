@@ -6,6 +6,7 @@
 
 配套设计文档：
 - [SSO 安全架构总纲](../security/sso-security-architecture.md)
+- [SSO Authorization Architecture v1.0（授权架构规范草案）](./sso-authorization-architecture-v1.md)
 - [SSO Resource Manifest 与 RBAC 模型](./sso-resource-manifest-rbac.md)
 - [SSO 数据库 ER 模型](./sso-database-er-model.md)
 - [SSO / Monorepo 整体架构审查与待确认事项](./sso-architecture-review.md)
