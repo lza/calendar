@@ -158,6 +158,7 @@ ER 模型补入：
 - UserCredential 已有 OPAQUE record/keyId 一致性 CHECK；OpaqueAccountRecoveryToken 和 OpaqueRecoveryCode 已有摘要格式 CHECK。
 - AuthAuditEvent.userId 当前使用 ON DELETE SET NULL，会在物理删除时丢失 actor Subject 关联；新架构应保留 Subject，并以 RESTRICT/NO ACTION 保留审计引用。
 - OpaqueRecoveryCode.consumedByRecoveryId 当前只关联 Recovery ID，没有同时约束 code.userId 与 recovery.userId 相同；新 schema 应补充 subjectId + recoveryId 复合 FK。
+- OpaqueAccountRecoveryToken 与 OpaqueRecoveryRegistrationChallenge 当前对 Recovery 使用 CASCADE，OpaqueRecoveryCode.consumedByRecoveryId 使用 SET NULL；新 schema 应保留消费/恢复关联，避免删除 RecoveryCase 时清除安全历史，必要的短期清理只能按 TTL 和审计保留规则显式执行。
 - CalendarSettings、CustomFestival 当前 userId -> User 为 CASCADE；拆库时移除跨库 FK，改为 scalar subjectId 并逐行保留 UUID。StatutoryRuleSet、AnnualHolidaySchedule 的 importedById 当前 RESTRICT，拆库后也改为保留原值的 scalar subjectId。
 - 当前 User.email 可空，并对原始字符串建立唯一约束；新 Subject 需要明确 emailNormalized、大小写规范化、验证状态和唯一性。
 - 当前 User.role 仍为 USER/ADMIN；迁移必须使用显式角色映射和人工复核，不得把 ADMIN 自动转成无限制的平台管理员或所有应用管理员。
