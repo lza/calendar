@@ -194,14 +194,19 @@ test("recovery finish rejects expired challenges, stale credentials, and unsuppo
 async function installRecoveryFinishFailureTrigger(
   db: PrismaClient,
   table: "AuthAuditEvent" | "AuthSession",
+  userId: string,
 ) {
   const suffix = randomUUID().replace(/-/g, "");
   const functionName = `test_opaque_recovery_abort_${suffix}`;
   const triggerName = `test_opaque_recovery_abort_trigger_${suffix}`;
   const operation = table === "AuthAuditEvent" ? "INSERT" : "UPDATE";
+  // Integration test files run concurrently against the same isolated
+  // database. Scope the injected failure to this fixture user so it cannot
+  // intercept another test's legitimate session revocation or audit write.
+  const userPredicate = `NEW."userId" = '${userId}'::uuid`;
   const condition = table === "AuthAuditEvent"
-    ? `NEW."eventType" = 'OPAQUE_ACCOUNT_RECOVERY_COMPLETED'`
-    : `NEW."revokedAt" IS NOT NULL`;
+    ? `${userPredicate} AND NEW."eventType" = 'OPAQUE_ACCOUNT_RECOVERY_COMPLETED'`
+    : `${userPredicate} AND NEW."revokedAt" IS NOT NULL`;
 
   await db.$executeRawUnsafe(`
     CREATE FUNCTION "${functionName}"() RETURNS trigger
@@ -231,7 +236,7 @@ for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {
     const f = await fixture();
     let removeFailureTrigger: (() => Promise<void>) | undefined;
     try {
-      removeFailureTrigger = await installRecoveryFinishFailureTrigger(f.db, failureTable);
+      removeFailureTrigger = await installRecoveryFinishFailureTrigger(f.db, failureTable, f.userId);
       await assert.rejects(completeOpaqueAccountRecovery(f.db, {
         challengeId: f.challengeId,
         registrationRecord: Buffer.from("new-opaque-record"),
