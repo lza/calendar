@@ -375,6 +375,8 @@ Audit Explorer 不创建可变审计副本。管理员 list/read/export 操作�
 | PolicyVersion | policyId+version 唯一；当前 ACTIVE 版本部分唯一 |
 | AuthorizationVersion | scopeType+scopeKey 唯一；单调递增版本 |
 | AuditEvent | eventId 全局幂等；occurredAt、tenant、actor、app、operation/risk、target、requestId 索引；不可变 |
+| AuditEventIdentity | eventId PK；sourceApplicationId+sourceEventId 唯一；payloadHash 索引 |
+| AuditIngestionReceipt | sourceApplicationId+sourceEventId 唯一；receivedAt/result 索引 |
 | AuditOutbox / AuditIngestionReceipt | sourceApplicationId+sourceEventId 唯一；status/nextAttemptAt/receivedAt 索引 |
 
 时间范围、防止有效期重叠、typed scope CHECK、复合外键和部分唯一索引，Prisma schema 可能无法完整表达；需要独立 migration SQL 与集成测试，不能为了 Prisma 表达方便弱化数据库约束。
@@ -589,11 +591,11 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 
 6. **管理员开户邮箱验证状态缺少专用挑战实体。** 管理员开户已确认必须由用户完成邮箱所有权验证；应新增 EmailVerificationChallenge（仅 token digest、subjectId、purpose、expiresAt、consumedAt、attempt counters），并与 UserProvisioning/TemporaryCredential/CredentialUpgradeTransaction 关联。用户完成邮箱验证和 OPAQUE 升级前，账号保持 PENDING_ACTIVATION，不能进入正常应用会话。
-6. **管理员开户邮件与临时密码交付。** EmailOutbox 不得长期保存明文临时密码；短时 envelope encryption、一次性解密材料、严格 TTL 和发送后销毁必须形成明确状态机。邮件发送失败时不得误标凭据已交付。
-7. **授权变更审批与 RoleAssignment 原子关系。** AuthorizationChangeRequest 应与 ApprovalRequest 形成 1:1 或明确一对多关系；批准、执行、RoleAssignment 变更、AuthorizationVersion 和 AuditEvent 必须在同一 SSO DB 事务中提交，或用明确状态/outbox 处理非原子外部副作用。
-8. **审计完整性与查询性能。** 需要确定事件 schema/version、eventId 全局幂等、分区唯一约束、hash-chain 并发策略、归档检索方式、索引/分区保留和独立副本。永久保留意味着分区归档但不删除。
-9. **跨应用审计可靠性。** 增加接收回执/去重实体或等价机制，记录来源应用、sourceEventId、摘要、接收时间和处理状态；跨库不能声称原子提交。
-10. **MFA/Step-up 与管理员风险策略。** 将风险策略版本快照记录在操作事件；审批人对高风险用户申请执行 step-up。管理员直接操作仍单人执行，不因风险级别变成双人审批。
+7. **管理员开户邮件与临时密码交付。** EmailOutbox 不得长期保存明文临时密码；短时 envelope encryption、一次性解密材料、严格 TTL 和发送后销毁必须形成明确状态机。邮件发送失败时不得误标凭据已交付。
+8. **授权变更审批与 RoleAssignment 原子关系。** AuthorizationChangeRequest 应与 ApprovalRequest 形成 1:1 或明确一对多关系；批准、执行、RoleAssignment 变更、AuthorizationVersion 和 AuditEvent 必须在同一 SSO DB 事务中提交，或用明确状态/outbox 处理非原子外部副作用。
+9. **审计完整性与查询性能。** 需要确定事件 schema/version、eventId 全局幂等、分区唯一约束、hash-chain 并发策略、归档检索方式、索引/分区保留和独立副本。永久保留意味着分区归档但不删除。
+10. **跨应用审计可靠性。** 增加接收回执/去重实体或等价机制，记录来源应用、sourceEventId、摘要、接收时间和处理状态；跨库不能声称原子提交。
+11. **MFA/Step-up 与管理员风险策略。** 将风险策略版本快照记录在操作事件；审批人对高风险用户申请执行 step-up。管理员直接操作仍单人执行，不因风险级别变成双人审批。
 
 **P2：实施阶段需定义**
 
