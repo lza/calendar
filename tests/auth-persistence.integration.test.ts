@@ -559,9 +559,9 @@ test("password reset consumption is single-use and atomically revokes authorizat
     await db.userCredential.create({
       data: { userId: ids.userId, authScheme: "LEGACY_SCRYPT", credentialVersion: 5 },
     });
-    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>\`
+    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>`
       SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
-    \`;
+    `;
     const token = await db.passwordResetToken.create({
       data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
     });
@@ -599,9 +599,9 @@ test("password reset consumption rolls back token, credential, and session chang
     await db.userCredential.create({
       data: { userId: ids.userId, authScheme: "LEGACY_SCRYPT", credentialVersion: 8 },
     });
-    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>\`
+    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>`
       SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
-    \`;
+    `;
     const token = await db.passwordResetToken.create({
       data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
     });
@@ -646,9 +646,9 @@ test("OPAQUE password reset token is consumed without changing the OPAQUE creden
         credentialVersion: 11,
       },
     });
-    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>\`
+    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>`
       SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
-    \`;
+    `;
     const token = await db.passwordResetToken.create({
       data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
     });
