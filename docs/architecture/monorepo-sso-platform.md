@@ -188,6 +188,8 @@ resources:
 
 > 安全总纲、威胁模型、OIDC/JOSE、Session/Device、混合授权治理、密钥生命周期、应用信任、审计与安全验收约束见 [SSO 安全架构总纲](../security/sso-security-architecture.md)。
 
+> SSO 数据库概念实体、ER 关系、唯一约束、复合外键、授权作用域、密钥/令牌生命周期及审计/outbox 边界见 [SSO 数据库 ER 模型设计](./sso-database-er-model.md)。
+
 ## 4. 统一 RBAC 与细粒度授权
 
 ### 4.1 角色和授权作用域
