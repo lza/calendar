@@ -1,3 +1,4 @@
+import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -41,7 +42,7 @@ async function fixture() {
 }
 
 async function cleanup(f: Awaited<ReturnType<typeof fixture>>) {
-  await f.db.user.deleteMany({ where: { id: f.userId } });
+  await deleteUserFixtures(f.db, f.userId);
   await f.db.$disconnect();
 }
 
