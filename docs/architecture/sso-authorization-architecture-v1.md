@@ -525,7 +525,7 @@ PEP 必须将最终范围落实为数据库层条件，并在同一最终查询�
 - 列表、分页、搜索、统计、报表、导出、批量读取和批量修改共用同一范围构造器。
 - 不允许先执行无范围的全量查询，再在内存中筛选。
 - 不允许只保护页面而遗漏 API、Server Action、后台任务或数据写入。
-- 不允许把客户端传入的 tenantId、ownerId、organizationId、resourceId 或 relation 结果直接当作可信授权事实。
+- 不允许把客户端传入的 tenantId、ownerSubjectId、organizationId、resourceId 或 relation 结果直接当作可信授权事实。
 - PEP 必须验证 SSO 响应的 applicationKey、permissionKey、resourceDefinitionKey、decisionId、schemaVersion 和版本向量。
 - 未识别约束、属性映射缺失、集合不完整或查询条件构造失败时拒绝。
 - 数据库查询必须保留强制 Tenant/应用隔离、对象状态和本地业务不变量；RLS 是纵深防御，不替代 PEP。
