@@ -72,7 +72,7 @@ Resource Registry 是经审核的应用资源清单的规范化注册结果。
 |---|---|
 | Role | roleId、namespaceType、applicationId、roleKey、名称、状态、版本；PLATFORM 角色归属保留的 SSO 控制面 Application |
 | Permission | permissionId、applicationId、resourceActionId；必须引用已审核资源动作 |
-| RolePermission | applicationId、roleId、permissionId、有效期/状态；复合外键保证同一应用命名空间 |
+| RolePermission | applicationId、roleId、permissionId、有效期/状态；应用层复合引用校验保证同一应用命名空间 |
 | RoleAssignment | subjectId、roleId、scopeType、typed scope FK、授予者、有效期、撤销信息 |
 | DelegationPolicy | 哪些角色可向哪些主体授予哪些角色；默认禁止自我提权 |
 | AuthorizationPolicy | ABAC/关系条件、策略版本、适用资源动作和优先级 |
@@ -84,7 +84,7 @@ Role namespace 约束：
 - APPLICATION 角色必须绑定一个 appId，例如 `calendar.CONTENT_ADMIN`。
 - ORGANIZATION/TENANT scope 可按业务需要启用；Tenant 与部门 Organization 是不同实体。
 - RESOURCE_DEFINITION scope 只指已注册资源类型/集合，不指业务数据库中的单条记录；单条记录 owner/member/shared-with 关系由业务应用提供给 PDP。
-- RoleAssignment 使用 applicationScopeId、organizationScopeId、tenantScopeId、resourceDefinitionScopeId 等 typed nullable FK，并由 CHECK 保证 scopeType 与目标列严格匹配；不使用无 FK 的自由多态 scopeId。
+- RoleAssignment 使用 applicationScopeId、organizationScopeId、tenantScopeId、resourceDefinitionScopeId 等 typed nullable reference，并由 CHECK 保证 scopeType 与目标列严格匹配；不使用无类型约束的自由多态 scopeId。
 - RoleAssignment 必须指定 scope，不能存在含义不清的“全局管理员”默认传播到所有应用。
 - 应用 Manifest 不能声明 Role、RolePermission 或 RoleAssignment，也不能申请时自动生成授权。
 
@@ -679,13 +679,13 @@ validationReport、impactReport 和 actionSnapshot 可使用受限 JSONB 保存�
 
 至少建立以下约束：
 
-1. ManifestSubmission：UNIQUE(applicationId, submissionRevision)；并建立 (submissionId, applicationId) 复合唯一键，供下游复合外键引用。
-2. ManifestReview：以 (submissionId, applicationId) 复合外键指向同一 application 的提交；supersedesReviewId 只能指向同一 submission 的更早审核事件。审核事件只 INSERT，不 UPDATE/DELETE。
-3. PublishedManifestVersion：UNIQUE(applicationId, environmentKey, versionNumber)、UNIQUE(applicationId, environmentKey, publishedManifestVersionId) 和 UNIQUE(publishedManifestVersionId, applicationId)；UNIQUE(applicationId, environmentKey, sourceSubmissionId)，防止同一提交在同一环境重复发布；复合外键保证来源提交属于同一 application。
-4. ApplicationManifestChannel：主键为 (applicationId, environmentKey)；当前版本使用复合外键 (applicationId, environmentKey, currentPublishedManifestVersionId) 指向同一应用、同一环境的发布版本，禁止指针跨应用或跨环境。
+1. ManifestSubmission：UNIQUE(applicationId, submissionRevision)；并建立 (submissionId, applicationId) 复合唯一键，供下游应用层复合引用校验引用。
+2. ManifestReview：以 (submissionId, applicationId) 应用层复合引用校验指向同一 application 的提交；supersedesReviewId 只能指向同一 submission 的更早审核事件。审核事件只 INSERT，不 UPDATE/DELETE。
+3. PublishedManifestVersion：UNIQUE(applicationId, environmentKey, versionNumber)、UNIQUE(applicationId, environmentKey, publishedManifestVersionId) 和 UNIQUE(publishedManifestVersionId, applicationId)；UNIQUE(applicationId, environmentKey, sourceSubmissionId)，防止同一提交在同一环境重复发布；应用层复合引用校验保证来源提交属于同一 application。
+4. ApplicationManifestChannel：主键为 (applicationId, environmentKey)；当前版本使用应用层复合引用校验 (applicationId, environmentKey, currentPublishedManifestVersionId) 指向同一应用、同一环境的发布版本，禁止指针跨应用或跨环境。
 5. ResourceDefinitionIdentity：UNIQUE(applicationId, resourceKey)；该记录即使 retired 也保留，禁止相同 key 在同一应用内重新登记。
-6. ResourceActionIdentity：UNIQUE(applicationId, resourceDefinitionId, actionKey)；复合外键保证 ResourceDefinition 属于相同 application。
-7. Permission：UNIQUE(applicationId, resourceDefinitionId, resourceActionId) 和 UNIQUE(applicationId, permissionKey)；复合外键保证 Action 属于同一 ResourceDefinition 和 Application。Permission 不由另一个独立资源类型体系定义。
+6. ResourceActionIdentity：UNIQUE(applicationId, resourceDefinitionId, actionKey)；应用层复合引用校验保证 ResourceDefinition 属于相同 application。
+7. Permission：UNIQUE(applicationId, resourceDefinitionId, resourceActionId) 和 UNIQUE(applicationId, permissionKey)；应用层复合引用校验保证 Action 属于同一 ResourceDefinition 和 Application。Permission 不由另一个独立资源类型体系定义。
 8. 所有 Published* 投影表都必须同时引用 PublishedManifestVersion 和对应稳定身份表，并以 (publishedManifestVersionId, applicationId, resourceDefinitionId) 等复合键保证应用与版本一致。
 9. PublishedResourceAction 必须引用同版本、同应用、同 ResourceDefinition 的 PublishedResourceDefinition，并引用相同身份下的 ResourceActionIdentity 和 Permission。
 10. PublishedResourceBinding 引用同版本有效的 ResourceDefinition/Action；UI/API binding 的 actionKey 必须能解析到该发布版本中同一资源定义下的 Action。
@@ -759,10 +759,10 @@ ResourceDefinitionIdentity / ResourceActionIdentity 只回答“这是哪个永�
 | 应用修改已提交 Manifest 内容 | 无更新接口；必须新建 submissionRevision |
 | 审核记录被 UPDATE/DELETE | 数据库权限/触发器拒绝，追加新事件保留历史 |
 | 同一应用重复 resourceKey/actionKey | 身份表唯一约束拒绝，即使旧身份已 retired |
-| Action 指向其他应用或其他 ResourceDefinition | 复合外键拒绝 |
-| Permission 关联其他 ResourceDefinition 的 Action | 复合外键拒绝 |
-| Published 投影引用其他应用/版本身份 | 复合外键拒绝 |
-| 当前版本指针指向其他应用/环境 | 复合外键拒绝 |
+| Action 指向其他应用或其他 ResourceDefinition | 应用层复合引用校验拒绝 |
+| Permission 关联其他 ResourceDefinition 的 Action | 应用层复合引用校验拒绝 |
+| Published 投影引用其他应用/版本身份 | 应用层复合引用校验拒绝 |
+| 当前版本指针指向其他应用/环境 | 应用层复合引用校验拒绝 |
 | 两个发布请求并发分配同一环境版本号 | Channel 行锁/唯一约束保证只产生一个顺序 |
 | 发布中途失败 | 事务回滚；旧指针保持不变，无部分 ACTIVE 版本 |
 | 同一提交在同一环境重复发布 | 幂等返回已发布版本，不创建新版本 |
@@ -1122,3 +1122,45 @@ SSO 提供统一的个人授权中心，至少包含：
 - 管理员开户时，管理员从同一 Tenant 清单选择一个或多个 Tenant，由 SSO 在开户流程创建 TenantMembership。
 - 不引入租户级注册开关或注册审核策略；是否开放个人注册、是否要求管理员审核仍由全局配置决定。
 - TenantMembership 仅代表租户成员关系，不自动授予任何应用、Role 或 Permission；应用访问仍需 ApplicationTenant 与显式 RoleAssignment/授权决策。
+
+
+## 全局数据库约束：禁止物理外键（2026-12-22，最高优先级）
+
+本节是 SSO、Calendar 及所有未来子应用数据库的全局强制约束；与本文其他章节中任何“外键”“复合外键”“typed FK”“级联删除”或数据库引用约束的旧表述冲突时，以本节为准。
+
+### 1. 禁止范围
+
+- 所有数据库均不得创建或依赖物理外键约束（Foreign Key Constraint）。
+- 禁止在 Prisma Schema、SQL migration、手写 DDL 或数据库管理脚本中声明 `FOREIGN KEY`、`REFERENCES`、`ON DELETE CASCADE`、`ON DELETE SET NULL` 等物理外键及其级联行为。
+- 不得以 Prisma 默认 relation mode、ORM 自动迁移或其他工具在数据库中隐式生成物理外键。Prisma 若需要表达模型间导航关系，必须采用不会创建数据库外键的配置（例如适用时使用 `relationMode = "prisma"`），并验证最终 migration/数据库目录中不存在物理外键。
+- 本规则适用于同一数据库内的表间关系，也适用于 SSO 与子应用之间的跨数据库关系；跨数据库本来就不得建立物理引用。
+- 禁止物理外键不等于禁止逻辑关联。Subject、Tenant、Organization、Application、ResourceDefinition、Role、Permission、Grant、ManifestVersion、AuditEvent 等标识仍可作为普通标量字段保存和引用。
+
+### 2. 应用层完整性责任
+
+所有过去通常由外键表达的约束，必须由所属服务的应用层显式实现，包括：
+
+- 引用目标存在性、目标状态有效性和生命周期校验；
+- 同一 Application、Tenant、Environment、ResourceDefinition 等作用域的一致性校验；
+- 多列组合引用的类型/归属匹配，防止跨应用、跨租户或跨版本错误关联；
+- 创建、更新、撤销、停用、逻辑删除和恢复时的引用处理；
+- 不允许删除仍被有效对象引用的定义；停用/退役采用状态和 tombstone 保留历史引用；
+- 原本由 CASCADE/SET NULL 隐式完成的行为，必须改为明确、可审计的应用服务流程；不得以后台清理任务悄悄删除或改写历史引用；
+- 对跨数据库引用，只通过稳定 ID、经过认证的服务间协议和必要的版本/状态校验协作；SSO 不直接访问子应用数据库。
+
+### 3. 并发与事务要求
+
+- 在单个数据库边界内，引用校验与写入必须置于同一事务，并根据竞争风险使用唯一约束、行锁、条件更新、版本号或适当隔离级别，避免“先检查存在、并发删除后仍写入”的竞态。
+- 对需要保护的目标记录，应用服务应在事务中重新读取并校验状态；必要时锁定目标行或使用带状态/版本条件的原子写入。
+- 对跨服务/跨数据库引用，不宣称跨库原子性；使用既定的服务端校验、版本向量、Transactional Outbox/Receipt、幂等消费和执行前授权协调。
+- 唯一约束、主键、非外键性质的 CHECK 约束和索引仍可使用；本规则只禁止物理外键及其隐式级联，不要求放弃数据库原生唯一性和单行数据约束。
+- 任何无法确认引用完整性的情况必须拒绝写入或返回明确的 INDETERMINATE/冲突结果，不得 fail open。
+
+### 4. ER、Prisma 与迁移表达规则
+
+- ER 图中的连线、基数、组合键及“引用”仅描述逻辑关系，不代表数据库物理外键。
+- 文档中旧有的“复合外键”“typed FK”“外键保证”等表述，统一解释为应用层复合引用校验；实施文档、Prisma Schema 和 SQL migration 必须写出对应的服务层校验、事务边界及并发保护。
+- Prisma 模型可以保留普通 ID 标量字段；不得因为声明 `@relation` 就让迁移生成物理外键。若使用 ORM 关系导航，必须显式配置并测试无物理外键模式。
+- 每个逻辑引用都应在设计中标注：引用方、目标方、所属权威服务、存在性/状态校验位置、作用域一致性规则、事务/并发策略及目标停用/删除行为。
+- 验收必须检查生成 migration 和数据库目录，确认没有物理外键；同时用集成测试覆盖目标不存在、目标状态失效、跨作用域引用、并发目标状态变化和历史引用保留。
+
