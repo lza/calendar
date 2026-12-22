@@ -137,7 +137,9 @@ ABAC 评估 subject、resource、action、environment 属性，例如账号状�
 
 ### 6.4 ReBAC
 
-ReBAC 评估主体与组织、项目、资源之间的关系，例如 owner、member、manager、shared-with。关系事实由拥有该业务数据的应用服务端提供或通过受控、版本化关系接口提供；不得信任浏览器自报关系。第一阶段不引入 OpenFGA/SpiceDB 等独立关系授权数据库。
+ReBAC 评估主体与组织、项目、资源之间的业务关系，例如 member、manager、shared-with。资源 Creator 与唯一 Owner 是同一身份，ownerSubjectId 在创建时由服务端从已验证的 subjectId 写入并永久不可变；OWNER 通过标准 OWNER 范围属性判断，不作为可转让的普通关系。其他维护者、负责人、成员、协作者等关系事实由拥有该业务数据的应用服务端提供或通过受控、版本化关系接口提供；不得信任浏览器自报关系。第一阶段不引入 OpenFGA/SpiceDB 等独立关系授权数据库。
+
+Owner 的个人组织关系变化不自动改变资源组织归属。资源创建时组织快照与资源当前组织归属应作为独立业务属性处理；资源组织归属如需调整，由独立业务/组织治理操作完成，不改变 Owner。
 
 ### 6.5 PDP / PEP
 
