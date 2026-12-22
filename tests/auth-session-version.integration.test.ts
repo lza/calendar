@@ -66,12 +66,13 @@ test("legacy sessions capture and enforce the current credential version", optio
     assert.equal(currentSession.credentialVersion, 1);
 
     const expiredToken = tokenHash();
+    const expiredAt = await databaseExpiry(db, -60_000);
     await assert.rejects(
       () => persistAuthSession(db, {
         userId,
         expectedCredentialVersion: 1,
         tokenHash: expiredToken,
-        expiresAt: await databaseExpiry(db, -60_000),
+        expiresAt: expiredAt,
       }),
       (error: unknown) => error instanceof Error && error.message === "AUTH_SESSION_EXPIRY_INVALID",
     );
