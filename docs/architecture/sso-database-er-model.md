@@ -268,9 +268,9 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 
 ### 8.3 RoleAssignment 与显式作用域目标
 
-RoleAssignment 字段：`id` PK、`subjectId`、`tenantId`（非 PLATFORM scope 必填）、`applicationId`、`roleId`、`scopeType`、`applicationScopeId` nullable、`organizationScopeId` nullable、`tenantScopeId` nullable、`resourceDefinitionScopeId` nullable、`grantedBySubjectId`、`validFrom`、`validUntil`、`status`、`revokedAt`、`revokedBySubjectId`、`reasonCode`、`sourceType`（ADMIN_DIRECT/USER_REQUEST/SYSTEM_POLICY）、`sourceRequestId` nullable、`authorizationVersion`。
+RoleAssignment 字段：`id` PK、`subjectId`、`tenantId`（非 PLATFORM scope 必填）、`tenantMembershipId`（非 PLATFORM scope 必填）、`applicationId`、`roleId`、`scopeType`、`applicationScopeId` nullable、`organizationScopeId` nullable、`tenantScopeId` nullable、`resourceDefinitionScopeId` nullable、`grantedBySubjectId`、`validFrom`、`validUntil`、`status`、`revokedAt`、`revokedBySubjectId`、`reasonCode`、`sourceType`（ADMIN_DIRECT/USER_REQUEST/SYSTEM_POLICY）、`sourceRequestId` nullable、`authorizationVersion`。
 
-scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOURCE_DEFINITION。RoleAssignment 还必须以 `(roleId, applicationId)` 复合 FK 引用 Role，并以 `(roleId, applicationId, scopeType)` 复合 FK 引用 RoleAllowedScope。使用 CHECK 保证：PLATFORM 时 tenantId 和所有目标列为空；其他类型 tenantId 必填且 subjectId+tenantId 必须引用有效 TenantMembership；非 PLATFORM 时恰好一个 scope target 非空且与 scopeType 对应；TENANT 时 tenantScopeId=tenantId；ORGANIZATION 时 organization 必须属于 tenantId；APPLICATION 时 applicationScopeId=applicationId 且存在 ApplicationTenant；RESOURCE_DEFINITION 时资源定义必须属于 applicationId，tenantId 表示该授权生效的租户上下文。各目标列使用真实 FK/复合 FK。
+scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOURCE_DEFINITION。RoleAssignment 还必须以 `(roleId, applicationId)` 复合 FK 引用 Role，并以 `(roleId, applicationId, scopeType)` 复合 FK 引用 RoleAllowedScope。使用 CHECK 保证：PLATFORM 时 tenantId 和所有目标列为空；其他类型 tenantId 和 tenantMembershipId 必填，并通过复合 FK (tenantMembershipId, subjectId, tenantId) 引用 TenantMembership (id, subjectId, tenantId)；PDP 还必须实时检查该 membership 当前为 ACTIVE；非 PLATFORM 时恰好一个 scope target 非空且与 scopeType 对应；TENANT 时 tenantScopeId=tenantId；ORGANIZATION 时 organization 必须属于 tenantId；APPLICATION 时 applicationScopeId=applicationId 且存在 ApplicationTenant；RESOURCE_DEFINITION 时资源定义必须属于 applicationId，tenantId 表示该授权生效的租户上下文。各目标列使用真实 FK/复合 FK。
 
 - `Tenant` 是首期强制启用的隔离实体；`TenantMembership` 是主体加入租户的唯一权威关系；`ApplicationTenant` 控制应用在租户中的可用性。
 - `Organization` 表示部门/组织树；可关联 tenant，但部门归属本身不自动产生角色。
@@ -554,7 +554,11 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 - 审计查询本身属于管理员敏感读取操作：每次查询、详情读取和导出都向同一 AuditEvent 追加审计事件，记录操作者、会话、授权 scope、查询时间范围、规范化过滤条件摘要、结果数、导出任务/文件摘要和结果。不要把查询结果中的敏感内容复制进查询访问事件。查询访问事件在本次结果快照生成后追加，避免递归结果集。
 - 审计查询访问事件只能追加，不能改变被查询的历史事件。管理员查询 API 使用 SELECT-only 数据库身份；审计写入由独立受控 Audit Writer/ingestion path 完成。业务/管理 API 身份不得对 AuditEvent 执行 UPDATE、DELETE 或 TRUNCATE。
 - 数据库层撤销普通应用/管理 API 对 AuditEvent 的 UPDATE/DELETE/TRUNCATE 权限，并以触发器/受控写入接口作为纵深防护。数据库超级用户仍属于信任边界，必须通过独立归档副本、完整性校验和运维访问审计检测越权篡改。
-- AuditEvent 建议字段补齐 schemaVersion、tenantId、sourceApplicationId、operationKey、riskLevel、actorSessionId、actorTenantMembershipId、targetType、targetId、sourceEventId、eventHash/previousHash 或等价完整性字段。actor 类型必须与 Subject/Application/ServiceIdentity 外键组合一致；system actor 使用明确 system identity，不允许伪装普通 Subject。
+- AuditEvent 建议字段补齐 schemaVersion、tenantId、sourceApplicationId、operationKey、riskLevel、actorSessionId、actorTenantMembershipId、targetType、targetId、sourceEventId、eventHash、previousHash、streamId/streamSequence 或等价完整性字段。actor 类型必须与 Subject/Application/ServiceIdentity 外键组合一致；system actor 使用明确 system identity，不允许伪装普通 Subject。
+- AuditEventIdentity（或 AuditIngestionReceipt 的全局唯一部分）保存 eventId PK、sourceApplicationId、sourceEventId、payloadHash、firstReceivedAt、auditEventOccurredAt/partition locator，保证分区 AuditEvent 的全局幂等去重。AuditEvent 分区键若为 occurredAt，则分区表 UNIQUE/PK 必须包含 occurredAt，不能错误假设 eventId 单列可全局唯一。
+- AuditIngestionReceipt 保存 sourceApplicationId、sourceEventId、payloadHash、receivedAt、result、auditEventId/partition locator；UNIQUE (sourceApplicationId, sourceEventId)。仅认证的来源 Application/ServiceIdentity 可提交本应用事件，重复 eventId 且 payloadHash 不同必须拒绝并告警。
+- AuditOutbox 仅用于 SSO 本地事务内可靠派发；子应用各自维护本地 outbox。跨库接收回执不意味着跨数据库原子事务。
+- 哈希链按明确 streamId 分片，每个 stream 使用单调 sequence 和受控并发追加；eventHash 覆盖规范化事件字段与 previousHash。检查点定期签名并外部归档，避免全局单链成为写入热点或并发竞态。
 - 永久保留不设置 TTL。若按 occurredAt 分区，需注意 PostgreSQL 分区表的 UNIQUE/PRIMARY KEY 必须包含分区键：全局 eventId 幂等由独立不分区 AuditEventIdentity/Receipt 表保证，或采用其他数据库可验证的全局去重方案。分区不得作为删除历史事件的理由。
 - 哈希链/签名检查点应按可并发写入的明确 stream/partition 建模；避免无序并发导致 previousHash 竞态。定期将签名检查点和事件归档到独立、不可变/WORM 保留层，备份与 PITR 不替代独立归档。密钥轮换和完整性验证过程也需审计。
 - 跨应用审计通过受认证 ServiceIdentity + Outbox/Receipt 接入；源应用只能提交自身事件，不能代表其他应用或伪造 SSO actor。每个 sourceApplicationId+sourceEventId 幂等；AuditIngestionReceipt 保存接收状态/摘要，防止重复摄入。
