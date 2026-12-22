@@ -1,3 +1,4 @@
+import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -225,7 +226,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     }));
     assert.equal(await db.authSession.count({ where: { userId: raceUserId } }), 0);
   } finally {
-    await db.user.deleteMany({ where: { id: { in: userIds } } });
+    await deleteUserFixtures(db, userIds);
     await db.$disconnect();
     if (previousKeyFile === undefined) delete process.env.AUTH_KEY_FILE;
     else process.env.AUTH_KEY_FILE = previousKeyFile;
