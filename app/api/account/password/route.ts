@@ -30,9 +30,13 @@ export async function PATCH(request: Request) {
   try {
     const account = await prisma.user.findUnique({
       where: { id: current.id },
-      select: { passwordHash: true, credential: { select: { authScheme: true } } },
+      select: { passwordHash: true },
     });
-    if (account?.credential?.authScheme === "OPAQUE") {
+    const initialCredential = await prisma.userCredential.findUnique({
+      where: { userId: current.id },
+      select: { authScheme: true },
+    });
+    if (initialCredential?.authScheme === "OPAQUE") {
       return NextResponse.json(
         { message: "该账号使用 OPAQUE 凭据，暂不支持通过传统密码接口修改密码。" },
         { status: 409 },
