@@ -258,7 +258,8 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 消费事务采用固定锁顺序：User -> UserCredential -> PasswordResetToken -> AuthSession / SecureChannel / RecoveryChallenge。
 - 条件删除同时验证 token ID、userId、token digest 和 PostgreSQL 当前时间；同一 Token 的并发提交只能有一个事务成功。
 - 只有 `LEGACY_SCRYPT`（或尚未创建 UserCredential 的旧账户）才会更新 User.passwordHash 并递增 credentialVersion。
-- OPAQUE 账户的遗留密码重置 Token 会被单次消费，但不会修改保留的 legacy hash、OPAQUE record、opaqueKeyId 或 credentialVersion，也不会撤销现有会话。
+- OPAQUE 账户的遗留密码重置 Token 会被单次消费并清理该账户所有残留重置 Token，但不会修改保留的 legacy hash、OPAQUE record、opaqueKeyId 或 credentialVersion，也不会撤销现有会话。
+- OPAQUE 账户恢复完成时，在同一事务中锁定并清理遗留 PasswordResetToken，避免凭据恢复后仍保留旧式密码重置入口。
 - 成功修改密码时，User.passwordHash、UserCredential.credentialVersion、AuthSession、SecureChannel、RecoveryChallenge 撤销和剩余 Token 清理处于同一事务；任一步骤失败均整体回滚。
 - 领域服务允许集成测试注入会话撤销失败，以验证事务回滚；生产路由使用默认的 `revokeUserAuthSessions()` 实现。
 
