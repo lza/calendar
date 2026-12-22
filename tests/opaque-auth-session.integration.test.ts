@@ -1,3 +1,4 @@
+import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -78,7 +79,7 @@ test("OPAQUE session persistence requires the exact current credential version",
     );
     assert.equal(await db.authSession.count({ where: { tokenHash: outdatedTokenHash } }), 0);
   } finally {
-    await db.user.deleteMany({ where: { id: userId } });
+    await deleteUserFixtures(db, userId);
     await db.$disconnect();
   }
 });
