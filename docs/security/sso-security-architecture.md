@@ -1,0 +1,279 @@
+# SSO 安全架构总纲
+
+> 状态：架构设计稿，作为 SSO 数据模型、OIDC 接入、授权 SDK/PEP、应用接入和安全验收的约束。本文不代表相关代码、数据库表或安全控制已经实施。
+
+## 1. 目标与安全原则
+
+SSO 是多子应用平台的统一身份、信任、授权和审计控制面。安全设计遵循最小权限、默认拒绝、纵深防御、职责分离、可审计和失效关闭。
+
+核心边界：
+
+- SSO 是 Subject、认证凭据、设备、会话、OIDC Client、应用注册、资源注册、授权分配、PDP 决策和平台审计的权威数据所有者。
+- 每个业务应用拥有独立业务数据库；不访问 SSO 数据库，不建立跨库外键。
+- 应用声明资源和执行绑定；SSO 审核并管理注册、角色权限关系和授权决策。
+- 业务应用提供可信业务属性/关系，并通过服务端 PEP 执行授权；业务应用不得自行授予权限或绕开 SSO 决策。
+- 前端授权视图只用于显示和交互；所有服务端 API、Server Action 和数据访问入口独立执行授权。
+- 账号逻辑删除保留不可变 Subject ID 和所有子应用中的历史引用，不级联删除、不改写、不匿名化。
+- 第一阶段 Dashboard Renderer 仅采用 Web Components + Shadow DOM；Shadow DOM 不是 JavaScript 安全边界，组件来源必须受信任和审核。
+
+## 2. 威胁模型与信任边界
+
+### 2.1 主要保护资产
+
+- Subject 身份、认证凭据、OPAQUE 状态、MFA 因子、恢复材料。
+- Session、Device、SecureChannel 和账户生命周期状态。
+- OIDC Client、授权码、ID Token、Access Token、Refresh Token。
+- OIDC 签名私钥、OPAQUE 服务端密钥、设备密钥及其他用途密钥。
+- Application Registry、Resource Manifest、Role、Permission、RoleAssignment、AuthorizationPolicy。
+- 业务数据中的 ownerSubjectId、tenantId、敏感字段和审计关联。
+- AuditEvent、密钥操作记录和安全事件。
+
+### 2.2 主要威胁
+
+- 凭据窃取、钓鱼、会话劫持、令牌重放和 Refresh Token 重用。
+- OAuth/OIDC redirect、audience、issuer、nonce、state、PKCE 验证错误。
+- 跨应用令牌混用、客户端冒充、服务身份凭据泄露。
+- 越权提权、角色/权限配置错误、跨租户访问、BOLA/IDOR、字段级越权。
+- 撤权延迟、缓存陈旧、PDP 不可用时错误放行。
+- Manifest 投毒、恶意或被篡改的概览组件、依赖供应链攻击。
+- 审计缺失、审计伪造或敏感凭据进入日志。
+- 密钥泄露、错误轮换、用途混用和恢复失败。
+
+### 2.3 信任边界
+
+1. 浏览器是不可信环境；不能信任客户端传入的 subjectId、role、ownerSubjectId、tenantId 或权限布尔值。
+2. SSO 服务端是身份和授权事实的权威来源；只有经过认证的应用服务端 PEP 可以请求 PDP。
+3. 业务应用服务端是其业务数据属性/关系的权威来源；PDP 不直接访问业务数据库。
+4. 子应用的 Web Component 在 SSO 页面内运行，第一阶段视为受信任代码；必须审核来源、版本、摘要和依赖。
+5. SSO 与各应用的 PostgreSQL server/cluster、凭据、备份恢复域物理隔离。
+
+## 3. 身份认证与账户生命周期
+
+- OPAQUE 是 SSO 内部的密码认证协议；业务应用不自行实现 OPAQUE。
+- MFA、设备登记、恢复流程、Session、SecureChannel 和 credentialVersion 统一由 SSO 管理。
+- 登录、恢复、设备变更、凭据变更和高风险操作按风险要求执行 step-up authentication。
+- 账号停用、逻辑删除、单应用授权撤销是不同状态和操作，分别建模、分别审计。
+- 逻辑删除保留 Subject 记录和不可变 ID；禁止登录、授权码/令牌签发、Session 恢复和新授权决策；按删除状态机撤销活动会话。所有子应用的原始 Subject 引用保持不变。
+- 账户恢复不得通过邮件验证单独获得超出流程设计的完整控制权；恢复后沿用原 Subject ID。
+
+## 4. OIDC、OAuth 2.0 与 JOSE
+
+### 4.1 协议基线
+
+- 业务应用采用 OIDC Authorization Code Flow + PKCE，PKCE 使用 S256。
+- 精确登记 redirect URI、post-logout redirect URI、issuer、audience 和允许的 scope。
+- Authorization Code 短时、单次消费，并绑定 client、redirect URI、PKCE challenge 和 OIDC transaction。
+- 严格校验 state、nonce、issuer、audience、签名、有效期及适用的 token type。
+- 每个应用、环境使用独立 client_id、凭据、redirect URI 和 audience；禁止 DEV/STAGING/PRODUCTION 共用生产密钥。
+- OIDC 登录成功不代表获得应用全部业务权限；应用访问权和每个 resource/action 权限分别检查。
+
+### 4.2 JOSE 使用边界
+
+使用维护中的 JOSE 实现库统一处理 JWS/JWK/JWKS/JWT；业务应用优先通过 SSO SDK 验证令牌，不自行复制密码学逻辑。
+
+- ID Token 使用 OIDC 规定的签名 JWT。
+- Access Token 可在签名 JWT 与不透明令牌间按撤销和部署需求选择；不得为使用 JWT 而强制所有令牌 JWT 化。
+- Refresh Token 使用高熵不透明随机值，服务端只保存安全摘要/状态，采用轮换和重放检测。
+- JWE 暂不启用，除非存在明确的令牌内容保密需求。
+- 算法使用服务端白名单；拒绝 none 和不受支持/不匹配的算法。
+- 校验 iss、aud、exp、nbf、iat、nonce、azp（适用时）、typ/用途和 client 绑定。
+- ID Token 不得当作 API Access Token；不同 token type、audience 和用途严格隔离。
+
+### 4.3 令牌撤销与防重放
+
+- Authorization Code 单次消费；检测重复兑换。
+- Refresh Token rotation，检测旧 token 再次使用；检测到重放时撤销关联 token family 并审计。
+- Access Token 生命周期保持短；敏感 API 仍通过 PDP/Session/授权版本检查即时状态。
+- DPoP 或 mTLS sender-constrained token 作为高风险场景的后续增强，不作为第一阶段所有 API 的硬依赖。
+- 不将长期 token、client secret 或服务端密钥放入 localStorage 或浏览器 bundle。
+
+## 5. Session、Cookie 与设备安全
+
+- Web 应用优先采用服务端 BFF/session 模式；浏览器 Cookie 使用 Secure、HttpOnly、适当的 SameSite 策略，并实施 CSRF 防护和 Origin/Fetch Metadata 校验。
+- Cookie 不承载可被客户端脚本读取的长期 Refresh Token。
+- Session 具备 idle timeout、absolute lifetime、credentialVersion、设备绑定和撤销状态。
+- 支持当前设备/历史设备查看、单设备登出、指定设备撤销、全部设备登出和强制下线。
+- 新设备、异常登录、恢复完成、凭据/MFA 变更和高危管理操作可触发通知。
+- 高风险操作要求近期 step-up，后端验证认证时间、认证强度和有效期；前端提示不能代替服务端验证。
+- 账号逻辑删除、主体停用、凭据版本变更和安全事件按策略撤销相关 Session。
+
+## 6. 统一混合授权模型
+
+采用 RBAC + ABAC + ReBAC，不将授权简化为全局 ADMIN/USER，也不把角色膨胀作为动态条件的替代方案。
+
+### 6.1 粗细结合的授权治理
+
+**授权管理集中、业务资源定义分散、授权执行分布式。**
+
+SSO 统一管理：
+- 平台身份、组织/部门关系及其生命周期。
+- PLATFORM 与 APPLICATION 角色；角色分配及 PLATFORM/APPLICATION/ORGANIZATION/TENANT/RESOURCE scope。
+- 应用注册、资源/动作注册、Manifest 审核和版本。
+- Permission、RolePermission、RoleAssignment、受控 AuthorizationPolicy。
+- PDP 最终决策、授权版本、撤权和统一授权审计。
+
+业务应用负责：
+- 在自己的仓库声明业务资源、动作、属性 schema 和 UI/API/Server Action binding。
+- 提供业务数据库中可信的 owner、tenant、状态、成员关系等事实。
+- 将页面、导航、组件、按钮、字段、API 映射到稳定 Resource Key/Action。
+- 通过服务端 PEP 执行决策，并在 SQL/ORM 查询中强制对象和数据范围。
+- 提供符合 SSO 规范的权限管理界面入口（如需要）；界面调用 SSO 授权 API，不建立独立的最终授权数据源。
+
+业务应用可以提供属性和关系事实，但不能自行给用户授予角色、权限或覆盖 SSO 的 DENY 决策。
+
+### 6.2 RBAC
+
+RBAC 表达稳定的岗位/职责授权：平台角色、应用角色、组织范围角色。Role 必须有命名空间和明确 scope；平台角色不会自动继承所有业务应用权限。新增 Manifest action 不自动授予任何 Role。
+
+### 6.3 ABAC
+
+ABAC 评估 subject、resource、action、environment 属性，例如账号状态、组织范围、资源状态、数据分类和 step-up 状态。第一阶段只允许受限、类型化、版本化的条件，不实现任意 JS/SQL 或通用 ABAC DSL 编辑器。
+
+### 6.4 ReBAC
+
+ReBAC 评估主体与组织、项目、资源之间的关系，例如 owner、member、manager、shared-with。关系事实由拥有该业务数据的应用服务端提供或通过受控、版本化关系接口提供；不得信任浏览器自报关系。第一阶段不引入 OpenFGA/SpiceDB 等独立关系授权数据库。
+
+### 6.5 PDP / PEP
+
+- SSO PDP 是最终授权决策权威，返回 ALLOW/DENY、稳定 reasonCode、policyVersion、authorizationVersion、manifestVersion、expiresAt 和必要 obligations。
+- 每个应用通过 SSO SDK 的服务端 PEP 调用 PDP；前端仅消费授权视图。
+- PEP 必须覆盖页面服务端加载、Route Handler、Server Action、后台任务和数据访问入口。
+- 业务对象属性由应用服务端加载后传给 PDP；客户端不能指定可信 ownerSubjectId/tenantId/status。
+- PDP ALLOW 后，应用仍以相同 subject/resource scope 执行数据库操作，避免检查与使用之间的对象替换。
+- 未注册资源、未知动作、上下文不完整、版本不兼容、PDP 不可用或无法确认权限时 fail closed。
+- 授权撤销不能只依赖 JWT 内嵌角色。敏感请求实时决策；后续缓存必须短 TTL、绑定授权版本并可即时失效。
+
+### 6.6 授权粒度
+
+统一 Resource Key/Action 可绑定：
+- Application / Page / Navigation。
+- Component / Button / UI action。
+- API / Server Action / background job。
+- Object / relationship / data scope。
+- Field read/write / masking obligations。
+
+菜单隐藏只是 UX；不能代替页面路由和 API 服务端鉴权。对象权限不能只检查 action，还必须验证对象归属/关系；字段权限必须由服务端 schema 和输出裁剪执行。
+
+## 7. 应用信任与服务身份
+
+- 每个 Application 和 Environment 有独立生命周期、client credentials、redirect URI、audience、allowed origins 和服务身份。
+- 应用身份、用户身份、业务资源授权是三个不同概念。
+- 服务到服务调用使用独立 service identity 和最小权限 scope；不得将用户 Access Token 当作通用应用凭据。
+- 服务凭据仅保存在服务端，支持版本化、轮换、撤销和调用审计。
+- 应用注册、Manifest 注册和应用 ACTIVE 状态均不自动授予业务权限。
+- 跨应用数据访问必须通过经认证、授权、审计的 API/事件契约，不直接跨库访问。
+
+## 8. 密钥管理
+
+密钥按用途隔离，禁止跨用途复用：
+- OPAQUE server key。
+- OIDC signing key。
+- OAuth client authentication secret/private key。
+- Application service credential。
+- Device key。
+- Recovery material/key。
+- Data encryption key。
+- Audit integrity key（若后续启用）。
+
+统一记录 keyId、purpose、algorithm、version、状态、创建/启用/停用时间、轮换关系和审计元数据。私钥/秘密不得写入数据库明文、日志或客户端。使用已有文件 Key Provider 时继续执行目录/文件权限、原子写入、符号链接防护、锁、元数据登记和审计。预留 KMS/HSM Provider 接口；第一阶段不强制部署 KMS/HSM。
+
+轮换要支持新旧 key 过渡、kid/JWKS 发布、验证窗口、旧 key 停用和紧急撤销；撤销密钥不得错误地删除历史审计或业务数据。
+
+## 9. 账户恢复与高风险操作
+
+以下操作按风险策略要求 step-up、通知、冷却或双人审批：
+- 凭据/MFA/可信设备变更。
+- 账户恢复、恢复码签发和消费。
+- 全部设备撤销。
+- 平台/应用管理员授予或权限提升。
+- Application/Redirect URI/Service Credential 变更。
+- Resource Manifest 审批、紧急撤销。
+- OIDC Signing Key 轮换/撤销。
+- 高敏感数据导出和跨组织访问。
+
+高风险操作需记录操作者、目标、前置认证强度、审批链、原因、requestId 和结果。双人审批采用职责分离，发起者不能批准自己的高风险变更。
+
+## 10. 审计、监控与事件响应
+
+统一 AuditEvent 至少记录 actor/subject、session/device、application、resource/action、resourceId（按隐私策略）、scope、decision、reasonCode、policyVersion、authorizationVersion、manifestVersion、requestId/correlationId、时间和脱敏变更摘要。
+
+必须禁止记录密码、OPAQUE 消息/record、恢复码、token、Cookie、client secret、私钥、原始敏感请求 body。
+
+- SSO 内部状态变更与审计/outbox 在同库事务内提交。
+- 业务应用通过受认证、幂等的审计 API 或 transactional outbox 投递事件；跨数据库不声称天然原子。
+- 应用层追加式不等于数据库管理员不可篡改；WORM/外部归档作为后续完整性增强。
+- 对异常登录、恢复失败、token replay、权限提升、批量 DENY、密钥操作、Manifest 变更和审计投递失败建立监控与告警。
+- 建立安全事件响应流程：密钥/客户端撤销、应用停用、Manifest 紧急撤销、Session 全局撤销、审计保全和事后复盘。
+
+## 11. Web Components 概览组件与供应链安全
+
+第一阶段仅使用 Web Components + Shadow DOM；不引入 iframe、Module Federation、Worker/WASM 或多 Renderer。
+
+- 组件 module URL、Custom Element 名称、版本、来源和构建摘要由 SSO 审核登记。
+- 发布产物不可变；升级需新版本和审核；支持紧急停用。
+- 使用严格 CSP、依赖锁定、SCA/SAST、构建来源证明和 SHA-256 产物摘要。
+- 限制动态脚本、未审核第三方依赖和运行时远程代码加载。
+- Shadow DOM 仅隔离 DOM/CSS，不提供 JS 安全隔离；概览组件在 SSO 页面内按受信任代码对待。
+- 组件只能调用受认证、最小权限的 Overview API；概览权限与完整业务应用访问权分离。
+- 组件故障不得绕过 SSO 授权或影响其他应用的权限判定。
+
+## 12. 数据库与数据所有权
+
+- SSO 与每个业务应用使用独立 PostgreSQL server/cluster、凭据、网络策略和备份恢复域。
+- SSO 拥有 Subject、凭据、设备、Session、恢复、OIDC Client、应用/资源注册、角色/权限/策略和平台审计。
+- Calendar 及未来业务应用拥有各自业务数据和本地业务关系；只保存不可变 Subject ID，不复制密码、OPAQUE record、Session 或权威角色表。
+- 禁止跨库外键、FDW/dblink、跨库 SQL、共享数据库账号。
+- 逻辑删除账号后，子应用所有 subject 引用保持原值；禁止级联删除、改写、匿名化或所有权转移。
+- 授权所需业务属性由应用 API/PEP 提供，不能让 SSO 直接查询业务数据库。
+
+## 13. 安全开发、验证与验收
+
+将 OWASP ASVS、OWASP API Security Top 10、OAuth 2.0 Security BCP、OIDC Core、NIST Zero Trust 和 NIST SSDF 作为设计/验证参考。具体版本在实施前核验。
+
+CI 与测试至少覆盖：
+- OIDC redirect/issuer/audience/nonce/state/PKCE/token type 验证。
+- Authorization Code 重放、Refresh Token rotation/reuse detection。
+- Session/Device/credentialVersion/账号删除撤销。
+- 未注册资源、未知 action、错误 scope、过期 role assignment 默认拒绝。
+- 跨应用、跨组织、跨用户 BOLA/IDOR。
+- 字段级读写越权、数据范围绕过和 owner/tenant 属性伪造。
+- 页面/按钮隐藏后直接调用 API 仍被拒绝。
+- PDP 超时/不可用 fail closed；授权版本更新后缓存失效。
+- Manifest 篡改、未审核版本、应用停用和紧急撤销。
+- 密钥轮换、旧 key 停用、kid/JWKS 缓存刷新和错误用途密钥拒绝。
+- 审计敏感信息扫描、幂等投递、丢失/重复事件处理。
+- Shadow DOM 组件来源、版本摘要、CSP 和依赖漏洞检查。
+
+不得把文档设计视为代码实现或测试通过。每个安全控制必须有明确实现工作项、自动化测试和验收证据。
+
+## 14. 分阶段实施
+
+### 第一阶段：架构与核心控制
+- OIDC Authorization Code + PKCE、JOSE 验证/签名、应用与环境注册。
+- Session/Device/MFA/恢复状态管理。
+- 统一 RBAC + 受限 ABAC + 基础 ReBAC、PDP/PEP SDK。
+- Resource Manifest 审核、版本化和细粒度 binding。
+- 密钥用途隔离、轮换基础能力、统一 AuditEvent。
+- 应用数据库物理隔离和 Subject ID 生命周期约束。
+
+### 第二阶段：纵深防御
+- 高风险 API 的 DPoP/mTLS 评估。
+- 风险检测、异常行为告警和安全事件响应自动化。
+- 审计外部归档/WORM、双人审批和更完整的密钥恢复演练。
+- 供应链构建证明、SBOM、依赖策略和更严格 CSP。
+
+### 第三阶段：企业级扩展
+- KMS/HSM Provider 实际部署。
+- 独立关系授权引擎或策略引擎（只有规模/需求证明必要时）。
+- SIEM 集成、设备风险评估和更高级的跨组织授权治理。
+
+## 15. 明确暂缓事项
+
+- 不引入 Redis，除非 PostgreSQL 的实测负载和可用性需求证明必要。
+- 不立即部署 OpenFGA、SpiceDB 或 OPA；保留接口和迁移边界。
+- 不实现任意 ABAC DSL 或任意可执行策略代码。
+- 不强制所有 Access Token 使用 JWT；不因采用 JOSE 而启用 JWE。
+- 不对所有 API 第一阶段强制 DPoP/mTLS。
+- 不在第一阶段部署 KMS/HSM、Service Mesh 或新的 Renderer。
+- 不执行已明确暂停的 OPAQUE 1.1.0 压力测试，也不改变生产 OPAQUE 开关。
+- 本文只定义架构，不表示任何代码、数据库迁移或生产配置已经完成。
