@@ -213,7 +213,7 @@ resources:
 - Role：角色定义及命名空间（平台角色或 app 角色）。
 - Permission：指向已注册的 ResourceAction，不再维护与资源注册脱节的自由文本权限。
 - RolePermission：角色包含的显式资源动作。
-- RoleAssignment：主体、角色、scopeType、typed scope FK、授予者、有效期、撤销信息；使用真实外键和 CHECK 约束，不使用无外键的自由多态 scopeId。
+- RoleAssignment：主体、角色、scopeType、typed scope reference、授予者、有效期、撤销信息；使用明确的类型化标量引用字段，由 SSO 应用服务校验目标存在性、目标类型和 scope 一致性，并以 CHECK 约束保证 scopeType 与字段组合匹配；不得创建物理外键。
 - DelegationPolicy：允许某角色将哪些角色/权限委派给谁；默认不可委派。
 - AuthorizationPolicy：ABAC/关系条件，如 ownerSubjectId = authenticated subjectId、tenantId 匹配、资源状态允许。
 - AuthorizationVersion：主体/角色/应用授权版本，用于及时失效缓存。
