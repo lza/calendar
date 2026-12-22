@@ -83,7 +83,40 @@ OrganizationMembership 字段：id、subjectId、organizationId、membershipType
 
 ## 5. Authentication 领域
 
-现有 18 个 SSO Prisma Model 的迁移归属以 data-ownership-map.md 为基线。概念层不要求机械合并现有模型：
+现有 18 个 SSO Prisma Model 的迁移归属以 data-ownership-map.md 为基线。迁移必须逐表映射，不能只按概念名称推断：
+
+| 当前 Prisma Model | SSO 目标归属/处理 |
+|---|---|
+| User | Subject；保留原 UUID，资料字段和生命周期语义分开 |
+| UserCredential | SubjectCredential；保留 authScheme、credentialVersion、OPAQUE record/key metadata 一致性 |
+| OpaqueServerKeyVersion | 保留密钥用途、版本、状态和活动版本约束 |
+| AuthKeyRotation | 保留 old/new KEK 的 purpose 复合外键、单个进行中轮换约束和状态机 |
+| AuthSession | AuthSession；保留 tokenHash 唯一、credentialVersion、设备绑定和撤销状态 |
+| AuthDevice | AuthDevice；保留 subjectId+deviceId 复合唯一和设备公钥/撤销状态 |
+| RecoveryChallenge | RecoveryChallenge；保留 subject/session/device 复合归属约束 |
+| SecureChannel | SecureChannel；保留 subject/session/device 复合 FK、密钥封装和生命周期状态 |
+| AuthAuditEvent | 迁移为统一 AuditEvent 的认证事件来源；保留原事件 ID/sourceType 和 actor Subject ID |
+| AuthRateLimit | AuthRateLimit；保留持久化限速状态和清理策略 |
+| PasswordResetToken | PasswordResetToken；只保留 token 摘要、有效期和单次消费状态 |
+| PasswordResetEmailControl | PasswordResetEmailControl；保留预算/熔断/探测租约状态 |
+| OpaqueLoginState | OpaqueLoginState；保留加密状态、过期和单次消费 |
+| OpaqueRegistrationChallenge | OpaqueRegistrationChallenge；保留 subject/credentialVersion/过期和消费约束 |
+| OpaqueAccountRecovery | OpaqueAccountRecovery；保留状态机、credentialVersion、email/factor 验证状态 |
+| OpaqueAccountRecoveryToken | OpaqueAccountRecoveryToken；保留 recovery 归属、token 摘要、格式检查和单次消费 |
+| OpaqueRecoveryCode | OpaqueRecoveryCode；保留 code 摘要格式、credentialVersion、消费/撤销状态 |
+| OpaqueRecoveryRegistrationChallenge | OpaqueRecoveryRegistrationChallenge；保留 subject+recovery 复合归属和单次消费 |
+
+迁移发现的数据库约束处理：
+- 当前 User -> UserCredential/AuthSession/AuthDevice/RecoveryChallenge/SecureChannel/PasswordResetToken/OpaqueLoginState/OpaqueRegistrationChallenge/OpaqueAccountRecovery/OpaqueRecoveryCode 等外键存在 CASCADE；新 SSO schema 应对 Subject 和安全历史记录使用 RESTRICT/NO ACTION，账号逻辑删除只走状态机。
+- 当前 AuthAuditEvent.userId 使用 SET NULL；统一 AuditEvent 必须保留 actorSubjectId，Subject 记录永久保留，禁止因物理删除而丢失历史操作者关联。
+- 当前 AuthSession/RecoveryChallenge/SecureChannel 已有若干 subject/session/device 复合唯一键、复合外键和 CHECK；必须迁移并扩展，不可退化为仅靠单列 FK。
+- 当前 AuthKeyRotation 已有 old/new key purpose 复合外键、purpose CHECK 和单个进行中轮换的部分唯一约束；这些必须保留。
+- 当前 UserCredential 的 OPAQUE record/keyId 一致性检查、OpaqueAccountRecoveryToken/OpaqueRecoveryCode 的摘要格式检查必须保留。
+- 当前 OpaqueRecoveryCode.consumedByRecoveryId 只关联 Recovery ID，尚未以 userId + recoveryId 复合 FK 保证消费恢复事务属于同一 Subject；新 schema 应补足该复合约束。
+- CalendarSettings/CustomFestival 当前 userId -> User 为 CASCADE；拆库后删除跨库 FK，改为不可变 subjectId scalar，逐行保留原 UUID。StatutoryRuleSet/AnnualHolidaySchedule 的 importedById 同样保留原 UUID，不建立跨库 FK。
+- 以上是对当前 Prisma Schema 与 23 个历史 migration SQL 的静态核对；生产数据、部署数据库约束和运行时 SQL 仍需在迁移演练阶段核验。
+
+概念层不要求机械合并现有模型：
 
 - SubjectCredential 对应 UserCredential，保存凭据类型、credentialVersion、OPAQUE record 或 legacy verifier 的受保护数据。
 - OpaqueServerKeyVersion、AuthKeyRotation 保留用途、版本、状态及 old/new key version 复合约束。
@@ -210,6 +243,8 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 
 ### 8.2 RolePermission
 
+另增加 `RoleAllowedScope`（applicationId、roleId、scopeType），UNIQUE `(roleId, scopeType)`，复合 FK `(roleId, applicationId)` -> Role。RoleAssignment 通过 `(roleId, applicationId, scopeType)` 复合 FK 引用该表，确保每个角色只能被分配到明确允许的 scope。
+
 字段：`id`、`applicationId`、`roleId`、`permissionId`、`grantedBySubjectId`、`createdAt`、`validFrom`、`validUntil`、`status`。UNIQUE `(roleId, permissionId)`。
 
 数据库约束必须包含：
@@ -314,6 +349,7 @@ Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本
 | AttributeDefinition | resourceDefinitionId+attributeKey 唯一；复合 FK 校验 applicationId |
 | Permission | applicationId+permissionKey 唯一；applicationId+resourceActionId 唯一；(id, applicationId) 复合唯一 |
 | Role | applicationId+roleKey 唯一；(id, applicationId) 复合唯一 |
+| RoleAllowedScope | roleId+scopeType 唯一；复合 FK 校验应用命名空间 |
 | RolePermission | roleId+permissionId 唯一；复合 FK 强制 Role 与 Permission 同 app |
 | RoleAssignment | subjectId/roleId/scope/status/validity 查询索引；typed scope FK；防重叠有效授权 |
 | PolicyVersion | policyId+version 唯一；当前 ACTIVE 版本部分唯一 |
