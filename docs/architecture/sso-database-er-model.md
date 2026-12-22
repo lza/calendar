@@ -197,14 +197,14 @@ SigningKeyVersion 字段：id、issuer、kid、purpose、algorithm、publicJwk�
 
 Application/Client 注册并不等于已经具备安全的 Authorization Code Flow。至少需要以下协议状态实体：
 
-- `OIDCLoginTransaction`：clientId、精确 redirectUri、stateDigest、nonceDigest、PKCE challenge（仅 S256）、发起时间、过期时间、绑定浏览器/服务端事务上下文和消费状态。state/nonce 不保存明文可复用秘密；短期交易必须单次消费。
+- `OIDCLoginTransaction`：clientId、精确 redirectUri、stateDigest、nonceValue（短期受限/加密存储，nonce 不是 bearer credential，签发 ID Token 时需原样回填）、PKCE challenge（仅 S256）、发起时间、过期时间、绑定浏览器 BFF transaction 和消费状态。state 保存摘要；短期交易必须单次消费。
 - `AuthorizationCode`：codeDigest（唯一）、clientId、subjectId、sessionId、redirectUri 快照、PKCE challenge/method、OIDC transaction、授权范围/audience、issuedAt、expiresAt、consumedAt、revokedAt。授权码必须短时有效、单次消费，并在事务中原子标记消费与创建/返回令牌结果。
 - `OAuthGrant`：subjectId、clientId、application/environment、允许的 scopes/audiences、状态、授权时间、撤销时间。内部 ToB 可按组织策略免除交互式 consent，但授权关系仍需持久化和可撤销。
 - `RefreshTokenFamily`：grantId、clientId、subjectId、family 状态、创建/过期/撤销时间。
 - `RefreshToken`：tokenDigest（唯一）、familyId、generation、parentTokenId、issuedAt、expiresAt、consumedAt、revokedAt。轮换时必须在同一事务中消费旧 token 并创建新 token；旧 token 再次使用时撤销整个 family 并审计。
 - 首期 Access Token 固定为短有效期签名 JWT，不建立 opaque Access Token 分支。每个受保护 API 请求仍须验证 JWT、当前 Subject/Session 状态和 Tenant membership，并调用 PDP；不能仅凭 JWT 中的角色/权限 claims 放行。
 
-授权码、Refresh Token 和 opaque Access Token 只存摘要，不存可重放原文。ID Token 是签名 JWT；JOSE 库统一处理签名、验证、JWK/JWKS 和算法白名单。首期 Web 应用默认采用服务端 BFF/confidential client，浏览器不持有长期 Access/Refresh Token；public client 仅在明确需要原生/纯 SPA 场景时另行批准。
+授权码和 Refresh Token 只存摘要，不存可重放原文。ID Token 是签名 JWT，Access Token 是短有效期签名 JWT；JOSE 库统一处理签名、验证、JWK/JWKS 和算法白名单。首期仅服务端 BFF/confidential Web Client，浏览器不持有长期 Access/Refresh Token，不创建 public client 路径。
 
 ## 7. Resource Registry 领域
 
@@ -257,7 +257,7 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 
 另增加 `RoleAllowedScope`（applicationId、roleId、scopeType），UNIQUE `(roleId, applicationId, scopeType)`，复合 FK `(roleId, applicationId)` -> Role。RoleAssignment 通过 `(roleId, applicationId, scopeType)` 复合 FK 引用该表，确保每个角色只能被分配到明确允许的 scope。
 
-字段：`id`、`applicationId`、`roleId`、`permissionId`、`grantedBySubjectId`、`createdAt`、`validFrom`、`validUntil`、`status`。UNIQUE `(roleId, permissionId)`。
+字段：`id`、`applicationId`、`roleId`、`permissionId`、`createdAt`、`status`、`version`。UNIQUE `(roleId, permissionId)`。RolePermission 是 Role 定义的一部分，不应混入某个用户的授予者、有效期或撤销者字段；这些属性属于 RoleAssignment。若需审计 RolePermission 映射变更，记录 AuditEvent 并保留配置版本。
 
 数据库约束必须包含：
 - FK `(roleId, applicationId)` -> Role `(id, applicationId)`。
@@ -351,7 +351,7 @@ Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本
 | SubjectMfaFactor | subjectId/factorType/status 索引；秘密仅加密存储 |
 | StepUpChallenge | challengeDigest 唯一；subjectId/sessionId/expiresAt/status 索引 |
 | ApprovalRequest | status/expiresAt/targetType 索引；payloadHash 唯一性按业务定义 |
-| ApprovalDecision | requestId/approverSubjectId 唯一；禁止发起人自批 |
+| ApprovalDecision | requestId 唯一有效决定；审批人具备 scope 权限；禁止申请人自批；单人审批 |
 | ClientCredentialVersion | clientId+version 唯一；kid/指纹按用途唯一 |
 | ServiceIdentity | environmentId+serviceIdentityKey 唯一 |
 | SigningKeyVersion | issuer+kid 唯一；purpose/status 索引 |
@@ -368,8 +368,8 @@ Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本
 | RoleAssignment | subjectId/roleId/scope/status/validity 查询索引；typed scope FK；防重叠有效授权 |
 | PolicyVersion | policyId+version 唯一；当前 ACTIVE 版本部分唯一 |
 | AuthorizationVersion | scopeType+scopeKey 唯一；单调递增版本 |
-| AuditEvent | eventId 唯一；occurredAt、actor、app、resource/action、requestId 索引 |
-| AuditOutbox | sourceApplicationId+eventId 唯一；status/nextAttemptAt 索引 |
+| AuditEvent | eventId 全局幂等；occurredAt、tenant、actor、app、operation/risk、target、requestId 索引；不可变 |
+| AuditOutbox / AuditIngestionReceipt | sourceApplicationId+sourceEventId 唯一；status/nextAttemptAt/receivedAt 索引 |
 
 时间范围、防止有效期重叠、typed scope CHECK、复合外键和部分唯一索引，Prisma schema 可能无法完整表达；需要独立 migration SQL 与集成测试，不能为了 Prisma 表达方便弱化数据库约束。
 
@@ -592,4 +592,4 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 ### 15.3 当前审查结论
 
-当前 ER 已具备进入“实施级 ER 定稿”的基础，但不能直接据此生成 Prisma Schema。P1 第 1 项（单项 Permission 撤销模型）、第 2 项（注册加入 Tenant 准入）、第 4 项（OIDC nonce 存储）应在 Prisma Schema 前明确；其余 P1 项可由 ER 定稿方案给出默认实现约束。当前审查只基于架构文档与现有 Prisma Schema 的静态检查，不包含生产数据库 introspection、迁移演练、代码实现或运行时测试。
+当前 ER 已具备进入“实施级 ER 定稿”的基础，但不能直接据此生成 Prisma Schema。P1 第 1 项（单项 Permission 撤销模型）和第 2 项（注册加入 Tenant 准入）需要产品决策；邮箱唯一性建议按全局 Subject 唯一、删除后仍占用处理。OIDC nonce 存储、Refresh Token 复合约束、邮件临时秘密交付、审计分区与完整性链等应由实施级 ER 给出明确约束。当前审查只基于架构文档与现有 Prisma Schema 的静态检查，不包含生产数据库 introspection、迁移演练、代码实现或运行时测试。
