@@ -136,7 +136,7 @@
 
 静态检索还发现以下认证入口通过 `User.credential` 导航读取 `UserCredential`，尚未整改：
 
-- `app/api/auth/login/route.ts`：登录时读取 authScheme 与 credentialVersion。
+- [x] `app/api/auth/login/route.ts`：改为单条显式 SQL JOIN 读取用户与凭据方案/版本，保留无凭据旧账号兼容和 `persistAuthSession` 的版本二次校验。
 - `app/api/auth/forgot-password/route.ts`：决定是否允许签发传统密码重置令牌。
 - [x] `app/api/account/password/route.ts`：密码变更前改为按 `UserCredential.userId` 显式查询 authScheme；事务内保留按 userId 的二次校验、User 行锁和并发保护。
 - `app/api/auth/opaque/login/start/route.ts`：读取 OPAQUE record、keyId 和 credentialVersion。
