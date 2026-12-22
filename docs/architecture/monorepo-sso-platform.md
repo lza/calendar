@@ -10,6 +10,7 @@
 - [SSO Resource Manifest 与 RBAC 模型](./sso-resource-manifest-rbac.md)
 - [SSO 数据库 ER 模型](./sso-database-er-model.md)
 - [PostgreSQL 数据库设计与开发规范](./postgresql-database-development-standard.md)
+- [Monorepo 自动化测试架构与质量门禁](./monorepo-testing-strategy.md)
 - [SSO / Monorepo 整体架构审查与待确认事项](./sso-architecture-review.md)
 
 核心原则：
