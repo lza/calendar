@@ -418,3 +418,61 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 - 不得以 ORM 默认行为、框架生成结果或“业界通常如此”为理由绕过本规范。
 - 例外必须记录原因、影响范围、风险、补偿控制和到期复审时间；物理外键禁令、跨应用数据库物理隔离和禁止生产数据破坏性操作不设普通项目例外。
 - 任何规范修订必须经过架构审查并记录版本变化。
+
+
+## 17. 存量数据库安全基线整改进度（2026-12-22）
+
+本节记录现有单体项目向平台级数据库规范收敛的实施状态。规范条款与代码实施状态必须分开标记。
+
+### 17.1 已实施的保护性改动
+
+- [x] 新增 `lib/database-target.ts`，集中校验数据库连接串、`DATABASE_ENVIRONMENT`、操作类型、数据库名称和危险操作确认值。
+- [x] 新增 `scripts/assert-database-target.ts`，在数据库命令执行前连接 PostgreSQL，并核对 `current_database()` 与连接串中的目标数据库名称；可通过 `DATABASE_EXPECTED_SERVER_ADDRESS` 进一步固定服务端地址。
+- [x] Prisma 配置和运行时 Prisma Client 在缺少 `DATABASE_URL` 时不再指向真实本地 `calendar` 数据库，而使用不可路由的 `127.0.0.1:1/UNCONFIGURED_DO_NOT_CONNECT` 哨兵连接。该哨兵只为数据库无关的 Prisma Client 生成/模块导入提供占位，任何数据库操作都不能通过它访问真实数据库。
+- [x] `db:init`、`db:migrate`、`db:deploy`、`db:reset`、`db:studio`、`db:seed-admin`、`db:seed-festivals` 已增加目标校验前置步骤。
+- [x] `db:reset` 禁止生产环境；开发环境仅允许 loopback PostgreSQL，且必须把 `DATABASE_RESET_CONFIRMATION` 设置为目标数据库名；测试环境必须使用 `*_test` 数据库，且 `DATABASE_URL` 与 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 完全一致。
+- [x] 测试环境 Seed 仅允许写入与专用测试 URL 完全匹配的 `*_test` 数据库；Seed 命令禁止生产环境。
+- [x] 新增纯单元测试覆盖缺失连接串、环境不匹配、远程开发库、危险重置确认、测试库名称/连接串和生产 Seed 拒绝等规则。
+- [x] `.env.example` 已补充 `DATABASE_ENVIRONMENT=development`、专用测试数据库变量和 reset 确认变量说明。
+
+本轮没有连接 PostgreSQL、没有执行 Migration/Seed/Reset，没有访问或修改任何真实数据库。
+
+### 17.2 本地使用要求
+
+本地开发环境在 `.env` 中明确设置：
+
+```dotenv
+DATABASE_ENVIRONMENT=development
+DATABASE_URL=postgresql://<local-user>:<password>@localhost:5432/<development-database>?schema=public
+```
+
+执行开发数据库重置前，另行设置：
+
+```dotenv
+DATABASE_RESET_CONFIRMATION=<exact-development-database-name>
+```
+
+测试环境必须先由开发者手动创建独立 PostgreSQL 数据库，再设置：
+
+```dotenv
+DATABASE_ENVIRONMENT=test
+AUTH_PERSISTENCE_TEST_DATABASE_URL=postgresql://<test-user>:<password>@localhost:5432/<project_name>_test?schema=public
+DATABASE_URL=postgresql://<test-user>:<password>@localhost:5432/<project_name>_test?schema=public
+DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
+```
+
+不得把开发数据库 URL 复制为测试 URL。没有专用测试库时，不运行数据库集成测试或 reset；先提示创建并验证，不自动创建数据库。
+
+### 17.3 尚未完成的结构性整改
+
+- [ ] 当前 Prisma Schema 尚未配置经验证的无物理外键模式。
+- [ ] 现有历史 Migration 中仍包含物理外键和外键动作；尚未通过新增前向 Migration 移除。
+- [ ] `20261218130000_opaque_account_recovery_integrity` 仍包含用于同账号归属校验的 Trigger/Function；尚未移除。
+- [ ] 尚未完成所有 Prisma 写入路径、原生 SQL、批处理和并发路径的应用层引用完整性审计。
+- [ ] 尚未生成覆盖所有现存逻辑引用的应用层校验矩阵和负向测试。
+- [ ] 尚未建立 Schema/Migration 自动化禁止物理外键和外键模拟 Trigger 的最终门禁。
+- [ ] 尚未验证存量数据库中实际存在的约束、Trigger、孤儿数据和索引；本轮仅依据 Git 仓库中的 Schema/Migration 静态盘点。
+
+**后续执行顺序：** 先逐类审计现有引用写入路径和并发不变量，补齐应用层校验与自动化测试；再新增前向 Migration 移除历史物理外键和模拟 Trigger；最后加入自动化门禁。不得直接删除约束后再补业务校验，也不得修改已应用的历史 Migration。
+
+以上进度只表示保护性代码已提交；尚未经过本地 typecheck、单元测试、集成测试或数据库实测验收。
