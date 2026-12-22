@@ -690,7 +690,7 @@ validationReport、impactReport 和 actionSnapshot 可使用受限 JSONB 保存�
 9. PublishedResourceAction 必须引用同版本、同应用、同 ResourceDefinition 的 PublishedResourceDefinition，并引用相同身份下的 ResourceActionIdentity 和 Permission。
 10. PublishedResourceBinding 引用同版本有效的 ResourceDefinition/Action；UI/API binding 的 actionKey 必须能解析到该发布版本中同一资源定义下的 Action。
 
-禁止仅使用单列 resourceDefinitionId 或 resourceActionId 作为跨表关联而省略 applicationId/versionId 的一致性校验。Prisma 若不能直接表达某项复合约束，应使用 SQL migration 增加数据库级 UNIQUE、FOREIGN KEY、CHECK 或必要触发器，并在测试中验证。
+禁止仅使用单列 resourceDefinitionId 或 resourceActionId 作为跨表关联而省略 applicationId/versionId 的一致性校验。Prisma 若不能直接表达某项复合引用约束，应在应用服务层实现目标存在性、同应用/同版本归属和状态校验，并在同一数据库事务中配合唯一约束、行锁或条件更新；不得创建数据库 FOREIGN KEY 或依赖触发器模拟外键。数据库级 UNIQUE 与非外键性质的 CHECK 仍可使用。
 
 #### 3.6.4 版本指针与不可变性
 
