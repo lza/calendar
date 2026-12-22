@@ -384,3 +384,18 @@ Calendar E2E 重点：SSO 登录接入、当前 Tenant 上下文、Calendar 入�
 - SSO 授权、审计、Execution Fence 和数据范围测试遵循 SSO 授权架构及资源 Manifest 规范。
 - 项目间认证、授权和事件协议测试遵循 SSO 接入协议与 SDK 契约。
 - 本文只规定测试组织与验证方式，不改变各项目业务架构、授权语义或数据库权威边界。
+
+
+## 15. 当前单体阶段的过渡命令（2026-12-22）
+
+在 pnpm workspace 和 `apps/sso` / `apps/calendar` 尚未建立前，根目录先提供测试类型分离；这不是最终项目级拆分。
+
+- `pnpm test:unit`：只运行不依赖 PostgreSQL 的单元测试。
+- `pnpm test:integration`：先验证 `DATABASE_URL`、`DATABASE_ENVIRONMENT=test`、专用 `AUTH_PERSISTENCE_TEST_DATABASE_URL`、`*_test` 数据库名和实际 PostgreSQL 身份，再运行 `*.integration.test.ts`。
+- `pnpm test:all`：先运行 unit，再运行 PostgreSQL integration。
+- `pnpm test`：完整测试入口，等价于 `test:all`；没有专用测试库时会在集成测试启动前失败，不再静默跳过整组集成测试。
+- `pnpm check`：typecheck、完整测试和 production build 的综合门禁。
+- `pnpm db:audit-policy`：静态扫描 Prisma Schema 与 Migration，不连接数据库。
+- `pnpm db:check-policy`：严格数据库策略门禁；当前历史物理外键尚未清理，预期失败，暂不接入 CI。
+
+本地没有 CI 自动提供的 PostgreSQL 时，只有在需要运行 integration/E2E 时才需要测试库。此时先提示开发者创建独立测试数据库并设置项目专属 URL；不使用 Docker Compose，不自动创建，不回退到开发库或生产库。
