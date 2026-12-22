@@ -67,9 +67,11 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 - 不因删除 Subject 级联删除 Credential、Session、Device、Recovery、AuditEvent；安全状态机单独撤销会话/凭据并保留证据。
 - 恢复账号时沿用同一个 id。
 
-### 4.2 Organization 与 OrganizationMembership
+### 4.2 Tenant、Organization 与 OrganizationMembership
 
-Organization 表示平台组织/部门/租户节点；组织层级只允许同一组织树内建立 parent 关系。
+`Tenant` 表示业务隔离/客户租户边界；`Organization` 表示租户或平台内部的部门、组织节点。二者不能混为一个概念。Tenant 字段：id PK、tenantKey UNIQUE、displayName、status、createdAt、updatedAt。Organization 字段：id PK、tenantId nullable FK、parentOrganizationId nullable self-FK、organizationKey、displayName、status、version；UNIQUE `(tenantId, organizationKey)`，并限制 parent 必须属于同一 tenant/组织树。
+
+首期如果只有内部单一组织域，可建立受控 `internal` Tenant 或暂不开放 Tenant 级业务授权；不得为了预留而把 Tenant scope 默认授给任何角色。是否首期启用多租户由平台部署/业务边界决定。
 
 OrganizationMembership 字段：id、subjectId、organizationId、membershipType、status、validFrom、validUntil、createdBySubjectId、createdAt、updatedAt。
 
@@ -284,7 +286,8 @@ Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本
 | 实体 | 唯一约束/索引 |
 |---|---|
 | Subject | PK id；emailNormalized 按验证状态/规则部分唯一 |
-| Organization | organizationKey 唯一；parentId 索引 |
+| Tenant | tenantKey 唯一；status 索引 |
+| Organization | (tenantId, organizationKey) 唯一；parentOrganizationId 索引 |
 | OrganizationMembership | subjectId/organizationId/status/validity 索引；防重叠有效成员关系 |
 | AuthSession | session token digest 唯一；subjectId/status/expiresAt 索引 |
 | AuthDevice | subjectId/device key fingerprint 唯一；撤销状态索引 |
@@ -292,6 +295,14 @@ Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本
 | ApplicationEnvironment | applicationId+environmentKey 唯一 |
 | OIDCClient | clientId 唯一；environmentId/status 索引 |
 | OIDCRedirectURI | clientId+kind+uri 唯一 |
+| OIDCLoginTransaction | stateDigest 唯一；clientId/expiresAt/status 索引 |
+| AuthorizationCode | codeDigest 唯一；clientId/subjectId/expiresAt 索引；单次消费状态 |
+| OAuthGrant | clientId+subjectId+audience/status 索引 |
+| RefreshToken | tokenDigest 唯一；familyId/generation 唯一；重放检测索引 |
+| SubjectMfaFactor | subjectId/factorType/status 索引；秘密仅加密存储 |
+| StepUpChallenge | challengeDigest 唯一；subjectId/sessionId/expiresAt/status 索引 |
+| ApprovalRequest | status/expiresAt/targetType 索引；payloadHash 唯一性按业务定义 |
+| ApprovalDecision | requestId/approverSubjectId 唯一；禁止发起人自批 |
 | ClientCredentialVersion | clientId+version 唯一；kid/指纹按用途唯一 |
 | ServiceIdentity | environmentId+serviceIdentityKey 唯一 |
 | SigningKeyVersion | issuer+kid 唯一；purpose/status 索引 |
