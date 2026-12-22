@@ -60,8 +60,11 @@ export async function consumePasswordResetToken(
     if (consumed.length !== 1) return "INVALID";
 
     // A pre-cutover reset token may still exist for an OPAQUE account.
-    // Consume it, but never mutate its retained legacy password hash.
-    if (credential?.authScheme === "OPAQUE") return "UNSUPPORTED_SCHEME";
+    // Consume every legacy reset token, but never mutate its retained password hash.
+    if (credential?.authScheme === "OPAQUE") {
+      await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
+      return "UNSUPPORTED_SCHEME";
+    }
 
     await tx.user.update({
       where: { id: input.userId },
