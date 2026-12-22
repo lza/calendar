@@ -1,3 +1,4 @@
+import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -57,7 +58,7 @@ test("legacy sessions capture and enforce the current credential version", optio
     });
     assert.equal(currentSession.credentialVersion, 1);
   } finally {
-    await db.user.deleteMany({ where: { id: userId } });
+    await deleteUserFixtures(db, userId);
     await db.$disconnect();
   }
 });
@@ -103,7 +104,7 @@ test("legacy session persistence serializes with credential changes on the User 
     );
     assert.equal(await db.authSession.count({ where: { userId } }), 0);
   } finally {
-    await db.user.deleteMany({ where: { id: userId } });
+    await deleteUserFixtures(db, userId);
     await db.$disconnect();
   }
 });
