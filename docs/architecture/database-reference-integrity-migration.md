@@ -22,7 +22,7 @@
 |---|---|---|
 | UserCredential.userId → User.id | OPAQUE 注册开始/完成、密码重置、Session 持久化 | Session 持久化会锁 User；注册和密码重置也有 User 行检查/锁。仍需逐一验证所有 Credential 写入入口和并发测试。 |
 | AuthSession.userId → User.id | `lib/session.ts` 的 `persistAuthSession`、`persistOpaqueAuthSession` | 两个服务均在事务中锁定 User，并检查凭据版本；可作为应用层校验基线。 |
-| AuthSession(deviceOwnerId, deviceId) → AuthDevice(userId, id) | `lib/security/auth-persistence.ts` | 设备恢复/撤销路径按 userId + deviceId 查询并锁定设备；需要补齐 Session 创建路径审计，确认没有未校验的设备绑定写入。 |
+| AuthSession(deviceOwnerId, deviceId) → AuthDevice(userId, id) | `lib/security/auth-persistence.ts` | 恢复完成查询现在同时校验 `userId`、`deviceOwnerId`、`deviceId`；设备撤销只更新三者一致的 Session。Session 创建目前不设置设备字段；仍需定位其他潜在写入入口。 |
 | AuthDevice.userId → User.id | 设备恢复/撤销服务 | 撤销服务会按 userId + deviceId 锁定设备；当前树中尚未定位完整生产设备创建入口，需继续核查。 |
 | RecoveryChallenge.userId → User.id | `completeRecoveryWithChallenge` | 完成服务先锁定 AuthDevice，再按 userId/sessionId/deviceId 查询 Session 和 Challenge；校验关系与状态。Challenge 创建入口仍需完整定位。 |
 | RecoveryChallenge(userId, sessionId, deviceId) → AuthSession(userId, id, deviceId) | `completeRecoveryWithChallenge` | 完成时按完整三元组校验 Session；必须确保所有 Challenge 写入入口采用同一约束。 |
@@ -43,8 +43,8 @@
 | OpaqueRecoveryCode.userId → User.id | `opaque-recovery-code-store.ts`、`opaque-recovery-code-consumption.ts` | 创建和消费前锁 User，并校验 OPAQUE credential/version；有集成测试覆盖消费、重放和错误用户。 |
 | OpaqueRecoveryCode.consumedByRecoveryId → OpaqueAccountRecovery.id | `opaque-recovery-code-consumption.ts` | 同一事务先按 id + userId + credentialVersion 锁定 Recovery，再按同一 userId 锁定 Code 后写入 consumedByRecoveryId；已补充跨用户 recoveryId 负向断言。历史模拟外键 Trigger 已有前向删除 Migration，尚待隔离 DB 验证。 |
 | OpaqueRecoveryRegistrationChallenge(userId, recoveryId) → OpaqueAccountRecovery(userId, id) | `opaque-recovery-registration.ts`、恢复完成服务 | 开始时由 Recovery 解析 userId 并锁 User/Recovery；完成时按 userId + recoveryId + challengeId 复核。需补齐跨用户和并发状态负向测试。 |
-| AuthKeyRotation.oldKekId/oldKekPurpose → OpaqueServerKeyVersion(id, purpose) | 当前代码树未定位到生产写入服务 | 当前为 Schema/Migration 关系；先确认密钥轮换功能是否启用/是否有脚本写入，再决定服务层校验与迁移。 |
-| AuthKeyRotation.newKekId/newKekPurpose → OpaqueServerKeyVersion(id, purpose) | 当前代码树未定位到生产写入服务 | 同上；必须同时校验 key ID、purpose、状态和轮换生命周期。 |
+| AuthKeyRotation.oldKekId/oldKekPurpose → OpaqueServerKeyVersion(id, purpose) | 新增 `lib/security/auth-key-rotation.ts` 的 `startAuthKeyRotation` | 服务在同一 Serializable 事务中按 ID 排序锁定两个 KeyVersion，验证存在性、purpose=KEK 和状态后创建 Rotation；集成测试已改为调用服务，不再依赖 P2003 外键错误。尚未接入生产轮换工作流。 |
+| AuthKeyRotation.newKekId/newKekPurpose → OpaqueServerKeyVersion(id, purpose) | `startAuthKeyRotation` | 与旧 KEK 相同事务锁定并校验；仅允许 PREPARED 的新 KEK。部分唯一索引继续作为并发唯一性约束。尚未接入生产轮换工作流。 |
 
 反向导航声明（User 的导入记录集合、OpaqueServerKeyVersion 的轮换集合）不额外形成独立数据库引用，但会影响 Prisma Client 查询导航。
 
