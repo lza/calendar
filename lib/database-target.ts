@@ -1,11 +1,12 @@
 export type DatabaseEnvironment = "development" | "test" | "production";
-export type DatabaseTargetOperation = "development" | "seed" | "reset" | "deploy";
+export type DatabaseTargetOperation = "development" | "seed" | "seed-reference" | "reset" | "deploy";
 
 export interface DatabaseTargetEnvironment {
   DATABASE_URL?: string;
   DATABASE_ENVIRONMENT?: string;
   AUTH_PERSISTENCE_TEST_DATABASE_URL?: string;
   DATABASE_RESET_CONFIRMATION?: string;
+  DATABASE_SEED_CONFIRMATION?: string;
   DATABASE_EXPECTED_SERVER_ADDRESS?: string;
   NODE_ENV?: string;
   CI?: string;
@@ -79,6 +80,24 @@ export function validateDatabaseTarget(
       if (!env.AUTH_PERSISTENCE_TEST_DATABASE_URL || rawUrl !== env.AUTH_PERSISTENCE_TEST_DATABASE_URL) {
         throw new Error("For test seeding, DATABASE_URL must exactly match AUTH_PERSISTENCE_TEST_DATABASE_URL.");
       }
+    }
+  }
+
+
+  if (operation === "seed-reference") {
+    if (normalizedEnvironment === "development" && !isLoopback) {
+      throw new Error("Development reference-data seeds are restricted to local PostgreSQL.");
+    }
+    if (normalizedEnvironment === "test") {
+      if (!databaseName.toLowerCase().endsWith("_test")) {
+        throw new Error("Test reference-data seeds require a database name ending in _test.");
+      }
+      if (!env.AUTH_PERSISTENCE_TEST_DATABASE_URL || rawUrl !== env.AUTH_PERSISTENCE_TEST_DATABASE_URL) {
+        throw new Error("For test reference-data seeds, DATABASE_URL must exactly match AUTH_PERSISTENCE_TEST_DATABASE_URL.");
+      }
+    }
+    if (normalizedEnvironment === "production" && env.DATABASE_SEED_CONFIRMATION !== databaseName) {
+      throw new Error("Production reference-data seed refused. Set DATABASE_SEED_CONFIRMATION to the exact target database name.");
     }
   }
 
