@@ -296,6 +296,9 @@ type AuthorizationDecision = {
 - subjectId 来自 SSO 签发且经验证的身份上下文。
 - resourceId 来自路由参数，但只用于定位；对象属性必须由业务应用 DB 读取。
 - ownerSubjectId、tenantId、status、visibility 等关键属性必须由 Calendar 服务端查库得到。
+- 对支持 OWNER 的资源，ownerSubjectId 必须表示资源 Creator/唯一 Owner：创建时由服务端从已验证的 subjectId 写入，创建后不可变，不允许指定其他 Owner 或转让。
+- Manifest 应明确 ownerSubjectId 的可信来源和不可变语义。维护者、负责人、成员、协作者、审批人等其他身份属于独立业务关系，通过已审核的 RELATION 契约表达，不得覆盖 Owner。
+- 若资源使用 SSO 组织范围，createdOrganizationId 表示创建时组织快照，currentOrganizationId 表示资源当前业务组织归属；Owner 调岗、转部门或离开组织不得自动改写 currentOrganizationId。资源组织归属如需变化，应由独立业务/组织治理操作完成。
 - PDP 返回 ALLOW 后，Calendar 仍需以相同 subject scope 执行写入，例如 update where id = resourceId AND ownerSubjectId = subjectId。
 - 对象不存在与无权访问的外部响应可按隐私策略统一，避免 IDOR 和资源枚举。
 
