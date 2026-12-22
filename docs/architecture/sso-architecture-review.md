@@ -124,8 +124,8 @@ SSO 与 Calendar 必须使用不同 PostgreSQL server/cluster、凭据、网络�
 - AuthorizationCode：code 摘要、client/subject/session/redirect/PKCE 绑定、短时有效、单次消费。
 - OAuthGrant：subject、client、scope、audience 和撤销状态。
 - RefreshTokenFamily/RefreshToken：token 摘要、generation、parent、消费/撤销状态；轮换必须原子消费旧 token 并创建新 token，检测重放时撤销整个 family。
-- opaque Access Token 才需要逐 token 状态表；JWT Access Token 采用短有效期并结合 Session/授权版本/PDP 控制撤销。
-- 原始 code、Refresh Token、opaque Access Token 不得入库。
+- 首期 Access Token 固定为短有效期 JWT；不建立 opaque Access Token 表。
+- 原始 Authorization Code 和 Refresh Token 不得入库；仅保存摘要。
 
 #### 3.5 MFA、step-up 与高风险审批不能只停留在文字要求
 
@@ -294,22 +294,11 @@ SSO 是平台控制面和 PDP，故障会影响所有受保护应用。实施前
 
 ### 7.2 首期是否启用 Tenant 多租户
 
-**推荐：** 首期启用 Organization/Department 关系；Tenant 表保留但仅建立内部 Tenant，不开放多租户管理 UI，也不默认启用 TENANT 角色 scope。未来确有多个独立客户/租户时再开放。
+**已确认：** 首期必须启用多租户。Tenant 是实际隔离边界；Subject 可加入多个 Tenant，使用 TenantMembership 管理成员关系；Organization/Department 必须归属明确 Tenant；ApplicationTenant 控制应用对租户的开放范围。
 
-请确认第一阶段是否只有一个内部组织域，还是需要从一开始就支持多个独立租户。
+### 7.3 高风险操作审批
 
-### 7.3 高风险操作是否强制双人审批
-
-**推荐：** 以下操作启用发起人与审批人分离：
-- 授予/提升 PLATFORM SECURITY_ADMIN 或 SUPER_ADMIN。
-- OIDC Signing Key / OPAQUE Server Key 的轮换、紧急撤销。
-- Application 新增、来源域/回调/服务身份等信任配置变更。
-- Resource Manifest 高风险权限变更/紧急恢复。
-- 审计导出、批量敏感数据导出。
-
-普通应用角色授予是否也需要双人审批，可按风险等级单独配置。
-
-请确认双人审批范围。
+**已确认：** 管理员直接执行管理操作采用单人执行，不要求第二名管理员审批；所有管理员操作均永久审计。用户授权/撤权申请由一名具备相应 scope 权限的管理员审批，申请人不得自批。风险等级由管理员配置，并可组合 MFA/Step-up、理由、二次确认、冷却和通知；HIGH/CRITICAL 不自动转为双人审批。
 
 ### 7.4 账号逻辑删除后的个人资料保留
 
@@ -373,7 +362,7 @@ SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要
 
 1. **撤权语义：确认采用推荐方案。** SSO 撤权事务提交后，之后开始的 PDP 决策必须拒绝；撤权提交前已取得 ALLOW 的在途请求允许完成当前业务事务。首期不缓存 ALLOW。跨物理隔离数据库不承诺原子取消在途写入。
 2. **多租户：首期支持。** Tenant 是首期真实领域实体，不是仅预留字段。身份归属、组织关系、应用启用、角色作用域、授权决策和审计上下文均须明确 tenant 维度；跨租户默认拒绝，平台级操作必须显式定义跨租户权限。
-3. **双人审批：确认。** 至少覆盖 PLATFORM SECURITY_ADMIN/SUPER_ADMIN 权限提升、关键密钥轮换、应用信任变更和 Manifest 高风险变更。发起者不得批准自己的请求；达到审批条件后才执行变更，并记录完整审批链。
+3. **管理员操作审批：确认单人执行。** 管理员直接执行操作不需要第二名管理员审批，所有操作进入永久审计；用户发起的授权/撤权申请由一名管理员审批，申请人不得自批。
 4. **逻辑删除后的资料保留：永久保留并允许恢复。** 邮箱、昵称、头像等个人资料永久保留；逻辑删除不物理删除 Subject、不修改或匿名化资料、不改变子应用 Subject 引用。恢复原账号时沿用原 Subject ID。删除、停用、应用权限撤销仍是不同状态/操作。该决定意味着必须保护永久保留资料的访问权限、备份和恢复能力。
 5. **审计日志：永久保留。** 不设置自动到期删除。AuditEvent 追加式、不可由应用身份 UPDATE/DELETE；必须设计在线检索、归档、完整性校验、独立备份/恢复、访问审计和法律保全。永久保留不等于所有事件都应无限制保存原始敏感数据；事件字段仍须白名单、最小化和脱敏。
 6. **Token：确认推荐方案。** ID Token 使用签名 JWT；Access Token 使用短有效期 JWT；Refresh Token 使用 opaque rotating token、服务端摘要存储和重放检测。每次受保护 API 请求仍查询 PDP，不能只依赖 Token 中的角色或权限声明。
@@ -392,7 +381,7 @@ SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要
 ### 8.2 仍需在实施阶段确定的参数（不阻塞本轮架构方向）
 
 - Tenant 的创建、停用、跨租户用户成员资格及用户是否允许加入多个 Tenant 的业务规则。
-- 双人审批的具体人数、审批角色组合、超时/撤回/紧急 break-glass 规则和审批 SLA。
+- 单项 Permission 撤销是撤销来源 RoleAssignment，还是新增 Subject 级 DENY Override；该语义需在最终授权 ER 前确认。
 - 永久保留个人资料的访问授权、账号恢复验证强度、法律请求处理和加密密钥生命周期。
 - 审计在线热存储与归档介质、归档格式、校验频率、检索 SLA、独立副本数量和灾难恢复 RPO。
 - JWT Access Token 的精确有效期、issuer/audience、key rotation overlap 和 Refresh Token family 生命周期。
@@ -428,7 +417,7 @@ SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要
 - 目录必须展示权限说明、适用范围及申请条件；“未拥有”不代表必然符合申请条件。
 - 用户可申请尚未拥有的角色/权限，也可申请撤销自己当前拥有的角色/权限；申请本身不改变有效 RoleAssignment。
 - 所有用户发起的授权/撤权申请均须管理员审批。批准后才通过 SSO 授权服务变更 RoleAssignment；拒绝、撤回、过期均保留申请历史和审计。
-- 管理员仍可直接调整授权，但必须受其自身授权范围、scope 约束及高风险双人审批规则限制。
+- 管理员可在自身委派范围内直接调整授权，采用单人执行；所有操作纳入审计，并按风险策略要求 step-up/理由/确认。
 - 授权中心的前端显示仅为信息视图；PDP 决策和后端 PEP 仍是实际访问控制依据。
 
 ### 9.4 关键边界
