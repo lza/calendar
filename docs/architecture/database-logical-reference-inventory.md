@@ -716,3 +716,25 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 27 个 Route Handler 中，直接 request.json/formData/text/arrayBuffer/blob 解析入口现已全部清理；各有请求体的 Route 使用有界 reader。
 - 这只是应用层 Route Handler 请求体审计结论，不代表反向代理/平台层 body size、header size、读取超时已核实；该部署边界仍待检查。
 - 也不代表 API 对象/字段级授权、认证 raw SQL 状态条件、Server Component 读路径、Seed/后台任务和测试 fixture setup/teardown 审计已完成。
+
+## 37. Caddy 入口请求边界与超时策略（2026-12-23）
+
+### 发现
+
+- 应用层 27 个 Route Handler 的请求体入口现已全部使用有界 reader，但自托管部署的 Caddyfile 原先只有 encode + reverse_proxy，没有明确 request body 大小上限、请求体总读取时限或请求头读取时限。
+- Caddy 当前默认 read_body 没有总时限；read_body_idle 默认 1 分钟，max_header_size 默认 16 KiB。仅依赖 Node/Route Handler 的流式限制不能替代入口代理层的资源保护。
+- Caddy request_body max_size 指令自 v2.10.0 起可用，但官方标注为实验性；因此不能继续使用浮动的 caddy:2-alpine 标签而不验证实际版本。
+
+### 修复
+
+- 自托管 Compose 部署将 Caddy 镜像固定为 2.11.9-alpine，并固定多架构镜像 index digest。
+- Caddy ingress 全局设置：请求体总读取时限 5 分钟、请求体 idle 读取时限 30 秒、请求头读取时限 10 秒、最大请求头 16 KiB。
+- 每个 Caddy site 使用 request_body max_size 3 MiB；该值高于 Avatar 的 2 MiB + 64 KiB 总请求限制，应用层各 Route 仍保留更细粒度限制。
+- deploy/Caddyfile.example 与 Ubuntu 部署脚本生成的有域名/无域名配置保持一致。
+- CI 增加固定版本 Caddy 容器的 caddy validate，避免配置语法或版本不兼容在部署时才暴露。
+
+### 适用边界
+
+- 本轮只修改仓库内自托管 Caddy 部署路径，不执行部署，不改变任何生产环境。
+- 未来 Serverless/托管容器平台必须在各自 Managed Ingress / Load Balancer 配置等效 body size、header size 和 request read timeout；本地 Caddy 配置不能代表云端入口已完成。
+- request_body 仍是 Caddy 实验性指令，版本升级必须同时更新镜像版本/digest并通过 CI 配置验证。

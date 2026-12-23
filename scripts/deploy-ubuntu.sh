@@ -133,16 +133,35 @@ rm -f "$ENV_TMP"
 
 mkdir -p deploy backups
 chmod 700 backups
+cat > deploy/Caddyfile <<'CADDY'
+{
+  servers {
+    timeouts {
+      read_body 5m
+      read_body_idle 30s
+      read_header 10s
+    }
+    max_header_size 16KiB
+  }
+}
+CADDY
+
 if [[ -n "$APP_DOMAIN" ]]; then
-  cat > deploy/Caddyfile <<CADDY
+  cat >> deploy/Caddyfile <<CADDY
 ${APP_DOMAIN} {
+  request_body {
+    max_size 3MiB
+  }
   encode zstd gzip
   reverse_proxy app:3000
 }
 CADDY
 else
-  cat > deploy/Caddyfile <<'CADDY'
+  cat >> deploy/Caddyfile <<'CADDY'
 :80 {
+  request_body {
+    max_size 3MiB
+  }
   encode zstd gzip
   reverse_proxy app:3000
 }

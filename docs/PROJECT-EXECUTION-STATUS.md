@@ -680,3 +680,36 @@
 2. 审计部署平台/反向代理 body size、header size、读取超时与请求缓冲设置。
 3. 复核认证 raw SQL 与 security 领域服务 owner/status/credentialVersion/expiry/revocation 条件。
 4. 完成 27 Route 对象/字段授权矩阵、页面读路径、Seed/后台任务与测试 fixture setup/teardown 审计。
+
+## 6.11 API 请求体入口、认证 SQL 与测试 fixture 审计进展（2026-12-23）
+
+**提交 77ba2f1 的 CI 验收**
+- Push run 51300153130：completed / success。
+- PR run 51300162357：completed / success。
+- 两组均通过 Migration validation、数据库静态策略、FK/Trigger catalog、Node.js 24 Typecheck、隔离 PostgreSQL 单元/集成测试、Next.js Production Build 与 OCI Image Build；Versioned OCI image publish skipped。
+
+**27 个 Route Handler 请求体审计**
+- 枚举并逐一读取 27 个 app/api/**/route.ts 文件；发现此前遗漏的两个管理员版本 PATCH 直接 request.json()。
+- PATCH /api/admin/annual-schedules/[id] 与 PATCH /api/admin/holiday-rules/[id] 已改为 readLimitedJson() 默认 16 KiB；超限 413、无效 JSON/UTF-8 400。
+- 应用层 Route Handler 请求体入口已无直接 request.json/formData/text/arrayBuffer/blob 调用；所有实际读取 body 的 Route 使用有界 reader。
+
+**认证 raw SQL / 状态条件第一轮复核**
+- 已复核 auth-persistence、OPAQUE login state、registration、recovery email/code/completion、password reset 与 email control 等核心领域服务。
+- 本轮检查的生产安全服务均使用 Prisma tagged-template 参数化 SQL，未发现 queryRawUnsafe / executeRawUnsafe。
+- 关键路径具备 userId/owner 绑定、credentialVersion 比对、status 条件、数据库时钟 expiry 检查和条件更新/单次消费；账号恢复完成在同一事务递增 credentialVersion 并撤销旧授权状态。
+- 测试中的 unsafe SQL 仅用于隔离 PostgreSQL 故障注入（随机测试标识和限定表名），不属于生产服务代码。
+- 这是第一轮复核，仍需继续逐函数审计 SQL 锁顺序、所有权逻辑引用、并发异常和失败回滚，不能标记完整认证安全审计已完成。
+
+**测试 fixture setup/teardown 第一轮复核**
+- 27 个测试文件分布仍为 24 个 SSO、2 个 Calendar、1 个根级工程工具测试文件。
+- PostgreSQL 集成测试使用 AUTH_PERSISTENCE_TEST_DATABASE_URL；数据库不可用时按策略跳过，而不是自动创建或回退数据库。
+- deleteUserFixtures() 按逻辑引用顺序删除恢复挑战/Token、Session/Device/Channel、凭据、审计和用户数据；主要 fixture 使用 finally 清理并 disconnect。
+- OPAQUE HTTP 集成测试在 finally 中停止子进程、清理临时密钥目录与隔离 distDir；文件密钥测试清理临时目录；PasswordResetEmailControl 测试前后重置全局控制状态。
+- 仍需继续逐文件审计失败 setup 中途退出、trigger 清理、并行测试隔离与遗漏的全局 singleton 状态。
+
+**本轮下一步**
+1. 固定 Caddy 镜像与入口限制，增加 CI 配置验证。
+2. 对认证 SQL 继续做锁顺序/owner/version/expiry 并发审计。
+3. 完成 Server Component 页面读路径与 27 Route 对象/字段级授权矩阵。
+4. 完成测试 setup 中途失败、trigger teardown、并发 fixture 隔离的剩余审计。
+5. 继续阶段 4；阶段 5 研发/测试验收仍未关闭，生产数据库迁移不属于当前研发阻塞。
