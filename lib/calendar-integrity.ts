@@ -37,6 +37,49 @@ export async function patchChinaFestival(
   });
 }
 
+export async function createChinaFestival(
+  db: PrismaClient,
+  userId: string,
+  input: ChinaFestivalInput,
+) {
+  return db.$transaction(async (tx) => {
+    await lockAdmin(tx, userId);
+    return tx.chinaFestival.create({
+      data: { ...input, country: "CN", dateRuleSchemaVersion: 1 },
+    });
+  });
+}
+
+export async function setChinaFestivalActive(
+  db: PrismaClient,
+  userId: string,
+  festivalId: string,
+  isActive: boolean,
+): Promise<boolean> {
+  return db.$transaction(async (tx) => {
+    await lockAdmin(tx, userId);
+    const result = await tx.chinaFestival.updateMany({
+      where: { id: festivalId, country: "CN" },
+      data: { isActive },
+    });
+    return result.count === 1;
+  });
+}
+
+export async function deleteChinaFestival(
+  db: PrismaClient,
+  userId: string,
+  festivalId: string,
+): Promise<boolean> {
+  return db.$transaction(async (tx) => {
+    await lockAdmin(tx, userId);
+    const result = await tx.chinaFestival.deleteMany({
+      where: { id: festivalId, country: "CN" },
+    });
+    return result.count === 1;
+  });
+}
+
 async function lockVersionKey(tx: Prisma.TransactionClient, key: string) {
   const rows = await tx.$queryRaw<Array<{ lockResult: string }>>`
     SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text AS "lockResult"
