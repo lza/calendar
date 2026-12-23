@@ -94,6 +94,11 @@ test("管理员法定规则历史在展示前重新验证持久化 JSON", () => 
   const parsed = toAdminStatutoryRuleHistory(row);
   assert.equal(parsed.details.kind, "rules");
   assert.equal(parsed.details.rules[0]?.name, "元旦");
+  assert.throws(() => toAdminStatutoryRuleHistory({ ...row, schemaVersion: 2 }));
+  assert.throws(() => toAdminStatutoryRuleHistory({
+    ...row,
+    effectiveFrom: new Date("2025-12-31T00:00:00.000Z"),
+  }));
   assert.throws(() => toAdminStatutoryRuleHistory({
     ...row,
     rules: [{

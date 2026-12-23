@@ -669,3 +669,20 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 | Server Actions | 当前 app tree 未发现独立 `actions.ts` / `actions.tsx` 文件；仍需检查组件内表单是否调用 Server Action | 初步未发现，不等同于完整证明 |
 
 本节仅记录本轮已读取并核对的入口；不能据此关闭 27 个 API 的全部对象/字段授权审计。后续仍需复核 Auth 原生 SQL 的状态条件、Account multipart 上传边界、页面与组件数据传递、脚本副作用和全部集成测试 fixture 的 setup/teardown。
+
+
+## 33. 法定规则运行时 schema 版本校验与剩余 DB 脚本入口保护（2026-12-23）
+
+### 日历运行时读取法定规则
+
+- 复核发现管理员历史页已通过 `statutoryRulesDocumentSchema` 验证完整文档，但 `lib/holiday-data.ts` 的日历运行时路径此前只验证 `rules` 数组，没有验证 `StatutoryRuleSet.schemaVersion`、country 和完整 `legalBasis`。
+- 新增共享解析函数 `parseStatutoryRuleSetDocument()`，统一验证完整规则文档，并要求数据库标量列 `effectiveFrom` 与 JSONB `legalBasis.effectiveFrom` 一致。
+- 管理员历史 DTO 与日历运行时数据读取复用同一个解析函数；未知 schemaVersion、损坏 JSONB 或标量/JSONB 生效日期不一致均 fail closed。
+- 增加 unit regression coverage：schemaVersion=2 与 effectiveFrom 不一致均被拒绝。
+
+### 剩余数据库脚本入口
+
+- `scripts/register-auth-key-metadata.ts` 会写入 OpaqueServerKeyVersion；此前只有 package script 前置检查，直接运行 TS 文件时只检查 DATABASE_URL 是否存在。现在加载 dotenv 并在任何数据库操作前调用 `validateDatabaseTarget(process.env, "deploy")`。
+- `scripts/audit-auth-key-registry.ts` 是只读数据库审计，也统一加载 dotenv 并执行 `deploy` 数据库目标验证。
+- `scripts/seed-opaque-test-account.ts` 原有严格 local / calendar_auth_test / AUTH_PERSISTENCE_TEST_DATABASE_URL / AUTH_KEY_FILE 检查继续保留，并新增 `DATABASE_ENVIRONMENT=test` 与通用数据库目标验证；直接运行脚本也不能绕过测试环境标记。
+- `scripts/assert-no-physical-foreign-keys.ts` 已有独立 test-only DB target 验证；`scripts/audit-database-policy.ts` 仅扫描仓库文件，不连接数据库。

@@ -4,12 +4,17 @@ import * as opaque from "@serenity-kit/opaque";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { withOpaqueServer } from "../lib/security/opaque-server";
+import { validateDatabaseTarget } from "../lib/database-target";
 import {
   OPAQUE_IDENTIFIERS,
   OPAQUE_KEY_STRETCHING,
 } from "../lib/security/opaque-identifiers";
 
 function assertIsolatedTestDatabase() {
+  const target = validateDatabaseTarget(process.env, "deploy");
+  if (target.environment !== "test") {
+    throw new Error("Refusing to continue: the OPAQUE fixture requires DATABASE_ENVIRONMENT=test.");
+  }
   const configuredUrl = process.env.DATABASE_URL;
   const expectedUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
   if (!configuredUrl || !expectedUrl || configuredUrl !== expectedUrl) {

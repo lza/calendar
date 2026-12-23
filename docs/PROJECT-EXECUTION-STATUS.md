@@ -566,3 +566,36 @@
 2. 继续审计认证 raw SQL 与 security 服务的 owner/status/version/expiry 条件。
 3. 检查 Account multipart、Server Component 和脚本/后台任务边界。
 4. 更新全量 27 Route 对象/字段授权矩阵；阶段 4 完成后再收尾阶段 5。
+
+
+## 6.6 法定规则运行时 schema 版本与 DB 脚本保护（2026-12-23）
+
+**前一批 CI 验收**
+- 代码提交 `56d518210ef989915c2ac3106c52af252d6df85f)。
+- Push run `51292064500`：completed / success。
+- PR run `51292072982`：completed / success。
+- 两组均通过独立 Migration validation、数据库静态策略、PostgreSQL FK/Trigger catalog、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build 和 OCI image build；OCI Release skipped。
+
+**进一步审计发现**
+- 管理员历史页面已校验完整法定规则 JSONB，但日历实际读取 `getHolidayDataForYear()` 只校验 rules 数组，没有校验 schemaVersion 和 legalBasis。
+- `StatutoryRuleSet.effectiveFrom` 与 JSONB `legalBasis.effectiveFrom` 是两个来源；若两者不一致，日历可能按错误生效日期使用规则。
+- `register-auth-key-metadata.ts` 是数据库写入脚本，直接运行 TS 文件可绕过 package script 的 deploy 数据库目标检查。
+- `audit-auth-key-registry.ts` 只读，但直接运行也缺少统一 DB environment 验证。
+- `seed-opaque-test-account.ts` 已有严格测试库 URL/名称/loopback 检查，但直接运行未要求 `DATABASE_ENVIRONMENT=test`。
+
+**本轮修复**
+- 新增共享 `parseStatutoryRuleSetDocument()`：验证完整 statutory rules document schema，并要求数据库 effectiveFrom 与 legalBasis effectiveFrom 一致。
+- 日历运行时与管理员历史页复用该解析函数；不再仅校验 rules 数组。
+- 新增测试覆盖未知 schemaVersion 与标量/JSONB effectiveFrom 不一致。
+- auth key metadata registration 与 audit 脚本现在加载 dotenv 并在数据库访问前验证目标环境。
+- OPAQUE 测试账号脚本增加通用 test 环境校验，同时保留原有精确 URL、数据库名、loopback 和密钥文件保护。
+
+**本轮提交与验收**
+- 当前代码将作为下一提交进入 Git；提交后核对 Push / PR CI。
+- 前一批 CI 通过只覆盖提交 `56d5182`，不覆盖本节新增改动。
+
+**下一步**
+1. 核对本轮新增提交的 Push / PR CI；失败优先修复。
+2. 继续审计 Account multipart 上传大小边界与 Calendar API 请求体上限。
+3. 继续审计认证 raw SQL 和 security 领域服务的 owner/status/version/expiry 条件。
+4. 完成 27 个 Route 的字段级授权矩阵，再收尾阶段 4 与阶段 5 研发/测试验收。

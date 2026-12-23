@@ -32,7 +32,7 @@ type AnnualScheduleHistoryRow = {
   sourceYaml: string;
 };
 
-export function toAdminStatutoryRuleHistory(row: StatutoryRuleHistoryRow) {
+export function parseStatutoryRuleSetDocument(row: Pick<StatutoryRuleHistoryRow, "country" | "schemaVersion" | "version" | "title" | "effectiveFrom" | "legalBasis" | "rules">) {
   const document = statutoryRulesDocumentSchema.parse({
     kind: "cn.statutory-holiday-rules",
     schemaVersion: row.schemaVersion,
@@ -42,6 +42,14 @@ export function toAdminStatutoryRuleHistory(row: StatutoryRuleHistoryRow) {
     legalBasis: row.legalBasis,
     rules: row.rules,
   });
+  if (row.effectiveFrom.toISOString().slice(0, 10) !== document.legalBasis.effectiveFrom) {
+    throw new Error("Statutory rule effectiveFrom column does not match its validated legal basis.");
+  }
+  return document;
+}
+
+export function toAdminStatutoryRuleHistory(row: StatutoryRuleHistoryRow) {
+  const document = parseStatutoryRuleSetDocument(row);
 
   return {
     id: row.id,

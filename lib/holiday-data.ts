@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_STATUTORY_RULES } from "@/lib/holiday-defaults";
 import type { ChinaHolidaySchedule, StatutoryRuleSetData } from "@/lib/holiday-types";
-import { statutoryHolidayRuleSchema, annualScheduleDocumentSchema } from "@/lib/schemas/holiday-import";
+import { annualScheduleDocumentSchema } from "@/lib/schemas/holiday-import";
+import { parseStatutoryRuleSetDocument } from "@/lib/holiday-history";
 
 export async function getHolidayDataForYear(year: number): Promise<{
   ruleSets: StatutoryRuleSetData[];
@@ -23,14 +24,17 @@ export async function getHolidayDataForYear(year: number): Promise<{
   const ruleRows = activeRuleRows.filter((row) =>
     row.effectiveFrom <= to && (!row.effectiveTo || row.effectiveTo >= from),
   );
-  const importedRuleSets: StatutoryRuleSetData[] = ruleRows.map((row) => ({
-    version: row.version,
-    title: row.title,
-    effectiveFrom: row.effectiveFrom.toISOString().slice(0, 10),
-    effectiveTo: row.effectiveTo?.toISOString().slice(0, 10),
-    documentNo: typeof row.legalBasis === "object" && row.legalBasis !== null && "documentNo" in row.legalBasis ? String(row.legalBasis.documentNo) : "",
-    rules: statutoryHolidayRuleSchema.array().parse(row.rules),
-  }));
+  const importedRuleSets: StatutoryRuleSetData[] = ruleRows.map((row) => {
+    const document = parseStatutoryRuleSetDocument(row);
+    return {
+      version: document.version,
+      title: document.title,
+      effectiveFrom: row.effectiveFrom.toISOString().slice(0, 10),
+      effectiveTo: row.effectiveTo?.toISOString().slice(0, 10),
+      documentNo: document.legalBasis.documentNo,
+      rules: document.rules,
+    };
+  });
   const firstImportedFrom = importedRuleSets[0]?.effectiveFrom;
   // Use the bundled 2025 baseline only before the first imported law version, and never
   // resurrect it after an imported rule set has explicitly expired.
