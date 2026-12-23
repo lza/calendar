@@ -173,22 +173,38 @@ test("single-session logout atomically revokes its channels and pending challeng
   });
 });
 
-test("device revocation atomically invalidates sessions, channels, and pending challenges", integrationOptions, async () => {
+test("device revocation atomically invalidates every session bound to the device", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
-    const result = await revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test" });
-    assert.deepEqual(result, {
-      revoked: true, sessionsRevoked: 1, channelsRevoked: 1, challengesRevoked: 1,
+    // A partially populated legacy/malformed device reference must not leave
+    // an otherwise matching user+device session active after device revocation.
+    const ownerlessSessionId = randomUUID();
+    await db.authSession.create({
+      data: {
+        id: ownerlessSessionId,
+        userId: ids.userId,
+        deviceId: ids.deviceId,
+        deviceOwnerId: null,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
     });
 
-    const [device, session, channel, challenge] = await Promise.all([
+    const result = await revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test" });
+    assert.deepEqual(result, {
+      revoked: true, sessionsRevoked: 2, channelsRevoked: 1, challengesRevoked: 1,
+    });
+
+    const [device, session, ownerlessSession, channel, challenge] = await Promise.all([
       db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
       db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: ownerlessSessionId } }),
       db.secureChannel.findFirstOrThrow({ where: { deviceId: ids.deviceId } }),
       db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
     ]);
     assert.equal(device.status, "REVOKED");
     assert.ok(device.revokedAt);
     assert.ok(session.revokedAt);
+    assert.ok(ownerlessSession.revokedAt);
     assert.equal(channel.status, "REVOKED");
     assert.ok(channel.revokedAt);
     assert.equal(challenge.status, "REVOKED");
