@@ -917,3 +917,44 @@
 - 将 Device provisioning、SecureChannel 建立/轮换和设备恢复挑战签发作为明确的后续实现任务，待产品状态机与密钥证明边界设计完成后再实施。
 - CalendarSettings GET upsert 副作用仍待产品语义确认；不作未经授权的实现变更。
 - 阶段 4/5 继续在研发/测试数据库内推进；不执行生产迁移或部署。PR #72 保持 Open / Draft / 未合并。
+
+
+## 44. 认证 API 字段白名单、限流与事务状态机第二轮审计（2026-12-23）
+
+### CI 基线
+
+- 前一轮审计提交 `48473339e0be50518d9f227fc7c64d5801ef6437` 对应 Push run [51308532914](https://github.com/lza/calendar/actions/runs/51308532914) #194、PR run [51308541584](https://github.com/lza/calendar/actions/runs/51308541584)，均 completed / success。
+- 两轮均通过独立 PostgreSQL Migration、Caddy ingress validation、Node.js 24 Typecheck、静态 DB policy、FK/Trigger catalog、Unit/PostgreSQL integration tests、Next.js production build、OCI Image Build；versioned OCI publish skipped。
+
+### 已审计认证 API 的请求与身份边界
+
+- Legacy register/login、forgot/reset password、profile PATCH、password PATCH，以及 OPAQUE login、registration、recovery email、recovery code、recovery registration 路由均使用有界 JSON reader；avatar POST 使用有界 multipart reader。已检查的 JSON schema 对客户端输入采用 `.strict()`，未知字段会被拒绝；角色、owner userId、credentialVersion、authScheme 等授权字段不由客户端指定。
+- Profile / avatar / password 写入均从 `getCurrentUser()` 获取目标 userId，不接受请求体中的 userId；profile 仅更新 nickname，avatar 仅更新当前用户的 avatarData / MIME metadata。
+- 传统注册在数据库事务中创建 User 与 CalendarSettings；唯一邮箱竞争通过唯一约束冲突处理，统一对外响应，不自动创建 Session。
+- Legacy login 只对 LEGACY_SCRYPT 或历史无 credential row 账号验证旧 hash；OPAQUE 账号不回退旧 hash。Session 创建服务锁 User 并重新校验 credentialVersion。
+- Forgot password 对未知、Legacy、OPAQUE 邮箱使用统一公开响应；仅为可用 Legacy 账号创建 token digest。Reset password 先做有限期 token 查找，再在服务事务中锁 User、消费 token、检查 authScheme、递增 credentialVersion 并撤销旧 Session / Channel / Challenge。
+- OPAQUE login start 对未知/非 OPAQUE 账号使用 dummy record，响应结构一致；真实账号的 serverLoginState 加密后按 userId、credentialVersion、keyId 持久化。Finish 消费一次性 state，协议失败不恢复已消费 state，并在 Session 持久化时再次检查当前凭据。
+- OPAQUE recovery email link 只完成邮箱因素，不签发 Session；恢复码服务端只持久化摘要，并将恢复交易推进至 FACTOR_VERIFIED；后续 registration challenge 绑定 recoveryId / userId / credentialVersion，最终 completion 在单一事务更新 OPAQUE record、递增版本并撤销旧凭据相关状态。
+
+### 限流与缓存观察
+
+- 已审计的认证敏感端点具有 IP/email/user/recoveryId/challengeId 等相应限流桶；限流键使用 SHA-256 摘要存储。没有可信反向代理头配置时，不信任客户端自报 IP，而采用保守共享桶。
+- Account profile PATCH 与 avatar POST/DELETE 当前没有显式调用 `enforceAuthRateLimit()`。上传仍受 Caddy 3 MiB ingress cap、应用 2 MiB 文件 + multipart 总体上限、图片 magic-byte 检查约束；但重复小请求仍可能造成数据库写入压力。这是已确认的限流加固缺口，不是对象越权。下一步应为 profile/avatar 写入口增加 IP + user 维度限流，并添加集成测试验证限流生效且拒绝请求不会触发写入。
+- Logout POST 不单独限流；其操作为当前 cookie 对应 Session 的幂等撤销，不涉及可枚举高成本资源。本轮不把它列为阻断缺口。
+- Reset password / recovery confirm 的 bearer token 为高熵随机值、仅保存 digest、数据库时钟过期并一次性消费；入口有 IP 限流。尚未增加 token digest 维度的独立限流桶，后续可结合异常流量观测评估，不以此推断 token 可猜测。
+
+### 事务锁序交叉核对
+
+- Recovery code verify：预查询 recovery owner/version（不持锁）后，事务内 User → UserCredential → OpaqueAccountRecovery → OpaqueRecoveryCode；所有 owner/status/version/expiry 条件在锁后重新验证。
+- Recovery registration start：先解析 recovery owner，再 User → UserCredential → OpaqueAccountRecovery → pending registration challenge；同一 recovery 行锁串行化重复 start，并消费旧 pending challenge。
+- Recovery email confirm：User → UserCredential → OpaqueAccountRecovery → OpaqueAccountRecoveryToken；token 消费与状态推进同一事务。
+- Account recovery completion：User → UserCredential → PasswordResetToken → OpaqueAccountRecovery → recovery token/code → AuthDevice → AuthSession → SecureChannel → RecoveryChallenge → OPAQUE pending states；所有凭据替换、credentialVersion++、旧状态撤销和审计写入同一事务。
+- Device revoke：AuthDevice → AuthSession → SecureChannel → RecoveryChallenge；Session revoke：AuthSession → SecureChannel → RecoveryChallenge；User-wide revoke：User → AuthSession → SecureChannel → RecoveryChallenge。已审阅路径未发现明确反向持锁边形成的死锁环，但尚未覆盖全部写服务与数据库触发器/外部调用，不标记完整 lock graph 已关闭。
+
+### 当前判断与下一步
+
+- 本轮未确认请求字段越权、跨用户对象更新、OPAQUE 回退、恢复因素绕过或 token 重放成功路径。
+- 明确记录 profile/avatar 写限流缺口；下一批优先补充 IP + user 限流和测试，再完成认证 API 的错误响应/缓存策略及锁序矩阵。
+- Device / SecureChannel / RecoveryChallenge 创建闭环仍未实现；不能因其消费/撤销服务已存在而标记设备级安全通道完成。
+- CalendarSettings GET upsert 副作用仍待产品语义确认，不作擅自修改。
+- 阶段 4 继续；阶段 5 在研发/测试 DB 范围收尾；生产迁移与部署留在阶段 10。PR #72 保持 Open / Draft / Unmerged。
