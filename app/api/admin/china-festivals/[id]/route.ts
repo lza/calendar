@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/app/generated/prisma/client";
 import { getCurrentUser } from "@/lib/session";
 import { patchChinaFestival } from "@/lib/calendar-integrity";
 import {
@@ -10,6 +11,13 @@ import {
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
+
+async function lockAdmin(tx: Prisma.TransactionClient, userId: string) {
+  const rows = await tx.$queryRaw<Array<{ role: "USER" | "ADMIN" }>>`
+    SELECT "role" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
+  `;
+  if (rows[0]?.role !== "ADMIN") throw new Error("CALENDAR_ADMIN_REQUIRED");
+}
 
 function toResponse(row: {
   id: string;
