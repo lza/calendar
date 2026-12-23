@@ -274,6 +274,7 @@
 
 **本轮提交**
 - 本文件首次创建提交：`ade8274c9574d22e00ecfa1c94a37055f062732b`。
+- 本轮回填首次创建 SHA 的提交：`cd6ecd5d6edab3d785accf176c696a6ef4cbf143`。
 - 代码未改动；未运行本地测试；未执行生产 Migration；未合并 PR。
 
 **下一步（下一轮开始前必须做）**
@@ -283,6 +284,19 @@
 4. 审计结果回填 `database-logical-reference-inventory.md` 和本台账，并新增必要负向/并发/回滚测试。
 5. 阶段 4 关闭前不得进入生产 FK Migration 执行；生产 Migration 需要单独核验目标、备份、审批和用户明确授权。
 6. 不把 CI OCI Build 成功写成 OCI Release；不把 CI 空库 FK 检查写成生产数据库清理完成。
+
+## 6.1 本轮台账落库补充（2026-12-23）
+
+- [x] 新建权威执行台账 `docs/PROJECT-EXECUTION-STATUS.md`，包含十阶段路线、阶段 4/5 细颗粒度任务树、WP0 盘点、关键架构决策、实施文档索引、CI 证据和会话追加模板。
+- [x] 在根目录 `AGENTS.md` 增加强制恢复规则：任何后续 Monorepo / SSO / Calendar 工作前必须读取本台账；每轮有实质进展后必须写回。
+- [x] 台账创建提交：`ade8274c9574d22e00ecfa1c94a37055f062732b`。
+- [x] 台账首次 SHA 回填提交：`cd6ecd5d6edab3d785accf176c696a6ef4cbf143`。
+- [x] AGENTS 恢复入口提交：`9b76b97b7816501b2e442b1b3f72c2edc9194e32`。
+- [ ] 上述文档提交后的最新 HEAD 专属 CI 尚未返回 workflow run；不能沿用前一 HEAD 的 CI 结果替代新 HEAD 验收。
+- 当前已知分支 HEAD（台账本次更新前）：`9b76b97b7816501b2e442b1b3f72c2edc9194e32`；本次台账追加会再产生一个文档提交。
+- PR #72 继续 Open / Draft / 未合并。
+
+后续操作：先检查本次最新文档提交是否触发 CI；若无 workflow run，记录为“文档提交未触发/尚无 CI 结果”，不要推断通过。代码推进仍按阶段 4 未完成清单执行。
 
 ## 7. 每轮追加模板
 
