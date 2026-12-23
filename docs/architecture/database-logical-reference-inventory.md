@@ -423,3 +423,12 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 非管理员直接调用年度安排领域服务也会被拒绝。
 
 本轮未修改 Prisma Schema 或历史 Migration，未移除任何物理外键。该批次代码和测试结果以本轮提交对应 GitHub Actions 为准；文档不代表 CI 已通过。
+
+
+## 25. Calendar advisory lock 的 Prisma 返回类型兼容修正（2026-12-23）
+
+提交 `79d02d8` 的 GitHub Actions 已通过 typecheck 和独立 Migration 验证，但 PostgreSQL 集成测试发现 Prisma 7 无法反序列化 `pg_advisory_xact_lock()` 的 PostgreSQL `void` 返回值。年度安排与法定规则两项并发导入测试因此失败，其他集成测试通过。
+
+修正方式：事务级 advisory lock 仍由 PostgreSQL 持有，只将 SQL 查询结果显式转换为 text 供 Prisma 读取；不会改变锁键、锁范围或事务生命周期。同时，CustomFestival 修改和删除在锁定 User 后再锁定目标节日行，避免不同管理员对同一 PUBLIC 节日并发写入时出现 lost update。
+
+该修正等待后续提交对应 GitHub Actions 重新验收。不得将失败提交 `79d02d8` 描述为完整 CI 通过。

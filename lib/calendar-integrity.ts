@@ -2,16 +2,7 @@ import { PrismaClient, type Prisma } from "@/app/generated/prisma/client";
 import { customFestivalInputSchema, type CalendarSettingsInput, type CustomFestivalInput } from "@/lib/schemas/calendar";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "@/lib/schemas/holiday-import";
 
-type FestivalRecord = {
-  id: string;
-  userId: string;
-  name: string;
-  startDate: Date;
-  endDate: Date;
-  scope: "PERSONAL" | "PUBLIC";
-  createdAt: Date;
-  updatedAt: Date;
-};
+
 
 async function lockUser(tx: Prisma.TransactionClient, userId: string) {
   const rows = await tx.$queryRaw<Array<{ id: string; role: "USER" | "ADMIN" }>>`
@@ -26,7 +17,10 @@ async function lockAdmin(tx: Prisma.TransactionClient, userId: string) {
 }
 
 async function lockVersionKey(tx: Prisma.TransactionClient, key: string) {
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+  const rows = await tx.$queryRaw<Array<{ lockResult: string }>>`
+    SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text AS "lockResult"
+  `;
+  if (rows.length !== 1) throw new Error("CALENDAR_VERSION_LOCK_FAILED");
 }
 
 export async function upsertCalendarSettings(
@@ -64,31 +58,6 @@ export async function createCustomFestival(
   });
 }
 
-export async function updateCustomFestival(
-  db: PrismaClient,
-  userId: string,
-  festivalId: string,
-  input: CustomFestivalInput,
-): Promise<FestivalRecord | null> {
-  return db.$transaction(async (tx) => {
-    const user = await lockUser(tx, userId);
-    if (!user) return null;
-    const where = user.role === "ADMIN"
-      ? { id: festivalId, scope: "PUBLIC" as const }
-      : { id: festivalId, userId, scope: "PERSONAL" as const };
-    const existing = await tx.customFestival.findFirst({ where });
-    if (!existing) return null;
-    return tx.customFestival.update({
-      where: { id: existing.id },
-      data: {
-        name: input.name,
-        startDate: new Date(`${input.startDate}T00:00:00.000Z`),
-        endDate: new Date(`${input.endDate}T00:00:00.000Z`),
-      },
-    });
-  });
-}
-
 export async function patchCustomFestival(
   db: PrismaClient,
   userId: string,
@@ -98,6 +67,7 @@ export async function patchCustomFestival(
   return db.$transaction(async (tx) => {
     const user = await lockUser(tx, userId);
     if (!user) return { kind: "not-found" as const };
+    await tx.$queryRaw`SELECT "id" FROM "CustomFestival" WHERE "id" = ${festivalId}::uuid FOR UPDATE`;
     const where = user.role === "ADMIN"
       ? { id: festivalId, scope: "PUBLIC" as const }
       : { id: festivalId, userId, scope: "PERSONAL" as const };
@@ -129,6 +99,7 @@ export async function deleteCustomFestival(
   return db.$transaction(async (tx) => {
     const user = await lockUser(tx, userId);
     if (!user) return false;
+    await tx.$queryRaw`SELECT "id" FROM "CustomFestival" WHERE "id" = ${festivalId}::uuid FOR UPDATE`;
     const where = user.role === "ADMIN"
       ? { id: festivalId, scope: "PUBLIC" as const }
       : { id: festivalId, userId, scope: "PERSONAL" as const };

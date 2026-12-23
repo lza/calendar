@@ -200,3 +200,11 @@
 - 数据库目录无物理外键门禁仍待所有模型整改完成后启用。
 
 本节描述的是本次代码变更范围；不代表物理外键已经移除，也不代表本轮 CI 已通过。
+
+## 10. Calendar 并发锁与目标记录锁补充
+
+提交 `79d02d8` 的 CI 证明 Prisma 7 对 PostgreSQL `pg_advisory_xact_lock()` 返回的 `void` 类型无法通过 `$queryRaw` 反序列化。后续修正保留数据库事务级 advisory lock，只把返回值显式 cast 为 text，避免 Prisma 反序列化错误。
+
+CustomFestival 的修改/删除路径在 User 行锁之后再锁定目标节日行，之后才执行 owner/scope 读取和变更。这样同一 PUBLIC 节日被不同管理员同时维护时也由目标记录锁串行化。
+
+当前仅完成代码修正和文档记录，需由后续 GitHub Actions 在隔离 PostgreSQL 环境重新验证。
