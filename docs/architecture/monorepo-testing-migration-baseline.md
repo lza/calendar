@@ -21,15 +21,16 @@
 
 ## 2. 当前测试文件清单与初步归属
 
-当前根目录共发现 27 个测试文件；其中 22 个 SSO 候选、2 个 Calendar 候选、3 个工程工具候选。归属是基于文件名、测试描述和抽样读取形成的迁移初判；搬迁前仍须逐文件检查 import、fixture、数据库访问和测试环境依赖。
+当前根目录共发现 27 个测试文件；按最新逐文件 import/调用归属复核，其中 24 个归属 SSO、2 个归属 Calendar、1 个归属根级工程工具。该归属与 `monorepo-inventory.md` 第 13 节保持一致；搬迁前仍须逐文件检查完整 setup/teardown、fixture、数据库访问和测试环境副作用。
 
-### 2.1 SSO / Identity / Security 候选（22 个）
+### 2.1 SSO / Identity / Security（24 个）
 
 | 当前路径 | 初步归属 |
 |---|---|
 | `tests/atomic-key-file.test.ts` | SSO：密钥文件原子操作 |
 | `tests/auth-persistence.integration.test.ts` | SSO：认证持久化集成 |
 | `tests/auth-session-version.integration.test.ts` | SSO：Session/凭据版本集成 |
+| `tests/client-ip.test.ts` | SSO：认证入口 IP 风控与代理信任边界 |
 | `tests/file-key-provider.test.ts` | SSO：密钥 Provider |
 | `tests/init-auth-key-file.test.ts` | SSO：密钥初始化 |
 | `tests/key-provider-factory.test.ts` | SSO：密钥 Provider 工厂 |
@@ -49,6 +50,7 @@
 | `tests/opaque-registration-challenge.integration.test.ts` | SSO：OPAQUE 注册挑战 |
 | `tests/password-reset-email-control.integration.test.ts` | SSO：密码重置邮件控制 |
 | `tests/password.test.ts` | SSO：密码纯逻辑 |
+| `tests/read-limited-json.test.ts` | SSO：认证/安全入口请求体大小与解析边界 |
 
 ### 2.2 Calendar 候选（2 个）
 
@@ -57,12 +59,10 @@
 | `tests/calendar.test.ts` | Calendar：日历和节日规则纯逻辑 |
 | `tests/calendar-data.integration.test.ts` | Calendar：设置/自定义节日归属和并发完整性 |
 
-### 2.3 数据库工具与共享候选（3 个，暂不提前抽包）
+### 2.3 根级工程工具（1 个，不提前抽包）
 
 | 当前路径 | 初步归属 |
 |---|---|
-| `tests/client-ip.test.ts` | 待确认：若仅为 SSO 登录风控逻辑则归 SSO；若确实是无业务语义工具再评估共享 |
-| `tests/read-limited-json.test.ts` | 待确认：先归属当前调用它的权威项目；只有存在真实跨项目复用时才考虑 shared package |
 | `tests/database-target.test.ts` | 工程工具单元测试：数据库连接目标保护；后续可放在根级 tooling tests 或按项目拆入对应 package，不属于 SSO/Calendar 业务测试 |
 
 **迁移原则：** 不按文件名直接移动后就认为完成。先核对每个测试 import 的源码归属、数据库连接、测试 setup/teardown、密钥和临时目录副作用，再确定最终路径。第一阶段不为两个通用测试提前创建共享 package。
@@ -128,7 +128,7 @@ SSO 测试拆分应在 SSO 应用包和独立测试数据库边界建立后实�
 ## 7. 当前 CI 与数据库基线更新（2026-12-23）
 
 - 当前分支仍为单体根目录布局；尚未建立 pnpm workspace 和 `apps/sso` / `apps/calendar`。
-- 当前测试文件 27 个：22 个 SSO 候选、2 个 Calendar 候选、3 个工程工具候选；单体阶段已有 12 个 unit tests 与 15 个 PostgreSQL integration tests 的命令分离。
+- 当前测试文件 27 个：24 个 SSO、2 个 Calendar、1 个根级工程工具；单体阶段已有 12 个 unit tests 与 15 个 PostgreSQL integration tests 的命令分离。
 - 根 `db:reset` 已有双层数据库目标保护；`DATABASE_URL` 缺失使用不可连接 sentinel，不回退本地/生产数据库。
 - GitHub Actions 已运行 Node 24 + PostgreSQL 16；Push run `51274290353` 与 PR run `51274297275`（HEAD `4dbb807`）均通过 Migration validation、静态数据库策略、物理 FK/Trigger catalog gate、Typecheck、Unit + Integration、Next.js Build、OCI Image Build。
 - Prisma Schema 与测试库已完成标量 ID / 无物理 FK 整改；生产 DB 尚未执行前向清理 Migration。
