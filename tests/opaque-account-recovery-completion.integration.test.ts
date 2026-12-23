@@ -270,24 +270,36 @@ async function installRecoveryFinishFailureTrigger(
 
   await db.$executeRawUnsafe(`
     CREATE FUNCTION "${functionName}"() RETURNS trigger
-    LANGUAGE plpgsql AS $$
+    LANGUAGE plpgsql AS $
     BEGIN
       IF ${condition} THEN
         RAISE EXCEPTION 'injected OPAQUE recovery completion failure';
       END IF;
       RETURN NEW;
     END;
-    $$
-  `);
-  await db.$executeRawUnsafe(`
-    CREATE TRIGGER "${triggerName}"
-    BEFORE ${operation} ON "${table}"
-    FOR EACH ROW EXECUTE FUNCTION "${functionName}"()
+    $
   `);
 
-  return async () => {
-    await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON "${table}"`);
+  try {
+    await db.$executeRawUnsafe(`
+      CREATE TRIGGER "${triggerName}"
+      BEFORE ${operation} ON "${table}"
+      FOR EACH ROW EXECUTE FUNCTION "${functionName}"()
+    `);
+  } catch (error) {
+    // Setup may fail after the function exists but before the trigger does.
+    // Remove the partially-created fixture object before propagating failure.
     await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${functionName}"()`);
+    throw error;
+  }
+
+  return async () => {
+    // Always attempt to remove the function after dropping its dependent trigger.
+    try {
+      await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON "${table}"`);
+    } finally {
+      await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${functionName}"()`);
+    }
   };
 }
 
