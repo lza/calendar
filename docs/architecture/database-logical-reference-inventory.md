@@ -631,3 +631,41 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - Route 层会话检查用于尽早返回 401/403；真正写入授权仍由事务领域服务重新锁定 User 并复核角色。
 - 本次只收敛 ChinaFestival 写入，不代表 27 个 API 的对象级/字段级审计全部完成。
 - 代码已提交；CI 结果以最新提交对应的 Push run 51289717488 为准。核对时 run queued，尚无 PR workflow run 结果。
+
+
+## 32. 管理员历史数据读取校验与 Seed 入口审计（2026-12-23）
+
+### 管理员历史 JSONB 读取边界
+
+- 复核发现 `app/admin/holidays/page.tsx` 虽然把查询限定在 `country=CN`，但在向客户端组件传递历史记录时，仍使用 TypeScript 双重断言将 `legalBasis`、`rules`、`notice`、`holidayPeriods` 和 `makeupWorkdays` 直接转换为业务类型。
+- 这会让数据库中格式错误或版本未知的历史 JSONB 绕过运行时校验；导入入口校验正确，不代表持久化读取可以信任任意 JSON。
+- 新增 `lib/holiday-history.ts`，分别通过 `statutoryRulesDocumentSchema` 与 `annualScheduleDocumentSchema` 重新验证每条历史记录，再生成管理页 DTO。
+- 管理页面不再对 JSONB 使用 `as unknown as` 断言；未知 schemaVersion、字段结构错误、日期越界和年份不一致均 fail closed。
+- 新增 unit tests，覆盖有效历史记录映射和畸形历史 JSONB 拒绝。
+
+### Seed / 初始化脚本入口保护
+
+- `db:seed-admin` 与 `db:seed-festivals` 的 pnpm scripts 原本先执行数据库目标检查，但直接调用对应 tsx 文件可以绕过 package-script 前置命令。
+- `scripts/seed-admin.ts` 现在在任何数据库访问前调用 `validateDatabaseTarget(process.env, "seed")`。
+- `scripts/seed-china-festivals.ts` 现在在任何数据库访问前调用 `validateDatabaseTarget(process.env, "seed-reference")`。
+- 因而直接执行脚本也必须显式标记数据库环境；生产普通 Seed 被拒绝，生产参考数据 Seed 仍需精确设置 `DATABASE_SEED_CONFIRMATION` 为目标数据库名。
+- `seed-admin` 将已有管理员邮箱对应账号密码重置/提升为 ADMIN，并把该账号名下节日改为 PUBLIC；这是显式高权限初始化副作用，继续保留但受到 Seed 数据库目标保护。不得把该脚本当作普通账号角色管理 API。
+- `seed-opaque-test-account.ts` 已有更严格的独立测试库名称、连接 URL、loopback 与密钥文件检查；本轮未改变其约束。
+
+### 读取与授权审计的阶段性矩阵
+
+| 入口 | 当前约束 / 结论 | 本轮状态 |
+|---|---|---|
+| `GET /api/festivals` | USER 仅读取本人 PERSONAL + PUBLIC；ADMIN 只读取 PUBLIC；ADMIN 分页查询 | 已确认对象范围 |
+| `POST /api/festivals` | `createCustomFestival` 锁 User 并按数据库当前角色决定 PERSONAL / PUBLIC | 已确认写入服务 |
+| `PATCH/DELETE /api/festivals/[id]` | 服务内锁 User 与目标节日；USER 限本人 PERSONAL，ADMIN 限 PUBLIC | 已确认对象范围 |
+| `PATCH /api/settings` | `upsertCalendarSettings` 锁定当前 User 并按 userId 写入 | 已确认写入服务 |
+| ChinaFestival 管理接口/页面 | ADMIN 检查、country=CN 过滤；所有写入经事务领域服务 | 已确认 |
+| 法定规则/年度安排导入与管理 | 文档 schema 固定 country=CN；写服务事务内复核 ADMIN；页面读取 CN | 已确认；历史 JSONB 新增读时验证 |
+| Account avatar/profile | 直接按 `getCurrentUser().id` 更新/读取本人 User 字段；不接受客户端 userId，字段白名单固定 | 已确认 self-scope；非引用关系写入 |
+| Account password | User 行锁、密码 hash compare-and-swap、credentialVersion 递增、撤销旧 Session 与 reset token | 已确认事务边界 |
+| Auth / OPAQUE / Recovery | 多数凭据和恢复状态写入已收敛到 security/session 领域服务；若干认证查找使用参数化 JOIN / raw SQL | 已完成第一轮入口定位，仍需逐服务复核 |
+| Seed / fixture | Seed 入口具备进程内 DB target 检查；OPAQUE fixture 另有隔离测试库限制 | 已修复两条可绕过 package script 的入口 |
+| Server Actions | 当前 app tree 未发现独立 `actions.ts` / `actions.tsx` 文件；仍需检查组件内表单是否调用 Server Action | 初步未发现，不等同于完整证明 |
+
+本节仅记录本轮已读取并核对的入口；不能据此关闭 27 个 API 的全部对象/字段授权审计。后续仍需复核 Auth 原生 SQL 的状态条件、Account multipart 上传边界、页面与组件数据传递、脚本副作用和全部集成测试 fixture 的 setup/teardown。

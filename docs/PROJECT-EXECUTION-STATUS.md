@@ -514,3 +514,55 @@
 ```
 
 > 任何未来会话若发现本台账与代码、PR 或 CI 事实不一致，必须先以 GitHub 当前事实核对，再在本文件追加“基线纠正”记录；不得静默改写历史会话证据。
+
+
+## 6.5 阶段 4 管理历史读取与 Seed 入口补强（2026-12-23）
+
+**开始时基线**
+- Branch：`feat/opaque-rfc9807-prototype`
+- HEAD：`dbbf9a43a5805d157650af3d51e794d46bcc9648`
+- PR #72：Open / Draft / 未合并；目标分支 `feat/auth-key-infrastructure`。
+- 最新 HEAD 的 Push run `51289996945` 与 PR run `51290006151` 均 completed / success。
+- 两组 CI 的 Migration validation、静态数据库策略、PostgreSQL FK/Trigger catalog、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build、OCI image build 全部成功；OCI Release 均 skipped。
+
+**分支保护规则复核**
+- 仓库当前可见一个 active Ruleset `feat/auth-key-infrastructure`，include 为 `refs/heads/feat/auth-key-infrastructure`。
+- PR #72 base 正是该分支，因此 Ruleset 的作用目标正确。
+- 规则要求两个 CI status checks，PR review thread resolution，禁止删除与非快进更新。
+- 当前 PR head 分支显示未保护是预期现象；目标分支保护规则生效范围与 PR base 匹配。
+
+**本轮发现与修复**
+- 27 个 Route Handler 已完成第一轮静态入口定位；继续逐项核对 Calendar API、Account API、管理页、认证入口与 Seed。
+- 发现管理员假期历史页对 JSONB 使用双重 TypeScript 类型断言，没有在读取时验证历史 schema。新增 `lib/holiday-history.ts`，对规则历史和年度安排历史重新执行完整 Zod schema 验证；页面改用 mapper，不再直接断言 JSONB。
+- 新增 unit tests，覆盖有效历史映射与畸形规则/年度数据拒绝。
+- 发现 Seed 数据库保护只在 package scripts 前置执行，直接运行 TS 脚本可以绕过。为 `seed-admin.ts` 增加进程内 `seed` 目标检查；为 `seed-china-festivals.ts` 增加进程内 `seed-reference` 目标检查。
+- 核对 Seed 语义：seed-admin 会重置配置邮箱的密码并提升 ADMIN，同时将该用户现有节日设为 PUBLIC；这是高权限初始化副作用，已在专项清单明确记录，继续受数据库目标保护。
+
+**读取/授权矩阵初步结果**
+- `GET /api/festivals`：USER 只读本人 PERSONAL + PUBLIC；ADMIN 只读 PUBLIC，且分页。
+- `POST /api/festivals`：经 createCustomFestival，事务内锁 User 并依据当前 DB role 决定 scope。
+- `PATCH/DELETE /api/festivals/[id]`：经领域服务，USER 仅本人 PERSONAL；ADMIN 仅 PUBLIC；目标行锁定。
+- `PATCH /api/settings`：经 upsertCalendarSettings，按当前 User ID 写入。
+- ChinaFestival、法定规则和年度安排：管理接口角色检查、CN 范围和写入领域服务已核实；历史 JSONB 读时校验已补齐。
+- Account avatar/profile 使用当前 Session Subject ID 限定本人字段；password 更新在事务内锁 User、CAS 密码 hash、递增 credentialVersion 并撤销旧 Session。
+- Seed 入口保护已补齐；OPAQUE fixture 已有独立测试库限制。
+
+**文件与提交**
+- 待本轮 GitHub tree commit 完成后回填 commit SHA。
+
+**CI / 验收**
+- 当前新增代码尚未运行对应 CI；提交后检查 Push 与 PR 两组 workflow。
+- 不执行本地测试或生产数据库操作；以 GitHub Actions 隔离 PostgreSQL 验收。
+- OCI Release 不在本轮发布。
+
+**仍未完成**
+- 认证 raw SQL 查询条件和所有 security 领域服务需逐项审查。
+- Account multipart 上传的请求体边界需单独检查。
+- 继续检查 Server Component/组件读路径、Seed/脚本/后台任务以及测试 setup/teardown。
+- 阶段 4 对象/字段授权矩阵仍未达到关闭条件；阶段 5 研发/测试 Migration 回归也未关闭。
+
+**下一步**
+1. 检查本轮提交 Push / PR CI 的所有 jobs 与 steps。
+2. 继续审计认证 raw SQL 与 security 服务的 owner/status/version/expiry 条件。
+3. 检查 Account multipart、Server Component 和脚本/后台任务边界。
+4. 更新全量 27 Route 对象/字段授权矩阵；阶段 4 完成后再收尾阶段 5。

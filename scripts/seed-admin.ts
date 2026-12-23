@@ -2,8 +2,10 @@ import "dotenv/config";
 import { prisma } from "../lib/prisma";
 import { hashPassword } from "../lib/password";
 import { registerSchema } from "../lib/schemas/auth";
+import { validateDatabaseTarget } from "../lib/database-target";
 
 async function main() {
+  validateDatabaseTarget(process.env, "seed");
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
   const input = registerSchema.safeParse({ email, password });

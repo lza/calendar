@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { prisma } from "../lib/prisma";
+import { validateDatabaseTarget } from "../lib/database-target";
 
 const festivals = [
   ["yuan-dan","元旦",{type:"solar-fixed",month:1,day:1,offsetDays:0,durationDays:1},"公历新年"],
@@ -21,6 +22,7 @@ const festivals = [
 ] as const;
 
 async function main() {
+  validateDatabaseTarget(process.env, "seed-reference");
   for (const [key,name,dateRule,description] of festivals) {
     await prisma.chinaFestival.upsert({
       where: { country_key: { country: "CN", key } },
