@@ -599,3 +599,30 @@
 2. 继续审计 Account multipart 上传大小边界与 Calendar API 请求体上限。
 3. 继续审计认证 raw SQL 和 security 领域服务的 owner/status/version/expiry 条件。
 4. 完成 27 个 Route 的字段级授权矩阵，再收尾阶段 4 与阶段 5 研发/测试验收。
+
+
+## 6.8 API 请求体边界修复与 CI 验收（2026-12-23）
+
+**前序 CI**
+- HEAD `f9b5eb750a0315d62a8ce61e641e64d3a42fecaf` Push run `51292879886` 与 PR run `51292888006` 均 completed / success；Migration、数据库策略、FK/Trigger、Node 24 Typecheck、隔离 PostgreSQL tests、Next build、OCI image build 均通过；OCI Release skipped。
+
+**发现**
+- 头像接口先执行 `request.formData()`，再检查 2 MiB 文件大小，整个 multipart body 没有上限。
+- 年度安排与法定规则导入先执行 `request.json()`，后续 YAML 字段 250 KB Zod 上限不能约束 JSON parser 的内存消耗。
+- Calendar settings、CustomFestival、ChinaFestival 写入接口也存在直接 JSON parser 入口。
+
+**提交**
+- `9d3b1b49954be1a7f46a8ed97c64a09df923b844`：新增流式 multipart reader，头像上传在解析前限制整个请求体，并增加测试。
+- `5d9f8fe084ab920043bfa88bb127b383854851fa`：年度/法定规则导入、Calendar settings、CustomFestival、ChinaFestival 写入接口统一使用流式 JSON body reader。
+
+**请求体策略**
+- Avatar：整个 multipart 请求不超过 2 MiB + 64 KiB；File 仍不超过 2 MiB。
+- YAML import：JSON body 不超过 256 KiB；yamlText schema 仍不超过 250 KB。
+- 其他本轮 JSON 写入：16 KiB 默认上限。
+- 以上代码尚未获得 CI 验收；检查最新 HEAD 对应 Push / PR runs，不得用前序 run 代替。
+
+**下一步**
+1. 检查最新提交 CI 所有 jobs/steps；失败优先修复。
+2. 继续完整盘点所有 API Route 的 request.json/formData 入口，避免遗漏。
+3. 复核部署入口 body size / timeout。
+4. 继续认证 raw SQL 与 security 服务的 owner/status/version/expiry 审计。
