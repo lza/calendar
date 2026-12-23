@@ -274,10 +274,10 @@
 |---|---:|---|---|
 | Push | [51284544857](https://github.com/lza/calendar/actions/runs/51284544857) | **completed / success** | 上一批 CalendarSettings / 假期国家范围修复；Migration、Typecheck、PostgreSQL tests、Next.js Build、OCI Build 均通过；OCI Release skipped |
 | Pull Request | [51284556709](https://github.com/lza/calendar/actions/runs/51284556709) | **completed / success** | 同上；全部验收 jobs 通过；OCI Release skipped |
-| Push | [51289717488](https://github.com/lza/calendar/actions/runs/51289717488) | **queued** | ChinaFestival 创建、启停、删除统一进入领域服务及 PostgreSQL 负向测试；当前唯一已发现的最新 HEAD CI run |
-| Pull Request | — | **not observed** | 按当前 commit 查询尚未返回对应 PR workflow run；不得用前一 HEAD 的 PR CI 代替 |
+| Push | [51289717488](https://github.com/lza/calendar/actions/runs/51289717488) | **in_progress** | ChinaFestival 创建、启停、删除统一进入领域服务及 PostgreSQL 负向测试；独立 PostgreSQL Migration validation 正在执行 |
+| Pull Request | [51289873377](https://github.com/lza/calendar/actions/runs/51289873377) | **in_progress** | 当前文档 HEAD 的 PR CI；独立 PostgreSQL Migration validation 正在执行。Push `51289859593` 仍待完成 |
 
-**验收边界：** 51284544857 / 51284556709 只验收 `ceaa116` 及此前代码；不覆盖 ChinaFestival 本轮新增服务。`51289717488` 仍 queued，Typecheck、集成测试、Build、OCI Build 尚未验收。
+**验收边界：** 51284544857 / 51284556709 只验收 `ceaa116` 及此前代码；不覆盖 ChinaFestival 本轮新增服务。核对时 `51289717488` 与 `51289873377` 均 in_progress，当前仅处于独立 Migration job；Typecheck、集成测试、Build、OCI Build 尚未验收。
 
 ## 6. 本轮会话记录
 
@@ -466,6 +466,16 @@
 2. 确认 PR #72 是否出现覆盖当前 HEAD 的 PR workflow run；如果没有，记录 CI 触发机制事实，不以旧 HEAD 替代。
 3. 本轮 CI 通过后，继续 Calendar 其他管理 API / Server Component 读路径和字段级授权矩阵审计。
 4. 阶段 4 完成后按研发/测试数据库范围收尾阶段 5；生产数据库迁移不作为当前阻塞项。
+
+### 2026-12-23：ChinaFestival 领域服务 CI 状态补记
+
+- 最新代码变更仍是 `cdec4e5697996e7e8a66dcb3f846a1f4059c6a61`；专项清单更新提交 `0366ae82912a62dc8417f8b387f550ae3224318c`；此前台账提交 `7029d8318f62fa5d4da303409e1910b8a840833f`。
+- Push run `51289717488` 当前 in_progress；Migration validation job in_progress。
+- PR run `51289873377` 当前 in_progress；Migration validation job in_progress，初始化 PostgreSQL 容器正在执行。
+- Push run `51289859593`（台账 HEAD）已创建，核对时 pending。
+- 本轮仍未取得 Typecheck、PostgreSQL 集成测试、Next.js Build、OCI Build 最终结果；不提前宣布通过。
+- 只读审查确认年度安排与法定规则导入/启停/删除 API 已调用领域服务；ChinaFestival 管理页读取限定 CN；Seed 脚本使用固定 CN upsert，属于独立受控初始化路径，不是 HTTP 用户写入入口。后续还需检查 Seed 数据库目标保护与完整执行约束。
+- 下一步继续检查本批 CI 最终结果；失败先修复。CI 通过后继续 API 对象范围与页面读路径审计。
 
 ## 7. 每轮追加模板
 
