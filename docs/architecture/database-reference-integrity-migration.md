@@ -1,12 +1,12 @@
 # 存量数据库逻辑引用完整性审计矩阵
 
 > 状态：静态代码审计工作底稿（2026-12-22）。  
-> 适用范围：当前单体 Prisma Schema 的 23 个 Model、29 个 `@relation` 声明和对应应用写入路径。  
+> 适用范围：初始审计基线为 23 个 Model、29 个 `@relation` 声明；当前关系清理状态见第 14、15 节。  
 > 重要：本文不代表已移除数据库外键；所有历史物理约束仍需经前向 Migration 整改。
 
 ## 1. 审计目标与口径
 
-当前 Schema 有 29 个 Prisma `@relation` 声明，其中 4 个是反向导航字段，形成 25 个实际持有引用字段的关系。审计目标不是机械删除关系字段，而是逐一确认：
+初始审计基线曾有 29 个 Prisma `@relation` 声明，其中 4 个为反向导航字段。该数量是历史盘点快照，不代表当前 Schema；当前 Schema 已清理为零关系声明。审计目标不是机械删除关系字段，而是逐一确认：
 
 - 哪个服务负责写入引用；
 - 目标记录是否存在、状态是否合法；
@@ -99,7 +99,7 @@
 - 本矩阵是基于 Git 仓库源码的静态审计，不代表数据库实际约束已被删除。
 - 本轮没有连接数据库、没有运行 Migration/Seed/Reset、没有运行集成测试。
 - 历史 Migration 不得修改；所有约束移除都必须新增前向 Migration。
-- 在引用矩阵、负向测试和数据库迁移回归完成前，不得配置 `relationMode = "prisma"` 以免下一次 Migration 意外删除现有约束。
+- `relationMode = "prisma"` 在本项目明确禁止；所有引用均以标量 ID 和同事务应用层验证实现。
 
 
 ## 6. 集成测试夹具清理整改（2026-12-22）
@@ -264,9 +264,9 @@ PasswordResetToken 的 User 物理外键仍保留；本轮只收敛应用层写�
 以上 CI 成功只证明对应提交在当前 workflow 下通过，不代表生产 KEK 轮换工作流已接入，也不代表 Schema/历史 Migration 的物理外键已经移除。所有剩余关系仍需逐域完成应用层替代与数据库目录验收。
 
 
-## 13. 当前 Prisma 关系声明数量复核（2026-12-23）
+## 13. 历史 Prisma 关系声明数量复核（2026-12-23 初始盘点快照）
 
-当前 `prisma/schema.prisma` 静态计数为 27 条 `@relation`：其中 User 与 OpaqueServerKeyVersion 的反向导航字段共 4 条，正向逻辑引用字段 23 条。显式 referential action 为 Cascade 19 条、Restrict 4 条、SetNull 0 条。此前两个 SetNull 关系已改为标量历史 ID，历史 Migration 中对应约束已由前向 Migration 删除。
+当时的 `prisma/schema.prisma` 静态计数为 27 条 `@relation`：其中反向导航字段 4 条、正向逻辑引用字段 23 条。该记录仅用于解释审计过程，已被第 14、15 节的最终清理状态取代；当前关系声明和 referential action 均为零。
 
 此处是 Prisma Schema 计数，不直接等同于生产数据库当前目录计数。后续物理外键清理 Migration 完成后，必须在隔离 PostgreSQL 中查询 `pg_constraint`，验证所有业务 schema 的 `contype = 'f'` 记录为零；并增加 Migration 静态门禁，禁止新增 FOREIGN KEY、REFERENCES 或 Trigger。
 
@@ -278,3 +278,14 @@ PasswordResetToken 的 User 物理外键仍保留；本轮只收敛应用层写�
 `20261223120000_remove_physical_foreign_keys` 是前向清理 Migration。它从 PostgreSQL 系统目录枚举应用 schema 的全部物理外键约束并逐项删除，不修改既有 Migration。唯一索引、普通索引、CHECK 约束不受影响。
 
 CI 在独立空库 Migration 和主隔离测试库 Migration 后执行 catalog gate，要求非系统 schema 中不存在任何 `contype = 'f'` 约束。静态 gate 要求 Prisma Schema 不含 `@relation`，且历史基线之后的 Migration 不得创建 FOREIGN KEY、REFERENCES 或 Trigger。Migration 通过不代表生产数据库已执行；生产变更仍需独立发布流程。
+
+
+## 15. 最新提交与 CI 验收记录（2026-12-23）
+
+- Commit `9e82c82519a3b65775ddff828793040861267b32`：移除所有 Prisma `@relation` 和反向模型导航字段；新增前向 Migration `20261223120000_remove_physical_foreign_keys`；为注册和测试 fixture 改用显式事务写入；新增静态 Schema gate 与 PostgreSQL catalog gate。
+- Commit `4263039e17cb64f310c34672a11d4d72e50f1ef7`：修正静态 gate，明确禁止 `relationMode = "prisma"`，并检查 model-to-model relation fields。
+- Commit `6cc27ae850e4ccc25bdca983a83bd421f18540c2`：修复管理员 seed、OPAQUE 测试账号 seed 的残余嵌套关系写入，并修正测试 helper 的 email 可空类型。
+
+GitHub Actions run `51271048967`（push）和 `51271058072`（pull_request）均已通过：独立空库 Migration、静态策略、隔离 PostgreSQL 物理外键/用户 Trigger 目录检查、Typecheck、Unit + Integration、Next.js Build、OCI Image Build 全部成功。版本化 OCI 镜像发布按触发条件跳过。
+
+这证明 GitHub CI 的隔离测试数据库在应用全部 Migration 后不存在物理外键和用户定义 Trigger；不代表生产数据库已执行该前向 Migration。生产变更仍需通过独立 Migration 发布流程完成。

@@ -1,4 +1,4 @@
-# Prisma 逻辑引用整改清单（初始盘点）
+# Prisma 逻辑引用整改清单（初始盘点，当前状态更新至 2026-12-23）
 
 > 基线：`feat/opaque-rfc9807-prototype`，提交 `8062f434c4c54354a01ba98e49603bdaea2fca36`。
 >
@@ -8,17 +8,17 @@
 
 - 当前 Prisma `@relation` 声明：0 条（所有 relation scalar navigation 已移除）。
 - Prisma 反向导航字段与正向关系字段均已移除；数据库引用全部由标量 ID 表示。
-- 显式 Prisma referential action：19 条 `Cascade`、0 条 `SetNull`、4 条 `Restrict`。AuthAuditEvent 与 OpaqueRecoveryCode 的历史 SetNull 关系已改为标量 ID，旧物理约束由前向 Migration 删除。
-- 当前尚未配置 `relationMode = "prisma"`。
+- 显式 Prisma referential action：0 条。所有历史 `Cascade` / `SetNull` / `Restrict` 关系声明已从 Prisma Schema 移除。
+- `relationMode = "prisma"` 未配置且明确禁止；不以 Prisma 模拟引用行为替代应用层完整性。
 - 该统计是 Schema 级统计，不等于数据库目录中物理 FK 数量。物理 FK 的现存情况必须分别通过 Migration 静态审计和隔离数据库目录查询确认。
 
-## 2. 逐模型逻辑引用矩阵
+> 注：矩阵中的 Cascade / Restrict 等仅记录历史约束动作；自 2026-12-23 的 Schema 清理提交起，当前 Prisma Schema 不再声明这些动作，历史物理 FK 由前向 Migration 清理。\n\n## 2. 逐模型逻辑引用矩阵
 
-| 模型 | 引用字段 / 目标 | 当前 Prisma 动作 | 应用层必须承担的完整性语义 | 优先级 / 状态 |
+| 模型 | 引用字段 / 目标 | 历史 FK / Prisma 动作（已移除） | 应用层必须承担的完整性语义 | 优先级 / 状态 |
 |---|---|---|---|---|
-| User | 反向导航：StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById | 仅反向导航 | 无需为反向导航创建字段；写入端必须验证导入人存在、可执行管理员导入操作，并保留导入历史 | P2，导入/激活/删除均在事务内锁定管理员 User 并保留历史 ID |
+| User | 反向导航：StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById | 反向导航已移除 | 无需为反向导航创建字段；写入端必须验证导入人存在、可执行管理员导入操作，并保留导入历史 | P2，导入/激活/删除均在事务内锁定管理员 User 并保留历史 ID |
 | UserCredential | userId → User.id | Cascade | 创建/更新凭据时验证 User 存在且账号状态允许；凭据 userId 唯一；账号逻辑删除不得级联删除凭据 | P0，已审查注册、密码重置和恢复写入服务；事务内锁 User 并验证凭据版本 |
-| OpaqueServerKeyVersion | 反向导航：AuthKeyRotation.oldKek/newKek | 仅反向导航 | 反向导航本身不构成完整性保障；轮换服务必须校验 KEK 的存在、purpose、状态及轮换状态 | P0，写入服务部分已实现 |
+| OpaqueServerKeyVersion | 反向导航：AuthKeyRotation.oldKek/newKek | 反向导航已移除 | 反向导航本身不构成完整性保障；轮换服务必须校验 KEK 的存在、purpose、状态及轮换状态 | P0，写入服务部分已实现 |
 | AuthKeyRotation | oldKekId + oldKekPurpose、newKekId + newKekPurpose → OpaqueServerKeyVersion(id,purpose) | Restrict / Restrict | 在同一事务内验证两端 KeyVersion 存在、purpose=KEK、旧/新状态符合轮换状态机；禁止并发创建冲突轮换；生产轮换入口必须统一调用 startAuthKeyRotation | P0，服务与并发冲突测试已完成；生产入口尚未接入 |
 | AuthSession | userId → User.id；deviceOwnerId + deviceId → AuthDevice(userId,id) | Cascade / Cascade | 创建 Session 时验证用户状态、设备属于同一用户且可用；设备字段允许空值时校验二者成对；会话恢复、撤销必须按 userId 约束 | P0，Legacy/OPAQUE 两个创建服务和撤销路径已审查并有集成测试 |
 | AuthDevice | userId → User.id | Cascade | 创建设备时验证用户可用；设备 ID 在用户范围内唯一；撤销/删除设备必须显式处理其会话、通道和挑战，不能依赖 Cascade | P0，撤销及依赖清理已审查；当前未定位生产创建设备入口，新增前必须提供领域服务 |
@@ -34,7 +34,7 @@
 | OpaqueRegistrationChallenge | userId → User.id | Cascade | 创建时验证用户和注册前置条件；finish 时重新验证用户状态、challenge 归属、版本和单次使用；清理显式执行 | P0，start/finish 已提取事务领域服务；owner、密码快照、版本、TTL、并发与单次消费测试已覆盖 |
 | OpaqueAccountRecovery | userId → User.id | Cascade | 恢复事务必须绑定同一 Subject、当前 credential version 和恢复状态机；用户逻辑删除/停用后不得继续签发或完成；保留审计历史 | P0，Recovery Email/Completion 服务均在事务内验证 owner、credentialVersion、状态和有效期 |
 | OpaqueAccountRecoveryToken | recoveryId → OpaqueAccountRecovery.id | Cascade | 创建/确认时验证恢复事务存在、状态、期限和 token 单次使用；recovery 与 token 的创建、撤销、消费必须在同一事务显式处理 | P0，Recovery Email 服务同事务创建/消费 Token digest 并验证 owner/state/TTL |
-| OpaqueRecoveryCode | userId → User.id；consumedByRecoveryId? 为纯标量历史 ID | userId 为 Prisma relation；consumedByRecoveryId 为纯标量 ID | code 必须归属同一 Subject；消费事务验证恢复事务 userId 与 code userId 一致；保留 consumedByRecoveryId 历史关联 | P0，签发/轮换/消费均由服务事务处理；跨用户、版本、并发和消费关联测试已覆盖；SetNull 外键已移除 |
+| OpaqueRecoveryCode | userId → User.id；consumedByRecoveryId? 为纯标量历史 ID | 两个字段均为纯标量 ID | code 必须归属同一 Subject；消费事务验证恢复事务 userId 与 code userId 一致；保留 consumedByRecoveryId 历史关联 | P0，签发/轮换/消费均由服务事务处理；跨用户、版本、并发和消费关联测试已覆盖；SetNull 外键已移除 |
 | OpaqueRecoveryRegistrationChallenge | (userId,recoveryId) → OpaqueAccountRecovery(userId,id) | Cascade | 创建/完成时在事务内验证恢复记录属于 userId、factor 已验证、版本/期限有效、challenge 单次使用；不得仅凭客户端 recoveryId 信任归属 | P0，创建/完成服务已审查；owner、factor、版本、TTL、并发和单次消费均有集成测试 |
 
 ## 3. 不能直接替换的关系动作
@@ -90,11 +90,11 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 
 验收：管理员权限服务端验证；导入人历史 ID 保留；管理员账号逻辑删除不破坏历史记录。
 
-### Schema 切换前的统一门槛
-- 所有 25 条正向引用的创建、更新、删除和读取路径已审查并登记。
+### 当前 Schema / Migration 的统一门槛
+- 所有历史正向引用的创建、更新、删除和读取路径已审查并登记；当前 Schema 中不保留 ORM 关系字段。
 - 所有应用层校验和并发保护已有对应测试。
 - 所有 Cascade / SetNull / Restrict 行为已由明确业务逻辑替代或确认不需要。
-- Prisma schema 设置 `relationMode = "prisma"` 后，Prisma Client 不再对业务产生未经审查的破坏性模拟行为。
+- Prisma Schema 必须保持零 `@relation`、零 model-to-model relation fields；`relationMode = "prisma"` 禁止使用。
 - 新增 Migration 删除存量物理 FK；不得修改历史 Migration。
 - 独立测试数据库中确认无物理 FK、无模拟外键 Trigger。
 - 自动化门禁检查后续 Migration 不得新增 FK/Trigger，Schema 不得引入破坏性 referential actions。
@@ -516,7 +516,7 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 本次是对上述源码范围的静态审计，不代表数据库物理外键已移除。提交 `89714b96b120736cc6dbf49e1df62b4137782925` 的 CI run `51265131168` 已完成独立 migration validation、typecheck、隔离 PostgreSQL tests、Next build 与 OCI image build，全部成功。
 
 
-## 28. Prisma ORM 关系导航清理与物理外键前向移除（2026-12-23）
+## 29. Prisma ORM 关系导航清理与物理外键前向移除（2026-12-23）
 
 当前 `prisma/schema.prisma` 已不再声明任何 `@relation`，也不保留反向 relation navigation 字段；所有引用均使用显式标量 ID。没有使用 `relationMode = "prisma"` 替代物理约束。用户、凭据、设备、Session、SecureChannel、Recovery、Calendar 设置/节日、导入人、Key Rotation 等引用边界由领域服务负责验证。
 
