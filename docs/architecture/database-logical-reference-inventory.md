@@ -296,3 +296,13 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 未来实现上述功能时，应在单一事务服务中验证 User -> UserCredential -> AuthDevice -> AuthSession 的归属和状态，再创建下游挑战/通道记录；API route 不得直接写表。
 
 本轮只修改应用层事务与集成测试，没有修改 Prisma Schema 或 Migration。物理外键清理仍属于后续独立批次。
+
+## 18. 设备撤销覆盖不完整 Session 绑定（2026-12-23）
+
+继续检查设备撤销与逻辑引用不变量时，发现 `revokeAuthDevice()` 原先只撤销同时满足 `userId`、`deviceId` 和 `deviceOwnerId=userId` 的 Session。由于 `AuthSession.deviceId` 与 `deviceOwnerId` 均允许为空，历史或部分写入记录可能出现 `userId`、`deviceId` 已指向目标设备、但 `deviceOwnerId` 缺失的情况；这类 Session 会被设备撤销遗漏。
+
+已调整设备撤销条件：在同一用户范围内，所有 `deviceId` 指向被撤销设备且尚未撤销的 Session 均纳入撤销，不再依赖冗余的 `deviceOwnerId` 字段作为撤销前提。该处理采用 fail-closed 原则：即使引用记录不完整，也不能让其继续保持有效。
+
+新增 PostgreSQL 集成覆盖：创建一个 `deviceId` 匹配但 `deviceOwnerId=NULL` 的 Session，执行设备撤销后，原绑定 Session 与该不完整绑定 Session 均必须被撤销，撤销计数必须准确。
+
+本次只调整设备撤销服务、对应集成测试和本清单；没有新增生产设备注册能力，没有修改 Prisma Schema 或 Migration。该修正尚待用户本地 typecheck 与完整测试验收。
