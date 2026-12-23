@@ -65,10 +65,6 @@ export async function persistOpaqueLoginState(
       const expiresAt = await db.$transaction(async (tx) => {
         // Use PostgreSQL's clock as the single time authority for both expiry
         // creation and consumption. Application hosts may have clock skew.
-        const [{ expiresAt: databaseExpiresAt }] = await tx.$queryRaw<Array<{ expiresAt: Date }>>`
-          SELECT clock_timestamp() + (${ttlMs} * INTERVAL '1 millisecond') AS "expiresAt"
-        `;
-
         // A new start supersedes any older pending challenge for this user.
         // Without this replacement, an unauthenticated caller could occupy the
         // unique pending-state slot and block the account owner until TTL expiry.
@@ -106,6 +102,13 @@ export async function persistOpaqueLoginState(
         ) {
           throw new Error("OPAQUE_CREDENTIAL_CHANGED");
         }
+
+        // Sample expiry only after all ownership/credential locks are held.
+        // A transaction that waits for the User lock must not persist an
+        // already-expired state using a timestamp sampled before that wait.
+        const [{ expiresAt: databaseExpiresAt }] = await tx.$queryRaw<Array<{ expiresAt: Date }>>`
+          SELECT clock_timestamp() + (${ttlMs} * INTERVAL '1 millisecond') AS "expiresAt"
+        `;
 
         // The partial unique index remains a final database-level invariant.
         await tx.$executeRaw`

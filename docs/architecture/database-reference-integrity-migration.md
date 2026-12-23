@@ -216,3 +216,15 @@ CustomFestival 的修改/删除路径在 User 行锁之后再锁定目标节日�
 新增 Migration `20261223100000_china_festival_date_rule_version`，为存量行回填版本 1 并添加正数 CHECK；没有修改历史 Migration，也没有增加物理外键。
 
 并发导入与激活集成测试采用不同管理员 Subject 执行，以确保验证的是 PostgreSQL 业务键 advisory lock，而不是同一 User 行锁带来的偶然串行化。等待当前提交对应 GitHub Actions 验收。
+
+## 12. 认证生产引用写入路径盘点
+
+当前分支扫描范围为 83 个应用 API、lib/security、lib/session、lib 和 scripts TypeScript 源文件。已确认 AuthSession、OpaqueLoginState、OpaqueAccountRecovery/Token、OpaqueRecoveryCode、OpaqueRecoveryRegistrationChallenge、AuthKeyRotation 的生产创建路径均集中在领域服务，并在事务中执行 owner、credentialVersion、状态或 key purpose 校验。
+
+AuthDevice、SecureChannel、RecoveryChallenge 尚未发现生产 create/createMany/upsert 或 SQL INSERT 入口；其创建操作仅在集成测试 fixture 中出现。后续若实现对应业务功能，必须先实现事务服务并显式校验 user/device/session 完整组合，不能直接由 HTTP route 写入。
+
+本轮另外修正：
+- OpaqueLoginState 的过期时间必须在 User 和 UserCredential 行锁取得后采样，避免长时间等待造成已过期记录。
+- OPAQUE Recovery Code 明文仅在用户/凭据/模式/fresh proof 校验通过后生成；写入失败时清除内存数组引用。
+
+本轮没有移除任何 Prisma relation 或物理外键。物理外键清理仍需在所有引用模型盘点完成后统一实施。

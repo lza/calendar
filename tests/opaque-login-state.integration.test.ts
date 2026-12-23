@@ -152,6 +152,29 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     ).length, 1);
     assert.equal(concurrentStartStates.filter((value) => value === null).length, 1);
 
+    // Expiry must be sampled after the User lock is acquired. Holding that
+    // lock longer than the minimum TTL reproduces a stale pre-lock timestamp.
+    let delayedStart: Promise<{ id: string; expiresAt: Date }> | undefined;
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
+      `;
+      delayedStart = persistOpaqueLoginState(db, {
+        userId,
+        expectedCredentialVersion: 3,
+        expectedOpaqueKeyId: "opaque-ristretto255-v1",
+        serverLoginState: `delayed-start-${suffix}`,
+        ttlMs: 10_000,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 10_500));
+    });
+    assert.ok(delayedStart);
+    const delayedState = await delayedStart;
+    const [{ delayedDatabaseNow }] = await db.$queryRaw<Array<{ delayedDatabaseNow: Date }>>`
+      SELECT clock_timestamp() AS "delayedDatabaseNow"
+    `;
+    assert.ok(delayedState.expiresAt.getTime() > delayedDatabaseNow.getTime());
+
     // Competing finish requests can atomically consume the same state only once.
     const concurrent = await persistOpaqueLoginState(db, {
       userId,

@@ -444,3 +444,28 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 并发导入/激活测试改用两个不同管理员 Subject，避免被同一个 User 行锁偶然串行化；测试直接验证 country/year advisory lock 承担跨管理员并发仲裁。
 
 新增 Migration：`20261223100000_china_festival_date_rule_version`。不修改历史 Migration，不引入物理外键。
+
+
+## 27. 认证领域生产引用写入入口盘点（2026-12-23）
+
+对当前分支 83 个应用 API、lib/security、lib/session、普通 lib 和 scripts TypeScript 源文件进行生产写入路径扫描，并对命中服务逐项审查。
+
+### 已定位且有应用层事务校验的生产写入路径
+
+- AuthSession：`persistAuthSession()` 与 `persistOpaqueAuthSession()`（`lib/session.ts`）。均在事务内锁 User；Legacy 路径读取当前 credentialVersion 并比较调用方快照；OPAQUE 路径校验 authScheme、credentialVersion、opaqueKeyId、opaqueRecord；两者都在事务内用 PostgreSQL 时钟复核 expiresAt 后创建 Session。
+- OpaqueLoginState：`persistOpaqueLoginState()`（`lib/security/opaque-login-state.ts`）。在事务内按 User → UserCredential 锁顺序校验 OPAQUE scheme、credentialVersion、keyId 和 record，再清理旧状态并创建新状态。修正了 TTL 采样时机：expiresAt 现在在 User/Credential 锁取得后生成，避免等待行锁期间状态已经过期。
+- OpaqueAccountRecovery / OpaqueAccountRecoveryToken：`startOpaqueAccountRecovery()`（`lib/security/opaque-account-recovery-email.ts`）。锁 User → UserCredential，校验邮箱和 OPAQUE 凭据后在同一事务创建 Recovery 与 Token；Token 只存 digest。
+- OpaqueRecoveryCode：`replaceOpaqueRecoveryCodeSet()`（`lib/security/opaque-recovery-code-store.ts`）。锁 User → UserCredential，检查 owner/version/OPAQUE 凭据与 INITIAL/ROTATE 状态，再在同一事务消费 fresh proof、撤销旧集合和创建十个 digest。Plaintext code 现在仅在所有前置检查和 fresh proof 成功后生成；失败时清除数组引用。
+- OpaqueRecoveryRegistrationChallenge：`startOpaqueRecoveryRegistration()`（`lib/security/opaque-recovery-registration.ts`）。从 Recovery 派生 owner，锁 User → UserCredential → Recovery，校验 owner/version/status/expiry，消费旧 pending challenge 后创建新 challenge。
+- AuthKeyRotation：`startAuthKeyRotation()`（`lib/security/auth-key-rotation.ts`）。按 Key ID 排序锁定两个 OpaqueServerKeyVersion，验证两端存在、purpose=KEK、旧 Key 状态和新 Key PREPARED 状态，再在 Serializable 事务创建 Rotation。
+
+### 尚无生产创建入口的设备授权模型
+
+在上述 83 个生产源文件范围内，未发现 AuthDevice、SecureChannel、RecoveryChallenge 的 Prisma create/createMany/upsert 或 SQL INSERT 生产写入入口。当前命中这些模型的创建操作仅出现在 PostgreSQL 集成测试 fixture；生产代码已有 recovery consume / device revoke / session revoke 等更新和校验路径。
+
+因此：
+- 不能把这些模型描述为已有完整生产注册/建立流程。
+- 未来实现设备注册、SecureChannel 建立或 RecoveryChallenge 签发时，必须先新增事务服务，按 User → UserCredential（如适用）→ Device → Session → Challenge/Channel 的统一锁顺序，显式校验完整 owner/session/device 组合、credentialVersion、状态与有效期；禁止 route 直接 Prisma create。
+- 当前没有这些生产 create 入口，不代表可绕过引用完整性；已有更新/撤销服务仍必须按规范 ID 和完整授权上下文工作。
+
+本轮没有删除 Prisma relation 或历史外键；AuthDevice、AuthSession、RecoveryChallenge、SecureChannel、OpaqueAccountRecovery、OpaqueAccountRecoveryToken、OpaqueRecoveryRegistrationChallenge 等模型的物理外键仍待最终迁移批次统一处理。
