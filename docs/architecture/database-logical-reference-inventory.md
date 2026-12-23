@@ -527,3 +527,21 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 注册流程不再使用 `User.create({ settings: { create } })`；现在在同一 PostgreSQL 事务中先创建 User，再显式创建 CalendarSettings。测试 fixture 不再依赖 `User.create({ credential: { create } })`，统一通过显式事务创建 User 与 UserCredential。
 
 新增前向 Migration `20261223120000_remove_physical_foreign_keys`，通过 PostgreSQL catalog 枚举并删除应用 schema 中所有历史 FK 约束；历史 Migration 不修改。CI 将在空库 Migration 和隔离测试库 Migration 后检查 `pg_constraint.contype = 'f'` 必须为零。静态策略检查同时要求 Prisma relation 声明为零，并禁止后续 Migration 新增 FOREIGN KEY、REFERENCES 或 Trigger。
+
+
+## 16. Calendar API 国家范围复核（2026-12-23）
+
+审查 `app/api/admin/china-festivals/[id]/route.ts` 时发现普通字段 PATCH 分支原先仅按 `id` 更新记录，没有限定 `country = 'CN'`。同一路由的启停和删除分支已限定 CN，因此普通字段更新构成对象范围不一致。
+
+已修复：
+- 新增 `patchChinaFestival()` 事务领域服务，先锁定并重新验证管理员 User，再以 `id + country = 'CN'` 执行条件更新。
+- 非 CN 目标不会被修改，返回 not-found 语义；CN 目标正常更新。
+- Route 统一调用领域服务，不再直接按全局 ID 更新 ChinaFestival。
+- 新增 PostgreSQL 集成测试覆盖非 CN 拒绝且原值不变，以及 CN 更新成功。
+
+对应提交：
+- `ea6d277ebd030a9bf6f0f33fd224e4ea91c68ac4`：领域服务。
+- `04e34b5cefc89b546cb4f13be3e4fffa3b036d89`：Route 接入。
+- `ee0b88f855fb398e87790b76a3533c837a74d7fe`：回归测试。
+
+**验收状态：** 等待上述最新提交对应的 GitHub Actions Push / PR CI；本节是代码静态修复与测试用例新增记录，不代表集成测试已经通过。
