@@ -92,3 +92,17 @@ GHCR 是首期制品仓库，不是运行平台绑定。后续可将同一 OCI �
 ## 8. 当前验收状态说明
 
 工作流文件提交后，GitHub Actions 才会真正执行。不能因为 Workflow 文件存在或镜像构建步骤已写入，就声称 CI 已通过。只有对应提交的 GitHub Actions run 全部成功，才可以将该提交标记为自动验收通过。
+
+
+## 9. 已确认的 Serverless 运行硬约束补充
+
+详细约束以 [serverless-runtime-hard-requirements.md](./serverless-runtime-hard-requirements.md) 为准，尤其是：
+
+- 所有应用、Worker 和 Migration Job 均通过独立 PgBouncer；应用进程内 pg.Pool/Prisma Client 使用 globalThis 单例，pool max 只能为 3～5。
+- 常规业务流量使用经过兼容性验证的 transaction pool；Migration 使用 PgBouncer 独立 session-pooling 端点。
+- 容器启动脚本严禁执行 Prisma Migration；CI 空库 Migration 验证是独立 Job，生产 Migration 也必须是独立的一次性前置 Job。
+- Next.js standalone、多阶段 Docker、PORT/HOSTNAME、跨实例共享缓存、stdout/stderr JSON 日志和 OTLP 均为硬性要求。
+- Monorepo 完成后按应用执行 turbo prune --docker 或 pnpm deploy；当前根目录项目不提前运行 prune。
+- Unit、PostgreSQL/PgBouncer integration、Playwright E2E 和 standalone/Docker build 均属于最终发布验收矩阵。
+
+当前 Workflow 已拆出独立的空库 Migration 验证 Job，但尚未配置真实云环境的生产 Migration/滚动部署 Job；Playwright E2E、PgBouncer 集成测试和 OTel SDK Job 仍待实施。不得将它们描述为已通过。
