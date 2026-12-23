@@ -352,3 +352,16 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 新增 PostgreSQL 并发集成测试：一个事务先锁定 User 并插入新 Session、暂不提交；另一个事务开始用户级撤销并等待同一 User 锁；创建事务提交后，撤销事务必须取得包含新 Session 的完整快照，并撤销原有及新建的两个 Session。
 
 本轮只增强用户级撤销服务、并发测试和本清单；未改变登录流程、Session 有效期、OPAQUE 开关或数据库 Schema。该批次尚待用户本地 typecheck 与全量测试验收。
+
+
+## 22. 撤销路径按规范关联 ID 完整清理（2026-12-23）
+
+复核第 19、20、21 节的既定不变量后，统一撤销服务的过滤语义：
+
+- 设备撤销：先按 `deviceId + 输入 userId` 锁定并验证 AuthDevice 所有权；设备一旦确认归属于调用者，依赖状态清理分别仅按全局唯一 `deviceId` 选择 AuthSession、SecureChannel、RecoveryChallenge。不能再附加依赖记录中的冗余 `userId` 或 `deviceOwnerId` 条件，否则历史不完整元数据可能使已撤销设备仍残留可用状态。
+- 单 Session 撤销：先按 tokenHash 锁定 AuthSession 并取得其规范 `sessionId`；随后只按 `sessionId` 清理 SecureChannel 和 RecoveryChallenge。
+- 用户级 Session 撤销：先锁 User 并按主键顺序取得完整 sessionId 集合；随后依赖记录只按该集合清理，不再附加冗余 userId 条件。
+- 创建、更新、恢复挑战消费仍须严格验证 userId、sessionId、deviceId 的完整组合、目标状态和凭据版本；放宽撤销清理条件不等于放宽写入校验。
+- 本轮纠正此前将冗余 userId 条件加入撤销依赖查询的实现偏差，使代码重新符合第 19、20、21 节的既定原则。现有数据库 CHECK 约束会拒绝部分跨用户组合，因此不通过移除 CHECK 或绕过数据库约束来构造不合法测试数据。
+
+本轮未修改 Prisma Schema、历史 Migration 或物理外键；相关测试由 GitHub Actions 在隔离 PostgreSQL 上执行，结果以本轮提交对应 workflow 为准。
