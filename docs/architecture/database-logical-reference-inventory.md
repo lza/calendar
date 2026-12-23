@@ -10,7 +10,7 @@
 - Prisma 反向导航字段与正向关系字段均已移除；数据库引用全部由标量 ID 表示。
 - 显式 Prisma referential action：0 条。所有历史 `Cascade` / `SetNull` / `Restrict` 关系声明已从 Prisma Schema 移除。
 - `relationMode = "prisma"` 未配置且明确禁止；不以 Prisma 模拟引用行为替代应用层完整性。
-- 该统计是 Schema 级统计，不等于数据库目录中物理 FK 数量。物理 FK 的现存情况必须分别通过 Migration 静态审计和隔离数据库目录查询确认。
+- 该统计是 Schema 级统计。GitHub Actions 的独立空库与主隔离测试库均已在全部 Migration 后确认物理 FK 和用户定义 Trigger 为零；生产数据库尚未执行本次前向 Migration，需在独立发布窗口完成。
 
 > 注：矩阵中的 Cascade / Restrict 等仅记录历史约束动作；自 2026-12-23 的 Schema 清理提交起，当前 Prisma Schema 不再声明这些动作，历史物理 FK 由前向 Migration 清理。\n\n## 2. 逐模型逻辑引用矩阵
 
@@ -513,7 +513,7 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - `AuthKeyRotation` 当前唯一创建入口是 `startAuthKeyRotation()`，但尚未接入生产轮换工作流。
 - 注册 Route 的 `User.create` 是创建身份根记录，不是向上述引用模型直接写入关联记录。
 
-本次是对上述源码范围的静态审计，不代表数据库物理外键已移除。提交 `89714b96b120736cc6dbf49e1df62b4137782925` 的 CI run `51265131168` 已完成独立 migration validation、typecheck、隔离 PostgreSQL tests、Next build 与 OCI image build，全部成功。
+上述源码盘点最初是静态审计快照。其后的提交 `9e82c82` 已新增前向 Migration 删除历史物理 FK，提交 `6cc27ae` 的 CI run `51271048967` 和 `51271058072` 均通过 PostgreSQL 目录检查，确认隔离测试库无物理 FK / 用户 Trigger。
 
 
 ## 29. Prisma ORM 关系导航清理与物理外键前向移除（2026-12-23）
