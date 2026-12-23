@@ -761,3 +761,46 @@
 3. 继续测试 fixture 中途 setup 失败、trigger teardown 与并行隔离审计。
 4. 确认 CalendarSettings 的 GET 写入是否代表持久化最近访问年份，再决定是否调整实现。
 5. 阶段 4 完成后，在研发/测试数据库范围收尾阶段 5；生产迁移留到阶段 10。
+
+
+## 6.13 API Route 授权矩阵第一轮与认证并发边界复核（2026-12-23）
+
+**CI 基线**
+- 本轮审计开始前 HEAD：`fa496838ed8fb7546b79dece91f7c9dc85031a2d`。
+- Push run `51302083550`（#170）：completed / success。
+- PR run `51302094988`（#171）：completed / success。
+- 两组均通过独立 Migration、静态 DB 策略、FK/Trigger catalog、Node 24 Typecheck、隔离 PostgreSQL tests、Caddy validate、Next build、OCI image build。
+- Versioned OCI publish 两组均 skipped。
+
+**API 授权矩阵第一轮**
+- Calendar settings：`PATCH /api/settings` 先要求当前 Session，输入严格 Zod 校验，服务层锁定当前 User 后 upsert；对象目标来自认证上下文，不接受客户端 userId。
+- CustomFestival：GET 要求 Session；ADMIN 仅列 PUBLIC；USER 通过 ownerId + PERSONAL 与 PUBLIC 范围读取。POST 由服务端角色决定 PERSONAL/PUBLIC；PATCH/DELETE 在事务中先锁 User，再锁目标记录，并按 ADMIN/PUBLIC 或 USER/ownerId/PERSONAL 条件更新/删除。
+- ChinaFestival：列表与变更均为 ADMIN；服务层再次锁定并确认 User 当前 role，所有写操作限定 country=CN；更新/删除按 id + country=CN 条件执行。
+- AnnualSchedule / StatutoryRule：导入、启停、删除均为 ADMIN；服务层事务内再次锁 ADMIN User；按 CN country 限定对象；版本导入/启用/删除使用 PostgreSQL transaction advisory lock 串行化同一逻辑版本或法定规则集合。
+- Account profile / avatar：要求当前 Session；只更新或读取当前认证用户的 nickname/avatarData；头像入口先做有界 multipart 读取，再验证实际图片 magic bytes，GET 为 private no-store。
+- Account password：要求当前 Session、IP/user rate limit、当前密码验证；OPAQUE scheme 被传统密码接口拒绝；User 行锁后重新检查 scheme，以 passwordHash compare-and-swap 防止并发密码更新；同事务递增 credentialVersion、删除旧 reset token、撤销全部 Session/Channel/Challenge，之后才签发新 Session。
+- OPAQUE recovery code 签发/轮换：要求有效 Session、IP/user 限流，并要求本次新鲜 OPAQUE proof；proof state 与代码集合替换在同一事务消费；用户和 UserCredential 锁顺序明确；INITIAL 不可重复创建，ROTATE 撤销旧集合后创建 10 个新摘要。
+- Login / OPAQUE login：legacy 登录只接受 LEGACY_SCRYPT（缺少 credential row 时按历史兼容规则）；OPAQUE scheme 不回退旧密码 hash。Session 持久化时锁 User 并复核 credentialVersion，防止密码/凭据变更竞争。OPAQUE login finish 消费一次性 state，校验 state credentialVersion，并在 Session 创建事务再次验证当前 OPAQUE scheme/version/key id。
+- Forgot/reset password：请求端统一响应、IP/email 限流、只保存 token digest、数据库时钟 expiry；reset 消费事务锁 User、一次性删除 token、检查 scheme、更新凭据版本并撤销旧 Session 及关联授权状态。
+- OPAQUE 注册/恢复各端点已抽查：原型开关关闭时 404；需要 Session 的注册接口绑定当前用户并限流；邮件恢复/恢复码使用一次性状态、user/credential version 绑定、数据库 expiry 和事务条件更新。仍需逐端点把所有分支与测试一一对照，不将本轮抽查描述为全部关闭。
+
+**认证事务并发/锁顺序复核**
+- 传统 Session 创建、OPAQUE Session 创建均锁 User 后读取最新 credential 状态；密码修改、reset token reserve/consume、OPAQUE credential recovery 也以 User 行作为主要串行化点。
+- `revokeUserAuthSessions()` 锁 User，再按 Session -> SecureChannel -> RecoveryChallenge 顺序撤销；会话创建路径锁同一 User，避免撤销快照遗漏并发创建的新 Session。
+- `completeRecoveryWithChallenge()` 使用 User -> UserCredential -> device -> session -> challenge 顺序；设备撤销路径从 device 开始，再处理 session/channel/challenge。已检查路径在设备行之后的依赖顺序保持一致。
+- OPAQUE account recovery completion 会在同一事务锁定用户凭据、恢复 token/code、设备、Session、Channel、Challenge 和待处理 OPAQUE state，再递增 credentialVersion、撤销旧状态并写审计。
+- 密码重置 token reservation 通过对 User 的条件 UPDATE 原子抢占 cooldown；同一 User 行锁串行化并发请求，随后才删除旧 token 并创建新 digest。token 消费与密码更新、版本递增、Session 撤销在同一事务。
+- 本轮未发现已证实的跨用户对象读取或凭据版本绕过；仍未覆盖所有服务函数和所有并发交错，尤其需补足 lock graph 与失败注入测试映射。
+
+**待进一步验证 / 非阻断观察**
+- `revokeAuthDevice()` 的设备行按 `deviceId + userId` 锁定，但关联 Session/Channel/Challenge 更新目前主要按 `deviceId` 过滤，没有在每条 dependent update 上重复限定 owner 字段。deviceId 为全局 UUID 且写路径应维持 owner 一致；建议补充不一致逻辑引用的负向测试，并评估 dependent update 是否加 userId/deviceOwnerId 条件，避免损坏引用导致跨 owner 的过度撤销。当前这是防御性完整性观察，不是已确认的越权读取/授权漏洞。
+- `AuthSession.deviceId` 可能为空的历史/登录态是否符合正式设备绑定策略仍需单独确认；本轮不据此认定缺陷。
+- `CalendarSettings` GET upsert 副作用仍待产品确认，不作未经授权的语义变更。
+
+**下一步**
+1. 将上述矩阵补齐为逐 Route / HTTP method / status / field whitelist / ownership 条件表，并对照对应集成测试。
+2. 对设备撤销补充跨 owner 损坏引用的负向测试，评估 owner 条件强化。
+3. 完成认证服务 lock graph：列出每个事务的 row/advisory lock 顺序，识别所有可能环路；把 rollback 注入点与测试覆盖对应起来。
+4. 继续测试 fixture 中途 setup 失败、trigger teardown 与并行隔离审计。
+5. 确认 CalendarSettings GET 是否持久化最近打开年份。
+6. 阶段 4 完成后再收尾阶段 5；生产数据库迁移仍属于阶段 10。
