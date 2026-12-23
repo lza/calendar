@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentUser } from "@/lib/session";
 import { yamlImportRequestSchema } from "@/lib/schemas/holiday-import";
 import { parseStatutoryRulesYaml } from "@/lib/server/holiday-import";
@@ -12,9 +13,14 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以导入国家法定节日规则" }, { status: 403 });
 
-  let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 }); }
-  const requestData = yamlImportRequestSchema.safeParse(body);
+  const bodyResult = await readLimitedJson(request, 256 * 1024);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" },
+      { status: bodyResult.reason === "too_large" ? 413 : 400 },
+    );
+  }
+  const requestData = yamlImportRequestSchema.safeParse(bodyResult.value);
   if (!requestData.success) return NextResponse.json({ message: "导入文本不合法", issues: requestData.error.issues }, { status: 422 });
 
   let document;

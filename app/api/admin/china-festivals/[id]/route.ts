@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { deleteChinaFestival, patchChinaFestival, setChinaFestivalActive } from "@/lib/calendar-integrity";
@@ -37,7 +38,11 @@ export async function PATCH(request: Request, context: Context) {
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   if (user.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
   const { id } = await context.params;
-  const body = await request.json().catch(() => null);
+  const bodyResult = await readLimitedJson(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json({ message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" }, { status: bodyResult.reason === "too_large" ? 413 : 400 });
+  }
+  const body = bodyResult.value;
 
   if (body && typeof body === "object" && "isActive" in body && Object.keys(body).length === 1 && typeof body.isActive === "boolean") {
     try {

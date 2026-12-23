@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { toFestivalDto } from "@/lib/festival-dto";
@@ -73,14 +74,11 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 });
+  const bodyResult = await readLimitedJson(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json({ message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" }, { status: bodyResult.reason === "too_large" ? 413 : 400 });
   }
-
-  const parsed = customFestivalInputSchema.safeParse(body);
+  const parsed = customFestivalInputSchema.safeParse(bodyResult.value);
   if (!parsed.success) {
     return NextResponse.json({ message: "节日信息不合法", issues: parsed.error.issues }, { status: 422 });
   }
