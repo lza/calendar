@@ -235,6 +235,6 @@ PostgreSQL 是身份、授权、业务数据和审计的权威持久化层。
 
 - 代码仍是根目录 Next.js Calendar 项目；Monorepo workspace 与独立 SSO/Calendar 应用目录尚未实际迁移完成。
 - 已有 PostgreSQL 目标保护、数据库迁移命令、集成测试、Dockerfile 和 Monorepo 测试策略草案。
-- 尚未建立 GitHub Actions CI/CD workflow；尚未完成云平台部署适配器。
+- 已新增 GitHub Actions CI/OCI Release workflow，自动化运行状态以对应 commit 的 Actions 结果为准；尚未完成云平台部署适配器。
 - 当前 OPAQUE 生产开关保持关闭；OPAQUE 1.1.0 压力测试仍暂停。
 - 本文是架构与实施规范，不表示生产无服务器部署、密钥外部供给或多云部署已经完成。
