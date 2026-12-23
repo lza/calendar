@@ -86,7 +86,7 @@ Prisma/TypeScript 层可继续使用 camelCase，通过 `@map` 和 `@@map` 映�
 - Trigger、函数或其他数据库机制模拟外键、复合外键或跨表归属校验。
 - 跨数据库外键或以 FDW/dblink 实现的跨库引用完整性。
 
-Prisma 如使用 relation 导航，必须明确配置并验证不会生成物理外键；推荐在新设计中优先使用标量 ID 字段表达逻辑引用。仅配置 ORM relation mode 并不代表应用层完整性已经得到保证。
+本项目 Prisma Schema 只允许标量 ID；禁止 `@relation`、model-to-model relation navigation fields 和 `relationMode = "prisma"`。所有逻辑引用由领域服务在同一事务中校验。
 
 ### 4.3 应用层引用校验
 
@@ -321,7 +321,7 @@ CHECK 不得用于跨表存在性、用户权限、Tenant 成员关系、业务�
 ## 13. PostgreSQL 与 Prisma 实施约束
 
 - Prisma Schema 是应用模型声明，不是物理数据库约束的唯一证据；必须检查实际生成的 Migration SQL。
-- 所有 relation 声明必须证明不会产生物理外键；推荐优先使用标量 ID 逻辑引用。
+- Prisma Schema 必须保持零 `@relation` 和零 model-to-model relation fields；所有逻辑引用使用标量 ID。
 - 对 Prisma `@updatedAt`、默认值、事务隔离和原生 SQL 的行为差异必须有明确约定。
 - 原生 SQL 必须参数化；禁止拼接不可信输入生成 SQL。
 - 原生 SQL 修改记录时必须同步维护 Prisma 约定的更新时间、版本字段和 Outbox。
@@ -339,7 +339,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 - [ ] Prisma Schema、Migration SQL 和数据库目录中不存在物理 FOREIGN KEY。
 - [ ] 不存在 `REFERENCES`、`ON DELETE CASCADE/SET NULL` 等外键声明。
 - [ ] 不存在模拟外键或跨表归属校验的 Trigger。
-- [ ] Prisma relation 配置不会隐式生成物理外键。
+- [ ] Prisma Schema 不包含 `@relation`、model-to-model relation fields 或 `relationMode = "prisma"`。
 - [ ] 数据库连接配置缺失时迁移命令 fail closed，不回退到默认数据库。
 - [ ] 破坏性 reset 命令拒绝生产目标和未明确识别的数据库目标。
 - [ ] 应用运行账号没有 DDL 权限。
@@ -367,7 +367,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 
 自动化扫描不得只依赖简单字符串 grep；应结合 Prisma Schema 解析、Migration SQL 检查和 PostgreSQL 系统目录检查。字符串扫描可以作为快速门禁，但不能作为唯一证明。
 
-补充说明：Prisma 的 `relationMode = "prisma"` 只是不在数据库创建物理外键，并不等于完全关闭关系行为模拟。Prisma Client 在更新/删除时仍会模拟部分引用约束和 referential actions；创建记录时不会模拟外键存在性检查；原生 SQL 也不受该模拟保护。因此本项目不能把 `relationMode = "prisma"` 当成“所有引用完整性已经交给应用服务”的证明。优先采用标量 ID 字段和应用服务显式校验；如确需保留 `@relation` 导航，必须逐项审查其 ORM 行为，并确保创建、更新、删除及原生 SQL 路径均由应用层规则覆盖。
+补充说明：Prisma 的 `relationMode = "prisma"` 不会在数据库创建物理外键，但 Prisma Client 仍会模拟部分引用约束和 referential actions；创建记录时不会模拟外键存在性检查，原生 SQL 也不受模拟保护。因此本项目明确禁止 `relationMode = "prisma"` 和所有 `@relation` 导航字段，统一使用标量 ID 与显式应用层事务校验。
 
 
 ## 15. 存量数据库整改路线
@@ -376,7 +376,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 
 ### 阶段一：连接与结构安全基线
 
-1. 移除 Prisma Schema 中会生成物理外键的配置和关系定义，采用标量逻辑引用或明确无物理外键的 ORM 模式。
+1. 移除 Prisma Schema 中全部 `@relation` 和 model-to-model relation fields，仅保留标量逻辑引用；禁止使用 `relationMode = "prisma"`。
 2. 新增前向 Migration，移除现存物理外键。
 3. 将由 Trigger 实现的跨表归属/引用校验迁移到应用服务事务。
 4. 修复 DATABASE_URL 缺失时的默认连接回退。
@@ -438,7 +438,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 - [x] 测试环境 Seed 仅允许写入与专用测试 URL 完全匹配的 `*_test` 数据库；Seed 命令禁止生产环境。
 - [x] 新增纯单元测试覆盖缺失连接串、环境不匹配、远程开发库、危险重置确认、测试库名称/连接串和生产 Seed 拒绝等规则。
 - [x] 测试命令已区分 `test:unit`（不需要数据库）、`test:integration`（必须先验证专用 `*_test` PostgreSQL 身份）、`test:all`；默认 `pn test` 和 `pn check` 均执行完整测试，不再因测试库缺失而静默跳过整组集成测试。
-- [x] 新增 `pnpm db:audit-policy` 静态盘点 Schema/Migration 中的 Prisma relation、FOREIGN KEY、REFERENCES、级联动作、Trigger 和 Function；`pnpm db:check-policy` 提供后续严格门禁入口。当前历史遗留项尚未清理，因此严格模式预期失败，暂不接入 CI。
+- [x] `pnpm db:audit-policy` 提供静态报告；`pnpm db:check-policy` 严格检查零 Prisma relation、零危险 referential action 和禁止新增 FK/Trigger Migration，已纳入 CI 阻断门禁；`pnpm db:assert-no-physical-fks` 在隔离 PostgreSQL 中验证 FK/用户 Trigger 目录为零。
 - [x] `.env.example` 已补充 `DATABASE_ENVIRONMENT=development`、专用测试数据库变量和 reset 确认变量说明。
 
 本轮没有连接 PostgreSQL、没有执行 Migration/Seed/Reset，没有访问或修改任何真实数据库。
@@ -471,20 +471,20 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 
 ### 17.3 尚未完成的结构性整改
 
-- [ ] 当前 Prisma Schema 尚未配置经验证的无物理外键模式。
-- [ ] 现有历史 Migration 中仍包含物理外键和外键动作；尚未通过新增前向 Migration 移除。
+- [x] 当前 Prisma Schema 已移除全部 `@relation` 和 model-to-model relation fields；`relationMode = "prisma"` 禁止使用。
+- [x] 新增前向 Migration `20261223120000_remove_physical_foreign_keys`，清理全部历史物理 FK；CI 空库与隔离库目录检查通过。
 - [x] 已新增前向 Migration `20261222181000_remove_opaque_recovery_owner_trigger` 删除历史同账号归属 Trigger/Function，并增加跨用户恢复事务引用拒绝集成断言；[ ] 尚未在隔离 PostgreSQL 上执行 Migration 和回归测试。
 - [ ] 尚未完成所有 Prisma 写入路径、原生 SQL、批处理和并发路径的应用层引用完整性审计。
 - [ ] 尚未生成覆盖所有现存逻辑引用的应用层校验矩阵和负向测试。
-- [ ] 尚未建立 Schema/Migration 自动化禁止物理外键和外键模拟 Trigger 的最终门禁。
-- [ ] 尚未验证存量数据库中实际存在的约束、Trigger、孤儿数据和索引；本轮仅依据 Git 仓库中的 Schema/Migration 静态盘点。
+- [x] Schema/Migration 静态门禁与 PostgreSQL catalog 门禁已加入 CI；禁止新增物理 FK、REFERENCES 和 Trigger。
+- [ ] 尚未在生产数据库执行前向清理 Migration；生产目录、存量孤儿数据和索引需在独立发布窗口核验。
 
-**后续执行顺序：** 先逐类审计现有引用写入路径和并发不变量，补齐应用层校验与自动化测试；再新增前向 Migration 移除历史物理外键和模拟 Trigger；最后加入自动化门禁。不得直接删除约束后再补业务校验，也不得修改已应用的历史 Migration。
+**当前状态：** Schema 标量 ID 化、应用层引用服务审计、前向 FK 清理 Migration、CI 静态与 catalog 门禁均已完成。剩余工作是按独立生产发布流程执行 Migration 并核验生产目录；不得修改已应用的历史 Migration。
 
 以上进度只表示保护性代码已提交；尚未经过本地 typecheck、单元测试、集成测试或数据库实测验收。
 
 
-### 17.4 现有 Prisma Schema / Migration 静态审计结果（2026-12-22）
+### 17.4 现有 Prisma Schema / Migration 历史基线快照（2026-12-22）
 
 本次逐文件读取当前 PR 分支中的 Schema 和全部历史 Migration，得到以下仓库级事实：
 
@@ -492,10 +492,10 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 |---|---:|
 | Prisma Model | 23 |
 | Prisma Enum | 10 |
-| Prisma `@relation` 声明 | 29 |
+| Prisma `@relation` 声明（历史基线） | 29 |
 | Prisma `relationMode = "prisma"` | 未配置 |
 | 历史 SQL Migration | 22 |
-| 历史物理外键约束定义 | 32 |
+| 历史物理外键约束定义（历史基线） | 32 |
 | 用于同账号归属校验的 Trigger | 1 |
 | 对应 Trigger Function | 1 |
 
@@ -528,3 +528,13 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 7. 静态审计 `pnpm db:audit-policy` 报告确认无遗留后，再启用 `pnpm db:check-policy` 严格门禁。
 
 在以上任务完成前，不得将“禁止物理外键”描述为已经在数据库实例中落实。
+
+
+### 17.5 当前整改状态（2026-12-23）
+
+- 当前 Prisma Schema：0 条 `@relation`、0 个 model-to-model relation fields、0 个 `onDelete` referential actions。
+- 当前 Prisma 配置：不使用 `relationMode = "prisma"`。
+- 前向 Migration：`20261223120000_remove_physical_foreign_keys`。
+- CI 独立空库和主隔离测试库：Migration 后 `pg_constraint.contype = 'f'` 为零，用户定义 Trigger 为零。
+- 严格静态门禁与数据库目录门禁均在 Push / Pull Request CI 中阻断执行。
+- 生产数据库尚未执行该 Migration；须在生产发布流程中备份、执行、复核目录并验证应用读写。

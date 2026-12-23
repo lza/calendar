@@ -12,7 +12,9 @@
 - `relationMode = "prisma"` 未配置且明确禁止；不以 Prisma 模拟引用行为替代应用层完整性。
 - 该统计是 Schema 级统计。GitHub Actions 的独立空库与主隔离测试库均已在全部 Migration 后确认物理 FK 和用户定义 Trigger 为零；生产数据库尚未执行本次前向 Migration，需在独立发布窗口完成。
 
-> 注：矩阵中的 Cascade / Restrict 等仅记录历史约束动作；自 2026-12-23 的 Schema 清理提交起，当前 Prisma Schema 不再声明这些动作，历史物理 FK 由前向 Migration 清理。\n\n## 2. 逐模型逻辑引用矩阵
+> 注：矩阵中的 Cascade / Restrict 等仅记录历史约束动作；自 2026-12-23 的 Schema 清理提交起，当前 Prisma Schema 不再声明这些动作，历史物理 FK 由前向 Migration 清理。
+
+## 2. 逐模型逻辑引用矩阵
 
 | 模型 | 引用字段 / 目标 | 历史 FK / Prisma 动作（已移除） | 应用层必须承担的完整性语义 | 优先级 / 状态 |
 |---|---|---|---|---|

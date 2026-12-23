@@ -288,4 +288,6 @@ CI 在独立空库 Migration 和主隔离测试库 Migration 后执行 catalog g
 
 GitHub Actions run `51271048967`（push）和 `51271058072`（pull_request）均已通过：独立空库 Migration、静态策略、隔离 PostgreSQL 物理外键/用户 Trigger 目录检查、Typecheck、Unit + Integration、Next.js Build、OCI Image Build 全部成功。版本化 OCI 镜像发布按触发条件跳过。
 
-这证明 GitHub CI 的隔离测试数据库在应用全部 Migration 后不存在物理外键和用户定义 Trigger；不代表生产数据库已执行该前向 Migration。生产变更仍需通过独立 Migration 发布流程完成。\n\n文档状态更新提交 `4548e1b84a20d9d73c9d5ed945d8e25f53f312a1` 的 Push CI run `51271773269` 与 PR CI run `51271784821` 也均通过。该提交只修订审计状态说明，没有改变应用代码或数据库结构。
+这证明 GitHub CI 的隔离测试数据库在应用全部 Migration 后不存在物理外键和用户定义 Trigger；不代表生产数据库已执行该前向 Migration。生产变更仍需通过独立 Migration 发布流程完成。
+
+文档状态更新提交 `4548e1b84a20d9d73c9d5ed945d8e25f53f312a1` 的 Push CI run `51271773269` 与 PR CI run `51271784821` 也均通过。该提交只修订审计状态说明，没有改变应用代码或数据库结构。

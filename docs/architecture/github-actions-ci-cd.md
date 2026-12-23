@@ -42,7 +42,7 @@ CI 使用一次性数据库 calendar_auth_test，DATABASE_ENVIRONMENT=test，DAT
 
 Migration 测试必须使用临时 PostgreSQL，不使用 SQLite，不连接生产数据库。后续增加 Migration 升级测试时，使用独立的历史版本测试库/fixture。
 
-当前 db:check-policy 严格门禁尚未达到通过条件，不纳入“通过型”CI 门禁；可先运行报告模式，待 Prisma relationMode 和前向清理 Migration 完成后，再将严格模式设为阻断门禁。不能为了 CI 绿灯降低或绕过数据库完整性政策。
+`db:check-policy` 严格静态门禁与 `db:assert-no-physical-fks` PostgreSQL catalog 门禁已加入独立 Migration validation 和主 CI job；必须阻断任何 Prisma relation、物理 FK、REFERENCES 或用户定义 Trigger。不能为了 CI 绿灯降低或绕过数据库完整性政策。
 
 ## 4. 镜像发布
 

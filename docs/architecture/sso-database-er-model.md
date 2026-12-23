@@ -2,6 +2,9 @@
 
 > 状态：概念 ER 设计稿，供数据库评审；不是 Prisma Schema，也不代表数据库迁移已经实施。模型仅覆盖独立 SSO PostgreSQL 集群，不包含 Calendar 或未来业务应用的业务表。
 
+> 当前实现约束：所有物理外键、Prisma `@relation` 和 model-to-model relation navigation fields 均禁止；`relationMode = "prisma"` 也明确禁止。本文 ER 连线仅表示逻辑引用，以标量 ID 保存，由权威服务在同一事务中验证目标存在、状态、归属、Tenant/Application/Version 一致性及并发变化。旧章节中的“复合外键”等措辞均应按复合逻辑引用理解，不是 DDL 外键。
+
+
 ## 1. 设计目标与边界
 
 SSO 数据划分为六个领域：Subject/组织、Authentication、Application Trust、Resource Registry、Authorization、Accounting。
@@ -30,7 +33,7 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 
 ## 3. 核心实体关系
 
-以下为概念关系摘要，完整外键和约束见后续各节。
+以下为概念关系摘要；所有关系均为逻辑引用，完整标量字段、UNIQUE / CHECK 与应用服务校验见后续各节。
 
 - Subject 1:N SubjectCredential、AuthSession、AuthDevice、RecoveryCase、RoleAssignment、AuditEvent。
 - AuthSession 1:N SecureChannel；AuthDevice 1:N SecureChannel。SecureChannel 必须复合约束 session、device、subject 属于同一主体。
@@ -99,7 +102,7 @@ Tenant 字段：id PK、tenantKey UNIQUE、displayName、status、createdAt、up
 | User | Subject；保留原 UUID，资料字段和生命周期语义分开 |
 | UserCredential | SubjectCredential；保留 authScheme、credentialVersion、OPAQUE record/key metadata 一致性 |
 | OpaqueServerKeyVersion | 保留密钥用途、版本、状态和活动版本约束 |
-| AuthKeyRotation | 保留 old/new KEK 的 purpose 复合外键、单个进行中轮换约束和状态机 |
+| AuthKeyRotation | 保留 old/new KEK purpose CHECK、单个进行中轮换约束和状态机；KeyVersion 归属由应用服务事务验证 |
 | AuthSession | AuthSession；保留 tokenHash 唯一、credentialVersion、设备绑定和撤销状态 |
 | AuthDevice | AuthDevice；保留 subjectId+deviceId 复合唯一和设备公钥/撤销状态 |
 | RecoveryChallenge | RecoveryChallenge；保留 subject/session/device 复合归属约束 |
@@ -116,15 +119,15 @@ Tenant 字段：id PK、tenantKey UNIQUE、displayName、status、createdAt、up
 | OpaqueRecoveryRegistrationChallenge | OpaqueRecoveryRegistrationChallenge；保留 subject+recovery 复合归属和单次消费 |
 
 迁移发现的数据库约束处理：
-- 当前 User -> UserCredential/AuthSession/AuthDevice/RecoveryChallenge/SecureChannel/PasswordResetToken/OpaqueLoginState/OpaqueRegistrationChallenge/OpaqueAccountRecovery/OpaqueRecoveryCode 等外键存在 CASCADE；新 SSO schema 应对 Subject 和安全历史记录使用 RESTRICT/NO ACTION，账号逻辑删除只走状态机。
+- 历史 User 子表外键曾配置 CASCADE；当前 Schema 和前向 Migration 已移除所有物理 FK。SSO 通过 Subject 状态机和显式事务服务保留凭据、安全历史及所有用户引用数据。
 - 当前 AuthAuditEvent.userId 使用 SET NULL；统一 AuditEvent 必须保留 actorSubjectId，Subject 记录永久保留，禁止因物理删除而丢失历史操作者关联。
 - OpaqueAccountRecoveryToken 与 OpaqueRecoveryRegistrationChallenge 当前对 Recovery 使用 CASCADE；新 schema 不应通过删除 RecoveryCase 清除 token/challenge 历史，短期状态只能按显式 TTL/保留策略清理并保留必要审计摘要。
-- 当前 AuthSession/RecoveryChallenge/SecureChannel 已有若干 subject/session/device 复合唯一键、复合外键和 CHECK；必须迁移并扩展，不可退化为仅靠单列 FK。
+- AuthSession/RecoveryChallenge/SecureChannel 保留 subject/session/device 组合唯一索引与 CHECK；应用服务在同一事务中验证完整 tuple，不创建复合物理 FK。
 - 当前 User.email 是可空字段并对原始字符串建立唯一约束；新 Subject 需要明确邮箱规范化、大小写处理、验证状态和唯一性策略。
 - 当前 AuthSession 只有单一 expiresAt，缺少独立 idle timeout、absolute lifetime、authTime 和 assuranceLevel；这些是新 Session 模型需要补齐的字段。
 - 当前 User.role 是 USER/ADMIN 旧枚举；需有显式迁移映射表和管理员人工复核，禁止把 ADMIN 转成不受限的平台/所有应用管理员。
 - 当前 AuthAuditEvent.metadata 为通用 JSON 字段；迁移时必须经过事件 schema 白名单/脱敏转换，不能原样复制未知元数据。
-- 当前 AuthKeyRotation 已有 old/new key purpose 复合外键、purpose CHECK 和单个进行中轮换的部分唯一约束；这些必须保留。
+- AuthKeyRotation 保留 purpose CHECK 和单个进行中轮换的部分唯一约束；old/new KeyVersion 的存在性、purpose 和状态由事务服务验证。
 - 当前 UserCredential 的 OPAQUE record/keyId 一致性检查、OpaqueAccountRecoveryToken/OpaqueRecoveryCode 的摘要格式检查必须保留。
 - 当前 OpaqueRecoveryCode.consumedByRecoveryId 只关联 Recovery ID，尚未以 userId + recoveryId 复合 FK 保证消费恢复事务属于同一 Subject；新 schema 应补足该复合约束，并保留消费恢复事务关联，避免 SET NULL 丢失历史。
 - CalendarSettings/CustomFestival 当前 userId -> User 为 CASCADE；拆库后删除跨库 FK，改为不可变 subjectId scalar，逐行保留原 UUID。StatutoryRuleSet/AnnualHolidaySchedule 的 importedById 同样保留原 UUID，不建立跨库 FK。
@@ -217,7 +220,7 @@ ManifestSubmission 记录 application、environment/release、提交者 service 
 
 ManifestVersion 是审核通过的不可变版本：
 - `id` PK、`applicationId` FK、`manifestVersion`、`contentHash`、`applicationRelease`、状态、提交/审核者、审批时间、生效时间、撤销原因。
-- UNIQUE `(applicationId, manifestVersion)`；另设 UNIQUE `(id, applicationId)` 供复合外键引用。
+- UNIQUE `(applicationId, manifestVersion)`；可按业务身份需要保留 UNIQUE `(id, applicationId)`；不得仅为物理外键引用而创建。
 - 同一应用同一时刻只有一个当前 ACTIVE 版本（部分唯一索引）。
 - 内容变化必须创建新版本；已批准版本不原地修改。回滚不能回滚 RoleAssignment 历史。
 
@@ -251,10 +254,10 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 - PLATFORM Role 归属保留的 SSO 控制面 Application（`appKey=sso`）。
 - APPLICATION Role 归属一个具体业务 Application。
 - CHECK 约束禁止 PLATFORM Role 归属非 SSO Application，也禁止 APPLICATION Role 归属 SSO 控制面 Application。
-- UNIQUE `(applicationId, roleKey)`；另设 UNIQUE `(id, applicationId)` 供复合外键。
+- UNIQUE `(applicationId, roleKey)`；可按业务身份需要保留 UNIQUE `(id, applicationId)`；不得仅为物理外键引用而创建。
 - PLATFORM 角色只作用于 SSO 控制面，不隐式获得任何业务应用权限。
 
-这一做法避免 NULL 唯一语义和平台角色跨应用授权的特殊分支；所有 RolePermission 都可以用同一套 applicationId 复合外键约束。
+这一做法避免 NULL 唯一语义和平台角色跨应用授权的特殊分支；所有 RolePermission 均由应用服务验证 Role、Permission 与 applicationId 的一致性；不创建物理外键。
 
 ### 8.2 RolePermission
 
@@ -402,9 +405,9 @@ Audit Explorer 不创建可变审计副本。管理员 list/read/export 操作�
 | AuditIngestionReceipt | sourceApplicationId+sourceEventId 唯一；receivedAt/result 索引 |
 | AuditOutbox | eventId 唯一；status/nextAttemptAt 索引 |
 
-时间范围、防止有效期重叠、typed scope CHECK、复合外键和部分唯一索引，Prisma schema 可能无法完整表达；需要独立 migration SQL 与集成测试，不能为了 Prisma 表达方便弱化数据库约束。
+时间范围、防止有效期重叠、typed scope CHECK、复合逻辑引用由应用服务在同一事务中校验；可用 UNIQUE、CHECK 和索引表达数据库局部不变量，不得创建物理外键或模拟外键 Trigger。
 
-## 11. 外键与删除策略
+## 11. 逻辑引用与删除策略
 
 - Subject、Application、Role、Permission、ResourceDefinition、ManifestVersion、PolicyVersion、AuditEvent 等历史核心实体默认 ON DELETE RESTRICT / NO ACTION。
 - RolePermission、ResourceBinding 等关联优先显式停用；若未来允许物理清理，必须证明不影响审计、授权历史或不可变版本。
@@ -426,7 +429,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 4. 用复合 FK 实际强制 Role/Permission/ResourceAction/Application 的同 app 关系，并对错误跨 app 组合写数据库集成测试。
 5. RoleAssignment scope 采用 typed nullable FK + CHECK；不使用未经数据库约束的自由多态 scopeId。
 6. 明确 Tenant 与 Organization 的语义；单条业务记录授权留在应用本地 ReBAC 关系中。
-7. 明确 Manifest 稳定资源身份、版本快照和 Binding 的复合外键。
+7. 明确 Manifest 稳定资源身份、版本快照和 Binding 的复合逻辑引用及同应用/同版本事务校验。
 8. 明确 ABAC typed condition schema 和 ReBAC 关系来源，不实现任意执行表达式。
 9. 明确 AuthorizationVersion 版本域、撤权线性化点、在途请求语义和缓存策略。
 10. 明确 AuditEvent 追加式权限边界、来源应用幂等、保留策略、归档和敏感字段白名单。
@@ -454,7 +457,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 - Tenant 是首期实体，不得只作为 nullable 字段或未来预留。
 - Subject 的 TenantMembership 是首期正式实体：Subject 可加入多个 Tenant，成员状态/有效期/加入离开审计均需持久化；同一 Subject 最多一个 ACTIVE 默认 Tenant，当前 Tenant 由服务端会话维护。
 - Organization/Department 独立于 Tenant。组织必须属于明确 Tenant；部门不是 Tenant，组织成员关系不自动授予平台或应用管理员权限。
-- Application 的可用范围、RoleAssignment scope、授权策略和 PDP 输入必须带有可验证的 Tenant 上下文。所有 tenant-owned 唯一键应将 tenantId 纳入唯一性边界；跨租户关联使用复合外键或等价数据库约束。
+- Application 的可用范围、RoleAssignment scope、授权策略和 PDP 输入必须带有可验证的 Tenant 上下文。所有 tenant-owned 唯一键应将 tenantId 纳入唯一性边界；跨租户关联使用标量 ID，并由所属服务事务验证 Tenant 归属和状态；不得创建物理外键。
 - PLATFORM scope 仅适用于 SSO 控制面专用角色。平台管理员跨租户动作必须由独立平台权限显式允许并审计；不把平台角色自动映射为业务应用角色。
 
 ### Subject 逻辑删除、资料保留和恢复
@@ -585,7 +588,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 - 审计查询本身属于管理员敏感读取操作：每次查询、详情读取和导出都向同一 AuditEvent 追加审计事件，记录操作者、会话、授权 scope、查询时间范围、规范化过滤条件摘要、结果数、导出任务/文件摘要和结果。不要把查询结果中的敏感内容复制进查询访问事件。查询访问事件在本次结果快照生成后追加，避免递归结果集。
 - 审计查询访问事件只能追加，不能改变被查询的历史事件。管理员查询 API 使用 SELECT-only 数据库身份；审计写入由独立受控 Audit Writer/ingestion path 完成。业务/管理 API 身份不得对 AuditEvent 执行 UPDATE、DELETE 或 TRUNCATE。
 - 数据库层撤销普通应用/管理 API 对 AuditEvent 的 UPDATE/DELETE/TRUNCATE 权限，并以触发器/受控写入接口作为纵深防护。数据库超级用户仍属于信任边界，必须通过独立归档副本、完整性校验和运维访问审计检测越权篡改。
-- AuditEvent 建议字段补齐 schemaVersion、tenantId、sourceApplicationId、operationKey、riskLevel、actorSessionId、actorTenantMembershipId、targetType、targetId、sourceEventId、eventHash、previousHash、streamId/streamSequence 或等价完整性字段。actor 类型必须与 Subject/Application/ServiceIdentity 外键组合一致；system actor 使用明确 system identity，不允许伪装普通 Subject。
+- AuditEvent 建议字段补齐 schemaVersion、tenantId、sourceApplicationId、operationKey、riskLevel、actorSessionId、actorTenantMembershipId、targetType、targetId、sourceEventId、eventHash、previousHash、streamId/streamSequence 或等价完整性字段。actor 类型必须与 Subject/Application/ServiceIdentity 标量 ID 组合一致，并由 Audit Writer 验证；system actor 使用明确 system identity，不允许伪装普通 Subject。
 - AuditEventIdentity（或 AuditIngestionReceipt 的全局唯一部分）保存 eventId PK、sourceApplicationId、sourceEventId、payloadHash、firstReceivedAt、auditEventOccurredAt/partition locator，保证分区 AuditEvent 的全局幂等去重。AuditEvent 分区键若为 occurredAt，则分区表 UNIQUE/PK 必须包含 occurredAt，不能错误假设 eventId 单列可全局唯一。
 - AuditIngestionReceipt 保存 sourceApplicationId、sourceEventId、payloadHash、receivedAt、result、auditEventId/partition locator；UNIQUE (sourceApplicationId, sourceEventId)。仅认证的来源 Application/ServiceIdentity 可提交本应用事件，重复 eventId 且 payloadHash 不同必须拒绝并告警。
 - AuditOutbox 仅用于 SSO 本地事务内可靠派发；子应用各自维护本地 outbox。跨库接收回执不意味着跨数据库原子事务。

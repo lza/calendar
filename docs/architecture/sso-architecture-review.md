@@ -95,7 +95,7 @@ SSO 与 Calendar 必须使用不同 PostgreSQL server/cluster、凭据、网络�
 - ManifestVersion 只保存不可变的 ManifestResourceSnapshot 和 ResourceBinding。
 - ResourceBinding 必须引用同一 application、同一 ManifestVersion 中的 Snapshot 和 ResourceAction。
 - Permission 引用稳定 ResourceAction；资源废弃需迁移/停用流程，不能因路由变更静默破坏既有授权。
-- 关键关系使用 applicationId 复合外键，不只依赖服务层检查。
+- 关键关系使用 applicationId + 目标 ID 的复合逻辑引用（标量字段），由 SSO 服务在同一事务中验证目标存在、application 归属与状态；禁止物理外键。
 
 #### 3.2 Role / Permission / Action 跨应用约束
 
@@ -103,18 +103,18 @@ SSO 与 Calendar 必须使用不同 PostgreSQL server/cluster、凭据、网络�
 - Role 对所有命名空间都具有 NOT NULL applicationId。
 - 平台角色归属保留的 SSO 控制面 Application（appKey=sso）。
 - 业务角色归属唯一业务 Application。
-- RolePermission 同时携带 applicationId，并分别复合 FK 到 Role 和 Permission 的 (id, applicationId)。
+- RolePermission 同时携带 applicationId；SSO 服务在同一事务中验证 Role 与 Permission 均属于同一 Application，不创建复合物理 FK。
 - PLATFORM Role 只能关联 SSO 控制面 Permission；业务 Role 不能关联其他应用的 Permission。
 - 禁止“同名角色”跨应用隐式继承。
 
-这是防止 A 应用角色误授 B 应用权限的数据库级防线。
+这是防止 A 应用角色误授 B 应用权限的应用层事务防线；数据库仅保留必要 UNIQUE / CHECK，不创建 FK。
 
-#### 3.3 RoleAssignment 作用域必须有真实外键
+#### 3.3 RoleAssignment 作用域必须使用类型化标量引用
 
 不应把自由的 scopeType + scopeId 当作完整约束。修订方案：
-- 使用 typed nullable FK：applicationScopeId、organizationScopeId、tenantScopeId、resourceDefinitionScopeId。
+- 使用 typed nullable scalar ID：applicationScopeId、organizationScopeId、tenantScopeId、resourceDefinitionScopeId。
 - CHECK 保证 scopeType 与恰好一个目标列匹配；PLATFORM scope 不携带目标列。
-- 目标列使用真实 FK；应用/资源作用域再用复合 FK 保证与 Role.applicationId 一致。
+- SSO 授权服务在同一事务中验证目标存在、scope 类型匹配，并验证目标 Application 与 Role.applicationId 一致；不得创建物理 FK。
 - RESOURCE 作用域定义为 RESOURCE_DEFINITION（资源类型/集合），不表示业务库中的单条记录。
 - 单条业务记录的不可变 Owner 通过 ownerSubjectId/OWNER 范围属性表达；member/manager/shared-with 等可变化业务关系留在业务应用数据库，由 PEP 提供可信 ReBAC 属性。
 - Tenant 与 Organization 分开建模；部门不是租户，部门成员关系也不会自动成为管理员权限。
@@ -154,14 +154,14 @@ ER 模型补入：
 
 本次核对当前 prisma/schema.prisma 与 prisma/migrations 下 23 个 migration.sql，并对照 data-ownership-map.md 的 18 个 SSO + 5 个 Calendar 模型清单。发现：
 
-- 多个 Subject/User 子表当前使用 ON DELETE CASCADE：UserCredential、AuthSession、AuthDevice、RecoveryChallenge、SecureChannel、PasswordResetToken、OpaqueLoginState、OpaqueRegistrationChallenge、OpaqueAccountRecovery、OpaqueRecoveryCode 等。
-- AuthSession、RecoveryChallenge、SecureChannel 已有重要的 subject/session/device 复合唯一键、复合外键和 CHECK；这是当前实现中值得保留的完整性控制。
-- AuthKeyRotation 已有 old/new KEK purpose 复合外键、purpose CHECK 和单个进行中轮换的部分唯一约束。
-- UserCredential 已有 OPAQUE record/keyId 一致性 CHECK；OpaqueAccountRecoveryToken 和 OpaqueRecoveryCode 已有摘要格式 CHECK。
-- AuthAuditEvent.userId 当前使用 ON DELETE SET NULL，会在物理删除时丢失 actor Subject 关联；新架构应保留 Subject，并以 RESTRICT/NO ACTION 保留审计引用。
-- OpaqueRecoveryCode.consumedByRecoveryId 当前只关联 Recovery ID，没有同时约束 code.userId 与 recovery.userId 相同；新 schema 应补充 subjectId + recoveryId 复合 FK。
-- OpaqueAccountRecoveryToken 与 OpaqueRecoveryRegistrationChallenge 当前对 Recovery 使用 CASCADE，OpaqueRecoveryCode.consumedByRecoveryId 使用 SET NULL；新 schema 应保留消费/恢复关联，避免删除 RecoveryCase 时清除安全历史，必要的短期清理只能按 TTL 和审计保留规则显式执行。
-- CalendarSettings、CustomFestival 当前 userId -> User 为 CASCADE；拆库时移除跨库 FK，改为 scalar subjectId 并逐行保留 UUID。StatutoryRuleSet、AnnualHolidaySchedule 的 importedById 当前 RESTRICT，拆库后也改为保留原值的 scalar subjectId。
+- 历史 Migration 曾为多个 Subject/User 子表创建 ON DELETE CASCADE；当前 Prisma Schema 已移除全部关系声明，前向 Migration 已删除存量物理 FK。账号逻辑删除仍只改变状态并撤销授权，不级联删除用户引用数据。
+- AuthSession、RecoveryChallenge、SecureChannel 保留 subject/session/device 组合唯一索引与 CHECK；历史复合 FK 已移除，创建/消费服务必须在同一事务内验证完整 tuple。
+- AuthKeyRotation 保留 old/new KEK purpose CHECK、单个进行中轮换的部分唯一约束；KeyVersion 存在性、purpose 和状态由 startAuthKeyRotation 事务服务验证。生产轮换工作流尚未接入。
+- UserCredential 保留 OPAQUE record/keyId 一致性 CHECK；Recovery Token 和 Recovery Code 保留摘要格式 CHECK。
+- AuthAuditEvent.userId 采用标量历史 Subject ID；前向 Migration 已移除历史 ON DELETE SET NULL FK，审计 actor 关联必须永久保留。
+- OpaqueRecoveryCode.consumedByRecoveryId 保留标量 Recovery ID；消费服务在事务内验证 code.userId 与 recovery.userId 相同，集成测试覆盖跨用户拒绝。
+- OpaqueAccountRecoveryToken、OpaqueRecoveryRegistrationChallenge、OpaqueRecoveryCode 的创建/消费/清理由事务服务显式维护；不依赖 CASCADE 或 SET NULL。
+- CalendarSettings、CustomFestival、StatutoryRuleSet、AnnualHolidaySchedule 均使用标量 user/importedBy ID；Calendar 领域服务负责 User 存在性、角色、归属、scope 和 country/year 锁校验。
 - 当前 User.email 可空，并对原始字符串建立唯一约束；新 Subject 需要明确 emailNormalized、大小写规范化、验证状态和唯一性。
 - 当前 User.role 仍为 USER/ADMIN；迁移必须使用显式角色映射和人工复核，不得把 ADMIN 自动转成无限制的平台管理员或所有应用管理员。
 - 当前 AuthSession 只有单一 expiresAt，缺少独立 idle timeout、absolute lifetime、authTime 和 assuranceLevel；新模型必须补齐。

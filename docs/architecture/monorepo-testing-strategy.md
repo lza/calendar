@@ -396,6 +396,6 @@ Calendar E2E 重点：SSO 登录接入、当前 Tenant 上下文、Calendar 入�
 - `pnpm test`：完整测试入口，等价于 `test:all`；没有专用测试库时会在集成测试启动前失败，不再静默跳过整组集成测试。
 - `pnpm check`：typecheck、完整测试和 production build 的综合门禁。
 - `pnpm db:audit-policy`：静态扫描 Prisma Schema 与 Migration，不连接数据库。
-- `pnpm db:check-policy`：严格数据库策略门禁；当前历史物理外键尚未清理，预期失败，暂不接入 CI。
+- `pnpm db:check-policy`：严格静态策略门禁，要求零 Prisma relation、禁止 `relationMode = "prisma"`、禁止新增 FK/REFERENCES/Trigger Migration；已接入 CI。`pnpm db:assert-no-physical-fks` 在隔离 PostgreSQL 中检查物理 FK 与用户定义 Trigger 目录均为零。
 
 本地没有 CI 自动提供的 PostgreSQL 时，只有在需要运行 integration/E2E 时才需要测试库。此时先提示开发者创建独立测试数据库并设置项目专属 URL；不使用 Docker Compose，不自动创建，不回退到开发库或生产库。

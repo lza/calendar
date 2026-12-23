@@ -896,7 +896,7 @@ SSO AuditEvent 追加式、永久保留。记录：
 
 - 所有数据库均不得创建或依赖物理外键约束（Foreign Key Constraint）。
 - 禁止在 Prisma Schema、SQL migration、手写 DDL 或数据库管理脚本中声明 `FOREIGN KEY`、`REFERENCES`、`ON DELETE CASCADE`、`ON DELETE SET NULL` 等物理外键及其级联行为。
-- 不得以 Prisma 默认 relation mode、ORM 自动迁移或其他工具在数据库中隐式生成物理外键。Prisma 若需要表达模型间导航关系，必须采用不会创建数据库外键的配置（例如适用时使用 `relationMode = "prisma"`），并验证最终 migration/数据库目录中不存在物理外键。
+- Prisma Schema 仅允许标量 ID 表达逻辑引用；禁止声明任何 `@relation` 或 model-to-model relation navigation fields；`relationMode = "prisma"` 明确禁止。即使没有物理 FK，Prisma Client 仍可能模拟部分参照动作，因此不能用 ORM relation 模拟替代显式领域服务校验。
 - 本规则适用于同一数据库内的表间关系，也适用于 SSO 与子应用之间的跨数据库关系；跨数据库本来就不得建立物理引用。
 - 禁止物理外键不等于禁止逻辑关联。Subject、Tenant、Organization、Application、ResourceDefinition、Role、Permission、Grant、ManifestVersion、AuditEvent 等标识仍可作为普通标量字段保存和引用。
 
@@ -924,7 +924,7 @@ SSO AuditEvent 追加式、永久保留。记录：
 
 - ER 图中的连线、基数、组合键及“引用”仅描述逻辑关系，不代表数据库物理外键。
 - 文档中旧有的“复合外键”“typed FK”“外键保证”等表述，统一解释为应用层复合引用校验；实施文档、Prisma Schema 和 SQL migration 必须写出对应的服务层校验、事务边界及并发保护。
-- Prisma 模型可以保留普通 ID 标量字段；不得因为声明 `@relation` 就让迁移生成物理外键。若使用 ORM 关系导航，必须显式配置并测试无物理外键模式。
+- Prisma 模型只保留普通 ID 标量字段，不保留 `@relation` 或反向关系导航字段。ER 关系仅描述逻辑引用，由所属应用服务在同一事务中校验目标存在、状态、归属和版本。
 - 每个逻辑引用都应在设计中标注：引用方、目标方、所属权威服务、存在性/状态校验位置、作用域一致性规则、事务/并发策略及目标停用/删除行为。
 - 验收必须检查生成 migration 和数据库目录，确认没有物理外键；同时用集成测试覆盖目标不存在、目标状态失效、跨作用域引用、并发目标状态变化和历史引用保留。
 
