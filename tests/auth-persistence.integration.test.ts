@@ -173,66 +173,46 @@ test("single-session logout atomically revokes its channels and pending challeng
   });
 });
 
-test("device revocation invalidates every session bound to the device even with incomplete or mismatched user metadata", integrationOptions, async () => {
+test("device revocation invalidates every session bound to the device even with incomplete legacy owner metadata", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
-    const otherUserId = randomUUID();
     const ownerlessSessionId = randomUUID();
-    const mismatchedUserSessionId = randomUUID();
-    try {
-      await db.user.create({
-        data: { id: otherUserId, email: `${otherUserId}@auth-persistence-test.invalid` },
-      });
 
-      // An incomplete legacy reference and a mismatched session subject must
-      // not leave sessions bound to this device usable after its revocation.
-      await db.authSession.createMany({
-        data: [
-          {
-            id: ownerlessSessionId,
-            userId: ids.userId,
-            deviceId: ids.deviceId,
-            deviceOwnerId: null,
-            tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
-            expiresAt: new Date(Date.now() + 60_000),
-          },
-          {
-            id: mismatchedUserSessionId,
-            userId: otherUserId,
-            deviceId: ids.deviceId,
-            deviceOwnerId: ids.userId,
-            tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
-            expiresAt: new Date(Date.now() + 60_000),
-          },
-        ],
-      });
+    // The database CHECK constraint permits an incomplete legacy reference
+    // (deviceId present, deviceOwnerId NULL), but rejects a mismatched owner.
+    // Device revocation must still invalidate every row in the permitted state.
+    await db.authSession.create({
+      data: {
+        id: ownerlessSessionId,
+        userId: ids.userId,
+        deviceId: ids.deviceId,
+        deviceOwnerId: null,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
 
-      const result = await revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test" });
-      assert.deepEqual(result, {
-        revoked: true, sessionsRevoked: 3, channelsRevoked: 1, challengesRevoked: 1,
-      });
+    const result = await revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test" });
+    assert.deepEqual(result, {
+      revoked: true, sessionsRevoked: 2, channelsRevoked: 1, challengesRevoked: 1,
+    });
 
-      const [device, session, ownerlessSession, mismatchedUserSession, channel, challenge] = await Promise.all([
-        db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
-        db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
-        db.authSession.findUniqueOrThrow({ where: { id: ownerlessSessionId } }),
-        db.authSession.findUniqueOrThrow({ where: { id: mismatchedUserSessionId } }),
-        db.secureChannel.findFirstOrThrow({ where: { deviceId: ids.deviceId } }),
-        db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
-      ]);
-      assert.equal(device.status, "REVOKED");
-      assert.ok(device.revokedAt);
-      assert.ok(session.revokedAt);
-      assert.ok(ownerlessSession.revokedAt);
-      assert.ok(mismatchedUserSession.revokedAt);
-      assert.equal(channel.status, "REVOKED");
-      assert.ok(channel.revokedAt);
-      assert.equal(challenge.status, "REVOKED");
+    const [device, session, ownerlessSession, channel, challenge] = await Promise.all([
+      db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: ownerlessSessionId } }),
+      db.secureChannel.findFirstOrThrow({ where: { deviceId: ids.deviceId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+    ]);
+    assert.equal(device.status, "REVOKED");
+    assert.ok(device.revokedAt);
+    assert.ok(session.revokedAt);
+    assert.ok(ownerlessSession.revokedAt);
+    assert.equal(channel.status, "REVOKED");
+    assert.ok(channel.revokedAt);
+    assert.equal(challenge.status, "REVOKED");
 
-      const recovery = await completeRecoveryWithChallenge(db, { ...ids }, async () => "unexpected");
-      assert.equal(recovery, null);
-    } finally {
-      await deleteUserFixtures(db, otherUserId);
-    }
+    const recovery = await completeRecoveryWithChallenge(db, { ...ids }, async () => "unexpected");
+    assert.equal(recovery, null);
   });
 });
 
