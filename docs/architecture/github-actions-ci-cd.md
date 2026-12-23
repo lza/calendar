@@ -15,7 +15,7 @@
 每次 Pull Request 和分支 Push 自动执行：
 
 1. Checkout 固定提交。
-2. 安装 Node.js 22 和仓库固定 pnpm 版本。
+2. 安装仓库固定的 Node.js 24（从 .nvmrc 读取）和固定 pnpm 版本。
 3. 使用 pnpm-lock.yaml 执行 frozen install；lockfile 不一致直接失败。
 4. 运行 pn typecheck。
 5. 启动 GitHub Actions 临时 PostgreSQL service container。
