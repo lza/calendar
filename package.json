@@ -59,7 +59,7 @@
     "tsx": "^4.20.6"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=24.0.0"
   },
   "type": "module",
   "packageManager": "pnpm@10.12.1",
