@@ -806,7 +806,16 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 
 ### 待补测试
 
-- 设备 ID 指向错误 owner 的 Session/Channel/Challenge 时，撤销操作不得误撤销其他 owner 的状态；同时应记录逻辑引用完整性告警或修复事件。
+- 设备撤销目前按全局唯一 deviceId 清理关联 Session/Channel/Challenge，属于 fail-closed 清理策略；若存在错属/ownerless 历史引用，可能产生其他 owner 会话被撤销的可用性影响。不要简单追加 userId 过滤，以免遗留失效设备授权状态。需要补充跨用户错属引用负向测试，并核对最终 DB CHECK/UNIQUE 约束后，再决定是否增加隔离/告警或修复策略。
 - 同一用户并发密码重置、旧密码修改、OPAQUE login/session creation、Session revoke 的竞争矩阵。
 - Recovery completion 与 device revoke/logout/session revoke 的并发交错及 rollback injection。
 - 对所有 API method 核对请求/响应字段白名单，特别是 ID 参数、status 字段、role 字段与 JSONB response mapper。
+
+
+## 41. Device revoke 跨用户错属引用的 fail-closed 边界（2026-12-23）
+
+- `revokeAuthDevice` 先按 `deviceId + userId` 锁定并更新目标 AuthDevice，再按全局唯一 `deviceId` 清理 Session、SecureChannel、RecoveryChallenge。
+- 这种实现可清除 ownerless 或错属的遗留引用，但对错误引用同一 deviceId 的其他用户会话可能造成可用性影响；不能未经分析就把依赖更新增加 `userId` 条件。
+- `completeRecoveryWithChallenge` 对 AuthDevice 使用 `id + userId`，对 AuthSession 使用 `id + userId + deviceId + deviceOwnerId`，拒绝错属设备恢复。
+- 现有集成测试覆盖 ownerless legacy Session 和 recovery 的错配拒绝；跨用户引用的可达性、Channel/Challenge 完整性及最终 DB CHECK 约束仍待补测/核对。
+- 旧 migration `20261215100000_auth_composite_ownership_constraints` 中曾定义 `AuthSession_deviceOwner_matches_user_check`，而当前测试注释描述 ownerless device-bound Session 可被接受。两者存在待核实的不一致；必须检查最终迁移后实际约束定义，不能只依据早期 migration 或注释做结论。
