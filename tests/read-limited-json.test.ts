@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isCanonicalBase64, readLimitedJson } from "../lib/security/read-limited-json";
+import { readLimitedFormData } from "../lib/security/read-limited-form-data";
 
 test("readLimitedJson parses a bounded JSON request", async () => {
   const request = new Request("https://example.test/api", {
@@ -74,4 +75,26 @@ test("isCanonicalBase64 accepts standard and URL-safe canonical encodings only",
   assert.equal(isCanonicalBase64("%%%"), false);
   assert.equal(isCanonicalBase64("AQ=ID"), false);
   assert.equal(isCanonicalBase64("AQIDBA="), false);
+});
+
+
+test("readLimitedFormData enforces the total multipart request limit before parsing", async () => {
+  const form = new FormData();
+  form.set("avatar", new Blob([new Uint8Array(32)], { type: "image/png" }), "avatar.png");
+  const request = new Request("https://example.test/api/avatar", { method: "POST", body: form });
+  const result = await readLimitedFormData(request, 4096);
+  assert.equal(result.ok, true);
+  if (result.ok) assert.equal(result.value.get("avatar") instanceof File, true);
+
+  const oversizedForm = new FormData();
+  oversizedForm.set("avatar", new Blob([new Uint8Array(4096)], { type: "image/png" }), "large.png");
+  const oversizedRequest = new Request("https://example.test/api/avatar", { method: "POST", body: oversizedForm });
+  assert.deepEqual(await readLimitedFormData(oversizedRequest, 1024), { ok: false, reason: "too_large" });
+});
+
+test("readLimitedFormData rejects non-multipart requests", async () => {
+  const json = new Request("https://example.test/api/avatar", {
+    method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+  });
+  assert.deepEqual(await readLimitedFormData(json, 1024), { ok: false, reason: "invalid_form_data" });
 });

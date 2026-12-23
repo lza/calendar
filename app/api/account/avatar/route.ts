@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { readLimitedFormData } from "@/lib/security/read-limited-form-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const MAX_AVATAR_REQUEST_BYTES = MAX_AVATAR_BYTES + 64 * 1024;
 
 function detectImageMime(bytes: Uint8Array): string | null {
   if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "image/png";
@@ -27,7 +29,14 @@ export async function POST(request: Request) {
   const current = await getCurrentUser();
   if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   try {
-    const form = await request.formData();
+    const formResult = await readLimitedFormData(request, MAX_AVATAR_REQUEST_BYTES);
+    if (!formResult.ok) {
+      return NextResponse.json(
+        { message: formResult.reason === "too_large" ? "头像上传请求过大" : "头像上传表单不合法" },
+        { status: formResult.reason === "too_large" ? 413 : 400 },
+      );
+    }
+    const form = formResult.value;
     const file = form.get("avatar");
     if (!(file instanceof File)) return NextResponse.json({ message: "请选择头像图片" }, { status: 400 });
     if (file.size <= 0 || file.size > MAX_AVATAR_BYTES) return NextResponse.json({ message: "头像大小必须在 1 B 至 2 MB 之间" }, { status: 413 });
