@@ -103,8 +103,12 @@ async function fixture() {
 }
 
 async function close(f: Awaited<ReturnType<typeof fixture>>) {
-  await deleteUserFixtures(f.db, f.userId);
-  await f.db.$disconnect();
+  try {
+    await deleteUserFixtures(f.db, f.userId);
+  } finally {
+    // A failed fixture cleanup must not leave the PostgreSQL client connected.
+    await f.db.$disconnect();
+  }
 }
 
 test("recovery finish atomically replaces the credential and revokes prior authorization state without creating a session", integrationOptions, async () => {
@@ -331,8 +335,12 @@ for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {
         where: { userId: f.userId, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED" },
       }), 0);
     } finally {
-      await removeFailureTrigger?.();
-      await close(f);
+      try {
+        await removeFailureTrigger?.();
+      } finally {
+        // Continue fixture cleanup even if trigger teardown itself fails.
+        await close(f);
+      }
     }
   });
 }
