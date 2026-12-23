@@ -804,3 +804,26 @@
 4. 继续测试 fixture 中途 setup 失败、trigger teardown 与并行隔离审计。
 5. 确认 CalendarSettings GET 是否持久化最近打开年份。
 6. 阶段 4 完成后再收尾阶段 5；生产数据库迁移仍属于阶段 10。
+
+
+## 40. PostgreSQL 故障注入测试 SQL 引用修复与 CI 失败记录（2026-12-23）
+
+### CI 结果（修复前 HEAD `775f74c2af6cc97e05a0a6e59ac020551b7953d0`）
+
+- Push run [51303639958](https://github.com/lza/calendar/actions/runs/51303639958)：Independent PostgreSQL migration validation 成功；主 job 失败。
+- PR run [51303650492](https://github.com/lza/calendar/actions/runs/51303650492)：Independent PostgreSQL migration validation 成功；主 job 失败。
+- 两个主 job 均通过 Caddy ingress 配置验证、Node.js 24 Typecheck、Migration、静态数据库策略与 PostgreSQL FK/Trigger catalog 检查；在 Unit and PostgreSQL integration tests 阶段失败，因此 Next.js production build 与 OCI Image Build 被跳过，OCI Release 未发布。
+- 失败测试为 `tests/opaque-account-recovery-completion.integration.test.ts` 中两个 rollback failure-injection 用例。根因是临时 PL/pgSQL 函数定义错误地使用单个美元符号作为函数体 delimiter（`AS $` / `$`），PostgreSQL 报 SQLSTATE 42601：syntax error at or near "$"。失败发生在安装测试触发器阶段，不是 recovery completion 业务事务断言失败。
+
+### 修复提交
+
+- 提交 `5d5eaeebc33cfc9a37b0d08cee1e029affb67ebe`：将 PL/pgSQL 函数体 delimiter 修正为成对的 `$$ ... $$`。
+- 保留此前补齐的 setup/teardown 防泄漏逻辑：触发器创建失败时尝试删除已创建函数；删除 Trigger 失败仍尝试 DROP FUNCTION；fixture cleanup 失败仍关闭 Prisma client。
+- 本次仅修改测试代码，不修改生产服务、Schema 或 Migration。
+- 修复提交已推送到 `feat/opaque-rfc9807-prototype`；对应 Push / PR CI 待完成，必须以该提交的最新 run 结果为准。
+
+### 当前状态与下一步
+
+- 等待 Push 与 PR CI 全部 required jobs 完成；重点确认两个故障注入 rollback 用例、完整 PostgreSQL 集成测试、Next.js production build 和 OCI Image Build。
+- 若 CI 再失败，先读取日志并修复；不得把 migration/catalog 成功等同于整体 CI 通过。
+- PR #72 继续 Open / Draft / 未合并；生产数据库与生产部署均未触碰。
