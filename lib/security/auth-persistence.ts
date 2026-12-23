@@ -206,32 +206,48 @@ export async function revokeUserAuthSessions(
   tx: Prisma.TransactionClient,
   userId: string,
 ): Promise<number> {
+  // Lock and snapshot every session ID for this user first. Dependent
+  // authorization artifacts are selected by their canonical sessionId,
+  // rather than repeating userId from denormalized ownership columns.
+  const sessions = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id"
+    FROM "AuthSession"
+    WHERE "userId" = ${userId}::uuid
+    ORDER BY "id"
+    FOR UPDATE
+  `;
+  const sessionIds = sessions.map((session) => session.id);
+
   const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
     SELECT clock_timestamp() AS "now"
   `;
   const now = clockRows[0]?.now;
   if (!now) throw new Error("Unable to read PostgreSQL clock");
 
-  const result = await tx.authSession.updateMany({
-    where: { userId, revokedAt: null },
-    data: { revokedAt: now },
-  });
+  const result = sessionIds.length === 0
+    ? { count: 0 }
+    : await tx.authSession.updateMany({
+        where: { id: { in: sessionIds }, revokedAt: null },
+        data: { revokedAt: now },
+      });
 
   // Session revocation must also invalidate every dependent authorization
-  // artifact. Keep the same database timestamp so the whole user-wide
-  // revocation has one auditable boundary.
-  await tx.secureChannel.updateMany({
-    where: {
-      userId,
-      status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
-      revokedAt: null,
-    },
-    data: { status: "REVOKED", revokedAt: now },
-  });
-  await tx.recoveryChallenge.updateMany({
-    where: { userId, status: "PENDING" },
-    data: { status: "REVOKED" },
-  });
+  // artifact, including records whose denormalized user metadata is
+  // incomplete. Keep one database timestamp for the entire operation.
+  if (sessionIds.length > 0) {
+    await tx.secureChannel.updateMany({
+      where: {
+        sessionId: { in: sessionIds },
+        status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
+        revokedAt: null,
+      },
+      data: { status: "REVOKED", revokedAt: now },
+    });
+    await tx.recoveryChallenge.updateMany({
+      where: { sessionId: { in: sessionIds }, status: "PENDING" },
+      data: { status: "REVOKED" },
+    });
+  }
 
   return result.count;
 }
@@ -260,7 +276,6 @@ export async function revokeAuthSession(
     if (!now) throw new Error("Unable to read PostgreSQL clock");
 
     const sessionId = sessions[0].id;
-    const sessionUserId = sessions[0].userId;
     const updated = await tx.authSession.updateMany({
       where: { id: sessionId, revokedAt: null },
       data: { revokedAt: now },
@@ -270,7 +285,6 @@ export async function revokeAuthSession(
     // Preserve channel -> challenge lock order used by device revocation.
     await tx.secureChannel.updateMany({
       where: {
-        userId: sessionUserId,
         sessionId,
         status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
         revokedAt: null,
@@ -278,7 +292,7 @@ export async function revokeAuthSession(
       data: { status: "REVOKED", revokedAt: now },
     });
     await tx.recoveryChallenge.updateMany({
-      where: { userId: sessionUserId, sessionId, status: "PENDING" },
+      where: { sessionId, status: "PENDING" },
       data: { status: "REVOKED" },
     });
 
