@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { toFestivalDto } from "@/lib/festival-dto";
 import { getCurrentUser } from "@/lib/session";
 import { calendarYearSchema, type CustomFestivalDto } from "@/lib/schemas/calendar";
+import { upsertCalendarSettings } from "@/lib/calendar-integrity";
 
 export const dynamic = "force-dynamic";
 
@@ -29,12 +30,7 @@ export default async function AdminFestivalsPage({ searchParams }: Props) {
 
   const [total, settings] = await Promise.all([
     prisma.customFestival.count({ where }),
-    prisma.calendarSettings.upsert({
-      where: { userId: user.id },
-      create: { userId: user.id, year },
-      update: { year },
-      select: { themeColor: true },
-    }),
+    upsertCalendarSettings(prisma, user.id, { year }),
   ]);
   const totalPages = Math.ceil(total / pageSize);
   const page = totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
