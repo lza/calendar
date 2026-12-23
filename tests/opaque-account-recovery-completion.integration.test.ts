@@ -274,14 +274,14 @@ async function installRecoveryFinishFailureTrigger(
 
   await db.$executeRawUnsafe(`
     CREATE FUNCTION "${functionName}"() RETURNS trigger
-    LANGUAGE plpgsql AS $
+    LANGUAGE plpgsql AS $$
     BEGIN
       IF ${condition} THEN
         RAISE EXCEPTION 'injected OPAQUE recovery completion failure';
       END IF;
       RETURN NEW;
     END;
-    $
+    $$
   `);
 
   try {
