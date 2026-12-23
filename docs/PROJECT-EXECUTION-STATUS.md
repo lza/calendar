@@ -886,3 +886,34 @@
 - 当前未修改生产服务、Prisma Schema 或历史 Migration；无生产数据库操作、无部署。
 - 阶段 4 继续进行：后续仍需审计设备/会话/通道/挑战创建入口的 owner 校验，补齐 API 对象级与字段级授权矩阵，以及并发锁图和回滚覆盖。
 - PR #72 继续 Open / Draft / Unmerged。
+
+
+## 43. Session / Device / SecureChannel 创建入口审计（2026-12-23）
+
+### 审计范围与基线
+
+- 审计基线：`fc015e1f66a91bdf3f5e1d719d4bc5277b58b228`。
+- 检查了认证 API、Session 服务、OPAQUE login / registration / recovery 服务、认证持久化服务，以及 Prisma AuthSession / AuthDevice / SecureChannel / RecoveryChallenge 模型。
+- 本轮 CI：Push run [51307519999](https://github.com/lza/calendar/actions/runs/51307519999) #192 与 PR run [51307527332](https://github.com/lza/calendar/actions/runs/51307527332) #193 均 completed / success。Migration、静态 DB policy、FK/Trigger catalog、Node 24 Typecheck、隔离 PostgreSQL tests、Next production build、OCI Image Build 全部通过；versioned OCI publish skipped。
+
+### 已确认的 Session 创建边界
+
+- 当前生产 Session 创建入口为 `createAuthSession()` 与 `createOpaqueAuthSession()`，分别由传统登录和 OPAQUE login finish 调用。
+- 底层 `persistAuthSession()` / `persistOpaqueAuthSession()` 均在同一事务中先锁定 User，再读取最新 UserCredential 状态并检查 credentialVersion；OPAQUE 路径还校验 authScheme、opaqueKeyId 与 opaqueRecord。两条路径均使用 PostgreSQL 时钟检查 expiresAt。
+- 两条 Session 创建路径目前都不写 `deviceId` / `deviceOwnerId`，因此创建的是 device-less Session；Schema 中这两个字段可空，当前逻辑与 nullable 设计一致。不得将其描述为已完成设备绑定登录。
+- 登录入口不接受客户端传入 userId；userId 来自邮箱查询得到的 User 记录。Session 持久化服务仍重新锁定并校验该 User，防止认证快照与凭据变更竞争。
+
+### Device / SecureChannel / RecoveryChallenge 的实现缺口
+
+- 本轮审计的生产 TypeScript 认证代码中，未发现 `AuthDevice.create/createMany/upsert`、`SecureChannel.create/createMany/upsert` 或 `RecoveryChallenge.create/createMany/upsert` 的生产创建入口。
+- `revokeAuthDevice()` 已实现设备撤销及其关联 Session / Channel / Challenge 的 fail-closed 清理；`completeRecoveryWithChallenge()` 已实现挑战消费与设备、Session 所有权及 credentialVersion 校验。但这两个服务并不构成设备注册、SecureChannel 建立或 RecoveryChallenge 签发流程。
+- 当前 `RecoveryChallenge` 相关生产路径能验证并消费已存在挑战；本轮未找到对应的设备恢复挑战创建路径。因此现有跨 owner 负向测试验证的是服务对损坏引用的拒绝/清理语义，不代表端到端设备恢复功能已经可用。
+- 这属于当前产品实现范围/功能闭环缺口，而不是本轮发现的越权漏洞。后续若进入设备级页面刷新恢复和 SecureChannel 实际加密 API 阶段，必须先定义设备注册/绑定、设备密钥证明、Channel 建立/轮换、RecoveryChallenge 签发与消费的完整状态机，再开放对应写入口；不得先增加仅凭客户端 deviceId 写入的接口。
+
+### 阶段判断与下一步
+
+- 阶段 4 的 Session 逻辑引用与凭据版本校验已有实现和 CI 覆盖；设备/Channel/挑战端到端 provisioning 尚未形成闭环，不能据撤销/消费服务已存在而标记完成。
+- 下一步继续核对全部认证 HTTP Route 的方法级授权、请求字段白名单、速率限制和测试映射；补齐 User / Session / credential mutation 的锁图与 rollback coverage。
+- 将 Device provisioning、SecureChannel 建立/轮换和设备恢复挑战签发作为明确的后续实现任务，待产品状态机与密钥证明边界设计完成后再实施。
+- CalendarSettings GET upsert 副作用仍待产品语义确认；不作未经授权的实现变更。
+- 阶段 4/5 继续在研发/测试数据库内推进；不执行生产迁移或部署。PR #72 保持 Open / Draft / 未合并。
