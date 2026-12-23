@@ -243,3 +243,10 @@ OPAQUE 原型注册 start/finish 的事务写入已从 HTTP Route 提取至 `lib
 `startAuthKeyRotation()` 现将 Prisma 唯一索引冲突 P2002 与 Serializable 事务冲突 P2034 都转换为无副作用的拒绝结果（null），避免并发竞争以未处理异常逸出。新增 PostgreSQL 并发集成测试，使用两组不同 KeyVersion 并发申请轮换，验证只有一个请求获胜且非终态轮换数量不超过一条。
 
 这只强化轮换领域服务的应用层并发完整性，不代表生产密钥轮换入口已经接通。Schema 与历史 Migration 中的 AuthKeyRotation 复合物理外键暂时保留，待后续统一完成逻辑引用替代和数据库目录验收后再删除。
+
+
+## 11. PasswordResetToken 清理写入路径收敛（2026-12-23）
+
+forgot-password Route 在邮件预算拒绝时不再直接调用 Prisma `deleteMany`，改为调用 `discardPasswordResetToken()`。该服务在 PostgreSQL 事务内先锁 User，再按 userId 与 tokenHash 删除，阻止调用方误删其他用户的 token。新增集成测试验证错误 owner、正确 owner 和重复清理行为。
+
+PasswordResetToken 的 User 物理外键仍保留；本轮只收敛应用层写入入口，后续仍需完成完整认证关系盘点及物理外键统一清理。

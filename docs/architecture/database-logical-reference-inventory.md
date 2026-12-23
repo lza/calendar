@@ -490,3 +490,12 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 新增隔离 PostgreSQL 并发集成测试，使用不同 KeyVersion 对同时发起两个轮换请求，断言仅一个获得创建许可，数据库中至多一个非终态轮换。
 - 当前仍没有已定位的生产轮换工作流调用入口；此服务仍是领域原语。AuthKeyRotation 与 OpaqueServerKeyVersion 复合物理外键保留，待完整逻辑引用路径和目录门禁验收后再统一移除。
 - 对应本轮基础提交 `a8449af991b7544eff8c5297bf9baf20f50699f5` 的 GitHub Actions runs `51263632530`、`51263638199` 均已完成：独立 migration validation 与 typecheck/PostgreSQL tests/build/container 全部成功。以上并发补强需以新提交 CI 为准。
+
+
+## 26. PasswordResetToken 清理入口服务化（2026-12-23）
+
+- 发现 forgot-password Route 在 SMTP 全局预算拒绝时直接执行 `PasswordResetToken.deleteMany`，属于 Route 直接写入认证引用表。
+- 新增 `discardPasswordResetToken()`，在同一事务内先锁定 User，再按 `userId + tokenHash` 删除并返回是否命中；与 token reservation/consumption 保持 User → PasswordResetToken 锁顺序。
+- forgot-password Route 改为调用领域服务，不再直接写 PasswordResetToken。
+- 集成测试覆盖错误 owner 不得删除、正确 owner 可删除、重复清理幂等返回 false。
+- PasswordResetToken → User 的 Prisma 物理外键暂时保留，待所有认证引用路径完成盘点后统一整改。

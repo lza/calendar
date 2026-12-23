@@ -104,3 +104,33 @@ export async function reservePasswordResetToken(
     throw error;
   }
 }
+
+
+/**
+ * Discard a newly reserved token when the SMTP budget refuses delivery.
+ * The owning User row is locked first so cleanup follows the same
+ * User -> PasswordResetToken order as reservation and consumption.
+ */
+export async function discardPasswordResetToken(
+  db: PrismaClient,
+  input: { userId: string; tokenHash: string },
+): Promise<boolean> {
+  if (!/^[a-f0-9]{64}$/.test(input.tokenHash)) {
+    throw new Error("Invalid password reset token digest");
+  }
+
+  return db.$transaction(async (tx) => {
+    const users = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "User" WHERE "id" = ${input.userId}::uuid FOR UPDATE
+    `;
+    if (users.length !== 1) return false;
+
+    const deleted = await tx.$queryRaw<Array<{ id: string }>>`
+      DELETE FROM "PasswordResetToken"
+      WHERE "userId" = ${input.userId}::uuid
+        AND "tokenHash" = ${input.tokenHash}
+      RETURNING "id"
+    `;
+    return deleted.length === 1;
+  }, { isolationLevel: "ReadCommitted" });
+}

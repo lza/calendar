@@ -6,7 +6,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
 import { consumeAuthRateLimitBucket } from "../lib/auth-rate-limit";
-import { reservePasswordResetToken } from "../lib/security/password-reset";
+import { discardPasswordResetToken, reservePasswordResetToken } from "../lib/security/password-reset";
 import { consumePasswordResetToken } from "../lib/security/password-reset-consumption";
 import { startAuthKeyRotation } from "../lib/security/auth-key-rotation";
 
@@ -775,6 +775,28 @@ test("rate limit bucket increments atomically under concurrent PostgreSQL reques
   }
 });
 
+
+test("password reset token cleanup is owner-scoped and uses the application service", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+      SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
+    `;
+    await db.passwordResetToken.create({
+      data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
+    });
+
+    assert.equal(
+      await discardPasswordResetToken(db, { userId: randomUUID(), tokenHash }),
+      false,
+      "a different or missing owner cannot discard the token",
+    );
+    assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId, tokenHash } }), 1);
+    assert.equal(await discardPasswordResetToken(db, { userId: ids.userId, tokenHash }), true);
+    assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId, tokenHash } }), 0);
+    assert.equal(await discardPasswordResetToken(db, { userId: ids.userId, tokenHash }), false);
+  });
+});
 
 test("password reset consumption is single-use and atomically revokes authorization state", integrationOptions, async () => {
   await withFixture(async (db, ids) => {

@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendPasswordResetEmail } from "@/lib/password-reset-email";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
-import { reservePasswordResetToken } from "@/lib/security/password-reset";
+import { discardPasswordResetToken, reservePasswordResetToken } from "@/lib/security/password-reset";
 import { reservePasswordResetEmail, recordPasswordResetEmailOutcome } from "@/lib/security/password-reset-email-control";
 import { z } from "zod";
 
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
         const emailReservation = await reservePasswordResetEmail(prisma);
         if (!emailReservation.allowed) {
           // The cooldown remains consumed, but an unsent token must not remain usable.
-          await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
+          await discardPasswordResetToken(prisma, { userId: user.id, tokenHash });
         } else {
           let delivered = false;
           try {
