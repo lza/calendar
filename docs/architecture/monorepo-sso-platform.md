@@ -13,6 +13,8 @@
 - [存量数据库逻辑引用完整性审计矩阵](./database-reference-integrity-migration.md)
 - [Prisma 逻辑引用整改清单（初始盘点）](./database-logical-reference-inventory.md)
 - [Monorepo 自动化测试架构与质量门禁](./monorepo-testing-strategy.md)
+- [通用无服务器部署与云厂商中立运行架构](./serverless-deployment-architecture.md)
+- [GitHub Actions 自动测试验收与 CI/CD 规范](./github-actions-ci-cd.md)
 - [测试拆分实施基线与迁移清单](./monorepo-testing-migration-baseline.md)
 - [SSO / Monorepo 整体架构审查与待确认事项](./sso-architecture-review.md)
 
