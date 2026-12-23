@@ -248,15 +248,15 @@ export async function setAnnualScheduleActive(
 ) {
   return db.$transaction(async (tx) => {
     await lockAdmin(tx, userId);
-    const candidate = await tx.annualHolidaySchedule.findUnique({ where: { id } });
+    const candidate = await tx.annualHolidaySchedule.findFirst({ where: { id, country: "CN" } });
     if (!candidate) return null;
-    await lockVersionKey(tx, `annual-schedule:${candidate.country}:${candidate.year}`);
-    const current = await tx.annualHolidaySchedule.findUnique({ where: { id } });
+    await lockVersionKey(tx, `annual-schedule:CN:${candidate.year}`);
+    const current = await tx.annualHolidaySchedule.findFirst({ where: { id, country: "CN" } });
     if (!current) return null;
     if (isActive) {
       await tx.annualHolidaySchedule.updateMany({
         where: {
-          country: current.country,
+          country: "CN",
           year: current.year,
           isActive: true,
           id: { not: id },
@@ -264,7 +264,12 @@ export async function setAnnualScheduleActive(
         data: { isActive: false },
       });
     }
-    return tx.annualHolidaySchedule.update({ where: { id }, data: { isActive } });
+    const updated = await tx.annualHolidaySchedule.updateMany({
+      where: { id, country: "CN" },
+      data: { isActive },
+    });
+    if (updated.count !== 1) return null;
+    return tx.annualHolidaySchedule.findFirst({ where: { id, country: "CN" } });
   });
 }
 
@@ -276,15 +281,15 @@ export async function setStatutoryRuleActive(
 ) {
   return db.$transaction(async (tx) => {
     await lockAdmin(tx, userId);
-    const candidate = await tx.statutoryRuleSet.findUnique({ where: { id } });
+    const candidate = await tx.statutoryRuleSet.findFirst({ where: { id, country: "CN" } });
     if (!candidate) return null;
-    await lockVersionKey(tx, `statutory-rules:${candidate.country}`);
-    const current = await tx.statutoryRuleSet.findUnique({ where: { id } });
+    await lockVersionKey(tx, "statutory-rules:CN");
+    const current = await tx.statutoryRuleSet.findFirst({ where: { id, country: "CN" } });
     if (!current) return null;
     if (isActive) {
       await tx.statutoryRuleSet.updateMany({
         where: {
-          country: current.country,
+          country: "CN",
           isActive: true,
           id: { not: id },
           effectiveFrom: { lte: current.effectiveTo ?? new Date("9999-12-31T00:00:00.000Z") },
@@ -293,17 +298,22 @@ export async function setStatutoryRuleActive(
         data: { isActive: false },
       });
     }
-    return tx.statutoryRuleSet.update({ where: { id }, data: { isActive } });
+    const updated = await tx.statutoryRuleSet.updateMany({
+      where: { id, country: "CN" },
+      data: { isActive },
+    });
+    if (updated.count !== 1) return null;
+    return tx.statutoryRuleSet.findFirst({ where: { id, country: "CN" } });
   });
 }
 
 export async function deleteAnnualSchedule(db: PrismaClient, userId: string, id: string) {
   return db.$transaction(async (tx) => {
     await lockAdmin(tx, userId);
-    const candidate = await tx.annualHolidaySchedule.findUnique({ where: { id } });
+    const candidate = await tx.annualHolidaySchedule.findFirst({ where: { id, country: "CN" } });
     if (!candidate) return false;
-    await lockVersionKey(tx, `annual-schedule:${candidate.country}:${candidate.year}`);
-    const result = await tx.annualHolidaySchedule.deleteMany({ where: { id } });
+    await lockVersionKey(tx, `annual-schedule:CN:${candidate.year}`);
+    const result = await tx.annualHolidaySchedule.deleteMany({ where: { id, country: "CN" } });
     return result.count === 1;
   });
 }
@@ -311,10 +321,10 @@ export async function deleteAnnualSchedule(db: PrismaClient, userId: string, id:
 export async function deleteStatutoryRuleSet(db: PrismaClient, userId: string, id: string) {
   return db.$transaction(async (tx) => {
     await lockAdmin(tx, userId);
-    const candidate = await tx.statutoryRuleSet.findUnique({ where: { id } });
+    const candidate = await tx.statutoryRuleSet.findFirst({ where: { id, country: "CN" } });
     if (!candidate) return false;
-    await lockVersionKey(tx, `statutory-rules:${candidate.country}`);
-    const result = await tx.statutoryRuleSet.deleteMany({ where: { id } });
+    await lockVersionKey(tx, "statutory-rules:CN");
+    const result = await tx.statutoryRuleSet.deleteMany({ where: { id, country: "CN" } });
     return result.count === 1;
   });
 }
