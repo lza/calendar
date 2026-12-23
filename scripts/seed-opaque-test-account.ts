@@ -104,20 +104,23 @@ async function main() {
       throw new Error("OPAQUE returned an invalid registration record.");
     }
 
-    await prisma.user.create({
-      data: {
-        id: userId,
-        email,
-        nickname: "OPAQUE 隔离测试账号",
-        credential: {
-          create: {
-            authScheme: "OPAQUE",
-            opaqueRecord: Buffer.from(registrationRecord, "utf8"),
-            opaqueKeyId: "opaque-ristretto255-v1",
-            credentialVersion: 1,
-          },
+    await prisma.$transaction(async (tx) => {
+      await tx.user.create({
+        data: {
+          id: userId,
+          email,
+          nickname: "OPAQUE 隔离测试账号",
         },
-      },
+      });
+      await tx.userCredential.create({
+        data: {
+          userId,
+          authScheme: "OPAQUE",
+          opaqueRecord: Buffer.from(registrationRecord, "utf8"),
+          opaqueKeyId: "opaque-ristretto255-v1",
+          credentialVersion: 1,
+        },
+      });
     });
 
     console.log("Created a dedicated OPAQUE test account in calendar_auth_test.");

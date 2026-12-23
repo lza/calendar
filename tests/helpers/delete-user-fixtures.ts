@@ -69,7 +69,7 @@ export async function createUserWithCredential(
   db: PrismaClient,
   userData: Prisma.UserUncheckedCreateInput,
   credentialData: Omit<Prisma.UserCredentialUncheckedCreateInput, "userId">,
-): Promise<{ id: string; email: string }> {
+): Promise<{ id: string; email: string | null }> {
   return db.$transaction(async (tx) => {
     const user = await tx.user.create({
       data: userData,

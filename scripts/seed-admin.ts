@@ -18,10 +18,14 @@ async function main() {
         email: input.data.email,
         passwordHash,
         role: "ADMIN",
-        settings: { create: {} },
       },
       update: { passwordHash, role: "ADMIN" },
       select: { id: true, email: true, role: true },
+    });
+    await tx.calendarSettings.upsert({
+      where: { userId: account.id },
+      create: { userId: account.id },
+      update: {},
     });
     // Once an account is promoted to ADMIN, its existing custom festivals
     // become public records managed in the administrator area.
