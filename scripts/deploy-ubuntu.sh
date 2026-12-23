@@ -127,6 +127,7 @@ ENV_TMP="$(mktemp)"
   write_env ADMIN_EMAIL "${ADMIN_EMAIL:-}"
   write_env ADMIN_PASSWORD "${ADMIN_PASSWORD:-}"
   write_env ADMIN_INITIALIZED "$ADMIN_INITIALIZED"
+  write_env AUTH_TRUSTED_CLIENT_IP_HEADER "x-real-ip"
 } > "$ENV_TMP"
 install -m 600 "$ENV_TMP" .env
 rm -f "$ENV_TMP"
@@ -153,7 +154,9 @@ ${APP_DOMAIN} {
     max_size 3MiB
   }
   encode zstd gzip
-  reverse_proxy app:3000
+  reverse_proxy app:3000 {
+    header_up X-Real-IP {remote_host}
+  }
 }
 CADDY
 else
@@ -163,7 +166,9 @@ else
     max_size 3MiB
   }
   encode zstd gzip
-  reverse_proxy app:3000
+  reverse_proxy app:3000 {
+    header_up X-Real-IP {remote_host}
+  }
 }
 CADDY
 fi

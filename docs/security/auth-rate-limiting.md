@@ -29,10 +29,18 @@ AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip
 | 登录 | 30 次 / 15 分钟 | 10 次 / 15 分钟 |
 | 注册 | 8 次 / 1 小时 | 5 次 / 1 小时 |
 | 忘记密码 | 10 次 / 1 小时 | 3 次 / 1 小时 |
+| 个人资料 PATCH | 30 次 / 1 小时 | 20 次 / 1 小时（用户 ID） |
+| 头像 POST / DELETE | 30 次 / 1 小时 | 10 次 / 1 小时（用户 ID） |
 
 邮箱在进入限流前已由 Zod 规范化为 trim + lowercase。IP 与邮箱桶分别计数；命中任一维度即拒绝。成功登录和成功注册均不会清空计数，计数只会在窗口自然滚动后重置。
 
 限流记录的过期清理按每 100 次已消费桶尝试触发，即使请求已被限流拒绝也会参与触发；清理是 best-effort，删除超过 48 小时未更新的记录。该机制限制长期累积，但不是对恶意分布式高基数流量的硬性存储配额。
+
+个人资料与头像写入同样使用 PostgreSQL 持久化限流桶。Profile PATCH 在读取 JSON 前限流；Avatar POST 在读取 multipart body 前限流，Avatar DELETE 在数据库更新前限流。命中任一 IP / user 桶返回 429、`Retry-After` 与 `Cache-Control: no-store`。当前 PostgreSQL 集成测试覆盖同一桶 40 个并发消费时仅放行配置的 7 次，并核对数据库计数；尚无独立 Route 层测试直接断言 429 时 profile/avatar 数据未改变。
+
+### 随仓库 Caddy 部署的可信 IP 传递
+
+Ubuntu 部署脚本生成的 Caddy `reverse_proxy` 会使用 `{remote_host}` 覆盖 `X-Real-IP`，并将 `AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip` 写入应用 `.env`。因此该部署拓扑下应用只信任 Caddy 覆盖后的对端地址，不采信客户端原始同名头。若 Caddy 前面还有云负载均衡 / CDN，`{remote_host}` 代表 Caddy 实际 TCP 对端，可能是上游代理而非最终用户；在确认并配置可信代理链之前，不应把它描述为最终用户 IP。其他部署方式默认留空，只有确认代理覆盖行为后才启用。
 
 ## 密码重置并发保护
 

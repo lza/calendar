@@ -958,3 +958,26 @@
 - Device / SecureChannel / RecoveryChallenge 创建闭环仍未实现；不能因其消费/撤销服务已存在而标记设备级安全通道完成。
 - CalendarSettings GET upsert 副作用仍待产品语义确认，不作擅自修改。
 - 阶段 4 继续；阶段 5 在研发/测试 DB 范围收尾；生产迁移与部署留在阶段 10。PR #72 保持 Open / Draft / Unmerged。
+
+
+## 45. Profile / Avatar 写限流与 Caddy 可信客户端 IP 传递（2026-12-23）
+
+### 代码与 CI 基线
+
+- 当前分支基线 `5dfdafba5ce9b79b2999c95cfff0e9a554546149` 已包含 `c3cc09f` 的 Profile PATCH IP + user 双桶限流，以及 `5dfdafb` 的 Avatar POST / DELETE IP + user 双桶限流。
+- Push run [51309663921](https://github.com/lza/calendar/actions/runs/51309663921) #199 与 PR run [51309668638](https://github.com/lza/calendar/actions/runs/51309668638) #200 均 completed / success；独立 Migration、Caddy validate、Node 24 Typecheck、静态 DB policy、FK/Trigger catalog、Unit/PostgreSQL integration tests、Next production build、OCI Image Build 全部通过；versioned OCI publish skipped。
+- `consumeAuthRateLimitBucket()` 使用 PostgreSQL 单条 `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`，并发集成测试 40 个并发消费仅放行 7 个，最终 DB count=40；桶 key 只保存 SHA-256 摘要。
+- 客户端 IP 仅在 `AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip` 时接受单个合法 `X-Real-IP`；未配置或配置不支持时归入 `unknown`，不信任 `X-Forwarded-For`。`tests/client-ip.test.ts` 已覆盖默认拒绝、显式配置、IPv6、畸形值和逗号列表拒绝。
+
+### 发现并补齐的部署链路
+
+- Profile / Avatar 应用代码已加入 IP + user 限流，但仓库 Caddy 示例和 Ubuntu 部署脚本此前没有覆盖 `X-Real-IP`，部署脚本生成的 `.env` 也未设置 `AUTH_TRUSTED_CLIENT_IP_HEADER`。因此即使限流代码配置正确，随仓库部署的 Caddy 路径仍会将 IP 桶归入共享 `unknown`，不能宣称按实际客户端 IP 隔离。
+- `deploy/Caddyfile.example` 与 Ubuntu 脚本生成的有域名 / HTTP-only Caddyfile 现在均通过 `header_up X-Real-IP {remote_host}` 覆盖请求头；Ubuntu 脚本同时将 `AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip` 写入应用 `.env`。
+- `.env.example` 新增可选配置说明；非随仓库 Caddy 的部署仍默认留空，必须先确认可信代理覆盖行为。
+- 如果 Caddy 前方还有云负载均衡或 CDN，`{remote_host}` 是 Caddy 实际 TCP 对端，可能是上游代理而非最终用户；必须先配置并验证可信代理链，不能直接声称取得最终用户 IP。
+
+### 剩余验证边界
+
+- 现有 PostgreSQL 集成测试覆盖限流桶原子并发计数；现有 IP 单元测试覆盖可信头解析。尚未发现 Profile / Avatar Route 层专门测试 429 时数据库字段不发生变化，列为下一批补测项。
+- 当前未执行部署；本次修改只更新仓库示例与部署脚本，不改变任何已运行环境。未修改 Schema、Migration 或生产数据库。
+- 阶段 4 继续；阶段 5 仍只在研发/测试 DB 范围收尾。PR #72 保持 Open / Draft / Unmerged。
