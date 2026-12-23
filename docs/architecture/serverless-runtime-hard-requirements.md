@@ -138,3 +138,12 @@ turbo prune 与 pnpm deploy 是按 Monorepo 实际 workspace 结构选择的替�
 - 生产环境 Migration 一次性 Job 与滚动部署适配器（需在选定平台后接入）。
 
 本文是架构约束和实施清单，不代表上述待实施项已经部署。
+
+## 9. Node.js 运行时版本基线
+
+- 当前项目统一使用 Node.js 24 LTS；开发版本固定在仓库根目录 `.nvmrc`（24.24.0），package.json 的 `engines.node` 最低要求为 `>=24.0.0`。
+- GitHub Actions 的 Node.js 任务必须使用 Node.js 24，并通过 `.nvmrc` 读取版本，避免 CI 与本地开发环境漂移。
+- 所有执行 JavaScript 的 GitHub Actions 必须选择其明确声明 `runs.using: node24` 的兼容主版本；不能仅依赖 Runner 强制把旧 Node 20 Action 切换到 Node 24。
+- OCI 构建阶段与运行阶段统一使用 Node.js 24 Debian Bookworm slim 基础镜像；构建产物不得在 Node 20 下生成后再交给 Node 24 运行。
+- Node.js 主版本升级必须同步检查 Prisma、Next.js、原生模块、WASM、pnpm 和镜像基础系统兼容性，并由 PostgreSQL Migration、typecheck、unit/integration、Next build 与 Docker build 的 GitHub Actions 验收。
+- Node.js 版本升级不等于自动升级 pnpm 或业务依赖；包管理器仍由 packageManager 与 lockfile 固定，只有兼容性证据要求时才单独升级。
