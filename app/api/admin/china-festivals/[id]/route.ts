@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import type { Prisma } from "@/app/generated/prisma/client";
 import { getCurrentUser } from "@/lib/session";
-import { patchChinaFestival } from "@/lib/calendar-integrity";
+import { deleteChinaFestival, patchChinaFestival, setChinaFestivalActive } from "@/lib/calendar-integrity";
 import {
   chinaFestivalInputSchema,
   chinaFestivalResponseSchema,
@@ -11,13 +10,6 @@ import {
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
-
-async function lockAdmin(tx: Prisma.TransactionClient, userId: string) {
-  const rows = await tx.$queryRaw<Array<{ role: "USER" | "ADMIN" }>>`
-    SELECT "role" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
-  `;
-  if (rows[0]?.role !== "ADMIN") throw new Error("CALENDAR_ADMIN_REQUIRED");
-}
 
 function toResponse(row: {
   id: string;
@@ -49,11 +41,8 @@ export async function PATCH(request: Request, context: Context) {
 
   if (body && typeof body === "object" && "isActive" in body && Object.keys(body).length === 1 && typeof body.isActive === "boolean") {
     try {
-      const result = await prisma.$transaction(async (tx) => {
-        await lockAdmin(tx, user.id);
-        return tx.chinaFestival.updateMany({ where: { id, country: "CN" }, data: { isActive: body.isActive as boolean } });
-      });
-      return result.count ? NextResponse.json({ success: true }) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
+      const updated = await setChinaFestivalActive(prisma, user.id, id, body.isActive as boolean);
+      return updated ? NextResponse.json({ success: true }) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
     } catch (error) {
       if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
       return NextResponse.json({ message: "更新失败" }, { status: 500 });
@@ -78,11 +67,8 @@ export async function DELETE(_request: Request, context: Context) {
   if (user.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
   const { id } = await context.params;
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      await lockAdmin(tx, user.id);
-      return tx.chinaFestival.deleteMany({ where: { id, country: "CN" } });
-    });
-    return result.count ? NextResponse.json({ success: true }) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
+    const deleted = await deleteChinaFestival(prisma, user.id, id);
+    return deleted ? NextResponse.json({ success: true }) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
   } catch (error) {
     if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
     return NextResponse.json({ message: "删除失败" }, { status: 500 });
