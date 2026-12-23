@@ -365,3 +365,26 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 本轮纠正此前将冗余 userId 条件加入撤销依赖查询的实现偏差，使代码重新符合第 19、20、21 节的既定原则。现有数据库 CHECK 约束会拒绝部分跨用户组合，因此不通过移除 CHECK 或绕过数据库约束来构造不合法测试数据。
 
 本轮未修改 Prisma Schema、历史 Migration 或物理外键；相关测试由 GitHub Actions 在隔离 PostgreSQL 上执行，结果以本轮提交对应 workflow 为准。
+
+
+## 23. OPAQUE 账号恢复与密钥轮换引用边界（2026-12-23）
+
+本轮对 OPAQUE Recovery 服务、HTTP 入口、PostgreSQL 集成测试及 KEK 轮换服务进行了静态审查。相关 GitHub Actions 验收以提交 `e4ded6a618d9c2c8ba12668e4f10060284eb3924` 对应的 workflow run `51257795146` 为准：独立 PostgreSQL migration validation、typecheck/PostgreSQL tests/build/container 均成功。
+
+### OPAQUE Recovery
+
+- 邮箱恢复启动：先锁 User，再锁 UserCredential；只接受完整 OPAQUE 凭据；旧的进行中恢复事务转为 REVOKED；Recovery 与 Token 在同一事务创建。Token 使用 32 字节随机值，数据库只保存带域分隔前缀的 SHA-256 digest。
+- 邮箱确认：先通过 token digest 做无锁候选解析，再按 User → UserCredential → Recovery → Token 顺序锁定并重新验证所有权；检查 OPAQUE 凭据、credentialVersion、恢复状态和双方有效期；Token 单次消费与 Recovery 状态推进在同一事务完成。
+- 恢复码消费：客户端只提交 recoveryId 和恢复码；服务端从 Recovery 解析 userId / credentialVersion，再按 User → UserCredential → Recovery → RecoveryCode 顺序锁定并复核；恢复码必须属于同一用户和凭据版本，且未消费、未撤销；消费与 FACTOR_VERIFIED 状态推进在同一事务完成。
+- 恢复注册开始：userId 从 Recovery 记录解析，不接受客户端指定；锁 User、Credential、Recovery，要求 OPAQUE 凭据、FACTOR_VERIFIED、credentialVersion 一致且未过期；旧待处理注册挑战先消费，再创建绑定 userId、recoveryId、credentialVersion 的新挑战。
+- 恢复注册完成：从 challenge 解析候选 owner/recovery，再锁 User、Credential、Recovery 和具体 challenge，并重新验证 userId、recoveryId、credentialVersion、状态及有效期；凭据替换、credentialVersion 增加、恢复事务完成、其他恢复事务/恢复码/Token 失效、设备与 Session 授权状态撤销以及审计事件在同一 PostgreSQL 事务中提交。该流程不创建新 Session。
+- Recovery 服务中的候选解析查询本身不承担授权；最终写入前均在锁定事务中复核规范关联 ID 和状态。测试覆盖邮箱 Token digest/单次消费、恢复码消费与错误 owner、注册挑战重发/并发、完成并发单次成功、授权状态撤销和失败回滚。
+
+### KEK 轮换
+
+- `startAuthKeyRotation` 是当前唯一已定位的创建服务：同一 Serializable 事务内按 key ID 排序锁定两个 OpaqueServerKeyVersion，检查两者存在、purpose 均为 KEK、旧 Key 为 ACTIVE/RETIRING、新 Key 为 PREPARED，再创建 AuthKeyRotation。
+- 部分唯一索引继续防止同时存在多个进行中的轮换；测试覆盖不存在 Key、错误 purpose、第二个并行轮换拒绝，以及 ABORTED 后允许新轮换。
+- 尚未定位生产轮换入口或生产工作流调用方；当前不能把该服务描述为已经接入生产密钥轮换。后续如启用，所有创建入口必须调用该服务，禁止 route 或脚本直接 Prisma create。
+- Prisma Schema 中 AuthKeyRotation 到 OpaqueServerKeyVersion 的复合 `@relation` 及历史 Migration 物理外键仍然存在，本轮没有移除或修改。
+
+本轮只更新审计清单，不改变认证流程、密钥轮换状态机、Schema 或 Migration。OPAQUE 1.1.0 压力测试继续暂停，生产环境 OPAQUE 原型开关继续保持关闭。

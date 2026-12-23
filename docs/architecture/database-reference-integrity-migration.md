@@ -156,3 +156,25 @@
 - 当前 AuthDevice、SecureChannel、RecoveryChallenge 的生产创建入口尚未定位；AuthSession 生产创建入口为 persistAuthSession/persistOpaqueAuthSession。新增相关生产功能前必须先提供领域服务，不允许 API route 直接写入这些表。
 
 此处是静态源码审计结果，不代表 Schema 外键已移除。后续继续对 OPAQUE Recovery 和 KeyVersion 业务域逐一核查。
+
+
+## 8. OPAQUE Recovery 与 KEK 轮换业务域审计（2026-12-23）
+
+本轮已完成以下静态审查：
+
+1. OPAQUE 邮箱恢复 Token：确认 Token 只存 digest；确认启动、确认均按 User → UserCredential → Recovery → Token 的事务锁顺序执行，并在最终消费时重新验证 owner、状态、credentialVersion 和有效期。
+2. OPAQUE 恢复码：确认 recoveryId 由服务端解析 owner/version，消费服务在锁定事务内复核用户、凭据、恢复事务和恢复码的归属及状态；消费与状态推进原子提交。
+3. 恢复注册挑战：确认 userId 由 Recovery 派生，创建/完成均复核 userId、recoveryId、credentialVersion、状态和 TTL；重复开始会消费旧待处理挑战。
+4. 恢复完成：确认凭据替换、版本递增、恢复事务完成、其他恢复材料失效、用户设备/Session/Channel/Challenge 撤销及审计事件在同一数据库事务中执行；并发完成只允许一个成功，且不会创建 Session。
+5. KEK 轮换：确认 `startAuthKeyRotation` 在 Serializable 事务中锁定并校验两个 KeyVersion；测试覆盖错误用途、缺失 Key、单个进行中轮换和 ABORTED 后重新启动。当前未定位生产调用入口。
+
+对应代码测试已由 GitHub Actions run `51257795146` 在隔离 PostgreSQL 环境验收成功（migration validation、typecheck/PostgreSQL tests/build/container 均成功）。
+
+### 尚未完成
+
+- AuthDevice、SecureChannel、RecoveryChallenge 的生产创建入口仍需定位；在领域服务和完整组合校验落地前，不允许新增 route 直接写入。
+- AuthKeyRotation 尚无已定位的生产轮换工作流；保持为未接入生产的领域服务。
+- AuthKeyRotation 与 OpaqueServerKeyVersion 的复合物理外键仍在 Prisma Schema 和历史 Migration 中。
+- OPAQUE 1.1.0 压力测试与性能评估仍暂停，等待核验正式 1.1.1 发布及上游修复来源。
+
+本节为静态源码审计记录，不代表物理外键已经移除，也不代表密钥轮换已投入生产。
