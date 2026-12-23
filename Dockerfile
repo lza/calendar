@@ -4,7 +4,6 @@ FROM node:22-bookworm-slim
 
 WORKDIR /app
 
-ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -27,6 +26,8 @@ COPY . .
 # No live database connection or production secret is required at build time.
 RUN pnpm run build \
   && chown -R node:node /app
+
+ENV NODE_ENV=production
 
 USER node
 EXPOSE 3000
