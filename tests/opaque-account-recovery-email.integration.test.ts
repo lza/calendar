@@ -1,4 +1,4 @@
-import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -24,19 +24,14 @@ async function fixture() {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const userId = randomUUID();
   const credentialVersion = 7;
-  await db.user.create({
-    data: {
-      id: userId,
-      email: `${userId}@opaque-recovery-email-test.invalid`,
-      credential: {
-        create: {
-          authScheme: "OPAQUE",
-          opaqueRecord: Buffer.from("opaque-recovery-email-record"),
-          opaqueKeyId: "opaque-test-key-v1",
-          credentialVersion,
-        },
-      },
-    },
+  await createUserWithCredential(db, {
+    id: userId,
+    email: `${userId}@opaque-recovery-email-test.invalid`,
+  }, {
+    authScheme: "OPAQUE",
+    opaqueRecord: Buffer.from("opaque-recovery-email-record"),
+    opaqueKeyId: "opaque-test-key-v1",
+    credentialVersion,
   });
   return { db, userId, credentialVersion };
 }

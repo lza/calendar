@@ -1,4 +1,4 @@
-import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -26,19 +26,11 @@ test("OPAQUE session persistence requires the exact current credential version",
   const expiresAt = await databaseExpiry(60_000);
 
   try {
-    await db.user.create({
-      data: {
-        id: userId,
-        email,
-        credential: {
-          create: {
-            authScheme: "OPAQUE",
-            opaqueRecord: Buffer.from("opaque-integration-test-record"),
-            opaqueKeyId: "opaque-ristretto255-v1",
-            credentialVersion: 7,
-          },
-        },
-      },
+    await createUserWithCredential(db, { id: userId, email }, {
+      authScheme: "OPAQUE",
+      opaqueRecord: Buffer.from("opaque-integration-test-record"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+      credentialVersion: 7,
     });
 
     const validTokenHash = randomBytes(32).toString("hex");

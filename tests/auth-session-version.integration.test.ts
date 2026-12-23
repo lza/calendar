@@ -1,4 +1,4 @@
-import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -90,13 +90,10 @@ test("legacy session persistence serializes with credential changes on the User 
   const expiresAt = await databaseExpiry(db, 60_000);
 
   try {
-    await db.user.create({
-      data: {
-        id: userId,
-        email: `${userId}@legacy-session-race.invalid`,
-        credential: { create: { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 } },
-      },
-    });
+    await createUserWithCredential(db, {
+      id: userId,
+      email: `${userId}@legacy-session-race.invalid`,
+    }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
 
     let stalePersistence: Promise<number> | undefined;
     await db.$transaction(async (tx) => {

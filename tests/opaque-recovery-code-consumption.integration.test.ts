@@ -1,4 +1,4 @@
-import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -20,19 +20,14 @@ async function createRecoveryFixture() {
   const recoveryId = randomUUID();
   const credentialVersion = 11;
 
-  await db.user.create({
-    data: {
-      id: userId,
-      email: `${userId}@opaque-recovery-consumption-test.invalid`,
-      credential: {
-        create: {
-          authScheme: "OPAQUE",
-          opaqueRecord: Buffer.from("opaque-record-fixture"),
-          opaqueKeyId: "opaque-test-key-v1",
-          credentialVersion,
-        },
-      },
-    },
+  await createUserWithCredential(db, {
+    id: userId,
+    email: `${userId}@opaque-recovery-consumption-test.invalid`,
+  }, {
+    authScheme: "OPAQUE",
+    opaqueRecord: Buffer.from("opaque-record-fixture"),
+    opaqueKeyId: "opaque-test-key-v1",
+    credentialVersion,
   });
 
   try {
@@ -160,19 +155,14 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
   const otherUserId = randomUUID();
   const otherRecoveryId = randomUUID();
   try {
-    await fixture.db.user.create({
-      data: {
-        id: otherUserId,
-        email: `${otherUserId}@opaque-recovery-consumption-test.invalid`,
-        credential: {
-          create: {
-            authScheme: "OPAQUE",
-            opaqueRecord: Buffer.from("other-opaque-record"),
-            opaqueKeyId: "opaque-test-key-v1",
-            credentialVersion: fixture.credentialVersion,
-          },
-        },
-      },
+    await createUserWithCredential(fixture.db, {
+      id: otherUserId,
+      email: `${otherUserId}@opaque-recovery-consumption-test.invalid`,
+    }, {
+      authScheme: "OPAQUE",
+      opaqueRecord: Buffer.from("other-opaque-record"),
+      opaqueKeyId: "opaque-test-key-v1",
+      credentialVersion: fixture.credentialVersion,
     });
     await fixture.db.opaqueAccountRecovery.create({
       data: {

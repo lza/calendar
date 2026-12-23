@@ -40,9 +40,12 @@ export async function POST(request: Request) {
     if (existing) return NextResponse.json(REGISTRATION_RESPONSE, { status: 200 });
 
     try {
-      await prisma.user.create({
-        data: { email: parsed.data.email, passwordHash, nickname: parsed.data.nickname, role: "USER", settings: { create: {} } },
-        select: { id: true },
+      await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: { email: parsed.data.email, passwordHash, nickname: parsed.data.nickname, role: "USER" },
+          select: { id: true },
+        });
+        await tx.calendarSettings.create({ data: { userId: user.id } });
       });
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {

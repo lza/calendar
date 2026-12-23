@@ -6,8 +6,8 @@
 
 ## 1. 当前 Schema 统计
 
-- 当前 Prisma `@relation` 声明：27 条。
-- 其中反向导航字段：4 条（User 2 条、OpaqueServerKeyVersion 2 条）；带逻辑引用字段的正向关系：23 条。
+- 当前 Prisma `@relation` 声明：0 条（所有 relation scalar navigation 已移除）。
+- Prisma 反向导航字段与正向关系字段均已移除；数据库引用全部由标量 ID 表示。
 - 显式 Prisma referential action：19 条 `Cascade`、0 条 `SetNull`、4 条 `Restrict`。AuthAuditEvent 与 OpaqueRecoveryCode 的历史 SetNull 关系已改为标量 ID，旧物理约束由前向 Migration 删除。
 - 当前尚未配置 `relationMode = "prisma"`。
 - 该统计是 Schema 级统计，不等于数据库目录中物理 FK 数量。物理 FK 的现存情况必须分别通过 Migration 静态审计和隔离数据库目录查询确认。
@@ -514,3 +514,12 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 注册 Route 的 `User.create` 是创建身份根记录，不是向上述引用模型直接写入关联记录。
 
 本次是对上述源码范围的静态审计，不代表数据库物理外键已移除。提交 `89714b96b120736cc6dbf49e1df62b4137782925` 的 CI run `51265131168` 已完成独立 migration validation、typecheck、隔离 PostgreSQL tests、Next build 与 OCI image build，全部成功。
+
+
+## 28. Prisma ORM 关系导航清理与物理外键前向移除（2026-12-23）
+
+当前 `prisma/schema.prisma` 已不再声明任何 `@relation`，也不保留反向 relation navigation 字段；所有引用均使用显式标量 ID。没有使用 `relationMode = "prisma"` 替代物理约束。用户、凭据、设备、Session、SecureChannel、Recovery、Calendar 设置/节日、导入人、Key Rotation 等引用边界由领域服务负责验证。
+
+注册流程不再使用 `User.create({ settings: { create } })`；现在在同一 PostgreSQL 事务中先创建 User，再显式创建 CalendarSettings。测试 fixture 不再依赖 `User.create({ credential: { create } })`，统一通过显式事务创建 User 与 UserCredential。
+
+新增前向 Migration `20261223120000_remove_physical_foreign_keys`，通过 PostgreSQL catalog 枚举并删除应用 schema 中所有历史 FK 约束；历史 Migration 不修改。CI 将在空库 Migration 和隔离测试库 Migration 后检查 `pg_constraint.contype = 'f'` 必须为零。静态策略检查同时要求 Prisma relation 声明为零，并禁止后续 Migration 新增 FOREIGN KEY、REFERENCES 或 Trigger。

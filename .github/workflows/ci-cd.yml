@@ -62,6 +62,12 @@ jobs:
       - name: Apply all migrations to an empty PostgreSQL database
         run: pnpm db:deploy
 
+      - name: Enforce static database policy
+        run: pnpm db:check-policy
+
+      - name: Verify PostgreSQL contains no physical foreign keys or user triggers
+        run: pnpm db:assert-no-physical-fks
+
   ci:
     name: Typecheck, PostgreSQL tests, build and container
     runs-on: ubuntu-latest
@@ -111,6 +117,12 @@ jobs:
 
       - name: Apply migrations to the isolated test database
         run: pnpm db:deploy
+
+      - name: Enforce static database policy
+        run: pnpm db:check-policy
+
+      - name: Verify PostgreSQL contains no physical foreign keys or user triggers
+        run: pnpm db:assert-no-physical-fks
 
       - name: Unit and PostgreSQL integration tests
         run: pnpm test

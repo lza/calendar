@@ -1,4 +1,4 @@
-import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -134,23 +134,18 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.match(record, /^[A-Za-z0-9_-]+$/);
     const recordBytes = Buffer.from(record, "base64url");
     assert.equal(recordBytes.toString("base64url"), record);
-    await db.user.create({
-      data: {
-        id,
-        email,
-        // Simulate the controlled rollback window: an OPAQUE account may
-        // still retain its old scrypt hash, but password login must reject it.
-        passwordHash: await hashPassword(userPassword),
-        credential: {
-          create: {
-            authScheme: "OPAQUE",
-            // Match production registration routes: persist decoded binary bytes.
-            opaqueRecord: recordBytes,
-            opaqueKeyId: "opaque-ristretto255-v1",
-            credentialVersion: 4,
-          },
-        },
-      },
+    await createUserWithCredential(db, {
+      id,
+      email,
+      // Simulate the controlled rollback window: an OPAQUE account may
+      // still retain its old scrypt hash, but password login must reject it.
+      passwordHash: await hashPassword(userPassword),
+    }, {
+      authScheme: "OPAQUE",
+      // Match production registration routes: persist decoded binary bytes.
+      opaqueRecord: recordBytes,
+      opaqueKeyId: "opaque-ristretto255-v1",
+      credentialVersion: 4,
     });
     const storedCredential = await db.userCredential.findUniqueOrThrow({
       where: { userId: id },
@@ -363,19 +358,13 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // The explicit L1 state (LEGACY_SCRYPT plus an enrolled OPAQUE record)
     // must continue to authenticate with scrypt until the user opts into cutover.
     const enrolledLegacyPassword = randomBytes(24).toString("base64url");
-    const enrolledLegacyUser = await db.user.create({
-      data: {
-        email: `legacy-enrolled-${randomUUID()}@example.invalid`,
-        passwordHash: await hashPassword(enrolledLegacyPassword),
-        credential: {
-          create: {
-            authScheme: "LEGACY_SCRYPT",
-            opaqueRecord: Buffer.from("test-enrollment-record", "utf8"),
-            opaqueKeyId: "opaque-ristretto255-v1",
-          },
-        },
-      },
-      select: { id: true, email: true },
+    const enrolledLegacyUser = await createUserWithCredential(db, {
+      email: `legacy-enrolled-${randomUUID()}@example.invalid`,
+      passwordHash: await hashPassword(enrolledLegacyPassword),
+    }, {
+      authScheme: "LEGACY_SCRYPT",
+      opaqueRecord: Buffer.from("test-enrollment-record", "utf8"),
+      opaqueKeyId: "opaque-ristretto255-v1",
     });
     userIds.push(enrolledLegacyUser.id);
     const enrolledLegacyLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {

@@ -1,4 +1,4 @@
-import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -18,19 +18,14 @@ async function fixture() {
   const recoveryId = randomUUID();
   const credentialVersion = 7;
   try {
-    await db.user.create({
-      data: {
-        id: userId,
-        email: `${userId}@opaque-recovery-registration-test.invalid`,
-        credential: {
-          create: {
-            authScheme: "OPAQUE",
-            opaqueRecord: Buffer.from("opaque-recovery-registration-fixture"),
-            opaqueKeyId: "opaque-test-key-v1",
-            credentialVersion,
-          },
-        },
-      },
+    await createUserWithCredential(db, {
+      id: userId,
+      email: `${userId}@opaque-recovery-registration-test.invalid`,
+    }, {
+      authScheme: "OPAQUE",
+      opaqueRecord: Buffer.from("opaque-recovery-registration-fixture"),
+      opaqueKeyId: "opaque-test-key-v1",
+      credentialVersion,
     });
     await db.opaqueAccountRecovery.create({
       data: {

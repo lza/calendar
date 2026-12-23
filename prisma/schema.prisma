@@ -91,20 +91,6 @@ model User {
   role                    UserRole                @default(USER)
   createdAt               DateTime                @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime                @updatedAt @db.Timestamptz(3)
-  settings                CalendarSettings?
-  festivals               CustomFestival[]
-  sessions                AuthSession[]
-  passwordResetTokens     PasswordResetToken[]
-  importedStatutoryRules  StatutoryRuleSet[]       @relation("StatutoryRuleImporter")
-  importedAnnualSchedules AnnualHolidaySchedule[] @relation("AnnualScheduleImporter")
-  credential              UserCredential?
-  devices                 AuthDevice[]
-  recoveryChallenges      RecoveryChallenge[]
-  secureChannels          SecureChannel[]
-  opaqueLoginStates       OpaqueLoginState[]
-  opaqueRegistrationChallenges OpaqueRegistrationChallenge[]
-  opaqueAccountRecoveries OpaqueAccountRecovery[]
-  opaqueRecoveryCodes OpaqueRecoveryCode[]
 }
 
 model UserCredential {
@@ -117,7 +103,6 @@ model UserCredential {
   migratedAt         DateTime?  @db.Timestamptz(3)
   createdAt          DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
-  user               User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([authScheme, updatedAt])
 }
@@ -133,8 +118,6 @@ model OpaqueServerKeyVersion {
 
   @@index([purpose, status])
   @@unique([id, purpose])
-  rotationsAsOldKek AuthKeyRotation[] @relation("AuthKeyRotationOldKek")
-  rotationsAsNewKek AuthKeyRotation[] @relation("AuthKeyRotationNewKek")
 }
 
 model AuthKeyRotation {
@@ -148,8 +131,6 @@ model AuthKeyRotation {
   startedAt   DateTime              @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime              @updatedAt @db.Timestamptz(3)
   completedAt DateTime?             @db.Timestamptz(3)
-  oldKek      OpaqueServerKeyVersion @relation("AuthKeyRotationOldKek", fields: [oldKekId, oldKekPurpose], references: [id, purpose], onDelete: Restrict, onUpdate: Restrict)
-  newKek      OpaqueServerKeyVersion @relation("AuthKeyRotationNewKek", fields: [newKekId, newKekPurpose], references: [id, purpose], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([status, startedAt])
   @@index([oldKekId])
@@ -166,10 +147,6 @@ model AuthSession {
   expiresAt          DateTime           @db.Timestamptz(3)
   revokedAt          DateTime?          @db.Timestamptz(3)
   createdAt          DateTime           @default(now()) @db.Timestamptz(3)
-  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  device             AuthDevice?        @relation(fields: [deviceOwnerId, deviceId], references: [userId, id], onDelete: Cascade)
-  recoveryChallenges RecoveryChallenge[]
-  secureChannels     SecureChannel[]
 
   @@unique([userId, id, deviceId])
   @@index([userId, expiresAt])
@@ -187,10 +164,6 @@ model AuthDevice {
   createdAt          DateTime        @default(now()) @db.Timestamptz(3)
   lastSeenAt         DateTime?       @db.Timestamptz(3)
   revokedAt          DateTime?       @db.Timestamptz(3)
-  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sessions           AuthSession[]
-  recoveryChallenges RecoveryChallenge[]
-  secureChannels     SecureChannel[]
 
   @@unique([userId, id])
   @@index([userId, status, createdAt])
@@ -207,9 +180,6 @@ model RecoveryChallenge {
   expiresAt   DateTime             @db.Timestamptz(3)
   consumedAt  DateTime?            @db.Timestamptz(3)
   createdAt   DateTime             @default(now()) @db.Timestamptz(3)
-  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  session     AuthSession          @relation(fields: [userId, sessionId, deviceId], references: [userId, id, deviceId], onDelete: Cascade)
-  device      AuthDevice           @relation(fields: [userId, deviceId], references: [userId, id], onDelete: Cascade)
 
   @@index([sessionId, status, expiresAt])
   @@index([deviceId, status, expiresAt])
@@ -234,9 +204,6 @@ model SecureChannel {
   expiresAt          DateTime            @db.Timestamptz(3)
   revokedAt          DateTime?           @db.Timestamptz(3)
   createdAt          DateTime            @default(now()) @db.Timestamptz(3)
-  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  session            AuthSession         @relation(fields: [userId, sessionId, deviceId], references: [userId, id, deviceId], onDelete: Cascade)
-  device             AuthDevice          @relation(fields: [userId, deviceId], references: [userId, id], onDelete: Cascade)
 
   @@index([sessionId, status, expiresAt])
   @@index([deviceId, status, expiresAt])
@@ -281,7 +248,6 @@ model CalendarSettings {
   themeColor          String   @default("#6486a5") @db.VarChar(7)
   createdAt           DateTime @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime @updatedAt @db.Timestamptz(3)
-  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model CustomFestival {
@@ -293,7 +259,6 @@ model CustomFestival {
   scope     CustomFestivalScope @default(PERSONAL)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, startDate])
   @@index([userId, endDate])
   @@index([scope, startDate])
@@ -330,7 +295,6 @@ model StatutoryRuleSet {
   isActive      Boolean  @default(true)
   importedById  String   @db.Uuid
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
-  importedBy    User     @relation("StatutoryRuleImporter", fields: [importedById], references: [id], onDelete: Restrict)
   @@unique([country, version])
   @@index([country, isActive, effectiveFrom])
 }
@@ -349,7 +313,6 @@ model AnnualHolidaySchedule {
   isActive        Boolean  @default(true)
   importedById    String   @db.Uuid
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
-  importedBy      User     @relation("AnnualScheduleImporter", fields: [importedById], references: [id], onDelete: Restrict)
   @@unique([country, year, version])
   @@index([country, year, isActive])
 }
@@ -360,7 +323,6 @@ model PasswordResetToken {
   userId    String   @db.Uuid
   expiresAt DateTime @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, expiresAt])
 }
 
@@ -389,7 +351,6 @@ model OpaqueLoginState {
   expiresAt   DateTime @db.Timestamptz(3)
   consumedAt  DateTime? @db.Timestamptz(3)
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
   @@index([expiresAt, consumedAt])
@@ -404,7 +365,6 @@ model OpaqueRegistrationChallenge {
   expiresAt          DateTime @db.Timestamptz(3)
   consumedAt         DateTime? @db.Timestamptz(3)
   createdAt          DateTime @default(now()) @db.Timestamptz(3)
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
   @@index([expiresAt, consumedAt])
@@ -424,9 +384,6 @@ model OpaqueAccountRecovery {
   revokedAt         DateTime?                    @db.Timestamptz(3)
   createdAt         DateTime                     @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime                     @updatedAt @db.Timestamptz(3)
-  user              User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  emailToken        OpaqueAccountRecoveryToken?
-  registrationChallenges OpaqueRecoveryRegistrationChallenge[]
 
   @@unique([userId, id])
   @@index([userId, status, expiresAt])
@@ -441,7 +398,6 @@ model OpaqueAccountRecoveryToken {
   expiresAt   DateTime              @db.Timestamptz(3)
   consumedAt  DateTime?             @db.Timestamptz(3)
   createdAt   DateTime              @default(now()) @db.Timestamptz(3)
-  recovery    OpaqueAccountRecovery @relation(fields: [recoveryId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt, consumedAt])
 }
@@ -456,7 +412,6 @@ model OpaqueRecoveryCode {
   revokedAt          DateTime?             @db.Timestamptz(3)
   consumedByRecoveryId String?              @db.Uuid
   createdAt          DateTime              @default(now()) @db.Timestamptz(3)
-  user               User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, credentialVersion, consumedAt, revokedAt])
   @@index([consumedByRecoveryId])
@@ -470,7 +425,6 @@ model OpaqueRecoveryRegistrationChallenge {
   expiresAt         DateTime              @db.Timestamptz(3)
   consumedAt        DateTime?             @db.Timestamptz(3)
   createdAt         DateTime              @default(now()) @db.Timestamptz(3)
-  recovery          OpaqueAccountRecovery @relation(fields: [userId, recoveryId], references: [userId, id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
   @@index([recoveryId, expiresAt])

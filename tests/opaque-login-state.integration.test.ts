@@ -1,4 +1,4 @@
-import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -44,29 +44,23 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     }), { mode: 0o600 });
     process.env.AUTH_KEY_FILE = keyFile;
 
-    await db.user.create({
-      data: {
-        id: userId,
-        email: `${userId}@opaque-state-test.invalid`,
-        credential: { create: {
-          authScheme: "OPAQUE",
-          opaqueRecord: Buffer.from("opaque-state-record"),
-          opaqueKeyId: "opaque-ristretto255-v1",
-          credentialVersion: 3,
-        } },
-      },
+    await createUserWithCredential(db, {
+      id: userId,
+      email: `${userId}@opaque-state-test.invalid`,
+    }, {
+      authScheme: "OPAQUE",
+      opaqueRecord: Buffer.from("opaque-state-record"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+      credentialVersion: 3,
     });
-    await db.user.create({
-      data: {
-        id: otherUserId,
-        email: `${otherUserId}@opaque-state-test.invalid`,
-        credential: { create: {
-          authScheme: "OPAQUE",
-          opaqueRecord: Buffer.from("other-opaque-state-record"),
-          opaqueKeyId: "opaque-ristretto255-v1",
-          credentialVersion: 3,
-        } },
-      },
+    await createUserWithCredential(db, {
+      id: otherUserId,
+      email: `${otherUserId}@opaque-state-test.invalid`,
+    }, {
+      authScheme: "OPAQUE",
+      opaqueRecord: Buffer.from("other-opaque-state-record"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+      credentialVersion: 3,
     });
 
     // The database must contain only ciphertext and a wrapped DEK, never the

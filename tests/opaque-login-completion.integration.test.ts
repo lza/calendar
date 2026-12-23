@@ -1,4 +1,4 @@
-import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -79,19 +79,14 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
 
   const createUser = async (fixture: ProtocolFixture, userId: string) => {
     userIds.push(userId);
-    await db.user.create({
-      data: {
-        id: userId,
-        email: `${userId}@opaque-login-test.invalid`,
-        credential: {
-          create: {
-            authScheme: "OPAQUE",
-            opaqueRecord: Buffer.from(fixture.registrationRecord, "utf8"),
-            opaqueKeyId: "opaque-ristretto255-v1",
-            credentialVersion: 7,
-          },
-        },
-      },
+    await createUserWithCredential(db, {
+      id: userId,
+      email: `${userId}@opaque-login-test.invalid`,
+    }, {
+      authScheme: "OPAQUE",
+      opaqueRecord: Buffer.from(fixture.registrationRecord, "utf8"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+      credentialVersion: 7,
     });
     return userId;
   };

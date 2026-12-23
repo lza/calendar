@@ -131,6 +131,27 @@ function locations(source: string, pattern: RegExp, originalSource = source) {
 const schema = await readFile(schemaPath, "utf8");
 const relationModeEnabled = /^\s*relationMode\s*=\s*"prisma"\s*$/m.test(schema);
 const prismaRelations = locations(schema, /@relation\s*\(/g);
+const prismaModelNames = new Set(
+  [...schema.matchAll(/^model\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/gm)].map((match) => match[1]),
+);
+const prismaModelRelationFields: Array<{ line: number; text: string }> = [];
+let currentModel: string | null = null;
+for (const [index, line] of schema.split("\n").entries()) {
+  const modelStart = line.match(/^model\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/);
+  if (modelStart) {
+    currentModel = modelStart[1];
+    continue;
+  }
+  if (currentModel && line.trim() === "}") {
+    currentModel = null;
+    continue;
+  }
+  if (!currentModel) continue;
+  const field = line.match(/^\s+([A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\[\]|\?)?(?:\s|$)/);
+  if (field && prismaModelNames.has(field[2])) {
+    prismaModelRelationFields.push({ line: index + 1, text: line.trim() });
+  }
+}
 const unsafePrismaDeleteActions = locations(
   schema,
   /\bonDelete\s*:\s*(?:Cascade|SetNull|SetDefault)\b/g,

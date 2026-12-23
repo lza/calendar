@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../../app/generated/prisma/client";
+import type { Prisma, PrismaClient } from "../../app/generated/prisma/client";
 
 /**
  * Explicitly removes rows owned by isolated integration-test users.
@@ -57,5 +57,27 @@ export async function deleteUserFixtures(
     await tx.annualHolidaySchedule.deleteMany({ where: { importedById: { in: userIds } } });
 
     await tx.user.deleteMany({ where: { id: { in: userIds } } });
+  });
+}
+
+
+/**
+ * Creates an isolated test user and credential without relying on Prisma
+ * relation writes or database foreign-key enforcement.
+ */
+export async function createUserWithCredential(
+  db: PrismaClient,
+  userData: Prisma.UserUncheckedCreateInput,
+  credentialData: Omit<Prisma.UserCredentialUncheckedCreateInput, "userId">,
+): Promise<{ id: string; email: string }> {
+  return db.$transaction(async (tx) => {
+    const user = await tx.user.create({
+      data: userData,
+      select: { id: true, email: true },
+    });
+    await tx.userCredential.create({
+      data: { ...credentialData, userId: user.id },
+    });
+    return user;
   });
 }

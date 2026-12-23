@@ -269,3 +269,12 @@ PasswordResetToken 的 User 物理外键仍保留；本轮只收敛应用层写�
 当前 `prisma/schema.prisma` 静态计数为 27 条 `@relation`：其中 User 与 OpaqueServerKeyVersion 的反向导航字段共 4 条，正向逻辑引用字段 23 条。显式 referential action 为 Cascade 19 条、Restrict 4 条、SetNull 0 条。此前两个 SetNull 关系已改为标量历史 ID，历史 Migration 中对应约束已由前向 Migration 删除。
 
 此处是 Prisma Schema 计数，不直接等同于生产数据库当前目录计数。后续物理外键清理 Migration 完成后，必须在隔离 PostgreSQL 中查询 `pg_constraint`，验证所有业务 schema 的 `contype = 'f'` 记录为零；并增加 Migration 静态门禁，禁止新增 FOREIGN KEY、REFERENCES 或 Trigger。
+
+
+## 14. Prisma relation 导航与存量物理外键集中清理
+
+所有 Prisma `@relation` 和反向导航字段均已删除，避免 Prisma Client 在关系创建/删除时引入隐式参照行为。应用写入使用标量 ID，必须由领域服务在同一事务中验证 owner、状态、版本、purpose、user/session/device tuple 等逻辑引用。
+
+`20261223120000_remove_physical_foreign_keys` 是前向清理 Migration。它从 PostgreSQL 系统目录枚举应用 schema 的全部物理外键约束并逐项删除，不修改既有 Migration。唯一索引、普通索引、CHECK 约束不受影响。
+
+CI 在独立空库 Migration 和主隔离测试库 Migration 后执行 catalog gate，要求非系统 schema 中不存在任何 `contype = 'f'` 约束。静态 gate 要求 Prisma Schema 不含 `@relation`，且历史基线之后的 Migration 不得创建 FOREIGN KEY、REFERENCES 或 Trigger。Migration 通过不代表生产数据库已执行；生产变更仍需独立发布流程。

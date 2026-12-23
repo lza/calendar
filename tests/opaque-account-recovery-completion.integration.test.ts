@@ -1,4 +1,4 @@
-import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
@@ -20,19 +20,14 @@ async function fixture() {
   try {
     const databaseClock = await db.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS "now"`;
     const now = new Date(databaseClock[0].now.getTime() + 10 * 60_000);
-    await db.user.create({
-      data: {
-        id: userId,
-        email: `${userId}@opaque-recovery-finish-test.invalid`,
-        credential: {
-          create: {
-            authScheme: "OPAQUE",
-            opaqueRecord: Buffer.from("old-opaque-record"),
-            opaqueKeyId: "opaque-ristretto255-v1",
-            credentialVersion,
-          },
-        },
-      },
+    await createUserWithCredential(db, {
+      id: userId,
+      email: `${userId}@opaque-recovery-finish-test.invalid`,
+    }, {
+      authScheme: "OPAQUE",
+      opaqueRecord: Buffer.from("old-opaque-record"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+      credentialVersion,
     });
     await db.opaqueAccountRecovery.create({
       data: {
