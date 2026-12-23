@@ -587,3 +587,47 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 代码已提交。
 - Push run 51284306414 与 PR run 51284313603 正在执行；尚未获得最终结果，不能标记本批次 CI 通过。
 - 当前没有执行本地测试；以对应 HEAD 的 GitHub Actions PostgreSQL 集成测试为验收依据。
+
+
+## 31. ChinaFestival 写入路径全部收敛到领域服务（2026-12-23）
+
+### 路由级审计结果
+
+| Route Handler | 操作 | 领域服务 | 身份/对象约束 |
+|---|---|---|---|
+| POST /api/admin/china-festivals | 创建 | createChinaFestival | 事务内锁 User 并复核 ADMIN；服务端固定 country=CN 与 dateRuleSchemaVersion=1 |
+| PATCH /api/admin/china-festivals/[id]（普通字段） | 更新 | patchChinaFestival | 事务内复核 ADMIN；updateMany 条件包含 id + country=CN |
+| PATCH /api/admin/china-festivals/[id]（仅 isActive） | 启停 | setChinaFestivalActive | 事务内复核 ADMIN；updateMany 条件包含 id + country=CN |
+| DELETE /api/admin/china-festivals/[id] | 删除 | deleteChinaFestival | 事务内复核 ADMIN；deleteMany 条件包含 id + country=CN |
+| GET /api/admin/china-festivals | 分页读取 | 暂保留 Route 查询 | ADMIN 会话检查；count/findMany 统一限定 country=CN；search 仅作用 name/key |
+
+### 改造内容
+
+- 新增 createChinaFestival()、setChinaFestivalActive()、deleteChinaFestival() 三个事务领域服务。
+- POST 创建路径不再在 Route Handler 内重复实现 User 行锁与角色检查；创建国家和 JSONB schema version 由服务端强制指定。
+- PATCH 启停路径与普通字段更新路径统一调用领域服务；移除 Route Handler 自己定义的 lockAdmin()。
+- DELETE 路径改为领域服务执行，确保权限复核和目标范围约束位于同一事务。
+- 所有写服务均在事务内锁定 User 并重新读取当前数据库角色；非 ADMIN 调用即使绕过 HTTP 层也会被拒绝。
+- 启停和删除的最终条件均为 id + country=CN；非 CN 记录返回 false，不修改、不删除境外数据。
+
+### 回归测试
+
+新增 PostgreSQL 集成测试覆盖：
+- 管理员创建时服务端强制 country=CN、dateRuleSchemaVersion=1。
+- 普通用户直接调用创建领域服务会被拒绝。
+- 境外 US 节日记录不能通过领域服务启停或删除，且原记录保持 active。
+- CN 节日记录可通过领域服务停用并删除。
+- 测试 fixture 在 finally 中清理。
+
+**提交**
+- cf712ed69de13a9b3ef166844459e04968fa28bf：新增三个领域服务。
+- d0a3450e274e4df68d4f3c3c2abb0bb4d2255525：POST 路由接入创建服务。
+- 2bfd284f8d92da3c8d9e47dc22098c1e009b098a：修正并保留 Prisma Client 注入。
+- 136d18386084427e15e7abbd9585678fcc068a33：PATCH 启停与 DELETE 接入领域服务。
+- cdec4e5697996e7e8a66dcb3f846a1f4059c6a61：新增服务边界集成测试。
+
+**当前边界**
+- GET 仍在 Route Handler 内执行只读查询；其管理员身份检查与 country=CN 过滤已明确。
+- Route 层会话检查用于尽早返回 401/403；真正写入授权仍由事务领域服务重新锁定 User 并复核角色。
+- 本次只收敛 ChinaFestival 写入，不代表 27 个 API 的对象级/字段级审计全部完成。
+- 代码已提交；CI 结果以最新提交对应的 Push run 51289717488 为准。核对时 run queued，尚无 PR workflow run 结果。
