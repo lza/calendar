@@ -17,21 +17,21 @@
 | 模型 | 引用字段 / 目标 | 当前 Prisma 动作 | 应用层必须承担的完整性语义 | 优先级 / 状态 |
 |---|---|---|---|---|
 | User | 反向导航：StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById | 仅反向导航 | 无需为反向导航创建字段；写入端必须验证导入人存在、可执行管理员导入操作，并保留导入历史 | P2，入口待逐项审查 |
-| UserCredential | userId → User.id | Cascade | 创建/更新凭据时验证 User 存在且账号状态允许；凭据 userId 唯一；账号逻辑删除不得级联删除凭据 | P0，认证路径已部分改为显式 JOIN；写入入口待审 |
+| UserCredential | userId → User.id | Cascade | 创建/更新凭据时验证 User 存在且账号状态允许；凭据 userId 唯一；账号逻辑删除不得级联删除凭据 | P0，已审查注册、密码重置和恢复写入服务；事务内锁 User 并验证凭据版本 |
 | OpaqueServerKeyVersion | 反向导航：AuthKeyRotation.oldKek/newKek | 仅反向导航 | 反向导航本身不构成完整性保障；轮换服务必须校验 KEK 的存在、purpose、状态及轮换状态 | P0，写入服务部分已实现 |
-| AuthKeyRotation | oldKekId + oldKekPurpose、newKekId + newKekPurpose → OpaqueServerKeyVersion(id,purpose) | Restrict / Restrict | 在同一事务内验证两端 KeyVersion 存在、purpose=KEK、旧/新状态符合轮换状态机；禁止并发创建冲突轮换；生产轮换入口必须统一调用 startAuthKeyRotation | P0，服务已新增但生产入口接入未确认 |
-| AuthSession | userId → User.id；deviceOwnerId + deviceId → AuthDevice(userId,id) | Cascade / Cascade | 创建 Session 时验证用户状态、设备属于同一用户且可用；设备字段允许空值时校验二者成对；会话恢复、撤销必须按 userId 约束 | P0，部分持久化路径已加应用层约束 |
-| AuthDevice | userId → User.id | Cascade | 创建设备时验证用户可用；设备 ID 在用户范围内唯一；撤销/删除设备必须显式处理其会话、通道和挑战，不能依赖 Cascade | P0，入口与并发语义待完整审查 |
-| RecoveryChallenge | userId → User.id；(userId,sessionId,deviceId) → AuthSession；(userId,deviceId) → AuthDevice | Cascade ×3 | 一个事务内验证 User、Session、Device 存在且三者属于同一用户；Session 绑定的 deviceId 必须与挑战一致；消费必须单次、过期和版本状态校验 | P0，恢复路径已有多项集成测试 |
-| SecureChannel | userId → User.id；(userId,sessionId,deviceId) → AuthSession；(userId,deviceId) → AuthDevice | Cascade ×3 | 创建通道时验证同用户的有效 Session 和 ACTIVE Device；更新/撤销按 userId + sessionId + deviceId 限定；会话或设备撤销时显式失效相关通道 | P0，部分持久化路径已显式限定用户 |
+| AuthKeyRotation | oldKekId + oldKekPurpose、newKekId + newKekPurpose → OpaqueServerKeyVersion(id,purpose) | Restrict / Restrict | 在同一事务内验证两端 KeyVersion 存在、purpose=KEK、旧/新状态符合轮换状态机；禁止并发创建冲突轮换；生产轮换入口必须统一调用 startAuthKeyRotation | P0，服务与并发冲突测试已完成；生产入口尚未接入 |
+| AuthSession | userId → User.id；deviceOwnerId + deviceId → AuthDevice(userId,id) | Cascade / Cascade | 创建 Session 时验证用户状态、设备属于同一用户且可用；设备字段允许空值时校验二者成对；会话恢复、撤销必须按 userId 约束 | P0，Legacy/OPAQUE 两个创建服务和撤销路径已审查并有集成测试 |
+| AuthDevice | userId → User.id | Cascade | 创建设备时验证用户可用；设备 ID 在用户范围内唯一；撤销/删除设备必须显式处理其会话、通道和挑战，不能依赖 Cascade | P0，撤销及依赖清理已审查；当前未定位生产创建设备入口，新增前必须提供领域服务 |
+| RecoveryChallenge | userId → User.id；(userId,sessionId,deviceId) → AuthSession；(userId,deviceId) → AuthDevice | Cascade ×3 | 一个事务内验证 User、Session、Device 存在且三者属于同一用户；Session 绑定的 deviceId 必须与挑战一致；消费必须单次、过期和版本状态校验 | P0，消费/撤销路径已审查；当前未定位生产创建入口，新增前必须提供领域服务 |
+| SecureChannel | userId → User.id；(userId,sessionId,deviceId) → AuthSession；(userId,deviceId) → AuthDevice | Cascade ×3 | 创建通道时验证同用户的有效 Session 和 ACTIVE Device；更新/撤销按 userId + sessionId + deviceId 限定；会话或设备撤销时显式失效相关通道 | P0，撤销/恢复完成路径已审查；当前未定位生产创建入口，新增前必须提供领域服务 |
 | AuthAuditEvent | userId? → User.id | 纯标量 ID（已移除 Prisma relation） | 审计事件必须保留原始 subject/user ID，不因用户删除而清空或改写；账号逻辑删除保留 User 行，审计查询按原 ID 关联 | P0，Schema 已调整；待测试库应用 SetNull 清理 migration |
-| CalendarSettings | userId → User.id | Cascade | 设置只能属于存在的用户；创建时按 userId 幂等；删除用户不得自动删除设置（账号逻辑删除保留数据） | P1，写入入口待审 |
-| CustomFestival | userId → User.id | Cascade | 个人节日必须绑定真实创建者；PERSONAL 数据读写必须按 userId 隔离；全站范围与个人范围必须按 scope 校验；账号逻辑删除保留记录 | P1，写入入口待审 |
-| StatutoryRuleSet | importedById → User.id | Restrict | 导入人必须存在且具备管理员权限；导入历史必须保留原 importedById，不得因账号删除级联或改写 | P1，写入入口待审 |
-| AnnualHolidaySchedule | importedById → User.id | Restrict | 与 StatutoryRuleSet 相同；验证管理员身份、导入人存在并保留历史引用 | P1，写入入口待审 |
-| PasswordResetToken | userId → User.id | Cascade | 签发前验证用户状态和邮箱；消费时在同一事务内验证 token、用户和 credential version；撤销/清理必须显式执行，账号逻辑删除不级联删除历史 | P0，密码重置路径需审计 |
-| OpaqueLoginState | userId → User.id | Cascade | 创建时绑定已识别用户；消费时校验用户、状态、过期时间和单次使用；账号停用/删除后拒绝使用；清理显式执行 | P0，状态服务需核验 |
-| OpaqueRegistrationChallenge | userId → User.id | Cascade | 创建时验证用户和注册前置条件；finish 时重新验证用户状态、challenge 归属、版本和单次使用；清理显式执行 | P0，注册服务需核验 |
+| CalendarSettings | userId → User.id | Cascade | 设置只能属于存在的用户；创建时按 userId 幂等；删除用户不得自动删除设置（账号逻辑删除保留数据） | P1，bootstrap/API 已统一调用事务服务并锁 User |
+| CustomFestival | userId → User.id | Cascade | 个人节日必须绑定真实创建者；PERSONAL 数据读写必须按 userId 隔离；全站范围与个人范围必须按 scope 校验；账号逻辑删除保留记录 | P1，创建/更新/删除已统一事务服务；scope 在 User 锁内按当前角色派生 |
+| StatutoryRuleSet | importedById → User.id | Restrict | 导入人必须存在且具备管理员权限；导入历史必须保留原 importedById，不得因账号删除级联或改写 | P1，导入/激活/删除已使用管理员 User 锁与 country advisory lock |
+| AnnualHolidaySchedule | importedById → User.id | Restrict | 与 StatutoryRuleSet 相同；验证管理员身份、导入人存在并保留历史引用 | P1，导入/激活/删除已使用管理员 User 锁与 country+year advisory lock |
+| PasswordResetToken | userId → User.id | Cascade | 签发前验证用户状态和邮箱；消费时在同一事务内验证 token、用户和 credential version；撤销/清理必须显式执行，账号逻辑删除不级联删除历史 | P0，签发/消费/SMTP 拒绝清理均由事务服务处理；Route 不再直接写 Token |
+| OpaqueLoginState | userId → User.id | Cascade | 创建时绑定已识别用户；消费时校验用户、状态、过期时间和单次使用；账号停用/删除后拒绝使用；清理显式执行 | P0，User/credential 行锁、锁后 TTL、加密存储、并发 start/consume 与防重放测试已覆盖 |
+| OpaqueRegistrationChallenge | userId → User.id | Cascade | 创建时验证用户和注册前置条件；finish 时重新验证用户状态、challenge 归属、版本和单次使用；清理显式执行 | P0，start/finish 已提取事务领域服务；owner、密码快照、版本、TTL、并发与单次消费测试已覆盖 |
 | OpaqueAccountRecovery | userId → User.id | Cascade | 恢复事务必须绑定同一 Subject、当前 credential version 和恢复状态机；用户逻辑删除/停用后不得继续签发或完成；保留审计历史 | P0，恢复事务已有较多集成测试 |
 | OpaqueAccountRecoveryToken | recoveryId → OpaqueAccountRecovery.id | Cascade | 创建/确认时验证恢复事务存在、状态、期限和 token 单次使用；recovery 与 token 的创建、撤销、消费必须在同一事务显式处理 | P0，邮件恢复流程已有集成测试 |
 | OpaqueRecoveryCode | userId → User.id；consumedByRecoveryId? → OpaqueAccountRecovery.id | userId 仍为 Prisma relation；consumedByRecoveryId 为纯标量 ID | code 必须归属同一 Subject；消费事务验证恢复事务 userId 与 code userId 一致；保留 consumedByRecoveryId 历史关联 | P0，跨用户消费已有负向测试；Schema 已移除 SetNull 导航，待测试库应用清理 migration |
@@ -499,3 +499,18 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - forgot-password Route 改为调用领域服务，不再直接写 PasswordResetToken。
 - 集成测试覆盖错误 owner 不得删除、正确 owner 可删除、重复清理幂等返回 false。
 - PasswordResetToken → User 的 Prisma 物理外键暂时保留，待所有认证引用路径完成盘点后统一整改。
+
+
+## 27. 认证与业务引用写入入口静态复核（2026-12-23）
+
+本轮对 52 个候选 TypeScript 源文件（认证 API Routes、`lib/security`、Session 服务和 scripts）进行写入调用扫描，并逐项复核引用模型的 Prisma create/upsert/update/delete 入口：
+
+- `AuthSession` 的两个生产创建入口为 `persistAuthSession` 与 `persistOpaqueAuthSession`；均在事务内锁 User 并校验凭据/设备绑定。
+- `UserCredential` 的生产创建/升级路径集中在 OPAQUE 注册服务与密码重置消费服务；OPAQUE 恢复完成在事务内更新并递增 credentialVersion。
+- `OpaqueLoginState`、`OpaqueRegistrationChallenge`、Recovery 邮件 Token、Recovery Code、Recovery Registration Challenge 均由领域服务执行写入和状态推进。
+- `PasswordResetToken` 的签发、消费、清理均由领域服务处理；SMTP 预算拒绝时的 Route 直写已在提交 `89714b9` 修复。
+- `AuthDevice`、`SecureChannel`、`RecoveryChallenge` 当前未定位到生产创建入口；其撤销/恢复完成失效路径已审查。未来新增创建功能必须先实现事务服务。
+- `AuthKeyRotation` 当前唯一创建入口是 `startAuthKeyRotation()`，但尚未接入生产轮换工作流。
+- 注册 Route 的 `User.create` 是创建身份根记录，不是向上述引用模型直接写入关联记录。
+
+本次是对上述源码范围的静态审计，不代表数据库物理外键已移除。提交 `89714b96b120736cc6dbf49e1df62b4137782925` 的 CI run `51265131168` 已完成独立 migration validation、typecheck、隔离 PostgreSQL tests、Next build 与 OCI image build，全部成功。

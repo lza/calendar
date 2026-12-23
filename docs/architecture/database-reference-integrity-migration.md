@@ -250,3 +250,15 @@ OPAQUE 原型注册 start/finish 的事务写入已从 HTTP Route 提取至 `lib
 forgot-password Route 在邮件预算拒绝时不再直接调用 Prisma `deleteMany`，改为调用 `discardPasswordResetToken()`。该服务在 PostgreSQL 事务内先锁 User，再按 userId 与 tokenHash 删除，阻止调用方误删其他用户的 token。新增集成测试验证错误 owner、正确 owner 和重复清理行为。
 
 PasswordResetToken 的 User 物理外键仍保留；本轮只收敛应用层写入入口，后续仍需完成完整认证关系盘点及物理外键统一清理。
+
+
+## 12. 认证引用入口盘点结果与 CI 证据更新（2026-12-23）
+
+对 52 个候选认证 API、security/session 服务与脚本 TypeScript 文件完成静态写入扫描。认证引用模型的生产写入均已归类到事务领域服务；当前未定位 AuthDevice、SecureChannel、RecoveryChallenge 的生产创建入口。forgot-password Route 曾直接删除 PasswordResetToken 的路径已迁移至 `discardPasswordResetToken()`，并增加 owner-scoped 集成测试。
+
+并发 KEK 轮换服务、PasswordResetToken 清理服务和对应文档/测试的代码批次分别为：
+
+- `6e35281fedb1928f81935fcee3f5b7a5002d9fe3`：CI run `51264630711` 全部成功（独立 migration validation、Typecheck、隔离 PostgreSQL tests、Next build、OCI image build）。同 SHA 的重复运行 `51264639860` 因后续提交触发而取消。
+- `89714b96b120736cc6dbf49e1df62b4137782925`：CI run `51265131168` 全部成功（独立 migration validation、Typecheck、隔离 PostgreSQL tests、Next build、OCI image build）。
+
+以上 CI 成功只证明对应提交在当前 workflow 下通过，不代表生产 KEK 轮换工作流已接入，也不代表 Schema/历史 Migration 的物理外键已经移除。所有剩余关系仍需逐域完成应用层替代与数据库目录验收。
