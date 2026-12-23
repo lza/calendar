@@ -241,6 +241,74 @@ test("ChinaFestival updates are restricted to CN records", integrationOptions, a
   });
 });
 
+test("holiday version mutation services reject records outside the China scope", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const suffix = randomUUID().slice(0, 8);
+    const year = 2093;
+    const annual = await db.annualHolidaySchedule.create({
+      data: {
+        country: "US",
+        schemaVersion: 1,
+        year,
+        version: `foreign-${suffix}`,
+        title: "境外年度安排",
+        notice: {
+          authority: "Test",
+          documentNo: `FOREIGN-${suffix}`,
+          issuedAt: "2093-01-01",
+          sourceUrl: "https://example.com/foreign-schedule",
+        },
+        holidayPeriods: [{ name: "Foreign Holiday", startDate: "2093-01-01", endDate: "2093-01-02" }],
+        makeupWorkdays: [],
+        sourceYaml: "foreign fixture",
+        isActive: true,
+        importedById: ids.adminId,
+      },
+    });
+    const statutory = await db.statutoryRuleSet.create({
+      data: {
+        country: "US",
+        schemaVersion: 1,
+        version: `foreign-${suffix}`,
+        title: "境外法定规则",
+        legalBasis: {
+          authority: "Test",
+          documentNo: `FOREIGN-${suffix}`,
+          issuedAt: "2093-01-01",
+          effectiveFrom: "2093-01-01",
+          sourceUrl: "https://example.com/foreign-rules",
+        },
+        effectiveFrom: new Date("2093-01-01T00:00:00.000Z"),
+        effectiveTo: null,
+        rules: [],
+        sourceYaml: "foreign fixture",
+        isActive: true,
+        importedById: ids.adminId,
+      },
+    });
+
+    try {
+      assert.equal(await setAnnualScheduleActive(db, ids.adminId, annual.id, false), null);
+      assert.equal(await setAnnualScheduleActive(db, ids.adminId, annual.id, true), null);
+      assert.equal(await deleteAnnualSchedule(db, ids.adminId, annual.id), false);
+
+      assert.equal(await setStatutoryRuleActive(db, ids.adminId, statutory.id, false), null);
+      assert.equal(await setStatutoryRuleActive(db, ids.adminId, statutory.id, true), null);
+      assert.equal(await deleteStatutoryRuleSet(db, ids.adminId, statutory.id), false);
+
+      const unchangedAnnual = await db.annualHolidaySchedule.findUniqueOrThrow({ where: { id: annual.id } });
+      const unchangedStatutory = await db.statutoryRuleSet.findUniqueOrThrow({ where: { id: statutory.id } });
+      assert.equal(unchangedAnnual.country, "US");
+      assert.equal(unchangedAnnual.isActive, true);
+      assert.equal(unchangedStatutory.country, "US");
+      assert.equal(unchangedStatutory.isActive, true);
+    } finally {
+      await db.annualHolidaySchedule.deleteMany({ where: { id: annual.id } });
+      await db.statutoryRuleSet.deleteMany({ where: { id: statutory.id } });
+    }
+  });
+});
+
 test("ChinaFestival JSON data fails closed for unknown schema versions and malformed version 1 values", integrationOptions, async () => {
   await withUsers(async (db) => {
     const unknownKey = `schema-unknown-${randomUUID()}`;
