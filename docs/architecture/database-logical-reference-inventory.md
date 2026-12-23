@@ -306,3 +306,22 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 新增 PostgreSQL 集成覆盖：创建一个 `deviceId` 匹配但 `deviceOwnerId=NULL` 的 Session，执行设备撤销后，原绑定 Session 与该不完整绑定 Session 均必须被撤销，撤销计数必须准确。
 
 本次只调整设备撤销服务、对应集成测试和本清单；没有新增生产设备注册能力，没有修改 Prisma Schema 或 Migration。该修正尚待用户本地 typecheck 与完整测试验收。
+
+
+## 19. 设备撤销按不可变设备 ID 覆盖全部关联 Session（2026-12-23）
+
+在第 18 节修正后继续检查设备撤销边界，发现仅以 `userId + deviceId` 查询 Session 仍会遗漏一种引用不一致：`AuthSession.deviceOwnerId` 可以指向设备所属用户，而 `AuthSession.userId` 却指向另一个有效 Subject。由于 Session 的设备关系由 `deviceOwnerId + deviceId` 表达，这类记录在现有模型中可以存在；设备撤销若再要求 Session.userId 等于设备用户，就可能留下仍绑定该设备 ID 的 Session。
+
+已将设备撤销的依赖状态选择条件统一改为使用全局唯一的 `deviceId`：
+- AuthSession：撤销所有 `deviceId` 匹配且尚未撤销的 Session，不以 Session.userId 或 deviceOwnerId 是否完整作为撤销前提。
+- SecureChannel：撤销所有绑定该 deviceId 且仍处于 ACTIVE / ROTATION_REQUIRED 的通道。
+- RecoveryChallenge：撤销所有绑定该 deviceId 且仍处于 PENDING 的挑战。
+- 设备本身仍必须先按 `deviceId + 输入 userId` 锁定并验证所有权；不能仅凭客户端 deviceId 撤销其他用户的设备。设备行锁、事务和统一数据库时间戳保持不变。
+
+集成测试现同时覆盖两种异常 Session：
+1. `deviceId` 匹配但 `deviceOwnerId=NULL`；
+2. `deviceId` 和 `deviceOwnerId` 指向目标设备，但 `userId` 指向另一个 Subject。
+
+两条异常记录与正常 Session 都必须被设备撤销，撤销计数必须准确。测试中的第二个 Subject 使用独立 fixture 清理，不影响主 fixture。
+
+本次没有修改 Schema 或 Migration。该修改尚待用户在隔离 PostgreSQL 测试库执行 typecheck 和完整测试验收。
