@@ -9,8 +9,8 @@ export default async function AdminHolidaysPage() {
   if (!user) redirect("/login?next=%2Fadmin%2Fholidays");
   if (user.role !== "ADMIN") redirect("/calendar/2027");
   const [rules, schedules] = await Promise.all([
-    prisma.statutoryRuleSet.findMany({ orderBy: [{ createdAt: "desc" }] }),
-    prisma.annualHolidaySchedule.findMany({ orderBy: [{ year: "desc" }, { createdAt: "desc" }] }),
+    prisma.statutoryRuleSet.findMany({ where: { country: "CN" }, orderBy: [{ createdAt: "desc" }] }),
+    prisma.annualHolidaySchedule.findMany({ where: { country: "CN" }, orderBy: [{ year: "desc" }, { createdAt: "desc" }] }),
   ]);
   const ruleHistory = rules.map((row) => ({
     id: row.id, title: row.title, version: row.version, importedAt: row.createdAt.toISOString(),
