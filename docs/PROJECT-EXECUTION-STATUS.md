@@ -617,7 +617,7 @@
 
 **请求体策略**
 - Avatar：整个 multipart 请求不超过 2 MiB + 64 KiB；File 仍不超过 2 MiB。
-- YAML import：JSON body 不超过 256 KiB；yamlText schema 仍不超过 250 KB。
+- YAML import：JSON body 不超过 1 MiB；yamlText schema 仍不超过 250 KB。
 - 其他本轮 JSON 写入：16 KiB 默认上限。
 - 以上代码尚未获得 CI 验收；检查最新 HEAD 对应 Push / PR runs，不得用前序 run 代替。
 

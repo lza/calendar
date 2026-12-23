@@ -693,6 +693,6 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 发现头像上传先调用 `request.formData()` 后检查文件大小；仅有 File.size 限制不能防止整个 multipart 请求体在解析阶段占用过量内存。
 - 新增 `readLimitedFormData()`：先按 Content-Length 快速拒绝，再对 ReadableStream 实际字节数计数；超过上限立即取消读取，只有通过上限的请求才进入 multipart parser。
 - 头像请求总大小上限为 2 MiB + 64 KiB；头像文件本身仍限制 2 MiB，并校验 PNG/JPEG/WebP 魔数。
-- YAML 导入 Route 使用 256 KiB 流式 JSON 限制；Calendar settings、CustomFestival 和 ChinaFestival JSON 写入使用 16 KiB 流式 JSON 限制。
+- YAML 导入 Route 使用 1 MiB 流式 JSON 限制；Calendar settings、CustomFestival 和 ChinaFestival JSON 写入使用 16 KiB 流式 JSON 限制。
 - 新增 multipart 单元测试，覆盖有效表单、超限请求与非 multipart 请求拒绝。
 - 本次修改仅限制 Next.js Route Handler 读取；部署入口仍应配置请求体上限和读取超时，避免请求在抵达应用前耗尽平台资源。

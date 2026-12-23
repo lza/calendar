@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以导入国家法定节日规则" }, { status: 403 });
 
-  const bodyResult = await readLimitedJson(request, 256 * 1024);
+  const bodyResult = await readLimitedJson(request, 1024 * 1024);
   if (!bodyResult.ok) {
     return NextResponse.json(
       { message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" },
