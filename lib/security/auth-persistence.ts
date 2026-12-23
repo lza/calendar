@@ -153,7 +153,7 @@ export async function revokeAuthDevice(
     // Acquire dependent rows in the same deterministic order used by
     // recovery completion: session -> channel -> challenge.
     const sessions = await tx.authSession.updateMany({
-      where: { userId: input.userId, deviceOwnerId: input.userId, deviceId: input.deviceId, revokedAt: null },
+      where: { userId: input.userId, deviceId: input.deviceId, revokedAt: null },
       data: { revokedAt: now },
     });
     const channels = await tx.secureChannel.updateMany({
