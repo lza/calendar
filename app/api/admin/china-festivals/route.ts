@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { createChinaFestival } from "@/lib/calendar-integrity";
 import {
   chinaFestivalInputSchema,
   chinaFestivalResponseSchema,
@@ -78,15 +78,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ message: "节日数据不合法", issues: parsed.error.issues }, { status: 422 });
 
   try {
-    const row = await prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<Array<{ role: "USER" | "ADMIN" }>>`
-        SELECT "role" FROM "User" WHERE "id" = ${user.id}::uuid FOR UPDATE
-      `;
-      if (rows[0]?.role !== "ADMIN") throw new Error("CALENDAR_ADMIN_REQUIRED");
-      return tx.chinaFestival.create({
-        data: { ...parsed.data, country: "CN", dateRuleSchemaVersion: 1 },
-      });
-    });
+    const row = await createChinaFestival(prisma, user.id, parsed.data);
     return NextResponse.json(toResponse(row), { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
