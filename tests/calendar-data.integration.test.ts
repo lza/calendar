@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../app/generated/prisma/client";
+import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import {
+  createCustomFestival,
+  deleteCustomFestival,
+  importAnnualSchedule,
+  importStatutoryRules,
+  listVisibleCustomFestivals,
+  patchCustomFestival,
+  upsertCalendarSettings,
+} from "../lib/calendar-integrity";
+import type { AnnualScheduleDocument, StatutoryRulesDocument } from "../lib/schemas/holiday-import";
+
+const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
+
+async function withUsers(
+  run: (db: PrismaClient, ids: { adminId: string; userId: string; otherUserId: string }) => Promise<void>,
+) {
+  if (!databaseUrl) return;
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const ids = { adminId: randomUUID(), userId: randomUUID(), otherUserId: randomUUID() };
+  try {
+    await db.user.create({ data: { id: ids.adminId, email: `${ids.adminId}@calendar-test.invalid`, role: "ADMIN" } });
+    await db.user.create({ data: { id: ids.userId, email: `${ids.userId}@calendar-test.invalid`, role: "USER" } });
+    await db.user.create({ data: { id: ids.otherUserId, email: `${ids.otherUserId}@calendar-test.invalid`, role: "USER" } });
+    await run(db, ids);
+  } finally {
+    await deleteUserFixtures(db, [ids.adminId, ids.userId, ids.otherUserId]);
+    await db.$disconnect();
+  }
+}
+
+function annualDocument(year: number, version: string): AnnualScheduleDocument {
+  return {
+    kind: "cn.annual-holiday-schedule",
+    schemaVersion: 1,
+    country: "CN",
+    year,
+    version,
+    title: `测试年度安排 ${version}`,
+    notice: {
+      authority: "国务院",
+      documentNo: `TEST-${version}`,
+      issuedAt: `${year}-01-01`,
+      sourceUrl: "https://example.com/annual-schedule",
+    },
+    holidayPeriods: [{ name: "测试假期", startDate: `${year}-01-01`, endDate: `${year}-01-02` }],
+    makeupWorkdays: [`${year}-01-03`],
+  };
+}
+
+function statutoryDocument(version: string): StatutoryRulesDocument {
+  return {
+    kind: "cn.statutory-holiday-rules",
+    schemaVersion: 1,
+    country: "CN",
+    version,
+    title: `测试法定规则 ${version}`,
+    legalBasis: {
+      authority: "国务院",
+      documentNo: `TEST-${version}`,
+      issuedAt: "2098-01-01",
+      effectiveFrom: "2098-01-01",
+      sourceUrl: "https://example.com/statutory-rules",
+    },
+    rules: [{
+      id: "new-year",
+      name: "元旦",
+      scope: "all-citizens",
+      durationMinutes: 480,
+      dateRule: { type: "solar-fixed", month: 1, day: 1, offsetDays: 0, durationDays: 1 },
+    }],
+  };
+}
+
+test("PUBLIC custom festivals remain visible after their creator is no longer an administrator", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const festival = await createCustomFestival(db, ids.adminId, {
+      name: "全站节日",
+      startDate: "2098-05-01",
+      endDate: "2098-05-01",
+    });
+    assert.equal(festival.scope, "PUBLIC");
+
+    await db.user.update({ where: { id: ids.adminId }, data: { role: "USER" } });
+    const visible = await listVisibleCustomFestivals(db, ids.userId);
+    assert.ok(visible.some((item) => item.id === festival.id));
+  });
+});
+
+test("custom festival ownership is enforced inside the mutation transaction", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const festival = await createCustomFestival(db, ids.userId, {
+      name: "个人节日",
+      startDate: "2098-06-01",
+      endDate: "2098-06-01",
+    });
+    const result = await patchCustomFestival(db, ids.otherUserId, festival.id, { name: "越权修改" });
+    assert.equal(result.kind, "not-found");
+    assert.equal(await deleteCustomFestival(db, ids.otherUserId, festival.id), false);
+    const unchanged = await db.customFestival.findUniqueOrThrow({ where: { id: festival.id } });
+    assert.equal(unchanged.name, "个人节日");
+  });
+});
+
+test("custom festival scope is derived from the locked current database role", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    await db.user.update({ where: { id: ids.adminId }, data: { role: "USER" } });
+    const festival = await createCustomFestival(db, ids.adminId, {
+      name: "角色降级后的节日",
+      startDate: "2098-07-01",
+      endDate: "2098-07-01",
+    });
+    assert.equal(festival.scope, "PERSONAL");
+  });
+});
+
+test("calendar settings writes reject a missing logical user reference", integrationOptions, async () => {
+  await withUsers(async (db) => {
+    await assert.rejects(
+      () => upsertCalendarSettings(db, randomUUID(), { year: 2098 }),
+      /CALENDAR_USER_UNAVAILABLE/,
+    );
+  });
+});
+
+test("concurrent annual schedule imports serialize to one active version per country and year", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const year = 2097;
+    const results = await Promise.all([
+      importAnnualSchedule(db, ids.adminId, annualDocument(year, "parallel-a"), "fixture-a"),
+      importAnnualSchedule(db, ids.adminId, annualDocument(year, "parallel-b"), "fixture-b"),
+    ]);
+    assert.equal(results.length, 2);
+    const active = await db.annualHolidaySchedule.findMany({
+      where: { country: "CN", year, isActive: true },
+    });
+    assert.equal(active.length, 1);
+  });
+});
+
+test("concurrent statutory rule imports serialize updates to the effective timeline", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const results = await Promise.all([
+      importStatutoryRules(db, ids.adminId, statutoryDocument("parallel-a"), "fixture-a"),
+      importStatutoryRules(db, ids.adminId, statutoryDocument("parallel-b"), "fixture-b"),
+    ]);
+    assert.equal(results.length, 2);
+    const active = await db.statutoryRuleSet.findMany({
+      where: { country: "CN", isActive: true, effectiveFrom: new Date("2098-01-01T00:00:00.000Z") },
+    });
+    assert.equal(active.length, 1);
+  });
+});
+
+test("non-administrators cannot import annual schedules even when invoking the domain service directly", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    await assert.rejects(
+      () => importAnnualSchedule(db, ids.userId, annualDocument(2096, "unauthorized"), "fixture"),
+      /CALENDAR_ADMIN_REQUIRED/,
+    );
+    assert.equal(await db.annualHolidaySchedule.count({ where: { year: 2096, version: "unauthorized" } }), 0);
+  });
+});

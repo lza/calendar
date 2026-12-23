@@ -178,3 +178,25 @@
 - OPAQUE 1.1.0 压力测试与性能评估仍暂停，等待核验正式 1.1.1 发布及上游修复来源。
 
 本节为静态源码审计记录，不代表物理外键已经移除，也不代表密钥轮换已投入生产。
+
+## 9. Calendar 用户归属与版本时间线事务整改（2026-12-23）
+
+已在当前代码批次中将以下写入路径改为显式应用层校验：
+
+- CalendarSettings：事务内锁定 User，再按 userId upsert；bootstrap 和设置 API 共用服务。
+- CustomFestival：创建时在 User 锁内读取当前 role 并派生 PERSONAL/PUBLIC；更新、删除在同一事务内验证 owner、scope 和当前 role；PUBLIC 可见性仅由持久化 scope 决定，不再依赖创建者当前角色。
+- StatutoryRuleSet：导入、激活和删除通过 country 级 transaction advisory lock 串行化。
+- AnnualHolidaySchedule：导入、激活和删除通过 country + year 级 transaction advisory lock 串行化。
+- 管理员写操作在事务内锁定 User 并重新核验当前 ADMIN role；ChinaFestival 写操作也采用同一规则。
+- 导入/激活/删除目标版本在取得业务键锁后重新读取，避免使用锁等待前读取的过期状态。
+
+新增 PostgreSQL 集成测试覆盖 PUBLIC 节日创建者角色变化、跨用户修改/删除、scope 的数据库角色来源、缺失用户设置写入，以及年度安排/法定规则并发导入。
+
+### 仍未完成
+
+- 本轮尚未移除 CalendarSettings、CustomFestival、StatutoryRuleSet、AnnualHolidaySchedule 等模型的 Prisma @relation 或历史物理外键。
+- 需要由 GitHub Actions 验证新服务类型检查、独立 PostgreSQL 集成测试、空库 Migration、Next.js Build 和 OCI 镜像构建。
+- 尚未对所有 Calendar 查询 API 和后台只读 API 完成全面角色快照审查；当前批次重点保证写事务重新验证身份与权限。
+- 数据库目录无物理外键门禁仍待所有模型整改完成后启用。
+
+本节描述的是本次代码变更范围；不代表物理外键已经移除，也不代表本轮 CI 已通过。

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { calendarSettingsResponseSchema, calendarSettingsSchema } from "@/lib/schemas/calendar";
+import { upsertCalendarSettings } from "@/lib/calendar-integrity";
 
 export const runtime = "nodejs";
 
@@ -21,12 +22,7 @@ export async function PATCH(request: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-    const userId = user.id;
-    const settings = await prisma.calendarSettings.upsert({
-      where: { userId },
-      create: { userId, ...parsed.data },
-      update: parsed.data,
-    });
+    const settings = await upsertCalendarSettings(prisma, user.id, parsed.data);
     const response = calendarSettingsResponseSchema.parse({
       ...parsed.data,
       updatedAt: settings.updatedAt.toISOString(),

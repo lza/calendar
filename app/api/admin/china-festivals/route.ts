@@ -17,28 +17,21 @@ function positiveInteger(value: string | null, fallback: number) {
 }
 
 export async function GET(req: Request) {
-  if (!await admin()) {
-    return NextResponse.json({ message: "无权访问" }, { status: 403 });
-  }
-
+  if (!await admin()) return NextResponse.json({ message: "无权访问" }, { status: 403 });
   const params = new URL(req.url).searchParams;
   const requestedPage = positiveInteger(params.get("page"), 1);
   const requestedPageSize = positiveInteger(params.get("pageSize"), 10);
   const pageSize = [10, 20, 50].includes(requestedPageSize) ? requestedPageSize : 10;
   const search = (params.get("search") ?? "").trim().slice(0, 80);
-
   const where = {
     country: "CN",
-    ...(search
-      ? {
-          OR: [
-            { name: { contains: search, mode: "insensitive" as const } },
-            { key: { contains: search, mode: "insensitive" as const } },
-          ],
-        }
-      : {}),
+    ...(search ? {
+      OR: [
+        { name: { contains: search, mode: "insensitive" as const } },
+        { key: { contains: search, mode: "insensitive" as const } },
+      ],
+    } : {}),
   };
-
   const total = await prisma.chinaFestival.count({ where });
   const totalPages = Math.ceil(total / pageSize);
   const page = totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
@@ -48,29 +41,27 @@ export async function GET(req: Request) {
     skip: (page - 1) * pageSize,
     take: pageSize,
   });
-
   return NextResponse.json({ items, total, page, pageSize, totalPages });
 }
 
 export async function POST(req: Request) {
-  if (!await admin()) {
-    return NextResponse.json({ message: "无权访问" }, { status: 403 });
-  }
-
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  if (user.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
   const parsed = chinaFestivalInputSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json(
-      { message: "节日数据不合法", issues: parsed.error.issues },
-      { status: 422 },
-    );
-  }
+  if (!parsed.success) return NextResponse.json({ message: "节日数据不合法", issues: parsed.error.issues }, { status: 422 });
 
   try {
-    const row = await prisma.chinaFestival.create({
-      data: { ...parsed.data, country: "CN" },
+    const row = await prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ role: "USER" | "ADMIN" }>>`
+        SELECT "role" FROM "User" WHERE "id" = ${user.id}::uuid FOR UPDATE
+      `;
+      if (rows[0]?.role !== "ADMIN") throw new Error("CALENDAR_ADMIN_REQUIRED");
+      return tx.chinaFestival.create({ data: { ...parsed.data, country: "CN" } });
     });
     return NextResponse.json(row, { status: 201 });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
     return NextResponse.json({ message: "节日标识已存在或保存失败" }, { status: 409 });
   }
 }

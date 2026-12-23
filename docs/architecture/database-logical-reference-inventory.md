@@ -388,3 +388,38 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - Prisma Schema 中 AuthKeyRotation 到 OpaqueServerKeyVersion 的复合 `@relation` 及历史 Migration 物理外键仍然存在，本轮没有移除或修改。
 
 本轮只更新审计清单，不改变认证流程、密钥轮换状态机、Schema 或 Migration。OPAQUE 1.1.0 压力测试继续暂停，生产环境 OPAQUE 原型开关继续保持关闭。
+
+
+## 24. Calendar 用户归属与节日版本并发边界（2026-12-23）
+
+本轮将 Calendar 用户数据与节日版本写入路径收敛到应用服务：
+
+### 用户设置与自定义节日
+
+- `upsertCalendarSettings()` 在同一 PostgreSQL 事务内先锁定 User，再执行按 userId 的设置 upsert；日历页面 bootstrap 与设置 API 共用该服务，用户不存在时拒绝写入。
+- `createCustomFestival()` 在 User 行锁内读取当前数据库 role，并由服务端决定 scope：当前 ADMIN 创建为 PUBLIC，普通用户创建为 PERSONAL；不信任客户端 scope，也不依赖请求开始时读取的旧角色值。
+- `patchCustomFestival()` 在同一事务内锁 User、按当前角色和 owner/scope 读取目标记录、合并并校验完整日期区间，再更新；越权或目标不存在统一返回 not-found。
+- `deleteCustomFestival()` 在同一事务内锁 User 并执行 owner/scope 条件删除。
+- PUBLIC 节日的可见性只由持久化 scope 决定，不再要求创建者当前仍是 ADMIN。管理员角色变化不会导致既有 PUBLIC 节日从普通用户日历消失。
+- 管理员 bootstrap 仍只读取 PUBLIC 节日；普通用户读取自己的 PERSONAL 节日和所有 PUBLIC 节日。
+
+### 法定规则与年度调休版本
+
+- 法定规则导入/激活/删除在事务内锁定管理员 User，再使用按 country 派生的 PostgreSQL transaction advisory lock 串行化版本时间线变更。
+- 年度调休导入/激活/删除在事务内锁定管理员 User，再使用按 country + year 派生的 advisory lock 串行化同一年度版本变更。
+- 激活操作在取得业务键锁后重新读取目标版本；导入、激活、删除共享相同业务键锁，避免并发操作基于旧快照修改当前活动版本集合。
+- 管理员身份在写事务中重新读取并锁定，不只依赖 route 开始时的 Session role 快照。
+- ChinaFestival 的创建、更新、启停和删除写入也在事务中锁定 User 并复核当前管理员角色。
+
+### 集成测试
+
+新增 `tests/calendar-data.integration.test.ts`，使用独立 PostgreSQL 测试库覆盖：
+- 创建者从 ADMIN 降为 USER 后，既有 PUBLIC 节日仍对其他普通用户可见。
+- 跨用户修改/删除 PERSONAL 节日被拒绝，原记录保持不变。
+- 创建节日的 scope 依据事务内读取的当前数据库角色决定。
+- 缺失 User 的 CalendarSettings 写入被拒绝。
+- 并发导入同一年度的不同安排版本，最终最多一个活动版本。
+- 并发导入同一生效起始日的法定规则版本，最终只保留一个活动版本。
+- 非管理员直接调用年度安排领域服务也会被拒绝。
+
+本轮未修改 Prisma Schema 或历史 Migration，未移除任何物理外键。该批次代码和测试结果以本轮提交对应 GitHub Actions 为准；文档不代表 CI 已通过。

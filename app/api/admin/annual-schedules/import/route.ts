@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { yamlImportRequestSchema } from "@/lib/schemas/holiday-import";
 import { parseAnnualScheduleYaml } from "@/lib/server/holiday-import";
+import { importAnnualSchedule } from "@/lib/calendar-integrity";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -24,28 +25,13 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      await tx.annualHolidaySchedule.updateMany({ where: { country: "CN", year: document.year, isActive: true }, data: { isActive: false } });
-      const created = await tx.annualHolidaySchedule.create({
-        data: {
-          country: document.country,
-          schemaVersion: document.schemaVersion,
-          year: document.year,
-          version: document.version,
-          title: document.title,
-          notice: JSON.parse(JSON.stringify(document.notice)),
-          holidayPeriods: JSON.parse(JSON.stringify(document.holidayPeriods)),
-          makeupWorkdays: JSON.parse(JSON.stringify(document.makeupWorkdays)),
-          sourceYaml: requestData.data.yamlText,
-          isActive: true,
-          importedById: user.id,
-        },
-      });
-      return { id: created.id, version: created.version, year: created.year, holidayCount: document.holidayPeriods.length, makeupCount: document.makeupWorkdays.length };
-    });
+    const result = await importAnnualSchedule(prisma, user.id, document, requestData.data.yamlText);
     return NextResponse.json({ success: true, ...result }, { status: 201 });
   } catch (error) {
     console.error("Annual schedule import failed", error);
+    if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") {
+      return NextResponse.json({ message: "只有系统管理员可以导入国务院年度安排" }, { status: 403 });
+    }
     return NextResponse.json({ message: "导入失败，版本可能已存在，请检查版本号" }, { status: 409 });
   }
 }
