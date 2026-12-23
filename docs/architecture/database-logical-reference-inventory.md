@@ -819,3 +819,22 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - `completeRecoveryWithChallenge` 对 AuthDevice 使用 `id + userId`，对 AuthSession 使用 `id + userId + deviceId + deviceOwnerId`，拒绝错属设备恢复。
 - 现有集成测试覆盖 ownerless legacy Session 和 recovery 的错配拒绝；跨用户引用的可达性、Channel/Challenge 完整性及最终 DB CHECK 约束仍待补测/核对。
 - 旧 migration `20261215100000_auth_composite_ownership_constraints` 中曾定义 `AuthSession_deviceOwner_matches_user_check`，而当前测试注释描述 ownerless device-bound Session 可被接受。两者存在待核实的不一致；必须检查最终迁移后实际约束定义，不能只依据早期 migration 或注释做结论。
+
+
+## 42. PostgreSQL CHECK 三值逻辑与跨用户设备引用边界（2026-12-23）
+
+`AuthSession_deviceOwner_matches_user_check` 的表达式为：
+
+```sql
+(deviceId IS NULL AND deviceOwnerId IS NULL)
+OR
+(deviceId IS NOT NULL AND deviceOwnerId = userId)
+```
+
+PostgreSQL CHECK 对 UNKNOWN 结果同样放行。因此 deviceId 非空、deviceOwnerId 为 NULL 时，比较产生 UNKNOWN，记录可写入；明确非空但 deviceOwnerId 与 userId 不同则为 FALSE，会被拒绝。
+
+该 CHECK 不会跨表验证 AuthDevice 的实际所有者。物理 FK 移除后，以下错属记录仍可能满足 CHECK：Session.userId 与 deviceOwnerId 同为 User B，但 deviceId 指向 User A 的 AuthDevice。应用层恢复服务必须继续分别验证 AuthDevice 的 `id + userId`，Session 的 `id + userId + deviceId + deviceOwnerId`，不得只依赖该 CHECK。
+
+新增 PostgreSQL 集成测试覆盖此边界：错属引用不能通过 recovery completion；由设备真实所有者撤销设备时，按全局唯一 deviceId 清理其关联 Session、SecureChannel、RecoveryChallenge。此 fail-closed 策略防止异常引用保留可用状态，但可能撤销错属记录所属用户的会话状态，属于可用性代价，不是授权扩张。
+
+未修改历史 Migration、Schema 或生产服务。新增测试提交 `38a705619f60c198a6148041209a76d07928685e`，待 CI 验收。
