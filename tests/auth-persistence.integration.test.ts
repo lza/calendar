@@ -633,6 +633,74 @@ test("password changes revoke active sessions without deleting session records",
 });
 
 
+test("user session revocation serializes with a concurrent session creation", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const newSessionId = randomUUID();
+    const newTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    let sessionInserted!: () => void;
+    let releaseCreation!: () => void;
+    const inserted = new Promise<void>((resolve) => { sessionInserted = resolve; });
+    const creationGate = new Promise<void>((resolve) => { releaseCreation = resolve; });
+
+    const creationPromise = db.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "User" WHERE "id" = ${ids.userId}::uuid FOR UPDATE
+      `;
+      await tx.authSession.create({
+        data: {
+          id: newSessionId,
+          userId: ids.userId,
+          tokenHash: newTokenHash,
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      await tx.$executeRaw`
+        UPDATE "AuthSession"
+        SET "expiresAt" = clock_timestamp() + interval '60 seconds'
+        WHERE "id" = ${newSessionId}::uuid
+      `;
+      sessionInserted();
+      await creationGate;
+    });
+
+    await inserted;
+    let revocationPromise: Promise<number> | undefined;
+    try {
+      revocationPromise = db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
+      let userLockWaitObserved = false;
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const waiting = await db.$queryRaw<Array<{ count: bigint }>>`
+          SELECT COUNT(*)::bigint AS "count"
+          FROM pg_stat_activity
+          WHERE pid <> pg_backend_pid()
+            AND wait_event_type = 'Lock'
+            AND query LIKE '%FROM "User"%'
+        `;
+        if (Number(waiting[0]?.count ?? 0) > 0) {
+          userLockWaitObserved = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      assert.equal(userLockWaitObserved, true, "revocation must wait for the in-flight session creator's User lock");
+    } finally {
+      releaseCreation();
+    }
+
+    await creationPromise;
+    assert.ok(revocationPromise);
+    assert.equal(await revocationPromise, 2);
+
+    const sessions = await db.authSession.findMany({
+      where: { userId: ids.userId },
+      orderBy: { id: "asc" },
+    });
+    assert.equal(sessions.length, 2);
+    assert.ok(sessions.every((session) => session.revokedAt !== null));
+  });
+});
+
+
 test("rate limit bucket increments atomically under concurrent PostgreSQL requests", integrationOptions, async () => {
   if (!databaseUrl) return;
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
