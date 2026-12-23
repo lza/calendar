@@ -6,7 +6,7 @@
 > 最后核对：2026-12-23  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；未经用户明确授权不得合并、关闭或转 Ready）  
-> 本轮开始时已知代码 HEAD：`87c3fe2e0ad1b79bbda48ec43600d4ec3a861be8`；本轮文档更新提交后的最新 HEAD 以 GitHub 分支实际值为准  
+> 本轮代码提交 HEAD：`cdec4e5697996e7e8a66dcb3f846a1f4059c6a61`；专项清单更新提交：`0366ae82912a62dc8417f8b387f550ae3224318c`；本台账追加后以新提交为最新 HEAD  
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -264,10 +264,21 @@
 |---|---:|---|---|
 | Push | [51282990024](https://github.com/lza/calendar/actions/runs/51282990024) | **completed / success** | Migration validation、Typecheck、隔离 PostgreSQL tests、Next.js build、OCI Build 均成功；OCI Release skipped |
 | Pull Request | [51283004921](https://github.com/lza/calendar/actions/runs/51283004921) | **completed / success** | Migration validation、Typecheck、隔离 PostgreSQL tests、Next.js build、OCI Build 均成功；OCI Release skipped |
-| Push | [51284306414](https://github.com/lza/calendar/actions/runs/51284306414) | **queued / pending** | 本轮 CalendarSettings 写入统一、假期管理 CN 范围限定、版本启停/删除 CN 条件和境外记录负向测试 |
-| Pull Request | [51284313603](https://github.com/lza/calendar/actions/runs/51284313603) | **pending** | 同一提交的 PR CI；等待全部 jobs |
+| Push | [51284306414](https://github.com/lza/calendar/actions/runs/51284306414) | **superseded by later HEAD** | 旧 HEAD 的 Calendar 范围修复；不作为当前最新代码验收依据 |
+| Pull Request | [51284313603](https://github.com/lza/calendar/actions/runs/51284313603) | **superseded by later HEAD** | 旧 HEAD 的 PR CI；不作为当前最新代码验收依据 |
 
 **边界：** 512829/512830 对应 0ae1807 修复后的前一代码 HEAD，不覆盖本轮新增代码。512843 两个 run 才是本轮 Calendar 修复批次的验收依据。Versioned OCI Release 当前均不在本轮验收目标内。
+### 5.5 ChinaFestival 写入领域服务收敛批次（2026-12-23）
+
+| 触发 | Run ID | 核对时结果 | 范围 |
+|---|---:|---|---|
+| Push | [51284544857](https://github.com/lza/calendar/actions/runs/51284544857) | **completed / success** | 上一批 CalendarSettings / 假期国家范围修复；Migration、Typecheck、PostgreSQL tests、Next.js Build、OCI Build 均通过；OCI Release skipped |
+| Pull Request | [51284556709](https://github.com/lza/calendar/actions/runs/51284556709) | **completed / success** | 同上；全部验收 jobs 通过；OCI Release skipped |
+| Push | [51289717488](https://github.com/lza/calendar/actions/runs/51289717488) | **queued** | ChinaFestival 创建、启停、删除统一进入领域服务及 PostgreSQL 负向测试；当前唯一已发现的最新 HEAD CI run |
+| Pull Request | — | **not observed** | 按当前 commit 查询尚未返回对应 PR workflow run；不得用前一 HEAD 的 PR CI 代替 |
+
+**验收边界：** 51284544857 / 51284556709 只验收 `ceaa116` 及此前代码；不覆盖 ChinaFestival 本轮新增服务。`51289717488` 仍 queued，Typecheck、集成测试、Build、OCI Build 尚未验收。
+
 ## 6. 本轮会话记录
 
 ### 2026-12-23：恢复上下文、核验 CI、建立持续台账
@@ -408,6 +419,54 @@
 2. CI 通过后继续剩余 Calendar 管理 API 与页面读路径审计，逐项检查 country、record ID、owner、role、字段白名单。
 3. 把逐 API 对象级/字段级授权矩阵补入 Monorepo inventory / WP0 文档。
 4. 阶段 4 的应用层完整性审计完成后，再按研发/测试标准收尾阶段 5。
+## 6.4 阶段 4 ChinaFestival 写入领域服务收敛（2026-12-23）
+
+**开始时核验**
+- 上轮代码 HEAD `ceaa1168e2f88ac94572abb2e8d6eee04b9929d0` 的 Push run `51284544857` 和 PR run `51284556709` 均 completed / success。
+- 两个 run 的空库 Migration、数据库策略与 catalog、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build、OCI image build 全部通过；versioned OCI Release 均 skipped。
+- PR #72 仍 Open / Draft / 未合并。
+- 用户已明确当前为研发/测试阶段，所有数据均为测试数据；现阶段不执行、不等待生产数据库迁移，生产迁移留到阶段 10。
+
+**本轮审计与改造**
+- 发现 ChinaFestival 的 POST 创建、PATCH isActive、DELETE 虽然已在 Route 内有事务和角色锁，但仍直接写 Prisma，未统一经过 Calendar 领域服务；普通字段 PATCH 已使用 patchChinaFestival()。
+- 在 lib/calendar-integrity.ts 新增 createChinaFestival()、setChinaFestivalActive()、deleteChinaFestival()。
+- 三个服务均在同一事务内锁定 User 并重新验证当前数据库角色为 ADMIN；创建时服务端强制 country=CN 与 dateRuleSchemaVersion=1；启停/删除最终条件均包含 id + country=CN。
+- POST、PATCH isActive、DELETE Route Handler 已改为调用领域服务；移除 id Route 中重复的 Route-local lockAdmin()。
+- 新增 PostgreSQL 集成测试：普通用户直接调用 create 服务被拒绝；创建服务强制 CN；US 节日不能启停或删除且原记录保持 active；CN 记录可正常停用并删除。
+
+**提交记录**
+- cf712ed69de13a9b3ef166844459e04968fa28bf：新增 ChinaFestival 三个领域服务。
+- d0a3450e274e4df68d4f3c3c2abb0bb4d2255525：POST 接入 createChinaFestival。
+- 2bfd284f8d92da3c8d9e47dc22098c1e009b098a：保留 Route 使用的 Prisma Client 实例导入。
+- 136d18386084427e15e7abbd9585678fcc068a33：PATCH 启停与 DELETE 接入领域服务。
+- cdec4e5697996e7e8a66dcb3f846a1f4059c6a61：新增 PostgreSQL 集成测试。
+- 0366ae82912a62dc8417f8b387f550ae3224318c：更新逻辑引用专项清单。
+- 本台账本轮更新由当前 GitHub 文件提交操作生成；随后核验并回填提交 SHA。
+
+**CI / 验收**
+- 上一批 `ceaa116` Push `51284544857` 与 PR `51284556709` 已双双通过，不能将其当作本轮新代码验收。
+- 本轮代码提交 `cdec4e5` 触发 Push run `51289717488`；核对时 queued，尚无最终结论。
+- 当前 commit 查询未返回对应 PR workflow run；继续监控，不将旧 PR run 当作本轮验收。
+- 未运行本地测试；本轮测试由 GitHub Actions 隔离 PostgreSQL 执行。
+- 未执行生产数据库操作；当前阶段不要求生产迁移。
+
+**本轮完成**
+- ChinaFestival 的四类写操作（create、普通字段 patch、activate/deactivate、delete）现均通过领域服务；Route 负责身份前置检查、输入解析和 HTTP 映射。
+- 服务内部统一锁定 User 并复核 ADMIN；所有目标写操作都限定 CN。
+- 专项审计清单已追加第 31 节。
+
+**仍未完成**
+- 本轮新代码尚未通过 Push/PR 完整 CI。
+- GET 列表查询仍由 Route 直接执行，但管理员会话校验与 CN 过滤已存在；暂不强制把纯只读查询抽为事务写服务。
+- 27 个 Route Handler 的完整对象级/字段级授权审计仍未完成；当前表格属于静态初审。
+- Server Component、Server Action、raw SQL、批量写入、Seed/脚本和后台任务的完整绕过审计仍待完成。
+
+**下一步**
+1. 首先检查 Push run `51289717488` 的所有 jobs / steps；若失败优先修复并重跑。
+2. 确认 PR #72 是否出现覆盖当前 HEAD 的 PR workflow run；如果没有，记录 CI 触发机制事实，不以旧 HEAD 替代。
+3. 本轮 CI 通过后，继续 Calendar 其他管理 API / Server Component 读路径和字段级授权矩阵审计。
+4. 阶段 4 完成后按研发/测试数据库范围收尾阶段 5；生产数据库迁移不作为当前阻塞项。
+
 ## 7. 每轮追加模板
 
 后续每一轮在本节顶部追加新条目，旧记录保留，不覆盖历史证据：
