@@ -321,3 +321,19 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 本轮本地集成测试尝试构造 `deviceOwnerId` 指向设备用户、但 `AuthSession.userId` 指向另一 Subject 的记录时，被 PostgreSQL CHECK 约束 `AuthSession_deviceOwner_matches_user_check` 拒绝（SQLSTATE 23514）。该状态不是当前数据库允许持久化的合法状态，因此测试不再试图绕过约束或将其移除。测试调整为覆盖数据库允许的不完整引用状态：`deviceId` 匹配但 `deviceOwnerId=NULL`；正常 Session 与该不完整 Session 均必须被设备撤销，撤销计数必须准确。
 
 本次没有修改 Schema 或 Migration。设备撤销按 deviceId 清理仍保留防御性覆盖，集成测试只验证当前数据库约束允许构造的状态。
+
+## 20. Session 撤销以 sessionId 清理全部依赖授权状态（2026-12-23）
+
+本轮将单 Session 撤销与用户级全 Session 撤销统一为“先确定 Session 主键集合，再按 sessionId 清理依赖记录”的处理方式：
+
+- `revokeAuthSession()`：先锁定目标 AuthSession 并完成单次撤销，再按全局唯一 `sessionId` 撤销 SecureChannel 和 PENDING RecoveryChallenge；不再把依赖表中的冗余 `userId` 作为清理过滤条件。
+- `revokeUserAuthSessions()`：先按 `userId`、主键顺序锁定该用户全部 AuthSession，并取得完整 sessionId 集合；再用该集合撤销 Session、SecureChannel 和 RecoveryChallenge。依赖记录即使已经存在于先前已撤销的 Session 下，也会在本次用户级清理中被检查。
+- 两条路径均使用 PostgreSQL `clock_timestamp()` 为 Session 与 SecureChannel 生成同一撤销时间；RecoveryChallenge 沿用状态转换模型。
+- 锁定顺序保持 Session -> SecureChannel -> RecoveryChallenge；用户级批量锁定 Session 时按 ID 排序，减少并发事务锁顺序不一致的风险。
+
+测试覆盖：
+- 单 Session 登出只撤销目标 Session 的 Channel / Challenge，不影响同一用户另一个 Session 的依赖状态。
+- 用户级撤销覆盖该用户多个 Session 下的所有 Channel / Challenge，并保留 Session 历史记录。
+- 重复执行用户级撤销不重复改写已撤销记录。
+
+这里的 `sessionId` 是依赖记录关联到 AuthSession 的规范标识。业务层仍必须在创建和更新时校验 userId、deviceId 与 Session 的归属一致；撤销时不重复依赖这些冗余字段来缩小清理范围。本轮未修改 Schema 或 Migration，尚待本地 typecheck 与 PostgreSQL 集成测试验收。
