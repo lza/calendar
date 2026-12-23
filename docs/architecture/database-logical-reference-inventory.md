@@ -738,3 +738,28 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 本轮只修改仓库内自托管 Caddy 部署路径，不执行部署，不改变任何生产环境。
 - 未来 Serverless/托管容器平台必须在各自 Managed Ingress / Load Balancer 配置等效 body size、header size 和 request read timeout；本地 Caddy 配置不能代表云端入口已完成。
 - request_body 仍是 Caddy 实验性指令，版本升级必须同时更新镜像版本/digest并通过 CI 配置验证。
+
+
+## 38. Server Component 页面读取与会话/设备撤销边界（2026-12-23）
+
+### 页面访问范围
+
+- `/account` 在读取页面组件前要求有效 Session；只向 AccountSettings 传递当前用户 DTO。
+- `/admin/china-festivals` 与 `/admin/holidays` 均要求当前数据库角色 ADMIN；前者查询限定 `country=CN`，后者 statutory rules / annual schedules 均限定 CN。
+- `/admin/festivals` 要求 ADMIN，列表 count 与分页数据均限定 `scope=PUBLIC`。
+- `/calendar/[year]` 要求有效 Session；ChinaFestival 查询限定 `country=CN AND isActive=true`；节日 dateRule 使用版本化 schema parser；自定义节日通过角色与 scope 过滤器读取。
+- `/calendar/[year]/festivals` 仅允许 USER 使用个人管理模式，ADMIN 重定向到公共节日管理页。
+- 已检查的页面没有发现 PERSONAL CustomFestival 跨用户读取的证据；本节不替代 API Route 的逐端点授权审计。
+
+### Session 与设备撤销
+
+- `getCurrentUser()` 在同一 SQL statement snapshot 中读取 AuthSession、User 当前 role/profile 和 UserCredential credentialVersion；检查 Session revokedAt、数据库时钟 expiry 与 credentialVersion 一致性。
+- 角色来自当前 User 行，不是 Session 创建时的旧 role 快照；因此后续请求能观察到管理员降权。
+- `revokeAuthDevice()` 在单一 ReadCommitted 事务中锁定设备、标记 REVOKED，并撤销关联 Session、SecureChannel 与 RecoveryChallenge。已检查路径不依赖物理外键级联。
+- 页面身份查询没有直接 JOIN AuthDevice；在设备撤销事务成功提交后，关联 Session 的 revokedAt 已更新，getCurrentUser 会拒绝该 Session。后续仍需审查其他设备状态变更入口是否全部复用该撤销服务。
+
+### 待确认的 CalendarSettings GET 写入
+
+- `getCalendarBootstrap()` 与管理员公共节日页面为取得用户设置均调用 `upsertCalendarSettings(userId, {year})`。
+- 因此 GET 可能创建设置行、更新当前 year 和 updatedAt。该副作用可能是持久化最近打开年份的产品语义，但需要产品决策确认。
+- 在确认之前保留现状，不将其标记为已授权问题，也不擅自把其改成只读查询。
