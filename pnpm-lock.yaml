@@ -1932,7 +1932,7 @@ snapshots:
 
   '@types/pg@8.23.1':
     dependencies:
-      '@types/node': 22.20.7
+      '@types/node': 24.19.5
       pg-protocol: 1.16.1
       pg-types: 2.2.0
 
@@ -2305,7 +2305,7 @@ snapshots:
 
   mysql2@3.24.4(@types/node@24.19.5):
     dependencies:
-      '@types/node': 22.20.7
+      '@types/node': 24.19.5
       aws-ssl-profiles: 1.1.2
       generate-function: 2.3.1
       iconv-lite: 0.7.3
@@ -2516,7 +2516,7 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.6
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
-      '@types/node': 22.20.7
+      '@types/node': 24.19.5
     optional: true
 
   shebang-command@2.0.0:
