@@ -6,7 +6,7 @@
 > 最后核对：2026-12-23  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；未经用户明确授权不得合并、关闭或转 Ready）  
-> 最近已知项目代码 HEAD：`c521829a44f20b90d8bd3987b070ff895a3061c3`  
+> 本轮开始时已知代码 HEAD：`87c3fe2e0ad1b79bbda48ec43600d4ec3a861be8`；本轮文档更新提交后的最新 HEAD 以 GitHub 分支实际值为准  
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -75,11 +75,13 @@
 - [x] 定义引用目标存在性、目标状态、所有权、作用域、版本一致性检查。
 - [x] 定义事务内校验与写入、目标行锁、条件更新、唯一约束、advisory lock 等并发控制手段。
 - [x] 定义历史引用保留、逻辑删除、停用/tombstone 和显式清理原则；不得隐式级联删除或改写历史用户引用。
-- [x] CalendarSettings：User 行锁后按 userId upsert。
+- [x] CalendarSettings：User 行锁后按 userId upsert；管理员节日 Server Component 已移除直接 Prisma upsert，统一调用 upsertCalendarSettings()。
 - [x] CustomFestival：事务内验证角色、PERSONAL/PUBLIC scope、所有权；更新/删除锁定目标行。
 - [x] StatutoryRuleSet：按 country 使用 advisory lock。
 - [x] AnnualHolidaySchedule：按 country + year 使用 advisory lock。
-- [x] ChinaFestival：管理员事务内复核，JSONB 使用严格 Zod/schemaVersion 校验。
+- [x] ChinaFestival：管理员事务内复核，JSONB 使用严格 Zod/schemaVersion 校验；普通字段 PATCH、启停和删除均限定 country=CN。
+- [x] 管理员假期页面只读取 CN StatutoryRuleSet / AnnualHolidaySchedule。
+- [x] 年度安排与法定规则的启停/删除领域服务均限定 CN；非 CN 目标返回 not-found/false，不能改变境外记录。
 - [x] PasswordResetToken：签发、消费和清理使用事务服务。
 - [x] OPAQUE 注册、登录状态、恢复、恢复码和恢复注册挑战：主要写入路径已事务化，并验证 owner、credentialVersion、状态、期限和单次消费。
 - [x] AuthSession Legacy/OPAQUE 创建与撤销路径已有事务保护。
@@ -256,6 +258,16 @@
 - 后续最新 HEAD 的 Push / PR CI（上表）均通过。
 - 被取消的旧 HEAD runs 不作为最新 HEAD 验收依据。
 
+### 5.4 后续 Calendar 国家范围修复批次（2026-12-23）
+
+| 触发 | Run ID | 当前结果 | 范围 |
+|---|---:|---|---|
+| Push | [51282990024](https://github.com/lza/calendar/actions/runs/51282990024) | **completed / success** | Migration validation、Typecheck、隔离 PostgreSQL tests、Next.js build、OCI Build 均成功；OCI Release skipped |
+| Pull Request | [51283004921](https://github.com/lza/calendar/actions/runs/51283004921) | **completed / success** | Migration validation、Typecheck、隔离 PostgreSQL tests、Next.js build、OCI Build 均成功；OCI Release skipped |
+| Push | [51284306414](https://github.com/lza/calendar/actions/runs/51284306414) | **queued / pending** | 本轮 CalendarSettings 写入统一、假期管理 CN 范围限定、版本启停/删除 CN 条件和境外记录负向测试 |
+| Pull Request | [51284313603](https://github.com/lza/calendar/actions/runs/51284313603) | **pending** | 同一提交的 PR CI；等待全部 jobs |
+
+**边界：** 512829/512830 对应 0ae1807 修复后的前一代码 HEAD，不覆盖本轮新增代码。512843 两个 run 才是本轮 Calendar 修复批次的验收依据。Versioned OCI Release 当前均不在本轮验收目标内。
 ## 6. 本轮会话记录
 
 ### 2026-12-23：恢复上下文、核验 CI、建立持续台账
@@ -344,6 +356,58 @@
 3. 把逐路由审计矩阵补充到 `database-logical-reference-inventory.md` 和 WP0 迁移盘点。
 4. 阶段 4 完成后，再按研发/测试环境标准关闭阶段 5；生产迁移留到阶段 10。
 
+## 6.3 阶段 4 Calendar 写入服务绕过与国家范围收敛（2026-12-23）
+
+**开始时核验**
+- 上轮修复提交 0ae18072ee520daffd1514f75a4a71b6a0f0757b 的 Push run 51282990024 和 PR run 51283004921 均 completed / success。
+- 两组 CI 的 Migration validation、Typecheck、隔离 PostgreSQL tests、Next.js production build、OCI container build 均通过；versioned OCI publish job 均 skipped。
+- PR #72 仍 Open / Draft / 未合并。
+- 本轮代码基线提交 87c3fe2e0ad1b79bbda48ec43600d4ec3a861be8；本轮文档更新前最新代码已包含本轮修复。
+
+**阶段 4 新发现与修复**
+1. Admin festivals Server Component 直接调用 prisma.calendarSettings.upsert()，绕过事务领域服务。
+   - 已改为调用 upsertCalendarSettings()，复用 User 行锁与 userId 引用校验。
+2. Admin holidays 页面读取 StatutoryRuleSet / AnnualHolidaySchedule 时未限定 country。
+   - 两个查询均增加 country=CN 条件。
+3. 法定规则与年度安排的启停/删除领域服务仅按全局 ID 操作，没有将中国业务范围写入目标条件。
+   - setAnnualScheduleActive()、setStatutoryRuleActive() 的候选读取、锁后重读和最终条件更新均限定 CN。
+   - deleteAnnualSchedule()、deleteStatutoryRuleSet() 的候选读取和最终 deleteMany 均限定 CN。
+   - advisory lock key 使用 CN 固定业务键。
+4. 新增 PostgreSQL 集成测试，直接构造 US 年度安排和法定规则，验证启用、停用、删除全部被拒绝，且原记录仍存在并保持 active。
+
+**文件与提交**
+- app/admin/festivals/page.tsx — a5244d42982b27eb87fbc2d9460e28c49ecc9721
+- app/admin/holidays/page.tsx — e8fbc46fd946e3254380591b0e538fe943ffb679
+- lib/calendar-integrity.ts — 49181cc39ebedff4c720bdb170a62f5359ca6ab3
+- tests/calendar-data.integration.test.ts — 87c3fe2e0ad1b79bbda48ec43600d4ec3a861be8
+- docs/architecture/database-logical-reference-inventory.md — e216c62713335a319e3a8a557801da2d3e4c3946
+- 本台账本轮追加提交由当前 update_file 操作产生；需在操作结果后回填其 SHA。
+
+**CI / 验收**
+- Push run 51284306414：queued（核对时）。
+- PR run 51284313603：pending（核对时）。
+- 尚未取得本轮代码的完整 CI 结果；不能沿用 512829/512830 作为本轮验收。
+- 未运行本地测试；所有测试数据均由 CI 隔离 PostgreSQL fixtures 管理。
+- 未执行生产数据库操作；当前研发/测试阶段不要求生产迁移。
+
+**本轮完成**
+- 已移除管理员节日页绕过 CalendarSettings 领域服务的直接写入。
+- 已将假期管理只读查询限定中国范围。
+- 已将法定规则/年度安排启停和删除限定中国范围。
+- 已新增境外记录负向集成测试。
+- 已更新逻辑引用专项清单和本台账。
+
+**仍未完成**
+- API 对象级/字段级授权逐路由审计。
+- Server Component / Route Handler / Server Action 的身份、角色快照和读取范围审计。
+- 原生 SQL、Prisma raw、批量写入、Seed、脚本、后台任务的完整绕过审计。
+- 关键引用的目标状态并发变化、事务回滚、重复请求测试仍需逐项盘点。
+
+**下一步**
+1. 首先检查 51284306414 与 51284313603 的最终结果；失败优先修复。
+2. CI 通过后继续剩余 Calendar 管理 API 与页面读路径审计，逐项检查 country、record ID、owner、role、字段白名单。
+3. 把逐 API 对象级/字段级授权矩阵补入 Monorepo inventory / WP0 文档。
+4. 阶段 4 的应用层完整性审计完成后，再按研发/测试标准收尾阶段 5。
 ## 7. 每轮追加模板
 
 后续每一轮在本节顶部追加新条目，旧记录保留，不覆盖历史证据：
