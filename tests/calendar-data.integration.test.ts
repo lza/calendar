@@ -6,7 +6,9 @@ import { PrismaClient } from "../app/generated/prisma/client";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import {
   createCustomFestival,
+  deleteAnnualSchedule,
   deleteCustomFestival,
+  deleteStatutoryRuleSet,
   importAnnualSchedule,
   importStatutoryRules,
   listVisibleCustomFestivals,
