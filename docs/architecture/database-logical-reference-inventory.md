@@ -337,3 +337,18 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 重复执行用户级撤销不重复改写已撤销记录。
 
 这里的 `sessionId` 是依赖记录关联到 AuthSession 的规范标识。业务层仍必须在创建和更新时校验 userId、deviceId 与 Session 的归属一致；撤销时不重复依赖这些冗余字段来缩小清理范围。本轮未修改 Schema 或 Migration，尚待本地 typecheck 与 PostgreSQL 集成测试验收。
+
+## 21. 用户级 Session 撤销与并发登录串行化（2026-12-23）
+
+继续审查 Session 创建与批量撤销的并发边界时，发现 `revokeUserAuthSessions()` 原先只锁定当时已存在的 AuthSession 行。已知密码修改和密码重置调用方虽然都会先锁定 User，但领域服务本身没有封闭这一前置条件；未来新增调用方若遗漏 User 锁，就可能在批量撤销取得 Session ID 快照后并发创建新 Session，导致新 Session 漏出撤销范围。
+
+已将 User 行锁收敛到 `revokeUserAuthSessions()` 内部：
+- 先按 userId 锁定 User；用户不存在时返回 0。
+- 再按主键顺序锁定并取得该用户完整 Session ID 集合。
+- 最后按 sessionId 集合撤销 Session、SecureChannel 和 RecoveryChallenge。
+- 现有密码修改、密码重置调用方在外层已持有同一 User 锁，事务内重复获取同一行锁不会改变锁顺序。
+- Session 创建路径继续必须先锁 User；因此并发登录与用户级撤销由同一 User 行串行化。
+
+新增 PostgreSQL 并发集成测试：一个事务先锁定 User 并插入新 Session、暂不提交；另一个事务开始用户级撤销并等待同一 User 锁；创建事务提交后，撤销事务必须取得包含新 Session 的完整快照，并撤销原有及新建的两个 Session。
+
+本轮只增强用户级撤销服务、并发测试和本清单；未改变登录流程、Session 有效期、OPAQUE 开关或数据库 Schema。该批次尚待用户本地 typecheck 与全量测试验收。
