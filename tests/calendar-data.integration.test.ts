@@ -238,3 +238,59 @@ test("non-administrators cannot import annual schedules even when invoking the d
     assert.equal(await db.annualHolidaySchedule.count({ where: { year: 2096, version: "unauthorized" } }), 0);
   });
 });
+
+
+test("all calendar version mutations recheck administrator role inside the domain service", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const suffix = randomUUID().slice(0, 8);
+    const annual = await importAnnualSchedule(
+      db,
+      ids.adminId,
+      annualDocument(2094, `admin-boundary-${suffix}`),
+      "admin-boundary-annual",
+    );
+    const statutory = await importStatutoryRules(
+      db,
+      ids.adminId,
+      statutoryDocument(`admin-boundary-${suffix}`),
+      "admin-boundary-statutory",
+    );
+
+    await assert.rejects(
+      () => importStatutoryRules(
+        db,
+        ids.userId,
+        statutoryDocument(`unauthorized-${suffix}`),
+        "unauthorized",
+      ),
+      /CALENDAR_ADMIN_REQUIRED/,
+    );
+    await assert.rejects(
+      () => setAnnualScheduleActive(db, ids.userId, annual.id, false),
+      /CALENDAR_ADMIN_REQUIRED/,
+    );
+    await assert.rejects(
+      () => setStatutoryRuleActive(db, ids.userId, statutory.id, false),
+      /CALENDAR_ADMIN_REQUIRED/,
+    );
+    await assert.rejects(
+      () => deleteAnnualSchedule(db, ids.userId, annual.id),
+      /CALENDAR_ADMIN_REQUIRED/,
+    );
+    await assert.rejects(
+      () => deleteStatutoryRuleSet(db, ids.userId, statutory.id),
+      /CALENDAR_ADMIN_REQUIRED/,
+    );
+
+    assert.ok(await db.annualHolidaySchedule.findUnique({ where: { id: annual.id } }));
+    assert.ok(await db.statutoryRuleSet.findUnique({ where: { id: statutory.id } }));
+    assert.equal(
+      await db.annualHolidaySchedule.count({ where: { id: annual.id, isActive: true } }),
+      1,
+    );
+    assert.equal(
+      await db.statutoryRuleSet.count({ where: { id: statutory.id, isActive: true } }),
+      1,
+    );
+  });
+});
