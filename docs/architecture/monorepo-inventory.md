@@ -1,12 +1,12 @@
 # Monorepo 迁移盘点（Phase 0）
 
-> 基线：feat/opaque-rfc9807-prototype @ fde85ffa254bb18f37140ecabfa3676893f39de7。静态代码盘点，不代表已迁移或已完成测试。
+> 基线：feat/opaque-rfc9807-prototype @ 4dbb807aec19d71514a2b229f6145fbbfbbad2bd。静态代码盘点；CI 结果另在第 12 节记录。
 
 ## 工程概况
-- 单一 Next.js 16.4.6 应用；pnpm 10.12.1；Node >=20.19；React 19；Tailwind 4；Prisma 7/PostgreSQL；Zod 4。
-- 当前统计：300 个 tracked files、12 个页面入口、27 个 API Route Handler、23 个 Prisma Model、10 个 Prisma Enum、39 个 lib 文件、10 个 UI component、24 个测试文件、14 个脚本。
+- 单一 Next.js 16.4.6 应用；pnpm 10.12.1；Node 24.24.0（engines >=24.0.0）；React 19；Tailwind 4；Prisma 7/PostgreSQL；Zod 4。
+- 当前统计：334 个 tracked files、12 个页面入口、27 个 API Route Handler、23 个 Prisma Model、10 个 Prisma Enum、45 个 lib TypeScript 文件、10 个 UI component、27 个测试文件、17 个脚本文件。
 - Prisma Client 输出 app/generated/prisma；TypeScript @/* 指向仓库根目录。
-- lib/prisma.ts 与 prisma.config.ts 使用全局 DATABASE_URL，缺失时回退本地 calendar 数据库。拆分后必须取消 fallback，分别使用 SSO_DATABASE_URL 和 CALENDAR_DATABASE_URL。
+- lib/prisma.ts 与 prisma.config.ts 使用全局 DATABASE_URL；缺失时只使用不可连接的 loopback sentinel（127.0.0.1:1），不会回退到本地开发库或生产库。拆分后分别使用 SSO_DATABASE_URL 和 CALENDAR_DATABASE_URL。
 
 ## 页面目标归属
 | 当前路径 | 目标 |
@@ -62,7 +62,7 @@
 
 ## 关键风险与未完成核验
 1. CalendarSettings.userId、CustomFestival.userId、StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById 当前关联 User。先完成主体映射与跨库迁移设计，再在独立 migration 中改为不可变 SSO subject ID；机械搬迁不得删除关系。
-2. AuthSession、AuthDevice、RecoveryChallenge、SecureChannel 存在复合关系；OPAQUE recovery 的令牌、恢复码、挑战也有跨模型关系，必须按 FK 顺序迁移。
+2. AuthSession、AuthDevice、RecoveryChallenge、SecureChannel 及 OPAQUE Recovery 仅保留标量 ID 逻辑引用；Prisma relation 与物理 FK 已清理，所有 owner/session/device/recovery 组合必须由领域服务在同一事务内验证。
 3. 还需逐个审查 27 个 API 的对象所有权、字段写入范围、批量操作和错误路径。
 4. 还需审查 Server Component、Server Action、客户端组件对身份模块和 Prisma 的直接依赖。
 5. 还需审查 migration SQL、原始 SQL、事务和 User 行锁是否存在跨域依赖。
@@ -224,3 +224,16 @@
 - `types/lunar-javascript.d.ts` 属于 Calendar。
 - 字体、节日标准 YAML、节日 seed 不应进入 SSO。
 - 数据迁移采用原始 Subject ID 保留策略；用户逻辑删除不触发子应用数据变更。
+
+
+## 12. Phase 0 状态与当前工程基线（2026-12-23）
+
+本次 Git tree 重新统计：334 个 tracked files、12 个页面入口、27 个 Route Handler、23 个 Prisma Model、10 个 Prisma Enum、45 个 lib TypeScript 文件、10 个 UI component、27 个测试文件、17 个脚本文件、26 个历史/前向 Migration 文件。
+
+运行时和工程基线已更新为 Node.js 24.24.0、pnpm 10.12.1、Next.js 16.4.6、Prisma 7.10.1。根目录仍是单一 Next.js 应用；尚未创建 `pnpm-workspace.yaml`、`apps/sso`、`apps/calendar` 或共享 packages。
+
+数据库策略状态：Prisma Schema 零 `@relation` / model-to-model relation fields；`relationMode = "prisma"` 禁止；前向 Migration `20261223120000_remove_physical_foreign_keys` 已新增。CI 在隔离 PostgreSQL 中验证全部 Migration 后物理 FK 和用户定义 Trigger 均为零。生产数据库尚未执行该 Migration。
+
+CI 基线：Node 24、PostgreSQL 16、独立空库 Migration validation、隔离 PostgreSQL integration、Typecheck、Next.js production build 和 OCI image build 已纳入 `.github/workflows/ci-cd.yml`。Push run `51274290353` 与 PR run `51274297275`（提交 `4dbb807`）均通过。当前 PR #72 仍为 Open + Draft + 未合并。
+
+Phase 0 仍有待完成项：27 个 API 的完整字段级/对象级授权映射、Server Component 数据访问与身份依赖全量盘点、所有迁移/原生 SQL 的跨域依赖逐文件复核，以及 27 个测试文件的 import/setup/teardown 逐文件迁移审查。完成这些后再开始 WP1 的 Calendar 机械迁移；不得把 SSO 数据迁移或 OIDC 切换混入 WP1。
