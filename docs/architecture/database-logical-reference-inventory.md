@@ -481,3 +481,12 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 新增 `tests/opaque-registration-challenge.integration.test.ts`，覆盖 owner 不匹配、一次性消费、重复注册、并发 start 替换、密码快照变化、credentialVersion 冲突回滚、过期 challenge 和并发 finish 单一胜者。
 
 该接口仍受 `OPAQUE_PROTOTYPE_ENABLED` 控制，生产保持关闭；服务化不代表启用 OPAQUE 登录，也不改变生产认证方式。
+
+
+## 25. KEK 轮换并发仲裁补强（2026-12-23）
+
+- `startAuthKeyRotation()` 继续在 Serializable 事务内按 Key ID 排序锁定旧/新 KeyVersion，并检查两端存在、purpose=KEK、旧 Key 状态为 ACTIVE/RETIRING、新 Key 状态为 PREPARED。
+- 并发创建遇到部分唯一索引冲突（P2002）或 PostgreSQL Serializable 冲突（Prisma P2034）时，统一作为“已有轮换竞争获胜”返回 null；不把并发竞争作为未处理服务异常抛给调用方。
+- 新增隔离 PostgreSQL 并发集成测试，使用不同 KeyVersion 对同时发起两个轮换请求，断言仅一个获得创建许可，数据库中至多一个非终态轮换。
+- 当前仍没有已定位的生产轮换工作流调用入口；此服务仍是领域原语。AuthKeyRotation 与 OpaqueServerKeyVersion 复合物理外键保留，待完整逻辑引用路径和目录门禁验收后再统一移除。
+- 对应本轮基础提交 `a8449af991b7544eff8c5297bf9baf20f50699f5` 的 GitHub Actions runs `51263632530`、`51263638199` 均已完成：独立 migration validation 与 typecheck/PostgreSQL tests/build/container 全部成功。以上并发补强需以新提交 CI 为准。

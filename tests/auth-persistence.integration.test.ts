@@ -509,6 +509,50 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
   }
 });
 
+test("concurrent key rotation starts have one winner and reject serialization conflicts", integrationOptions, async () => {
+  if (!databaseUrl) return;
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const suffix = randomUUID();
+  const keyIds = [
+    `rot-race-old-a-${suffix}`,
+    `rot-race-new-a-${suffix}`,
+    `rot-race-old-b-${suffix}`,
+    `rot-race-new-b-${suffix}`,
+  ];
+  const rotationIds: string[] = [];
+
+  try {
+    await db.opaqueServerKeyVersion.createMany({
+      data: [
+        { id: keyIds[0], purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+        { id: keyIds[1], purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+        { id: keyIds[2], purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+        { id: keyIds[3], purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+      ],
+    });
+
+    const results = await Promise.all([
+      startAuthKeyRotation(db, { oldKekId: keyIds[0], newKekId: keyIds[1] }),
+      startAuthKeyRotation(db, { oldKekId: keyIds[2], newKekId: keyIds[3] }),
+    ]);
+    const winners = results.filter((result): result is { id: string } => result !== null);
+    assert.equal(winners.length, 1);
+    rotationIds.push(winners[0].id);
+    assert.equal(
+      await db.authKeyRotation.count({
+        where: { status: { notIn: ["ABORTED", "RETIRED"] } },
+      }),
+      1,
+    );
+  } finally {
+    if (rotationIds.length > 0) {
+      await db.authKeyRotation.deleteMany({ where: { id: { in: rotationIds } } });
+    }
+    await db.opaqueServerKeyVersion.deleteMany({ where: { id: { in: keyIds } } });
+    await db.$disconnect();
+  }
+});
+
 test("database permits at most one ACTIVE key version per purpose", integrationOptions, async () => {
   if (!databaseUrl) return;
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });

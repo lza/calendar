@@ -236,3 +236,10 @@ OPAQUE 原型注册 start/finish 的事务写入已从 HTTP Route 提取至 `lib
 新增 PostgreSQL 集成测试覆盖 owner mismatch、挑战单次消费、并发 start/finish、密码 hash 快照变化、credentialVersion 变更回滚、过期挑战和重复注册。
 
 该原型路由生产开关仍关闭；此改动仅整理应用层引用完整性，不代表启用 OPAQUE 登录。
+
+
+## 10. KEK 轮换并发冲突的应用层收敛（2026-12-23）
+
+`startAuthKeyRotation()` 现将 Prisma 唯一索引冲突 P2002 与 Serializable 事务冲突 P2034 都转换为无副作用的拒绝结果（null），避免并发竞争以未处理异常逸出。新增 PostgreSQL 并发集成测试，使用两组不同 KeyVersion 并发申请轮换，验证只有一个请求获胜且非终态轮换数量不超过一条。
+
+这只强化轮换领域服务的应用层并发完整性，不代表生产密钥轮换入口已经接通。Schema 与历史 Migration 中的 AuthKeyRotation 复合物理外键暂时保留，待后续统一完成逻辑引用替代和数据库目录验收后再删除。

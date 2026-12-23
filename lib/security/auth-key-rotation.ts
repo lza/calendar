@@ -83,7 +83,7 @@ export async function startAuthKeyRotation(
       typeof error === "object" &&
       error !== null &&
       "code" in error &&
-      error.code === "P2002"
+      (error.code === "P2002" || error.code === "P2034")
     ) return null;
     throw error;
   }
