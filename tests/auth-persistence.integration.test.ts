@@ -288,6 +288,23 @@ test("device revocation clears cross-owner dangling references without granting 
       assert.equal(constraints[0].validated, true);
       assert.match(constraints[0].definition, /deviceOwnerId.*userId/);
 
+      const rejectedOwnerSessionId = randomUUID();
+      await assert.rejects(() => db.authSession.create({
+        data: {
+          id: rejectedOwnerSessionId,
+          userId: otherUserId,
+          deviceId: ids.deviceId,
+          deviceOwnerId: ids.userId,
+          tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      }));
+      assert.equal(
+        await db.authSession.findUnique({ where: { id: rejectedOwnerSessionId } }),
+        null,
+        "the CHECK must reject an explicit owner/user mismatch",
+      );
+
       await db.authSession.create({
         data: {
           id: otherSessionId,
