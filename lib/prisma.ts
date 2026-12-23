@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient } from "@/app/generated/prisma/client";
+import { logEvent } from "@/lib/observability/logger";
 
 const globalForDatabase = globalThis as unknown as {
   pgPool?: Pool;
@@ -60,6 +61,16 @@ globalForDatabase.pgPool = pool;
 globalForDatabase.prisma = prisma;
 globalForDatabase.databaseUrl = databaseUrl;
 globalForDatabase.poolMax = configuredPoolMax;
+
+pool.on("error", (error: Error & { code?: string }) => {
+  logEvent("ERROR", "database.pool.client_error", {
+    errorCode: error.code ?? error.name,
+  });
+});
+
+logEvent("INFO", "database.pool.initialized", {
+  outcome: "ready",
+});
 
 export { pool };
 export const prisma = globalForDatabase.prisma;
