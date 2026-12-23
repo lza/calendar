@@ -37,6 +37,7 @@
 - GitHub Actions 完成后应在下一次可交互时主动核对结果；失败优先修复并重新验收，成功后继续当前阶段下一项。
 - 本项目本地 PostgreSQL 开发流程不使用 Docker Compose；CI 可使用隔离 PostgreSQL 服务。
 - Node.js 24 为项目 CI/运行时目标。
+- **当前项目仍处于研发与测试阶段，尚未正式上线；现有数据库数据均为测试数据。阶段 3/5 不要求生产数据迁移、生产备份、生产维护窗口或生产 Migration；只验收研发/测试数据库。生产迁移、数据保全和上线演练统一放到阶段 10。**
 - 不修改历史 Prisma Migration，只添加前向 Migration。
 - PR #72 继续 Open、Draft、未合并，除非用户明确授权改变。
 - 每轮进度记录写入 Git；不得只写在聊天回复或模型记忆中。
@@ -47,16 +48,16 @@
 |---|---|---|---|
 | 1 | Monorepo / SSO 总体架构 | **设计基线已形成；实施按阶段推进** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
-| 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；生产清理待执行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；CI 独立空库迁移及 catalog 检查通过。生产数据库尚未确认执行前向清理 Migration。 |
+| 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **进行中（当前主阶段）** | 逐条落实目标存在性、状态、所有权、作用域、版本、事务并发保护；继续审计 API 读取/写入、原生 SQL、批量写入、脚本与后台任务。 |
-| 5 | Prisma 关系依赖清理及历史外键移除 | **Schema/ORM 解耦子步骤完成；生产 Migration 待执行；阶段整体未完成** | 历史 27 条 `@relation`（23 正向、4 反向）已移除；当前 Schema 关系数为 0；前向 Migration 已添加。生产执行与数据核验仍未完成。 |
+| 5 | Prisma 关系依赖清理及历史外键移除 | **Schema/ORM 解耦子步骤完成；研发/测试 Migration 验收进行中；阶段整体未完成** | 历史 27 条 `@relation`（23 正向、4 反向）已移除；当前 Schema 关系数为 0；前向 Migration 已添加。当前只需在研发/测试数据库完成迁移与 catalog/业务回归验收；生产迁移延后至阶段 10。 |
 | 6 | SSO 独立化 | **未开始（等待前置阶段与迁移门槛）** | 建立独立 SSO app、数据库、身份/凭据/会话所有权和服务边界；不得提前把当前单体描述为已拆分。 |
 | 7 | Calendar 子应用 | **未开始（等待 Monorepo / SSO 边界）** | Calendar 独立 package、数据库、测试与部署；保持既有业务行为。 |
 | 8 | PDP / PEP 多租户授权 | **设计基线已形成；实现未开始** | 资源 Manifest、PDP/PEP、RBAC+ABAC+ReBAC、授权版本与撤权一致性按规范落地。 |
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：先收尾阶段 4，再完成阶段 5 的生产迁移及其验收门槛；不得因 Schema 已无关系就提前关闭阶段 4 或阶段 5。**
+**当前执行顺序：先收尾阶段 4，再完成阶段 5 在研发/测试环境的 Migration 与 catalog/业务回归验收；不得因 Schema 已无关系就提前关闭阶段 4 或阶段 5。生产数据迁移不构成当前阻塞条件，统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -112,19 +113,20 @@
 - [x] 当前 Prisma Schema 的 `@relation` 数量为 0；没有 Prisma relation navigation fields。
 - [x] 没有启用 `relationMode = "prisma"`；没有保留显式 referential actions。
 - [x] 新增前向 Migration：`prisma/migrations/20261223120000_remove_physical_foreign_keys/migration.sql`。
-- [ ] 生产 Migration 前执行生产数据库身份/目标核验、备份与变更审批。
-- [ ] 在获准的生产维护窗口应用前向 Migration；未经用户明确授权不得执行生产数据库变更。
-- [ ] 生产 Migration 后核验所有业务表、物理 FK、Trigger、索引和约束；确认数据行数/关键引用无异常。
-- [ ] 对生产 Migration 的回滚/恢复路径进行演练或形成经审查的恢复方案；不能简单恢复历史 FK 替代应用层完整性。
+- [ ] 在研发/测试数据库执行前向 Migration，确认迁移可重复部署、无意外数据丢失，并通过 PostgreSQL catalog gate。
+- [ ] 在独立测试数据库执行完整集成回归，验证原 FK/Trigger 所承担的业务完整性均由应用层服务接管。
+- [ ] 对研发/测试 Migration 的失败/重试/恢复路径进行验证；不能简单恢复历史 FK 替代应用层完整性。
+- [ ] 生产数据库身份核验、备份、审批、生产 Migration 和生产恢复演练不属于当前阶段任务，统一登记在阶段 10。
 
 #### 5.2 阶段 5 关闭条件
 
 - Schema / Prisma 层关系依赖为 0。
-- 前向 Migration 已经在目标环境按审批执行。
-- 目标数据库 catalog 证明没有禁止的 FK / Trigger。
+- 前向 Migration 已在研发/测试数据库成功应用，且可由空库完整部署。
+- 研发/测试数据库 catalog 证明没有禁止的 FK / Trigger。
 - 应用层完整性测试覆盖原外键约束承担的行为。
-- 历史引用与业务数据保持完整。
-- 生产验收证据与变更记录进入 Git。
+- 测试数据中的历史引用与业务记录保持预期状态。
+- CI、Migration、catalog 和业务回归证据进入 Git。
+- 生产 Migration / 生产数据保全不作为阶段 5 关闭条件，留到阶段 10。
 
 ### 阶段 0 / WP0：Monorepo 迁移前盘点（阶段 1 的先决工作包）
 
@@ -297,6 +299,50 @@
 - PR #72 继续 Open / Draft / 未合并。
 
 后续操作：先检查本次最新文档提交是否触发 CI；若无 workflow run，记录为“文档提交未触发/尚无 CI 结果”，不要推断通过。代码推进仍按阶段 4 未完成清单执行。
+
+
+
+## 6.2 本轮范围校准与 Calendar API 对象范围修复（2026-12-23）
+
+**用户新增确认：研发/测试阶段，不做生产数据迁移**
+- 当前系统尚未正式上线，现有数据库数据均为测试数据。
+- 阶段 3/5 的数据库验收范围限定为研发/测试数据库：Migration 可部署、catalog 门禁通过、应用层完整性回归通过。
+- 不要求当前阶段执行生产备份、生产维护窗口、生产 Migration 或生产数据保全；这些工作统一放到阶段 10 的上线准备与部署验收。
+- 独立数据库目标校验仍然保留，不能因为数据是测试数据就允许将测试命令指向任意数据库。
+
+**本轮开始时基线**
+- Branch：`feat/opaque-rfc9807-prototype`。
+- PR #72：Open / Draft / 未合并，保持原状态。
+- 先前台账将生产 Migration 列为阶段 5 未完成项；本轮按用户最新范围决策修正，不再作为阶段 3/5 阻塞条件。
+
+**阶段 4 API 对象范围审计发现与修复**
+- 审查 `app/api/admin/china-festivals/[id]/route.ts` 时发现：PATCH 的普通字段更新分支原先仅按全局 `id` 执行 `update`，没有与启停/删除分支一样限定 `country = 'CN'`。
+- 这会使管理员接口在存在非 CN 的 ChinaFestival 记录时，可能通过已知 ID 修改不属于中国节日管理范围的数据。
+- 新增 `patchChinaFestival()` 领域服务：事务内重新锁定并校验管理员 User，更新条件强制包含 `id + country = CN`；只有目标为 CN 记录时才返回更新结果。
+- Route 改为调用该领域服务；跨国家记录返回 404，不泄露或修改目标记录。
+- 新增 PostgreSQL 集成回归：境外记录更新被拒绝且原值不变；CN 记录更新正常。
+
+**本轮文件与提交**
+- `lib/calendar-integrity.ts` — `ea6d277ebd030a9bf6f0f33fd224e4ea91c68ac4`。
+- `app/api/admin/china-festivals/[id]/route.ts` — `04e34b5cefc89b546cb4f13be3e4fffa3b036d89`。
+- `tests/calendar-data.integration.test.ts` — `ee0b88f855fb398e87790b76a3533c837a74d7fe`。
+- 本轮代码提交已产生；最终分支 HEAD 及 CI 结果需在本节后续补记。
+
+**CI / 验收**
+- 本轮代码提交后，尚未取得对应最新 HEAD 的 Push / PR workflow 结果；不得提前标记通过。
+- 未运行本地测试；未执行任何生产数据库操作。
+
+**仍未完成**
+- 继续逐项审查其他 Calendar API 的对象范围、字段白名单和角色快照。
+- 完成 Server Component / 页面读路径的身份与数据域审查。
+- 完成原生 SQL、批量写入、Seed、脚本和后台任务绕过检查。
+- 为剩余逻辑引用补齐负向、并发、回滚及目标状态变化测试。
+
+**下一步**
+1. 检查本轮最新代码 HEAD 对应 Push / PR CI；失败先修复，成功后继续。
+2. 审计剩余 Calendar 管理 API 和只读页面的数据范围，重点检查国家、资源 ID、owner、角色快照和字段更新边界。
+3. 把逐路由审计矩阵补充到 `database-logical-reference-inventory.md` 和 WP0 迁移盘点。
+4. 阶段 4 完成后，再按研发/测试环境标准关闭阶段 5；生产迁移留到阶段 10。
 
 ## 7. 每轮追加模板
 
