@@ -1,26 +1,34 @@
-# 雕刻时光生产镜像。Node 22 满足 package.json 中 Node >=20.19 的要求。
+# OCI-compatible production image for managed/serverless container platforms.
+# Runtime configuration (PORT, DATABASE_URL, secrets) is injected by the platform.
 FROM node:22-bookworm-slim
 
 WORKDIR /app
-ENV PORT=3000
 
-# Prisma CLI 及 PostgreSQL TLS 连接需要证书/openssl。
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# Prisma 7 PostgreSQL adapter and TLS connections require system certificates.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates openssl \
   && rm -rf /var/lib/apt/lists/*
 
-# 使用 package.json 中固定的 pnpm 版本。
+# Keep the package manager version aligned with package.json.
 RUN corepack enable && corepack prepare pnpm@10.12.1 --activate
 
-# 整个项目目录一并复制，以便有 pnpm-lock.yaml 时按锁文件安装；
-# 若首次尚未生成锁文件，pnpm install 会在镜像构建时解析依赖。
-COPY . .
-RUN pnpm install --no-frozen-lockfile --no-audit
+# The lockfile is part of the reproducible build contract.
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile --no-audit
 
-# 先生成 Prisma Client，再编译 Next.js 生产构建。
-RUN pnpm run db:generate && pnpm run build \
+COPY . .
+
+# The build script generates Prisma Client before compiling Next.js.
+# No live database connection or production secret is required at build time.
+RUN pnpm run build \
   && chown -R node:node /app
 
 USER node
 EXPOSE 3000
+
 CMD ["pnpm", "run", "start"]
