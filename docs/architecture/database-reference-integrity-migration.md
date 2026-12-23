@@ -144,3 +144,15 @@
 - [x] `app/api/auth/opaque/recovery/start/route.ts`：改为单条显式 SQL JOIN 读取 OPAQUE scheme、record 和 keyId。
 
 下一批应逐个改成按 `User.id` / `User.email` 显式 JOIN `UserCredential.userId` 的查询。涉及登录和恢复的关键读取应优先保持单条 SQL 语句快照；密码变更仍须保留事务内 User 行锁及二次 authScheme 检查。此清单来自静态检索，不能视为已完成整改。
+
+
+## 7. 撤销查询与引用创建校验的分层边界（2026-12-23）
+
+认证设备与 Session 域采用以下一致规则：
+
+- 撤销设备前必须按 AuthDevice 主键及调用者 userId 锁定并验证设备所有权；验证成功后，按不可变 deviceId 清理全部依赖 Session、SecureChannel、RecoveryChallenge，不使用依赖行中的冗余 userId/deviceOwnerId 缩小清理范围。
+- 撤销单个 Session 时先通过 tokenHash 锁定 AuthSession，随后按其全局唯一 sessionId 清理 Channel/Challenge；用户级撤销先锁 User、取得完整 sessionId 集合，再按该集合清理。
+- 所有创建/更新入口仍需在同一事务中校验 User、Credential、Device、Session、Challenge 的复合归属与状态；撤销路径的规范 ID 清理规则不能作为写入校验的替代。
+- 当前 AuthDevice、SecureChannel、RecoveryChallenge 的生产创建入口尚未定位；AuthSession 生产创建入口为 persistAuthSession/persistOpaqueAuthSession。新增相关生产功能前必须先提供领域服务，不允许 API route 直接写入这些表。
+
+此处是静态源码审计结果，不代表 Schema 外键已移除。后续继续对 OPAQUE Recovery 和 KeyVersion 业务域逐一核查。
