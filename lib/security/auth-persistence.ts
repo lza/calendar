@@ -153,12 +153,11 @@ export async function revokeAuthDevice(
     // Acquire dependent rows in the same deterministic order used by
     // recovery completion: session -> channel -> challenge.
     const sessions = await tx.authSession.updateMany({
-      where: { userId: input.userId, deviceId: input.deviceId, revokedAt: null },
+      where: { deviceId: input.deviceId, revokedAt: null },
       data: { revokedAt: now },
     });
     const channels = await tx.secureChannel.updateMany({
       where: {
-        userId: input.userId,
         deviceId: input.deviceId,
         status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
         revokedAt: null,
@@ -167,7 +166,6 @@ export async function revokeAuthDevice(
     });
     const challenges = await tx.recoveryChallenge.updateMany({
       where: {
-        userId: input.userId,
         deviceId: input.deviceId,
         status: "PENDING",
       },
