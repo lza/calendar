@@ -155,19 +155,64 @@ test("recovery rejects a session that expires while waiting for the session lock
   });
 });
 
-test("single-session logout atomically revokes its channels and pending challenges", integrationOptions, async () => {
+test("single-session logout revokes only artifacts bound to that session", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
+    const otherSessionId = randomUUID();
+    const otherChallengeId = randomUUID();
+    const otherTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    const otherNonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    await db.authSession.create({
+      data: {
+        id: otherSessionId,
+        userId: ids.userId,
+        deviceId: ids.deviceId,
+        deviceOwnerId: ids.userId,
+        tokenHash: otherTokenHash,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.recoveryChallenge.create({
+      data: {
+        id: otherChallengeId,
+        userId: ids.userId,
+        sessionId: otherSessionId,
+        deviceId: ids.deviceId,
+        nonceHash: otherNonceHash,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.secureChannel.create({
+      data: {
+        id: randomUUID(),
+        userId: ids.userId,
+        sessionId: otherSessionId,
+        deviceId: ids.deviceId,
+        keyVersion: "test-v1",
+        wrappedTrafficKeys: randomBytes(64),
+        noncePrefixClient: randomBytes(4),
+        noncePrefixServer: randomBytes(4),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
     assert.equal(await revokeAuthSession(db, ids.tokenHash), true);
 
-    const [session, channel, challenge] = await Promise.all([
+    const [session, channel, challenge, otherSession, otherChannel, otherChallenge] = await Promise.all([
       db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
       db.secureChannel.findFirstOrThrow({ where: { sessionId: ids.sessionId } }),
       db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+      db.authSession.findUniqueOrThrow({ where: { id: otherSessionId } }),
+      db.secureChannel.findFirstOrThrow({ where: { sessionId: otherSessionId } }),
+      db.recoveryChallenge.findUniqueOrThrow({ where: { id: otherChallengeId } }),
     ]);
     assert.ok(session.revokedAt);
     assert.equal(channel.status, "REVOKED");
     assert.ok(channel.revokedAt);
     assert.equal(challenge.status, "REVOKED");
+    assert.equal(otherSession.revokedAt, null);
+    assert.equal(otherChannel.status, "ACTIVE");
+    assert.equal(otherChannel.revokedAt, null);
+    assert.equal(otherChallenge.status, "PENDING");
 
     assert.equal(await revokeAuthSession(db, ids.tokenHash), false);
   });
@@ -524,11 +569,37 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
 test("password changes revoke active sessions without deleting session records", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     const secondSessionId = randomUUID();
+    const secondChallengeId = randomUUID();
     await db.authSession.create({
       data: {
         id: secondSessionId,
         userId: ids.userId,
+        deviceId: ids.deviceId,
+        deviceOwnerId: ids.userId,
         tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.recoveryChallenge.create({
+      data: {
+        id: secondChallengeId,
+        userId: ids.userId,
+        sessionId: secondSessionId,
+        deviceId: ids.deviceId,
+        nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.secureChannel.create({
+      data: {
+        id: randomUUID(),
+        userId: ids.userId,
+        sessionId: secondSessionId,
+        deviceId: ids.deviceId,
+        keyVersion: "test-v1",
+        wrappedTrafficKeys: randomBytes(64),
+        noncePrefixClient: randomBytes(4),
+        noncePrefixServer: randomBytes(4),
         expiresAt: new Date(Date.now() + 60_000),
       },
     });
@@ -544,13 +615,14 @@ test("password changes revoke active sessions without deleting session records",
     assert.ok(sessions.every((session) => session.revokedAt !== null));
     assert.equal(sessions[0].revokedAt?.getTime(), sessions[1].revokedAt?.getTime());
 
-    const [channel, challenge] = await Promise.all([
-      db.secureChannel.findFirstOrThrow({ where: { userId: ids.userId } }),
-      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+    const [channels, challenges] = await Promise.all([
+      db.secureChannel.findMany({ where: { sessionId: { in: [ids.sessionId, secondSessionId] } } }),
+      db.recoveryChallenge.findMany({ where: { sessionId: { in: [ids.sessionId, secondSessionId] } } }),
     ]);
-    assert.equal(channel.status, "REVOKED");
-    assert.ok(channel.revokedAt);
-    assert.equal(challenge.status, "REVOKED");
+    assert.equal(channels.length, 2);
+    assert.ok(channels.every((channel) => channel.status === "REVOKED" && channel.revokedAt !== null));
+    assert.equal(challenges.length, 2);
+    assert.ok(challenges.every((challenge) => challenge.status === "REVOKED"));
 
     // Repeated revocation is idempotent and does not rewrite history.
     assert.equal(
