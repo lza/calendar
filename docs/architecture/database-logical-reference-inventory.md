@@ -763,3 +763,50 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - `getCalendarBootstrap()` 与管理员公共节日页面为取得用户设置均调用 `upsertCalendarSettings(userId, {year})`。
 - 因此 GET 可能创建设置行、更新当前 year 和 updatedAt。该副作用可能是持久化最近打开年份的产品语义，但需要产品决策确认。
 - 在确认之前保留现状，不将其标记为已授权问题，也不擅自把其改成只读查询。
+
+
+## 39. API 对象范围与认证事务锁序第一轮矩阵（2026-12-23）
+
+### Calendar / 管理 API
+
+| 端点 | 角色 / 身份 | 对象范围与完整性条件 |
+|---|---|---|
+| `PATCH /api/settings` | 当前 Session | userId 来自 Session；服务层锁 User 后 upsert |
+| `GET/POST /api/festivals` | 当前 Session | ADMIN 仅 PUBLIC；USER PERSONAL owner + PUBLIC；创建 scope 由服务端 role 决定 |
+| `PATCH/DELETE /api/festivals/:id` | 当前 Session | 先锁 User，再锁目标；ADMIN 仅 PUBLIC，USER 仅本人 PERSONAL |
+| `GET/POST /api/admin/china-festivals` | ADMIN | 服务层再次锁 User/验证 role；country=CN |
+| `PATCH/DELETE /api/admin/china-festivals/:id` | ADMIN | id + country=CN；服务层锁 ADMIN User |
+| `POST /api/admin/annual-schedules/import` | ADMIN | 服务层锁 ADMIN User；按 country/year advisory lock 串行化 |
+| `PATCH/DELETE /api/admin/annual-schedules/:id` | ADMIN | id + country=CN；启用/删除按 country/year advisory lock |
+| `POST /api/admin/holiday-rules/import` | ADMIN | 服务层锁 ADMIN User；按 country advisory lock 串行化 |
+| `PATCH/DELETE /api/admin/holiday-rules/:id` | ADMIN | id + country=CN；启用/删除按 statutory-rules:CN advisory lock |
+
+### Account / Authentication API
+
+| 端点类别 | 身份 / 限制 | 关键数据约束 |
+|---|---|---|
+| Account profile / avatar | 当前 Session | 仅当前 userId；头像 multipart 有界读取、magic-byte 类型验证、private no-store |
+| Account password | 当前 Session + rate limit + 当前密码 | OPAQUE 拒绝 legacy 修改；User 行锁、hash CAS、credentialVersion++、撤销旧会话/通道/挑战 |
+| OPAQUE recovery codes | 当前 Session + IP/user rate limit + fresh OPAQUE proof | proof state 在代码替换事务中一次性消费；INITIAL 单次；ROTATE 撤销旧代码 |
+| Legacy login | IP/email rate limit | 仅 LEGACY_SCRYPT 或无 credential row 的历史兼容账号；Session 创建再次核对 credentialVersion |
+| OPAQUE login | feature flag + IP/email rate limit | OPAQUE scheme/key id/state/version 校验；一次性 state；创建 Session 时再次核验凭据版本 |
+| Forgot password | IP/email rate limit | 统一外部响应；token digest only；DB clock expiry/cooldown；OPAQUE scheme 不发 legacy reset token |
+| Reset password | IP rate limit | User 锁、token 一次性消费、scheme gate、credentialVersion++、旧 Session/Channel/Challenge 撤销 |
+| OPAQUE registration / account recovery | feature flag、Session 或 email recovery state、rate limit | userId / credentialVersion / purpose / expiry / status 绑定；一次性挑战/Token；事务条件消费 |
+
+### 锁序与撤销原则
+
+- User 是凭据变更与 Session 创建/撤销的主要串行化行锁。
+- User -> Session -> SecureChannel -> RecoveryChallenge 是全用户 Session 撤销的依赖顺序。
+- User -> UserCredential -> device -> session -> challenge 是设备恢复完成路径的依赖顺序。
+- Device revoke 以 device 行开始，随后依次处理 session、channel、challenge。
+- 密码重置 token 申请使用 User 条件 UPDATE 抢占 cooldown；token 消费先锁 User，再消费 token，再更新凭据与撤销 Session。
+- OPAQUE recovery completion 统一在事务内锁定并更新 credential、recovery token/code、device、session、channel、challenge 和 OPAQUE pending state。
+- 无物理外键时，上述 owner/version/status/expiry 条件及测试中的孤儿/错属负向场景是应用层引用完整性的主要保障。
+
+### 待补测试
+
+- 设备 ID 指向错误 owner 的 Session/Channel/Challenge 时，撤销操作不得误撤销其他 owner 的状态；同时应记录逻辑引用完整性告警或修复事件。
+- 同一用户并发密码重置、旧密码修改、OPAQUE login/session creation、Session revoke 的竞争矩阵。
+- Recovery completion 与 device revoke/logout/session revoke 的并发交错及 rollback injection。
+- 对所有 API method 核对请求/响应字段白名单，特别是 ID 参数、status 字段、role 字段与 JSONB response mapper。
