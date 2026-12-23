@@ -157,8 +157,9 @@ const unsafePrismaDeleteActions = locations(
   /\bonDelete\s*:\s*(?:Cascade|SetNull|SetDefault)\b/g,
 );
 console.log("PostgreSQL schema policy audit (static; no database connection)");
-console.log(`Prisma relationMode=prisma: ${relationModeEnabled ? "present" : "MISSING"}`);
+console.log(`Prisma relationMode=prisma: ${relationModeEnabled ? "FORBIDDEN" : "absent"}`);
 console.log(`Prisma @relation declarations: ${prismaRelations.length}`);
+console.log(`Prisma model-to-model relation fields: ${prismaModelRelationFields.length}`);
 console.log(`Prisma unsafe onDelete actions (Cascade/SetNull/SetDefault): ${unsafePrismaDeleteActions.length}`);
 for (const item of unsafePrismaDeleteActions) {
   console.log(`- PRISMA REFERENTIAL ACTION: prisma/schema.prisma:${item.line}: ${item.text}`);
@@ -215,7 +216,9 @@ console.log(`Trigger/function cleanup migration present: ${hasTriggerCleanupMigr
 
 if (strict) {
   const failures: string[] = [];
-  if (!relationModeEnabled) failures.push("Prisma relationMode=prisma is not configured.");
+  if (relationModeEnabled) failures.push("Prisma relationMode=prisma is forbidden; use scalar IDs and application-layer validation.");
+  if (prismaRelations.length > 0) failures.push(`${prismaRelations.length} Prisma @relation declarations remain; all ORM relation declarations must be removed.`);
+  if (prismaModelRelationFields.length > 0) failures.push(`${prismaModelRelationFields.length} Prisma model-to-model relation fields remain; use scalar IDs only.`);
   if (unsafePrismaDeleteActions.length > 0) {
     failures.push(`${unsafePrismaDeleteActions.length} Prisma onDelete Cascade/SetNull/SetDefault actions remain; these can delete or rewrite referenced rows in Prisma Client even when relationMode=prisma is enabled.`);
   }
@@ -230,5 +233,5 @@ if (strict) {
     console.log("\nSTRICT POLICY CHECK PASSED.");
   }
 } else {
-  console.log("\nReport mode only. Historical creation statements are immutable history; strict mode becomes eligible after relationMode and forward cleanup migrations are complete.");
+  console.log("\nReport mode only. Historical creation statements are immutable history; strict mode requires zero Prisma relations and forward cleanup migrations.");
 }
