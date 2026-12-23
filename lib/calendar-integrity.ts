@@ -1,5 +1,6 @@
 import { PrismaClient, type Prisma } from "@/app/generated/prisma/client";
 import { customFestivalInputSchema, type CalendarSettingsInput, type CustomFestivalInput } from "@/lib/schemas/calendar";
+import type { ChinaFestivalInput } from "@/lib/schemas/china-festival";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "@/lib/schemas/holiday-import";
 
 
@@ -14,6 +15,26 @@ async function lockUser(tx: Prisma.TransactionClient, userId: string) {
 async function lockAdmin(tx: Prisma.TransactionClient, userId: string) {
   const user = await lockUser(tx, userId);
   if (user?.role !== "ADMIN") throw new Error("CALENDAR_ADMIN_REQUIRED");
+}
+
+export async function patchChinaFestival(
+  db: PrismaClient,
+  userId: string,
+  festivalId: string,
+  patch: Partial<ChinaFestivalInput>,
+) {
+  return db.$transaction(async (tx) => {
+    await lockAdmin(tx, userId);
+    const result = await tx.chinaFestival.updateMany({
+      where: { id: festivalId, country: "CN" },
+      data: {
+        ...patch,
+        ...(patch.dateRule ? { dateRuleSchemaVersion: 1 } : {}),
+      },
+    });
+    if (result.count !== 1) return null;
+    return tx.chinaFestival.findFirst({ where: { id: festivalId, country: "CN" } });
+  });
 }
 
 async function lockVersionKey(tx: Prisma.TransactionClient, key: string) {
