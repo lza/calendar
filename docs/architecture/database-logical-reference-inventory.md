@@ -16,7 +16,7 @@
 
 | 模型 | 引用字段 / 目标 | 当前 Prisma 动作 | 应用层必须承担的完整性语义 | 优先级 / 状态 |
 |---|---|---|---|---|
-| User | 反向导航：StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById | 仅反向导航 | 无需为反向导航创建字段；写入端必须验证导入人存在、可执行管理员导入操作，并保留导入历史 | P2，入口待逐项审查 |
+| User | 反向导航：StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById | 仅反向导航 | 无需为反向导航创建字段；写入端必须验证导入人存在、可执行管理员导入操作，并保留导入历史 | P2，导入/激活/删除均在事务内锁定管理员 User 并保留历史 ID |
 | UserCredential | userId → User.id | Cascade | 创建/更新凭据时验证 User 存在且账号状态允许；凭据 userId 唯一；账号逻辑删除不得级联删除凭据 | P0，已审查注册、密码重置和恢复写入服务；事务内锁 User 并验证凭据版本 |
 | OpaqueServerKeyVersion | 反向导航：AuthKeyRotation.oldKek/newKek | 仅反向导航 | 反向导航本身不构成完整性保障；轮换服务必须校验 KEK 的存在、purpose、状态及轮换状态 | P0，写入服务部分已实现 |
 | AuthKeyRotation | oldKekId + oldKekPurpose、newKekId + newKekPurpose → OpaqueServerKeyVersion(id,purpose) | Restrict / Restrict | 在同一事务内验证两端 KeyVersion 存在、purpose=KEK、旧/新状态符合轮换状态机；禁止并发创建冲突轮换；生产轮换入口必须统一调用 startAuthKeyRotation | P0，服务与并发冲突测试已完成；生产入口尚未接入 |
@@ -24,7 +24,7 @@
 | AuthDevice | userId → User.id | Cascade | 创建设备时验证用户可用；设备 ID 在用户范围内唯一；撤销/删除设备必须显式处理其会话、通道和挑战，不能依赖 Cascade | P0，撤销及依赖清理已审查；当前未定位生产创建设备入口，新增前必须提供领域服务 |
 | RecoveryChallenge | userId → User.id；(userId,sessionId,deviceId) → AuthSession；(userId,deviceId) → AuthDevice | Cascade ×3 | 一个事务内验证 User、Session、Device 存在且三者属于同一用户；Session 绑定的 deviceId 必须与挑战一致；消费必须单次、过期和版本状态校验 | P0，消费/撤销路径已审查；当前未定位生产创建入口，新增前必须提供领域服务 |
 | SecureChannel | userId → User.id；(userId,sessionId,deviceId) → AuthSession；(userId,deviceId) → AuthDevice | Cascade ×3 | 创建通道时验证同用户的有效 Session 和 ACTIVE Device；更新/撤销按 userId + sessionId + deviceId 限定；会话或设备撤销时显式失效相关通道 | P0，撤销/恢复完成路径已审查；当前未定位生产创建入口，新增前必须提供领域服务 |
-| AuthAuditEvent | userId? → User.id | 纯标量 ID（已移除 Prisma relation） | 审计事件必须保留原始 subject/user ID，不因用户删除而清空或改写；账号逻辑删除保留 User 行，审计查询按原 ID 关联 | P0，Schema 已调整；待测试库应用 SetNull 清理 migration |
+| AuthAuditEvent | userId? → User.id | 纯标量 ID（已移除 Prisma relation） | 审计事件必须保留原始 subject/user ID，不因用户删除而清空或改写；账号逻辑删除保留 User 行，审计查询按原 ID 关联 | P0，Schema 已调整；前向 Migration 已移除历史 SetNull 外键 |
 | CalendarSettings | userId → User.id | Cascade | 设置只能属于存在的用户；创建时按 userId 幂等；删除用户不得自动删除设置（账号逻辑删除保留数据） | P1，bootstrap/API 已统一调用事务服务并锁 User |
 | CustomFestival | userId → User.id | Cascade | 个人节日必须绑定真实创建者；PERSONAL 数据读写必须按 userId 隔离；全站范围与个人范围必须按 scope 校验；账号逻辑删除保留记录 | P1，创建/更新/删除已统一事务服务；scope 在 User 锁内按当前角色派生 |
 | StatutoryRuleSet | importedById → User.id | Restrict | 导入人必须存在且具备管理员权限；导入历史必须保留原 importedById，不得因账号删除级联或改写 | P1，导入/激活/删除已使用管理员 User 锁与 country advisory lock |
@@ -32,10 +32,10 @@
 | PasswordResetToken | userId → User.id | Cascade | 签发前验证用户状态和邮箱；消费时在同一事务内验证 token、用户和 credential version；撤销/清理必须显式执行，账号逻辑删除不级联删除历史 | P0，签发/消费/SMTP 拒绝清理均由事务服务处理；Route 不再直接写 Token |
 | OpaqueLoginState | userId → User.id | Cascade | 创建时绑定已识别用户；消费时校验用户、状态、过期时间和单次使用；账号停用/删除后拒绝使用；清理显式执行 | P0，User/credential 行锁、锁后 TTL、加密存储、并发 start/consume 与防重放测试已覆盖 |
 | OpaqueRegistrationChallenge | userId → User.id | Cascade | 创建时验证用户和注册前置条件；finish 时重新验证用户状态、challenge 归属、版本和单次使用；清理显式执行 | P0，start/finish 已提取事务领域服务；owner、密码快照、版本、TTL、并发与单次消费测试已覆盖 |
-| OpaqueAccountRecovery | userId → User.id | Cascade | 恢复事务必须绑定同一 Subject、当前 credential version 和恢复状态机；用户逻辑删除/停用后不得继续签发或完成；保留审计历史 | P0，恢复事务已有较多集成测试 |
-| OpaqueAccountRecoveryToken | recoveryId → OpaqueAccountRecovery.id | Cascade | 创建/确认时验证恢复事务存在、状态、期限和 token 单次使用；recovery 与 token 的创建、撤销、消费必须在同一事务显式处理 | P0，邮件恢复流程已有集成测试 |
-| OpaqueRecoveryCode | userId → User.id；consumedByRecoveryId? → OpaqueAccountRecovery.id | userId 仍为 Prisma relation；consumedByRecoveryId 为纯标量 ID | code 必须归属同一 Subject；消费事务验证恢复事务 userId 与 code userId 一致；保留 consumedByRecoveryId 历史关联 | P0，跨用户消费已有负向测试；Schema 已移除 SetNull 导航，待测试库应用清理 migration |
-| OpaqueRecoveryRegistrationChallenge | (userId,recoveryId) → OpaqueAccountRecovery(userId,id) | Cascade | 创建/完成时在事务内验证恢复记录属于 userId、factor 已验证、版本/期限有效、challenge 单次使用；不得仅凭客户端 recoveryId 信任归属 | P0，已有恢复注册集成测试，需审查所有写入路径 |
+| OpaqueAccountRecovery | userId → User.id | Cascade | 恢复事务必须绑定同一 Subject、当前 credential version 和恢复状态机；用户逻辑删除/停用后不得继续签发或完成；保留审计历史 | P0，Recovery Email/Completion 服务均在事务内验证 owner、credentialVersion、状态和有效期 |
+| OpaqueAccountRecoveryToken | recoveryId → OpaqueAccountRecovery.id | Cascade | 创建/确认时验证恢复事务存在、状态、期限和 token 单次使用；recovery 与 token 的创建、撤销、消费必须在同一事务显式处理 | P0，Recovery Email 服务同事务创建/消费 Token digest 并验证 owner/state/TTL |
+| OpaqueRecoveryCode | userId → User.id；consumedByRecoveryId? 为纯标量历史 ID | userId 为 Prisma relation；consumedByRecoveryId 为纯标量 ID | code 必须归属同一 Subject；消费事务验证恢复事务 userId 与 code userId 一致；保留 consumedByRecoveryId 历史关联 | P0，签发/轮换/消费均由服务事务处理；跨用户、版本、并发和消费关联测试已覆盖；SetNull 外键已移除 |
+| OpaqueRecoveryRegistrationChallenge | (userId,recoveryId) → OpaqueAccountRecovery(userId,id) | Cascade | 创建/完成时在事务内验证恢复记录属于 userId、factor 已验证、版本/期限有效、challenge 单次使用；不得仅凭客户端 recoveryId 信任归属 | P0，创建/完成服务已审查；owner、factor、版本、TTL、并发和单次消费均有集成测试 |
 
 ## 3. 不能直接替换的关系动作
 
