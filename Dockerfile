@@ -1,5 +1,5 @@
 # Build dependencies and application with the full Node.js toolchain.
-FROM node:22-bookworm-slim AS base
+FROM node:24-bookworm-slim AS base
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.12.1 --activate
 
@@ -15,7 +15,7 @@ RUN pnpm run build
 
 # Minimal OCI runtime: only the standalone server, static assets and runtime
 # generated Prisma client are copied from the build stage.
-FROM node:22-bookworm-slim AS runner
+FROM node:24-bookworm-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
