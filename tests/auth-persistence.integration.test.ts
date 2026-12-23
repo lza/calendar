@@ -261,6 +261,117 @@ test("device revocation invalidates every session bound to the device even with 
   });
 });
 
+test("device revocation clears cross-owner dangling references without granting recovery", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const otherUserId = randomUUID();
+    const otherSessionId = randomUUID();
+    const otherChallengeId = randomUUID();
+    const otherChannelId = randomUUID();
+    const otherTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    const otherNonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+
+    await db.user.create({
+      data: { id: otherUserId, email: `${otherUserId}@auth-persistence-test.invalid` },
+    });
+
+    try {
+      // The CHECK only compares deviceOwnerId with the Session's userId.
+      // It cannot prove that the referenced AuthDevice belongs to that user
+      // after physical foreign keys have been removed.
+      const constraints = await db.$queryRaw<Array<{ definition: string; validated: boolean }>>`
+        SELECT pg_get_constraintdef(oid) AS "definition", convalidated AS "validated"
+        FROM pg_constraint
+        WHERE conrelid = '"AuthSession"'::regclass
+          AND conname = 'AuthSession_deviceOwner_matches_user_check'
+      `;
+      assert.equal(constraints.length, 1);
+      assert.equal(constraints[0].validated, true);
+      assert.match(constraints[0].definition, /deviceOwnerId.*userId/);
+
+      await db.authSession.create({
+        data: {
+          id: otherSessionId,
+          userId: otherUserId,
+          deviceId: ids.deviceId,
+          deviceOwnerId: otherUserId,
+          tokenHash: otherTokenHash,
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      await db.recoveryChallenge.create({
+        data: {
+          id: otherChallengeId,
+          userId: otherUserId,
+          sessionId: otherSessionId,
+          deviceId: ids.deviceId,
+          nonceHash: otherNonceHash,
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      await db.secureChannel.create({
+        data: {
+          id: otherChannelId,
+          userId: otherUserId,
+          sessionId: otherSessionId,
+          deviceId: ids.deviceId,
+          keyVersion: "test-v1",
+          wrappedTrafficKeys: randomBytes(64),
+          noncePrefixClient: randomBytes(4),
+          noncePrefixServer: randomBytes(4),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+
+      let callbackCalled = false;
+      const recovery = await completeRecoveryWithChallenge(
+        db,
+        {
+          userId: otherUserId,
+          deviceId: ids.deviceId,
+          sessionId: otherSessionId,
+          challengeId: otherChallengeId,
+          nonceHash: otherNonceHash,
+        },
+        async () => {
+          callbackCalled = true;
+          return "must-not-complete";
+        },
+      );
+      assert.equal(recovery, null);
+      assert.equal(callbackCalled, false);
+
+      const beforeRevoke = await db.recoveryChallenge.findUniqueOrThrow({
+        where: { id: otherChallengeId },
+      });
+      assert.equal(beforeRevoke.status, "PENDING");
+      assert.equal(beforeRevoke.consumedAt, null);
+
+      const result = await revokeAuthDevice(db, {
+        userId: ids.userId,
+        deviceId: ids.deviceId,
+        reason: "cross-owner-dangling-reference-test",
+      });
+      assert.deepEqual(result, {
+        revoked: true,
+        sessionsRevoked: 2,
+        channelsRevoked: 2,
+        challengesRevoked: 2,
+      });
+
+      const [otherSession, otherChallenge, otherChannel] = await Promise.all([
+        db.authSession.findUniqueOrThrow({ where: { id: otherSessionId } }),
+        db.recoveryChallenge.findUniqueOrThrow({ where: { id: otherChallengeId } }),
+        db.secureChannel.findUniqueOrThrow({ where: { id: otherChannelId } }),
+      ]);
+      assert.ok(otherSession.revokedAt);
+      assert.equal(otherChallenge.status, "REVOKED");
+      assert.equal(otherChannel.status, "REVOKED");
+    } finally {
+      await deleteUserFixtures(db, otherUserId);
+    }
+  });
+});
+
 test("failed recovery completion rolls back challenge consumption", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     await assert.rejects(
