@@ -696,3 +696,23 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - YAML 导入 Route 使用 1 MiB 流式 JSON 限制；Calendar settings、CustomFestival 和 ChinaFestival JSON 写入使用 16 KiB 流式 JSON 限制。
 - 新增 multipart 单元测试，覆盖有效表单、超限请求与非 multipart 请求拒绝。
 - 本次修改仅限制 Next.js Route Handler 读取；部署入口仍应配置请求体上限和读取超时，避免请求在抵达应用前耗尽平台资源。
+
+## 36. 管理员版本启停接口请求体边界补齐（2026-12-23）
+
+### 全量 Route Handler 请求体入口盘点
+
+- 在当前分支 HEAD c77d0a130020ffb4b55b4b2b0e98d8365d037467 对完整 app/api/**/route.ts 文件树进行扫描，共 27 个 Route Handler 文件。
+- 盘点 request.json()、request.formData()、request.text()、request.arrayBuffer() 与 request.blob() 直接解析调用；除两个管理员版本 PATCH 外，其余请求体入口均已通过共享有界 reader 或无请求体方法处理。
+- 新发现未受限入口：PATCH /api/admin/annual-schedules/[id] 与 PATCH /api/admin/holiday-rules/[id]。两者只接受单一 isActive 布尔字段，但原先直接调用 request.json()，可被任意大的 JSON 请求体消耗解析内存。
+
+### 修复
+
+- 两个 PATCH Route 均改用默认 16 KiB 的 readLimitedJson()，与其他普通 JSON 写接口保持统一上限。
+- 超限返回 HTTP 413；无效 JSON / UTF-8 返回 HTTP 400；现有对象结构、单字段白名单、管理员身份检查和领域服务调用保持不变。
+- DELETE、GET、logout 等无请求体操作不引入无意义的 body parser。
+
+### 当前审计边界
+
+- 27 个 Route Handler 中，直接 request.json/formData/text/arrayBuffer/blob 解析入口现已全部清理；各有请求体的 Route 使用有界 reader。
+- 这只是应用层 Route Handler 请求体审计结论，不代表反向代理/平台层 body size、header size、读取超时已核实；该部署边界仍待检查。
+- 也不代表 API 对象/字段级授权、认证 raw SQL 状态条件、Server Component 读路径、Seed/后台任务和测试 fixture setup/teardown 审计已完成。

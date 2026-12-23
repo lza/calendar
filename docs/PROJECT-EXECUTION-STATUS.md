@@ -654,3 +654,29 @@
 3. 继续复核认证 raw SQL 与 security 领域服务的 owner、status、credentialVersion、expiry、revocation 条件。
 4. 完成 Server Component、页面读路径、Seed/脚本/后台任务以及测试 fixture setup/teardown 审计。
 5. 每批修复与文档一起提交，检查对应 HEAD 的 Push / PR CI；PR #72 保持 Open / Draft / 未合并。
+
+## 6.10 27 个 API Route 请求体入口全量盘点与最后两处修复（2026-12-23）
+
+**CI 基线**
+- 进度台账提交 c77d0a130020ffb4b55b4b2b0e98d8365d037467 的 Push run 51298551749 与 PR run 51298566517 均 completed / success。
+- 两组均通过 Independent PostgreSQL migration validation、数据库静态策略、FK/Trigger 检查、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build、OCI image build；Versioned OCI image publish skipped。
+
+**全量盘点**
+- 从当前分支文件树枚举到 27 个 app/api/**/route.ts 文件，逐一读取并检查请求体解析入口。
+- Account、Auth、OPAQUE、Recovery、Festival、Settings、ChinaFestival、两个 YAML import 路由以及 Avatar multipart 已使用共享有界 reader。
+- 新发现仅剩两处直接 request.json()：PATCH /api/admin/annual-schedules/[id] 与 PATCH /api/admin/holiday-rules/[id]。
+
+**修复**
+- 两处改用默认 16 KiB 的 readLimitedJson()。
+- 超限请求返回 413；非法 JSON/UTF-8 返回 400；保留原有 isActive 单字段校验、ADMIN gate 和事务领域服务。
+- 本轮同时更新专项清单，记录全量扫描方法与未覆盖的部署入口边界。
+
+**本轮提交与验收**
+- 两个 Route 与两份进度/专项文档合并为一个提交。
+- 提交后检查该 HEAD 的 Push / PR CI；在完成前不标记代码验收通过。
+
+**下一步**
+1. 核查新提交 Push / PR CI 的所有 jobs/steps。
+2. 审计部署平台/反向代理 body size、header size、读取超时与请求缓冲设置。
+3. 复核认证 raw SQL 与 security 领域服务 owner/status/credentialVersion/expiry/revocation 条件。
+4. 完成 27 Route 对象/字段授权矩阵、页面读路径、Seed/后台任务与测试 fixture setup/teardown 审计。

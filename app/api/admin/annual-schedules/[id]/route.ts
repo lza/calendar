@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentUser } from "@/lib/session";
 import { deleteAnnualSchedule, setAnnualScheduleActive } from "@/lib/calendar-integrity";
 import { prisma } from "@/lib/prisma";
@@ -9,8 +10,14 @@ export async function PATCH(request: Request, context: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以管理年度调休安排" }, { status: 403 });
-  let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 }); }
+  const bodyResult = await readLimitedJson(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" },
+      { status: bodyResult.reason === "too_large" ? 413 : 400 },
+    );
+  }
+  const body = bodyResult.value;
   if (typeof body !== "object" || body === null || Array.isArray(body)) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
   const payload = body as Record<string, unknown>;
   if (typeof payload.isActive !== "boolean" || Object.keys(payload).length !== 1) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
