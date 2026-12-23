@@ -675,7 +675,7 @@ Application
 
 validationReport、impactReport 和 actionSnapshot 可使用受限 JSONB 保存机器可读结果；审核理由、决定、contentHash、操作者和时间等审计关键字段必须独立列存储，不能只藏在 JSONB 中。
 
-#### 3.6.3 唯一键与外键
+#### 3.6.3 唯一键与逻辑引用
 
 至少建立以下约束：
 

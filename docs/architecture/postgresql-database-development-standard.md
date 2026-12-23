@@ -336,10 +336,10 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 
 ### P0：必须阻断
 
-- [ ] Prisma Schema、Migration SQL 和数据库目录中不存在物理 FOREIGN KEY。
-- [ ] 不存在 `REFERENCES`、`ON DELETE CASCADE/SET NULL` 等外键声明。
-- [ ] 不存在模拟外键或跨表归属校验的 Trigger。
-- [ ] Prisma Schema 不包含 `@relation`、model-to-model relation fields 或 `relationMode = "prisma"`。
+- [x] Prisma Schema 不包含关系字段；全部 Migration 应用后的 CI PostgreSQL 目录中不存在物理 FOREIGN KEY。
+- [x] 历史 Migration 保留不改写；前向清理 Migration 删除存量 FK，静态门禁禁止新增 `FOREIGN KEY` / `REFERENCES` / `ON DELETE CASCADE/SET NULL`。
+- [x] CI PostgreSQL 目录中不存在用户定义 Trigger；静态门禁禁止新增模拟外键 Trigger。
+- [x] Prisma Schema 不包含 `@relation`、model-to-model relation fields 或 `relationMode = "prisma"`。
 - [ ] 数据库连接配置缺失时迁移命令 fail closed，不回退到默认数据库。
 - [ ] 破坏性 reset 命令拒绝生产目标和未明确识别的数据库目标。
 - [ ] 应用运行账号没有 DDL 权限。

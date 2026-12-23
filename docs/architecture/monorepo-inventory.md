@@ -160,8 +160,8 @@
 - Calendar Settings schema 允许整组设置字段更新；如果将来需要细粒度授权，应明确字段组/字段动作，不应只靠一个 `settings.update`。
 - 中国节日编辑 schema 对输入字段有约束，但需要区分字段更新与启停动作，避免一个 PATCH 动作覆盖所有操作。
 - API 的 Zod 校验解决输入形状，不等同于授权；所有 API/Server Action 必须独立检查身份、应用访问权、资源动作和对象范围。
-- 当前用户/Session 查询仍通过单一 Prisma User/Session 关系；拆分后 Calendar SDK 必须验证来自 SSO 的签名主体上下文，不能信任客户端传来的 userId。
-- 新增逻辑删除状态后，SSO 登录/会话恢复和 OIDC code/token 签发都必须拒绝已逻辑删除主体；Calendar 侧不得删除/改写其 subject ID 外键式引用。现有业务 API 不应把“用户存在”作为删除子应用数据的条件。
+- 当前单体用户/Session 查询使用显式标量 ID 与服务端会话校验，不依赖 Prisma model relation；拆分后 Calendar SDK 必须验证来自 SSO 的签名主体上下文，不能信任客户端传来的 userId。
+- 新增逻辑删除状态后，SSO 登录/会话恢复和 OIDC code/token 签发都必须拒绝已逻辑删除主体；Calendar 侧不得删除/改写其 subject ID 标量逻辑引用。现有业务 API 不应把“用户存在”作为删除子应用数据的条件。
 
 
 ## 11. 逐目录迁移映射（Phase 0 规划基线）
