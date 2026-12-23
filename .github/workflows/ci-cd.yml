@@ -63,16 +63,16 @@ jobs:
         run: pnpm install --frozen-lockfile --no-audit
 
       - name: Typecheck
-        run: pn typecheck
+        run: pnpm typecheck
 
       - name: Apply migrations to an empty CI database
-        run: pn db:deploy
+        run: pnpm db:deploy
 
       - name: Unit and PostgreSQL integration tests
-        run: pn test
+        run: pnpm test
 
       - name: Next.js production build
-        run: pn build
+        run: pnpm build
 
       - name: Build OCI container image
         run: docker build --pull --tag carve-time-ci:\${{ github.sha }} .
