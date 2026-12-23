@@ -827,3 +827,37 @@
 - 等待 Push 与 PR CI 全部 required jobs 完成；重点确认两个故障注入 rollback 用例、完整 PostgreSQL 集成测试、Next.js production build 和 OCI Image Build。
 - 若 CI 再失败，先读取日志并修复；不得把 migration/catalog 成功等同于整体 CI 通过。
 - PR #72 继续 Open / Draft / 未合并；生产数据库与生产部署均未触碰。
+
+
+## 41. Recovery fixture 修复 CI 验收通过与跨用户设备引用审计（2026-12-23）
+
+### CI 最终结果（HEAD `15de063b604772d9e21a7aa18c3f406e1ec00d26`）
+
+- Push run [51304590100](https://github.com/lza/calendar/actions/runs/51304590100)：Independent PostgreSQL migration validation 成功；主 job 成功；Publish versioned OCI image 跳过。
+- PR run [51304601816](https://github.com/lza/calendar/actions/runs/51304601816)：Independent PostgreSQL migration validation 成功；主 job 成功；Publish versioned OCI image 跳过。
+- 两轮均通过 Caddy ingress validation、Node.js 24 Typecheck、隔离 PostgreSQL Migration、静态数据库策略、FK/Trigger catalog、Unit and PostgreSQL integration tests、Next.js production build、OCI Image Build。
+- CI job log 明确设置 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 指向隔离的 `calendar_auth_test`；auth-persistence 并发/过期/撤销测试实际执行并通过，不是仅因环境变量缺失而 skip。
+- 两项 OPAQUE recovery completion rollback failure-injection 测试随完整集成套件通过。测试函数 delimiter 修复提交为 `5d5eaeebc33cfc9a37b0d08cee1e029affb67ebe`；本状态记录提交为 `15de063b604772d9e21a7aa18c3f406e1ec00d26`。
+- OCI Image Build 成功不等于版本镜像已发布；本轮 Publish versioned OCI image job 为 skipped。
+
+### 认证事务与撤销审计进展
+
+- `completeRecoveryWithChallenge`：User → UserCredential → AuthDevice → AuthSession → RecoveryChallenge；设备/会话 owner、deviceId、credentialVersion、status、nonce、purpose 与数据库时钟 expiry 均参与校验；消费与完成回调同一事务。
+- `revokeAuthDevice`：锁定 (userId, deviceId) 设备行，再以 deviceId 作为全局清理键撤销关联 Session → SecureChannel → RecoveryChallenge，并写 DEVICE_REVOKED 审计事件。
+- `revokeUserAuthSessions`：先锁 User，再按 ID 顺序锁定并快照该用户 Session，之后按 sessionId 清理 Channel / Challenge；与所有 Session 创建路径共用 User 行锁。
+- `revokeAuthSession`：锁 Session，再清理其 Channel / Challenge；与 recovery completion 的 Session 行锁串行化。
+- `getCurrentUser` 在单条 SQL statement snapshot 中读取当前 User role/profile 与 credentialVersion，并校验 session revokedAt、expiry、credentialVersion；角色不是 Session 创建时的旧快照。
+- auth-persistence 集成测试已实际执行覆盖 challenge 并发单次消费、锁等待期间过期、单 Session logout 隔离、设备撤销与 recovery 竞争、stale credentialVersion、错配 Session/device 拒绝、Session 创建与全用户撤销竞争、密码重置 cooldown 竞争和失败回滚。
+
+### 跨用户设备引用语义（需继续验证）
+
+- 当前 `revokeAuthDevice` 的 dependent updates 仅按全局唯一 `deviceId` 过滤，而不是增加 `userId` 条件。这有利于 fail-closed 清除不完整/错属历史引用，但如果其他用户记录错误地引用该 deviceId，会产生跨用户会话/通道撤销的可用性影响。
+- `completeRecoveryWithChallenge` 则要求设备记录同时匹配 `id + userId`，Session 匹配 `id + userId + deviceId + deviceOwnerId`，因此错属引用不能通过 recovery completion。
+- 测试中的 ownerless legacy session 场景已通过，但仍需把测试注释、最终数据库 CHECK 约束和 Migration 历史对齐核验；不得仅凭旧 Migration 片段推断当前最终约束，也不得未经验证改成 userId 过滤。
+- 下一步补充跨用户错属引用负向测试和约束目录断言，明确是否仅允许 ownerless 历史 Session，是否允许 Channel / Challenge 出现对应不一致，以及撤销时 fail-closed 清理的边界。
+
+### 当前阶段与下一步
+
+- 阶段 4（逻辑引用与应用层完整性）继续进行；本轮 CI 通过不代表阶段 4 完成。
+- 下一批：核对最终 DB CHECK/UNIQUE 约束；补充跨用户错属 deviceId 的 Session/Channel/Challenge 负向测试；继续审查 User/session/device/logout/credential mutation 的锁图与 rollback coverage。
+- PR #72 保持 Open / Draft / 未合并；无生产 DB 操作、无部署、无历史 Migration 修改。
