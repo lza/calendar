@@ -49,7 +49,7 @@ export async function replaceOpaqueRecoveryCodeSet(
     throw new Error("OPAQUE credential version is invalid");
   }
 
-  let generatedCodes: string[] | null = null;
+  const generatedCodes = { value: null as string[] | null };
   try {
     const result = await db.$transaction(async (tx) => {
       const users = await tx.$queryRaw<Array<{ id: string }>>`
@@ -106,7 +106,7 @@ export async function replaceOpaqueRecoveryCodeSet(
       // Do not generate display-once plaintext codes until all ownership,
       // credential-version, mode, and fresh-proof checks have succeeded.
       const codes = generateOpaqueRecoveryCodeSet();
-      generatedCodes = codes;
+      generatedCodes.value = codes;
       const codeHashes = codes.map(hashOpaqueRecoveryCode);
 
       const [{ now }] = await tx.$queryRaw<Array<{ now: Date }>>`
@@ -156,11 +156,11 @@ export async function replaceOpaqueRecoveryCodeSet(
       };
     }, { isolationLevel: "ReadCommitted" });
 
-    if (!result) generatedCodes?.fill("");
+    if (!result) generatedCodes.value?.fill("");
     return result;
   } catch (error) {
     // Do not retain display-once plaintext if persistence or commit fails.
-    generatedCodes?.fill("");
+    generatedCodes.value?.fill("");
     throw error;
   }
 }
