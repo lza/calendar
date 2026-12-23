@@ -12,6 +12,7 @@ import {
   importAnnualSchedule,
   importStatutoryRules,
   listVisibleCustomFestivals,
+  patchChinaFestival,
   patchCustomFestival,
   setAnnualScheduleActive,
   setStatutoryRuleActive,
@@ -193,6 +194,50 @@ test("concurrent statutory rule activations serialize across different administr
       where: { country: "CN", isActive: true, effectiveFrom: new Date("2098-01-01T00:00:00.000Z") },
     });
     assert.equal(active.length, 1);
+  });
+});
+
+test("ChinaFestival updates are restricted to CN records", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const suffix = randomUUID();
+    const dateRule = {
+      type: "solar-fixed",
+      month: 1,
+      day: 1,
+      offsetDays: 0,
+      durationDays: 1,
+    };
+    const china = await db.chinaFestival.create({
+      data: {
+        country: "CN",
+        key: `cn-${suffix}`,
+        name: "中国记录",
+        dateRule,
+        dateRuleSchemaVersion: 1,
+      },
+    });
+    const foreign = await db.chinaFestival.create({
+      data: {
+        country: "US",
+        key: `us-${suffix}`,
+        name: "境外记录",
+        dateRule,
+        dateRuleSchemaVersion: 1,
+      },
+    });
+    try {
+      const rejected = await patchChinaFestival(db, ids.adminId, foreign.id, { name: "越权修改" });
+      assert.equal(rejected, null);
+      assert.equal(
+        (await db.chinaFestival.findUniqueOrThrow({ where: { id: foreign.id } })).name,
+        "境外记录",
+      );
+
+      const updated = await patchChinaFestival(db, ids.adminId, china.id, { name: "中国记录已更新" });
+      assert.equal(updated?.name, "中国记录已更新");
+    } finally {
+      await db.chinaFestival.deleteMany({ where: { id: { in: [china.id, foreign.id] } } });
+    }
   });
 });
 
