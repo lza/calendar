@@ -1,12 +1,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { readLimitedFormData } from "@/lib/security/read-limited-form-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const MAX_AVATAR_REQUEST_BYTES = MAX_AVATAR_BYTES + 64 * 1024;
+
+async function enforceAvatarWriteLimit(request: Request, userId: string) {
+  return enforceAuthRateLimit(request, [
+    { scope: "avatar-write:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
+    { scope: "avatar-write:user", identifier: userId, limit: 10, windowMs: 60 * 60 * 1000 },
+  ]);
+}
 
 function detectImageMime(bytes: Uint8Array): string | null {
   if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "image/png";
@@ -28,6 +36,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const current = await getCurrentUser();
   if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const rateLimit = await enforceAvatarWriteLimit(request, current.id);
+  if (rateLimit) return rateLimit;
+
   try {
     const formResult = await readLimitedFormData(request, MAX_AVATAR_REQUEST_BYTES);
     if (!formResult.ok) {
@@ -51,9 +62,12 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
   const current = await getCurrentUser();
   if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const rateLimit = await enforceAvatarWriteLimit(request, current.id);
+  if (rateLimit) return rateLimit;
+
   try {
     await prisma.user.update({ where: { id: current.id }, data: { avatarData: null, avatarMimeType: null, avatarUpdatedAt: null } });
     return NextResponse.json({ success: true });
