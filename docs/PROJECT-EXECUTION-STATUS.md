@@ -626,3 +626,31 @@
 2. 继续完整盘点所有 API Route 的 request.json/formData 入口，避免遗漏。
 3. 复核部署入口 body size / timeout。
 4. 继续认证 raw SQL 与 security 服务的 owner/status/version/expiry 审计。
+
+
+## 6.9 API 请求体边界修复 CI 验收与后续审计基线（2026-12-23）
+
+**开始时核验**
+- 本轮已核验提交 `4bc75112e0e50b124e8cd35e7e6668e0051fee76` 对应 Push run `51294448414` 与 PR run `51294460208` 均 completed / success。
+- 两组均通过 Independent PostgreSQL migration validation、静态数据库策略、PostgreSQL 无物理 FK / 用户 Trigger 检查、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build 和 OCI image build。
+- 两组 Versioned OCI image publish 均 skipped；这不是 OCI Release 成功或镜像已发布的证据。
+- PR #72 已再次核验为 Open / Draft / 未合并，head `feat/opaque-rfc9807-prototype`，base `feat/auth-key-infrastructure`。
+
+**请求体边界验收结论**
+- Avatar multipart 总请求体上限：2 MiB + 64 KiB；文件本身上限 2 MiB。
+- 年度安排与法定规则 YAML 导入 JSON body 上限：1 MiB；其中 yamlText 仍由 schema 限制为 250 KB。
+- 本轮纳入的 Calendar settings、CustomFestival、ChinaFestival JSON 写入接口上限：16 KiB。
+- 上述限制代码已随提交 `4bc75112e0e50b124e8cd35e7e6668e0051fee76` 获得两组 CI 通过；不得把该结论扩大为所有 API Route 已完成请求体审计。
+
+**阶段进度纠正**
+- 阶段 4 仍在进行：全量 API 请求体入口、对象/字段级授权、页面读路径、认证 raw SQL 和 security 领域服务状态条件尚未全部审计。
+- 阶段 5 的 Prisma relation 解耦子步骤已完成，但研发/测试验收仍未关闭。
+- 当前研发/测试阶段不执行、不等待生产数据库迁移；生产迁移归入阶段 10。
+- 本轮未运行本地测试、未执行生产数据库操作，也未触发 OCI Release。
+
+**下一步**
+1. 全量盘点剩余 Route Handler 的 `request.json()` / `request.formData()`，重点覆盖 Account、Auth、Admin API；区分已接入有界 reader 与仍未验证入口。
+2. 检查部署/反向代理的 body size、header size、请求读取超时和 multipart 解析边界；应用层限制不能替代入口层限制。
+3. 继续复核认证 raw SQL 与 security 领域服务的 owner、status、credentialVersion、expiry、revocation 条件。
+4. 完成 Server Component、页面读路径、Seed/脚本/后台任务以及测试 fixture setup/teardown 审计。
+5. 每批修复与文档一起提交，检查对应 HEAD 的 Push / PR CI；PR #72 保持 Open / Draft / 未合并。
