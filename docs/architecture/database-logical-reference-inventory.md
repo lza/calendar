@@ -12,7 +12,7 @@
 - Prisma 反向导航字段与正向关系字段均已移除；数据库引用全部由标量 ID 表示。
 - 显式 Prisma referential action：0 条。所有历史 `Cascade` / `SetNull` / `Restrict` 关系声明已从 Prisma Schema 移除。
 - `relationMode = "prisma"` 未配置且明确禁止；不以 Prisma 模拟引用行为替代应用层完整性。
-- 该统计是 Schema 级统计。GitHub Actions 的独立空库与主隔离测试库均已在全部 Migration 后确认物理 FK 和用户定义 Trigger 为零；生产数据库尚未执行本次前向 Migration，需在独立发布窗口完成。
+- 该统计是 Schema 级统计。GitHub Actions 的独立空库与主隔离测试库均已在全部 Migration 后确认物理 FK 和用户定义 Trigger 为零。当前系统仍处于研发/测试阶段，生产环境尚未上线；现阶段不要求执行生产 Migration，生产迁移与数据保全统一留到阶段 10。
 
 > 注：矩阵中的 Cascade / Restrict 等仅记录历史约束动作；自 2026-12-23 的 Schema 清理提交起，当前 Prisma Schema 不再声明这些动作，历史物理 FK 由前向 Migration 清理。
 
@@ -545,3 +545,45 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - `ee0b88f855fb398e87790b76a3533c837a74d7fe`：回归测试。
 
 **验收状态：** 等待上述最新提交对应的 GitHub Actions Push / PR CI；本节是代码静态修复与测试用例新增记录，不代表集成测试已经通过。
+
+
+## 30. Calendar 管理入口的领域服务与国家范围收敛（2026-12-23）
+
+本轮继续阶段 4 的写入入口和对象范围审计，修复三处 Calendar 管理路径：
+
+### CalendarSettings 写入统一
+
+- app/admin/festivals/page.tsx 原先在 Server Component 中直接调用 prisma.calendarSettings.upsert()，绕过统一的 upsertCalendarSettings() 领域服务。
+- 页面现在调用 upsertCalendarSettings(prisma, user.id, { year })，由领域服务在同一事务内先锁 User、确认逻辑引用目标存在，再执行按 userId 的 upsert。
+- 页面 bootstrap、设置 API 和管理员节日页面因此复用相同的 CalendarSettings 写入边界。
+
+### 假期管理读取范围限定
+
+- app/admin/holidays/page.tsx 原先读取全部国家的 StatutoryRuleSet 与 AnnualHolidaySchedule。
+- 两个读取查询现在均显式限定 country = CN，与当前产品仅管理中国法定规则和年度调休安排的范围一致。
+
+### 法定规则与年度安排写入范围限定
+
+- setAnnualScheduleActive()、setStatutoryRuleActive() 现在只接受 country = CN 的目标记录；查找、重新读取和最终条件更新均包含国家条件。
+- deleteAnnualSchedule()、deleteStatutoryRuleSet() 的目标查找和最终删除同样限定 CN。
+- advisory lock key 固定使用中国业务键，避免非 CN 记录进入中国版本时间线。
+- 非 CN 记录的启停返回 null、删除返回 false；原记录和 active 状态保持不变。
+
+### 回归测试
+
+新增 PostgreSQL 集成测试，分别构造 US AnnualHolidaySchedule 与 StatutoryRuleSet 记录，验证：
+- 两种记录均不能通过领域服务启用或停用。
+- 两种记录均不能通过领域服务删除。
+- 所有拒绝操作后，境外记录仍存在且保持 active。
+- 测试结束显式清理两条 fixture 记录。
+
+**提交**
+- a5244d42982b27eb87fbc2d9460e28c49ecc9721：管理员节日页设置写入改为领域服务。
+- e8fbc46fd946e3254380591b0e538fe943ffb679：假期管理读取限定 CN。
+- 49181cc39ebedff4c720bdb170a62f5359ca6ab3：年度安排/法定规则启停与删除限定 CN。
+- 87c3fe2e0ad1b79bbda48ec43600d4ec3a861be8：新增境外记录拒绝回归测试。
+
+**验收状态**
+- 代码已提交。
+- Push run 51284306414 与 PR run 51284313603 正在执行；尚未获得最终结果，不能标记本批次 CI 通过。
+- 当前没有执行本地测试；以对应 HEAD 的 GitHub Actions PostgreSQL 集成测试为验收依据。
