@@ -713,3 +713,51 @@
 3. 完成 Server Component 页面读路径与 27 Route 对象/字段级授权矩阵。
 4. 完成测试 setup 中途失败、trigger teardown、并发 fixture 隔离的剩余审计。
 5. 继续阶段 4；阶段 5 研发/测试验收仍未关闭，生产数据库迁移不属于当前研发阻塞。
+
+
+## 6.12 Caddy CI 验收与 Server Component 读路径第一轮审计（2026-12-23）
+
+**开始时基线**
+- Branch：`feat/opaque-rfc9807-prototype`
+- HEAD：`390be0c7d1b298ce4942d57f22c9b2ff4c18db94`
+- PR #72：Open / Draft；本轮未执行合并或关闭操作。
+- 上轮遗留：Caddy 配置验证及完整 CI 尚未结束；Server Component 读路径审计进行中。
+
+**CI 最终验收**
+- Push run `51300971027`：completed / success。
+- PR run `51300980447`：completed / success。
+- 两组均通过 Independent PostgreSQL migration validation、数据库静态策略、PostgreSQL 无物理 FK / 用户 Trigger catalog、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build、OCI image build。
+- `Validate Caddy ingress configuration` step 在 Push / PR 两组均 completed / success。
+- 两组 Versioned OCI image publish 均 skipped；仅确认 OCI image build，不代表 Release 已发布。
+- PR run 的初始化容器及后续全部步骤已完成，不再处于 in_progress。
+
+**Server Component 页面读取审计**
+- `/account`：先调用 `getCurrentUser()`；未认证重定向登录页，已认证才渲染本人 AccountSettings，不读取其他用户对象。
+- `/admin/china-festivals`：ADMIN gate 后仅查询 `country=CN`，排序稳定，首屏分页 10 条；JSON dateRule 经版本化解析器验证。
+- `/admin/holidays`：ADMIN gate 后只读取 CN statutory rules / annual schedules；JSONB 历史文档通过共享 Zod mapper 验证，不再直接断言 JSONB 类型。
+- `/admin/festivals`：ADMIN gate 后只查询 `scope=PUBLIC`，count 与分页查询均限制公共节日；DTO 对管理员标记公开可见。
+- `/calendar/[year]`：要求有效 Session；节日查询限定 CN + isActive；法定规则由运行时完整 schema parser 读取；ChinaFestival dateRule 按 schemaVersion 解析；自定义节日经 `listVisibleCustomFestivals` 按 USER/ADMIN 角色与 PERSONAL/PUBLIC scope 过滤。
+- `/calendar/[year]/festivals`：仅 USER 进入个人管理页；ADMIN 重定向到公共节日管理页；数据通过共享 bootstrap 读取。
+- `getCurrentUser()` 的会话 SQL 在单条 statement snapshot 中读取 Session、User 当前 role/profile 与 UserCredential credentialVersion；验证 revokedAt、数据库时钟 expiry、credentialVersion。管理员角色不是从 Session 中的陈旧快照读取。
+- 设备撤销路径在同一 PostgreSQL 事务中将设备标记 REVOKED，并撤销关联 Session、SecureChannel、RecoveryChallenge；因此即使页面身份查询不 JOIN AuthDevice，已完成提交的设备撤销也会通过 AuthSession.revokedAt 阻止后续会话读取。该结论仅针对已检查的设备撤销事务路径。
+
+**发现的读路径副作用（未擅自修改）**
+- `getCalendarBootstrap()` 在页面 GET 中调用 `upsertCalendarSettings(userId, {year})`；`/admin/festivals` 也调用同一 upsert 以读取 themeColor。
+- 因而页面 GET 不只是读取：首次访问会创建 CalendarSettings，之后可能更新 year 与 updatedAt。该行为看起来可能承担“记录最近打开年份”的产品语义，但目前尚无明确决策证据。
+- 本轮保留现有行为，不把它误报为越权，也不擅自改成纯读取。下一步需要确认：访问日历 URL 是否应持久化 last-opened year；若应保留，应将副作用写入意图明确化；若不应保留，应拆分只读读取与显式设置更新。
+
+**当前结论与边界**
+- 本轮已检查的 Server Component 未发现已证实的跨用户 PERSONAL 节日读取或跨国家节日读取问题。
+- 这是页面读路径第一轮，不代表 27 个 API Route 对象/字段级授权矩阵已全部完成；也不代表 Server Actions、后台任务、Seed、所有安全领域服务和测试隔离审计已关闭。
+- 设备撤销的原子级联逻辑已抽查，但认证 SQL 的完整锁顺序、并发竞争和失败回滚仍需逐服务复核。
+- 当前为研发/测试阶段；未运行本地测试、未执行生产数据库操作、未部署 Caddy、未发布 OCI Release。
+
+**文件与提交**
+- 本轮更新本台账与逻辑引用专项清单；提交 SHA 以 GitHub 返回值为准。
+
+**下一步**
+1. 对所有 API Route 建立逐端点对象范围 / 字段白名单 / 角色 gate / owner-version / status-expiry 矩阵。
+2. 继续认证事务锁顺序、设备/会话撤销、恢复并发和失败回滚审计。
+3. 继续测试 fixture 中途 setup 失败、trigger teardown 与并行隔离审计。
+4. 确认 CalendarSettings 的 GET 写入是否代表持久化最近访问年份，再决定是否调整实现。
+5. 阶段 4 完成后，在研发/测试数据库范围收尾阶段 5；生产迁移留到阶段 10。
