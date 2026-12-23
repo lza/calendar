@@ -48,7 +48,7 @@ const pool =
     application_name: "carve-time-calendar",
   });
 
-const prisma =
+const prismaClient =
   globalForDatabase.prisma ??
   new PrismaClient({
     adapter: new PrismaPg(pool),
@@ -58,7 +58,7 @@ const prisma =
 // environment, including production. A container process owns one shared pool;
 // separate container instances are aggregated by the external PgBouncer tier.
 globalForDatabase.pgPool = pool;
-globalForDatabase.prisma = prisma;
+globalForDatabase.prisma = prismaClient;
 globalForDatabase.databaseUrl = databaseUrl;
 globalForDatabase.poolMax = configuredPoolMax;
 
