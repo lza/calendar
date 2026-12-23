@@ -306,6 +306,7 @@ model ChinaFestival {
   key         String   @db.VarChar(60)
   name        String   @db.VarChar(50)
   dateRule    Json
+  dateRuleSchemaVersion Int @default(1)
   description String?  @db.VarChar(300)
   isActive    Boolean  @default(true)
   sortOrder   Int      @default(0)

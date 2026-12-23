@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { getCurrentUser } from "@/lib/session";
-import { chinaFestivalInputSchema } from "@/lib/schemas/china-festival";
+import {
+  chinaFestivalInputSchema,
+  chinaFestivalResponseSchema,
+  parseChinaFestivalDateRule,
+} from "@/lib/schemas/china-festival";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -12,6 +16,27 @@ async function lockAdmin(tx: Prisma.TransactionClient, userId: string) {
     SELECT "role" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
   `;
   if (rows[0]?.role !== "ADMIN") throw new Error("CALENDAR_ADMIN_REQUIRED");
+}
+
+function toResponse(row: {
+  id: string;
+  country: string;
+  key: string;
+  name: string;
+  dateRule: unknown;
+  dateRuleSchemaVersion: number;
+  description: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return chinaFestivalResponseSchema.parse({
+    ...row,
+    dateRule: parseChinaFestivalDateRule(row.dateRule, row.dateRuleSchemaVersion),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  });
 }
 
 export async function PATCH(request: Request, context: Context) {
@@ -39,9 +64,15 @@ export async function PATCH(request: Request, context: Context) {
   try {
     const row = await prisma.$transaction(async (tx) => {
       await lockAdmin(tx, user.id);
-      return tx.chinaFestival.update({ where: { id }, data: parsed.data });
+      return tx.chinaFestival.update({
+        where: { id },
+        data: {
+          ...parsed.data,
+          ...(parsed.data.dateRule ? { dateRuleSchemaVersion: 1 } : {}),
+        },
+      });
     });
-    return NextResponse.json(row);
+    return NextResponse.json(toResponse(row));
   } catch (error) {
     if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
     return NextResponse.json({ message: "节日不存在或标识冲突" }, { status: 404 });

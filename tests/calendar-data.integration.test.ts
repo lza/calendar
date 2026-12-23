@@ -11,26 +11,30 @@ import {
   importStatutoryRules,
   listVisibleCustomFestivals,
   patchCustomFestival,
+  setAnnualScheduleActive,
+  setStatutoryRuleActive,
   upsertCalendarSettings,
 } from "../lib/calendar-integrity";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "../lib/schemas/holiday-import";
+import { parseChinaFestivalDateRule } from "../lib/schemas/china-festival";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
 
 async function withUsers(
-  run: (db: PrismaClient, ids: { adminId: string; userId: string; otherUserId: string }) => Promise<void>,
+  run: (db: PrismaClient, ids: { adminId: string; secondAdminId: string; userId: string; otherUserId: string }) => Promise<void>,
 ) {
   if (!databaseUrl) return;
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
-  const ids = { adminId: randomUUID(), userId: randomUUID(), otherUserId: randomUUID() };
+  const ids = { adminId: randomUUID(), secondAdminId: randomUUID(), userId: randomUUID(), otherUserId: randomUUID() };
   try {
     await db.user.create({ data: { id: ids.adminId, email: `${ids.adminId}@calendar-test.invalid`, role: "ADMIN" } });
+    await db.user.create({ data: { id: ids.secondAdminId, email: `${ids.secondAdminId}@calendar-test.invalid`, role: "ADMIN" } });
     await db.user.create({ data: { id: ids.userId, email: `${ids.userId}@calendar-test.invalid`, role: "USER" } });
     await db.user.create({ data: { id: ids.otherUserId, email: `${ids.otherUserId}@calendar-test.invalid`, role: "USER" } });
     await run(db, ids);
   } finally {
-    await deleteUserFixtures(db, [ids.adminId, ids.userId, ids.otherUserId]);
+    await deleteUserFixtures(db, [ids.adminId, ids.secondAdminId, ids.userId, ids.otherUserId]);
     await db.$disconnect();
   }
 }
@@ -134,7 +138,7 @@ test("concurrent annual schedule imports serialize to one active version per cou
     const year = 2097;
     const results = await Promise.all([
       importAnnualSchedule(db, ids.adminId, annualDocument(year, "parallel-a"), "fixture-a"),
-      importAnnualSchedule(db, ids.adminId, annualDocument(year, "parallel-b"), "fixture-b"),
+      importAnnualSchedule(db, ids.secondAdminId, annualDocument(year, "parallel-b"), "fixture-b"),
     ]);
     assert.equal(results.length, 2);
     const active = await db.annualHolidaySchedule.findMany({
@@ -148,13 +152,80 @@ test("concurrent statutory rule imports serialize updates to the effective timel
   await withUsers(async (db, ids) => {
     const results = await Promise.all([
       importStatutoryRules(db, ids.adminId, statutoryDocument("parallel-a"), "fixture-a"),
-      importStatutoryRules(db, ids.adminId, statutoryDocument("parallel-b"), "fixture-b"),
+      importStatutoryRules(db, ids.secondAdminId, statutoryDocument("parallel-b"), "fixture-b"),
     ]);
     assert.equal(results.length, 2);
     const active = await db.statutoryRuleSet.findMany({
       where: { country: "CN", isActive: true, effectiveFrom: new Date("2098-01-01T00:00:00.000Z") },
     });
     assert.equal(active.length, 1);
+  });
+});
+
+
+test("concurrent annual schedule activations serialize across different administrators", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const year = 2095;
+    const first = await importAnnualSchedule(db, ids.adminId, annualDocument(year, "activate-a"), "fixture-a");
+    const second = await importAnnualSchedule(db, ids.secondAdminId, annualDocument(year, "activate-b"), "fixture-b");
+    await Promise.all([
+      setAnnualScheduleActive(db, ids.adminId, first.id, true),
+      setAnnualScheduleActive(db, ids.secondAdminId, second.id, true),
+    ]);
+    const active = await db.annualHolidaySchedule.findMany({
+      where: { country: "CN", year, isActive: true },
+    });
+    assert.equal(active.length, 1);
+  });
+});
+
+test("concurrent statutory rule activations serialize across different administrators", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const first = await importStatutoryRules(db, ids.adminId, statutoryDocument("activate-a"), "fixture-a");
+    const second = await importStatutoryRules(db, ids.secondAdminId, statutoryDocument("activate-b"), "fixture-b");
+    await Promise.all([
+      setStatutoryRuleActive(db, ids.adminId, first.id, true),
+      setStatutoryRuleActive(db, ids.secondAdminId, second.id, true),
+    ]);
+    const active = await db.statutoryRuleSet.findMany({
+      where: { country: "CN", isActive: true, effectiveFrom: new Date("2098-01-01T00:00:00.000Z") },
+    });
+    assert.equal(active.length, 1);
+  });
+});
+
+test("ChinaFestival JSON data fails closed for unknown schema versions and malformed version 1 values", integrationOptions, async () => {
+  await withUsers(async (db) => {
+    const unknownKey = `schema-unknown-${randomUUID()}`;
+    const malformedKey = `schema-malformed-${randomUUID()}`;
+    try {
+      const unknown = await db.chinaFestival.create({
+        data: {
+          country: "CN",
+          key: unknownKey,
+          name: "未知版本",
+          dateRule: { type: "solar-fixed", month: 1, day: 1, offsetDays: 0, durationDays: 1 },
+          dateRuleSchemaVersion: 99,
+        },
+      });
+      assert.throws(
+        () => parseChinaFestivalDateRule(unknown.dateRule, unknown.dateRuleSchemaVersion),
+        /UNSUPPORTED_CHINA_FESTIVAL_DATE_RULE_SCHEMA/,
+      );
+
+      const malformed = await db.chinaFestival.create({
+        data: {
+          country: "CN",
+          key: malformedKey,
+          name: "无效规则",
+          dateRule: { type: "solar-fixed", month: 13, day: 1, offsetDays: 0, durationDays: 1 },
+          dateRuleSchemaVersion: 1,
+        },
+      });
+      assert.throws(() => parseChinaFestivalDateRule(malformed.dateRule, malformed.dateRuleSchemaVersion));
+    } finally {
+      await db.chinaFestival.deleteMany({ where: { country: "CN", key: { in: [unknownKey, malformedKey] } } });
+    }
   });
 });
 

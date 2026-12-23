@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import ChinaFestivalManager from "@/components/china-festival-manager";
+import { parseChinaFestivalDateRule } from "@/lib/schemas/china-festival";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default async function Page() {
     <ChinaFestivalManager
       initial={rows.map((row) => ({
         ...row,
-        dateRule: row.dateRule as any,
+        dateRule: parseChinaFestivalDateRule(row.dateRule, row.dateRuleSchemaVersion),
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))}

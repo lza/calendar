@@ -24,8 +24,8 @@ async function main() {
   for (const [key,name,dateRule,description] of festivals) {
     await prisma.chinaFestival.upsert({
       where: { country_key: { country: "CN", key } },
-      create: { country: "CN", key, name, dateRule, description, sortOrder: festivals.findIndex((item) => item[0] === key) },
-      update: { name, dateRule, description, sortOrder: festivals.findIndex((item) => item[0] === key) },
+      create: { country: "CN", key, name, dateRule, dateRuleSchemaVersion: 1, description, sortOrder: festivals.findIndex((item) => item[0] === key) },
+      update: { name, dateRule, dateRuleSchemaVersion: 1, description, sortOrder: festivals.findIndex((item) => item[0] === key) },
     });
   }
   console.log(`中国节日初始化完成：${festivals.length} 条`);

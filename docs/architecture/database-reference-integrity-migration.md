@@ -208,3 +208,11 @@
 CustomFestival 的修改/删除路径在 User 行锁之后再锁定目标节日行，之后才执行 owner/scope 读取和变更。这样同一 PUBLIC 节日被不同管理员同时维护时也由目标记录锁串行化。
 
 当前仅完成代码修正和文档记录，需由后续 GitHub Actions 在隔离 PostgreSQL 环境重新验证。
+
+## 11. ChinaFestival JSONB 版本化读取与并发验收
+
+`ChinaFestival.dateRule` 已新增 `dateRuleSchemaVersion` 整数列，初始值 1。读路径必须调用版本分派函数和严格 Zod schema；未知版本或不符合版本 1 结构的数据均拒绝继续进入日历计算/管理页面。写入路径由服务端设置版本号，客户端不能选择版本。
+
+新增 Migration `20261223100000_china_festival_date_rule_version`，为存量行回填版本 1 并添加正数 CHECK；没有修改历史 Migration，也没有增加物理外键。
+
+并发导入与激活集成测试采用不同管理员 Subject 执行，以确保验证的是 PostgreSQL 业务键 advisory lock，而不是同一 User 行锁带来的偶然串行化。等待当前提交对应 GitHub Actions 验收。

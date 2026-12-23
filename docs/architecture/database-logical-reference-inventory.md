@@ -432,3 +432,15 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 修正方式：事务级 advisory lock 仍由 PostgreSQL 持有，只将 SQL 查询结果显式转换为 text 供 Prisma 读取；不会改变锁键、锁范围或事务生命周期。同时，CustomFestival 修改和删除在锁定 User 后再锁定目标节日行，避免不同管理员对同一 PUBLIC 节日并发写入时出现 lost update。
 
 该修正等待后续提交对应 GitHub Actions 重新验收。不得将失败提交 `79d02d8` 描述为完整 CI 通过。
+
+
+## 26. ChinaFestival JSONB 版本化与 Calendar 并发测试强化（2026-12-23）
+
+- `ChinaFestival.dateRule` 增加独立整数版本字段 `dateRuleSchemaVersion`，新 Migration 默认回填为 1，并添加正数 CHECK。
+- 新增 `parseChinaFestivalDateRule(value, schemaVersion)`：仅接受已实现的版本 1，未知版本明确拒绝；版本 1 的 JSONB 使用严格 Zod discriminated union 校验。
+- 日历页面、管理员页面和管理员列表 API 均在读取 JSONB 后验证版本和内容，不再使用 `as any` 把数据库 JSON 直接交给日历计算或管理组件。
+- 管理员创建/更新节日时，服务端将 schemaVersion 固定为 1；客户端不能指定版本号。Seed upsert 同步写入版本 1。
+- 新集成测试覆盖未知 JSONB 版本和版本 1 下格式错误的日期规则，必须 fail closed。
+- 并发导入/激活测试改用两个不同管理员 Subject，避免被同一个 User 行锁偶然串行化；测试直接验证 country/year advisory lock 承担跨管理员并发仲裁。
+
+新增 Migration：`20261223100000_china_festival_date_rule_version`。不修改历史 Migration，不引入物理外键。
