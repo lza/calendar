@@ -6,9 +6,9 @@
 
 ## 1. 当前 Schema 统计
 
-- Prisma `@relation` 声明：29 条。
-- 其中反向导航字段：4 条（User 2 条、OpaqueServerKeyVersion 2 条）；带逻辑引用字段的正向关系：25 条。
-- 显式 Prisma referential action：19 条 `Cascade`、2 条 `SetNull`、2 条 `Restrict`；其余关系需结合 Schema 和 Prisma 默认行为继续核对。
+- 当前 Prisma `@relation` 声明：27 条。
+- 其中反向导航字段：4 条（User 2 条、OpaqueServerKeyVersion 2 条）；带逻辑引用字段的正向关系：23 条。
+- 显式 Prisma referential action：19 条 `Cascade`、0 条 `SetNull`、4 条 `Restrict`。AuthAuditEvent 与 OpaqueRecoveryCode 的历史 SetNull 关系已改为标量 ID，旧物理约束由前向 Migration 删除。
 - 当前尚未配置 `relationMode = "prisma"`。
 - 该统计是 Schema 级统计，不等于数据库目录中物理 FK 数量。物理 FK 的现存情况必须分别通过 Migration 静态审计和隔离数据库目录查询确认。
 

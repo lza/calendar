@@ -262,3 +262,10 @@ PasswordResetToken 的 User 物理外键仍保留；本轮只收敛应用层写�
 - `89714b96b120736cc6dbf49e1df62b4137782925`：CI run `51265131168` 全部成功（独立 migration validation、Typecheck、隔离 PostgreSQL tests、Next build、OCI image build）。
 
 以上 CI 成功只证明对应提交在当前 workflow 下通过，不代表生产 KEK 轮换工作流已接入，也不代表 Schema/历史 Migration 的物理外键已经移除。所有剩余关系仍需逐域完成应用层替代与数据库目录验收。
+
+
+## 13. 当前 Prisma 关系声明数量复核（2026-12-23）
+
+当前 `prisma/schema.prisma` 静态计数为 27 条 `@relation`：其中 User 与 OpaqueServerKeyVersion 的反向导航字段共 4 条，正向逻辑引用字段 23 条。显式 referential action 为 Cascade 19 条、Restrict 4 条、SetNull 0 条。此前两个 SetNull 关系已改为标量历史 ID，历史 Migration 中对应约束已由前向 Migration 删除。
+
+此处是 Prisma Schema 计数，不直接等同于生产数据库当前目录计数。后续物理外键清理 Migration 完成后，必须在隔离 PostgreSQL 中查询 `pg_constraint`，验证所有业务 schema 的 `contype = 'f'` 记录为零；并增加 Migration 静态门禁，禁止新增 FOREIGN KEY、REFERENCES 或 Trigger。
