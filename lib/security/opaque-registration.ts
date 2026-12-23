@@ -128,7 +128,7 @@ export async function finishOpaqueRegistrationChallenge(
         opaqueKeyId: null,
       },
       data: {
-        opaqueRecord: input.registrationRecord,
+        opaqueRecord: new Uint8Array(input.registrationRecord),
         opaqueKeyId: OPAQUE_KEY_ID,
       },
     });
