@@ -469,3 +469,15 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 - 当前没有这些生产 create 入口，不代表可绕过引用完整性；已有更新/撤销服务仍必须按规范 ID 和完整授权上下文工作。
 
 本轮没有删除 Prisma relation 或历史外键；AuthDevice、AuthSession、RecoveryChallenge、SecureChannel、OpaqueAccountRecovery、OpaqueAccountRecoveryToken、OpaqueRecoveryRegistrationChallenge 等模型的物理外键仍待最终迁移批次统一处理。
+
+
+## 28. OpaqueRegistrationChallenge 生产写入服务化与集成测试（2026-12-23）
+
+此前 OPAQUE 原型注册 start/finish API Route 内含 UserCredential 与 OpaqueRegistrationChallenge 的事务写入。本轮将其提取到 `lib/security/opaque-registration.ts`：
+
+- `startOpaqueRegistrationChallenge()`：按 User → UserCredential 顺序加锁，复核预验证密码 hash 快照、账号状态、Legacy scheme 和未注册 OPAQUE 状态；在同一事务替换旧 pending challenge 并创建新 challenge。过期时间在锁取得后使用 PostgreSQL clock 计算。
+- `finishOpaqueRegistrationChallenge()`：先锁 User，再以 challengeId + userId + 未消费 + 未过期条件原子 claim challenge；在同一事务复核 credentialVersion、Legacy scheme 和 opaqueRecord/keyId 空值，再写入 OPAQUE 原型 record。失败会回滚 challenge claim；并发 finish 只有一个成功。
+- Route 仅负责请求解析、密码验证、OPAQUE 协议响应生成/接收及调用领域服务，不再直接写 UserCredential 或 OpaqueRegistrationChallenge。
+- 新增 `tests/opaque-registration-challenge.integration.test.ts`，覆盖 owner 不匹配、一次性消费、重复注册、并发 start 替换、密码快照变化、credentialVersion 冲突回滚、过期 challenge 和并发 finish 单一胜者。
+
+该接口仍受 `OPAQUE_PROTOTYPE_ENABLED` 控制，生产保持关闭；服务化不代表启用 OPAQUE 登录，也不改变生产认证方式。

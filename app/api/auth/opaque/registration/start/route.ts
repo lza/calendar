@@ -7,6 +7,7 @@ import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-
 import { withOpaqueServer } from "@/lib/security/opaque-server";
 import { verifyPassword } from "@/lib/password";
 import { OPAQUE_IDENTIFIERS } from "@/lib/security/opaque-identifiers";
+import { startOpaqueRegistrationChallenge } from "@/lib/security/opaque-registration";
 
 export const runtime = "nodejs";
 
@@ -61,49 +62,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "当前密码不正确" }, { status: 401 });
     }
 
-    const enrollment = await prisma.$transaction(async (tx) => {
-      // Match password-change/reset lock order: User first, then credential and challenge.
-      const lockedUsers = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id" FROM "User" WHERE "id" = ${user.id}::uuid FOR UPDATE
-      `;
-      if (lockedUsers.length !== 1) throw new Error("OPAQUE_ACCOUNT_UNAVAILABLE");
-      const account = await tx.user.findUnique({
-        where: { id: user.id },
-        select: { id: true, email: true, passwordHash: true },
-      });
-      if (
-        !account?.email ||
-        !account.passwordHash ||
-        account.passwordHash !== initialAccount.passwordHash
-      ) throw new Error("OPAQUE_ACCOUNT_UNAVAILABLE");
-
-      const credential = await tx.userCredential.upsert({
-        where: { userId: account.id },
-        update: {},
-        create: { userId: account.id, authScheme: "LEGACY_SCRYPT" },
-        select: { authScheme: true, credentialVersion: true, opaqueRecord: true, opaqueKeyId: true },
-      });
-      if (credential.authScheme !== "LEGACY_SCRYPT") throw new Error("OPAQUE_SCHEME_UNAVAILABLE");
-      if (credential.opaqueRecord !== null || credential.opaqueKeyId !== null) {
-        throw new Error("OPAQUE_ALREADY_REGISTERED");
-      }
-
-      await tx.$executeRaw`DELETE FROM "OpaqueRegistrationChallenge"
-        WHERE "userId" = ${account.id}::uuid AND "consumedAt" IS NULL`;
-      const rows = await tx.$queryRaw<Array<{ expiresAt: Date }>>`
-        SELECT clock_timestamp() + interval '5 minutes' AS "expiresAt"
-      `;
-      const expiresAt = rows[0]?.expiresAt;
-      if (!expiresAt) throw new Error("Unable to read PostgreSQL clock");
-      const challenge = await tx.opaqueRegistrationChallenge.create({
-        data: {
-          userId: account.id,
-          credentialVersion: credential.credentialVersion,
-          expiresAt,
-        },
-        select: { id: true },
-      });
-      return { accountId: account.id, challengeId: challenge.id };
+    const enrollment = await startOpaqueRegistrationChallenge(prisma, {
+      userId: user.id,
+      expectedPasswordHash: initialAccount.passwordHash,
     });
     const accountId = enrollment.accountId;
 

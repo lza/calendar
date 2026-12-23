@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { finishOpaqueRegistrationChallenge } from "@/lib/security/opaque-registration";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
 
@@ -53,58 +54,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    await prisma.$transaction(async (tx) => {
-      const lockedUsers = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id" FROM "User" WHERE "id" = ${user.id}::uuid FOR UPDATE
-      `;
-      if (lockedUsers.length !== 1) throw new Error("OPAQUE_CHALLENGE_INVALID");
-
-      const challenges = await tx.$queryRaw<Array<{ credentialVersion: number }>>`
-        UPDATE "OpaqueRegistrationChallenge"
-        SET "consumedAt" = clock_timestamp()
-        WHERE "id" = ${parsed.data.challengeId}::uuid
-          AND "userId" = ${user.id}::uuid
-          AND "consumedAt" IS NULL
-          AND "expiresAt" > clock_timestamp()
-        RETURNING "credentialVersion"
-      `;
-      const challenge = challenges[0];
-      if (!challenge) throw new Error("OPAQUE_CHALLENGE_INVALID");
-
-      let credential = await tx.userCredential.findUnique({
-        where: { userId: user.id },
-        select: { authScheme: true, credentialVersion: true, opaqueRecord: true, opaqueKeyId: true },
-      });
-      if (!credential) {
-        credential = await tx.userCredential.create({
-          data: { userId: user.id, authScheme: "LEGACY_SCRYPT" },
-          select: { authScheme: true, credentialVersion: true, opaqueRecord: true, opaqueKeyId: true },
-        });
-      }
-      if (
-        credential.authScheme !== "LEGACY_SCRYPT" ||
-        credential.credentialVersion !== challenge.credentialVersion
-      ) {
-        throw new Error("OPAQUE_CREDENTIAL_CHANGED");
-      }
-      if (credential.opaqueRecord !== null || credential.opaqueKeyId !== null) {
-        throw new Error("OPAQUE_ALREADY_REGISTERED");
-      }
-
-      const updated = await tx.userCredential.updateMany({
-        where: {
-          userId: user.id,
-          authScheme: "LEGACY_SCRYPT",
-          credentialVersion: challenge.credentialVersion,
-          opaqueRecord: null,
-          opaqueKeyId: null,
-        },
-        data: {
-          opaqueRecord: record,
-          opaqueKeyId: "opaque-ristretto255-v1",
-        },
-      });
-      if (updated.count !== 1) throw new Error("OPAQUE_CREDENTIAL_CHANGED");
+    await finishOpaqueRegistrationChallenge(prisma, {
+      userId: user.id,
+      challengeId: parsed.data.challengeId,
+      registrationRecord: record,
     });
 
     return NextResponse.json({

@@ -228,3 +228,11 @@ AuthDevice、SecureChannel、RecoveryChallenge 尚未发现生产 create/createM
 - OPAQUE Recovery Code 明文仅在用户/凭据/模式/fresh proof 校验通过后生成；写入失败时清除内存数组引用。
 
 本轮没有移除任何 Prisma relation 或物理外键。物理外键清理仍需在所有引用模型盘点完成后统一实施。
+
+## 13. OpaqueRegistrationChallenge 写入路径服务化
+
+OPAQUE 原型注册 start/finish 的事务写入已从 HTTP Route 提取至 `lib/security/opaque-registration.ts`。服务分别负责创建并替换 pending challenge、owner 绑定、有效期、credentialVersion 与 Legacy scheme 检查，以及原子消费和凭据 record 更新。Route 不再直接 Prisma 写入 UserCredential 或 OpaqueRegistrationChallenge。
+
+新增 PostgreSQL 集成测试覆盖 owner mismatch、挑战单次消费、并发 start/finish、密码 hash 快照变化、credentialVersion 变更回滚、过期挑战和重复注册。
+
+该原型路由生产开关仍关闭；此改动仅整理应用层引用完整性，不代表启用 OPAQUE 登录。
