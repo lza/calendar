@@ -2,12 +2,20 @@ import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { profilePatchSchema } from "@/lib/schemas/auth";
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
   const current = await getCurrentUser();
   if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+
+  const rateLimit = await enforceAuthRateLimit(request, [
+    { scope: "profile-patch:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
+    { scope: "profile-patch:user", identifier: current.id, limit: 20, windowMs: 60 * 60 * 1000 },
+  ]);
+  if (rateLimit) return rateLimit;
+
   const bodyResult = await readLimitedJson(request);
   if (!bodyResult.ok) {
     return NextResponse.json(
