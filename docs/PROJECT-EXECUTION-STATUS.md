@@ -861,3 +861,28 @@
 - 阶段 4（逻辑引用与应用层完整性）继续进行；本轮 CI 通过不代表阶段 4 完成。
 - 下一批：核对最终 DB CHECK/UNIQUE 约束；补充跨用户错属 deviceId 的 Session/Channel/Challenge 负向测试；继续审查 User/session/device/logout/credential mutation 的锁图与 rollback coverage。
 - PR #72 保持 Open / Draft / 未合并；无生产 DB 操作、无部署、无历史 Migration 修改。
+
+
+## 42. PostgreSQL CHECK 三值逻辑与跨用户设备引用负向测试（2026-12-23）
+
+### 最终约束语义已解释
+
+- 早期 Migration `20261215100000_auth_composite_ownership_constraints` 定义 `AuthSession_deviceOwner_matches_user_check`：
+  `(deviceId IS NULL AND deviceOwnerId IS NULL) OR (deviceId IS NOT NULL AND deviceOwnerId = userId)`。
+- PostgreSQL CHECK 只拒绝表达式结果为 FALSE；表达式结果为 UNKNOWN/NULL 时也会通过。因此 `deviceId` 有值且 `deviceOwnerId IS NULL` 的行可以通过该 CHECK；明确非空且与 Session.userId 不一致的 owner 值会被拒绝。这解释了既有 ownerless fixture 与 Migration 定义表面上的差异，无需假设后续 Migration 删除了该 CHECK。
+- 该 CHECK 只比较 AuthSession 内部的 `deviceOwnerId` 与 `userId`，不能验证 `deviceId` 实际指向的 AuthDevice 是否属于该用户。移除物理 FK 后，跨用户设备 ID 错误引用必须由应用层拒绝。
+
+### 新增负向集成测试
+
+- 提交 `38a705619f60c198a6148041209a76d07928685e` 新增 `device revocation clears cross-owner dangling references without granting recovery`。
+- 测试在隔离 PostgreSQL 中创建第二个用户，并构造 `AuthSession.userId=deviceOwnerId=User B`、但 `deviceId` 指向 User A 设备的逻辑错属引用，同时创建对应 SecureChannel / RecoveryChallenge。
+- 测试读取 `pg_constraint` 中最终 CHECK 定义并确认约束已验证；验证 User B 无法借该引用完成设备恢复（设备所有权查询失败，完成回调不执行，挑战仍为 PENDING）。
+- 随后由 User A 合法撤销自己的设备，验证按全局唯一 deviceId 的 fail-closed 清理同时撤销错属 Session / Channel / Challenge，且撤销计数准确。第二用户 fixture 在 finally 中显式清理。
+- 这证明当前策略不会把错属引用转化为恢复授权，但会将错误引用对应的其他用户状态一并撤销，属于防止失效设备授权残留的 fail-closed 可用性代价；不应将其描述为跨用户授权成功。
+
+### CI 与后续
+
+- 新测试提交已推送；对应 Push / PR CI 尚待完成，重点核对 PostgreSQL CHECK 目录断言、新负向测试、完整集成测试、typecheck、production build 和 OCI Image Build。
+- 当前未修改生产服务、Prisma Schema 或历史 Migration；无生产数据库操作、无部署。
+- 阶段 4 继续进行：后续仍需审计设备/会话/通道/挑战创建入口的 owner 校验，补齐 API 对象级与字段级授权矩阵，以及并发锁图和回滚覆盖。
+- PR #72 继续 Open / Draft / Unmerged。
