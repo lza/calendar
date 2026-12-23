@@ -5,8 +5,10 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import {
+  createChinaFestival,
   createCustomFestival,
   deleteAnnualSchedule,
+  deleteChinaFestival,
   deleteCustomFestival,
   deleteStatutoryRuleSet,
   importAnnualSchedule,
@@ -15,6 +17,7 @@ import {
   patchChinaFestival,
   patchCustomFestival,
   setAnnualScheduleActive,
+  setChinaFestivalActive,
   setStatutoryRuleActive,
   upsertCalendarSettings,
 } from "../lib/calendar-integrity";
@@ -237,6 +240,55 @@ test("ChinaFestival updates are restricted to CN records", integrationOptions, a
       assert.equal(updated?.name, "中国记录已更新");
     } finally {
       await db.chinaFestival.deleteMany({ where: { id: { in: [china.id, foreign.id] } } });
+    }
+  });
+});
+
+test("ChinaFestival create, activation and deletion stay inside the domain service boundary", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const suffix = randomUUID();
+    const dateRule = { type: "solar-fixed" as const, month: 1, day: 1, offsetDays: 0, durationDays: 1 };
+    const created = await createChinaFestival(db, ids.adminId, {
+      key: `service-${suffix.slice(0, 12)}`,
+      name: "领域服务创建",
+      dateRule,
+      sortOrder: 10,
+    });
+    const foreign = await db.chinaFestival.create({
+      data: {
+        country: "US",
+        key: `foreign-${suffix.slice(0, 12)}`,
+        name: "境外节日",
+        dateRule,
+        dateRuleSchemaVersion: 1,
+      },
+    });
+
+    try {
+      assert.equal(created.country, "CN");
+      assert.equal(created.dateRuleSchemaVersion, 1);
+      await assert.rejects(
+        () => createChinaFestival(db, ids.userId, {
+          key: `denied-${suffix.slice(0, 12)}`,
+          name: "普通用户不得创建",
+          dateRule,
+          sortOrder: 0,
+        }),
+        /CALENDAR_ADMIN_REQUIRED/,
+      );
+
+      assert.equal(await setChinaFestivalActive(db, ids.adminId, foreign.id, false), false);
+      assert.equal(await deleteChinaFestival(db, ids.adminId, foreign.id), false);
+      const unchanged = await db.chinaFestival.findUniqueOrThrow({ where: { id: foreign.id } });
+      assert.equal(unchanged.country, "US");
+      assert.equal(unchanged.isActive, true);
+
+      assert.equal(await setChinaFestivalActive(db, ids.adminId, created.id, false), true);
+      assert.equal((await db.chinaFestival.findUniqueOrThrow({ where: { id: created.id } })).isActive, false);
+      assert.equal(await deleteChinaFestival(db, ids.adminId, created.id), true);
+      assert.equal(await db.chinaFestival.findUnique({ where: { id: created.id } }), null);
+    } finally {
+      await db.chinaFestival.deleteMany({ where: { id: { in: [created.id, foreign.id] } } });
     }
   });
 });
