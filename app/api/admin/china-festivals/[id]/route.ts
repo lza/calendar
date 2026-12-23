@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import type { Prisma } from "@/app/generated/prisma/client";
 import { getCurrentUser } from "@/lib/session";
+import { patchChinaFestival } from "@/lib/calendar-integrity";
 import {
   chinaFestivalInputSchema,
   chinaFestivalResponseSchema,
@@ -10,13 +10,6 @@ import {
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
-
-async function lockAdmin(tx: Prisma.TransactionClient, userId: string) {
-  const rows = await tx.$queryRaw<Array<{ role: "USER" | "ADMIN" }>>`
-    SELECT "role" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
-  `;
-  if (rows[0]?.role !== "ADMIN") throw new Error("CALENDAR_ADMIN_REQUIRED");
-}
 
 function toResponse(row: {
   id: string;
@@ -62,16 +55,8 @@ export async function PATCH(request: Request, context: Context) {
   const parsed = chinaFestivalInputSchema.partial().safeParse(body);
   if (!parsed.success || !Object.keys(parsed.data ?? {}).length) return NextResponse.json({ message: "更新数据不合法" }, { status: 422 });
   try {
-    const row = await prisma.$transaction(async (tx) => {
-      await lockAdmin(tx, user.id);
-      return tx.chinaFestival.update({
-        where: { id },
-        data: {
-          ...parsed.data,
-          ...(parsed.data.dateRule ? { dateRuleSchemaVersion: 1 } : {}),
-        },
-      });
-    });
+    const row = await patchChinaFestival(prisma, user.id, id, parsed.data);
+    if (!row) return NextResponse.json({ message: "节日不存在" }, { status: 404 });
     return NextResponse.json(toResponse(row));
   } catch (error) {
     if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
