@@ -1,0 +1,323 @@
+# 项目总计划与持续执行台账
+
+> **本文件是“雕刻时光 / Monorepo + 独立 SSO 平台”项目的跨对话恢复基线。**
+> 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。聊天记录不是唯一计划载体。
+>
+> 最后核对：2026-12-23  
+> 当前工作分支：`feat/opaque-rfc9807-prototype`  
+> 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；未经用户明确授权不得合并、关闭或转 Ready）  
+> 最近已知项目代码 HEAD：`c521829a44f20b90d8bd3987b070ff895a3061c3`  
+> 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
+
+## 0. 执行规则与恢复协议
+
+### 0.1 每轮必做
+
+1. 读取本文件，确认十阶段路线、当前阶段、未完成子步骤、不可变决策和最近一条会话记录。
+2. 读取本文件“当前阶段”引用的实施文档；不得只依赖摘要或聊天上下文。
+3. 核对 GitHub 当前分支 HEAD、PR 状态、最新提交、Push/PR 两类 CI run 及 job/step 结果。
+4. 只推进当前阶段最靠前的未完成工作；不得因上下文切换而跳过前置条件或擅自进入后续阶段。
+5. 代码/文档修改优先通过 GitHub PR 工作流；用户偏好 GitHub Actions CI 验收，不要求用户反复执行本地测试。
+6. 每轮完成后更新本文件：决策、具体文件/代码变化、提交 SHA、PR、CI run 与逐 job 结果、未完成项、下一步。
+7. 汇报时区分：设计完成、代码完成、CI 通过、OCI Build 通过、OCI Release、生产 Migration/部署执行。任何一项不得替代另一项。
+
+### 0.2 状态定义
+
+- **未开始**：尚无可核实的设计/实现产物。
+- **设计完成**：决策和实施规范已形成，但不代表代码实现。
+- **进行中**：存在已完成子项，也有明确未完成子项。
+- **代码完成 / 待验收**：实现已提交，但目标 CI/测试尚未通过。
+- **CI 通过**：指定 HEAD 的所需 CI jobs 全部成功；被 skip 的 job 必须单独注明。
+- **生产待执行**：CI 或隔离测试通过，但生产数据库/生产环境尚未执行。
+- **完成**：该阶段所有明确验收标准均有证据，不得仅凭“主要代码已写”勾选。
+
+### 0.3 用户已确认的工作方式
+
+- 通过 GitHub 提交和 PR 推进优先；不要求用户在本地反复执行测试。
+- GitHub Actions 完成后应在下一次可交互时主动核对结果；失败优先修复并重新验收，成功后继续当前阶段下一项。
+- 本项目本地 PostgreSQL 开发流程不使用 Docker Compose；CI 可使用隔离 PostgreSQL 服务。
+- Node.js 24 为项目 CI/运行时目标。
+- 不修改历史 Prisma Migration，只添加前向 Migration。
+- PR #72 继续 Open、Draft、未合并，除非用户明确授权改变。
+- 每轮进度记录写入 Git；不得只写在聊天回复或模型记忆中。
+
+## 1. 十阶段总路线
+
+| 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
+|---|---|---|---|
+| 1 | Monorepo / SSO 总体架构 | **设计基线已形成；实施按阶段推进** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
+| 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
+| 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；生产清理待执行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；CI 独立空库迁移及 catalog 检查通过。生产数据库尚未确认执行前向清理 Migration。 |
+| 4 | 逻辑引用与应用层完整性 | **进行中（当前主阶段）** | 逐条落实目标存在性、状态、所有权、作用域、版本、事务并发保护；继续审计 API 读取/写入、原生 SQL、批量写入、脚本与后台任务。 |
+| 5 | Prisma 关系依赖清理及历史外键移除 | **Schema/ORM 解耦子步骤完成；生产 Migration 待执行；阶段整体未完成** | 历史 27 条 `@relation`（23 正向、4 反向）已移除；当前 Schema 关系数为 0；前向 Migration 已添加。生产执行与数据核验仍未完成。 |
+| 6 | SSO 独立化 | **未开始（等待前置阶段与迁移门槛）** | 建立独立 SSO app、数据库、身份/凭据/会话所有权和服务边界；不得提前把当前单体描述为已拆分。 |
+| 7 | Calendar 子应用 | **未开始（等待 Monorepo / SSO 边界）** | Calendar 独立 package、数据库、测试与部署；保持既有业务行为。 |
+| 8 | PDP / PEP 多租户授权 | **设计基线已形成；实现未开始** | 资源 Manifest、PDP/PEP、RBAC+ABAC+ReBAC、授权版本与撤权一致性按规范落地。 |
+| 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
+| 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
+
+**当前执行顺序：先收尾阶段 4，再完成阶段 5 的生产迁移及其验收门槛；不得因 Schema 已无关系就提前关闭阶段 4 或阶段 5。**
+
+## 2. 当前阶段详细任务树
+
+### 阶段 4：逻辑引用与应用层完整性（进行中）
+
+#### 4.1 历史关系与约束清点
+
+- [x] 读取历史 Prisma Schema，确认 23 个 Model 中有 27 条 `@relation`：23 条正向关系、4 条反向导航。
+- [x] 逐类识别历史 Cascade / SetNull / Restrict、复合引用和触发器风险。
+- [x] 建立逻辑引用清单和权威服务归属。
+- [x] 明确逻辑引用不等于物理外键；保留标量 ID，不建立跨库物理引用。
+
+#### 4.2 应用层完整性方案与实现
+
+- [x] 定义引用目标存在性、目标状态、所有权、作用域、版本一致性检查。
+- [x] 定义事务内校验与写入、目标行锁、条件更新、唯一约束、advisory lock 等并发控制手段。
+- [x] 定义历史引用保留、逻辑删除、停用/tombstone 和显式清理原则；不得隐式级联删除或改写历史用户引用。
+- [x] CalendarSettings：User 行锁后按 userId upsert。
+- [x] CustomFestival：事务内验证角色、PERSONAL/PUBLIC scope、所有权；更新/删除锁定目标行。
+- [x] StatutoryRuleSet：按 country 使用 advisory lock。
+- [x] AnnualHolidaySchedule：按 country + year 使用 advisory lock。
+- [x] ChinaFestival：管理员事务内复核，JSONB 使用严格 Zod/schemaVersion 校验。
+- [x] PasswordResetToken：签发、消费和清理使用事务服务。
+- [x] OPAQUE 注册、登录状态、恢复、恢复码和恢复注册挑战：主要写入路径已事务化，并验证 owner、credentialVersion、状态、期限和单次消费。
+- [x] AuthSession Legacy/OPAQUE 创建与撤销路径已有事务保护。
+- [ ] 全量审计所有 API 读取路径是否存在跨用户/跨租户/跨作用域数据暴露，尤其对象级与字段级授权。
+- [ ] 全量审计 Server Component、Route Handler、Server Action 的身份/角色快照来源与授权一致性。
+- [ ] 全量审计原生 SQL、Prisma raw query、批量写入、Seed、脚本和后台任务，确认没有绕过领域服务。
+- [ ] 补齐必要的目标状态并发变化、事务回滚、重复请求、跨作用域引用、历史引用保留测试。
+- [ ] 审查 AuthDevice、SecureChannel、RecoveryChallenge 当前未启用的创建/签发路径；没有生产入口的功能保持“未启用/未来门槛”，不虚构补齐。
+- [ ] AuthKeyRotation 创建服务和并发测试存在，但尚未接入生产轮换工作流；在对应工作流实现前保持未完成。
+- [ ] 根据审计结果更新逻辑引用矩阵，逐项给出代码入口、事务边界、并发策略、失败语义和测试证据。
+
+#### 4.3 阶段 4 关闭条件
+
+只有以下全部完成才能关闭：
+1. 所有逻辑引用均有权威服务、校验位置、状态规则和并发策略。
+2. 所有可达写入入口均不能绕过完整性校验。
+3. API 读取与字段级授权无未处理缺口。
+4. 原生 SQL、批量写入、脚本、Seed、后台任务已纳入审计。
+5. 关键负向、并发、回滚和历史保留测试通过。
+6. 证据已写入逻辑引用清单及本台账。
+
+### 阶段 5：Prisma 关系依赖清理及历史外键移除（进行中，但当前先完成阶段 4）
+
+#### 5.1 关系依赖清理
+
+- [x] 完成 27 条历史 Prisma relation 的清点。
+- [x] 认证查询从关系导航改为 JOIN / 标量 ID 查询。
+- [x] User + CalendarSettings 嵌套注册写入改为同一事务显式写入。
+- [x] User + UserCredential 测试 fixture 改为显式事务写入。
+- [x] Seed 与 OPAQUE 注册路径移除关系嵌套依赖。
+- [x] 当前 Prisma Schema 的 `@relation` 数量为 0；没有 Prisma relation navigation fields。
+- [x] 没有启用 `relationMode = "prisma"`；没有保留显式 referential actions。
+- [x] 新增前向 Migration：`prisma/migrations/20261223120000_remove_physical_foreign_keys/migration.sql`。
+- [ ] 生产 Migration 前执行生产数据库身份/目标核验、备份与变更审批。
+- [ ] 在获准的生产维护窗口应用前向 Migration；未经用户明确授权不得执行生产数据库变更。
+- [ ] 生产 Migration 后核验所有业务表、物理 FK、Trigger、索引和约束；确认数据行数/关键引用无异常。
+- [ ] 对生产 Migration 的回滚/恢复路径进行演练或形成经审查的恢复方案；不能简单恢复历史 FK 替代应用层完整性。
+
+#### 5.2 阶段 5 关闭条件
+
+- Schema / Prisma 层关系依赖为 0。
+- 前向 Migration 已经在目标环境按审批执行。
+- 目标数据库 catalog 证明没有禁止的 FK / Trigger。
+- 应用层完整性测试覆盖原外键约束承担的行为。
+- 历史引用与业务数据保持完整。
+- 生产验收证据与变更记录进入 Git。
+
+### 阶段 0 / WP0：Monorepo 迁移前盘点（阶段 1 的先决工作包）
+
+> WP0 不是额外的第十一阶段；它是阶段 1 实施前置条件。当前测试资产盘点有初步结论，但 WP0 整体未关闭。
+
+- [x] 现有单体目录、Prisma Model、API、页面、测试文件和脚本初步盘点。
+- [x] 测试文件归属初步确认：27 个测试文件 = 24 SSO + 2 Calendar + 1 根级工程工具。
+- [x] 更正文档口径：`client-ip.test.ts` 与 `read-limited-json.test.ts` 归 SSO；根级工程工具只保留 `database-target.test.ts`。
+- [ ] 完成 27 个测试文件的完整 setup/teardown、fixture、数据库访问和副作用审查。
+- [ ] 完成 27 个 API 的字段级/对象级授权映射。
+- [ ] 完成 Server Component 身份与数据访问依赖盘点。
+- [ ] 完成所有 Migration / 原生 SQL 的跨域依赖逐文件复核。
+- [ ] 完成应用文件、Prisma Model、环境变量、脚本和部署资产的最终归属表。
+- [ ] WP0 全部通过后才开始 Calendar workspace 机械迁移；不得把 SSO 数据迁移或 OIDC 切换混入该工作包。
+
+## 3. 关键架构决策登记（不可因对话切换而重议）
+
+### 3.1 数据库与引用完整性
+
+- 所有数据库禁止物理 Foreign Key Constraint。
+- Prisma Schema 禁止 `@relation`、关系导航字段及 `relationMode = "prisma"`。
+- 允许主键、唯一约束、普通标量 ID、非外键 CHECK 约束与索引。
+- 引用存在性、状态、类型、归属和版本由权威应用服务验证。
+- 同库校验与写入必须在同一事务；按风险使用行锁、条件更新、唯一约束或 advisory lock。
+- 跨库不宣称原子事务；通过服务端协议、版本、幂等和必要的 outbox/receipt 协调。
+
+### 3.2 Subject、用户删除与历史数据
+
+- User Subject ID 不可变、永不复用。
+- 账号删除只做逻辑删除。
+- SSO 与各子应用数据库中的用户引用数据保持不变；不级联删除、不改写、不匿名化。
+- 邮箱规范化后全局唯一；逻辑删除后邮箱仍由原 Subject 占用，恢复时恢复原 Subject。
+- 邮箱是产品层用户唯一标识，不是跨库外键；跨应用历史引用使用 Subject ID。
+
+### 3.3 SSO 授权和撤权一致性
+
+- SSO 在同一协调序列串行仲裁 `COMMIT_GRANTED` 与 `REVOKE_COMMITTED`。
+- `COMMIT_GRANTED` 是敏感操作授权线性化点：提交许可先赢，操作可完成，即使子应用数据库稍后提交；撤权先赢则不签发新的提交许可。
+- 管理员撤权事务提交后，所有后续授权请求必须基于最新授权版本，不得复用旧 ALLOW。
+- 已授权普通读取/普通操作允许完成；删除、导出、批量修改和 HIGH/CRITICAL 操作执行或提交前再次校验授权状态。
+- SubjectPermissionOverride 首期只表达显式 DENY；Subject 级 ALLOW 不允许；DENY 优先于 RBAC/ABAC/ReBAC ALLOW。
+- 用户提出角色/权限授予或撤销申请，由一名有权管理员审批；HIGH/CRITICAL 管理员操作要求 step-up、理由、二次确认和强化审计，但不引入双人审批要求。
+
+### 3.4 SSO / 子应用隔离
+
+- SSO 是身份、凭据、Session、授权、资源注册和平台审计数据唯一权威写入方。
+- Calendar 不直接访问 SSO 数据库，不复制用户凭据或角色表。
+- 第一期子应用概览只使用 Web Components + Shadow DOM。
+- 不实现 iframe、Module Federation、Worker/WASM 等其他 Renderer；只预留轻量稳定 Renderer 扩展接口。
+- SSO 对业务应用提供稳定 API / OIDC / SDK；应用侧 PEP、SSO 侧 PDP。
+- 第一阶段共享包保持少量：contracts、SDK、开发配置；不为抽象而提前拆出细碎包。
+
+### 3.5 认证与生产安全
+
+- OPAQUE 是 SSO 内部认证方式；业务应用通过标准 OIDC 等协议接入，不各自实现 OPAQUE。
+- OPAQUE 1.1.0 已知 WASM 风险未解决前，不得将原型开关用于生产。
+- OPAQUE 1.1.1 正式发布前，按用户决定暂停 1.1.0 畸形输入压力测试；升级后核验 tarball integrity / provenance / source commit 并完整回归。
+- 登录后所有需要认证的业务 API 目标上通过 Secure API 应用层加密；TLS 仍然必需；不允许明文 fallback。
+- 首期文件/头像上传下载也纳入 Secure API；采用有界分块协议与服务端配额。
+- SecureChannel 状态首期以 PostgreSQL 事务/行锁/条件更新为权威；不先引入 Redis。
+
+### 3.6 部署与验证
+
+- Node.js 24。
+- 独立应用独立构建、测试、类型检查、数据库和部署。
+- 不用 Docker Compose 作为本地数据库开发前提。
+- CI 的 OCI Build 不等于 OCI Release；CI 测试库结果不等于生产数据库状态。
+- 任何生产数据库 Migration、密钥轮换、生产开关启用或 PR 合并，必须有用户明确授权及可审计证据。
+
+## 4. 关键实施文档索引
+
+| 文档 | 作用 |
+|---|---|
+| [Monorepo / SSO 总体架构](./architecture/monorepo-sso-platform.md) | 总体目标目录、依赖方向、SSO/Calendar 边界 |
+| [Monorepo 现状盘点](./architecture/monorepo-inventory.md) | 当前文件、API、Model、测试和迁移前盘点 |
+| [数据库逻辑引用初始清单](./architecture/database-logical-reference-inventory.md) | 逻辑引用逐项范围 |
+| [数据库引用完整性迁移方案](./architecture/database-reference-integrity-migration.md) | 历史关系、完整性迁移步骤与约束 |
+| [PostgreSQL 开发规范](./architecture/postgresql-database-development-standard.md) | 全局数据库强制规范 |
+| [测试迁移基线](./architecture/monorepo-testing-migration-baseline.md) | 测试归属和拆分前置条件 |
+| [测试策略](./architecture/monorepo-testing-strategy.md) | unit/integration/contract/E2E 策略 |
+| [SSO 安全总纲](./security/sso-security-architecture.md) | 身份、密钥、会话、设备、威胁模型 |
+| [SSO 授权架构](./architecture/sso-authorization-architecture-v1.md) | RBAC/ABAC/ReBAC、撤权与线性化语义 |
+| [SSO 资源 Manifest / RBAC](./architecture/sso-resource-manifest-rbac.md) | 资源注册、动作、绑定与授权模型 |
+| [SSO 数据库 ER 模型](./architecture/sso-database-er-model.md) | SSO 领域数据模型和应用层引用 |
+| [GitHub Actions CI/CD](./architecture/github-actions-ci-cd.md) | CI 门禁与发布流程 |
+| [Serverless 部署架构](./architecture/serverless-deployment-architecture.md) | 云厂商中立部署目标 |
+
+## 5. CI / PR / 提交证据台账
+
+### 5.1 当前工作分支与 PR
+
+- Repo：`lza/calendar`
+- Branch：`feat/opaque-rfc9807-prototype`
+- PR #72：[OPAQUE RFC 9807 注册登录预研与原型](https://github.com/lza/calendar/pull/72)
+- PR 状态：Open / Draft / 未合并；必须保持。
+- 本轮开始时最近已知 HEAD：`c521829a44f20b90d8bd3987b070ff895a3061c3`。
+- 本轮开始时相关提交：
+  - `79aec147...`：Calendar 管理版本操作管理员权限负向集成测试。
+  - `e8030715...`：修复上述测试缺失的领域服务导入。
+  - `caacabae093855c49dd6555bb10ac3f74c92a576`：修正历史 Prisma relation 计数为 27（23 正向 + 4 反向）。
+  - `c521829a44f20b90d8bd3987b070ff895a3061c3`：修正测试资产归属为 24 SSO / 2 Calendar / 1 根级工程工具。
+
+### 5.2 最新已完成 CI（2026-12-23）
+
+| 触发 | Run ID | 结果 | 关键 jobs |
+|---|---:|---|---|
+| Push | [51278119453](https://github.com/lza/calendar/actions/runs/51278119453) | **completed / success** | Independent PostgreSQL Migration validation：success；Typecheck, PostgreSQL tests, build and container：success；Publish versioned OCI image：skipped |
+| Pull Request | [51278126988](https://github.com/lza/calendar/actions/runs/51278126988) | **completed / success** | Independent PostgreSQL Migration validation：success；Typecheck, PostgreSQL tests, build and container：success；Publish versioned OCI image：skipped |
+
+关键通过步骤：
+- Node.js 24 / pnpm 安装。
+- 空 PostgreSQL 数据库完整应用 Migration。
+- 静态数据库策略检查。
+- PostgreSQL catalog 检查无物理 FK、无用户 Trigger。
+- Typecheck。
+- 隔离测试数据库 Migration。
+- Unit + PostgreSQL integration tests。
+- Next.js production build。
+- OCI container image build。
+
+**严格边界：** 两个 CI run 均未发布 versioned OCI image；发布 job 是 skipped。CI PostgreSQL 是隔离环境，不能证明生产数据库已执行 `20261223120000_remove_physical_foreign_keys`。
+
+### 5.3 更早 CI 失败与修复链
+
+- Push run `51277204543` / PR run `51277211356`：Migration validation 通过，但 Typecheck 因新增测试漏导入 `deleteAnnualSchedule`、`deleteStatutoryRuleSet` 失败；后续测试/Build/OCI Build 被跳过。
+- 随后提交 `e8030715...` 补齐导入。
+- 后续最新 HEAD 的 Push / PR CI（上表）均通过。
+- 被取消的旧 HEAD runs 不作为最新 HEAD 验收依据。
+
+## 6. 本轮会话记录
+
+### 2026-12-23：恢复上下文、核验 CI、建立持续台账
+
+**用户要求**
+- 继续当前项目工作。
+- 明确要求把整体计划和每次对话的进度写入 Git 文档，防止聊天超出上下文上限后计划偏移。
+
+**本轮核实**
+- Push run `51278119453`：completed / success。
+- PR run `51278126988`：completed / success。
+- 两个 run 的 Migration validation、Typecheck、PostgreSQL tests、Next.js production build、OCI container build 均成功。
+- 两个 run 的 versioned OCI publish job 均 skipped。
+- PR #72 仍 Open / Draft / 未合并。
+- 现有文档仍保留较早 HEAD 的历史快照；本文件建立为跨对话的最新执行台账，后续应继续同步修订各专项文档中的过时快照。
+- 当前 27 个测试文件的归属基线为 24 SSO、2 Calendar、1 根级工程工具；逐文件 setup/teardown 深度审查仍未完成。
+- 当前主工作仍为阶段 4 应用层逻辑引用完整性审计；阶段 5 Schema/ORM 解耦子步骤已完成，但生产 Migration 未执行。
+
+**本轮提交**
+- 本文件创建提交：待 GitHub API 返回后填入 SHA。
+- 代码未改动；未运行本地测试；未执行生产 Migration；未合并 PR。
+
+**下一步（下一轮开始前必须做）**
+1. 先核对本文件创建提交后的分支 HEAD、PR #72 状态和新 HEAD 对应的 Push/PR CI。
+2. 保持 PR #72 Open / Draft / 未合并。
+3. 继续阶段 4：优先完成 API 对象级/字段级授权、Server Component 数据访问、原生 SQL/批量写入/脚本/后台任务的完整性审计。
+4. 审计结果回填 `database-logical-reference-inventory.md` 和本台账，并新增必要负向/并发/回滚测试。
+5. 阶段 4 关闭前不得进入生产 FK Migration 执行；生产 Migration 需要单独核验目标、备份、审批和用户明确授权。
+6. 不把 CI OCI Build 成功写成 OCI Release；不把 CI 空库 FK 检查写成生产数据库清理完成。
+
+## 7. 每轮追加模板
+
+后续每一轮在本节顶部追加新条目，旧记录保留，不覆盖历史证据：
+
+```markdown
+### YYYY-MM-DD：简短会话主题
+
+**用户目标 / 新确认决策**
+- ...
+
+**开始时基线**
+- Branch / HEAD：
+- PR 状态：
+- 上轮未完成事项：
+
+**本轮实际工作**
+- ...
+
+**文件与提交**
+- 文件：
+- Commit SHA：
+
+**CI / 验收**
+- Push run：
+- PR run：
+- Jobs / skipped jobs：
+- 生产环境是否执行：
+
+**本轮状态变化**
+- 完成：
+- 仍未完成：
+
+**下一步**
+1. ...
+```
+
+> 任何未来会话若发现本台账与代码、PR 或 CI 事实不一致，必须先以 GitHub 当前事实核对，再在本文件追加“基线纠正”记录；不得静默改写历史会话证据。
