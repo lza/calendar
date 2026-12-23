@@ -153,11 +153,12 @@ export async function revokeAuthDevice(
     // Acquire dependent rows in the same deterministic order used by
     // recovery completion: session -> channel -> challenge.
     const sessions = await tx.authSession.updateMany({
-      where: { deviceId: input.deviceId, revokedAt: null },
+      where: { userId: input.userId, deviceId: input.deviceId, revokedAt: null },
       data: { revokedAt: now },
     });
     const channels = await tx.secureChannel.updateMany({
       where: {
+        userId: input.userId,
         deviceId: input.deviceId,
         status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
         revokedAt: null,
@@ -166,6 +167,7 @@ export async function revokeAuthDevice(
     });
     const challenges = await tx.recoveryChallenge.updateMany({
       where: {
+        userId: input.userId,
         deviceId: input.deviceId,
         status: "PENDING",
       },
@@ -245,6 +247,7 @@ export async function revokeUserAuthSessions(
   if (sessionIds.length > 0) {
     await tx.secureChannel.updateMany({
       where: {
+        userId,
         sessionId: { in: sessionIds },
         status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
         revokedAt: null,
@@ -252,7 +255,7 @@ export async function revokeUserAuthSessions(
       data: { status: "REVOKED", revokedAt: now },
     });
     await tx.recoveryChallenge.updateMany({
-      where: { sessionId: { in: sessionIds }, status: "PENDING" },
+      where: { userId, sessionId: { in: sessionIds }, status: "PENDING" },
       data: { status: "REVOKED" },
     });
   }
@@ -293,6 +296,7 @@ export async function revokeAuthSession(
     // Preserve channel -> challenge lock order used by device revocation.
     await tx.secureChannel.updateMany({
       where: {
+        userId: sessions[0].userId,
         sessionId,
         status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
         revokedAt: null,
@@ -300,7 +304,7 @@ export async function revokeAuthSession(
       data: { status: "REVOKED", revokedAt: now },
     });
     await tx.recoveryChallenge.updateMany({
-      where: { sessionId, status: "PENDING" },
+      where: { userId: sessions[0].userId, sessionId, status: "PENDING" },
       data: { status: "REVOKED" },
     });
 
