@@ -206,6 +206,14 @@ export async function revokeUserAuthSessions(
   tx: Prisma.TransactionClient,
   userId: string,
 ): Promise<number> {
+  // Serialize against every session-creation path, which must acquire the
+  // same User row lock before inserting AuthSession. This makes the session
+  // ID snapshot below complete with respect to concurrent logins.
+  const users = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
+  `;
+  if (users.length !== 1) return 0;
+
   // Lock and snapshot every session ID for this user first. Dependent
   // authorization artifacts are selected by their canonical sessionId,
   // rather than repeating userId from denormalized ownership columns.
