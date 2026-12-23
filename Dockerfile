@@ -1,35 +1,37 @@
-# OCI-compatible production image for managed/serverless container platforms.
-# Runtime configuration (PORT, DATABASE_URL, secrets) is injected by the platform.
-FROM node:22-bookworm-slim
+# Build dependencies and application with the full Node.js toolchain.
+FROM node:22-bookworm-slim AS base
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@10.12.1 --activate
 
+FROM base AS dependencies
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+
+FROM base AS builder
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN pnpm run build
+
+# Minimal OCI runtime: only the standalone server, static assets and runtime
+# generated Prisma client are copied from the build stage.
+FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 
-ENV PORT=3000
-ENV HOSTNAME=0.0.0.0
+ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
 
-# Prisma 7 PostgreSQL adapter and TLS connections require system certificates.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates openssl \
   && rm -rf /var/lib/apt/lists/*
 
-# Keep the package manager version aligned with package.json.
-RUN corepack enable && corepack prepare pnpm@10.12.1 --activate
-
-# The lockfile is part of the reproducible build contract.
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile --no-audit
-
-COPY . .
-
-# The build script generates Prisma Client before compiling Next.js.
-# No live database connection or production secret is required at build time.
-RUN pnpm run build \
-  && chown -R node:node /app
-
-ENV NODE_ENV=production
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+COPY --from=builder --chown=node:node /app/app/generated/prisma ./app/generated/prisma
 
 USER node
 EXPOSE 3000
-
-CMD ["pnpm", "run", "start"]
+CMD ["node", "server.js"]
