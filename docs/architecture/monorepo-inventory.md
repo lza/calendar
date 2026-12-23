@@ -237,3 +237,38 @@
 CI 基线：Node 24、PostgreSQL 16、独立空库 Migration validation、隔离 PostgreSQL integration、Typecheck、Next.js production build 和 OCI image build 已纳入 `.github/workflows/ci-cd.yml`。Push run `51274290353` 与 PR run `51274297275`（提交 `4dbb807`）均通过。当前 PR #72 仍为 Open + Draft + 未合并。
 
 Phase 0 仍有待完成项：27 个 API 的完整字段级/对象级授权映射、Server Component 数据访问与身份依赖全量盘点、所有迁移/原生 SQL 的跨域依赖逐文件复核，以及 27 个测试文件的 import/setup/teardown 逐文件迁移审查。完成这些后再开始 WP1 的 Calendar 机械迁移；不得把 SSO 数据迁移或 OIDC 切换混入 WP1。
+
+
+## 13. 测试文件逐文件导入与隔离边界复核（2026-12-23）
+
+本轮按当前分支 feat/opaque-rfc9807-prototype 逐个读取 27 个测试文件的 import、数据库客户端初始化标记、测试辅助函数和临时资源生命周期线索。该复核用于确定迁移归属和拆分风险；不替代逐个测试用例断言审查，也不代表已经移动测试或创建 workspace。
+
+### 13.1 更新后的归属初判
+
+| 目标归属 | 文件 | 数量 | 说明 |
+|---|---|---:|---|
+| SSO | atomic-key-file、auth-persistence.integration、auth-session-version.integration、client-ip、file-key-provider、init-auth-key-file、key-provider-factory、key-registry-audit、opaque-account-recovery-completion.integration、opaque-account-recovery-email.integration、opaque-auth-session.integration、opaque-login-completion.integration、opaque-login-http.integration、opaque-login-routes、opaque-login-state.integration、opaque-protocol.integration、opaque-recovery-code-consumption.integration、opaque-recovery-code-store.integration、opaque-recovery-code、opaque-recovery-registration.integration、opaque-registration-challenge.integration、password-reset-email-control.integration、password、read-limited-json | 24 | client-ip 与 read-limited-json 当前位于 lib/security 并服务于认证/安全入口，第一阶段随 SSO 迁移；只有未来出现真实跨应用复用时才重新评估共享包。 |
+| Calendar | calendar、calendar-data.integration | 2 | 纯日历规则逻辑与 Calendar 数据归属/并发集成测试。 |
+| 根级工程工具 | database-target | 1 | 测试数据库目标保护逻辑，不属于任一业务域；WP1 保留根级 tooling test，待根工具结构确定后再迁移。 |
+
+### 13.2 数据库与测试资源边界
+
+- 当前共有 15 个 *.integration.test.ts；其中 Calendar 数据集成测试为 1 个，其他 14 个属于 SSO 认证/安全子域或其协议集成。
+- 数据库集成文件直接使用 @prisma/adapter-pg 和当前根目录生成的 Prisma Client；它们不是跨应用测试，也没有发现 Calendar 测试直接导入 SSO 领域服务的证据。
+- 数据库集成测试读取 AUTH_PERSISTENCE_TEST_DATABASE_URL，迁移后必须分别改为 SSO_TEST_DATABASE_URL 与 CALENDAR_TEST_DATABASE_URL，不能让两个 app 共用一个可写测试库。
+- OPAQUE HTTP 集成测试会启动独立 Node 子进程/Next.js 服务，并使用临时密钥目录、临时构建目录和独立监听端口；迁移到 SSO 后必须将 cwd、Next.js 配置、构建输出目录和临时环境变量全部限定在 apps/sso。
+- OPAQUE 登录/恢复相关集成测试普遍通过 tests/helpers/delete-user-fixtures.ts 创建/清理用户及其逻辑引用；该 helper 应随 SSO 测试迁移，不得被 Calendar 测试复用。
+- 密钥文件、KeyProvider 和初始化脚本测试创建系统临时目录/文件；不读取用户正式 AUTH_KEY_FILE，迁移时保留临时目录隔离和 finally 清理。
+- calendar-data.integration.test.ts 当前也使用根生成的 Prisma Client 和同一测试 URL；WP1 将它与 Calendar schema/client 一起迁入，必须先接入 Calendar 专属测试连接保护。
+- opaque-protocol.integration.test.ts 是协议级集成测试，不依赖 Prisma 数据库；迁移后仍归 SSO，但可在无数据库的 SSO unit/contract 阶段运行。
+
+### 13.3 对迁移计划的修订
+
+1. 原 22 个 SSO 候选 + 3 个待确认候选，更新为 24 个 SSO、2 个 Calendar、1 个根级工程工具。此调整只明确当前源码依赖归属，不代表将来永远禁止共享。
+2. WP1 机械迁移 Calendar 时，只移动 calendar.test.ts、calendar-data.integration.test.ts 及其 Calendar 依赖；不提前搬动 SSO tests，也不把 database-target.test.ts 塞入 Calendar。
+3. WP2 建立 apps/sso 后，再移动其余 24 个测试及 SSO 专属 fixtures；生成客户端 import 必须改为 SSO 自己的 Prisma Client。
+4. 所有测试脚本必须按 app 显式选择测试文件，不允许继续使用根级 tests/*.integration.test.ts 跨项目 glob。
+5. 测试迁移前后需保持断言语义、并发场景、隔离密钥/临时目录和清理行为；仅改变路径、import 与环境变量归属，不在机械搬迁中顺便重写测试。
+6. 本轮只完成 import/资源边界的第一轮静态复核；仍需在迁移前逐文件审查完整 setup/teardown、fixture 清理覆盖、并发测试是否共享全局资源，并以独立 CI 验收确认。
+
+因此，Phase 0 的“测试文件初步归属”子项可视为完成；“迁移前逐文件 setup/teardown 深度审查”仍保持未完成，不提前关闭整个 Work Package 0。
