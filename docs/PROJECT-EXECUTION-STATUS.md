@@ -1742,3 +1742,15 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - [ ] 对 PR #72 的全部变更继续保持 Open / Draft / Unmerged；不自动转 Ready、不批准、不合并。
 
 **下一优先任务：** 先取得本台账更新后确切 HEAD 的 Push / PR CI 与 AI workflow 结果；以新 Typecheck 日志为准继续消化剩余错误。只有类型检查通过后，才继续阶段 4 最靠前的逻辑引用/权限审计与阶段 5 研发/测试 Migration 验收。工程质量门禁的下一实施步骤仍按第 71.8 节：no-any / Zod / 事务网络调用静态审计，随后 ESLint / Prettier，再建立三级覆盖率硬门禁；不得跳步。
+
+### 72.4 第二轮 Typecheck 结果与定点修复
+
+- 第二轮验收 HEAD：1450f269f76a05f987a08c466e164903c823846b。
+- Push CI run https://github.com/lza/calendar/actions/runs/51542122399 与 PR CI run https://github.com/lza/calendar/actions/runs/51542131863 的独立 PostgreSQL Migration / 静态策略 / catalog 检查全部成功；PR CI 的 Caddy ingress 配置验证也成功。
+- Typecheck 已从首轮大量错误收敛到 6 项，全部是测试文件的 Buffer/TypedArray 首字节访问、一个 OPAQUE login test helper 的时间查询结果数组访问。
+- 已补充明确 undefined 分支失败处理，并将 session expiry 查询结果先检查再使用；涉及 tests/opaque-login-completion.integration.test.ts、tests/opaque-login-http.integration.test.ts、tests/opaque-login-state.integration.test.ts、tests/opaque-protocol.integration.test.ts。
+- 这四个修复提交分别为 b3299ef31d9b2ff03e6515f4d6acb82694a038c3、2600533d9955b39abafff2e8ffc5403056b67ac8、65000d02cb04067b0dddc6c2b858c553f64b35ff、1450f269f76a05f987a08c466e164903c823846b。
+- 第二轮 Typecheck 失败后，Migration 与 Caddy 通过不代表本批放行；数据库测试、Build 仍因 Typecheck 失败而跳过。当前代码 HEAD 为 1450f269f76a05f987a08c466e164903c823846b，本台账提交后会形成新的最终验收 SHA。
+- PR-Agent 在 run https://github.com/lza/calendar/actions/runs/51542131779 再次因 Gemini Free Tier 输入 token/minute 上限 250,000 而失败；日志还显示 PR diff 估算约 478,987 tokens，默认 max_model_tokens=256000 且 large-PR chunking 未启用。PR 当前 177 个 changed files、约 25,216 additions；PR-Agent 未完成完整审查。下一步应采用受限 token budget + large-PR chunking，分块覆盖差异，而不是忽略或缩减需审查的业务文件。
+- PR #72 当前状态由 GitHub 实际读取：Open、Draft、Unmerged；base 为 feat/auth-key-infrastructure，head 为 feat/opaque-rfc9807-prototype。不得自动改变状态。
+
