@@ -20,10 +20,10 @@ export async function PATCH(request: Request, context: Context) {
   const body = bodyResult.value;
   if (typeof body !== "object" || body === null || Array.isArray(body)) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
   const payload = body as Record<string, unknown>;
-  if (typeof payload.isActive !== "boolean" || Object.keys(payload).length !== 1) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
+  if (typeof payload["isActive"] !== "boolean" || Object.keys(payload).length !== 1) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
   const { id } = await context.params;
   try {
-    const updated = await setStatutoryRuleActive(prisma, user.id, id, payload.isActive);
+    const updated = await setStatutoryRuleActive(prisma, user.id, id, payload["isActive"]);
     if (!updated) return NextResponse.json({ message: "法定节日规则版本不存在" }, { status: 404 });
     return NextResponse.json({ id: updated.id, isActive: updated.isActive });
   } catch (error) {

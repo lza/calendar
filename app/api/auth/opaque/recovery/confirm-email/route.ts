@@ -62,12 +62,12 @@ export async function POST(request: Request) {
       value !== null && typeof value === "object"
         ? (value as Record<string, unknown>)
         : undefined;
-    const meta = asRecord(asRecord(error)?["meta"]);
-    const cause = asRecord(asRecord(error)?["cause"]);
-    const nestedCause = asRecord(cause?.cause);
+    const meta = asRecord(asRecord(error)?.["meta"]);
+    const cause = asRecord(asRecord(error)?.["cause"]);
+    const nestedCause = asRecord(cause?.["cause"]);
     const driverAdapterError = asRecord(meta?.["driverAdapterError"]);
-    const driverCause = asRecord(driverAdapterError?.cause);
-    const driverNestedCause = asRecord(driverCause?.cause);
+    const driverCause = asRecord(driverAdapterError?.["cause"]);
+    const driverNestedCause = asRecord(driverCause?.["cause"]);
     const diagnosticRecords = [
       meta,
       cause,
