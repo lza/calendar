@@ -198,7 +198,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     });
     const changedCiphertext = Buffer.from(tamperedRow.ciphertext);
     const ciphertextFirstByte = changedCiphertext.at(0);
-    assert.notEqual(ciphertextFirstByte, undefined);
+    if (ciphertextFirstByte === undefined) throw new Error("Expected encrypted OPAQUE state bytes");
     changedCiphertext[0] = ciphertextFirstByte ^ 0xff;
     await db.opaqueLoginState.update({
       where: { id: tampered.id },
@@ -218,7 +218,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     const badTagRow = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: badTag.id } });
     const changedTag = Buffer.from(badTagRow.authTag);
     const tagFirstByte = changedTag.at(0);
-    assert.notEqual(tagFirstByte, undefined);
+    if (tagFirstByte === undefined) throw new Error("Expected OPAQUE authentication tag bytes");
     changedTag[0] = tagFirstByte ^ 0xff;
     await db.opaqueLoginState.update({
       where: { id: badTag.id },
