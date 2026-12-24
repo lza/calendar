@@ -20,6 +20,16 @@ export function isAllowedDeviceEnrollmentOrigin(origin: string): boolean {
 export function getValidatedDeviceEnrollmentOrigin(request: Request): string | null {
   const origin = request.headers.get("origin");
   if (!origin || origin === "null" || !isAllowedDeviceEnrollmentOrigin(origin)) return null;
+  const configuredAppUrl = process.env.APP_URL;
+  if (configuredAppUrl) {
+    try {
+      const configuredOrigin = new URL(configuredAppUrl).origin;
+      return configuredOrigin === origin ? origin : null;
+    } catch { return null; }
+  }
+  // Production must pin the public origin explicitly; request.url may reflect
+  // the private HTTP hop behind a TLS-terminating reverse proxy.
+  if (process.env.NODE_ENV === "production") return null;
   try { return new URL(request.url).origin === origin ? origin : null; }
   catch { return null; }
 }
