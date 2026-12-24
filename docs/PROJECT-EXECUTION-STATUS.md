@@ -1783,3 +1783,33 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 
 **放行原则：** 配置和策略脚本已落库不等于检查通过。必须在最新 HEAD 上通过 policy 自身、Typecheck、完整适用 CI 和独立审查，才能标记本批完成。PR #72 保持 Open / Draft / Unmerged。
 
+
+
+## 74. PR-Agent 免费 Gemini 大差异分块与配额保护（2026-12-24）
+
+### 74.1 故障证据与根因
+
+- 验收基线 HEAD：`df1e416ccd6e7a7dc080a3d2d03fd18220d8ec62`；PR #72 当前仍为 Open / Draft / Unmerged。
+- PR-Agent run [51543956475](https://github.com/lza/calendar/actions/runs/51543956475) 的完整 job log 显示：PR-Agent 0.51.0 成功读取 PR 差异，估算约 484,140 tokens；默认 `config.max_model_tokens=256000` 导致差异被裁剪；随后 Gemini `gemini-3.8-flash` 返回 HTTP 429，明确指出 Free Tier `generate_content` 输入 token/minute 上限为 250,000，最终未生成 review。
+- 本次 PR 元数据为 179 个 changed files，不是 GitHub 3,000 文件上限。较早一次运行曾出现 changed-file inventory incomplete 提示，但它不是上述最新 run 的直接失败原因。
+- 已核对 PR-Agent 官方 v0.51.0 tag 源码：`pr_reviewer.py` 启动分块时调用 `run_chunk_batch` 未显式关闭并发；`chunk_runner.py` 的默认 `parallel=True` 使用 `asyncio.gather`。因此仅启用 large-PR chunking 仍可能把多个 Gemini 请求并发发出，不能满足免费 TPM 限额要求。
+
+### 74.2 本次配置与保护措施
+
+- 将 `.pr_agent.toml` 的 `config.max_model_tokens` 限制为 100,000，降低单次请求输入预算。
+- 在 `[pr_reviewer]` 启用 `enable_large_pr_chunking=true`，将 `max_number_of_calls` 上限设为 12，并显式启用 `enable_review_coverage_footer=true)。分块数量由真实 token 预算决定；12 是上限，不代表固定发出 12 次调用。
+- 更新 `.github/workflows/pr-agent.yml`：在 PR-Agent 进程启动前通过 Python `sitecustomize` 对 v0.51.0 的 chunk runner 做运行时包装，强制串行执行；每个分块完成后，下一块至少等待 65 秒；遇到 HTTP 429 时等待 65 秒后仅额外重试一次。
+- 增加运行前 preflight：在与正式 review 相同的容器镜像中验证补丁确实被 PR reviewer 导入，并用模拟请求检查串行顺序、65 秒间隔及 429 冷却重试；preflight 失败则不会启动正式审查。
+- PR-Agent 镜像固定为本次已运行验证过的 `pragent/pr-agent:0.51.0-github_action@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd`。
+- 保持 Gemini 3.8 Flash 免费模型、`fallback_models=[]`；不引入付费模型、不自动审批/合并/修改源代码。Review job timeout 调整为 30 分钟，以容纳串行分块和冷却等待。
+
+### 74.3 验收状态与放行条件
+
+- [ ] 新 HEAD 的 PR-Agent workflow preflight 通过，确认串行节流补丁已生效。
+- [ ] PR-Agent 在新 HEAD 上成功生成最终 review，且 review 明确包含所有分块汇总。
+- [ ] Review coverage footer 未报告遗漏/裁剪的源文件；如存在遗漏，必须查明并补齐，不能把部分审查视为成功。
+- [ ] 读取完整 Gemini job log、PR 总结评论和所有行内 review；逐项分类并处理真实问题、误报、重复及信息性建议。
+- [ ] ChatGPT 对应新 HEAD 继续独立复核；AI 审查成功不替代独立审查。
+- [ ] PR #72 继续保持 Open / Draft / Unmerged。
+
+**当前唯一优先任务：** 在新 HEAD 验证上述免费 Gemini 分块节流方案，并取得覆盖完整的 PR-Agent review。在此之前暂停 TypeScript 错误修复和阶段 4/5 的其他研发工作；只有 PR-Agent 审查成功且覆盖完整后，才恢复原定计划。
