@@ -35,7 +35,7 @@ async function installFailureTrigger(db: PrismaClient, userId: string, eventType
   );
   try {
     await db.$executeRawUnsafe(
-      "CREATE TRIGGER \"" + trigger + "\" BEFORE INSERT ON \"AuthAuditEvent\" FOR EACH ROW EXECUTE FUNCTION \"" + fn + "()",
+      "CREATE TRIGGER \"" + trigger + "\" BEFORE INSERT ON \"AuthAuditEvent\" FOR EACH ROW EXECUTE FUNCTION \"" + fn + "\"()",
     );
   } catch (error) {
     await db.$executeRawUnsafe("DROP FUNCTION IF EXISTS \"" + fn + "\"()");

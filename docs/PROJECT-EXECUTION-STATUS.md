@@ -1170,3 +1170,9 @@
 - 新增 PostgreSQL `AuthAuditEvent` BEFORE INSERT 故障注入，分别验证 `LOGIN_SUCCESS` 审计写入失败时 Session 创建回滚，以及 `LOGOUT` 审计写入失败时 Session 撤销回滚且不产生成功登出审计。随机函数/Trigger 在 finally 清理，测试仅针对隔离用户。
 - OPAQUE Session 持久化路径同样写入 `LOGIN_SUCCESS`；当前新增集成测试直接覆盖传统 Session 路径，OPAQUE 登录端到端路径仍需在其专用测试中继续验证。
 - 测试补强已提交于 `488c480f`；Push / PR CI 尚未全部完成，不能将代码提交视为验收通过。
+### 首轮 CI 故障与修复（2026-12-24）
+
+- Push #240 / PR #241 的独立 Migration、数据库策略、无物理 FK/用户 Trigger、Caddy 验证和 Node.js 24 Typecheck 已通过。
+- PR PostgreSQL 集成测试中，新增测试的 `CREATE TRIGGER ... EXECUTE FUNCTION` SQL 少了函数标识符的结束双引号，导致两项故障注入测试在安装 Trigger 时失败；登录成功与主动登出正常路径测试均通过。
+- 已修正测试 DDL 的函数名引号；这属于测试夹具 SQL 拼接错误，不是生产认证事务失败。修复后需重新完整 CI 验收。
+- 本轮失败未进入 Next.js Build / OCI Image Build；不把先前 Migration / Typecheck 通过误报为全 CI 通过。
