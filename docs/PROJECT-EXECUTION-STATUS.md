@@ -1879,3 +1879,27 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR-Agent Gemini job 按用户决定 `skipped`，不代表审查成功；后续须在用户决定恢复时通过有权限协作者评论 `/review` 手动启动。
 - PR #72 当前仍为 Open / Draft / Unmerged，head 为上述 SHA，base 为 `feat/auth-key-infrastructure`。
 - 下一步：进入严格工程质量门禁的下一批审计，先盘点全仓 `any` / 类型逃逸、API Zod 边界、事务内网络 I/O、ESLint/Prettier 和覆盖率硬门禁的现状；逐项补齐并为每个新 HEAD 运行完整 Push + PR CI。不得将本轮 CI 通过等同于阶段 4/5 全部验收完成。
+
+
+## 76. Push / PR CI 可复用工作流拆分（2026-12-24）
+
+### 76.1 重构目标与边界
+
+- 已核实原先并不存在两份重复 CI YAML：`.github/workflows/ci-cd.yml` 同时监听 `push` 与 `pull_request`，两个事件分别产生 Actions run，但执行的是同一份工作流定义。
+- 按用户确认，将公共质量检查抽取为 `.github/workflows/ci-checks.yml`，仅通过 `workflow_call` 暴露；Push 和 PR 分别使用轻量 caller workflow 调用同一套检查。
+- Push 入口保留分支/tag push 与手动 `workflow_dispatch`；PR 入口保留 opened/synchronize/reopened/ready_for_review 触发类型。
+- 公共工作流保留独立 PostgreSQL 空库 Migration/catalog job，以及 Caddy 配置验证、严格 Typecheck、隔离 PostgreSQL Migration、静态数据库策略、无物理 FK/用户 Trigger 检查、Unit/PostgreSQL integration tests 和 Next.js production build。
+- OCI 手动验证与 tag 发布保留在 Push caller，权限仅在对应发布 job 提升；公共检查及 PR caller 均仅需 `contents: read`。普通 Push/PR 不构建 OCI 镜像。
+- 两个 caller 保持原工作流显示名称 `CI and OCI Release`，以降低 Required Status Checks 名称变化风险；仍须在新 HEAD 实际检查 GitHub 生成的 check contexts，并确认 Branch Protection Required Status Checks 未失效。
+
+### 76.2 当前实现与验收
+
+- [x] 在一个 Git tree commit 中新增公共 reusable workflow、Push caller、PR caller，并删除旧的双事件 `ci-cd.yml`，避免中间态提交触发不完整 CI。
+- [ ] YAML / GitHub Actions workflow_call 结构验证通过。
+- [ ] 新 HEAD 的 Push caller 完整调用公共 workflow 并通过。
+- [ ] 新 HEAD 的 PR caller 完整调用公共 workflow 并通过。
+- [ ] 检查 Push 与 PR 的实际 job/check 名称及 Branch Protection Required Status Checks 兼容性。
+- [ ] 验证 OCI 手动 Build 与 tag 发布逻辑保留且权限未扩散；本研发阶段不主动触发 OCI 构建或发布。
+- [ ] PR #72 保持 Open / Draft / Unmerged。
+
+**放行原则：** 只有当前最终 HEAD 的 Push 与 PR 两个入口都成功、公共 reusable workflow 的全部必需 job 成功、且 Branch Protection 检查上下文得到确认，才能关闭本项。PR-Agent 按用户暂停策略继续 skipped，不作为 CI 质量门禁成功的替代证据。

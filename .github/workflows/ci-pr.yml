@@ -1,0 +1,19 @@
+name: CI and OCI Release
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Shared CI quality gates
+    uses: ./.github/workflows/ci-checks.yml
+    permissions:
+      contents: read
