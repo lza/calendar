@@ -266,13 +266,11 @@ export async function revokeUserAuthSessions(
 
   // Enrollment challenges are session-bound and must be invalidated before
   // channels/recovery challenges, using the same dependent lock order.
-  if (sessionIds.length > 0) {
-    await tx.$queryRaw`
-      SELECT "id" FROM "DeviceEnrollmentChallenge"
-      WHERE "userId" = ${userId}::uuid AND "status" = 'PENDING'
-      ORDER BY "id" FOR UPDATE
-    `;
-  }
+  await tx.$queryRaw`
+    SELECT "id" FROM "DeviceEnrollmentChallenge"
+    WHERE "userId" = ${userId}::uuid AND "status" = 'PENDING'
+    ORDER BY "id" FOR UPDATE
+  `;
 
   // Lock dependent rows explicitly and consistently before bulk updates.
   // The session IDs come from the locked canonical AuthSession snapshot.
@@ -312,11 +310,11 @@ export async function revokeUserAuthSessions(
   // Session revocation must also invalidate every dependent authorization
   // artifact, including records whose denormalized user metadata is
   // incomplete. Keep one database timestamp for the entire operation.
+  await tx.deviceEnrollmentChallenge.updateMany({
+    where: { userId, status: "PENDING" },
+    data: { status: "REVOKED" },
+  });
   if (sessionIds.length > 0) {
-    await tx.deviceEnrollmentChallenge.updateMany({
-      where: { userId, status: "PENDING" },
-      data: { status: "REVOKED" },
-    });
     await tx.secureChannel.updateMany({
       where: {
         sessionId: { in: sessionIds },
