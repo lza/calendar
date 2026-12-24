@@ -12,6 +12,9 @@ test("device enrollment accepts canonical HTTPS and loopback development origins
 });
 
 test("device enrollment requires exact same-origin browser Origin", () => {
+  const priorAppUrl = process.env.APP_URL;
+  process.env.APP_URL = "https://calendar.example.test";
+  try {
   const request = new Request("https://calendar.example.test/api/auth/device-enrollment/start", {
     method: "POST", headers: { origin: "https://calendar.example.test" },
   });
@@ -22,4 +25,8 @@ test("device enrollment requires exact same-origin browser Origin", () => {
   assert.equal(getValidatedDeviceEnrollmentOrigin(crossOrigin), null);
   const absent = new Request("https://calendar.example.test/api/auth/device-enrollment/start", { method: "POST" });
   assert.equal(getValidatedDeviceEnrollmentOrigin(absent), null);
+  } finally {
+    if (priorAppUrl === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = priorAppUrl;
+  }
 });
