@@ -129,15 +129,17 @@ export function auditKeyRegistry(input: {
         message: `The key file contains multiple ${purpose} versions but does not define an active-key selector for this purpose.`,
       });
     } else if (purposeKeys.length === 1) {
+      const configuredKey = purposeKeys[0];
+      if (!configuredKey) continue;
       const activeRecord = input.registry.find(
-        (record) => record.id === purposeKeys[0].keyId && record.purpose === purpose && record.status === "ACTIVE",
+        (record) => record.id === configuredKey.keyId && record.purpose === purpose && record.status === "ACTIVE",
       );
       if (!activeRecord) {
         findings.push({
           severity: "ERROR",
           code: "NON_KEK_ACTIVE_KEY_NOT_REGISTERED",
-          keyId: purposeKeys[0].keyId,
-          message: `The configured ${purpose} key ${purposeKeys[0].keyId} is not registered as ACTIVE.`,
+          keyId: configuredKey.keyId,
+          message: `The configured ${purpose} key ${configuredKey.keyId} is not registered as ACTIVE.`,
         });
       }
     }
