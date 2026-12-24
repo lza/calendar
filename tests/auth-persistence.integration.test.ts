@@ -1198,21 +1198,28 @@ test("password reset token replacement is atomic and rejects expired caller-supp
 test("account write rate limiting rejects before the protected user update", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     const request = new Request("https://example.test/api/account/profile", { method: "PATCH" });
-    const bucket = { scope: "profile-patch:user", identifier: ids.userId, limit: 1, windowMs: 60_000 };
+    const scope = "profile-patch:user";
+    const identifier = ids.userId;
+    const key = createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
+    const bucket = { scope, identifier, limit: 1, windowMs: 60_000 };
 
-    const first = await enforceAuthRateLimit(request, [bucket], db);
-    assert.equal(first, null);
-    await db.user.update({ where: { id: ids.userId }, data: { nickname: "first-write" } });
+    try {
+      const first = await enforceAuthRateLimit(request, [bucket], db);
+      assert.equal(first, null);
+      await db.user.update({ where: { id: ids.userId }, data: { nickname: "first-write" } });
 
-    const rejected = await enforceAuthRateLimit(request, [bucket], db);
-    assert.ok(rejected);
-    assert.equal(rejected.status, 429);
-    assert.ok(Number(rejected.headers.get("Retry-After")) >= 1);
-    assert.equal(rejected.headers.get("Cache-Control"), "no-store");
+      const rejected = await enforceAuthRateLimit(request, [bucket], db);
+      assert.ok(rejected);
+      assert.equal(rejected.status, 429);
+      assert.ok(Number(rejected.headers.get("Retry-After")) >= 1);
+      assert.equal(rejected.headers.get("Cache-Control"), "no-store");
 
-    // Mirror the Route Handler's guard: a rejected result returns before the write.
-    if (!rejected) await db.user.update({ where: { id: ids.userId }, data: { nickname: "must-not-write" } });
-    const user = await db.user.findUniqueOrThrow({ where: { id: ids.userId }, select: { nickname: true } });
-    assert.equal(user.nickname, "first-write");
+      // Mirror the Route Handler's guard: a rejected result returns before the write.
+      if (!rejected) await db.user.update({ where: { id: ids.userId }, data: { nickname: "must-not-write" } });
+      const user = await db.user.findUniqueOrThrow({ where: { id: ids.userId }, select: { nickname: true } });
+      assert.equal(user.nickname, "first-write");
+    } finally {
+      await db.authRateLimit.deleteMany({ where: { key } });
+    }
   });
 });
