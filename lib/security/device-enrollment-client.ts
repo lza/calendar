@@ -132,7 +132,7 @@ async function readJson(response: Response): Promise<unknown> {
   catch { return null; }
 }
 
-async function enrollUnderBrowserLock(label?: string): Promise<{ deviceId: string }> {
+async function enrollUnderBrowserLock(label?: string): Promise<{ deviceId: string; localStatePersisted: boolean }> {
   const normalizedLabel = label?.trim();
   if (normalizedLabel && normalizedLabel.length > 100) throw new Error("DEVICE_ENROLLMENT_LABEL_INVALID");
   const deviceKey = await getOrCreateDeviceKey();
