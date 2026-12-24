@@ -69,9 +69,10 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     const stored = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: roundTrip.id } });
     assert.equal(Buffer.from(stored.ciphertext).toString("utf8").includes(marker), false);
     assert.equal(JSON.stringify(stored.wrappedDek).includes(marker), false);
-    const [{ databaseNow }] = await db.$queryRaw<Array<{ databaseNow: Date }>>`
+    const databaseClockRows = await db.$queryRaw<Array<{ databaseNow: Date }>>`
       SELECT clock_timestamp() AS "databaseNow"
     `;
+    const databaseNow = requiredAt(databaseClockRows, 0).databaseNow;
     assert.ok(roundTrip.expiresAt.getTime() > databaseNow.getTime());
     assert.equal(
       await consumeOpaqueLoginState(db, { id: roundTrip.id, userId }),
@@ -164,9 +165,10 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     });
     assert.ok(delayedStart);
     const delayedState = await delayedStart;
-    const [{ delayedDatabaseNow }] = await db.$queryRaw<Array<{ delayedDatabaseNow: Date }>>`
+    const delayedClockRows = await db.$queryRaw<Array<{ delayedDatabaseNow: Date }>>`
       SELECT clock_timestamp() AS "delayedDatabaseNow"
     `;
+    const delayedDatabaseNow = requiredAt(delayedClockRows, 0).delayedDatabaseNow;
     assert.ok(delayedState.expiresAt.getTime() - delayedDatabaseNow.getTime() > 8_000);
 
     // Competing finish requests can atomically consume the same state only once.
@@ -195,7 +197,9 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       where: { id: tampered.id },
     });
     const changedCiphertext = Buffer.from(tamperedRow.ciphertext);
-    changedCiphertext[0] ^= 0xff;
+    const ciphertextFirstByte = changedCiphertext.at(0);
+    assert.notEqual(ciphertextFirstByte, undefined);
+    changedCiphertext[0] = ciphertextFirstByte ^ 0xff;
     await db.opaqueLoginState.update({
       where: { id: tampered.id },
       data: { ciphertext: changedCiphertext },
@@ -213,7 +217,9 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     });
     const badTagRow = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: badTag.id } });
     const changedTag = Buffer.from(badTagRow.authTag);
-    changedTag[0] ^= 0xff;
+    const tagFirstByte = changedTag.at(0);
+    assert.notEqual(tagFirstByte, undefined);
+    changedTag[0] = tagFirstByte ^ 0xff;
     await db.opaqueLoginState.update({
       where: { id: badTag.id },
       data: { authTag: changedTag },
@@ -262,3 +268,10 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     await rm(keyDirectory, { recursive: true, force: true });
   }
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
