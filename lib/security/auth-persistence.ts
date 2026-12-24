@@ -269,9 +269,7 @@ export async function revokeUserAuthSessions(
   if (sessionIds.length > 0) {
     await tx.$queryRaw`
       SELECT "id" FROM "DeviceEnrollmentChallenge"
-      WHERE "sessionId" IN (
-        SELECT "id" FROM "AuthSession" WHERE "userId" = ${userId}::uuid
-      ) AND "status" = 'PENDING'
+      WHERE "userId" = ${userId}::uuid AND "status" = 'PENDING'
       ORDER BY "id" FOR UPDATE
     `;
   }
@@ -316,7 +314,7 @@ export async function revokeUserAuthSessions(
   // incomplete. Keep one database timestamp for the entire operation.
   if (sessionIds.length > 0) {
     await tx.deviceEnrollmentChallenge.updateMany({
-      where: { sessionId: { in: sessionIds }, status: "PENDING" },
+      where: { userId, status: "PENDING" },
       data: { status: "REVOKED" },
     });
     await tx.secureChannel.updateMany({
