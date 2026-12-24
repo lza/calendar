@@ -23,11 +23,11 @@ async function withUser(run: (db: PrismaClient, userId: string) => Promise<void>
   }
 }
 
-async function installFailureTrigger(db: PrismaClient, userId: string) {
+async function installFailureTrigger(db: PrismaClient, userId: string, eventType: "LOGIN_SUCCESS" | "LOGOUT") {
   const suffix = randomUUID().replace(/-/g, "");
   const fn = "test_login_audit_abort_" + suffix;
   const trigger = "test_login_audit_abort_trigger_" + suffix;
-  const condition = "NEW.\"userId\" = '" + userId + "'::uuid AND NEW.\"eventType\" = 'LOGIN_SUCCESS'";
+  const condition = "NEW.\"userId\" = '" + userId + "'::uuid AND NEW.\"eventType\" = '" + eventType + "'";
   await db.$executeRawUnsafe(
     "CREATE FUNCTION \"" + fn + "\"() RETURNS trigger LANGUAGE plpgsql AS $$ " +
     "BEGIN IF " + condition + " THEN RAISE EXCEPTION 'injected login audit persistence failure'; END IF; " +
@@ -83,10 +83,29 @@ test("login session creation rolls back when success audit persistence fails", i
     const tokenHash = randomBytes(32).toString("hex");
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
-      removeTrigger = await installFailureTrigger(db, userId);
+      removeTrigger = await installFailureTrigger(db, userId, "LOGIN_SUCCESS");
       await assert.rejects(persistTestSession(db, userId, tokenHash), /injected login audit persistence failure/);
       assert.equal(await db.authSession.count({ where: { userId } }), 0);
       assert.equal(await db.authAuditEvent.count({ where: { userId, eventType: "LOGIN_SUCCESS" } }), 0);
+    } finally {
+      await removeTrigger?.();
+    }
+  });
+});
+
+
+test("logout rolls back session revocation when logout audit persistence fails", integrationOptions, async () => {
+  await withUser(async (db, userId) => {
+    const tokenHash = randomBytes(32).toString("hex");
+    await persistTestSession(db, userId, tokenHash);
+    const session = await db.authSession.findUniqueOrThrow({ where: { tokenHash } });
+    let removeTrigger: (() => Promise<void>) | undefined;
+    try {
+      removeTrigger = await installFailureTrigger(db, userId, "LOGOUT");
+      await assert.rejects(revokeAuthSession(db, tokenHash, "LOGOUT"), /injected login audit persistence failure/);
+      const unchanged = await db.authSession.findUniqueOrThrow({ where: { id: session.id } });
+      assert.equal(unchanged.revokedAt, null);
+      assert.equal(await db.authAuditEvent.count({ where: { userId, sessionId: session.id, eventType: "LOGOUT" } }), 0);
     } finally {
       await removeTrigger?.();
     }
