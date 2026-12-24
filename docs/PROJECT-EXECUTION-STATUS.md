@@ -1817,6 +1817,7 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 
 ### 74.4 首轮 preflight 的发现与修正
 
-- 新配置 HEAD 的 PR-Agent workflow run [51545402287](https://github.com/lza/calendar/actions/runs/51545402287) 在正式 Gemini review 前失败；失败步骤是本地 preflight，不是 Gemini API。日志显示 preflight 使用 Docker 默认工作目录启动独立 `python` 时无法导入 `pr_agent`（`ModuleNotFoundError`），因此正式 review 被正确跳过，没有发出 Gemini 审查请求。
-- 原因是 PR-Agent 容器正式 Action 入口与 preflight 的直接 Python 入口没有使用相同工作目录。镜像日志确认应用源码位于 `/app/pr_agent`；本次将 preflight 的工作目录显式设为 `/app`，再验证 sitecustomize 补丁和 reviewer 导入的函数引用一致。
-- 该失败证明 preflight 正在按预期 fail closed：节流补丁未验证成功时不会执行未经节流的并发 Gemini 请求。修正后的新 HEAD 仍须重新通过 preflight 和完整 PR-Agent review。
+- 新配置 HEAD 的 PR-Agent workflow runs [51545402287](https://github.com/lza/calendar/actions/runs/51545402287) 与 [51545601658](https://github.com/lza/calendar/actions/runs/51545601658) 均在正式 Gemini review 前失败；失败步骤是本地 preflight，正式审查步骤被正确跳过，没有发出 Gemini 审查请求。
+- 两次日志均为 `ModuleNotFoundError: No module named 'pr_agent'`。第一次 preflight 直接使用镜像的 `python` 入口，第二次增加 `--workdir /app` 后仍失败。复核发现 workflow 设置的 `PYTHONPATH` 覆盖了镜像原有 Python 搜索路径；应用源码位于 `/app/pr_agent`，因此仅设置 runner 临时目录会使 Python 无法导入 PR-Agent。
+- 本次修正为将自定义补丁目录与镜像应用根目录同时加入 `PYTHONPATH`（`/github/runner_temp/pr-agent-rate-limit:/app`），并保留 `--workdir /app`。preflight 将继续验证 sitecustomize 成功加载、reviewer 实际绑定到补丁函数，以及串行间隔和 429 冷却行为。
+- 以上失败均发生在调用 Gemini 之前，未消耗本轮审查的 Gemini 请求额度。修正后的新 HEAD 仍须重新通过 preflight 和完整 PR-Agent review。
