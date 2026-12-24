@@ -107,9 +107,9 @@ export async function completeOpaqueAccountRecovery(
       FOR UPDATE OF token
     `;
     await tx.$queryRaw`SELECT "id" FROM "OpaqueRecoveryCode" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
-    // Device revocation locks device -> session -> channel -> challenge.
-    // Acquire the same rows in the same order before mutating any of them;
-    // otherwise recovery completion and device revocation can deadlock.
+    // Device revocation locks device -> session -> enrollment challenge ->
+    // channel -> recovery challenge. Acquire the same dependent rows in order
+    // before mutation so recovery completion and device revocation cannot deadlock.
     await tx.$queryRaw`SELECT "id" FROM "AuthDevice" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "AuthSession" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "DeviceEnrollmentChallenge" WHERE "userId" = ${userId}::uuid AND "status" = 'PENDING' ORDER BY "id" FOR UPDATE`;
