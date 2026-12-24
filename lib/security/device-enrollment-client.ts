@@ -109,7 +109,11 @@ async function getOrCreateDeviceKey(): Promise<StoredDeviceKey> {
 function encodeBase64Url(value: ArrayBuffer): string {
   const bytes = new Uint8Array(value);
   let binary = "";
-  for (let offset = 0; offset < bytes.length; offset += 1) binary += String.fromCharCode(bytes[offset]);
+  for (let offset = 0; offset < bytes.length; offset += 1) {
+    const byte = bytes.at(offset);
+    if (byte === undefined) throw new Error("DEVICE_ENROLLMENT_PUBLIC_KEY_ENCODING_FAILED");
+    binary += String.fromCharCode(byte);
+  }
   return btoa(binary).split("+").join("-").split("/").join("_").replace(/=+$/g, "");
 }
 
