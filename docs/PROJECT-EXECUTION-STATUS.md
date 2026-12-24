@@ -1495,3 +1495,29 @@
 - CI 通过后，下一批实现浏览器端 WebCrypto + IndexedDB 非导出私钥存储、登记 start/finish 客户端调用、存储丢失/登记失败/重复点击/跨标签页并发处理，并在浏览器端与服务端证明消息上做一致性测试。
 - 随后再处理已登记设备的登录持有证明和 device-less Session 受限访问；在此之前不开放 SecureChannel/Secure API。
 - PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作、部署或合并。
+
+
+## 66. 浏览器端设备密钥生成与 IndexedDB 持久化（2026-12-24）
+
+### 阶段位置
+- 继续阶段 4「逻辑引用与应用层完整性」收尾、阶段 5「Prisma 关系清理与历史 FK 移除」研发/测试验收；阶段 6 SSO 分离尚未开始。整体 10 阶段路线不变。
+- 项目仍处于研发测试阶段，数据库数据均为测试数据；不涉及生产数据迁移、生产部署或合并 PR。
+
+### 本轮实施
+- 新增 `lib/security/device-enrollment-client.ts`，提供 `enrollCurrentBrowserDevice()`：WebCrypto 生成 ECDSA P-256 密钥对，私钥设置 `extractable=false)，公钥以 SPKI DER 导出。
+- 私钥 CryptoKey 通过 IndexedDB structured clone 持久化；不使用 localStorage、不上传私钥、不提供明文导出或弱算法回退。若 WebCrypto / IndexedDB / Web Locks 不可用则 fail closed。
+- Web Locks 在同一浏览器 profile 内串行化多标签页登记；网络失败后复用原私钥和公钥，重新签发新挑战，不因重试自动创建新设备身份。
+- helper 自动调用 start/finish API，签署服务端提供的 proofMessage，并只上传 public SPKI、64-byte ECDSA 签名及一次性挑战数据。
+- Origin 以 `APP_URL` 配置的公网 origin 为准，支持 Caddy TLS 终止后内部 HTTP upstream；生产环境缺少 APP_URL 时拒绝登记。生产环境必须将 APP_URL 配置为用户实际访问的 HTTPS origin。
+- 集成测试使用 Node WebCrypto 生成不可导出私钥并签名，验证与服务端验证器互通；新增跨用户/Session proof 搬用拒绝测试及反向代理 origin 测试。
+
+### 当前边界
+- 客户端 helper 已实现，但尚未接入账户安全设置 UI；当前需要由客户端代码调用 helper，用户界面入口留待下一批。
+- 传统与 OPAQUE 登录仍可创建 device-less Session；本轮仅完成当前 Session 首次登记及绑定，不代表所有登录都已执行设备持有证明。
+- 尚未实现已登记设备登录持有证明、强制 device-bound Session 策略、SecureChannel 建立/轮换和 Secure API 放行。
+
+### 验收与下一步
+- 本轮代码等待 Push / PR 的 Migration、TypeScript、PostgreSQL 集成测试、Next.js build、Caddy 验证全量通过。
+- 下一步在账户安全设置中提供设备登记入口、已登记设备列表/撤销入口，并为浏览器存储丢失、重复点击、并发标签页和登记失败重试补充 UI/集成验证。
+- 随后实现已登记设备登录时的持有证明，再逐步收紧 device-less Session 权限；在此之前不开放 SecureChannel / Secure API。
+- PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作、部署或合并。

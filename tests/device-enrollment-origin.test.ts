@@ -19,6 +19,10 @@ test("device enrollment requires exact same-origin browser Origin", () => {
     method: "POST", headers: { origin: "https://calendar.example.test" },
   });
   assert.equal(getValidatedDeviceEnrollmentOrigin(request), "https://calendar.example.test");
+  const proxiedRequest = new Request("http://app:3000/api/auth/device-enrollment/start", {
+    method: "POST", headers: { origin: "https://calendar.example.test" },
+  });
+  assert.equal(getValidatedDeviceEnrollmentOrigin(proxiedRequest), "https://calendar.example.test");
   const crossOrigin = new Request("https://calendar.example.test/api/auth/device-enrollment/start", {
     method: "POST", headers: { origin: "https://attacker.example" },
   });

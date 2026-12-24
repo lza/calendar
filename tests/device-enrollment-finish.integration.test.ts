@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
+import { randomBytes, randomUUID, webcrypto } from "node:crypto";
 import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
@@ -34,11 +34,15 @@ async function prepare(db: PrismaClient, ids: { userId: string; sessionId: strin
   });
   assert.equal(challenge.ok, true);
   if (!challenge.ok) throw new Error("fixture challenge issuance failed");
-  const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
-  const publicKeySpki = pair.publicKey.export({ format: "der", type: "spki" }) as Buffer;
-  const signature = sign("sha256", Buffer.from(challenge.proofMessage, "utf8"), {
-    key: pair.privateKey, dsaEncoding: "ieee-p1363",
-  });
+  const pair = await webcrypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"],
+  ) as CryptoKeyPair;
+  assert.equal(pair.privateKey.extractable, false);
+  const publicKeySpki = Buffer.from(await webcrypto.subtle.exportKey("spki", pair.publicKey));
+  const signature = Buffer.from(await webcrypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" }, pair.privateKey, new TextEncoder().encode(challenge.proofMessage),
+  ));
+  assert.equal(signature.byteLength, 64);
   return {
     input: {
       ...ids, expectedCredentialVersion: 0, challengeId: challenge.challengeId,
@@ -156,5 +160,28 @@ test("audit failure rolls back challenge consumption, device creation and Sessio
       assert.equal(await db.authDevice.count({ where: { userId: ids.userId } }), 0);
       assert.equal(await db.authAuditEvent.count({ where: { userId: ids.userId, eventType: "DEVICE_ENROLLED" } }), 0);
     } finally { await removeTrigger?.(); }
+  });
+});
+
+test("proof cannot be transplanted to another user or Session", options, async () => {
+  await withFixture(async (db, ids) => {
+    const { input } = await prepare(db, ids);
+    const otherUserId = randomUUID();
+    const otherSessionId = randomUUID();
+    try {
+      await db.user.create({ data: { id: otherUserId, email: otherUserId + "@device-enrollment-other-user.invalid" } });
+      const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+        SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
+      `;
+      await db.authSession.create({ data: {
+        id: otherSessionId, userId: otherUserId, tokenHash: randomBytes(32).toString("hex"), expiresAt: expiry[0].expiresAt,
+      } });
+      assert.deepEqual(await completeDeviceEnrollment(db, { ...input, userId: otherUserId, sessionId: otherSessionId }), { ok: false });
+      assert.deepEqual(await completeDeviceEnrollment(db, { ...input, sessionId: otherSessionId }), { ok: false });
+      assert.equal(await db.authDevice.count({ where: { userId: ids.userId } }), 0);
+      assert.equal((await db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: input.challengeId } })).status, "PENDING");
+    } finally {
+      await deleteUserFixtures(db, otherUserId);
+    }
   });
 });

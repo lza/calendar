@@ -779,3 +779,13 @@ Pending challenge 必须使用高熵随机标识，服务端只存其哈希/必�
 - 浏览器端 WebCrypto 密钥生成、不可导出私钥 IndexedDB 持久化及端到端调用 helper 尚未实现；当前 finish API 已可由正确实现客户端完成验证，但尚无生产 UI 流程。
 - 传统/OPAQUE 登录仍创建 device-less Session。不能将账户登录自动描述为已完成设备认证；后续还要实现已登记设备的登录持有证明，并逐步关闭无设备 Session 业务访问。
 - 本轮不建立 SecureChannel、不开放 Secure API，不改变现有 Session 登录兼容行为。只有当前 Session 成功完成登记并原子绑定后，才具备设备绑定状态；其他旧 Session 仍不具备。
+
+
+### 浏览器端设备密钥持久化实现记录（2026-12-24）
+
+- 新增客户端 helper `enrollCurrentBrowserDevice()`：使用 WebCrypto 生成 ECDSA P-256 密钥对，私钥 `extractable=false)，公钥导出为 SPKI DER。
+- 私钥以 CryptoKey structured clone 形式保存在 IndexedDB；不使用 localStorage，不上传私钥，不提供可导出/明文回退路径。若浏览器不支持 WebCrypto、IndexedDB 或 Web Locks，则明确失败关闭。
+- 使用 Web Locks 对同一浏览器 profile 的多标签页登记进行串行化；重试时复用本地同一密钥，避免因短时网络失败而无意义地轮换设备身份。
+- helper 先调用 start 获取一次性 proofMessage，再用 WebCrypto ECDSA/SHA-256 签名，最后向 finish 只提交 public SPKI、签名和挑战字段。服务端仅收到公钥和一次性证明。
+- 服务端 Origin 校验以部署配置 `APP_URL` 的 origin 为权威值，以兼容 Caddy TLS 终止后的内部 HTTP upstream；生产环境未配置 APP_URL 时拒绝设备登记。生产 APP_URL 必须配置为用户浏览器访问的 HTTPS 公网 origin。
+- 集成测试改为使用 Node WebCrypto 生成不可导出 P-256 私钥并产生原生 WebCrypto 签名，验证与服务端 Node crypto 的 IEEE-P1363 验证互通；另覆盖 proof 跨用户/Session 搬用拒绝和反向代理 origin 匹配。
