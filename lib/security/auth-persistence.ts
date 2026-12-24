@@ -113,6 +113,7 @@ export type RevokeAuthDeviceResult = {
   sessionsRevoked: number;
   channelsRevoked: number;
   challengesRevoked: number;
+  enrollmentChallengesRevoked: number;
 };
 
 /**
@@ -131,7 +132,7 @@ export async function revokeAuthDevice(
       FOR UPDATE
     `;
     if (devices.length !== 1 || devices[0].status !== "ACTIVE" || devices[0].revokedAt) {
-      return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 };
+      return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0, enrollmentChallengesRevoked: 0 };
     }
 
     // Sample the authoritative database clock only after acquiring the
@@ -147,17 +148,26 @@ export async function revokeAuthDevice(
       data: { status: "REVOKED", revokedAt: now },
     });
     if (deviceUpdate.count !== 1) {
-      return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 };
+      return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0, enrollmentChallengesRevoked: 0 };
     }
 
     // Acquire every dependent row explicitly in a stable primary-key order.
     // updateMany does not promise a row-lock acquisition order; relying on its
     // query plan can deadlock against user/session-wide revocation transactions.
-    await tx.$queryRaw`
+    const deviceSessions = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "AuthSession"
       WHERE "deviceId" = ${input.deviceId}::uuid AND "revokedAt" IS NULL
       ORDER BY "id" FOR UPDATE
     `;
+    const deviceSessionIds = deviceSessions.map((session) => session.id);
+    if (deviceSessionIds.length > 0) {
+      await tx.$queryRaw`
+        SELECT "id" FROM "DeviceEnrollmentChallenge"
+        WHERE "sessionId" = ANY(${deviceSessionIds}::uuid[])
+          AND "status" = 'PENDING'
+        ORDER BY "id" FOR UPDATE
+      `;
+    }
     await tx.$queryRaw`
       SELECT "id" FROM "SecureChannel"
       WHERE "deviceId" = ${input.deviceId}::uuid
@@ -175,6 +185,10 @@ export async function revokeAuthDevice(
       where: { deviceId: input.deviceId, revokedAt: null },
       data: { revokedAt: now },
     });
+    const enrollmentChallenges = await tx.deviceEnrollmentChallenge.updateMany({
+      where: { sessionId, status: "PENDING" },
+      data: { status: "REVOKED" },
+    });
     const channels = await tx.secureChannel.updateMany({
       where: {
         deviceId: input.deviceId,
@@ -183,6 +197,12 @@ export async function revokeAuthDevice(
       },
       data: { status: "REVOKED", revokedAt: now },
     });
+    const enrollmentChallenges = deviceSessionIds.length === 0
+      ? { count: 0 }
+      : await tx.deviceEnrollmentChallenge.updateMany({
+          where: { sessionId: { in: deviceSessionIds }, status: "PENDING" },
+          data: { status: "REVOKED" },
+        });
     const challenges = await tx.recoveryChallenge.updateMany({
       where: {
         deviceId: input.deviceId,
@@ -202,6 +222,7 @@ export async function revokeAuthDevice(
           sessionsRevoked: sessions.count,
           channelsRevoked: channels.count,
           challengesRevoked: challenges.count,
+          enrollmentChallengesRevoked: enrollmentChallenges.count,
         },
       },
     });
@@ -211,6 +232,7 @@ export async function revokeAuthDevice(
       sessionsRevoked: sessions.count,
       channelsRevoked: channels.count,
       challengesRevoked: challenges.count,
+      enrollmentChallengesRevoked: enrollmentChallenges.count,
     };
   }, { isolationLevel: "ReadCommitted" });
 }
@@ -244,6 +266,16 @@ export async function revokeUserAuthSessions(
     FOR UPDATE
   `;
   const sessionIds = sessions.map((session) => session.id);
+
+  // Enrollment challenges are session-bound and must be invalidated before
+  // channels/recovery challenges, using the same dependent lock order.
+  if (sessionIds.length > 0) {
+    await tx.$queryRaw`
+      SELECT "id" FROM "DeviceEnrollmentChallenge"
+      WHERE "sessionId" = ANY(${sessionIds}::uuid[]) AND "status" = 'PENDING'
+      ORDER BY "id" FOR UPDATE
+    `;
+  }
 
   // Lock dependent rows explicitly and consistently before bulk updates.
   // The session IDs come from the locked canonical AuthSession snapshot.
@@ -284,6 +316,10 @@ export async function revokeUserAuthSessions(
   // artifact, including records whose denormalized user metadata is
   // incomplete. Keep one database timestamp for the entire operation.
   if (sessionIds.length > 0) {
+    await tx.deviceEnrollmentChallenge.updateMany({
+      where: { sessionId: { in: sessionIds }, status: "PENDING" },
+      data: { status: "REVOKED" },
+    });
     await tx.secureChannel.updateMany({
       where: {
         sessionId: { in: sessionIds },
@@ -334,6 +370,11 @@ export async function revokeAuthSession(
 
     // Keep the dependent lock order identical to device and user revocation.
     await tx.$queryRaw`
+      SELECT "id" FROM "DeviceEnrollmentChallenge"
+      WHERE "sessionId" = ${sessionId}::uuid AND "status" = 'PENDING'
+      ORDER BY "id" FOR UPDATE
+    `;
+    await tx.$queryRaw`
       SELECT "id" FROM "SecureChannel"
       WHERE "sessionId" = ${sessionId}::uuid
         AND "status" IN ('ACTIVE', 'ROTATION_REQUIRED')
@@ -366,6 +407,7 @@ export async function revokeAuthSession(
           eventType: "LOGOUT",
           result: "SUCCESS",
           metadata: {
+            enrollmentChallengesRevoked: enrollmentChallenges.count,
             channelsRevoked: channels.count,
             challengesRevoked: challenges.count,
           },
