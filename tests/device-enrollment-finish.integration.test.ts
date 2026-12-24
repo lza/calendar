@@ -88,7 +88,7 @@ test("valid P-256 proof atomically consumes challenge, creates ACTIVE device, bi
     assert.equal(device.status, "ACTIVE");
     assert.equal(device.algorithm, "ECDSA_P256_SHA256");
     assert.equal(device.credentialVersion, 0);
-    assert.deepEqual(device.publicKeySpki, publicKeySpki);
+    assert.deepEqual(Buffer.from(device.publicKeySpki), publicKeySpki);
     assert.equal(audit.sessionId, ids.sessionId);
     assert.equal(audit.deviceId, device.id);
     assert.deepEqual(audit.metadata, { algorithm: "ECDSA_P256_SHA256", credentialVersion: 0 });
