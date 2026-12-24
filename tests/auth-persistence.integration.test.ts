@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
-import { consumeAuthRateLimitBucket } from "../lib/auth-rate-limit";
+import { consumeAuthRateLimitBucket, enforceAuthRateLimit } from "../lib/auth-rate-limit";
 import { discardPasswordResetToken, reservePasswordResetToken } from "../lib/security/password-reset";
 import { consumePasswordResetToken } from "../lib/security/password-reset-consumption";
 import { startAuthKeyRotation } from "../lib/security/auth-key-rotation";
