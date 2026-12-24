@@ -1239,7 +1239,7 @@
 ### 本轮优化
 - CI OCI 构建切换为 `docker/build-push-action@v7` + `docker/setup-buildx-action@v4`，保留 `push: false`、`load: true` 和原有本地校验镜像标签，不改变发布行为。
 - CI 与版本化 OCI 发布统一使用 GitHub Actions BuildKit Cache（`type=gha`，`mode=max`，scope=`carve-time-oci`），使发布任务可复用 CI 已生成的镜像层，后续 CI 也可复用此前缓存。
-- 在 Next.js 生产构建前使用 `actions/cache@v4` 恢复 `.next/cache`；缓存键绑定操作系统、pnpm lockfile 和关键源码/构建配置，源码变化时通过 lockfile 级 restore key 复用可安全增量复用的旧缓存。
+- 在 Next.js 生产构建前使用 `actions/cache@v5` 恢复 `.next/cache`；缓存键绑定操作系统、pnpm lockfile 和关键源码/构建配置，源码变化时通过 lockfile 级 restore key 复用可安全增量复用的旧缓存。
 - 未修改 Dockerfile、运行镜像内容、基础镜像版本、依赖锁文件、测试步骤或 OCI 发布触发条件；不调整 Migration / Typecheck / PostgreSQL 集成测试的验收门槛。
 
 ### 缓存边界与验证
@@ -1326,3 +1326,40 @@
 - 隔离 PostgreSQL 测试核对四类资源实际状态和审计计数一致；审计写入失败回滚测试也核对设备保持 ACTIVE，确保新增统计不会削弱事务 fail-closed 语义。
 - metadata 不含设备公钥、Session token、Channel 密钥、RecoveryChallenge nonce 或其他秘密数据；不修改 Schema/Migration。
 - [ ] 等待 Push / PR CI 全量验收。PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。
+
+
+## 60. AuthDevice 登记与 Session 设备绑定缺口确认（2026-12-24）
+
+### 整体路线与阶段位置
+
+10 阶段路线：1 Monorepo/SSO 总体架构；2 身份认证授权审计与多租户模型；3 PostgreSQL 无物理 FK 标准；4 逻辑引用与应用层完整性；5 Prisma 关系清理与历史 FK 移除；6 SSO 分离；7 Calendar 子应用；8 PDP/PEP 多租户授权；9 管理治理；10 集成、安全验收与部署。
+
+- 阶段 1/2：设计基线已存在，实施未完成。
+- 阶段 3：研发/测试规范与 CI gates 已建立。
+- 阶段 4：当前主要阶段，继续收尾逻辑引用、事务一致性与认证状态边界。
+- 阶段 5：Prisma schema relation 解耦已完成，研发/测试验收继续。
+- 阶段 6：SSO 分离尚未开始。
+
+### 本轮审查发现
+
+- 核对 Prisma AuthDevice、AuthSession、RecoveryChallenge、SecureChannel 模型，以及 lib/session.ts 的 legacy / OPAQUE Session 持久化和 lib/security/auth-persistence.ts 的设备撤销/恢复锁序。
+- AuthDevice 虽有公钥字段，但没有生产设备登记 API，也没有私钥持有证明流程；不能把数据库字段存在等同于设备认证完成。
+- AuthSession.deviceId / deviceOwnerId 可空；legacy 与 OPAQUE Session 创建路径均未写入这两个字段，登录成功后直接签发 HttpOnly Cookie。生产 Session 仍可能 device-less。
+- RecoveryChallenge 要求已有 sessionId/deviceId，语义为设备恢复，不能安全复用为首次设备登记挑战。
+- 设备撤销按 Device -> Session -> SecureChannel -> RecoveryChallenge 锁序；凭据变更和 Session 创建以 User 行锁串行化。登记事务必须先给出完整锁图和并发证明。
+
+### 本轮产出
+
+- 在 docs/security/opaque-production-architecture.md 新增第 22 节，定义 UNBOUND_SESSION、ENROLLMENT_PENDING、PROOF_VERIFIED、DEVICE_ACTIVE_AND_SESSION_BOUND、BOUND_SESSION、REVOKED 状态，以及挑战绑定字段、持有证明、原子事务、审计回滚、锁序和并发验收要求。
+- 明确后续拆分：独立 DeviceEnrollmentChallenge Migration；登记 start/finish API；公钥持有证明；原子消费挑战/创建设备/绑定 Session；浏览器不可导出私钥；已登记设备后续登录证明；逐步收紧 Session 绑定；PostgreSQL 故障注入与并发测试。
+- 明确禁止把 RecoveryChallenge 改成 deviceId 可空来复用首次登记、未证明持有就创建 ACTIVE 设备、登记失败静默降级，或在仍有 device-less Session 创建路径时宣称强绑定完成。
+
+### CI 与项目边界
+
+- 本轮为实施前安全架构审查与门禁定义，不更改认证运行逻辑、Schema、Migration 或生产行为；不把文档结论误报为功能完成。
+- 本轮前最近已确认 Push Run 51517927582 与 PR Run 51517934440 全部通过；本提交需重新触发 Push / PR CI。
+- PR #72 必须保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。项目仍处于研发测试阶段，数据库数据均为测试数据，不把生产数据迁移列为阶段 4/5 阻塞项。
+
+### 下一步
+
+从独立 DeviceEnrollmentChallenge 数据模型和状态迁移开始，先补充 schema / migration / 状态约束与隔离 PostgreSQL 测试，再实现 route；完成持有证明与 Session 绑定前，不启用 SecureChannel 业务访问。
