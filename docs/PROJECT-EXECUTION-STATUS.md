@@ -1844,3 +1844,10 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - 本轮先增加集中式 NodeJS.ProcessEnv 可选字符串声明，覆盖仓库当前读取的环境变量名。声明仅提供静态类型，不代表变量已设置或通过验证；所有安全敏感配置仍须保留现有 fail-closed / Zod / 配置校验逻辑。其余 Record 索引访问、exact optional property 和数据类型不匹配继续按调用点逐项修复。
 - PR-Agent 免费 Gemini 审查本日暂停，不再发起新的审查运行；明日再尝试。当前已启动的 run 不作为本轮代码验收条件，除非其结果自然完成并可供读取。
 - 当前修复提交后必须重新执行 Push / PR CI，以新 SHA 的 Typecheck 错误为准；Typecheck 通过后才运行真实 PostgreSQL tests 与 Next.js build。不得因历史日志或局部修复宣称通过。
+
+
+### 75.2 PR-Agent 当日暂停策略
+
+- 用户决定将 PR-Agent 免费 Gemini 完整审查暂停至次日，不在今日继续消耗免费配额。
+- 已将自动 PR opened/reopened/ready_for_review/synchronize 触发改为仅接受有权限协作者在 PR 评论中显式发送 `/review`；CI 仍按原规则运行。次日可通过 PR #72 评论 `/review` 再次启动审查。
+- 本次暂停不代表审查成功或失败结论改变；此前 run 的输出仍按其真实状态记录，PR #72 保持 Open / Draft / Unmerged。
