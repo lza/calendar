@@ -139,7 +139,7 @@ let currentModel: string | null = null;
 for (const [index, line] of schema.split("\n").entries()) {
   const modelStart = line.match(/^model\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/);
   if (modelStart) {
-    currentModel = modelStart[1];
+    currentModel = modelStart[1] ?? null;
     continue;
   }
   if (currentModel && line.trim() === "}") {
