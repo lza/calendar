@@ -13,7 +13,7 @@ async function databaseExpiry(db: PrismaClient, offsetMs: number): Promise<Date>
   const rows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
     SELECT clock_timestamp() + (${offsetMs} * INTERVAL '1 millisecond') AS "expiresAt"
   `;
-  return rows[0].expiresAt;
+  return requiredAt(rows, 0).expiresAt;
 }
 
 test("legacy sessions capture and enforce the current credential version", options, async () => {
@@ -125,3 +125,10 @@ test("legacy session persistence serializes with credential changes on the User 
     await db.$disconnect();
   }
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
