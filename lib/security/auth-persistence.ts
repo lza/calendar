@@ -264,8 +264,8 @@ export async function revokeUserAuthSessions(
   `;
   const sessionIds = sessions.map((session) => session.id);
 
-  // Enrollment challenges are session-bound and must be invalidated before
-  // channels/recovery challenges, using the same dependent lock order.
+  // Lock by canonical user ownership so dangling session references are also
+  // invalidated; preserve the dependent order before channel/recovery rows.
   await tx.$queryRaw`
     SELECT "id" FROM "DeviceEnrollmentChallenge"
     WHERE "userId" = ${userId}::uuid AND "status" = 'PENDING'
