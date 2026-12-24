@@ -57,10 +57,10 @@ export async function consumeAuthRateLimitBucket(db: PrismaClient, bucket: RateL
   return { allowed: row.count <= bucket.limit, retryAfterSeconds: Math.ceil(retryAfterMs / 1000) };
 }
 
-export async function enforceAuthRateLimit(request: Request, buckets: RateLimitBucket[]) {
+export async function enforceAuthRateLimit(request: Request, buckets: RateLimitBucket[], db: PrismaClient = prisma) {
   const ip = getClientIp(request);
   for (const bucket of buckets) {
-    const result = await consumeAuthRateLimitBucket(prisma, {
+    const result = await consumeAuthRateLimitBucket(db, {
       ...bucket,
       identifier: bucket.identifier === "$ip" ? ip : bucket.identifier,
     });

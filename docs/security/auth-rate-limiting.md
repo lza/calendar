@@ -58,3 +58,7 @@ PostgreSQL 集成测试通过生产使用的 `consumeAuthRateLimitBucket()` 执�
 - 不要通过客户端可控的 `X-Forwarded-For`、`Forwarded` 或自定义请求字段来绕过代理信任边界。
 - 当前限流计数存储在 PostgreSQL，所有应用实例共享同一计数；数据库不可用时认证接口无法可靠执行限流，应保持失败关闭，而不是回退到进程内存计数。
 - 该限流策略不替代 WAF、代理层连接/请求速率限制、邮件服务商配额或异常流量监控。
+
+## Account profile / avatar 写入拒绝路径测试
+
+PostgreSQL 集成测试将隔离 PrismaClient 注入共享 `enforceAuthRateLimit()`，验证超过用户桶额度时返回 429、包含 `Retry-After` 与 `Cache-Control: no-store`，且模拟 Route Handler 的 guard 不会继续执行用户字段更新。该测试覆盖共享 enforcement 层与写入守卫语义，不等同于真实 Next.js HTTP Route Handler E2E；Route 源码同时核对了限流调用位于 body parser / Prisma update 之前。

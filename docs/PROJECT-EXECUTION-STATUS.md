@@ -939,7 +939,7 @@
 ### 限流与缓存观察
 
 - 已审计的认证敏感端点具有 IP/email/user/recoveryId/challengeId 等相应限流桶；限流键使用 SHA-256 摘要存储。没有可信反向代理头配置时，不信任客户端自报 IP，而采用保守共享桶。
-- Account profile PATCH 与 avatar POST/DELETE 当前没有显式调用 `enforceAuthRateLimit()`。上传仍受 Caddy 3 MiB ingress cap、应用 2 MiB 文件 + multipart 总体上限、图片 magic-byte 检查约束；但重复小请求仍可能造成数据库写入压力。这是已确认的限流加固缺口，不是对象越权。下一步应为 profile/avatar 写入口增加 IP + user 维度限流，并添加集成测试验证限流生效且拒绝请求不会触发写入。
+- Account profile PATCH 与 avatar POST/DELETE 已在 `getCurrentUser()` 后、读取请求体或执行写入前调用 `enforceAuthRateLimit()`，分别使用 IP + user 双桶；具体额度见 `docs/security/auth-rate-limiting.md`。本轮补充 PostgreSQL 集成测试验证共享限流入口返回 429、附带 `Retry-After` / `Cache-Control: no-store`，并在拒绝后保持用户字段不变。该测试覆盖共享 enforcement 层与数据库写入守卫语义，不替代完整 Next.js Route Handler 端到端测试。
 - Logout POST 不单独限流；其操作为当前 cookie 对应 Session 的幂等撤销，不涉及可枚举高成本资源。本轮不把它列为阻断缺口。
 - Reset password / recovery confirm 的 bearer token 为高熵随机值、仅保存 digest、数据库时钟过期并一次性消费；入口有 IP 限流。尚未增加 token digest 维度的独立限流桶，后续可结合异常流量观测评估，不以此推断 token 可猜测。
 
@@ -981,3 +981,11 @@
 - 现有 PostgreSQL 集成测试覆盖限流桶原子并发计数；现有 IP 单元测试覆盖可信头解析。尚未发现 Profile / Avatar Route 层专门测试 429 时数据库字段不发生变化，列为下一批补测项。
 - 当前未执行部署；本次修改只更新仓库示例与部署脚本，不改变任何已运行环境。未修改 Schema、Migration 或生产数据库。
 - 阶段 4 继续；阶段 5 仍只在研发/测试 DB 范围收尾。PR #72 保持 Open / Draft / Unmerged。
+
+
+## 46. Account 写限流拒绝路径集成测试（2026-12-24）
+
+- `enforceAuthRateLimit()` 增加可选 PrismaClient 注入参数，生产默认仍使用共享 `prisma`；测试可将请求明确绑定隔离 `AUTH_PERSISTENCE_TEST_DATABASE_URL`，不触碰其他数据库。
+- `tests/auth-persistence.integration.test.ts` 新增限流拒绝路径测试：首个请求通过并更新测试用户昵称；同桶第二次请求返回 429，验证 `Retry-After` 与 `Cache-Control: no-store`，并断言拒绝路径不执行后续更新，昵称保持原值。
+- 此为共享限流 enforcement + 数据库写入守卫的 PostgreSQL 集成测试，不夸大为 Next.js Route Handler E2E；Profile / Avatar Route 的实际顺序已复核，均在 body parser / Prisma update 前返回限流响应。
+- 本轮未修改 schema / migration，不部署、不执行生产数据库操作。阶段 4 继续；PR #72 保持 Open / Draft / Unmerged。
