@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { chinaFestivalAdminQuerySchema } from "@/lib/schemas/admin-api";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
@@ -14,12 +15,6 @@ export const runtime = "nodejs";
 async function admin() {
   const user = await getCurrentUser();
   return user?.role === "ADMIN" ? user : null;
-}
-
-function positiveInteger(value: string | null, fallback: number) {
-  if (!value) return fallback;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function toResponse(row: {
@@ -46,10 +41,15 @@ function toResponse(row: {
 export async function GET(req: Request) {
   if (!await admin()) return NextResponse.json({ message: "无权访问" }, { status: 403 });
   const params = new URL(req.url).searchParams;
-  const requestedPage = positiveInteger(params.get("page"), 1);
-  const requestedPageSize = positiveInteger(params.get("pageSize"), 10);
-  const pageSize = [10, 20, 50].includes(requestedPageSize) ? requestedPageSize : 10;
-  const search = (params.get("search") ?? "").trim().slice(0, 80);
+  const entries = [...params.entries()];
+  if (new Set(entries.map(([key]) => key)).size !== entries.length) {
+    return NextResponse.json({ message: "查询参数不能重复" }, { status: 400 });
+  }
+  const parsedQuery = chinaFestivalAdminQuerySchema.safeParse(Object.fromEntries(entries));
+  if (!parsedQuery.success) {
+    return NextResponse.json({ message: "分页或搜索参数不合法", issues: parsedQuery.error.issues }, { status: 422 });
+  }
+  const { page: requestedPage, pageSize, search } = parsedQuery.data;
   const where = {
     country: "CN",
     ...(search ? {

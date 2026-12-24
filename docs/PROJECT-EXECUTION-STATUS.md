@@ -1942,7 +1942,7 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 
 ### 78.1 本轮代码基线复核
 
-- 当前分支 HEAD：`015a7ab25837ff81259b892e0c9c593983d3430e`；PR #72 保持 Open / Draft / Unmerged。
+- 当前分支 HEAD：`0de354d602156349bd5ed09abc7f362531a8665b`；PR #72 保持 Open / Draft / Unmerged。
 - Ruleset `protect-integration-branch` 已恢复为 Active，作用于 `feat/auth-key-infrastructure`；Required Status Checks 已精确匹配两个 reusable workflow job context。
 - 认证设备登记已有 start/finish HTTP routes；finish 在单一 PostgreSQL 事务内消费 challenge、创建 AuthDevice、绑定 AuthSession 并写审计，且已有并发、重放、跨用户/会话、失效版本、审计失败回滚测试。
 - 设备撤销、Session 撤销和 OPAQUE recovery completion 已显式失效其关联的 SecureChannel / RecoveryChallenge / DeviceEnrollmentChallenge。设备登记与撤销不能再按“完全没有生产入口”描述。
@@ -1953,10 +1953,10 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - [x] 新增 `scripts/audit-typescript-safety.ts`：使用 TypeScript AST 盘点显式 `any` 与 `as any` / 类型断言为 any；使用 TypeScript scanner 识别 `@ts-ignore`、`@ts-nocheck`、`@ts-expect-error` 和 ESLint disable 注释。
 - [x] 扫描范围覆盖仓库内 TS/TSX/MTS/CTS 源码；排除 node_modules、生成目录、构建产物和 Next.js 自动生成文件。
 - [x] 默认 report-only，输出文件、行号、类别与数量；`--strict` 模式在存在任何逃逸项时失败。
-- [x] 新增 `pnpm audit:types`，并将 report-only inventory 纳入共享 CI，在 Typecheck 之后执行。
+- [x] 新增 `pnpm audit:types`，并在共享 CI 中以 `pnpm audit:types -- --strict` 强制执行，位于 Typecheck 之后。
 - [x] HEAD `624e38aacc80bc1a2f6f5ab612bcf0f46331b5b1` 的 PR CI 实际扫描 161 个 TypeScript 源文件，报告 0 项 findings；完整日志确认不是仅看 job 成功状态。
 - [x] 基线为 0 项 findings，无需批量修改现有业务代码；本轮补充 AST 与注释指令负向测试，覆盖显式 any、as any、泛型 any、TS suppression、ESLint suppression，并验证字符串/普通注释不误报。
-- [x] 将扫描器拆出可测试的 `findTypeScriptSafetyFindings`，新增 `tests/audit-typescript-safety.test.ts` 并纳入 unit test；本轮将 `pnpm audit:types -- --strict` 升级为 CI 硬门禁，等待新 HEAD Push/PR 验收。
+- [x] 将扫描器拆出可测试的 `findTypeScriptSafetyFindings`，新增 `tests/audit-typescript-safety.test.ts` 并纳入 unit test；HEAD `0de354d602156349bd5ed09abc7f362531a8665b` 的 Push 与 PR CI 均已通过严格门禁。
 
 ### 78.3 下一顺序
 
@@ -1967,3 +1967,30 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 5. 阶段 4/5 的逻辑引用读写、目录/孤儿引用核验继续单独验收；本轮 inventory 不代表阶段关闭。
 
 **放行原则：** 先取得完整扫描证据，再按真实问题修复；每个新 HEAD 必须通过 Push 与 PR CI。PR #72 保持 Open / Draft / Unmerged。
+
+
+## 79. API Zod 边界审计：管理接口首批修复（2026-12-24）
+
+### 79.1 审计范围与发现
+
+- 已对仓库 31 个 `app/api/**/route.ts` 路由逐项核对请求体、路径参数、查询参数和外部数据入口。
+- 已确认登录、注册、密码修改/重置、个人资料、日历设置、自定义节日、OPAQUE 注册/登录/恢复、恢复码等主要接口已有 Zod 或专用有界解析器；设备/登出等无请求体路由需结合方法语义核对，不以“没有 zod 字样”直接判定缺陷。
+- 首批明确缺口：年度调休与法定规则版本 PATCH 使用手写对象检查及 `as Record<string, unknown>`；两类版本 ID 未在路由边界验证；中国节日管理 GET 对分页参数采用静默回退；中国节日 PATCH 对状态字段使用手写检查和类型断言，路径 ID 未验证。
+- 本轮不把文件上传的 FormData 误判为 JSON：头像上传采用有界 FormData 读取器，后续需单独核对 MIME、文件大小、文件签名和未知字段策略。
+
+### 79.2 首批修复
+
+- [x] 新增 `lib/schemas/admin-api.ts`：严格管理状态更新 schema、UUID 路径 ID schema、中国节日管理列表查询 schema。
+- [x] 年度调休版本和法定规则版本 PATCH 改用 strict Zod schema，拒绝错误类型及额外字段；PATCH/DELETE 均验证 UUID ID。
+- [x] 中国节日管理列表验证 page/pageSize/search，非法值明确返回 422，不再静默回退；重复 query key 返回 400。
+- [x] 中国节日 PATCH 状态更新改用 strict Zod schema，移除 `as boolean`；PATCH/DELETE 验证 UUID ID。
+- [x] 新增 `tests/admin-api-schemas.test.ts`，覆盖严格字段、布尔类型、UUID、分页边界、默认值、搜索长度和非法查询值。
+- [ ] 当前新 HEAD 的 Push / PR CI 尚待完成；通过前不关闭本节。
+
+### 79.3 后续审计
+
+1. 核对其余 API 路由中的表单上传、URL 参数、动态路径、第三方回调与数据库 JSON 读取边界。
+2. 对管理导入、批量变更及高风险写接口补充路由级集成测试，验证 400/413/422、未授权和未知字段行为。
+3. 完成全路由清单及覆盖证据后，再审计事务内网络 I/O；不得在同一事务/锁持有期间执行外部 HTTP 或邮件发送。
+
+**放行原则：** 不以 schema 文件存在作为路由边界合格证据；每个输入源均须在进入业务逻辑前被验证，且错误路径有测试。每个新 HEAD 必须通过 Push 与 PR CI，PR #72 保持 Open / Draft / Unmerged。

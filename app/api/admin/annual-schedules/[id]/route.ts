@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { adminActivePatchSchema, adminRecordIdSchema } from "@/lib/schemas/admin-api";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentUser } from "@/lib/session";
 import { deleteAnnualSchedule, setAnnualScheduleActive } from "@/lib/calendar-integrity";
@@ -17,13 +18,14 @@ export async function PATCH(request: Request, context: Context) {
       { status: bodyResult.reason === "too_large" ? 413 : 400 },
     );
   }
-  const body = bodyResult.value;
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
-  const payload = body as Record<string, unknown>;
-  if (typeof payload["isActive"] !== "boolean" || Object.keys(payload).length !== 1) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
-  const { id } = await context.params;
+  const parsedBody = adminActivePatchSchema.safeParse(bodyResult.value);
+  if (!parsedBody.success) return NextResponse.json({ message: "isActive 必须是布尔值，且不能包含其他字段" }, { status: 422 });
+  const params = await context.params;
+  const parsedId = adminRecordIdSchema.safeParse(params.id);
+  if (!parsedId.success) return NextResponse.json({ message: "版本 ID 格式不合法" }, { status: 422 });
+  const id = parsedId.data;
   try {
-    const updated = await setAnnualScheduleActive(prisma, user.id, id, payload["isActive"]);
+    const updated = await setAnnualScheduleActive(prisma, user.id, id, parsedBody.data.isActive);
     if (!updated) return NextResponse.json({ message: "年度调休安排版本不存在" }, { status: 404 });
     return NextResponse.json({ id: updated.id, isActive: updated.isActive });
   } catch (error) {
@@ -36,7 +38,10 @@ export async function DELETE(_request: Request, context: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以删除年度调休安排" }, { status: 403 });
-  const { id } = await context.params;
+  const params = await context.params;
+  const parsedId = adminRecordIdSchema.safeParse(params.id);
+  if (!parsedId.success) return NextResponse.json({ message: "版本 ID 格式不合法" }, { status: 422 });
+  const id = parsedId.data;
   try {
     const deleted = await deleteAnnualSchedule(prisma, user.id, id);
     return deleted

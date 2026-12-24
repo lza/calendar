@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { adminActivePatchSchema, adminRecordIdSchema } from "@/lib/schemas/admin-api";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
@@ -37,16 +38,20 @@ export async function PATCH(request: Request, context: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   if (user.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
-  const { id } = await context.params;
+  const params = await context.params;
+  const parsedId = adminRecordIdSchema.safeParse(params.id);
+  if (!parsedId.success) return NextResponse.json({ message: "节日 ID 格式不合法" }, { status: 422 });
+  const id = parsedId.data;
   const bodyResult = await readLimitedJson(request);
   if (!bodyResult.ok) {
     return NextResponse.json({ message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" }, { status: bodyResult.reason === "too_large" ? 413 : 400 });
   }
   const body = bodyResult.value;
 
-  if (body && typeof body === "object" && "isActive" in body && Object.keys(body).length === 1 && typeof body.isActive === "boolean") {
+  const activePatch = adminActivePatchSchema.safeParse(body);
+  if (activePatch.success) {
     try {
-      const updated = await setChinaFestivalActive(prisma, user.id, id, body.isActive as boolean);
+      const updated = await setChinaFestivalActive(prisma, user.id, id, activePatch.data.isActive);
       return updated ? NextResponse.json({ success: true }) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
     } catch (error) {
       if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
@@ -77,7 +82,10 @@ export async function DELETE(_request: Request, context: Context) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   if (user.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
-  const { id } = await context.params;
+  const params = await context.params;
+  const parsedId = adminRecordIdSchema.safeParse(params.id);
+  if (!parsedId.success) return NextResponse.json({ message: "节日 ID 格式不合法" }, { status: 422 });
+  const id = parsedId.data;
   try {
     const deleted = await deleteChinaFestival(prisma, user.id, id);
     return deleted ? NextResponse.json({ success: true }) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
