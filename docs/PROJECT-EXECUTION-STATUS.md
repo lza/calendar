@@ -1467,3 +1467,31 @@
 - 本轮代码已提交，等待最新 Push / PR CI 的 Migration、TypeScript、PostgreSQL 集成测试、Next.js build 与 Caddy 配置验证。
 - 若 CI 失败，先定位并修复，再重新验收；若通过，下一步实现登记 finish 的公钥持有证明及挑战消费/创建设备/绑定 Session/审计单事务。
 - PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作、部署或合并。
+
+
+## 65. 设备登记 finish、公钥持有证明与 Session 原子绑定（2026-12-24）
+
+### 阶段位置
+- 10 阶段路线不变：1 Monorepo/SSO 总体架构；2 身份认证授权审计与多租户模型；3 PostgreSQL 无物理 FK 标准；4 逻辑引用与应用层完整性；5 Prisma 关系清理与历史 FK 移除；6 SSO 分离；7 Calendar 子应用；8 PDP/PEP 多租户授权；9 管理治理；10 集成、安全验收与部署。
+- 当前继续阶段 4 收尾及阶段 5 研发/测试验收；阶段 6 尚未开始。项目仍处于研发测试阶段，数据库数据均为测试数据，不把生产数据迁移作为阻塞条件。
+
+### 本轮实施
+- 上一批设备登记挑战撤销生命周期的 Push 与 PR CI 均已通过：Push Run 51532040503、PR Run 51532043707。两套均通过 Migration、Typecheck、PostgreSQL 集成测试、Next.js production build、Caddy 验证；日常 CI 按约定跳过 OCI 镜像构建。
+- 新增 `DeviceEnrollmentChallenge.origin` 与前向 Migration `20261224110000_device_enrollment_origin`。迁移时撤销缺少可信 Origin 的遗留 PENDING 挑战；不修改历史 Migration、不新增 FK/trigger。
+- start API 强制验证精确同源 Origin，将其写入挑战，并返回一次性 nonce、proofMessage、challengeId 和 expiresAt。
+- 新增 finish API，强制账户 Session、同源 Origin、JSON content-type、4 KiB 请求体上限、canonical base64url、IP/用户双限流。
+- 设备公钥仅接受 ECDSA P-256 DER/SPKI；签名为 SHA-256 / IEEE-P1363 64 字节。签名消息绑定 nonce、challengeId、userId、sessionId、credentialVersion、purpose、origin、audience，并使用域分离。
+- 新增 `completeDeviceEnrollment()`：事务外验证签名，事务内按 User → UserCredential → AuthSession → DeviceEnrollmentChallenge 顺序重新锁定/校验；原子消费挑战、创建 ACTIVE AuthDevice、绑定 AuthSession.deviceId/deviceOwnerId、写 DEVICE_ENROLLED 审计。
+- 审计失败时 challenge 消费、设备创建和 Session 绑定全部回滚。服务端不接受客户端提交的 userId/sessionId/credentialVersion/origin 作为授权依据。
+- 新增隔离 PostgreSQL 集成测试与 Origin 单元测试；覆盖有效签名、重放、错误签名、跨 Origin、凭据版本变化、Session 撤销、挑战过期、并发 finish 和审计失败回滚。
+
+### 尚未完成的安全边界
+- 浏览器 WebCrypto P-256 密钥生成、不可导出私钥 IndexedDB 持久化和端到端 helper 尚未完成；目前完成服务端 start/finish 与服务层验收代码，不声称已有完整生产 UI 登记体验。
+- legacy / OPAQUE 登录创建 Session 的路径仍可能产生 device-less Session；本轮只将当前完成登记的 Session 原子绑定，不宣称全站强设备绑定已启用。
+- 尚未实现已登记设备登录时的持有证明、设备绑定强制策略、SecureChannel 建立/轮换和 Secure API 放行。finish 成功不自动创建 SecureChannel。
+
+### 下一步与验收
+- 当前提交等待 Push / PR 全量 CI；若失败优先修复 Migration、Prisma 生成/类型检查、PostgreSQL 集成测试或构建问题。
+- CI 通过后，下一批实现浏览器端 WebCrypto + IndexedDB 非导出私钥存储、登记 start/finish 客户端调用、存储丢失/登记失败/重复点击/跨标签页并发处理，并在浏览器端与服务端证明消息上做一致性测试。
+- 随后再处理已登记设备的登录持有证明和 device-less Session 受限访问；在此之前不开放 SecureChannel/Secure API。
+- PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作、部署或合并。

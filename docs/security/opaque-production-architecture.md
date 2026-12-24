@@ -760,3 +760,22 @@ Pending challenge 必须使用高熵随机标识，服务端只存其哈希/必�
 - OPAQUE 恢复完成：User → UserCredential → AuthDevice → AuthSession → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge；挑战失效与 credentialVersion 更新、设备/会话撤销及审计处于同一事务。
 - 所有路径只把 PENDING 转为 REVOKED，不删除审计所需历史；审计写入失败必须回滚所有状态变化。
 - 当前已补齐上述撤销生命周期及隔离 PostgreSQL 测试；登记 finish、持有证明、AuthDevice 创建、Session 绑定和 SecureChannel 授权仍未完成。不得将本轮误述为设备强绑定已启用。
+
+
+### 设备登记 finish 与公钥持有证明实现记录（2026-12-24）
+
+- 已实现 `POST /api/auth/device-enrollment/finish`，与 start API 配套；两个接口均要求有效账户 Session、精确同源 Origin，响应均禁止缓存。
+- 挑战新增持久化 `origin` 字段。前向 Migration `20261224110000_device_enrollment_origin` 将迁移前遗留的 PENDING 挑战撤销，并为历史记录设置不可用于新登记的 sentinel origin；不增加 FK 或触发器。
+- 公钥算法仅接受 ECDSA P-256；客户端提交 DER/SPKI 公钥和 64 字节 IEEE-P1363 ECDSA 签名。服务端重新导出 SPKI 并比较规范编码，拒绝非 P-256 曲线、非规范 SPKI 和错误签名长度。
+- 签名消息采用有序 JSON 数组和域分离字符串 `carve-time-device-enrollment-proof/v1`，绑定 challengeId、一次性 nonce、userId、sessionId、credentialVersion、用途 `DEVICE_ENROLLMENT`、签发时存储的 origin 及固定 audience `carve-time-calendar:device-enrollment:v1`。
+- start 只返回一次原始 nonce、proofMessage 和到期时间；数据库只存 nonce SHA-256 摘要。finish 从数据库读取挑战上下文，不接受客户端提供的 userId、sessionId、credentialVersion、origin 或 audience 作为授权依据。
+- finish 先在事务外验证签名，再在 PostgreSQL 事务内按 User → UserCredential → AuthSession → DeviceEnrollmentChallenge 顺序锁定并重新验证用户、凭据版本、Session 状态/期限/未绑定状态、挑战状态/期限/nonce 摘要/origin。
+- 单事务内将挑战置为 CONSUMED、创建 ACTIVE AuthDevice、将当前 AuthSession 的 deviceId/deviceOwnerId 绑定到新设备，并写入 DEVICE_ENROLLED 成功审计。审计失败时整个事务回滚。
+- finish 限流为 IP 20 次/小时、用户 10 次/小时；请求体限制 4 KiB；公钥与签名采用 canonical base64url 编码；错误响应不泄漏具体失败原因。
+- 隔离 PostgreSQL 测试覆盖成功登记、重复提交、错误签名、跨 Origin、过期挑战、credentialVersion 变化、Session 撤销、并发 finish 唯一成功和审计失败回滚；另有 Origin 策略单元测试。
+
+### 当前仍未完成的边界
+
+- 浏览器端 WebCrypto 密钥生成、不可导出私钥 IndexedDB 持久化及端到端调用 helper 尚未实现；当前 finish API 已可由正确实现客户端完成验证，但尚无生产 UI 流程。
+- 传统/OPAQUE 登录仍创建 device-less Session。不能将账户登录自动描述为已完成设备认证；后续还要实现已登记设备的登录持有证明，并逐步关闭无设备 Session 业务访问。
+- 本轮不建立 SecureChannel、不开放 Secure API，不改变现有 Session 登录兼容行为。只有当前 Session 成功完成登记并原子绑定后，才具备设备绑定状态；其他旧 Session 仍不具备。
