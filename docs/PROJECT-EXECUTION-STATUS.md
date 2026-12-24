@@ -2095,3 +2095,23 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 **阶段状态**
 - 阶段 4 应用层完整性审计继续进行；阶段 5 仍处于研发测试验收。
 - PR #72 维持 Open / Draft / Unmerged。
+
+
+## 6.18 CI PostgreSQL 服务镜像切换 Alpine（2026-12-24）
+
+**变更背景**
+- 检查共享工作流 `.github/workflows/ci-checks.yml`：Migration validation 与主 CI job 原先均使用官方 `postgres:16`，不是 Alpine 变体。
+- 两处均为 GitHub Actions service container；它们分别承担空库 Migration 验证和隔离 PostgreSQL 集成测试。
+
+**本轮调整**
+- [x] 将两个 service image 统一切换为官方 `postgres:16-alpine`。
+- [x] 保持 PostgreSQL 主版本 16、POSTGRES_DB / USER / PASSWORD、端口映射、`pg_isready` 健康检查、Migration 与测试命令不变。
+- [x] 不触碰本地 PostgreSQL 开发流程、Docker Compose、应用运行时镜像或 OCI 发布策略。
+- [ ] 等待新 HEAD 的 Push / PR CI 独立验收，重点确认 Alpine 镜像初始化、健康检查、Migration 与完整 PostgreSQL 测试均通过。
+- [ ] 比较新 CI 中 `Initialize containers` 阶段与之前 run 的耗时；镜像更小不等于容器初始化必然更快，需以实际 Actions 时间为准。
+
+**当前基线与状态**
+- 变更父提交：`d23eae0d72c56facd8d20d5b561b94fe97ee6e68`。
+- 父提交 PR CI [51562220524](https://github.com/lza/calendar/actions/runs/51562220524)：两个必需 job 均 completed / success。
+- 父提交 Push run [51562211866](https://github.com/lza/calendar/actions/runs/51562211866)：开放 PR 检测成功，按去重策略跳过 Shared CI；OCI 发布/手动验证按研发阶段策略 skipped。
+- PR #72 保持 Open / Draft / Unmerged；本轮不合并、不改变 PR 状态。
