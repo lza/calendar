@@ -169,6 +169,22 @@ model AuthDevice {
   @@index([userId, status, createdAt])
 }
 
+model DeviceEnrollmentChallenge {
+  id                String              @id @default(uuid()) @db.Uuid
+  userId            String              @db.Uuid
+  sessionId         String              @db.Uuid
+  credentialVersion Int
+  nonceHash         String              @unique @db.VarChar(64)
+  status            AuthChallengeStatus @default(PENDING)
+  expiresAt         DateTime            @db.Timestamptz(3)
+  consumedAt        DateTime?           @db.Timestamptz(3)
+  createdAt         DateTime            @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, status, expiresAt])
+  @@index([sessionId, status, expiresAt])
+  @@index([expiresAt])
+}
+
 model RecoveryChallenge {
   id          String               @id @default(uuid()) @db.Uuid
   userId      String               @db.Uuid

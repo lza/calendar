@@ -40,6 +40,9 @@ export async function deleteUserFixtures(
       where: { userId: { in: userIds } },
     });
 
+    // Enrollment challenges are session-scoped logical references.
+    await tx.deviceEnrollmentChallenge.deleteMany({ where: { userId: { in: userIds } } });
+
     // Session-bound artifacts must be removed before sessions and devices.
     await tx.secureChannel.deleteMany({ where: { userId: { in: userIds } } });
     await tx.recoveryChallenge.deleteMany({ where: { userId: { in: userIds } } });

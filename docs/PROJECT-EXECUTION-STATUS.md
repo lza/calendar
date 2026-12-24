@@ -1363,3 +1363,31 @@
 ### 下一步
 
 从独立 DeviceEnrollmentChallenge 数据模型和状态迁移开始，先补充 schema / migration / 状态约束与隔离 PostgreSQL 测试，再实现 route；完成持有证明与 Session 绑定前，不启用 SecureChannel 业务访问。
+
+
+## 61. 独立设备登记挑战模型与数据库约束（2026-12-24）
+
+### 阶段位置
+
+仍处于阶段 4「逻辑引用与应用层完整性」收尾、阶段 5「Prisma 关系清理与历史 FK 移除」研发/测试验收；阶段 6 SSO 分离尚未开始。整体 10 阶段路线保持不变。
+
+### 本轮实施
+
+- 新增 Prisma 模型 DeviceEnrollmentChallenge，独立于 RecoveryChallenge；字段包括 userId、sessionId、credentialVersion、nonceHash、status、expiresAt、consumedAt、createdAt。userId/sessionId 均为标量逻辑引用，不添加 Prisma relation 或 PostgreSQL FK。
+- 新增前向 Migration 20261224100000_device_enrollment_challenge；建立主键、nonceHash 唯一索引、用户/Session 状态期限索引和到期索引。
+- Migration 增加数据库 CHECK：credentialVersion 非负、nonceHash 必须是 64 位小写 SHA-256 hex、仅 CONSUMED 状态可有 consumedAt 且 CONSUMED 必须有 consumedAt。
+- 增加每个 sessionId 最多一个 PENDING 登记挑战的 PostgreSQL 部分唯一索引。重发挑战时，未来 service 必须在事务内先撤销旧 PENDING，再创建新挑战；并发冲突由数据库约束兜底。
+- 测试夹具清理器按逻辑引用顺序先删除 DeviceEnrollmentChallenge，再删除 Session/User；新增隔离 PostgreSQL 集成测试覆盖成功创建、nonce 重复、同 Session 多个 pending、撤销后重发、跨 Session 并存和状态/consumedAt CHECK。
+
+### 安全边界
+
+本轮只建立挑战持久化边界，不签发挑战、不创建 AuthDevice、不验证公钥签名、不绑定 Session，也不开放 SecureChannel。start/finish API 与持有证明仍未实现；本轮数据库结构不代表设备认证已启用。
+
+部分唯一索引不由 Prisma schema 表达，属于有意维护的 PostgreSQL 并发不变量；后续 schema drift 审查必须保留并核对该索引。Migration 不创建物理 FK 或触发器，必须由 CI 独立 Migration 验证和无 FK/trigger 检查确认。
+
+### 验收与下一步
+
+- Push Run 51523808958（#278）已通过 Migration validation、Typecheck、PostgreSQL tests、Next.js build 和 OCI image build；OCI Release 按非版本标签事件 skipped。
+- 本轮新 Migration / Schema / 集成测试提交仍须等待 Push 与 PR CI 全量通过。
+- 下一步先设计并验证挑战 start 的事务锁序、限流和失效语义，再实现 finish 的公钥持有证明；Session 登出、设备撤销、用户凭据变更的并发竞争必须有集成测试后才可开放生产入口。
+- PR #72 保持 Open / Draft / Unmerged；项目仍处于研发测试阶段，所有 DB 数据均为测试数据，不执行生产数据库操作或部署。
