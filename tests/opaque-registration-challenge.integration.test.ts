@@ -110,7 +110,7 @@ test("concurrent OPAQUE registration starts replace the previous pending challen
       where: { userId, consumedAt: null, expiresAt: { gt: new Date() } },
     });
     assert.equal(pending.length, 1);
-    assert.equal(pending[0].id, results[1].challengeId);
+    assert.equal(requiredAt(pending, 0).id, results[1].challengeId);
     await finishOpaqueRegistrationChallenge(db, {
       userId,
       challengeId: results[1].challengeId,
@@ -206,3 +206,10 @@ test("concurrent OPAQUE registration finish attempts have exactly one winner", i
     assert.equal(credential.opaqueKeyId, "opaque-ristretto255-v1");
   });
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
