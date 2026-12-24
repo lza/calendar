@@ -15,9 +15,9 @@ export async function recordLoginFailure(
     method: LoginFailureMethod;
     reasonCode: LoginFailureReason;
   },
-): Promise<void> {
+): Promise<string | null> {
   try {
-    await db.authAuditEvent.create({
+    const event = await db.authAuditEvent.create({
       data: {
         userId: input.userId,
         eventType: "LOGIN_FAILURE",
@@ -27,12 +27,15 @@ export async function recordLoginFailure(
           reasonCode: input.reasonCode,
         },
       },
+      select: { id: true },
     });
+    return event.id;
   } catch (error) {
     // Failed-login telemetry must not change the generic authentication
     // response or reveal account existence. Never log identifiers or input.
     console.error("Login failure audit persistence failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
+    return null;
   }
 }

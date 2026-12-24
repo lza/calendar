@@ -48,17 +48,25 @@ async function installFailureTrigger(db: PrismaClient, userId: string) {
 
 test("legacy and OPAQUE login failures are recorded without account identifiers in metadata", integrationOptions, async () => {
   await withUser(async (db, userId) => {
-    await recordLoginFailure(db, { userId, method: "LEGACY_SCRYPT", reasonCode: "INVALID_CREDENTIALS" });
-    await recordLoginFailure(db, { userId: null, method: "OPAQUE", reasonCode: "ACCOUNT_NOT_FOUND" });
-    const [known, anonymous] = await Promise.all([
-      db.authAuditEvent.findFirstOrThrow({ where: { userId, eventType: "LOGIN_FAILURE" } }),
-      db.authAuditEvent.findFirstOrThrow({ where: { userId: null, eventType: "LOGIN_FAILURE" } }),
-    ]);
-    assert.equal(known.result, "FAILURE");
-    assert.deepEqual(known.metadata, { method: "LEGACY_SCRYPT", reasonCode: "INVALID_CREDENTIALS" });
-    assert.equal(anonymous.result, "FAILURE");
-    assert.deepEqual(anonymous.metadata, { method: "OPAQUE", reasonCode: "ACCOUNT_NOT_FOUND" });
-    assert.equal(JSON.stringify([known.metadata, anonymous.metadata]).includes("@login-failure-audit-test.invalid"), false);
+    const knownId = await recordLoginFailure(db, { userId, method: "LEGACY_SCRYPT", reasonCode: "INVALID_CREDENTIALS" });
+    const anonymousId = await recordLoginFailure(db, { userId: null, method: "OPAQUE", reasonCode: "ACCOUNT_NOT_FOUND" });
+    assert.ok(knownId);
+    assert.ok(anonymousId);
+    try {
+      const [known, anonymous] = await Promise.all([
+        db.authAuditEvent.findUniqueOrThrow({ where: { id: knownId } }),
+        db.authAuditEvent.findUniqueOrThrow({ where: { id: anonymousId } }),
+      ]);
+      assert.equal(known.result, "FAILURE");
+      assert.deepEqual(known.metadata, { method: "LEGACY_SCRYPT", reasonCode: "INVALID_CREDENTIALS" });
+      assert.equal(anonymous.result, "FAILURE");
+      assert.deepEqual(anonymous.metadata, { method: "OPAQUE", reasonCode: "ACCOUNT_NOT_FOUND" });
+      assert.equal(JSON.stringify([known.metadata, anonymous.metadata]).includes("@login-failure-audit-test.invalid"), false);
+    } finally {
+      // Unknown-account events have no userId and therefore are not part of
+      // deleteUserFixtures' user-scoped cleanup.
+      await db.authAuditEvent.deleteMany({ where: { id: anonymousId } });
+    }
   });
 });
 
@@ -67,9 +75,9 @@ test("login failure audit storage errors do not escape into authentication handl
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installFailureTrigger(db, userId);
-      await assert.doesNotReject(recordLoginFailure(db, {
+      assert.equal(await recordLoginFailure(db, {
         userId, method: "LEGACY_SCRYPT", reasonCode: "INVALID_CREDENTIALS",
-      }));
+      }), null);
       assert.equal(await db.authAuditEvent.count({ where: { userId, eventType: "LOGIN_FAILURE" } }), 0);
     } finally {
       await removeTrigger?.();

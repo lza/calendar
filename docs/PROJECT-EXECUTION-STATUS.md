@@ -1192,3 +1192,5 @@
 - 复核 `completeOpaqueLogin()` 后发现，其异常范围也包含 Session 签发；若 LOGIN_SUCCESS 审计写入失败，原先宽泛 catch 会额外产生一条 LOGIN_FAILURE，混淆“认证证明拒绝”与“认证成功后的 Session 持久化故障”。
 - OPAQUE finish route 现在区分 challenge/state、protocol、session 阶段；只有 challenge/state 或协议证明阶段失败才记 `LOGIN_FAILURE`。协议证明已完成后 Session 创建/LOGIN_SUCCESS 审计故障不会被误记为凭据失败。
 - 对外仍保持既有通用失败响应，不泄露账号存在性；此阶段修正等待 CI 验收。
+
+- 测试夹具进一步确保未知账号（`userId = null`）审计行通过返回的 event ID 显式清理；避免污染共享隔离 PostgreSQL 测试库。失败写入返回 `null`，Route Handler 忽略返回值，保持 best-effort 语义。
