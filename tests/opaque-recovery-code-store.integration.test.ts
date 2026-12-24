@@ -182,3 +182,40 @@ test("concurrent rotations using the same one-time proof allow only one winner",
     }), 1);
   });
 });
+
+async function installAuditFailureTrigger(db: PrismaClient, userId: string, eventType: string) {
+  const suffix = randomUUID().replace(/-/g, "");
+  const functionName = "test_recovery_code_audit_abort_" + suffix;
+  const triggerName = "test_recovery_code_audit_abort_trigger_" + suffix;
+  const condition = `NEW."userId" = '${userId}'::uuid AND NEW."eventType" = '${eventType}'`;
+  await db.$executeRawUnsafe([
+    `CREATE FUNCTION "${functionName}"() RETURNS trigger`,
+    "LANGUAGE plpgsql AS $$",
+    "BEGIN",
+    `  IF ${condition} THEN RAISE EXCEPTION 'injected recovery-code audit persistence failure'; END IF;`,
+    "  RETURN NEW;",
+    "END;",
+    "$$"
+  ].join("\n"));
+  try {
+    await db.$executeRawUnsafe(`CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`);
+  } catch (error) {
+    await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${functionName}"()`);
+    throw error;
+  }
+  return async () => {
+    try { await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON "AuthAuditEvent"`); }
+    finally { await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${functionName}"()`); }
+  };
+}
+test("recovery code issuance rolls back code digests when audit persistence fails", integrationOptions, async () => {
+  await withOpaqueCredential(async (db, ids) => {
+    let removeTrigger: (() => Promise<void>) | undefined;
+    try {
+      removeTrigger = await installAuditFailureTrigger(db, ids.userId, "OPAQUE_RECOVERY_CODES_CREATED");
+      await assert.rejects(replaceOpaqueRecoveryCodeSet(db, { ...ids, mode: "INITIAL" }, async () => true));
+      assert.equal(await db.opaqueRecoveryCode.count({ where: { userId: ids.userId, credentialVersion: ids.credentialVersion } }), 0);
+      assert.equal(await db.authAuditEvent.count({ where: { userId: ids.userId, eventType: "OPAQUE_RECOVERY_CODES_CREATED" } }), 0);
+    } finally { await removeTrigger?.(); }
+  });
+});

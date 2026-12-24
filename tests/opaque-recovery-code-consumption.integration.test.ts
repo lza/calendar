@@ -305,3 +305,55 @@ test("recovery code transaction lookup derives its owner and version server-side
     await closeFixture(fixture);
   }
 });
+
+async function installAuditFailureTrigger(db: PrismaClient, userId: string, eventType: string) {
+  const suffix = randomUUID().replace(/-/g, "");
+  const functionName = "test_recovery_consume_audit_abort_" + suffix;
+  const triggerName = "test_recovery_consume_audit_abort_trigger_" + suffix;
+  const condition = `NEW."userId" = '${userId}'::uuid AND NEW."eventType" = '${eventType}'`;
+  await db.$executeRawUnsafe([
+    `CREATE FUNCTION "${functionName}"() RETURNS trigger`,
+    "LANGUAGE plpgsql AS $$",
+    "BEGIN",
+    `  IF ${condition} THEN RAISE EXCEPTION 'injected recovery-code audit persistence failure'; END IF;`,
+    "  RETURN NEW;",
+    "END;",
+    "$$"
+  ].join("\n"));
+  try {
+    await db.$executeRawUnsafe(`CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`);
+  } catch (error) {
+    await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${functionName}"()`);
+    throw error;
+  }
+  return async () => {
+    try { await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${triggerName}" ON "AuthAuditEvent"`); }
+    finally { await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${functionName}"()`); }
+  };
+}
+test("recovery code consumption rolls back code consumption and factor transition when audit persistence fails", integrationOptions, async () => {
+  const fixture = await createRecoveryFixture();
+  let removeTrigger: (() => Promise<void>) | undefined;
+  try {
+    removeTrigger = await installAuditFailureTrigger(fixture.db, fixture.userId, "OPAQUE_RECOVERY_CODE_CONSUMED");
+    await assert.rejects(consumeOpaqueRecoveryCode(fixture.db, {
+      userId: fixture.userId, recoveryId: fixture.recoveryId,
+      credentialVersion: fixture.credentialVersion, code: fixture.codes[0],
+    }));
+    const { hashOpaqueRecoveryCode } = await import("../lib/security/opaque-recovery-code");
+    const code = await fixture.db.opaqueRecoveryCode.findFirstOrThrow({
+      where: { userId: fixture.userId, codeHash: hashOpaqueRecoveryCode(fixture.codes[0]) },
+    });
+    assert.equal(code.consumedAt, null);
+    assert.equal(code.consumedByRecoveryId, null);
+    const recovery = await fixture.db.opaqueAccountRecovery.findUniqueOrThrow({ where: { id: fixture.recoveryId } });
+    assert.equal(recovery.status, "EMAIL_VERIFIED");
+    assert.equal(recovery.factorVerifiedAt, null);
+    assert.equal(await fixture.db.authAuditEvent.count({
+      where: { userId: fixture.userId, eventType: "OPAQUE_RECOVERY_CODE_CONSUMED" },
+    }), 0);
+  } finally {
+    try { await removeTrigger?.(); }
+    finally { await closeFixture(fixture); }
+  }
+});
