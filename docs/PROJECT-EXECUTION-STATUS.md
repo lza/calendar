@@ -1134,9 +1134,9 @@
 - 新增 `changeLegacyPassword()` 领域服务，将账户密码修改、credentialVersion 更新、旧 reset token 清理、用户会话/通道/挑战撤销和 `PASSWORD_CHANGED / SUCCESS` 审计写入收敛到同一 PostgreSQL 事务。
 - API Route 保留原有当前密码验证、OPAQUE 拒绝、CAS 并发保护、旧 Cookie 清理和新 Session 签发行为；服务事务失败时不签发新 Session。
 - 审计 metadata 仅包含 credentialVersion；不记录密码、密码 hash、reset token 或认证秘密。
-- 密码重置审计失败回滚测试将在同一代码批次补齐。
+- 新增 `tests/password-credential-audit.integration.test.ts`：覆盖密码修改与密码重置成功审计，以及两条路径的 PostgreSQL 审计 Trigger 故障注入回滚；验证密码 hash、credentialVersion、reset token 和审计行符合事务原子性。测试仅在 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 指向的隔离数据库运行。
 
 **验收边界与下一步**
-- 当前代码修改尚未提交；需增加密码修改领域服务的成功审计与审计失败回滚集成测试，再触发 CI。
+- 代码与集成测试已提交；CI 尚待本轮最新 HEAD 触发并完成验收。
 - 登录/登出、认证失败、敏感读取等其他审计覆盖仍需单独逐项核对；本轮不宣称 3A 审计计划全部完成。
 - 仅使用隔离 PostgreSQL CI；不执行生产数据库操作、不部署、不合并 PR #72。

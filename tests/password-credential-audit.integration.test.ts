@@ -86,7 +86,7 @@ test("password change rolls back credential mutation when audit persistence fail
 test("password reset writes a success audit event and increments the credential version", integrationOptions, async () => {
   await withLegacyCredential(async (db, userId) => {
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-    const expiryRows = await db.$queryRawUnsafe('SELECT clock_timestamp() + interval ''30 minutes'' AS "expiresAt"');
+    const expiryRows = await db.$queryRawUnsafe("SELECT clock_timestamp() + interval '30 minutes' AS \"expiresAt\"");
     const token = await db.passwordResetToken.create({
       data: { userId, tokenHash, expiresAt: expiryRows[0].expiresAt },
     });
@@ -110,7 +110,7 @@ test("password reset writes a success audit event and increments the credential 
 test("password reset rolls back token and credential changes when audit persistence fails", integrationOptions, async () => {
   await withLegacyCredential(async (db, userId) => {
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-    const expiryRows = await db.$queryRawUnsafe('SELECT clock_timestamp() + interval ''30 minutes'' AS "expiresAt"');
+    const expiryRows = await db.$queryRawUnsafe("SELECT clock_timestamp() + interval '30 minutes' AS \"expiresAt\"");
     const token = await db.passwordResetToken.create({
       data: { userId, tokenHash, expiresAt: expiryRows[0].expiresAt },
     });
