@@ -53,22 +53,25 @@ function configExtendsRepositoryBaseline(
   const parsed = ts.parseConfigFileTextToJson(normalizedPath, source);
   if (parsed.error || !parsed.config || typeof parsed.config !== "object") return false;
 
-  const parent = parsed.config.extends;
-  if (typeof parent !== "string") return false;
+  const parents = Array.isArray(parsed.config.extends)
+    ? parsed.config.extends
+    : [parsed.config.extends];
+  for (const parent of parents) {
+    if (typeof parent !== "string") continue;
+    const parentPath = path.resolve(path.dirname(normalizedPath), parent);
+    const candidates = [
+      parentPath,
+      parentPath.endsWith(".json") ? parentPath : `${parentPath}.json`,
+      path.join(parentPath, "tsconfig.json"),
+    ];
 
-  const parentPath = path.resolve(path.dirname(normalizedPath), parent);
-  const candidates = [
-    parentPath,
-    parentPath.endsWith(".json") ? parentPath : `${parentPath}.json`,
-    path.join(parentPath, "tsconfig.json"),
-  ];
-
-  for (const candidate of candidates) {
-    if (candidate === baselinePath) return true;
-    try {
-      if (configExtendsRepositoryBaseline(candidate, visited)) return true;
-    } catch {
-      // Try the next TypeScript-supported relative config resolution candidate.
+    for (const candidate of candidates) {
+      if (candidate === baselinePath) return true;
+      try {
+        if (configExtendsRepositoryBaseline(candidate, visited)) return true;
+      } catch {
+        // Try the next TypeScript-supported relative config resolution candidate.
+      }
     }
   }
   return false;
