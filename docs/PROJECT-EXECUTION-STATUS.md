@@ -1068,3 +1068,13 @@
 - 明确区分：当前没有独立用户级时间冷却；发起频率由邮箱限流桶（3 次 / 小时）控制，User 行锁只保证并发状态互斥。
 - 新增 PostgreSQL 集成测试：两个并发 start 请求最终只留下一个 PENDING_EMAIL，一个旧事务为 REVOKED；只有活动事务对应的 token 能完成邮箱确认。
 - 该测试尚待 Push / PR CI 执行；当前仍为阶段 4，PR #72 保持 Open / Draft / Unmerged。
+
+
+### 第 49 节 CI 验收结果补充（2026-12-24）
+
+- 最终代码与测试提交：`0de5ca82035e65a8da9bfdff615f9979ef328aae`（并包含后续限流文档与状态文档提交）。
+- Push #219：[51494546389](https://github.com/lza/calendar/actions/runs/51494546389) completed / success。
+- PR #220：[51494553110](https://github.com/lza/calendar/actions/runs/51494553110) completed / success。
+- 两组工作流均通过：独立 PostgreSQL Migration 验证、Caddy ingress 校验、Node.js 24 Typecheck、静态 DB policy、无物理 FK / user trigger 检查、Unit 与 PostgreSQL 集成测试（包括新增并发恢复发起测试）、Next.js production build、OCI image build；versioned OCI publish skipped。
+- 最新分支 HEAD：`459ac6595af95ade078131936af01e9e6b68120d`；PR #72 保持 Open / Draft / Unmerged。
+- CI 结果只代表当前隔离测试数据库与代码检查通过，不代表生产数据库迁移或生产部署已执行。
