@@ -185,10 +185,6 @@ export async function revokeAuthDevice(
       where: { deviceId: input.deviceId, revokedAt: null },
       data: { revokedAt: now },
     });
-    const enrollmentChallenges = await tx.deviceEnrollmentChallenge.updateMany({
-      where: { sessionId, status: "PENDING" },
-      data: { status: "REVOKED" },
-    });
     const channels = await tx.secureChannel.updateMany({
       where: {
         deviceId: input.deviceId,
@@ -395,6 +391,10 @@ export async function revokeAuthSession(
       data: { status: "REVOKED", revokedAt: now },
     });
     const challenges = await tx.recoveryChallenge.updateMany({
+      where: { sessionId, status: "PENDING" },
+      data: { status: "REVOKED" },
+    });
+    const enrollmentChallenges = await tx.deviceEnrollmentChallenge.updateMany({
       where: { sessionId, status: "PENDING" },
       data: { status: "REVOKED" },
     });
