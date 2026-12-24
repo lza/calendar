@@ -18,6 +18,7 @@ const requiredBooleanOptions = [
   "resolveJsonModule",
   "esModuleInterop",
   "forceConsistentCasingInFileNames",
+  "skipLibCheck",
 ] as const;
 
 function findTsconfigs(directory: string): string[] {
