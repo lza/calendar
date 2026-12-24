@@ -69,7 +69,7 @@ export async function consumeOpaqueRecoveryCode(
       FOR UPDATE
     `;
     const credential = credentials[0];
-    if (
+    if (!credential ||
       credentials.length !== 1 ||
       credential.authScheme !== "OPAQUE" ||
       credential.credentialVersion !== input.credentialVersion ||
@@ -96,7 +96,7 @@ export async function consumeOpaqueRecoveryCode(
       FOR UPDATE
     `;
     const recovery = recoveries[0];
-    if (recoveries.length !== 1) {
+    if (!recovery) {
       return reject("recovery-row-not-found");
     }
     if (recovery.status !== "EMAIL_VERIFIED") {
@@ -119,14 +119,17 @@ export async function consumeOpaqueRecoveryCode(
         AND "revokedAt" IS NULL
       FOR UPDATE
     `;
-    if (codes.length !== 1) return reject("recovery-code-not-found-or-unavailable");
+    const codeRow = codes[0];
+    if (!codeRow) return reject("recovery-code-not-found-or-unavailable");
 
-    const [{ now }] = await tx.$queryRaw<Array<{ now: Date }>>`
+    const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
       SELECT clock_timestamp() AS "now"
     `;
+    const now = clockRows[0]?.now;
+    if (!now) throw new Error("Unable to read PostgreSQL clock");
     const consumed = await tx.opaqueRecoveryCode.updateMany({
       where: {
-        id: codes[0].id,
+        id: codeRow.id,
         userId: input.userId,
         credentialVersion: input.credentialVersion,
         consumedAt: null,
@@ -196,7 +199,7 @@ export async function consumeOpaqueRecoveryCodeForTransaction(
     WHERE "id" = ${input.recoveryId}::uuid
   `;
   const recovery = rows[0];
-  if (rows.length !== 1) {
+  if (!recovery) {
     if (diagnostics) diagnostics.rejectionReason = "recovery-lookup-not-found";
     return false;
   }
