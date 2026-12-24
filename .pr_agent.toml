@@ -1,10 +1,12 @@
 [config]
-# The model is selected in the workflow so that provider credentials never enter this file.
-ignore_pr_title = false
-ignore_pr_description = false
+# The model is selected in the workflow; no provider credentials are stored in this file.
 
 [pr_reviewer]
 require_tests_review = true
+require_risk_assessment = true
+require_failure_modes = true
+require_priority_files = true
+enable_risk_checks = true
 num_max_findings = 12
 extra_instructions = """
 You are the independent AI code reviewer for the "雕刻时光" repository: a security-sensitive calendar application that is being evolved toward a Monorepo with an independently owned SSO platform and multiple tenant-aware sub-applications.
