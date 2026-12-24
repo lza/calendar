@@ -1865,3 +1865,17 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - `5207fb473f42ea08f808e3acabb8e022125f05a7`：设备登记 Prisma 写入和中国节日 patch/create 采用显式字段映射，避免把 `undefined` 写入 Prisma 可选字段。
 - 本次再修正自定义节日 PATCH 路由的可选字段归一化，避免把 Zod partial 输出中的 `undefined` 传入业务服务。
 - 上述提交尚未以最终 HEAD 完成 Typecheck 验收。此前多个 CI run 因后续提交到达而被取消，不得当作失败修复的最终验收；以最后一个提交触发的完整 CI 为准。
+
+
+### 75.4 严格类型修复首轮 CI 验收（2026-12-24）
+
+- 验收 HEAD：`45a4221452d6ecdfcd948259946121695d743bff`。
+- Push CI run：https://github.com/lza/calendar/actions/runs/51549636472，结论 `success`。
+- Pull request CI run：https://github.com/lza/calendar/actions/runs/51549644110，结论 `success`；该 run 对应最新 PR HEAD。
+- 独立 PostgreSQL migration validation：成功。空数据库完整 migration、静态数据库策略检查、无物理外键与用户触发器检查均成功。
+- 主 CI job：成功。Caddy ingress 配置验证、严格 Typecheck、隔离 PostgreSQL migration、静态数据库策略、无物理外键与用户触发器检查、Unit and PostgreSQL integration tests、Next.js production build 全部步骤成功。
+- 本轮 Typecheck 已在最终 HEAD 成功，第一批严格类型修复通过 CI 验证；旧 HEAD 的 133 项错误不再作为当前错误基线。
+- OCI 发布和手动镜像验证两个 job 均按研发阶段策略 `skipped`，不属于失败，也不代表镜像已构建或验证。
+- PR-Agent Gemini job 按用户决定 `skipped`，不代表审查成功；后续须在用户决定恢复时通过有权限协作者评论 `/review` 手动启动。
+- PR #72 当前仍为 Open / Draft / Unmerged，head 为上述 SHA，base 为 `feat/auth-key-infrastructure`。
+- 下一步：进入严格工程质量门禁的下一批审计，先盘点全仓 `any` / 类型逃逸、API Zod 边界、事务内网络 I/O、ESLint/Prettier 和覆盖率硬门禁的现状；逐项补齐并为每个新 HEAD 运行完整 Push + PR CI。不得将本轮 CI 通过等同于阶段 4/5 全部验收完成。
