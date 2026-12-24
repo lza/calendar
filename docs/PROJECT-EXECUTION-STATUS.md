@@ -1059,3 +1059,12 @@
 - 两组工作流均通过：独立 PostgreSQL Migration 验证、Caddy ingress 校验、Node.js 24 Typecheck、静态 DB policy、无物理 FK / user trigger 检查、Unit 与 PostgreSQL 集成测试、Next.js production build、OCI image build；versioned OCI publish skipped。
 - PR #72 仍为 Open / Draft / Unmerged。
 - 本节验收仅代表当前 CI 隔离测试数据库与代码检查通过，不代表生产数据库迁移或生产部署已执行。
+
+
+## 49. OPAQUE 邮箱恢复并发发起语义验证（2026-12-24）
+
+- 复核 `app/api/auth/opaque/recovery/start/route.ts`：IP 10 次 / 小时、规范化邮箱 3 次 / 小时；公开响应一致；账号查询和 SMTP 工作通过 Next.js `after()` 延后执行。
+- 复核 `startOpaqueAccountRecovery()`：事务按 User -> UserCredential 顺序加锁；撤销旧的 PENDING_EMAIL / EMAIL_VERIFIED / FACTOR_VERIFIED / CREDENTIAL_PREPARED 状态，再创建新的 PENDING_EMAIL 事务及 token digest。用户行锁保证同一用户并发请求串行，旧邮件延迟到达也不能确认已撤销事务。
+- 明确区分：当前没有独立用户级时间冷却；发起频率由邮箱限流桶（3 次 / 小时）控制，User 行锁只保证并发状态互斥。
+- 新增 PostgreSQL 集成测试：两个并发 start 请求最终只留下一个 PENDING_EMAIL，一个旧事务为 REVOKED；只有活动事务对应的 token 能完成邮箱确认。
+- 该测试尚待 Push / PR CI 执行；当前仍为阶段 4，PR #72 保持 Open / Draft / Unmerged。
