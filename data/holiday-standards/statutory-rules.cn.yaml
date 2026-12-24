@@ -1,0 +1,133 @@
+# 中国国家法定节日规则标准文件
+# 文件类型：cn.statutory-holiday-rules
+# schemaVersion 固定为 1；修改字段结构时应升级 schemaVersion 并同步导入器。
+kind: cn.statutory-holiday-rules
+schemaVersion: 1
+country: CN
+version: "2025-01-01"
+title: "全国年节及纪念日放假办法（2024年修订，自2025年施行）"
+legalBasis:
+  authority: "中华人民共和国国务院"
+  documentNo: "中华人民共和国国务院令第795号"
+  issuedAt: "2024-11-10"
+  effectiveFrom: "2025-01-01"
+  sourceUrl: "https://app.www.gov.cn/govdata/gov/202411/12/521605/article.html"
+rules:
+  # 全体公民放假的节日
+  - id: new-year
+    name: "元旦"
+    scope: all-citizens
+    durationMinutes: 480
+    dateRule:
+      type: solar-fixed
+      month: 1
+      day: 1
+      offsetDays: 0
+      durationDays: 1
+  - id: spring-festival
+    name: "春节"
+    scope: all-citizens
+    durationMinutes: 480
+    dateRule:
+      type: lunar-fixed
+      month: 1
+      day: 1
+      offsetDays: -1
+      durationDays: 4
+      includeLeapMonth: false
+  - id: qingming
+    name: "清明节"
+    scope: all-citizens
+    durationMinutes: 480
+    dateRule:
+      type: solar-term
+      term: "清明"
+      offsetDays: 0
+      durationDays: 1
+  - id: labor-day
+    name: "劳动节"
+    scope: all-citizens
+    durationMinutes: 480
+    dateRule:
+      type: solar-fixed
+      month: 5
+      day: 1
+      offsetDays: 0
+      durationDays: 2
+  - id: dragon-boat
+    name: "端午节"
+    scope: all-citizens
+    durationMinutes: 480
+    dateRule:
+      type: lunar-fixed
+      month: 5
+      day: 5
+      offsetDays: 0
+      durationDays: 1
+      includeLeapMonth: false
+  - id: mid-autumn
+    name: "中秋节"
+    scope: all-citizens
+    durationMinutes: 480
+    dateRule:
+      type: lunar-fixed
+      month: 8
+      day: 15
+      offsetDays: 0
+      durationDays: 1
+      includeLeapMonth: false
+  - id: national-day
+    name: "国庆节"
+    scope: all-citizens
+    durationMinutes: 480
+    dateRule:
+      type: solar-fixed
+      month: 10
+      day: 1
+      offsetDays: 0
+      durationDays: 3
+  # 部分公民放假的节日及纪念日
+  - id: womens-day
+    name: "妇女节"
+    scope: partial-citizens
+    beneficiary: "妇女"
+    durationMinutes: 240
+    dateRule:
+      type: solar-fixed
+      month: 3
+      day: 8
+      offsetDays: 0
+      durationDays: 1
+  - id: youth-day
+    name: "青年节"
+    scope: partial-citizens
+    beneficiary: "14周岁以上的青年"
+    durationMinutes: 240
+    dateRule:
+      type: solar-fixed
+      month: 5
+      day: 4
+      offsetDays: 0
+      durationDays: 1
+  - id: childrens-day
+    name: "儿童节"
+    scope: partial-citizens
+    beneficiary: "不满14周岁的少年儿童"
+    durationMinutes: 480
+    dateRule:
+      type: solar-fixed
+      month: 6
+      day: 1
+      offsetDays: 0
+      durationDays: 1
+  - id: army-day
+    name: "中国人民解放军建军纪念日"
+    scope: partial-citizens
+    beneficiary: "现役军人"
+    durationMinutes: 240
+    dateRule:
+      type: solar-fixed
+      month: 8
+      day: 1
+      offsetDays: 0
+      durationDays: 1

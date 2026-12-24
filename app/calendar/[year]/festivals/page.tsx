@@ -1,0 +1,22 @@
+import { redirect } from "next/navigation";
+import FestivalManager from "@/components/festival-manager";
+import { getCalendarBootstrap } from "@/lib/calendar-bootstrap";
+import { getCurrentUser } from "@/lib/session";
+import { calendarYearSchema } from "@/lib/schemas/calendar";
+
+export const dynamic = "force-dynamic";
+
+type Props = {
+  params: Promise<{ year: string }>;
+};
+
+export default async function FestivalManagementPage({ params }: Props) {
+  const { year: yearParam } = await params;
+  const parsed = calendarYearSchema.safeParse(yearParam);
+  const year = parsed.success ? parsed.data : 2027;
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(`/calendar/${year}/festivals`)}`);
+  if (user.role !== "USER") redirect("/admin/festivals");
+  const bootstrap = await getCalendarBootstrap(year, user);
+  return <FestivalManager year={year} initialFestivals={bootstrap.festivals} themeColor={bootstrap.settings.themeColor} mode="personal" />;
+}
