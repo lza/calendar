@@ -1994,3 +1994,40 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 3. 完成全路由清单及覆盖证据后，再审计事务内网络 I/O；不得在同一事务/锁持有期间执行外部 HTTP 或邮件发送。
 
 **放行原则：** 不以 schema 文件存在作为路由边界合格证据；每个输入源均须在进入业务逻辑前被验证，且错误路径有测试。每个新 HEAD 必须通过 Push 与 PR CI，PR #72 保持 Open / Draft / Unmerged。
+
+
+## 6.14 管理 API 严格 Zod 边界与头像 FormData 白名单（2026-12-24）
+
+**开始时基线与 CI**
+- HEAD：`872b771f12906795583f0f1dfc3cabda36e8e189`；PR #72 Open / Draft / Unmerged。
+- Push run [51559074732](https://github.com/lza/calendar/actions/runs/51559074732)：completed / success；检测到已有开放 PR 后按去重策略跳过 Shared CI。
+- PR run [51559084375](https://github.com/lza/calendar/actions/runs/51559084375)：completed / success。
+- PR 两个必需 jobs 均通过：Independent PostgreSQL migration validation；Typecheck, PostgreSQL tests, build and container。Migration、静态 DB policy、无物理 FK/用户 Trigger catalog、Typecheck、TypeScript safety、隔离 PostgreSQL tests、Next.js production build 全部通过。
+
+**本轮代码修复**
+- 新增 `lib/security/avatar-form-data.ts`，把头像 multipart 表单字段收敛为严格白名单：只接受且必须恰好包含一个 `avatar` File。
+- 明确拒绝重复 `avatar`、未知字段、缺失字段和非 File 值；不再通过 `form.get("avatar")` 隐式接受重复值或忽略额外字段。
+- `app/api/account/avatar/route.ts` 在有界 `readLimitedFormData` 成功后调用该解析器，再进行文件大小、图片 magic bytes 和数据库写入校验。
+- 新增 `tests/avatar-form-data.test.ts`，覆盖唯一合法 File、缺失、重复字段、未知字段及非 File 输入。
+- 将新测试纳入 `test:unit`。
+- 保留现有有界 multipart 读取、2 MiB 文件上限、请求总大小限制、IP/user 限流及 PNG/JPEG/WebP magic-byte 验证。
+
+**安全边界**
+- 本轮仅收紧头像上传的 FormData 字段边界，不改变图片格式、大小限制、存储模型或用户授权语义。
+- 未修改 Schema、Migration、历史 Migration 或生产数据库；未部署、未发布 OCI Release。
+- PR #72 继续 Open / Draft / Unmerged。
+
+**本轮提交与验收**
+- 代码与本台账更新在同一提交；提交后必须针对新 HEAD 分别核对 Push / PR workflow。不得沿用 `872b771f` 的 CI 结果作为新 HEAD 验收证据。
+- 本轮未声称执行本地 pnpm 测试；以 GitHub Actions 对新 HEAD 的结果为准。
+
+**阶段 4 当前状态**
+- API 请求体审计已进入字段白名单与严格结构校验阶段；管理 API active PATCH、ChinaFestival 列表查询和头像 multipart 字段边界已有严格解析器。
+- 尚未关闭：剩余 API path/query/body 的逐端点映射、对象级/字段级授权矩阵、Server Action 与后台任务审计、事务锁图与失败回滚测试、目录/孤儿引用核验。
+- 阶段 5 仍需研发/测试数据库 Migration 与 catalog/业务回归验收；生产迁移仍统一留到阶段 10。
+
+**下一步**
+1. 核对本提交新 HEAD 的 Push / PR CI；失败优先修复。
+2. 继续盘点 Admin imports 的文件上传与 YAML parsed output 边界，验证大小、字段、解析 schema 和错误语义。
+3. 完成 OPAQUE recovery/email endpoints 的 Base64、JSON、token 与状态输入边界逐项对照。
+4. 补齐 Route Handler path/query/body 与测试证据矩阵，再进入剩余事务与逻辑引用审计。

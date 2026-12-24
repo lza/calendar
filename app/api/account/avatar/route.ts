@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { readLimitedFormData } from "@/lib/security/read-limited-form-data";
+import { parseAvatarFormData } from "@/lib/security/avatar-form-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,9 +48,14 @@ export async function POST(request: Request) {
         { status: formResult.reason === "too_large" ? 413 : 400 },
       );
     }
-    const form = formResult.value;
-    const file = form.get("avatar");
-    if (!(file instanceof File)) return NextResponse.json({ message: "请选择头像图片" }, { status: 400 });
+    const avatarResult = parseAvatarFormData(formResult.value);
+    if (!avatarResult.ok) {
+      return NextResponse.json(
+        { message: avatarResult.reason === "missing_avatar" ? "请选择头像图片" : "头像上传表单字段不合法" },
+        { status: 400 },
+      );
+    }
+    const file = avatarResult.file;
     if (file.size <= 0 || file.size > MAX_AVATAR_BYTES) return NextResponse.json({ message: "头像大小必须在 1 B 至 2 MB 之间" }, { status: 413 });
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mimeType = detectImageMime(bytes);
