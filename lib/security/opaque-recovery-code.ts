@@ -18,7 +18,7 @@ function encodeRecoveryCode(bytes: Buffer): string {
   let value = BigInt(`0x${bytes.toString("hex")}`);
   const digits = new Array<string>(RECOVERY_CODE_LENGTH);
   for (let index = RECOVERY_CODE_LENGTH - 1; index >= 0; index -= 1) {
-    digits[index] = RECOVERY_CODE_ALPHABET[Number(value & BigInt(31))];
+    digits[index] = RECOVERY_CODE_ALPHABET.charAt(Number(value & BigInt(31)));
     value >>= BigInt(5);
   }
   if (value !== BigInt(0)) throw new Error("OPAQUE recovery code encoding overflow");
