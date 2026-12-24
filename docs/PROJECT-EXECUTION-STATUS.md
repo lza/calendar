@@ -1821,3 +1821,13 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - 两次日志均为 `ModuleNotFoundError: No module named 'pr_agent'`。第一次 preflight 直接使用镜像的 `python` 入口，第二次增加 `--workdir /app` 后仍失败。复核发现 workflow 设置的 `PYTHONPATH` 覆盖了镜像原有 Python 搜索路径；应用源码位于 `/app/pr_agent`，因此仅设置 runner 临时目录会使 Python 无法导入 PR-Agent。
 - 本次修正为将自定义补丁目录与镜像应用根目录同时加入 `PYTHONPATH`（`/github/runner_temp/pr-agent-rate-limit:/app`），并保留 `--workdir /app`。preflight 将继续验证 sitecustomize 成功加载、reviewer 实际绑定到补丁函数，以及串行间隔和 429 冷却行为。
 - 以上失败均发生在调用 Gemini 之前，未消耗本轮审查的 Gemini 请求额度。修正后的新 HEAD 仍须重新通过 preflight 和完整 PR-Agent review。
+
+
+### 74.5 正式运行配置未生效的根因与 fail-closed 修正（2026-12-24）
+
+- 最新验收 HEAD `7ac9f4a3d154db5d471db5fd2346691bc912fcc9` 的 PR-Agent run `51545787263`：容器内串行补丁 preflight 通过，但正式 review 日志仍明确显示 `max_model_tokens=256000`，PR 差异约 486,973 tokens 被裁剪，且没有出现真实 chunk-call 计数；Gemini 随后发生 Free Tier HTTP 429、HTTP 503 和请求超时。该次运行没有生成 PR summary 或 inline review。
+- 核对官方 PR-Agent v0.51.0 源码：`pr_reviewer.py` 的分块入口读取 `pr_reviewer.enable_large_pr_chunking` 与 `max_number_of_calls`；token 预算读取 `config.max_model_tokens`。官方配置安全过滤允许根目录 `.pr_agent.toml` 设置这些配置，但 per-directory 配置对预算/分块参数有限制；仅看到仓库配置文件存在，不能证明最终运行值。
+- 本次修正将四个有效值同时显式注入正式 Docker Action 与独立容器 preflight：`config.max_model_tokens=100000`、`pr_reviewer.enable_large_pr_chunking=true`、`pr_reviewer.max_number_of_calls=12`、`pr_reviewer.enable_review_coverage_footer=true`。免费 Gemini 模型及空 fallback 策略保持不变。
+- preflight 现在不仅验证 sitecustomize 和串行节流模拟，还从 PR-Agent 的 `get_settings()` 读取最终有效配置；任一值不符合预期即非零退出，正式 Gemini 步骤不会启动。preflight 会打印上述非敏感有效配置值，便于对照正式运行日志。
+- 这一改动仍需在新 HEAD 实际运行验证；在正式日志确认真实分块调用、每个分块均成功、完整覆盖 footer 无遗漏并生成 summary/inline review 之前，不得标记 PR-Agent 审查成功。
+- Gemini Free Tier 的日配额、TPM、服务端 503 与超时仍属于外部服务限制；本方案只能降低单次输入与并发突发风险，不能保证免费额度或服务可用性。不得以缩小审查范围或付费模型 fallback 规避。

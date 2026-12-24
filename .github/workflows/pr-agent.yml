@@ -101,6 +101,32 @@ jobs:
 
           from pr_agent.algo import chunk_runner
           import pr_agent.commands.pr_reviewer as reviewer
+          from pr_agent.config_loader import get_settings
+
+          settings = get_settings()
+          max_model_tokens = int(settings.config.max_model_tokens)
+          chunking_enabled = settings.pr_reviewer.get("enable_large_pr_chunking", False)
+          max_number_of_calls = int(settings.pr_reviewer.get("max_number_of_calls", 0))
+          coverage_footer = settings.pr_reviewer.get("enable_review_coverage_footer", False)
+
+          assert max_model_tokens == 100000, f"Expected config.max_model_tokens=100000, got {max_model_tokens}"
+          assert chunking_enabled is True or str(chunking_enabled).lower() == "true", (
+              f"Expected pr_reviewer.enable_large_pr_chunking=true, got {chunking_enabled!r}"
+          )
+          assert max_number_of_calls == 12, (
+              f"Expected pr_reviewer.max_number_of_calls=12, got {max_number_of_calls}"
+          )
+          assert coverage_footer is True or str(coverage_footer).lower() == "true", (
+              f"Expected pr_reviewer.enable_review_coverage_footer=true, got {coverage_footer!r}"
+          )
+          print(
+              "[PR-Agent free-tier guard] Effective settings verified: "
+              f"max_model_tokens={max_model_tokens}, "
+              f"enable_large_pr_chunking={chunking_enabled}, "
+              f"max_number_of_calls={max_number_of_calls}, "
+              f"enable_review_coverage_footer={coverage_footer}.",
+              flush=True,
+          )
 
           assert getattr(chunk_runner.run_chunk_batch, "__pr_agent_serial_rate_limit__", False)
           assert reviewer.run_chunk_batch is chunk_runner.run_chunk_batch
@@ -149,6 +175,10 @@ jobs:
             --volume "$RUNNER_TEMP:/github/runner_temp:ro" \
             --env PYTHONPATH=/github/runner_temp/pr-agent-rate-limit:/app \
             --env PYTHONDONTWRITEBYTECODE=1 \
+            --env config.max_model_tokens=100000 \
+            --env pr_reviewer.enable_large_pr_chunking=true \
+            --env pr_reviewer.max_number_of_calls=12 \
+            --env pr_reviewer.enable_review_coverage_footer=true \
             --workdir /app \
             --entrypoint python \
             pragent/pr-agent:0.51.0-github_action@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd \
@@ -161,6 +191,10 @@ jobs:
           GOOGLE_AI_STUDIO.GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PYTHONPATH: /github/runner_temp/pr-agent-rate-limit:/app
           PYTHONDONTWRITEBYTECODE: "1"
+          config.max_model_tokens: "100000"
+          pr_reviewer.enable_large_pr_chunking: "true"
+          pr_reviewer.max_number_of_calls: "12"
+          pr_reviewer.enable_review_coverage_footer: "true"
           config.model: gemini/gemini-3.8-flash
           config.fallback_models: "[]"
           github_action_config.auto_review: "true"
