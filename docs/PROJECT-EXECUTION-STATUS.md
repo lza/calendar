@@ -1209,3 +1209,12 @@
 - Trigger / Function 在 finally 中清理；测试仅使用 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 隔离测试数据库，不触及生产数据库。
 - 生产代码不变：OPAQUE Session 与成功审计仍在同一事务，审计失败时 Session 创建回滚。本轮是对既有事务语义补充直接回归证明，不代表 OPAQUE 协议全流程或设备绑定已完成。
 - 下一步继续审计 Session / Device 撤销事件覆盖与 3A 计划差距；阶段 4/5 继续收尾，阶段 6 SSO 分离尚未开始。PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。
+
+
+## 53. 设备撤销审计失败回滚验收（2026-12-24）
+
+- 新增 `revokeAuthDevice()` 的 PostgreSQL 故障注入集成测试：仅针对随机测试用户的 `DEVICE_REVOKED` 审计事件触发失败。
+- 断言审计失败会回滚 AuthDevice 状态、Session 撤销时间、SecureChannel 状态/时间、RecoveryChallenge 状态；同时不留下 `DEVICE_REVOKED` 事件。
+- 测试 Trigger / Function 在 finally 中清理，且复用隔离测试数据库 fixture；没有修改生产撤销逻辑。
+- 现有设备撤销成功路径已写入 `DEVICE_REVOKED / SUCCESS`，并与撤销操作处于同一事务；本测试补足 fail-closed 事务语义的直接回归证明。
+- 后续继续核对 `revokeUserAuthSessions()` 的调用方事务边界和审计语义，区分用户主动登出、管理员强制撤销及凭据变更引起的系统撤销。阶段 4/5 持续收尾，阶段 6 尚未开始；PR #72 保持 Open / Draft / Unmerged。

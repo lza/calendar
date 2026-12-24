@@ -1223,3 +1223,62 @@ test("account write rate limiting rejects before the protected user update", int
     }
   });
 });
+
+
+test("device revocation rolls back every state change when audit persistence fails", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const suffix = randomUUID().replace(/-/g, "");
+    const functionName = "test_device_revoke_audit_abort_" + suffix;
+    const triggerName = "test_device_revoke_audit_abort_trigger_" + suffix;
+    let removeTrigger: (() => Promise<void>) | undefined;
+
+    await db.$executeRawUnsafe(
+      "CREATE FUNCTION \"" + functionName + "\"() RETURNS trigger LANGUAGE plpgsql AS $$ " +
+      "BEGIN IF NEW.\"userId\" = '" + ids.userId + "'::uuid AND NEW.\"eventType\" = 'DEVICE_REVOKED' " +
+      "THEN RAISE EXCEPTION 'injected device revocation audit failure'; END IF; " +
+      "RETURN NEW; END; $$",
+    );
+    try {
+      await db.$executeRawUnsafe(
+        "CREATE TRIGGER \"" + triggerName + "\" BEFORE INSERT ON \"AuthAuditEvent\" " +
+        "FOR EACH ROW EXECUTE FUNCTION \"" + functionName + "\"()",
+      );
+    } catch (error) {
+      await db.$executeRawUnsafe("DROP FUNCTION IF EXISTS \"" + functionName + "\"()");
+      throw error;
+    }
+    removeTrigger = async () => {
+      try {
+        await db.$executeRawUnsafe(
+          "DROP TRIGGER IF EXISTS \"" + triggerName + "\" ON \"AuthAuditEvent\"",
+        );
+      } finally {
+        await db.$executeRawUnsafe("DROP FUNCTION IF EXISTS \"" + functionName + "\"()");
+      }
+    };
+
+    try {
+      await assert.rejects(
+        revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "audit-failure-test" }),
+        /injected device revocation audit failure/,
+      );
+
+      const [device, session, channel, challenge, auditCount] = await Promise.all([
+        db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
+        db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
+        db.secureChannel.findFirstOrThrow({ where: { sessionId: ids.sessionId } }),
+        db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+        db.authAuditEvent.count({ where: { userId: ids.userId, eventType: "DEVICE_REVOKED" } }),
+      ]);
+      assert.equal(device.status, "ACTIVE");
+      assert.equal(device.revokedAt, null);
+      assert.equal(session.revokedAt, null);
+      assert.equal(channel.status, "ACTIVE");
+      assert.equal(channel.revokedAt, null);
+      assert.equal(challenge.status, "PENDING");
+      assert.equal(auditCount, 0);
+    } finally {
+      await removeTrigger?.();
+    }
+  });
+});
