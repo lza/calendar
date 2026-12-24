@@ -1903,3 +1903,27 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - [ ] PR #72 保持 Open / Draft / Unmerged。
 
 **放行原则：** 只有当前最终 HEAD 的 Push 与 PR 两个入口都成功、公共 reusable workflow 的全部必需 job 成功、且 Branch Protection 检查上下文得到确认，才能关闭本项。PR-Agent 按用户暂停策略继续 skipped，不作为 CI 质量门禁成功的替代证据。
+
+## 77. Push / PR 同一提交去重执行（2026-12-24）
+
+### 77.1 执行策略
+
+- 用户进一步明确要求：Push 和 PR 入口可以保留，但同一分支已有开放 PR 时，完整质量检查只能执行一次，避免重复创建 PostgreSQL 服务、安装依赖、Typecheck、测试和 Next.js Build。
+- 采用 PR 优先策略：开放 PR 的 head 分支由 PR workflow 负责唯一完整 CI；Push workflow 在质量检查前查询该分支是否已有开放 PR，若存在则跳过 reusable quality workflow。
+- 没有开放 PR 的普通分支 Push 仍执行完整 CI；Tag Push 与 workflow_dispatch 仍执行完整 CI，并保留原有手动 OCI 验证/tag 发布边界。
+- PR caller 保持 pull_request 触发并完整执行公共 reusable workflow，确保检查针对 GitHub PR 事件的提交/合并上下文执行，避免依赖 Push 检查能否覆盖 PR merge ref 的不确定性。
+- Push 的 PR 检测仅授予 contents: read 与 pull-requests: read；公共 reusable workflow 仍为 contents: read。PR 工作流不获取额外写权限。
+- 如果先 Push、后创建 PR，Push 可能已经启动一次完整 CI，随后 PR opened 事件还会再运行一次；这是两个事件之间不可避免的首次交接重叠。PR 创建后的后续 Push/synchronize 将由 PR workflow 独占完整 CI。
+- 对同一分支存在多个开放 PR 的非常规情形，每个 PR 仍需各自验证其 PR merge ref；Push 只在发现至少一个开放 PR 时跳过。
+
+### 77.2 实施与验收
+
+- [x] Push workflow 增加开放 PR 检测步骤，查询当前仓库中 head owner/ref 对应的开放 PR。
+- [x] 检测到开放 PR 时，Push caller 跳过完整 reusable quality workflow；PR caller 继续执行。
+- [x] 无开放 PR、Tag Push 和 workflow_dispatch 保持完整质量检查。
+- [ ] 最新 HEAD 的 Push CI 证明开放 PR 分支的 quality job 被跳过，且 PR CI 完整执行并成功。
+- [ ] 确认 PR Required Status Checks 仍由 PR reusable workflow 的检查上下文满足。
+- [ ] 验证无开放 PR 的普通分支 Push、Tag Push 和 workflow_dispatch 条件分支逻辑；不在本研发阶段实际发布 OCI 镜像。
+- [ ] PR #72 保持 Open / Draft / Unmerged。
+
+**放行原则：** 以最新 HEAD 的真实 Push/PR run、job/step 结论及 PR 合并门禁状态为准。Push job 被预期跳过不算失败；PR 必需质量门禁必须完整成功。
