@@ -14,7 +14,7 @@ const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
 
 async function withFixture(run: (db: PrismaClient, ids: {
-  userId: string; deviceId: string; sessionId: string; challengeId: string; nonceHash: string; tokenHash: string;
+  userId: string; deviceId: string; sessionId: string; challengeId: string; enrollmentChallengeId: string; nonceHash: string; tokenHash: string;
 }) => Promise<void>) {
   if (!databaseUrl) return;
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
@@ -22,6 +22,7 @@ async function withFixture(run: (db: PrismaClient, ids: {
   const deviceId = randomUUID();
   const sessionId = randomUUID();
   const challengeId = randomUUID();
+  const enrollmentChallengeId = randomUUID();
   const nonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
   const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
   try {
@@ -45,6 +46,12 @@ async function withFixture(run: (db: PrismaClient, ids: {
         expiresAt: new Date(Date.now() + 60_000),
       },
     });
+    await db.deviceEnrollmentChallenge.create({
+      data: {
+        id: enrollmentChallengeId, userId, sessionId, credentialVersion: 0,
+        nonceHash, expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
     await db.secureChannel.create({
       data: {
         id: randomUUID(), userId, sessionId, deviceId, keyVersion: "test-v1",
@@ -66,11 +73,16 @@ async function withFixture(run: (db: PrismaClient, ids: {
       WHERE "id" = ${challengeId}::uuid
     `;
     await db.$executeRaw`
+      UPDATE "DeviceEnrollmentChallenge"
+      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
+      WHERE "id" = ${enrollmentChallengeId}::uuid
+    `;
+    await db.$executeRaw`
       UPDATE "SecureChannel"
       SET "expiresAt" = clock_timestamp() + interval '60 seconds'
       WHERE "sessionId" = ${sessionId}::uuid
     `;
-    await run(db, { userId, deviceId, sessionId, challengeId, nonceHash, tokenHash });
+    await run(db, { userId, deviceId, sessionId, challengeId, enrollmentChallengeId, nonceHash, tokenHash });
   } finally {
     await deleteUserFixtures(db, userId);
     await db.$disconnect();
@@ -197,10 +209,11 @@ test("single-session logout revokes only artifacts bound to that session", integ
 
     assert.equal(await revokeAuthSession(db, ids.tokenHash), true);
 
-    const [session, channel, challenge, otherSession, otherChannel, otherChallenge] = await Promise.all([
+    const [session, channel, challenge, enrollmentChallenge, otherSession, otherChannel, otherChallenge] = await Promise.all([
       db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
       db.secureChannel.findFirstOrThrow({ where: { sessionId: ids.sessionId } }),
       db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+      db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: ids.enrollmentChallengeId } }),
       db.authSession.findUniqueOrThrow({ where: { id: otherSessionId } }),
       db.secureChannel.findFirstOrThrow({ where: { sessionId: otherSessionId } }),
       db.recoveryChallenge.findUniqueOrThrow({ where: { id: otherChallengeId } }),
@@ -209,6 +222,7 @@ test("single-session logout revokes only artifacts bound to that session", integ
     assert.equal(channel.status, "REVOKED");
     assert.ok(channel.revokedAt);
     assert.equal(challenge.status, "REVOKED");
+    assert.equal(enrollmentChallenge.status, "REVOKED");
     assert.equal(otherSession.revokedAt, null);
     assert.equal(otherChannel.status, "ACTIVE");
     assert.equal(otherChannel.revokedAt, null);
@@ -238,7 +252,7 @@ test("device revocation invalidates every session bound to the device even with 
 
     const result = await revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test" });
     assert.deepEqual(result, {
-      revoked: true, sessionsRevoked: 2, channelsRevoked: 1, challengesRevoked: 1,
+      revoked: true, sessionsRevoked: 2, channelsRevoked: 1, challengesRevoked: 1, enrollmentChallengesRevoked: 1,
     });
 
     const [device, session, ownerlessSession, channel, challenge] = await Promise.all([
@@ -265,12 +279,13 @@ test("device revocation invalidates every session bound to the device even with 
       sessionsRevoked: 2,
       channelsRevoked: 1,
       challengesRevoked: 1,
+      enrollmentChallengesRevoked: 1,
     });
 
     // Repeated revocation is idempotent and must not create another success event.
     assert.deepEqual(await revokeAuthDevice(db, {
       userId: ids.userId, deviceId: ids.deviceId, reason: "duplicate-attempt",
-    }), { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 });
+    }), { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0, enrollmentChallengesRevoked: 0 });
     assert.equal(await db.authAuditEvent.count({
       where: { userId: ids.userId, deviceId: ids.deviceId, eventType: "DEVICE_REVOKED", result: "SUCCESS" },
     }), 1);
