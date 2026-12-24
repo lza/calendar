@@ -2078,3 +2078,20 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 **阶段状态**
 - 阶段 4 继续进行中；阶段 5 研发/测试 Migration 与 catalog/业务回归验收尚未关闭。
 - PR #72 继续 Open / Draft / Unmerged；未执行合并、生产数据库操作或 OCI 构建/发布。
+
+
+## 6.17 法定规则无效日期测试 fixture 精确修复（2026-12-24）
+
+**CI 结果与根因**
+- HEAD：`f9210fdc6574e2854ec520ffef24421e0f074064`。
+- PR CI [51561628111](https://github.com/lza/calendar/actions/runs/51561628111)：独立 PostgreSQL Migration validation 成功；主质量 job 中 Typecheck、TypeScript safety、Migration、静态 DB policy、无物理 FK/Trigger catalog 均成功；92 项测试中 91 项通过，唯一失败位于 `tests/holiday-import.test.ts` 的无效公历日期断言。
+- 失败原因：该断言的搜索字符串仍写成字面 `\\n`（反斜杠+n），没有匹配 YAML 文本中的实际换行，因此 fixture 未改变；这不是生产解析器缺陷。
+
+**修复**
+- 仅将无效日期测试的搜索/替换模板改为真实换行转义：匹配首条规则的 `month: 1` + 换行 + `day: 1`，替换为 `month: 2` + 换行 + `day: 30`。
+- 不修改解析器、schema、业务逻辑或数据库结构。
+- 推送后重新执行当前 HEAD 的 Push / PR CI；待两项必需 job 全部成功后才继续审计。
+
+**阶段状态**
+- 阶段 4 应用层完整性审计继续进行；阶段 5 仍处于研发测试验收。
+- PR #72 维持 Open / Draft / Unmerged。

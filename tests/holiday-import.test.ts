@@ -58,7 +58,7 @@ test("statutory rules parser rejects malformed YAML, duplicate keys and unknown 
 test("statutory rules parser rejects duplicate IDs and invalid solar dates", () => {
   const duplicateIds = statutoryYaml.replace("id: womens-day", "id: new-year");
   assert.throws(() => parseStatutoryRulesYaml(duplicateIds));
-  const impossibleDate = statutoryYaml.replace("month: 1\\n      day: 1", "month: 2\\n      day: 30");
+  const impossibleDate = statutoryYaml.replace("month: 1\n      day: 1", "month: 2\n      day: 30");
   assert.throws(() => parseStatutoryRulesYaml(impossibleDate));
 });
 
