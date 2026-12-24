@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Laptop, LockKeyhole, Mail, Save, UserRound, ShieldCheck, Trash2, Upload } from "lucide-react";
 import type { AuthUser } from "@/lib/schemas/auth";
@@ -10,6 +10,11 @@ import OpaqueRecoveryCodes from "@/components/opaque-recovery-codes";
 import { enrollCurrentBrowserDevice } from "@/lib/security/device-enrollment-client";
 
 type CurrentSessionDeviceStatus = "UNBOUND" | "BOUND" | "INCONSISTENT";
+type AccountDevice = {
+  id: string; label: string | null; algorithm: string; status: "ACTIVE" | "REVOKED";
+  credentialVersion: number; createdAt: string; lastSeenAt: string | null; revokedAt: string | null;
+  isCurrentSession: boolean;
+};
 
 export default function AccountSettings({
   user,
@@ -39,6 +44,10 @@ export default function AccountSettings({
   const [deviceStatus, setDeviceStatus] = useState<CurrentSessionDeviceStatus>(currentSessionDeviceStatus);
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [deviceMessage, setDeviceMessage] = useState("");
+  const [devices, setDevices] = useState<AccountDevice[]>([]);
+  const [devicesLoading, setDevicesLoading] = useState(false);
+  const [devicesMessage, setDevicesMessage] = useState("");
+  const [revokingDeviceId, setRevokingDeviceId] = useState<string | null>(null);
 
   useEffect(() => { setDeviceStatus(currentSessionDeviceStatus); }, [currentSessionDeviceStatus]);
 
@@ -105,6 +114,22 @@ export default function AccountSettings({
     finally { setPasswordBusy(false); }
   };
 
+  const loadDevices = useCallback(async () => {
+    setDevicesLoading(true); setDevicesMessage("");
+    try {
+      const response = await fetch("/api/account/devices", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.devices)) throw new Error(data.message ?? "设备列表读取失败");
+      setDevices(data.devices as AccountDevice[]);
+    } catch (error) {
+      setDevicesMessage(error instanceof Error ? error.message : "设备列表读取失败");
+    } finally { setDevicesLoading(false); }
+  }, []);
+
+  useEffect(() => {
+    if (deviceEnrollmentPrototypeEnabled) void loadDevices();
+  }, [deviceEnrollmentPrototypeEnabled, loadDevices]);
+
   const enrollDevice = async () => {
     setDeviceBusy(true); setDeviceMessage("");
     try {
@@ -114,6 +139,7 @@ export default function AccountSettings({
         ? "当前登录会话已完成设备登记。"
         : "服务端已绑定当前会话，但浏览器未能保存登记标记。请勿重复登记，刷新页面确认状态。");
       router.refresh();
+      await loadDevices();
     } catch (error) {
       const code = error instanceof Error ? error.message : "";
       const messages: Record<string, string> = {
@@ -126,6 +152,27 @@ export default function AccountSettings({
       };
       setDeviceMessage(messages[code] ?? "设备登记失败，请稍后重试。");
     } finally { setDeviceBusy(false); }
+  };
+
+  const revokeDevice = async (device: AccountDevice) => {
+    setRevokingDeviceId(device.id); setDevicesMessage("");
+    try {
+      const response = await fetch(`/api/account/devices/${encodeURIComponent(device.id)}`, {
+        method: "DELETE", cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message ?? "设备撤销失败");
+      if (data.currentSessionRevoked === true) {
+        setDeviceMessage("当前设备已撤销，正在退出当前登录会话。");
+        router.replace("/login");
+        router.refresh();
+        return;
+      }
+      setDevicesMessage("设备已撤销，关联登录会话已失效。");
+      await loadDevices();
+    } catch (error) {
+      setDevicesMessage(error instanceof Error ? error.message : "设备撤销失败");
+    } finally { setRevokingDeviceId(null); }
   };
 
   const shownAvatar = previewUrl ?? (hasAvatar ? `/api/account/avatar?v=${avatarVersion}` : null);
@@ -189,6 +236,22 @@ export default function AccountSettings({
           {deviceStatus === "INCONSISTENT" && <p className="account-feedback" role="alert">当前会话的设备关联状态不一致，暂不允许重新登记。</p>}
           {deviceStatus === "UNBOUND" && <button className="account-primary-button" type="button" onClick={enrollDevice} disabled={deviceBusy}><ShieldCheck size={15} />{deviceBusy ? "正在登记…" : "登记此浏览器设备"}</button>}
           {deviceMessage && <p className="account-feedback" role="status">{deviceMessage}</p>}
+          <div className="account-device-list" aria-live="polite">
+            <div className="account-device-list-heading"><strong>已登记设备</strong>{devicesLoading && <small>正在读取…</small>}</div>
+            {!devicesLoading && devices.length === 0 && <small>尚无登记设备。</small>}
+            {devices.map((device) => <div className="account-device-row" key={device.id}>
+              <div className="account-device-info">
+                <strong>{device.label || "未命名设备"}{device.isCurrentSession && <span className="account-device-current">当前会话</span>}</strong>
+                <small>{device.algorithm} · 登记于 {new Date(device.createdAt).toLocaleString("zh-CN")}</small>
+                <small>最后活动：{device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString("zh-CN") : "暂无记录"}</small>
+              </div>
+              <div className="account-device-actions">
+                <span className={device.status === "ACTIVE" ? "account-device-status active" : "account-device-status"}>{device.status === "ACTIVE" ? "正常" : "已撤销"}</span>
+                {device.status === "ACTIVE" && <button className="account-secondary-button danger" type="button" onClick={() => revokeDevice(device)} disabled={revokingDeviceId !== null}>{revokingDeviceId === device.id ? "正在撤销…" : "撤销"}</button>}
+              </div>
+            </div>)}
+          </div>
+          {devicesMessage && <p className="account-feedback" role="status">{devicesMessage}</p>}
           <small>此功能仍处于技术验证阶段，只绑定当前登录会话；其他登录会话尚未切换为设备密钥认证。</small>
         </div>
       </section>}

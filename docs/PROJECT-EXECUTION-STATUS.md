@@ -1530,3 +1530,13 @@
 - 账户页调用 `enrollCurrentBrowserDevice()`，展示能力不支持、密钥异常、挑战失败和服务端成功/本地登记标记写入失败等状态；文案明确当前只绑定本次 Session，其他登录尚未切换为设备密钥认证。
 - IndexedDB 成功登记后保存 deviceId marker；当前尚未实现已登记设备登录持有证明，因此同一浏览器再次遇到新的未绑定 Session 时拒绝创建重复设备，避免误把首次登记 helper 当作后续登录流程。
 - 设备列表、设备撤销 UI、设备密钥登录证明和 SecureChannel 仍未完成；不开放 Secure API。
+
+
+## 68. 账户页设备列表与主动撤销
+
+- 新增 `GET /api/account/devices`，仅列出当前用户设备元数据，不暴露 publicKeySpki；返回当前 Session 设备标记。
+- 新增 `DELETE /api/account/devices/:deviceId`，userId 由 HttpOnly Session 服务端解析；使用既有设备撤销事务，原因固定为 USER_REQUEST，IP 30 次/小时、用户 10 次/小时限流。
+- 撤销当前 Session 设备后清除当前登录 Cookie 并跳转登录页；撤销其他设备只影响目标设备关联 Session，不影响操作者当前 Session。
+- 账户页增加设备列表、最后活动时间、当前 Session 标记和主动撤销操作；保留已撤销设备历史。
+- 所有入口继续受 DEVICE_ENROLLMENT_PROTOTYPE_ENABLED=false 默认开关保护；无新增 Migration、FK 或 trigger。
+- 等待最新 Push/PR CI 验收。后续重点是已登记设备登录持有证明与 device-less Session 权限收紧。

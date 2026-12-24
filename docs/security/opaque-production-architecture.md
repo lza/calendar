@@ -797,3 +797,11 @@ Pending challenge 必须使用高熵随机标识，服务端只存其哈希/必�
 - 服务端 Session context 只读返回 `deviceId/deviceOwnerId`，账户页据此区分未绑定、已绑定和不一致状态；不接受客户端传入绑定状态。
 - 客户端 IndexedDB 记录登记成功的 deviceId，避免同一浏览器在后续尚未支持设备登录证明的 Session 上重复创建设备身份。若本地 marker 保存失败，UI 明确提示服务端已完成绑定并要求先刷新核验。
 - 当前卡片只展示当前 Session 绑定状态和首次登记动作；设备列表、跨 Session 设备密钥登录/重认证与撤销管理尚未实现。
+
+
+### 设备列表与用户主动撤销接口补充（2026-12-24）
+
+- `GET /api/account/devices` 仅返回当前用户设备元数据，不返回公钥原始字节；列表包含状态、标签、算法、创建时间、最后活动时间及当前 Session 标记。
+- `DELETE /api/account/devices/:deviceId` 从当前 Session 派生 userId，调用既有 `revokeAuthDevice()`；客户端不能指定 owner 或撤销原因。撤销事务撤销设备关联 Session、SecureChannel、RecoveryChallenge 和 DeviceEnrollmentChallenge，并在同一事务记录 DEVICE_REVOKED 审计。
+- 用户撤销当前 Session 所绑定设备后，服务端同步删除 HttpOnly 登录 Cookie，客户端跳转登录页；撤销其他设备不影响当前 Session。
+- 列表/撤销入口受 `DEVICE_ENROLLMENT_PROTOTYPE_ENABLED` 开关保护；设备列表不暴露公钥、私钥、nonce 或挑战数据。
