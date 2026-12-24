@@ -1,6 +1,9 @@
 # Build dependencies and application with the full Node.js toolchain.
 FROM node:24-bookworm-slim AS base
 WORKDIR /app
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
 RUN corepack enable && corepack prepare pnpm@10.12.1 --activate
 
 FROM base AS dependencies

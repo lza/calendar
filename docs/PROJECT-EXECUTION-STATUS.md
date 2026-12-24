@@ -1272,3 +1272,23 @@
 - [ ] 检查 BuildKit 缓存导入后的各 Dockerfile 步骤是否标记为 CACHED，并记录 OCI 构建耗时；若没有命中，继续检查 scope、权限和并发写入。
 - [ ] 缓存命中不替代 Typecheck、PostgreSQL、Migration、Next.js build 或 OCI image build；所有门禁仍必须执行。
 - PR #72 继续 Open / Draft / Unmerged；不执行生产数据库操作、部署或合并。
+
+
+## 57. Prisma builder OpenSSL 运行时识别修复（2026-12-24）
+
+### 日志发现
+- Push #267 / PR #268 的完整 CI 均通过，BuildKit 已命中远程缓存；Next.js `.next/cache` 恢复精确缓存键成功。
+- 复核 OCI builder 日志发现 Prisma 在生成 Client 时输出 `Prisma failed to detect the libssl/openssl version`，并回退到 `openssl-1.1.x`。此前 Dockerfile 只在最终 runner 阶段安装 OpenSSL，builder 使用的 `node:24-bookworm-slim` 未显式安装该依赖。
+- 该警告不导致本轮构建失败，但可能使 Prisma Client 选择的 native engine 与 Debian Bookworm / OpenSSL 3 运行环境不一致，不能因 CI exit 0 就忽略。
+
+### 本轮修复
+- 在 Dockerfile 的公共 `base` 阶段安装 `openssl`，使 dependencies / builder 阶段 Prisma CLI 与 Client generation 能正确检测 OpenSSL。
+- 保留 runner 阶段既有 `ca-certificates` + `openssl` 安装，确保最终运行镜像仍包含 Prisma engine 所需运行库。
+- 只修改 Dockerfile 和本执行状态文档；不改 Node.js 24、pnpm 版本、Prisma 版本、依赖锁文件、Schema/Migration、应用逻辑或 OCI 发布条件。
+- 此修改会使 base 层缓存失效一次，后续 BuildKit 缓存应重新保存带 OpenSSL 的基础层。
+
+### 下一轮验收
+- [ ] Push 与 PR Migration、Typecheck、PostgreSQL 测试、Next.js build、OCI image build 全部通过。
+- [ ] Prisma Client generation 日志不再出现 libssl detection fallback 警告。
+- [ ] 确认后续 Docker build 重新缓存新的 base / dependencies 层。
+- [ ] PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作、部署或合并。
