@@ -1540,3 +1540,41 @@
 - 账户页增加设备列表、最后活动时间、当前 Session 标记和主动撤销操作；保留已撤销设备历史。
 - 所有入口继续受 DEVICE_ENROLLMENT_PROTOTYPE_ENABLED=false 默认开关保护；无新增 Migration、FK 或 trigger。
 - 等待最新 Push/PR CI 验收。后续重点是已登记设备登录持有证明与 device-less Session 权限收紧。
+
+
+## 69. Gemini PR-Agent 独立审查工作流与 AI/CI 综合验收机制（2026-12-24）
+
+### 阶段位置与总体路线
+- 十阶段路线不变：1 Monorepo/SSO 总体架构；2 身份认证授权审计与多租户模型；3 PostgreSQL 无物理 FK 标准；4 逻辑引用与应用层完整性；5 Prisma 关系清理与历史 FK 移除；6 SSO 分离；7 Calendar 子应用；8 PDP/PEP 多租户授权；9 管理治理；10 集成、安全验收与部署。
+- 当前仍处于阶段 4 收尾、阶段 5 研发/测试验收；阶段 6 尚未开始。PR #72 保持 Open / Draft / Unmerged。
+- PR-Agent 是研发质量辅助工具，不改变业务阶段顺序，也不替代传统 CI 或最终综合审查。
+
+### 已新增文件
+- 新增仓库根目录 `.pr_agent.toml`：建立项目级审查规则，覆盖十阶段架构与实施边界、无物理 FK / Prisma 标量逻辑引用、认证/OPAQUE/恢复、Session/设备登记/SecureChannel、授权/多租户/撤权一致性、审计/限流/HTTP/Caddy、Calendar 产品规则、SSO/Monorepo 边界、测试/CI/供应链及中文审查输出契约。
+- 新增 `.github/workflows/pr-agent.yml`：独立 PR-Agent 工作流，使用固定不可变发布镜像标签 `pragent/pr-agent:0.51.0-github_action`；模型配置为 `gemini/gemini-3.8-flash`，密钥仅通过 `secrets.GEMINI_API_KEY` 注入。
+- 自动执行 `/review`；自动 `/describe` 与 `/improve` 关闭。手动评论只允许仓库 OWNER / MEMBER / COLLABORATOR 发起 `/review` 或 `/describe`。
+- PR opened / reopened / ready_for_review / synchronize 事件触发审查；synchronize 确保新提交后重新审查。issue_comment 只处理 PR 评论，不处理普通 Issue。
+- 工作流只授予 contents: read、issues: write、pull-requests: write；不授予 contents: write、actions: write、packages: write 或 administration 权限。
+- 不使用 pull_request_target，不 checkout、不安装、不执行 PR head 的不可信代码。Fork PR 自动跳过，避免在不可信外部代码上下文中暴露 Gemini Secret。
+- 独立工作流不设置为 Required Status Check，不依赖主 CI；Gemini 配额耗尽或 PR-Agent 服务故障不能阻断 Migration、Typecheck、PostgreSQL 测试、Next.js Build、Caddy 验证，也不能被解释为代码通过。
+- 不启用自动代码修改、自动批准、自动合并或自动发布。PR-Agent 的结果仅作为 AI 审查意见。
+
+### AI 与 CI 综合审查责任（用户明确确认）
+- 不要求用户自行综合 CI 和 AI 意见。每轮由 ChatGPT 读取指定 HEAD 的 Push / PR CI job 与 step、失败日志，以及 PR-Agent review 评论/行内意见。
+- ChatGPT 对照本台账、架构文档、已确认的产品/安全决策及当前 diff 独立复核；分类确认缺陷、潜在风险、误报、重复意见和信息性建议。
+- 若 CI 失败，优先定位修复并重新运行；若 AI 报告有依据的问题，先修复并重新审查；不得因为 AI 无发现而跳过人工上下文审查。
+- 只有指定 HEAD 的必需 CI 全部通过、AI 审查已完成或其失败原因已明确判定为工具故障且已由 ChatGPT 独立审查、所有实质问题均已处理后，才继续下一批研发工作。
+- PR-Agent 不能自行批准、合并、修改源代码；PR #72 始终 Open / Draft / Unmerged，除非用户另行明确授权。
+
+### 运行时待验收项
+- 本轮 GitHub Contents API 连续提交了配置文件；截至台账更新时，尚未取得最新 PR-Agent workflow run 的可核验结果，也未确认 Gemini Free Tier 对指定模型在当前 AI Studio 项目实际可用。
+- 首次运行需要确认镜像标签可拉取、PR-Agent 0.51.0 能识别 Gemini provider / API key、模型名称在项目免费配额内可调用、评论可正确发布，以及自动 synchronize 审查不会造成重复/循环评论。
+- 若模型名称不可用或不在 Free Tier，先检查 AI Studio Rate Limits / 当前模型目录，再仅调整模型配置；不回显或请求用户提供 API Key。
+- GitHub Actions repository secret `GEMINI_API_KEY` 已由仓库所有者在 Settings 中创建；工作流只引用该 Secret，不读取、输出或记录其值。
+- 需要在后续验收中确认 issue_comment 权限门控和 fork 跳过条件的实际事件行为。工作流 YAML/运行失败时，优先修复；AI 工具故障不阻断主 CI。
+
+### 下一步
+1. 核对最新分支 HEAD、PR #72 状态以及 Push / PR 主 CI 和 PR-Agent 独立工作流运行结果。
+2. 对 PR-Agent 首轮评论逐条进行 ChatGPT 独立复核，检查误报、漏报、行号定位、规则遵循和 Gemini 配额。
+3. 根据真实审查效果调整项目审查规则，不降低既有安全不变量。
+4. 继续当前阶段最靠前的设备生命周期 / 逻辑引用完整性工作；不因增加 AI 工具而提前进入阶段 6。
