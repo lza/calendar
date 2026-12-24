@@ -119,12 +119,21 @@ export async function persistAuthSession(
     `;
     if (expiry[0]?.valid !== true) throw new Error("AUTH_SESSION_EXPIRY_INVALID");
 
-    await tx.authSession.create({
+    const createdSession = await tx.authSession.create({
       data: {
         tokenHash: input.tokenHash,
         userId: input.userId,
         credentialVersion: currentVersion,
         expiresAt: input.expiresAt,
+      },
+      select: { id: true },
+    });
+    await tx.authAuditEvent.create({
+      data: {
+        userId: input.userId,
+        sessionId: createdSession.id,
+        eventType: "LOGIN_SUCCESS",
+        result: "SUCCESS",
       },
     });
     return currentVersion;
@@ -189,12 +198,21 @@ export async function persistOpaqueAuthSession(
     `;
     if (expiry[0]?.valid !== true) throw new Error("OPAQUE_SESSION_EXPIRY_INVALID");
 
-    await tx.authSession.create({
+    const createdSession = await tx.authSession.create({
       data: {
         tokenHash: input.tokenHash,
         userId: input.userId,
         credentialVersion: input.expectedCredentialVersion,
         expiresAt: input.expiresAt,
+      },
+      select: { id: true },
+    });
+    await tx.authAuditEvent.create({
+      data: {
+        userId: input.userId,
+        sessionId: createdSession.id,
+        eventType: "LOGIN_SUCCESS",
+        result: "SUCCESS",
       },
     });
   });
@@ -223,7 +241,7 @@ export async function destroyAuthSession() {
   const store = await cookies();
   const token = store.get(AUTH_COOKIE)?.value;
   if (token && /^[a-f0-9]{64}$/i.test(token)) {
-    await revokeAuthSession(prisma, hashToken(token));
+    await revokeAuthSession(prisma, hashToken(token), "LOGOUT");
   }
   store.delete(AUTH_COOKIE);
 }

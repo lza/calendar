@@ -308,6 +308,7 @@ export async function revokeUserAuthSessions(
 export async function revokeAuthSession(
   db: PrismaClient,
   tokenHash: string,
+  auditEventType?: "LOGOUT",
 ): Promise<boolean> {
   return db.$transaction(async (tx) => {
     const sessions = await tx.$queryRaw<Array<{ id: string; userId: string; revokedAt: Date | null }>>`
@@ -356,6 +357,17 @@ export async function revokeAuthSession(
       where: { sessionId, status: "PENDING" },
       data: { status: "REVOKED" },
     });
+
+    if (auditEventType === "LOGOUT") {
+      await tx.authAuditEvent.create({
+        data: {
+          userId: sessions[0].userId,
+          sessionId,
+          eventType: "LOGOUT",
+          result: "SUCCESS",
+        },
+      });
+    }
 
     return true;
   }, { isolationLevel: "ReadCommitted" });
