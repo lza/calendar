@@ -16,6 +16,7 @@ async function fixture() {
   const recoveryId = randomUUID();
   const challengeId = randomUUID();
   const legacyChallengeId = randomUUID();
+  const enrollmentChallengeId = randomUUID();
   const credentialVersion = 12;
   try {
     const databaseClock = await db.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS "now"`;
@@ -81,6 +82,16 @@ async function fixture() {
         expiresAt: now,
       },
     });
+    await db.deviceEnrollmentChallenge.create({
+      data: {
+        id: enrollmentChallengeId,
+        userId,
+        sessionId: session.id,
+        credentialVersion,
+        nonceHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        expiresAt: now,
+      },
+    });
     await db.opaqueLoginState.create({
       data: {
         userId,
@@ -94,7 +105,7 @@ async function fixture() {
     await db.opaqueRegistrationChallenge.create({
       data: { userId, credentialVersion, expiresAt: now },
     });
-    return { db, userId, recoveryId, challengeId, legacyChallengeId, deviceId: device.id, sessionId: session.id, credentialVersion };
+    return { db, userId, recoveryId, challengeId, legacyChallengeId, enrollmentChallengeId, deviceId: device.id, sessionId: session.id, credentialVersion };
   } catch (error) {
     await deleteUserFixtures(db, userId);
     await db.$disconnect();
@@ -147,6 +158,7 @@ test("recovery finish atomically replaces the credential and revokes prior autho
     assert.ok((await f.db.opaqueRecoveryRegistrationChallenge.findUniqueOrThrow({ where: { id: f.challengeId } })).consumedAt);
     assert.ok((await f.db.opaqueRecoveryCode.findFirstOrThrow({ where: { userId: f.userId } })).revokedAt);
     assert.equal((await f.db.recoveryChallenge.findUniqueOrThrow({ where: { id: f.legacyChallengeId } })).status, "REVOKED");
+    assert.equal((await f.db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: f.enrollmentChallengeId } })).status, "REVOKED");
     assert.equal(await f.db.authSession.count({ where: { userId: f.userId, revokedAt: null } }), 0);
     const recoveryAudit = await f.db.authAuditEvent.findFirstOrThrow({
       where: { userId: f.userId, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED", result: "SUCCESS" },
@@ -157,6 +169,7 @@ test("recovery finish atomically replaces the credential and revokes prior autho
       sessionsRevoked: 1,
       channelsRevoked: 1,
       devicesRevoked: 1,
+      enrollmentChallengesRevoked: 1,
       challengesRevoked: 1,
     });
   } finally {
@@ -340,6 +353,7 @@ for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {
       assert.equal(challenge.consumedAt, null);
       assert.equal(await f.db.authSession.count({ where: { userId: f.userId, revokedAt: null } }), 1);
       assert.equal((await f.db.authDevice.findFirstOrThrow({ where: { userId: f.userId } })).status, "ACTIVE");
+      assert.equal((await f.db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: f.enrollmentChallengeId } })).status, "PENDING");
       assert.equal(await f.db.opaqueRecoveryCode.count({ where: { userId: f.userId, revokedAt: null } }), 1);
       assert.equal(await f.db.authAuditEvent.count({
         where: { userId: f.userId, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED" },
