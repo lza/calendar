@@ -5,7 +5,7 @@ import { getCurrentUser, destroyAuthSession, createAuthSession } from "@/lib/ses
 import { passwordChangeSchema } from "@/lib/schemas/auth";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
-import { revokeUserAuthSessions } from "@/lib/security/auth-persistence";
+import { changeLegacyPassword } from "@/lib/security/password-change";
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
@@ -46,34 +46,10 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ message: "当前密码不正确" }, { status: 400 });
     }
     const passwordHash = await hashPassword(parsed.data.newPassword);
-    const credentialVersion = await prisma.$transaction(async (tx) => {
-      // Serialize with credential cutover and password resets before checking
-      // the scheme again; the preflight read above is not authoritative.
-      const locked = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id" FROM "User" WHERE "id" = ${current.id}::uuid FOR UPDATE
-      `;
-      if (locked.length !== 1) throw new Error("PASSWORD_CHANGED_CONCURRENTLY");
-      const credentialState = await tx.userCredential.findUnique({
-        where: { userId: current.id },
-        select: { authScheme: true },
-      });
-      if (credentialState?.authScheme === "OPAQUE") throw new Error("PASSWORD_SCHEME_UNSUPPORTED");
-      // Compare-and-swap prevents two concurrent password changes from both
-      // succeeding with the same previously verified password.
-      const updated = await tx.user.updateMany({
-        where: { id: current.id, passwordHash: account.passwordHash },
-        data: { passwordHash },
-      });
-      if (updated.count !== 1) throw new Error("PASSWORD_CHANGED_CONCURRENTLY");
-      const credential = await tx.userCredential.upsert({
-        where: { userId: current.id },
-        update: { credentialVersion: { increment: 1 } },
-        create: { userId: current.id, credentialVersion: 1 },
-        select: { credentialVersion: true },
-      });
-      await tx.passwordResetToken.deleteMany({ where: { userId: current.id } });
-      await revokeUserAuthSessions(tx, current.id);
-      return credential.credentialVersion;
+    const credentialVersion = await changeLegacyPassword(prisma, {
+      userId: current.id,
+      expectedPasswordHash: account.passwordHash,
+      nextPasswordHash: passwordHash,
     });
     // The old cookie now points to a revoked row; clear it before issuing a
     // fresh session for this browser.

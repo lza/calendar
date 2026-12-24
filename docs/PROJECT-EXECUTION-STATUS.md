@@ -1122,3 +1122,21 @@
 
 - 本轮测试需由 CI 运行验收。下一步继续补齐多设备、多 Session、多 Channel 的并发撤销交错测试，并检查密码重置与 OPAQUE 注册/登录事务的审计失败回滚边界。
 - 当前仍为第 4 阶段逻辑引用与应用层完整性收尾；第 5 阶段继续限于研发/测试验收。没有生产数据迁移或部署动作；PR #72 保持 Open / Draft / Unmerged。
+
+## 6.50 凭据变更审计事务闭环（2026-12-24）
+
+**本轮发现**
+- 对照 `docs/security/3a-rbac-audit-plan.md`，密码重置与账户密码修改成功路径此前没有写入成功审计事件；这与凭据变更审计覆盖及高风险变更与审计同事务提交的要求不符。
+- 密码重置由 `consumePasswordResetToken()` 完成；账户密码修改此前将事务逻辑内联在 API Route 中，难以直接进行领域服务级 PostgreSQL 回滚验收。
+
+**本轮修复**
+- 密码重置事务在密码 hash 更新、credentialVersion 递增、旧 Session/安全状态撤销、旧 reset token 清理后，写入 `PASSWORD_RESET_COMPLETED / SUCCESS`。
+- 新增 `changeLegacyPassword()` 领域服务，将账户密码修改、credentialVersion 更新、旧 reset token 清理、用户会话/通道/挑战撤销和 `PASSWORD_CHANGED / SUCCESS` 审计写入收敛到同一 PostgreSQL 事务。
+- API Route 保留原有当前密码验证、OPAQUE 拒绝、CAS 并发保护、旧 Cookie 清理和新 Session 签发行为；服务事务失败时不签发新 Session。
+- 审计 metadata 仅包含 credentialVersion；不记录密码、密码 hash、reset token 或认证秘密。
+- 密码重置审计失败回滚测试将在同一代码批次补齐。
+
+**验收边界与下一步**
+- 当前代码修改尚未提交；需增加密码修改领域服务的成功审计与审计失败回滚集成测试，再触发 CI。
+- 登录/登出、认证失败、敏感读取等其他审计覆盖仍需单独逐项核对；本轮不宣称 3A 审计计划全部完成。
+- 仅使用隔离 PostgreSQL CI；不执行生产数据库操作、不部署、不合并 PR #72。

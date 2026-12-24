@@ -70,14 +70,23 @@ export async function consumePasswordResetToken(
       where: { id: input.userId },
       data: { passwordHash: input.passwordHash },
     });
-    await tx.userCredential.upsert({
+    const credentialState = await tx.userCredential.upsert({
       where: { userId: input.userId },
       update: { credentialVersion: { increment: 1 } },
       create: { userId: input.userId, authScheme: "LEGACY_SCRYPT", credentialVersion: 1 },
+      select: { credentialVersion: true },
     });
 
     await revokeSessions(tx, input.userId);
     await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
+    await tx.authAuditEvent.create({
+      data: {
+        userId: input.userId,
+        eventType: "PASSWORD_RESET_COMPLETED",
+        result: "SUCCESS",
+        metadata: { credentialVersion: credentialState.credentialVersion },
+      },
+    });
     return "APPLIED";
   }, { isolationLevel: "ReadCommitted" });
 }
