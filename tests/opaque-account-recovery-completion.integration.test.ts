@@ -20,7 +20,7 @@ async function fixture() {
   const credentialVersion = 12;
   try {
     const databaseClock = await db.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS "now"`;
-    const now = new Date(databaseClock[0].now.getTime() + 10 * 60_000);
+    const now = new Date(requiredAt(databaseClock, 0).now.getTime() + 10 * 60_000);
     await createUserWithCredential(db, {
       id: userId,
       email: `${userId}@opaque-recovery-finish-test.invalid`,
@@ -132,7 +132,7 @@ test("recovery finish atomically replaces the credential and revokes prior autho
       SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
     `;
     await f.db.passwordResetToken.create({
-      data: { userId: f.userId, tokenHash: legacyResetTokenHash, expiresAt: resetExpiry[0].expiresAt },
+      data: { userId: f.userId, tokenHash: legacyResetTokenHash, expiresAt: requiredAt(resetExpiry, 0).expiresAt },
     });
     const result = await completeOpaqueAccountRecovery(f.db, {
       challengeId: f.challengeId,
@@ -368,4 +368,11 @@ for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {
       }
     }
   });
+}
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
 }
