@@ -1,5 +1,20 @@
 [config]
 # The model is selected in the workflow; no provider credentials are stored in this file.
+response_language = "zh-CN"
+repo_context_files = [
+  "AGENTS.md",
+  "docs/architecture/monorepo-sso-platform.md",
+  "docs/architecture/sso-authorization-architecture-v1.md",
+  "docs/architecture/postgresql-database-development-standard.md",
+  "docs/architecture/database-logical-reference-inventory.md",
+  "docs/security/sso-security-architecture.md",
+  "docs/security/opaque-production-architecture.md",
+  "docs/security/opaque-account-recovery-plan.md",
+  "docs/security/auth-rate-limiting.md",
+  "docs/PROJECT-EXECUTION-STATUS.md",
+]
+repo_context_from_default_branch = true
+repo_context_max_lines = 1600
 
 [pr_reviewer]
 require_tests_review = true
