@@ -2107,11 +2107,45 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - [x] 将两个 service image 统一切换为官方 `postgres:16-alpine`。
 - [x] 保持 PostgreSQL 主版本 16、POSTGRES_DB / USER / PASSWORD、端口映射、`pg_isready` 健康检查、Migration 与测试命令不变。
 - [x] 不触碰本地 PostgreSQL 开发流程、Docker Compose、应用运行时镜像或 OCI 发布策略。
-- [ ] 等待新 HEAD 的 Push / PR CI 独立验收，重点确认 Alpine 镜像初始化、健康检查、Migration 与完整 PostgreSQL 测试均通过。
-- [ ] 比较新 CI 中 `Initialize containers` 阶段与之前 run 的耗时；镜像更小不等于容器初始化必然更快，需以实际 Actions 时间为准。
+- [x] 新 HEAD 17d2f73fb45cf349849e57534837450e350f36fa 的 PR CI [51563299033](https://github.com/lza/calendar/actions/runs/51563299033) 两个必需 jobs 均 completed / success；两个 job 的 Initialize containers、PostgreSQL Migration/集成测试、静态策略、TypeScript safety 与 Next.js production build 均成功。
+- [x] 同一 HEAD Push run [51563295065](https://github.com/lza/calendar/actions/runs/51563295065) completed / success；检测到开放 PR 后按去重策略跳过完整 Shared CI。
+- [ ] 比较新旧 CI 中 Initialize containers 的精确耗时；当前 GitHub 连接返回的 job/step 结果不包含 started_at / completed_at 时间戳，暂时无法量化加速幅度。镜像更小不等于容器初始化必然更快，后续可从 Actions UI 对比。
 
 **当前基线与状态**
 - 变更父提交：`d23eae0d72c56facd8d20d5b561b94fe97ee6e68`。
 - 父提交 PR CI [51562220524](https://github.com/lza/calendar/actions/runs/51562220524)：两个必需 job 均 completed / success。
 - 父提交 Push run [51562211866](https://github.com/lza/calendar/actions/runs/51562211866)：开放 PR 检测成功，按去重策略跳过 Shared CI；OCI 发布/手动验证按研发阶段策略 skipped。
 - PR #72 保持 Open / Draft / Unmerged；本轮不合并、不改变 PR 状态。
+
+## 6.19 OPAQUE recovery 输入边界与事务语义审计（2026-12-24）
+
+**审计基线**
+- HEAD：17d2f73fb45cf349849e57534837450e350f36fa；PR #72 Open / Draft / Unmerged。
+- Alpine PostgreSQL 新镜像已通过 Push / PR CI；PR run [51563299033](https://github.com/lza/calendar/actions/runs/51563299033) 两个必需 jobs 均 success。
+- 审计对象包括 recovery start、email confirm、recovery-code verify、registration start/finish、受限 JSON 读取器及其数据库领域服务/集成测试。
+
+**已确认的边界与事务性质**
+- [x] Recovery start：邮箱输入使用 strict Zod、规范化大小写/空格、254 字符上限；IP 与邮箱双重限流；响应对未知/旧式/OPAQUE 账号保持统一；异步邮件发送不在请求事务内执行。
+- [x] Email confirmation：token 为 32 随机字节的十六进制表示；数据库仅保存带域分隔前缀的 SHA-256 digest；邮件 token 放 URL fragment；确认事务按 User → UserCredential → Recovery → Token 锁顺序复核 owner、credentialVersion、状态与期限，条件更新保证单次消费；只推进到 EMAIL_VERIFIED，不创建 Session。
+- [x] Recovery code：HTTP 不接受 userId/credentialVersion；只接受 recoveryId 与有界 code；服务端先解析事务 owner，再在事务内按 User → UserCredential → Recovery → RecoveryCode 锁顺序重新校验；恢复码消费、状态推进和审计同一事务提交。
+- [x] Registration start：recoveryId UUID、registrationRequest canonical Base64 与长度限制；IP / recovery transaction 双重限流；领域服务要求 FACTOR_VERIFIED、当前 credentialVersion、未过期，并将旧挑战单次失效后签发 5 分钟新挑战。
+- [x] Registration finish：challengeId UUID、strict body、40 KiB 请求体限制、Base64 字符串上限与解码后 16 KiB 上限；完成服务在同一 PostgreSQL 事务中重新校验 challenge、恢复状态、因子验证和 credentialVersion，原子更新凭据版本并撤销旧 Session、Device、SecureChannel、Enrollment/Recovery challenge、登录/注册状态、恢复码及密码重置 token；审计失败会回滚全部变更，不签发新 Session。
+- [x] readLimitedJson 对声明长度和流式实际字节数双重限额，UTF-8 fatal decode，拒绝畸形 JSON，并在成功/失败后清零缓冲区；已有超限、无效 UTF-8、畸形 JSON、流读取失败测试。
+- [x] 现有集成测试覆盖 email token digest-only、单次消费、过期/版本失效、并发 winner；恢复码单次消费；注册挑战 owner/version/expiry、重复 start、并发；恢复完成原子撤权、并发 single-winner、锁顺序和审计/Session 写入失败回滚。
+
+**本轮发现并修复**
+- [x] isCanonicalBase64 原先会把标准 Base64 与 URL-safe Base64 字符统一归一化，因此单个输入中混用两套专用字符（例如 +_8 或 -/8）也可能通过规范化检查。虽然解码结果仍可确定，但与“只接受一种规范字母表”的严格边界意图不一致。
+- [x] 解析器现在明确拒绝同一编码中同时出现标准专用字符 + / 与 URL-safe 专用字符 - _；仍接受标准或 URL-safe 单一字母表的 canonical 编码。
+- [x] tests/read-limited-json.test.ts 增加标准、URL-safe 与混合字母表回归用例。
+- [ ] 上述 parser/test 修改尚未提交；需推送新 HEAD 并分别通过 Push / PR CI 后才能标记代码验收完成。
+
+**尚未关闭的审计项**
+- [ ] 为 recovery HTTP Route Handler 补齐路由级集成测试：开关关闭、Content-Length / streamed 413、JSON 400、Zod 422、rate-limit 429、状态冲突 409、服务故障 503、Cache-Control no-store，以及恢复完成不创建 cookie/session。
+- [ ] 进一步验证日志对 token、digest、恢复码、registrationRecord、邮箱和 SQL 参数无泄露；尤其检查 Next.js after() SMTP 错误与数据库异常边界。
+- [ ] 复核 recovery registration start 在 OPAQUE response 生成失败时已落库挑战的清理语义；当前挑战有短期限且可被下一次 start 失效，但应明确失败清理/重试策略。
+- [ ] 量化 Alpine 镜像切换前后的 Initialize containers 用时；当前工具响应没有 step timestamps，不能声称已测得加速。
+
+**阶段状态与下一步**
+- 阶段 4 仍进行中：本轮完成 recovery service 的静态事务/输入边界审计，并收紧 Base64 字母表一致性；尚未完成 Route Handler 级测试、全 API 授权矩阵和事务内网络 I/O 全仓审计。
+- 阶段 5 仍待研发/测试 Migration 与 catalog/业务回归验收；生产数据迁移继续留到阶段 10。
+- 下一步先验收本轮 Base64 parser/test 变更，再补 recovery Route Handler 集成测试；PR #72 始终保持 Open / Draft / Unmerged。

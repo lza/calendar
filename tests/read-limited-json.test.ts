@@ -72,6 +72,10 @@ test("isCanonicalBase64 accepts standard and URL-safe canonical encodings only",
   assert.equal(isCanonicalBase64("AQIDBA=="), true);
   assert.equal(isCanonicalBase64("AQIDBA"), true);
   assert.equal(isCanonicalBase64("____"), true);
+  assert.equal(isCanonicalBase64("-_8"), true);
+  assert.equal(isCanonicalBase64("+/8="), true);
+  assert.equal(isCanonicalBase64("+_8"), false);
+  assert.equal(isCanonicalBase64("-/8"), false);
   assert.equal(isCanonicalBase64("%%%"), false);
   assert.equal(isCanonicalBase64("AQ=ID"), false);
   assert.equal(isCanonicalBase64("AQIDBA="), false);
