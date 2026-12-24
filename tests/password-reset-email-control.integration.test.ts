@@ -44,7 +44,7 @@ test("global password reset email budget is atomic across concurrent requests", 
     const rows = await db.$queryRaw<Array<{ budgetCount: number }>>`
       SELECT "budgetCount" FROM "PasswordResetEmailControl" WHERE "id" = 1
     `;
-    assert.equal(rows[0].budgetCount, policy.hourlyBudget);
+    assert.equal(requiredAt(rows, 0).budgetCount, policy.hourlyBudget);
   } finally {
     await resetControl(db);
     await db.$disconnect();
@@ -96,9 +96,9 @@ test("SMTP breaker opens, permits one half-open probe, and recovers only after p
       SELECT "consecutiveFailures", "circuitOpenedUntil", "probeLeaseUntil"
       FROM "PasswordResetEmailControl" WHERE "id" = 1
     `;
-    assert.equal(state[0].consecutiveFailures, 0);
-    assert.equal(state[0].circuitOpenedUntil, null);
-    assert.equal(state[0].probeLeaseUntil, null);
+    assert.equal(requiredAt(state, 0).consecutiveFailures, 0);
+    assert.equal(requiredAt(state, 0).circuitOpenedUntil, null);
+    assert.equal(requiredAt(state, 0).probeLeaseUntil, null);
   } finally {
     await resetControl(db);
     await db.$disconnect();
@@ -120,7 +120,7 @@ test("SMTP breaker ignores a late success from an older generation", integration
     const state = await db.$queryRaw<Array<{ circuitOpenedUntil: Date | null }>>`
       SELECT "circuitOpenedUntil" FROM "PasswordResetEmailControl" WHERE "id" = 1
     `;
-    assert.ok(state[0].circuitOpenedUntil);
+    assert.ok(requiredAt(state, 0).circuitOpenedUntil);
   } finally {
     await resetControl(db);
     await db.$disconnect();
@@ -133,3 +133,10 @@ test("SMTP budget reservation fails closed when PostgreSQL is unavailable", asyn
   } as unknown as PrismaClient;
   await assert.rejects(() => reservePasswordResetEmail(unavailable, policy), /database unavailable/);
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
