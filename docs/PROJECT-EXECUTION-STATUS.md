@@ -1200,3 +1200,12 @@
 
 - 最新提交 `39be4f6` 的 Push #255 / PR #256：PostgreSQL migration validation 均成功；Typecheck 失败，错误为 `TS2367`。原因是 TypeScript 控制流分析不会将异步回调内对局部变量的赋值纳入外层 narrowing，误判 `failureStage` 仍为字面量 `challenge`。
 - 将阶段标记声明为 `string`，保留运行时阶段分支语义，消除不正确的静态窄化；未改变认证流程或对外响应。修复等待最新 CI 验收。
+
+
+## 52. OPAQUE 登录成功审计事务回滚验收（2026-12-24）
+
+- 补齐 OPAQUE Session 持久化路径的专用 PostgreSQL 集成覆盖。成功路径现在明确断言 `LOGIN_SUCCESS / SUCCESS` 事件关联到本次创建的 Session，而不是仅检查 Session 本身存在。
+- 新增审计写入失败注入测试：对随机测试用户安装临时 PostgreSQL BEFORE INSERT Trigger，仅在该用户写入 `LOGIN_SUCCESS` 时抛出异常；调用 `persistOpaqueAuthSession()` 后断言事务失败、Session 不存在、成功审计事件不存在。
+- Trigger / Function 在 finally 中清理；测试仅使用 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 隔离测试数据库，不触及生产数据库。
+- 生产代码不变：OPAQUE Session 与成功审计仍在同一事务，审计失败时 Session 创建回滚。本轮是对既有事务语义补充直接回归证明，不代表 OPAQUE 协议全流程或设备绑定已完成。
+- 下一步继续审计 Session / Device 撤销事件覆盖与 3A 计划差距；阶段 4/5 继续收尾，阶段 6 SSO 分离尚未开始。PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。

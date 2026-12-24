@@ -48,6 +48,14 @@ test("OPAQUE session persistence requires the exact current credential version",
     assert.equal(persisted.userId, userId);
     assert.equal(persisted.credentialVersion, 7);
     assert.equal(persisted.revokedAt, null);
+    const successAudit = await db.authAuditEvent.findFirstOrThrow({
+      where: { userId, eventType: "LOGIN_SUCCESS", result: "SUCCESS" },
+    });
+    assert.ok(successAudit.sessionId);
+    assert.equal(
+      await db.authSession.count({ where: { id: successAudit.sessionId, tokenHash: validTokenHash } }),
+      1,
+    );
 
     const staleTokenHash = randomBytes(32).toString("hex");
     await assert.rejects(
@@ -109,5 +117,82 @@ test("OPAQUE session persistence requires the exact current credential version",
   } finally {
     await deleteUserFixtures(db, userId);
     await db.$disconnect();
+  }
+});
+
+
+test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fails", {
+  skip: !databaseUrl,
+  timeout: 30_000,
+}, async () => {
+  if (!databaseUrl) return;
+
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const userId = randomUUID();
+  const email = `${userId}@opaque-session-audit-test.invalid`;
+  const tokenHash = randomBytes(32).toString("hex");
+  let removeTrigger: (() => Promise<void>) | undefined;
+
+  try {
+    await createUserWithCredential(db, { id: userId, email }, {
+      authScheme: "OPAQUE",
+      opaqueRecord: Buffer.from("opaque-audit-failure-test-record"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+      credentialVersion: 3,
+    });
+
+    const suffix = randomUUID().replace(/-/g, "");
+    const functionName = "test_opaque_login_audit_abort_" + suffix;
+    const triggerName = "test_opaque_login_audit_abort_trigger_" + suffix;
+    await db.$executeRawUnsafe(
+      "CREATE FUNCTION \"" + functionName + "\"() RETURNS trigger LANGUAGE plpgsql AS $$ " +
+      "BEGIN IF NEW.\"userId\" = '" + userId + "'::uuid AND NEW.\"eventType\" = 'LOGIN_SUCCESS' " +
+      "THEN RAISE EXCEPTION 'injected OPAQUE login audit persistence failure'; END IF; " +
+      "RETURN NEW; END; $$",
+    );
+    try {
+      await db.$executeRawUnsafe(
+        "CREATE TRIGGER \"" + triggerName + "\" BEFORE INSERT ON \"AuthAuditEvent\" " +
+        "FOR EACH ROW EXECUTE FUNCTION \"" + functionName + "\"()",
+      );
+    } catch (error) {
+      await db.$executeRawUnsafe("DROP FUNCTION IF EXISTS \"" + functionName + "\"()");
+      throw error;
+    }
+    removeTrigger = async () => {
+      try {
+        await db.$executeRawUnsafe(
+          "DROP TRIGGER IF EXISTS \"" + triggerName + "\" ON \"AuthAuditEvent\"",
+        );
+      } finally {
+        await db.$executeRawUnsafe("DROP FUNCTION IF EXISTS \"" + functionName + "\"()");
+      }
+    };
+
+    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+      SELECT clock_timestamp() + interval '60 seconds' AS "expiresAt"
+    `;
+    await assert.rejects(
+      persistOpaqueAuthSession(db, {
+        userId,
+        expectedCredentialVersion: 3,
+        tokenHash,
+        expiresAt: expiry[0].expiresAt,
+      }),
+      /injected OPAQUE login audit persistence failure/,
+    );
+
+    assert.equal(await db.authSession.count({ where: { userId, tokenHash } }), 0);
+    assert.equal(await db.authAuditEvent.count({ where: { userId, eventType: "LOGIN_SUCCESS" } }), 0);
+  } finally {
+    try {
+      await removeTrigger?.();
+    } finally {
+      try {
+        await deleteUserFixtures(db, userId);
+      } finally {
+        await db.$disconnect();
+      }
+    }
   }
 });
