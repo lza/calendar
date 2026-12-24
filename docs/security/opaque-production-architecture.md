@@ -733,9 +733,9 @@ Pending challenge 必须使用高熵随机标识，服务端只存其哈希/必�
 
 ### 后续实现拆分与门禁
 
-- A. 增加独立 DeviceEnrollmentChallenge 模型/状态与前向 Migration；定义 nonce 摘要、TTL、一次性消费、并发约束、清理和限流。
+- A. 增加独立 DeviceEnrollmentChallenge 模型/状态与前向 Migration；定义 nonce 摘要、TTL、一次性消费、并发约束、清理和限流。（已完成模型、Migration、start 签发与限流。）
 - B. 增加登记 start/finish API；start 只允许有效且未撤销的账户 Session，finish 验证公钥持有证明并重新校验 credentialVersion / Session 状态。
-- C. 增加原子登记事务，明确 User -> Session -> EnrollmentChallenge 锁序，以及与设备撤销、用户撤销、Session 登出、凭据变更的冲突处理；先证明无锁环再实现。
+- C. 增加原子登记事务，明确 User -> UserCredential -> Session -> EnrollmentChallenge 锁序，以及与设备撤销、用户撤销、Session 登出、凭据变更的冲突处理；先证明无锁环再实现。设备撤销和用户/Session 撤销的挑战失效路径已补齐，finish 原子登记事务仍未实现。
 - D. 浏览器生成并持久化不可导出设备私钥，覆盖登记失败、浏览器存储丢失、设备更换和显式撤销；私钥不得上传。
 - E. 新登录在登记完成前处于受限状态；后续还需设计已登记设备登录时的持有证明挑战，不能把“登录后再登记”误当成每次登录都完成设备认证。
 - F. 先盘点所有无设备 Session 创建入口，再保证新 Session 绑定设备，最后评估 DB CHECK。不能只增加 NOT NULL 而忽略首次登记流程和复合所有权约束。
@@ -750,3 +750,13 @@ Pending challenge 必须使用高熵随机标识，服务端只存其哈希/必�
 - 不允许在仍有无设备 Session 创建路径时宣称已完成强制设备绑定。
 
 本节是后续代码实施的安全约束，不代表设备登记、Session 绑定或 SecureChannel 已实现。当前认证行为不变，OPAQUE prototype 继续保持生产关闭。实施从 A 项独立挑战模型开始，并逐项通过代码、Migration、隔离测试和 CI 验收。
+
+
+### 设备登记挑战撤销约束补充（2026-12-24）
+
+- Session 主动登出或自动失效：先锁 Session，再按主键顺序锁定并撤销其 PENDING DeviceEnrollmentChallenge，随后处理 SecureChannel 与 RecoveryChallenge；主动登出审计记录实际失效数量。
+- 设备撤销：Device → 全部关联 Session → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge。设备撤销应覆盖该设备关联的全部 Session（包括历史已撤销 Session）上残留的 PENDING 登记挑战。
+- 用户级凭据变更/全 Session 撤销：User → Session → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge。挑战以 userId 为失效范围，避免逻辑引用不完整时留下 pending。
+- OPAQUE 恢复完成：User → UserCredential → AuthDevice → AuthSession → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge；挑战失效与 credentialVersion 更新、设备/会话撤销及审计处于同一事务。
+- 所有路径只把 PENDING 转为 REVOKED，不删除审计所需历史；审计写入失败必须回滚所有状态变化。
+- 当前已补齐上述撤销生命周期及隔离 PostgreSQL 测试；登记 finish、持有证明、AuthDevice 创建、Session 绑定和 SecureChannel 授权仍未完成。不得将本轮误述为设备强绑定已启用。
