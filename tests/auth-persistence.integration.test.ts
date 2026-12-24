@@ -539,6 +539,7 @@ test("device revocation waits for an in-flight recovery transaction and then inv
       sessionsRevoked: 1,
       channelsRevoked: 1,
       challengesRevoked: 0,
+      enrollmentChallengesRevoked: 1,
     });
 
     const [device, session, channel, challenge, auditEvent] = await Promise.all([
@@ -564,6 +565,7 @@ test("device revocation waits for an in-flight recovery transaction and then inv
       sessionsRevoked: 1,
       channelsRevoked: 1,
       challengesRevoked: 0,
+      enrollmentChallengesRevoked: 1,
     });
   });
 });
