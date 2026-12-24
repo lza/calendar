@@ -57,7 +57,14 @@ export async function PATCH(request: Request, context: Context) {
   const parsed = chinaFestivalInputSchema.partial().safeParse(body);
   if (!parsed.success || !Object.keys(parsed.data ?? {}).length) return NextResponse.json({ message: "更新数据不合法" }, { status: 422 });
   try {
-    const row = await patchChinaFestival(prisma, user.id, id, parsed.data);
+    const patch = {
+      ...(parsed.data.key !== undefined ? { key: parsed.data.key } : {}),
+      ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
+      ...(parsed.data.dateRule !== undefined ? { dateRule: parsed.data.dateRule } : {}),
+      ...(parsed.data.description !== undefined ? { description: parsed.data.description } : {}),
+      ...(parsed.data.sortOrder !== undefined ? { sortOrder: parsed.data.sortOrder } : {}),
+    };
+    const row = await patchChinaFestival(prisma, user.id, id, patch);
     if (!row) return NextResponse.json({ message: "节日不存在" }, { status: 404 });
     return NextResponse.json(toResponse(row));
   } catch (error) {

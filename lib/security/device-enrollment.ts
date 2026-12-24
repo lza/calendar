@@ -184,7 +184,8 @@ export async function completeDeviceEnrollment(
     if (consumed.length !== 1) return { ok: false } as const;
     const device = await tx.authDevice.create({
       data: { userId: input.userId, publicKeySpki: Buffer.from(input.publicKeySpki), algorithm: ALGORITHM,
-        status: "ACTIVE", credentialVersion: currentVersion, label: input.label },
+        status: "ACTIVE", credentialVersion: currentVersion,
+        ...(input.label !== undefined ? { label: input.label } : {}) },
       select: { id: true },
     });
     const bound = await tx.authSession.updateMany({

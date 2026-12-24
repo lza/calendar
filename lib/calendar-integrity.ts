@@ -28,8 +28,11 @@ export async function patchChinaFestival(
     const result = await tx.chinaFestival.updateMany({
       where: { id: festivalId, country: "CN" },
       data: {
-        ...patch,
-        ...(patch.dateRule ? { dateRuleSchemaVersion: 1 } : {}),
+        ...(patch.key !== undefined ? { key: patch.key } : {}),
+        ...(patch.name !== undefined ? { name: patch.name } : {}),
+        ...(patch.dateRule !== undefined ? { dateRule: patch.dateRule, dateRuleSchemaVersion: 1 } : {}),
+        ...(patch.description !== undefined ? { description: patch.description } : {}),
+        ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
       },
     });
     if (result.count !== 1) return null;
@@ -45,7 +48,15 @@ export async function createChinaFestival(
   return db.$transaction(async (tx) => {
     await lockAdmin(tx, userId);
     return tx.chinaFestival.create({
-      data: { ...input, country: "CN", dateRuleSchemaVersion: 1 },
+      data: {
+        country: "CN",
+        key: input.key,
+        name: input.name,
+        dateRule: input.dateRule,
+        dateRuleSchemaVersion: 1,
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        sortOrder: input.sortOrder,
+      },
     });
   });
 }
