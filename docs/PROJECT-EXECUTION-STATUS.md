@@ -1039,3 +1039,13 @@
 - 当前仍为阶段 4（逻辑引用与应用层完整性），阶段 5 仅在研发/测试范围收尾；生产迁移仍属于阶段 10。
 - 下一批优先实现认证 Route 全响应 no-store 统一策略并由 CI HTTP 测试验证；随后审计 OPAQUE recovery start 的用户级冷却 / 重复请求并发语义，再继续锁图与回滚覆盖。
 - PR #72 保持 Open / Draft / Unmerged。
+
+
+## 48. 统一认证 API 响应 no-store 策略（2026-12-24）
+
+- 在 `next.config.ts` 增加全局响应头规则：`/api/auth/:path*` 一律返回 `Cache-Control: no-store`。此规则位于 Next.js 框架响应边界，覆盖认证 Route Handler 的所有成功、早期返回和错误分支，避免逐个分支维护导致遗漏。
+- 覆盖仓库全部 14 个 `app/api/auth/**/route.ts` 端点：传统登录/注册/密码重置/登出，以及 OPAQUE 登录、注册、账号恢复、恢复码和恢复注册端点。
+- 新增 `tests/auth-response-policy.test.ts`，直接断言 Next.js 全局配置包含精确的认证路径规则和值；加入 `test:unit`。
+- 更新 `docs/security/auth-rate-limiting.md` 记录全局策略与新增认证 Route 的约束。既有显式 no-store 响应保持不变。
+- 不改业务状态机、数据库 Schema、Migration、认证限流额度或部署配置；不执行生产 DB 操作。
+- 当前阶段仍为阶段 4；阶段 5 继续在研发/测试范围收尾；PR #72 保持 Open / Draft / Unmerged。CI 尚待本提交触发并完成，未通过前不将本批标记为验收完成。
