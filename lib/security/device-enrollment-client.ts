@@ -120,15 +120,15 @@ function encodeBase64Url(value: ArrayBuffer): string {
 function isStartResponse(value: unknown): value is EnrollmentStartResponse {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
-  return typeof record.challengeId === "string" && typeof record.nonce === "string" &&
-    /^[A-Za-z0-9_-]{43}$/.test(record.nonce) && typeof record.proofMessage === "string" &&
-    record.proofMessage.length > 0 && typeof record.expiresAt === "string";
+  return typeof record["challengeId"] === "string" && typeof record["nonce"] === "string" &&
+    /^[A-Za-z0-9_-]{43}$/.test(record["nonce"]) && typeof record["proofMessage"] === "string" &&
+    record["proofMessage"].length > 0 && typeof record["expiresAt"] === "string";
 }
 
 function isFinishResponse(value: unknown): value is EnrollmentFinishResponse {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
-  return typeof record.deviceId === "string" && record.status === "ACTIVE";
+  return typeof record["deviceId"] === "string" && record["status"] === "ACTIVE";
 }
 
 async function readJson(response: Response): Promise<unknown> {

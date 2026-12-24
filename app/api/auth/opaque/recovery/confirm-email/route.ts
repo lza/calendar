@@ -62,10 +62,10 @@ export async function POST(request: Request) {
       value !== null && typeof value === "object"
         ? (value as Record<string, unknown>)
         : undefined;
-    const meta = asRecord(asRecord(error)?.meta);
-    const cause = asRecord(asRecord(error)?.cause);
+    const meta = asRecord(asRecord(error)?["meta"]);
+    const cause = asRecord(asRecord(error)?["cause"]);
     const nestedCause = asRecord(cause?.cause);
-    const driverAdapterError = asRecord(meta?.driverAdapterError);
+    const driverAdapterError = asRecord(meta?.["driverAdapterError"]);
     const driverCause = asRecord(driverAdapterError?.cause);
     const driverNestedCause = asRecord(driverCause?.cause);
     const diagnosticRecords = [
@@ -77,10 +77,10 @@ export async function POST(request: Request) {
       driverNestedCause,
     ].filter((value): value is Record<string, unknown> => value !== undefined);
     const codeCandidates = diagnosticRecords.flatMap((record) => [
-      record.code,
-      record.sqlState,
-      record.sqlstate,
-      record.originalCode,
+      record["code"],
+      record["sqlState"],
+      record["sqlstate"],
+      record["originalCode"],
     ]);
     let databaseCode = codeCandidates.find(
       (value): value is string =>
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
       // Adapter errors may expose only originalMessage. Extract a SQLSTATE
       // without logging the message, SQL text, or bound parameters.
       for (const record of diagnosticRecords) {
-        const message = [record.message, record.originalMessage].find(
+        const message = [record["message"], record["originalMessage"]].find(
           (value): value is string => typeof value === "string",
         );
         if (!message) continue;
@@ -112,7 +112,7 @@ export async function POST(request: Request) {
     const driverNestedCauseKeys = safeKeys(driverNestedCause);
     // PostgreSQL adapter exposes the undefined relation name as cause.table.
     // Log only a strictly validated identifier; never log originalMessage.
-    const rawDatabaseTable = [driverCause?.table, driverNestedCause?.table].find(
+    const rawDatabaseTable = [driverCause?.["table"], driverNestedCause?.["table"]].find(
       (value): value is string =>
         typeof value === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(value),
     );
