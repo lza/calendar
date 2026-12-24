@@ -729,7 +729,7 @@ Pending challenge 必须使用高熵随机标识，服务端只存其哈希/必�
 3. **PROOF_VERIFIED**：浏览器本地生成不可导出私钥并提交公钥。服务端校验算法/格式白名单、挑战状态、Session 归属和版本，再验证签名。签名上下文必须绑定 nonce、challengeId、userId、sessionId、credentialVersion、用途及服务端 origin/audience，防止跨用户、会话、环境和用途重放。
 4. **DEVICE_ACTIVE_AND_SESSION_BOUND**：单一 PostgreSQL 事务原子消费挑战、创建 AuthDevice、绑定当前 AuthSession 的 deviceId/deviceOwnerId，并写成功审计。事务提交后才允许建立 SecureChannel；审计失败必须回滚全部变更。
 5. **BOUND_SESSION**：需要设备级安全的请求必须校验 Session 与 AuthDevice 的 owner、状态、credentialVersion、撤销时间及有效期，不能只验证 Cookie 或客户端提供的 deviceId。
-6. **REVOKED**：设备撤销使绑定 Session、SecureChannel 和待处理挑战立即失效；重复撤销幂等。密钥丢失/更换必须重新登记，不允许把旧 deviceId 直接绑定到新公钥。
+6. **REVOKED**：设备撤销使绑定 Session、SecureChannel、RecoveryChallenge 与 DeviceEnrollmentChallenge 立即失效；重复撤销幂等。密钥丢失/更换必须重新登记，不允许把旧 deviceId 直接绑定到新公钥。
 
 ### 后续实现拆分与门禁
 
