@@ -256,6 +256,25 @@ test("device revocation invalidates every session bound to the device even with 
     assert.ok(channel.revokedAt);
     assert.equal(challenge.status, "REVOKED");
 
+    const auditEvent = await db.authAuditEvent.findFirstOrThrow({
+      where: { userId: ids.userId, deviceId: ids.deviceId, eventType: "DEVICE_REVOKED" },
+    });
+    assert.equal(auditEvent.result, "SUCCESS");
+    assert.deepEqual(auditEvent.metadata, {
+      reason: "integration-test",
+      sessionsRevoked: 2,
+      channelsRevoked: 1,
+      challengesRevoked: 1,
+    });
+
+    // Repeated revocation is idempotent and must not create another success event.
+    assert.deepEqual(await revokeAuthDevice(db, {
+      userId: ids.userId, deviceId: ids.deviceId, reason: "duplicate-attempt",
+    }), { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 });
+    assert.equal(await db.authAuditEvent.count({
+      where: { userId: ids.userId, deviceId: ids.deviceId, eventType: "DEVICE_REVOKED", result: "SUCCESS" },
+    }), 1);
+
     const recovery = await completeRecoveryWithChallenge(db, { ...ids }, async () => "unexpected");
     assert.equal(recovery, null);
   });

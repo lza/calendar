@@ -1218,3 +1218,12 @@
 - 测试 Trigger / Function 在 finally 中清理，且复用隔离测试数据库 fixture；没有修改生产撤销逻辑。
 - 现有设备撤销成功路径已写入 `DEVICE_REVOKED / SUCCESS`，并与撤销操作处于同一事务；本测试补足 fail-closed 事务语义的直接回归证明。
 - 后续继续核对 `revokeUserAuthSessions()` 的调用方事务边界和审计语义，区分用户主动登出、管理员强制撤销及凭据变更引起的系统撤销。阶段 4/5 持续收尾，阶段 6 尚未开始；PR #72 保持 Open / Draft / Unmerged。
+
+
+## 54. 设备撤销成功审计与幂等语义验收（2026-12-24）
+
+- 扩展设备撤销 PostgreSQL 集成测试：成功撤销后核对唯一的 `DEVICE_REVOKED / SUCCESS` 事件及 reason、sessionsRevoked、channelsRevoked、challengesRevoked 元数据与实际撤销结果一致。
+- 对同一设备再次撤销，断言返回 `revoked: false`、所有计数为 0，且不会重复写入成功审计事件。
+- 复核 `revokeUserAuthSessions()` 的调用边界：它是事务内状态撤销原语，不自行生成通用登出事件；当前密码修改与密码重置调用方分别在同一事务写入 `PASSWORD_CHANGED` / `PASSWORD_RESET_COMPLETED`。OPAQUE 账号恢复由独立事务写入 `OPAQUE_ACCOUNT_RECOVERY_COMPLETED`。主动登出仅由 `destroyAuthSession()` 显式传入 `LOGOUT` 审计意图，失效 Session 自动清理不会误记为用户主动登出。
+- 本轮只增强测试和记录审计语义，没有修改生产认证/撤销逻辑、Schema 或 Migration。测试须由 Push 与 PR CI 重新执行。
+- 阶段 4 继续收尾，阶段 5 继续限于研发/测试验收；阶段 6 SSO 分离尚未开始。PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。
