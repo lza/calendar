@@ -672,7 +672,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     const tamper = await startLogin(tamperAccount);
     const tamperedBytes = Buffer.from(tamper.finishLoginRequest, "base64url");
     const tamperedFirstByte = tamperedBytes.at(0);
-    assert.notEqual(tamperedFirstByte, undefined);
+    if (tamperedFirstByte === undefined) throw new Error("Expected OPAQUE finish message bytes");
     tamperedBytes[0] = tamperedFirstByte ^ 0xff;
     const tamperedFinish = tamperedBytes.toString("base64url");
     tamperedBytes.fill(0);
