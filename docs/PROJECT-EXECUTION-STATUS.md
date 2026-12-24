@@ -1831,3 +1831,16 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - preflight 现在不仅验证 sitecustomize 和串行节流模拟，还从 PR-Agent 的 `get_settings()` 读取最终有效配置；任一值不符合预期即非零退出，正式 Gemini 步骤不会启动。preflight 会打印上述非敏感有效配置值，便于对照正式运行日志。
 - 这一改动仍需在新 HEAD 实际运行验证；在正式日志确认真实分块调用、每个分块均成功、完整覆盖 footer 无遗漏并生成 summary/inline review 之前，不得标记 PR-Agent 审查成功。
 - Gemini Free Tier 的日配额、TPM、服务端 503 与超时仍属于外部服务限制；本方案只能降低单次输入与并发突发风险，不能保证免费额度或服务可用性。不得以缩小审查范围或付费模型 fallback 规避。
+
+
+## 75. TypeScript 严格模式错误收敛（2026-12-24）
+
+### 75.1 新 HEAD 的 CI 错误基线
+
+- 基线 HEAD：`37c52b44d918435336e1e5ad03aabe00234a5ba5`。
+- PR CI run：https://github.com/lza/calendar/actions/runs/51547585791；Typecheck job `159311904947` 失败，后续 PostgreSQL 集成测试和 Next.js production build 因 Typecheck 失败而跳过。
+- 从完整 Typecheck 日志统计：133 项错误，其中 TS4111 122 项、TS2322 2 项、TS2379 5 项、TS2375 4 项。Migration/catalog 静态验证及 Caddy ingress 配置验证通过；不代表完整 CI 通过。
+- TS4111 大部分来自 `process.env` 的索引签名访问，少量来自经过运行时 object guard 后的 `Record<string, unknown>` 动态数据。不得关闭 `noPropertyAccessFromIndexSignature`。
+- 本轮先增加集中式 NodeJS.ProcessEnv 可选字符串声明，覆盖仓库当前读取的环境变量名。声明仅提供静态类型，不代表变量已设置或通过验证；所有安全敏感配置仍须保留现有 fail-closed / Zod / 配置校验逻辑。其余 Record 索引访问、exact optional property 和数据类型不匹配继续按调用点逐项修复。
+- PR-Agent 免费 Gemini 审查本日暂停，不再发起新的审查运行；明日再尝试。当前已启动的 run 不作为本轮代码验收条件，除非其结果自然完成并可供读取。
+- 当前修复提交后必须重新执行 Push / PR CI，以新 SHA 的 Typecheck 错误为准；Typecheck 通过后才运行真实 PostgreSQL tests 与 Next.js build。不得因历史日志或局部修复宣称通过。
