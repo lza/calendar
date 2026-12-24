@@ -1415,3 +1415,30 @@
 ### CI 与边界
 - 本轮新增代码等待 Push / PR 的 Migration、Typecheck、PostgreSQL 测试、Next.js build、OCI image build 全量验收。
 - PR #72 保持 Open / Draft / Unmerged；项目仍处于研发测试阶段，数据库数据均为测试数据；不执行生产数据库操作、部署或合并。
+
+
+## 63. 日常 CI 与 OCI 镜像构建解耦（2026-12-24）
+
+### 阶段位置
+- 整体 10 阶段路线不变：1 Monorepo/SSO 总体架构；2 身份认证授权审计与多租户模型；3 PostgreSQL 无物理 FK 标准；4 逻辑引用与应用层完整性；5 Prisma 关系清理与历史 FK 移除；6 SSO 分离；7 Calendar 子应用；8 PDP/PEP 多租户授权；9 管理治理；10 集成、安全验收与部署。
+- 当前仍处于阶段 4 收尾与阶段 5 研发/测试验收；阶段 6 尚未开始。项目未正式上线，数据库数据均为测试数据。
+
+### 调整原因与决策
+- 日常 Push / PR 已通过独立 Migration 验证、TypeScript、PostgreSQL 单元/集成测试、Next.js production build 和 Caddy 配置验证。OCI 镜像不是每次代码变更都必须重复执行的质量门槛。
+- 将日常 CI 的 Buildx / OCI image build 移除；保留 Next.js production build，不降低应用代码、数据库和迁移门槛。
+- workflow_dispatch 增加可选布尔输入 build_oci，默认 false。只有手动运行工作流并明确勾选时，才执行不推送 GHCR 的 OCI 镜像验证。
+- 版本 Tag（v*）发布流程保持不变：通过必需 CI 后，publish job 仍构建 OCI 镜像、推送 GHCR，并生成 SBOM / provenance attestation。
+- 手动 OCI 验证与版本发布继续共用 BuildKit GHA cache scope=carve-time-oci；缓存只是性能优化，不作为正确性依据。
+
+### Required Status Checks 兼容性
+- 已读取仓库可见的 Rulesets 列表及 feat/auth-key-infrastructure ruleset；该 ruleset 的分支条件不匹配当前 feat/opaque-rfc9807-prototype，因此不能据此断言它就是当前分支保护配置。
+- 当前工作流 CI Job 的 Required Status Check context 为 Typecheck, PostgreSQL tests, build and container。本次保留该 Job ID 与显示名称，避免在未能读取当前目标分支保护配置时擅自更改必需检查名称；OCI 步骤已从该 Job 移出。该名称是兼容性保留，实际职责现为 Typecheck、PostgreSQL tests、Next.js build 与 Caddy 验证。
+- 独立迁移验证的 Required Status Check context Independent PostgreSQL migration validation 保持不变。
+- 后续如要清理旧 context 名称，应先在 GitHub Branch protection / Rulesets 中同步更新 Required Status Checks，再单独修改工作流名称并验证保护规则。
+
+### 安全边界与验收
+- 本次不删除 Dockerfile、BuildKit cache、GHCR 发布、SBOM 或 provenance；不触发生产部署、不推送测试镜像。
+- Push / PR CI 必须确认 Migration、Typecheck、PostgreSQL tests、Next.js build 全部通过，且日常事件不再执行 OCI build。
+- 手动 workflow_dispatch 默认不构建镜像；显式设置 build_oci=true 时必须执行 OCI build 且 push=false。
+- v* Tag 的发布路径仍需验证 OCI build/push 与 attestations；不得因本次日常 CI 优化而跳过正式发布验证。
+- PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。
