@@ -1813,3 +1813,10 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - [ ] PR #72 继续保持 Open / Draft / Unmerged。
 
 **当前唯一优先任务：** 在新 HEAD 验证上述免费 Gemini 分块节流方案，并取得覆盖完整的 PR-Agent review。在此之前暂停 TypeScript 错误修复和阶段 4/5 的其他研发工作；只有 PR-Agent 审查成功且覆盖完整后，才恢复原定计划。
+
+
+### 74.4 首轮 preflight 的发现与修正
+
+- 新配置 HEAD 的 PR-Agent workflow run [51545402287](https://github.com/lza/calendar/actions/runs/51545402287) 在正式 Gemini review 前失败；失败步骤是本地 preflight，不是 Gemini API。日志显示 preflight 使用 Docker 默认工作目录启动独立 `python` 时无法导入 `pr_agent`（`ModuleNotFoundError`），因此正式 review 被正确跳过，没有发出 Gemini 审查请求。
+- 原因是 PR-Agent 容器正式 Action 入口与 preflight 的直接 Python 入口没有使用相同工作目录。镜像日志确认应用源码位于 `/app/pr_agent`；本次将 preflight 的工作目录显式设为 `/app`，再验证 sitecustomize 补丁和 reviewer 导入的函数引用一致。
+- 该失败证明 preflight 正在按预期 fail closed：节流补丁未验证成功时不会执行未经节流的并发 Gemini 请求。修正后的新 HEAD 仍须重新通过 preflight 和完整 PR-Agent review。

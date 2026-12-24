@@ -149,6 +149,7 @@ jobs:
             --volume "$RUNNER_TEMP:/github/runner_temp:ro" \
             --env PYTHONPATH=/github/runner_temp/pr-agent-rate-limit \
             --env PYTHONDONTWRITEBYTECODE=1 \
+            --workdir /app \
             --entrypoint python \
             pragent/pr-agent:0.51.0-github_action@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd \
             /github/runner_temp/pr-agent-rate-limit/verify.py
