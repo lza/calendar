@@ -18,7 +18,9 @@ export async function startOpaqueRecoveryRegistration(
       WHERE "id" = ${input.recoveryId}::uuid
     `;
     if (owners.length !== 1) return { ok: false };
-    const userId = owners[0].userId;
+    const owner = owners[0];
+    if (!owner) return { ok: false };
+    const userId = owner.userId;
 
     const users = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
@@ -38,7 +40,7 @@ export async function startOpaqueRecoveryRegistration(
       FOR UPDATE
     `;
     const credential = credentials[0];
-    if (
+    if (!credential ||
       credentials.length !== 1 ||
       credential.authScheme !== "OPAQUE" ||
       !credential.hasOpaqueRecord ||
@@ -58,7 +60,7 @@ export async function startOpaqueRecoveryRegistration(
       FOR UPDATE
     `;
     const recovery = recoveries[0];
-    if (
+    if (!recovery ||
       recoveries.length !== 1 ||
       recovery.status !== "FACTOR_VERIFIED" ||
       recovery.credentialVersion !== credential.credentialVersion ||
