@@ -24,17 +24,142 @@ jobs:
          contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
          (github.event.comment.body == '/review' || startsWith(github.event.comment.body, '/review '))))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       issues: write
       pull-requests: write
     steps:
+      - name: Prepare serial Gemini chunk pacing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pr-agent-rate-limit"
+          cat > "$RUNNER_TEMP/pr-agent-rate-limit/sitecustomize.py" <<'PY'
+          import asyncio
+          from collections.abc import Awaitable, Callable, Iterable
+          from typing import TypeVar
+
+          from pr_agent.algo import chunk_runner
+
+          T = TypeVar("T")
+          R = TypeVar("R")
+          MIN_INTERVAL_SECONDS = 65
+          _original_run_chunk_batch = chunk_runner.run_chunk_batch
+
+
+          async def _serial_rate_limited_run_chunk_batch(
+              items: Iterable[T],
+              call: Callable[[T], Awaitable[R]],
+              *,
+              parallel: bool = True,
+              stagger_first: bool = False,
+              reporter: chunk_runner.ChunkProgressSink | None = None,
+          ) -> list[R | Exception]:
+              del parallel, stagger_first
+              has_started_chunk = False
+
+              async def call_with_spacing(item: T) -> R:
+                  nonlocal has_started_chunk
+                  if has_started_chunk:
+                      print(
+                          f"[PR-Agent free-tier guard] Waiting {MIN_INTERVAL_SECONDS}s before the next Gemini chunk.",
+                          flush=True,
+                      )
+                      await asyncio.sleep(MIN_INTERVAL_SECONDS)
+                  has_started_chunk = True
+                  try:
+                      return await call(item)
+                  except Exception as error:
+                      rate_limited = "RateLimit" in type(error).__name__ or "429" in str(error)
+                      if not rate_limited:
+                          raise
+                      print(
+                          f"[PR-Agent free-tier guard] Gemini returned HTTP 429; waiting {MIN_INTERVAL_SECONDS}s before one retry.",
+                          flush=True,
+                      )
+                      await asyncio.sleep(MIN_INTERVAL_SECONDS)
+                      return await call(item)
+
+              return await _original_run_chunk_batch(
+                  items,
+                  call_with_spacing,
+                  parallel=False,
+                  reporter=reporter,
+              )
+
+
+          _serial_rate_limited_run_chunk_batch.__pr_agent_serial_rate_limit__ = True
+          chunk_runner.run_chunk_batch = _serial_rate_limited_run_chunk_batch
+          print(
+              "[PR-Agent free-tier guard] Enabled serial Gemini chunks with a 65-second interval and one quota-cooldown retry.",
+              flush=True,
+          )
+          PY
+          cat > "$RUNNER_TEMP/pr-agent-rate-limit/verify.py" <<'PY'
+          import asyncio
+
+          from pr_agent.algo import chunk_runner
+          import pr_agent.commands.pr_reviewer as reviewer
+
+          assert getattr(chunk_runner.run_chunk_batch, "__pr_agent_serial_rate_limit__", False)
+          assert reviewer.run_chunk_batch is chunk_runner.run_chunk_batch
+
+          class RateLimitError(Exception):
+              pass
+
+
+          async def verify_serial_spacing_and_429_cooldown():
+              real_sleep = asyncio.sleep
+              waits = []
+              calls = []
+              attempts = {}
+
+              async def fake_sleep(seconds):
+                  waits.append(seconds)
+
+              async def fake_call(item):
+                  attempts[item] = attempts.get(item, 0) + 1
+                  if item == 1 and attempts[item] == 1:
+                      raise RateLimitError("simulated HTTP 429")
+                  calls.append(item)
+                  return item
+
+              asyncio.sleep = fake_sleep
+              try:
+                  results = await chunk_runner.run_chunk_batch([1, 2, 3], fake_call)
+              finally:
+                  asyncio.sleep = real_sleep
+
+              assert results == [1, 2, 3], results
+              assert calls == [1, 2, 3], calls
+              assert waits == [65, 65, 65], waits
+
+
+          asyncio.run(verify_serial_spacing_and_429_cooldown())
+          print("PR-Agent serial chunk pacing and HTTP 429 cooldown preflight passed.")
+          PY
+
+      - name: Verify PR-Agent free-tier guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull pragent/pr-agent:0.51.0-github_action@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd
+          docker run --rm \
+            --volume "$RUNNER_TEMP:/github/runner_temp:ro" \
+            --env PYTHONPATH=/github/runner_temp/pr-agent-rate-limit \
+            --env PYTHONDONTWRITEBYTECODE=1 \
+            --entrypoint python \
+            pragent/pr-agent:0.51.0-github_action@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd \
+            /github/runner_temp/pr-agent-rate-limit/verify.py
+
       - name: Run PR-Agent with Gemini
-        uses: docker://pragent/pr-agent:0.51.0-github_action
+        uses: docker://pragent/pr-agent:0.51.0-github_action@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GOOGLE_AI_STUDIO.GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PYTHONPATH: /github/runner_temp/pr-agent-rate-limit
+          PYTHONDONTWRITEBYTECODE: "1"
           config.model: gemini/gemini-3.8-flash
           config.fallback_models: "[]"
           github_action_config.auto_review: "true"
