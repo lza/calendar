@@ -1049,3 +1049,13 @@
 - 更新 `docs/security/auth-rate-limiting.md` 记录全局策略与新增认证 Route 的约束。既有显式 no-store 响应保持不变。
 - 不改业务状态机、数据库 Schema、Migration、认证限流额度或部署配置；不执行生产 DB 操作。
 - 当前阶段仍为阶段 4；阶段 5 继续在研发/测试范围收尾；PR #72 保持 Open / Draft / Unmerged。CI 尚待本提交触发并完成，未通过前不将本批标记为验收完成。
+
+
+### 第 48 节验收结果补充（2026-12-24）
+
+- 最终代码提交：`a2680d4f3f32ff1dd885fd69d61eb7ed6d5e6eea`。
+- Push #216：[51493947701](https://github.com/lza/calendar/actions/runs/51493947701) completed / success。
+- PR #217：[51493954413](https://github.com/lza/calendar/actions/runs/51493954413) completed / success。
+- 两组工作流均通过：独立 PostgreSQL Migration 验证、Caddy ingress 校验、Node.js 24 Typecheck、静态 DB policy、无物理 FK / user trigger 检查、Unit 与 PostgreSQL 集成测试、Next.js production build、OCI image build；versioned OCI publish skipped。
+- PR #72 仍为 Open / Draft / Unmerged。
+- 本节验收仅代表当前 CI 隔离测试数据库与代码检查通过，不代表生产数据库迁移或生产部署已执行。
