@@ -95,8 +95,9 @@ export async function POST(request: Request) {
         );
         if (!message) continue;
         const match = message.match(/(?:SQLSTATE\s*|Code:\s*[\`']?)([0-9A-Z]{5})\b/i);
-        if (match && !/^P[0-9]{4}$/.test(match[1])) {
-          databaseCode = match[1];
+        const candidateCode = match?.[1];
+        if (candidateCode && !/^P[0-9]{4}$/.test(candidateCode)) {
+          databaseCode = candidateCode;
           break;
         }
       }
