@@ -28,7 +28,7 @@
     "db:audit-policy": "tsx scripts/audit-database-policy.ts",
     "db:check-policy": "tsx scripts/audit-database-policy.ts --strict",
     "db:assert-no-physical-fks": "tsx scripts/assert-no-physical-foreign-keys.ts",
-    "test:unit": "prisma generate && tsx --test tests/atomic-key-file.test.ts tests/auth-response-policy.test.ts tests/calendar.test.ts tests/client-ip.test.ts tests/database-target.test.ts tests/device-enrollment-origin.test.ts tests/file-key-provider.test.ts tests/init-auth-key-file.test.ts tests/key-provider-factory.test.ts tests/key-registry-audit.test.ts tests/opaque-login-routes.test.ts tests/opaque-recovery-code.test.ts tests/password.test.ts tests/read-limited-json.test.ts",
+    "test:unit": "prisma generate && tsx --test tests/atomic-key-file.test.ts tests/auth-response-policy.test.ts tests/calendar.test.ts tests/client-ip.test.ts tests/database-target.test.ts tests/device-enrollment-origin.test.ts tests/file-key-provider.test.ts tests/init-auth-key-file.test.ts tests/key-provider-factory.test.ts tests/key-registry-audit.test.ts tests/opaque-login-routes.test.ts tests/opaque-recovery-code.test.ts tests/password.test.ts tests/read-limited-json.test.ts tests/audit-typescript-safety.test.ts",
     "test:integration": "tsx scripts/assert-database-target.ts deploy && prisma generate && tsx --test tests/*.integration.test.ts",
     "test:all": "pnpm test:unit && pnpm test:integration",
     "typecheck:policy": "tsx scripts/assert-typescript-config-policy.ts",

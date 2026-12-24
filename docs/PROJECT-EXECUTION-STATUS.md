@@ -1938,7 +1938,7 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 
 **放行原则：** 以最新 HEAD 的真实 Push/PR run、job/step 结论及 PR 合并门禁状态为准。Push job 被预期跳过不算失败；PR 必需质量门禁必须完整成功。
 
-## 78. 阶段 4/5 工程质量门禁：TypeScript 逃逸点盘点（2026-12-24）
+## 78. 阶段 4/5 工程质量门禁：TypeScript 逃逸点盘点与严格门禁（2026-12-24）
 
 ### 78.1 本轮代码基线复核
 
@@ -1954,9 +1954,9 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - [x] 扫描范围覆盖仓库内 TS/TSX/MTS/CTS 源码；排除 node_modules、生成目录、构建产物和 Next.js 自动生成文件。
 - [x] 默认 report-only，输出文件、行号、类别与数量；`--strict` 模式在存在任何逃逸项时失败。
 - [x] 新增 `pnpm audit:types`，并将 report-only inventory 纳入共享 CI，在 Typecheck 之后执行。
-- [ ] 最新 HEAD 的 scanner 输出与实际 findings 数量尚待 CI 验证；不能在获得扫描结果前声称仓库不存在 any 或 suppression。
-- [ ] 根据真实结果逐项分类和修复；不得直接启用 strict 模式、批量替换为 unknown 或降低类型安全要求。
-- [ ] 修复完成后添加 scanner 负向测试，并将 `pnpm audit:types -- --strict` 纳入 CI 硬门禁。
+- [x] HEAD `624e38aacc80bc1a2f6f5ab612bcf0f46331b5b1` 的 PR CI 实际扫描 161 个 TypeScript 源文件，报告 0 项 findings；完整日志确认不是仅看 job 成功状态。
+- [x] 基线为 0 项 findings，无需批量修改现有业务代码；本轮补充 AST 与注释指令负向测试，覆盖显式 any、as any、泛型 any、TS suppression、ESLint suppression，并验证字符串/普通注释不误报。
+- [x] 将扫描器拆出可测试的 `findTypeScriptSafetyFindings`，新增 `tests/audit-typescript-safety.test.ts` 并纳入 unit test；本轮将 `pnpm audit:types -- --strict` 升级为 CI 硬门禁，等待新 HEAD Push/PR 验收。
 
 ### 78.3 下一顺序
 
