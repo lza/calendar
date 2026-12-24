@@ -4,22 +4,24 @@ import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { issueDeviceEnrollmentChallenge } from "../lib/security/device-enrollment";
+import { revokeAuthSession } from "../lib/security/auth-persistence";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !databaseUrl, timeout: 30_000 };
 
-async function withFixture(run: (db: PrismaClient, ids: { userId: string; sessionId: string }) => Promise<void>) {
+async function withFixture(run: (db: PrismaClient, ids: { userId: string; sessionId: string; tokenHash: string }) => Promise<void>) {
   if (!databaseUrl) return;
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const userId = randomUUID();
   const sessionId = randomUUID();
+  const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
   try {
     await db.user.create({ data: { id: userId, email: `${userId}@device-enrollment-service-test.invalid` } });
     await db.authSession.create({
-      data: { id: sessionId, userId, tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"), expiresAt: new Date(Date.now() + 60_000) },
+      data: { id: sessionId, userId, tokenHash, expiresAt: new Date(Date.now() + 60_000) },
     });
-    await run(db, { userId, sessionId });
+    await run(db, { userId, sessionId, tokenHash });
   } finally {
     await deleteUserFixtures(db, userId);
     await db.$disconnect();
@@ -88,5 +90,19 @@ test("concurrent issuance leaves exactly one pending challenge", options, async 
     ]);
     assert.equal(results.every((result) => result.ok), true);
     assert.equal(await db.deviceEnrollmentChallenge.count({ where: { sessionId: ids.sessionId, status: "PENDING" } }), 1);
+  });
+});
+
+
+test("concurrent logout and enrollment issuance never leave a pending challenge", options, async () => {
+  await withFixture(async (db, ids) => {
+    const [issued, revoked] = await Promise.all([
+      issueDeviceEnrollmentChallenge(db, { userId: ids.userId, sessionId: ids.sessionId, expectedCredentialVersion: 0 }),
+      revokeAuthSession(db, ids.tokenHash),
+    ]);
+    assert.equal(revoked, true);
+    assert.ok(issued.ok || (!issued.ok && issued.reason === "SESSION_UNAVAILABLE"));
+    assert.equal(await db.deviceEnrollmentChallenge.count({ where: { sessionId: ids.sessionId, status: "PENDING" } }), 0);
+    assert.ok((await db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } })).revokedAt);
   });
 });
