@@ -378,6 +378,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // until an explicit OPAQUE cutover changes authScheme.
     const enrolledCookie = enrolledLegacyLogin.headers.get("set-cookie");
     assert.ok(enrolledCookie);
+    const enrolledCookieValue = enrolledCookie.split(";")[0];
+    assert.ok(enrolledCookieValue);
     const enrolledNewPassword = randomBytes(24).toString("base64url");
     const enrolledChange = await fetch(`${baseUrl}/api/account/password`, {
       method: "PATCH",
@@ -385,7 +387,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         "Content-Type": "application/json",
         "Sec-Fetch-Site": "same-origin",
         "X-Real-IP": testIp,
-        Cookie: enrolledCookie.split(";")[0],
+        Cookie: enrolledCookieValue,
       },
       body: JSON.stringify({
         currentPassword: enrolledLegacyPassword,
@@ -480,6 +482,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
 
     const cookie = success.headers.get("set-cookie");
     assert.ok(cookie, "successful login must return Set-Cookie");
+    const cookieValue = cookie.split(";")[0];
+    assert.ok(cookieValue, "successful login must return a cookie pair");
     assert.match(cookie, /(?:^|[,; ])calendar_auth=[a-f0-9]{64}(?:;|$)/i);
     assert.match(cookie, /HttpOnly/i);
     assert.match(cookie, /SameSite=Lax/i);
@@ -501,7 +505,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         "Content-Type": "application/json",
         "Sec-Fetch-Site": "same-origin",
         "X-Real-IP": testIp,
-        Cookie: cookie.split(";")[0],
+        Cookie: cookieValue,
       },
       body: JSON.stringify(body),
     });
@@ -582,7 +586,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
           "Content-Type": "application/json",
           "Sec-Fetch-Site": "same-origin",
           "X-Real-IP": testIp,
-          Cookie: cookie.split(";")[0],
+          Cookie: cookieValue,
         },
         body: oversizedJson,
       });
@@ -602,7 +606,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         "Content-Type": "application/json",
         "Sec-Fetch-Site": "same-origin",
         "X-Real-IP": testIp,
-        Cookie: cookie.split(";")[0],
+        Cookie: cookieValue,
       },
       body: JSON.stringify({
         currentPassword: account.password,
@@ -666,7 +670,9 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     );
     const tamper = await startLogin(tamperAccount);
     const tamperedBytes = Buffer.from(tamper.finishLoginRequest, "base64url");
-    tamperedBytes[0] ^= 0xff;
+    const tamperedFirstByte = tamperedBytes.at(0);
+    assert.notEqual(tamperedFirstByte, undefined);
+    tamperedBytes[0] = tamperedFirstByte ^ 0xff;
     const tamperedFinish = tamperedBytes.toString("base64url");
     tamperedBytes.fill(0);
     const tamperResponse = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, {
@@ -714,3 +720,10 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     await rm(path.join(process.cwd(), distDir), { recursive: true, force: true });
   }
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
