@@ -18,7 +18,7 @@ jobs:
       CI: "true"
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16-alpine
         env:
           POSTGRES_DB: calendar_auth_test
           POSTGRES_USER: postgres
@@ -71,7 +71,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16-alpine
         env:
           POSTGRES_DB: calendar_auth_test
           POSTGRES_USER: postgres
