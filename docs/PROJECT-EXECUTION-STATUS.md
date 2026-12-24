@@ -2031,3 +2031,29 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 继续盘点 Admin imports 的文件上传与 YAML parsed output 边界，验证大小、字段、解析 schema 和错误语义。
 3. 完成 OPAQUE recovery/email endpoints 的 Base64、JSON、token 与状态输入边界逐项对照。
 4. 补齐 Route Handler path/query/body 与测试证据矩阵，再进入剩余事务与逻辑引用审计。
+
+
+## 6.15 阶段 4 管理员 YAML 导入解析器负向测试（2026-12-24）
+
+**开始时基线**
+- HEAD：`77816a9cde7695f480a9ec81956966197ea4ad3a`；PR #72 Open / Draft / Unmerged。
+- Push run `51559719710`：completed / success（检测到开放 PR，Shared CI 按去重策略 skipped）。
+- PR run `51559728966`：completed / success。独立 PostgreSQL Migration validation 与 Typecheck / PostgreSQL tests / Next.js production build 主质量 job 均 success。
+- 上一轮头像 FormData 严格白名单修复已通过新 HEAD 的 Push / PR 验收。
+
+**本轮实现**
+- 新增 `tests/holiday-import.test.ts`，直接调用 `parseAnnualScheduleYaml` 与 `parseStatutoryRulesYaml`，覆盖解析器实际执行路径。
+- 年度安排测试覆盖：合法文件、畸形 YAML、重复 mapping key、顶层未知字段、无效日期、跨年份、倒置/重叠放假区间、重复补班日期、补班与假期重叠。
+- 法定规则测试覆盖：合法文件、畸形 YAML、重复 key、未知字段、重复规则 ID、不存在的公历日期、生效区间倒置、部分公民规则缺少 beneficiary。
+- 将测试加入 `package.json` 的 `test:unit`，不改变现有运行方式。
+- 不修改导入器生产逻辑、Schema、数据库或 Migration；只增加测试覆盖。
+
+**验收**
+- 新 HEAD 必须独立通过 Push / PR CI；旧 HEAD `77816a9c` 的成功结果不构成本轮代码验收。
+- 未声称执行本地 pnpm 测试；由 GitHub Actions 对新 HEAD 执行。
+- PR #72 保持 Open / Draft / Unmerged；未执行生产数据库操作。
+
+**下一步**
+1. 检查本轮新 HEAD 的 Push / PR workflow 全部 jobs；若测试失败，先定位测试 fixture/Schema 行为并修复。
+2. 通过后继续审计 OPAQUE recovery/email 路由的 token、Base64、JSON、状态与重放边界。
+3. 随后补齐完整 API path/query/body/对象级授权矩阵及对应负向测试。
