@@ -151,3 +151,41 @@ test("concurrent email confirmation attempts have one winner", integrationOption
     await cleanup(f);
   }
 });
+
+test("concurrent recovery start requests serialize per user and leave only one active transaction", integrationOptions, async () => {
+  const f = await fixture();
+  try {
+    const [first, second] = await Promise.all([
+      startOpaqueAccountRecovery(f.db, { userId: f.userId }),
+      startOpaqueAccountRecovery(f.db, { userId: f.userId }),
+    ]);
+    assert.ok(first);
+    assert.ok(second);
+    assert.notEqual(first.recoveryId, second.recoveryId);
+
+    const recoveries = await f.db.opaqueAccountRecovery.findMany({
+      where: { userId: f.userId },
+      orderBy: { createdAt: "asc" },
+    });
+    assert.equal(recoveries.length, 2);
+    assert.equal(recoveries.filter((item) => item.status === "PENDING_EMAIL").length, 1);
+    assert.equal(recoveries.filter((item) => item.status === "REVOKED").length, 1);
+
+    const active = recoveries.find((item) => item.status === "PENDING_EMAIL");
+    const revoked = recoveries.find((item) => item.status === "REVOKED");
+    assert.ok(active);
+    assert.ok(revoked);
+    const activeStart = [first, second].find((item) => item.recoveryId === active.id);
+    const revokedStart = [first, second].find((item) => item.recoveryId === revoked.id);
+    assert.ok(activeStart);
+    assert.ok(revokedStart);
+
+    assert.ok(await confirmOpaqueAccountRecoveryEmail(f.db, activeStart.token));
+    assert.equal(await confirmOpaqueAccountRecoveryEmail(f.db, revokedStart.token), null);
+    assert.equal(await f.db.opaqueAccountRecovery.count({
+      where: { userId: f.userId, status: "EMAIL_VERIFIED" },
+    }), 1);
+  } finally {
+    await cleanup(f);
+  }
+});
