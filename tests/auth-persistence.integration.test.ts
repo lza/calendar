@@ -342,8 +342,8 @@ test("device revocation clears cross-owner dangling references without granting 
           AND conname = 'AuthSession_deviceOwner_matches_user_check'
       `;
       assert.equal(constraints.length, 1);
-      assert.equal(constraints[0].validated, true);
-      assert.match(constraints[0].definition, /deviceOwnerId.*userId/);
+      assert.equal(requiredAt(constraints, 0).validated, true);
+      assert.match(requiredAt(constraints, 0).definition, /deviceOwnerId.*userId/);
 
       const rejectedOwnerSessionId = randomUUID();
       await assert.rejects(() => db.authSession.create({
@@ -725,20 +725,20 @@ test("concurrent key rotation starts have one winner and reject serialization co
   try {
     await db.opaqueServerKeyVersion.createMany({
       data: [
-        { id: keyIds[0], purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
-        { id: keyIds[1], purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
-        { id: keyIds[2], purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
-        { id: keyIds[3], purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+        { id: requiredAt(keyIds, 0), purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+        { id: requiredAt(keyIds, 1), purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+        { id: requiredAt(keyIds, 2), purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+        { id: requiredAt(keyIds, 3), purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
       ],
     });
 
     const results = await Promise.all([
-      startAuthKeyRotation(db, { oldKekId: keyIds[0], newKekId: keyIds[1] }),
-      startAuthKeyRotation(db, { oldKekId: keyIds[2], newKekId: keyIds[3] }),
+      startAuthKeyRotation(db, { oldKekId: requiredAt(keyIds, 0), newKekId: requiredAt(keyIds, 1) }),
+      startAuthKeyRotation(db, { oldKekId: requiredAt(keyIds, 2), newKekId: requiredAt(keyIds, 3) }),
     ]);
     const winners = results.filter((result): result is { id: string } => result !== null);
     assert.equal(winners.length, 1);
-    rotationIds.push(winners[0].id);
+    rotationIds.push(requiredAt(winners, 0).id);
     assert.equal(
       await db.authKeyRotation.count({
         where: { status: { notIn: ["ABORTED", "RETIRED"] } },
@@ -870,7 +870,7 @@ test("password changes revoke active sessions without deleting session records",
     });
     assert.equal(sessions.length, 2);
     assert.ok(sessions.every((session) => session.revokedAt !== null));
-    assert.equal(sessions[0].revokedAt?.getTime(), sessions[1].revokedAt?.getTime());
+    assert.equal(requiredAt(sessions, 0).revokedAt?.getTime(), requiredAt(sessions, 1).revokedAt?.getTime());
 
     const [channels, challenges, enrollmentChallenges] = await Promise.all([
       db.secureChannel.findMany({ where: { sessionId: { in: [ids.sessionId, secondSessionId] } } }),
@@ -984,7 +984,7 @@ test("rate limit bucket increments atomically under concurrent PostgreSQL reques
       SELECT "count" FROM "AuthRateLimit" WHERE "key" = ${key}
     `;
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].count, requestCount);
+    assert.equal(requiredAt(rows, 0).count, requestCount);
   } finally {
     await db.authRateLimit.deleteMany({ where: { key } });
     await db.$disconnect();
@@ -999,7 +999,7 @@ test("password reset token cleanup is owner-scoped and uses the application serv
       SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
     `;
     await db.passwordResetToken.create({
-      data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
+      data: { userId: ids.userId, tokenHash, expiresAt: requiredAt(expiry, 0).expiresAt },
     });
 
     assert.equal(
@@ -1027,7 +1027,7 @@ test("password reset consumption is single-use and atomically revokes authorizat
       SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
     `;
     const token = await db.passwordResetToken.create({
-      data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
+      data: { userId: ids.userId, tokenHash, expiresAt: requiredAt(expiry, 0).expiresAt },
     });
 
     const input = { tokenId: token.id, tokenHash, userId: ids.userId, passwordHash: nextPasswordHash };
@@ -1067,7 +1067,7 @@ test("password reset consumption rolls back token, credential, and session chang
       SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
     `;
     const token = await db.passwordResetToken.create({
-      data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
+      data: { userId: ids.userId, tokenHash, expiresAt: requiredAt(expiry, 0).expiresAt },
     });
 
     await assert.rejects(
@@ -1114,11 +1114,11 @@ test("OPAQUE password reset token is consumed without changing the OPAQUE creden
       SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
     `;
     const token = await db.passwordResetToken.create({
-      data: { userId: ids.userId, tokenHash, expiresAt: expiry[0].expiresAt },
+      data: { userId: ids.userId, tokenHash, expiresAt: requiredAt(expiry, 0).expiresAt },
     });
     const secondTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     await db.passwordResetToken.create({
-      data: { userId: ids.userId, tokenHash: secondTokenHash, expiresAt: expiry[0].expiresAt },
+      data: { userId: ids.userId, tokenHash: secondTokenHash, expiresAt: requiredAt(expiry, 0).expiresAt },
     });
 
     const result = await consumePasswordResetToken(db, {
@@ -1160,14 +1160,14 @@ test("concurrent password reset requests reserve at most one token per cooldown"
     assert.equal(reservations.filter(Boolean).length, 1);
     const tokens = await db.passwordResetToken.findMany({ where: { userId: ids.userId } });
     assert.equal(tokens.length, 1);
-    assert.ok(tokenHashes.includes(tokens[0].tokenHash));
+    assert.ok(tokenHashes.includes(requiredAt(tokens, 0).tokenHash));
     const expiry = await db.$queryRaw<Array<{ validLifetime: boolean }>>`
       SELECT "expiresAt" > clock_timestamp() + interval '29 minutes'
         AND "expiresAt" <= clock_timestamp() + interval '30 minutes' AS "validLifetime"
       FROM "PasswordResetToken"
-      WHERE "id" = ${tokens[0].id}::uuid
+      WHERE "id" = ${requiredAt(tokens, 0).id}::uuid
     `;
-    assert.equal(expiry[0].validLifetime, true);
+    assert.equal(requiredAt(expiry, 0).validLifetime, true);
   });
 });
 
@@ -1372,3 +1372,10 @@ test("device revocation rolls back every state change when audit persistence fai
     }
   });
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
