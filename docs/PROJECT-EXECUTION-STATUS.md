@@ -1937,3 +1937,33 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - 在该设置核实前，CI 质量门禁本身虽已通过，但第 76/77 项的 Branch Protection 兼容性仍未关闭。
 
 **放行原则：** 以最新 HEAD 的真实 Push/PR run、job/step 结论及 PR 合并门禁状态为准。Push job 被预期跳过不算失败；PR 必需质量门禁必须完整成功。
+
+## 78. 阶段 4/5 工程质量门禁：TypeScript 逃逸点盘点（2026-12-24）
+
+### 78.1 本轮代码基线复核
+
+- 当前分支 HEAD：`015a7ab25837ff81259b892e0c9c593983d3430e`；PR #72 保持 Open / Draft / Unmerged。
+- Ruleset `protect-integration-branch` 已恢复为 Active，作用于 `feat/auth-key-infrastructure`；Required Status Checks 已精确匹配两个 reusable workflow job context。
+- 认证设备登记已有 start/finish HTTP routes；finish 在单一 PostgreSQL 事务内消费 challenge、创建 AuthDevice、绑定 AuthSession 并写审计，且已有并发、重放、跨用户/会话、失效版本、审计失败回滚测试。
+- 设备撤销、Session 撤销和 OPAQUE recovery completion 已显式失效其关联的 SecureChannel / RecoveryChallenge / DeviceEnrollmentChallenge。设备登记与撤销不能再按“完全没有生产入口”描述。
+- KEK 轮换仍未形成生产轮换流程：当前只有 `startAuthKeyRotation` 的意图创建服务；轮换 runbook 明确禁止对真实密钥执行未完成的 prepare/switch/rewrap/retire。SecureChannel 的实际持久化 envelope 写入/读取和完整 KEK 引用扫描也尚未实现。不得为了关闭阶段 4/5 而提前开放密钥轮换或 SecureChannel 写入入口。
+
+### 78.2 TypeScript 逃逸点盘点工具
+
+- [x] 新增 `scripts/audit-typescript-safety.ts`：使用 TypeScript AST 盘点显式 `any` 与 `as any` / 类型断言为 any；使用 TypeScript scanner 识别 `@ts-ignore`、`@ts-nocheck`、`@ts-expect-error` 和 ESLint disable 注释。
+- [x] 扫描范围覆盖仓库内 TS/TSX/MTS/CTS 源码；排除 node_modules、生成目录、构建产物和 Next.js 自动生成文件。
+- [x] 默认 report-only，输出文件、行号、类别与数量；`--strict` 模式在存在任何逃逸项时失败。
+- [x] 新增 `pnpm audit:types`，并将 report-only inventory 纳入共享 CI，在 Typecheck 之后执行。
+- [ ] 最新 HEAD 的 scanner 输出与实际 findings 数量尚待 CI 验证；不能在获得扫描结果前声称仓库不存在 any 或 suppression。
+- [ ] 根据真实结果逐项分类和修复；不得直接启用 strict 模式、批量替换为 unknown 或降低类型安全要求。
+- [ ] 修复完成后添加 scanner 负向测试，并将 `pnpm audit:types -- --strict` 纳入 CI 硬门禁。
+
+### 78.3 下一顺序
+
+1. 先从最新 CI 读取全仓 TypeScript 逃逸点 inventory，分类真实使用、测试断言、第三方边界和可移除 suppression。
+2. 修复显式 any 与不必要断言，保留运行时校验；对外部数据使用 unknown + Zod。
+3. 审计 API 路由的 Zod 边界和事务内网络 I/O，再建立相应静态/测试门禁。
+4. 检查 ESLint/typed linting 与覆盖率硬门禁现状；先建立可信报告，再逐步变成 required gate。
+5. 阶段 4/5 的逻辑引用读写、目录/孤儿引用核验继续单独验收；本轮 inventory 不代表阶段关闭。
+
+**放行原则：** 先取得完整扫描证据，再按真实问题修复；每个新 HEAD 必须通过 Push 与 PR CI。PR #72 保持 Open / Draft / Unmerged。

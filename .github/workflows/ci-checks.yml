@@ -111,6 +111,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Inventory TypeScript safety escape hatches
+        run: pnpm audit:types
+
       - name: Apply migrations to the isolated test database
         run: pnpm db:deploy
 
