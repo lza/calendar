@@ -232,12 +232,24 @@ test("single-session logout revokes only artifacts bound to that session", integ
   });
 });
 
-test("user-wide credential revocation invalidates pending device enrollment challenges", integrationOptions, async () => {
+test("user-wide credential revocation invalidates pending and dangling enrollment challenges", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
+    const danglingChallengeId = randomUUID();
+    await db.deviceEnrollmentChallenge.create({
+      data: {
+        id: danglingChallengeId,
+        userId: ids.userId,
+        sessionId: randomUUID(),
+        credentialVersion: 0,
+        nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
     const revokedCount = await db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
     assert.equal(revokedCount, 1);
-    const challenge = await db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: ids.enrollmentChallengeId } });
-    assert.equal(challenge.status, "REVOKED");
+    const challenges = await db.deviceEnrollmentChallenge.findMany({ where: { userId: ids.userId } });
+    assert.equal(challenges.length, 2);
+    assert.ok(challenges.every((challenge) => challenge.status === "REVOKED"));
   });
 });
 
