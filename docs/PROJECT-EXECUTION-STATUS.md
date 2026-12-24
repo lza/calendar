@@ -6,7 +6,7 @@
 > 最后核对：2026-12-24  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；未经用户明确授权不得合并、关闭或转 Ready）  
-> 本轮代码提交 HEAD：`cdec4e5697996e7e8a66dcb3f846a1f4059c6a61`；专项清单更新提交：`0366ae82912a62dc8417f8b387f550ae3224318c`；本台账追加后以新提交为最新 HEAD  
+> 最新代码提交 HEAD：`a63a610236d6c2ae66b317460bf12468e23270cf`；本轮台账更新将在该提交之上追加新提交
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -2120,8 +2120,8 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 ## 6.19 OPAQUE recovery 输入边界与事务语义审计（2026-12-24）
 
 **审计基线**
-- HEAD：17d2f73fb45cf349849e57534837450e350f36fa；PR #72 Open / Draft / Unmerged。
-- Alpine PostgreSQL 新镜像已通过 Push / PR CI；PR run [51563299033](https://github.com/lza/calendar/actions/runs/51563299033) 两个必需 jobs 均 success。
+- 审计开始基线 HEAD：17d2f73fb45cf349849e57534837450e350f36fa；修复提交 HEAD：`a63a610236d6c2ae66b317460bf12468e23270cf`；PR #72 Open / Draft / Unmerged。
+- Alpine PostgreSQL 新镜像已通过 Push / PR CI；PR run [51563299033](https://github.com/lza/calendar/actions/runs/51563299033) 两个必需 jobs 均 success。Base64 parser/test 修复的 Push run [51564115412](https://github.com/lza/calendar/actions/runs/51564115412) 与 PR run [51564123853](https://github.com/lza/calendar/actions/runs/51564123853) 均 completed / success。PR 的两个必需 jobs：Independent PostgreSQL migration validation、Typecheck / PostgreSQL tests / build and container 均成功。
 - 审计对象包括 recovery start、email confirm、recovery-code verify、registration start/finish、受限 JSON 读取器及其数据库领域服务/集成测试。
 
 **已确认的边界与事务性质**
@@ -2137,7 +2137,7 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - [x] isCanonicalBase64 原先会把标准 Base64 与 URL-safe Base64 字符统一归一化，因此单个输入中混用两套专用字符（例如 +_8 或 -/8）也可能通过规范化检查。虽然解码结果仍可确定，但与“只接受一种规范字母表”的严格边界意图不一致。
 - [x] 解析器现在明确拒绝同一编码中同时出现标准专用字符 + / 与 URL-safe 专用字符 - _；仍接受标准或 URL-safe 单一字母表的 canonical 编码。
 - [x] tests/read-limited-json.test.ts 增加标准、URL-safe 与混合字母表回归用例。
-- [ ] 上述 parser/test 修改尚未提交；需推送新 HEAD 并分别通过 Push / PR CI 后才能标记代码验收完成。
+- [x] parser/test 修改已提交至 `a63a610236d6c2ae66b317460bf12468e23270cf` 并推送；Push run [51564115412](https://github.com/lza/calendar/actions/runs/51564115412) completed / success，PR run [51564123853](https://github.com/lza/calendar/actions/runs/51564123853) completed / success，两个必需 jobs 均通过。代码与 CI 验收完成。
 
 **尚未关闭的审计项**
 - [ ] 为 recovery HTTP Route Handler 补齐路由级集成测试：开关关闭、Content-Length / streamed 413、JSON 400、Zod 422、rate-limit 429、状态冲突 409、服务故障 503、Cache-Control no-store，以及恢复完成不创建 cookie/session。
@@ -2148,4 +2148,31 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 **阶段状态与下一步**
 - 阶段 4 仍进行中：本轮完成 recovery service 的静态事务/输入边界审计，并收紧 Base64 字母表一致性；尚未完成 Route Handler 级测试、全 API 授权矩阵和事务内网络 I/O 全仓审计。
 - 阶段 5 仍待研发/测试 Migration 与 catalog/业务回归验收；生产数据迁移继续留到阶段 10。
-- 下一步先验收本轮 Base64 parser/test 变更，再补 recovery Route Handler 集成测试；PR #72 始终保持 Open / Draft / Unmerged。
+- Base64 parser/test 代码及 CI 验收已完成；静态 service/transaction 审计已完成，但不代表 Route Handler 行为测试完成。
+- 下一步补 recovery Route Handler 集成测试；PR #72 始终保持 Open / Draft / Unmerged。
+
+
+## 6.20 OPAQUE recovery Base64 修复 CI 验收与后续路由测试（2026-12-24）
+
+**本轮进展**
+- 最新代码 HEAD `a63a610236d6c2ae66b317460bf12468e23270cf` 的 Push run [51564115412](https://github.com/lza/calendar/actions/runs/51564115412) completed / success；因存在开放 PR，按 Push/PR 去重策略跳过重复 Shared CI。
+- 同一 HEAD 的 PR run [51564123853](https://github.com/lza/calendar/actions/runs/51564123853) completed / success。两个 required jobs 均成功：
+  - Independent PostgreSQL migration validation：空库 Migration、静态 DB policy、PostgreSQL catalog 无物理 FK / 用户 Trigger。
+  - Typecheck, PostgreSQL tests, build and container：Caddy ingress 配置验证、Typecheck、TypeScript safety、隔离 PostgreSQL Migration、静态 DB policy、catalog、Unit / PostgreSQL integration tests、Next.js production build。
+- 因此第 6.19 节的 Base64 字母表一致性修复及回归测试已完成代码提交与 CI 验收；不能再描述为“尚未提交”或“待 CI”。
+
+**当前审计边界**
+- OPAQUE recovery service / transaction 静态审计已完成一轮；Base64 parser 单元测试已由新 HEAD 的完整 CI 覆盖。
+- Recovery HTTP Route Handler 级集成测试尚未完成，特别是开关关闭、413、400、422、429、409、503、no-store 和恢复完成不创建 cookie/session。
+- 日志脱敏、after() 邮件异常边界，以及 registration start 在 OPAQUE response 生成失败后的挑战清理/重试语义仍待审计。
+
+**阶段状态**
+- 阶段 4：继续进行中；不得将 service 静态审计等同于所有 API 路由、授权矩阵和事务内网络 I/O 审计完成。
+- 阶段 5：继续等待研发/测试 Migration 与 catalog / 业务回归验收收尾；生产数据迁移不属于当前阻塞条件，统一留到阶段 10。
+- PR #72 继续 Open / Draft / Unmerged；不合并、不改变 PR 状态。
+
+**下一步**
+1. 补齐 OPAQUE recovery Route Handler 集成测试并覆盖成功、输入错误、限流、状态冲突、服务故障与响应头/Session 副作用。
+2. 审计 token / digest / recovery code / registrationRecord / email 的日志泄露风险及 Next.js after() 异常处理。
+3. 复核 registration start 在 OPAQUE response 生成失败时的 challenge 清理与安全重试策略。
+4. 每个新 HEAD 独立通过 Push / PR CI 后，再继续阶段 4 API 授权矩阵与阶段 5 数据库验收。
