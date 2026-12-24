@@ -1706,3 +1706,39 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - 落地顺序：先检查新 TS 编译门禁产生的错误并修复；随后建立 no-any/Zod/事务网络调用静态门禁；再引入 ESLint/Prettier；随后建立单元、集成、E2E 各自覆盖率采集和硬阈值；最后完成 PR 变更映射和发布前全量验证。
 - 这些任务必须纳入当前阶段工程质量基础工作，不得以阶段 4/5 尚未结束为由跳过，也不得因此擅自提前启动阶段 6 的业务实施。
 
+
+
+## 72. noUncheckedIndexedAccess 首轮编译错误修复（2026-12-24）
+
+### 72.1 首轮 CI 发现
+
+- 基线 HEAD：`0f0b3dabb42441d22b41933e7a6eaaf09edc6e4c`。
+- Push CI：run [51540681808](https://github.com/lza/calendar/actions/runs/51540681808)，PR CI：run [51540684514](https://github.com/lza/calendar/actions/runs/51540684514)。
+- 两个 run 的 Independent PostgreSQL migration validation 均成功：空库完整 Migration、静态数据库策略、PostgreSQL catalog 无物理 FK / 用户 Trigger 均通过。
+- 两个 run 的 Typecheck 均失败；后续隔离测试库 Migration、数据库策略、catalog、Unit/Integration tests、Next.js build 均因依赖失败而 skipped。OCI Release / Manual OCI validation skipped，不属于本轮失败根因。
+- TypeScript 日志显示错误分布于生产代码和测试代码：数据库查询结果数组、固定格式解析、Buffer/TypedArray 索引、测试 fixture 索引及可选 Cookie 等。不能通过关闭 `noUncheckedIndexedAccess`、`skipLibCheck` 之外的宽泛抑制、`any` 或盲目非空断言绕过。
+- PR-Agent run [51540684455](https://github.com/lza/calendar/actions/runs/51540684455) 因 Gemini Free Tier 429（每日请求配额和每分钟输入 token 配额耗尽）失败；不是代码审查通过。该 HEAD 未产生 review submission 或行内 review thread。
+
+### 72.2 已提交的首轮修复范围
+
+以下改动已提交到当前分支，目标是显式表达数据库查询无结果、数组索引缺失和字节读取失败的行为：
+
+- 通用业务代码：`lib/auth-rate-limit.ts`、`lib/calendar.ts`、`lib/password.ts`、`lib/schemas/holiday-import.ts`。
+- 认证与设备 API：`app/api/auth/device-enrollment/finish/route.ts`、`app/api/auth/opaque/recovery/confirm-email/route.ts`、`lib/security/device-enrollment-client.ts`。
+- 数据库/密钥/OPAQUE 安全服务：`lib/security/auth-persistence.ts`、`lib/security/key-registry-audit.ts`、`lib/security/opaque-account-recovery-completion.ts`、`lib/security/opaque-account-recovery-email.ts`、`lib/security/opaque-login-state.ts`、`lib/security/opaque-recovery-code-consumption.ts`、`lib/security/opaque-recovery-code-store.ts`、`lib/security/opaque-recovery-code.ts`、`lib/security/opaque-recovery-registration.ts`。
+- 工程脚本：`scripts/audit-database-policy.ts)。
+- 测试：`tests/auth-persistence.integration.test.ts`、`tests/auth-session-version.integration.test.ts`、`tests/device-enrollment-finish.integration.test.ts`、`tests/file-key-provider.test.ts`、`tests/login-logout-audit.integration.test.ts`、`tests/opaque-account-recovery-completion.integration.test.ts`、`tests/opaque-auth-session.integration.test.ts`、`tests/opaque-login-completion.integration.test.ts`、`tests/opaque-login-http.integration.test.ts`、`tests/opaque-login-state.integration.test.ts`、`tests/opaque-protocol.integration.test.ts`、`tests/opaque-recovery-code-consumption.integration.test.ts`、`tests/opaque-recovery-code.test.ts`、`tests/opaque-recovery-registration.integration.test.ts`、`tests/opaque-registration-challenge.integration.test.ts`、`tests/password-credential-audit.integration.test.ts`、`tests/password-reset-email-control.integration.test.ts`。
+- 处理原则：数据库查询结果在业务层明确返回 not-found / null 或抛出受控内部错误；时钟/随机元数据查询没有返回行时 fail closed；测试 fixture 使用显式索引断言；TypedArray 修改前验证字节存在；认证 Cookie 在构造请求前验证其存在。
+- 本轮修复提交以 `7fdb85c37ee6f1fbf0e5db3102eb5793c7109ac3` 为当前代码 HEAD；随后本台账更新会产生新 HEAD。GitHub Contents API 每次更新单文件均产生独立提交，期间较早 workflow 被新 push supersede/cancel；不能将这些旧 run 当作最终验收结果。
+
+### 72.3 当前验收状态与下一步
+
+- [ ] 当前最终 HEAD 的 Push CI 完整通过。
+- [ ] 当前最终 HEAD 的 PR CI 完整通过。
+- [ ] 当前最终 HEAD 的 Typecheck 无残留错误；若仍失败，按新日志继续修复，不允许削弱 TS 配置。
+- [ ] Typecheck 通过后，核对真实 PostgreSQL tests、Next.js production build、Caddy validation 和适用的 Migration/catalog jobs。
+- [ ] 当前 HEAD 的 PR-Agent/Gemini 审查完成；若配额继续失败，记录工具故障，并由 ChatGPT 对完整 diff 做等效独立审查。
+- [ ] 逐项复核本轮类型修复是否保留正确失败语义，特别是 OPAQUE credential/recovery/challenge 缺失、并发消费、Session 撤销和密钥注册分支。
+- [ ] 对 PR #72 的全部变更继续保持 Open / Draft / Unmerged；不自动转 Ready、不批准、不合并。
+
+**下一优先任务：** 先取得本台账更新后确切 HEAD 的 Push / PR CI 与 AI workflow 结果；以新 Typecheck 日志为准继续消化剩余错误。只有类型检查通过后，才继续阶段 4 最靠前的逻辑引用/权限审计与阶段 5 研发/测试 Migration 验收。工程质量门禁的下一实施步骤仍按第 71.8 节：no-any / Zod / 事务网络调用静态审计，随后 ESLint / Prettier，再建立三级覆盖率硬门禁；不得跳步。
