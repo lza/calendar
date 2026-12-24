@@ -1194,3 +1194,9 @@
 - 对外仍保持既有通用失败响应，不泄露账号存在性；此阶段修正等待 CI 验收。
 
 - 测试夹具进一步确保未知账号（`userId = null`）审计行通过返回的 event ID 显式清理；避免污染共享隔离 PostgreSQL 测试库。失败写入返回 `null`，Route Handler 忽略返回值，保持 best-effort 语义。
+
+
+### 登录失败审计 CI 类型检查修复（2026-12-24）
+
+- 最新提交 `39be4f6` 的 Push #255 / PR #256：PostgreSQL migration validation 均成功；Typecheck 失败，错误为 `TS2367`。原因是 TypeScript 控制流分析不会将异步回调内对局部变量的赋值纳入外层 narrowing，误判 `failureStage` 仍为字面量 `challenge`。
+- 将阶段标记声明为 `string`，保留运行时阶段分支语义，消除不正确的静态窄化；未改变认证流程或对外响应。修复等待最新 CI 验收。

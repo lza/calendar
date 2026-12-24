@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   if (emailLimit) return emailLimit;
 
   let auditUserId: string | null = null;
-  let failureStage: "challenge" | "protocol" | "session" = "challenge";
+  let failureStage: string = "challenge";
   try {
     const accounts = await prisma.$queryRaw<Array<{
       id: string;

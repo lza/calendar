@@ -124,3 +124,5 @@
 - 登录失败审计为 best-effort，不得改变认证接口对外的通用响应；成功认证与 Session 签发仍要求审计同事务提交。
 
 - OPAQUE finish 必须区分 challenge/state、协议证明和 Session 签发阶段；Session 持久化或 LOGIN_SUCCESS 审计故障不得误记为 `LOGIN_FAILURE`。
+
+- OPAQUE finish 阶段标记由异步依赖回调更新，TypeScript 类型应避免错误地将回调赋值忽略后窄化为初始字面量；阶段边界运行时逻辑保持 challenge/protocol/session。
