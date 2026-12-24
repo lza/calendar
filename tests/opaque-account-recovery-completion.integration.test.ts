@@ -139,6 +139,7 @@ test("recovery finish atomically replaces the credential and revokes prior autho
     assert.ok(recovery.completedAt);
 
     assert.ok((await f.db.authSession.findFirstOrThrow({ where: { userId: f.userId } })).revokedAt);
+    assert.equal((await f.db.authDevice.findFirstOrThrow({ where: { userId: f.userId } })).status, "REVOKED");
     assert.equal(await f.db.passwordResetToken.count({ where: { userId: f.userId } }), 0);
     assert.equal((await f.db.secureChannel.findFirstOrThrow({ where: { userId: f.userId } })).status, "REVOKED");
     assert.ok((await f.db.opaqueLoginState.findFirstOrThrow({ where: { userId: f.userId } })).consumedAt);
@@ -147,9 +148,17 @@ test("recovery finish atomically replaces the credential and revokes prior autho
     assert.ok((await f.db.opaqueRecoveryCode.findFirstOrThrow({ where: { userId: f.userId } })).revokedAt);
     assert.equal((await f.db.recoveryChallenge.findUniqueOrThrow({ where: { id: f.legacyChallengeId } })).status, "REVOKED");
     assert.equal(await f.db.authSession.count({ where: { userId: f.userId, revokedAt: null } }), 0);
-    assert.equal(await f.db.authAuditEvent.count({
+    const recoveryAudit = await f.db.authAuditEvent.findFirstOrThrow({
       where: { userId: f.userId, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED", result: "SUCCESS" },
-    }), 1);
+    });
+    assert.deepEqual(recoveryAudit.metadata, {
+      recoveryId: f.recoveryId,
+      credentialVersion: f.credentialVersion + 1,
+      sessionsRevoked: 1,
+      channelsRevoked: 1,
+      devicesRevoked: 1,
+      challengesRevoked: 1,
+    });
   } finally {
     await close(f);
   }
@@ -330,6 +339,7 @@ for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {
       const challenge = await f.db.opaqueRecoveryRegistrationChallenge.findUniqueOrThrow({ where: { id: f.challengeId } });
       assert.equal(challenge.consumedAt, null);
       assert.equal(await f.db.authSession.count({ where: { userId: f.userId, revokedAt: null } }), 1);
+      assert.equal((await f.db.authDevice.findFirstOrThrow({ where: { userId: f.userId } })).status, "ACTIVE");
       assert.equal(await f.db.opaqueRecoveryCode.count({ where: { userId: f.userId, revokedAt: null } }), 1);
       assert.equal(await f.db.authAuditEvent.count({
         where: { userId: f.userId, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED" },

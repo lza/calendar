@@ -175,19 +175,19 @@ export async function completeOpaqueAccountRecovery(
         AND recovery."userId" = ${userId}::uuid
         AND token."consumedAt" IS NULL
     `;
-    await tx.authSession.updateMany({
+    const revokedSessions = await tx.authSession.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: now },
     });
-    await tx.secureChannel.updateMany({
+    const revokedChannels = await tx.secureChannel.updateMany({
       where: { userId, revokedAt: null },
       data: { status: "REVOKED", revokedAt: now },
     });
-    await tx.authDevice.updateMany({
+    const revokedDevices = await tx.authDevice.updateMany({
       where: { userId, status: "ACTIVE" },
       data: { status: "REVOKED", revokedAt: now },
     });
-    await tx.recoveryChallenge.updateMany({
+    const revokedChallenges = await tx.recoveryChallenge.updateMany({
       where: { userId, status: "PENDING" },
       data: { status: "REVOKED" },
     });
@@ -205,7 +205,14 @@ export async function completeOpaqueAccountRecovery(
         userId,
         eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED",
         result: "SUCCESS",
-        metadata: { recoveryId, credentialVersion: credential.credentialVersion + 1 },
+        metadata: {
+          recoveryId,
+          credentialVersion: credential.credentialVersion + 1,
+          sessionsRevoked: revokedSessions.count,
+          channelsRevoked: revokedChannels.count,
+          devicesRevoked: revokedDevices.count,
+          challengesRevoked: revokedChallenges.count,
+        },
       },
     });
 

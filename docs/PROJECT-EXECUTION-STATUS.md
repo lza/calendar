@@ -1317,3 +1317,12 @@
 - 失败均来自本轮新增测试夹具：SecureChannel / RecoveryChallenge 的 Prisma create input 缺少必需 deviceId；密码重置成功用例重复声明 session，失败回滚用例漏声明 session。
 - 已修正夹具：为 logout 测试建立真实 AuthDevice，并把 deviceId/deviceOwnerId 绑定到测试 Session，再创建 Channel / Challenge；修复 password reset 测试中的重复/遗漏变量声明。
 - 生产代码的会话撤销与审计 metadata 逻辑没有触发 TypeScript 诊断；但仍必须通过后续 PostgreSQL 集成测试确认行为。
+
+
+## 59. OPAQUE 账户恢复撤销影响计数审计（2026-12-24）
+
+- 延续 3A Accounting 覆盖，OPAQUE 账户恢复完成会在同一事务中撤销旧 Session、SecureChannel、AuthDevice 与 RecoveryChallenge；此前事件只记录 recoveryId / credentialVersion，没有说明撤销影响范围。
+- 现在 OPAQUE_ACCOUNT_RECOVERY_COMPLETED metadata 追加四类实际更新计数：sessionsRevoked、channelsRevoked、devicesRevoked、challengesRevoked。计数直接取事务内 Prisma updateMany 返回值，不做事后估算。
+- 隔离 PostgreSQL 测试核对四类资源实际状态和审计计数一致；审计写入失败回滚测试也核对设备保持 ACTIVE，确保新增统计不会削弱事务 fail-closed 语义。
+- metadata 不含设备公钥、Session token、Channel 密钥、RecoveryChallenge nonce 或其他秘密数据；不修改 Schema/Migration。
+- [ ] 等待 Push / PR CI 全量验收。PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。
