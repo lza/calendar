@@ -196,7 +196,9 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     await createUser(invalidFixture, invalidUserId);
     const invalidChallengeId = await createChallenge(invalidUserId, invalidFixture.serverLoginState);
     const tampered = Buffer.from(invalidFixture.finishLoginRequest, "base64url");
-    tampered[0] ^= 0xff;
+    const tamperedFirstByte = tampered.at(0);
+    assert.notEqual(tamperedFirstByte, undefined);
+    tampered[0] = tamperedFirstByte ^ 0xff;
     const tamperedFinish = tampered.toString("base64url");
     tampered.fill(0);
     await assert.rejects(() => completeOpaqueLogin({
