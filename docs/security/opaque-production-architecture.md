@@ -706,3 +706,47 @@ Pending challenge 必须使用高熵随机标识，服务端只存其哈希/必�
 - 用户同时丢失认证器和恢复码时，未经管理员身份核验、重新认证和必要审批不得重置 TOTP；管理员批准后旧 secret/恢复码/Session/Channel/待处理挑战均失效。
 - 管理员重置后用户只能进入受限重新绑定流程；在新验证码验证成功前不存在正式 Session 或业务 API 访问能力。
 - 密码重置后的旧密码、旧 Session、旧恢复挑战和旧设备通道均不能继续使用；所有路径在多实例 PostgreSQL 环境下保持原子一致。
+
+
+## 22. 设备登记与 Session 绑定状态机（2026-12-24，实施前架构门禁）
+
+### 现状核查
+
+- AuthDevice 已保存 userId、publicKeySpki、算法、状态、credentialVersion、标签及时间戳；状态仅有 ACTIVE / REVOKED。
+- AuthSession.deviceId 与 deviceOwnerId 仍可空。传统 persistAuthSession() 和 OPAQUE persistOpaqueAuthSession() 均只写 userId、credentialVersion、tokenHash、expiresAt；两条生产路径都未绑定设备。
+- createAuthSession() / createOpaqueAuthSession() 持久化 Session 后直接签发 HttpOnly Cookie；当前没有生产 AuthDevice 登记 API，也没有生产 SecureChannel 建立/轮换入口。
+- RecoveryChallenge 需要已存在的 sessionId 与 deviceId，语义是设备恢复；不能直接复用为首次登记挑战，否则会形成必须先有设备才能登记设备的循环依赖。
+- 现有设备撤销从 Device 行锁开始，再按稳定 ID 顺序锁定 Session、Channel、Challenge；凭据变更和 Session 创建以 User 行锁串行化。新流程必须兼容既有锁序并给出并发证明。
+
+### 安全结论
+
+**AuthDevice 表和撤销原语不等于已具备设备身份认证。** 数据库存在公钥不代表服务端验证过私钥持有证明；Session 的可选设备字段也不代表 Session 已绑定设备。当前登录仍是账户级 bearer Session，不能描述为“设备已登记并强绑定”。Secure API 的生产启用必须等待设备身份与通道建立链路完整实现。
+
+### 目标状态机（后续实现必须遵守）
+
+1. **UNBOUND_SESSION**：密码/OPAQUE（以及未来要求的 TOTP）认证完成后，Session 暂不具备设备级 SecureChannel 权限，只允许完成受限首次登记。
+2. **ENROLLMENT_PENDING**：服务端创建独立、短时、一次性的登记挑战，绑定 userId、sessionId、credentialVersion、用途、过期时间及随机 nonce 摘要；必须独立于 RecoveryChallenge，且不要求已有 deviceId。
+3. **PROOF_VERIFIED**：浏览器本地生成不可导出私钥并提交公钥。服务端校验算法/格式白名单、挑战状态、Session 归属和版本，再验证签名。签名上下文必须绑定 nonce、challengeId、userId、sessionId、credentialVersion、用途及服务端 origin/audience，防止跨用户、会话、环境和用途重放。
+4. **DEVICE_ACTIVE_AND_SESSION_BOUND**：单一 PostgreSQL 事务原子消费挑战、创建 AuthDevice、绑定当前 AuthSession 的 deviceId/deviceOwnerId，并写成功审计。事务提交后才允许建立 SecureChannel；审计失败必须回滚全部变更。
+5. **BOUND_SESSION**：需要设备级安全的请求必须校验 Session 与 AuthDevice 的 owner、状态、credentialVersion、撤销时间及有效期，不能只验证 Cookie 或客户端提供的 deviceId。
+6. **REVOKED**：设备撤销使绑定 Session、SecureChannel 和待处理挑战立即失效；重复撤销幂等。密钥丢失/更换必须重新登记，不允许把旧 deviceId 直接绑定到新公钥。
+
+### 后续实现拆分与门禁
+
+- A. 增加独立 DeviceEnrollmentChallenge 模型/状态与前向 Migration；定义 nonce 摘要、TTL、一次性消费、并发约束、清理和限流。
+- B. 增加登记 start/finish API；start 只允许有效且未撤销的账户 Session，finish 验证公钥持有证明并重新校验 credentialVersion / Session 状态。
+- C. 增加原子登记事务，明确 User -> Session -> EnrollmentChallenge 锁序，以及与设备撤销、用户撤销、Session 登出、凭据变更的冲突处理；先证明无锁环再实现。
+- D. 浏览器生成并持久化不可导出设备私钥，覆盖登记失败、浏览器存储丢失、设备更换和显式撤销；私钥不得上传。
+- E. 新登录在登记完成前处于受限状态；后续还需设计已登记设备登录时的持有证明挑战，不能把“登录后再登记”误当成每次登录都完成设备认证。
+- F. 先盘点所有无设备 Session 创建入口，再保证新 Session 绑定设备，最后评估 DB CHECK。不能只增加 NOT NULL 而忽略首次登记流程和复合所有权约束。
+- G. 增加隔离 PostgreSQL 并发/故障注入测试：挑战并发消费、重复登记、跨用户/会话签名、credentialVersion 竞争、Session 登出/设备撤销竞争、审计失败回滚、密钥替换及多实例重放。
+
+### 明确禁止的捷径
+
+- 不允许客户端自行声明 deviceId 可信，或仅因公钥写入数据库就创建 ACTIVE 设备。
+- 不允许把 RecoveryChallenge 的 deviceId 改成可空以复用首次登记；必须建立用途独立的挑战模型。
+- 不允许未验证私钥持有证明就创建 ACTIVE AuthDevice。
+- 不允许登记失败时静默降级为不受限账户级 Session。
+- 不允许在仍有无设备 Session 创建路径时宣称已完成强制设备绑定。
+
+本节是后续代码实施的安全约束，不代表设备登记、Session 绑定或 SecureChannel 已实现。当前认证行为不变，OPAQUE prototype 继续保持生产关闭。实施从 A 项独立挑战模型开始，并逐项通过代码、Migration、隔离测试和 CI 验收。
