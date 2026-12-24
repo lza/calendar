@@ -65,14 +65,14 @@ async function attachSessionArtifacts(db: PrismaClient, userId: string, sessionI
       wrappedTrafficKeys: randomBytes(64),
       noncePrefixClient: randomBytes(4),
       noncePrefixServer: randomBytes(4),
-      expiresAt: rows[0].expiresAt,
+      expiresAt: requiredAt(rows, 0).expiresAt,
     },
   });
   await db.recoveryChallenge.create({
     data: {
       userId, sessionId, deviceId,
       nonceHash: randomBytes(32).toString("hex"),
-      expiresAt: rows[0].expiresAt,
+      expiresAt: requiredAt(rows, 0).expiresAt,
     },
   });
   await db.deviceEnrollmentChallenge.create({
@@ -80,7 +80,7 @@ async function attachSessionArtifacts(db: PrismaClient, userId: string, sessionI
       userId, sessionId, credentialVersion: 0,
       nonceHash: randomBytes(32).toString("hex"),
       origin: "https://calendar.example.test",
-      expiresAt: rows[0].expiresAt,
+      expiresAt: requiredAt(rows, 0).expiresAt,
     },
   });
 }
@@ -91,7 +91,7 @@ async function persistTestSession(db: PrismaClient, userId: string, tokenHash: s
     userId,
     expectedCredentialVersion: 0,
     tokenHash,
-    expiresAt: rows[0].expiresAt,
+    expiresAt: requiredAt(rows, 0).expiresAt,
   });
 }
 
@@ -156,3 +156,10 @@ test("logout rolls back session revocation when logout audit persistence fails",
     }
   });
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
