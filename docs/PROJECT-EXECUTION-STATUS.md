@@ -989,3 +989,53 @@
 - `tests/auth-persistence.integration.test.ts` 新增限流拒绝路径测试：首个请求通过并更新测试用户昵称；同桶第二次请求返回 429，验证 `Retry-After` 与 `Cache-Control: no-store`，并断言拒绝路径不执行后续更新，昵称保持原值。
 - 此为共享限流 enforcement + 数据库写入守卫的 PostgreSQL 集成测试，不夸大为 Next.js Route Handler E2E；Profile / Avatar Route 的实际顺序已复核，均在 body parser / Prisma update 前返回限流响应。
 - 本轮未修改 schema / migration，不部署、不执行生产数据库操作。阶段 4 继续；PR #72 保持 Open / Draft / Unmerged。
+
+
+## 47. OPAQUE 与传统认证 Route 限流 / 响应缓存边界第三轮审计（2026-12-24）
+
+### 本轮 CI 与分支基线
+
+- HEAD：`216445287fe87484e1e641ae9c524b4ed4b000ad`。
+- Push run [51485390695](https://github.com/lza/calendar/actions/runs/51485390695) #207 与 PR run [51485397232](https://github.com/lza/calendar/actions/runs/51485397232) #208 均 completed / success。
+- 两轮均通过独立 PostgreSQL Migration、Caddy ingress validation、Node.js 24 Typecheck、静态 DB policy、FK/Trigger catalog、Unit/PostgreSQL integration tests、Next.js production build 与 OCI Image Build；versioned OCI publish skipped。
+- PR #72 当前仍为 Open / Draft / Unmerged。
+
+### 本轮逐路由复核范围
+
+检查 27 个 `app/api/**/route.ts` 入口中的认证相关端点，重点读取：
+- OPAQUE login start/finish；
+- OPAQUE registration start/finish；
+- OPAQUE recovery start、email confirm、recovery-code verify、recovery registration start/finish；
+- Legacy login/register、forgot/reset password、logout。
+
+### 已确认的速率限制与请求边界
+
+- OPAQUE login start/finish：IP + normalized email 双桶；分别 20 次 / 15 分钟、8 次 / 15 分钟。
+- OPAQUE registration start/finish：IP + authenticated user 双桶；5 次 / 15 分钟。
+- OPAQUE recovery start：IP 10 次 / 小时 + normalized email 3 次 / 小时；账户查询和 SMTP 放在 Next.js `after()` 中，公开响应保持一致。
+- OPAQUE recovery email confirm：IP 20 次 / 小时；token 为 256-bit 随机值的 hex 表示，数据库只存 digest，并在事务中一次性消费、校验 expiry。
+- OPAQUE recovery-code verify：IP 20 次 / 小时 + recoveryId 10 次 / 小时；恢复码仅保存摘要，验证消费受事务与状态约束保护。
+- OPAQUE recovery registration start/finish：IP 5 次 / 15 分钟 + recoveryId 或 challengeId 5 次 / 15 分钟；请求体分别 12 KiB / 40 KiB，Base64 canonical validation 后限制解码记录大小。
+- Legacy login/register、forgot/reset password：已有 IP + normalized email 双桶；具体额度见 `docs/security/auth-rate-limiting.md`。
+- Profile/avatar：IP + user 双桶；上一轮已增加共享限流入口拒绝后不写数据库的 PostgreSQL 集成测试。
+- Logout 仍是当前 Cookie 对应 Session 的幂等撤销，不单独限流；不接受客户端目标 userId 或 sessionId。
+
+### 本轮发现的缓存响应一致性缺口（待修复）
+
+- OPAQUE success responses（challenge、registration response、recoveryId、credentialVersion、登录用户资料等）已显式设置 `Cache-Control: no-store`。
+- 但部分认证端点的错误响应并未统一显式设置 no-store：例如 OPAQUE recovery email confirm 的无效 token / 503 分支、OPAQUE registration start/finish 的若干 4xx/503 分支、部分 OPAQUE login start 的 body validation / rate-limit 前后分支；传统 forgot/reset/login/register 也存在响应未统一设置该头的路径。
+- POST Route Handler 响应通常不会像可缓存 GET 一样被常规缓存，但认证响应包含账户状态、一次性挑战或恢复流程信息，仍应统一采用明确的 no-store 响应策略，避免依赖中间层默认行为。
+- 本轮只完成源码审计与差异记录，**尚未修改这些响应头，也没有声称该缺口已关闭**。下一批应新增共享认证 JSON response helper 或等价统一策略，将所有认证 Route Handler 的成功与错误响应统一 no-store，并增加 route-level HTTP assertions 覆盖 400/401/409/422/429/500/503 等代表性分支。
+
+### 尚未发现的风险与边界
+
+- 本轮未发现恢复码/挑战端点缺少 IP 级限流；recoveryId/challengeId 维度也已存在。
+- token digest 维度的额外独立限流仍未设置；当前 reset/recovery bearer token 均为高熵随机值、仅存摘要、过期且一次性消费。后续可基于异常流量与共享限流存储容量评估是否增加，不将其误述为 token 可猜测。
+- OPAQUE recovery start 的邮件投递由全局邮件 breaker / reservation 控制配合邮箱限流；需继续核对账号级重复恢复发起的冷却语义及旧 token/challenge 替换行为。
+- 本轮未修改 Prisma Schema、Migration、认证业务状态机或部署配置；未执行生产数据库操作和部署。
+
+### 当前阶段与下一步
+
+- 当前仍为阶段 4（逻辑引用与应用层完整性），阶段 5 仅在研发/测试范围收尾；生产迁移仍属于阶段 10。
+- 下一批优先实现认证 Route 全响应 no-store 统一策略并由 CI HTTP 测试验证；随后审计 OPAQUE recovery start 的用户级冷却 / 重复请求并发语义，再继续锁图与回滚覆盖。
+- PR #72 保持 Open / Draft / Unmerged。
