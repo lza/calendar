@@ -47,6 +47,28 @@ async function installFailureTrigger(db: PrismaClient, userId: string, eventType
   };
 }
 
+async function attachSessionArtifacts(db: PrismaClient, userId: string, sessionId: string) {
+  const rows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+    SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
+  `;
+  await db.secureChannel.create({
+    data: {
+      userId, sessionId, keyVersion: "test-v1",
+      wrappedTrafficKeys: randomBytes(64),
+      noncePrefixClient: randomBytes(4),
+      noncePrefixServer: randomBytes(4),
+      expiresAt: rows[0].expiresAt,
+    },
+  });
+  await db.recoveryChallenge.create({
+    data: {
+      userId, sessionId,
+      nonceHash: randomBytes(32).toString("hex"),
+      expiresAt: rows[0].expiresAt,
+    },
+  });
+}
+
 async function persistTestSession(db: PrismaClient, userId: string, tokenHash: string) {
   const rows = await db.$queryRawUnsafe<Array<{ expiresAt: Date }>>("SELECT clock_timestamp() + interval '30 minutes' AS \"expiresAt\"");
   await persistAuthSession(db, {
@@ -62,6 +84,7 @@ test("successful login and explicit logout are recorded against the same session
     const tokenHash = randomBytes(32).toString("hex");
     await persistTestSession(db, userId, tokenHash);
     const session = await db.authSession.findUniqueOrThrow({ where: { tokenHash } });
+    await attachSessionArtifacts(db, userId, session.id);
     const loginAudit = await db.authAuditEvent.findFirstOrThrow({
       where: { userId, sessionId: session.id, eventType: "LOGIN_SUCCESS", result: "SUCCESS" },
     });
@@ -72,6 +95,7 @@ test("successful login and explicit logout are recorded against the same session
       where: { userId, sessionId: session.id, eventType: "LOGOUT", result: "SUCCESS" },
     });
     assert.equal(logoutAudit.sessionId, session.id);
+    assert.deepEqual(logoutAudit.metadata, { channelsRevoked: 1, challengesRevoked: 1 });
     assert.ok((await db.authSession.findUniqueOrThrow({ where: { id: session.id } })).revokedAt);
     assert.equal(await revokeAuthSession(db, tokenHash, "LOGOUT"), false);
     assert.equal(await db.authAuditEvent.count({ where: { userId, sessionId: session.id, eventType: "LOGOUT" } }), 1);
@@ -99,12 +123,15 @@ test("logout rolls back session revocation when logout audit persistence fails",
     const tokenHash = randomBytes(32).toString("hex");
     await persistTestSession(db, userId, tokenHash);
     const session = await db.authSession.findUniqueOrThrow({ where: { tokenHash } });
+    await attachSessionArtifacts(db, userId, session.id);
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installFailureTrigger(db, userId, "LOGOUT");
       await assert.rejects(revokeAuthSession(db, tokenHash, "LOGOUT"), /injected login audit persistence failure/);
       const unchanged = await db.authSession.findUniqueOrThrow({ where: { id: session.id } });
       assert.equal(unchanged.revokedAt, null);
+      assert.equal((await db.secureChannel.findFirstOrThrow({ where: { sessionId: session.id } })).status, "ACTIVE");
+      assert.equal((await db.recoveryChallenge.findFirstOrThrow({ where: { sessionId: session.id } })).status, "PENDING");
       assert.equal(await db.authAuditEvent.count({ where: { userId, sessionId: session.id, eventType: "LOGOUT" } }), 0);
     } finally {
       await removeTrigger?.();

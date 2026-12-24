@@ -77,14 +77,14 @@ export async function consumePasswordResetToken(
       select: { credentialVersion: true },
     });
 
-    await revokeSessions(tx, input.userId);
+    const sessionsRevoked = await revokeSessions(tx, input.userId);
     await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
     await tx.authAuditEvent.create({
       data: {
         userId: input.userId,
         eventType: "PASSWORD_RESET_COMPLETED",
         result: "SUCCESS",
-        metadata: { credentialVersion: credentialState.credentialVersion },
+        metadata: { credentialVersion: credentialState.credentialVersion, sessionsRevoked },
       },
     });
     return "APPLIED";

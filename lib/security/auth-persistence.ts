@@ -345,7 +345,7 @@ export async function revokeAuthSession(
       WHERE "sessionId" = ${sessionId}::uuid AND "status" = 'PENDING'
       ORDER BY "id" FOR UPDATE
     `;
-    await tx.secureChannel.updateMany({
+    const channels = await tx.secureChannel.updateMany({
       where: {
         sessionId,
         status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
@@ -353,7 +353,7 @@ export async function revokeAuthSession(
       },
       data: { status: "REVOKED", revokedAt: now },
     });
-    await tx.recoveryChallenge.updateMany({
+    const challenges = await tx.recoveryChallenge.updateMany({
       where: { sessionId, status: "PENDING" },
       data: { status: "REVOKED" },
     });
@@ -365,6 +365,10 @@ export async function revokeAuthSession(
           sessionId,
           eventType: "LOGOUT",
           result: "SUCCESS",
+          metadata: {
+            channelsRevoked: channels.count,
+            challengesRevoked: challenges.count,
+          },
         },
       });
     }

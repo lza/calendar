@@ -25,6 +25,17 @@ async function withLegacyCredential(run: (db: PrismaClient, userId: string) => P
   }
 }
 
+async function createActiveSession(db: PrismaClient, userId: string) {
+  const tokenHash = randomBytes(32).toString("hex");
+  const rows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+    SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
+  `;
+  return db.authSession.create({
+    data: { userId, tokenHash, expiresAt: rows[0].expiresAt },
+    select: { id: true },
+  });
+}
+
 async function installAuditFailureTrigger(db: PrismaClient, userId: string, eventType: string) {
   const suffix = randomUUID().replace(/-/g, "");
   const functionName = "test_password_audit_abort_" + suffix;
@@ -51,6 +62,7 @@ async function installAuditFailureTrigger(db: PrismaClient, userId: string, even
 
 test("password change writes a success audit event in the credential transaction", integrationOptions, async () => {
   await withLegacyCredential(async (db, userId) => {
+    const session = await createActiveSession(db, userId);
     const version = await changeLegacyPassword(db, {
       userId, expectedPasswordHash: "old-password-hash", nextPasswordHash: "new-password-hash",
     });
@@ -59,12 +71,14 @@ test("password change writes a success audit event in the credential transaction
     const audit = await db.authAuditEvent.findFirstOrThrow({
       where: { userId, eventType: "PASSWORD_CHANGED", result: "SUCCESS" },
     });
-    assert.deepEqual(audit.metadata, { credentialVersion: 5 });
+    assert.deepEqual(audit.metadata, { credentialVersion: 5, sessionsRevoked: 1 });
+    assert.ok((await db.authSession.findUniqueOrThrow({ where: { id: session.id } })).revokedAt);
   });
 });
 
 test("password change rolls back credential mutation when audit persistence fails", integrationOptions, async () => {
   await withLegacyCredential(async (db, userId) => {
+    const session = await createActiveSession(db, userId);
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installAuditFailureTrigger(db, userId, "PASSWORD_CHANGED");
@@ -78,6 +92,7 @@ test("password change rolls back credential mutation when audit persistence fail
       ]);
       assert.equal(user.passwordHash, "old-password-hash");
       assert.equal(credential.credentialVersion, 4);
+      assert.equal((await db.authSession.findUniqueOrThrow({ where: { id: session.id } })).revokedAt, null);
       assert.equal(audits, 0);
     } finally { await removeTrigger?.(); }
   });
@@ -85,6 +100,8 @@ test("password change rolls back credential mutation when audit persistence fail
 
 test("password reset writes a success audit event and increments the credential version", integrationOptions, async () => {
   await withLegacyCredential(async (db, userId) => {
+    const session = await createActiveSession(db, userId);
+    const session = await createActiveSession(db, userId);
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const expiryRows = await db.$queryRawUnsafe<Array<{ expiresAt: Date }>>("SELECT clock_timestamp() + interval '30 minutes' AS \"expiresAt\"");
     const token = await db.passwordResetToken.create({
@@ -103,7 +120,8 @@ test("password reset writes a success audit event and increments the credential 
     assert.equal(user.passwordHash, "reset-password-hash");
     assert.equal(credential.credentialVersion, 5);
     assert.equal(remaining, 0);
-    assert.deepEqual(audit.metadata, { credentialVersion: 5 });
+    assert.deepEqual(audit.metadata, { credentialVersion: 5, sessionsRevoked: 1 });
+    assert.ok((await db.authSession.findUniqueOrThrow({ where: { id: session.id } })).revokedAt);
   });
 });
 
@@ -128,6 +146,7 @@ test("password reset rolls back token and credential changes when audit persiste
       ]);
       assert.equal(user.passwordHash, "old-password-hash");
       assert.equal(credential.credentialVersion, 4);
+      assert.equal((await db.authSession.findUniqueOrThrow({ where: { id: session.id } })).revokedAt, null);
       assert.equal(remaining, 1);
       assert.equal(audits, 0);
     } finally { await removeTrigger?.(); }

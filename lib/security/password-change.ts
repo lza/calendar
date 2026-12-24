@@ -27,11 +27,11 @@ export async function changeLegacyPassword(
       select: { credentialVersion: true },
     });
     await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
-    await revokeUserAuthSessions(tx, input.userId);
+    const sessionsRevoked = await revokeUserAuthSessions(tx, input.userId);
     await tx.authAuditEvent.create({
       data: {
         userId: input.userId, eventType: "PASSWORD_CHANGED", result: "SUCCESS",
-        metadata: { credentialVersion: credential.credentialVersion },
+        metadata: { credentialVersion: credential.credentialVersion, sessionsRevoked },
       },
     });
     return credential.credentialVersion;

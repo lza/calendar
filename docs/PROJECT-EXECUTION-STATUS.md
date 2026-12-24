@@ -1292,3 +1292,21 @@
 - [ ] Prisma Client generation 日志不再出现 libssl detection fallback 警告。
 - [ ] 确认后续 Docker build 重新缓存新的 base / dependencies 层。
 - [ ] PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作、部署或合并。
+
+
+## 58. 会话撤销审计补充实际影响计数（2026-12-24）
+
+### 3A 审计复核结论
+- Push #269（Run `51515829758`）与 PR #270（Run `51515836701`）的 Migration、Typecheck、PostgreSQL 集成测试、Next.js build、OCI image build 均通过；Prisma builder 不再出现 OpenSSL 版本探测失败或 `openssl-1.1.x` fallback 警告。
+- 已确认单 Session 主动登出记录 `LOGOUT`，设备撤销记录 `DEVICE_REVOKED` 及 sessions/channels/challenges 计数；密码修改/重置与 OPAQUE 账户恢复使用各自的成功审计事件覆盖凭据变更及伴随的全会话撤销。
+- 原有 `LOGOUT` 事件只关联 sessionId，没有说明同时撤销了多少 SecureChannel / RecoveryChallenge；`PASSWORD_CHANGED` 与 `PASSWORD_RESET_COMPLETED` 事件也没有记录其事务内撤销的 Session 数量。
+
+### 本轮补充
+- `revokeAuthSession(..., "LOGOUT")` 现在在同一事务中收集实际撤销的 SecureChannel 与 RecoveryChallenge 数量，并写入 LOGOUT metadata；非主动登出的自动失效清理仍不写 LOGOUT。
+- 密码修改与密码重置继续复用 `revokeUserAuthSessions()`，把实际撤销 Session 数量写入对应成功审计事件 metadata。
+- 扩展隔离 PostgreSQL 测试：验证主动登出 metadata 与实际依赖撤销数量一致；审计写入失败时 Session、Channel、Challenge 均回滚；密码修改/重置成功事件记录 sessionsRevoked=1，审计失败时 Session 撤销也随事务回滚。
+- metadata 只包含计数，不包含 token、凭据、IP 或秘密材料；未增加 Schema/Migration。
+
+### 验收
+- [ ] 当前新增代码等待 Push / PR CI 全量验收。
+- PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。
