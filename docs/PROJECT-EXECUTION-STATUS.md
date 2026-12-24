@@ -2211,3 +2211,34 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 3. 为普通测试设计并验证 rollback harness，再迁移第一组低风险 Calendar / Festival repository。
 4. 合并顺序 CI jobs 的重复依赖安装和 PostgreSQL service 初始化，保留空库 Migration 与主质量 required checks。
 5. 每个迁移批次独立通过 Push / PR CI；PR #72 不合并、不改变状态。
+
+
+## 6.21 Drizzle D1 Schema Parity 源码盘点（2026-12-24）
+
+**CI 验收**
+- PR #73 文档基线 HEAD：`ee13c43ce801226ead8fbb7afd88cc0ad017b8b1`。
+- Push run [51566891873](https://github.com/lza/calendar/actions/runs/51566891873)：completed / success。
+- PR run [51566908395](https://github.com/lza/calendar/actions/runs/51566908395)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build 主质量 job 均成功。
+- PR #73 仍 Open / Draft / Unmerged；PR #72 未改变。
+
+**D1 源码盘点**
+- [x] 核实 `prisma/schema.prisma` 包含 24 models、10 enums。
+- [x] 逐一检查 28 个历史 `migration.sql` 文件。
+- [x] 新增 `docs/DRIZZLE-SCHEMA-PARITY.md`，列出 24 张表字段、10 个 enum、PostgreSQL 类型映射规则，以及 SQL-only CHECK / partial unique / special defaults。
+- [x] 识别历史 SQL 中的 FK 与 recovery ownership trigger 后续被明确移除；Drizzle 不得重新引入这些对象。
+- [x] 明确 Prisma `@updatedAt` 与数据库 timestamp default 不可混为一谈；PasswordResetEmailControl 的 clock_timestamp() 默认值必须保留。
+- [ ] 尚未生成 Drizzle runtime/schema，不修改 package.json / pnpm-lock.yaml，不迁移任何业务查询。
+- [ ] 尚未完成 live PostgreSQL catalog parity、最终索引矩阵与历史 Migration SHA-256 固化。
+- [ ] 尚未选择 drizzle-kit 版本；0.31.11 的 esbuild 依赖范围存在需审查的上游安全问题，待依赖树与适用性审查后再锁定。
+
+**D1 发现的关键风险**
+- Prisma Schema 未表达全部 SQL 约束：部分唯一索引、CHECK、默认值必须从历史 SQL 恢复。
+- 不能用 Drizzle relation helper 推导并创建物理外键；项目当前政策是应用层事务维护逻辑引用。
+- 28 个旧 Prisma migrations 必须只读保留；后续新库 baseline 与本地测试库转换方案仍需单独验证。
+- 本轮只完成源码级盘点，不能宣称已经达到数据库 catalog parity。
+
+**下一步**
+1. 继续完成 SQL index/constraint/default 的最终状态矩阵，并对照 schema 文件逐项复核。
+2. 核验 drizzle-kit 完整依赖树、esbuild advisory 与安全修复可行性，确定稳定且可审计的版本锁定方案。
+3. 开始模块化 Drizzle Schema，先做静态类型/DDL输出，不触碰业务读写路径。
+4. 在空 PostgreSQL 16 数据库验证 baseline 与 catalog parity；确认后才进入 D2。
