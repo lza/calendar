@@ -1,0 +1,25 @@
+{
+  "$schema": "https://www.typescriptlang.org/tsconfig",
+  "compilerOptions": {
+    // Repository-wide safety baseline. Every package/app tsconfig must extend this file.
+    "target": "ES2022",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "useUnknownInCatchVariables": true,
+    "noPropertyAccessFromIndexSignature": true,
+
+    // Module hygiene shared by all packages; module/moduleResolution remain environment-specific.
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+
+    // Third-party declaration files are checked by their publishers; application code is not exempt.
+    "skipLibCheck": true
+  }
+}
