@@ -134,11 +134,30 @@ jobs:
       - name: Unit and PostgreSQL integration tests
         run: pnpm test
 
+      - name: Restore Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'next.config.*', 'postcss.config.*', 'tsconfig.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: Next.js production build
         run: pnpm build
 
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
       - name: Build OCI container image
-        run: docker build --pull --tag carve-time-ci:${{ github.sha }} .
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          load: true
+          tags: carve-time-ci:${{ github.sha }}
+          cache-from: type=gha,scope=carve-time-oci
+          cache-to: type=gha,mode=max,scope=carve-time-oci
 
   publish:
     name: Publish versioned OCI image
@@ -185,6 +204,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: mode=max
           sbom: true
+          cache-from: type=gha,scope=carve-time-oci
+          cache-to: type=gha,mode=max,scope=carve-time-oci
 
       - name: Attest image build provenance
         uses: actions/attest-build-provenance@v3

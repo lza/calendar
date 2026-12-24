@@ -1227,3 +1227,26 @@
 - 复核 `revokeUserAuthSessions()` 的调用边界：它是事务内状态撤销原语，不自行生成通用登出事件；当前密码修改与密码重置调用方分别在同一事务写入 `PASSWORD_CHANGED` / `PASSWORD_RESET_COMPLETED`。OPAQUE 账号恢复由独立事务写入 `OPAQUE_ACCOUNT_RECOVERY_COMPLETED`。主动登出仅由 `destroyAuthSession()` 显式传入 `LOGOUT` 审计意图，失效 Session 自动清理不会误记为用户主动登出。
 - 本轮只增强测试和记录审计语义，没有修改生产认证/撤销逻辑、Schema 或 Migration。测试须由 Push 与 PR CI 重新执行。
 - 阶段 4 继续收尾，阶段 5 继续限于研发/测试验收；阶段 6 SSO 分离尚未开始。PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。
+
+
+## 55. CI/CD BuildKit 镜像层与 Next.js 构建缓存优化（2026-12-24）
+
+### 现状与原因
+- 原 CI OCI 校验使用普通 `docker build`，未启用 Buildx 的远程缓存；每个 GitHub-hosted Runner 都是新环境，无法稳定复用前次构建的镜像层。
+- 版本化 OCI 发布虽然已使用 Buildx，但没有配置 `cache-from` / `cache-to`，发布构建同样缺少跨运行缓存。
+- Next.js 构建未显式恢复 `.next/cache`，无法充分利用 Next.js 增量编译缓存。
+
+### 本轮优化
+- CI OCI 构建切换为 `docker/build-push-action@v7` + `docker/setup-buildx-action@v4`，保留 `push: false`、`load: true` 和原有本地校验镜像标签，不改变发布行为。
+- CI 与版本化 OCI 发布统一使用 GitHub Actions BuildKit Cache（`type=gha`，`mode=max`，scope=`carve-time-oci`），使发布任务可复用 CI 已生成的镜像层，后续 CI 也可复用此前缓存。
+- 在 Next.js 生产构建前使用 `actions/cache@v4` 恢复 `.next/cache`；缓存键绑定操作系统、pnpm lockfile 和关键源码/构建配置，源码变化时通过 lockfile 级 restore key 复用可安全增量复用的旧缓存。
+- 未修改 Dockerfile、运行镜像内容、基础镜像版本、依赖锁文件、测试步骤或 OCI 发布触发条件；不调整 Migration / Typecheck / PostgreSQL 集成测试的验收门槛。
+
+### 缓存边界与验证
+- BuildKit 缓存只影响构建速度，不作为构建正确性或发布完整性的依据；缓存缺失/失效时仍须从源代码和锁文件完整构建。
+- 本次提交后的首轮 CI 用于建立缓存；应继续观察下一轮相同分支构建的缓存命中和实际耗时，不能仅凭配置存在就宣称已经提速。
+- 后续对比重点：OCI build 阶段耗时、Next.js build 阶段耗时、BuildKit cache import/export 日志与缓存命中情况。当前尚无足够的同口径历史耗时数据，先不设定未经测量的提速百分比。
+- PR #72 保持 Open / Draft / Unmerged；只执行 GitHub Actions 隔离测试，不执行生产数据库操作或部署。
+
+### 阶段进度
+- 阶段 4「逻辑引用与应用层完整性」继续收尾；阶段 5「Prisma 关系清理与历史 FK 移除」继续研发/测试验收；阶段 6「SSO 分离」尚未开始。
