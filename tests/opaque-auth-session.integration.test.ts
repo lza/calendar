@@ -21,7 +21,7 @@ test("OPAQUE session persistence requires the exact current credential version",
     const rows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
       SELECT clock_timestamp() + (${offsetMs} * INTERVAL '1 millisecond') AS "expiresAt"
     `;
-    return rows[0].expiresAt;
+    return requiredAt(rows, 0).expiresAt;
   };
   const expiresAt = await databaseExpiry(60_000);
 
@@ -177,7 +177,7 @@ test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fa
         userId,
         expectedCredentialVersion: 3,
         tokenHash,
-        expiresAt: expiry[0].expiresAt,
+        expiresAt: requiredAt(expiry, 0).expiresAt,
       }),
       /injected OPAQUE login audit persistence failure/,
     );
@@ -196,3 +196,10 @@ test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fa
     }
   }
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
