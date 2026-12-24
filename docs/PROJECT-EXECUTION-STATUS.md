@@ -1754,3 +1754,32 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR-Agent 在 run https://github.com/lza/calendar/actions/runs/51542131779 再次因 Gemini Free Tier 输入 token/minute 上限 250,000 而失败；日志还显示 PR diff 估算约 478,987 tokens，默认 max_model_tokens=256000 且 large-PR chunking 未启用。PR 当前 177 个 changed files、约 25,216 additions；PR-Agent 未完成完整审查。下一步应采用受限 token budget + large-PR chunking，分块覆盖差异，而不是忽略或缩减需审查的业务文件。
 - PR #72 当前状态由 GitHub 实际读取：Open、Draft、Unmerged；base 为 feat/auth-key-infrastructure，head 为 feat/opaque-rfc9807-prototype。不得自动改变状态。
 
+
+## 73. Monorepo 统一 TypeScript 严格配置基线（2026-12-24）
+
+### 73.1 配置适用性决策
+
+- 采用 `tsconfig.base.json` 作为仓库级共享基线，所有根应用、packages、apps、未来 SSO 和未来子应用的 `tsconfig*.json` 都必须通过 `extends` 链继承该文件；根目录 Next.js `tsconfig.json` 已改为继承它。
+- 统一强制：`strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、`noImplicitOverride`、`noImplicitReturns`、`noFallthroughCasesInSwitch`、`useUnknownInCatchVariables`、`noPropertyAccessFromIndexSignature`、`isolatedModules`、`verbatimModuleSyntax`、`resolveJsonModule`、`esModuleInterop`、`forceConsistentCasingInFileNames` 均为 true。
+- `target: ES2022` 作为全仓库最低目标；子模块可以使用更高 target，不得降级。
+- `skipLibCheck: true` 保留为第三方声明文件性能折衷，不豁免本仓库源码检查；若未来确有必要可在单独评审中改为 false（更严格）。
+- 根 Next.js 应用保留环境配置：`lib: [ES2022, DOM, DOM.Iterable]`、`module: ESNext`、`moduleResolution: bundler`、`jsx: react-jsx`、Next plugin、paths、include/exclude 和 `incremental: true`。这些不是所有未来 Node-only packages 的通用默认值；未来 Node ESM 包可以选择 `NodeNext`，浏览器包可声明相应 DOM lib。
+- `useUnknownInCatchVariables` 已包含于 `strict`，仍显式写出，避免配置阅读者误解或未来 strict 变更造成静默弱化。
+- `incremental` 不放入共享基线，避免多个子项目共享 `.tsbuildinfo` 位置冲突；各项目按构建器配置。
+
+### 73.2 已提交的实现
+
+- 新增 `tsconfig.base.json`：提交 `fc831a736081fffd4296fbc6bb175ec46f76ca3f`。
+- 根 `tsconfig.json` 继承共享基线并将应用 target/lib 显式调整为 ES2022：提交 `8f7d25c9434867e08624f1c3b831da2008eced4c`。
+- 新增 `scripts/assert-typescript-config-policy.ts`：递归发现仓库内 `tsconfig*.json`，检查所有子配置 extends 链包含根共享基线，并验证解析后的有效配置未关闭任何强制选项或降低 target；忽略 node_modules、.git、.next、dist、coverage、build、out：提交 `d79187bf926f24478f7582ce8e60fa05c0fe21fe`。
+- 新增 `pnpm typecheck:policy`，并将其纳入 `pnpm typecheck` 前置步骤；任何子配置绕过基线或弱化强制项均以非零退出阻断 Typecheck/CI：提交 `8692ab13d3b2e1022165968969f5be66337a0d7b`。
+
+### 73.3 尚待验证
+
+- [ ] 最新 HEAD 的 Push / PR CI Typecheck 通过；新启用 `exactOptionalPropertyTypes`、`noImplicitOverride`、`noImplicitReturns`、`noPropertyAccessFromIndexSignature`、`verbatimModuleSyntax` 会暴露既有源码问题，必须逐项修复，不得删除规则或用 `any`、`@ts-ignore`、宽泛断言绕过。
+- [ ] 确认 `pnpm typecheck:policy` 能正确发现当前所有配置，并通过负向测试验证：子模块不继承基线、显式关闭强制项、target 降级均必须失败。
+- [ ] 当前仓库尚未形成 pnpm workspace packages/apps 结构；未来创建新模块时必须添加继承 `tsconfig.base.json` 的配置，CI policy 扫描负责防止遗漏。
+- [ ] 通过最新 Typecheck 后继续 PostgreSQL 集成测试、Next.js build、Caddy 验证与 PR-Agent/ChatGPT 独立审查。配置变更提交不能继承旧 SHA 验收结果。
+
+**放行原则：** 配置和策略脚本已落库不等于检查通过。必须在最新 HEAD 上通过 policy 自身、Typecheck、完整适用 CI 和独立审查，才能标记本批完成。PR #72 保持 Open / Draft / Unmerged。
+
