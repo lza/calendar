@@ -33,7 +33,9 @@ test("recovery code hashing is deterministic and accepts presentation separators
 
 test("recovery code hashes are distinct for distinct codes", () => {
   const [first, second] = generateOpaqueRecoveryCodeSet();
-  assert.notEqual(hashOpaqueRecoveryCode(requiredAt([first, second], 0)), hashOpaqueRecoveryCode(requiredAt([first, second], 1)));
+  assert.ok(first);
+  assert.ok(second);
+  assert.notEqual(hashOpaqueRecoveryCode(first), hashOpaqueRecoveryCode(second));
 });
 
 test("recovery code parser rejects ambiguous, malformed, and out-of-range encodings", () => {
@@ -51,10 +53,3 @@ test("recovery code parser rejects ambiguous, malformed, and out-of-range encodi
     assert.throws(() => hashOpaqueRecoveryCode(invalid));
   }
 });
-
-
-function requiredAt<T>(values: readonly T[], index: number): T {
-  const value = values[index];
-  assert.ok(value, `Expected a value at index ${index}`);
-  return value;
-}
