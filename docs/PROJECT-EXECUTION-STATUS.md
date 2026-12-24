@@ -1391,3 +1391,27 @@
 - 本轮新 Migration / Schema / 集成测试提交仍须等待 Push 与 PR CI 全量通过。
 - 下一步先设计并验证挑战 start 的事务锁序、限流和失效语义，再实现 finish 的公钥持有证明；Session 登出、设备撤销、用户凭据变更的并发竞争必须有集成测试后才可开放生产入口。
 - PR #72 保持 Open / Draft / Unmerged；项目仍处于研发测试阶段，所有 DB 数据均为测试数据，不执行生产数据库操作或部署。
+
+
+## 62. 设备登记挑战签发服务与 Session 上下文（2026-12-24）
+
+### 阶段位置
+- 继续阶段 4「逻辑引用与应用层完整性」收尾及阶段 5「Prisma 关系清理与历史 FK 移除」验收；阶段 6 SSO 分离尚未开始。10 阶段总路线不变。
+- 上一步独立 DeviceEnrollmentChallenge 表及 Migration 已通过 Push / PR CI；本轮在此基础上实现挑战签发，不代表设备持有证明或 Session 强绑定已完成。
+
+### 本轮实施
+- 新增 getCurrentAuthSessionContext()，从 HttpOnly Cookie 对应的 AuthSession 解析 userId、sessionId 与当前 credentialVersion；getCurrentUser() 复用该上下文，保持既有调用契约。
+- 新增 issueDeviceEnrollmentChallenge()，事务锁序为 User → UserCredential → AuthSession → DeviceEnrollmentChallenge；核对账号、Session 所属关系、撤销/过期状态、凭据版本与未绑定状态。
+- 重发时在事务内锁定并撤销旧 PENDING 挑战，再创建新挑战；挑战 TTL 为 5 分钟。nonce 使用 256-bit 随机值，响应只返回一次，数据库只保存 SHA-256 摘要。
+- 新增 POST /api/auth/device-enrollment/start，复用 PostgreSQL 原子限流器，按 IP 30 次/小时、用户 10 次/小时限制；响应设置 no-store。
+- 新增隔离 PostgreSQL 集成测试，覆盖 nonce 摘要持久化、重发撤销、旧凭据版本拒绝、Session 过期/撤销拒绝、已绑定 Session 拒绝及并发签发唯一 pending。
+- 本轮不创建 AuthDevice、不验证签名、不绑定 Session、不建立 SecureChannel；不能将挑战签发能力表述为设备认证已启用。
+
+### 后续安全收尾
+- 后续 finish 必须在 User → UserCredential → Session → EnrollmentChallenge 锁序下重新核对所有状态，并在验证公钥持有证明后原子消费挑战、创建 AuthDevice、绑定 AuthSession、写入审计。
+- 登出、设备撤销、全用户凭据撤销及 OPAQUE 恢复路径仍需补齐 DeviceEnrollmentChallenge 的显式失效/清理；即使 finish 二次核验会拒绝已失效 Session，也不能把残留 pending 当作正常生命周期。
+- 需要补充签发与登出、凭据轮换的竞争测试，以及审计失败回滚测试。当前实现尚未声称这些路径全部完成。
+
+### CI 与边界
+- 本轮新增代码等待 Push / PR 的 Migration、Typecheck、PostgreSQL 测试、Next.js build、OCI image build 全量验收。
+- PR #72 保持 Open / Draft / Unmerged；项目仍处于研发测试阶段，数据库数据均为测试数据；不执行生产数据库操作、部署或合并。
