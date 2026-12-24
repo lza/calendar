@@ -46,6 +46,7 @@ export async function POST(request: Request) {
   if (emailLimit) return emailLimit;
 
   let auditUserId: string | null = null;
+  let failureStage: "challenge" | "protocol" | "session" = "challenge";
   try {
     const accounts = await prisma.$queryRaw<Array<{
       id: string;
@@ -95,8 +96,18 @@ export async function POST(request: Request) {
       finishLoginRequest: parsed.data.finishLoginRequest,
     }, {
       consumeState: (input) => consumeOpaqueLoginState(prisma, input),
-      finishLogin: (input) => withOpaqueServer((server) => server.finishLogin(input)),
-      createSession: () => createOpaqueAuthSession(account.id, credential.credentialVersion),
+      finishLogin: async (input) => {
+        failureStage = "protocol";
+        const result = await withOpaqueServer((server) => server.finishLogin(input));
+        if (typeof result?.sessionKey === "string" && result.sessionKey.length >= 1 && result.sessionKey.length <= 512) {
+          failureStage = "session";
+        }
+        return result;
+      },
+      createSession: () => {
+        failureStage = "session";
+        return createOpaqueAuthSession(account.id, credential.credentialVersion);
+      },
     });
 
     return NextResponse.json({
@@ -111,11 +122,13 @@ export async function POST(request: Request) {
   } catch {
     // Invalid finish messages, consumed states, and concurrent credential
     // changes all fail closed without revealing whether the email exists.
-    await recordLoginFailure(prisma, {
-      userId: auditUserId,
-      method: "OPAQUE",
-      reasonCode: "OPAQUE_FINISH_REJECTED",
-    });
+    if (failureStage !== "session") {
+      await recordLoginFailure(prisma, {
+        userId: auditUserId,
+        method: "OPAQUE",
+        reasonCode: "OPAQUE_FINISH_REJECTED",
+      });
+    }
     return NextResponse.json(INVALID_CREDENTIALS, {
       status: 401,
       headers: { "Cache-Control": "no-store" },

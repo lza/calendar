@@ -1185,3 +1185,10 @@
 - 新增隔离 PostgreSQL 测试覆盖已知/未知账号失败事件及审计存储失败不外溢。测试 Trigger 仅作用于随机测试用户并在 finally 清理。
 - 本轮不审计 OPAQUE login/start：该端点只发起协议挑战，尚未完成身份认证；finish 才是认证完成/拒绝边界。限流、格式校验和服务不可用不一律伪装成凭据失败事件。
 - 本轮尚待 CI 验收；不执行生产数据库操作或部署，PR #72 保持 Open / Draft / Unmerged。
+
+
+### OPAQUE 登录失败事件阶段边界修正（2026-12-24）
+
+- 复核 `completeOpaqueLogin()` 后发现，其异常范围也包含 Session 签发；若 LOGIN_SUCCESS 审计写入失败，原先宽泛 catch 会额外产生一条 LOGIN_FAILURE，混淆“认证证明拒绝”与“认证成功后的 Session 持久化故障”。
+- OPAQUE finish route 现在区分 challenge/state、protocol、session 阶段；只有 challenge/state 或协议证明阶段失败才记 `LOGIN_FAILURE`。协议证明已完成后 Session 创建/LOGIN_SUCCESS 审计故障不会被误记为凭据失败。
+- 对外仍保持既有通用失败响应，不泄露账号存在性；此阶段修正等待 CI 验收。
