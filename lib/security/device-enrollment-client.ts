@@ -11,6 +11,7 @@ type StoredDeviceKey = {
   publicKeySpki: ArrayBuffer;
   algorithm: "ECDSA_P256_SHA256";
   createdAt: number;
+  registeredDeviceId?: string;
 };
 
 type EnrollmentStartResponse = {
@@ -85,6 +86,7 @@ async function getOrCreateDeviceKey(): Promise<StoredDeviceKey> {
   const existing = await readStoredDeviceKey();
   if (existing) {
     if (!isUsableStoredKey(existing)) throw new Error("DEVICE_ENROLLMENT_STORED_KEY_INVALID");
+    if (existing.registeredDeviceId) throw new Error("DEVICE_ENROLLMENT_KEY_ALREADY_REGISTERED");
     return existing;
   }
   const pair = await crypto.subtle.generateKey(
@@ -167,7 +169,15 @@ async function enrollUnderBrowserLock(label?: string): Promise<{ deviceId: strin
   });
   const finishPayload = await readJson(finishResponse);
   if (!finishResponse.ok || !isFinishResponse(finishPayload)) throw new Error("DEVICE_ENROLLMENT_FINISH_REJECTED");
-  return { deviceId: finishPayload.deviceId };
+  let localStatePersisted = true;
+  try {
+    await writeStoredDeviceKey({ ...deviceKey, registeredDeviceId: finishPayload.deviceId });
+  } catch {
+    // The server has already committed the binding. Surface this state to the
+    // caller instead of reporting a false enrollment failure.
+    localStatePersisted = false;
+  }
+  return { deviceId: finishPayload.deviceId, localStatePersisted };
 }
 
 /**
@@ -176,7 +186,7 @@ async function enrollUnderBrowserLock(label?: string): Promise<{ deviceId: strin
  * to the server; only its public SPKI and one-time signature are transmitted.
  * Web Locks serialize enrollment across tabs in the same browser profile.
  */
-export async function enrollCurrentBrowserDevice(label?: string): Promise<{ deviceId: string }> {
+export async function enrollCurrentBrowserDevice(label?: string): Promise<{ deviceId: string; localStatePersisted: boolean }> {
   assertBrowserCapabilities();
   return navigator.locks.request(LOCK_NAME, { mode: "exclusive" }, () => enrollUnderBrowserLock(label));
 }

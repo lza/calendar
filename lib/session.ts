@@ -18,7 +18,10 @@ async function getDatabaseSessionExpiry(db: PrismaClient): Promise<Date> {
   return expiresAt;
 }
 
-export type CurrentAuthSessionContext = { user: AuthUser; sessionId: string; credentialVersion: number };
+export type CurrentAuthSessionContext = {
+  user: AuthUser; sessionId: string; credentialVersion: number;
+  deviceId: string | null; deviceOwnerId: string | null;
+};
 
 /** Resolve the authenticated user and exact server-side session behind the HttpOnly cookie. */
 export async function getCurrentAuthSessionContext(): Promise<CurrentAuthSessionContext | null> {
@@ -29,11 +32,13 @@ export async function getCurrentAuthSessionContext(): Promise<CurrentAuthSession
     sessionId: string; sessionRevokedAt: Date | null; sessionCredentialVersion: number;
     userId: string; email: string | null; nickname: string; avatarMimeType: string | null;
     role: AuthUser["role"]; currentCredentialVersion: number; isUnexpired: boolean;
+    deviceId: string | null; deviceOwnerId: string | null;
   };
   const tokenHash = hashToken(token);
   const rows = await prisma.$queryRaw<CurrentSessionRow[]>`
     SELECT s."id" AS "sessionId", s."revokedAt" AS "sessionRevokedAt",
-      s."credentialVersion" AS "sessionCredentialVersion", u."id" AS "userId",
+      s."credentialVersion" AS "sessionCredentialVersion", s."deviceId" AS "deviceId",
+      s."deviceOwnerId" AS "deviceOwnerId", u."id" AS "userId",
       u."email" AS "email", u."nickname" AS "nickname", u."avatarMimeType" AS "avatarMimeType",
       u."role" AS "role", COALESCE(c."credentialVersion", 0)::int AS "currentCredentialVersion",
       (s."expiresAt" > clock_timestamp()) AS "isUnexpired"
@@ -58,6 +63,8 @@ export async function getCurrentAuthSessionContext(): Promise<CurrentAuthSession
       hasAvatar: Boolean(session.avatarMimeType), role: session.role },
     sessionId: session.sessionId,
     credentialVersion: session.currentCredentialVersion,
+    deviceId: session.deviceId,
+    deviceOwnerId: session.deviceOwnerId,
   };
 }
 

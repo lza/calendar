@@ -1521,3 +1521,12 @@
 - 下一步在账户安全设置中提供设备登记入口、已登记设备列表/撤销入口，并为浏览器存储丢失、重复点击、并发标签页和登记失败重试补充 UI/集成验证。
 - 随后实现已登记设备登录时的持有证明，再逐步收紧 device-less Session 权限；在此之前不开放 SecureChannel / Secure API。
 - PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作、部署或合并。
+
+
+## 67. 账户页设备登记入口与浏览器身份防重复登记（2026-12-24）
+
+- 新增 `DEVICE_ENROLLMENT_PROTOTYPE_ENABLED=false` 默认关闭的开发验证开关；账户页只有显式开启后才展示当前浏览器设备登记卡片。
+- `getCurrentAuthSessionContext()` 只读返回当前 Session 的 deviceId/deviceOwnerId；账户页区分 UNBOUND、BOUND、INCONSISTENT，不让客户端自行决定是否已绑定。
+- 账户页调用 `enrollCurrentBrowserDevice()`，展示能力不支持、密钥异常、挑战失败和服务端成功/本地登记标记写入失败等状态；文案明确当前只绑定本次 Session，其他登录尚未切换为设备密钥认证。
+- IndexedDB 成功登记后保存 deviceId marker；当前尚未实现已登记设备登录持有证明，因此同一浏览器再次遇到新的未绑定 Session 时拒绝创建重复设备，避免误把首次登记 helper 当作后续登录流程。
+- 设备列表、设备撤销 UI、设备密钥登录证明和 SecureChannel 仍未完成；不开放 Secure API。

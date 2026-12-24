@@ -789,3 +789,11 @@ Pending challenge 必须使用高熵随机标识，服务端只存其哈希/必�
 - helper 先调用 start 获取一次性 proofMessage，再用 WebCrypto ECDSA/SHA-256 签名，最后向 finish 只提交 public SPKI、签名和挑战字段。服务端仅收到公钥和一次性证明。
 - 服务端 Origin 校验以部署配置 `APP_URL` 的 origin 为权威值，以兼容 Caddy TLS 终止后的内部 HTTP upstream；生产环境未配置 APP_URL 时拒绝设备登记。生产 APP_URL 必须配置为用户浏览器访问的 HTTPS 公网 origin。
 - 集成测试改为使用 Node WebCrypto 生成不可导出 P-256 私钥并产生原生 WebCrypto 签名，验证与服务端 Node crypto 的 IEEE-P1363 验证互通；另覆盖 proof 跨用户/Session 搬用拒绝和反向代理 origin 匹配。
+
+
+### 账户页设备登记入口补充（2026-12-24）
+
+- 账户页可通过 `DEVICE_ENROLLMENT_PROTOTYPE_ENABLED=true` 显示当前 Session 设备登记卡片；默认关闭，避免未完成设备登录证明前向普通用户开放。
+- 服务端 Session context 只读返回 `deviceId/deviceOwnerId`，账户页据此区分未绑定、已绑定和不一致状态；不接受客户端传入绑定状态。
+- 客户端 IndexedDB 记录登记成功的 deviceId，避免同一浏览器在后续尚未支持设备登录证明的 Session 上重复创建设备身份。若本地 marker 保存失败，UI 明确提示服务端已完成绑定并要求先刷新核验。
+- 当前卡片只展示当前 Session 绑定状态和首次登记动作；设备列表、跨 Session 设备密钥登录/重认证与撤销管理尚未实现。
