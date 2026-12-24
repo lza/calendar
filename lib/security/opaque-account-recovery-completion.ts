@@ -112,6 +112,7 @@ export async function completeOpaqueAccountRecovery(
     // otherwise recovery completion and device revocation can deadlock.
     await tx.$queryRaw`SELECT "id" FROM "AuthDevice" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "AuthSession" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "DeviceEnrollmentChallenge" WHERE "userId" = ${userId}::uuid AND "status" = 'PENDING' ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "SecureChannel" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "RecoveryChallenge" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
     await tx.$queryRaw`SELECT "id" FROM "OpaqueLoginState" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
@@ -179,6 +180,10 @@ export async function completeOpaqueAccountRecovery(
       where: { userId, revokedAt: null },
       data: { revokedAt: now },
     });
+    const revokedEnrollmentChallenges = await tx.deviceEnrollmentChallenge.updateMany({
+      where: { userId, status: "PENDING" },
+      data: { status: "REVOKED" },
+    });
     const revokedChannels = await tx.secureChannel.updateMany({
       where: { userId, revokedAt: null },
       data: { status: "REVOKED", revokedAt: now },
@@ -211,6 +216,7 @@ export async function completeOpaqueAccountRecovery(
           sessionsRevoked: revokedSessions.count,
           channelsRevoked: revokedChannels.count,
           devicesRevoked: revokedDevices.count,
+          enrollmentChallengesRevoked: revokedEnrollmentChallenges.count,
           challengesRevoked: revokedChallenges.count,
         },
       },
