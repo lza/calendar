@@ -42,7 +42,7 @@ export async function PATCH(request: Request) {
         { status: 409 },
       );
     }
-    if (!account || !(await verifyPassword(parsed.data.currentPassword, account.passwordHash))) {
+    if (!account?.passwordHash || !(await verifyPassword(parsed.data.currentPassword, account.passwordHash))) {
       return NextResponse.json({ message: "当前密码不正确" }, { status: 400 });
     }
     const passwordHash = await hashPassword(parsed.data.newPassword);

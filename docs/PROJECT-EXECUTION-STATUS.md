@@ -1140,3 +1140,10 @@
 - 代码与集成测试已提交；CI 尚待本轮最新 HEAD 触发并完成验收。
 - 登录/登出、认证失败、敏感读取等其他审计覆盖仍需单独逐项核对；本轮不宣称 3A 审计计划全部完成。
 - 仅使用隔离 PostgreSQL CI；不执行生产数据库操作、不部署、不合并 PR #72。
+
+### CI 首轮类型检查失败与修复（2026-12-24）
+
+- Push #235（51498364696）与 PR #236（51498371296）的独立 PostgreSQL Migration、静态数据库策略和无物理 FK/用户 Trigger 检查均通过。
+- PR 主验收 job 的 Typecheck 首轮失败，暴露两处严格类型问题：账户密码 hash 类型为 `string | null`；新增集成测试的 `$queryRawUnsafe()` 结果为 `unknown`。
+- 修复账户密码修改入口的 null hash 防御（空 hash 仍返回“当前密码不正确”），并为两处时间查询补充明确的 PostgreSQL 行结果类型。该修复需重新运行完整 Push / PR CI。
+- 首轮 CI 尚未执行集成测试、Next.js build 或 OCI image build；不得把 Migration job 通过写成整条 CI 通过。
