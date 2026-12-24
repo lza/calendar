@@ -68,3 +68,9 @@ PostgreSQL 集成测试将隔离 PrismaClient 注入共享 `enforceAuthRateLimit
 Next.js 全局响应头配置对 `/api/auth/:path*` 统一添加 `Cache-Control: no-store`。该策略在框架响应边界生效，覆盖所有 14 个认证 Route Handler 的成功、早期返回和错误分支，包括 prototype disabled、限流拒绝、请求体解析错误、字段校验错误、身份验证失败、冲突、无效 token 与 5xx；不依赖每个业务分支单独设置响应头。认证 Route Handler 不应通过其他配置覆盖此策略。
 
 单元测试直接检查 Next.js 配置中认证路径规则存在且值严格为 `no-store`。个别敏感响应仍可显式设置同一值；框架级规则作为兜底。
+
+## OPAQUE 邮箱恢复发起的并发语义
+
+邮箱恢复入口使用 IP 与规范化邮箱双桶限流（分别 10 次 / 小时、3 次 / 小时）。通过邮箱限流后，`startOpaqueAccountRecovery()` 在同一事务内先锁定 User，再锁定 UserCredential；随后撤销该用户所有仍处于进行中的旧恢复事务，并创建新的恢复事务与 token digest。因而同一用户的并发发起由 User 行锁串行化，最终只保留一个可继续的活动事务；先前邮件即使延迟到达，其 token 也会因旧事务已撤销而无法确认。
+
+该设计没有额外独立的用户级时间冷却；目前由邮箱桶的 3 次 / 小时限制发起频率，User 行锁负责状态互斥而非限流。PostgreSQL 集成测试分别覆盖顺序重发撤销旧事务，以及并发发起后仅一个活动事务、仅对应 token 可确认。不要将 User 行锁描述为冷却窗口。
