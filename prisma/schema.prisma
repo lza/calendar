@@ -175,6 +175,7 @@ model DeviceEnrollmentChallenge {
   sessionId         String              @db.Uuid
   credentialVersion Int
   nonceHash         String              @unique @db.VarChar(64)
+  origin            String              @db.VarChar(255)
   status            AuthChallengeStatus @default(PENDING)
   expiresAt         DateTime            @db.Timestamptz(3)
   consumedAt        DateTime?           @db.Timestamptz(3)
