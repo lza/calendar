@@ -150,8 +150,27 @@ export async function revokeAuthDevice(
       return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0 };
     }
 
-    // Acquire dependent rows in the same deterministic order used by
-    // recovery completion: session -> channel -> challenge.
+    // Acquire every dependent row explicitly in a stable primary-key order.
+    // updateMany does not promise a row-lock acquisition order; relying on its
+    // query plan can deadlock against user/session-wide revocation transactions.
+    await tx.$queryRaw`
+      SELECT "id" FROM "AuthSession"
+      WHERE "deviceId" = ${input.deviceId}::uuid AND "revokedAt" IS NULL
+      ORDER BY "id" FOR UPDATE
+    `;
+    await tx.$queryRaw`
+      SELECT "id" FROM "SecureChannel"
+      WHERE "deviceId" = ${input.deviceId}::uuid
+        AND "status" IN ('ACTIVE', 'ROTATION_REQUIRED')
+        AND "revokedAt" IS NULL
+      ORDER BY "id" FOR UPDATE
+    `;
+    await tx.$queryRaw`
+      SELECT "id" FROM "RecoveryChallenge"
+      WHERE "deviceId" = ${input.deviceId}::uuid AND "status" = 'PENDING'
+      ORDER BY "id" FOR UPDATE
+    `;
+
     const sessions = await tx.authSession.updateMany({
       where: { deviceId: input.deviceId, revokedAt: null },
       data: { revokedAt: now },
@@ -226,6 +245,28 @@ export async function revokeUserAuthSessions(
   `;
   const sessionIds = sessions.map((session) => session.id);
 
+  // Lock dependent rows explicitly and consistently before bulk updates.
+  // The session IDs come from the locked canonical AuthSession snapshot.
+  if (sessionIds.length > 0) {
+    await tx.$queryRaw`
+      SELECT "id" FROM "SecureChannel"
+      WHERE "sessionId" IN (
+        SELECT "id" FROM "AuthSession" WHERE "userId" = ${userId}::uuid
+      )
+        AND "status" IN ('ACTIVE', 'ROTATION_REQUIRED')
+        AND "revokedAt" IS NULL
+      ORDER BY "id" FOR UPDATE
+    `;
+    await tx.$queryRaw`
+      SELECT "id" FROM "RecoveryChallenge"
+      WHERE "sessionId" IN (
+        SELECT "id" FROM "AuthSession" WHERE "userId" = ${userId}::uuid
+      )
+        AND "status" = 'PENDING'
+      ORDER BY "id" FOR UPDATE
+    `;
+  }
+
   const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
     SELECT clock_timestamp() AS "now"
   `;
@@ -290,7 +331,19 @@ export async function revokeAuthSession(
     });
     if (updated.count !== 1) return false;
 
-    // Preserve channel -> challenge lock order used by device revocation.
+    // Keep the dependent lock order identical to device and user revocation.
+    await tx.$queryRaw`
+      SELECT "id" FROM "SecureChannel"
+      WHERE "sessionId" = ${sessionId}::uuid
+        AND "status" IN ('ACTIVE', 'ROTATION_REQUIRED')
+        AND "revokedAt" IS NULL
+      ORDER BY "id" FOR UPDATE
+    `;
+    await tx.$queryRaw`
+      SELECT "id" FROM "RecoveryChallenge"
+      WHERE "sessionId" = ${sessionId}::uuid AND "status" = 'PENDING'
+      ORDER BY "id" FOR UPDATE
+    `;
     await tx.secureChannel.updateMany({
       where: {
         sessionId,

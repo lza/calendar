@@ -1078,3 +1078,26 @@
 - 两组工作流均通过：独立 PostgreSQL Migration 验证、Caddy ingress 校验、Node.js 24 Typecheck、静态 DB policy、无物理 FK / user trigger 检查、Unit 与 PostgreSQL 集成测试（包括新增并发恢复发起测试）、Next.js production build、OCI image build；versioned OCI publish skipped。
 - 最新分支 HEAD：`459ac6595af95ade078131936af01e9e6b68120d`；PR #72 保持 Open / Draft / Unmerged。
 - CI 结果只代表当前隔离测试数据库与代码检查通过，不代表生产数据库迁移或生产部署已执行。
+
+
+## 50. 认证撤销事务的显式依赖行锁顺序（2026-12-24）
+
+### 本轮审计范围与发现
+
+- 复核 `lib/security/auth-persistence.ts` 中 `revokeAuthDevice`、`revokeUserAuthSessions`、`revokeAuthSession`，并与 `completeRecoveryWithChallenge`、`completeOpaqueAccountRecovery`、OPAQUE 邮箱恢复/恢复码消费、密码重置事务的锁顺序交叉核对。
+- 已确认的共同依赖顺序为：设备撤销路径 Device -> Session -> SecureChannel -> RecoveryChallenge；用户级撤销路径 User -> Session -> SecureChannel -> RecoveryChallenge；单 Session 登出路径 Session -> SecureChannel -> RecoveryChallenge。凭据恢复路径先锁 User / UserCredential，再按设备、Session、Channel、Challenge 顺序锁定授权状态。
+- 发现撤销服务在取得父记录锁后，使用 Prisma `updateMany` 批量修改多个 Session / SecureChannel / RecoveryChallenge。SQL UPDATE 的执行计划不承诺按主键顺序取得行锁；此前注释所称的“确定性顺序”并未由代码显式保证。与另一条批量撤销事务并发时，多个重叠依赖行存在锁顺序不确定性，虽未复现死锁，但属于可收敛的锁图风险。
+- 本轮没有发现已证实的反向锁边或可稳定复现的死锁；因此不把该项描述为已发生故障。
+
+### 本轮代码调整
+
+- 在 `revokeAuthDevice` 中，批量更新前先按 `id` 升序显式 `SELECT ... FOR UPDATE` 锁定匹配的 Session、SecureChannel、RecoveryChallenge，再执行状态更新。
+- 在 `revokeUserAuthSessions` 中，先按 `id` 升序锁定用户全部 Session；随后通过这些已锁定的 Session ID 选出关联 Channel / Challenge，并分别按 `id` 升序加锁，再执行批量撤销。
+- 在 `revokeAuthSession` 中，先锁定目标 Session，再按 `id` 升序锁定其 Channel / Challenge，然后执行撤销。
+- 保持现有事务边界、数据库时间戳、幂等返回值、跨用户悬空引用的清理语义与审计事件不变；未新增 FK、trigger、Schema 或 Migration。
+
+### 验收边界与后续
+
+- 现有 PostgreSQL 集成测试覆盖单 Session 撤销、设备撤销（包括跨用户悬空引用清理）、用户级 Session 批量撤销、与并发 Session 创建的串行化，以及密码重置失败回滚；本轮修改仍需由 CI 重新执行。
+- 本轮没有新增“死锁必现”测试，也不声称锁顺序风险已由并发压力完全证明消除；后续继续增加多设备、多 Session、多 Channel 并发撤销交错测试，并审计其余认证事务的锁图。
+- 当前仍为阶段 4；阶段 5 仅在研发/测试范围收尾。生产数据迁移不是当前阻塞条件；未部署、未执行生产数据库操作。PR #72 必须保持 Open / Draft / Unmerged。
