@@ -300,6 +300,7 @@ test("device revocation clears cross-owner dangling references without granting 
     const otherUserId = randomUUID();
     const otherSessionId = randomUUID();
     const otherChallengeId = randomUUID();
+    const otherEnrollmentChallengeId = randomUUID();
     const otherChannelId = randomUUID();
     const otherTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const otherNonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
@@ -359,6 +360,16 @@ test("device revocation clears cross-owner dangling references without granting 
           expiresAt: new Date(Date.now() + 60_000),
         },
       });
+      await db.deviceEnrollmentChallenge.create({
+        data: {
+          id: otherEnrollmentChallengeId,
+          userId: otherUserId,
+          sessionId: otherSessionId,
+          credentialVersion: 0,
+          nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
       await db.secureChannel.create({
         data: {
           id: otherChannelId,
@@ -407,16 +418,19 @@ test("device revocation clears cross-owner dangling references without granting 
         sessionsRevoked: 2,
         channelsRevoked: 2,
         challengesRevoked: 2,
+        enrollmentChallengesRevoked: 2,
       });
 
-      const [otherSession, otherChallenge, otherChannel] = await Promise.all([
+      const [otherSession, otherChallenge, otherChannel, otherEnrollmentChallenge] = await Promise.all([
         db.authSession.findUniqueOrThrow({ where: { id: otherSessionId } }),
         db.recoveryChallenge.findUniqueOrThrow({ where: { id: otherChallengeId } }),
         db.secureChannel.findUniqueOrThrow({ where: { id: otherChannelId } }),
+        db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: otherEnrollmentChallengeId } }),
       ]);
       assert.ok(otherSession.revokedAt);
       assert.equal(otherChallenge.status, "REVOKED");
       assert.equal(otherChannel.status, "REVOKED");
+      assert.equal(otherEnrollmentChallenge.status, "REVOKED");
     } finally {
       await deleteUserFixtures(db, otherUserId);
     }
@@ -776,6 +790,7 @@ test("password changes revoke active sessions without deleting session records",
   await withFixture(async (db, ids) => {
     const secondSessionId = randomUUID();
     const secondChallengeId = randomUUID();
+    const secondEnrollmentChallengeId = randomUUID();
     await db.authSession.create({
       data: {
         id: secondSessionId,
@@ -792,6 +807,16 @@ test("password changes revoke active sessions without deleting session records",
         userId: ids.userId,
         sessionId: secondSessionId,
         deviceId: ids.deviceId,
+        nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await db.deviceEnrollmentChallenge.create({
+      data: {
+        id: secondEnrollmentChallengeId,
+        userId: ids.userId,
+        sessionId: secondSessionId,
+        credentialVersion: 0,
         nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
         expiresAt: new Date(Date.now() + 60_000),
       },
@@ -821,14 +846,17 @@ test("password changes revoke active sessions without deleting session records",
     assert.ok(sessions.every((session) => session.revokedAt !== null));
     assert.equal(sessions[0].revokedAt?.getTime(), sessions[1].revokedAt?.getTime());
 
-    const [channels, challenges] = await Promise.all([
+    const [channels, challenges, enrollmentChallenges] = await Promise.all([
       db.secureChannel.findMany({ where: { sessionId: { in: [ids.sessionId, secondSessionId] } } }),
       db.recoveryChallenge.findMany({ where: { sessionId: { in: [ids.sessionId, secondSessionId] } } }),
+      db.deviceEnrollmentChallenge.findMany({ where: { sessionId: { in: [ids.sessionId, secondSessionId] } } }),
     ]);
     assert.equal(channels.length, 2);
     assert.ok(channels.every((channel) => channel.status === "REVOKED" && channel.revokedAt !== null));
     assert.equal(challenges.length, 2);
     assert.ok(challenges.every((challenge) => challenge.status === "REVOKED"));
+    assert.equal(enrollmentChallenges.length, 2);
+    assert.ok(enrollmentChallenges.every((challenge) => challenge.status === "REVOKED"));
 
     // Repeated revocation is idempotent and does not rewrite history.
     assert.equal(
@@ -1297,11 +1325,12 @@ test("device revocation rolls back every state change when audit persistence fai
         /injected device revocation audit failure/,
       );
 
-      const [device, session, channel, challenge, auditCount] = await Promise.all([
+      const [device, session, channel, challenge, enrollmentChallenge, auditCount] = await Promise.all([
         db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
         db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
         db.secureChannel.findFirstOrThrow({ where: { sessionId: ids.sessionId } }),
         db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+        db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: ids.enrollmentChallengeId } }),
         db.authAuditEvent.count({ where: { userId: ids.userId, eventType: "DEVICE_REVOKED" } }),
       ]);
       assert.equal(device.status, "ACTIVE");
@@ -1310,6 +1339,7 @@ test("device revocation rolls back every state change when audit persistence fai
       assert.equal(channel.status, "ACTIVE");
       assert.equal(channel.revokedAt, null);
       assert.equal(challenge.status, "PENDING");
+      assert.equal(enrollmentChallenge.status, "PENDING");
       assert.equal(auditCount, 0);
     } finally {
       await removeTrigger?.();
