@@ -110,7 +110,9 @@ export const annualScheduleDocumentSchema = z.object({
   }
   const sortedRanges = [...data.holidayPeriods].sort((a, b) => a.startDate.localeCompare(b.startDate));
   for (let index = 1; index < sortedRanges.length; index += 1) {
-    if (sortedRanges[index].startDate <= sortedRanges[index - 1].endDate) {
+    const current = sortedRanges[index];
+    const previous = sortedRanges[index - 1];
+    if (current && previous && current.startDate <= previous.endDate) {
       ctx.addIssue({ code: "custom", path: ["holidayPeriods"], message: "放假区间不能相互重叠" });
     }
   }
