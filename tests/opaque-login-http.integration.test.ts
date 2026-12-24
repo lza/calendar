@@ -81,6 +81,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     const [row] = await db.$queryRaw<Array<{ expiresAt: Date }>>`
       SELECT clock_timestamp() + INTERVAL '5 minutes' AS "expiresAt"
     `;
+    if (!row) throw new Error("Unable to calculate test session expiry");
     return row.expiresAt;
   };
   const userIds: string[] = [];
