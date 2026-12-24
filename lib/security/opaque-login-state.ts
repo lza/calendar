@@ -93,7 +93,7 @@ export async function persistOpaqueLoginState(
           FOR UPDATE
         `;
         const credential = credentials[0];
-        if (
+        if (!credential ||
           credentials.length !== 1 ||
           credential.authScheme !== "OPAQUE" ||
           credential.credentialVersion !== input.expectedCredentialVersion ||
@@ -106,9 +106,11 @@ export async function persistOpaqueLoginState(
         // Sample expiry only after all ownership/credential locks are held.
         // A transaction that waits for the User lock must not persist an
         // already-expired state using a timestamp sampled before that wait.
-        const [{ expiresAt: databaseExpiresAt }] = await tx.$queryRaw<Array<{ expiresAt: Date }>>`
+        const expiryRows = await tx.$queryRaw<Array<{ expiresAt: Date }>>`
           SELECT clock_timestamp() + (${ttlMs} * INTERVAL '1 millisecond') AS "expiresAt"
         `;
+        const databaseExpiresAt = expiryRows[0]?.expiresAt;
+        if (!databaseExpiresAt) throw new Error("Unable to calculate OPAQUE login state expiry");
 
         // The partial unique index remains a final database-level invariant.
         await tx.$executeRaw`
@@ -192,9 +194,11 @@ export async function consumeOpaqueLoginState(
   // Once a row has been claimed, clear all database-returned byte buffers on
   // every exit path, including expiry, malformed envelopes, and KEK unwrap failures.
   try {
-    const [{ now: databaseNow }] = await db.$queryRaw<Array<{ now: Date }>>`
+    const clockRows = await db.$queryRaw<Array<{ now: Date }>>`
       SELECT clock_timestamp() AS now
     `;
+    const databaseNow = clockRows[0]?.now;
+    if (!databaseNow) throw new Error("Unable to read PostgreSQL clock");
     if (row.userId !== input.userId || row.expiresAt.getTime() <= databaseNow.getTime()) return null;
     const parsedEnvelope = wrappedKeySchema.safeParse(row.wrappedDek);
     if (!parsedEnvelope.success || row.nonce.length !== 12 || row.authTag.length !== 16 ||
