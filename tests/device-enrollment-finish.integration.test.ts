@@ -20,7 +20,7 @@ async function withFixture(run: (db: PrismaClient, ids: { userId: string; sessio
     const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>`
       SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
     `;
-    await db.authSession.create({ data: { id: sessionId, userId, tokenHash: randomBytes(32).toString("hex"), expiresAt: expiry[0].expiresAt } });
+    await db.authSession.create({ data: { id: sessionId, userId, tokenHash: randomBytes(32).toString("hex"), expiresAt: requiredAt(expiry, 0).expiresAt } });
     await run(db, { userId, sessionId });
   } finally {
     try { await deleteUserFixtures(db, userId); }
@@ -174,7 +174,7 @@ test("proof cannot be transplanted to another user or Session", options, async (
         SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
       `;
       await db.authSession.create({ data: {
-        id: otherSessionId, userId: otherUserId, tokenHash: randomBytes(32).toString("hex"), expiresAt: expiry[0].expiresAt,
+        id: otherSessionId, userId: otherUserId, tokenHash: randomBytes(32).toString("hex"), expiresAt: requiredAt(expiry, 0).expiresAt,
       } });
       assert.deepEqual(await completeDeviceEnrollment(db, { ...input, userId: otherUserId, sessionId: otherSessionId }), { ok: false });
       assert.deepEqual(await completeDeviceEnrollment(db, { ...input, sessionId: otherSessionId }), { ok: false });
@@ -185,3 +185,10 @@ test("proof cannot be transplanted to another user or Session", options, async (
     }
   });
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
