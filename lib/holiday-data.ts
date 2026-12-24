@@ -30,7 +30,7 @@ export async function getHolidayDataForYear(year: number): Promise<{
       version: document.version,
       title: document.title,
       effectiveFrom: row.effectiveFrom.toISOString().slice(0, 10),
-      effectiveTo: row.effectiveTo?.toISOString().slice(0, 10),
+      ...(row.effectiveTo ? { effectiveTo: row.effectiveTo.toISOString().slice(0, 10) } : {}),
       documentNo: document.legalBasis.documentNo,
       rules: document.rules,
     };
@@ -45,9 +45,9 @@ export async function getHolidayDataForYear(year: number): Promise<{
     version: "built-in-2025-01-01",
     title: "全国年节及纪念日放假办法（现行内置规则）",
     effectiveFrom: "2025-01-01",
-    effectiveTo: firstImportedFrom && firstImportedFrom > "2025-01-01"
-      ? new Date(new Date(`${firstImportedFrom}T00:00:00.000Z`).getTime() - 86400000).toISOString().slice(0, 10)
-      : undefined,
+    ...(firstImportedFrom && firstImportedFrom > "2025-01-01"
+      ? { effectiveTo: new Date(new Date(`${firstImportedFrom}T00:00:00.000Z`).getTime() - 86400000).toISOString().slice(0, 10) }
+      : {}),
     documentNo: "国务院令第795号",
     rules: DEFAULT_STATUTORY_RULES,
   };

@@ -137,7 +137,10 @@ export function buildCalendarYear(config: CalendarConfig, customFestivals: reado
         lunarLabel = getLunarLabel(lunar, lunarFormat);
         festival = getDayFestival(date, chinaFestivals);
         solarTerm = lunar.getJieQi?.() ?? "";
-        const chinaHoliday = getChinaHolidayInfo(date, solar, lunar, { ruleSets: holidayRuleSets, schedule: holidaySchedule });
+        const chinaHoliday = getChinaHolidayInfo(date, solar, lunar, {
+          ruleSets: holidayRuleSets,
+          ...(holidaySchedule !== undefined ? { schedule: holidaySchedule } : {}),
+        });
         chinaHolidayStatus = chinaHoliday.status;
         chinaHolidayName = chinaHoliday.name;
         chinaHolidayDetail = chinaHoliday.detail;
