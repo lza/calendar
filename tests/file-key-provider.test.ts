@@ -106,12 +106,12 @@ test("FileKeyProvider rejects later invalid key material after decoding earlier 
 
     // The valid KEK is decoded and retained temporarily before the later
     // signing-key validation fails. Initialization must reject the whole file.
-    content.keys[1].material = Buffer.from("not a private key", "utf8").toString("base64");
+    requiredAt(content.keys, 1).material = Buffer.from("not a private key", "utf8").toString("base64");
     await writeFile(keyFile, JSON.stringify(content), { mode: 0o600 });
     await assert.rejects(() => FileKeyProvider.create(keyFile));
 
     // Invalid canonical Base64 is rejected by the decoder itself.
-    content.keys[1].material = "%%%";
+    requiredAt(content.keys, 1).material = "%%%";
     await writeFile(keyFile, JSON.stringify(content), { mode: 0o600 });
     await assert.rejects(() => FileKeyProvider.create(keyFile), /invalid base64 key material/);
   } finally {
@@ -133,7 +133,7 @@ test("FileKeyProvider exposes a metadata-only key inventory and active KEK id", 
       { keyId: "server-signing-v1", purpose: "SERVER_SIGNING", algorithm: "ECDSA_P256_PEM" },
       { keyId: "opaque-ristretto255-dummy-v1", purpose: "OPAQUE_DUMMY_RECORD", algorithm: "OPAQUE_RISTRETTO255_DUMMY_RECORD_V1" },
     ]);
-    assert.equal("material" in inventory[0], false);
+    assert.equal("material" in requiredAt(inventory, 0), false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -253,7 +253,7 @@ test("FileKeyProvider keeps old KEKs available for unwrap after active KEK rotat
       activeKekId: string;
       keys: Array<{ keyId: string; purpose: string; algorithm: string; material: string }>;
     };
-    initialContent.keys[0].material = oldKek.toString("base64");
+    requiredAt(initialContent.keys, 0).material = oldKek.toString("base64");
     await writeFile(keyFile, JSON.stringify(initialContent), { mode: 0o600 });
 
     const oldProvider = await FileKeyProvider.create(keyFile);
@@ -299,3 +299,10 @@ test("FileKeyProvider keeps old KEKs available for unwrap after active KEK rotat
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
