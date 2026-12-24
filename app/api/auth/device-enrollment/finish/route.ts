@@ -47,7 +47,8 @@ export async function POST(request: Request) {
   try {
     const result = await completeDeviceEnrollment(prisma, {
       userId: context.user.id, sessionId: context.sessionId, expectedCredentialVersion: context.credentialVersion,
-      challengeId: parsed.data.challengeId, nonce: parsed.data.nonce, origin, publicKeySpki, signature, label: parsed.data.label,
+      challengeId: parsed.data.challengeId, nonce: parsed.data.nonce, origin, publicKeySpki, signature,
+      ...(parsed.data.label !== undefined ? { label: parsed.data.label } : {}),
     });
     if (!result.ok) return NextResponse.json({ message: "设备登记挑战已失效或证明无效，请重新开始登记。" }, {
       status: 409, headers: { "Cache-Control": "no-store", Pragma: "no-cache" },

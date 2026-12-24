@@ -102,7 +102,12 @@ export async function persistAuthSession(
 export async function createAuthSession(userId: string, expectedCredentialVersion?: number) {
   const token = randomBytes(32).toString("hex");
   const expiresAt = await getDatabaseSessionExpiry(prisma);
-  await persistAuthSession(prisma, { userId, expectedCredentialVersion, tokenHash: hashToken(token), expiresAt });
+  await persistAuthSession(prisma, {
+    userId,
+    ...(expectedCredentialVersion !== undefined ? { expectedCredentialVersion } : {}),
+    tokenHash: hashToken(token),
+    expiresAt,
+  });
   const store = await cookies();
   store.set(AUTH_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_MAX_AGE_SECONDS });
 }
