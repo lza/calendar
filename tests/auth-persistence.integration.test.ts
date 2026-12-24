@@ -833,7 +833,6 @@ test("password changes revoke active sessions without deleting session records",
         sessionId: secondSessionId,
         deviceId: ids.deviceId,
         nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
-        origin: "https://calendar.example.test",
         expiresAt: new Date(Date.now() + 60_000),
       },
     });
