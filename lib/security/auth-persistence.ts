@@ -156,15 +156,16 @@ export async function revokeAuthDevice(
     // query plan can deadlock against user/session-wide revocation transactions.
     const deviceSessions = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "AuthSession"
-      WHERE "deviceId" = ${input.deviceId}::uuid AND "revokedAt" IS NULL
+      WHERE "deviceId" = ${input.deviceId}::uuid
       ORDER BY "id" FOR UPDATE
     `;
     const deviceSessionIds = deviceSessions.map((session) => session.id);
     if (deviceSessionIds.length > 0) {
       await tx.$queryRaw`
         SELECT "id" FROM "DeviceEnrollmentChallenge"
-        WHERE "sessionId" = ANY(${deviceSessionIds}::uuid[])
-          AND "status" = 'PENDING'
+        WHERE "sessionId" IN (
+          SELECT "id" FROM "AuthSession" WHERE "deviceId" = ${input.deviceId}::uuid
+        ) AND "status" = 'PENDING'
         ORDER BY "id" FOR UPDATE
       `;
     }
@@ -268,7 +269,9 @@ export async function revokeUserAuthSessions(
   if (sessionIds.length > 0) {
     await tx.$queryRaw`
       SELECT "id" FROM "DeviceEnrollmentChallenge"
-      WHERE "sessionId" = ANY(${sessionIds}::uuid[]) AND "status" = 'PENDING'
+      WHERE "sessionId" IN (
+        SELECT "id" FROM "AuthSession" WHERE "userId" = ${userId}::uuid
+      ) AND "status" = 'PENDING'
       ORDER BY "id" FOR UPDATE
     `;
   }
