@@ -102,13 +102,16 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
   };
 
   const sessionWriter = (userId: string, expectedCredentialVersion: number) => async () => {
+    const expiryRows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+      SELECT clock_timestamp() + INTERVAL '60 seconds' AS "expiresAt"
+    `;
+    const expiry = expiryRows[0];
+    if (!expiry) throw new Error("Unable to calculate test session expiry");
     await persistOpaqueAuthSession(db, {
       userId,
       expectedCredentialVersion,
       tokenHash: randomBytes(32).toString("hex"),
-      expiresAt: (await db.$queryRaw<Array<{ expiresAt: Date }>>`
-  SELECT clock_timestamp() + INTERVAL '60 seconds' AS "expiresAt"
-`)[0].expiresAt,
+      expiresAt: expiry.expiresAt,
     });
   };
 
@@ -197,7 +200,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     const invalidChallengeId = await createChallenge(invalidUserId, invalidFixture.serverLoginState);
     const tampered = Buffer.from(invalidFixture.finishLoginRequest, "base64url");
     const tamperedFirstByte = tampered.at(0);
-    assert.notEqual(tamperedFirstByte, undefined);
+    if (tamperedFirstByte === undefined) throw new Error("Expected OPAQUE finish message bytes");
     tampered[0] = tamperedFirstByte ^ 0xff;
     const tamperedFinish = tampered.toString("base64url");
     tampered.fill(0);
