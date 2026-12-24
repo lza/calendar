@@ -1552,7 +1552,7 @@
 ### 已新增文件
 - 新增仓库根目录 `.pr_agent.toml`：建立项目级审查规则，覆盖十阶段架构与实施边界、无物理 FK / Prisma 标量逻辑引用、认证/OPAQUE/恢复、Session/设备登记/SecureChannel、授权/多租户/撤权一致性、审计/限流/HTTP/Caddy、Calendar 产品规则、SSO/Monorepo 边界、测试/CI/供应链及中文审查输出契约。
 - 新增 `.github/workflows/pr-agent.yml`：独立 PR-Agent 工作流，使用固定不可变发布镜像标签 `pragent/pr-agent:0.51.0-github_action`；模型配置为 `gemini/gemini-3.8-flash`，密钥仅通过 `secrets.GEMINI_API_KEY` 注入。
-- 自动执行 `/review`；自动 `/describe` 与 `/improve` 关闭。手动评论只允许仓库 OWNER / MEMBER / COLLABORATOR 发起 `/review` 或 `/describe`。
+- 自动执行 `/review`；自动 `/describe` 与 `/improve` 关闭。手动评论只允许仓库 OWNER / MEMBER / COLLABORATOR 发起 `/review`；不开放 `/improve`、`/describe` 或其他命令，避免额外功能和 PR 元数据变更。
 - PR opened / reopened / ready_for_review / synchronize 事件触发审查；synchronize 确保新提交后重新审查。issue_comment 只处理 PR 评论，不处理普通 Issue。
 - 工作流只授予 contents: read、issues: write、pull-requests: write；不授予 contents: write、actions: write、packages: write 或 administration 权限。
 - 不使用 pull_request_target，不 checkout、不安装、不执行 PR head 的不可信代码。Fork PR 自动跳过，避免在不可信外部代码上下文中暴露 Gemini Secret。
