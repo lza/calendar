@@ -1,0 +1,991 @@
+# 项目总计划与持续执行台账
+
+> **本文件是“雕刻时光 / Monorepo + 独立 SSO 平台”项目的跨对话恢复基线。**
+> 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。聊天记录不是唯一计划载体。
+>
+> 最后核对：2026-12-23  
+> 当前工作分支：`feat/opaque-rfc9807-prototype`  
+> 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；未经用户明确授权不得合并、关闭或转 Ready）  
+> 本轮代码提交 HEAD：`cdec4e5697996e7e8a66dcb3f846a1f4059c6a61`；专项清单更新提交：`0366ae82912a62dc8417f8b387f550ae3224318c`；本台账追加后以新提交为最新 HEAD  
+> 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
+
+## 0. 执行规则与恢复协议
+
+### 0.1 每轮必做
+
+1. 读取本文件，确认十阶段路线、当前阶段、未完成子步骤、不可变决策和最近一条会话记录。
+2. 读取本文件“当前阶段”引用的实施文档；不得只依赖摘要或聊天上下文。
+3. 核对 GitHub 当前分支 HEAD、PR 状态、最新提交、Push/PR 两类 CI run 及 job/step 结果。
+4. 只推进当前阶段最靠前的未完成工作；不得因上下文切换而跳过前置条件或擅自进入后续阶段。
+5. 代码/文档修改优先通过 GitHub PR 工作流；用户偏好 GitHub Actions CI 验收，不要求用户反复执行本地测试。
+6. 每轮完成后更新本文件：决策、具体文件/代码变化、提交 SHA、PR、CI run 与逐 job 结果、未完成项、下一步。
+7. 汇报时区分：设计完成、代码完成、CI 通过、OCI Build 通过、OCI Release、生产 Migration/部署执行。任何一项不得替代另一项。
+
+### 0.2 状态定义
+
+- **未开始**：尚无可核实的设计/实现产物。
+- **设计完成**：决策和实施规范已形成，但不代表代码实现。
+- **进行中**：存在已完成子项，也有明确未完成子项。
+- **代码完成 / 待验收**：实现已提交，但目标 CI/测试尚未通过。
+- **CI 通过**：指定 HEAD 的所需 CI jobs 全部成功；被 skip 的 job 必须单独注明。
+- **生产待执行**：CI 或隔离测试通过，但生产数据库/生产环境尚未执行。
+- **完成**：该阶段所有明确验收标准均有证据，不得仅凭“主要代码已写”勾选。
+
+### 0.3 用户已确认的工作方式
+
+- 通过 GitHub 提交和 PR 推进优先；不要求用户在本地反复执行测试。
+- GitHub Actions 完成后应在下一次可交互时主动核对结果；失败优先修复并重新验收，成功后继续当前阶段下一项。
+- 本项目本地 PostgreSQL 开发流程不使用 Docker Compose；CI 可使用隔离 PostgreSQL 服务。
+- Node.js 24 为项目 CI/运行时目标。
+- **当前项目仍处于研发与测试阶段，尚未正式上线；现有数据库数据均为测试数据。阶段 3/5 不要求生产数据迁移、生产备份、生产维护窗口或生产 Migration；只验收研发/测试数据库。生产迁移、数据保全和上线演练统一放到阶段 10。**
+- 不修改历史 Prisma Migration，只添加前向 Migration。
+- PR #72 继续 Open、Draft、未合并，除非用户明确授权改变。
+- 每轮进度记录写入 Git；不得只写在聊天回复或模型记忆中。
+
+## 1. 十阶段总路线
+
+| 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
+|---|---|---|---|
+| 1 | Monorepo / SSO 总体架构 | **设计基线已形成；实施按阶段推进** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
+| 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
+| 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
+| 4 | 逻辑引用与应用层完整性 | **进行中（当前主阶段）** | 逐条落实目标存在性、状态、所有权、作用域、版本、事务并发保护；继续审计 API 读取/写入、原生 SQL、批量写入、脚本与后台任务。 |
+| 5 | Prisma 关系依赖清理及历史外键移除 | **Schema/ORM 解耦子步骤完成；研发/测试 Migration 验收进行中；阶段整体未完成** | 历史 27 条 `@relation`（23 正向、4 反向）已移除；当前 Schema 关系数为 0；前向 Migration 已添加。当前只需在研发/测试数据库完成迁移与 catalog/业务回归验收；生产迁移延后至阶段 10。 |
+| 6 | SSO 独立化 | **未开始（等待前置阶段与迁移门槛）** | 建立独立 SSO app、数据库、身份/凭据/会话所有权和服务边界；不得提前把当前单体描述为已拆分。 |
+| 7 | Calendar 子应用 | **未开始（等待 Monorepo / SSO 边界）** | Calendar 独立 package、数据库、测试与部署；保持既有业务行为。 |
+| 8 | PDP / PEP 多租户授权 | **设计基线已形成；实现未开始** | 资源 Manifest、PDP/PEP、RBAC+ABAC+ReBAC、授权版本与撤权一致性按规范落地。 |
+| 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
+| 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
+
+**当前执行顺序：先收尾阶段 4，再完成阶段 5 在研发/测试环境的 Migration 与 catalog/业务回归验收；不得因 Schema 已无关系就提前关闭阶段 4 或阶段 5。生产数据迁移不构成当前阻塞条件，统一留到阶段 10。**
+
+## 2. 当前阶段详细任务树
+
+### 阶段 4：逻辑引用与应用层完整性（进行中）
+
+#### 4.1 历史关系与约束清点
+
+- [x] 读取历史 Prisma Schema，确认 23 个 Model 中有 27 条 `@relation`：23 条正向关系、4 条反向导航。
+- [x] 逐类识别历史 Cascade / SetNull / Restrict、复合引用和触发器风险。
+- [x] 建立逻辑引用清单和权威服务归属。
+- [x] 明确逻辑引用不等于物理外键；保留标量 ID，不建立跨库物理引用。
+
+#### 4.2 应用层完整性方案与实现
+
+- [x] 定义引用目标存在性、目标状态、所有权、作用域、版本一致性检查。
+- [x] 定义事务内校验与写入、目标行锁、条件更新、唯一约束、advisory lock 等并发控制手段。
+- [x] 定义历史引用保留、逻辑删除、停用/tombstone 和显式清理原则；不得隐式级联删除或改写历史用户引用。
+- [x] CalendarSettings：User 行锁后按 userId upsert；管理员节日 Server Component 已移除直接 Prisma upsert，统一调用 upsertCalendarSettings()。
+- [x] CustomFestival：事务内验证角色、PERSONAL/PUBLIC scope、所有权；更新/删除锁定目标行。
+- [x] StatutoryRuleSet：按 country 使用 advisory lock。
+- [x] AnnualHolidaySchedule：按 country + year 使用 advisory lock。
+- [x] ChinaFestival：管理员事务内复核，JSONB 使用严格 Zod/schemaVersion 校验；普通字段 PATCH、启停和删除均限定 country=CN。
+- [x] 管理员假期页面只读取 CN StatutoryRuleSet / AnnualHolidaySchedule。
+- [x] 年度安排与法定规则的启停/删除领域服务均限定 CN；非 CN 目标返回 not-found/false，不能改变境外记录。
+- [x] PasswordResetToken：签发、消费和清理使用事务服务。
+- [x] OPAQUE 注册、登录状态、恢复、恢复码和恢复注册挑战：主要写入路径已事务化，并验证 owner、credentialVersion、状态、期限和单次消费。
+- [x] AuthSession Legacy/OPAQUE 创建与撤销路径已有事务保护。
+- [ ] 全量审计所有 API 读取路径是否存在跨用户/跨租户/跨作用域数据暴露，尤其对象级与字段级授权。
+- [ ] 全量审计 Server Component、Route Handler、Server Action 的身份/角色快照来源与授权一致性。
+- [ ] 全量审计原生 SQL、Prisma raw query、批量写入、Seed、脚本和后台任务，确认没有绕过领域服务。
+- [ ] 补齐必要的目标状态并发变化、事务回滚、重复请求、跨作用域引用、历史引用保留测试。
+- [ ] 审查 AuthDevice、SecureChannel、RecoveryChallenge 当前未启用的创建/签发路径；没有生产入口的功能保持“未启用/未来门槛”，不虚构补齐。
+- [ ] AuthKeyRotation 创建服务和并发测试存在，但尚未接入生产轮换工作流；在对应工作流实现前保持未完成。
+- [ ] 根据审计结果更新逻辑引用矩阵，逐项给出代码入口、事务边界、并发策略、失败语义和测试证据。
+
+#### 4.3 阶段 4 关闭条件
+
+只有以下全部完成才能关闭：
+1. 所有逻辑引用均有权威服务、校验位置、状态规则和并发策略。
+2. 所有可达写入入口均不能绕过完整性校验。
+3. API 读取与字段级授权无未处理缺口。
+4. 原生 SQL、批量写入、脚本、Seed、后台任务已纳入审计。
+5. 关键负向、并发、回滚和历史保留测试通过。
+6. 证据已写入逻辑引用清单及本台账。
+
+### 阶段 5：Prisma 关系依赖清理及历史外键移除（进行中，但当前先完成阶段 4）
+
+#### 5.1 关系依赖清理
+
+- [x] 完成 27 条历史 Prisma relation 的清点。
+- [x] 认证查询从关系导航改为 JOIN / 标量 ID 查询。
+- [x] User + CalendarSettings 嵌套注册写入改为同一事务显式写入。
+- [x] User + UserCredential 测试 fixture 改为显式事务写入。
+- [x] Seed 与 OPAQUE 注册路径移除关系嵌套依赖。
+- [x] 当前 Prisma Schema 的 `@relation` 数量为 0；没有 Prisma relation navigation fields。
+- [x] 没有启用 `relationMode = "prisma"`；没有保留显式 referential actions。
+- [x] 新增前向 Migration：`prisma/migrations/20261223120000_remove_physical_foreign_keys/migration.sql`。
+- [ ] 在研发/测试数据库执行前向 Migration，确认迁移可重复部署、无意外数据丢失，并通过 PostgreSQL catalog gate。
+- [ ] 在独立测试数据库执行完整集成回归，验证原 FK/Trigger 所承担的业务完整性均由应用层服务接管。
+- [ ] 对研发/测试 Migration 的失败/重试/恢复路径进行验证；不能简单恢复历史 FK 替代应用层完整性。
+- [ ] 生产数据库身份核验、备份、审批、生产 Migration 和生产恢复演练不属于当前阶段任务，统一登记在阶段 10。
+
+#### 5.2 阶段 5 关闭条件
+
+- Schema / Prisma 层关系依赖为 0。
+- 前向 Migration 已在研发/测试数据库成功应用，且可由空库完整部署。
+- 研发/测试数据库 catalog 证明没有禁止的 FK / Trigger。
+- 应用层完整性测试覆盖原外键约束承担的行为。
+- 测试数据中的历史引用与业务记录保持预期状态。
+- CI、Migration、catalog 和业务回归证据进入 Git。
+- 生产 Migration / 生产数据保全不作为阶段 5 关闭条件，留到阶段 10。
+
+### 阶段 0 / WP0：Monorepo 迁移前盘点（阶段 1 的先决工作包）
+
+> WP0 不是额外的第十一阶段；它是阶段 1 实施前置条件。当前测试资产盘点有初步结论，但 WP0 整体未关闭。
+
+- [x] 现有单体目录、Prisma Model、API、页面、测试文件和脚本初步盘点。
+- [x] 测试文件归属初步确认：27 个测试文件 = 24 SSO + 2 Calendar + 1 根级工程工具。
+- [x] 更正文档口径：`client-ip.test.ts` 与 `read-limited-json.test.ts` 归 SSO；根级工程工具只保留 `database-target.test.ts`。
+- [ ] 完成 27 个测试文件的完整 setup/teardown、fixture、数据库访问和副作用审查。
+- [ ] 完成 27 个 API 的字段级/对象级授权映射。
+- [ ] 完成 Server Component 身份与数据访问依赖盘点。
+- [ ] 完成所有 Migration / 原生 SQL 的跨域依赖逐文件复核。
+- [ ] 完成应用文件、Prisma Model、环境变量、脚本和部署资产的最终归属表。
+- [ ] WP0 全部通过后才开始 Calendar workspace 机械迁移；不得把 SSO 数据迁移或 OIDC 切换混入该工作包。
+
+## 3. 关键架构决策登记（不可因对话切换而重议）
+
+### 3.1 数据库与引用完整性
+
+- 所有数据库禁止物理 Foreign Key Constraint。
+- Prisma Schema 禁止 `@relation`、关系导航字段及 `relationMode = "prisma"`。
+- 允许主键、唯一约束、普通标量 ID、非外键 CHECK 约束与索引。
+- 引用存在性、状态、类型、归属和版本由权威应用服务验证。
+- 同库校验与写入必须在同一事务；按风险使用行锁、条件更新、唯一约束或 advisory lock。
+- 跨库不宣称原子事务；通过服务端协议、版本、幂等和必要的 outbox/receipt 协调。
+
+### 3.2 Subject、用户删除与历史数据
+
+- User Subject ID 不可变、永不复用。
+- 账号删除只做逻辑删除。
+- SSO 与各子应用数据库中的用户引用数据保持不变；不级联删除、不改写、不匿名化。
+- 邮箱规范化后全局唯一；逻辑删除后邮箱仍由原 Subject 占用，恢复时恢复原 Subject。
+- 邮箱是产品层用户唯一标识，不是跨库外键；跨应用历史引用使用 Subject ID。
+
+### 3.3 SSO 授权和撤权一致性
+
+- SSO 在同一协调序列串行仲裁 `COMMIT_GRANTED` 与 `REVOKE_COMMITTED`。
+- `COMMIT_GRANTED` 是敏感操作授权线性化点：提交许可先赢，操作可完成，即使子应用数据库稍后提交；撤权先赢则不签发新的提交许可。
+- 管理员撤权事务提交后，所有后续授权请求必须基于最新授权版本，不得复用旧 ALLOW。
+- 已授权普通读取/普通操作允许完成；删除、导出、批量修改和 HIGH/CRITICAL 操作执行或提交前再次校验授权状态。
+- SubjectPermissionOverride 首期只表达显式 DENY；Subject 级 ALLOW 不允许；DENY 优先于 RBAC/ABAC/ReBAC ALLOW。
+- 用户提出角色/权限授予或撤销申请，由一名有权管理员审批；HIGH/CRITICAL 管理员操作要求 step-up、理由、二次确认和强化审计，但不引入双人审批要求。
+
+### 3.4 SSO / 子应用隔离
+
+- SSO 是身份、凭据、Session、授权、资源注册和平台审计数据唯一权威写入方。
+- Calendar 不直接访问 SSO 数据库，不复制用户凭据或角色表。
+- 第一期子应用概览只使用 Web Components + Shadow DOM。
+- 不实现 iframe、Module Federation、Worker/WASM 等其他 Renderer；只预留轻量稳定 Renderer 扩展接口。
+- SSO 对业务应用提供稳定 API / OIDC / SDK；应用侧 PEP、SSO 侧 PDP。
+- 第一阶段共享包保持少量：contracts、SDK、开发配置；不为抽象而提前拆出细碎包。
+
+### 3.5 认证与生产安全
+
+- OPAQUE 是 SSO 内部认证方式；业务应用通过标准 OIDC 等协议接入，不各自实现 OPAQUE。
+- OPAQUE 1.1.0 已知 WASM 风险未解决前，不得将原型开关用于生产。
+- OPAQUE 1.1.1 正式发布前，按用户决定暂停 1.1.0 畸形输入压力测试；升级后核验 tarball integrity / provenance / source commit 并完整回归。
+- 登录后所有需要认证的业务 API 目标上通过 Secure API 应用层加密；TLS 仍然必需；不允许明文 fallback。
+- 首期文件/头像上传下载也纳入 Secure API；采用有界分块协议与服务端配额。
+- SecureChannel 状态首期以 PostgreSQL 事务/行锁/条件更新为权威；不先引入 Redis。
+
+### 3.6 部署与验证
+
+- Node.js 24。
+- 独立应用独立构建、测试、类型检查、数据库和部署。
+- 不用 Docker Compose 作为本地数据库开发前提。
+- CI 的 OCI Build 不等于 OCI Release；CI 测试库结果不等于生产数据库状态。
+- 任何生产数据库 Migration、密钥轮换、生产开关启用或 PR 合并，必须有用户明确授权及可审计证据。
+
+## 4. 关键实施文档索引
+
+| 文档 | 作用 |
+|---|---|
+| [Monorepo / SSO 总体架构](./architecture/monorepo-sso-platform.md) | 总体目标目录、依赖方向、SSO/Calendar 边界 |
+| [Monorepo 现状盘点](./architecture/monorepo-inventory.md) | 当前文件、API、Model、测试和迁移前盘点 |
+| [数据库逻辑引用初始清单](./architecture/database-logical-reference-inventory.md) | 逻辑引用逐项范围 |
+| [数据库引用完整性迁移方案](./architecture/database-reference-integrity-migration.md) | 历史关系、完整性迁移步骤与约束 |
+| [PostgreSQL 开发规范](./architecture/postgresql-database-development-standard.md) | 全局数据库强制规范 |
+| [测试迁移基线](./architecture/monorepo-testing-migration-baseline.md) | 测试归属和拆分前置条件 |
+| [测试策略](./architecture/monorepo-testing-strategy.md) | unit/integration/contract/E2E 策略 |
+| [SSO 安全总纲](./security/sso-security-architecture.md) | 身份、密钥、会话、设备、威胁模型 |
+| [SSO 授权架构](./architecture/sso-authorization-architecture-v1.md) | RBAC/ABAC/ReBAC、撤权与线性化语义 |
+| [SSO 资源 Manifest / RBAC](./architecture/sso-resource-manifest-rbac.md) | 资源注册、动作、绑定与授权模型 |
+| [SSO 数据库 ER 模型](./architecture/sso-database-er-model.md) | SSO 领域数据模型和应用层引用 |
+| [GitHub Actions CI/CD](./architecture/github-actions-ci-cd.md) | CI 门禁与发布流程 |
+| [Serverless 部署架构](./architecture/serverless-deployment-architecture.md) | 云厂商中立部署目标 |
+
+## 5. CI / PR / 提交证据台账
+
+### 5.1 当前工作分支与 PR
+
+- Repo：`lza/calendar`
+- Branch：`feat/opaque-rfc9807-prototype`
+- PR #72：[OPAQUE RFC 9807 注册登录预研与原型](https://github.com/lza/calendar/pull/72)
+- PR 状态：Open / Draft / 未合并；必须保持。
+- 本轮开始时最近已知 HEAD：`c521829a44f20b90d8bd3987b070ff895a3061c3`。
+- 本轮开始时相关提交：
+  - `79aec147...`：Calendar 管理版本操作管理员权限负向集成测试。
+  - `e8030715...`：修复上述测试缺失的领域服务导入。
+  - `caacabae093855c49dd6555bb10ac3f74c92a576`：修正历史 Prisma relation 计数为 27（23 正向 + 4 反向）。
+  - `c521829a44f20b90d8bd3987b070ff895a3061c3`：修正测试资产归属为 24 SSO / 2 Calendar / 1 根级工程工具。
+
+### 5.2 最新已完成 CI（2026-12-23）
+
+| 触发 | Run ID | 结果 | 关键 jobs |
+|---|---:|---|---|
+| Push | [51278119453](https://github.com/lza/calendar/actions/runs/51278119453) | **completed / success** | Independent PostgreSQL Migration validation：success；Typecheck, PostgreSQL tests, build and container：success；Publish versioned OCI image：skipped |
+| Pull Request | [51278126988](https://github.com/lza/calendar/actions/runs/51278126988) | **completed / success** | Independent PostgreSQL Migration validation：success；Typecheck, PostgreSQL tests, build and container：success；Publish versioned OCI image：skipped |
+
+关键通过步骤：
+- Node.js 24 / pnpm 安装。
+- 空 PostgreSQL 数据库完整应用 Migration。
+- 静态数据库策略检查。
+- PostgreSQL catalog 检查无物理 FK、无用户 Trigger。
+- Typecheck。
+- 隔离测试数据库 Migration。
+- Unit + PostgreSQL integration tests。
+- Next.js production build。
+- OCI container image build。
+
+**严格边界：** 两个 CI run 均未发布 versioned OCI image；发布 job 是 skipped。CI PostgreSQL 是隔离环境，不能证明生产数据库已执行 `20261223120000_remove_physical_foreign_keys`。
+
+### 5.3 更早 CI 失败与修复链
+
+- Push run `51277204543` / PR run `51277211356`：Migration validation 通过，但 Typecheck 因新增测试漏导入 `deleteAnnualSchedule`、`deleteStatutoryRuleSet` 失败；后续测试/Build/OCI Build 被跳过。
+- 随后提交 `e8030715...` 补齐导入。
+- 后续最新 HEAD 的 Push / PR CI（上表）均通过。
+- 被取消的旧 HEAD runs 不作为最新 HEAD 验收依据。
+
+### 5.4 后续 Calendar 国家范围修复批次（2026-12-23）
+
+| 触发 | Run ID | 当前结果 | 范围 |
+|---|---:|---|---|
+| Push | [51282990024](https://github.com/lza/calendar/actions/runs/51282990024) | **completed / success** | Migration validation、Typecheck、隔离 PostgreSQL tests、Next.js build、OCI Build 均成功；OCI Release skipped |
+| Pull Request | [51283004921](https://github.com/lza/calendar/actions/runs/51283004921) | **completed / success** | Migration validation、Typecheck、隔离 PostgreSQL tests、Next.js build、OCI Build 均成功；OCI Release skipped |
+| Push | [51284306414](https://github.com/lza/calendar/actions/runs/51284306414) | **superseded by later HEAD** | 旧 HEAD 的 Calendar 范围修复；不作为当前最新代码验收依据 |
+| Pull Request | [51284313603](https://github.com/lza/calendar/actions/runs/51284313603) | **superseded by later HEAD** | 旧 HEAD 的 PR CI；不作为当前最新代码验收依据 |
+
+**边界：** 512829/512830 对应 0ae1807 修复后的前一代码 HEAD，不覆盖本轮新增代码。512843 两个 run 才是本轮 Calendar 修复批次的验收依据。Versioned OCI Release 当前均不在本轮验收目标内。
+### 5.5 ChinaFestival 写入领域服务收敛批次（2026-12-23）
+
+| 触发 | Run ID | 核对时结果 | 范围 |
+|---|---:|---|---|
+| Push | [51284544857](https://github.com/lza/calendar/actions/runs/51284544857) | **completed / success** | 上一批 CalendarSettings / 假期国家范围修复；Migration、Typecheck、PostgreSQL tests、Next.js Build、OCI Build 均通过；OCI Release skipped |
+| Pull Request | [51284556709](https://github.com/lza/calendar/actions/runs/51284556709) | **completed / success** | 同上；全部验收 jobs 通过；OCI Release skipped |
+| Push | [51289717488](https://github.com/lza/calendar/actions/runs/51289717488) | **in_progress** | ChinaFestival 创建、启停、删除统一进入领域服务及 PostgreSQL 负向测试；独立 PostgreSQL Migration validation 正在执行 |
+| Pull Request | [51289873377](https://github.com/lza/calendar/actions/runs/51289873377) | **in_progress** | 当前文档 HEAD 的 PR CI；独立 PostgreSQL Migration validation 正在执行。Push `51289859593` 仍待完成 |
+
+**验收边界：** 51284544857 / 51284556709 只验收 `ceaa116` 及此前代码；不覆盖 ChinaFestival 本轮新增服务。核对时 `51289717488` 与 `51289873377` 均 in_progress，当前仅处于独立 Migration job；Typecheck、集成测试、Build、OCI Build 尚未验收。
+
+## 6. 本轮会话记录
+
+### 2026-12-23：恢复上下文、核验 CI、建立持续台账
+
+**用户要求**
+- 继续当前项目工作。
+- 明确要求把整体计划和每次对话的进度写入 Git 文档，防止聊天超出上下文上限后计划偏移。
+
+**本轮核实**
+- Push run `51278119453`：completed / success。
+- PR run `51278126988`：completed / success。
+- 两个 run 的 Migration validation、Typecheck、PostgreSQL tests、Next.js production build、OCI container build 均成功。
+- 两个 run 的 versioned OCI publish job 均 skipped。
+- PR #72 仍 Open / Draft / 未合并。
+- 现有文档仍保留较早 HEAD 的历史快照；本文件建立为跨对话的最新执行台账，后续应继续同步修订各专项文档中的过时快照。
+- 当前 27 个测试文件的归属基线为 24 SSO、2 Calendar、1 根级工程工具；逐文件 setup/teardown 深度审查仍未完成。
+- 当前主工作仍为阶段 4 应用层逻辑引用完整性审计；阶段 5 Schema/ORM 解耦子步骤已完成，但生产 Migration 未执行。
+
+**本轮提交**
+- 本文件首次创建提交：`ade8274c9574d22e00ecfa1c94a37055f062732b`。
+- 本轮回填首次创建 SHA 的提交：`cd6ecd5d6edab3d785accf176c696a6ef4cbf143`。
+- 代码未改动；未运行本地测试；未执行生产 Migration；未合并 PR。
+
+**下一步（下一轮开始前必须做）**
+1. 先核对本文件创建提交后的分支 HEAD、PR #72 状态和新 HEAD 对应的 Push/PR CI。
+2. 保持 PR #72 Open / Draft / 未合并。
+3. 继续阶段 4：优先完成 API 对象级/字段级授权、Server Component 数据访问、原生 SQL/批量写入/脚本/后台任务的完整性审计。
+4. 审计结果回填 `database-logical-reference-inventory.md` 和本台账，并新增必要负向/并发/回滚测试。
+5. 阶段 4 关闭前不得进入生产 FK Migration 执行；生产 Migration 需要单独核验目标、备份、审批和用户明确授权。
+6. 不把 CI OCI Build 成功写成 OCI Release；不把 CI 空库 FK 检查写成生产数据库清理完成。
+
+## 6.1 本轮台账落库补充（2026-12-23）
+
+- [x] 新建权威执行台账 `docs/PROJECT-EXECUTION-STATUS.md`，包含十阶段路线、阶段 4/5 细颗粒度任务树、WP0 盘点、关键架构决策、实施文档索引、CI 证据和会话追加模板。
+- [x] 在根目录 `AGENTS.md` 增加强制恢复规则：任何后续 Monorepo / SSO / Calendar 工作前必须读取本台账；每轮有实质进展后必须写回。
+- [x] 台账创建提交：`ade8274c9574d22e00ecfa1c94a37055f062732b`。
+- [x] 台账首次 SHA 回填提交：`cd6ecd5d6edab3d785accf176c696a6ef4cbf143`。
+- [x] AGENTS 恢复入口提交：`9b76b97b7816501b2e442b1b3f72c2edc9194e32`。
+- [ ] 上述文档提交后的最新 HEAD 专属 CI 尚未返回 workflow run；不能沿用前一 HEAD 的 CI 结果替代新 HEAD 验收。
+- 当前已知分支 HEAD（台账本次更新前）：`9b76b97b7816501b2e442b1b3f72c2edc9194e32`；本次台账追加会再产生一个文档提交。
+- PR #72 继续 Open / Draft / 未合并。
+
+后续操作：先检查本次最新文档提交是否触发 CI；若无 workflow run，记录为“文档提交未触发/尚无 CI 结果”，不要推断通过。代码推进仍按阶段 4 未完成清单执行。
+
+
+
+## 6.2 本轮范围校准与 Calendar API 对象范围修复（2026-12-23）
+
+**用户新增确认：研发/测试阶段，不做生产数据迁移**
+- 当前系统尚未正式上线，现有数据库数据均为测试数据。
+- 阶段 3/5 的数据库验收范围限定为研发/测试数据库：Migration 可部署、catalog 门禁通过、应用层完整性回归通过。
+- 不要求当前阶段执行生产备份、生产维护窗口、生产 Migration 或生产数据保全；这些工作统一放到阶段 10 的上线准备与部署验收。
+- 独立数据库目标校验仍然保留，不能因为数据是测试数据就允许将测试命令指向任意数据库。
+
+**本轮开始时基线**
+- Branch：`feat/opaque-rfc9807-prototype`。
+- PR #72：Open / Draft / 未合并，保持原状态。
+- 先前台账将生产 Migration 列为阶段 5 未完成项；本轮按用户最新范围决策修正，不再作为阶段 3/5 阻塞条件。
+
+**阶段 4 API 对象范围审计发现与修复**
+- 审查 `app/api/admin/china-festivals/[id]/route.ts` 时发现：PATCH 的普通字段更新分支原先仅按全局 `id` 执行 `update`，没有与启停/删除分支一样限定 `country = 'CN'`。
+- 这会使管理员接口在存在非 CN 的 ChinaFestival 记录时，可能通过已知 ID 修改不属于中国节日管理范围的数据。
+- 新增 `patchChinaFestival()` 领域服务：事务内重新锁定并校验管理员 User，更新条件强制包含 `id + country = CN`；只有目标为 CN 记录时才返回更新结果。
+- Route 改为调用该领域服务；跨国家记录返回 404，不泄露或修改目标记录。
+- 新增 PostgreSQL 集成回归：境外记录更新被拒绝且原值不变；CN 记录更新正常。
+
+**本轮文件与提交**
+- `lib/calendar-integrity.ts` — `ea6d277ebd030a9bf6f0f33fd224e4ea91c68ac4`。
+- `app/api/admin/china-festivals/[id]/route.ts` — `04e34b5cefc89b546cb4f13be3e4fffa3b036d89`。
+- `tests/calendar-data.integration.test.ts` — `ee0b88f855fb398e87790b76a3533c837a74d7fe`。
+- 本轮代码提交已产生；最终分支 HEAD 及 CI 结果需在本节后续补记。
+
+**CI / 验收**
+- 本轮代码提交后，尚未取得对应最新 HEAD 的 Push / PR workflow 结果；不得提前标记通过。
+- 未运行本地测试；未执行任何生产数据库操作。
+
+**仍未完成**
+- 继续逐项审查其他 Calendar API 的对象范围、字段白名单和角色快照。
+- 完成 Server Component / 页面读路径的身份与数据域审查。
+- 完成原生 SQL、批量写入、Seed、脚本和后台任务绕过检查。
+- 为剩余逻辑引用补齐负向、并发、回滚及目标状态变化测试。
+
+**下一步**
+1. 检查本轮最新代码 HEAD 对应 Push / PR CI；失败先修复，成功后继续。
+2. 审计剩余 Calendar 管理 API 和只读页面的数据范围，重点检查国家、资源 ID、owner、角色快照和字段更新边界。
+3. 把逐路由审计矩阵补充到 `database-logical-reference-inventory.md` 和 WP0 迁移盘点。
+4. 阶段 4 完成后，再按研发/测试环境标准关闭阶段 5；生产迁移留到阶段 10。
+
+## 6.3 阶段 4 Calendar 写入服务绕过与国家范围收敛（2026-12-23）
+
+**开始时核验**
+- 上轮修复提交 0ae18072ee520daffd1514f75a4a71b6a0f0757b 的 Push run 51282990024 和 PR run 51283004921 均 completed / success。
+- 两组 CI 的 Migration validation、Typecheck、隔离 PostgreSQL tests、Next.js production build、OCI container build 均通过；versioned OCI publish job 均 skipped。
+- PR #72 仍 Open / Draft / 未合并。
+- 本轮代码基线提交 87c3fe2e0ad1b79bbda48ec43600d4ec3a861be8；本轮文档更新前最新代码已包含本轮修复。
+
+**阶段 4 新发现与修复**
+1. Admin festivals Server Component 直接调用 prisma.calendarSettings.upsert()，绕过事务领域服务。
+   - 已改为调用 upsertCalendarSettings()，复用 User 行锁与 userId 引用校验。
+2. Admin holidays 页面读取 StatutoryRuleSet / AnnualHolidaySchedule 时未限定 country。
+   - 两个查询均增加 country=CN 条件。
+3. 法定规则与年度安排的启停/删除领域服务仅按全局 ID 操作，没有将中国业务范围写入目标条件。
+   - setAnnualScheduleActive()、setStatutoryRuleActive() 的候选读取、锁后重读和最终条件更新均限定 CN。
+   - deleteAnnualSchedule()、deleteStatutoryRuleSet() 的候选读取和最终 deleteMany 均限定 CN。
+   - advisory lock key 使用 CN 固定业务键。
+4. 新增 PostgreSQL 集成测试，直接构造 US 年度安排和法定规则，验证启用、停用、删除全部被拒绝，且原记录仍存在并保持 active。
+
+**文件与提交**
+- app/admin/festivals/page.tsx — a5244d42982b27eb87fbc2d9460e28c49ecc9721
+- app/admin/holidays/page.tsx — e8fbc46fd946e3254380591b0e538fe943ffb679
+- lib/calendar-integrity.ts — 49181cc39ebedff4c720bdb170a62f5359ca6ab3
+- tests/calendar-data.integration.test.ts — 87c3fe2e0ad1b79bbda48ec43600d4ec3a861be8
+- docs/architecture/database-logical-reference-inventory.md — e216c62713335a319e3a8a557801da2d3e4c3946
+- 本台账本轮追加提交由当前 update_file 操作产生；需在操作结果后回填其 SHA。
+
+**CI / 验收**
+- Push run 51284306414：queued（核对时）。
+- PR run 51284313603：pending（核对时）。
+- 尚未取得本轮代码的完整 CI 结果；不能沿用 512829/512830 作为本轮验收。
+- 未运行本地测试；所有测试数据均由 CI 隔离 PostgreSQL fixtures 管理。
+- 未执行生产数据库操作；当前研发/测试阶段不要求生产迁移。
+
+**本轮完成**
+- 已移除管理员节日页绕过 CalendarSettings 领域服务的直接写入。
+- 已将假期管理只读查询限定中国范围。
+- 已将法定规则/年度安排启停和删除限定中国范围。
+- 已新增境外记录负向集成测试。
+- 已更新逻辑引用专项清单和本台账。
+
+**仍未完成**
+- API 对象级/字段级授权逐路由审计。
+- Server Component / Route Handler / Server Action 的身份、角色快照和读取范围审计。
+- 原生 SQL、Prisma raw、批量写入、Seed、脚本、后台任务的完整绕过审计。
+- 关键引用的目标状态并发变化、事务回滚、重复请求测试仍需逐项盘点。
+
+**下一步**
+1. 首先检查 51284306414 与 51284313603 的最终结果；失败优先修复。
+2. CI 通过后继续剩余 Calendar 管理 API 与页面读路径审计，逐项检查 country、record ID、owner、role、字段白名单。
+3. 把逐 API 对象级/字段级授权矩阵补入 Monorepo inventory / WP0 文档。
+4. 阶段 4 的应用层完整性审计完成后，再按研发/测试标准收尾阶段 5。
+## 6.4 阶段 4 ChinaFestival 写入领域服务收敛（2026-12-23）
+
+**开始时核验**
+- 上轮代码 HEAD `ceaa1168e2f88ac94572abb2e8d6eee04b9929d0` 的 Push run `51284544857` 和 PR run `51284556709` 均 completed / success。
+- 两个 run 的空库 Migration、数据库策略与 catalog、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build、OCI image build 全部通过；versioned OCI Release 均 skipped。
+- PR #72 仍 Open / Draft / 未合并。
+- 用户已明确当前为研发/测试阶段，所有数据均为测试数据；现阶段不执行、不等待生产数据库迁移，生产迁移留到阶段 10。
+
+**本轮审计与改造**
+- 发现 ChinaFestival 的 POST 创建、PATCH isActive、DELETE 虽然已在 Route 内有事务和角色锁，但仍直接写 Prisma，未统一经过 Calendar 领域服务；普通字段 PATCH 已使用 patchChinaFestival()。
+- 在 lib/calendar-integrity.ts 新增 createChinaFestival()、setChinaFestivalActive()、deleteChinaFestival()。
+- 三个服务均在同一事务内锁定 User 并重新验证当前数据库角色为 ADMIN；创建时服务端强制 country=CN 与 dateRuleSchemaVersion=1；启停/删除最终条件均包含 id + country=CN。
+- POST、PATCH isActive、DELETE Route Handler 已改为调用领域服务；移除 id Route 中重复的 Route-local lockAdmin()。
+- 新增 PostgreSQL 集成测试：普通用户直接调用 create 服务被拒绝；创建服务强制 CN；US 节日不能启停或删除且原记录保持 active；CN 记录可正常停用并删除。
+
+**提交记录**
+- cf712ed69de13a9b3ef166844459e04968fa28bf：新增 ChinaFestival 三个领域服务。
+- d0a3450e274e4df68d4f3c3c2abb0bb4d2255525：POST 接入 createChinaFestival。
+- 2bfd284f8d92da3c8d9e47dc22098c1e009b098a：保留 Route 使用的 Prisma Client 实例导入。
+- 136d18386084427e15e7abbd9585678fcc068a33：PATCH 启停与 DELETE 接入领域服务。
+- cdec4e5697996e7e8a66dcb3f846a1f4059c6a61：新增 PostgreSQL 集成测试。
+- 0366ae82912a62dc8417f8b387f550ae3224318c：更新逻辑引用专项清单。
+- 本台账本轮更新由当前 GitHub 文件提交操作生成；随后核验并回填提交 SHA。
+
+**CI / 验收**
+- 上一批 `ceaa116` Push `51284544857` 与 PR `51284556709` 已双双通过，不能将其当作本轮新代码验收。
+- 本轮代码提交 `cdec4e5` 触发 Push run `51289717488`；核对时 queued，尚无最终结论。
+- 当前 commit 查询未返回对应 PR workflow run；继续监控，不将旧 PR run 当作本轮验收。
+- 未运行本地测试；本轮测试由 GitHub Actions 隔离 PostgreSQL 执行。
+- 未执行生产数据库操作；当前阶段不要求生产迁移。
+
+**本轮完成**
+- ChinaFestival 的四类写操作（create、普通字段 patch、activate/deactivate、delete）现均通过领域服务；Route 负责身份前置检查、输入解析和 HTTP 映射。
+- 服务内部统一锁定 User 并复核 ADMIN；所有目标写操作都限定 CN。
+- 专项审计清单已追加第 31 节。
+
+**仍未完成**
+- 本轮新代码尚未通过 Push/PR 完整 CI。
+- GET 列表查询仍由 Route 直接执行，但管理员会话校验与 CN 过滤已存在；暂不强制把纯只读查询抽为事务写服务。
+- 27 个 Route Handler 的完整对象级/字段级授权审计仍未完成；当前表格属于静态初审。
+- Server Component、Server Action、raw SQL、批量写入、Seed/脚本和后台任务的完整绕过审计仍待完成。
+
+**下一步**
+1. 首先检查 Push run `51289717488` 的所有 jobs / steps；若失败优先修复并重跑。
+2. 确认 PR #72 是否出现覆盖当前 HEAD 的 PR workflow run；如果没有，记录 CI 触发机制事实，不以旧 HEAD 替代。
+3. 本轮 CI 通过后，继续 Calendar 其他管理 API / Server Component 读路径和字段级授权矩阵审计。
+4. 阶段 4 完成后按研发/测试数据库范围收尾阶段 5；生产数据库迁移不作为当前阻塞项。
+
+### 2026-12-23：ChinaFestival 领域服务 CI 状态补记
+
+- 最新代码变更仍是 `cdec4e5697996e7e8a66dcb3f846a1f4059c6a61`；专项清单更新提交 `0366ae82912a62dc8417f8b387f550ae3224318c`；此前台账提交 `7029d8318f62fa5d4da303409e1910b8a840833f`。
+- Push run `51289717488` 当前 in_progress；Migration validation job in_progress。
+- PR run `51289873377` 当前 in_progress；Migration validation job in_progress，初始化 PostgreSQL 容器正在执行。
+- Push run `51289859593`（台账 HEAD）已创建，核对时 pending。
+- 本轮仍未取得 Typecheck、PostgreSQL 集成测试、Next.js Build、OCI Build 最终结果；不提前宣布通过。
+- 只读审查确认年度安排与法定规则导入/启停/删除 API 已调用领域服务；ChinaFestival 管理页读取限定 CN；Seed 脚本使用固定 CN upsert，属于独立受控初始化路径，不是 HTTP 用户写入入口。后续还需检查 Seed 数据库目标保护与完整执行约束。
+- 下一步继续检查本批 CI 最终结果；失败先修复。CI 通过后继续 API 对象范围与页面读路径审计。
+
+## 7. 每轮追加模板
+
+后续每一轮在本节顶部追加新条目，旧记录保留，不覆盖历史证据：
+
+```markdown
+### YYYY-MM-DD：简短会话主题
+
+**用户目标 / 新确认决策**
+- ...
+
+**开始时基线**
+- Branch / HEAD：
+- PR 状态：
+- 上轮未完成事项：
+
+**本轮实际工作**
+- ...
+
+**文件与提交**
+- 文件：
+- Commit SHA：
+
+**CI / 验收**
+- Push run：
+- PR run：
+- Jobs / skipped jobs：
+- 生产环境是否执行：
+
+**本轮状态变化**
+- 完成：
+- 仍未完成：
+
+**下一步**
+1. ...
+```
+
+> 任何未来会话若发现本台账与代码、PR 或 CI 事实不一致，必须先以 GitHub 当前事实核对，再在本文件追加“基线纠正”记录；不得静默改写历史会话证据。
+
+
+## 6.5 阶段 4 管理历史读取与 Seed 入口补强（2026-12-23）
+
+**开始时基线**
+- Branch：`feat/opaque-rfc9807-prototype`
+- HEAD：`dbbf9a43a5805d157650af3d51e794d46bcc9648`
+- PR #72：Open / Draft / 未合并；目标分支 `feat/auth-key-infrastructure`。
+- 最新 HEAD 的 Push run `51289996945` 与 PR run `51290006151` 均 completed / success。
+- 两组 CI 的 Migration validation、静态数据库策略、PostgreSQL FK/Trigger catalog、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build、OCI image build 全部成功；OCI Release 均 skipped。
+
+**分支保护规则复核**
+- 仓库当前可见一个 active Ruleset `feat/auth-key-infrastructure`，include 为 `refs/heads/feat/auth-key-infrastructure`。
+- PR #72 base 正是该分支，因此 Ruleset 的作用目标正确。
+- 规则要求两个 CI status checks，PR review thread resolution，禁止删除与非快进更新。
+- 当前 PR head 分支显示未保护是预期现象；目标分支保护规则生效范围与 PR base 匹配。
+
+**本轮发现与修复**
+- 27 个 Route Handler 已完成第一轮静态入口定位；继续逐项核对 Calendar API、Account API、管理页、认证入口与 Seed。
+- 发现管理员假期历史页对 JSONB 使用双重 TypeScript 类型断言，没有在读取时验证历史 schema。新增 `lib/holiday-history.ts`，对规则历史和年度安排历史重新执行完整 Zod schema 验证；页面改用 mapper，不再直接断言 JSONB。
+- 新增 unit tests，覆盖有效历史映射与畸形规则/年度数据拒绝。
+- 发现 Seed 数据库保护只在 package scripts 前置执行，直接运行 TS 脚本可以绕过。为 `seed-admin.ts` 增加进程内 `seed` 目标检查；为 `seed-china-festivals.ts` 增加进程内 `seed-reference` 目标检查。
+- 核对 Seed 语义：seed-admin 会重置配置邮箱的密码并提升 ADMIN，同时将该用户现有节日设为 PUBLIC；这是高权限初始化副作用，已在专项清单明确记录，继续受数据库目标保护。
+
+**读取/授权矩阵初步结果**
+- `GET /api/festivals`：USER 只读本人 PERSONAL + PUBLIC；ADMIN 只读 PUBLIC，且分页。
+- `POST /api/festivals`：经 createCustomFestival，事务内锁 User 并依据当前 DB role 决定 scope。
+- `PATCH/DELETE /api/festivals/[id]`：经领域服务，USER 仅本人 PERSONAL；ADMIN 仅 PUBLIC；目标行锁定。
+- `PATCH /api/settings`：经 upsertCalendarSettings，按当前 User ID 写入。
+- ChinaFestival、法定规则和年度安排：管理接口角色检查、CN 范围和写入领域服务已核实；历史 JSONB 读时校验已补齐。
+- Account avatar/profile 使用当前 Session Subject ID 限定本人字段；password 更新在事务内锁 User、CAS 密码 hash、递增 credentialVersion 并撤销旧 Session。
+- Seed 入口保护已补齐；OPAQUE fixture 已有独立测试库限制。
+
+**文件与提交**
+- 待本轮 GitHub tree commit 完成后回填 commit SHA。
+
+**CI / 验收**
+- 当前新增代码尚未运行对应 CI；提交后检查 Push 与 PR 两组 workflow。
+- 不执行本地测试或生产数据库操作；以 GitHub Actions 隔离 PostgreSQL 验收。
+- OCI Release 不在本轮发布。
+
+**仍未完成**
+- 认证 raw SQL 查询条件和所有 security 领域服务需逐项审查。
+- Account multipart 上传的请求体边界需单独检查。
+- 继续检查 Server Component/组件读路径、Seed/脚本/后台任务以及测试 setup/teardown。
+- 阶段 4 对象/字段授权矩阵仍未达到关闭条件；阶段 5 研发/测试 Migration 回归也未关闭。
+
+**下一步**
+1. 检查本轮提交 Push / PR CI 的所有 jobs 与 steps。
+2. 继续审计认证 raw SQL 与 security 服务的 owner/status/version/expiry 条件。
+3. 检查 Account multipart、Server Component 和脚本/后台任务边界。
+4. 更新全量 27 Route 对象/字段授权矩阵；阶段 4 完成后再收尾阶段 5。
+
+
+## 6.6 法定规则运行时 schema 版本与 DB 脚本保护（2026-12-23）
+
+**前一批 CI 验收**
+- 代码提交 `56d518210ef989915c2ac3106c52af252d6df85f)。
+- Push run `51292064500`：completed / success。
+- PR run `51292072982`：completed / success。
+- 两组均通过独立 Migration validation、数据库静态策略、PostgreSQL FK/Trigger catalog、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build 和 OCI image build；OCI Release skipped。
+
+**进一步审计发现**
+- 管理员历史页面已校验完整法定规则 JSONB，但日历实际读取 `getHolidayDataForYear()` 只校验 rules 数组，没有校验 schemaVersion 和 legalBasis。
+- `StatutoryRuleSet.effectiveFrom` 与 JSONB `legalBasis.effectiveFrom` 是两个来源；若两者不一致，日历可能按错误生效日期使用规则。
+- `register-auth-key-metadata.ts` 是数据库写入脚本，直接运行 TS 文件可绕过 package script 的 deploy 数据库目标检查。
+- `audit-auth-key-registry.ts` 只读，但直接运行也缺少统一 DB environment 验证。
+- `seed-opaque-test-account.ts` 已有严格测试库 URL/名称/loopback 检查，但直接运行未要求 `DATABASE_ENVIRONMENT=test`。
+
+**本轮修复**
+- 新增共享 `parseStatutoryRuleSetDocument()`：验证完整 statutory rules document schema，并要求数据库 effectiveFrom 与 legalBasis effectiveFrom 一致。
+- 日历运行时与管理员历史页复用该解析函数；不再仅校验 rules 数组。
+- 新增测试覆盖未知 schemaVersion 与标量/JSONB effectiveFrom 不一致。
+- auth key metadata registration 与 audit 脚本现在加载 dotenv 并在数据库访问前验证目标环境。
+- OPAQUE 测试账号脚本增加通用 test 环境校验，同时保留原有精确 URL、数据库名、loopback 和密钥文件保护。
+
+**本轮提交与验收**
+- 当前代码将作为下一提交进入 Git；提交后核对 Push / PR CI。
+- 前一批 CI 通过只覆盖提交 `56d5182`，不覆盖本节新增改动。
+
+**下一步**
+1. 核对本轮新增提交的 Push / PR CI；失败优先修复。
+2. 继续审计 Account multipart 上传大小边界与 Calendar API 请求体上限。
+3. 继续审计认证 raw SQL 和 security 领域服务的 owner/status/version/expiry 条件。
+4. 完成 27 个 Route 的字段级授权矩阵，再收尾阶段 4 与阶段 5 研发/测试验收。
+
+
+## 6.8 API 请求体边界修复与 CI 验收（2026-12-23）
+
+**前序 CI**
+- HEAD `f9b5eb750a0315d62a8ce61e641e64d3a42fecaf` Push run `51292879886` 与 PR run `51292888006` 均 completed / success；Migration、数据库策略、FK/Trigger、Node 24 Typecheck、隔离 PostgreSQL tests、Next build、OCI image build 均通过；OCI Release skipped。
+
+**发现**
+- 头像接口先执行 `request.formData()`，再检查 2 MiB 文件大小，整个 multipart body 没有上限。
+- 年度安排与法定规则导入先执行 `request.json()`，后续 YAML 字段 250 KB Zod 上限不能约束 JSON parser 的内存消耗。
+- Calendar settings、CustomFestival、ChinaFestival 写入接口也存在直接 JSON parser 入口。
+
+**提交**
+- `9d3b1b49954be1a7f46a8ed97c64a09df923b844`：新增流式 multipart reader，头像上传在解析前限制整个请求体，并增加测试。
+- `5d9f8fe084ab920043bfa88bb127b383854851fa`：年度/法定规则导入、Calendar settings、CustomFestival、ChinaFestival 写入接口统一使用流式 JSON body reader。
+
+**请求体策略**
+- Avatar：整个 multipart 请求不超过 2 MiB + 64 KiB；File 仍不超过 2 MiB。
+- YAML import：JSON body 不超过 1 MiB；yamlText schema 仍不超过 250 KB。
+- 其他本轮 JSON 写入：16 KiB 默认上限。
+- 以上代码尚未获得 CI 验收；检查最新 HEAD 对应 Push / PR runs，不得用前序 run 代替。
+
+**下一步**
+1. 检查最新提交 CI 所有 jobs/steps；失败优先修复。
+2. 继续完整盘点所有 API Route 的 request.json/formData 入口，避免遗漏。
+3. 复核部署入口 body size / timeout。
+4. 继续认证 raw SQL 与 security 服务的 owner/status/version/expiry 审计。
+
+
+## 6.9 API 请求体边界修复 CI 验收与后续审计基线（2026-12-23）
+
+**开始时核验**
+- 本轮已核验提交 `4bc75112e0e50b124e8cd35e7e6668e0051fee76` 对应 Push run `51294448414` 与 PR run `51294460208` 均 completed / success。
+- 两组均通过 Independent PostgreSQL migration validation、静态数据库策略、PostgreSQL 无物理 FK / 用户 Trigger 检查、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build 和 OCI image build。
+- 两组 Versioned OCI image publish 均 skipped；这不是 OCI Release 成功或镜像已发布的证据。
+- PR #72 已再次核验为 Open / Draft / 未合并，head `feat/opaque-rfc9807-prototype`，base `feat/auth-key-infrastructure`。
+
+**请求体边界验收结论**
+- Avatar multipart 总请求体上限：2 MiB + 64 KiB；文件本身上限 2 MiB。
+- 年度安排与法定规则 YAML 导入 JSON body 上限：1 MiB；其中 yamlText 仍由 schema 限制为 250 KB。
+- 本轮纳入的 Calendar settings、CustomFestival、ChinaFestival JSON 写入接口上限：16 KiB。
+- 上述限制代码已随提交 `4bc75112e0e50b124e8cd35e7e6668e0051fee76` 获得两组 CI 通过；不得把该结论扩大为所有 API Route 已完成请求体审计。
+
+**阶段进度纠正**
+- 阶段 4 仍在进行：全量 API 请求体入口、对象/字段级授权、页面读路径、认证 raw SQL 和 security 领域服务状态条件尚未全部审计。
+- 阶段 5 的 Prisma relation 解耦子步骤已完成，但研发/测试验收仍未关闭。
+- 当前研发/测试阶段不执行、不等待生产数据库迁移；生产迁移归入阶段 10。
+- 本轮未运行本地测试、未执行生产数据库操作，也未触发 OCI Release。
+
+**下一步**
+1. 全量盘点剩余 Route Handler 的 `request.json()` / `request.formData()`，重点覆盖 Account、Auth、Admin API；区分已接入有界 reader 与仍未验证入口。
+2. 检查部署/反向代理的 body size、header size、请求读取超时和 multipart 解析边界；应用层限制不能替代入口层限制。
+3. 继续复核认证 raw SQL 与 security 领域服务的 owner、status、credentialVersion、expiry、revocation 条件。
+4. 完成 Server Component、页面读路径、Seed/脚本/后台任务以及测试 fixture setup/teardown 审计。
+5. 每批修复与文档一起提交，检查对应 HEAD 的 Push / PR CI；PR #72 保持 Open / Draft / 未合并。
+
+## 6.10 27 个 API Route 请求体入口全量盘点与最后两处修复（2026-12-23）
+
+**CI 基线**
+- 进度台账提交 c77d0a130020ffb4b55b4b2b0e98d8365d037467 的 Push run 51298551749 与 PR run 51298566517 均 completed / success。
+- 两组均通过 Independent PostgreSQL migration validation、数据库静态策略、FK/Trigger 检查、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build、OCI image build；Versioned OCI image publish skipped。
+
+**全量盘点**
+- 从当前分支文件树枚举到 27 个 app/api/**/route.ts 文件，逐一读取并检查请求体解析入口。
+- Account、Auth、OPAQUE、Recovery、Festival、Settings、ChinaFestival、两个 YAML import 路由以及 Avatar multipart 已使用共享有界 reader。
+- 新发现仅剩两处直接 request.json()：PATCH /api/admin/annual-schedules/[id] 与 PATCH /api/admin/holiday-rules/[id]。
+
+**修复**
+- 两处改用默认 16 KiB 的 readLimitedJson()。
+- 超限请求返回 413；非法 JSON/UTF-8 返回 400；保留原有 isActive 单字段校验、ADMIN gate 和事务领域服务。
+- 本轮同时更新专项清单，记录全量扫描方法与未覆盖的部署入口边界。
+
+**本轮提交与验收**
+- 两个 Route 与两份进度/专项文档合并为一个提交。
+- 提交后检查该 HEAD 的 Push / PR CI；在完成前不标记代码验收通过。
+
+**下一步**
+1. 核查新提交 Push / PR CI 的所有 jobs/steps。
+2. 审计部署平台/反向代理 body size、header size、读取超时与请求缓冲设置。
+3. 复核认证 raw SQL 与 security 领域服务 owner/status/credentialVersion/expiry/revocation 条件。
+4. 完成 27 Route 对象/字段授权矩阵、页面读路径、Seed/后台任务与测试 fixture setup/teardown 审计。
+
+## 6.11 API 请求体入口、认证 SQL 与测试 fixture 审计进展（2026-12-23）
+
+**提交 77ba2f1 的 CI 验收**
+- Push run 51300153130：completed / success。
+- PR run 51300162357：completed / success。
+- 两组均通过 Migration validation、数据库静态策略、FK/Trigger catalog、Node.js 24 Typecheck、隔离 PostgreSQL 单元/集成测试、Next.js Production Build 与 OCI Image Build；Versioned OCI image publish skipped。
+
+**27 个 Route Handler 请求体审计**
+- 枚举并逐一读取 27 个 app/api/**/route.ts 文件；发现此前遗漏的两个管理员版本 PATCH 直接 request.json()。
+- PATCH /api/admin/annual-schedules/[id] 与 PATCH /api/admin/holiday-rules/[id] 已改为 readLimitedJson() 默认 16 KiB；超限 413、无效 JSON/UTF-8 400。
+- 应用层 Route Handler 请求体入口已无直接 request.json/formData/text/arrayBuffer/blob 调用；所有实际读取 body 的 Route 使用有界 reader。
+
+**认证 raw SQL / 状态条件第一轮复核**
+- 已复核 auth-persistence、OPAQUE login state、registration、recovery email/code/completion、password reset 与 email control 等核心领域服务。
+- 本轮检查的生产安全服务均使用 Prisma tagged-template 参数化 SQL，未发现 queryRawUnsafe / executeRawUnsafe。
+- 关键路径具备 userId/owner 绑定、credentialVersion 比对、status 条件、数据库时钟 expiry 检查和条件更新/单次消费；账号恢复完成在同一事务递增 credentialVersion 并撤销旧授权状态。
+- 测试中的 unsafe SQL 仅用于隔离 PostgreSQL 故障注入（随机测试标识和限定表名），不属于生产服务代码。
+- 这是第一轮复核，仍需继续逐函数审计 SQL 锁顺序、所有权逻辑引用、并发异常和失败回滚，不能标记完整认证安全审计已完成。
+
+**测试 fixture setup/teardown 第一轮复核**
+- 27 个测试文件分布仍为 24 个 SSO、2 个 Calendar、1 个根级工程工具测试文件。
+- PostgreSQL 集成测试使用 AUTH_PERSISTENCE_TEST_DATABASE_URL；数据库不可用时按策略跳过，而不是自动创建或回退数据库。
+- deleteUserFixtures() 按逻辑引用顺序删除恢复挑战/Token、Session/Device/Channel、凭据、审计和用户数据；主要 fixture 使用 finally 清理并 disconnect。
+- OPAQUE HTTP 集成测试在 finally 中停止子进程、清理临时密钥目录与隔离 distDir；文件密钥测试清理临时目录；PasswordResetEmailControl 测试前后重置全局控制状态。
+- 仍需继续逐文件审计失败 setup 中途退出、trigger 清理、并行测试隔离与遗漏的全局 singleton 状态。
+
+**本轮下一步**
+1. 固定 Caddy 镜像与入口限制，增加 CI 配置验证。
+2. 对认证 SQL 继续做锁顺序/owner/version/expiry 并发审计。
+3. 完成 Server Component 页面读路径与 27 Route 对象/字段级授权矩阵。
+4. 完成测试 setup 中途失败、trigger teardown、并发 fixture 隔离的剩余审计。
+5. 继续阶段 4；阶段 5 研发/测试验收仍未关闭，生产数据库迁移不属于当前研发阻塞。
+
+
+## 6.12 Caddy CI 验收与 Server Component 读路径第一轮审计（2026-12-23）
+
+**开始时基线**
+- Branch：`feat/opaque-rfc9807-prototype`
+- HEAD：`390be0c7d1b298ce4942d57f22c9b2ff4c18db94`
+- PR #72：Open / Draft；本轮未执行合并或关闭操作。
+- 上轮遗留：Caddy 配置验证及完整 CI 尚未结束；Server Component 读路径审计进行中。
+
+**CI 最终验收**
+- Push run `51300971027`：completed / success。
+- PR run `51300980447`：completed / success。
+- 两组均通过 Independent PostgreSQL migration validation、数据库静态策略、PostgreSQL 无物理 FK / 用户 Trigger catalog、Node.js 24 Typecheck、隔离 PostgreSQL tests、Next.js production build、OCI image build。
+- `Validate Caddy ingress configuration` step 在 Push / PR 两组均 completed / success。
+- 两组 Versioned OCI image publish 均 skipped；仅确认 OCI image build，不代表 Release 已发布。
+- PR run 的初始化容器及后续全部步骤已完成，不再处于 in_progress。
+
+**Server Component 页面读取审计**
+- `/account`：先调用 `getCurrentUser()`；未认证重定向登录页，已认证才渲染本人 AccountSettings，不读取其他用户对象。
+- `/admin/china-festivals`：ADMIN gate 后仅查询 `country=CN`，排序稳定，首屏分页 10 条；JSON dateRule 经版本化解析器验证。
+- `/admin/holidays`：ADMIN gate 后只读取 CN statutory rules / annual schedules；JSONB 历史文档通过共享 Zod mapper 验证，不再直接断言 JSONB 类型。
+- `/admin/festivals`：ADMIN gate 后只查询 `scope=PUBLIC`，count 与分页查询均限制公共节日；DTO 对管理员标记公开可见。
+- `/calendar/[year]`：要求有效 Session；节日查询限定 CN + isActive；法定规则由运行时完整 schema parser 读取；ChinaFestival dateRule 按 schemaVersion 解析；自定义节日经 `listVisibleCustomFestivals` 按 USER/ADMIN 角色与 PERSONAL/PUBLIC scope 过滤。
+- `/calendar/[year]/festivals`：仅 USER 进入个人管理页；ADMIN 重定向到公共节日管理页；数据通过共享 bootstrap 读取。
+- `getCurrentUser()` 的会话 SQL 在单条 statement snapshot 中读取 Session、User 当前 role/profile 与 UserCredential credentialVersion；验证 revokedAt、数据库时钟 expiry、credentialVersion。管理员角色不是从 Session 中的陈旧快照读取。
+- 设备撤销路径在同一 PostgreSQL 事务中将设备标记 REVOKED，并撤销关联 Session、SecureChannel、RecoveryChallenge；因此即使页面身份查询不 JOIN AuthDevice，已完成提交的设备撤销也会通过 AuthSession.revokedAt 阻止后续会话读取。该结论仅针对已检查的设备撤销事务路径。
+
+**发现的读路径副作用（未擅自修改）**
+- `getCalendarBootstrap()` 在页面 GET 中调用 `upsertCalendarSettings(userId, {year})`；`/admin/festivals` 也调用同一 upsert 以读取 themeColor。
+- 因而页面 GET 不只是读取：首次访问会创建 CalendarSettings，之后可能更新 year 与 updatedAt。该行为看起来可能承担“记录最近打开年份”的产品语义，但目前尚无明确决策证据。
+- 本轮保留现有行为，不把它误报为越权，也不擅自改成纯读取。下一步需要确认：访问日历 URL 是否应持久化 last-opened year；若应保留，应将副作用写入意图明确化；若不应保留，应拆分只读读取与显式设置更新。
+
+**当前结论与边界**
+- 本轮已检查的 Server Component 未发现已证实的跨用户 PERSONAL 节日读取或跨国家节日读取问题。
+- 这是页面读路径第一轮，不代表 27 个 API Route 对象/字段级授权矩阵已全部完成；也不代表 Server Actions、后台任务、Seed、所有安全领域服务和测试隔离审计已关闭。
+- 设备撤销的原子级联逻辑已抽查，但认证 SQL 的完整锁顺序、并发竞争和失败回滚仍需逐服务复核。
+- 当前为研发/测试阶段；未运行本地测试、未执行生产数据库操作、未部署 Caddy、未发布 OCI Release。
+
+**文件与提交**
+- 本轮更新本台账与逻辑引用专项清单；提交 SHA 以 GitHub 返回值为准。
+
+**下一步**
+1. 对所有 API Route 建立逐端点对象范围 / 字段白名单 / 角色 gate / owner-version / status-expiry 矩阵。
+2. 继续认证事务锁顺序、设备/会话撤销、恢复并发和失败回滚审计。
+3. 继续测试 fixture 中途 setup 失败、trigger teardown 与并行隔离审计。
+4. 确认 CalendarSettings 的 GET 写入是否代表持久化最近访问年份，再决定是否调整实现。
+5. 阶段 4 完成后，在研发/测试数据库范围收尾阶段 5；生产迁移留到阶段 10。
+
+
+## 6.13 API Route 授权矩阵第一轮与认证并发边界复核（2026-12-23）
+
+**CI 基线**
+- 本轮审计开始前 HEAD：`fa496838ed8fb7546b79dece91f7c9dc85031a2d`。
+- Push run `51302083550`（#170）：completed / success。
+- PR run `51302094988`（#171）：completed / success。
+- 两组均通过独立 Migration、静态 DB 策略、FK/Trigger catalog、Node 24 Typecheck、隔离 PostgreSQL tests、Caddy validate、Next build、OCI image build。
+- Versioned OCI publish 两组均 skipped。
+
+**API 授权矩阵第一轮**
+- Calendar settings：`PATCH /api/settings` 先要求当前 Session，输入严格 Zod 校验，服务层锁定当前 User 后 upsert；对象目标来自认证上下文，不接受客户端 userId。
+- CustomFestival：GET 要求 Session；ADMIN 仅列 PUBLIC；USER 通过 ownerId + PERSONAL 与 PUBLIC 范围读取。POST 由服务端角色决定 PERSONAL/PUBLIC；PATCH/DELETE 在事务中先锁 User，再锁目标记录，并按 ADMIN/PUBLIC 或 USER/ownerId/PERSONAL 条件更新/删除。
+- ChinaFestival：列表与变更均为 ADMIN；服务层再次锁定并确认 User 当前 role，所有写操作限定 country=CN；更新/删除按 id + country=CN 条件执行。
+- AnnualSchedule / StatutoryRule：导入、启停、删除均为 ADMIN；服务层事务内再次锁 ADMIN User；按 CN country 限定对象；版本导入/启用/删除使用 PostgreSQL transaction advisory lock 串行化同一逻辑版本或法定规则集合。
+- Account profile / avatar：要求当前 Session；只更新或读取当前认证用户的 nickname/avatarData；头像入口先做有界 multipart 读取，再验证实际图片 magic bytes，GET 为 private no-store。
+- Account password：要求当前 Session、IP/user rate limit、当前密码验证；OPAQUE scheme 被传统密码接口拒绝；User 行锁后重新检查 scheme，以 passwordHash compare-and-swap 防止并发密码更新；同事务递增 credentialVersion、删除旧 reset token、撤销全部 Session/Channel/Challenge，之后才签发新 Session。
+- OPAQUE recovery code 签发/轮换：要求有效 Session、IP/user 限流，并要求本次新鲜 OPAQUE proof；proof state 与代码集合替换在同一事务消费；用户和 UserCredential 锁顺序明确；INITIAL 不可重复创建，ROTATE 撤销旧集合后创建 10 个新摘要。
+- Login / OPAQUE login：legacy 登录只接受 LEGACY_SCRYPT（缺少 credential row 时按历史兼容规则）；OPAQUE scheme 不回退旧密码 hash。Session 持久化时锁 User 并复核 credentialVersion，防止密码/凭据变更竞争。OPAQUE login finish 消费一次性 state，校验 state credentialVersion，并在 Session 创建事务再次验证当前 OPAQUE scheme/version/key id。
+- Forgot/reset password：请求端统一响应、IP/email 限流、只保存 token digest、数据库时钟 expiry；reset 消费事务锁 User、一次性删除 token、检查 scheme、更新凭据版本并撤销旧 Session 及关联授权状态。
+- OPAQUE 注册/恢复各端点已抽查：原型开关关闭时 404；需要 Session 的注册接口绑定当前用户并限流；邮件恢复/恢复码使用一次性状态、user/credential version 绑定、数据库 expiry 和事务条件更新。仍需逐端点把所有分支与测试一一对照，不将本轮抽查描述为全部关闭。
+
+**认证事务并发/锁顺序复核**
+- 传统 Session 创建、OPAQUE Session 创建均锁 User 后读取最新 credential 状态；密码修改、reset token reserve/consume、OPAQUE credential recovery 也以 User 行作为主要串行化点。
+- `revokeUserAuthSessions()` 锁 User，再按 Session -> SecureChannel -> RecoveryChallenge 顺序撤销；会话创建路径锁同一 User，避免撤销快照遗漏并发创建的新 Session。
+- `completeRecoveryWithChallenge()` 使用 User -> UserCredential -> device -> session -> challenge 顺序；设备撤销路径从 device 开始，再处理 session/channel/challenge。已检查路径在设备行之后的依赖顺序保持一致。
+- OPAQUE account recovery completion 会在同一事务锁定用户凭据、恢复 token/code、设备、Session、Channel、Challenge 和待处理 OPAQUE state，再递增 credentialVersion、撤销旧状态并写审计。
+- 密码重置 token reservation 通过对 User 的条件 UPDATE 原子抢占 cooldown；同一 User 行锁串行化并发请求，随后才删除旧 token 并创建新 digest。token 消费与密码更新、版本递增、Session 撤销在同一事务。
+- 本轮未发现已证实的跨用户对象读取或凭据版本绕过；仍未覆盖所有服务函数和所有并发交错，尤其需补足 lock graph 与失败注入测试映射。
+
+**待进一步验证 / 非阻断观察**
+- `revokeAuthDevice()` 的设备行按 `deviceId + userId` 锁定，但关联 Session/Channel/Challenge 更新目前主要按 `deviceId` 过滤，没有在每条 dependent update 上重复限定 owner 字段。deviceId 为全局 UUID 且写路径应维持 owner 一致；建议补充不一致逻辑引用的负向测试，并评估 dependent update 是否加 userId/deviceOwnerId 条件，避免损坏引用导致跨 owner 的过度撤销。当前这是防御性完整性观察，不是已确认的越权读取/授权漏洞。
+- `AuthSession.deviceId` 可能为空的历史/登录态是否符合正式设备绑定策略仍需单独确认；本轮不据此认定缺陷。
+- `CalendarSettings` GET upsert 副作用仍待产品确认，不作未经授权的语义变更。
+
+**下一步**
+1. 将上述矩阵补齐为逐 Route / HTTP method / status / field whitelist / ownership 条件表，并对照对应集成测试。
+2. 对设备撤销补充跨 owner 损坏引用的负向测试，评估 owner 条件强化。
+3. 完成认证服务 lock graph：列出每个事务的 row/advisory lock 顺序，识别所有可能环路；把 rollback 注入点与测试覆盖对应起来。
+4. 继续测试 fixture 中途 setup 失败、trigger teardown 与并行隔离审计。
+5. 确认 CalendarSettings GET 是否持久化最近打开年份。
+6. 阶段 4 完成后再收尾阶段 5；生产数据库迁移仍属于阶段 10。
+
+
+## 40. PostgreSQL 故障注入测试 SQL 引用修复与 CI 失败记录（2026-12-23）
+
+### CI 结果（修复前 HEAD `775f74c2af6cc97e05a0a6e59ac020551b7953d0`）
+
+- Push run [51303639958](https://github.com/lza/calendar/actions/runs/51303639958)：Independent PostgreSQL migration validation 成功；主 job 失败。
+- PR run [51303650492](https://github.com/lza/calendar/actions/runs/51303650492)：Independent PostgreSQL migration validation 成功；主 job 失败。
+- 两个主 job 均通过 Caddy ingress 配置验证、Node.js 24 Typecheck、Migration、静态数据库策略与 PostgreSQL FK/Trigger catalog 检查；在 Unit and PostgreSQL integration tests 阶段失败，因此 Next.js production build 与 OCI Image Build 被跳过，OCI Release 未发布。
+- 失败测试为 `tests/opaque-account-recovery-completion.integration.test.ts` 中两个 rollback failure-injection 用例。根因是临时 PL/pgSQL 函数定义错误地使用单个美元符号作为函数体 delimiter（`AS $` / `$`），PostgreSQL 报 SQLSTATE 42601：syntax error at or near "$"。失败发生在安装测试触发器阶段，不是 recovery completion 业务事务断言失败。
+
+### 修复提交
+
+- 提交 `5d5eaeebc33cfc9a37b0d08cee1e029affb67ebe`：将 PL/pgSQL 函数体 delimiter 修正为成对的 `$$ ... $$`。
+- 保留此前补齐的 setup/teardown 防泄漏逻辑：触发器创建失败时尝试删除已创建函数；删除 Trigger 失败仍尝试 DROP FUNCTION；fixture cleanup 失败仍关闭 Prisma client。
+- 本次仅修改测试代码，不修改生产服务、Schema 或 Migration。
+- 修复提交已推送到 `feat/opaque-rfc9807-prototype`；对应 Push / PR CI 待完成，必须以该提交的最新 run 结果为准。
+
+### 当前状态与下一步
+
+- 等待 Push 与 PR CI 全部 required jobs 完成；重点确认两个故障注入 rollback 用例、完整 PostgreSQL 集成测试、Next.js production build 和 OCI Image Build。
+- 若 CI 再失败，先读取日志并修复；不得把 migration/catalog 成功等同于整体 CI 通过。
+- PR #72 继续 Open / Draft / 未合并；生产数据库与生产部署均未触碰。
+
+
+## 41. Recovery fixture 修复 CI 验收通过与跨用户设备引用审计（2026-12-23）
+
+### CI 最终结果（HEAD `15de063b604772d9e21a7aa18c3f406e1ec00d26`）
+
+- Push run [51304590100](https://github.com/lza/calendar/actions/runs/51304590100)：Independent PostgreSQL migration validation 成功；主 job 成功；Publish versioned OCI image 跳过。
+- PR run [51304601816](https://github.com/lza/calendar/actions/runs/51304601816)：Independent PostgreSQL migration validation 成功；主 job 成功；Publish versioned OCI image 跳过。
+- 两轮均通过 Caddy ingress validation、Node.js 24 Typecheck、隔离 PostgreSQL Migration、静态数据库策略、FK/Trigger catalog、Unit and PostgreSQL integration tests、Next.js production build、OCI Image Build。
+- CI job log 明确设置 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 指向隔离的 `calendar_auth_test`；auth-persistence 并发/过期/撤销测试实际执行并通过，不是仅因环境变量缺失而 skip。
+- 两项 OPAQUE recovery completion rollback failure-injection 测试随完整集成套件通过。测试函数 delimiter 修复提交为 `5d5eaeebc33cfc9a37b0d08cee1e029affb67ebe`；本状态记录提交为 `15de063b604772d9e21a7aa18c3f406e1ec00d26`。
+- OCI Image Build 成功不等于版本镜像已发布；本轮 Publish versioned OCI image job 为 skipped。
+
+### 认证事务与撤销审计进展
+
+- `completeRecoveryWithChallenge`：User → UserCredential → AuthDevice → AuthSession → RecoveryChallenge；设备/会话 owner、deviceId、credentialVersion、status、nonce、purpose 与数据库时钟 expiry 均参与校验；消费与完成回调同一事务。
+- `revokeAuthDevice`：锁定 (userId, deviceId) 设备行，再以 deviceId 作为全局清理键撤销关联 Session → SecureChannel → RecoveryChallenge，并写 DEVICE_REVOKED 审计事件。
+- `revokeUserAuthSessions`：先锁 User，再按 ID 顺序锁定并快照该用户 Session，之后按 sessionId 清理 Channel / Challenge；与所有 Session 创建路径共用 User 行锁。
+- `revokeAuthSession`：锁 Session，再清理其 Channel / Challenge；与 recovery completion 的 Session 行锁串行化。
+- `getCurrentUser` 在单条 SQL statement snapshot 中读取当前 User role/profile 与 credentialVersion，并校验 session revokedAt、expiry、credentialVersion；角色不是 Session 创建时的旧快照。
+- auth-persistence 集成测试已实际执行覆盖 challenge 并发单次消费、锁等待期间过期、单 Session logout 隔离、设备撤销与 recovery 竞争、stale credentialVersion、错配 Session/device 拒绝、Session 创建与全用户撤销竞争、密码重置 cooldown 竞争和失败回滚。
+
+### 跨用户设备引用语义（需继续验证）
+
+- 当前 `revokeAuthDevice` 的 dependent updates 仅按全局唯一 `deviceId` 过滤，而不是增加 `userId` 条件。这有利于 fail-closed 清除不完整/错属历史引用，但如果其他用户记录错误地引用该 deviceId，会产生跨用户会话/通道撤销的可用性影响。
+- `completeRecoveryWithChallenge` 则要求设备记录同时匹配 `id + userId`，Session 匹配 `id + userId + deviceId + deviceOwnerId`，因此错属引用不能通过 recovery completion。
+- 测试中的 ownerless legacy session 场景已通过，但仍需把测试注释、最终数据库 CHECK 约束和 Migration 历史对齐核验；不得仅凭旧 Migration 片段推断当前最终约束，也不得未经验证改成 userId 过滤。
+- 下一步补充跨用户错属引用负向测试和约束目录断言，明确是否仅允许 ownerless 历史 Session，是否允许 Channel / Challenge 出现对应不一致，以及撤销时 fail-closed 清理的边界。
+
+### 当前阶段与下一步
+
+- 阶段 4（逻辑引用与应用层完整性）继续进行；本轮 CI 通过不代表阶段 4 完成。
+- 下一批：核对最终 DB CHECK/UNIQUE 约束；补充跨用户错属 deviceId 的 Session/Channel/Challenge 负向测试；继续审查 User/session/device/logout/credential mutation 的锁图与 rollback coverage。
+- PR #72 保持 Open / Draft / 未合并；无生产 DB 操作、无部署、无历史 Migration 修改。
+
+
+## 42. PostgreSQL CHECK 三值逻辑与跨用户设备引用负向测试（2026-12-23）
+
+### 最终约束语义已解释
+
+- 早期 Migration `20261215100000_auth_composite_ownership_constraints` 定义 `AuthSession_deviceOwner_matches_user_check`：
+  `(deviceId IS NULL AND deviceOwnerId IS NULL) OR (deviceId IS NOT NULL AND deviceOwnerId = userId)`。
+- PostgreSQL CHECK 只拒绝表达式结果为 FALSE；表达式结果为 UNKNOWN/NULL 时也会通过。因此 `deviceId` 有值且 `deviceOwnerId IS NULL` 的行可以通过该 CHECK；明确非空且与 Session.userId 不一致的 owner 值会被拒绝。这解释了既有 ownerless fixture 与 Migration 定义表面上的差异，无需假设后续 Migration 删除了该 CHECK。
+- 该 CHECK 只比较 AuthSession 内部的 `deviceOwnerId` 与 `userId`，不能验证 `deviceId` 实际指向的 AuthDevice 是否属于该用户。移除物理 FK 后，跨用户设备 ID 错误引用必须由应用层拒绝。
+
+### 新增负向集成测试
+
+- 提交 `38a705619f60c198a6148041209a76d07928685e` 新增 `device revocation clears cross-owner dangling references without granting recovery`。
+- 测试在隔离 PostgreSQL 中创建第二个用户，并构造 `AuthSession.userId=deviceOwnerId=User B`、但 `deviceId` 指向 User A 设备的逻辑错属引用，同时创建对应 SecureChannel / RecoveryChallenge。
+- 测试读取 `pg_constraint` 中最终 CHECK 定义并确认约束已验证；验证 User B 无法借该引用完成设备恢复（设备所有权查询失败，完成回调不执行，挑战仍为 PENDING）。
+- 随后由 User A 合法撤销自己的设备，验证按全局唯一 deviceId 的 fail-closed 清理同时撤销错属 Session / Channel / Challenge，且撤销计数准确。第二用户 fixture 在 finally 中显式清理。
+- 这证明当前策略不会把错属引用转化为恢复授权，但会将错误引用对应的其他用户状态一并撤销，属于防止失效设备授权残留的 fail-closed 可用性代价；不应将其描述为跨用户授权成功。
+
+### CI 与后续
+
+- 新测试提交已推送；对应 Push / PR CI 尚待完成，重点核对 PostgreSQL CHECK 目录断言、新负向测试、完整集成测试、typecheck、production build 和 OCI Image Build。
+- 当前未修改生产服务、Prisma Schema 或历史 Migration；无生产数据库操作、无部署。
+- 阶段 4 继续进行：后续仍需审计设备/会话/通道/挑战创建入口的 owner 校验，补齐 API 对象级与字段级授权矩阵，以及并发锁图和回滚覆盖。
+- PR #72 继续 Open / Draft / Unmerged。
+
+
+## 43. Session / Device / SecureChannel 创建入口审计（2026-12-23）
+
+### 审计范围与基线
+
+- 审计基线：`fc015e1f66a91bdf3f5e1d719d4bc5277b58b228`。
+- 检查了认证 API、Session 服务、OPAQUE login / registration / recovery 服务、认证持久化服务，以及 Prisma AuthSession / AuthDevice / SecureChannel / RecoveryChallenge 模型。
+- 本轮 CI：Push run [51307519999](https://github.com/lza/calendar/actions/runs/51307519999) #192 与 PR run [51307527332](https://github.com/lza/calendar/actions/runs/51307527332) #193 均 completed / success。Migration、静态 DB policy、FK/Trigger catalog、Node 24 Typecheck、隔离 PostgreSQL tests、Next production build、OCI Image Build 全部通过；versioned OCI publish skipped。
+
+### 已确认的 Session 创建边界
+
+- 当前生产 Session 创建入口为 `createAuthSession()` 与 `createOpaqueAuthSession()`，分别由传统登录和 OPAQUE login finish 调用。
+- 底层 `persistAuthSession()` / `persistOpaqueAuthSession()` 均在同一事务中先锁定 User，再读取最新 UserCredential 状态并检查 credentialVersion；OPAQUE 路径还校验 authScheme、opaqueKeyId 与 opaqueRecord。两条路径均使用 PostgreSQL 时钟检查 expiresAt。
+- 两条 Session 创建路径目前都不写 `deviceId` / `deviceOwnerId`，因此创建的是 device-less Session；Schema 中这两个字段可空，当前逻辑与 nullable 设计一致。不得将其描述为已完成设备绑定登录。
+- 登录入口不接受客户端传入 userId；userId 来自邮箱查询得到的 User 记录。Session 持久化服务仍重新锁定并校验该 User，防止认证快照与凭据变更竞争。
+
+### Device / SecureChannel / RecoveryChallenge 的实现缺口
+
+- 本轮审计的生产 TypeScript 认证代码中，未发现 `AuthDevice.create/createMany/upsert`、`SecureChannel.create/createMany/upsert` 或 `RecoveryChallenge.create/createMany/upsert` 的生产创建入口。
+- `revokeAuthDevice()` 已实现设备撤销及其关联 Session / Channel / Challenge 的 fail-closed 清理；`completeRecoveryWithChallenge()` 已实现挑战消费与设备、Session 所有权及 credentialVersion 校验。但这两个服务并不构成设备注册、SecureChannel 建立或 RecoveryChallenge 签发流程。
+- 当前 `RecoveryChallenge` 相关生产路径能验证并消费已存在挑战；本轮未找到对应的设备恢复挑战创建路径。因此现有跨 owner 负向测试验证的是服务对损坏引用的拒绝/清理语义，不代表端到端设备恢复功能已经可用。
+- 这属于当前产品实现范围/功能闭环缺口，而不是本轮发现的越权漏洞。后续若进入设备级页面刷新恢复和 SecureChannel 实际加密 API 阶段，必须先定义设备注册/绑定、设备密钥证明、Channel 建立/轮换、RecoveryChallenge 签发与消费的完整状态机，再开放对应写入口；不得先增加仅凭客户端 deviceId 写入的接口。
+
+### 阶段判断与下一步
+
+- 阶段 4 的 Session 逻辑引用与凭据版本校验已有实现和 CI 覆盖；设备/Channel/挑战端到端 provisioning 尚未形成闭环，不能据撤销/消费服务已存在而标记完成。
+- 下一步继续核对全部认证 HTTP Route 的方法级授权、请求字段白名单、速率限制和测试映射；补齐 User / Session / credential mutation 的锁图与 rollback coverage。
+- 将 Device provisioning、SecureChannel 建立/轮换和设备恢复挑战签发作为明确的后续实现任务，待产品状态机与密钥证明边界设计完成后再实施。
+- CalendarSettings GET upsert 副作用仍待产品语义确认；不作未经授权的实现变更。
+- 阶段 4/5 继续在研发/测试数据库内推进；不执行生产迁移或部署。PR #72 保持 Open / Draft / 未合并。
+
+
+## 44. 认证 API 字段白名单、限流与事务状态机第二轮审计（2026-12-23）
+
+### CI 基线
+
+- 前一轮审计提交 `48473339e0be50518d9f227fc7c64d5801ef6437` 对应 Push run [51308532914](https://github.com/lza/calendar/actions/runs/51308532914) #194、PR run [51308541584](https://github.com/lza/calendar/actions/runs/51308541584)，均 completed / success。
+- 两轮均通过独立 PostgreSQL Migration、Caddy ingress validation、Node.js 24 Typecheck、静态 DB policy、FK/Trigger catalog、Unit/PostgreSQL integration tests、Next.js production build、OCI Image Build；versioned OCI publish skipped。
+
+### 已审计认证 API 的请求与身份边界
+
+- Legacy register/login、forgot/reset password、profile PATCH、password PATCH，以及 OPAQUE login、registration、recovery email、recovery code、recovery registration 路由均使用有界 JSON reader；avatar POST 使用有界 multipart reader。已检查的 JSON schema 对客户端输入采用 `.strict()`，未知字段会被拒绝；角色、owner userId、credentialVersion、authScheme 等授权字段不由客户端指定。
+- Profile / avatar / password 写入均从 `getCurrentUser()` 获取目标 userId，不接受请求体中的 userId；profile 仅更新 nickname，avatar 仅更新当前用户的 avatarData / MIME metadata。
+- 传统注册在数据库事务中创建 User 与 CalendarSettings；唯一邮箱竞争通过唯一约束冲突处理，统一对外响应，不自动创建 Session。
+- Legacy login 只对 LEGACY_SCRYPT 或历史无 credential row 账号验证旧 hash；OPAQUE 账号不回退旧 hash。Session 创建服务锁 User 并重新校验 credentialVersion。
+- Forgot password 对未知、Legacy、OPAQUE 邮箱使用统一公开响应；仅为可用 Legacy 账号创建 token digest。Reset password 先做有限期 token 查找，再在服务事务中锁 User、消费 token、检查 authScheme、递增 credentialVersion 并撤销旧 Session / Channel / Challenge。
+- OPAQUE login start 对未知/非 OPAQUE 账号使用 dummy record，响应结构一致；真实账号的 serverLoginState 加密后按 userId、credentialVersion、keyId 持久化。Finish 消费一次性 state，协议失败不恢复已消费 state，并在 Session 持久化时再次检查当前凭据。
+- OPAQUE recovery email link 只完成邮箱因素，不签发 Session；恢复码服务端只持久化摘要，并将恢复交易推进至 FACTOR_VERIFIED；后续 registration challenge 绑定 recoveryId / userId / credentialVersion，最终 completion 在单一事务更新 OPAQUE record、递增版本并撤销旧凭据相关状态。
+
+### 限流与缓存观察
+
+- 已审计的认证敏感端点具有 IP/email/user/recoveryId/challengeId 等相应限流桶；限流键使用 SHA-256 摘要存储。没有可信反向代理头配置时，不信任客户端自报 IP，而采用保守共享桶。
+- Account profile PATCH 与 avatar POST/DELETE 已在 `getCurrentUser()` 后、读取请求体或执行写入前调用 `enforceAuthRateLimit()`，分别使用 IP + user 双桶；具体额度见 `docs/security/auth-rate-limiting.md`。本轮补充 PostgreSQL 集成测试验证共享限流入口返回 429、附带 `Retry-After` / `Cache-Control: no-store`，并在拒绝后保持用户字段不变。该测试覆盖共享 enforcement 层与数据库写入守卫语义，不替代完整 Next.js Route Handler 端到端测试。
+- Logout POST 不单独限流；其操作为当前 cookie 对应 Session 的幂等撤销，不涉及可枚举高成本资源。本轮不把它列为阻断缺口。
+- Reset password / recovery confirm 的 bearer token 为高熵随机值、仅保存 digest、数据库时钟过期并一次性消费；入口有 IP 限流。尚未增加 token digest 维度的独立限流桶，后续可结合异常流量观测评估，不以此推断 token 可猜测。
+
+### 事务锁序交叉核对
+
+- Recovery code verify：预查询 recovery owner/version（不持锁）后，事务内 User → UserCredential → OpaqueAccountRecovery → OpaqueRecoveryCode；所有 owner/status/version/expiry 条件在锁后重新验证。
+- Recovery registration start：先解析 recovery owner，再 User → UserCredential → OpaqueAccountRecovery → pending registration challenge；同一 recovery 行锁串行化重复 start，并消费旧 pending challenge。
+- Recovery email confirm：User → UserCredential → OpaqueAccountRecovery → OpaqueAccountRecoveryToken；token 消费与状态推进同一事务。
+- Account recovery completion：User → UserCredential → PasswordResetToken → OpaqueAccountRecovery → recovery token/code → AuthDevice → AuthSession → SecureChannel → RecoveryChallenge → OPAQUE pending states；所有凭据替换、credentialVersion++、旧状态撤销和审计写入同一事务。
+- Device revoke：AuthDevice → AuthSession → SecureChannel → RecoveryChallenge；Session revoke：AuthSession → SecureChannel → RecoveryChallenge；User-wide revoke：User → AuthSession → SecureChannel → RecoveryChallenge。已审阅路径未发现明确反向持锁边形成的死锁环，但尚未覆盖全部写服务与数据库触发器/外部调用，不标记完整 lock graph 已关闭。
+
+### 当前判断与下一步
+
+- 本轮未确认请求字段越权、跨用户对象更新、OPAQUE 回退、恢复因素绕过或 token 重放成功路径。
+- 明确记录 profile/avatar 写限流缺口；下一批优先补充 IP + user 限流和测试，再完成认证 API 的错误响应/缓存策略及锁序矩阵。
+- Device / SecureChannel / RecoveryChallenge 创建闭环仍未实现；不能因其消费/撤销服务已存在而标记设备级安全通道完成。
+- CalendarSettings GET upsert 副作用仍待产品语义确认，不作擅自修改。
+- 阶段 4 继续；阶段 5 在研发/测试 DB 范围收尾；生产迁移与部署留在阶段 10。PR #72 保持 Open / Draft / Unmerged。
+
+
+## 45. Profile / Avatar 写限流与 Caddy 可信客户端 IP 传递（2026-12-23）
+
+### 代码与 CI 基线
+
+- 当前分支基线 `5dfdafba5ce9b79b2999c95cfff0e9a554546149` 已包含 `c3cc09f` 的 Profile PATCH IP + user 双桶限流，以及 `5dfdafb` 的 Avatar POST / DELETE IP + user 双桶限流。
+- Push run [51309663921](https://github.com/lza/calendar/actions/runs/51309663921) #199 与 PR run [51309668638](https://github.com/lza/calendar/actions/runs/51309668638) #200 均 completed / success；独立 Migration、Caddy validate、Node 24 Typecheck、静态 DB policy、FK/Trigger catalog、Unit/PostgreSQL integration tests、Next production build、OCI Image Build 全部通过；versioned OCI publish skipped。
+- `consumeAuthRateLimitBucket()` 使用 PostgreSQL 单条 `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`，并发集成测试 40 个并发消费仅放行 7 个，最终 DB count=40；桶 key 只保存 SHA-256 摘要。
+- 客户端 IP 仅在 `AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip` 时接受单个合法 `X-Real-IP`；未配置或配置不支持时归入 `unknown`，不信任 `X-Forwarded-For`。`tests/client-ip.test.ts` 已覆盖默认拒绝、显式配置、IPv6、畸形值和逗号列表拒绝。
+
+### 发现并补齐的部署链路
+
+- Profile / Avatar 应用代码已加入 IP + user 限流，但仓库 Caddy 示例和 Ubuntu 部署脚本此前没有覆盖 `X-Real-IP`，部署脚本生成的 `.env` 也未设置 `AUTH_TRUSTED_CLIENT_IP_HEADER`。因此即使限流代码配置正确，随仓库部署的 Caddy 路径仍会将 IP 桶归入共享 `unknown`，不能宣称按实际客户端 IP 隔离。
+- `deploy/Caddyfile.example` 与 Ubuntu 脚本生成的有域名 / HTTP-only Caddyfile 现在均通过 `header_up X-Real-IP {remote_host}` 覆盖请求头；Ubuntu 脚本同时将 `AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip` 写入应用 `.env`。
+- `.env.example` 新增可选配置说明；非随仓库 Caddy 的部署仍默认留空，必须先确认可信代理覆盖行为。
+- 如果 Caddy 前方还有云负载均衡或 CDN，`{remote_host}` 是 Caddy 实际 TCP 对端，可能是上游代理而非最终用户；必须先配置并验证可信代理链，不能直接声称取得最终用户 IP。
+
+### 剩余验证边界
+
+- 现有 PostgreSQL 集成测试覆盖限流桶原子并发计数；现有 IP 单元测试覆盖可信头解析。尚未发现 Profile / Avatar Route 层专门测试 429 时数据库字段不发生变化，列为下一批补测项。
+- 当前未执行部署；本次修改只更新仓库示例与部署脚本，不改变任何已运行环境。未修改 Schema、Migration 或生产数据库。
+- 阶段 4 继续；阶段 5 仍只在研发/测试 DB 范围收尾。PR #72 保持 Open / Draft / Unmerged。
+
+
+## 46. Account 写限流拒绝路径集成测试（2026-12-24）
+
+- `enforceAuthRateLimit()` 增加可选 PrismaClient 注入参数，生产默认仍使用共享 `prisma`；测试可将请求明确绑定隔离 `AUTH_PERSISTENCE_TEST_DATABASE_URL`，不触碰其他数据库。
+- `tests/auth-persistence.integration.test.ts` 新增限流拒绝路径测试：首个请求通过并更新测试用户昵称；同桶第二次请求返回 429，验证 `Retry-After` 与 `Cache-Control: no-store`，并断言拒绝路径不执行后续更新，昵称保持原值。
+- 此为共享限流 enforcement + 数据库写入守卫的 PostgreSQL 集成测试，不夸大为 Next.js Route Handler E2E；Profile / Avatar Route 的实际顺序已复核，均在 body parser / Prisma update 前返回限流响应。
+- 本轮未修改 schema / migration，不部署、不执行生产数据库操作。阶段 4 继续；PR #72 保持 Open / Draft / Unmerged。

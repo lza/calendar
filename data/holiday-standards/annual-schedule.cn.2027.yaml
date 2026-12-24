@@ -1,0 +1,43 @@
+# 国务院年度放假调休数据标准文件
+# 文件类型：cn.annual-holiday-schedule
+# holidayPeriods 表示国务院通知确定的连续放假区间（包含区间内周末）。
+# makeupWorkdays 表示通知明确要求上班的调休日期。
+kind: cn.annual-holiday-schedule
+schemaVersion: 1
+country: CN
+year: 2027
+version: "2027.1"
+title: "国务院办公厅关于2027年部分节假日安排的通知"
+notice:
+  authority: "国务院办公厅"
+  documentNo: "国办发明电〔2026〕10号"
+  issuedAt: "2026-11-05"
+  sourceUrl: "https://www1.xinhuanet.com/politics/20261105/f90cd6ad4df94ab4833b141e52ccfc13/c.html"
+holidayPeriods:
+  - name: "元旦"
+    startDate: "2027-01-01"
+    endDate: "2027-01-03"
+  - name: "春节"
+    startDate: "2027-02-05"
+    endDate: "2027-02-13"
+  - name: "清明节"
+    startDate: "2027-04-03"
+    endDate: "2027-04-05"
+  - name: "劳动节"
+    startDate: "2027-05-01"
+    endDate: "2027-05-05"
+  - name: "端午节"
+    startDate: "2027-06-09"
+    endDate: "2027-06-09"
+  - name: "中秋节"
+    startDate: "2027-09-15"
+    endDate: "2027-09-15"
+  - name: "国庆节"
+    startDate: "2027-10-01"
+    endDate: "2027-10-07"
+makeupWorkdays:
+  - "2027-01-31"
+  - "2027-02-14"
+  - "2027-05-08"
+  - "2027-09-26"
+  - "2027-10-09"
