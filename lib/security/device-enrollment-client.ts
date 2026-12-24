@@ -131,6 +131,8 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 async function enrollUnderBrowserLock(label?: string): Promise<{ deviceId: string }> {
+  const normalizedLabel = label?.trim();
+  if (normalizedLabel && normalizedLabel.length > 100) throw new Error("DEVICE_ENROLLMENT_LABEL_INVALID");
   const deviceKey = await getOrCreateDeviceKey();
   const startResponse = await fetch("/api/auth/device-enrollment/start", {
     method: "POST",
@@ -149,8 +151,6 @@ async function enrollUnderBrowserLock(label?: string): Promise<{ deviceId: strin
   );
   if (signature.byteLength !== 64) throw new Error("DEVICE_ENROLLMENT_SIGNATURE_FORMAT_INVALID");
 
-  const normalizedLabel = label?.trim();
-  if (normalizedLabel && normalizedLabel.length > 100) throw new Error("DEVICE_ENROLLMENT_LABEL_INVALID");
   const finishResponse = await fetch("/api/auth/device-enrollment/finish", {
     method: "POST",
     credentials: "same-origin",
