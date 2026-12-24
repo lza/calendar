@@ -2057,3 +2057,24 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 1. 检查本轮新 HEAD 的 Push / PR workflow 全部 jobs；若测试失败，先定位测试 fixture/Schema 行为并修复。
 2. 通过后继续审计 OPAQUE recovery/email 路由的 token、Base64、JSON、状态与重放边界。
 3. 随后补齐完整 API path/query/body/对象级授权矩阵及对应负向测试。
+
+
+## 6.16 YAML 导入解析器负向测试 fixture 修复（2026-12-24）
+
+**CI 失败定位**
+- HEAD：`49e06eb12c69781e176f9e48c5211e773398b60a`；PR #72 保持 Open / Draft / Unmerged。
+- Push run `51560520449`：completed / success（开放 PR 检测后按策略跳过 Shared CI）。
+- PR run [51560527859](https://github.com/lza/calendar/actions/runs/51560527859)：completed / failure。
+- 独立 PostgreSQL Migration validation job 成功；主质量 job 的 Typecheck、TypeScript safety、Migration、静态 DB policy、无物理 FK/Trigger catalog 均成功；失败发生在 Unit and PostgreSQL integration tests，导致后续 Next.js production build 按依赖关系 skipped。
+- 4 个失败断言均为 `AssertionError: Missing expected exception`，定位到 `tests/holiday-import.test.ts` 的年度安排重叠区间、重复补班日期、法定规则重复键/未知字段、生效区间/beneficiary 测试。
+- 根因确认：测试源码的若干 `replace()` 搜索/替换字符串使用了双重转义的 `\\\\n`，实际匹配的是字面反斜杠+n，而 YAML fixture 含真实换行，导致负向 fixture 没有被修改。另一个公历日期测试仅把 1 月 1 日改为 1 月 30 日，仍是合法日期，测试本身也不正确。
+
+**本轮修复**
+- 将 fixture 替换中的双重转义统一修正为正确的换行转义。
+- 将不可能日期测试改为同时把首条规则的月份/日期改为 2 月 30 日，确保测试的是不存在的公历日期。
+- 不修改 `lib/server/holiday-import.ts`、业务 schema、Migration 或生产逻辑；修复仅限测试 fixture。
+- 重新运行当前 HEAD 的 Push / PR CI；只有两个必需 job 全部成功才恢复后续审计。
+
+**阶段状态**
+- 阶段 4 继续进行中；阶段 5 研发/测试 Migration 与 catalog/业务回归验收尚未关闭。
+- PR #72 继续 Open / Draft / Unmerged；未执行合并、生产数据库操作或 OCI 构建/发布。

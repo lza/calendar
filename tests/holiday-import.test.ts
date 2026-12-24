@@ -29,16 +29,16 @@ test("annual schedule parser rejects cross-year, reversed and overlapping period
   assert.throws(() => parseAnnualScheduleYaml(annualYaml.replace("2027-01-03", "2028-01-03")));
   assert.throws(() => parseAnnualScheduleYaml(annualYaml.replace("2027-01-01", "2027-01-04").replace("2027-01-03", "2027-01-02")));
   const overlapping = annualYaml.replace(
-    'makeupWorkdays:\\n  - "2027-01-31"\\n',
-    '  - name: "春节"\\n    startDate: "2027-01-03"\\n    endDate: "2027-01-05"\\nmakeupWorkdays:\\n  - "2027-01-31"\\n',
+    'makeupWorkdays:\n  - "2027-01-31"\n',
+    '  - name: "春节"\n    startDate: "2027-01-03"\n    endDate: "2027-01-05"\nmakeupWorkdays:\n  - "2027-01-31"\n',
   );
   assert.throws(() => parseAnnualScheduleYaml(overlapping));
 });
 
 test("annual schedule parser rejects duplicate makeup dates and makeup inside a holiday", () => {
   assert.throws(() => parseAnnualScheduleYaml(annualYaml.replace(
-    '  - "2027-01-31"\\n',
-    '  - "2027-01-31"\\n  - "2027-01-31"\\n',
+    '  - "2027-01-31"\n',
+    '  - "2027-01-31"\n  - "2027-01-31"\n',
   )));
   assert.throws(() => parseAnnualScheduleYaml(annualYaml.replace("2027-01-31", "2027-01-02")));
 });
@@ -51,21 +51,21 @@ test("statutory rules YAML parser accepts a valid document", () => {
 
 test("statutory rules parser rejects malformed YAML, duplicate keys and unknown fields", () => {
   assert.throws(() => parseStatutoryRulesYaml("rules: ["));
-  assert.throws(() => parseStatutoryRulesYaml(statutoryYaml.replace("country: CN", "country: CN\\ncountry: US")));
-  assert.throws(() => parseStatutoryRulesYaml(statutoryYaml.replace("country: CN", "country: CN\\nextra: true")));
+  assert.throws(() => parseStatutoryRulesYaml(statutoryYaml.replace("country: CN", "country: CN\ncountry: US")));
+  assert.throws(() => parseStatutoryRulesYaml(statutoryYaml.replace("country: CN", "country: CN\nextra: true")));
 });
 
 test("statutory rules parser rejects duplicate IDs and invalid solar dates", () => {
   const duplicateIds = statutoryYaml.replace("id: womens-day", "id: new-year");
   assert.throws(() => parseStatutoryRulesYaml(duplicateIds));
-  const impossibleDate = statutoryYaml.replace("day: 1", "day: 30");
+  const impossibleDate = statutoryYaml.replace("month: 1\\n      day: 1", "month: 2\\n      day: 30");
   assert.throws(() => parseStatutoryRulesYaml(impossibleDate));
 });
 
 test("statutory rules parser enforces effective date order and partial-holiday beneficiaries", () => {
   assert.throws(() => parseStatutoryRulesYaml(statutoryYaml.replace("effectiveFrom: \"2025-01-01\"", "effectiveFrom: \"2026-01-01\"").replace(
     "sourceUrl: \"https://example.gov.cn/law\"",
-    "effectiveTo: \"2025-12-31\"\\n  sourceUrl: \"https://example.gov.cn/law\"",
+    "effectiveTo: \"2025-12-31\"\n  sourceUrl: \"https://example.gov.cn/law\"",
   )));
-  assert.throws(() => parseStatutoryRulesYaml(statutoryYaml.replace('beneficiary: "妇女"\\n', "")));
+  assert.throws(() => parseStatutoryRulesYaml(statutoryYaml.replace('beneficiary: "妇女"\n', "")));
 });
