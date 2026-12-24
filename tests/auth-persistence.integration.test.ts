@@ -232,6 +232,15 @@ test("single-session logout revokes only artifacts bound to that session", integ
   });
 });
 
+test("user-wide credential revocation invalidates pending device enrollment challenges", integrationOptions, async () => {
+  await withFixture(async (db, ids) => {
+    const revokedCount = await db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
+    assert.equal(revokedCount, 1);
+    const challenge = await db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: ids.enrollmentChallengeId } });
+    assert.equal(challenge.status, "REVOKED");
+  });
+});
+
 test("device revocation invalidates every session bound to the device even with incomplete legacy owner metadata", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     const ownerlessSessionId = randomUUID();
