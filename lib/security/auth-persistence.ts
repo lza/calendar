@@ -42,9 +42,8 @@ export async function completeRecoveryWithChallenge<T>(
       WHERE "id" = ${input.deviceId}::uuid AND "userId" = ${input.userId}::uuid
       FOR UPDATE
     `;
-    if (devices.length !== 1 || devices[0].status !== "ACTIVE" || devices[0].revokedAt) {
-      return null;
-    }
+    const device = devices[0];
+    if (!device || device.status !== "ACTIVE" || device.revokedAt) return null;
 
     const sessions = await tx.$queryRaw<Array<{ id: string; credentialVersion: number }>>`
       SELECT "id", "credentialVersion"
@@ -56,7 +55,8 @@ export async function completeRecoveryWithChallenge<T>(
         AND "revokedAt" IS NULL
       FOR UPDATE
     `;
-    if (sessions.length !== 1 || sessions[0].credentialVersion !== currentCredentialVersion) return null;
+    const session = sessions[0];
+    if (!session || session.credentialVersion !== currentCredentialVersion) return null;
 
     const challenges = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id"
@@ -131,7 +131,8 @@ export async function revokeAuthDevice(
       WHERE "id" = ${input.deviceId}::uuid AND "userId" = ${input.userId}::uuid
       FOR UPDATE
     `;
-    if (devices.length !== 1 || devices[0].status !== "ACTIVE" || devices[0].revokedAt) {
+    const device = devices[0];
+    if (!device || device.status !== "ACTIVE" || device.revokedAt) {
       return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0, enrollmentChallengesRevoked: 0 };
     }
 
@@ -348,7 +349,8 @@ export async function revokeAuthSession(
       WHERE "tokenHash" = ${tokenHash}
       FOR UPDATE
     `;
-    if (sessions.length !== 1 || sessions[0].revokedAt) return false;
+    const session = sessions[0];
+    if (!session || session.revokedAt) return false;
 
     const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
       SELECT clock_timestamp() AS "now"
@@ -356,7 +358,7 @@ export async function revokeAuthSession(
     const now = clockRows[0]?.now;
     if (!now) throw new Error("Unable to read PostgreSQL clock");
 
-    const sessionId = sessions[0].id;
+    const sessionId = session.id;
     const updated = await tx.authSession.updateMany({
       where: { id: sessionId, revokedAt: null },
       data: { revokedAt: now },
@@ -401,7 +403,7 @@ export async function revokeAuthSession(
     if (auditEventType === "LOGOUT") {
       await tx.authAuditEvent.create({
         data: {
-          userId: sessions[0].userId,
+          userId: session.userId,
           sessionId,
           eventType: "LOGOUT",
           result: "SUCCESS",
