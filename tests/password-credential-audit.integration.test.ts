@@ -31,7 +31,7 @@ async function createActiveSession(db: PrismaClient, userId: string) {
     SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
   `;
   return db.authSession.create({
-    data: { userId, tokenHash, expiresAt: rows[0].expiresAt },
+    data: { userId, tokenHash, expiresAt: requiredAt(rows, 0).expiresAt },
     select: { id: true },
   });
 }
@@ -104,7 +104,7 @@ test("password reset writes a success audit event and increments the credential 
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const expiryRows = await db.$queryRawUnsafe<Array<{ expiresAt: Date }>>("SELECT clock_timestamp() + interval '30 minutes' AS \"expiresAt\"");
     const token = await db.passwordResetToken.create({
-      data: { userId, tokenHash, expiresAt: expiryRows[0].expiresAt },
+      data: { userId, tokenHash, expiresAt: requiredAt(expiryRows, 0).expiresAt },
     });
     const result = await consumePasswordResetToken(db, {
       tokenId: token.id, tokenHash, userId, passwordHash: "reset-password-hash",
@@ -130,7 +130,7 @@ test("password reset rolls back token and credential changes when audit persiste
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const expiryRows = await db.$queryRawUnsafe<Array<{ expiresAt: Date }>>("SELECT clock_timestamp() + interval '30 minutes' AS \"expiresAt\"");
     const token = await db.passwordResetToken.create({
-      data: { userId, tokenHash, expiresAt: expiryRows[0].expiresAt },
+      data: { userId, tokenHash, expiresAt: requiredAt(expiryRows, 0).expiresAt },
     });
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
@@ -152,3 +152,10 @@ test("password reset rolls back token and credential changes when audit persiste
     } finally { await removeTrigger?.(); }
   });
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
