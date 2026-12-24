@@ -42,7 +42,7 @@ export async function startOpaqueAccountRecovery(
       FOR UPDATE
     `;
     const user = users[0];
-    if (users.length !== 1 || !user.email) return null;
+    if (!user?.email) return null;
 
     const credentials = await tx.$queryRaw<Array<{
       authScheme: string;
@@ -58,7 +58,7 @@ export async function startOpaqueAccountRecovery(
       FOR UPDATE
     `;
     const credential = credentials[0];
-    if (
+    if (!credential ||!credential ||
       credentials.length !== 1 ||
       credential.authScheme !== "OPAQUE" ||
       !credential.hasOpaqueRecord ||
@@ -81,10 +81,13 @@ export async function startOpaqueAccountRecovery(
         )
     `;
 
-    const [{ recoveryId, expiresAt }] = await tx.$queryRaw<Array<{ recoveryId: string; expiresAt: Date }>>`
+    const generatedRows = await tx.$queryRaw<Array<{ recoveryId: string; expiresAt: Date }>>`
       SELECT gen_random_uuid()::text AS "recoveryId",
              clock_timestamp() + (${lifetimeMs} * INTERVAL '1 millisecond') AS "expiresAt"
     `;
+    const generated = generatedRows[0];
+    if (!generated) throw new Error("Unable to generate OPAQUE recovery transaction metadata");
+    const { recoveryId, expiresAt } = generated;
     await tx.opaqueAccountRecovery.create({
       data: {
         id: recoveryId,
@@ -182,7 +185,7 @@ export async function confirmOpaqueAccountRecoveryEmail(
       FOR UPDATE
     `;
     const recovery = recoveries[0];
-    if (
+    if (!recovery ||
       recoveries.length !== 1 ||
       recovery.status !== "PENDING_EMAIL" ||
       recovery.credentialVersion !== credential.credentialVersion
@@ -196,14 +199,16 @@ export async function confirmOpaqueAccountRecoveryEmail(
       FOR UPDATE
     `;
     const storedToken = tokens[0];
-    if (tokens.length !== 1 || storedToken.consumedAt !== null) return null;
+    if (!storedToken || storedToken.consumedAt !== null) return null;
 
-    const [{ now, valid }] = await tx.$queryRaw<Array<{ now: Date; valid: boolean }>>`
+    const clockRows = await tx.$queryRaw<Array<{ now: Date; valid: boolean }>>`
       SELECT clock_timestamp() AS "now",
              (${recovery.expiresAt} > clock_timestamp()
                AND ${storedToken.expiresAt} > clock_timestamp()) AS "valid"
     `;
-    if (!valid) return null;
+    const clock = clockRows[0];
+    if (!clock || !clock.valid) return null;
+    const { now } = clock;
 
     const consumed = await tx.opaqueAccountRecoveryToken.updateMany({
       where: { id: storedToken.id, tokenHash, consumedAt: null, expiresAt: { gt: now } },
