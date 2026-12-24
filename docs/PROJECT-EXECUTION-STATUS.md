@@ -1176,3 +1176,12 @@
 - PR PostgreSQL 集成测试中，新增测试的 `CREATE TRIGGER ... EXECUTE FUNCTION` SQL 少了函数标识符的结束双引号，导致两项故障注入测试在安装 Trigger 时失败；登录成功与主动登出正常路径测试均通过。
 - 已修正测试 DDL 的函数名引号；这属于测试夹具 SQL 拼接错误，不是生产认证事务失败。修复后需重新完整 CI 验收。
 - 本轮失败未进入 Next.js Build / OCI Image Build；不把先前 Migration / Typecheck 通过误报为全 CI 通过。
+
+### 登录失败与认证拒绝审计（2026-12-24，待 CI 验收）
+
+- 传统 SCRYPT 登录对账号不存在、凭据错误和凭据版本竞争拒绝写入 `LOGIN_FAILURE / FAILURE`；OPAQUE finish 对账号不存在、账号无可用 OPAQUE 凭据、无效/已消费挑战及协议完成拒绝写入同一事件类型。
+- 未知账号允许 `userId = null`；已知账号记录内部用户 ID。metadata 仅保存认证方式与固定 reasonCode，不保存邮箱、密码、请求体、OPAQUE 消息、挑战 ID、token、Cookie、IP 或原始异常。
+- 登录失败审计采用 best-effort：审计存储异常只记录错误类别，不改变通用认证失败响应，避免审计表故障把认证响应变成账号枚举或 500；成功登录仍维持审计与 Session 同事务、fail-closed。
+- 新增隔离 PostgreSQL 测试覆盖已知/未知账号失败事件及审计存储失败不外溢。测试 Trigger 仅作用于随机测试用户并在 finally 清理。
+- 本轮不审计 OPAQUE login/start：该端点只发起协议挑战，尚未完成身份认证；finish 才是认证完成/拒绝边界。限流、格式校验和服务不可用不一律伪装成凭据失败事件。
+- 本轮尚待 CI 验收；不执行生产数据库操作或部署，PR #72 保持 Open / Draft / Unmerged。

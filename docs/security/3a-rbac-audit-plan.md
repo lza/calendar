@@ -115,3 +115,10 @@
 - 审计写入失败时高风险变更不提交。
 - 不出现秘密凭据、token、恢复码或加密材料进入审计日志。
 - 所有集成测试使用隔离 PostgreSQL；不接触生产数据库。
+
+
+### 登录失败事件的补充约定
+
+- 传统密码验证失败、未知账号、凭据版本竞争拒绝，以及 OPAQUE finish 的无效凭据/挑战拒绝，统一记录 `LOGIN_FAILURE / FAILURE`。
+- 未知账号事件允许 actor/user 引用为空；事件 metadata 仅允许固定认证方式与 reasonCode。禁止写入邮箱、密码、请求体、OPAQUE 消息、挑战 ID、token、Cookie、IP 或原始异常。
+- 登录失败审计为 best-effort，不得改变认证接口对外的通用响应；成功认证与 Session 签发仍要求审计同事务提交。

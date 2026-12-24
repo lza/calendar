@@ -5,9 +5,11 @@ import { loginSchema } from "@/lib/schemas/auth";
 import { verifyPassword } from "@/lib/password";
 import { createAuthSession } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
+import { recordLoginFailure } from "@/lib/security/login-audit";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  let auditUserId: string | null = null;
   try {
     const ipLimit = await enforceAuthRateLimit(request, [
       { scope: "login:ip", identifier: "$ip", limit: 30, windowMs: 15 * 60 * 1000 },
@@ -51,6 +53,7 @@ export async function POST(request: Request) {
       LIMIT 1
     `;
     const user = rows[0];
+    auditUserId = user?.id ?? null;
     // Accounts without a credential row predate the auth-scheme table and
     // remain legacy-compatible. Once a row exists, only LEGACY_SCRYPT may
     // use this endpoint; never fall back from OPAQUE to a retained old hash.
@@ -58,6 +61,11 @@ export async function POST(request: Request) {
     const legacyPasswordHash = authScheme === "LEGACY_SCRYPT" ? user?.passwordHash ?? null : null;
     const valid = await verifyPassword(parsed.data.password, legacyPasswordHash);
     if (!user || !valid || !user.email) {
+      await recordLoginFailure(prisma, {
+        userId: auditUserId,
+        method: "LEGACY_SCRYPT",
+        reasonCode: user ? "INVALID_CREDENTIALS" : "ACCOUNT_NOT_FOUND",
+      });
       return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     }
 
@@ -65,6 +73,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ user: { id: user.id, email: user.email, nickname: user.nickname, hasAvatar: Boolean(user.avatarMimeType), role: user.role } });
   } catch (error) {
     if (error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED") {
+      await recordLoginFailure(prisma, {
+        userId: auditUserId,
+        method: "LEGACY_SCRYPT",
+        reasonCode: "CREDENTIAL_VERSION_CHANGED",
+      });
       return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     }
     console.error("Login failed", error);

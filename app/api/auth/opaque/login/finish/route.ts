@@ -7,6 +7,7 @@ import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-
 import { consumeOpaqueLoginState } from "@/lib/security/opaque-login-state";
 import { withOpaqueServer } from "@/lib/security/opaque-server";
 import { completeOpaqueLogin } from "@/lib/security/opaque-login";
+import { recordLoginFailure } from "@/lib/security/login-audit";
 
 export const runtime = "nodejs";
 
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
   ]);
   if (emailLimit) return emailLimit;
 
+  let auditUserId: string | null = null;
   try {
     const accounts = await prisma.$queryRaw<Array<{
       id: string;
@@ -64,6 +66,7 @@ export async function POST(request: Request) {
       LIMIT 1
     `;
     const account = accounts[0];
+    auditUserId = account?.id ?? null;
     const credential = account?.authScheme ? {
       authScheme: account.authScheme,
       opaqueKeyId: account.opaqueKeyId,
@@ -74,6 +77,11 @@ export async function POST(request: Request) {
       credential?.authScheme !== "OPAQUE" ||
       credential.opaqueKeyId !== "opaque-ristretto255-v1"
     ) {
+      await recordLoginFailure(prisma, {
+        userId: auditUserId,
+        method: "OPAQUE",
+        reasonCode: account ? "OPAQUE_CREDENTIAL_UNAVAILABLE" : "ACCOUNT_NOT_FOUND",
+      });
       return NextResponse.json(INVALID_CREDENTIALS, {
         status: 401,
         headers: { "Cache-Control": "no-store" },
@@ -103,6 +111,11 @@ export async function POST(request: Request) {
   } catch {
     // Invalid finish messages, consumed states, and concurrent credential
     // changes all fail closed without revealing whether the email exists.
+    await recordLoginFailure(prisma, {
+      userId: auditUserId,
+      method: "OPAQUE",
+      reasonCode: "OPAQUE_FINISH_REJECTED",
+    });
     return NextResponse.json(INVALID_CREDENTIALS, {
       status: 401,
       headers: { "Cache-Control": "no-store" },
