@@ -27,10 +27,9 @@ export async function completeOpaqueAccountRecovery(
       FROM "OpaqueRecoveryRegistrationChallenge"
       WHERE "id" = ${input.challengeId}::uuid
     `;
-    if (candidates.length !== 1 || !RECOVERY_ID_PATTERN.test(candidates[0].recoveryId)) {
-      return { ok: false };
-    }
-    const { userId, recoveryId } = candidates[0];
+    const candidate = candidates[0];
+    if (!candidate || !RECOVERY_ID_PATTERN.test(candidate.recoveryId)) return { ok: false };
+    const { userId, recoveryId } = candidate;
 
     const users = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
@@ -50,6 +49,7 @@ export async function completeOpaqueAccountRecovery(
     `;
     if (credentials.length !== 1) return { ok: false };
     const credential = credentials[0];
+    if (!credential) return { ok: false };
 
     // Legacy password-reset links must not survive an OPAQUE credential recovery.
     await tx.$queryRaw`SELECT "id" FROM "PasswordResetToken" WHERE "userId" = ${userId}::uuid ORDER BY "id" FOR UPDATE`;
@@ -72,6 +72,7 @@ export async function completeOpaqueAccountRecovery(
     `;
     if (recoveries.length !== 1) return { ok: false };
     const recovery = recoveries[0];
+    if (!recovery) return { ok: false };
     if (
       recovery.status !== "FACTOR_VERIFIED" ||
       recovery.hasFactorVerification !== true ||
@@ -91,10 +92,11 @@ export async function completeOpaqueAccountRecovery(
         AND "consumedAt" IS NULL
       FOR UPDATE
     `;
+    const challenge = challenges[0];
     if (
-      challenges.length !== 1 ||
-      challenges[0].credentialVersion !== credential.credentialVersion ||
-      challenges[0].isUnexpired !== true
+      !challenge ||
+      challenge.credentialVersion !== credential.credentialVersion ||
+      challenge.isUnexpired !== true
     ) return { ok: false };
 
     // Lock dependent authorization and revocation rows in a deterministic order before mutation.
