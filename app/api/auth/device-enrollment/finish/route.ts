@@ -24,7 +24,8 @@ export async function POST(request: Request) {
   if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   const origin = getValidatedDeviceEnrollmentOrigin(request);
   if (!origin) return NextResponse.json({ message: "请求来源无效" }, { status: 403, headers: { "Cache-Control": "no-store" } });
-  if ((request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase() !== "application/json") {
+  const mediaType = (request.headers.get("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() ?? "";
+  if (mediaType !== "application/json") {
     return NextResponse.json({ message: "请求内容类型无效" }, { status: 415, headers: { "Cache-Control": "no-store" } });
   }
   const limited = await enforceAuthRateLimit(request, [
