@@ -45,7 +45,7 @@ async function fixture() {
     const issued = await replaceOpaqueRecoveryCodeSet(db, { userId, credentialVersion, mode: "INITIAL" }, async () => true);
     assert.ok(issued);
     const accepted = await consumeOpaqueRecoveryCode(db, {
-      userId, recoveryId, credentialVersion, code: issued.codes[0],
+      userId, recoveryId, credentialVersion, code: requiredAt(issued.codes, 0),
     });
     assert.equal(accepted, true);
     return { db, userId, recoveryId, credentialVersion };
@@ -153,3 +153,10 @@ test("concurrent recovery registration starts leave exactly one pending challeng
     await close(f);
   }
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
