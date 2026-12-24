@@ -1442,3 +1442,28 @@
 - 手动 workflow_dispatch 默认不构建镜像；显式设置 build_oci=true 时必须执行 OCI build 且 push=false。
 - v* Tag 的发布路径仍需验证 OCI build/push 与 attestations；不得因本次日常 CI 优化而跳过正式发布验证。
 - PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。
+
+
+## 64. 设备登记挑战撤销生命周期闭环（2026-12-24）
+
+### 阶段位置
+- 仍处于阶段 4「逻辑引用与应用层完整性」收尾、阶段 5「Prisma 关系清理与历史 FK 移除」研发/测试验收；阶段 6 SSO 分离尚未开始。整体 10 阶段路线不变。
+- 项目仍处于研发测试阶段，所有数据库数据均为测试数据；本轮仅在隔离 PostgreSQL CI 中验收，不涉及生产数据迁移或部署。
+
+### 本轮实施
+- 补齐 `DeviceEnrollmentChallenge` 在单 Session 登出、设备撤销、用户全 Session 撤销/凭据变更、OPAQUE 账户恢复完成时的显式失效；统一将 PENDING 改为 REVOKED，不删除挑战历史。
+- 单 Session 登出：Session → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge；LOGOUT 审计增加 enrollmentChallengesRevoked 实际计数，审计失败时全部状态变更回滚。
+- 设备撤销：Device → 全部关联 Session → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge；覆盖已撤销 Session 仍残留的待处理挑战，以及无物理 FK 环境下跨所有者悬空 Session 引用。DEVICE_REVOKED 审计记录 enrollmentChallengesRevoked。
+- 用户级凭据撤销：User → Session → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge；按 userId 失效全部 pending 登记挑战，不依赖挑战的 sessionId 逻辑引用一定完整。
+- OPAQUE 恢复完成：User → UserCredential → AuthDevice → AuthSession → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge；恢复事务原子失效登记挑战，并在 OPAQUE_ACCOUNT_RECOVERY_COMPLETED 审计中记录 enrollmentChallengesRevoked。
+- 新增/扩展隔离 PostgreSQL 测试，覆盖 Session logout、设备撤销、用户级撤销、OPAQUE 恢复、跨所有者悬空引用、审计失败回滚，以及登记签发与并发登出的竞争。
+
+### 安全边界
+- 这批工作只闭合待处理挑战的撤销生命周期；尚未实现登记 finish、公钥持有证明、AuthDevice 原子创建、AuthSession 设备绑定或 SecureChannel 放行。
+- 仍不得把现有 device-less Session 视为强设备认证，也不得将挑战签发视为设备认证完成。
+- 不新增 Schema/Migration，不创建物理 FK 或触发器；保留 PostgreSQL 逻辑引用和显式事务校验策略。
+
+### 验收与下一步
+- 本轮代码已提交，等待最新 Push / PR CI 的 Migration、TypeScript、PostgreSQL 集成测试、Next.js build 与 Caddy 配置验证。
+- 若 CI 失败，先定位并修复，再重新验收；若通过，下一步实现登记 finish 的公钥持有证明及挑战消费/创建设备/绑定 Session/审计单事务。
+- PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作、部署或合并。
