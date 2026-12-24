@@ -78,7 +78,7 @@ export async function replaceOpaqueRecoveryCodeSet(
         FOR UPDATE
       `;
       const credential = credentials[0];
-      if (
+      if (!credential ||
         credentials.length !== 1 ||
         credential.authScheme !== "OPAQUE" ||
         credential.credentialVersion !== input.credentialVersion ||
@@ -109,9 +109,11 @@ export async function replaceOpaqueRecoveryCodeSet(
       generatedCodes.value = codes;
       const codeHashes = codes.map(hashOpaqueRecoveryCode);
 
-      const [{ now }] = await tx.$queryRaw<Array<{ now: Date }>>`
+      const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
         SELECT clock_timestamp() AS "now"
       `;
+      const now = clockRows[0]?.now;
+      if (!now) throw new Error("Unable to read PostgreSQL clock");
 
       if (input.mode === "ROTATE") {
         await tx.opaqueRecoveryCode.updateMany({
