@@ -1921,9 +1921,19 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - [x] Push workflow 增加开放 PR 检测步骤，查询当前仓库中 head owner/ref 对应的开放 PR。
 - [x] 检测到开放 PR 时，Push caller 跳过完整 reusable quality workflow；PR caller 继续执行。
 - [x] 无开放 PR、Tag Push 和 workflow_dispatch 保持完整质量检查。
-- [ ] 最新 HEAD 的 Push CI 证明开放 PR 分支的 quality job 被跳过，且 PR CI 完整执行并成功。
-- [ ] 确认 PR Required Status Checks 仍由 PR reusable workflow 的检查上下文满足。
-- [ ] 验证无开放 PR 的普通分支 Push、Tag Push 和 workflow_dispatch 条件分支逻辑；不在本研发阶段实际发布 OCI 镜像。
-- [ ] PR #72 保持 Open / Draft / Unmerged。
+- [x] HEAD `b13974cb7d44cd70e65c4f02fa79e0cbc9f2502c` 的 Push CI run `51553272820` 成功：开放 PR 检测成功，quality、手动 OCI 验证和 tag 发布 job 均按策略跳过。
+- [x] 同一 HEAD 的 PR CI run `51553288930` 成功：PR caller 完整执行公共 reusable workflow；独立 PostgreSQL migration validation 与主质量门禁全部成功。
+- [ ] 确认 PR Required Status Checks 仍由 PR reusable workflow 的检查上下文满足。实际新 check contexts 已带 reusable caller 前缀，详见 77.3；当前连接无法读取 Branch Protection 配置，不能宣称已验证。
+- [x] 静态检查 Push YAML：无开放 PR 的普通分支 Push 会执行 quality；Tag Push 与 workflow_dispatch 不会被开放 PR 检测误跳过；OCI 手动验证仍需 workflow_dispatch 显式勾选，tag 发布仍仅由 v* tag 触发。本研发阶段未实际构建/发布 OCI 镜像。
+- [x] PR #72 仍保持 Open / Draft / Unmerged。
+
+### 77.3 实际 Check Run 名称与 Branch Protection 待核对
+
+- 新 reusable workflow 在 GitHub 实际生成的两个必需 job context 为：
+  - `Shared CI quality gates / Independent PostgreSQL migration validation`
+  - `Shared CI quality gates / Typecheck, PostgreSQL tests, build and container`
+- 旧工作流的 Required Status Checks 曾配置为不带 `Shared CI quality gates /` 前缀的名称。Reusable workflow 引入后，名称发生变化；不能假定旧 Required Status Checks 会自动匹配新 context。
+- 当前 GitHub 连接读取 branch protection endpoint 返回 403，无法直接核实规则是否已更新。用户需在 GitHub 仓库 Settings → Branches → 对应规则 → Require status checks 中，确认必需检查精确对应上述两个新名称；移除不再产生的旧名称。不要把 Push 检测 job 或 PR-Agent skipped 项设为必需检查。
+- 在该设置核实前，CI 质量门禁本身虽已通过，但第 76/77 项的 Branch Protection 兼容性仍未关闭。
 
 **放行原则：** 以最新 HEAD 的真实 Push/PR run、job/step 结论及 PR 合并门禁状态为准。Push job 被预期跳过不算失败；PR 必需质量门禁必须完整成功。
