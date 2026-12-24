@@ -48,12 +48,20 @@ async function installFailureTrigger(db: PrismaClient, userId: string, eventType
 }
 
 async function attachSessionArtifacts(db: PrismaClient, userId: string, sessionId: string) {
+  const deviceId = randomUUID();
+  await db.authDevice.create({
+    data: { id: deviceId, userId, publicKeySpki: randomBytes(91), status: "ACTIVE" },
+  });
+  await db.authSession.update({
+    where: { id: sessionId },
+    data: { deviceId, deviceOwnerId: userId },
+  });
   const rows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
     SELECT clock_timestamp() + interval '30 minutes' AS "expiresAt"
   `;
   await db.secureChannel.create({
     data: {
-      userId, sessionId, keyVersion: "test-v1",
+      userId, sessionId, deviceId, keyVersion: "test-v1",
       wrappedTrafficKeys: randomBytes(64),
       noncePrefixClient: randomBytes(4),
       noncePrefixServer: randomBytes(4),
@@ -62,7 +70,7 @@ async function attachSessionArtifacts(db: PrismaClient, userId: string, sessionI
   });
   await db.recoveryChallenge.create({
     data: {
-      userId, sessionId,
+      userId, sessionId, deviceId,
       nonceHash: randomBytes(32).toString("hex"),
       expiresAt: rows[0].expiresAt,
     },

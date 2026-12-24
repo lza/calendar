@@ -1310,3 +1310,10 @@
 ### 验收
 - [ ] 当前新增代码等待 Push / PR CI 全量验收。
 - PR #72 保持 Open / Draft / Unmerged；不执行生产数据库操作或部署。
+
+
+### 首轮测试类型错误与修正（2026-12-24）
+- Push #271 / PR #272 的 Migration validation 通过；主 CI 在 Typecheck 阶段失败，尚未进入 PostgreSQL tests / Next.js build / OCI build。
+- 失败均来自本轮新增测试夹具：SecureChannel / RecoveryChallenge 的 Prisma create input 缺少必需 deviceId；密码重置成功用例重复声明 session，失败回滚用例漏声明 session。
+- 已修正夹具：为 logout 测试建立真实 AuthDevice，并把 deviceId/deviceOwnerId 绑定到测试 Session，再创建 Channel / Challenge；修复 password reset 测试中的重复/遗漏变量声明。
+- 生产代码的会话撤销与审计 metadata 逻辑没有触发 TypeScript 诊断；但仍必须通过后续 PostgreSQL 集成测试确认行为。
