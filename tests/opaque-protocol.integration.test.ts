@@ -174,8 +174,9 @@ test("Ristretto255 OPAQUE server rejects a tampered client finish message", asyn
   assert.ok(clientResult);
 
   const tampered = Buffer.from(clientResult.finishLoginRequest, "base64url");
-  assert.ok(tampered.length > 0);
-  tampered[0] ^= 0xff;
+  const tamperedFirstByte = tampered.at(0);
+  if (tamperedFirstByte === undefined) throw new Error("Expected OPAQUE finish message bytes");
+  tampered[0] = tamperedFirstByte ^ 0xff;
   const tamperedFinishRequest = tampered.toString("base64url");
   tampered.fill(0);
 
