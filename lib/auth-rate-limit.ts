@@ -43,6 +43,7 @@ export async function consumeAuthRateLimitBucket(db: PrismaClient, bucket: RateL
     RETURNING "count", "windowStartedAt"
   `;
   const row = rows[0];
+  if (!row) throw new Error("AUTH_RATE_LIMIT_BUCKET_UPSERT_RETURNED_NO_ROW");
   const retryAfterMs = Math.max(1000, bucket.windowMs - (Date.now() - row.windowStartedAt.getTime()));
 
   // Run cleanup after every hundred consumed buckets, including requests
