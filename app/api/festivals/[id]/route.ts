@@ -38,7 +38,12 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-    const result = await patchCustomFestival(prisma, user.id, idResult.data, patch.data);
+    const normalizedPatch = {
+      ...(patch.data.name !== undefined ? { name: patch.data.name } : {}),
+      ...(patch.data.startDate !== undefined ? { startDate: patch.data.startDate } : {}),
+      ...(patch.data.endDate !== undefined ? { endDate: patch.data.endDate } : {}),
+    };
+    const result = await patchCustomFestival(prisma, user.id, idResult.data, normalizedPatch);
     if (result.kind === "not-found") {
       return NextResponse.json({ message: "节日不存在或无权修改" }, { status: 404 });
     }

@@ -1851,3 +1851,17 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - 用户决定将 PR-Agent 免费 Gemini 完整审查暂停至次日，不在今日继续消耗免费配额。
 - 已将自动 PR opened/reopened/ready_for_review/synchronize 触发改为仅接受有权限协作者在 PR 评论中显式发送 `/review`；CI 仍按原规则运行。次日可通过 PR #72 评论 `/review` 再次启动审查。
 - 本次暂停不代表审查成功或失败结论改变；此前 run 的输出仍按其真实状态记录，PR #72 保持 Open / Draft / Unmerged。
+
+
+### 75.3 第一批严格类型修复（2026-12-24）
+
+已在当前分支提交以下修复，均保留严格编译选项：
+
+- `5fed7664efd52b27aa8981added3a88f277a1d83`：新增 `types/environment.d.ts`，为项目实际读取的 NodeJS 环境变量提供可选字符串声明。声明不把缺失变量视为有效配置，不替代运行时 Zod/配置验证。
+- `4c72c777ca4773628f95925b887bfc49d8a24aab`：暂时暂停 PR-Agent 自动触发，只保留有权限协作者显式评论 `/review` 的入口；CI 仍正常触发。次日可手动发起 Gemini review。
+- `ff3551a615f9ccae45132c79b339cd653d83727a` 与 `92a430d3c9ab1c9fc1fa6c6b8a3b733088ab0ede`：修正动态 `Record<string, unknown>` 的属性访问为显式索引访问，并保持原有验证与日志脱敏逻辑。
+- `8a17173579a7f816f3f20e831348c95ebd79893c`：修正法定假期规则/年度数据的可选字段表达，省略不存在的 `effectiveTo`，并在日历构建时不向可选参数传递显式 `undefined`。
+- `edc18414678d2a161842f6822dc975100d77c113`：修正管理端历史详情可选字段类型；设备登记 API 和会话创建仅在值存在时传入可选字段。
+- `5207fb473f42ea08f808e3acabb8e022125f05a7`：设备登记 Prisma 写入和中国节日 patch/create 采用显式字段映射，避免把 `undefined` 写入 Prisma 可选字段。
+- 本次再修正自定义节日 PATCH 路由的可选字段归一化，避免把 Zod partial 输出中的 `undefined` 传入业务服务。
+- 上述提交尚未以最终 HEAD 完成 Typecheck 验收。此前多个 CI run 因后续提交到达而被取消，不得当作失败修复的最终验收；以最后一个提交触发的完整 CI 为准。
