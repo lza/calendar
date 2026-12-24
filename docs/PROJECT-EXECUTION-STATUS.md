@@ -1550,7 +1550,7 @@
 - PR-Agent 是研发质量辅助工具，不改变业务阶段顺序，也不替代传统 CI 或最终综合审查。
 
 ### 已新增文件
-- 新增仓库根目录 `.pr_agent.toml`：建立项目级审查规则，覆盖十阶段架构与实施边界、无物理 FK / Prisma 标量逻辑引用、认证/OPAQUE/恢复、Session/设备登记/SecureChannel、授权/多租户/撤权一致性、审计/限流/HTTP/Caddy、Calendar 产品规则、SSO/Monorepo 边界、测试/CI/供应链及中文审查输出契约。
+- 新增仓库根目录 `.pr_agent.toml`：建立项目级审查规则，覆盖十阶段架构与实施边界、无物理 FK / Prisma 标量逻辑引用、认证/OPAQUE/恢复、Session/设备登记/SecureChannel、授权/多租户/撤权一致性、审计/限流/HTTP/Caddy、Calendar 产品规则、SSO/Monorepo 边界、测试/CI/供应链及中文审查输出契约；通过 `repo_context_files` 额外读取受信任默认分支的 `AGENTS.md`、SSO/Monorepo、数据库标准、逻辑引用清单及认证安全架构文档，最多 1600 行，避免仅依赖 PR 自身提交的规则文本。
 - 新增 `.github/workflows/pr-agent.yml`：独立 PR-Agent 工作流，使用固定不可变发布镜像标签 `pragent/pr-agent:0.51.0-github_action`；模型配置为 `gemini/gemini-3.8-flash`，密钥仅通过 `secrets.GEMINI_API_KEY` 注入。
 - 自动执行 `/review`；自动 `/describe` 与 `/improve` 关闭。手动评论只允许仓库 OWNER / MEMBER / COLLABORATOR 发起 `/review`；不开放 `/improve`、`/describe` 或其他命令，避免额外功能和 PR 元数据变更。
 - PR opened / reopened / ready_for_review / synchronize 事件触发审查；synchronize 确保新提交后重新审查。issue_comment 只处理 PR 评论，不处理普通 Issue。
