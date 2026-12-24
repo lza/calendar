@@ -89,7 +89,7 @@ test("valid recovery code is consumed once and advances the recovery transaction
     assert.ok(recoveryBefore.expiresAt.getTime() > Date.now(), "recovery expiry");
 
     const expectedHash = (await import("../lib/security/opaque-recovery-code"))
-      .hashOpaqueRecoveryCode(fixture.codes[0]);
+      .hashOpaqueRecoveryCode(requiredAt(fixture.codes, 0));
     const storedCode = await fixture.db.opaqueRecoveryCode.findFirst({
       where: {
         userId: fixture.userId,
@@ -106,7 +106,7 @@ test("valid recovery code is consumed once and advances the recovery transaction
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
-      code: fixture.codes[0],
+      code: requiredAt(fixture.codes, 0),
     }, diagnostics);
     assert.equal(accepted, true, diagnostics.rejectionReason ?? "unexpected recovery-code rejection");
 
@@ -120,7 +120,7 @@ test("valid recovery code is consumed once and advances the recovery transaction
       where: { userId: fixture.userId, consumedByRecoveryId: fixture.recoveryId },
     });
     assert.ok(row.consumedAt);
-    assert.equal(row.codeHash === fixture.codes[0], false);
+    assert.equal(row.codeHash === requiredAt(fixture.codes, 0), false);
 
     const auditCount = await fixture.db.authAuditEvent.count({
       where: { userId: fixture.userId, eventType: "OPAQUE_RECOVERY_CODE_CONSUMED", result: "SUCCESS" },
@@ -138,7 +138,7 @@ test("a consumed recovery code cannot be replayed", integrationOptions, async ()
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
-      code: fixture.codes[0],
+      code: requiredAt(fixture.codes, 0),
     };
     assert.equal(await consumeOpaqueRecoveryCode(fixture.db, input), true);
     assert.equal(await consumeOpaqueRecoveryCode(fixture.db, input), false);
@@ -179,7 +179,7 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
       userId: otherUserId,
       recoveryId: otherRecoveryId,
       credentialVersion: fixture.credentialVersion,
-      code: fixture.codes[0],
+      code: requiredAt(fixture.codes, 0),
     }), false);
 
     // A recovery transaction owned by another user must not be attached to
@@ -188,7 +188,7 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
       userId: fixture.userId,
       recoveryId: otherRecoveryId,
       credentialVersion: fixture.credentialVersion,
-      code: fixture.codes[0],
+      code: requiredAt(fixture.codes, 0),
     }), false);
 
     assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
@@ -202,7 +202,7 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion + 1,
-      code: fixture.codes[0],
+      code: requiredAt(fixture.codes, 0),
     }), false);
 
     assert.equal(await fixture.db.opaqueRecoveryCode.count({
@@ -226,7 +226,7 @@ test("expired or non-email-verified recovery transactions cannot consume a code"
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
-      code: fixture.codes[0],
+      code: requiredAt(fixture.codes, 0),
     }), false);
 
     await fixture.db.$executeRaw`
@@ -239,7 +239,7 @@ test("expired or non-email-verified recovery transactions cannot consume a code"
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
-      code: fixture.codes[0],
+      code: requiredAt(fixture.codes, 0),
     }), false);
     assert.equal(await fixture.db.opaqueRecoveryCode.count({
       where: { userId: fixture.userId, consumedAt: { not: null } },
@@ -256,7 +256,7 @@ test("concurrent attempts to consume the same recovery code have one winner", in
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
-      code: fixture.codes[0],
+      code: requiredAt(fixture.codes, 0),
     };
     const results = await Promise.all([
       consumeOpaqueRecoveryCode(fixture.db, input),
@@ -280,7 +280,7 @@ test("recovery code transaction lookup derives its owner and version server-side
   try {
     assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
       recoveryId: fixture.recoveryId,
-      code: fixture.codes[0],
+      code: requiredAt(fixture.codes, 0),
     }), true);
 
     const recovery = await fixture.db.opaqueAccountRecovery.findUniqueOrThrow({
@@ -292,11 +292,11 @@ test("recovery code transaction lookup derives its owner and version server-side
 
     assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
       recoveryId: randomUUID(),
-      code: fixture.codes[1],
+      code: requiredAt(fixture.codes, 1),
     }), false);
     assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
       recoveryId: "not-a-uuid",
-      code: fixture.codes[1],
+      code: requiredAt(fixture.codes, 1),
     }), false);
     assert.equal(await fixture.db.opaqueRecoveryCode.count({
       where: { userId: fixture.userId, consumedAt: { not: null } },
@@ -338,11 +338,11 @@ test("recovery code consumption rolls back code consumption and factor transitio
     removeTrigger = await installAuditFailureTrigger(fixture.db, fixture.userId, "OPAQUE_RECOVERY_CODE_CONSUMED");
     await assert.rejects(consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId, recoveryId: fixture.recoveryId,
-      credentialVersion: fixture.credentialVersion, code: fixture.codes[0],
+      credentialVersion: fixture.credentialVersion, code: requiredAt(fixture.codes, 0),
     }));
     const { hashOpaqueRecoveryCode } = await import("../lib/security/opaque-recovery-code");
     const code = await fixture.db.opaqueRecoveryCode.findFirstOrThrow({
-      where: { userId: fixture.userId, codeHash: hashOpaqueRecoveryCode(fixture.codes[0]) },
+      where: { userId: fixture.userId, codeHash: hashOpaqueRecoveryCode(requiredAt(fixture.codes, 0)) },
     });
     assert.equal(code.consumedAt, null);
     assert.equal(code.consumedByRecoveryId, null);
@@ -357,3 +357,10 @@ test("recovery code consumption rolls back code consumption and factor transitio
     finally { await closeFixture(fixture); }
   }
 });
+
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
