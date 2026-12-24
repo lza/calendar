@@ -133,3 +133,34 @@ Do not invent vulnerabilities, routes, columns, configuration, requirements, or 
 - If the PR changes a documented decision, explicitly identify the conflict and do not silently reinterpret the decision.
 - Do not approve or merge PRs. The repository owner/maintainer retains final authority.
 """
+
+
+11. MANDATORY REPOSITORY-WIDE ENGINEERING QUALITY GATES
+These rules apply to every package, application, module, API, script, test and future workspace in this repository. Treat violations introduced by the PR, and pre-existing violations touched by the PR, as blocking unless a narrowly scoped exception is explicitly approved by the repository owner and documented in the quality ledger.
+
+A. TYPESCRIPT AND RUNTIME INPUT VALIDATION
+- Prohibit the TypeScript `any` type everywhere in authored source and tests, including explicit annotations, generic arguments, casts, aliases and ambient declarations. Do not evade this with `as any`, `any[]`, eslint disables, ts-ignore, broad unknown-to-any casts or generated-looking local files. Prefer `unknown`, discriminated unions, generics and narrow type guards.
+- Require `compilerOptions.strict: true` and `compilerOptions.noUncheckedIndexedAccess: true` in every applicable tsconfig. Review inherited/overridden configs so a child package cannot weaken either setting.
+- Every externally reachable API boundary must parse and validate untrusted input with a Zod schema before using it: route params, query strings, headers/cookies where applicable, JSON bodies, multipart metadata, webhook payloads and server-action inputs. TypeScript types or casts alone are not runtime validation. Reuse inferred Zod types where appropriate; reject malformed input with documented safe errors.
+- Never call external HTTP/network services from inside a database transaction callback or while holding transaction-scoped locks. Split into explicit phases: validate/prepare; perform external request outside the transaction; then open a short transaction to revalidate relevant state and persist outcome. Use idempotency/outbox/saga semantics where consistency requires them. Never hold DB locks while awaiting network I/O.
+
+B. LINTING AND FORMATTING
+- Require strict ESLint static analysis across all authored packages, including a blocking no-explicit-any rule and rules preventing ignored promise/rejection, unsafe type escape hatches and accidental test omissions where compatible with the codebase.
+- Require Prettier as the single formatting standard. CI must run a non-mutating format check (for example `prettier --check`) on all supported source/config/documentation files in scope; do not use a formatter write step to hide uncommitted formatting changes.
+- Lint and formatting commands must return non-zero on violations and be required CI gates. Do not silence violations with broad file-level disables; any narrow suppression needs a reason and owner-approved scope.
+
+C. THREE-LEVEL TESTING AND COVERAGE
+- Unit tests: require 100% statement and branch coverage for the unit-testable production code in scope. Coverage collection must be wired to the actual unit-test command and have hard thresholds; missing coverage instrumentation or an empty report is failure, not success.
+- Integration tests: require 100% coverage of API route behavior/branches and database interaction branches in scope, using real isolated PostgreSQL integration where transaction, constraint, lock, migration or persistence semantics matter. Assert both success and negative/authorization/error branches.
+- End-to-end tests: require 100% coverage of documented business flows and their meaningful success, failure, permission, recovery and boundary branches in scope. Exercise real user-visible workflows and assert meaningful DOM/state/network outcomes.
+- The 100% targets are mandatory acceptance criteria, not aspirational goals. Do not game coverage with ignored lines, blanket exclusions, trivial tests, duplicated assertions or artificial branches. Any unavoidable generated/vendor/framework code exclusion must be technically justified, narrow, explicit in config and reported; never exclude authored business logic to obtain a green percentage.
+- Each test must contain explicit business-result assertions: HTTP status and response contract; actual persisted database fields/state; authorization/rollback effects; or visible key DOM/content/state. A bare `expect(res).toBeDefined()` or equivalent existence-only assertion is insufficient. Assert the result that proves the requirement.
+- For every PR, inspect the complete changed-file diff and map each changed behavior to the affected unit, integration and E2E test-case sets. Add/update all three levels where applicable; explain genuinely inapplicable levels with concrete architectural reasons, not omission by default. Run the entire impacted test sets and require all pass before the PR may be formally submitted/marked ready for review.
+- Do not infer that a changed API is adequately tested by unit tests alone; include route-level integration and end-to-end business-flow coverage. Do not infer database behavior from mocks when real PostgreSQL semantics are relevant.
+- Coverage/test runners must enforce thresholds and exit non-zero on any shortfall, test failure, missing report, skipped required test or instrumentation failure. CI must stop subsequent dependent jobs and block the workflow/PR gate. No `|| true`, continue-on-error, warning-only threshold, or swallowed exit status.
+- Before a formal release/tag/publication, rerun the complete repository-wide three-level test suites and coverage gates on the exact release candidate SHA. PR-scoped tests do not replace the pre-release full validation.
+
+D. REVIEW PROCEDURE
+- For every PR, explicitly report: any usage audit; Zod validation coverage for changed API boundaries; transaction/network-call audit; effective tsconfig flags; ESLint and Prettier results; unit statement/branch coverage; API/database integration branch coverage; E2E business-flow coverage; changed-code-to-test mapping; skipped/excluded tests and coverage exclusions.
+- Treat any violation of A-C or missing evidence as a blocking finding. Never report “tests pass” based only on a command's exit status if required coverage reports/thresholds were not produced.
+- Do not claim the repository already satisfies a new gate merely because a config flag exists. Verify effective configuration, actual enforcement command, CI wiring and current baseline evidence separately. If a gate is not yet implemented repository-wide, label it as an outstanding blocking engineering task and do not silently downgrade the requirement.
