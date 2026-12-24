@@ -72,6 +72,7 @@ async function attachSessionArtifacts(db: PrismaClient, userId: string, sessionI
     data: {
       userId, sessionId, deviceId,
       nonceHash: randomBytes(32).toString("hex"),
+      origin: "https://calendar.example.test",
       expiresAt: rows[0].expiresAt,
     },
   });
@@ -79,6 +80,7 @@ async function attachSessionArtifacts(db: PrismaClient, userId: string, sessionI
     data: {
       userId, sessionId, credentialVersion: 0,
       nonceHash: randomBytes(32).toString("hex"),
+      origin: "https://calendar.example.test",
       expiresAt: rows[0].expiresAt,
     },
   });

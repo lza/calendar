@@ -79,6 +79,7 @@ async function fixture() {
         sessionId: session.id,
         deviceId: device.id,
         nonceHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        origin: "https://calendar.example.test",
         expiresAt: now,
       },
     });
@@ -89,6 +90,7 @@ async function fixture() {
         sessionId: session.id,
         credentialVersion,
         nonceHash: createHash("sha256").update(randomUUID()).digest("hex"),
+        origin: "https://calendar.example.test",
         expiresAt: now,
       },
     });

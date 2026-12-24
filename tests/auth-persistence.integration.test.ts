@@ -49,7 +49,7 @@ async function withFixture(run: (db: PrismaClient, ids: {
     await db.deviceEnrollmentChallenge.create({
       data: {
         id: enrollmentChallengeId, userId, sessionId, credentialVersion: 0,
-        nonceHash, expiresAt: new Date(Date.now() + 60_000),
+        nonceHash, origin: "https://calendar.example.test", expiresAt: new Date(Date.now() + 60_000),
       },
     });
     await db.secureChannel.create({
@@ -242,6 +242,7 @@ test("user-wide credential revocation invalidates pending and dangling enrollmen
         sessionId: randomUUID(),
         credentialVersion: 0,
         nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        origin: "https://calendar.example.test",
         expiresAt: new Date(Date.now() + 60_000),
       },
     });
@@ -388,6 +389,7 @@ test("device revocation clears cross-owner dangling references without granting 
           sessionId: otherSessionId,
           credentialVersion: 0,
           nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+          origin: "https://calendar.example.test",
           expiresAt: new Date(Date.now() + 60_000),
         },
       });
@@ -831,6 +833,7 @@ test("password changes revoke active sessions without deleting session records",
         sessionId: secondSessionId,
         deviceId: ids.deviceId,
         nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        origin: "https://calendar.example.test",
         expiresAt: new Date(Date.now() + 60_000),
       },
     });
@@ -841,6 +844,7 @@ test("password changes revoke active sessions without deleting session records",
         sessionId: secondSessionId,
         credentialVersion: 0,
         nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        origin: "https://calendar.example.test",
         expiresAt: new Date(Date.now() + 60_000),
       },
     });

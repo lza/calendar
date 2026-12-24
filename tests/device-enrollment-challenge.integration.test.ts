@@ -43,6 +43,7 @@ async function createChallenge(db: PrismaClient, input: {
       sessionId: input.sessionId,
       credentialVersion: 0,
       nonceHash: input.nonceHash,
+      origin: "https://calendar.example.test",
       status: input.status ?? "PENDING",
       expiresAt: new Date(Date.now() + 60_000),
       consumedAt: input.consumedAt ?? null,
@@ -131,7 +132,7 @@ test("device enrollment challenge rejects negative credential versions and malfo
   await withFixture(async (db, ids) => {
     await assert.rejects(db.deviceEnrollmentChallenge.create({
       data: {
-        ...ids, credentialVersion: -1, nonceHash: nonceHash("negative-version"),
+        ...ids, credentialVersion: -1, nonceHash: nonceHash("negative-version"), origin: "https://calendar.example.test",
         expiresAt: new Date(Date.now() + 60_000),
       },
     }));
