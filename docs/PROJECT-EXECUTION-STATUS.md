@@ -2176,3 +2176,38 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 审计 token / digest / recovery code / registrationRecord / email 的日志泄露风险及 Next.js after() 异常处理。
 3. 复核 registration start 在 OPAQUE response 生成失败时的 challenge 清理与安全重试策略。
 4. 每个新 HEAD 独立通过 Push / PR CI 后，再继续阶段 4 API 授权矩阵与阶段 5 数据库验收。
+
+
+## 6.21 Prisma → Drizzle ORM 全项目迁移启动（2026-12-24）
+
+**用户决策与当前基线**
+- 用户决定将项目 ORM 从 Prisma 全面迁移至 Drizzle ORM，并采用 drizzle-zod 自动推导数据库表级校验 Schema；普通 PostgreSQL integration tests 希望每个用例结束自动 rollback，以降低测试执行时间。
+- 当前基线 HEAD：5174679402c09a662d1c7a42e2eec2652ac54d46。该 HEAD 的 Push run [51565454945](https://github.com/lza/calendar/actions/runs/51565454945) success；PR run [51565461167](https://github.com/lza/calendar/actions/runs/51565461167) completed / success，两个 required jobs 均成功。
+- PR #72 保持 Open / Draft / Unmerged。本轮创建独立迁移分支 feat/drizzle-migration，不修改 PR #72 的代码或状态。
+
+**仓库盘点**
+- Prisma schema 包含 24 models、10 enums；现有 Prisma SQL migration 共 28 个。
+- app / lib / scripts / tests 下约 152 个 TypeScript / TSX 文件。
+- lib/prisma.ts 已经使用 node-postgres Pool（连接池 max 3–5），因此 Drizzle 迁移可沿用 pg Pool，避免同时更换驱动和连接池。
+- 当前业务事务依赖 interactive transaction、参数化 raw SQL、FOR UPDATE、CTE、条件 UPDATE、数据库时钟、显式锁顺序和原子回滚。
+- 当前集成测试使用独立 PrismaClient、fixture 与 finally cleanup；并发测试依赖真实独立事务，不能全部塞进同一外层事务。
+- 当前 CI 的 Migration validation 与主质量 job 顺序执行，分别安装依赖和启动 PostgreSQL service；主 job 还会再次 apply migrations。这是需要同步优化的重复成本。
+
+**迁移计划**
+- 新增 docs/DRIZZLE-MIGRATION-PLAN.md，定义 D0–D5 阶段、Schema parity、旧 migration 保留、Drizzle baseline、查询迁移顺序、测试 rollback 策略、CI 合并优化及完成验收标准。
+- 技术选型暂定稳定 Drizzle ORM 0.45.x + drizzle-kit + 支持 Zod 4 的稳定 drizzle-zod 版本；不采用 Drizzle 1.0 RC，避免引入 migration engine breaking changes。
+- drizzle-zod 负责表级 select / insert / update schema 推导；HTTP API 继续使用独立严格 Zod DTO，不能把数据库表结构直接暴露给客户端。
+- 28 个旧 Prisma migrations 作为只读历史档案保留，不修改历史文件；新空库将由 Drizzle baseline 初始化，后续只执行 Drizzle 生成并审阅的 SQL migrations。
+- 普通单连接测试通过注入 transaction handle，在每个测试用例结束时 rollback；并发、跨连接可见性、真实 COMMIT 和锁竞争测试必须保留真实独立事务，不得用单事务包装制造假并发。
+
+**阶段状态**
+- 十阶段主路线仍在阶段 4 收尾 / 阶段 5 验收准备；ORM 迁移作为跨阶段工程工作流并行启动，不改变主路线顺序。
+- 当前处于 D0 盘点与迁移设计；尚未添加 Drizzle runtime、尚未生成新 schema/migration、尚未替换任何 Prisma 查询。
+- 本轮不改数据库、不运行 pnpm、不声称已完成性能优化。
+
+**下一步**
+1. 完成 24 表 / 10 enum 的逐列 Schema parity 清单，特别核对 timestamptz(3)、date、bytea、jsonb、bigint、默认值、索引、唯一与 check constraints。
+2. 建立 Drizzle schema / db connection 基础设施和 drizzle-zod schema，先用当前数据库 catalog 验证结构一致，不切换业务查询。
+3. 为普通测试设计并验证 rollback harness，再迁移第一组低风险 Calendar / Festival repository。
+4. 合并顺序 CI jobs 的重复依赖安装和 PostgreSQL service 初始化，保留空库 Migration 与主质量 required checks。
+5. 每个迁移批次独立通过 Push / PR CI；PR #72 不合并、不改变状态。
