@@ -58,7 +58,7 @@ export async function startOpaqueAccountRecovery(
       FOR UPDATE
     `;
     const credential = credentials[0];
-    if (!credential ||!credential ||
+    if (!credential ||
       credentials.length !== 1 ||
       credential.authScheme !== "OPAQUE" ||
       !credential.hasOpaqueRecord ||
@@ -170,7 +170,7 @@ export async function confirmOpaqueAccountRecoveryEmail(
       FOR UPDATE
     `;
     const credential = credentials[0];
-    if (
+    if (!credential ||
       credentials.length !== 1 ||
       credential.authScheme !== "OPAQUE" ||
       !credential.hasOpaqueRecord ||
