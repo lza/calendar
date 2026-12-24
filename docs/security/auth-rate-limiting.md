@@ -62,3 +62,9 @@ PostgreSQL 集成测试通过生产使用的 `consumeAuthRateLimitBucket()` 执�
 ## Account profile / avatar 写入拒绝路径测试
 
 PostgreSQL 集成测试将隔离 PrismaClient 注入共享 `enforceAuthRateLimit()`，验证超过用户桶额度时返回 429、包含 `Retry-After` 与 `Cache-Control: no-store`，且模拟 Route Handler 的 guard 不会继续执行用户字段更新。该测试覆盖共享 enforcement 层与写入守卫语义，不等同于真实 Next.js HTTP Route Handler E2E；Route 源码同时核对了限流调用位于 body parser / Prisma update 之前。
+
+## 认证 API 响应缓存策略
+
+Next.js 全局响应头配置对 `/api/auth/:path*` 统一添加 `Cache-Control: no-store`。该策略在框架响应边界生效，覆盖所有 14 个认证 Route Handler 的成功、早期返回和错误分支，包括 prototype disabled、限流拒绝、请求体解析错误、字段校验错误、身份验证失败、冲突、无效 token 与 5xx；不依赖每个业务分支单独设置响应头。认证 Route Handler 不应通过其他配置覆盖此策略。
+
+单元测试直接检查 Next.js 配置中认证路径规则存在且值严格为 `no-store`。个别敏感响应仍可显式设置同一值；框架级规则作为兜底。
