@@ -3,7 +3,7 @@
 > **本文件是“雕刻时光 / Monorepo + 独立 SSO 平台”项目的跨对话恢复基线。**
 > 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。聊天记录不是唯一计划载体。
 >
-> 最后核对：2026-12-23  
+> 最后核对：2026-12-24  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；未经用户明确授权不得合并、关闭或转 Ready）  
 > 本轮代码提交 HEAD：`cdec4e5697996e7e8a66dcb3f846a1f4059c6a61`；专项清单更新提交：`0366ae82912a62dc8417f8b387f550ae3224318c`；本台账追加后以新提交为最新 HEAD  
@@ -1250,3 +1250,25 @@
 
 ### 阶段进度
 - 阶段 4「逻辑引用与应用层完整性」继续收尾；阶段 5「Prisma 关系清理与历史 FK 移除」继续研发/测试验收；阶段 6「SSO 分离」尚未开始。
+
+
+## 56. CI 缓存首轮验收与 Node.js 24 Action 运行时对齐（2026-12-24）
+
+### 首轮 CI 结果
+- Push #265（Run `51513886382`）与 PR #266（Run `51513899919`）均完成：Independent PostgreSQL migration validation、Typecheck/PostgreSQL tests/build/container 全部 success；OCI Release 按非版本标签事件预期 skipped。
+- BuildKit 日志确认成功导入 `type=gha` 缓存清单，但本轮构建日志仍显示依赖安装、builder build 等步骤实际执行，尚不能据此认定 Dockerfile 主要层已命中缓存；本轮是缓存策略启用后的首轮观测。
+- Next.js `.next/cache` 的首次恢复日志为 cache miss，符合首次建立缓存的预期；本次 Next.js 编译成功，但日志仍提示无 build cache。下一次相同 lockfile/源码缓存键的 CI 用于确认缓存保存与恢复是否成功。
+- 当前没有可靠的同口径历史耗时基线，因此不报告虚构的百分比提速；后续需记录命中情况与构建阶段实际耗时。
+
+### Node.js 24 运行时警告处理
+- 首轮日志另发现 `actions/cache@v4` 仍运行在 Node.js 20，并由 Runner 强制切换到 Node.js 24，产生弃用警告。
+- 已核对官方 `actions/cache` 文档：`v5` 使用 Node.js 24，要求 Runner >= 2.327.1；GitHub-hosted `ubuntu-latest` 满足该运行时路线。来源：[actions/cache 官方仓库](https://github.com/actions/cache)。
+- 将 Next.js 缓存步骤升级为 `actions/cache@v5`，与项目 Node.js 24 CI 基线一致；BuildKit cache action 不受此改动影响。
+- 此为工程工具运行时升级，不改应用依赖、Docker 镜像、数据库 Schema/Migration 或发布条件。新提交会触发下一轮 Push/PR CI，同时验证 Next.js 缓存能否从首轮保存的键恢复。
+
+### 后续验收
+- [ ] 检查新一轮 Push 与 PR 的全部 job。
+- [ ] 确认 Next.js cache restore 出现 exact hit 或可解释的 restore-key hit，且不再出现 `No build cache found`。
+- [ ] 检查 BuildKit 缓存导入后的各 Dockerfile 步骤是否标记为 CACHED，并记录 OCI 构建耗时；若没有命中，继续检查 scope、权限和并发写入。
+- [ ] 缓存命中不替代 Typecheck、PostgreSQL、Migration、Next.js build 或 OCI image build；所有门禁仍必须执行。
+- PR #72 继续 Open / Draft / Unmerged；不执行生产数据库操作、部署或合并。
