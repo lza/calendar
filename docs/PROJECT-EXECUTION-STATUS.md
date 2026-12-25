@@ -3272,3 +3272,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - These scripts no longer import the Prisma compatibility client. Seed writes retain their prior idempotency and lifecycle consistency checks.
 - No schema changes. The OPAQUE test-account fixture and recovery challenge completion are still Prisma consumers; remaining fixture helpers and database lifecycle commands remain outstanding.
 - Exact-HEAD CI is required before the next batch.
+
+
+## 2026-12-26 OPAQUE test-account fixture Drizzle cutover
+
+- Migrated `scripts/seed-opaque-test-account.ts` from the Prisma compatibility client to the shared Drizzle runtime and typed User/UserCredential schema.
+- Preserved strict local `calendar_auth_test` target checks, explicit external-email opt-in, unique new-account-only behavior, OPAQUE client/server registration, credential format validation, atomic User + UserCredential creation, and secret-buffer cleanup.
+- The fixture now closes the shared PostgreSQL pool instead of disconnecting Prisma. No schema or migration changed.
+- Exact-HEAD TypeScript, full PostgreSQL integration suite, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit are required before acceptance.
