@@ -90,8 +90,8 @@ test("recovery registration challenge is bound to the factor-verified owner and 
 test("starting again revokes the prior outstanding recovery registration challenge", integrationOptions, async () => {
   const f = await fixture();
   try {
-    const first = await startOpaqueRecoveryRegistration(f.db, { recoveryId: f.recoveryId });
-    const second = await startOpaqueRecoveryRegistration(f.db, { recoveryId: f.recoveryId });
+    const first = await startOpaqueRecoveryRegistration(db, { recoveryId: f.recoveryId });
+    const second = await startOpaqueRecoveryRegistration(db, { recoveryId: f.recoveryId });
     assert.equal(first.ok, true);
     assert.equal(second.ok, true);
     if (!first.ok || !second.ok) return;
@@ -115,7 +115,7 @@ test("registration challenge cannot start before recovery factor verification or
       where: { id: f.recoveryId },
       data: { status: "EMAIL_VERIFIED", factorVerifiedAt: null },
     });
-    assert.deepEqual(await startOpaqueRecoveryRegistration(f.db, { recoveryId: f.recoveryId }), { ok: false });
+    assert.deepEqual(await startOpaqueRecoveryRegistration(db, { recoveryId: f.recoveryId }), { ok: false });
 
     await f.db.opaqueAccountRecovery.update({
       where: { id: f.recoveryId },
@@ -125,15 +125,15 @@ test("registration challenge cannot start before recovery factor verification or
       UPDATE "OpaqueAccountRecovery" SET "expiresAt" = clock_timestamp() - INTERVAL '1 second'
       WHERE "id" = ${f.recoveryId}::uuid
     `;
-    assert.deepEqual(await startOpaqueRecoveryRegistration(f.db, { recoveryId: f.recoveryId }), { ok: false });
+    assert.deepEqual(await startOpaqueRecoveryRegistration(db, { recoveryId: f.recoveryId }), { ok: false });
 
     await f.db.$executeRaw`
       UPDATE "OpaqueAccountRecovery" SET "expiresAt" = clock_timestamp() + INTERVAL '10 minutes',
         "credentialVersion" = "credentialVersion" + 1
       WHERE "id" = ${f.recoveryId}::uuid
     `;
-    assert.deepEqual(await startOpaqueRecoveryRegistration(f.db, { recoveryId: f.recoveryId }), { ok: false });
-    assert.deepEqual(await startOpaqueRecoveryRegistration(f.db, { recoveryId: "invalid" }), { ok: false });
+    assert.deepEqual(await startOpaqueRecoveryRegistration(db, { recoveryId: f.recoveryId }), { ok: false });
+    assert.deepEqual(await startOpaqueRecoveryRegistration(db, { recoveryId: "invalid" }), { ok: false });
   } finally {
     await close(f);
   }
@@ -143,8 +143,8 @@ test("concurrent recovery registration starts leave exactly one pending challeng
   const f = await fixture();
   try {
     const results = await Promise.all([
-      startOpaqueRecoveryRegistration(f.db, { recoveryId: f.recoveryId }),
-      startOpaqueRecoveryRegistration(f.db, { recoveryId: f.recoveryId }),
+      startOpaqueRecoveryRegistration(db, { recoveryId: f.recoveryId }),
+      startOpaqueRecoveryRegistration(db, { recoveryId: f.recoveryId }),
     ]);
     assert.equal(results.filter((x) => x.ok).length, 2);
     assert.equal(await f.db.opaqueRecoveryRegistrationChallenge.count({

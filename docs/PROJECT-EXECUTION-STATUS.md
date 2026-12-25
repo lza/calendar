@@ -3084,3 +3084,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - PR #73 and PR #72 remain Open / Draft / Unmerged.
 
 **Next:** accept the Drizzle recovery-registration slice on exact-HEAD CI, then migrate email-token and recovery-code services together with the OpaqueLoginState transaction callback so code rotation retains single-transaction proof consumption.
+
+
+## 6.75 D1.19 recovery-registration CI correction (2026-12-25)
+
+- Exact-HEAD CI for `7367ead7919c53b1cdd2cb4b4115b2b360ce856d` exposed a test-call-site migration omission: seven recovery-registration test invocations still passed the Prisma fixture client to the now-Drizzle service. The production service and API route typechecked at their call sites; TypeScript failed only at those stale test arguments.
+- Corrected all remaining test invocations to use the shared Drizzle `db` connection (the Prisma fixture client remains limited to fixture setup, inspection, and cleanup in this transitional test file), and removed an unused schema import.
+- The Push workflow completed successfully; the PR quality workflow failed at Typecheck before tests/build. Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit passed on the failed SHA. This follow-up SHA requires a fresh complete CI run; no previous green result is being reused.
