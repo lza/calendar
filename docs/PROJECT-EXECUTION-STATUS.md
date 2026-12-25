@@ -3045,3 +3045,8 @@ The first D1.16 Typecheck found three additional integration-test files still pa
 - No application database was modified and no Prisma migration was executed.
 
 **Next:** migrate the remaining device-revocation and recovery-completion transaction services, then migrate the remaining OPAQUE challenge/state persistence modules in a grouped auth-domain batch.
+
+
+### D1.17 TypeScript return-value narrowing correction
+
+The first D1.17 typecheck after the password-change cutover found that `Number.isSafeInteger` does not narrow an optional Drizzle `returning()` field from `number | undefined` to `number`. Both password-change and password-reset consumption now explicitly check the returned value's runtime type before returning or persisting it. No query or transaction semantics changed; the corrected exact HEAD is submitted for a fresh CI cycle.

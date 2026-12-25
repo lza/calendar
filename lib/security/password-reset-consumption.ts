@@ -95,7 +95,7 @@ export async function consumePasswordResetToken(
       })
       .returning({ credentialVersion: userCredential.credentialVersion });
     const credentialVersion = credentialRows[0]?.credentialVersion;
-    if (!Number.isSafeInteger(credentialVersion)) {
+    if (typeof credentialVersion !== "number" || !Number.isSafeInteger(credentialVersion)) {
       throw new Error("PASSWORD_RESET_CREDENTIAL_VERSION_UNAVAILABLE");
     }
 
