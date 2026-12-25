@@ -367,3 +367,29 @@ The following list is generated from `pg_indexes` after all 28 historical migrat
 - Do not model any scalar logical reference as a Drizzle foreign key. No `references()` declarations and no relation-generated FK DDL.
 - The KEK in-flight uniqueness invariant must remain the expression index on constant `(1)`; a normal unique index on `status` is not equivalent.
 - The next implementation batch will create modular Drizzle declarations from this catalog, then run generated DDL against a fresh PostgreSQL 16 database and compare the resulting catalog to this baseline.
+
+
+## D1.7 Drizzle dependency and schema-tooling security decision (2026-12-25)
+
+**Stable-line selection**
+- Official Drizzle documentation currently identifies drizzle-orm 0.45.4 as the stable line and distinguishes the 1.0 release-candidate line as a breaking migration-engine/API transition. Keep the migration on stable 0.45.x; do not introduce a 1.0 RC merely to avoid a tooling advisory.
+- Candidate runtime package: drizzle-orm@0.45.4.
+- Candidate schema validator package: drizzle-zod@0.8.3 or a later verified compatible patch. Stable 0.45.x uses the standalone drizzle-zod package; do not import the v1-only drizzle-orm/zod path. The selected version must be checked against this repository's Zod 4 version and lockfile peer resolution before adoption.
+- Candidate CLI: drizzle-kit@0.31.11 (stable). Its published dependency manifest includes @esbuild-kit/esm-loader, esbuild, and tsx; the @esbuild-kit packages are deprecated and the transitive chain can resolve vulnerable esbuild@0.18.20.
+
+**Security finding and bounded remediation candidate**
+- GHSA-67mh-4wv8-2f99 affects esbuild versions through 0.24.2; the issue concerns the esbuild development server's cross-origin request/response handling. This is a development-tool dependency, not evidence that the Drizzle CLI itself exposes the vulnerable server path.
+- Do not accept esbuild@0.18.20 in the resolved dependency graph. Do not replace the official Drizzle package with a third-party repackaging.
+- Candidate remediation is a narrowly scoped pnpm override for the deprecated @esbuild-kit/core-utils consumer, pinning its esbuild child to the already-used patched root-compatible 0.28.2; avoid a global override that changes unrelated esbuild consumers.
+- This override is a candidate, not yet approved for merge: the generated lockfile must prove that the old nested 0.18.20 is absent, pnpm audit must report no matching advisory, and drizzle-kit generate plus config/schema loading must pass under Node 24. If the scoped override breaks the loader, stop and reassess rather than widening the override or adopting an RC without review.
+
+**Implementation gate**
+- [x] Confirm official stable Drizzle ORM line and stable/RC distinction.
+- [x] Identify stable drizzle-kit dependency path and deprecated esbuild-kit chain.
+- [x] Identify Zod 4-compatible stable drizzle-zod candidate.
+- [ ] Add exact dependencies and scoped override using pnpm 10.12.1; regenerate, never hand-edit, pnpm-lock.yaml.
+- [ ] Inspect the full resolved dependency tree and run pnpm audit.
+- [ ] Smoke-test Drizzle Kit schema loading/generation and PostgreSQL 16 baseline application.
+- [ ] Run Push CI, PR CI, and Catalog Audit on the resulting HEAD.
+
+No dependency or lockfile change is made in this decision record. The current environment has no repository clone and cannot truthfully run pnpm or regenerate the lockfile; therefore the package installation step remains gated on the repository's normal pnpm environment.

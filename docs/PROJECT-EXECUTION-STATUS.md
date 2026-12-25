@@ -2380,3 +2380,33 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - [ ] Drizzle Kit 依赖树审查及 CLI smoke test。
 
 **下一步：** 先基于该矩阵生成完整 Drizzle schema 源码，再在独立提交中审查 Drizzle Kit 版本与 pnpm lockfile 变更；应用查询继续使用 Prisma，直至 parity gate 完成。
+
+
+## 6.28 Drizzle D1.7 依赖安全审查与稳定版本决策（2026-12-25）
+
+**当前验收基线**
+- HEAD：05ab83730bfc0998d8514f1d90f1fdcb8d442641。
+- Push run [51707529042](https://github.com/lza/calendar/actions/runs/51707529042)：completed / success。
+- PR run [51707536571](https://github.com/lza/calendar/actions/runs/51707536571)：completed / success；两个 required jobs 全部成功。
+- Catalog Audit run [51707536580](https://github.com/lza/calendar/actions/runs/51707536580)：completed / success；28 条历史 Prisma Migration 不可变性检查、PostgreSQL 16.16 catalog 导出与 artifact 上传全部成功。
+- PR #73 与 PR #72 均保持 Open / Draft / Unmerged。
+
+**依赖安全审查**
+- 官方 Drizzle 文档当前将 drizzle-orm@0.45.4 标为 stable，并明确 1.0 RC 涉及 breaking API / migration engine 变化；继续采用 0.45.x stable，不为绕过依赖告警贸然升级 RC。
+- drizzle-kit@0.31.11 是 stable CLI 候选，但其依赖包含已弃用的 @esbuild-kit/esm-loader；该链可能引入 esbuild@0.18.20。GHSA-67mh-4wv8-2f99 影响 esbuild <=0.24.2，涉及开发服务器跨源请求/响应处理；这是工具链依赖风险，不等于证明 Drizzle CLI 暴露该服务路径。
+- drizzle-zod@0.8.3 是 Zod 4 兼容候选版本；stable 0.45.x 使用独立 drizzle-zod 包，不能使用仅适用于 v1 RC 的 drizzle-orm/zod 导入路径。添加前仍须以实际 peer resolution 和类型检查确认。
+- 候选修复为仅对 @esbuild-kit/core-utils 的 esbuild 子依赖设置 pnpm scoped override 到 0.28.2，不做全局 esbuild override，不使用第三方 repackaging。
+- 该 override 尚未视为通过：必须由 pnpm 10.12.1 重新生成 lockfile，确认解析树不再包含 0.18.20、pnpm audit 无对应 advisory，并验证 Node 24 下 drizzle-kit schema load/generate 和 PostgreSQL 16 baseline smoke test。
+
+**当前状态与边界**
+- [x] 完成 stable ORM / Kit / drizzle-zod 候选版本及 esbuild advisory 链路审查。
+- [x] 明确稳定版优先、拒绝未经审查 RC、拒绝全局 override 的原则。
+- [ ] 尚未添加 Drizzle 依赖或 override；尚未修改 pnpm-lock.yaml。
+- [ ] 尚未完成 drizzle-kit CLI smoke test 与 Drizzle schema DDL parity。
+- 当前工作环境没有项目 clone，不能声称已运行 pnpm、重建 lockfile 或完成本地测试；依赖安装步骤必须在仓库正常 pnpm 环境中完成。
+
+**下一步**
+1. 在项目 pnpm 10.12.1 环境添加 drizzle-orm@0.45.4、经 peer 校验的 drizzle-zod@0.8.3、drizzle-kit@0.31.11，使用 scoped esbuild override 并重新生成 lockfile。
+2. 审查完整依赖树与 pnpm audit，验证 Node 24 下 CLI schema loading/generate。
+3. 建立模块化 Drizzle declarations，覆盖 24 表 / 10 enum / 88 索引 / 22 CHECK，SQL-only 部分索引与 CHECK 不得丢失。
+4. 在全新 PostgreSQL 16 数据库执行 Drizzle baseline，并与已归档 live catalog 做结构化 parity 比较；未通过前 Prisma 继续是唯一业务 ORM。
