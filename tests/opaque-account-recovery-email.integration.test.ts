@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
+import { db as drizzleDb } from "../lib/db/client";
 import {
   confirmOpaqueAccountRecoveryEmail,
   startOpaqueAccountRecovery,
@@ -44,7 +45,7 @@ async function cleanup(f: Awaited<ReturnType<typeof fixture>>) {
 test("recovery start stores only a token digest and creates a pending email transaction", integrationOptions, async () => {
   const f = await fixture();
   try {
-    const started = await startOpaqueAccountRecovery(f.db, { userId: f.userId });
+    const started = await startOpaqueAccountRecovery(drizzleDb, { userId: f.userId });
     assert.ok(started);
     assert.equal(started.email, `${f.userId}@opaque-recovery-email-test.invalid`);
     assert.equal(started.credentialVersion, f.credentialVersion);
@@ -69,9 +70,9 @@ test("recovery start stores only a token digest and creates a pending email tran
 test("email confirmation is single-use and advances only to EMAIL_VERIFIED", integrationOptions, async () => {
   const f = await fixture();
   try {
-    const started = await startOpaqueAccountRecovery(f.db, { userId: f.userId });
+    const started = await startOpaqueAccountRecovery(drizzleDb, { userId: f.userId });
     assert.ok(started);
-    const confirmed = await confirmOpaqueAccountRecoveryEmail(f.db, started.token);
+    const confirmed = await confirmOpaqueAccountRecoveryEmail(drizzleDb, started.token);
     assert.ok(confirmed);
     assert.equal(confirmed.recoveryId, started.recoveryId);
     assert.equal(confirmed.userId, f.userId);
@@ -80,7 +81,7 @@ test("email confirmation is single-use and advances only to EMAIL_VERIFIED", int
     assert.equal(recovery.status, "EMAIL_VERIFIED");
     assert.ok(recovery.emailVerifiedAt);
     assert.equal(recovery.factorVerifiedAt, null);
-    assert.equal(await confirmOpaqueAccountRecoveryEmail(f.db, started.token), null);
+    assert.equal(await confirmOpaqueAccountRecoveryEmail(drizzleDb, started.token), null);
     assert.equal(await f.db.authSession.count({ where: { userId: f.userId } }), 0);
   } finally {
     await cleanup(f);
@@ -90,16 +91,16 @@ test("email confirmation is single-use and advances only to EMAIL_VERIFIED", int
 test("a new recovery request revokes the previous pending transaction", integrationOptions, async () => {
   const f = await fixture();
   try {
-    const first = await startOpaqueAccountRecovery(f.db, { userId: f.userId });
-    const second = await startOpaqueAccountRecovery(f.db, { userId: f.userId });
+    const first = await startOpaqueAccountRecovery(drizzleDb, { userId: f.userId });
+    const second = await startOpaqueAccountRecovery(drizzleDb, { userId: f.userId });
     assert.ok(first);
     assert.ok(second);
     assert.notEqual(first.recoveryId, second.recoveryId);
 
     const previous = await f.db.opaqueAccountRecovery.findUniqueOrThrow({ where: { id: first.recoveryId } });
     assert.equal(previous.status, "REVOKED");
-    assert.equal(await confirmOpaqueAccountRecoveryEmail(f.db, first.token), null);
-    assert.ok(await confirmOpaqueAccountRecoveryEmail(f.db, second.token));
+    assert.equal(await confirmOpaqueAccountRecoveryEmail(drizzleDb, first.token), null);
+    assert.ok(await confirmOpaqueAccountRecoveryEmail(drizzleDb, second.token));
   } finally {
     await cleanup(f);
   }
@@ -108,22 +109,22 @@ test("a new recovery request revokes the previous pending transaction", integrat
 test("email confirmation rejects expired tokens and stale credential versions", integrationOptions, async () => {
   const f = await fixture();
   try {
-    const expired = await startOpaqueAccountRecovery(f.db, { userId: f.userId });
+    const expired = await startOpaqueAccountRecovery(drizzleDb, { userId: f.userId });
     assert.ok(expired);
     await f.db.$executeRaw`
       UPDATE "OpaqueAccountRecoveryToken"
       SET "expiresAt" = clock_timestamp() - INTERVAL '1 minute'
       WHERE "recoveryId" = ${expired.recoveryId}::uuid
     `;
-    assert.equal(await confirmOpaqueAccountRecoveryEmail(f.db, expired.token), null);
+    assert.equal(await confirmOpaqueAccountRecoveryEmail(drizzleDb, expired.token), null);
 
-    const stale = await startOpaqueAccountRecovery(f.db, { userId: f.userId });
+    const stale = await startOpaqueAccountRecovery(drizzleDb, { userId: f.userId });
     assert.ok(stale);
     await f.db.userCredential.update({
       where: { userId: f.userId },
       data: { credentialVersion: f.credentialVersion + 1 },
     });
-    assert.equal(await confirmOpaqueAccountRecoveryEmail(f.db, stale.token), null);
+    assert.equal(await confirmOpaqueAccountRecoveryEmail(drizzleDb, stale.token), null);
     const recovery = await f.db.opaqueAccountRecovery.findUniqueOrThrow({ where: { id: stale.recoveryId } });
     assert.equal(recovery.status, "PENDING_EMAIL");
   } finally {
@@ -134,11 +135,11 @@ test("email confirmation rejects expired tokens and stale credential versions", 
 test("concurrent email confirmation attempts have one winner", integrationOptions, async () => {
   const f = await fixture();
   try {
-    const started = await startOpaqueAccountRecovery(f.db, { userId: f.userId });
+    const started = await startOpaqueAccountRecovery(drizzleDb, { userId: f.userId });
     assert.ok(started);
     const results = await Promise.all([
-      confirmOpaqueAccountRecoveryEmail(f.db, started.token),
-      confirmOpaqueAccountRecoveryEmail(f.db, started.token),
+      confirmOpaqueAccountRecoveryEmail(drizzleDb, started.token),
+      confirmOpaqueAccountRecoveryEmail(drizzleDb, started.token),
     ]);
     assert.equal(results.filter(Boolean).length, 1);
     assert.equal(await f.db.opaqueAccountRecoveryToken.count({
@@ -156,8 +157,8 @@ test("concurrent recovery start requests serialize per user and leave only one a
   const f = await fixture();
   try {
     const [first, second] = await Promise.all([
-      startOpaqueAccountRecovery(f.db, { userId: f.userId }),
-      startOpaqueAccountRecovery(f.db, { userId: f.userId }),
+      startOpaqueAccountRecovery(drizzleDb, { userId: f.userId }),
+      startOpaqueAccountRecovery(drizzleDb, { userId: f.userId }),
     ]);
     assert.ok(first);
     assert.ok(second);
@@ -180,8 +181,8 @@ test("concurrent recovery start requests serialize per user and leave only one a
     assert.ok(activeStart);
     assert.ok(revokedStart);
 
-    assert.ok(await confirmOpaqueAccountRecoveryEmail(f.db, activeStart.token));
-    assert.equal(await confirmOpaqueAccountRecoveryEmail(f.db, revokedStart.token), null);
+    assert.ok(await confirmOpaqueAccountRecoveryEmail(drizzleDb, activeStart.token));
+    assert.equal(await confirmOpaqueAccountRecoveryEmail(drizzleDb, revokedStart.token), null);
     assert.equal(await f.db.opaqueAccountRecovery.count({
       where: { userId: f.userId, status: "EMAIL_VERIFIED" },
     }), 1);

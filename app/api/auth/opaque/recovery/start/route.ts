@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { reservePasswordResetEmail, recordPasswordResetEmailOutcome } from "@/lib/security/password-reset-email-control";
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
       const emailReservation = await reservePasswordResetEmail(prisma);
       if (!emailReservation.allowed) return;
 
-      const recovery = await startOpaqueAccountRecovery(prisma, { userId: user.id });
+      const recovery = await startOpaqueAccountRecovery(db, { userId: user.id });
       if (!recovery) return;
 
       const link = new URL("/opaque-recovery/confirm", baseUrl);

@@ -1,9 +1,9 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import type { Database } from "@/lib/db/client";
+import { opaqueLoginState, user, userCredential } from "@/lib/db/schema";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
-import { opaqueLoginState } from "@/lib/db/schema";
 import type { WrappedKey } from "./key-provider";
 import { getKeyProvider } from "./key-provider-factory";
 
@@ -28,7 +28,7 @@ function aad(id: string, userId: string) {
  * active KEK. The row is short-lived and bound to one user and one random ID.
  */
 export async function persistOpaqueLoginState(
-  db: PrismaClient,
+  db: Database,
   input: { userId: string; expectedCredentialVersion: number; expectedOpaqueKeyId: string; serverLoginState: string; ttlMs?: number },
 ): Promise<{ id: string; expiresAt: Date }> {
   const stateBytes = Buffer.from(input.serverLoginState, "utf8");
@@ -37,22 +37,17 @@ export async function persistOpaqueLoginState(
     stateBytes.fill(0);
     throw new Error("OPAQUE server login state has an invalid size or encoding");
   }
-
-  if (
-    !Number.isSafeInteger(input.expectedCredentialVersion) ||
-    input.expectedCredentialVersion < 0 ||
-    input.expectedOpaqueKeyId !== "opaque-ristretto255-v1"
-  ) {
+  if (!Number.isSafeInteger(input.expectedCredentialVersion) ||
+      input.expectedCredentialVersion < 0 ||
+      input.expectedOpaqueKeyId !== "opaque-ristretto255-v1") {
     stateBytes.fill(0);
     throw new Error("OPAQUE login state credential binding is invalid");
   }
-
   const ttlMs = input.ttlMs ?? DEFAULT_TTL_MS;
   if (!Number.isSafeInteger(ttlMs) || ttlMs < 10_000 || ttlMs > 10 * 60 * 1000) {
     stateBytes.fill(0);
     throw new Error("OPAQUE login state TTL must be between 10 seconds and 10 minutes");
   }
-
   const id = randomUUID();
   const dek = randomBytes(32);
   const nonce = randomBytes(12);
@@ -65,83 +60,51 @@ export async function persistOpaqueLoginState(
     const encrypted = Buffer.concat([cipher.update(stateBytes), cipher.final()]);
     const authTag = cipher.getAuthTag();
     try {
-      const expiresAt = await db.$transaction(async (tx) => {
-        // Use PostgreSQL's clock as the single time authority for both expiry
-        // creation and consumption. Application hosts may have clock skew.
-        // A new start supersedes any older pending challenge for this user.
-        // Without this replacement, an unauthenticated caller could occupy the
-        // unique pending-state slot and block the account owner until TTL expiry.
-        // Lock the owning account before replacing its pending state. This
-        // serializes concurrent starts across application instances; without the
-        // row lock, two ReadCommitted transactions can both miss each other's
-        // uncommitted insert and race on the partial unique index.
-        const lockedUser = await tx.$queryRaw<Array<{ id: string }>>`
-          SELECT "id" FROM "User" WHERE "id" = ${input.userId}::uuid FOR UPDATE
-        `;
-        if (lockedUser.length !== 1) throw new Error("OPAQUE login account is unavailable");
+      const expiresAt = await db.transaction(async (tx) => {
+        const lockedUsers = await tx.select({ id: user.id }).from(user)
+          .where(eq(user.id, input.userId)).for("update");
+        if (lockedUsers.length !== 1) throw new Error("OPAQUE login account is unavailable");
 
-        // Bind persistence to the exact credential snapshot used by OPAQUE
-        // startLogin. A credential rotation between account lookup/protocol
-        // work and this transaction must not leave a stale usable challenge.
-        const credentials = await tx.$queryRaw<Array<{
-          authScheme: string;
-          credentialVersion: number;
-          opaqueKeyId: string | null;
-          hasOpaqueRecord: boolean;
-        }>>`
-          SELECT "authScheme", "credentialVersion", "opaqueKeyId",
-                 ("opaqueRecord" IS NOT NULL) AS "hasOpaqueRecord"
-          FROM "UserCredential"
-          WHERE "userId" = ${input.userId}::uuid
-          FOR UPDATE
-        `;
+        const credentials = await tx.select({
+          authScheme: userCredential.authScheme,
+          credentialVersion: userCredential.credentialVersion,
+          opaqueKeyId: userCredential.opaqueKeyId,
+          hasOpaqueRecord: sql<boolean>`${userCredential.opaqueRecord} IS NOT NULL`,
+        }).from(userCredential)
+          .where(eq(userCredential.userId, input.userId)).for("update");
         const credential = credentials[0];
-        if (!credential ||
-          credentials.length !== 1 ||
-          credential.authScheme !== "OPAQUE" ||
-          credential.credentialVersion !== input.expectedCredentialVersion ||
-          credential.opaqueKeyId !== input.expectedOpaqueKeyId ||
-          !credential.hasOpaqueRecord
-        ) {
+        if (!credential || credentials.length !== 1 ||
+            credential.authScheme !== "OPAQUE" ||
+            credential.credentialVersion !== input.expectedCredentialVersion ||
+            credential.opaqueKeyId !== input.expectedOpaqueKeyId ||
+            !credential.hasOpaqueRecord) {
           throw new Error("OPAQUE_CREDENTIAL_CHANGED");
         }
 
-        // Sample expiry only after all ownership/credential locks are held.
-        // A transaction that waits for the User lock must not persist an
-        // already-expired state using a timestamp sampled before that wait.
-        const expiryRows = await tx.$queryRaw<Array<{ expiresAt: Date }>>`
-          SELECT clock_timestamp() + (${ttlMs} * INTERVAL '1 millisecond') AS "expiresAt"
-        `;
-        const databaseExpiresAt = expiryRows[0]?.expiresAt;
-        if (!databaseExpiresAt) throw new Error("Unable to calculate OPAQUE login state expiry");
+        const clockRows = await tx.execute<{ expiresAt: Date | string }>(
+          sql`SELECT clock_timestamp() + (${ttlMs} * INTERVAL '1 millisecond') AS "expiresAt"`,
+        );
+        const rawExpiry = clockRows.rows[0]?.expiresAt;
+        if (!rawExpiry) throw new Error("Unable to calculate OPAQUE login state expiry");
+        const expiresAt = rawExpiry instanceof Date ? rawExpiry : new Date(rawExpiry);
+        if (!Number.isFinite(expiresAt.getTime())) throw new Error("Invalid OPAQUE login state expiry");
 
-        // The partial unique index remains a final database-level invariant.
-        await tx.$executeRaw`
-          DELETE FROM "OpaqueLoginState"
-          WHERE "userId" = ${input.userId}::uuid
-            AND (
-              "consumedAt" IS NULL
-              OR "expiresAt" <= clock_timestamp()
-              OR (
-                "consumedAt" IS NOT NULL
-                AND "createdAt" < clock_timestamp() - INTERVAL '24 hours'
-              )
+        await tx.delete(opaqueLoginState).where(and(
+          eq(opaqueLoginState.userId, input.userId),
+          sql`(
+            ${opaqueLoginState.consumedAt} IS NULL
+            OR ${opaqueLoginState.expiresAt} <= clock_timestamp()
+            OR (
+              ${opaqueLoginState.consumedAt} IS NOT NULL
+              AND ${opaqueLoginState.createdAt} < clock_timestamp() - INTERVAL '24 hours'
             )
-        `;
-        await tx.opaqueLoginState.create({
-          data: {
-            id,
-            userId: input.userId,
-            wrappedDek: wrappedDek as Prisma.InputJsonValue,
-            nonce,
-            ciphertext: encrypted,
-            authTag,
-            expiresAt: databaseExpiresAt,
-          },
-          select: { id: true },
+          )`,
+        ));
+        await tx.insert(opaqueLoginState).values({
+          id, userId: input.userId, wrappedDek, nonce, ciphertext: encrypted, authTag, expiresAt,
         });
-        return databaseExpiresAt;
-      }, { isolationLevel: "ReadCommitted" });
+        return expiresAt;
+      });
       return { id, expiresAt };
     } finally {
       encrypted.fill(0);
@@ -153,7 +116,6 @@ export async function persistOpaqueLoginState(
     nonce.fill(0);
   }
 }
-
 /** 
  * Atomically claims the state before decrypting it. A concurrent or replayed
  * finish request receives null; failed decryption still leaves it consumed.

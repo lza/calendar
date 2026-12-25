@@ -3139,3 +3139,15 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The correction supplies the stored tag to the decipher before decryption. This preserves authentication failure for modified ciphertext/tag, identity-bound AAD, single-use claim-before-decrypt semantics, and fail-closed behavior.
 - This is a security correctness fix, not a relaxation of validation. No schema or migration changed. Exact-HEAD PostgreSQL integration and full PR CI must pass before continuing the persistence cutover.
 - PR #72 and PR #73 remain Open / Draft / Unmerged; no local test execution is claimed.
+
+
+## 6.77 D1.19 OPAQUE login-state persistence and recovery-email token Drizzle cutover (2026-12-25)
+
+- Migrated OPAQUE login-state persistence to the shared Drizzle runtime. User -> UserCredential row locking, exact authScheme/credentialVersion/opaqueKeyId/record checks, PostgreSQL-clock TTL sampling after locks, pending-state replacement, partial unique-index invariant, AES-256-GCM ciphertext/tag and wrapped-DEK persistence are preserved. The consumer already used Drizzle; both persistence and consumption now share the same runtime.
+- Migrated OPAQUE account-recovery email start and confirmation services to Drizzle. Both flows preserve User -> UserCredential -> OpaqueAccountRecovery -> OpaqueAccountRecoveryToken lock order, digest-only 256-bit bearer tokens, PostgreSQL clock expiry, pending recovery revocation, one-time conditional token consumption, EMAIL_VERIFIED transition, and atomic audit insertion.
+- Switched the recovery start and confirmation routes to invoke the Drizzle services. Account lookup and password-reset email-budget control remain transitional Prisma consumers and are not claimed migrated.
+- Updated integration tests so Prisma is retained only for fixture setup, direct inspection and cleanup; the migrated services execute through the shared Drizzle runtime. Tests continue covering ciphertext-at-rest, identity binding, credential rotation, tamper rejection, TTL, replay, concurrent starts and one-winner email confirmation.
+- No schema or migration changed. No local pnpm checks are claimed. This batch requires exact-HEAD typecheck, complete PostgreSQL integration suite, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit.
+- PR #72 and PR #73 remain Open / Draft / Unmerged. No application database or Prisma migration was run.
+
+**Next:** migrate remaining OPAQUE recovery completion/credential replacement and its routes/tests as one atomic domain slice; then continue registration/login challenge persistence and fixtures/scripts/lifecycle migration.

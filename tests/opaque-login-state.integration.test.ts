@@ -66,7 +66,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
 
     // The database must contain only ciphertext and a wrapped DEK, never the
     // serverLoginState plaintext.
-    const roundTrip = await persistOpaqueLoginState(db, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: marker });
+    const roundTrip = await persistOpaqueLoginState(drizzleDb, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: marker });
     const stored = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: roundTrip.id } });
     assert.equal(Buffer.from(stored.ciphertext).toString("utf8").includes(marker), false);
     assert.equal(JSON.stringify(stored.wrappedDek).includes(marker), false);
@@ -83,7 +83,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
 
     // A mismatched user cannot claim the state; the intended owner can still
     // consume it afterwards.
-    const identityBound = await persistOpaqueLoginState(db, {
+    const identityBound = await persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: 3,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
@@ -99,7 +99,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     }), `identity-bound-${suffix}`);
 
     // Expired state cannot be claimed even if its row has not yet been cleaned.
-    const expired = await persistOpaqueLoginState(db, {
+    const expired = await persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: 3,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
@@ -115,13 +115,13 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // A new start supersedes the previous pending state so an abandoned
     // challenge cannot block the account owner until the old TTL expires.
     // The partial unique index still ensures at most one pending state per user.
-    const pending = await persistOpaqueLoginState(db, {
+    const pending = await persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: 3,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `pending-${suffix}`,
     });
-    const replacement = await persistOpaqueLoginState(db, {
+    const replacement = await persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: 3,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
@@ -137,8 +137,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // Concurrent starts for one account are serialized by the User row lock.
     // Both callers should complete; only the last persisted challenge remains usable.
     const concurrentStarts = await Promise.all([
-      persistOpaqueLoginState(db, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: `concurrent-start-a-${suffix}` }),
-      persistOpaqueLoginState(db, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: `concurrent-start-b-${suffix}` }),
+      persistOpaqueLoginState(drizzleDb, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: `concurrent-start-a-${suffix}` }),
+      persistOpaqueLoginState(drizzleDb, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: `concurrent-start-b-${suffix}` }),
     ]);
     const concurrentStartStates = await Promise.all(
       concurrentStarts.map((item) => consumeOpaqueLoginState(drizzleDb, { id: item.id, userId })),
@@ -155,7 +155,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
       `;
-      delayedStart = persistOpaqueLoginState(db, {
+      delayedStart = persistOpaqueLoginState(drizzleDb, {
         userId,
         expectedCredentialVersion: 3,
         expectedOpaqueKeyId: "opaque-ristretto255-v1",
@@ -173,7 +173,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     assert.ok(delayedState.expiresAt.getTime() - delayedDatabaseNow.getTime() > 8_000);
 
     // Competing finish requests can atomically consume the same state only once.
-    const concurrent = await persistOpaqueLoginState(db, {
+    const concurrent = await persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: 3,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
@@ -188,7 +188,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
 
     // Authentication failure after claim must not make a tampered state
     // reusable: the first consume rejects and the second returns null.
-    const tampered = await persistOpaqueLoginState(db, {
+    const tampered = await persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: 3,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
@@ -210,7 +210,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     assert.equal(await consumeOpaqueLoginState(drizzleDb, { id: tampered.id, userId }), null);
 
     // A modified GCM authentication tag must also fail closed and remain consumed.
-    const badTag = await persistOpaqueLoginState(db, {
+    const badTag = await persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: 3,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
@@ -235,7 +235,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       where: { userId },
       data: { credentialVersion: { increment: 1 } },
     });
-    await assert.rejects(() => persistOpaqueLoginState(db, {
+    await assert.rejects(() => persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: 3,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
@@ -243,7 +243,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     }), /OPAQUE_CREDENTIAL_CHANGED/);
 
     // A malformed wrapped-DEK envelope is rejected after atomic claim and cannot be replayed.
-    const malformedEnvelope = await persistOpaqueLoginState(db, {
+    const malformedEnvelope = await persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: 4,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
