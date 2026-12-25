@@ -3,13 +3,12 @@ name: Drizzle Dependency Resolution Probe
 on:
   pull_request:
     branches:
-      - feat/drizzle-migration
+      - feat/opaque-rfc9807-prototype
     paths:
       - ".github/workflows/drizzle-dependency-probe.yml"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
-  workflow_dispatch:
 
 permissions:
   contents: read

@@ -2455,7 +2455,7 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 仍 Open / Draft / Unmerged；PR #72 未修改。
 
 **本轮工作**
-- 新增非 required workflow `.github/workflows/drizzle-dependency-probe.yml`，在 PR 文件路径变化时使用 Node 24 + pnpm 10.12.1，解析精确版本 `drizzle-orm@0.45.4`、`drizzle-zod@0.8.3`、`drizzle-kit@0.31.11`。
+- 新增非 required workflow `.github/workflows/drizzle-dependency-probe.yml`，原始版本误将源分支写入 pull_request.branches，未匹配本 PR 的目标分支，因此未触发；后续 6.32 已修正。修正后使用 Node 24 + pnpm 10.12.1，解析精确版本 `drizzle-orm@0.45.4`、`drizzle-zod@0.8.3`、`drizzle-kit@0.31.11`。
 - 探针在 runner 临时工作区通过 pnpm 命令生成候选 package.json / pnpm-lock.yaml，不手工编辑锁文件；随后必须以 `pnpm install --frozen-lockfile` 验证候选锁文件可重现安装。
 - 收集 `pnpm why esbuild`、深层依赖树、`pnpm audit --json)，并运行 Drizzle Kit CLI version smoke test。
 - 上传候选 package.json、lockfile 和审计证据为 14 天 artifact。该 workflow 不自动提交文件、不更改仓库依赖、不接触数据库，也不属于 Branch Protection required checks。
@@ -2467,3 +2467,18 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 若 CLI / frozen install / audit 全部通过，将候选 package.json 与 pnpm-lock.yaml 正式纳入 PR；若 audit 有问题，先修复再纳入。
 3. 建立 24 表 / 10 enum Drizzle schema，保持物理 FK / 用户 Trigger 为零，完整保留 88 个应用索引与 22 个 CHECK。
 4. 在全新 PostgreSQL 16 数据库验证生成 DDL 的 catalog parity；通过前不迁移业务查询。
+
+
+## 6.32 Drizzle dependency probe trigger correction and CI verification (2026-12-25)
+
+- HEAD `eb67187c34c4e2bd2017caeaeb312cc4868cf148` 的 Push run [51709709529](https://github.com/lza/calendar/actions/runs/51709709529)：completed / success；开放 PR 检测成功，Shared CI / OCI 按去重及研发期策略 skipped。
+- PR run [51709717146](https://github.com/lza/calendar/actions/runs/51709717146)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build and container 两个 required jobs 均成功。
+- Catalog Audit run [51709717229](https://github.com/lza/calendar/actions/runs/51709717229)：completed / success；PostgreSQL 16 历史 migration、不可变性与 catalog 检查成功。
+- 复核 GitHub Actions 事件规则后，确认 `pull_request.branches` 匹配 PR 的 base / target branch，而非 head / source branch。原探针使用 `feat/drizzle-migration`，与 PR #73 的 base `feat/opaque-rfc9807-prototype` 不匹配，因此该提交中探针没有运行。
+- 已修正探针为匹配 `feat/opaque-rfc9807-prototype`，并移除当前不可依赖的 workflow_dispatch 入口；探针只在 PR 目标分支与路径过滤同时满足时运行。探针仍是非 required workflow，不影响 Branch Protection。
+- PR #73 保持 Open / Draft / Unmerged；PR #72 未修改。
+
+**下一步**
+1. 运行修正后的探针，检查候选 package.json / pnpm-lock.yaml artifact、pnpm why/list、audit JSON 和 Drizzle Kit CLI smoke test。
+2. 只有候选锁文件通过 frozen install、依赖审计与 CLI 检查后，才正式提交 package.json / pnpm-lock.yaml。
+3. 之后生成完整 Drizzle Schema 并执行 PostgreSQL 16 fresh-database catalog parity；业务查询仍保持 Prisma。
