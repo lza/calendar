@@ -2717,3 +2717,15 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 **Acceptance status:** batch 2 remains pending. The final `7afbddbb...` HEAD must pass its own PR CI, Drizzle Dependency Probe, and fresh PostgreSQL 16 apply-and-compare Catalog Audit with zero differences before it is accepted.
 
 **Next:** inspect the exact-HEAD workflow runs after the status-record commit. If checks expose a Buffer typing/driver mapping issue or catalog mismatch, correct the declaration to preserve bytea exactly; do not substitute text/JSON or relax the comparator. Only after all exact-HEAD gates pass should batch 2 be accepted and the next bounded schema group begin.
+
+
+## 6.47 D1.10 PostgreSQL catalog visible-column ordinal normalization (2026-12-25)
+
+- Exact HEAD `e32084feee45219caa6e99aaa3eada5aea73158d` passed Push CI [51725968051](https://github.com/lza/calendar/actions/runs/51725968051), PR CI [51725973629](https://github.com/lza/calendar/actions/runs/51725973629), and Drizzle Dependency Probe [51725973626](https://github.com/lza/calendar/actions/runs/51725973626). Fresh PostgreSQL 16 Catalog Audit [51725973684](https://github.com/lza/calendar/actions/runs/51725973684) failed with five column-identity mismatches, all confined to the `User` table.
+- Inspected the exact expected and candidate catalog artifacts. All 109 columns and all other categories had matching counts; the actual `User` table's visible columns were in the correct logical order and had matching names/types/nullability/defaults. The historical table has a dropped-column slot at physical `pg_attribute.attnum=8`, so its visible columns have attnum values 9–12 where a freshly created candidate table naturally has dense attnum values 8–11. This historical storage gap caused the comparator's identity key to misalign four columns and report one missing plus one unexpected row.
+- Corrected `scripts/export-postgres-catalog.mjs` to report `row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum)` as visible `ordinal_position`, rather than exposing raw `attnum`. This preserves and verifies the relative order of all non-dropped columns while excluding a non-semantic physical storage gap that cannot be recreated by a normal CREATE TABLE statement.
+- No schema field, column type, nullability, default, index, constraint, enum, or parity threshold was changed. The validator remains strict for the order of all visible columns and all other catalog attributes. No historical migration was modified.
+- Manual commit: `4238e83079eeb43e7797a09fe99c1c4a6b6f922e` — `fix(db): normalize visible catalog column ordinals`.
+- Batch 2 remains pending until a new exact-HEAD PR CI, dependency probe, and fresh PostgreSQL 16 apply-and-compare audit all pass. PR #73 remains Open / Draft / Unmerged; GitHub Actions remains read-only.
+
+**Next:** validate the visible-column ordinal correction on its exact HEAD. If the catalog audit reports any remaining mismatch, inspect the actual fields and correct the schema/export logic without relaxing semantic parity. Do not start the next schema batch until exact-HEAD gates are green.
