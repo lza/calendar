@@ -1,5 +1,5 @@
 import { inArray } from "drizzle-orm";
-import { db, type DatabaseTransaction } from "../../lib/db/client";
+import { db } from "../../lib/db/client";
 import {
   annualHolidaySchedule,
   authAuditEvent,
@@ -85,11 +85,14 @@ export async function deleteUserFixtures(
  */
 export async function createUserWithCredential(
   _legacyClient: unknown,
-  userData: typeof user.$inferInsert,
+  userData: Omit<typeof user.$inferInsert, "updatedAt"> & { updatedAt?: Date },
   credentialData: Omit<typeof userCredential.$inferInsert, "userId">,
 ): Promise<{ id: string; email: string | null }> {
   return db.transaction(async (tx) => {
-    const [createdUser] = await tx.insert(user).values(userData).returning({
+    const [createdUser] = await tx.insert(user).values({
+      ...userData,
+      updatedAt: userData.updatedAt ?? new Date(),
+    }).returning({
       id: user.id,
       email: user.email,
     });
