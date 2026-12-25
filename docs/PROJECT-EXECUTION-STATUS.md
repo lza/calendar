@@ -2702,3 +2702,18 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - **Batch 2 acceptance is pending** a new exact-HEAD dependency probe, PR CI, and fresh PostgreSQL 16 apply-and-compare with zero differences. PR #73 remains Open / Draft / Unmerged.
 
 **Next:** inspect exact-HEAD CI results. Resolve any SQL/catalog differences without weakening parity checks; only then accept batch 2 and select the next domain group.
+
+
+## 6.46 D1.10 auth-core PostgreSQL bytea declaration correction (2026-12-25)
+
+- Exact parent HEAD `a95317ae3cc853714e9d67e4ea7c44ab2c6bdd9a` had Push CI success [51725606452](https://github.com/lza/calendar/actions/runs/51725606452), but PR CI [51725612551](https://github.com/lza/calendar/actions/runs/51725612551), Drizzle Dependency Probe [51725612511](https://github.com/lza/calendar/actions/runs/51725612511), and PostgreSQL 16 Catalog Audit [51725612531](https://github.com/lza/calendar/actions/runs/51725612531) failed.
+- All three failures had one root cause: the installed `drizzle-orm/pg-core` version 0.45.4 does not export `bytea`. Typecheck reported TS2305 and Drizzle Kit runtime reported `bytea is not a function`; the catalog job's missing generated SQL was a downstream symptom, not a separate parity mismatch.
+- Replaced the unsupported import with Drizzle `customType<{ data: Buffer; driverData: Buffer }>` whose PostgreSQL data type is exactly `bytea`. This keeps the physical PostgreSQL type unchanged and uses the driver's Buffer representation; no catalog comparison was weakened.
+- Manual source commits: `4789c210bf95c7f2e0d02496e41f8d0121cec9cf` (custom bytea declaration) and `7afbddbb5d638b2c61fc89726a4b9a7fa85421c6` (imports-before-declarations formatting). Current branch HEAD at this record is `7afbddbb5d638b2c61fc89726a4b9a7fa85421c6`.
+- The first correction commit's Push run [51725919492](https://github.com/lza/calendar/actions/runs/51725919492) was cancelled after a subsequent manual formatting commit superseded its HEAD. PR checks observed for the intermediate commit `4789c210...` were queued/in progress at the time of inspection and do not validate the final `7afbddbb...` HEAD.
+- No local pnpm command was run in this environment. No automatic Actions commit/push job was reintroduced; repository changes were committed manually. No Drizzle runtime query, business repository, migration, or historical Prisma migration changed.
+- PR #73 remains Open / Draft / Unmerged. PR #72 remains Open / Draft / Unmerged.
+
+**Acceptance status:** batch 2 remains pending. The final `7afbddbb...` HEAD must pass its own PR CI, Drizzle Dependency Probe, and fresh PostgreSQL 16 apply-and-compare Catalog Audit with zero differences before it is accepted.
+
+**Next:** inspect the exact-HEAD workflow runs after the status-record commit. If checks expose a Buffer typing/driver mapping issue or catalog mismatch, correct the declaration to preserve bytea exactly; do not substitute text/JSON or relax the comparator. Only after all exact-HEAD gates pass should batch 2 be accepted and the next bounded schema group begin.
