@@ -3050,3 +3050,8 @@ The first D1.16 Typecheck found three additional integration-test files still pa
 ### D1.17 TypeScript return-value narrowing correction
 
 The first D1.17 typecheck after the password-change cutover found that `Number.isSafeInteger` does not narrow an optional Drizzle `returning()` field from `number | undefined` to `number`. Both password-change and password-reset consumption now explicitly check the returned value's runtime type before returning or persisting it. No query or transaction semantics changed; the corrected exact HEAD is submitted for a fresh CI cycle.
+
+
+### D1.17 lock-observation test correction
+
+The first D1.17 PostgreSQL run passed 122 tests and skipped one; one concurrency assertion failed because its `pg_stat_activity.query` probe used case-sensitive `LIKE '%FROM "User"%'`, while Drizzle emits lowercase `from`. The lock-observation predicate now uses case-insensitive `ILIKE`, preserving the assertion that user-wide revocation must wait behind an in-flight User-row lock. This corrects the test probe only; production locking code is unchanged. The exact corrected HEAD must rerun the full PostgreSQL suite and all CI gates.

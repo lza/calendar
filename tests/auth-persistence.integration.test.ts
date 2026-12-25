@@ -935,7 +935,7 @@ test("user session revocation serializes with a concurrent session creation", in
           FROM pg_stat_activity
           WHERE pid <> pg_backend_pid()
             AND wait_event_type = 'Lock'
-            AND query LIKE '%FROM "User"%'
+            AND query ILIKE '%from "User"%'
         `;
         if (Number(waiting[0]?.count ?? 0) > 0) {
           userLockWaitObserved = true;
