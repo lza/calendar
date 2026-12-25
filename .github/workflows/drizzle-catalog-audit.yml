@@ -89,9 +89,10 @@ jobs:
           LEGACY_PRISMA_MIGRATION_BASELINE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/export-legacy-prisma-migration-sha256.mjs artifacts/legacy-prisma-migrations-sha256.json
       - name: Upload PostgreSQL catalog and migration digest artifacts
+        if: always()
         uses: actions/upload-artifact@v6
         with:
           name: postgres-16-catalog-and-legacy-hashes-${{ github.sha }}
           path: artifacts/*.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30

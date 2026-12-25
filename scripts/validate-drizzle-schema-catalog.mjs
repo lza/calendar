@@ -62,9 +62,40 @@ const shapes = (catalog) => ({
   constraints: select(catalog.constraints, (row) => tables.includes(row.table_name), ["schema_name", "table_name", "constraint_name", "constraint_type", "is_validated", "definition"]),
   triggers: select(catalog.triggers, (row) => tables.includes(row.table_name), ["schema_name", "table_name", "trigger_name", "definition"]),
 });
-const stable = (value) => JSON.stringify(value);
+const identityFields = {
+  tables: ["schema_name", "table_name"],
+  columns: ["schema_name", "table_name", "ordinal_position"],
+  enums: ["schema_name", "enum_name", "sort_order"],
+  indexes: ["schema_name", "table_name", "index_name"],
+  constraints: ["schema_name", "table_name", "constraint_name"],
+  triggers: ["schema_name", "table_name", "trigger_name"],
+};
+const stable = (value) => {
+  if (Array.isArray(value)) return "[" + value.map(stable).join(",") + "]";
+  if (value && typeof value === "object") return "{" + Object.keys(value).sort().map((key) => JSON.stringify(key) + ":" + stable(value[key])).join(",") + "}";
+  return JSON.stringify(value);
+};
 const expected = shapes(baseline), actual = shapes(candidateCatalog), differences = [];
-for (const key of Object.keys(expected)) if (stable(expected[key]) !== stable(actual[key])) differences.push({ category:key, expectedCount:expected[key].length, actualCount:actual[key].length, expected:expected[key], actual:actual[key] });
+for (const category of Object.keys(expected)) {
+  const fields = identityFields[category];
+  const keyOf = (row) => fields.map((field) => String(row[field])).join("\\u001f");
+  const expectedRows = new Map(expected[category].map((row) => [keyOf(row), row]));
+  const actualRows = new Map(actual[category].map((row) => [keyOf(row), row]));
+  const rowDifferences = [];
+  for (const key of [...new Set([...expectedRows.keys(), ...actualRows.keys()])].sort()) {
+    const left = expectedRows.get(key), right = actualRows.get(key);
+    if (!left || !right) {
+      rowDifferences.push({ identity:key, kind:left ? "missing_from_candidate" : "unexpected_in_candidate", expected:left ?? null, actual:right ?? null });
+      continue;
+    }
+    const fieldDifferences = {};
+    for (const field of Object.keys(left).sort()) {
+      if (stable(left[field]) !== stable(right[field])) fieldDifferences[field] = { expected:left[field], actual:right[field] };
+    }
+    if (Object.keys(fieldDifferences).length) rowDifferences.push({ identity:key, kind:"field_mismatch", fields:fieldDifferences });
+  }
+  if (rowDifferences.length) differences.push({ category, expectedCount:expected[category].length, actualCount:actual[category].length, mismatchCount:rowDifferences.length, mismatches:rowDifferences.slice(0, 100) });
+}
 const summary = { postgresVersion:candidateCatalog.postgresVersion, candidateDatabase, tables:actual.tables.length, columns:actual.columns.length, enumLabels:actual.enums.length, indexes:actual.indexes.length, constraints:actual.constraints.length, triggers:actual.triggers.length, differences };
 await mkdir(dirname(candidatePath), { recursive:true });
 await writeFile(candidatePath, JSON.stringify({ ...candidateCatalog, comparison:summary }, null, 2) + "\n");

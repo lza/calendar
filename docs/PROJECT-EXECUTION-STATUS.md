@@ -2668,3 +2668,15 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - **Acceptance status:** first-batch Schema parity is pending the new exact-HEAD clean PostgreSQL 16 apply-and-compare workflow. Do not start the next table batch until this gate passes.
 
 **Next:** verify the new clean-database catalog gate and all other required CI checks on the exact new HEAD. If exact parity passes, mark D1.10 batch 1 accepted and proceed to the next bounded schema group. Keep PR #73 Open / Draft / Unmerged; GitHub Actions remains read-only and all commits/pushes remain manually controlled.
+
+
+## 6.43 D1.10 fresh-catalog comparator diagnostics (2026-12-25)
+
+- Exact HEAD `ec9a4a6506096e4213c089a5d90fcf90d80f47c2`: Push CI and PR CI passed; Drizzle Dependency Probe passed; the fresh PostgreSQL 16 apply-and-compare step failed after successfully applying generated DDL and exporting the candidate catalog.
+- The initial comparator compared raw `JSON.stringify` output for whole arrays. This produced an unhelpful category-level failure and did not expose row/field-level differences. The candidate counts were 5 tables, 60 columns, 41 enum labels, 16 indexes, 9 constraints, and 0 triggers.
+- Replaced whole-array string comparison with identity-keyed catalog comparison and canonical object serialization. It now reports missing/unexpected rows and exact differing fields, while preserving enum order through PostgreSQL `sort_order`, column order through `ordinal_position`, and strict checks for all catalog attributes.
+- The candidate catalog artifact is now uploaded even when parity validation fails, so future CI failures retain the complete expected/actual evidence for diagnosis. No mismatch is ignored or normalized away.
+- This is a diagnostic-quality improvement only. It does not mark batch 1 accepted, relax parity requirements, change application schema, modify historical migrations, switch runtime ORM, or introduce automatic commits/pushes.
+- PR #73 remains Open / Draft / Unmerged.
+
+**Next:** run the improved comparator on a new exact HEAD. Fix any reported schema-level mismatches, then require a zero-difference fresh PostgreSQL 16 comparison and all required CI checks before accepting batch 1.
