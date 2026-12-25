@@ -63,19 +63,13 @@ jobs:
       - name: Enforce TypeScript safety escape-hatch policy
         run: pnpm audit:types -- --strict
 
-      - name: Generate and apply the complete Drizzle baseline to the empty test database
+      - name: Apply the committed Drizzle baseline to the empty test database
         run: |
-          mkdir -p artifacts/drizzle-baseline
-          cat > artifacts/drizzle-baseline.config.ts <<'TS'
-          import { defineConfig } from 'drizzle-kit';
-
-          export default defineConfig({
-            dialect: 'postgresql',
-            schema: './lib/db/schema/index.ts',
-            out: './artifacts/drizzle-baseline',
-          });
-          TS
-          pnpm exec drizzle-kit generate --config artifacts/drizzle-baseline.config.ts
+          test -f drizzle/migrations/0000_kind_madrox.sql
+          test -f drizzle/migrations/meta/0000_snapshot.json
+          test "$(node -e "const j=require('./drizzle/migrations/meta/_journal.json'); process.stdout.write(String(j.entries.length))")" = "1"
+          mkdir -p artifacts
+          cp -R drizzle/migrations artifacts/drizzle-baseline
           node scripts/verify-drizzle-baseline.mjs artifacts/drizzle-baseline artifacts/drizzle-baseline-catalog.json
       - name: Generate additive fixture and verify rollback/retry semantics
         run: |

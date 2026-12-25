@@ -2955,3 +2955,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged. No GitHub Action created a commit or pushed a ref.
 
 **Next:** D1.12c commits the reviewed baseline SQL and snapshot to `drizzle/migrations`. Then CI will stop generating a temporary baseline and instead apply the committed migration chain from an empty PostgreSQL 16 database. After that, switch local `db:init` / `db:reset` / `db:migrate` / `db:deploy` to Drizzle and remove Prisma migration execution paths.
+
+
+## 6.66 D1.12c committed baseline exact-HEAD acceptance (2026-12-25)
+
+- The reviewed first Drizzle baseline is committed in `drizzle/migrations` at exact HEAD `155027c611dded5c8a0eb0db02db16a9593ae820`: `0000_kind_madrox.sql`, `meta/0000_snapshot.json`, and a one-entry `meta/_journal.json`. The CI-only additive fixture migration and its snapshot were deliberately excluded.
+- The committed SQL and snapshot Git blob IDs were independently compared with the extracted CI artifact's local Git object hashes and matched byte-for-byte. The curated one-entry journal was separately verified. The baseline represents 24 application tables and 10 enums; its SQL contains 24 CREATE TABLE, 10 CREATE TYPE and 63 CREATE INDEX statements, with no DML, physical foreign keys or user triggers.
+- Exact-HEAD Push CI [51753099086](https://github.com/lza/calendar/actions/runs/51753099086), PR CI [51753104599](https://github.com/lza/calendar/actions/runs/51753104599), Drizzle Dependency Probe [51753104613](https://github.com/lza/calendar/actions/runs/51753104613), and PostgreSQL 16 Catalog Audit [51753104595](https://github.com/lza/calendar/actions/runs/51753104595) all completed successfully. PR Agent Review [51753104604](https://github.com/lza/calendar/actions/runs/51753104604) was skipped and is not an acceptance gate.
+- The baseline commit is `155027c611dded5c8a0eb0db02db16a9593ae820`. PR #73 remains Open / Draft / Unmerged, stacked on `feat/opaque-rfc9807-prototype`; PR #72 remains Open / Draft / Unmerged. Actions remain read-only; no automated commit or push was performed.
+- No application database was changed. Historical Prisma migrations remain untouched and are not part of the new initialization chain.
+
+**Next:** D1.13 changes the shared CI and PostgreSQL 16 Catalog Audit to copy the committed `drizzle/migrations` chain into an isolated temporary workspace and apply that exact chain from an empty database. The additive rollback/retry fixture is generated only in that temporary copy, never in the committed application migration directory. Re-run Push CI, PR CI, Dependency Probe and Catalog Audit on the new exact HEAD before switching any normal database lifecycle scripts.
