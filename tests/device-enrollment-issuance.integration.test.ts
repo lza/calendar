@@ -46,8 +46,8 @@ test("issuance returns a one-time nonce while persisting only its digest", optio
 
 test("reissuing revokes the prior pending challenge", options, async () => {
   await withFixture(async (db, ids) => {
-    const first = await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
-    const second = await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
+    const first = await issueDeviceEnrollmentChallenge(drizzleDb, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
+    const second = await issueDeviceEnrollmentChallenge(drizzleDb, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
     assert.equal(first.ok, true); assert.equal(second.ok, true);
     if (!first.ok || !second.ok) return;
     assert.notEqual(first.challengeId, second.challengeId);
@@ -59,7 +59,7 @@ test("reissuing revokes the prior pending challenge", options, async () => {
 test("issuance rejects a stale credential version", options, async () => {
   await withFixture(async (db, ids) => {
     await db.userCredential.create({ data: { userId: ids.userId, credentialVersion: 2 } });
-    const result = await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
+    const result = await issueDeviceEnrollmentChallenge(drizzleDb, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
     assert.deepEqual(result, { ok: false, reason: "CREDENTIAL_CHANGED" });
     assert.equal(await db.deviceEnrollmentChallenge.count({ where: { sessionId: ids.sessionId } }), 0);
   });
@@ -68,9 +68,9 @@ test("issuance rejects a stale credential version", options, async () => {
 test("issuance rejects expired and revoked sessions", options, async () => {
   await withFixture(async (db, ids) => {
     await db.authSession.update({ where: { id: ids.sessionId }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    assert.deepEqual(await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_UNAVAILABLE" });
+    assert.deepEqual(await issueDeviceEnrollmentChallenge(drizzleDb, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_UNAVAILABLE" });
     await db.authSession.update({ where: { id: ids.sessionId }, data: { expiresAt: new Date(Date.now() + 60_000), revokedAt: new Date() } });
-    assert.deepEqual(await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_UNAVAILABLE" });
+    assert.deepEqual(await issueDeviceEnrollmentChallenge(drizzleDb, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_UNAVAILABLE" });
   });
 });
 
@@ -79,15 +79,15 @@ test("issuance rejects an already device-bound session", options, async () => {
     const deviceId = randomUUID();
     await db.authDevice.create({ data: { id: deviceId, userId: ids.userId, publicKeySpki: Buffer.from([1, 2, 3]) } });
     await db.authSession.update({ where: { id: ids.sessionId }, data: { deviceId, deviceOwnerId: ids.userId } });
-    assert.deepEqual(await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_ALREADY_BOUND" });
+    assert.deepEqual(await issueDeviceEnrollmentChallenge(drizzleDb, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_ALREADY_BOUND" });
   });
 });
 
 test("concurrent issuance leaves exactly one pending challenge", options, async () => {
   await withFixture(async (db, ids) => {
     const results = await Promise.all([
-      issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }),
-      issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }),
+      issueDeviceEnrollmentChallenge(drizzleDb, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }),
+      issueDeviceEnrollmentChallenge(drizzleDb, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }),
     ]);
     assert.equal(results.every((result) => result.ok), true);
     assert.equal(await db.deviceEnrollmentChallenge.count({ where: { sessionId: ids.sessionId, status: "PENDING" } }), 1);
@@ -98,7 +98,7 @@ test("concurrent issuance leaves exactly one pending challenge", options, async 
 test("concurrent logout and enrollment issuance never leave a pending challenge", options, async () => {
   await withFixture(async (db, ids) => {
     const [issued, revoked] = await Promise.all([
-      issueDeviceEnrollmentChallenge(db, { userId: ids.userId, sessionId: ids.sessionId, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }),
+      issueDeviceEnrollmentChallenge(drizzleDb, { userId: ids.userId, sessionId: ids.sessionId, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }),
       revokeAuthSession(drizzleDb, ids.tokenHash),
     ]);
     assert.equal(revoked, true);

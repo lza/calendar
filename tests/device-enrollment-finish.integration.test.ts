@@ -103,8 +103,8 @@ test("valid P-256 proof atomically consumes challenge, creates ACTIVE device, bi
 test("the same enrollment proof cannot be replayed", options, async () => {
   await withFixture(async (db, ids) => {
     const { input } = await prepare(db, ids);
-    assert.equal((await completeDeviceEnrollment(db, input)).ok, true);
-    assert.deepEqual(await completeDeviceEnrollment(db, input), { ok: false });
+    assert.equal((await completeDeviceEnrollment(drizzleDb, input)).ok, true);
+    assert.deepEqual(await completeDeviceEnrollment(drizzleDb, input), { ok: false });
     assert.equal(await db.authDevice.count({ where: { userId: ids.userId } }), 1);
     assert.equal(await db.authAuditEvent.count({ where: { userId: ids.userId, eventType: "DEVICE_ENROLLED" } }), 1);
   });
@@ -114,8 +114,8 @@ test("invalid signatures and cross-origin proofs cannot create devices or consum
   await withFixture(async (db, ids) => {
     const { input } = await prepare(db, ids);
     const invalidSignature = { ...input, signature: randomBytes(64) };
-    assert.deepEqual(await completeDeviceEnrollment(db, invalidSignature), { ok: false });
-    assert.deepEqual(await completeDeviceEnrollment(db, { ...input, origin: "https://attacker.example" }), { ok: false });
+    assert.deepEqual(await completeDeviceEnrollment(drizzleDb, invalidSignature), { ok: false });
+    assert.deepEqual(await completeDeviceEnrollment(drizzleDb, { ...input, origin: "https://attacker.example" }), { ok: false });
     assert.equal(await db.authDevice.count({ where: { userId: ids.userId } }), 0);
     assert.equal((await db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: input.challengeId } })).status, "PENDING");
   });
@@ -125,22 +125,22 @@ test("stale credential versions, revoked sessions and expired challenges fail cl
   await withFixture(async (db, ids) => {
     const { input } = await prepare(db, ids);
     await db.userCredential.create({ data: { userId: ids.userId, credentialVersion: 1 } });
-    assert.deepEqual(await completeDeviceEnrollment(db, input), { ok: false });
+    assert.deepEqual(await completeDeviceEnrollment(drizzleDb, input), { ok: false });
     await db.userCredential.update({ where: { userId: ids.userId }, data: { credentialVersion: 0 } });
     await db.authSession.update({ where: { id: ids.sessionId }, data: { revokedAt: new Date() } });
-    assert.deepEqual(await completeDeviceEnrollment(db, input), { ok: false });
+    assert.deepEqual(await completeDeviceEnrollment(drizzleDb, input), { ok: false });
   });
   await withFixture(async (db, ids) => {
     const { input } = await prepare(db, ids);
     await db.deviceEnrollmentChallenge.update({ where: { id: input.challengeId }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    assert.deepEqual(await completeDeviceEnrollment(db, input), { ok: false });
+    assert.deepEqual(await completeDeviceEnrollment(drizzleDb, input), { ok: false });
   });
 });
 
 test("concurrent completion of one challenge creates exactly one device", options, async () => {
   await withFixture(async (db, ids) => {
     const { input } = await prepare(db, ids);
-    const results = await Promise.all([completeDeviceEnrollment(db, input), completeDeviceEnrollment(db, input)]);
+    const results = await Promise.all([completeDeviceEnrollment(drizzleDb, input), completeDeviceEnrollment(drizzleDb, input)]);
     assert.equal(results.filter((result) => result.ok).length, 1);
     assert.equal(await db.authDevice.count({ where: { userId: ids.userId } }), 1);
     assert.equal(await db.authAuditEvent.count({ where: { userId: ids.userId, eventType: "DEVICE_ENROLLED" } }), 1);
@@ -153,7 +153,7 @@ test("audit failure rolls back challenge consumption, device creation and Sessio
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installAuditFailure(db, ids.userId);
-      await assert.rejects(completeDeviceEnrollment(db, input), /injected device enrollment audit failure/);
+      await assert.rejects(completeDeviceEnrollment(drizzleDb, input), /injected device enrollment audit failure/);
       assert.equal((await db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: input.challengeId } })).status, "PENDING");
       const session = await db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } });
       assert.equal(session.deviceId, null);
@@ -177,8 +177,8 @@ test("proof cannot be transplanted to another user or Session", options, async (
       await db.authSession.create({ data: {
         id: otherSessionId, userId: otherUserId, tokenHash: randomBytes(32).toString("hex"), expiresAt: requiredAt(expiry, 0).expiresAt,
       } });
-      assert.deepEqual(await completeDeviceEnrollment(db, { ...input, userId: otherUserId, sessionId: otherSessionId }), { ok: false });
-      assert.deepEqual(await completeDeviceEnrollment(db, { ...input, sessionId: otherSessionId }), { ok: false });
+      assert.deepEqual(await completeDeviceEnrollment(drizzleDb, { ...input, userId: otherUserId, sessionId: otherSessionId }), { ok: false });
+      assert.deepEqual(await completeDeviceEnrollment(drizzleDb, { ...input, sessionId: otherSessionId }), { ok: false });
       assert.equal(await db.authDevice.count({ where: { userId: ids.userId } }), 0);
       assert.equal((await db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: input.challengeId } })).status, "PENDING");
     } finally {
