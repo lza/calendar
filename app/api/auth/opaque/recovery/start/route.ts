@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { eq } from "drizzle-orm";
+import { user, userCredential } from "@/lib/db/schema";
 import { db } from "@/lib/db/client";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
@@ -48,37 +49,27 @@ export async function POST(request: Request) {
   // an account-enumeration signal on the request itself.
   after(async () => {
     try {
-      const users = await prisma.$queryRaw<Array<{
-        id: string;
-        authScheme: string | null;
-        opaqueRecord: Uint8Array | null;
-        opaqueKeyId: string | null;
-      }>>`
-        SELECT u."id", c."authScheme", c."opaqueRecord", c."opaqueKeyId"
-        FROM "User" u
-        LEFT JOIN "UserCredential" c ON c."userId" = u."id"
-        WHERE u."email" = ${parsed.data.email}
-        LIMIT 1
-      `;
-      const user = users[0];
-      const credential = user?.authScheme ? {
-        authScheme: user.authScheme,
-        opaqueRecord: user.opaqueRecord,
-        opaqueKeyId: user.opaqueKeyId,
-      } : null;
+      const users = await db.select({
+        id: user.id,
+        authScheme: userCredential.authScheme,
+        opaqueRecord: userCredential.opaqueRecord,
+        opaqueKeyId: userCredential.opaqueKeyId,
+      }).from(user).leftJoin(userCredential, eq(userCredential.userId, user.id))
+        .where(eq(user.email, parsed.data.email)).limit(1);
+      const account = users[0];
       if (
-        !user ||
-        credential?.authScheme !== "OPAQUE" ||
-        !credential.opaqueRecord ||
-        !credential.opaqueKeyId
+        !account ||
+        account.authScheme !== "OPAQUE" ||
+        !account.opaqueRecord ||
+        !account.opaqueKeyId
       ) return;
 
       const baseUrl = process.env.APP_URL;
       if (!baseUrl) throw new Error("APP_URL is not configured");
-      const emailReservation = await reservePasswordResetEmail(prisma);
+      const emailReservation = await reservePasswordResetEmail(db);
       if (!emailReservation.allowed) return;
 
-      const recovery = await startOpaqueAccountRecovery(db, { userId: user.id });
+      const recovery = await startOpaqueAccountRecovery(db, { userId: account.id });
       if (!recovery) return;
 
       const link = new URL("/opaque-recovery/confirm", baseUrl);
@@ -92,7 +83,7 @@ export async function POST(request: Request) {
         delivered = true;
       } catch {
         try {
-          await recordPasswordResetEmailOutcome(prisma, emailReservation, false);
+          await recordPasswordResetEmailOutcome(db, emailReservation, false);
         } catch {
           console.error("OPAQUE recovery email breaker state update failed");
         }
@@ -101,7 +92,7 @@ export async function POST(request: Request) {
       }
       if (delivered) {
         try {
-          await recordPasswordResetEmailOutcome(prisma, emailReservation, true);
+          await recordPasswordResetEmailOutcome(db, emailReservation, true);
         } catch {
           console.error("OPAQUE recovery email success state update failed");
         }

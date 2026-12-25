@@ -3237,3 +3237,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated reset-password token lookup to the typed Drizzle PasswordResetToken table; token consumption and credential/session mutation were already performed by the Drizzle domain service.
 - Migrated SMTP breaker integration tests to the shared Drizzle database and typed schema queries. The suite retains explicit cleanup because it mutates the global singleton control row and exercises genuine concurrent transactions.
 - This batch is committed as one exact-HEAD change and awaits full PR CI. No local pnpm checks are claimed. Device-enrollment and registration cutovers remain outstanding.
+
+
+### D1.19 Exact-HEAD CI correction: OPAQUE recovery-start route adapter (2026-12-25)
+
+- Exact-HEAD PR CI for `c95d5f48fc1fdc66117a82483f3a5afd65da866d` passed the Drizzle Dependency Resolution Probe and PostgreSQL 16 Catalog Audit; Push CI passed. PR CI failed at TypeScript typecheck because the OPAQUE recovery-start route still passed the transitional Prisma client to the already-Drizzle password-reset email budget and outcome services.
+- Removed the route's remaining Prisma dependency. Account/credential lookup now uses a typed Drizzle LEFT JOIN, and SMTP reservation/outcome persistence uses the shared Drizzle database. OPAQUE record/key presence checks, generic public response, deferred work, token handling, and delivery-ambiguity behavior are retained.
+- This is a missed call-site adapter migration discovered by exact-HEAD CI. No schema or migration changed. The corrective exact HEAD requires a fresh full PR CI, Dependency Probe and PostgreSQL 16 Catalog Audit; no prior green gate is reused.
