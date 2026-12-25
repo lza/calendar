@@ -208,6 +208,11 @@ jobs:
             'ChinaFestival',
             'CustomFestival',
             'StatutoryRuleSet',
+            'User',
+            'UserCredential',
+            'AuthDevice',
+            'AuthSession',
+            'DeviceEnrollmentChallenge',
           ];
           for (const name of tables) {
             if (!sql.includes('CREATE TABLE "' + name + '"')) {
@@ -230,6 +235,20 @@ jobs:
             'CustomFestival_scope_endDate_idx',
             'StatutoryRuleSet_country_version_key',
             'StatutoryRuleSet_country_isActive_effectiveFrom_idx',
+            'User_email_key',
+            'UserCredential_userId_key',
+            'UserCredential_authScheme_updatedAt_idx',
+            'AuthDevice_userId_id_key',
+            'AuthDevice_userId_status_createdAt_idx',
+            'AuthSession_tokenHash_key',
+            'AuthSession_userId_id_deviceId_key',
+            'AuthSession_userId_expiresAt_idx',
+            'AuthSession_deviceId_revokedAt_idx',
+            'DeviceEnrollmentChallenge_nonceHash_key',
+            'DeviceEnrollmentChallenge_one_pending_per_session_key',
+            'DeviceEnrollmentChallenge_userId_status_expiresAt_idx',
+            'DeviceEnrollmentChallenge_sessionId_status_expiresAt_idx',
+            'DeviceEnrollmentChallenge_expiresAt_idx',
           ];
           for (const name of indexes) {
             if (!sql.includes('INDEX "' + name + '"')) {
@@ -241,6 +260,12 @@ jobs:
             'ChinaFestival_dateRuleSchemaVersion_check',
             'CustomFestival_date_range_check',
             'StatutoryRuleSet_effective_range_check',
+            'UserCredential_opaqueRecord_keyId_consistent',
+            'AuthSession_deviceOwner_matches_user_check',
+            'DeviceEnrollmentChallenge_consumedAt_matches_status',
+            'DeviceEnrollmentChallenge_credentialVersion_nonnegative',
+            'DeviceEnrollmentChallenge_nonceHash_sha256_hex',
+            'DeviceEnrollmentChallenge_origin_format',
           ];
           for (const name of checks) {
             if (!sql.includes('CONSTRAINT "' + name + '" CHECK')) {
@@ -250,7 +275,7 @@ jobs:
           if (/FOREIGN KEY|\bREFERENCES\b/i.test(sql)) {
             throw new Error('Project schema unexpectedly generated a physical foreign key');
           }
-          console.log('Actual project schema generated 10 enums with exact catalog label order, 5 tables, 11 named indexes, 4 CHECK constraints, and zero foreign keys.');
+          console.log('Actual project schema generated 10 enums with exact catalog label order, 10 tables, 30 named indexes, 10 CHECK constraints, and zero foreign keys.');
           NODE
           git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
 

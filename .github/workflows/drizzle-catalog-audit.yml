@@ -9,6 +9,8 @@ on:
       - "scripts/export-legacy-prisma-migration-sha256.mjs"
       - "scripts/check-legacy-prisma-migrations.mjs"
       - "scripts/validate-drizzle-schema-catalog.mjs"
+      - "lib/db/schema/**"
+      - "drizzle.config.ts"
       - "prisma/migrations/**"
       - ".github/workflows/drizzle-catalog-audit.yml"
   workflow_dispatch:

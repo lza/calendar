@@ -2691,3 +2691,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - **Acceptance remains pending** until a new exact HEAD passes fresh PostgreSQL 16 apply-and-compare with zero differences and all required CI checks. PR #73 remains Open / Draft / Unmerged.
 
 **Next:** validate the timestamp-default correction on its exact HEAD. Only after a zero-difference catalog comparison may D1.10 batch 1 be accepted and batch 2 begin.
+
+
+## 6.45 D1.10 first-batch acceptance and second-batch auth-core schema (2026-12-25)
+
+- Exact HEAD `eb6bc34e7257b53128c9ee6016d87e4d526eaa63` passed Push CI [51725020788](https://github.com/lza/calendar/actions/runs/51725020788), PR CI [51725025000](https://github.com/lza/calendar/actions/runs/51725025000), Drizzle Dependency Probe [51725024950](https://github.com/lza/calendar/actions/runs/51725024950), and PostgreSQL 16 Catalog Audit [51725024931](https://github.com/lza/calendar/actions/runs/51725024931). The fresh PostgreSQL 16 candidate database successfully applied generated Drizzle DDL and matched the historical catalog with zero row/field differences. D1.10 batch 1 is accepted: 5 tables, 60 columns, 41 enum labels, 16 indexes, 9 constraints, 0 triggers.
+- Started bounded batch 2 for core identity/authentication tables: `User`, `UserCredential`, `AuthDevice`, `AuthSession`, and `DeviceEnrollmentChallenge`. Declarations follow catalog column order and exact nullability, defaults, enum use, named indexes, partial unique index, and CHECK predicates. No physical foreign keys or relation helpers are added.
+- Expanded the fresh-catalog validator to compare both batches as one cumulative schema: 10 tables, 109 columns, 41 enum labels, 35 indexes, 20 constraints, and zero triggers. Expanded the dependency probe to assert the new table/index/check declarations. Added schema and Drizzle config path filters to the Catalog Audit workflow so schema-only changes cannot bypass the full PostgreSQL parity gate.
+- This is schema-only work. No Drizzle migration is committed, Prisma remains the only runtime ORM, and no historical migration is changed. GitHub Actions remain read-only; no bot commit/push behavior is introduced.
+- **Batch 2 acceptance is pending** a new exact-HEAD dependency probe, PR CI, and fresh PostgreSQL 16 apply-and-compare with zero differences. PR #73 remains Open / Draft / Unmerged.
+
+**Next:** inspect exact-HEAD CI results. Resolve any SQL/catalog differences without weakening parity checks; only then accept batch 2 and select the next domain group.
