@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentUser } from "@/lib/session";
 import { toFestivalDto } from "@/lib/festival-dto";
-import { createCustomFestival, listVisibleCustomFestivals } from "@/lib/calendar-drizzle";
+import { createCustomFestival, listPublicCustomFestivalsAdmin, listVisibleCustomFestivals } from "@/lib/calendar-drizzle";
 import { customFestivalInputSchema, customFestivalQuerySchema, customFestivalSchema } from "@/lib/schemas/calendar";
 
 export const runtime = "nodejs";
@@ -13,6 +13,14 @@ export async function GET(request: Request) {
   try {
     const current = await getCurrentUser();
     if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+    if (current.role === "ADMIN") {
+      const result = await listPublicCustomFestivalsAdmin(
+        query.data.year, query.data.page ?? 1, query.data.pageSize ?? 10, query.data.search ?? "",
+      );
+      const parsed = customFestivalSchema.array().safeParse(result.items.map((row) => toFestivalDto(row, true)));
+      if (!parsed.success) throw new Error("Database festival data failed response validation");
+      return NextResponse.json({ ...result, items: parsed.data });
+    }
     const visible = await listVisibleCustomFestivals(current.id, current.role);
     const year = query.data.year;
     const rows = year ? visible.filter((row) =>

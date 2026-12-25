@@ -174,3 +174,26 @@ export async function listChinaFestivalsAdmin(page: number, pageSize: number, se
     .limit(pageSize).offset((currentPage - 1) * pageSize);
   return { items, total, page: currentPage, pageSize, totalPages };
 }
+
+export async function listPublicCustomFestivalsAdmin(
+  year: number | undefined,
+  page: number,
+  pageSize: number,
+  search: string,
+) {
+  const where = and(
+    eq(customFestival.scope, "PUBLIC"),
+    year ? and(
+      lte(customFestival.startDate, new Date(Date.UTC(year, 11, 31))),
+      gte(customFestival.endDate, new Date(Date.UTC(year, 0, 1))),
+    ) : undefined,
+    search ? ilike(customFestival.name, `%${search}%`) : undefined,
+  );
+  const [{ total }] = await db.select({ total: count() }).from(customFestival).where(where);
+  const totalPages = Math.ceil(total / pageSize);
+  const currentPage = totalPages === 0 ? 1 : Math.min(page, totalPages);
+  const items = await db.select().from(customFestival).where(where)
+    .orderBy(asc(customFestival.startDate), asc(customFestival.name), asc(customFestival.id))
+    .limit(pageSize).offset((currentPage - 1) * pageSize);
+  return { items, total, page: currentPage, pageSize, totalPages };
+}
