@@ -4,3 +4,5 @@ export * from "./calendar.js";
 // Table modules are added here as their catalog parity batches are completed.
 // Keep this as the single schema entry point consumed by Drizzle Kit.
 export * from "./auth-core.js";
+
+export * from "./auth-keys.js";

@@ -213,6 +213,8 @@ jobs:
             'AuthDevice',
             'AuthSession',
             'DeviceEnrollmentChallenge',
+            'OpaqueServerKeyVersion',
+            'AuthKeyRotation',
           ];
           for (const name of tables) {
             if (!sql.includes('CREATE TABLE "' + name + '"')) {
@@ -249,6 +251,13 @@ jobs:
             'DeviceEnrollmentChallenge_userId_status_expiresAt_idx',
             'DeviceEnrollmentChallenge_sessionId_status_expiresAt_idx',
             'DeviceEnrollmentChallenge_expiresAt_idx',
+            'OpaqueServerKeyVersion_id_purpose_key',
+            'OpaqueServerKeyVersion_one_active_per_purpose_key',
+            'OpaqueServerKeyVersion_purpose_status_idx',
+            'AuthKeyRotation_newKekId_idx',
+            'AuthKeyRotation_oldKekId_idx',
+            'AuthKeyRotation_one_in_flight_key',
+            'AuthKeyRotation_status_startedAt_idx',
           ];
           for (const name of indexes) {
             if (!sql.includes('INDEX "' + name + '"')) {
@@ -266,6 +275,9 @@ jobs:
             'DeviceEnrollmentChallenge_credentialVersion_nonnegative',
             'DeviceEnrollmentChallenge_nonceHash_sha256_hex',
             'DeviceEnrollmentChallenge_origin_format',
+            'AuthKeyRotation_distinct_keks_check',
+            'AuthKeyRotation_newKekPurpose_is_KEK_check',
+            'AuthKeyRotation_oldKekPurpose_is_KEK_check',
           ];
           for (const name of checks) {
             if (!sql.includes('CONSTRAINT "' + name + '" CHECK')) {
@@ -275,7 +287,7 @@ jobs:
           if (/FOREIGN KEY|\bREFERENCES\b/i.test(sql)) {
             throw new Error('Project schema unexpectedly generated a physical foreign key');
           }
-          console.log('Actual project schema generated 10 enums with exact catalog label order, 10 tables, 25 named secondary indexes plus 10 primary keys, 10 CHECK constraints, and zero foreign keys.');
+          console.log('Actual project schema generated 10 enums with exact catalog label order, 12 tables, 32 named secondary indexes plus 12 primary keys, 13 CHECK constraints, and zero foreign keys.');
           NODE
           git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
 

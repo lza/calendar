@@ -2729,3 +2729,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - Batch 2 remains pending until a new exact-HEAD PR CI, dependency probe, and fresh PostgreSQL 16 apply-and-compare audit all pass. PR #73 remains Open / Draft / Unmerged; GitHub Actions remains read-only.
 
 **Next:** validate the visible-column ordinal correction on its exact HEAD. If the catalog audit reports any remaining mismatch, inspect the actual fields and correct the schema/export logic without relaxing semantic parity. Do not start the next schema batch until exact-HEAD gates are green.
+
+
+## 6.48 D1.10 second-batch acceptance and third-batch key-management schema (2026-12-25)
+
+- Exact HEAD `144eedde45ab9adfcc10e6aca07c136088496eb8` passed Push CI [51726624014](https://github.com/lza/calendar/actions/runs/51726624014), PR CI [51726630408](https://github.com/lza/calendar/actions/runs/51726630408), Drizzle Dependency Probe [51726630328](https://github.com/lza/calendar/actions/runs/51726630328), and PostgreSQL 16 Catalog Audit [51726630370](https://github.com/lza/calendar/actions/runs/51726630370). The fresh candidate database applied the generated Drizzle DDL and matched the historical catalog with zero differences. D1.10 batch 2 is accepted: 10 tables, 109 columns, 41 enum labels, 35 indexes, 20 constraints, and zero triggers.
+- Began bounded batch 3 for key-management metadata: `OpaqueServerKeyVersion` and `AuthKeyRotation`. The schema preserves historical column order, PostgreSQL enum types/defaults, partial unique indexes (one active key per purpose and one in-flight rotation), the constant-expression uniqueness guard, and all three CHECK constraints. No key material or secret values are stored in these metadata tables.
+- Added `lib/db/schema/auth-keys.ts`, exported it from the single Drizzle schema entry point, and expanded the fresh PostgreSQL 16 parity validator and dependency probe to require 12 tables, 126 columns, 41 enum labels, 44 indexes, 26 constraints, and zero triggers.
+- This remains schema-only. No key rotation workflow is enabled or executed, no KEK rotation is performed, no Drizzle migration/runtime query is introduced, Prisma remains the only business ORM, and no historical migration is modified. GitHub Actions remain read-only; all repository commits and pushes remain manually controlled.
+- **Batch 3 acceptance is pending** exact-HEAD PR CI, dependency probe, and fresh PostgreSQL 16 apply-and-compare Catalog Audit with zero differences. PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged.
+
+**Next:** validate the key-management schema against the historical PostgreSQL 16 catalog. If the partial-index or expression-index DDL differs, correct the Drizzle declaration to reproduce the catalog exactly; do not relax the comparator or execute key rotation.
