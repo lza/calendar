@@ -6,7 +6,6 @@ import {
   authAuditEvent,
   opaqueAccountRecovery,
   opaqueRecoveryRegistrationChallenge,
-  user,
   userCredential,
 } from "@/lib/db/schema";
 

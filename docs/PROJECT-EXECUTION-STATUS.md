@@ -3071,3 +3071,16 @@ The first D1.17 PostgreSQL run passed 122 tests and skipped one; one concurrency
 ### D1.18 device-revocation test probe correction
 
 The first D1.18 PostgreSQL run passed Typecheck and all database migration gates; the integration suite passed 121 tests and skipped one, with two test-harness assertions failing. The concurrent-recovery probe matched uppercase Prisma SQL with case-sensitive LIKE, while the Drizzle query is lowercase; it now uses ILIKE. The audit-failure test now inspects nested Drizzle query causes, as the database exception is wrapped by the driver. Device revocation production behavior is unchanged; the corrected exact HEAD must rerun all tests.
+
+
+## 6.74 D1.19 recovery-registration service Drizzle cutover (2026-12-25)
+
+- Migrated `startOpaqueRecoveryRegistration` from Prisma Client to the shared typed Drizzle runtime. The service resolves the recovery owner, then locks User -> UserCredential -> OpaqueAccountRecovery -> pending registration challenges, revalidates factor verification and credentialVersion, consumes the previous pending challenge, creates the replacement five-minute challenge, and writes its audit event in one PostgreSQL transaction.
+- The recovery-registration start API and its integration-test service calls now use the shared Drizzle `db`; Prisma remains temporarily in test fixture setup/cleanup only.
+- Preserved PostgreSQL clock authority, one-pending-challenge uniqueness, concurrent-start serialization via the User lock, and audit/challenge atomicity. No schema or migration change was required.
+- Commit `0f927f66c1bbe61384f011a81a9d927690e393a8` submitted the code. A follow-up cleanup removes an unused schema import and records this checkpoint.
+- This is the first D1.19 service slice only. Email-token persistence, recovery-code consumption/store and rotation callback, OPAQUE login-state persistence, and atomic recovery completion remain Prisma consumers and are not claimed migrated.
+- No local pnpm tests/typecheck/build are claimed; exact-HEAD GitHub Actions acceptance is required. No application database or Prisma migration was run.
+- PR #73 and PR #72 remain Open / Draft / Unmerged.
+
+**Next:** accept the Drizzle recovery-registration slice on exact-HEAD CI, then migrate email-token and recovery-code services together with the OpaqueLoginState transaction callback so code rotation retains single-transaction proof consumption.
