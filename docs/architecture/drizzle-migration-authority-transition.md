@@ -142,4 +142,12 @@ Exact script names and reset mechanics will be finalized when implementing the m
 - The disposable CI schema starts from the generated Drizzle baseline and adds one temporary fixture table through a second `drizzle-kit generate` pass.
 - The probe deliberately appends a failing statement to the second migration, expects the migrator to fail, and verifies PostgreSQL rolled back the preceding CREATE TABLE and did not advance the Drizzle ledger.
 - It restores the generated migration, retries, verifies the additive table is created and ledger advances once, then invokes migrate again and verifies no-op behavior.
-- The fixture is ephemeral and is never committed to the application schema. This proof is a gate before committing the baseline and adopting the migration chain in local db scripts.
+- The fixture is ephemeral and is never committed to the application schema. This proof passed on the accepted D1.12b HEAD and is a gate before committing the baseline and adopting the migration chain in local db scripts.
+
+
+### D1.12b acceptance
+
+- Exact HEAD `84fbc95ffcc7f3782d3f5c5f1bd35845da48f093` passed Push CI, PR CI, Dependency Probe, and PostgreSQL 16 Catalog Audit.
+- The failure injection rolled back the created table and left the Drizzle ledger at one row; the corrected retry applied exactly once and the next migrate call was a no-op. All 24 application tables remained present.
+- The shared CI completed 92 unit tests (92 passed) and 121 PostgreSQL integration tests (120 passed, 0 failed, 1 skipped), followed by a successful Next.js production build.
+- The full baseline + additive fixture chain is available as CI artifact `17834485792`; the baseline SQL and snapshot are still to be committed under `drizzle/migrations`.

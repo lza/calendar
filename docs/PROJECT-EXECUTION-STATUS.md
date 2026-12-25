@@ -2942,3 +2942,16 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - D1.12b implementation is a candidate pending exact-HEAD CI. The committed baseline SQL/snapshot step is still pending; no persistent application database was modified. PR #73 and #72 remain Open / Draft / Unmerged.
 
 **Next:** run the D1.12b exact-HEAD gates. If rollback/retry semantics pass, commit the generated baseline SQL and snapshot, then make all local database lifecycle scripts use Drizzle migrations and the Drizzle system seed.
+
+
+## 6.65 D1.12b additive migration rollback/retry acceptance (2026-12-25)
+
+- Exact candidate HEAD `84fbc95ffcc7f3782d3f5c5f1bd35845da48f093` passed Push CI [51748555034](https://github.com/lza/calendar/actions/runs/51748555034), PR CI [51748560099](https://github.com/lza/calendar/actions/runs/51748560099), Drizzle Dependency Probe [51748560223](https://github.com/lza/calendar/actions/runs/51748560223), and PostgreSQL 16 Catalog Audit [51748560063](https://github.com/lza/calendar/actions/runs/51748560063).
+- Both the shared CI and Catalog Audit generated a temporary second migration that adds `drizzle_migration_probe`. The verifier injected `SELECT 1 / 0` after the generated DDL and observed the expected failure. PostgreSQL rolled back the DDL; the sentinel table was absent and the Drizzle ledger remained at one baseline row.
+- The verifier restored the generated SQL, retried successfully, confirmed the sentinel table exists and the ledger advanced to two rows, then called migrate again and confirmed the ledger remained at two. All 24 original application tables remained present.
+- Shared CI exact-HEAD test results: unit tests 92/92 passed; PostgreSQL integration tests 120 passed, 0 failed, 1 skipped; Next.js production build succeeded. Caddy validation, TypeScript strictness, static DB policy, zero-FK/trigger assertions, Drizzle baseline, forward-migration failure/retry and seed idempotency all passed.
+- Catalog Audit artifact [17834485792](https://github.com/lza/calendar/actions/runs/51748560063/artifacts/17834485792) contains the generated baseline SQL, first snapshot, additive fixture SQL, second snapshot, two-entry journal and catalog evidence. The additive fixture remains CI-only and is not part of the application schema.
+- D1.12b is accepted. The full baseline is still an ephemeral artifact and is not yet committed to `drizzle/migrations`; no persistent application database was modified.
+- PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged. No GitHub Action created a commit or pushed a ref.
+
+**Next:** D1.12c commits the reviewed baseline SQL and snapshot to `drizzle/migrations`. Then CI will stop generating a temporary baseline and instead apply the committed migration chain from an empty PostgreSQL 16 database. After that, switch local `db:init` / `db:reset` / `db:migrate` / `db:deploy` to Drizzle and remove Prisma migration execution paths.
