@@ -2680,3 +2680,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 remains Open / Draft / Unmerged.
 
 **Next:** run the improved comparator on a new exact HEAD. Fix any reported schema-level mismatches, then require a zero-difference fresh PostgreSQL 16 comparison and all required CI checks before accepting batch 1.
+
+
+## 6.44 D1.10 timestamp default parity correction (2026-12-25)
+
+- Exact HEAD `6ae169474789d589d53317e20b287dbb99f51465` passed PR CI [51724151491](https://github.com/lza/calendar/actions/runs/51724151491) and Drizzle Dependency Probe [51724151465](https://github.com/lza/calendar/actions/runs/51724151465); PostgreSQL 16 Catalog Audit [51724151489](https://github.com/lza/calendar/actions/runs/51724151489) failed only at fresh-catalog parity. Push CI entry checks completed successfully; PR CI covers the shared quality gates for this HEAD.
+- The improved row-level comparator isolated the exact remaining mismatch: all five `createdAt` timestamp columns used Drizzle `.defaultNow()`, which generated PostgreSQL default `now()`, while the historical catalog stores `CURRENT_TIMESTAMP`. Counts, object identities, other fields, enum order, indexes and constraints were otherwise consistent in the reported diff.
+- Corrected the five `createdAt` declarations in `lib/db/schema/calendar.ts` to explicit SQL defaults `sql\x60CURRENT_TIMESTAMP\x60`. This preserves the historical catalog expression rather than weakening comparator semantics. No other schema attributes or validation thresholds are changed.
+- No historical Prisma migration is modified; no runtime ORM switch, repository/query, or Drizzle migration is introduced. Prisma remains the runtime ORM. Actions remain read-only; repository writes remain manually controlled.
+- **Acceptance remains pending** until a new exact HEAD passes fresh PostgreSQL 16 apply-and-compare with zero differences and all required CI checks. PR #73 remains Open / Draft / Unmerged.
+
+**Next:** validate the timestamp-default correction on its exact HEAD. Only after a zero-difference catalog comparison may D1.10 batch 1 be accepted and batch 2 begin.
