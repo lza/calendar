@@ -78,8 +78,7 @@ export async function issueDeviceEnrollmentChallenge(
     }).from(authSession).where(and(eq(authSession.id, input.sessionId), eq(authSession.userId, input.userId)))
       .for("update").limit(1);
     const session = sessions[0];
-    const now = await databaseNow(tx);
-    if (!session || session.revokedAt || session.expiresAt <= now || session.credentialVersion !== version) {
+    if (!session || session.revokedAt || session.credentialVersion !== version) {
       return { ok: false, reason: "SESSION_UNAVAILABLE" } as const;
     }
     if (session.deviceId !== null || session.deviceOwnerId !== null) return { ok: false, reason: "SESSION_ALREADY_BOUND" } as const;
@@ -88,6 +87,8 @@ export async function issueDeviceEnrollmentChallenge(
       .orderBy(deviceEnrollmentChallenge.id).for("update");
     if (pending.length) await tx.update(deviceEnrollmentChallenge).set({ status: "REVOKED" })
       .where(and(inArray(deviceEnrollmentChallenge.id, pending.map((row) => row.id)), eq(deviceEnrollmentChallenge.status, "PENDING")));
+    const now = await databaseNow(tx);
+    if (session.expiresAt <= now) return { ok: false, reason: "SESSION_UNAVAILABLE" } as const;
     const challengeId = randomUUID();
     const expiresAt = new Date(now.getTime() + CHALLENGE_TTL_MS);
     await tx.insert(deviceEnrollmentChallenge).values({
@@ -163,8 +164,7 @@ export async function completeDeviceEnrollment(
     }).from(authSession).where(and(eq(authSession.id, input.sessionId), eq(authSession.userId, input.userId)))
       .for("update").limit(1);
     const session = sessions[0];
-    const now = await databaseNow(tx);
-    if (!session || session.revokedAt || session.expiresAt <= now || session.credentialVersion !== version ||
+    if (!session || session.revokedAt || session.credentialVersion !== version ||
         session.deviceId !== null || session.deviceOwnerId !== null) return { ok: false } as const;
     const rows = await tx.select({
       id: deviceEnrollmentChallenge.id, status: deviceEnrollmentChallenge.status,
@@ -175,7 +175,8 @@ export async function completeDeviceEnrollment(
       eq(deviceEnrollmentChallenge.sessionId, input.sessionId),
     )).for("update").limit(1);
     const challenge = rows[0];
-    if (!challenge || challenge.status !== "PENDING" || challenge.expiresAt <= now ||
+    const now = await databaseNow(tx);
+    if (!challenge || session.expiresAt <= now || challenge.status !== "PENDING" || challenge.expiresAt <= now ||
         challenge.credentialVersion !== version || challenge.nonceHash !== nonceHash || challenge.origin !== input.origin) {
       return { ok: false } as const;
     }
