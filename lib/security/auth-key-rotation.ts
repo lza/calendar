@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { authKeyRotation, opaqueServerKeyVersion } from "@/lib/db/schema";
 
@@ -63,6 +63,7 @@ export async function startAuthKeyRotation(
         oldKekPurpose: "KEK",
         newKekId: input.newKekId,
         newKekPurpose: "KEK",
+        updatedAt: new Date(),
       }).returning({ id: authKeyRotation.id });
       return inserted[0] ?? null;
     }, { isolationLevel: "serializable" });
