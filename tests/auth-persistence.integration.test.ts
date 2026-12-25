@@ -247,7 +247,7 @@ test("user-wide credential revocation invalidates pending and dangling enrollmen
         expiresAt: new Date(Date.now() + 60_000),
       },
     });
-    const revokedCount = await db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
+    const revokedCount = await drizzleDb.transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
     assert.equal(revokedCount, 1);
     const challenges = await db.deviceEnrollmentChallenge.findMany({ where: { userId: ids.userId } });
     assert.equal(challenges.length, 2);
@@ -862,7 +862,7 @@ test("password changes revoke active sessions without deleting session records",
       },
     });
 
-    const revokedCount = await db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
+    const revokedCount = await drizzleDb.transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
     assert.equal(revokedCount, 2);
 
     const sessions = await db.authSession.findMany({
@@ -887,7 +887,7 @@ test("password changes revoke active sessions without deleting session records",
 
     // Repeated revocation is idempotent and does not rewrite history.
     assert.equal(
-      await db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId)),
+      await drizzleDb.transaction((tx) => revokeUserAuthSessions(tx, ids.userId)),
       0,
     );
   });
@@ -927,7 +927,7 @@ test("user session revocation serializes with a concurrent session creation", in
     await inserted;
     let revocationPromise: Promise<number> | undefined;
     try {
-      revocationPromise = db.$transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
+      revocationPromise = drizzleDb.transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
       let userLockWaitObserved = false;
       for (let attempt = 0; attempt < 40; attempt += 1) {
         const waiting = await db.$queryRaw<Array<{ count: bigint }>>`
@@ -1034,14 +1034,14 @@ test("password reset token cleanup is owner-scoped and uses the application serv
     });
 
     assert.equal(
-      await discardPasswordResetToken(db, { userId: randomUUID(), tokenHash }),
+      await discardPasswordResetToken(drizzleDb, { userId: randomUUID(), tokenHash }),
       false,
       "a different or missing owner cannot discard the token",
     );
     assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId, tokenHash } }), 1);
-    assert.equal(await discardPasswordResetToken(db, { userId: ids.userId, tokenHash }), true);
+    assert.equal(await discardPasswordResetToken(drizzleDb, { userId: ids.userId, tokenHash }), true);
     assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId, tokenHash } }), 0);
-    assert.equal(await discardPasswordResetToken(db, { userId: ids.userId, tokenHash }), false);
+    assert.equal(await discardPasswordResetToken(drizzleDb, { userId: ids.userId, tokenHash }), false);
   });
 });
 
@@ -1063,8 +1063,8 @@ test("password reset consumption is single-use and atomically revokes authorizat
 
     const input = { tokenId: token.id, tokenHash, userId: ids.userId, passwordHash: nextPasswordHash };
     const results = await Promise.all([
-      consumePasswordResetToken(db, input),
-      consumePasswordResetToken(db, input),
+      consumePasswordResetToken(drizzleDb, input),
+      consumePasswordResetToken(drizzleDb, input),
     ]);
     assert.equal(results.filter((result) => result === "APPLIED").length, 1);
     assert.equal(results.filter((result) => result === "INVALID").length, 1);
@@ -1103,7 +1103,7 @@ test("password reset consumption rolls back token, credential, and session chang
 
     await assert.rejects(
       () => consumePasswordResetToken(
-        db,
+        drizzleDb,
         { tokenId: token.id, tokenHash, userId: ids.userId, passwordHash: "should-rollback" },
         { revokeSessions: async () => { throw new Error("INJECTED_SESSION_REVOCATION_FAILURE"); } },
       ),
@@ -1152,7 +1152,7 @@ test("OPAQUE password reset token is consumed without changing the OPAQUE creden
       data: { userId: ids.userId, tokenHash: secondTokenHash, expiresAt: requiredAt(expiry, 0).expiresAt },
     });
 
-    const result = await consumePasswordResetToken(db, {
+    const result = await consumePasswordResetToken(drizzleDb, {
       tokenId: token.id,
       tokenHash,
       userId: ids.userId,
@@ -1181,7 +1181,7 @@ test("concurrent password reset requests reserve at most one token per cooldown"
     ];
 
     const reservations = await Promise.all(tokenHashes.map((tokenHash) =>
-      reservePasswordResetToken(db, {
+      reservePasswordResetToken(drizzleDb, {
         userId: ids.userId,
         tokenHash,
         expiresInMs: 30 * 60 * 1000,
@@ -1215,7 +1215,7 @@ test("password reset reservation refuses OPAQUE credentials without consuming th
       },
     });
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-    const reserved = await reservePasswordResetToken(db, {
+    const reserved = await reservePasswordResetToken(drizzleDb, {
       userId: ids.userId,
       tokenHash,
       expiresInMs: 30 * 60 * 1000,
@@ -1233,7 +1233,7 @@ test("password reset reservation refuses OPAQUE credentials without consuming th
 test("password reset reservations accept only SHA-256 digests and bounded timing policy", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     await assert.rejects(
-      () => reservePasswordResetToken(db, {
+      () => reservePasswordResetToken(drizzleDb, {
         userId: ids.userId,
         tokenHash: "plaintext-token",
         expiresInMs: 30 * 60 * 1000,
@@ -1241,7 +1241,7 @@ test("password reset reservations accept only SHA-256 digests and bounded timing
       /Invalid password reset token digest/,
     );
     await assert.rejects(
-      () => reservePasswordResetToken(db, {
+      () => reservePasswordResetToken(drizzleDb, {
         userId: ids.userId,
         tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
         expiresInMs: 30 * 60 * 1000,
@@ -1250,7 +1250,7 @@ test("password reset reservations accept only SHA-256 digests and bounded timing
       /Invalid password reset cooldown/,
     );
     await assert.rejects(
-      () => reservePasswordResetToken(db, {
+      () => reservePasswordResetToken(drizzleDb, {
         userId: ids.userId,
         tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
         expiresInMs: 24 * 60 * 60 * 1000 + 1,
@@ -1265,7 +1265,7 @@ test("password reset token replacement is atomic and rejects expired caller-supp
   await withFixture(async (db, ids) => {
     const oldHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const nextHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-    assert.equal(await reservePasswordResetToken(db, {
+    assert.equal(await reservePasswordResetToken(drizzleDb, {
       userId: ids.userId,
       tokenHash: oldHash,
       expiresInMs: 30 * 60 * 1000,
@@ -1282,7 +1282,7 @@ test("password reset token replacement is atomic and rejects expired caller-supp
     // An invalid successor must roll back both the previous-token deletion
     // and the cooldown reservation.
     await assert.rejects(
-      () => reservePasswordResetToken(db, {
+      () => reservePasswordResetToken(drizzleDb, {
         userId: ids.userId,
         tokenHash: nextHash,
         expiresAt: new Date(0),
@@ -1300,7 +1300,7 @@ test("password reset token replacement is atomic and rejects expired caller-supp
     `;
     assert.equal(cooldown[0]?.stillExpired, true);
 
-    assert.equal(await reservePasswordResetToken(db, {
+    assert.equal(await reservePasswordResetToken(drizzleDb, {
       userId: ids.userId,
       tokenHash: nextHash,
       expiresInMs: 30 * 60 * 1000,

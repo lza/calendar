@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { sendPasswordResetEmail } from "@/lib/password-reset-email";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { discardPasswordResetToken, reservePasswordResetToken } from "@/lib/security/password-reset";
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
 
       const token = randomBytes(32).toString("hex");
       const tokenHash = hashToken(token);
-      const reserved = await reservePasswordResetToken(prisma, {
+      const reserved = await reservePasswordResetToken(db, {
         userId: user.id,
         tokenHash,
         expiresInMs: 30 * 60 * 1000,
@@ -62,7 +63,7 @@ export async function POST(request: Request) {
         const emailReservation = await reservePasswordResetEmail(prisma);
         if (!emailReservation.allowed) {
           // The cooldown remains consumed, but an unsent token must not remain usable.
-          await discardPasswordResetToken(prisma, { userId: user.id, tokenHash });
+          await discardPasswordResetToken(db, { userId: user.id, tokenHash });
         } else {
           let delivered = false;
           try {

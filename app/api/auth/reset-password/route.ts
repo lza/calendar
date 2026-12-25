@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { hashPassword } from "@/lib/password";
 import { passwordSchema } from "@/lib/schemas/auth";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "重置链接已失效，请重新申请。" }, { status: 400 });
     }
     const passwordHash = await hashPassword(parsed.data.password);
-    const resetResult = await consumePasswordResetToken(prisma, {
+    const resetResult = await consumePasswordResetToken(db, {
       tokenId: record.id,
       tokenHash,
       userId: record.userId,

@@ -1,8 +1,8 @@
 import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import type { Database } from "@/lib/db/client";
-import { authAuditEvent, authSession, deviceEnrollmentChallenge, recoveryChallenge, secureChannel } from "@/lib/db/schema";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
+import { authAuditEvent, authSession, deviceEnrollmentChallenge, recoveryChallenge, secureChannel, user } from "@/lib/db/schema";
 
 export type RecoveryChallengeInput = {
   challengeId: string;
@@ -246,95 +246,105 @@ export async function revokeAuthDevice(
  * operation share the database's authoritative clock.
  */
 export async function revokeUserAuthSessions(
-  tx: Prisma.TransactionClient,
+  tx: DatabaseTransaction,
   userId: string,
 ): Promise<number> {
-  // Serialize against every session-creation path, which must acquire the
-  // same User row lock before inserting AuthSession. This makes the session
-  // ID snapshot below complete with respect to concurrent logins.
-  const users = await tx.$queryRaw<Array<{ id: string }>>`
-    SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
-  `;
+  // User is the serialization point shared with every session-creation and
+  // credential-mutation path. Keep this first lock before snapshotting sessions.
+  const users = await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.id, userId))
+    .for("update");
   if (users.length !== 1) return 0;
 
-  // Lock and snapshot every session ID for this user first. Dependent
-  // authorization artifacts are selected by their canonical sessionId,
-  // rather than repeating userId from denormalized ownership columns.
-  const sessions = await tx.$queryRaw<Array<{ id: string }>>`
-    SELECT "id"
-    FROM "AuthSession"
-    WHERE "userId" = ${userId}::uuid
-    ORDER BY "id"
-    FOR UPDATE
-  `;
+  const sessions = await tx
+    .select({ id: authSession.id })
+    .from(authSession)
+    .where(eq(authSession.userId, userId))
+    .orderBy(authSession.id)
+    .for("update");
   const sessionIds = sessions.map((session) => session.id);
 
-  // Lock by canonical user ownership so dangling session references are also
-  // invalidated; preserve the dependent order before channel/recovery rows.
-  await tx.$queryRaw`
-    SELECT "id" FROM "DeviceEnrollmentChallenge"
-    WHERE "userId" = ${userId}::uuid AND "status" = 'PENDING'
-    ORDER BY "id" FOR UPDATE
-  `;
+  // Preserve canonical lock order: user-owned enrollment challenges, then
+  // session-owned secure channels, then recovery challenges.
+  await tx
+    .select({ id: deviceEnrollmentChallenge.id })
+    .from(deviceEnrollmentChallenge)
+    .where(and(
+      eq(deviceEnrollmentChallenge.userId, userId),
+      eq(deviceEnrollmentChallenge.status, "PENDING"),
+    ))
+    .orderBy(deviceEnrollmentChallenge.id)
+    .for("update");
 
-  // Lock dependent rows explicitly and consistently before bulk updates.
-  // The session IDs come from the locked canonical AuthSession snapshot.
   if (sessionIds.length > 0) {
-    await tx.$queryRaw`
-      SELECT "id" FROM "SecureChannel"
-      WHERE "sessionId" IN (
-        SELECT "id" FROM "AuthSession" WHERE "userId" = ${userId}::uuid
-      )
-        AND "status" IN ('ACTIVE', 'ROTATION_REQUIRED')
-        AND "revokedAt" IS NULL
-      ORDER BY "id" FOR UPDATE
-    `;
-    await tx.$queryRaw`
-      SELECT "id" FROM "RecoveryChallenge"
-      WHERE "sessionId" IN (
-        SELECT "id" FROM "AuthSession" WHERE "userId" = ${userId}::uuid
-      )
-        AND "status" = 'PENDING'
-      ORDER BY "id" FOR UPDATE
-    `;
+    await tx
+      .select({ id: secureChannel.id })
+      .from(secureChannel)
+      .where(and(
+        inArray(secureChannel.sessionId, sessionIds),
+        inArray(secureChannel.status, ["ACTIVE", "ROTATION_REQUIRED"]),
+        isNull(secureChannel.revokedAt),
+      ))
+      .orderBy(secureChannel.id)
+      .for("update");
+    await tx
+      .select({ id: recoveryChallenge.id })
+      .from(recoveryChallenge)
+      .where(and(
+        inArray(recoveryChallenge.sessionId, sessionIds),
+        eq(recoveryChallenge.status, "PENDING"),
+      ))
+      .orderBy(recoveryChallenge.id)
+      .for("update");
   }
 
-  const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+  const clock = await tx.execute<{ now: Date }>(sql`
     SELECT clock_timestamp() AS "now"
-  `;
-  const now = clockRows[0]?.now;
-  if (!now) throw new Error("Unable to read PostgreSQL clock");
+  `);
+  const rawNow = clock.rows[0]?.now;
+  const now = rawNow instanceof Date ? rawNow : new Date(rawNow as unknown as string);
+  if (!Number.isFinite(now.getTime())) throw new Error("Unable to read PostgreSQL clock");
 
-  const result = sessionIds.length === 0
-    ? { count: 0 }
-    : await tx.authSession.updateMany({
-        where: { id: { in: sessionIds }, revokedAt: null },
-        data: { revokedAt: now },
-      });
+  const revokedSessions = sessionIds.length === 0
+    ? []
+    : await tx
+        .update(authSession)
+        .set({ revokedAt: now })
+        .where(and(
+          inArray(authSession.id, sessionIds),
+          isNull(authSession.revokedAt),
+        ))
+        .returning({ id: authSession.id });
 
-  // Session revocation must also invalidate every dependent authorization
-  // artifact, including records whose denormalized user metadata is
-  // incomplete. Keep one database timestamp for the entire operation.
-  await tx.deviceEnrollmentChallenge.updateMany({
-    where: { userId, status: "PENDING" },
-    data: { status: "REVOKED" },
-  });
+  await tx
+    .update(deviceEnrollmentChallenge)
+    .set({ status: "REVOKED" })
+    .where(and(
+      eq(deviceEnrollmentChallenge.userId, userId),
+      eq(deviceEnrollmentChallenge.status, "PENDING"),
+    ));
+
   if (sessionIds.length > 0) {
-    await tx.secureChannel.updateMany({
-      where: {
-        sessionId: { in: sessionIds },
-        status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
-        revokedAt: null,
-      },
-      data: { status: "REVOKED", revokedAt: now },
-    });
-    await tx.recoveryChallenge.updateMany({
-      where: { sessionId: { in: sessionIds }, status: "PENDING" },
-      data: { status: "REVOKED" },
-    });
+    await tx
+      .update(secureChannel)
+      .set({ status: "REVOKED", revokedAt: now })
+      .where(and(
+        inArray(secureChannel.sessionId, sessionIds),
+        inArray(secureChannel.status, ["ACTIVE", "ROTATION_REQUIRED"]),
+        isNull(secureChannel.revokedAt),
+      ));
+    await tx
+      .update(recoveryChallenge)
+      .set({ status: "REVOKED" })
+      .where(and(
+        inArray(recoveryChallenge.sessionId, sessionIds),
+        eq(recoveryChallenge.status, "PENDING"),
+      ));
   }
 
-  return result.count;
+  return revokedSessions.length;
 }
 
 /**

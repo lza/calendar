@@ -189,3 +189,10 @@ The runtime acceptance checks are split appropriately: CI statically verifies th
 Session reads and writes now use the shared schema-typed Drizzle runtime. Legacy and OPAQUE issuance lock the User row before reading credential state, validate the supplied expected credentialVersion, validate expiry using PostgreSQL's clock, and insert the session plus LOGIN_SUCCESS audit record in one transaction. OPAQUE issuance also requires the exact OPAQUE scheme, pinned key identifier, current version and non-empty record.
 
 Single-session revocation now uses Drizzle while retaining the session-row lock, a single PostgreSQL timestamp, ordered locks for enrollment challenges, secure channels and recovery challenges, conditional dependent-state updates, and optional atomic LOGOUT audit insertion. Tests for credential-version races, OPAQUE issuance, audit rollback and session revocation now exercise the Drizzle services. Device-wide and user-wide revocation and recovery completion remain Prisma consumers until their separate migration batch.
+
+
+### D1.17 password-reset and user-wide revocation migration
+
+Password-reset reservation, discard and consumption now run on Drizzle. Cooldown arbitration remains a conditional update on the User row using PostgreSQL's clock; token replacement and reservation remain atomic. Consumption locks User and UserCredential, conditionally consumes one unexpired digest, updates the password, increments credentialVersion, revokes all sessions and their dependent authorization artifacts, deletes sibling tokens, and writes the success audit event in one transaction. OPAQUE accounts consume stale legacy reset tokens without mutating their retained password hash.
+
+User-wide revocation now uses a typed Drizzle transaction and preserves User -> ordered AuthSession -> DeviceEnrollmentChallenge -> SecureChannel -> RecoveryChallenge lock order. Existing concurrency, rollback, one-time token, cooldown and dependent-state tests are moved to the Drizzle services. Route handlers use Drizzle for token lifecycle operations; remaining Prisma use in those routes is limited to the still-unmigrated user lookup and email-control services.
