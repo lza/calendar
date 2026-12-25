@@ -3339,3 +3339,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated `app/api/account/password/route.ts` account/password-hash and credential-scheme reads to Drizzle. The existing atomic password-change service was already Drizzle-backed; password verification, OPAQUE exclusion, credential-version mutation, session revocation/reissue and audit semantics are unchanged.
 - No schema, migration or authorization policy changed. The adjacent device-revocation and OPAQUE recovery-code routes were already Drizzle-backed and were reviewed; neither needed a persistence change in this batch.
 - This exact HEAD requires fresh Push/PR CI, TypeScript, PostgreSQL integration, Next.js production build, Dependency Probe and PostgreSQL 16 Catalog Audit. No local checks are claimed.
+
+
+## 2026-12-26 Calendar and festival API Drizzle cutover
+
+- Migrated the Calendar Settings PATCH endpoint to the shared Drizzle database. The settings upsert locks the logical User row, rejects unavailable users, and preserves the single-row-per-user upsert behavior.
+- Migrated custom festival list/create/update/delete endpoints and their transaction-backed domain operations to Drizzle. User ownership and role are read under a User row lock; administrators create PUBLIC festivals, ordinary users create PERSONAL festivals, and mutation scope checks remain inside the transaction. Date-range validation and response schemas remain enforced.
+- Migrated China Festival admin list/create/update/activation/delete endpoints to Drizzle. List pagination/search is typed, writes recheck ADMIN role under a row lock, and every mutation is constrained to country CN. JSON date-rule schema-version validation remains at the response boundary.
+- Added a dedicated Drizzle calendar persistence module. Existing Prisma-backed calendar domain functions remain temporarily for the holiday-version import/history routes and their integration tests; this commit does not claim the entire calendar domain is Prisma-free.
+- No schema or migration changed. Exact-HEAD TypeScript, PostgreSQL integration tests, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit are required before acceptance. No local pnpm checks are claimed.

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, or } from "drizzle-orm";
 import { db, type DatabaseTransaction } from "@/lib/db/client";
 import { calendarSettings, chinaFestival, customFestival, user } from "@/lib/db/schema";
 import { customFestivalInputSchema, type CalendarSettingsInput, type CustomFestivalInput } from "@/lib/schemas/calendar";
@@ -109,10 +109,6 @@ export async function deleteCustomFestival(userId: string, festivalId: string) {
     const deleted = await tx.delete(customFestival).where(eq(customFestival.id, festivalId)).returning({ id: customFestival.id });
     return deleted.length === 1;
   });
-}
-
-async function advisoryLock(tx: DatabaseTransaction, key: string) {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
 }
 
 export async function createChinaFestival(userId: string, input: ChinaFestivalInput) {
