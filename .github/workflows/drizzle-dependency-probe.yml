@@ -251,7 +251,6 @@ jobs:
             'DeviceEnrollmentChallenge_userId_status_expiresAt_idx',
             'DeviceEnrollmentChallenge_sessionId_status_expiresAt_idx',
             'DeviceEnrollmentChallenge_expiresAt_idx',
-            'OpaqueServerKeyVersion_id_purpose_key',
             'OpaqueServerKeyVersion_one_active_per_purpose_key',
             'OpaqueServerKeyVersion_purpose_status_idx',
             'AuthKeyRotation_newKekId_idx',
@@ -262,6 +261,14 @@ jobs:
           for (const name of indexes) {
             if (!sql.includes('INDEX "' + name + '"')) {
               throw new Error('Generated SQL is missing project index ' + name);
+            }
+          }
+          const uniqueConstraints = [
+            'OpaqueServerKeyVersion_id_purpose_key',
+          ];
+          for (const name of uniqueConstraints) {
+            if (!sql.includes('CONSTRAINT "' + name + '" UNIQUE')) {
+              throw new Error('Generated SQL is missing project UNIQUE constraint ' + name);
             }
           }
           const checks = [
@@ -287,7 +294,7 @@ jobs:
           if (/FOREIGN KEY|\bREFERENCES\b/i.test(sql)) {
             throw new Error('Project schema unexpectedly generated a physical foreign key');
           }
-          console.log('Actual project schema generated 10 enums with exact catalog label order, 12 tables, 32 named secondary indexes plus 12 primary keys, 13 CHECK constraints, and zero foreign keys.');
+          console.log('Actual project schema generated 10 enums with exact catalog label order, 12 tables, 31 named secondary indexes plus 12 primary keys, one named UNIQUE constraint, 13 CHECK constraints, and zero foreign keys.');
           NODE
           git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
 
