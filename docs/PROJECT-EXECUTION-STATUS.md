@@ -3202,3 +3202,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Corrected the registration-start route's remaining Prisma account lookup to the shared Drizzle query API. The password-hash snapshot is still read before password verification and is revalidated under the User row lock inside the registration challenge transaction.
 - Corrected all remaining registration integration service calls to pass `drizzleDb`; the separate Prisma fixture client is retained only for fixture setup, direct assertions and cleanup.
 - This is a call-site adapter correction only. No schema, migration, lock ordering, password verification or challenge semantics changed. The corrected exact HEAD requires a fresh complete PR CI and all database gates; previous green checks are not reused.
+
+
+### D1.19 OPAQUE registration challenge timestamp adapter correction
+
+- Exact-HEAD PR CI for `496af66e6fc16faad27e36f414ba1d19da8e9c74` passed TypeScript typecheck and the Drizzle baseline/catalog gates, but five OPAQUE registration challenge integration tests failed before their assertions with Drizzle `PgTimestamp.mapToDriverValue` reporting `value.toISOString is not a function`.
+- Root cause: when a legacy account had no `UserCredential` row yet, the registration-start service inserted the initial credential using the raw `clock_timestamp()` result without normalizing it. The later challenge-expiry clock path already normalized its result; the initial credential timestamp path did not.
+- Normalize and validate the initial PostgreSQL clock result as a JavaScript `Date` before writing `UserCredential.updatedAt`. PostgreSQL remains the time authority; lock order, password-hash snapshot revalidation, credential-version snapshot, challenge expiry, single-use claim and transaction semantics are unchanged.
+- The corrected exact HEAD requires a fresh full PR CI, including PostgreSQL integration and Next.js production build, plus Dependency Probe and PostgreSQL 16 Catalog Audit. No local checks are claimed.

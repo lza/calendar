@@ -55,8 +55,10 @@ export async function startOpaqueRegistrationChallenge(
     let credential = credentials[0];
     if (!credential) {
       const nowRows = await tx.execute(sql`SELECT clock_timestamp() AS "now"`);
-      const now = (nowRows.rows[0] as { now?: Date } | undefined)?.now;
-      if (!now) throw new Error("Unable to read PostgreSQL clock");
+      const nowValue = (nowRows.rows[0] as { now?: Date | string } | undefined)?.now;
+      if (!nowValue) throw new Error("Unable to read PostgreSQL clock");
+      const now = nowValue instanceof Date ? nowValue : new Date(nowValue);
+      if (!Number.isFinite(now.getTime())) throw new Error("PostgreSQL returned an invalid clock value");
       const inserted = await tx.insert(userCredential).values({
         id: randomUUID(),
         userId: account.id,
