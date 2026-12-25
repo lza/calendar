@@ -3130,3 +3130,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Exact-HEAD CI for `aad3f85edcf91d350de13aa4192d989dcfa5dd32` passed Push CI, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit; PR CI failed at Typecheck on one remaining recovery-code-store test call that passed its Prisma fixture to the Drizzle service.
 - Updated that authorization-rejection test to use the shared Drizzle database, consistent with the other service calls in the same test file. Prisma remains only for fixture setup, direct assertions and cleanup.
 - No production behavior or schema changed. The new exact HEAD requires all four CI acceptance gates to pass again.
+
+
+### D1.19 OPAQUE login-state GCM authentication-tag correction
+
+- Exact-HEAD PR CI for `de2f77fc3002f5fcd8dbed76c8a32e7674ddc8d7` passed TypeScript typecheck and all Drizzle baseline, dependency and PostgreSQL catalog gates, but two PostgreSQL integration tests failed when decrypting OPAQUE login state with `Unsupported state or unable to authenticate data`.
+- Root cause: persistence correctly stored the AES-256-GCM authentication tag, but the Drizzle consumption path created the decipher and set AAD without calling `decipher.setAuthTag(row.authTag)`. GCM finalization therefore rejected every otherwise valid ciphertext.
+- The correction supplies the stored tag to the decipher before decryption. This preserves authentication failure for modified ciphertext/tag, identity-bound AAD, single-use claim-before-decrypt semantics, and fail-closed behavior.
+- This is a security correctness fix, not a relaxation of validation. No schema or migration changed. Exact-HEAD PostgreSQL integration and full PR CI must pass before continuing the persistence cutover.
+- PR #72 and PR #73 remain Open / Draft / Unmerged; no local test execution is claimed.

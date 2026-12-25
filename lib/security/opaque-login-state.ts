@@ -209,6 +209,7 @@ export async function consumeOpaqueLoginState(
       if (dek.length !== 32) throw new Error("Unwrapped OPAQUE login-state DEK has an invalid length");
       const decipher = createDecipheriv("aes-256-gcm", dek, row.nonce);
       decipher.setAAD(aad(row.id, row.userId));
+      decipher.setAuthTag(row.authTag);
       let partial: Buffer | undefined;
       let final: Buffer | undefined;
       try {
