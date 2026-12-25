@@ -41,7 +41,7 @@ export async function startOpaqueRegistrationChallenge(
       account.passwordHash !== input.expectedPasswordHash
     ) throw new Error("OPAQUE_ACCOUNT_UNAVAILABLE");
 
-    const credentialLocks = await tx.execute(sql`
+    await tx.execute(sql`
       SELECT "userId" FROM "UserCredential"
       WHERE "userId" = ${account.id}::uuid
       FOR UPDATE

@@ -3188,3 +3188,9 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - PR #72 and PR #73 remain Open / Draft / Unmerged. No application database or Prisma migration was run.
 
 **Next:** migrate the remaining OPAQUE login account/credential lookup and audit paths together with any associated fixture/script call sites, then continue the remaining auth/key and database lifecycle cutover.
+
+
+### D1.19 OPAQUE registration cutover type-safety cleanup
+
+- Removed an unused local binding around the explicit UserCredential row-lock query. The SQL lock itself remains unchanged; this is a TypeScript no-unused-locals cleanup discovered during post-commit review.
+- The follow-up commit supersedes the just-pushed registration cutover SHA for acceptance; only the newest exact HEAD's full CI will be treated as authoritative.
