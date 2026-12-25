@@ -180,3 +180,44 @@ The next revision of this document should add an exhaustive final index-name/col
 2. Implement the complete Drizzle schema with quoted identifiers and explicit SQL-only CHECK / partial unique indexes; do not generate physical foreign keys or triggers.
 3. Generate a baseline into a fresh PostgreSQL 16 database and compare catalog objects to the reviewed final SQL state.
 4. Keep all application queries on Prisma until the schema parity gate is green.
+
+
+## D1.3 Source-derived partial unique index and trigger disposition matrix (2026-12-25)
+
+The following partial unique indexes are explicitly present in the historical SQL and must be preserved in the Drizzle schema or reviewed SQL migration:
+
+| Index | Table | Key | Predicate |
+|---|---|---|---|
+| OpaqueServerKeyVersion_one_active_per_purpose_key | OpaqueServerKeyVersion | purpose | status = 'ACTIVE' |
+| AuthKeyRotation_one_in_flight_key | AuthKeyRotation | constant expression (1) | status NOT IN ('RETIRED', 'ABORTED') |
+| OpaqueLoginState_one_pending_per_user_idx | OpaqueLoginState | userId | consumedAt IS NULL |
+| OpaqueRegistrationChallenge_one_pending_per_user_idx | OpaqueRegistrationChallenge | userId | consumedAt IS NULL |
+| OpaqueAccountRecovery_one_active_per_user_idx | OpaqueAccountRecovery | userId | status IN ('PENDING_EMAIL', 'EMAIL_VERIFIED', 'FACTOR_VERIFIED', 'CREDENTIAL_PREPARED') |
+| OpaqueRecoveryRegistrationChallenge_one_pending_per_recovery_idx | OpaqueRecoveryRegistrationChallenge | recoveryId | consumedAt IS NULL |
+| DeviceEnrollmentChallenge_one_pending_per_session_key | DeviceEnrollmentChallenge | sessionId | status = 'PENDING' |
+
+Important: the key-rotation index is a unique expression index on constant (1), not a unique index on status. Replacing it with a normal unique status index changes semantics and incorrectly limits terminal history rows.
+
+### SQL CHECK constraints requiring explicit parity
+
+- CustomFestival endDate >= startDate.
+- StatutoryRuleSet effectiveTo is null or >= effectiveFrom.
+- AnnualHolidaySchedule year range 1900–2100.
+- AuthSession deviceId/deviceOwnerId nullability and owner-match invariant.
+- AuthKeyRotation oldKekId differs from newKekId; oldKekPurpose and newKekPurpose must both equal KEK.
+- PasswordResetEmailControl singleton id and non-negative budgetCount, consecutiveFailures, generation.
+- UserCredential opaqueRecord and opaqueKeyId must both be null or both non-null.
+- OpaqueAccountRecovery and OpaqueRecoveryCode credentialVersion >= 0.
+- OpaqueAccountRecoveryToken tokenHash and OpaqueRecoveryCode codeHash are exactly 64 lowercase hexadecimal characters.
+- ChinaFestival dateRuleSchemaVersion > 0.
+- DeviceEnrollmentChallenge credentialVersion non-negative, nonce digest format, consumed-state consistency, and origin format.
+
+### Trigger and foreign-key final state
+
+- The only user-defined trigger/function found in the historical migrations is the temporary recovery-code ownership trigger/function. Migration 20261222181000_remove_opaque_recovery_owner_trigger explicitly drops both. Do not recreate it.
+- Migration 20261223120000_remove_physical_foreign_keys dynamically removes all physical foreign keys in application schemas. Migration 20261222190000_remove_set_null_reference_actions explicitly removes remaining SetNull references. Final catalog must contain zero physical foreign keys.
+- PostgreSQL internal/system triggers are outside this policy. The regression check must filter user-defined triggers on application tables and report its catalog query.
+
+### Limits of this source audit
+
+This matrix is derived from migration SQL source and does not claim a live catalog comparison. Before D1 sign-off, run all historical migrations against disposable PostgreSQL 16, query pg_indexes, pg_constraint, pg_trigger, pg_attribute, pg_type, and pg_attrdef, then compare those results with the Drizzle-created baseline. Do not infer that an index or check survives solely because a migration contains CREATE; later migrations may drop or replace it.

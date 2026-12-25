@@ -2274,3 +2274,28 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 实现完整 Schema 与 SQL-only 约束，明确禁止 FK / Trigger。
 3. 对新空 PostgreSQL 16 数据库生成 baseline 并做 catalog parity。
 4. D1 通过后再进入 D2；Prisma 查询继续作为唯一业务访问路径。
+
+
+## 6.23 Drizzle D1.3 部分唯一索引与 SQL 约束矩阵（2026-12-25）
+
+**最新 CI 复核**
+- HEAD f6733f13a92213337751f00509ae7f2a336a702b 的 Push run [51704380243](https://github.com/lza/calendar/actions/runs/51704380243)：completed / success。
+- PR run [51704385726](https://github.com/lza/calendar/actions/runs/51704385726)：completed / success；两个 required jobs 均成功。PR Agent Review 按现有策略 skipped，不是 required check。
+- PR #73 Open / Draft / Unmerged；PR #72 未修改。
+
+**本轮 SQL 源码审计**
+- [x] 分批读取并检查 28 个历史 Migration SQL 文件。
+- [x] 识别 7 个关键部分唯一索引：active key per purpose、single in-flight KEK rotation、pending OPAQUE login / registration per user、active recovery per user、pending recovery-registration per recovery、pending device-enrollment challenge per session。
+- [x] 特别确认 KEK rotation 索引使用常量表达式 (1)，不能错误替换成按 status 普通唯一索引。
+- [x] 确认临时 recovery-code ownership trigger/function 在后续 Migration 被显式删除。
+- [x] 确认全局移除物理外键的 Migration 位于后续历史链中；Drizzle baseline 必须零物理 FK / 零用户自定义 trigger。
+- [x] 在 docs/DRIZZLE-SCHEMA-PARITY.md 增加部分唯一索引矩阵、CHECK 约束清单及 trigger/FK 最终状态说明。
+- [ ] 仍需通过 PostgreSQL 16 实际执行完整历史 Migration 并查询 catalog，不能仅凭 CREATE/DROP 文本宣布最终状态。
+- [ ] 仍需补齐所有普通索引、唯一索引、列默认值及 enum 顺序的最终 catalog manifest。
+- [ ] 尚未写入 Drizzle runtime/schema 或更改 package dependencies。
+
+**下一步**
+1. 构建一次性 PostgreSQL 16 catalog audit workflow：完整执行旧历史 Migration，导出最终 catalog JSON。
+2. 用 catalog 导出作为权威基线，生成 24 表 / 10 enum 的 Drizzle Schema 与显式 SQL-only constraints。
+3. 为 28 个历史 Migration 增加 SHA-256 immutability check；由 Node crypto 在 CI 计算，不使用 Git blob SHA 冒充 SHA-256。
+4. 依赖审查通过后再引入 Drizzle packages；业务查询仍保持 Prisma 单一写入路径。
