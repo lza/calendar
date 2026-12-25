@@ -2843,3 +2843,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - **Sixth-batch acceptance is pending** exact-HEAD Push CI, PR CI, Drizzle Dependency Probe, and fresh PostgreSQL 16 apply-and-compare Catalog Audit with zero differences. PR #73 and PR #72 remain Open / Draft / Unmerged.
 
 **Next:** validate the sixth batch on its exact HEAD. Correct any generated DDL/catalog mismatch without weakening the comparator; only after all four exact-HEAD gates pass accept batch 6, then implement the final password-reset schema batch for `PasswordResetEmailControl` and `PasswordResetToken`.
+
+
+### Sixth-batch acceptance — OPAQUE login-state schema parity (2026-12-25)
+
+- Accepted implementation HEAD: `14e50ea661be04f07c0d638f451ad168cde7507d`.
+- Exact-HEAD PR CI [51738718372](https://github.com/lza/calendar/actions/runs/51738718372), Drizzle Dependency Probe [51738718344](https://github.com/lza/calendar/actions/runs/51738718344), and PostgreSQL 16 Catalog Audit [51738718334](https://github.com/lza/calendar/actions/runs/51738718334) all succeeded. Push CI [51738712052](https://github.com/lza/calendar/actions/runs/51738712052) completed its branch/PR routing check successfully and correctly skipped shared gates because an open PR delegates those gates to PR CI.
+- Inspected Catalog Audit artifact `17830181780`: PostgreSQL 16.16; 22 application tables, 212 columns, 41 enum labels, 84 indexes, 41 constraints, zero triggers, and zero physical foreign keys. The strict comparator reports `comparison.differences = []`. Historical Prisma migrations were verified immutable, replayed into the baseline database, and their SHA-256 manifest exported.
+- The new `OpaqueLoginState` and `OpaqueRegistrationChallenge` tables preserve the historical PostgreSQL catalog exactly, including column order, types, nullability, defaults, primary keys, index definitions, and pending-per-user partial unique indexes.
+- **Batch 6 accepted.** No runtime ORM cutover or application database migration has occurred. No business behavior, OPAQUE protocol flow, challenge lifecycle, or historical migration was changed. PR #73 and PR #72 remain Open / Draft / Unmerged.
+
+**Next:** validate this acceptance-document commit on its own exact HEAD, then implement batch 7 for `PasswordResetEmailControl` and `PasswordResetToken`, preserving `clock_timestamp()` defaults, singleton/counter CHECK constraints, and unique token-hash semantics.
