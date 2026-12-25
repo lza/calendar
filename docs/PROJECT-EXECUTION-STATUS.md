@@ -2966,3 +2966,16 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - No application database was changed. Historical Prisma migrations remain untouched and are not part of the new initialization chain.
 
 **Next:** D1.13 changes the shared CI and PostgreSQL 16 Catalog Audit to copy the committed `drizzle/migrations` chain into an isolated temporary workspace and apply that exact chain from an empty database. The additive rollback/retry fixture is generated only in that temporary copy, never in the committed application migration directory. Re-run Push CI, PR CI, Dependency Probe and Catalog Audit on the new exact HEAD before switching any normal database lifecycle scripts.
+
+
+## 6.67 D1.13 committed baseline workflow acceptance and partial lifecycle cutover (2026-12-25)
+
+- Exact HEAD `46674d1bc69b76d0c3e810f54e4d0ac48f681848` passed Push CI [51754749180](https://github.com/lza/calendar/actions/runs/51754749180), PR CI [51754754305](https://github.com/lza/calendar/actions/runs/51754754305), Drizzle Dependency Probe [51754754309](https://github.com/lza/calendar/actions/runs/51754754309), and PostgreSQL 16 Catalog Audit [51754754342](https://github.com/lza/calendar/actions/runs/51754754342).
+- Shared CI and Catalog Audit now copy the committed one-entry `drizzle/migrations` baseline to an isolated artifact workspace and apply that exact SQL chain to an empty PostgreSQL 16 database. They no longer generate a new baseline from the schema during acceptance. The forward-migration failure/retry fixture is generated only in the temporary copy, not in the committed migration directory.
+- D1.13 accepted: the committed baseline itself is the tested initialization source. No Prisma migration, Prisma migration ledger, or existing-database adoption participates in this path.
+- First bounded lifecycle cutover: `db:migrate` now runs `drizzle-kit generate` to generate a reviewed forward migration without implicitly applying it; `db:deploy` now retains the explicit deploy database-target guard and applies committed migrations using `drizzle-kit migrate`. A static lifecycle-contract check is added to shared CI.
+- Not yet cut over: `db:init`, `db:reset`, `db:studio`, dev/build/typecheck generation, seeds, runtime repositories, auth persistence, integration tests, and Prisma dependencies. These must remain explicitly tracked as Prisma consumers until migrated; do not describe the project as Prisma-free.
+- New lifecycle changes are a partial transition only. The current Prisma runtime must remain until all application queries and transactional semantics have been migrated to Drizzle. No production data migration or production deployment is in scope.
+- PR #73 and PR #72 remain Open / Draft / Unmerged. GitHub Actions are read-only; no automated commit/push is enabled.
+
+**Next:** D1.14 introduces the Drizzle PostgreSQL runtime client/pool and a typed transaction boundary, then migrates a bounded repository domain while preserving query semantics. Continue to keep Prisma available for untouched consumers; remove Prisma only after the full repository, scripts, tests and workflows have been migrated and verified.

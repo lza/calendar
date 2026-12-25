@@ -63,6 +63,10 @@ jobs:
       - name: Enforce TypeScript safety escape-hatch policy
         run: pnpm audit:types -- --strict
 
+      - name: Verify Drizzle database lifecycle command contract
+        run: node scripts/check-drizzle-lifecycle-contract.mjs
+
+
       - name: Apply the committed Drizzle baseline to the empty test database
         run: |
           test -f drizzle/migrations/0000_kind_madrox.sql

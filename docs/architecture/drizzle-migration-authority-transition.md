@@ -151,3 +151,13 @@ Exact script names and reset mechanics will be finalized when implementing the m
 - The failure injection rolled back the created table and left the Drizzle ledger at one row; the corrected retry applied exactly once and the next migrate call was a no-op. All 24 application tables remained present.
 - The shared CI completed 92 unit tests (92 passed) and 121 PostgreSQL integration tests (120 passed, 0 failed, 1 skipped), followed by a successful Next.js production build.
 - The full baseline + additive fixture chain is available as CI artifact `17834485792`; the baseline SQL and snapshot are still to be committed under `drizzle/migrations`.
+
+
+## 9. D1.13 implementation update
+
+D1.13 is accepted on exact HEAD `46674d1bc69b76d0c3e810f54e4d0ac48f681848`: shared CI and the PostgreSQL 16 Catalog Audit now stage the committed `drizzle/migrations` chain in an isolated workspace and apply that exact baseline from an empty database. The additive failure/retry fixture is generated only in that workspace.
+
+A partial local lifecycle cutover follows:
+- `db:migrate` generates a forward migration with `drizzle-kit generate`; generation does not apply it.
+- `db:deploy` uses the explicit deploy target guard and applies committed migrations with `drizzle-kit migrate`.
+- `db:init`, `db:reset`, `db:studio`, application runtime, seeds, tests, and Prisma package removal remain pending. Prisma is intentionally retained for those consumers; there is not yet a Prisma-free application.
