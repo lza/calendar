@@ -3106,3 +3106,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Recovery-code consumption, FACTOR_VERIFIED transition, and success audit are one transaction. PostgreSQL remains the clock authority; raw clock results are normalized to Date before timestamp writes.
 - The recovery-code HTTP route now reads the credential and calls the services through Drizzle. Integration fixtures continue to use the transition Prisma client only for setup/assertion/cleanup; service execution uses the shared Drizzle client.
 - This batch requires fresh exact-HEAD typecheck, PostgreSQL integration, build, Dependency Probe and Catalog Audit before acceptance.
+
+
+### D1.19 Drizzle OPAQUE login-state single-use consumption
+
+- OPAQUE login-state consumption now claims and reads the encrypted state through the shared Drizzle executor. The transaction parameter accepts the caller's Drizzle transaction, preserving atomicity with recovery-code proof consumption and replacement.
+- The atomic claim still uses PostgreSQL clock time and a conditional update; decryption occurs only after the single-use claim, and ciphertext/key material cleanup remains in finally blocks.
+- The integration test now exercises login-state consumption through Drizzle. Login-state persistence remains on the temporary Prisma path and is a separate follow-up slice.

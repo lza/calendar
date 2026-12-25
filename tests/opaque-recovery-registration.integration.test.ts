@@ -7,7 +7,7 @@ import { PrismaClient } from "../app/generated/prisma/client";
 import { replaceOpaqueRecoveryCodeSet } from "../lib/security/opaque-recovery-code-store";
 import { consumeOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code-consumption";
 import { startOpaqueRecoveryRegistration } from "../lib/security/opaque-recovery-registration";
-import { db } from "../lib/db/client";
+import { db as drizzleDb } from "../lib/db/client";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
@@ -43,9 +43,9 @@ async function fixture() {
       SET "expiresAt" = clock_timestamp() + INTERVAL '10 minutes'
       WHERE "id" = ${recoveryId}::uuid
     `;
-    const issued = await replaceOpaqueRecoveryCodeSet(db, { userId, credentialVersion, mode: "INITIAL" }, async () => true);
+    const issued = await replaceOpaqueRecoveryCodeSet(drizzleDb, { userId, credentialVersion, mode: "INITIAL" }, async () => true);
     assert.ok(issued);
-    const accepted = await consumeOpaqueRecoveryCode(db, {
+    const accepted = await consumeOpaqueRecoveryCode(drizzleDb, {
       userId, recoveryId, credentialVersion, code: requiredAt(issued.codes, 0),
     });
     assert.equal(accepted, true);

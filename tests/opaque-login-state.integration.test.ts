@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { consumeOpaqueLoginState, persistOpaqueLoginState } from "../lib/security/opaque-login-state";
+import { db as drizzleDb } from "../lib/db/client";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const canUseFileKeyProvider =
@@ -75,10 +76,10 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     const databaseNow = requiredAt(databaseClockRows, 0).databaseNow;
     assert.ok(roundTrip.expiresAt.getTime() > databaseNow.getTime());
     assert.equal(
-      await consumeOpaqueLoginState(db, { id: roundTrip.id, userId }),
+      await consumeOpaqueLoginState(drizzleDb, { id: roundTrip.id, userId }),
       marker,
     );
-    assert.equal(await consumeOpaqueLoginState(db, { id: roundTrip.id, userId }), null);
+    assert.equal(await consumeOpaqueLoginState(drizzleDb, { id: roundTrip.id, userId }), null);
 
     // A mismatched user cannot claim the state; the intended owner can still
     // consume it afterwards.
@@ -88,11 +89,11 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `identity-bound-${suffix}`,
     });
-    assert.equal(await consumeOpaqueLoginState(db, {
+    assert.equal(await consumeOpaqueLoginState(drizzleDb, {
       id: identityBound.id,
       userId: otherUserId,
     }), null);
-    assert.equal(await consumeOpaqueLoginState(db, {
+    assert.equal(await consumeOpaqueLoginState(drizzleDb, {
       id: identityBound.id,
       userId,
     }), `identity-bound-${suffix}`);
@@ -109,7 +110,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       SET "expiresAt" = clock_timestamp() - interval '1 second'
       WHERE "id" = ${expired.id}::uuid
     `;
-    assert.equal(await consumeOpaqueLoginState(db, { id: expired.id, userId }), null);
+    assert.equal(await consumeOpaqueLoginState(drizzleDb, { id: expired.id, userId }), null);
 
     // A new start supersedes the previous pending state so an abandoned
     // challenge cannot block the account owner until the old TTL expires.
@@ -127,9 +128,9 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       serverLoginState: `replacement-${suffix}`,
     });
     assert.notEqual(replacement.id, pending.id);
-    assert.equal(await consumeOpaqueLoginState(db, { id: pending.id, userId }), null);
+    assert.equal(await consumeOpaqueLoginState(drizzleDb, { id: pending.id, userId }), null);
     assert.equal(
-      await consumeOpaqueLoginState(db, { id: replacement.id, userId }),
+      await consumeOpaqueLoginState(drizzleDb, { id: replacement.id, userId }),
       `replacement-${suffix}`,
     );
 
@@ -140,7 +141,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       persistOpaqueLoginState(db, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: `concurrent-start-b-${suffix}` }),
     ]);
     const concurrentStartStates = await Promise.all(
-      concurrentStarts.map((item) => consumeOpaqueLoginState(db, { id: item.id, userId })),
+      concurrentStarts.map((item) => consumeOpaqueLoginState(drizzleDb, { id: item.id, userId })),
     );
     assert.equal(concurrentStartStates.filter((value) =>
       value === `concurrent-start-a-${suffix}` || value === `concurrent-start-b-${suffix}`
@@ -179,8 +180,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       serverLoginState: `concurrent-${suffix}`,
     });
     const results = await Promise.all([
-      consumeOpaqueLoginState(db, { id: concurrent.id, userId }),
-      consumeOpaqueLoginState(db, { id: concurrent.id, userId }),
+      consumeOpaqueLoginState(drizzleDb, { id: concurrent.id, userId }),
+      consumeOpaqueLoginState(drizzleDb, { id: concurrent.id, userId }),
     ]);
     assert.equal(results.filter((value) => value === `concurrent-${suffix}`).length, 1);
     assert.equal(results.filter((value) => value === null).length, 1);
@@ -205,8 +206,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       data: { ciphertext: changedCiphertext },
     });
     changedCiphertext.fill(0);
-    await assert.rejects(() => consumeOpaqueLoginState(db, { id: tampered.id, userId }));
-    assert.equal(await consumeOpaqueLoginState(db, { id: tampered.id, userId }), null);
+    await assert.rejects(() => consumeOpaqueLoginState(drizzleDb, { id: tampered.id, userId }));
+    assert.equal(await consumeOpaqueLoginState(drizzleDb, { id: tampered.id, userId }), null);
 
     // A modified GCM authentication tag must also fail closed and remain consumed.
     const badTag = await persistOpaqueLoginState(db, {
@@ -225,8 +226,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       data: { authTag: changedTag },
     });
     changedTag.fill(0);
-    await assert.rejects(() => consumeOpaqueLoginState(db, { id: badTag.id, userId }));
-    assert.equal(await consumeOpaqueLoginState(db, { id: badTag.id, userId }), null);
+    await assert.rejects(() => consumeOpaqueLoginState(drizzleDb, { id: badTag.id, userId }));
+    assert.equal(await consumeOpaqueLoginState(drizzleDb, { id: badTag.id, userId }), null);
 
     // Credential rotation between protocol start and persistence must reject
     // the stale snapshot rather than creating a challenge that can never finish.
@@ -252,11 +253,11 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       where: { id: malformedEnvelope.id },
       data: { wrappedDek: { version: 1, algorithm: "A256GCM", unexpected: true } },
     });
-    await assert.rejects(() => consumeOpaqueLoginState(db, {
+    await assert.rejects(() => consumeOpaqueLoginState(drizzleDb, {
       id: malformedEnvelope.id,
       userId,
     }));
-    assert.equal(await consumeOpaqueLoginState(db, {
+    assert.equal(await consumeOpaqueLoginState(drizzleDb, {
       id: malformedEnvelope.id,
       userId,
     }), null);

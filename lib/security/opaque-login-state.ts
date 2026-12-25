@@ -1,6 +1,9 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
+import { opaqueLoginState } from "@/lib/db/schema";
 import type { WrappedKey } from "./key-provider";
 import { getKeyProvider } from "./key-provider-factory";
 
@@ -151,55 +154,47 @@ export async function persistOpaqueLoginState(
   }
 }
 
-/**
+/** 
  * Atomically claims the state before decrypting it. A concurrent or replayed
  * finish request receives null; failed decryption still leaves it consumed.
+ * The supplied transaction is reused so callers can compose proof consumption
+ * with another state change atomically.
  */
 export async function consumeOpaqueLoginState(
-  db: PrismaClient | Prisma.TransactionClient,
+  database: Database | DatabaseTransaction,
   input: { id: string; userId: string },
 ): Promise<string | null> {
-  // Claim against PostgreSQL's clock in one conditional UPDATE. Using the
-  // database clock for both expiry and consumption avoids app/DB clock skew;
-  // the affected-row count makes concurrent claims mutually exclusive.
-  const claimed = await db.$queryRaw<Array<{ id: string }>>`
-    UPDATE "OpaqueLoginState"
-    SET "consumedAt" = clock_timestamp()
-    WHERE "id" = ${input.id}::uuid
-      AND "userId" = ${input.userId}::uuid
-      AND "consumedAt" IS NULL
-      AND "expiresAt" > clock_timestamp()
-    RETURNING "id"
-  `;
-  // RETURNING makes the claim decision depend on the actual row returned,
-  // rather than adapter-specific affected-row-count semantics.
+  const executor = database as Pick<DatabaseTransaction, "update" | "select" | "execute">;
+  const claimed = await executor.update(opaqueLoginState).set({
+    consumedAt: sql.raw("clock_timestamp()"),
+  }).where(and(
+    eq(opaqueLoginState.id, input.id),
+    eq(opaqueLoginState.userId, input.userId),
+    isNull(opaqueLoginState.consumedAt),
+    gt(opaqueLoginState.expiresAt, sql.raw("clock_timestamp()")),
+  )).returning({ id: opaqueLoginState.id });
   if (claimed.length !== 1) return null;
 
-  // Read only after the atomic claim. The row is now single-use, so no other
-  // request can claim it while the encrypted payload is loaded.
-  const row = await db.opaqueLoginState.findUnique({
-    where: { id: input.id },
-    select: {
-      id: true,
-      userId: true,
-      wrappedDek: true,
-      nonce: true,
-      ciphertext: true,
-      authTag: true,
-      expiresAt: true,
-    },
-  });
+  const rows = await executor.select({
+    id: opaqueLoginState.id,
+    userId: opaqueLoginState.userId,
+    wrappedDek: opaqueLoginState.wrappedDek,
+    nonce: opaqueLoginState.nonce,
+    ciphertext: opaqueLoginState.ciphertext,
+    authTag: opaqueLoginState.authTag,
+    expiresAt: opaqueLoginState.expiresAt,
+  }).from(opaqueLoginState).where(eq(opaqueLoginState.id, input.id)).limit(1);
+  const row = rows[0];
   if (!row) return null;
 
-  // Once a row has been claimed, clear all database-returned byte buffers on
-  // every exit path, including expiry, malformed envelopes, and KEK unwrap failures.
   try {
-    const clockRows = await db.$queryRaw<Array<{ now: Date }>>`
-      SELECT clock_timestamp() AS now
-    `;
-    const databaseNow = clockRows[0]?.now;
-    if (!databaseNow) throw new Error("Unable to read PostgreSQL clock");
+    const clockRows = await executor.execute<{ now: Date | string }>(sql.raw('SELECT clock_timestamp() AS "now"'));
+    const rawNow = clockRows.rows[0]?.now;
+    if (!rawNow) throw new Error("Unable to read PostgreSQL clock");
+    const databaseNow = rawNow instanceof Date ? rawNow : new Date(rawNow);
+    if (!Number.isFinite(databaseNow.getTime())) throw new Error("PostgreSQL returned an invalid clock timestamp");
     if (row.userId !== input.userId || row.expiresAt.getTime() <= databaseNow.getTime()) return null;
+
     const parsedEnvelope = wrappedKeySchema.safeParse(row.wrappedDek);
     if (!parsedEnvelope.success || row.nonce.length !== 12 || row.authTag.length !== 16 ||
         row.ciphertext.length === 0 || row.ciphertext.length > MAX_STATE_BYTES) {
@@ -214,7 +209,6 @@ export async function consumeOpaqueLoginState(
       if (dek.length !== 32) throw new Error("Unwrapped OPAQUE login-state DEK has an invalid length");
       const decipher = createDecipheriv("aes-256-gcm", dek, row.nonce);
       decipher.setAAD(aad(row.id, row.userId));
-      decipher.setAuthTag(row.authTag);
       let partial: Buffer | undefined;
       let final: Buffer | undefined;
       try {
