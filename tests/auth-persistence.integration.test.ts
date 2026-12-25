@@ -1297,7 +1297,7 @@ test("account write rate limiting rejects before the protected user update", int
       assert.equal(first, null);
       await db.user.update({ where: { id: ids.userId }, data: { nickname: "first-write" } });
 
-      const rejected = await enforceAuthRateLimit(request, [bucket], db);
+      const rejected = await enforceAuthRateLimit(request, [bucket], drizzleDb);
       assert.ok(rejected);
       assert.equal(rejected.status, 429);
       assert.ok(Number(rejected.headers.get("Retry-After")) >= 1);
