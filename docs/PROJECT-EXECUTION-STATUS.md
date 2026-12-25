@@ -3098,3 +3098,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Exact-HEAD PR CI for `00f69a2487a7873547d39961f01241c2df71ce9d` passed Typecheck and all baseline/catalog gates, but three recovery-registration integration cases failed before assertions. The Drizzle timestamp column encoder received a string from the raw PostgreSQL clock query and raised `value.toISOString is not a function`.
 - Normalize both PostgreSQL clock and calculated expiry values to validated JavaScript `Date` instances before passing them through Drizzle timestamp column encoders. This preserves PostgreSQL clock authority and the five-minute expiry calculation; it does not change challenge semantics.
 - This corrective commit requires a fresh exact-HEAD Push/PR CI, Dependency Probe and Catalog Audit. The D1.19 recovery-registration slice remains pending acceptance until those checks pass.
+
+
+### D1.19 Drizzle recovery-code persistence cutover
+
+- The recovery-code issuance/rotation and consumption services now accept the shared Drizzle database/transaction types. User → UserCredential → Recovery/Code lock ordering is retained; fresh OPAQUE proof consumption remains inside the same transaction as recovery-code revocation/insertion.
+- Recovery-code consumption, FACTOR_VERIFIED transition, and success audit are one transaction. PostgreSQL remains the clock authority; raw clock results are normalized to Date before timestamp writes.
+- The recovery-code HTTP route now reads the credential and calls the services through Drizzle. Integration fixtures continue to use the transition Prisma client only for setup/assertion/cleanup; service execution uses the shared Drizzle client.
+- This batch requires fresh exact-HEAD typecheck, PostgreSQL integration, build, Dependency Probe and Catalog Audit before acceptance.

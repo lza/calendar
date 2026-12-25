@@ -5,6 +5,9 @@ import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
+import { db as drizzleDb } from "../lib/db/client";
+import { eq } from "drizzle-orm";
+import { userCredential } from "../lib/db/schema";
 import { replaceOpaqueRecoveryCodeSet } from "../lib/security/opaque-recovery-code-store";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
@@ -41,14 +44,14 @@ async function withOpaqueCredential(
 test("initial recovery code issuance persists only ten digests", integrationOptions, async () => {
   await withOpaqueCredential(async (db, ids) => {
     const result = await replaceOpaqueRecoveryCodeSet(
-      db,
+      drizzleDb,
       { ...ids, mode: "INITIAL" },
       async (tx, authorization) => {
         assert.equal(authorization.userId, ids.userId);
         assert.equal(authorization.credentialVersion, ids.credentialVersion);
-        assert.equal(await tx.userCredential.count({
-          where: { userId: ids.userId, authScheme: "OPAQUE" },
-        }), 1);
+        const rows = await tx.select({ id: userCredential.id }).from(userCredential)
+          .where(eq(userCredential.userId, ids.userId));
+        assert.equal(rows.length, 1);
         return true;
       },
     );
@@ -82,11 +85,11 @@ test("initial recovery code issuance persists only ten digests", integrationOpti
 
 test("initial issuance cannot silently recreate an existing recovery code set", integrationOptions, async () => {
   await withOpaqueCredential(async (db, ids) => {
-    await replaceOpaqueRecoveryCodeSet(db, { ...ids, mode: "INITIAL" }, async () => true);
+    await replaceOpaqueRecoveryCodeSet(drizzleDb, { ...ids, mode: "INITIAL" }, async () => true);
     let authorizationCalled = false;
 
     const duplicate = await replaceOpaqueRecoveryCodeSet(
-      db,
+      drizzleDb,
       { ...ids, mode: "INITIAL" },
       async () => {
         authorizationCalled = true;
@@ -105,7 +108,7 @@ test("initial issuance cannot silently recreate an existing recovery code set", 
 test("rotation revokes the previous set and stores a fresh set atomically", integrationOptions, async () => {
   await withOpaqueCredential(async (db, ids) => {
     const initial = await replaceOpaqueRecoveryCodeSet(
-      db, { ...ids, mode: "INITIAL" }, async () => true,
+      drizzleDb, { ...ids, mode: "INITIAL" }, async () => true,
     );
     assert.ok(initial);
 
@@ -137,7 +140,7 @@ test("stale credential versions and failed fresh proofs cannot issue recovery co
   await withOpaqueCredential(async (db, ids) => {
     let staleAuthorizationCalled = false;
     const stale = await replaceOpaqueRecoveryCodeSet(
-      db,
+      drizzleDb,
       { userId: ids.userId, credentialVersion: ids.credentialVersion + 1, mode: "INITIAL" },
       async () => {
         staleAuthorizationCalled = true;

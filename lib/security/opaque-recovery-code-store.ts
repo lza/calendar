@@ -1,4 +1,7 @@
-import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
+import { randomUUID } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
+import { authAuditEvent, opaqueRecoveryCode, user, userCredential } from "@/lib/db/schema";
 import {
   generateOpaqueRecoveryCodeSet,
   hashOpaqueRecoveryCode,
@@ -14,7 +17,7 @@ export type OpaqueRecoveryCodeAuthorization = {
  * this transaction. A long-lived application Session is not sufficient.
  */
 export type ConsumeFreshOpaqueRecoveryAuthorization = (
-  tx: Prisma.TransactionClient,
+  tx: DatabaseTransaction,
   authorization: OpaqueRecoveryCodeAuthorization,
 ) => Promise<boolean>;
 
@@ -30,18 +33,11 @@ export type ReplaceOpaqueRecoveryCodeSetResult = {
 };
 
 /**
- * Creates or rotates the ten one-time account recovery codes.
- *
- * User -> UserCredential is the required lock order. Authorization is consumed
- * inside the same transaction as code revocation/insertion, so a failed write
- * rolls the authorization consumption back as well.
- *
- * Plaintext codes are returned only after commit. Only SHA-256 digests are
- * persisted. The INITIAL mode is permanently one-shot for a credentialVersion:
- * it cannot silently recreate a set after every code has been consumed.
+ * Creates or rotates ten one-time recovery codes. Fresh OPAQUE proof
+ * consumption and code replacement share one Drizzle transaction.
  */
 export async function replaceOpaqueRecoveryCodeSet(
-  db: PrismaClient,
+  database: Database,
   input: ReplaceOpaqueRecoveryCodeSetInput,
   consumeFreshAuthorization: ConsumeFreshOpaqueRecoveryAuthorization,
 ): Promise<ReplaceOpaqueRecoveryCodeSetResult | null> {
@@ -51,51 +47,33 @@ export async function replaceOpaqueRecoveryCodeSet(
 
   const generatedCodes = { value: null as string[] | null };
   try {
-    const result = await db.$transaction(async (tx) => {
-      const users = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id"
-        FROM "User"
-        WHERE "id" = ${input.userId}::uuid
-        FOR UPDATE
-      `;
+    const result = await database.transaction(async (tx) => {
+      const users = await tx.select({ id: user.id })
+        .from(user).where(eq(user.id, input.userId)).for("update").limit(1);
       if (users.length !== 1) return null;
 
-      const credentials = await tx.$queryRaw<Array<{
-        id: string;
-        authScheme: string;
-        credentialVersion: number;
-        hasOpaqueRecord: boolean;
-        hasOpaqueKeyId: boolean;
-      }>>`
-        SELECT
-          "id",
-          "authScheme",
-          "credentialVersion",
-          ("opaqueRecord" IS NOT NULL) AS "hasOpaqueRecord",
-          ("opaqueKeyId" IS NOT NULL) AS "hasOpaqueKeyId"
-        FROM "UserCredential"
-        WHERE "userId" = ${input.userId}::uuid
-        FOR UPDATE
-      `;
+      const credentials = await tx.select({
+        id: userCredential.id,
+        authScheme: userCredential.authScheme,
+        credentialVersion: userCredential.credentialVersion,
+        opaqueRecord: userCredential.opaqueRecord,
+        opaqueKeyId: userCredential.opaqueKeyId,
+      }).from(userCredential)
+        .where(eq(userCredential.userId, input.userId)).for("update").limit(2);
       const credential = credentials[0];
-      if (!credential ||
-        credentials.length !== 1 ||
-        credential.authScheme !== "OPAQUE" ||
-        credential.credentialVersion !== input.credentialVersion ||
-        !credential.hasOpaqueRecord ||
-        !credential.hasOpaqueKeyId
-      ) {
-        return null;
-      }
+      if (!credential || credentials.length !== 1 ||
+          credential.authScheme !== "OPAQUE" ||
+          credential.credentialVersion !== input.credentialVersion ||
+          !credential.opaqueRecord || !credential.opaqueKeyId) return null;
 
-      const existingCount = await tx.opaqueRecoveryCode.count({
-        where: {
-          userId: input.userId,
-          credentialVersion: input.credentialVersion,
-        },
-      });
-      if (input.mode === "INITIAL" && existingCount !== 0) return null;
-      if (input.mode === "ROTATE" && existingCount === 0) return null;
+      const existing = await tx.select({ id: opaqueRecoveryCode.id })
+        .from(opaqueRecoveryCode)
+        .where(and(
+          eq(opaqueRecoveryCode.userId, input.userId),
+          eq(opaqueRecoveryCode.credentialVersion, input.credentialVersion),
+        ));
+      if (input.mode === "INITIAL" && existing.length !== 0) return null;
+      if (input.mode === "ROTATE" && existing.length === 0) return null;
 
       const authorized = await consumeFreshAuthorization(tx, {
         userId: input.userId,
@@ -103,65 +81,46 @@ export async function replaceOpaqueRecoveryCodeSet(
       });
       if (!authorized) return null;
 
-      // Do not generate display-once plaintext codes until all ownership,
-      // credential-version, mode, and fresh-proof checks have succeeded.
       const codes = generateOpaqueRecoveryCodeSet();
       generatedCodes.value = codes;
       const codeHashes = codes.map(hashOpaqueRecoveryCode);
-
-      const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
-        SELECT clock_timestamp() AS "now"
-      `;
-      const now = clockRows[0]?.now;
-      if (!now) throw new Error("Unable to read PostgreSQL clock");
+      const clock = await tx.execute<{ now: Date | string }>(sql`SELECT clock_timestamp() AS "now"`);
+      const rawNow = clock.rows[0]?.now;
+      if (!rawNow) throw new Error("Unable to read PostgreSQL clock");
+      const now = rawNow instanceof Date ? rawNow : new Date(rawNow);
+      if (!Number.isFinite(now.getTime())) throw new Error("PostgreSQL returned an invalid clock timestamp");
 
       if (input.mode === "ROTATE") {
-        await tx.opaqueRecoveryCode.updateMany({
-          where: {
-            userId: input.userId,
-            credentialVersion: input.credentialVersion,
-            consumedAt: null,
-            revokedAt: null,
-          },
-          data: { revokedAt: now },
-        });
+        await tx.update(opaqueRecoveryCode).set({ revokedAt: now }).where(and(
+          eq(opaqueRecoveryCode.userId, input.userId),
+          eq(opaqueRecoveryCode.credentialVersion, input.credentialVersion),
+          sql`${opaqueRecoveryCode.consumedAt} IS NULL`,
+          sql`${opaqueRecoveryCode.revokedAt} IS NULL`,
+        ));
       }
 
-      const inserted = await tx.opaqueRecoveryCode.createMany({
-        data: codeHashes.map((codeHash) => ({
-          userId: input.userId,
-          credentialVersion: input.credentialVersion,
-          codeHash,
-        })),
-      });
-      if (inserted.count !== 10) {
-        throw new Error("OPAQUE recovery code set was not fully persisted");
-      }
-
-      await tx.authAuditEvent.create({
-        data: {
-          userId: input.userId,
-          eventType: input.mode === "INITIAL"
-            ? "OPAQUE_RECOVERY_CODES_CREATED"
-            : "OPAQUE_RECOVERY_CODES_ROTATED",
-          result: "SUCCESS",
-          metadata: {
-            credentialVersion: input.credentialVersion,
-            codeCount: inserted.count,
-          } satisfies Prisma.InputJsonObject,
-        },
-      });
-
-      return {
-        codes,
+      const inserted = await tx.insert(opaqueRecoveryCode).values(codeHashes.map((codeHash) => ({
+        id: randomUUID(),
+        userId: input.userId,
         credentialVersion: input.credentialVersion,
-      };
-    }, { isolationLevel: "ReadCommitted" });
+        codeHash,
+      }))).returning({ id: opaqueRecoveryCode.id });
+      if (inserted.length !== 10) throw new Error("OPAQUE recovery code set was not fully persisted");
+
+      await tx.insert(authAuditEvent).values({
+        id: randomUUID(),
+        userId: input.userId,
+        eventType: input.mode === "INITIAL" ? "OPAQUE_RECOVERY_CODES_CREATED" : "OPAQUE_RECOVERY_CODES_ROTATED",
+        result: "SUCCESS",
+        metadata: { credentialVersion: input.credentialVersion, codeCount: inserted.length },
+      });
+
+      return { codes, credentialVersion: input.credentialVersion };
+    }, { isolationLevel: "read committed" });
 
     if (!result) generatedCodes.value?.fill("");
     return result;
   } catch (error) {
-    // Do not retain display-once plaintext if persistence or commit fails.
     generatedCodes.value?.fill("");
     throw error;
   }

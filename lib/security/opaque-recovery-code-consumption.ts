@@ -1,4 +1,7 @@
-import type { PrismaClient } from "@/app/generated/prisma/client";
+import { randomUUID } from "node:crypto";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { Database } from "@/lib/db/client";
+import { authAuditEvent, opaqueAccountRecovery, opaqueRecoveryCode, user, userCredential } from "@/lib/db/schema";
 import { hashOpaqueRecoveryCode } from "./opaque-recovery-code";
 
 export type ConsumeOpaqueRecoveryCodeInput = {
@@ -7,18 +10,10 @@ export type ConsumeOpaqueRecoveryCodeInput = {
   credentialVersion: number;
   code: string;
 };
+export type OpaqueRecoveryCodeDiagnostics = { rejectionReason?: string };
 
-export type OpaqueRecoveryCodeDiagnostics = {
-  rejectionReason?: string;
-};
-
-/**
- * Verifies and consumes one recovery code for an email-verified recovery
- * transaction. A code is bound to its owner and credential version and can
- * transition the recovery transaction to FACTOR_VERIFIED only once.
- */
 export async function consumeOpaqueRecoveryCode(
-  db: PrismaClient,
+  database: Database,
   input: ConsumeOpaqueRecoveryCodeInput,
   diagnostics?: OpaqueRecoveryCodeDiagnostics,
 ): Promise<boolean> {
@@ -26,165 +21,102 @@ export async function consumeOpaqueRecoveryCode(
     if (diagnostics) diagnostics.rejectionReason = reason;
     return false;
   };
-  if (
-    !Number.isSafeInteger(input.credentialVersion) ||
-    input.credentialVersion < 0 ||
-    typeof input.userId !== "string" ||
-    typeof input.recoveryId !== "string"
-  ) {
-    return reject("invalid-input");
-  }
+  if (!Number.isSafeInteger(input.credentialVersion) || input.credentialVersion < 0 ||
+      typeof input.userId !== "string" || typeof input.recoveryId !== "string") return reject("invalid-input");
 
   let codeHash: string;
-  try {
-    codeHash = hashOpaqueRecoveryCode(input.code);
-  } catch {
-    return reject("invalid-recovery-code-format");
-  }
+  try { codeHash = hashOpaqueRecoveryCode(input.code); }
+  catch { return reject("invalid-recovery-code-format"); }
 
-  return db.$transaction(async (tx) => {
-    // Keep the global lock order consistent with credential mutations:
-    // User -> UserCredential -> OpaqueAccountRecovery -> OpaqueRecoveryCode.
-    const users = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id"
-      FROM "User"
-      WHERE "id" = ${input.userId}::uuid
-      FOR UPDATE
-    `;
+  return database.transaction(async (tx) => {
+    const users = await tx.select({ id: user.id }).from(user)
+      .where(eq(user.id, input.userId)).for("update").limit(1);
     if (users.length !== 1) return reject("user-row-not-found");
 
-    const credentials = await tx.$queryRaw<Array<{
-      authScheme: string;
-      credentialVersion: number;
-      hasOpaqueRecord: boolean;
-      hasOpaqueKeyId: boolean;
-    }>>`
-      SELECT
-        "authScheme",
-        "credentialVersion",
-        ("opaqueRecord" IS NOT NULL) AS "hasOpaqueRecord",
-        ("opaqueKeyId" IS NOT NULL) AS "hasOpaqueKeyId"
-      FROM "UserCredential"
-      WHERE "userId" = ${input.userId}::uuid
-      FOR UPDATE
-    `;
+    const credentials = await tx.select({
+      authScheme: userCredential.authScheme,
+      credentialVersion: userCredential.credentialVersion,
+      opaqueRecord: userCredential.opaqueRecord,
+      opaqueKeyId: userCredential.opaqueKeyId,
+    }).from(userCredential).where(eq(userCredential.userId, input.userId)).for("update").limit(2);
     const credential = credentials[0];
-    if (!credential ||
-      credentials.length !== 1 ||
-      credential.authScheme !== "OPAQUE" ||
-      credential.credentialVersion !== input.credentialVersion ||
-      !credential.hasOpaqueRecord ||
-      !credential.hasOpaqueKeyId
-    ) {
-      return reject("opaque-credential-precondition-failed");
-    }
+    if (!credential || credentials.length !== 1 || credential.authScheme !== "OPAQUE" ||
+        credential.credentialVersion !== input.credentialVersion ||
+        !credential.opaqueRecord || !credential.opaqueKeyId) return reject("opaque-credential-precondition-failed");
 
-    const recoveries = await tx.$queryRaw<Array<{
-      id: string;
-      status: string;
-      credentialVersion: number;
-      isUnexpired: boolean;
-    }>>`
-      SELECT
-        "id",
-        "status",
-        "credentialVersion",
-        ("expiresAt" > clock_timestamp()) AS "isUnexpired"
-      FROM "OpaqueAccountRecovery"
-      WHERE "id" = ${input.recoveryId}::uuid
-        AND "userId" = ${input.userId}::uuid
-      FOR UPDATE
-    `;
+    const recoveries = await tx.select({
+      id: opaqueAccountRecovery.id,
+      status: opaqueAccountRecovery.status,
+      credentialVersion: opaqueAccountRecovery.credentialVersion,
+      expiresAt: opaqueAccountRecovery.expiresAt,
+    }).from(opaqueAccountRecovery).where(and(
+      eq(opaqueAccountRecovery.id, input.recoveryId),
+      eq(opaqueAccountRecovery.userId, input.userId),
+    )).for("update").limit(2);
     const recovery = recoveries[0];
-    if (!recovery) {
-      return reject("recovery-row-not-found");
-    }
-    if (recovery.status !== "EMAIL_VERIFIED") {
-      return reject("recovery-status-mismatch");
-    }
-    if (recovery.credentialVersion !== input.credentialVersion) {
-      return reject("recovery-credential-version-mismatch");
-    }
-    if (recovery.isUnexpired !== true) {
-      return reject("recovery-expired");
-    }
+    if (!recovery || recoveries.length !== 1) return reject("recovery-row-not-found");
+    if (recovery.status !== "EMAIL_VERIFIED") return reject("recovery-status-mismatch");
+    if (recovery.credentialVersion !== input.credentialVersion) return reject("recovery-credential-version-mismatch");
 
-    const codes = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id"
-      FROM "OpaqueRecoveryCode"
-      WHERE "userId" = ${input.userId}::uuid
-        AND "credentialVersion" = ${input.credentialVersion}
-        AND "codeHash" = ${codeHash}
-        AND "consumedAt" IS NULL
-        AND "revokedAt" IS NULL
-      FOR UPDATE
-    `;
+    const codes = await tx.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(
+      eq(opaqueRecoveryCode.userId, input.userId),
+      eq(opaqueRecoveryCode.credentialVersion, input.credentialVersion),
+      eq(opaqueRecoveryCode.codeHash, codeHash),
+      isNull(opaqueRecoveryCode.consumedAt),
+      isNull(opaqueRecoveryCode.revokedAt),
+    )).for("update").limit(2);
     const codeRow = codes[0];
-    if (!codeRow) return reject("recovery-code-not-found-or-unavailable");
+    if (!codeRow || codes.length !== 1) return reject("recovery-code-not-found-or-unavailable");
 
-    const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
-      SELECT clock_timestamp() AS "now"
-    `;
-    const now = clockRows[0]?.now;
-    if (!now) throw new Error("Unable to read PostgreSQL clock");
-    const consumed = await tx.opaqueRecoveryCode.updateMany({
-      where: {
-        id: codeRow.id,
-        userId: input.userId,
-        credentialVersion: input.credentialVersion,
-        consumedAt: null,
-        revokedAt: null,
-      },
-      data: {
-        consumedAt: now,
-        consumedByRecoveryId: input.recoveryId,
-      },
+    const clock = await tx.execute<{ now: Date | string; valid: boolean }>(sql`
+      SELECT clock_timestamp() AS "now",
+        (${recovery.expiresAt} > clock_timestamp()) AS "valid"
+    `);
+    const rawNow = clock.rows[0]?.now;
+    if (!rawNow) throw new Error("Unable to read PostgreSQL clock");
+    const now = rawNow instanceof Date ? rawNow : new Date(rawNow);
+    if (!Number.isFinite(now.getTime())) throw new Error("PostgreSQL returned an invalid clock timestamp");
+    if (clock.rows[0]?.valid !== true) return reject("recovery-expired");
+
+    const consumed = await tx.update(opaqueRecoveryCode).set({
+      consumedAt: now,
+      consumedByRecoveryId: input.recoveryId,
+    }).where(and(
+      eq(opaqueRecoveryCode.id, codeRow.id),
+      eq(opaqueRecoveryCode.userId, input.userId),
+      eq(opaqueRecoveryCode.credentialVersion, input.credentialVersion),
+      isNull(opaqueRecoveryCode.consumedAt),
+      isNull(opaqueRecoveryCode.revokedAt),
+    )).returning({ id: opaqueRecoveryCode.id });
+    if (consumed.length !== 1) return reject("recovery-code-consume-race");
+
+    const advanced = await tx.update(opaqueAccountRecovery).set({
+      status: "FACTOR_VERIFIED",
+      factorVerifiedAt: now,
+    }).where(and(
+      eq(opaqueAccountRecovery.id, input.recoveryId),
+      eq(opaqueAccountRecovery.userId, input.userId),
+      eq(opaqueAccountRecovery.credentialVersion, input.credentialVersion),
+      eq(opaqueAccountRecovery.status, "EMAIL_VERIFIED"),
+      sql`${opaqueAccountRecovery.expiresAt} > ${now}`,
+    )).returning({ id: opaqueAccountRecovery.id });
+    if (advanced.length !== 1) throw new Error("OPAQUE recovery transaction state changed unexpectedly");
+
+    await tx.insert(authAuditEvent).values({
+      id: randomUUID(),
+      userId: input.userId,
+      eventType: "OPAQUE_RECOVERY_CODE_CONSUMED",
+      result: "SUCCESS",
+      metadata: { credentialVersion: input.credentialVersion, recoveryId: input.recoveryId },
     });
-    if (consumed.count !== 1) return reject("recovery-code-consume-race");
-
-    const advanced = await tx.opaqueAccountRecovery.updateMany({
-      where: {
-        id: input.recoveryId,
-        userId: input.userId,
-        credentialVersion: input.credentialVersion,
-        status: "EMAIL_VERIFIED",
-        expiresAt: { gt: now },
-      },
-      data: {
-        status: "FACTOR_VERIFIED",
-        factorVerifiedAt: now,
-      },
-    });
-    if (advanced.count !== 1) {
-      throw new Error("OPAQUE recovery transaction state changed unexpectedly");
-    }
-
-    await tx.authAuditEvent.create({
-      data: {
-        userId: input.userId,
-        eventType: "OPAQUE_RECOVERY_CODE_CONSUMED",
-        result: "SUCCESS",
-        metadata: {
-          credentialVersion: input.credentialVersion,
-          recoveryId: input.recoveryId,
-        },
-      },
-    });
-
     return true;
-  }, { isolationLevel: "ReadCommitted" });
+  }, { isolationLevel: "read committed" });
 }
-
 
 const RECOVERY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/**
- * Resolves the owner and credential version from the recovery transaction.
- * Neither value is accepted from the HTTP client; the consuming service then
- * revalidates both under its normal row-lock sequence.
- */
 export async function consumeOpaqueRecoveryCodeForTransaction(
-  db: PrismaClient,
+  database: Database,
   input: { recoveryId: string; code: string },
   diagnostics?: OpaqueRecoveryCodeDiagnostics,
 ): Promise<boolean> {
@@ -192,19 +124,16 @@ export async function consumeOpaqueRecoveryCodeForTransaction(
     if (diagnostics) diagnostics.rejectionReason = "invalid-recovery-id";
     return false;
   }
-
-  const rows = await db.$queryRaw<Array<{ userId: string; credentialVersion: number }>>`
-    SELECT "userId", "credentialVersion"
-    FROM "OpaqueAccountRecovery"
-    WHERE "id" = ${input.recoveryId}::uuid
-  `;
+  const rows = await database.select({
+    userId: opaqueAccountRecovery.userId,
+    credentialVersion: opaqueAccountRecovery.credentialVersion,
+  }).from(opaqueAccountRecovery).where(eq(opaqueAccountRecovery.id, input.recoveryId)).limit(1);
   const recovery = rows[0];
   if (!recovery) {
     if (diagnostics) diagnostics.rejectionReason = "recovery-lookup-not-found";
     return false;
   }
-
-  return consumeOpaqueRecoveryCode(db, {
+  return consumeOpaqueRecoveryCode(database, {
     userId: recovery.userId,
     recoveryId: input.recoveryId,
     credentialVersion: recovery.credentialVersion,

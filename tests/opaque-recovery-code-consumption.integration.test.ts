@@ -49,7 +49,7 @@ async function createRecoveryFixture() {
       WHERE "id" = ${recoveryId}::uuid
     `;
     const issued = await replaceOpaqueRecoveryCodeSet(
-      db,
+      drizzleDb,
       { userId, credentialVersion, mode: "INITIAL" },
       async () => true,
     );
@@ -102,7 +102,7 @@ test("valid recovery code is consumed once and advances the recovery transaction
     assert.ok(storedCode, "matching unused recovery-code digest must exist");
 
     const diagnostics: { rejectionReason?: string } = {};
-    const accepted = await consumeOpaqueRecoveryCode(fixture.db, {
+    const accepted = await consumeOpaqueRecoveryCode(drizzleDb, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
@@ -278,7 +278,7 @@ test("concurrent attempts to consume the same recovery code have one winner", in
 test("recovery code transaction lookup derives its owner and version server-side", integrationOptions, async () => {
   const fixture = await createRecoveryFixture();
   try {
-    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
+    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(drizzleDb, {
       recoveryId: fixture.recoveryId,
       code: requiredAt(fixture.codes, 0),
     }), true);

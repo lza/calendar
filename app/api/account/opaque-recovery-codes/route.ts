@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
+import { eq } from "drizzle-orm";
+import { userCredential } from "@/lib/db/schema";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { readLimitedJson, isCanonicalBase64 } from "@/lib/security/read-limited-json";
@@ -51,10 +53,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ message: "OPAQUE 新鲜证明无效或已过期" }, { status: 422 });
 
   try {
-    const credential = await prisma.userCredential.findUnique({
-      where: { userId: user.id },
-      select: { authScheme: true, credentialVersion: true, opaqueKeyId: true },
-    });
+    const credentialRows = await db.select({ authScheme: userCredential.authScheme, credentialVersion: userCredential.credentialVersion, opaqueKeyId: userCredential.opaqueKeyId })
+      .from(userCredential).where(eq(userCredential.userId, user.id)).limit(1);
+    const credential = credentialRows[0];
     if (
       credential?.authScheme !== "OPAQUE" ||
       credential.opaqueKeyId !== "opaque-ristretto255-v1"
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
     }
 
     const result = await replaceOpaqueRecoveryCodeSet(
-      prisma,
+      db,
       {
         userId: user.id,
         credentialVersion: credential.credentialVersion,
