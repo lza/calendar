@@ -1,5 +1,6 @@
 import "dotenv/config";
-import { prisma } from "../lib/prisma";
+import { db, pool } from "../lib/db/client";
+import { opaqueServerKeyVersion } from "../lib/db/schema";
 import { getKeyProvider } from "../lib/security/key-provider-factory";
 import { auditKeyRegistry } from "../lib/security/key-registry-audit";
 import { validateDatabaseTarget } from "../lib/database-target";
@@ -10,28 +11,16 @@ try {
   const [fileKeys, activeKekId, registry] = await Promise.all([
     provider.listKeys(),
     provider.getActiveKekId(),
-    prisma.opaqueServerKeyVersion.findMany({
-      select: { id: true, purpose: true, status: true, algorithm: true },
-    }),
+    db.select({
+      id: opaqueServerKeyVersion.id, purpose: opaqueServerKeyVersion.purpose,
+      status: opaqueServerKeyVersion.status, algorithm: opaqueServerKeyVersion.algorithm,
+    }).from(opaqueServerKeyVersion),
   ]);
-
-  const findings = auditKeyRegistry({
-    fileKeys,
-    activeKekId,
-    registry: registry.map((record) => ({
-      ...record,
-      purpose: record.purpose,
-      status: record.status,
-    })),
-  });
-
+  const findings = auditKeyRegistry({ fileKeys, activeKekId, registry });
   console.log(`Authentication key registry audit: ${fileKeys.length} file keys, ${registry.length} database records.`);
-  if (findings.length === 0) {
-    console.log("Key file inventory and database lifecycle metadata are consistent.");
-  } else {
-    for (const finding of findings) {
-      console.error(`[${finding.code}] ${finding.message}`);
-    }
+  if (findings.length === 0) console.log("Key file inventory and database lifecycle metadata are consistent.");
+  else {
+    for (const finding of findings) console.error(`[${finding.code}] ${finding.message}`);
     console.error(`Found ${findings.length} key registry inconsistency/inconsistencies. No data was changed.`);
     process.exitCode = 1;
   }
@@ -39,6 +28,4 @@ try {
   const message = error instanceof Error ? error.message : "Unknown key registry audit error";
   console.error(`Authentication key registry audit failed: ${message}`);
   process.exitCode = 1;
-} finally {
-  await prisma.$disconnect();
-}
+} finally { await pool.end(); }

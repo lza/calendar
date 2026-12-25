@@ -3263,3 +3263,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Updated issuance and completion integration tests to invoke the Drizzle services. Prisma remains in these tests only for transitional fixture creation, direct assertions, trigger setup, and cleanup; the dedicated schema-constraint challenge suite remains on the transitional fixture client.
 - No schema or migration changed. No local pnpm checks are claimed. This batch requires exact-HEAD TypeScript, PostgreSQL integration/concurrency/rollback tests, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit.
 - Device enrollment service/routes are no longer outstanding Prisma runtime consumers. Remaining Drizzle work includes remaining fixture/setup helpers, scripts/seeds/database lifecycle commands, and final Prisma archive/runtime/package removal.
+
+
+## 2026-12-26 Drizzle key lifecycle and reference seed cutover
+
+- Migrated KEK rotation creation to typed Drizzle with deterministic key-row locks, serializable isolation, and PostgreSQL unique/serialization conflict handling. Integration tests now exercise the Drizzle service while retaining transitional Prisma fixture setup/assertions.
+- Migrated China festival reference seeding, administrator seeding, authentication key registry audit, and authentication key metadata registration to the shared Drizzle runtime.
+- These scripts no longer import the Prisma compatibility client. Seed writes retain their prior idempotency and lifecycle consistency checks.
+- No schema changes. The OPAQUE test-account fixture and recovery challenge completion are still Prisma consumers; remaining fixture helpers and database lifecycle commands remain outstanding.
+- Exact-HEAD CI is required before the next batch.

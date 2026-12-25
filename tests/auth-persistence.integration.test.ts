@@ -664,12 +664,12 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
     });
 
     assert.equal(
-      await startAuthKeyRotation(db, { oldKekId: signingKeyId, newKekId }),
+      await startAuthKeyRotation(drizzleDb, { oldKekId: signingKeyId, newKekId }),
       null,
       "a SERVER_SIGNING key cannot be used as a KEK rotation endpoint",
     );
     assert.equal(
-      await startAuthKeyRotation(db, { oldKekId: `missing-${suffix}`, newKekId }),
+      await startAuthKeyRotation(drizzleDb, { oldKekId: `missing-${suffix}`, newKekId }),
       null,
       "a missing key version must be rejected by the application service",
     );
@@ -682,14 +682,14 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
       },
     }));
 
-    const first = await startAuthKeyRotation(db, { oldKekId, newKekId });
+    const first = await startAuthKeyRotation(drizzleDb, { oldKekId, newKekId });
     assert.ok(first);
     rotationIds.push(first.id);
 
     // Purpose is immutable in the key metadata registration workflow; the
     // rotation service never accepts a purpose override from its caller.
     assert.equal(
-      await startAuthKeyRotation(db, { oldKekId, newKekId: otherKekId }),
+      await startAuthKeyRotation(drizzleDb, { oldKekId, newKekId: otherKekId }),
       null,
       "a second in-flight rotation must be rejected",
     );
@@ -699,7 +699,7 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
       data: { status: "ABORTED", completedAt: new Date() },
     });
 
-    const second = await startAuthKeyRotation(db, { oldKekId, newKekId: otherKekId });
+    const second = await startAuthKeyRotation(drizzleDb, { oldKekId, newKekId: otherKekId });
     assert.ok(second);
     rotationIds.push(second.id);
   } finally {
@@ -734,8 +734,8 @@ test("concurrent key rotation starts have one winner and reject serialization co
     });
 
     const results = await Promise.all([
-      startAuthKeyRotation(db, { oldKekId: requiredAt(keyIds, 0), newKekId: requiredAt(keyIds, 1) }),
-      startAuthKeyRotation(db, { oldKekId: requiredAt(keyIds, 2), newKekId: requiredAt(keyIds, 3) }),
+      startAuthKeyRotation(drizzleDb, { oldKekId: requiredAt(keyIds, 0), newKekId: requiredAt(keyIds, 1) }),
+      startAuthKeyRotation(drizzleDb, { oldKekId: requiredAt(keyIds, 2), newKekId: requiredAt(keyIds, 3) }),
     ]);
     const winners = results.filter((result): result is { id: string } => result !== null);
     assert.equal(winners.length, 1);

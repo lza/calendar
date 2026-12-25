@@ -1,90 +1,74 @@
-import type { PrismaClient } from "@/app/generated/prisma/client";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import type { Database } from "@/lib/db/client";
+import { authKeyRotation, opaqueServerKeyVersion } from "@/lib/db/schema";
 
 const ACTIVE_ROTATION_STATUSES = [
-  "PREPARING",
-  "READY_TO_SWITCH",
-  "SWITCHING",
-  "RECONCILING",
-  "ACTIVE",
-  "REWRAPPING",
-  "READY_TO_RETIRE",
+  "PREPARING", "READY_TO_SWITCH", "SWITCHING", "RECONCILING",
+  "ACTIVE", "REWRAPPING", "READY_TO_RETIRE",
 ] as const;
 
-export type StartAuthKeyRotationInput = {
-  oldKekId: string;
-  newKekId: string;
-};
+export type StartAuthKeyRotationInput = { oldKekId: string; newKekId: string };
+
+function postgresErrorCode(error: unknown): string | undefined {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && typeof current === "object" && current !== null; depth += 1) {
+    if ("code" in current && typeof current.code === "string") return current.code;
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
+}
 
 /**
- * Creates a KEK rotation only after the application layer has verified both
- * key-version references and their purposes/states under row locks.
- *
- * The partial unique index remains the final concurrent-writer guard for one
- * in-flight rotation. No physical foreign key is required for this workflow.
+ * Creates a KEK rotation only after both key versions have been verified
+ * under row locks. The partial unique index remains the concurrent-writer guard.
  */
 export async function startAuthKeyRotation(
-  db: PrismaClient,
+  db: Database,
   input: StartAuthKeyRotationInput,
 ): Promise<{ id: string } | null> {
   if (
-    typeof input.oldKekId !== "string" ||
-    typeof input.newKekId !== "string" ||
-    input.oldKekId.length < 1 ||
-    input.oldKekId.length > 80 ||
-    input.newKekId.length < 1 ||
-    input.newKekId.length > 80 ||
+    typeof input.oldKekId !== "string" || typeof input.newKekId !== "string" ||
+    input.oldKekId.length < 1 || input.oldKekId.length > 80 ||
+    input.newKekId.length < 1 || input.newKekId.length > 80 ||
     input.oldKekId === input.newKekId
   ) return null;
 
   try {
-    return await db.$transaction(async (tx) => {
-      const keys = await tx.$queryRaw<Array<{
-        id: string;
-        purpose: string;
-        status: string;
-      }>>`
-        SELECT "id", "purpose", "status"
-        FROM "OpaqueServerKeyVersion"
-        WHERE "id" IN (${input.oldKekId}, ${input.newKekId})
-        ORDER BY "id"
-        FOR UPDATE
-      `;
+    return await db.transaction(async (tx) => {
+      const keys = await tx.select({
+        id: opaqueServerKeyVersion.id,
+        purpose: opaqueServerKeyVersion.purpose,
+        status: opaqueServerKeyVersion.status,
+      }).from(opaqueServerKeyVersion)
+        .where(inArray(opaqueServerKeyVersion.id, [input.oldKekId, input.newKekId]))
+        .orderBy(opaqueServerKeyVersion.id)
+        .for("update");
       if (keys.length !== 2) return null;
 
       const oldKey = keys.find((key) => key.id === input.oldKekId);
       const newKey = keys.find((key) => key.id === input.newKekId);
       if (
-        !oldKey ||
-        !newKey ||
-        oldKey.purpose !== "KEK" ||
-        newKey.purpose !== "KEK" ||
-        !["ACTIVE", "RETIRING"].includes(oldKey.status) ||
-        newKey.status !== "PREPARED"
+        !oldKey || !newKey || oldKey.purpose !== "KEK" || newKey.purpose !== "KEK" ||
+        !["ACTIVE", "RETIRING"].includes(oldKey.status) || newKey.status !== "PREPARED"
       ) return null;
 
-      const existing = await tx.authKeyRotation.findFirst({
-        where: { status: { in: [...ACTIVE_ROTATION_STATUSES] } },
-        select: { id: true },
-      });
-      if (existing) return null;
+      const existing = await tx.select({ id: authKeyRotation.id })
+        .from(authKeyRotation)
+        .where(inArray(authKeyRotation.status, [...ACTIVE_ROTATION_STATUSES]))
+        .limit(1);
+      if (existing.length) return null;
 
-      return tx.authKeyRotation.create({
-        data: {
-          oldKekId: input.oldKekId,
-          oldKekPurpose: "KEK",
-          newKekId: input.newKekId,
-          newKekPurpose: "KEK",
-        },
-        select: { id: true },
-      });
-    }, { isolationLevel: "Serializable" });
+      const inserted = await tx.insert(authKeyRotation).values({
+        oldKekId: input.oldKekId,
+        oldKekPurpose: "KEK",
+        newKekId: input.newKekId,
+        newKekPurpose: "KEK",
+      }).returning({ id: authKeyRotation.id });
+      return inserted[0] ?? null;
+    }, { isolationLevel: "serializable" });
   } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      (error.code === "P2002" || error.code === "P2034")
-    ) return null;
+    const code = postgresErrorCode(error);
+    if (code === "23505" || code === "40001") return null;
     throw error;
   }
 }
