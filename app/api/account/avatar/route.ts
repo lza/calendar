@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db/client";
+import { user } from "@/lib/db/schema";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { readLimitedFormData } from "@/lib/security/read-limited-form-data";
@@ -27,7 +29,7 @@ function detectImageMime(bytes: Uint8Array): string | null {
 export async function GET() {
   const current = await getCurrentUser();
   if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-  const avatar = await prisma.user.findUnique({ where: { id: current.id }, select: { avatarData: true, avatarMimeType: true } });
+  const [avatar] = await db.select({ avatarData: user.avatarData, avatarMimeType: user.avatarMimeType }).from(user).where(eq(user.id, current.id)).limit(1);
   if (!avatar?.avatarData || !avatar.avatarMimeType) return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   return new Response(Buffer.from(avatar.avatarData), {
     headers: { "Content-Type": avatar.avatarMimeType, "Content-Length": String(avatar.avatarData.byteLength), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
@@ -60,7 +62,7 @@ export async function POST(request: Request) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mimeType = detectImageMime(bytes);
     if (!mimeType) return NextResponse.json({ message: "仅支持有效的 JPG、PNG 或 WebP 图片" }, { status: 415 });
-    await prisma.user.update({ where: { id: current.id }, data: { avatarData: bytes, avatarMimeType: mimeType, avatarUpdatedAt: new Date() } });
+    await db.update(user).set({ avatarData: bytes, avatarMimeType: mimeType, avatarUpdatedAt: new Date() }).where(eq(user.id, current.id));
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Avatar upload failed", error);
@@ -75,7 +77,7 @@ export async function DELETE(request: Request) {
   if (rateLimit) return rateLimit;
 
   try {
-    await prisma.user.update({ where: { id: current.id }, data: { avatarData: null, avatarMimeType: null, avatarUpdatedAt: null } });
+    await db.update(user).set({ avatarData: null, avatarMimeType: null, avatarUpdatedAt: null }).where(eq(user.id, current.id));
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Avatar deletion failed", error);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { prisma } from "@/lib/prisma";
+import { eq } from "drizzle-orm";
+import { user, userCredential } from "@/lib/db/schema";
 import { db } from "@/lib/db/client";
 import { getCurrentUser, destroyAuthSession, createAuthSession } from "@/lib/session";
 import { passwordChangeSchema } from "@/lib/schemas/auth";
@@ -29,14 +30,10 @@ export async function PATCH(request: Request) {
   const parsed = passwordChangeSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "密码参数不合法" }, { status: 422 });
   try {
-    const account = await prisma.user.findUnique({
-      where: { id: current.id },
-      select: { passwordHash: true },
-    });
-    const initialCredential = await prisma.userCredential.findUnique({
-      where: { userId: current.id },
-      select: { authScheme: true },
-    });
+    const [account] = await db.select({ passwordHash: user.passwordHash })
+      .from(user).where(eq(user.id, current.id)).limit(1);
+    const [initialCredential] = await db.select({ authScheme: userCredential.authScheme })
+      .from(userCredential).where(eq(userCredential.userId, current.id)).limit(1);
     if (initialCredential?.authScheme === "OPAQUE") {
       return NextResponse.json(
         { message: "该账号使用 OPAQUE 凭据，暂不支持通过传统密码接口修改密码。" },

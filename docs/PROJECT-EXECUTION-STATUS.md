@@ -3329,3 +3329,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Updated `createUserWithCredential` to make those four fields optional at the helper boundary and explicitly generate UUIDs plus timestamps when callers omit them. Explicit caller-supplied IDs/timestamps remain honored. Both inserts still execute in one Drizzle transaction through the shared pool.
 - The first legacy Prisma-client parameter remains temporarily accepted but unused for call-site compatibility; it is not used for persistence.
 - This correction changes test fixture construction only; no production service, schema, migration, workflow, or assertion semantics changed. The next exact-HEAD PR run must pass TypeScript before PostgreSQL integration and build can be considered.
+
+
+## 2026-12-26 Account API Drizzle cutover
+
+- Migrated `app/api/account/avatar/route.ts` GET/POST/DELETE persistence to typed Drizzle queries on the shared database pool. Binary image validation, size limits, response headers, rate limits and generic error handling are unchanged.
+- Migrated `app/api/account/devices/route.ts` device listing to the typed Drizzle AuthDevice table, retaining the user scope, deterministic createdAt-desc/id-asc ordering, 100-row limit and current-session marker.
+- Migrated `app/api/account/profile/route.ts` nickname update to Drizzle UPDATE ... RETURNING, preserving response fields and validation; a missing row now receives an explicit not-found response rather than assuming an update succeeded.
+- Migrated `app/api/account/password/route.ts` account/password-hash and credential-scheme reads to Drizzle. The existing atomic password-change service was already Drizzle-backed; password verification, OPAQUE exclusion, credential-version mutation, session revocation/reissue and audit semantics are unchanged.
+- No schema, migration or authorization policy changed. The adjacent device-revocation and OPAQUE recovery-code routes were already Drizzle-backed and were reviewed; neither needed a persistence change in this batch.
+- This exact HEAD requires fresh Push/PR CI, TypeScript, PostgreSQL integration, Next.js production build, Dependency Probe and PostgreSQL 16 Catalog Audit. No local checks are claimed.

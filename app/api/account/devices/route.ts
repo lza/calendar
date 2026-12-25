@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getCurrentAuthSessionContext } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
-import { prisma } from "@/lib/prisma";
+import { asc, desc, eq } from "drizzle-orm";
+import { db } from "@/lib/db/client";
+import { authDevice } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,15 +16,19 @@ export async function GET(request: Request) {
     { scope: "account-device-list:user", identifier: context.user.id, limit: 120, windowMs: 60 * 60 * 1000 },
   ]);
   if (limited) return limited;
-  const devices = await prisma.authDevice.findMany({
-    where: { userId: context.user.id },
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    take: 100,
-    select: {
-      id: true, label: true, algorithm: true, status: true, credentialVersion: true,
-      createdAt: true, lastSeenAt: true, revokedAt: true,
-    },
-  });
+  const devices = await db.select({
+    id: authDevice.id,
+    label: authDevice.label,
+    algorithm: authDevice.algorithm,
+    status: authDevice.status,
+    credentialVersion: authDevice.credentialVersion,
+    createdAt: authDevice.createdAt,
+    lastSeenAt: authDevice.lastSeenAt,
+    revokedAt: authDevice.revokedAt,
+  }).from(authDevice)
+    .where(eq(authDevice.userId, context.user.id))
+    .orderBy(desc(authDevice.createdAt), asc(authDevice.id))
+    .limit(100);
   return NextResponse.json({
     devices: devices.map((device) => ({
       ...device,
