@@ -4,6 +4,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
+import { db as drizzleDb } from "../lib/db/client";
 import { completeOpaqueAccountRecovery } from "../lib/security/opaque-account-recovery-completion";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
@@ -134,7 +135,7 @@ test("recovery finish atomically replaces the credential and revokes prior autho
     await f.db.passwordResetToken.create({
       data: { userId: f.userId, tokenHash: legacyResetTokenHash, expiresAt: requiredAt(resetExpiry, 0).expiresAt },
     });
-    const result = await completeOpaqueAccountRecovery(f.db, {
+    const result = await completeOpaqueAccountRecovery(drizzleDb, {
       challengeId: f.challengeId,
       registrationRecord: nextRecord,
       opaqueKeyId: "opaque-ristretto255-v1",
@@ -188,7 +189,7 @@ test("OPAQUE recovery completion locks devices before sessions to match device r
         f.deviceId,
       );
 
-      completion = completeOpaqueAccountRecovery(f.db, {
+      completion = completeOpaqueAccountRecovery(drizzleDb, {
         challengeId: f.challengeId,
         registrationRecord: Buffer.from("new-opaque-record"),
         opaqueKeyId: "opaque-ristretto255-v1",
@@ -225,7 +226,7 @@ test("OPAQUE recovery completion locks devices before sessions to match device r
 test("recovery finish is single-use under concurrent submissions", integrationOptions, async () => {
   const f = await fixture();
   try {
-    const submit = () => completeOpaqueAccountRecovery(f.db, {
+    const submit = () => completeOpaqueAccountRecovery(drizzleDb, {
       challengeId: f.challengeId,
       registrationRecord: Buffer.from("new-opaque-record"),
       opaqueKeyId: "opaque-ristretto255-v1",
@@ -249,7 +250,7 @@ test("recovery finish rejects expired challenges, stale credentials, and unsuppo
       SET "expiresAt" = clock_timestamp() - INTERVAL '1 second'
       WHERE "id" = ${f.challengeId}::uuid
     `;
-    const expired = await completeOpaqueAccountRecovery(f.db, {
+    const expired = await completeOpaqueAccountRecovery(drizzleDb, {
       challengeId: f.challengeId,
       registrationRecord: Buffer.from("new-opaque-record"),
       opaqueKeyId: "opaque-ristretto255-v1",
@@ -261,7 +262,7 @@ test("recovery finish rejects expired challenges, stale credentials, and unsuppo
       SET "expiresAt" = clock_timestamp() + INTERVAL '5 minutes'
       WHERE "id" = ${f.challengeId}::uuid
     `;
-    const unsupported = await completeOpaqueAccountRecovery(f.db, {
+    const unsupported = await completeOpaqueAccountRecovery(drizzleDb, {
       challengeId: f.challengeId,
       registrationRecord: Buffer.from("new-opaque-record"),
       opaqueKeyId: "unsupported-key-id",
@@ -336,7 +337,7 @@ for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {
     let removeFailureTrigger: (() => Promise<void>) | undefined;
     try {
       removeFailureTrigger = await installRecoveryFinishFailureTrigger(f.db, failureTable, f.userId);
-      await assert.rejects(completeOpaqueAccountRecovery(f.db, {
+      await assert.rejects(completeOpaqueAccountRecovery(drizzleDb, {
         challengeId: f.challengeId,
         registrationRecord: Buffer.from("new-opaque-record"),
         opaqueKeyId: "opaque-ristretto255-v1",

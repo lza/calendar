@@ -3163,3 +3163,15 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Exact-HEAD PR CI for `b9a33fff31b37387903694523bb201f2fda0e388` passed the Drizzle Dependency Probe and PostgreSQL 16 baseline/catalog audit, but stopped at TypeScript typecheck before database tests/build.
 - The login-start route still passed the transitional Prisma client to `persistOpaqueLoginState`, and the login-completion integration test did the same when creating challenges. Both now pass the shared Drizzle database. Prisma remains in the route only for the still-unmigrated account lookup; in the test it remains for fixture setup, inspection and cleanup.
 - This corrects the adapter boundary only; no query semantics, schema or migration history changed. The new exact HEAD must pass typecheck, the complete PostgreSQL integration suite, build, Dependency Probe and Catalog Audit before D1.19 can be accepted.
+
+
+## 6.78 D1.19 atomic OPAQUE recovery completion Drizzle cutover
+
+- Migrated the final OPAQUE recovery completion transaction from Prisma Client to the shared typed Drizzle runtime. The recovery finish route and all completion-service integration calls now use Drizzle; Prisma remains in the integration file only for fixture creation, assertions, trigger injection and cleanup.
+- Preserved the transaction's User -> UserCredential -> PasswordResetToken -> OpaqueAccountRecovery -> recovery registration challenge lock sequence, followed by deterministic locks for recovery tokens/codes and device -> session -> enrollment challenge -> channel -> recovery challenge -> OPAQUE login/registration challenges.
+- Credential replacement, credentialVersion increment, recovery completion, stale recovery/token/code invalidation, legacy password-reset token deletion, session/channel/device/challenge revocation, and success audit insertion remain in one PostgreSQL transaction. The update uses exact credential-version and state predicates and fails the transaction on an unexpected row count.
+- PostgreSQL remains the time authority; one validated clock_timestamp value is used for all completion timestamps. The audit metadata records affected-row counts from RETURNING results. No schema or migration change was made.
+- This is a Drizzle adapter cutover, not yet an accepted completion until exact-HEAD TypeScript, PostgreSQL integration/concurrency/rollback tests, build, Dependency Probe and Catalog Audit pass. No local test execution or database migration is claimed.
+- PR #72 and PR #73 remain Open / Draft / Unmerged.
+
+**Next:** verify this exact recovery-completion cutover on CI. After acceptance, migrate remaining OPAQUE registration/login challenge persistence and remaining auth/key scripts, fixtures and database lifecycle commands before removing Prisma packages and generated runtime code.

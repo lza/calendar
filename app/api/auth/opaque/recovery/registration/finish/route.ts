@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
 import { completeOpaqueAccountRecovery } from "@/lib/security/opaque-account-recovery-completion";
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await completeOpaqueAccountRecovery(prisma, {
+    const result = await completeOpaqueAccountRecovery(db, {
       challengeId: parsed.data.challengeId,
       registrationRecord: record,
       opaqueKeyId: RECOVERY_OPAQUE_KEY_ID,
