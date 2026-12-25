@@ -2610,3 +2610,11 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 remains Open / Draft / Unmerged. This commit does not merge or change PR state.
 
 **Next:** validate this new generation gate on its exact HEAD. If it passes, begin the first bounded table-schema batch (calendar/reference data), preserving exact PostgreSQL catalog names, types, nullability, defaults, indexes, and checks. Do not switch runtime Prisma queries or create production migrations in this batch.
+
+
+## 6.38 D1.10 generated-enum SQL assertion correction (2026-12-25)
+
+- The first real-schema generation run [51714699382](https://github.com/lza/calendar/actions/runs/51714699382) successfully loaded the project schema and generated an SQL file containing all 10 enum declarations, with zero tables. The check failed because its dynamically constructed regular expression incorrectly escaped the SQL identifier separator and whitespace tokens; this was a probe assertion defect, not a Drizzle schema-loading or generation failure.
+- Inspected the exact generated artifact `drizzle-dependency-probe/project-migrations/0000_zippy_micromax.sql`. Drizzle emits declarations in the form `CREATE TYPE "public"."UserRole" AS ENUM(...)`, followed by statement-breakpoint markers. Replaced the fragile dynamic regular expression with a direct assertion against this exact qualified declaration format.
+- The corrected check still requires all 10 named enums, rejects unexpected table DDL, and checks that source schema/config/migration directories are not modified by the probe. Generated SQL remains in the temporary probe directory only.
+- The dependency probe is not considered accepted until this correction passes on a new exact HEAD. No table modules or runtime ORM changes are being advanced before that gate is green.

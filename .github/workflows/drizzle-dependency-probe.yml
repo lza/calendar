@@ -191,7 +191,7 @@ jobs:
             'AuthKeyRotationStatus',
           ];
           for (const name of enums) {
-            if (!new RegExp('CREATE\s+TYPE\s+(?:"public"\\.)?"' + name + '"\s+AS\s+ENUM', 'i').test(sql)) {
+            if (!sql.includes('CREATE TYPE "public"."' + name + '" AS ENUM')) {
               throw new Error('Generated SQL is missing PostgreSQL enum ' + name);
             }
           }
