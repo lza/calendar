@@ -288,3 +288,82 @@ The KEK rotation index is confirmed by `pg_get_indexdef` as `USING btree ((1))`;
 - CI validates the exact migration directory/path set and every file digest before dependency installation. Adding, removing, renaming, replacing, or editing a legacy migration file fails the audit.
 - The manifest's `baselineCommit` identifies the branch HEAD whose migration files were hashed. The exporter explicitly uses `github.event.pull_request.head.sha` on pull requests (not the synthetic merge SHA); manual runs use `github.sha`.
 - This immutable set applies only to the 28 legacy Prisma migrations. New Drizzle migrations must live outside `prisma/migrations` and follow the new migration workflow.
+
+
+## D1.5 Exhaustive PostgreSQL Catalog inventory (2026-12-25)
+
+**Source and scope**
+- Source: PostgreSQL Catalog Audit [run 51706950812](https://github.com/lza/calendar/actions/runs/51706950812), artifact `postgres-16-catalog-and-legacy-hashes-4f69fe1e23a2c411bb590037de63f2205f7047c3`.
+- The audit applied all 28 immutable historical Prisma migrations to a disposable `postgres:16-alpine` service (PostgreSQL 16.16).
+- Live application catalog: 24 tables, 225 columns, 10 enum types / 41 ordered labels, 88 indexes, 47 constraints (24 PK, 22 CHECK, 1 table-level UNIQUE), zero FKs, zero user-defined triggers.
+- Excluded from application schema: Prisma's internal `_prisma_migrations` table and its one index / one primary-key constraint.
+- The audit artifact's digest manifest independently reports 28 SHA-256 entries. Its per-file digests are the same baseline set; its `baselineCommit` is the current PR head at export time.
+
+
+### Exhaustive live index inventory (88 application indexes)
+
+The following list is generated from `pg_indexes` after all 28 historical migrations. It includes primary-key indexes and unique indexes; `UNIQUE` marks uniqueness, and each parenthesized expression is the exact indexed key. Partial predicates are retained verbatim in normalized PostgreSQL form.
+
+- **AnnualHolidaySchedule** (3): `AnnualHolidaySchedule_country_year_isActive_idx` (country, year, "isActive"); `AnnualHolidaySchedule_country_year_version_key` UNIQUE (country, year, version); `AnnualHolidaySchedule_pkey` UNIQUE (id)
+- **AuthAuditEvent** (3): `AuthAuditEvent_eventType_createdAt_idx` ("eventType", "createdAt"); `AuthAuditEvent_pkey` UNIQUE (id); `AuthAuditEvent_userId_createdAt_idx` ("userId", "createdAt")
+- **AuthDevice** (3): `AuthDevice_pkey` UNIQUE (id); `AuthDevice_userId_id_key` UNIQUE ("userId", id); `AuthDevice_userId_status_createdAt_idx` ("userId", status, "createdAt")
+- **AuthKeyRotation** (5): `AuthKeyRotation_newKekId_idx` ("newKekId"); `AuthKeyRotation_oldKekId_idx` ("oldKekId"); `AuthKeyRotation_one_in_flight_key` UNIQUE ((1)) WHERE (status <> ALL (ARRAY['RETIRED'::"AuthKeyRotationStatus", 'ABORTED'::"AuthKeyRotationStatus"])); `AuthKeyRotation_pkey` UNIQUE (id); `AuthKeyRotation_status_startedAt_idx` (status, "startedAt")
+- **AuthRateLimit** (2): `AuthRateLimit_pkey` UNIQUE (key); `AuthRateLimit_updatedAt_idx` ("updatedAt")
+- **AuthSession** (5): `AuthSession_deviceId_revokedAt_idx` ("deviceId", "revokedAt"); `AuthSession_pkey` UNIQUE (id); `AuthSession_tokenHash_key` UNIQUE ("tokenHash"); `AuthSession_userId_expiresAt_idx` ("userId", "expiresAt"); `AuthSession_userId_id_deviceId_key` UNIQUE ("userId", id, "deviceId")
+- **CalendarSettings** (2): `CalendarSettings_pkey` UNIQUE (id); `CalendarSettings_userId_key` UNIQUE ("userId")
+- **ChinaFestival** (3): `ChinaFestival_country_isActive_sortOrder_idx` (country, "isActive", "sortOrder"); `ChinaFestival_country_key_key` UNIQUE (country, key); `ChinaFestival_pkey` UNIQUE (id)
+- **CustomFestival** (5): `CustomFestival_pkey` UNIQUE (id); `CustomFestival_scope_endDate_idx` (scope, "endDate"); `CustomFestival_scope_startDate_idx` (scope, "startDate"); `CustomFestival_userId_endDate_idx` ("userId", "endDate"); `CustomFestival_userId_startDate_idx` ("userId", "startDate")
+- **DeviceEnrollmentChallenge** (6): `DeviceEnrollmentChallenge_expiresAt_idx` ("expiresAt"); `DeviceEnrollmentChallenge_nonceHash_key` UNIQUE ("nonceHash"); `DeviceEnrollmentChallenge_one_pending_per_session_key` UNIQUE ("sessionId") WHERE (status = 'PENDING'::"AuthChallengeStatus"); `DeviceEnrollmentChallenge_pkey` UNIQUE (id); `DeviceEnrollmentChallenge_sessionId_status_expiresAt_idx` ("sessionId", status, "expiresAt"); `DeviceEnrollmentChallenge_userId_status_expiresAt_idx` ("userId", status, "expiresAt")
+- **OpaqueAccountRecovery** (5): `OpaqueAccountRecovery_expiresAt_status_idx` ("expiresAt", status); `OpaqueAccountRecovery_one_active_per_user_idx` UNIQUE ("userId") WHERE status IN (PENDING_EMAIL, EMAIL_VERIFIED, FACTOR_VERIFIED, CREDENTIAL_PREPARED); `OpaqueAccountRecovery_pkey` UNIQUE (id); `OpaqueAccountRecovery_userId_id_key` UNIQUE ("userId", id); `OpaqueAccountRecovery_userId_status_expiresAt_idx` ("userId", status, "expiresAt")
+- **OpaqueAccountRecoveryToken** (4): `OpaqueAccountRecoveryToken_expiresAt_consumedAt_idx` ("expiresAt", "consumedAt"); `OpaqueAccountRecoveryToken_pkey` UNIQUE (id); `OpaqueAccountRecoveryToken_recoveryId_key` UNIQUE ("recoveryId"); `OpaqueAccountRecoveryToken_tokenHash_key` UNIQUE ("tokenHash")
+- **OpaqueLoginState** (4): `OpaqueLoginState_expiresAt_consumedAt_idx` ("expiresAt", "consumedAt"); `OpaqueLoginState_one_pending_per_user_idx` UNIQUE ("userId") WHERE ("consumedAt" IS NULL); `OpaqueLoginState_pkey` UNIQUE (id); `OpaqueLoginState_userId_expiresAt_idx` ("userId", "expiresAt")
+- **OpaqueRecoveryCode** (4): `OpaqueRecoveryCode_codeHash_key` UNIQUE ("codeHash"); `OpaqueRecoveryCode_consumedByRecoveryId_idx` ("consumedByRecoveryId"); `OpaqueRecoveryCode_pkey` UNIQUE (id); `OpaqueRecoveryCode_userId_credentialVersion_consumedAt_revokedA` ("userId", "credentialVersion", "consumedAt", "revokedAt")
+- **OpaqueRecoveryRegistrationChallenge** (5): `OpaqueRecoveryRegistrationChallenge_expiresAt_consumedAt_idx` ("expiresAt", "consumedAt"); `OpaqueRecoveryRegistrationChallenge_one_pending_per_recovery_id` UNIQUE ("recoveryId") WHERE ("consumedAt" IS NULL); `OpaqueRecoveryRegistrationChallenge_pkey` UNIQUE (id); `OpaqueRecoveryRegistrationChallenge_recoveryId_expiresAt_idx` ("recoveryId", "expiresAt"); `OpaqueRecoveryRegistrationChallenge_userId_expiresAt_idx` ("userId", "expiresAt")
+- **OpaqueRegistrationChallenge** (4): `OpaqueRegistrationChallenge_expiresAt_consumedAt_idx` ("expiresAt", "consumedAt"); `OpaqueRegistrationChallenge_one_pending_per_user_idx` UNIQUE ("userId") WHERE ("consumedAt" IS NULL); `OpaqueRegistrationChallenge_pkey` UNIQUE (id); `OpaqueRegistrationChallenge_userId_expiresAt_idx` ("userId", "expiresAt")
+- **OpaqueServerKeyVersion** (4): `OpaqueServerKeyVersion_id_purpose_key` UNIQUE (id, purpose); `OpaqueServerKeyVersion_one_active_per_purpose_key` UNIQUE (purpose) WHERE status = 'ACTIVE'; `OpaqueServerKeyVersion_pkey` UNIQUE (id); `OpaqueServerKeyVersion_purpose_status_idx` (purpose, status)
+- **PasswordResetEmailControl** (1): `PasswordResetEmailControl_pkey` UNIQUE (id)
+- **PasswordResetToken** (3): `PasswordResetToken_pkey` UNIQUE (id); `PasswordResetToken_tokenHash_key` UNIQUE ("tokenHash"); `PasswordResetToken_userId_expiresAt_idx` ("userId", "expiresAt")
+- **RecoveryChallenge** (5): `RecoveryChallenge_deviceId_status_expiresAt_idx` ("deviceId", status, "expiresAt"); `RecoveryChallenge_expiresAt_idx` ("expiresAt"); `RecoveryChallenge_nonceHash_key` UNIQUE ("nonceHash"); `RecoveryChallenge_pkey` UNIQUE (id); `RecoveryChallenge_sessionId_status_expiresAt_idx` ("sessionId", status, "expiresAt")
+- **SecureChannel** (4): `SecureChannel_deviceId_status_expiresAt_idx` ("deviceId", status, "expiresAt"); `SecureChannel_pkey` UNIQUE (id); `SecureChannel_sessionId_status_expiresAt_idx` ("sessionId", status, "expiresAt"); `SecureChannel_userId_status_expiresAt_idx` ("userId", status, "expiresAt")
+- **StatutoryRuleSet** (3): `StatutoryRuleSet_country_isActive_effectiveFrom_idx` (country, "isActive", "effectiveFrom"); `StatutoryRuleSet_country_version_key` UNIQUE (country, version); `StatutoryRuleSet_pkey` UNIQUE (id)
+- **User** (2): `User_email_key` UNIQUE (email); `User_pkey` UNIQUE (id)
+- **UserCredential** (3): `UserCredential_authScheme_updatedAt_idx` ("authScheme", "updatedAt"); `UserCredential_pkey` UNIQUE (id); `UserCredential_userId_key` UNIQUE ("userId")
+
+> There are 88 application indexes: 48 unique (including 24 primary keys) and 40 non-unique. The 89th index belongs to Prisma's internal `_prisma_migrations` table and is excluded from the Drizzle application schema.
+
+
+
+### Exhaustive live CHECK constraint inventory (22)
+
+| Table | Constraint | PostgreSQL definition |
+|---|---|---|
+| AnnualHolidaySchedule | AnnualHolidaySchedule_year_check | `CHECK (year >= 1900 AND year <= 2100)` |
+| AuthKeyRotation | AuthKeyRotation_distinct_keks_check | `CHECK ("oldKekId" <> "newKekId")` |
+| AuthKeyRotation | AuthKeyRotation_newKekPurpose_is_KEK_check | `CHECK ("newKekPurpose" = 'KEK')` |
+| AuthKeyRotation | AuthKeyRotation_oldKekPurpose_is_KEK_check | `CHECK ("oldKekPurpose" = 'KEK')` |
+| AuthSession | AuthSession_deviceOwner_matches_user_check | `CHECK ("deviceId" IS NULL AND "deviceOwnerId" IS NULL OR "deviceId" IS NOT NULL AND "deviceOwnerId" = "userId")` |
+| ChinaFestival | ChinaFestival_dateRuleSchemaVersion_check | `CHECK ("dateRuleSchemaVersion" > 0)` |
+| CustomFestival | CustomFestival_date_range_check | `CHECK ("endDate" >= "startDate")` |
+| DeviceEnrollmentChallenge | DeviceEnrollmentChallenge_consumedAt_matches_status | `CHECK ((status = 'CONSUMED') = ("consumedAt" IS NOT NULL))` |
+| DeviceEnrollmentChallenge | DeviceEnrollmentChallenge_credentialVersion_nonnegative | `CHECK ("credentialVersion" >= 0)` |
+| DeviceEnrollmentChallenge | DeviceEnrollmentChallenge_nonceHash_sha256_hex | `CHECK ("nonceHash" ~ '^[0-9a-f]{64}$')` |
+| DeviceEnrollmentChallenge | DeviceEnrollmentChallenge_origin_format | `CHECK ("origin" ~ '^https?://[^/]+$')` |
+| OpaqueAccountRecovery | OpaqueAccountRecovery_credentialVersion_check | `CHECK ("credentialVersion" >= 0)` |
+| OpaqueAccountRecoveryToken | OpaqueAccountRecoveryToken_tokenHash_format_check | `CHECK ("tokenHash" ~ '^[0-9a-f]{64}$')` |
+| OpaqueRecoveryCode | OpaqueRecoveryCode_codeHash_format_check | `CHECK ("codeHash" ~ '^[0-9a-f]{64}$')` |
+| OpaqueRecoveryCode | OpaqueRecoveryCode_credentialVersion_check | `CHECK ("credentialVersion" >= 0)` |
+| OpaqueRecoveryRegistrationChallenge | OpaqueRecoveryRegistrationChallenge_credentialVersion_check | `CHECK ("credentialVersion" >= 0)` |
+| PasswordResetEmailControl | PasswordResetEmailControl_budget_count_check | `CHECK ("budgetCount" >= 0)` |
+| PasswordResetEmailControl | PasswordResetEmailControl_failures_check | `CHECK ("consecutiveFailures" >= 0)` |
+| PasswordResetEmailControl | PasswordResetEmailControl_generation_check | `CHECK ("generation" >= 0)` |
+| PasswordResetEmailControl | PasswordResetEmailControl_singleton_id_check | `CHECK (id = 1)` |
+| StatutoryRuleSet | StatutoryRuleSet_effective_range_check | `CHECK ("effectiveTo" IS NULL OR "effectiveTo" >= "effectiveFrom")` |
+| UserCredential | UserCredential_opaqueRecord_keyId_consistent | `CHECK ("opaqueRecord" IS NULL AND "opaqueKeyId" IS NULL OR "opaqueRecord" IS NOT NULL AND "opaqueKeyId" IS NOT NULL)` |
+
+
+**D1 implementation consequence**
+- Drizzle declarations must use exact quoted PostgreSQL table/column names; do not silently camel-case physical identifiers.
+- All ordinary and unique indexes above are part of parity. The seven partial unique indexes and all 22 CHECK constraints require explicit definitions or SQL-only migration statements.
+- Do not model any scalar logical reference as a Drizzle foreign key. No `references()` declarations and no relation-generated FK DDL.
+- The KEK in-flight uniqueness invariant must remain the expression index on constant `(1)`; a normal unique index on `status` is not equivalent.
+- The next implementation batch will create modular Drizzle declarations from this catalog, then run generated DDL against a fresh PostgreSQL 16 database and compare the resulting catalog to this baseline.

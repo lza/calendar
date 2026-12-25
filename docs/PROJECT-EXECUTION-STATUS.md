@@ -2365,3 +2365,18 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 继续 D1：按 live catalog 生成 Drizzle schema 与显式 SQL-only constraints/indexes；Prisma 仍保持唯一业务 ORM。
 3. D1 通过后再进入 D2：测试事务 rollback harness；并发与真实提交测试保留独立连接/事务。
 4. PR #73 与 PR #72 继续 Open / Draft / Unmerged；不改变 Branch Protection / Ruleset。
+
+
+## 6.27 Drizzle D1.6 完整 live Catalog 索引 / CHECK 矩阵（2026-12-25）
+
+- 本轮验收：Push run `51706945321`、PR run `51706950816`、Catalog Audit run `51706950812` 全部 completed / success。
+- Catalog Audit 的实际步骤 `Verify historical Prisma migrations are immutable` completed / success；28 条历史 Prisma migrations 部署成功；FK / Trigger 断言成功；Catalog 与 SHA-256 artifact 上传成功。
+- 新 artifact 的 digest manifest 为 28 个原始 SQL 文件生成 SHA-256，导出基线为 PR head `a335b43f7d950e40634d3f31e1eb1ff9269124b1`。仓库固定 manifest 仍以先前固定时的 `adb2c89d7b8f609f16769e564f7dbc36a0144637` 为 baseline；两者文件路径集合和摘要由同一不可变历史文件集生成。
+- 完成 live catalog 的全部 88 个应用索引、22 个 CHECK 约束矩阵；确认 24 个应用表、225 列、10 enums / 41 labels、47 应用约束、零 FK / 零用户 Trigger。
+- [x] 历史 Prisma migration SHA-256 固化与 CI 不可变性门禁。
+- [x] 从 live PostgreSQL catalog 完成全部应用索引与 CHECK 清单。
+- [ ] Drizzle schema 声明与 SQL-only constraints/indexes。
+- [ ] 新建 PostgreSQL 16 数据库的 DDL / catalog parity。
+- [ ] Drizzle Kit 依赖树审查及 CLI smoke test。
+
+**下一步：** 先基于该矩阵生成完整 Drizzle schema 源码，再在独立提交中审查 Drizzle Kit 版本与 pnpm lockfile 变更；应用查询继续使用 Prisma，直至 parity gate 完成。
