@@ -148,3 +148,35 @@ The next revision of this document should add an exhaustive final index-name/col
 2. Select a Drizzle Kit version only after checking its complete dependency tree and advisory applicability. The stable 0.31.11 line currently declares esbuild `^0.25.4`; a public upstream issue identifies a Windows esbuild serve-mode advisory / dependency range concern. This does not by itself establish exploitability in this Linux CI use, but it is a release-blocking dependency review item until a supported upstream version or narrowly scoped, tested exception is documented.
 3. Implement table/enum declarations in modular files and preserve quoted identifiers.
 4. Add catalog parity tests before changing any application query or database runtime.
+
+
+## D1.2 Dependency security decision and CI baseline (2026-12-25)
+
+### Verified repository state
+- PR #73 head before this record: `4ba48d2569f1462298c019e27803f25c5aa9ad56`.
+- Push run [51567996629](https://github.com/lza/calendar/actions/runs/51567996629): completed / success. The open-PR de-duplication job succeeded; Shared CI and OCI jobs were intentionally skipped.
+- PR run [51568006792](https://github.com/lza/calendar/actions/runs/51568006792): completed / success. Both required jobs succeeded: Independent PostgreSQL migration validation; Typecheck, PostgreSQL tests, build and container.
+- PR #73 remains Open / Draft / Unmerged. PR #72 remains untouched.
+- Current package manifest has no Drizzle dependencies. The lockfile already contains `esbuild@0.28.2` through the existing `tsx` toolchain; it does not yet contain Drizzle Kit or the deprecated `@esbuild-kit` chain.
+
+### Drizzle Kit security assessment
+- The current npm `latest` stable release is `drizzle-kit@0.31.11`; `1.0.0-rc.6` remains a prerelease. We continue to avoid the 1.0 RC migration engine during this ORM migration. See the [npm version listing](https://www.npmjs.com/package/drizzle-kit?activeTab=versions).
+- The 0.31.11 package declares `@esbuild-kit/esm-loader` alongside esbuild and tsx. Its transitive `@esbuild-kit/core-utils` dependency can retain esbuild 0.18.20, affected by GHSA-67mh-4wv8-2f99. The advisory concerns the esbuild development server's cross-origin request handling; it is not evidence that Drizzle Kit's ordinary schema/CLI path exposes that server. See upstream issue [#5481](https://github.com/drizzle-team/drizzle-orm/issues/5481) and [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99).
+- A narrow pnpm override to the already-present patched `esbuild@0.28.2` is the preferred stable-line candidate, rather than adopting a prerelease or a repackaged third-party fork. However, this is only a candidate until the exact resolved dependency graph is confirmed and Drizzle Kit commands are smoke-tested. A global override must be checked for compatibility with all consumers.
+- Do not add Drizzle packages or hand-edit `pnpm-lock.yaml` until the dependency graph is reproducibly resolved with pnpm 10.12.1 and the frozen-lockfile CI install passes. The repository has no `pnpm-workspace.yaml`; pnpm overrides, if selected, belong in the root package manifest's pnpm configuration.
+- Required dependency gate before pinning: inspect `pnpm why esbuild`, `pnpm list esbuild @esbuild-kit/esm-loader @esbuild-kit/core-utils drizzle-kit --depth 10`, and `pnpm audit`; verify no vulnerable esbuild version remains; run Drizzle schema export/generate and migration CLI against a disposable PostgreSQL 16 database; then run the full CI matrix.
+
+### D1 status
+- [x] Reconfirmed the exact PR #73 Push and PR CI results for `4ba48d2`.
+- [x] Rechecked all 28 historical migration file paths exist in the branch tree.
+- [x] Confirmed the current lockfile already resolves esbuild 0.28.2 for tsx, but does not yet include Drizzle Kit.
+- [ ] Exact full transitive dependency graph and advisory audit after Drizzle Kit is added.
+- [ ] Generate exhaustive final index-name / columns / predicate / constraint matrix from disposable PostgreSQL catalog.
+- [ ] Add Drizzle table declarations, generated SQL and catalog parity assertions.
+- [ ] Hash all 28 historical migration files and enforce immutability.
+
+### Next execution
+1. Add Drizzle dependencies with an explicit, reviewed pnpm override only after lockfile resolution and CLI compatibility are testable in CI.
+2. Implement the complete Drizzle schema with quoted identifiers and explicit SQL-only CHECK / partial unique indexes; do not generate physical foreign keys or triggers.
+3. Generate a baseline into a fresh PostgreSQL 16 database and compare catalog objects to the reviewed final SQL state.
+4. Keep all application queries on Prisma until the schema parity gate is green.

@@ -2242,3 +2242,35 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 核验 drizzle-kit 完整依赖树、esbuild advisory 与安全修复可行性，确定稳定且可审计的版本锁定方案。
 3. 开始模块化 Drizzle Schema，先做静态类型/DDL输出，不触碰业务读写路径。
 4. 在空 PostgreSQL 16 数据库验证 baseline 与 catalog parity；确认后才进入 D2。
+
+
+## 6.22 Drizzle D1.2 依赖安全评估与 CI 复核（2026-12-25）
+
+**CI 验收**
+- 复核 HEAD：`4ba48d2569f1462298c019e27803f25c5aa9ad56`。
+- Push run [51567996629](https://github.com/lza/calendar/actions/runs/51567996629)：completed / success；开放 PR 去重检测成功，Shared CI 与 OCI job 按策略 skipped。
+- PR run [51568006792](https://github.com/lza/calendar/actions/runs/51568006792)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build and container 两个必需 jobs 均成功。
+- PR #73 仍 Open / Draft / Unmerged；PR #72 未改动。
+
+**依赖安全审查**
+- 核实当前 npm stable tag 为 `drizzle-kit@0.31.11`，`1.0.0-rc.6` 仍是预发布版本；继续采用 stable line，不在 ORM 迁移中叠加 RC migration engine 变化。
+- 0.31.11 包含 `@esbuild-kit/esm-loader` 依赖链，可能引入旧 `esbuild@0.18.20`，涉及 GHSA-67mh-4wv8-2f99。该 advisory 影响 esbuild development server 的跨源请求处理；不能据此直接断言 Drizzle Kit CLI 的 schema 加载路径可利用，但也不能忽略传递依赖。
+- 当前项目 lockfile 已有 `esbuild@0.28.2`（由 tsx 使用），尚无 drizzle-kit / @esbuild-kit 依赖。候选方案是在验证兼容性后通过根 package manifest 的 pnpm override 将整棵依赖图统一到 patched esbuild 0.28.2；不使用第三方重打包版本，也不为了规避告警转用 Drizzle 1.0 RC。
+- 仓库不存在 `pnpm-workspace.yaml`；如采用 override，应放在根 package.json 的 pnpm 配置中。不得手工伪造 lockfile；必须使用 pnpm 10.12.1 生成并通过 frozen-lockfile 安装。
+- 已明确后续门槛：检查完整依赖树与 pnpm audit；验证 Drizzle schema generate / migration CLI；在一次性 PostgreSQL 16 数据库执行 baseline / migration smoke test；再运行完整 CI。
+
+**D1 当前状态**
+- [x] 复核 28 个历史 Migration 路径。
+- [x] 复核当前 package.json 与 lockfile：尚未引入 Drizzle runtime / drizzle-kit。
+- [x] 复核 PR #73 本次 Push / PR CI。
+- [ ] 添加依赖并审查完整传递依赖树。
+- [ ] 完成最终 SQL catalog 索引、CHECK、默认值矩阵。
+- [ ] 实现 24 张表 / 10 个 enum 的 Drizzle Schema。
+- [ ] 生成新空库 baseline 并完成 PostgreSQL catalog parity。
+- [ ] 固化 28 个历史 Migration 的 SHA-256，CI 强制只读。
+
+**下一步**
+1. 先建立 Drizzle dependency + patched esbuild override 的可重复 CI 验证，不修改业务查询。
+2. 实现完整 Schema 与 SQL-only 约束，明确禁止 FK / Trigger。
+3. 对新空 PostgreSQL 16 数据库生成 baseline 并做 catalog parity。
+4. D1 通过后再进入 D2；Prisma 查询继续作为唯一业务访问路径。
