@@ -3313,3 +3313,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - PostgreSQL integration tests exposed one incorrect assertion in the newly Drizzle-migrated recovery-email test: it counted every audit event for the fixture user, including the expected recovery-start event, while asserting that only the email-verification event existed.
 - Narrowed the assertion to `OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED` with result `SUCCESS`. The concurrent confirmation result assertion itself was already passing; this is a test assertion correction, not a production-service concurrency change.
 - No schema, migration, production service, or workflow change. The corrective commit requires fresh exact-HEAD Push/PR CI and the Drizzle-specific gates.
+
+
+## 2026-12-26 Drizzle fixture helper compatibility correction
+
+- Exact-HEAD PR CI for `945b8c3` passed the Drizzle Dependency Resolution Probe and PostgreSQL 16 Catalog Audit, while Push CI's PR-detection path succeeded. The PR quality-gate job failed at TypeScript typecheck because existing tests still passed transitional Prisma clients to the newly transaction-typed fixture helper.
+- Kept existing call sites source-compatible temporarily, but made the first legacy client argument intentionally unused. Both `deleteUserFixtures` and `createUserWithCredential` now execute all persistence through the shared Drizzle pool and their own Drizzle transactions.
+- This avoids retaining a Prisma dependency inside the helper and avoids a broad unrelated test-call-site rewrite in the same fix. The compatibility argument is transitional and can be removed as each remaining integration test is migrated.
+- No schema, migration, production runtime, or test assertion behavior changed. Exact-HEAD PR CI must rerun typecheck, PostgreSQL integration suite, build, Dependency Probe and Catalog Audit.
