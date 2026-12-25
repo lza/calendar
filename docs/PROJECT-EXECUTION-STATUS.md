@@ -3175,3 +3175,16 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - PR #72 and PR #73 remain Open / Draft / Unmerged.
 
 **Next:** verify this exact recovery-completion cutover on CI. After acceptance, migrate remaining OPAQUE registration/login challenge persistence and remaining auth/key scripts, fixtures and database lifecycle commands before removing Prisma packages and generated runtime code.
+
+
+## 6.79 D1.19 OPAQUE legacy registration challenge Drizzle cutover (2026-12-25)
+
+- Migrated the authenticated legacy-account OPAQUE registration challenge start/finish service from Prisma Client to the shared typed Drizzle runtime.
+- The start flow retains the User row lock, password-hash snapshot revalidation, LEGACY_SCRYPT scheme and empty-record checks, replacement of the previous pending challenge, five-minute PostgreSQL-clock expiry, credential-version snapshot, and one-pending-challenge uniqueness.
+- The finish flow retains the User lock, owner-bound and unexpired conditional single-use challenge claim, credential-version validation, no-overwrite checks, and atomic credential-record update. A failed validation rolls back challenge consumption.
+- Both registration API routes now call the shared Drizzle database. The integration tests execute the migrated services through Drizzle; Prisma remains only for fixture creation, direct inspection and cleanup.
+- No schema or migration changed. The OPAQUE login-state persistence/consumption path is already on Drizzle; login-start account/credential lookup and login-finish account/audit lookups remain transitional Prisma consumers and are not claimed migrated.
+- No local pnpm tests/typecheck/build are claimed. This exact commit requires full PR CI, PostgreSQL integration, build, Dependency Probe and PostgreSQL 16 Catalog Audit.
+- PR #72 and PR #73 remain Open / Draft / Unmerged. No application database or Prisma migration was run.
+
+**Next:** migrate the remaining OPAQUE login account/credential lookup and audit paths together with any associated fixture/script call sites, then continue the remaining auth/key and database lifecycle cutover.

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
+import { db as drizzleDb } from "../lib/db/client";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import {
   finishOpaqueRegistrationChallenge,
@@ -45,7 +46,7 @@ function registrationRecord(label: string) {
 
 test("OPAQUE registration challenge is owner-bound and can be consumed only once", integrationOptions, async () => {
   await withUsers(async (db, userId, otherUserId) => {
-    const started = await startOpaqueRegistrationChallenge(db, {
+    const started = await startOpaqueRegistrationChallenge(drizzleDb, {
       userId,
       expectedPasswordHash: "legacy-password-hash-fixture",
     });
@@ -58,7 +59,7 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
 
     const record = registrationRecord("single-use");
     await assert.rejects(
-      () => finishOpaqueRegistrationChallenge(db, {
+      () => finishOpaqueRegistrationChallenge(drizzleDb, {
         userId: otherUserId,
         challengeId: started.challengeId,
         registrationRecord: record,

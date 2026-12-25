@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "当前密码不正确" }, { status: 401 });
     }
 
-    const enrollment = await startOpaqueRegistrationChallenge(prisma, {
+    const enrollment = await startOpaqueRegistrationChallenge(db, {
       userId: user.id,
       expectedPasswordHash: initialAccount.passwordHash,
     });
