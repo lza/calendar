@@ -32,7 +32,8 @@
     "test:integration": "tsx scripts/assert-database-target.ts deploy && prisma generate && tsx --test tests/*.integration.test.ts",
     "test:all": "pnpm test:unit && pnpm test:integration",
     "typecheck:policy": "tsx scripts/assert-typescript-config-policy.ts",
-    "audit:types": "tsx scripts/audit-typescript-safety.ts"
+    "audit:types": "tsx scripts/audit-typescript-safety.ts",
+    "db:seed-system-data": "tsx scripts/seed-drizzle-system-data.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",

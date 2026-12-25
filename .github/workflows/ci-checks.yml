@@ -77,6 +77,11 @@ jobs:
           TS
           pnpm exec drizzle-kit generate --config artifacts/drizzle-baseline.config.ts
           node scripts/verify-drizzle-baseline.mjs artifacts/drizzle-baseline artifacts/drizzle-baseline-catalog.json
+          
+      - name: Seed required Drizzle system data idempotently
+        run: |
+          pnpm db:seed-system-data
+          pnpm db:seed-system-data
 
       - name: Enforce static database policy
         run: pnpm db:check-policy

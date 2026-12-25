@@ -2905,3 +2905,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 description has been updated to reflect the Drizzle-only migration authority target and full Prisma retirement. PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged. GitHub Actions remain read-only; no automated commits or pushes.
 
 **Next:** validate the shared CI workflow on its exact HEAD; then commit the reviewed baseline SQL and snapshot under `drizzle/migrations`, add an additive forward-migration + failure/retry proof, and only then switch the normal `db:init` / `db:reset` / `db:deploy` scripts to Drizzle. Runtime repository migration and final Prisma removal remain later bounded steps.
+
+
+## 6.62 Drizzle system seed for password-reset control singleton (2026-12-25)
+
+- The first shared-CI run on HEAD `51580f4a3a6b8a3ea83e703885c395136ab1315d` proved the Drizzle baseline and catalog checks passed, but three password-reset email-control integration cases failed because `PasswordResetEmailControl` had no singleton row. The historical migration `20261216130000_password_reset_email_control/migration.sql` explicitly inserted `(id=1)`; the old Prisma migration is used only as read-only evidence for this required initial-data contract, never executed.
+- Added `scripts/seed-drizzle-system-data.ts`, using Drizzle ORM to insert `PasswordResetEmailControl(id=1)` with schema defaults and `ON CONFLICT DO NOTHING`. It validates the explicit `seed-reference` database target, verifies exactly one singleton row, and preserves existing breaker/budget state on repeat runs.
+- Added `db:seed-system-data` package script. Shared CI now runs it twice after the Drizzle baseline to prove idempotency before executing Prisma-backed application integration tests. This keeps the current runtime usable while database creation and initial system data are Drizzle-owned.
+- The failed PR CI run was `51747147441`; its failure was limited to the missing singleton row. Typecheck, Caddy validation, baseline generation/application, exact catalog probe, static DB policy, and zero-FK/trigger assertions all passed. Push CI `51747141890`, Catalog Audit `51747147440`, and Dependency Probe `51747147429` passed on the same HEAD.
+- No historical Prisma SQL was modified or executed. No persistent database was modified. The next exact-HEAD CI run must pass the new seed step twice and all password-reset integration tests before this fix is accepted.
+
+**Next:** validate this seed and shared CI change on its exact HEAD. After the full suite passes, commit the reviewed Drizzle baseline and snapshot, then add an additive forward-migration and failure/retry proof.
