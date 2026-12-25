@@ -3063,7 +3063,7 @@ The first D1.17 PostgreSQL run passed 122 tests and skipped one; one concurrency
 - Dependent AuthSession rows are locked in primary-key order, followed by DeviceEnrollmentChallenge, SecureChannel and RecoveryChallenge. The service then updates each dependent set and writes DEVICE_REVOKED audit metadata atomically.
 - The account device-revocation route now invokes the Drizzle service; integration tests use Drizzle for the mutation while retaining Prisma fixture setup and assertions.
 - The service remains idempotent for missing/already-revoked devices and preserves the existing incomplete legacy device-owner metadata behavior. No schema or migration changes were required.
-- D1.18 is pending exact-HEAD Typecheck, PostgreSQL tests, production build, Dependency Probe and Catalog Audit. No local test execution is claimed.
+- D1.18 exact-HEAD acceptance completed on `854d0dd508bd06f8145f479cccd1ad16533544de`: Push CI `51760905144` success (shared CI correctly skipped because an open PR exists); PR CI `51760913052` success (Typecheck, PostgreSQL integration tests and Next.js production build); Dependency Probe `51760912885` success; PostgreSQL 16 Catalog Audit `51760912881` success. The initial test-harness failures were corrected in this exact HEAD; all acceptance gates now pass. No local test execution is claimed.
 
 **Next:** migrate recovery challenge completion and the OPAQUE recovery transaction callback to typed Drizzle transactions, then migrate the remaining OPAQUE registration/login challenge state repositories.
 
