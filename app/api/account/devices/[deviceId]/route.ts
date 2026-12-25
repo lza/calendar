@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getCurrentAuthSessionContext, destroyAuthSession } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { revokeAuthDevice } from "@/lib/security/auth-persistence";
 
 export const runtime = "nodejs";
@@ -24,7 +25,7 @@ export async function DELETE(
   const parsed = deviceIdSchema.safeParse(params.deviceId);
   if (!parsed.success) return NextResponse.json({ message: "设备标识无效" }, { status: 400, headers: { "Cache-Control": "no-store" } });
   try {
-    const result = await revokeAuthDevice(prisma, {
+    const result = await revokeAuthDevice(db, {
       userId: auth.user.id,
       deviceId: parsed.data,
       reason: "USER_REQUEST",

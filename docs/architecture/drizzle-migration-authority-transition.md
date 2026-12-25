@@ -196,3 +196,8 @@ Single-session revocation now uses Drizzle while retaining the session-row lock,
 Password-reset reservation, discard and consumption now run on Drizzle. Cooldown arbitration remains a conditional update on the User row using PostgreSQL's clock; token replacement and reservation remain atomic. Consumption locks User and UserCredential, conditionally consumes one unexpired digest, updates the password, increments credentialVersion, revokes all sessions and their dependent authorization artifacts, deletes sibling tokens, and writes the success audit event in one transaction. OPAQUE accounts consume stale legacy reset tokens without mutating their retained password hash.
 
 User-wide revocation now uses a typed Drizzle transaction and preserves User -> ordered AuthSession -> DeviceEnrollmentChallenge -> SecureChannel -> RecoveryChallenge lock order. Existing concurrency, rollback, one-time token, cooldown and dependent-state tests are moved to the Drizzle services. Route handlers use Drizzle for token lifecycle operations; remaining Prisma use in those routes is limited to the still-unmigrated user lookup and email-control services.
+
+
+### D1.18 device revocation migration
+
+Device revocation now runs through Drizzle. It locks the AuthDevice row first, takes one PostgreSQL timestamp, conditionally revokes the device, then locks dependent sessions and authorization artifacts in deterministic primary-key order before updating them. The DEVICE_REVOKED audit event is part of the same transaction. The route and integration tests use the Drizzle service; fixture setup/cleanup remains temporarily Prisma-backed.

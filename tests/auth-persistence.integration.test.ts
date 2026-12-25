@@ -273,7 +273,7 @@ test("device revocation invalidates every session bound to the device even with 
       },
     });
 
-    const result = await revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test" });
+    const result = await revokeAuthDevice(drizzleDb, { userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test" });
     assert.deepEqual(result, {
       revoked: true, sessionsRevoked: 2, channelsRevoked: 1, challengesRevoked: 1, enrollmentChallengesRevoked: 1,
     });
@@ -306,7 +306,7 @@ test("device revocation invalidates every session bound to the device even with 
     });
 
     // Repeated revocation is idempotent and must not create another success event.
-    assert.deepEqual(await revokeAuthDevice(db, {
+    assert.deepEqual(await revokeAuthDevice(drizzleDb, {
       userId: ids.userId, deviceId: ids.deviceId, reason: "duplicate-attempt",
     }), { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0, enrollmentChallengesRevoked: 0 });
     assert.equal(await db.authAuditEvent.count({
@@ -432,7 +432,7 @@ test("device revocation clears cross-owner dangling references without granting 
       assert.equal(beforeRevoke.status, "PENDING");
       assert.equal(beforeRevoke.consumedAt, null);
 
-      const result = await revokeAuthDevice(db, {
+      const result = await revokeAuthDevice(drizzleDb, {
         userId: ids.userId,
         deviceId: ids.deviceId,
         reason: "cross-owner-dangling-reference-test",
@@ -501,7 +501,7 @@ test("device revocation waits for an in-flight recovery transaction and then inv
     );
 
     let revocationFinished = false;
-    const revocationPromise = revokeAuthDevice(db, {
+    const revocationPromise = revokeAuthDevice(drizzleDb, {
       userId: ids.userId,
       deviceId: ids.deviceId,
       reason: "concurrent-recovery-test",
@@ -1378,7 +1378,7 @@ test("device revocation rolls back every state change when audit persistence fai
 
     try {
       await assert.rejects(
-        revokeAuthDevice(db, { userId: ids.userId, deviceId: ids.deviceId, reason: "audit-failure-test" }),
+        revokeAuthDevice(drizzleDb, { userId: ids.userId, deviceId: ids.deviceId, reason: "audit-failure-test" }),
         /injected device revocation audit failure/,
       );
 

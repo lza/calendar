@@ -3055,3 +3055,14 @@ The first D1.17 typecheck after the password-change cutover found that `Number.i
 ### D1.17 lock-observation test correction
 
 The first D1.17 PostgreSQL run passed 122 tests and skipped one; one concurrency assertion failed because its `pg_stat_activity.query` probe used case-sensitive `LIKE '%FROM "User"%'`, while Drizzle emits lowercase `from`. The lock-observation predicate now uses case-insensitive `ILIKE`, preserving the assertion that user-wide revocation must wait behind an in-flight User-row lock. This corrects the test probe only; production locking code is unchanged. The exact corrected HEAD must rerun the full PostgreSQL suite and all CI gates.
+
+
+## 6.73 D1.18 device revocation migration (2026-12-25)
+
+- Migrated device revocation to the shared Drizzle runtime. It locks the owner-bound AuthDevice row, checks active/not-revoked state, samples one PostgreSQL timestamp, and conditionally revokes the device.
+- Dependent AuthSession rows are locked in primary-key order, followed by DeviceEnrollmentChallenge, SecureChannel and RecoveryChallenge. The service then updates each dependent set and writes DEVICE_REVOKED audit metadata atomically.
+- The account device-revocation route now invokes the Drizzle service; integration tests use Drizzle for the mutation while retaining Prisma fixture setup and assertions.
+- The service remains idempotent for missing/already-revoked devices and preserves the existing incomplete legacy device-owner metadata behavior. No schema or migration changes were required.
+- D1.18 is pending exact-HEAD Typecheck, PostgreSQL tests, production build, Dependency Probe and Catalog Audit. No local test execution is claimed.
+
+**Next:** migrate recovery challenge completion and the OPAQUE recovery transaction callback to typed Drizzle transactions, then migrate the remaining OPAQUE registration/login challenge state repositories.

@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
-import { authAuditEvent, authSession, deviceEnrollmentChallenge, recoveryChallenge, secureChannel, user } from "@/lib/db/schema";
+import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, recoveryChallenge, secureChannel, user } from "@/lib/db/schema";
 
 export type RecoveryChallengeInput = {
   challengeId: string;
@@ -125,126 +125,166 @@ export type RevokeAuthDeviceResult = {
  * This is idempotent: a missing or already-revoked device returns revoked=false.
  */
 export async function revokeAuthDevice(
-  db: PrismaClient,
+  database: Database,
   input: { userId: string; deviceId: string; reason?: string },
 ): Promise<RevokeAuthDeviceResult> {
-  return db.$transaction(async (tx) => {
-    const devices = await tx.$queryRaw<Array<{ id: string; status: string; revokedAt: Date | null }>>`
-      SELECT "id", "status", "revokedAt"
-      FROM "AuthDevice"
-      WHERE "id" = ${input.deviceId}::uuid AND "userId" = ${input.userId}::uuid
-      FOR UPDATE
-    `;
+  return database.transaction(async (tx) => {
+    const devices = await tx
+      .select({
+        id: authDevice.id,
+        status: authDevice.status,
+        revokedAt: authDevice.revokedAt,
+      })
+      .from(authDevice)
+      .where(and(
+        eq(authDevice.id, input.deviceId),
+        eq(authDevice.userId, input.userId),
+      ))
+      .for("update")
+      .limit(1);
     const device = devices[0];
     if (!device || device.status !== "ACTIVE" || device.revokedAt) {
-      return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0, enrollmentChallengesRevoked: 0 };
+      return {
+        revoked: false,
+        sessionsRevoked: 0,
+        channelsRevoked: 0,
+        challengesRevoked: 0,
+        enrollmentChallengesRevoked: 0,
+      };
     }
 
-    // Sample the authoritative database clock only after acquiring the
-    // device lock, so all rows revoked by this transaction share one timestamp.
-    const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+    // Sample PostgreSQL's clock only after acquiring the device lock so all
+    // dependent state transitions share one authoritative timestamp.
+    const clock = await tx.execute<{ now: Date }>(sql`
       SELECT clock_timestamp() AS "now"
-    `;
-    const now = clockRows[0]?.now;
-    if (!now) throw new Error("Unable to read PostgreSQL clock");
+    `);
+    const rawNow = clock.rows[0]?.now;
+    const now = rawNow instanceof Date ? rawNow : new Date(rawNow as unknown as string);
+    if (!Number.isFinite(now.getTime())) throw new Error("Unable to read PostgreSQL clock");
 
-    const deviceUpdate = await tx.authDevice.updateMany({
-      where: { id: input.deviceId, userId: input.userId, status: "ACTIVE", revokedAt: null },
-      data: { status: "REVOKED", revokedAt: now },
-    });
-    if (deviceUpdate.count !== 1) {
-      return { revoked: false, sessionsRevoked: 0, channelsRevoked: 0, challengesRevoked: 0, enrollmentChallengesRevoked: 0 };
+    const deviceUpdate = await tx
+      .update(authDevice)
+      .set({ status: "REVOKED", revokedAt: now })
+      .where(and(
+        eq(authDevice.id, input.deviceId),
+        eq(authDevice.userId, input.userId),
+        eq(authDevice.status, "ACTIVE"),
+        isNull(authDevice.revokedAt),
+      ))
+      .returning({ id: authDevice.id });
+    if (deviceUpdate.length !== 1) {
+      return {
+        revoked: false,
+        sessionsRevoked: 0,
+        channelsRevoked: 0,
+        challengesRevoked: 0,
+        enrollmentChallengesRevoked: 0,
+      };
     }
 
-    // Acquire every dependent row explicitly in a stable primary-key order.
-    // updateMany does not promise a row-lock acquisition order; relying on its
-    // query plan can deadlock against user/session-wide revocation transactions.
-    const deviceSessions = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "AuthSession"
-      WHERE "deviceId" = ${input.deviceId}::uuid
-      ORDER BY "id" FOR UPDATE
-    `;
+    // Lock dependent rows in stable primary-key order. This prevents a bulk
+    // UPDATE plan from choosing an inconsistent lock order against user/session
+    // revocation transactions.
+    const deviceSessions = await tx
+      .select({ id: authSession.id })
+      .from(authSession)
+      .where(eq(authSession.deviceId, input.deviceId))
+      .orderBy(authSession.id)
+      .for("update");
     const deviceSessionIds = deviceSessions.map((session) => session.id);
+
     if (deviceSessionIds.length > 0) {
-      await tx.$queryRaw`
-        SELECT "id" FROM "DeviceEnrollmentChallenge"
-        WHERE "sessionId" IN (
-          SELECT "id" FROM "AuthSession" WHERE "deviceId" = ${input.deviceId}::uuid
-        ) AND "status" = 'PENDING'
-        ORDER BY "id" FOR UPDATE
-      `;
+      await tx
+        .select({ id: deviceEnrollmentChallenge.id })
+        .from(deviceEnrollmentChallenge)
+        .where(and(
+          inArray(deviceEnrollmentChallenge.sessionId, deviceSessionIds),
+          eq(deviceEnrollmentChallenge.status, "PENDING"),
+        ))
+        .orderBy(deviceEnrollmentChallenge.id)
+        .for("update");
     }
-    await tx.$queryRaw`
-      SELECT "id" FROM "SecureChannel"
-      WHERE "deviceId" = ${input.deviceId}::uuid
-        AND "status" IN ('ACTIVE', 'ROTATION_REQUIRED')
-        AND "revokedAt" IS NULL
-      ORDER BY "id" FOR UPDATE
-    `;
-    await tx.$queryRaw`
-      SELECT "id" FROM "RecoveryChallenge"
-      WHERE "deviceId" = ${input.deviceId}::uuid AND "status" = 'PENDING'
-      ORDER BY "id" FOR UPDATE
-    `;
+    await tx
+      .select({ id: secureChannel.id })
+      .from(secureChannel)
+      .where(and(
+        eq(secureChannel.deviceId, input.deviceId),
+        inArray(secureChannel.status, ["ACTIVE", "ROTATION_REQUIRED"]),
+        isNull(secureChannel.revokedAt),
+      ))
+      .orderBy(secureChannel.id)
+      .for("update");
+    await tx
+      .select({ id: recoveryChallenge.id })
+      .from(recoveryChallenge)
+      .where(and(
+        eq(recoveryChallenge.deviceId, input.deviceId),
+        eq(recoveryChallenge.status, "PENDING"),
+      ))
+      .orderBy(recoveryChallenge.id)
+      .for("update");
 
-    const sessions = await tx.authSession.updateMany({
-      where: { deviceId: input.deviceId, revokedAt: null },
-      data: { revokedAt: now },
-    });
-    const channels = await tx.secureChannel.updateMany({
-      where: {
-        deviceId: input.deviceId,
-        status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
-        revokedAt: null,
-      },
-      data: { status: "REVOKED", revokedAt: now },
-    });
+    const sessions = await tx
+      .update(authSession)
+      .set({ revokedAt: now })
+      .where(and(
+        eq(authSession.deviceId, input.deviceId),
+        isNull(authSession.revokedAt),
+      ))
+      .returning({ id: authSession.id });
+    const channels = await tx
+      .update(secureChannel)
+      .set({ status: "REVOKED", revokedAt: now })
+      .where(and(
+        eq(secureChannel.deviceId, input.deviceId),
+        inArray(secureChannel.status, ["ACTIVE", "ROTATION_REQUIRED"]),
+        isNull(secureChannel.revokedAt),
+      ))
+      .returning({ id: secureChannel.id });
     const enrollmentChallenges = deviceSessionIds.length === 0
-      ? { count: 0 }
-      : await tx.deviceEnrollmentChallenge.updateMany({
-          where: { sessionId: { in: deviceSessionIds }, status: "PENDING" },
-          data: { status: "REVOKED" },
-        });
-    const challenges = await tx.recoveryChallenge.updateMany({
-      where: {
-        deviceId: input.deviceId,
-        status: "PENDING",
-      },
-      data: { status: "REVOKED" },
-    });
+      ? []
+      : await tx
+          .update(deviceEnrollmentChallenge)
+          .set({ status: "REVOKED" })
+          .where(and(
+            inArray(deviceEnrollmentChallenge.sessionId, deviceSessionIds),
+            eq(deviceEnrollmentChallenge.status, "PENDING"),
+          ))
+          .returning({ id: deviceEnrollmentChallenge.id });
+    const challenges = await tx
+      .update(recoveryChallenge)
+      .set({ status: "REVOKED" })
+      .where(and(
+        eq(recoveryChallenge.deviceId, input.deviceId),
+        eq(recoveryChallenge.status, "PENDING"),
+      ))
+      .returning({ id: recoveryChallenge.id });
 
-    await tx.authAuditEvent.create({
-      data: {
-        userId: input.userId,
-        deviceId: input.deviceId,
-        eventType: "DEVICE_REVOKED",
-        result: "SUCCESS",
-        metadata: {
-          reason: input.reason ?? "unspecified",
-          sessionsRevoked: sessions.count,
-          channelsRevoked: channels.count,
-          challengesRevoked: challenges.count,
-          enrollmentChallengesRevoked: enrollmentChallenges.count,
-        },
+    await tx.insert(authAuditEvent).values({
+      id: randomUUID(),
+      userId: input.userId,
+      deviceId: input.deviceId,
+      eventType: "DEVICE_REVOKED",
+      result: "SUCCESS",
+      metadata: {
+        reason: input.reason ?? "unspecified",
+        sessionsRevoked: sessions.length,
+        channelsRevoked: channels.length,
+        challengesRevoked: challenges.length,
+        enrollmentChallengesRevoked: enrollmentChallenges.length,
       },
     });
 
     return {
       revoked: true,
-      sessionsRevoked: sessions.count,
-      channelsRevoked: channels.count,
-      challengesRevoked: challenges.count,
-      enrollmentChallengesRevoked: enrollmentChallenges.count,
+      sessionsRevoked: sessions.length,
+      channelsRevoked: channels.length,
+      challengesRevoked: challenges.length,
+      enrollmentChallengesRevoked: enrollmentChallenges.length,
     };
-  }, { isolationLevel: "ReadCommitted" });
+  }, { isolationLevel: "read committed" });
 }
 
-
-/**
- * Revoke every still-active session for a user without deleting its audit
- * history. The timestamp comes from PostgreSQL so all sessions in this
- * operation share the database's authoritative clock.
- */
 export async function revokeUserAuthSessions(
   tx: DatabaseTransaction,
   userId: string,
