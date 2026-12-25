@@ -217,6 +217,8 @@ jobs:
             'OpaqueAccountRecoveryToken',
             'OpaqueRecoveryCode',
             'OpaqueRecoveryRegistrationChallenge',
+            'OpaqueLoginState',
+            'OpaqueRegistrationChallenge',
             'OpaqueServerKeyVersion',
             'AuthKeyRotation',
             'RecoveryChallenge',
@@ -279,6 +281,12 @@ jobs:
             'OpaqueRecoveryRegistrationChallenge_expiresAt_consumedAt_idx',
             'OpaqueRecoveryRegistrationChallenge_recoveryId_expiresAt_idx',
             'OpaqueRecoveryRegistrationChallenge_userId_expiresAt_idx',
+            'OpaqueLoginState_expiresAt_consumedAt_idx',
+            'OpaqueLoginState_one_pending_per_user_idx',
+            'OpaqueLoginState_userId_expiresAt_idx',
+            'OpaqueRegistrationChallenge_expiresAt_consumedAt_idx',
+            'OpaqueRegistrationChallenge_one_pending_per_user_idx',
+            'OpaqueRegistrationChallenge_userId_expiresAt_idx',
             'RecoveryChallenge_nonceHash_key',
             'RecoveryChallenge_sessionId_status_expiresAt_idx',
             'RecoveryChallenge_deviceId_status_expiresAt_idx',
@@ -331,7 +339,7 @@ jobs:
           if (/FOREIGN KEY|\bREFERENCES\b/i.test(sql)) {
             throw new Error('Project schema unexpectedly generated a physical foreign key');
           }
-          console.log('Actual project schema generated 10 enums with exact catalog label order, 20 tables, 55 named secondary indexes plus 20 primary keys, one named UNIQUE constraint, 18 CHECK constraints, and zero foreign keys.');
+          console.log('Actual project schema generated 10 enums with exact catalog label order, 22 tables, 61 named secondary indexes plus 22 primary keys, one named UNIQUE constraint, 18 CHECK constraints, and zero foreign keys.');
           NODE
           git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
 

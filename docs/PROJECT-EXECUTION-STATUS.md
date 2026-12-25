@@ -2831,3 +2831,15 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged.
 
 **Next:** implement the sixth batch for the two OPAQUE login/registration challenge tables, update the strict catalog comparator and dependency probe, then require exact-HEAD Push CI, PR CI, Dependency Probe, and PostgreSQL 16 Catalog Audit before acceptance.
+
+
+
+## 6.57 D1.10 sixth-batch OPAQUE login-state schema implementation (2026-12-25)
+
+- The documentation-only acceptance commit `732a26950321d34b3bb39064cb14a3ea30a11526` passed its own exact-HEAD Push CI [51737962611](https://github.com/lza/calendar/actions/runs/51737962611), PR CI [51737971094](https://github.com/lza/calendar/actions/runs/51737971094), Drizzle Dependency Probe [51737970863](https://github.com/lza/calendar/actions/runs/51737970863), and PostgreSQL 16 Catalog Audit [51737970879](https://github.com/lza/calendar/actions/runs/51737970879). PR Agent Review [51737970861](https://github.com/lza/calendar/actions/runs/51737970861) was skipped and is non-blocking. PR #73 remains Open / Draft / Unmerged.
+- Implemented the sixth schema-parity batch in `lib/db/schema/opaque-login-state.ts`: `OpaqueLoginState` and `OpaqueRegistrationChallenge`. Preserved historical column order, UUID/integer/JSONB/BYTEA/timestamptz(3) types, nullability, CURRENT_TIMESTAMP defaults, primary-key names, all six secondary-index names and column orders, and both per-user pending partial unique indexes.
+- Exported the module from `lib/db/schema/index.ts`. Extended the strict PostgreSQL catalog comparator and read-only Drizzle dependency probe to expect 22 application tables, 212 columns, 41 enum labels, 84 indexes, 41 constraints, and zero triggers. The probe now explicitly checks all six new secondary indexes and both table declarations.
+- This is schema-only. No Drizzle runtime ORM cutover, migration generation/application to the application database, OPAQUE login/registration behavior change, challenge lifecycle change, or historical Prisma migration modification. Catalog comparison remains field-by-field and strict; no FK or trigger is introduced. GitHub Actions remain read-only; commits and pushes remain manually controlled.
+- **Sixth-batch acceptance is pending** exact-HEAD Push CI, PR CI, Drizzle Dependency Probe, and fresh PostgreSQL 16 apply-and-compare Catalog Audit with zero differences. PR #73 and PR #72 remain Open / Draft / Unmerged.
+
+**Next:** validate the sixth batch on its exact HEAD. Correct any generated DDL/catalog mismatch without weakening the comparator; only after all four exact-HEAD gates pass accept batch 6, then implement the final password-reset schema batch for `PasswordResetEmailControl` and `PasswordResetToken`.
