@@ -2578,3 +2578,13 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - The dependency probe commit job waited for both exact-HEAD workflows to complete successfully before pushing. Prisma remains the only business ORM; no application query was migrated.
 
 **Next:** run the full PR CI and PostgreSQL 16 catalog audit against the committed dependency manifest/lockfile, then begin the modular Drizzle schema implementation.
+
+## 6.35 GitHub Actions submission authority corrected (2026-12-25)
+
+- User decision: GitHub Actions may execute validation, generate candidate artifacts, and report results; it must not independently commit or push repository changes. All source, dependency-manifest, lockfile, and progress-ledger commits are explicitly controlled by the assistant according to the approved work plan.
+- Removed the `commit-candidate` job from `.github/workflows/drizzle-dependency-probe.yml`. The workflow now has read-only repository permissions and only resolves/audits dependencies, runs smoke tests, and uploads its candidate artifact for review.
+- Root cause of repeated approval-required runs: the former job pushed a commit with repository `GITHUB_TOKEN`, updating the PR head and creating a `pull_request synchronize` event. GitHub places such workflow runs in an approval-required state to prevent recursive workflow execution.
+- The dependency probe's resolver/audit job passed on HEAD `2a6b96b3e9134e7037f8e8c7b53813d55204bb9a`; its former auto-commit job failed only in its exact-HEAD check polling logic. PR CI run [51712888066](https://github.com/lza/calendar/actions/runs/51712888066) and Catalog Audit run [51712888075](https://github.com/lza/calendar/actions/runs/51712888075) both completed successfully on that exact HEAD.
+- No GitHub Actions job is authorized to commit, push, create commits, or update branch refs. Future workflow changes must preserve this boundary unless the user explicitly approves a narrowly scoped exception.
+
+**Next:** validate this workflow-only change on the new PR HEAD, then continue D1.10 schema work with all Git operations manually orchestrated.
