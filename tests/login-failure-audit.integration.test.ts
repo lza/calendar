@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
+import { db as drizzleDb } from "../lib/db/client";
 import { recordLoginFailure } from "../lib/security/login-audit";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 
@@ -48,8 +49,8 @@ async function installFailureTrigger(db: PrismaClient, userId: string) {
 
 test("legacy and OPAQUE login failures are recorded without account identifiers in metadata", integrationOptions, async () => {
   await withUser(async (db, userId) => {
-    const knownId = await recordLoginFailure(db, { userId, method: "LEGACY_SCRYPT", reasonCode: "INVALID_CREDENTIALS" });
-    const anonymousId = await recordLoginFailure(db, { userId: null, method: "OPAQUE", reasonCode: "ACCOUNT_NOT_FOUND" });
+    const knownId = await recordLoginFailure(drizzleDb, { userId, method: "LEGACY_SCRYPT", reasonCode: "INVALID_CREDENTIALS" });
+    const anonymousId = await recordLoginFailure(drizzleDb, { userId: null, method: "OPAQUE", reasonCode: "ACCOUNT_NOT_FOUND" });
     assert.ok(knownId);
     assert.ok(anonymousId);
     try {
@@ -75,7 +76,7 @@ test("login failure audit storage errors do not escape into authentication handl
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installFailureTrigger(db, userId);
-      assert.equal(await recordLoginFailure(db, {
+      assert.equal(await recordLoginFailure(drizzleDb, {
         userId, method: "LEGACY_SCRYPT", reasonCode: "INVALID_CREDENTIALS",
       }), null);
       assert.equal(await db.authAuditEvent.count({ where: { userId, eventType: "LOGIN_FAILURE" } }), 0);

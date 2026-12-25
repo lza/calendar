@@ -1,4 +1,6 @@
-import type { PrismaClient } from "@/app/generated/prisma/client";
+import { randomUUID } from "node:crypto";
+import type { Database } from "@/lib/db/client";
+import { authAuditEvent } from "@/lib/db/schema";
 
 export type LoginFailureMethod = "LEGACY_SCRYPT" | "OPAQUE";
 export type LoginFailureReason =
@@ -9,7 +11,7 @@ export type LoginFailureReason =
   | "OPAQUE_FINISH_REJECTED";
 
 export async function recordLoginFailure(
-  db: PrismaClient,
+  db: Database,
   input: {
     userId: string | null;
     method: LoginFailureMethod;
@@ -17,8 +19,10 @@ export async function recordLoginFailure(
   },
 ): Promise<string | null> {
   try {
-    const event = await db.authAuditEvent.create({
-      data: {
+    const [event] = await db
+      .insert(authAuditEvent)
+      .values({
+        id: randomUUID(),
         userId: input.userId,
         eventType: "LOGIN_FAILURE",
         result: "FAILURE",
@@ -26,10 +30,9 @@ export async function recordLoginFailure(
           method: input.method,
           reasonCode: input.reasonCode,
         },
-      },
-      select: { id: true },
-    });
-    return event.id;
+      })
+      .returning({ id: authAuditEvent.id });
+    return event?.id ?? null;
   } catch (error) {
     // Failed-login telemetry must not change the generic authentication
     // response or reveal account existence. Never log identifiers or input.

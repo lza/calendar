@@ -3210,3 +3210,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Root cause: when a legacy account had no `UserCredential` row yet, the registration-start service inserted the initial credential using the raw `clock_timestamp()` result without normalizing it. The later challenge-expiry clock path already normalized its result; the initial credential timestamp path did not.
 - Normalize and validate the initial PostgreSQL clock result as a JavaScript `Date` before writing `UserCredential.updatedAt`. PostgreSQL remains the time authority; lock order, password-hash snapshot revalidation, credential-version snapshot, challenge expiry, single-use claim and transaction semantics are unchanged.
 - The corrected exact HEAD requires a fresh full PR CI, including PostgreSQL integration and Next.js production build, plus Dependency Probe and PostgreSQL 16 Catalog Audit. No local checks are claimed.
+
+
+### D1.19 OPAQUE registration challenge acceptance and login Drizzle cutover (2026-12-25)
+
+- Exact HEAD `56d0d392d5961e0770c3486c9348b6b54cce6846` passed the full PR CI: TypeScript typecheck, all PostgreSQL integration tests, Next.js production build, Drizzle dependency probe, and PostgreSQL 16 catalog audit. The preceding timestamp adapter defect is resolved; registration challenge D1.19 cutover is accepted.
+- Migrated OPAQUE login-start and login-finish account/credential lookup from Prisma raw SQL to typed Drizzle LEFT JOIN queries over User and UserCredential. The selected fields and nullable credential semantics remain equivalent.
+- Migrated login failure audit persistence to the shared Drizzle database. The audit service retains best-effort behavior: database errors are logged only by coarse error class and return null, without changing generic authentication responses or exposing account existence.
+- Both OPAQUE login routes no longer import or call Prisma. The login failure audit integration test now invokes the Drizzle service while retaining Prisma only for fixture setup, direct assertions, trigger injection, and cleanup.
+- Existing protocol dummy-record behavior, rate limits, credential-version checks, one-time challenge consumption, generic 401 response, and session issuance flow are unchanged. No schema or migration changed.
+- This login batch is pending exact-HEAD CI acceptance. No local pnpm checks are claimed; PR #72 and PR #73 remain Open / Draft / Unmerged.
