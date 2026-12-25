@@ -2515,3 +2515,12 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - The candidate artifact is not committed until the workflow confirms that the PR CI and PostgreSQL Catalog Audit for the exact same PR HEAD have both completed successfully.
 - The commit job is restricted to same-repository pull requests, downloads only the validated artifact, performs a second `pnpm install --frozen-lockfile`, appends the exact evidence to this status log, and pushes package.json + pnpm-lock.yaml + status documentation together.
 - This sequencing preserves the rule against advancing HEAD while its required CI / catalog checks are still running. Pushes made by GITHUB_TOKEN do not substitute for the next connector-triggered PR validation; after the candidate commit, a follow-up status-log commit will trigger the full checks on the new HEAD.
+
+
+## 6.35 Dependency candidate commit job shell quoting correction (2026-12-25)
+
+- On HEAD `2d6ccd9d0363d4c5e7f4c44e85d4cb0e6550d0b1`, the dependency probe succeeded: scoped esbuild override, frozen install, no new audit findings, Drizzle Kit SQL generation and drizzle-zod / Zod 4 smoke tests all passed.
+- The follow-up commit job correctly waited for exact-HEAD PR CI run [51710885175](https://github.com/lza/calendar/actions/runs/51710885175) and Catalog Audit run [51710885188](https://github.com/lza/calendar/actions/runs/51710885188), both of which succeeded.
+- The job's documentation-recording step then failed because Markdown inline-code backticks were unescaped inside a JavaScript template literal. No dependency files were committed and no branch update was made by that job.
+- Corrected the step to avoid nested backticks and use explicit environment variables. The candidate artifact remains reproducible; this is a workflow scripting correction, not a dependency or application-code failure.
+- Next: rerun probe; it must again wait for exact-HEAD PR CI and Catalog success before committing the generated manifest, lockfile and status record.
