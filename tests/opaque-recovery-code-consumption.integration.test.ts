@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { replaceOpaqueRecoveryCodeSet } from "../lib/security/opaque-recovery-code-store";
+import { db as drizzleDb } from "../lib/db/client";
 import { consumeOpaqueRecoveryCode, consumeOpaqueRecoveryCodeForTransaction } from "../lib/security/opaque-recovery-code-consumption";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
