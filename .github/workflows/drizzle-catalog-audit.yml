@@ -4,14 +4,13 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - "prisma/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
       - "scripts/export-postgres-catalog.mjs"
-      - "scripts/export-legacy-prisma-migration-sha256.mjs"
-      - "scripts/check-legacy-prisma-migrations.mjs"
-      - "scripts/validate-drizzle-schema-catalog.mjs"
+      - "scripts/verify-drizzle-baseline.mjs"
       - "lib/db/schema/**"
       - "drizzle.config.ts"
-      - "prisma/migrations/**"
+      - "drizzle/migrations/**"
       - ".github/workflows/drizzle-catalog-audit.yml"
   workflow_dispatch:
 
@@ -23,34 +22,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  catalog-audit:
-    name: PostgreSQL 16 historical migration catalog audit
+  baseline-audit:
+    name: Fresh PostgreSQL 16 Drizzle baseline and catalog audit
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       DATABASE_ENVIRONMENT: test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_catalog_test?schema=public
-      AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_catalog_test?schema=public
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_drizzle_baseline_test
+      AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_drizzle_baseline_test
       CI: "true"
     services:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: calendar_catalog_test
+          POSTGRES_DB: calendar_drizzle_baseline_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d calendar_catalog_test"
+          --health-cmd "pg_isready -U postgres -d calendar_drizzle_baseline_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-      - name: Verify historical Prisma migrations are immutable
-        run: node scripts/check-legacy-prisma-migrations.mjs
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -62,39 +59,29 @@ jobs:
           cache: true
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
-      - name: Apply all historical Prisma migrations to the disposable database
-        run: pnpm db:deploy
-      - name: Assert zero physical foreign keys and user-defined triggers
-        run: pnpm db:assert-no-physical-fks
-      - name: Export PostgreSQL catalog as the D1 authority
-        run: node scripts/export-postgres-catalog.mjs artifacts/postgres-catalog.json
-      - name: Generate actual project Drizzle DDL for a clean-database parity test
+      - name: Generate complete initial Drizzle baseline
         run: |
-          mkdir -p artifacts/drizzle-candidate-migrations
-          cat > artifacts/drizzle-candidate.config.ts <<'TS'
+          mkdir -p artifacts/drizzle-baseline
+          cat > artifacts/drizzle-baseline.config.ts <<'TS'
           import { defineConfig } from 'drizzle-kit';
 
           export default defineConfig({
             dialect: 'postgresql',
             schema: './lib/db/schema/index.ts',
-            out: './artifacts/drizzle-candidate-migrations',
+            out: './artifacts/drizzle-baseline',
           });
           TS
-          pnpm exec drizzle-kit generate --config artifacts/drizzle-candidate.config.ts
-          git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
-
-      - name: Apply Drizzle DDL to a fresh PostgreSQL 16 database and compare catalog
-        run: node scripts/validate-drizzle-schema-catalog.mjs artifacts/drizzle-candidate-migrations/0000_*.sql artifacts/postgres-catalog.json artifacts/drizzle-candidate-catalog.json
-
-      - name: Export SHA-256 manifest for historical Prisma migrations
-        env:
-          LEGACY_PRISMA_MIGRATION_BASELINE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: node scripts/export-legacy-prisma-migration-sha256.mjs artifacts/legacy-prisma-migrations-sha256.json
-      - name: Upload PostgreSQL catalog and migration digest artifacts
+          pnpm exec drizzle-kit generate --config artifacts/drizzle-baseline.config.ts
+      - name: Apply baseline twice to empty PostgreSQL 16 and verify exact catalog
+        run: node scripts/verify-drizzle-baseline.mjs artifacts/drizzle-baseline artifacts/drizzle-baseline-catalog.json
+      - name: Upload baseline SQL, snapshots and catalog evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: postgres-16-catalog-and-legacy-hashes-${{ github.sha }}
-          path: artifacts/*.json
-          if-no-files-found: warn
+          name: drizzle-empty-baseline-${{ github.sha }}
+          path: |
+            artifacts/drizzle-baseline/
+            artifacts/drizzle-baseline.config.ts
+            artifacts/drizzle-baseline-catalog.json
+          if-no-files-found: error
           retention-days: 30
