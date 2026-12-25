@@ -151,7 +151,7 @@ test("stale credential versions and failed fresh proofs cannot issue recovery co
     assert.equal(staleAuthorizationCalled, false);
 
     const unauthorized = await replaceOpaqueRecoveryCodeSet(
-      db,
+      drizzleDb,
       { ...ids, mode: "INITIAL" },
       async () => false,
     );

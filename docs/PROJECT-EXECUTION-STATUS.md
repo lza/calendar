@@ -3123,3 +3123,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - These are call-site/type-boundary corrections; no service contract was weakened and no schema or migration history changed. The corrected HEAD requires a fresh exact-HEAD Push/PR CI, Dependency Probe and Catalog Audit. No local pnpm checks are claimed.
 
 **Next:** finish the OPAQUE login-state persistence cutover and recovery-email token services, then complete the atomic recovery credential replacement/revocation transaction.
+
+
+### D1.19 recovery-code authorization test fixture correction
+
+- Exact-HEAD CI for `aad3f85edcf91d350de13aa4192d989dcfa5dd32` passed Push CI, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit; PR CI failed at Typecheck on one remaining recovery-code-store test call that passed its Prisma fixture to the Drizzle service.
+- Updated that authorization-rejection test to use the shared Drizzle database, consistent with the other service calls in the same test file. Prisma remains only for fixture setup, direct assertions and cleanup.
+- No production behavior or schema changed. The new exact HEAD requires all four CI acceptance gates to pass again.
