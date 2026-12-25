@@ -2779,3 +2779,13 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - Extended the catalog comparator and dependency probe to cover 16 tables, 165 columns, 41 enum labels, 58 indexes, 30 constraints, and zero triggers. Strict field-by-field comparison remains enabled; no foreign keys are introduced.
 - Schema-only: no runtime ORM cutover, new/applied migration, SecureChannel lifecycle change, KEK rotation, or historical migration modification.
 - Fourth batch pending fresh exact-HEAD CI, dependency probe, and PostgreSQL 16 catalog parity results.
+
+
+## 6.53 D1.10 fourth-batch Drizzle Kit bigint serialization correction (2026-12-25)
+
+- Exact HEAD `b768e7c1cc9d14d06f389dacf046c7664e3bc166` passed PR CI [51731117205](https://github.com/lza/calendar/actions/runs/51731117205) and Push CI [51731108949](https://github.com/lza/calendar/actions/runs/51731108949), but the Drizzle Dependency Probe [51731117174](https://github.com/lza/calendar/actions/runs/51731117174) and PostgreSQL 16 Catalog Audit [51731116994](https://github.com/lza/calendar/actions/runs/51731116994) failed while generating DDL from the actual project schema.
+- Both failures share one cause: Drizzle Kit 0.31.11 attempted to JSON-serialize JavaScript `BigInt` values from the three `SecureChannel` counters, throwing `Do not know how to serialize a BigInt`. The catalog validator's subsequent missing-SQL error was downstream of the same generation failure; no PostgreSQL catalog mismatch was reached.
+- Changed only the JavaScript mapping for the three PostgreSQL `bigint` counter columns from Drizzle `mode: "bigint"` / `0n` defaults to `mode: "number"` / `0` defaults. The physical PostgreSQL type remains `bigint`, the SQL default remains zero, and the historical catalog comparator remains strict. This treats these bounded operational counters as safe-integer application values; if future requirements need values beyond JavaScript's safe-integer range, use an exact string-backed mapping that Drizzle Kit can serialize.
+- No migration, runtime query, business behavior, historical migration, or automated Actions commit/push behavior changed. Fourth-batch acceptance remains pending all exact-HEAD gates.
+
+**Next:** validate this serialization-only correction on its exact HEAD with Push CI, PR CI, dependency probe, and a fresh PostgreSQL 16 apply-and-compare audit. Do not accept batch 4 or begin batch 5 until all checks pass.
