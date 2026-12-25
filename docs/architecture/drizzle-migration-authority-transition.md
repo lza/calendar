@@ -161,3 +161,10 @@ A partial local lifecycle cutover follows:
 - `db:migrate` generates a forward migration with `drizzle-kit generate`; generation does not apply it.
 - `db:deploy` uses the explicit deploy target guard and applies committed migrations with `drizzle-kit migrate`.
 - `db:init`, `db:reset`, `db:studio`, application runtime, seeds, tests, and Prisma package removal remain pending. Prisma is intentionally retained for those consumers; there is not yet a Prisma-free application.
+
+
+### D1.14 shared runtime implementation
+
+The initial shared runtime now lives in `lib/db/client.ts`. It owns the only application `pg.Pool`, validates the same immutable DATABASE_URL / DATABASE_POOL_MAX process configuration, and exports the schema-aware Drizzle database and typed transaction boundary. The transitional Prisma adapter imports that pool rather than creating its own. This prevents the migration period from doubling pool capacity while both clients coexist.
+
+The runtime foundation is not yet a repository migration. Existing Prisma query consumers remain on the compatibility client until each bounded domain is converted and verified. No Prisma migration or database initialization is part of this runtime setup.

@@ -2979,3 +2979,15 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 and PR #72 remain Open / Draft / Unmerged. GitHub Actions are read-only; no automated commit/push is enabled.
 
 **Next:** D1.14 introduces the Drizzle PostgreSQL runtime client/pool and a typed transaction boundary, then migrates a bounded repository domain while preserving query semantics. Continue to keep Prisma available for untouched consumers; remove Prisma only after the full repository, scripts, tests and workflows have been migrated and verified.
+
+
+## 6.68 D1.14 shared Drizzle runtime and transaction boundary (2026-12-25)
+
+- Exact prior HEAD `c25ce09df09233bbe375d2e43f6b555f3a19d2ff` passed Push CI [51755435268](https://github.com/lza/calendar/actions/runs/51755435268), PR CI [51755440486](https://github.com/lza/calendar/actions/runs/51755440486), Drizzle Dependency Probe [51755440518](https://github.com/lza/calendar/actions/runs/51755440518), and PostgreSQL 16 Catalog Audit [51755440564](https://github.com/lza/calendar/actions/runs/51755440564). PR Agent Review was skipped and is not an acceptance gate.
+- Added the application Drizzle runtime in `lib/db/client.ts`: it creates the single shared `pg.Pool`, applies the existing DATABASE_URL sentinel and immutable runtime configuration guards, preserves DATABASE_POOL_MAX bounds (3–5), and exports schema-typed `db`, `Database`, `DatabaseTransaction`, and `withDatabaseTransaction`.
+- Refactored `lib/prisma.ts` into a transitional Prisma adapter over the exact same exported pool. Prisma and Drizzle therefore do not create independent pools or double the configured pool maximum. Existing Prisma callers remain supported during bounded repository migration.
+- This is the D1.14 runtime foundation, not a full runtime cutover: application services, session persistence, auth repositories, seeds, scripts, integration tests and lifecycle scripts still contain Prisma consumers. No application database was modified and no Prisma migration was run.
+- The new HEAD must pass exact-HEAD Push CI, PR CI, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit before D1.14 runtime initialization is accepted. Typecheck/build must verify the Node PostgreSQL Drizzle API and typed transaction wrapper.
+- PR #73 and PR #72 remain Open / Draft / Unmerged. Actions remain read-only and do not commit or push.
+
+**Next:** accept the shared runtime on exact-HEAD CI, then migrate one bounded repository domain using Drizzle while retaining the existing security-sensitive transaction semantics. Continue the repository-wide Prisma consumer inventory before choosing subsequent domains.
