@@ -38,7 +38,7 @@ async function catalogDigest() {
   const catalog=JSON.parse(await readFile(catalogPath,"utf8")), shape={};
   for(const [category,selected] of Object.entries(fields)){
     const rows=catalog[category].filter(row=>category==="enums"?enumNames.includes(row.enum_name):appTables.includes(row.table_name)).map(row=>Object.fromEntries(selected.map(field=>[field,row[field]])));
-    rows.sort((a,b)=>{const x=ids[category].map(k=>String(a[k])).join("\\u001f"),y=ids[category].map(k=>String(b[k])).join("\\u001f");return x<y?-1:x>y?1:0;});
+    rows.sort((a,b)=>{for(const key of ids[category]){const x=String(a[key]),y=String(b[key]);if(x<y)return -1;if(x>y)return 1;}return 0;});
     shape[category]=rows;
   }
   const digest=createHash("sha256").update(stable(shape)).digest("hex");
