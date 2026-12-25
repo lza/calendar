@@ -3295,3 +3295,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The first Drizzle cutover commit contained a malformed duplicated function declaration caused by an offset-based source replacement; exact-HEAD CI caught it at TypeScript parsing before integration tests ran.
 - Replaced the complete function region using stable source boundaries. The function now has one Drizzle signature and retains the transaction/lock/expiry/single-use semantics documented above.
 - No schema, migration, or workflow changes. Re-run the complete PR quality gates before further migration batches.
+
+
+## 6.3 Drizzle 测试持久化迁移（2026-12-26）
+
+- 基线分支：`feat/drizzle-migration`；本轮修改前 HEAD：`a87375eec245c1971887e73a5fe6c5fd7dee1f30`；PR #73 保持 Open / Draft / 未合并。
+- 修改前 HEAD `a87375e` 的 Push CI、PR CI、Drizzle Dependency Resolution Probe、PostgreSQL Catalog Audit 均已通过。
+- 将 `tests/opaque-account-recovery-email.integration.test.ts` 的 fixture 创建、数据断言、过期 token 更新、并发状态读取和清理全部切换到共享 Drizzle API；该文件不再依赖 Prisma Client 或 PrismaPg。
+- 保留六项原有测试语义：token digest-only、邮件确认单次消费、重复请求撤销旧恢复事务、过期与 credentialVersion 失效、并发确认单一赢家、并发恢复请求串行化。
+- 只改测试持久化层，不改变生产服务行为或数据库 Schema；清理通过 Drizzle transaction 按逻辑引用顺序显式执行。
+- 下一步继续分批迁移其他 integration test 的 Prisma fixture/setup/assertion；真实并发用例保留独立连接/事务，不改造成单事务回滚测试。
