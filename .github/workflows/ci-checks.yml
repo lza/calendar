@@ -7,65 +7,14 @@ permissions:
   contents: read
 
 jobs:
-  migration-validation:
-    name: Independent PostgreSQL migration validation
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      DATABASE_ENVIRONMENT: test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_auth_test?schema=public
-      AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_auth_test?schema=public
-      CI: "true"
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: calendar_auth_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d calendar_auth_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v5
-        with:
-          version: 10.12.1
-          cache: true
-
-      - name: Install locked dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Apply all migrations to an empty PostgreSQL database
-        run: pnpm db:deploy
-
-      - name: Enforce static database policy
-        run: pnpm db:check-policy
-
-      - name: Verify PostgreSQL contains no physical foreign keys or user triggers
-        run: pnpm db:assert-no-physical-fks
-
   ci:
     name: Typecheck, PostgreSQL tests, build and container
     runs-on: ubuntu-latest
-    needs: migration-validation
     timeout-minutes: 45
     env:
       DATABASE_ENVIRONMENT: test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_auth_test?schema=public
-      AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_auth_test?schema=public
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_auth_test
+      AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_auth_test
       CI: "true"
       OPAQUE_PROTOTYPE_ENABLED: "false"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -114,8 +63,20 @@ jobs:
       - name: Enforce TypeScript safety escape-hatch policy
         run: pnpm audit:types -- --strict
 
-      - name: Apply migrations to the isolated test database
-        run: pnpm db:deploy
+      - name: Generate and apply the complete Drizzle baseline to the empty test database
+        run: |
+          mkdir -p artifacts/drizzle-baseline
+          cat > artifacts/drizzle-baseline.config.ts <<'TS'
+          import { defineConfig } from 'drizzle-kit';
+
+          export default defineConfig({
+            dialect: 'postgresql',
+            schema: './lib/db/schema/index.ts',
+            out: './artifacts/drizzle-baseline',
+          });
+          TS
+          pnpm exec drizzle-kit generate --config artifacts/drizzle-baseline.config.ts
+          node scripts/verify-drizzle-baseline.mjs artifacts/drizzle-baseline artifacts/drizzle-baseline-catalog.json
 
       - name: Enforce static database policy
         run: pnpm db:check-policy
