@@ -3220,3 +3220,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Both OPAQUE login routes no longer import or call Prisma. The legacy password login route also now passes the shared Drizzle database to the common login-failure audit service; its account/credential lookup remains a separate transitional Prisma query. The login failure audit integration test invokes the Drizzle service while retaining Prisma only for fixture setup, direct assertions, trigger injection, and cleanup.
 - Existing protocol dummy-record behavior, rate limits, credential-version checks, one-time challenge consumption, generic 401 response, and session issuance flow are unchanged. No schema or migration changed.
 - This login batch is pending exact-HEAD CI acceptance. No local pnpm checks are claimed; PR #72 and PR #73 remain Open / Draft / Unmerged.
+
+
+### D1.19 Legacy password login Drizzle cutover (2026-12-25)
+
+- Migrated the remaining legacy Scrypt login account/credential lookup from Prisma raw SQL to a typed Drizzle LEFT JOIN over User and UserCredential.
+- The common login failure audit was already migrated to Drizzle in the preceding batch; this change removes the last Prisma dependency from the password login route.
+- Legacy accounts without a UserCredential row still default to LEGACY_SCRYPT and credential version zero. OPAQUE accounts remain prohibited from falling back to a retained legacy password hash. Password verification, rate limits, generic 401 response, credential-version enforcement, session issuance and user response fields are unchanged.
+- This exact-HEAD change is pending full PR CI and PostgreSQL integration acceptance. No schema or migration changed; no local pnpm checks are claimed.
