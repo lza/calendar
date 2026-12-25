@@ -3288,3 +3288,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Preserved the User -> UserCredential -> device -> session -> recovery challenge lock order, credential-version match, owner/device/session binding, pending-state checks, PostgreSQL-clock expiry enforcement, conditional single-use challenge consumption, and callback-in-transaction rollback semantics.
 - The concurrent recovery-versus-device-revocation test remains a real multi-connection lock test; it was not converted to a rollback-only fixture transaction.
 - No schema or migration changed. Exact-HEAD CI must verify TypeScript, all PostgreSQL integration/concurrency/rollback tests, Next.js build, Dependency Probe and Catalog Audit.
+
+
+## 2026-12-26 recovery service migration syntax repair
+
+- The first Drizzle cutover commit contained a malformed duplicated function declaration caused by an offset-based source replacement; exact-HEAD CI caught it at TypeScript parsing before integration tests ran.
+- Replaced the complete function region using stable source boundaries. The function now has one Drizzle signature and retains the transaction/lock/expiry/single-use semantics documented above.
+- No schema, migration, or workflow changes. Re-run the complete PR quality gates before further migration batches.

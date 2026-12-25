@@ -21,7 +21,6 @@ export type RecoveryChallengeInput = {
  * session/channel/challenge order; it never needs to acquire the User row.
  */
 export async function completeRecoveryWithChallenge<T>(
-  db: PrismaClient,export async function completeRecoveryWithChallenge<T>(
   database: Database,
   input: RecoveryChallengeInput,
   complete: (tx: DatabaseTransaction) => Promise<T>,
