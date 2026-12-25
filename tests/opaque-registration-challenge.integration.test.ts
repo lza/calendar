@@ -70,7 +70,7 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
       where: { id: started.challengeId },
     })).consumedAt, null);
 
-    await finishOpaqueRegistrationChallenge(db, {
+    await finishOpaqueRegistrationChallenge(drizzleDb, {
       userId,
       challengeId: started.challengeId,
       registrationRecord: record,
@@ -83,7 +83,7 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
     assert.deepEqual(Buffer.from(credential.opaqueRecord ?? []), registrationRecord("single-use"));
 
     await assert.rejects(
-      () => finishOpaqueRegistrationChallenge(db, {
+      () => finishOpaqueRegistrationChallenge(drizzleDb, {
         userId,
         challengeId: started.challengeId,
         registrationRecord: registrationRecord("replay"),
@@ -91,7 +91,7 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
       /OPAQUE_CHALLENGE_INVALID/,
     );
     await assert.rejects(
-      () => startOpaqueRegistrationChallenge(db, {
+      () => startOpaqueRegistrationChallenge(drizzleDb, {
         userId,
         expectedPasswordHash: "legacy-password-hash-fixture",
       }),
@@ -103,8 +103,8 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
 test("concurrent OPAQUE registration starts replace the previous pending challenge", integrationOptions, async () => {
   await withUsers(async (db, userId) => {
     const results = await Promise.all([
-      startOpaqueRegistrationChallenge(db, { userId, expectedPasswordHash: "legacy-password-hash-fixture" }),
-      startOpaqueRegistrationChallenge(db, { userId, expectedPasswordHash: "legacy-password-hash-fixture" }),
+      startOpaqueRegistrationChallenge(drizzleDb, { userId, expectedPasswordHash: "legacy-password-hash-fixture" }),
+      startOpaqueRegistrationChallenge(drizzleDb, { userId, expectedPasswordHash: "legacy-password-hash-fixture" }),
     ]);
     assert.notEqual(results[0].challengeId, results[1].challengeId);
     const pending = await db.opaqueRegistrationChallenge.findMany({
@@ -112,7 +112,7 @@ test("concurrent OPAQUE registration starts replace the previous pending challen
     });
     assert.equal(pending.length, 1);
     assert.equal(requiredAt(pending, 0).id, results[1].challengeId);
-    await finishOpaqueRegistrationChallenge(db, {
+    await finishOpaqueRegistrationChallenge(drizzleDb, {
       userId,
       challengeId: results[1].challengeId,
       registrationRecord: registrationRecord("concurrent-start"),
@@ -124,7 +124,7 @@ test("OPAQUE registration start rejects a stale password-hash snapshot", integra
   await withUsers(async (db, userId) => {
     await db.user.update({ where: { id: userId }, data: { passwordHash: "changed-password-hash" } });
     await assert.rejects(
-      () => startOpaqueRegistrationChallenge(db, {
+      () => startOpaqueRegistrationChallenge(drizzleDb, {
         userId,
         expectedPasswordHash: "legacy-password-hash-fixture",
       }),
@@ -136,7 +136,7 @@ test("OPAQUE registration start rejects a stale password-hash snapshot", integra
 
 test("OPAQUE registration finish rolls back challenge consumption on credential-version mismatch", integrationOptions, async () => {
   await withUsers(async (db, userId) => {
-    const started = await startOpaqueRegistrationChallenge(db, {
+    const started = await startOpaqueRegistrationChallenge(drizzleDb, {
       userId,
       expectedPasswordHash: "legacy-password-hash-fixture",
     });
@@ -145,7 +145,7 @@ test("OPAQUE registration finish rolls back challenge consumption on credential-
       data: { credentialVersion: { increment: 1 } },
     });
     await assert.rejects(
-      () => finishOpaqueRegistrationChallenge(db, {
+      () => finishOpaqueRegistrationChallenge(drizzleDb, {
         userId,
         challengeId: started.challengeId,
         registrationRecord: registrationRecord("stale-version"),
@@ -162,7 +162,7 @@ test("OPAQUE registration finish rolls back challenge consumption on credential-
 
 test("expired OPAQUE registration challenge cannot be consumed", integrationOptions, async () => {
   await withUsers(async (db, userId) => {
-    const started = await startOpaqueRegistrationChallenge(db, {
+    const started = await startOpaqueRegistrationChallenge(drizzleDb, {
       userId,
       expectedPasswordHash: "legacy-password-hash-fixture",
     });
@@ -171,7 +171,7 @@ test("expired OPAQUE registration challenge cannot be consumed", integrationOpti
       data: { expiresAt: new Date(Date.now() - 1_000) },
     });
     await assert.rejects(
-      () => finishOpaqueRegistrationChallenge(db, {
+      () => finishOpaqueRegistrationChallenge(drizzleDb, {
         userId,
         challengeId: started.challengeId,
         registrationRecord: registrationRecord("expired"),
@@ -184,17 +184,17 @@ test("expired OPAQUE registration challenge cannot be consumed", integrationOpti
 
 test("concurrent OPAQUE registration finish attempts have exactly one winner", integrationOptions, async () => {
   await withUsers(async (db, userId) => {
-    const started = await startOpaqueRegistrationChallenge(db, {
+    const started = await startOpaqueRegistrationChallenge(drizzleDb, {
       userId,
       expectedPasswordHash: "legacy-password-hash-fixture",
     });
     const outcomes = await Promise.allSettled([
-      finishOpaqueRegistrationChallenge(db, {
+      finishOpaqueRegistrationChallenge(drizzleDb, {
         userId,
         challengeId: started.challengeId,
         registrationRecord: registrationRecord("finish-a"),
       }),
-      finishOpaqueRegistrationChallenge(db, {
+      finishOpaqueRegistrationChallenge(drizzleDb, {
         userId,
         challengeId: started.challengeId,
         registrationRecord: registrationRecord("finish-b"),

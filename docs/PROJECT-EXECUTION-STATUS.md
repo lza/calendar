@@ -3194,3 +3194,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 
 - Removed an unused local binding around the explicit UserCredential row-lock query. The SQL lock itself remains unchanged; this is a TypeScript no-unused-locals cleanup discovered during post-commit review.
 - The follow-up commit supersedes the just-pushed registration cutover SHA for acceptance; only the newest exact HEAD's full CI will be treated as authoritative.
+
+
+### D1.19 OPAQUE registration Drizzle call-site correction
+
+- Exact-HEAD PR CI for `6e9ee3b5f27d018cbc2cc322fe2aeb94dc56545a` passed the Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit, but failed TypeScript typecheck before integration tests/build.
+- Corrected the registration-start route's remaining Prisma account lookup to the shared Drizzle query API. The password-hash snapshot is still read before password verification and is revalidated under the User row lock inside the registration challenge transaction.
+- Corrected all remaining registration integration service calls to pass `drizzleDb`; the separate Prisma fixture client is retained only for fixture setup, direct assertions and cleanup.
+- This is a call-site adapter correction only. No schema, migration, lock ordering, password verification or challenge semantics changed. The corrected exact HEAD requires a fresh complete PR CI and all database gates; previous green checks are not reused.

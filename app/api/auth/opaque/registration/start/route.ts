@@ -50,9 +50,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ message: "OPAQUE 注册请求不合法" }, { status: 422 });
 
   try {
-    const initialAccount = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { email: true, passwordHash: true },
+    const initialAccount = await db.query.user.findFirst({
+      where: (users, { eq }) => eq(users.id, user.id),
+      columns: { email: true, passwordHash: true },
     });
     if (
       !initialAccount?.email ||
