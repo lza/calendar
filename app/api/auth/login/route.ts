@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { eq } from "drizzle-orm";
 import { user, userCredential } from "@/lib/db/schema";
-import { db } from "@/lib/db/client";
 import { db as drizzleDb } from "@/lib/db/client";
 import { loginSchema } from "@/lib/schemas/auth";
 import { verifyPassword } from "@/lib/password";
@@ -35,20 +34,20 @@ export async function POST(request: Request) {
     ]);
     if (emailLimit) return emailLimit;
 
-    const rows = await db
+    const rows = await drizzleDb
       .select({
-        id: account.id,
-        email: account.email,
+        id: user.id,
+        email: user.email,
         passwordHash: user.passwordHash,
-        nickname: account.nickname,
-        avatarMimeType: account.avatarMimeType,
-        role: account.role,
+        nickname: user.nickname,
+        avatarMimeType: user.avatarMimeType,
+        role: user.role,
         authScheme: userCredential.authScheme,
         credentialVersion: userCredential.credentialVersion,
       })
       .from(user)
-      .leftJoin(userCredential, eq(userCredential.userId, account.id))
-      .where(eq(account.email, parsed.data.email))
+      .leftJoin(userCredential, eq(userCredential.userId, user.id))
+      .where(eq(user.email, parsed.data.email))
       .limit(1);
     const account = rows[0];
     auditUserId = account?.id ?? null;
@@ -58,11 +57,11 @@ export async function POST(request: Request) {
     const authScheme = account?.authScheme ?? "LEGACY_SCRYPT";
     const legacyPasswordHash = authScheme === "LEGACY_SCRYPT" ? account?.passwordHash ?? null : null;
     const valid = await verifyPassword(parsed.data.password, legacyPasswordHash);
-    if (!user || !valid || !account.email) {
+    if (!account || !valid || !account.email) {
       await recordLoginFailure(drizzleDb, {
         userId: auditUserId,
         method: "LEGACY_SCRYPT",
-        reasonCode: user ? "INVALID_CREDENTIALS" : "ACCOUNT_NOT_FOUND",
+        reasonCode: account ? "INVALID_CREDENTIALS" : "ACCOUNT_NOT_FOUND",
       });
       return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     }
