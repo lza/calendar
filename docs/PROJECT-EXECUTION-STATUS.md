@@ -2618,3 +2618,16 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - Inspected the exact generated artifact `drizzle-dependency-probe/project-migrations/0000_zippy_micromax.sql`. Drizzle emits declarations in the form `CREATE TYPE "public"."UserRole" AS ENUM(...)`, followed by statement-breakpoint markers. Replaced the fragile dynamic regular expression with a direct assertion against this exact qualified declaration format.
 - The corrected check still requires all 10 named enums, rejects unexpected table DDL, and checks that source schema/config/migration directories are not modified by the probe. Generated SQL remains in the temporary probe directory only.
 - The dependency probe is not considered accepted until this correction passes on a new exact HEAD. No table modules or runtime ORM changes are being advanced before that gate is green.
+
+
+## 6.39 D1.10 calendar/reference-data schema batch 1 (2026-12-25)
+
+- Exact-HEAD validation for parent `31af57450719a554dd705c7fb4babc155d9cf0b9` is green: Push CI [51714971019](https://github.com/lza/calendar/actions/runs/51714971019), PR CI [51714976654](https://github.com/lza/calendar/actions/runs/51714976654), Drizzle Dependency Probe [51714976646](https://github.com/lza/calendar/actions/runs/51714976646), and PostgreSQL 16 Catalog Audit [51714976648](https://github.com/lza/calendar/actions/runs/51714976648). PR CI completed independent migration validation, typecheck, database tests, production build, and container validation. The real project-schema SQL generation step now passed.
+- Added `lib/db/schema/calendar.ts` with the first five catalog-backed table declarations: `CalendarSettings`, `CustomFestival`, `ChinaFestival`, `StatutoryRuleSet`, and `AnnualHolidaySchedule`; exported them from `lib/db/schema/index.ts`.
+- Definitions follow the PostgreSQL 16 catalog's exact physical table/column names, column order, PostgreSQL types, nullability, defaults, timestamp precision/time-zone behavior, unique/index names and column order. The four existing CHECK constraints are represented explicitly with their catalog names and predicates.
+- This batch represents 5 of the 24 application tables, 16 of the 88 indexes (including primary-key indexes), and 4 of the 22 CHECK constraints. The catalog artifact also contains the Prisma migration bookkeeping table, which is not an application model.
+- No physical FK, relation helper, trigger, runtime database client, repository/service query, or Drizzle migration was introduced. Prisma remains the only business ORM. No historical migration file was modified.
+- `id` columns intentionally have no database default: Prisma's `@default(uuid())` is client-generated in the current schema/catalog. `updatedAt` columns intentionally have no default, matching the catalog.
+- Validation boundary: the source schema batch is now authored but has not yet passed a fresh PostgreSQL 16 Drizzle-generated-DDL apply and full catalog parity comparison. Do not mark D1.10 complete or switch runtime code until that comparison passes.
+
+**Next:** run the read-only project-schema generation probe on this exact HEAD, inspect the generated SQL for these five tables, then build a dedicated parity gate that compares generated declarations against the authoritative PostgreSQL 16 catalog before adding the next domain batch.
