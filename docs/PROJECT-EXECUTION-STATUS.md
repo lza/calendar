@@ -3228,3 +3228,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The common login failure audit was already migrated to Drizzle in the preceding batch; this change removes the last Prisma dependency from the password login route.
 - Legacy accounts without a UserCredential row still default to LEGACY_SCRYPT and credential version zero. OPAQUE accounts remain prohibited from falling back to a retained legacy password hash. Password verification, rate limits, generic 401 response, credential-version enforcement, session issuance and user response fields are unchanged.
 - This exact-HEAD change is pending full PR CI and PostgreSQL integration acceptance. No schema or migration changed; no local pnpm checks are claimed.
+
+
+### D1.19 Password-reset email control and reset-route Drizzle cutover (2026-12-25)
+
+- Migrated the global SMTP budget / circuit-breaker service to typed Drizzle transactions over the singleton PasswordResetEmailControl row. PostgreSQL row-lock serialization, hourly budget, half-open probe lease, generation fencing, and database-clock semantics are retained.
+- Migrated the forgot-password account/credential lookup to a Drizzle LEFT JOIN and moved SMTP reservation/outcome persistence to the shared Drizzle database. Generic public responses, OPAQUE-account exclusion, token discard on budget denial, and ambiguous SMTP-delivery handling are unchanged.
+- Migrated reset-password token lookup to the typed Drizzle PasswordResetToken table; token consumption and credential/session mutation were already performed by the Drizzle domain service.
+- Migrated SMTP breaker integration tests to the shared Drizzle database and typed schema queries. The suite retains explicit cleanup because it mutates the global singleton control row and exercises genuine concurrent transactions.
+- This batch is committed as one exact-HEAD change and awaits full PR CI. No local pnpm checks are claimed. Device-enrollment and registration cutovers remain outstanding.
