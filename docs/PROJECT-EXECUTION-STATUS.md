@@ -2299,3 +2299,26 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 用 catalog 导出作为权威基线，生成 24 表 / 10 enum 的 Drizzle Schema 与显式 SQL-only constraints。
 3. 为 28 个历史 Migration 增加 SHA-256 immutability check；由 Node crypto 在 CI 计算，不使用 Git blob SHA 冒充 SHA-256。
 4. 依赖审查通过后再引入 Drizzle packages；业务查询仍保持 Prisma 单一写入路径。
+
+
+## 6.24 Drizzle D1.4 PostgreSQL 16 Catalog Audit 自动化（2026-12-25）
+
+**CI 验收与当前 HEAD**
+- 最新 HEAD `dd40c5c893ae167e421b9396c4cd5a9bb11e4ecd`（`dd40c5c`）。
+- Push run [51704914491](https://github.com/lza/calendar/actions/runs/51704914491)：completed / success；开放 PR 检测 job 成功，Shared CI 因 Push/PR 去重策略 skipped，OCI job 按研发阶段策略 skipped。
+- PR run [51704921251](https://github.com/lza/calendar/actions/runs/51704921251)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build and container 两个必需 job 均成功。
+- PR Agent Review run [51704921248](https://github.com/lza/calendar/actions/runs/51704921248) skipped，不是 required check。
+- PR #73 保持 Open / Draft / Unmerged；PR #72 未修改。
+
+**本轮实现**
+- 新增 `scripts/export-postgres-catalog.mjs`：只允许显式 test 环境、两个数据库 URL 完全一致、数据库名以 `_test` 结尾，并核对实际连接数据库身份。
+- JSON 导出 schema、table、column（类型、nullable、default、identity/generated）、enum 顺序、index（primary/unique/valid/access method/definition/predicate/expressions）、constraint（类型、验证状态、definition）及 user-defined trigger。
+- 导出前强制断言物理 FK=0、用户自定义 Trigger=0。
+- 新增 `.github/workflows/drizzle-catalog-audit.yml`：一次性 PostgreSQL 16 Alpine service，执行全部历史 Prisma migrations、数据库政策检查、Catalog JSON 导出并上传 artifact；支持 PR 路径触发和手动执行。
+- 审计 workflow 非 required check，不改变 Branch Protection / Ruleset；不连接本地或生产数据库。
+- 本轮不添加 Drizzle 依赖、不改 lockfile、不修改历史 Migration、不切换业务 ORM。
+
+**下一步**
+- 等待 Catalog workflow 实际运行并取得 artifact；未取得前不宣称 live catalog parity 完成。
+- 基于真实 catalog 核对 24 tables / 10 enums、索引、约束、默认值和列类型；随后固化 28 个历史 Migration 的 SHA-256 manifest 与 CI immutability check。
+- D1 完成后才进入 D2；Prisma 继续是唯一业务 ORM。
