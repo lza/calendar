@@ -3036,11 +3036,11 @@ The first D1.16 Typecheck found three additional integration-test files still pa
 
 ## 6.72 D1.17 password-reset and user-wide session revocation migration (2026-12-25)
 
-- Migrated password-reset token reservation, SMTP-failure discard, and single-use consumption to Drizzle. The reservation remains a conditional PostgreSQL User-row UPDATE using `clock_timestamp()`; token replacement, cooldown claim and insertion are atomic.
+- Migrated password-reset token reservation, SMTP-failure discard, single-use consumption, and legacy password change to Drizzle. The reservation remains a conditional PostgreSQL User-row UPDATE using `clock_timestamp()`; token replacement, cooldown claim and insertion are atomic.
 - Password-reset consumption now locks User then UserCredential, conditionally deletes the exact unexpired token, rejects OPAQUE credentials without changing their retained password hash, updates the legacy password, atomically increments/upserts credentialVersion, revokes all user sessions and dependent authorization artifacts, deletes sibling reset tokens, and inserts the success audit event in one Drizzle transaction.
 - Migrated user-wide session revocation to Drizzle with the same lock order: User -> AuthSession (ordered) -> DeviceEnrollmentChallenge -> SecureChannel -> RecoveryChallenge. It uses one PostgreSQL timestamp and updates dangling user-owned enrollment challenges as before.
-- Updated forgot-password and reset-password routes to call the Drizzle services. Prisma remains only for account lookup and unrelated password-reset email-control state until those modules are migrated.
-- Updated concurrency, one-time consumption, OPAQUE rejection, cooldown, token replacement, rollback, dangling challenge and user-lock serialization integration tests to invoke the new Drizzle paths. Test fixtures and assertions still use Prisma temporarily.
+- Updated forgot-password, reset-password, and account password-change routes to call the Drizzle services. Prisma remains only for account lookup and unrelated password-reset email-control state until those modules are migrated.
+- Updated concurrency, one-time consumption, OPAQUE rejection, cooldown, token replacement, password-change, audit rollback, dangling challenge and user-lock serialization integration tests to invoke the new Drizzle paths. Test fixtures and assertions still use Prisma temporarily.
 - No schema or migration changes were needed. D1.17 is pending exact-HEAD Typecheck, PostgreSQL integration, build, Dependency Probe and Catalog Audit. No local tests are claimed.
 - No application database was modified and no Prisma migration was executed.
 

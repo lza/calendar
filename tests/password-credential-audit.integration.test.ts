@@ -2,6 +2,7 @@ import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-u
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { db as drizzleDb } from "../lib/db/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { consumePasswordResetToken } from "../lib/security/password-reset-consumption";
@@ -63,7 +64,7 @@ async function installAuditFailureTrigger(db: PrismaClient, userId: string, even
 test("password change writes a success audit event in the credential transaction", integrationOptions, async () => {
   await withLegacyCredential(async (db, userId) => {
     const session = await createActiveSession(db, userId);
-    const version = await changeLegacyPassword(db, {
+    const version = await changeLegacyPassword(drizzleDb, {
       userId, expectedPasswordHash: "old-password-hash", nextPasswordHash: "new-password-hash",
     });
     assert.equal(version, 5);
@@ -82,9 +83,9 @@ test("password change rolls back credential mutation when audit persistence fail
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installAuditFailureTrigger(db, userId, "PASSWORD_CHANGED");
-      await assert.rejects(changeLegacyPassword(db, {
+      await assert.rejects(changeLegacyPassword(drizzleDb, {
         userId, expectedPasswordHash: "old-password-hash", nextPasswordHash: "must-rollback",
-      }), /injected password audit persistence failure/);
+      }), (error: unknown) => hasNestedErrorMessage(error, "injected password audit persistence failure"));
       const [user, credential, audits] = await Promise.all([
         db.user.findUniqueOrThrow({ where: { id: userId } }),
         db.userCredential.findUniqueOrThrow({ where: { userId } }),
@@ -106,7 +107,7 @@ test("password reset writes a success audit event and increments the credential 
     const token = await db.passwordResetToken.create({
       data: { userId, tokenHash, expiresAt: requiredAt(expiryRows, 0).expiresAt },
     });
-    const result = await consumePasswordResetToken(db, {
+    const result = await consumePasswordResetToken(drizzleDb, {
       tokenId: token.id, tokenHash, userId, passwordHash: "reset-password-hash",
     });
     assert.equal(result, "APPLIED");
@@ -135,9 +136,9 @@ test("password reset rolls back token and credential changes when audit persiste
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installAuditFailureTrigger(db, userId, "PASSWORD_RESET_COMPLETED");
-      await assert.rejects(consumePasswordResetToken(db, {
+      await assert.rejects(consumePasswordResetToken(drizzleDb, {
         tokenId: token.id, tokenHash, userId, passwordHash: "must-rollback",
-      }), /injected password audit persistence failure/);
+      }), (error: unknown) => hasNestedErrorMessage(error, "injected password audit persistence failure"));
       const [user, credential, remaining, audits] = await Promise.all([
         db.user.findUniqueOrThrow({ where: { id: userId } }),
         db.userCredential.findUniqueOrThrow({ where: { userId } }),
@@ -153,6 +154,16 @@ test("password reset rolls back token and credential changes when audit persiste
   });
 });
 
+
+
+function hasNestedErrorMessage(error: unknown, expected: string): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if (current.message.includes(expected)) return true;
+    current = (current as Error & { cause?: unknown }).cause;
+  }
+  return false;
+}
 
 function requiredAt<T>(values: readonly T[], index: number): T {
   const value = values[index];

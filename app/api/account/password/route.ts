@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { getCurrentUser, destroyAuthSession, createAuthSession } from "@/lib/session";
 import { passwordChangeSchema } from "@/lib/schemas/auth";
 import { hashPassword, verifyPassword } from "@/lib/password";
@@ -46,7 +47,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ message: "当前密码不正确" }, { status: 400 });
     }
     const passwordHash = await hashPassword(parsed.data.newPassword);
-    const credentialVersion = await changeLegacyPassword(prisma, {
+    const credentialVersion = await changeLegacyPassword(db, {
       userId: current.id,
       expectedPasswordHash: account.passwordHash,
       nextPasswordHash: passwordHash,
