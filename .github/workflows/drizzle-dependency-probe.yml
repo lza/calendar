@@ -213,6 +213,10 @@ jobs:
             'AuthDevice',
             'AuthSession',
             'DeviceEnrollmentChallenge',
+            'OpaqueAccountRecovery',
+            'OpaqueAccountRecoveryToken',
+            'OpaqueRecoveryCode',
+            'OpaqueRecoveryRegistrationChallenge',
             'OpaqueServerKeyVersion',
             'AuthKeyRotation',
             'RecoveryChallenge',
@@ -261,6 +265,20 @@ jobs:
             'AuthKeyRotation_oldKekId_idx',
             'AuthKeyRotation_one_in_flight_key',
             'AuthKeyRotation_status_startedAt_idx',
+            'OpaqueAccountRecovery_userId_id_key',
+            'OpaqueAccountRecovery_expiresAt_status_idx',
+            'OpaqueAccountRecovery_userId_status_expiresAt_idx',
+            'OpaqueAccountRecovery_one_active_per_user_idx',
+            'OpaqueAccountRecoveryToken_recoveryId_key',
+            'OpaqueAccountRecoveryToken_tokenHash_key',
+            'OpaqueAccountRecoveryToken_expiresAt_consumedAt_idx',
+            'OpaqueRecoveryCode_codeHash_key',
+            'OpaqueRecoveryCode_consumedByRecoveryId_idx',
+            'OpaqueRecoveryCode_userId_credentialVersion_consumedAt_revokedA',
+            'OpaqueRecoveryRegistrationChallenge_one_pending_per_recovery_id',
+            'OpaqueRecoveryRegistrationChallenge_expiresAt_consumedAt_idx',
+            'OpaqueRecoveryRegistrationChallenge_recoveryId_expiresAt_idx',
+            'OpaqueRecoveryRegistrationChallenge_userId_expiresAt_idx',
             'RecoveryChallenge_nonceHash_key',
             'RecoveryChallenge_sessionId_status_expiresAt_idx',
             'RecoveryChallenge_deviceId_status_expiresAt_idx',
@@ -299,6 +317,11 @@ jobs:
             'AuthKeyRotation_distinct_keks_check',
             'AuthKeyRotation_newKekPurpose_is_KEK_check',
             'AuthKeyRotation_oldKekPurpose_is_KEK_check',
+            'OpaqueAccountRecovery_credentialVersion_check',
+            'OpaqueAccountRecoveryToken_tokenHash_format_check',
+            'OpaqueRecoveryCode_codeHash_format_check',
+            'OpaqueRecoveryCode_credentialVersion_check',
+            'OpaqueRecoveryRegistrationChallenge_credentialVersion_check',
           ];
           for (const name of checks) {
             if (!sql.includes('CONSTRAINT "' + name + '" CHECK')) {
@@ -308,7 +331,7 @@ jobs:
           if (/FOREIGN KEY|\bREFERENCES\b/i.test(sql)) {
             throw new Error('Project schema unexpectedly generated a physical foreign key');
           }
-          console.log('Actual project schema generated 10 enums with exact catalog label order, 16 tables, 41 named secondary indexes plus 16 primary keys, one named UNIQUE constraint, 13 CHECK constraints, and zero foreign keys.');
+          console.log('Actual project schema generated 10 enums with exact catalog label order, 20 tables, 55 named secondary indexes plus 20 primary keys, one named UNIQUE constraint, 18 CHECK constraints, and zero foreign keys.');
           NODE
           git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
 

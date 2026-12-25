@@ -51,7 +51,7 @@ if (exported.status !== 0) {
 }
 const baseline = JSON.parse(await readFile(baselinePath, "utf8"));
 const candidateCatalog = JSON.parse(await readFile(candidatePath, "utf8"));
-const tables = ["AnnualHolidaySchedule", "CalendarSettings", "ChinaFestival", "CustomFestival", "StatutoryRuleSet", "User", "UserCredential", "AuthDevice", "AuthSession", "DeviceEnrollmentChallenge", "OpaqueServerKeyVersion", "AuthKeyRotation", "RecoveryChallenge", "SecureChannel", "AuthAuditEvent", "AuthRateLimit"];
+const tables = ["AnnualHolidaySchedule", "CalendarSettings", "ChinaFestival", "CustomFestival", "StatutoryRuleSet", "User", "UserCredential", "AuthDevice", "AuthSession", "DeviceEnrollmentChallenge", "OpaqueServerKeyVersion", "AuthKeyRotation", "RecoveryChallenge", "SecureChannel", "AuthAuditEvent", "AuthRateLimit", "OpaqueAccountRecovery", "OpaqueAccountRecoveryToken", "OpaqueRecoveryCode", "OpaqueRecoveryRegistrationChallenge"];
 const enumNames = ["UserRole", "CustomFestivalScope", "AuthScheme", "AuthDeviceStatus", "AuthChallengeStatus", "OpaqueAccountRecoveryStatus", "SecureChannelStatus", "AuthKeyPurpose", "AuthKeyStatus", "AuthKeyRotationStatus"];
 const select = (rows, predicate, fields) => rows.filter(predicate).map((row) => Object.fromEntries(fields.map((field) => [field, row[field]])));
 const shapes = (catalog) => ({
@@ -101,6 +101,6 @@ await mkdir(dirname(candidatePath), { recursive:true });
 await writeFile(candidatePath, JSON.stringify({ ...candidateCatalog, comparison:summary }, null, 2) + "\n");
 console.log(JSON.stringify(summary, null, 2));
 if (candidateCatalog.postgresVersion.split(".")[0] !== "16") throw new Error("Fresh candidate database is not PostgreSQL 16.");
-if (actual.tables.length !== 16 || actual.columns.length !== 165 || actual.enums.length !== 41 || actual.indexes.length !== 58 || actual.constraints.length !== 30 || actual.triggers.length !== 0) throw new Error("Fresh Drizzle catalog counts differ from the expected two-batch shape.");
+if (actual.tables.length !== 20 || actual.columns.length !== 197 || actual.enums.length !== 41 || actual.indexes.length !== 76 || actual.constraints.length !== 39 || actual.triggers.length !== 0) throw new Error("Fresh Drizzle catalog counts differ from the expected two-batch shape.");
 if (differences.length) throw new Error("Fresh Drizzle schema catalog does not match the historical PostgreSQL 16 catalog.");
 console.log("Fresh PostgreSQL 16 Drizzle DDL application matches the historical catalog exactly for sixteen tables and all ten enums.");

@@ -2803,3 +2803,17 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 remains Open / Draft / Unmerged and stacked on PR #72; PR #72 remains Open / Draft / Unmerged.
 
 **Next:** inventory the remaining historical tables and Prisma models, group the next bounded schema parity batch, and continue exact PostgreSQL catalog comparison. Do not start runtime ORM cutover or migration generation/application until the full schema parity and subsequent migration-toolchain gates are accepted.
+
+
+## 6.55 D1.10 remaining-table inventory and fifth-batch OPAQUE account recovery schema (2026-12-25)
+
+- Exact HEAD `b207b4ec0e22c1701c1274d95b85724fabaac4fc` passed its own Push CI [51735845096](https://github.com/lza/calendar/actions/runs/51735845096), PR CI [51735849954](https://github.com/lza/calendar/actions/runs/51735849954), Drizzle Dependency Probe [51735849940](https://github.com/lza/calendar/actions/runs/51735849940), and PostgreSQL 16 Catalog Audit [51735849874](https://github.com/lza/calendar/actions/runs/51735849874). PR Agent Review was skipped and is non-blocking. PR #73 remains Open / Draft / Unmerged.
+- Inspected the exact historical PostgreSQL 16.16 catalog artifact and the full Prisma schema. The historical catalog contains 25 tables: 24 application models plus the Prisma migration metadata table `_prisma_migrations`. Sixteen application tables are already represented by accepted Drizzle schema batches 1–4; eight application tables remain. `_prisma_migrations` is migration-tool metadata and is intentionally excluded from the Drizzle application schema.
+- Remaining application tables: `OpaqueAccountRecovery`, `OpaqueAccountRecoveryToken`, `OpaqueLoginState`, `OpaqueRecoveryCode`, `OpaqueRecoveryRegistrationChallenge`, `OpaqueRegistrationChallenge`, `PasswordResetEmailControl`, and `PasswordResetToken`.
+- Fifth batch is bounded to the four-table OPAQUE account-recovery group: `OpaqueAccountRecovery`, `OpaqueAccountRecoveryToken`, `OpaqueRecoveryCode`, and `OpaqueRecoveryRegistrationChallenge`. This group adds 32 columns, 18 indexes including four primary keys, and nine CHECK/PK constraints; no new enum labels are required.
+- Added `lib/db/schema/auth-recovery.ts` and exported it from the single schema entry point. The declarations preserve historical column order, PostgreSQL types, enum defaults, unique/partial indexes, index names, and CHECK constraints. No physical foreign keys are introduced.
+- Updated the fresh PostgreSQL 16 catalog comparator and read-only dependency probe to require 20 application tables, 197 columns, 41 enum labels, 76 indexes, 39 constraints, and zero triggers. The comparator remains strict and continues to compare exact catalog definitions.
+- This batch remains schema-only: no Drizzle runtime ORM cutover, application migration generation/application, OPAQUE recovery behavior change, credential issuance/revocation change, or historical Prisma migration modification. GitHub Actions remain read-only; commits and pushes remain manually controlled.
+- **Fifth-batch acceptance is pending** exact-HEAD Push CI, PR CI, Drizzle Dependency Probe, and fresh PostgreSQL 16 apply-and-compare Catalog Audit with zero differences. PR #73 and PR #72 remain Open / Draft / Unmerged.
+
+**Next:** inspect the exact fifth-batch HEAD's four required workflows. Correct any generated DDL or catalog mismatch without weakening the comparator; only after all exact-HEAD gates pass accept batch 5 and plan the remaining four application tables in bounded groups.
