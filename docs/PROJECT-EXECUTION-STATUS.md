@@ -2770,3 +2770,12 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 remains Open / Draft / Unmerged and stacked on PR #72; PR #72 remains Open / Draft / Unmerged. GitHub Actions remain read-only; repository edits, commits, and pushes are manually controlled.
 
 **Next:** inventory the remaining historical tables against the Prisma schema and catalog baseline, then define the next bounded schema batch. Do not begin runtime ORM cutover, create/apply Drizzle migrations, or execute KEK rotation as part of schema parity work.
+
+## 6.52 D1.10 fourth-batch security schema implementation (2026-12-25)
+
+- After exact HEAD `ad357dc39e37d09011affdc3038f4f79e2fbfd74` passed Push CI, PR CI, Drizzle Dependency Probe, and PostgreSQL 16 Catalog Audit, started the bounded fourth schema-parity batch.
+- Added `lib/db/schema/auth-security.ts` for `RecoveryChallenge`, `SecureChannel`, `AuthAuditEvent`, and `AuthRateLimit`; exported it from the single Drizzle schema entry point.
+- Column order, types, nullability, defaults, enum usage, named indexes, and primary keys were taken from the historical PostgreSQL 16 catalog artifact. `CURRENT_TIMESTAMP` defaults are explicit. `bytea`, `jsonb`, and `bigint` use matching Drizzle types.
+- Extended the catalog comparator and dependency probe to cover 16 tables, 165 columns, 41 enum labels, 58 indexes, 30 constraints, and zero triggers. Strict field-by-field comparison remains enabled; no foreign keys are introduced.
+- Schema-only: no runtime ORM cutover, new/applied migration, SecureChannel lifecycle change, KEK rotation, or historical migration modification.
+- Fourth batch pending fresh exact-HEAD CI, dependency probe, and PostgreSQL 16 catalog parity results.

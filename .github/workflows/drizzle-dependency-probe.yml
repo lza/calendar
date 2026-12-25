@@ -215,6 +215,10 @@ jobs:
             'DeviceEnrollmentChallenge',
             'OpaqueServerKeyVersion',
             'AuthKeyRotation',
+            'RecoveryChallenge',
+            'SecureChannel',
+            'AuthAuditEvent',
+            'AuthRateLimit',
           ];
           for (const name of tables) {
             if (!sql.includes('CREATE TABLE "' + name + '"')) {
@@ -257,6 +261,16 @@ jobs:
             'AuthKeyRotation_oldKekId_idx',
             'AuthKeyRotation_one_in_flight_key',
             'AuthKeyRotation_status_startedAt_idx',
+            'RecoveryChallenge_nonceHash_key',
+            'RecoveryChallenge_sessionId_status_expiresAt_idx',
+            'RecoveryChallenge_deviceId_status_expiresAt_idx',
+            'RecoveryChallenge_expiresAt_idx',
+            'SecureChannel_sessionId_status_expiresAt_idx',
+            'SecureChannel_deviceId_status_expiresAt_idx',
+            'SecureChannel_userId_status_expiresAt_idx',
+            'AuthAuditEvent_userId_createdAt_idx',
+            'AuthAuditEvent_eventType_createdAt_idx',
+            'AuthRateLimit_updatedAt_idx',
           ];
           for (const name of indexes) {
             if (!sql.includes('INDEX "' + name + '"')) {
@@ -294,7 +308,7 @@ jobs:
           if (/FOREIGN KEY|\bREFERENCES\b/i.test(sql)) {
             throw new Error('Project schema unexpectedly generated a physical foreign key');
           }
-          console.log('Actual project schema generated 10 enums with exact catalog label order, 12 tables, 31 named secondary indexes plus 12 primary keys, one named UNIQUE constraint, 13 CHECK constraints, and zero foreign keys.');
+          console.log('Actual project schema generated 10 enums with exact catalog label order, 16 tables, 41 named secondary indexes plus 16 primary keys, one named UNIQUE constraint, 13 CHECK constraints, and zero foreign keys.');
           NODE
           git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
 
