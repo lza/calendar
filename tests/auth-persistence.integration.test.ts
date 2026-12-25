@@ -2,6 +2,7 @@ import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
+import { db as drizzleDb } from "../lib/db/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
@@ -973,7 +974,7 @@ test("rate limit bucket increments atomically under concurrent PostgreSQL reques
   try {
     const results = await Promise.all(
       Array.from({ length: requestCount }, () =>
-        consumeAuthRateLimitBucket(db, { scope, identifier, limit, windowMs: 60_000 }),
+        consumeAuthRateLimitBucket(drizzleDb, { scope, identifier, limit, windowMs: 60_000 }),
       ),
     );
 
@@ -1292,7 +1293,7 @@ test("account write rate limiting rejects before the protected user update", int
     const bucket = { scope, identifier, limit: 1, windowMs: 60_000 };
 
     try {
-      const first = await enforceAuthRateLimit(request, [bucket], db);
+      const first = await enforceAuthRateLimit(request, [bucket], drizzleDb);
       assert.equal(first, null);
       await db.user.update({ where: { id: ids.userId }, data: { nickname: "first-write" } });
 

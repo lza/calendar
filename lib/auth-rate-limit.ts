@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
+import { lt, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import type { PrismaClient } from "@/app/generated/prisma/client";
+import { db as applicationDb, type Database } from "@/lib/db/client";
+import { authRateLimit } from "@/lib/db/schema/auth-security";
 import { getTrustedClientIp } from "@/lib/security/client-ip";
 
 type RateLimitBucket = {
@@ -25,24 +26,39 @@ export function getClientIp(request: Request) {
   return getTrustedClientIp(request, process.env.AUTH_TRUSTED_CLIENT_IP_HEADER);
 }
 
-export async function consumeAuthRateLimitBucket(db: PrismaClient, bucket: RateLimitBucket) {
+export async function consumeAuthRateLimitBucket(database: Database, bucket: RateLimitBucket) {
   const key = hashKey(bucket.scope, bucket.identifier);
-  const rows = await db.$queryRaw<RateLimitRow[]>`
-    INSERT INTO "AuthRateLimit" ("key", "count", "windowStartedAt", "updatedAt")
-    VALUES (${key}, 1, NOW(), NOW())
-    ON CONFLICT ("key") DO UPDATE SET
-      "count" = CASE
-        WHEN "AuthRateLimit"."windowStartedAt" <= NOW() - (${bucket.windowMs} * INTERVAL '1 millisecond') THEN 1
-        ELSE "AuthRateLimit"."count" + 1
-      END,
-      "windowStartedAt" = CASE
-        WHEN "AuthRateLimit"."windowStartedAt" <= NOW() - (${bucket.windowMs} * INTERVAL '1 millisecond') THEN NOW()
-        ELSE "AuthRateLimit"."windowStartedAt"
-      END,
-      "updatedAt" = NOW()
-    RETURNING "count", "windowStartedAt"
-  `;
-  const row = rows[0];
+  // Keep the increment/reset in one PostgreSQL UPSERT. The conflict UPDATE
+  // evaluates against the latest row version, so concurrent requests cannot
+  // lose increments or both claim the first slot in a window.
+  const rows = await database
+    .insert(authRateLimit)
+    .values({
+      key,
+      count: 1,
+      windowStartedAt: sql<Date>`NOW()`,
+      updatedAt: sql<Date>`NOW()`,
+    })
+    .onConflictDoUpdate({
+      target: authRateLimit.key,
+      set: {
+        count: sql<number>`CASE
+          WHEN ${authRateLimit.windowStartedAt} <= NOW() - (${bucket.windowMs} * INTERVAL '1 millisecond') THEN 1
+          ELSE ${authRateLimit.count} + 1
+        END`,
+        windowStartedAt: sql<Date>`CASE
+          WHEN ${authRateLimit.windowStartedAt} <= NOW() - (${bucket.windowMs} * INTERVAL '1 millisecond') THEN NOW()
+          ELSE ${authRateLimit.windowStartedAt}
+        END`,
+        updatedAt: sql<Date>`NOW()`,
+      },
+    })
+    .returning({
+      count: authRateLimit.count,
+      windowStartedAt: authRateLimit.windowStartedAt,
+    });
+
+  const row: RateLimitRow | undefined = rows[0];
   if (!row) throw new Error("AUTH_RATE_LIMIT_BUCKET_UPSERT_RETURNED_NO_ROW");
   const retryAfterMs = Math.max(1000, bucket.windowMs - (Date.now() - row.windowStartedAt.getTime()));
 
@@ -50,18 +66,24 @@ export async function consumeAuthRateLimitBucket(db: PrismaClient, bucket: RateL
   // rejected by a limit. Otherwise blocked traffic can prevent cleanup forever.
   cleanupCounter += 1;
   if (cleanupCounter % 100 === 0) {
-    void db.authRateLimit.deleteMany({
-      where: { updatedAt: { lt: new Date(Date.now() - 48 * 60 * 60 * 1000) } },
-    }).catch(() => undefined);
+    void database
+      .delete(authRateLimit)
+      .where(lt(authRateLimit.updatedAt, new Date(Date.now() - 48 * 60 * 60 * 1000)))
+      .execute()
+      .catch(() => undefined);
   }
 
   return { allowed: row.count <= bucket.limit, retryAfterSeconds: Math.ceil(retryAfterMs / 1000) };
 }
 
-export async function enforceAuthRateLimit(request: Request, buckets: RateLimitBucket[], db: PrismaClient = prisma) {
+export async function enforceAuthRateLimit(
+  request: Request,
+  buckets: RateLimitBucket[],
+  database: Database = applicationDb,
+) {
   const ip = getClientIp(request);
   for (const bucket of buckets) {
-    const result = await consumeAuthRateLimitBucket(db, {
+    const result = await consumeAuthRateLimitBucket(database, {
       ...bucket,
       identifier: bucket.identifier === "$ip" ? ip : bucket.identifier,
     });
@@ -81,4 +103,3 @@ export async function enforceAuthRateLimit(request: Request, buckets: RateLimitB
 
   return null;
 }
-

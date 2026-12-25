@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { eq, sql } from "drizzle-orm";
-import { db, pool } from "../lib/db/client";
+import { db } from "../lib/db/client";
 import { opaqueLoginState } from "../lib/db/schema/opaque-login-state";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
@@ -11,10 +11,9 @@ const safeTestDatabase =
   process.env.DATABASE_URL === databaseUrl &&
   /_test(?:$|[?])/i.test(databaseUrl ?? "");
 
-test("Drizzle runtime shares the one application PostgreSQL pool", {
+test("Drizzle runtime connects to the explicit PostgreSQL test target", {
   skip: !safeTestDatabase,
 }, async () => {
-  assert.equal(db.$client, pool);
   const result = await db.execute<{ databaseName: string }>(
     sql`SELECT current_database() AS "databaseName"`,
   );

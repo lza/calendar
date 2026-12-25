@@ -2997,9 +2997,21 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 
 - The first D1.14 exact-HEAD CI run confirmed TypeScript typecheck, unit tests, PostgreSQL integration tests, the Drizzle dependency probe, and the PostgreSQL 16 baseline/catalog/forward-migration audit all passed. The Next.js production build exposed a Turbopack module-resolution issue: schema barrel exports used explicit `.js` suffixes for TypeScript source files. This was not a database/schema parity failure.
 - Normalized all Drizzle schema-local TypeScript imports/exports to extensionless relative specifiers so Next.js/Turbopack, TypeScript bundler resolution, and Drizzle Kit resolve the same source modules.
-- Added PostgreSQL integration coverage proving the exported Drizzle database uses the exact shared `pg.Pool` instance and that a thrown transaction callback rolls back its inserted row. The test is enabled only when `DATABASE_URL` exactly matches the explicit `AUTH_PERSISTENCE_TEST_DATABASE_URL` and the database name has the required `_test` suffix.
+- Added PostgreSQL integration coverage proving the Drizzle runtime connects only to the explicit test target and that a thrown transaction callback rolls back its inserted row. A CI static contract check verifies Drizzle and the transitional Prisma adapter receive the same `pg.Pool`, and Prisma does not create a second pool. The test is enabled only when `DATABASE_URL` exactly matches the explicit `AUTH_PERSISTENCE_TEST_DATABASE_URL` and the database name has the required `_test` suffix.
 - Previous exact HEAD `a2bde09c154f0a088df8e1c50bdaa08b6cd3d281`: Push entry succeeded and skipped duplicate shared gates because the branch already had an open PR; PR CI failed only at Next.js build; Dependency Probe and PostgreSQL Catalog Audit passed. Typecheck and the complete pre-build test step passed.
 - The corrected schema source and new transaction tests are submitted together for one exact-HEAD CI cycle. D1.14 remains pending until Typecheck, the complete PostgreSQL suite, Next.js production build, Dependency Probe and Catalog Audit all pass on the corrected HEAD.
 - No application database was modified, no Prisma migration was executed, and the Prisma compatibility adapter remains temporary.
 
 **Next:** after exact-HEAD acceptance, migrate a bounded authentication persistence slice to Drizzle and update its PostgreSQL tests in the same batch, preserving conditional writes, row-lock order, single-use semantics, and credential-version checks.
+
+
+## 6.70 D1.15 authentication rate-limit repository migration (2026-12-25)
+
+- Migrated `lib/auth-rate-limit.ts` from Prisma Client to the typed Drizzle database. The bucket reset/increment remains one PostgreSQL `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` statement, preserving atomic increments under concurrent requests and the existing database-clock window semantics.
+- The 48-hour stale-bucket cleanup now uses the Drizzle schema table. All public login, registration, password-reset, OPAQUE, and account mutation routes continue using the same service API; they now resolve to the shared Drizzle database by default.
+- Updated the PostgreSQL concurrency integration test to execute the rate-limit service through Drizzle while retaining Prisma only for unrelated fixture setup/cleanup. The account write guard test also exercises the Drizzle path.
+- Added a static runtime contract gate proving the Drizzle and transitional Prisma adapters use the same `pg.Pool`; added a guarded PostgreSQL integration test for runtime connectivity and transaction rollback. Removed an invalid test assumption about a non-public Drizzle `$client` property.
+- This batch does not change the rate-limit table schema or migration history. No Prisma migration ran and no application database was modified.
+- D1.15 is pending exact-HEAD Typecheck, PostgreSQL integration suite, production build, Dependency Probe and Catalog Audit.
+
+**Next:** migrate session persistence and the session lookup path as one security-sensitive batch, then migrate the dependent revocation transaction APIs while preserving User-first lock order, credentialVersion checks, audit atomicity and session/channel/challenge invalidation.

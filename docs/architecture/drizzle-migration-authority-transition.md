@@ -175,3 +175,10 @@ The runtime foundation is not yet a repository migration. Existing Prisma query 
 The first shared-runtime CI exposed a Next.js/Turbopack resolution issue in the schema barrel: explicit `.js` specifiers pointed at TypeScript-only source files. Schema-local imports and exports now use extensionless relative specifiers. A new disposable-PostgreSQL integration test checks that the Drizzle client exposes the exact shared `pg.Pool` and verifies rollback after a transaction callback throws. This test requires an exact match between `DATABASE_URL` and `AUTH_PERSISTENCE_TEST_DATABASE_URL` plus a `_test` database name.
 
 D1.14 remains pending until the corrected exact HEAD passes all four workflow gates, including the production build.
+
+
+### D1.15 authentication rate-limit migration
+
+The authentication rate-limit service now uses the schema-typed Drizzle runtime. It retains a single PostgreSQL `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` statement for each bucket, so concurrent increments and window resets remain database-atomic. Cleanup is expressed through the Drizzle table declaration. Public routes keep their existing service API and use the shared Drizzle database by default; integration tests explicitly exercise the Drizzle path under the isolated PostgreSQL test database.
+
+The runtime acceptance checks are split appropriately: CI statically verifies that Drizzle and the transitional Prisma adapter receive the same pool instance and that Prisma creates no second pool; PostgreSQL integration tests verify the Drizzle connection target and transaction rollback behavior.

@@ -66,6 +66,9 @@ jobs:
       - name: Verify Drizzle database lifecycle command contract
         run: node scripts/check-drizzle-lifecycle-contract.mjs
 
+      - name: Verify shared Drizzle and Prisma pool contract
+        run: node scripts/check-drizzle-runtime-contract.mjs
+
 
       - name: Apply the committed Drizzle baseline to the empty test database
         run: |
