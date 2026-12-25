@@ -21,10 +21,12 @@ jobs:
   resolve-and-audit:
     name: Resolve stable Drizzle packages and audit dependency graph
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -41,28 +43,127 @@ jobs:
         run: |
           pnpm add --save-exact --lockfile-only drizzle-orm@0.45.4 drizzle-zod@0.8.3
           pnpm add --save-dev --save-exact --lockfile-only drizzle-kit@0.31.11
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const path = 'package.json';
+          const manifest = JSON.parse(fs.readFileSync(path, 'utf8'));
+          manifest.pnpm ??= {};
+          manifest.pnpm.overrides ??= {};
+          manifest.pnpm.overrides['@esbuild-kit/core-utils>esbuild'] = '0.28.2';
+          fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
+          NODE
+          pnpm install --lockfile-only
 
       - name: Install candidate lockfile in frozen mode
         run: pnpm install --frozen-lockfile
 
-      - name: Capture resolved esbuild dependency graph
+      - name: Capture and assert resolved esbuild dependency graph
         run: |
           mkdir -p drizzle-dependency-probe
           pnpm why esbuild > drizzle-dependency-probe/pnpm-why-esbuild.txt
           pnpm list esbuild @esbuild-kit/esm-loader @esbuild-kit/core-utils drizzle-kit --depth 20 > drizzle-dependency-probe/pnpm-list.txt
+          if grep -Eq 'esbuild 0\.18\.' drizzle-dependency-probe/pnpm-list.txt; then
+            echo "A vulnerable esbuild 0.18.x node remains in the resolved graph."
+            exit 1
+          fi
 
-      - name: Run package audit
+      - name: Audit the target-branch baseline and candidate dependency graphs
         id: audit
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set +e
+          mkdir -p drizzle-dependency-probe/baseline
+          git show "$BASE_SHA:package.json" > drizzle-dependency-probe/baseline/package.json
+          git show "$BASE_SHA:pnpm-lock.yaml" > drizzle-dependency-probe/baseline/pnpm-lock.yaml
+          (
+            cd drizzle-dependency-probe/baseline
+            pnpm audit --json > ../baseline-audit.json
+          )
+          baseline_status=$?
           pnpm audit --json > drizzle-dependency-probe/pnpm-audit.json
-          status=$?
-          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          candidate_status=$?
+          echo "baseline_exit_code=$baseline_status" >> "$GITHUB_OUTPUT"
+          echo "candidate_exit_code=$candidate_status" >> "$GITHUB_OUTPUT"
           exit 0
 
-      - name: Smoke-test Drizzle Kit CLI
-        run: pnpm exec drizzle-kit --version
+      - name: Reject newly introduced audit findings
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const baseline = JSON.parse(fs.readFileSync('drizzle-dependency-probe/baseline-audit.json', 'utf8'));
+          const candidate = JSON.parse(fs.readFileSync('drizzle-dependency-probe/pnpm-audit.json', 'utf8'));
+          const findings = (advisory) => (advisory?.findings ?? []).map((finding) =>
+            JSON.stringify({
+              version: finding.version,
+              paths: [...(finding.paths ?? [])].sort(),
+            }),
+          );
+          const introduced = [];
+          for (const [id, advisory] of Object.entries(candidate.advisories ?? {})) {
+            const baselineAdvisory = baseline.advisories?.[id];
+            if (!baselineAdvisory) {
+              introduced.push({ id, module: advisory.module_name, title: advisory.title, reason: 'new advisory' });
+              continue;
+            }
+            const baselineFindings = new Set(findings(baselineAdvisory));
+            for (const finding of findings(advisory)) {
+              if (!baselineFindings.has(finding)) {
+                introduced.push({ id, module: advisory.module_name, finding: JSON.parse(finding), reason: 'new affected path or version' });
+              }
+            }
+          }
+          fs.writeFileSync(
+            'drizzle-dependency-probe/audit-delta.json',
+            JSON.stringify({ introduced, baselineAdvisoryCount: Object.keys(baseline.advisories ?? {}).length, candidateAdvisoryCount: Object.keys(candidate.advisories ?? {}).length }, null, 2) + '\n',
+          );
+          if (introduced.length) {
+            console.error(JSON.stringify(introduced, null, 2));
+            process.exit(1);
+          }
+          console.log('No new advisory IDs, vulnerable versions, or affected dependency paths were introduced relative to the PR base branch.');
+          NODE
+
+      - name: Smoke-test Drizzle Kit config loading and SQL generation
+        run: |
+          mkdir -p drizzle-dependency-probe/migrations
+          cat > drizzle-dependency-probe/schema.ts <<'TS'
+          import { pgTable, serial, text } from 'drizzle-orm/pg-core';
+
+          export const probe = pgTable('drizzle_dependency_probe', {
+            id: serial('id').primaryKey(),
+            label: text('label').notNull(),
+          });
+          TS
+          cat > drizzle-dependency-probe/drizzle.config.ts <<'TS'
+          import { defineConfig } from 'drizzle-kit';
+
+          export default defineConfig({
+            dialect: 'postgresql',
+            schema: './drizzle-dependency-probe/schema.ts',
+            out: './drizzle-dependency-probe/migrations',
+          });
+          TS
+          pnpm exec drizzle-kit generate --config drizzle-dependency-probe/drizzle.config.ts
+
+      - name: Smoke-test drizzle-zod with project Zod 4
+        run: |
+          cat > drizzle-dependency-probe/zod-smoke.ts <<'TS'
+          import { createInsertSchema } from 'drizzle-zod';
+          import { z } from 'zod';
+          import { pgTable, serial, text } from 'drizzle-orm/pg-core';
+
+          const probe = pgTable('drizzle_zod_probe', {
+            id: serial('id').primaryKey(),
+            label: text('label').notNull(),
+          });
+          const schema = createInsertSchema(probe, { label: z.string().min(1) });
+          if (!schema.safeParse({ label: 'ok' }).success) {
+            throw new Error('drizzle-zod rejected a valid Zod 4 payload');
+          }
+          TS
+          pnpm exec tsx drizzle-dependency-probe/zod-smoke.ts
 
       - name: Upload candidate manifest, lockfile and audit evidence
         if: always()
@@ -75,9 +176,3 @@ jobs:
             drizzle-dependency-probe/
           if-no-files-found: error
           retention-days: 14
-
-      - name: Enforce clean dependency audit
-        if: steps.audit.outputs.exit_code != '0'
-        run: |
-          echo "pnpm audit reported advisories; inspect the uploaded evidence before accepting this dependency graph."
-          exit 1

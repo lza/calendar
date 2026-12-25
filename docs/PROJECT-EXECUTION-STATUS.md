@@ -2482,3 +2482,28 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 1. 运行修正后的探针，检查候选 package.json / pnpm-lock.yaml artifact、pnpm why/list、audit JSON 和 Drizzle Kit CLI smoke test。
 2. 只有候选锁文件通过 frozen install、依赖审计与 CLI 检查后，才正式提交 package.json / pnpm-lock.yaml。
 3. 之后生成完整 Drizzle Schema 并执行 PostgreSQL 16 fresh-database catalog parity；业务查询仍保持 Prisma。
+
+
+## 6.33 Drizzle D1.9 dependency graph findings and scoped remediation plan (2026-12-25)
+
+**CI evidence**
+- HEAD `db53b86eb9b7731a56770b0da0fccbdb0a774466` Push run [51710113055](https://github.com/lza/calendar/actions/runs/51710113055)：completed / success；Shared CI skipped by PR de-duplication.
+- PR run [51710118331](https://github.com/lza/calendar/actions/runs/51710118331)：completed / success；两个 required jobs 均成功。
+- Catalog Audit run [51710118344](https://github.com/lza/calendar/actions/runs/51710118344)：completed / success。
+- Dependency probe run [51710118459](https://github.com/lza/calendar/actions/runs/51710118459)：依赖安装、frozen-lockfile install、CLI version smoke test 和 artifact 上传成功；安全审计 gate 按设计失败。
+- Artifact [17817599571](https://github.com/lza/calendar/actions/runs/51710118459) 已下载并检查。候选 lockfile 在 runner 内真实生成，不是手工编辑。
+
+**Resolved graph and audit**
+- `drizzle-kit@0.31.11` 实际解析到 `@esbuild-kit/esm-loader@2.6.5 -> @esbuild-kit/core-utils@3.3.2 -> esbuild@0.18.20`。同一依赖图还含 drizzle-kit 的 `esbuild@0.25.12` 和现有 tsx 的 `esbuild@0.28.2`。
+- `esbuild@0.18.20` 命中 GHSA-67mh-4wv8-2f99（受影响范围 <=0.24.2；修复版本 >=0.25.0）。这是 Drizzle Kit 新增的实际嵌套依赖路径；不能只看 drizzle-kit 顶层 manifest。
+- Audit 还报告 `effect@3.20.0` / GHSA-7589-6fvf-x4pw（CVE-2026-121707）及 `mysql2@3.24.4` / GHSA-f763-mv98-7rv9（CVE-2026-139877）。这两个确切版本均已存在于未加入 Drizzle 的基线 lockfile，且审计路径来自既有 Prisma 依赖链；作为既有依赖风险单独记录，不把它们误算为 Drizzle 引入。
+- 已下载并检查候选 artifact：包含 package.json、pnpm-lock.yaml、完整 audit JSON、pnpm why/list 输出。依赖树与 advisory 版本和路径已核对。
+- pnpm 官方文档支持父依赖限定的 override selector，例如 `parent>dependency`。因此下一次探针仅尝试 `@esbuild-kit/core-utils>esbuild: 0.28.2`，不设置全局 esbuild override；必须以重新生成的 lockfile、无 0.18.x 解析节点、Drizzle Kit config/schema SQL generation smoke test 验证兼容性。
+- 安全门禁改为对比 PR base branch 的 pnpm audit 结果，阻止本次依赖新增 advisory / 新增受影响路径；不因既有 Prisma 告警误判为 Drizzle 回归。既有 Prisma advisories 不会被静默忽略，仍保留 artifact 与明确基线证据。
+- 候选依赖尚未合入 package.json / pnpm-lock.yaml；Drizzle 尚未进入业务运行时。Prisma 仍是唯一业务 ORM。
+
+**下一步**
+1. 使用上述单一 scoped override 重建候选 lockfile，并对比 PR base 的 audit findings。
+2. 验证没有 esbuild 0.18.x，运行 Drizzle Kit 配置加载 / SQL generation 和 drizzle-zod + Zod 4 smoke tests。
+3. 下载并审查通过后的候选 artifact，再正式提交 package.json 与 pnpm-lock.yaml。
+4. 继续完成 24 表 / 10 enum Schema、88 索引 / 22 CHECK、零 FK / 零用户 Trigger 的 PostgreSQL 16 fresh-catalog parity。
