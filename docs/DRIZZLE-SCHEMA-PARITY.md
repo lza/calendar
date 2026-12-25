@@ -393,3 +393,16 @@ The following list is generated from `pg_indexes` after all 28 historical migrat
 - [ ] Run Push CI, PR CI, and Catalog Audit on the resulting HEAD.
 
 No dependency or lockfile change is made in this decision record. The current environment has no repository clone and cannot truthfully run pnpm or regenerate the lockfile; therefore the package installation step remains gated on the repository's normal pnpm environment.
+
+
+## D1.8 Correction: current Drizzle Kit package metadata and Zod 4 peer compatibility (2026-12-25)
+
+The D1.7 dependency-chain warning above was based on stale package metadata and is superseded by this current-source check. Do not apply the proposed esbuild override.
+
+- The current official drizzle-kit@0.31.11 package manifest declares `@esbuild-kit/esm-loader` `^2.5.5`, `esbuild` `^0.25.4`, and `tsx` `^4.21.0`. The previously recorded assumption that this exact CLI release resolves esbuild 0.18.20 through that dependency chain is not supported by the current manifest. Do not force an esbuild override without evidence from the actual pnpm resolution graph.
+- The repository's existing pnpm-lock.yaml already resolves esbuild@0.28.2 and zod@4.6.7; it currently contains no Drizzle packages. This is a lockfile inspection, not a new dependency install or CLI test.
+- npm package metadata for drizzle-zod@0.8.3 reports peer dependencies `drizzle-orm >=0.36.0` and `zod ^3.25.0 || ^4.0.0`; therefore it is compatible with the project's Zod 4 line without a v3 namespace workaround. Continue using the standalone `drizzle-zod` package with stable Drizzle 0.45.x.
+- The earlier blanket statement that stable 0.45.x must only use standalone drizzle-zod remains correct; the peer compatibility reason is now explicitly verified.
+- Security gate is updated: add exact packages without a speculative override, regenerate lockfile with pnpm 10.12.1, inspect actual resolved dependency graph and run pnpm audit. Add an override only if the resolved graph demonstrates a vulnerable affected version and a documented compatibility-safe fix.
+
+Evidence: official drizzle-kit package manifest (0.31.11), npm drizzle-zod@0.8.3 peer metadata, and the repository lockfile at the preceding HEAD.

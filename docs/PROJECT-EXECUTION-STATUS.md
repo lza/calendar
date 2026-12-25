@@ -2410,3 +2410,13 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 审查完整依赖树与 pnpm audit，验证 Node 24 下 CLI schema loading/generate。
 3. 建立模块化 Drizzle declarations，覆盖 24 表 / 10 enum / 88 索引 / 22 CHECK，SQL-only 部分索引与 CHECK 不得丢失。
 4. 在全新 PostgreSQL 16 数据库执行 Drizzle baseline，并与已归档 live catalog 做结构化 parity 比较；未通过前 Prisma 继续是唯一业务 ORM。
+
+
+## 6.29 Drizzle 依赖审查纠正（2026-12-25）
+
+复核官方 drizzle-kit@0.31.11 当前 package manifest 后，发现上一节 D1.7 对 esbuild 传递依赖的推断基于过期信息，现明确纠正：
+- 官方 drizzle-kit@0.31.11 manifest 声明 `@esbuild-kit/esm-loader@^2.5.5`、`esbuild@^0.25.4`、`tsx@^4.21.0`。没有证据表明此版本必然解析到 esbuild 0.18.20；撤销“必须设置 scoped override”的建议，禁止按推测添加 override。
+- 当前仓库 pnpm-lock.yaml 已有 esbuild@0.28.2、zod@4.6.7；当前 lockfile 尚无 drizzle 包。此项是静态 lockfile 检查，不代表已安装或测试 Drizzle。
+- npm 元数据确认 drizzle-zod@0.8.3 peerDependencies 为 `drizzle-orm >=0.36.0` 和 `zod ^3.25.0 || ^4.0.0`，与项目 Zod 4 兼容，无需降级或使用 zod/v4 workaround。
+- 后续只添加精确版本并通过 pnpm 10.12.1 重新生成 lockfile；审查真实解析树并执行 pnpm audit。只有实际解析结果证明存在受影响版本，才讨论最小化 override。
+- D1.7 中关于 Drizzle stable 0.45.x、避免未经审查的 1.0 RC、使用独立 drizzle-zod 包的方向保留；仅 esbuild 漏洞链路与 override 建议被本节取代。
