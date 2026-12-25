@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { db as drizzleDb } from "@/lib/db/client";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { createOpaqueAuthSession } from "@/lib/session";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
@@ -95,7 +96,7 @@ export async function POST(request: Request) {
       credentialVersion: credential.credentialVersion,
       finishLoginRequest: parsed.data.finishLoginRequest,
     }, {
-      consumeState: (input) => consumeOpaqueLoginState(prisma, input),
+      consumeState: (input) => consumeOpaqueLoginState(drizzleDb, input),
       finishLogin: async (input) => {
         failureStage = "protocol";
         const result = await withOpaqueServer((server) => server.finishLogin(input));

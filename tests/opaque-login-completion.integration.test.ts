@@ -140,7 +140,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
       credentialVersion: 7,
       finishLoginRequest: validFixture.finishLoginRequest,
     }, {
-      consumeState: (input) => consumeOpaqueLoginState(db, input),
+      consumeState: (input) => consumeOpaqueLoginState(drizzleDb, input),
       finishLogin: async (input) => opaque.server.finishLogin(input),
       createSession: sessionWriter(validUserId, 7),
     });
@@ -153,7 +153,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     const concurrentChallengeId = await createChallenge(concurrentUserId, concurrentFixture.serverLoginState);
     const dependencies = {
       consumeState: (input: { id: string; userId: string }) =>
-        consumeOpaqueLoginState(db, input),
+        consumeOpaqueLoginState(drizzleDb, input),
       finishLogin: async (input: { finishLoginRequest: string; serverLoginState: string }) =>
         opaque.server.finishLogin(input),
       createSession: sessionWriter(concurrentUserId, 7),
@@ -183,7 +183,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
       credentialVersion: 8,
       finishLoginRequest: staleFixture.finishLoginRequest,
     }, {
-      consumeState: (input) => consumeOpaqueLoginState(db, input),
+      consumeState: (input) => consumeOpaqueLoginState(drizzleDb, input),
       finishLogin: async (input) => opaque.server.finishLogin(input),
       createSession: sessionWriter(staleUserId, 8),
     }), (error: unknown) => error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED");
@@ -211,7 +211,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
       credentialVersion: 7,
       finishLoginRequest: tamperedFinish,
     }, {
-      consumeState: (input) => consumeOpaqueLoginState(db, input),
+      consumeState: (input) => consumeOpaqueLoginState(drizzleDb, input),
       finishLogin: async (input) => opaque.server.finishLogin(input),
       createSession: sessionWriter(invalidUserId, 7),
     }));
@@ -228,7 +228,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
       credentialVersion: 7,
       finishLoginRequest: raceFixture.finishLoginRequest,
     }, {
-      consumeState: (input) => consumeOpaqueLoginState(db, input),
+      consumeState: (input) => consumeOpaqueLoginState(drizzleDb, input),
       finishLogin: async (input) => {
         const result = opaque.server.finishLogin(input);
         await db.userCredential.update({

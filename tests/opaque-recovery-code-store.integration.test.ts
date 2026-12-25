@@ -113,7 +113,7 @@ test("rotation revokes the previous set and stores a fresh set atomically", inte
     assert.ok(initial);
 
     const rotated = await replaceOpaqueRecoveryCodeSet(
-      db, { ...ids, mode: "ROTATE" }, async () => true,
+      drizzleDb, { ...ids, mode: "ROTATE" }, async () => true,
     );
     assert.ok(rotated);
     assert.equal(rotated.codes.length, 10);

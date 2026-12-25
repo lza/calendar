@@ -3113,3 +3113,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - OPAQUE login-state consumption now claims and reads the encrypted state through the shared Drizzle executor. The transaction parameter accepts the caller's Drizzle transaction, preserving atomicity with recovery-code proof consumption and replacement.
 - The atomic claim still uses PostgreSQL clock time and a conditional update; decryption occurs only after the single-use claim, and ciphertext/key material cleanup remains in finally blocks.
 - The integration test now exercises login-state consumption through Drizzle. Login-state persistence remains on the temporary Prisma path and is a separate follow-up slice.
+
+
+### D1.19 Typecheck call-site correction after OPAQUE login-state consumption cutover
+
+- Exact-HEAD CI for `e370f98f8fb5808e393490d34f936ff2b6a9b471` passed Push CI, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit; PR CI failed at Typecheck.
+- Corrected the remaining OPAQUE login-finish route and login-completion integration-test call sites to pass the shared Drizzle database to `consumeOpaqueLoginState`. Prisma remains only for the route's still-unmigrated account lookup/audit path and the test's fixture setup/assertions/persistence until the next persistence slice.
+- Corrected two stale integration-test references: recovery-code rotation now uses Drizzle rather than the Prisma fixture, and recovery-registration tests now call the Drizzle service through the imported `drizzleDb` (the local Prisma fixture remains for setup/assertion/cleanup).
+- These are call-site/type-boundary corrections; no service contract was weakened and no schema or migration history changed. The corrected HEAD requires a fresh exact-HEAD Push/PR CI, Dependency Probe and Catalog Audit. No local pnpm checks are claimed.
+
+**Next:** finish the OPAQUE login-state persistence cutover and recovery-email token services, then complete the atomic recovery credential replacement/revocation transaction.
