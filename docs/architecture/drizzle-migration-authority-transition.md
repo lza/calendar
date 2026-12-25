@@ -135,3 +135,11 @@ Exact script names and reset mechanics will be finalized when implementing the m
 - The baseline probe generated an ephemeral CI candidate `0000_long_lady_vermin.sql` and one Drizzle snapshot; it applied successfully twice to disposable PostgreSQL 16.16, recorded exactly one Drizzle ledger row, matched the accepted catalog fingerprint `57a4fb31d0e73d71e13f5feee245d652f7e800d3e0a2555aec4f164f5530206b`, and confirmed no `_prisma_migrations` table. The baseline is not yet committed to `drizzle/migrations`; no persistent application database was modified. Prisma remains temporarily required by runtime consumers until the repository-wide cutover is complete.
 - The Catalog Audit workflow no longer replays Prisma migrations. The shared CI workflow no longer invokes `pnpm db:deploy`; it creates the empty test schema through the Drizzle baseline and runs the system seed twice. GitHub Actions remain read-only; all source edits, commits, pushes, and PR updates remain manually controlled.
 - PR #73 and PR #72 remain Open / Draft / Unmerged.
+
+
+### D1.12b forward-migration proof
+
+- The disposable CI schema starts from the generated Drizzle baseline and adds one temporary fixture table through a second `drizzle-kit generate` pass.
+- The probe deliberately appends a failing statement to the second migration, expects the migrator to fail, and verifies PostgreSQL rolled back the preceding CREATE TABLE and did not advance the Drizzle ledger.
+- It restores the generated migration, retries, verifies the additive table is created and ledger advances once, then invokes migrate again and verifies no-op behavior.
+- The fixture is ephemeral and is never committed to the application schema. This proof is a gate before committing the baseline and adopting the migration chain in local db scripts.

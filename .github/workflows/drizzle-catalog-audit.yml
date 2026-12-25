@@ -7,7 +7,7 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - "scripts/export-postgres-catalog.mjs"
-      - "scripts/verify-drizzle-baseline.mjs"
+      - "scripts/verify-drizzle-baseline.mjs"\n      - "scripts/verify-drizzle-forward-migration.mjs"
       - "lib/db/schema/**"
       - "drizzle.config.ts"
       - "drizzle/migrations/**"
@@ -74,6 +74,29 @@ jobs:
           pnpm exec drizzle-kit generate --config artifacts/drizzle-baseline.config.ts
       - name: Apply baseline twice to empty PostgreSQL 16 and verify exact catalog
         run: node scripts/verify-drizzle-baseline.mjs artifacts/drizzle-baseline artifacts/drizzle-baseline-catalog.json
+
+      - name: Generate additive fixture and verify rollback/retry semantics
+        run: |
+          cat > artifacts/drizzle-forward-schema.ts <<'TS'
+          export * from '../lib/db/schema/index';
+          import { integer, pgTable, text } from 'drizzle-orm/pg-core';
+
+          export const drizzleMigrationProbe = pgTable('drizzle_migration_probe', {
+            id: integer('id').primaryKey(),
+            label: text('label').notNull(),
+          });
+          TS
+          cat > artifacts/drizzle-forward.config.ts <<'TS'
+          import { defineConfig } from 'drizzle-kit';
+
+          export default defineConfig({
+            dialect: 'postgresql',
+            schema: './artifacts/drizzle-forward-schema.ts',
+            out: './artifacts/drizzle-baseline',
+          });
+          TS
+          pnpm exec drizzle-kit generate --config artifacts/drizzle-forward.config.ts
+          node scripts/verify-drizzle-forward-migration.mjs artifacts/drizzle-baseline
       - name: Upload baseline SQL, snapshots and catalog evidence
         if: always()
         uses: actions/upload-artifact@v6

@@ -2931,3 +2931,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 remains Open / Draft / Unmerged at this acceptance HEAD; PR #72 remains Open / Draft / Unmerged.
 
 **Next:** materialize and review the successful baseline SQL + snapshot into the committed `drizzle/migrations` history. Then prove one additive forward migration, second-run no-op, and failure/rollback/retry semantics against disposable PostgreSQL 16. Only after those gates pass should the normal local `db:init` / `db:reset` / `db:deploy` scripts be switched to Drizzle. Repository/runtime Prisma removal remains later.
+
+
+## 6.64 D1.12b additive migration failure/retry probe implementation (2026-12-25)
+
+- Added `scripts/verify-drizzle-forward-migration.mjs`. It requires an explicit disposable PostgreSQL 16 test database, expects the already-applied one-step baseline, then verifies a second generated migration.
+- The probe injects a deliberate SQL error after the additive DDL, requires the migration to fail atomically, verifies the sentinel table is absent and ledger remains at one row, restores the valid generated SQL, retries successfully, and verifies a second migrate call is a no-op with two ledger rows. It also confirms all 24 original application tables remain present.
+- Both shared CI and PostgreSQL Catalog Audit now generate a temporary fixture schema with one additive table, generate a second migration into the same candidate folder, and execute the rollback/retry probe. The fixture never changes the production Drizzle schema.
+- The exact D1.12a acceptance commit `343a37550ed9bab9bbc14f0bdfb92bac775577a7` passed Push CI [51747888029](https://github.com/lza/calendar/actions/runs/51747888029), PR CI [51747895728](https://github.com/lza/calendar/actions/runs/51747895728), Dependency Probe [51747895652](https://github.com/lza/calendar/actions/runs/51747895652), and Catalog Audit [51747895659](https://github.com/lza/calendar/actions/runs/51747895659).
+- D1.12b implementation is a candidate pending exact-HEAD CI. The committed baseline SQL/snapshot step is still pending; no persistent application database was modified. PR #73 and #72 remain Open / Draft / Unmerged.
+
+**Next:** run the D1.12b exact-HEAD gates. If rollback/retry semantics pass, commit the generated baseline SQL and snapshot, then make all local database lifecycle scripts use Drizzle migrations and the Drizzle system seed.
