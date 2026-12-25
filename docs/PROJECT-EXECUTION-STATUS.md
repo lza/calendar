@@ -2778,7 +2778,9 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - Column order, types, nullability, defaults, enum usage, named indexes, and primary keys were taken from the historical PostgreSQL 16 catalog artifact. `CURRENT_TIMESTAMP` defaults are explicit. `bytea`, `jsonb`, and `bigint` use matching Drizzle types.
 - Extended the catalog comparator and dependency probe to cover 16 tables, 165 columns, 41 enum labels, 58 indexes, 30 constraints, and zero triggers. Strict field-by-field comparison remains enabled; no foreign keys are introduced.
 - Schema-only: no runtime ORM cutover, new/applied migration, SecureChannel lifecycle change, KEK rotation, or historical migration modification.
-- Fourth batch pending fresh exact-HEAD CI, dependency probe, and PostgreSQL 16 catalog parity results.
+- Fourth batch passed all exact-HEAD gates on `7cb674c9056e60266f3f06c109a77716cf8e4ef3`: Push CI [51731586064](https://github.com/lza/calendar/actions/runs/51731586064), PR CI [51731592729](https://github.com/lza/calendar/actions/runs/51731592729), Drizzle Dependency Probe [51731592605](https://github.com/lza/calendar/actions/runs/51731592605), and PostgreSQL 16 Catalog Audit [51731592596](https://github.com/lza/calendar/actions/runs/51731592596). The audit applied the generated DDL to a clean PostgreSQL 16.16 database and confirmed exact parity with zero differences: 16 tables, 165 columns, 41 enum labels, 58 indexes, 30 constraints, and zero triggers. D1.10 batch 4 is **accepted**.
+- The Drizzle Kit BigInt serialization correction maps the three PostgreSQL `bigint` counters to JavaScript `number`; the physical type/default and catalog shape remain identical. Dependency probe, typecheck, PostgreSQL tests, build, Caddy validation, migration immutability, and zero-FK/trigger gates all passed.
+- No runtime ORM cutover, application migration, business repository/query, SecureChannel lifecycle change, KEK rotation, or historical migration modification occurred. GitHub Actions remain read-only; no bot commit/push behavior was introduced.
 
 
 ## 6.53 D1.10 fourth-batch Drizzle Kit bigint serialization correction (2026-12-25)
@@ -2789,3 +2791,15 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - No migration, runtime query, business behavior, historical migration, or automated Actions commit/push behavior changed. Fourth-batch acceptance remains pending all exact-HEAD gates.
 
 **Next:** validate this serialization-only correction on its exact HEAD with Push CI, PR CI, dependency probe, and a fresh PostgreSQL 16 apply-and-compare audit. Do not accept batch 4 or begin batch 5 until all checks pass.
+
+
+## 6.54 D1.10 fourth-batch security schema acceptance (2026-12-25)
+
+- Exact HEAD `7cb674c9056e60266f3f06c109a77716cf8e4ef3` passed Push CI [51731586064](https://github.com/lza/calendar/actions/runs/51731586064), PR CI [51731592729](https://github.com/lza/calendar/actions/runs/51731592729), Drizzle Dependency Probe [51731592605](https://github.com/lza/calendar/actions/runs/51731592605), and PostgreSQL 16 Catalog Audit [51731592596](https://github.com/lza/calendar/actions/runs/51731592596).
+- PR CI passed independent historical migration validation, TypeScript typecheck, PostgreSQL tests, production build, Caddy ingress validation, static DB policy, and zero physical FK/user-trigger checks. Push CI correctly detected the open PR and skipped duplicate shared quality gates; it passed its branch-routing job. The separate PR CI run executed those shared gates successfully.
+- The dependency probe successfully generated SQL from the actual project schema entry point, checked all ten enum label sequences and all sixteen tables, all named secondary indexes/primary keys, the named UNIQUE constraint and CHECK constraints, zero FKs, and drizzle-zod with Zod 4.
+- The fresh PostgreSQL 16.16 candidate database applied the generated Drizzle DDL and matched the historical catalog exactly with **zero differences**: 16 tables, 165 columns, 41 enum labels, 58 indexes, 30 constraints, and zero triggers. Artifact `postgres-catalog.zip` (run 51731592596, artifact 17827298206) records the candidate comparison summary and an immutable historical migration SHA-256 manifest.
+- D1.10 batch 4 is **accepted**. The fourth batch remains schema-only: no Drizzle runtime query/client, no application migration generated/applied, no business behavior change, no SecureChannel lifecycle change, no KEK rotation, and no historical migration modification. GitHub Actions remain read-only; repository commits/pushes remain manually controlled.
+- PR #73 remains Open / Draft / Unmerged and stacked on PR #72; PR #72 remains Open / Draft / Unmerged.
+
+**Next:** inventory the remaining historical tables and Prisma models, group the next bounded schema parity batch, and continue exact PostgreSQL catalog comparison. Do not start runtime ORM cutover or migration generation/application until the full schema parity and subsequent migration-toolchain gates are accepted.
