@@ -10,3 +10,4 @@ export * from "./auth-security.js";
 
 export * from "./auth-recovery.js";
 export * from "./opaque-login-state.js";
+export * from "./password-reset.js";

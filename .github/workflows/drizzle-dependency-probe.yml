@@ -219,6 +219,8 @@ jobs:
             'OpaqueRecoveryRegistrationChallenge',
             'OpaqueLoginState',
             'OpaqueRegistrationChallenge',
+            'PasswordResetEmailControl',
+            'PasswordResetToken',
             'OpaqueServerKeyVersion',
             'AuthKeyRotation',
             'RecoveryChallenge',
@@ -287,6 +289,8 @@ jobs:
             'OpaqueRegistrationChallenge_expiresAt_consumedAt_idx',
             'OpaqueRegistrationChallenge_one_pending_per_user_idx',
             'OpaqueRegistrationChallenge_userId_expiresAt_idx',
+            'PasswordResetToken_tokenHash_key',
+            'PasswordResetToken_userId_expiresAt_idx',
             'RecoveryChallenge_nonceHash_key',
             'RecoveryChallenge_sessionId_status_expiresAt_idx',
             'RecoveryChallenge_deviceId_status_expiresAt_idx',
@@ -330,6 +334,10 @@ jobs:
             'OpaqueRecoveryCode_codeHash_format_check',
             'OpaqueRecoveryCode_credentialVersion_check',
             'OpaqueRecoveryRegistrationChallenge_credentialVersion_check',
+            'PasswordResetEmailControl_budget_count_check',
+            'PasswordResetEmailControl_failures_check',
+            'PasswordResetEmailControl_generation_check',
+            'PasswordResetEmailControl_singleton_id_check',
           ];
           for (const name of checks) {
             if (!sql.includes('CONSTRAINT "' + name + '" CHECK')) {
@@ -339,7 +347,7 @@ jobs:
           if (/FOREIGN KEY|\bREFERENCES\b/i.test(sql)) {
             throw new Error('Project schema unexpectedly generated a physical foreign key');
           }
-          console.log('Actual project schema generated 10 enums with exact catalog label order, 22 tables, 61 named secondary indexes plus 22 primary keys, one named UNIQUE constraint, 18 CHECK constraints, and zero foreign keys.');
+          console.log('Actual project schema generated 10 enums with exact catalog label order, 24 tables, 63 named secondary indexes plus 24 primary keys, one named UNIQUE constraint, 22 CHECK constraints, and zero foreign keys.');
           NODE
           git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
 
