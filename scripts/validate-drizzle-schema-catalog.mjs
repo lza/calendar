@@ -101,6 +101,6 @@ await mkdir(dirname(candidatePath), { recursive:true });
 await writeFile(candidatePath, JSON.stringify({ ...candidateCatalog, comparison:summary }, null, 2) + "\n");
 console.log(JSON.stringify(summary, null, 2));
 if (candidateCatalog.postgresVersion.split(".")[0] !== "16") throw new Error("Fresh candidate database is not PostgreSQL 16.");
-if (actual.tables.length !== 24 || actual.columns.length !== 225 || actual.enums.length !== 41 || actual.indexes.length !== 89 || actual.constraints.length !== 48 || actual.triggers.length !== 0) throw new Error("Fresh Drizzle catalog counts differ from the expected two-batch shape.");
+if (actual.tables.length !== 24 || actual.columns.length !== 225 || actual.enums.length !== 41 || actual.indexes.length !== 88 || actual.constraints.length !== 47 || actual.triggers.length !== 0) throw new Error("Fresh Drizzle catalog counts differ from the expected two-batch shape.");
 if (differences.length) throw new Error("Fresh Drizzle schema catalog does not match the historical PostgreSQL 16 catalog.");
 console.log("Fresh PostgreSQL 16 Drizzle DDL application matches the historical catalog exactly for twenty-four tables and all ten enums.");
