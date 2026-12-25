@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { prisma } from "@/lib/prisma";
+import { db as drizzleDb } from "@/lib/db/client";
 import { loginSchema } from "@/lib/schemas/auth";
 import { verifyPassword } from "@/lib/password";
 import { createAuthSession } from "@/lib/session";
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
     const legacyPasswordHash = authScheme === "LEGACY_SCRYPT" ? user?.passwordHash ?? null : null;
     const valid = await verifyPassword(parsed.data.password, legacyPasswordHash);
     if (!user || !valid || !user.email) {
-      await recordLoginFailure(prisma, {
+      await recordLoginFailure(drizzleDb, {
         userId: auditUserId,
         method: "LEGACY_SCRYPT",
         reasonCode: user ? "INVALID_CREDENTIALS" : "ACCOUNT_NOT_FOUND",
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ user: { id: user.id, email: user.email, nickname: user.nickname, hasAvatar: Boolean(user.avatarMimeType), role: user.role } });
   } catch (error) {
     if (error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED") {
-      await recordLoginFailure(prisma, {
+      await recordLoginFailure(drizzleDb, {
         userId: auditUserId,
         method: "LEGACY_SCRYPT",
         reasonCode: "CREDENTIAL_VERSION_CHANGED",
