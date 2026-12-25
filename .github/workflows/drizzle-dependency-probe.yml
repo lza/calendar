@@ -180,21 +180,26 @@ jobs:
             throw new Error('Drizzle Kit generated no SQL from lib/db/schema/index.ts');
           }
           const sql = sqlFiles.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
-          const enums = [
-            'UserRole',
-            'CustomFestivalScope',
-            'AuthScheme',
-            'AuthDeviceStatus',
-            'AuthChallengeStatus',
-            'OpaqueAccountRecoveryStatus',
-            'SecureChannelStatus',
-            'AuthKeyPurpose',
-            'AuthKeyStatus',
-            'AuthKeyRotationStatus',
-          ];
-          for (const name of enums) {
-            if (!sql.includes('CREATE TYPE "public"."' + name + '" AS ENUM')) {
+          const enumValues = {
+            UserRole: ['USER', 'ADMIN'],
+            CustomFestivalScope: ['PERSONAL', 'PUBLIC'],
+            AuthScheme: ['LEGACY_SCRYPT', 'OPAQUE'],
+            AuthDeviceStatus: ['ACTIVE', 'REVOKED'],
+            AuthChallengeStatus: ['PENDING', 'CONSUMED', 'REVOKED', 'EXPIRED'],
+            OpaqueAccountRecoveryStatus: ['PENDING_EMAIL', 'EMAIL_VERIFIED', 'FACTOR_VERIFIED', 'CREDENTIAL_PREPARED', 'COMPLETED', 'EXPIRED', 'REVOKED', 'FAILED'],
+            SecureChannelStatus: ['ACTIVE', 'ROTATION_REQUIRED', 'REVOKED', 'EXPIRED'],
+            AuthKeyPurpose: ['OPAQUE_SERVER_SETUP', 'SERVER_SIGNING', 'KEK', 'OPAQUE_DUMMY_RECORD'],
+            AuthKeyStatus: ['ACTIVE', 'RETIRING', 'RETIRED', 'PREPARED'],
+            AuthKeyRotationStatus: ['PREPARING', 'READY_TO_SWITCH', 'SWITCHING', 'RECONCILING', 'ACTIVE', 'REWRAPPING', 'READY_TO_RETIRE', 'RETIRED', 'ABORTED'],
+          };
+          for (const [name, expectedValues] of Object.entries(enumValues)) {
+            const declaration = sql.match(new RegExp('CREATE TYPE "public"\\."' + name + '" AS ENUM\\(([^)]*)\\)'));
+            if (!declaration) {
               throw new Error('Generated SQL is missing PostgreSQL enum ' + name);
+            }
+            const actualValues = [...declaration[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+            if (JSON.stringify(actualValues) !== JSON.stringify(expectedValues)) {
+              throw new Error('PostgreSQL enum ' + name + ' label order mismatch: expected ' + JSON.stringify(expectedValues) + ', got ' + JSON.stringify(actualValues));
             }
           }
           const tables = [
@@ -245,7 +250,7 @@ jobs:
           if (/FOREIGN KEY|\bREFERENCES\b/i.test(sql)) {
             throw new Error('Project schema unexpectedly generated a physical foreign key');
           }
-          console.log('Actual project schema generated 10 enums, 5 tables, 11 named indexes, 4 CHECK constraints, and zero foreign keys.');
+          console.log('Actual project schema generated 10 enums with exact catalog label order, 5 tables, 11 named indexes, 4 CHECK constraints, and zero foreign keys.');
           NODE
           git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
 

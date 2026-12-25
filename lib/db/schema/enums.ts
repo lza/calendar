@@ -33,10 +33,10 @@ export const authKeyPurposeEnum = pgEnum("AuthKeyPurpose", [
   "OPAQUE_DUMMY_RECORD",
 ]);
 export const authKeyStatusEnum = pgEnum("AuthKeyStatus", [
-  "PREPARED",
   "ACTIVE",
   "RETIRING",
   "RETIRED",
+  "PREPARED",
 ]);
 export const authKeyRotationStatusEnum = pgEnum("AuthKeyRotationStatus", [
   "PREPARING",
