@@ -162,7 +162,7 @@ test("stale credential versions and failed fresh proofs cannot issue recovery co
 
 test("concurrent rotations using the same one-time proof allow only one winner", integrationOptions, async () => {
   await withOpaqueCredential(async (db, ids) => {
-    await replaceOpaqueRecoveryCodeSet(db, { ...ids, mode: "INITIAL" }, async () => true);
+    await replaceOpaqueRecoveryCodeSet(drizzleDb, { ...ids, mode: "INITIAL" }, async () => true);
     let proofAvailable = true;
     const consumeSameProof = async () => {
       if (!proofAvailable) return false;
@@ -171,8 +171,8 @@ test("concurrent rotations using the same one-time proof allow only one winner",
     };
 
     const results = await Promise.all([
-      replaceOpaqueRecoveryCodeSet(db, { ...ids, mode: "ROTATE" }, consumeSameProof),
-      replaceOpaqueRecoveryCodeSet(db, { ...ids, mode: "ROTATE" }, consumeSameProof),
+      replaceOpaqueRecoveryCodeSet(drizzleDb, { ...ids, mode: "ROTATE" }, consumeSameProof),
+      replaceOpaqueRecoveryCodeSet(drizzleDb, { ...ids, mode: "ROTATE" }, consumeSameProof),
     ]);
     assert.equal(results.filter(Boolean).length, 1);
 
@@ -216,7 +216,7 @@ test("recovery code issuance rolls back code digests when audit persistence fail
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installAuditFailureTrigger(db, ids.userId, "OPAQUE_RECOVERY_CODES_CREATED");
-      await assert.rejects(replaceOpaqueRecoveryCodeSet(db, { ...ids, mode: "INITIAL" }, async () => true));
+      await assert.rejects(replaceOpaqueRecoveryCodeSet(drizzleDb, { ...ids, mode: "INITIAL" }, async () => true));
       assert.equal(await db.opaqueRecoveryCode.count({ where: { userId: ids.userId, credentialVersion: ids.credentialVersion } }), 0);
       assert.equal(await db.authAuditEvent.count({ where: { userId: ids.userId, eventType: "OPAQUE_RECOVERY_CODES_CREATED" } }), 0);
     } finally { await removeTrigger?.(); }
