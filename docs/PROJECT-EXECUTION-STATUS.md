@@ -2631,3 +2631,15 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - Validation boundary: the source schema batch is now authored but has not yet passed a fresh PostgreSQL 16 Drizzle-generated-DDL apply and full catalog parity comparison. Do not mark D1.10 complete or switch runtime code until that comparison passes.
 
 **Next:** run the read-only project-schema generation probe on this exact HEAD, inspect the generated SQL for these five tables, then build a dedicated parity gate that compares generated declarations against the authoritative PostgreSQL 16 catalog before adding the next domain batch.
+
+
+## 6.40 D1.10 project-schema probe expanded for table batch 1 (2026-12-25)
+
+- Exact HEAD `40beacafd85a88180ec23572fe3a529bc68f95b0`: Push CI [51715562974](https://github.com/lza/calendar/actions/runs/51715562974) and PR CI [51715567515](https://github.com/lza/calendar/actions/runs/51715567515) passed; PostgreSQL 16 Catalog Audit [51715567579](https://github.com/lza/calendar/actions/runs/51715567579) passed. The Drizzle Dependency Probe [51715567510](https://github.com/lza/calendar/actions/runs/51715567510) failed only at the project-schema assertion step.
+- Inspected the uploaded generated SQL artifact `drizzle-dependency-probe/project-migrations/0000_cool_sprite.sql`. Drizzle Kit successfully loaded the real project schema and generated all 10 enums, the five intended application tables, 11 explicitly named secondary/unique indexes, primary-key constraints, and all four declared CHECK constraints. It generated no foreign keys.
+- Root cause: the probe still contained the prior enum-only-stage assertion that rejected any `CREATE TABLE` or `ALTER TABLE`. That assertion became stale when the first five table declarations were added. This is a gate-maintenance defect, not a TypeScript, schema-loading, or SQL-generation failure.
+- Updated the probe to assert the five expected table names and exact count, all 10 enums, all 11 named non-primary indexes, all four named CHECK constraints, and absence of physical foreign-key DDL. Added `drizzle.config.ts` and `lib/db/schema/**` to the workflow path filters so future schema-only edits trigger this gate.
+- The separate PostgreSQL 16 historical migration/catalog audit remains green and unchanged. This probe validates generated DDL shape only; it does not yet prove full parity with the authoritative catalog or apply the Drizzle-generated SQL to a fresh PostgreSQL 16 database.
+- No automatic commit/push job was introduced. Repository writes remain manually controlled. PR #73 remains Open / Draft / Unmerged.
+
+**Next:** validate the updated gate on a new exact HEAD. If it passes, inspect and compare generated table/index/check definitions against the PostgreSQL 16 catalog artifact before adding another table batch. No runtime ORM switch or Drizzle migration until full catalog parity is demonstrated.
