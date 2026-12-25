@@ -3091,3 +3091,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Exact-HEAD CI for `7367ead7919c53b1cdd2cb4b4115b2b360ce856d` exposed a test-call-site migration omission: seven recovery-registration test invocations still passed the Prisma fixture client to the now-Drizzle service. The production service and API route typechecked at their call sites; TypeScript failed only at those stale test arguments.
 - Corrected all remaining test invocations to use the shared Drizzle `db` connection (the Prisma fixture client remains limited to fixture setup, inspection, and cleanup in this transitional test file), and removed an unused schema import.
 - The Push workflow completed successfully; the PR quality workflow failed at Typecheck before tests/build. Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit passed on the failed SHA. This follow-up SHA requires a fresh complete CI run; no previous green result is being reused.
+
+
+### D1.19 recovery-registration PostgreSQL timestamp adapter correction
+
+- Exact-HEAD PR CI for `00f69a2487a7873547d39961f01241c2df71ce9d` passed Typecheck and all baseline/catalog gates, but three recovery-registration integration cases failed before assertions. The Drizzle timestamp column encoder received a string from the raw PostgreSQL clock query and raised `value.toISOString is not a function`.
+- Normalize both PostgreSQL clock and calculated expiry values to validated JavaScript `Date` instances before passing them through Drizzle timestamp column encoders. This preserves PostgreSQL clock authority and the five-minute expiry calculation; it does not change challenge semantics.
+- This corrective commit requires a fresh exact-HEAD Push/PR CI, Dependency Probe and Catalog Audit. The D1.19 recovery-registration slice remains pending acceptance until those checks pass.

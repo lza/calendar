@@ -82,8 +82,11 @@ export async function startOpaqueRecoveryRegistration(
       ORDER BY "id" FOR UPDATE
     `);
     const clockRows = await tx.execute(sql`SELECT clock_timestamp() AS "now"`);
-    const now = (clockRows.rows[0] as { now?: Date } | undefined)?.now;
-    if (!now) throw new Error("Unable to read PostgreSQL clock");
+    const clockValue = (clockRows.rows[0] as { now?: Date | string } | undefined)?.now;
+    if (!clockValue) throw new Error("Unable to read PostgreSQL clock");
+    // node-postgres may expose timestamptz as an ISO string depending on the
+    // configured type parsers; Drizzle timestamp columns require Date values.
+    const now = clockValue instanceof Date ? clockValue : new Date(clockValue);
 
     await tx.update(opaqueRecoveryRegistrationChallenge)
       .set({ consumedAt: now })
@@ -96,8 +99,12 @@ export async function startOpaqueRecoveryRegistration(
     const expiresAtRows = await tx.execute(sql`
       SELECT ${now}::timestamptz + INTERVAL '5 minutes' AS "expiresAt"
     `);
-    const expiresAt = (expiresAtRows.rows[0] as { expiresAt?: Date } | undefined)?.expiresAt;
-    if (!expiresAt) throw new Error("Unable to calculate recovery challenge expiry");
+    const expiresAtValue = (expiresAtRows.rows[0] as { expiresAt?: Date | string } | undefined)?.expiresAt;
+    if (!expiresAtValue) throw new Error("Unable to calculate recovery challenge expiry");
+    const expiresAt = expiresAtValue instanceof Date ? expiresAtValue : new Date(expiresAtValue);
+    if (!Number.isFinite(expiresAt.getTime()) || !Number.isFinite(now.getTime())) {
+      throw new Error("PostgreSQL returned an invalid recovery challenge timestamp");
+    }
 
     await tx.insert(opaqueRecoveryRegistrationChallenge).values({
       id: challengeId,
