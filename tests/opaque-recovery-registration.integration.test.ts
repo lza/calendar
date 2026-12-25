@@ -7,6 +7,7 @@ import { PrismaClient } from "../app/generated/prisma/client";
 import { replaceOpaqueRecoveryCodeSet } from "../lib/security/opaque-recovery-code-store";
 import { consumeOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code-consumption";
 import { startOpaqueRecoveryRegistration } from "../lib/security/opaque-recovery-registration";
+import { db } from "../lib/db/client";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
@@ -64,7 +65,7 @@ async function close(f: Awaited<ReturnType<typeof fixture>>) {
 test("recovery registration challenge is bound to the factor-verified owner and credential version", integrationOptions, async () => {
   const f = await fixture();
   try {
-    const started = await startOpaqueRecoveryRegistration(f.db, { recoveryId: f.recoveryId });
+    const started = await startOpaqueRecoveryRegistration(db, { recoveryId: f.recoveryId });
     assert.equal(started.ok, true);
     if (!started.ok) return;
     assert.equal(started.userId, f.userId);
