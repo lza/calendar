@@ -2916,3 +2916,18 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - No historical Prisma SQL was modified or executed. No persistent database was modified. The next exact-HEAD CI run must pass the new seed step twice and all password-reset integration tests before this fix is accepted.
 
 **Next:** validate this seed and shared CI change on its exact HEAD. After the full suite passes, commit the reviewed Drizzle baseline and snapshot, then add an additive forward-migration and failure/retry proof.
+
+
+## 6.63 D1.12a full-baseline + system-seed CI acceptance (2026-12-25)
+
+- Corrected the first Drizzle-only shared-CI failure by adding the required `PasswordResetEmailControl(id=1)` system row through an idempotent Drizzle seed. Historical SQL inspection across all 28 Prisma migration files found exactly one DML seed statement: the password-reset control singleton. No other historical migration contains INSERT/UPDATE/DELETE data initialization.
+- Exact accepted HEAD: `bc99b71ece269092894160e275ced5e169d47d8b`.
+- Exact-HEAD Push CI [51747575140](https://github.com/lza/calendar/actions/runs/51747575140), PR CI [51747580357](https://github.com/lza/calendar/actions/runs/51747580357), Drizzle Dependency Probe [51747580334](https://github.com/lza/calendar/actions/runs/51747580334), and PostgreSQL 16 Catalog Audit [51747580335](https://github.com/lza/calendar/actions/runs/51747580335) all succeeded.
+- The shared CI now uses one PostgreSQL 16 Alpine service and one CI job. It no longer has a separate duplicate migration-validation job or calls `pnpm db:deploy`. It creates the complete candidate baseline from `lib/db/schema/index.ts`, applies through Drizzle, verifies exact catalog parity and second-run no-op, runs `db:seed-system-data` twice, then runs static database policy and zero-FK/trigger assertions before tests.
+- Test results on exact HEAD: unit suite 92/92 passed; PostgreSQL integration suite 120 passed, 0 failed, 1 skipped; Next.js production build succeeded. The integration tests continue using Prisma Client for now, but their database was created exclusively by Drizzle and seeded exclusively by Drizzle.
+- The Catalog Audit independently started from an empty PostgreSQL 16.16 database, generated `0000_long_lady_vermin.sql` and one snapshot, applied the migration twice through the Drizzle migrator, matched accepted D1.10 catalog fingerprint `57a4fb31d0e73d71e13f5feee245d652f7e800d3e0a2555aec4f164f5530206b`, and verified one Drizzle ledger row with no `_prisma_migrations`.
+- All six current workflow files were scanned: none contains Prisma migration commands, Git push commands, or `contents: write`. Actions remain read-only.
+- D1.12a is accepted. The generated baseline remains a CI artifact and has not yet been committed to `drizzle/migrations`; no persistent application database was modified.
+- PR #73 remains Open / Draft / Unmerged at this acceptance HEAD; PR #72 remains Open / Draft / Unmerged.
+
+**Next:** materialize and review the successful baseline SQL + snapshot into the committed `drizzle/migrations` history. Then prove one additive forward migration, second-run no-op, and failure/rollback/retry semantics against disposable PostgreSQL 16. Only after those gates pass should the normal local `db:init` / `db:reset` / `db:deploy` scripts be switched to Drizzle. Repository/runtime Prisma removal remains later.
