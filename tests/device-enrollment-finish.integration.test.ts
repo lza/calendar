@@ -153,7 +153,14 @@ test("audit failure rolls back challenge consumption, device creation and Sessio
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installAuditFailure(db, ids.userId);
-      await assert.rejects(completeDeviceEnrollment(drizzleDb, input), /injected device enrollment audit failure/);
+      await assert.rejects(completeDeviceEnrollment(drizzleDb, input), (error: unknown) => {
+        let current: unknown = error;
+        for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+          if (current.message.includes("injected device enrollment audit failure")) return true;
+          current = "cause" in current ? current.cause : undefined;
+        }
+        return false;
+      });
       assert.equal((await db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: input.challengeId } })).status, "PENDING");
       const session = await db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } });
       assert.equal(session.deviceId, null);
