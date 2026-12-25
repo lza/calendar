@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
 import { authKeyRotation, opaqueServerKeyVersion } from "@/lib/db/schema";
@@ -59,6 +60,7 @@ export async function startAuthKeyRotation(
       if (existing.length) return null;
 
       const inserted = await tx.insert(authKeyRotation).values({
+        id: randomUUID(),
         oldKekId: input.oldKekId,
         oldKekPurpose: "KEK",
         newKekId: input.newKekId,
