@@ -363,8 +363,9 @@ export async function revokeAuthSession(
     const clock = await tx.execute<{ now: Date }>(sql`
       SELECT clock_timestamp() AS "now"
     `);
-    const now = clock.rows[0]?.now;
-    if (!now) throw new Error("Unable to read PostgreSQL clock");
+    const rawNow = clock.rows[0]?.now;
+    const now = rawNow instanceof Date ? rawNow : new Date(rawNow as unknown as string);
+    if (!Number.isFinite(now.getTime())) throw new Error("Unable to read PostgreSQL clock");
 
     const updated = await tx
       .update(authSession)

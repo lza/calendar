@@ -126,7 +126,7 @@ test("login session creation rolls back when success audit persistence fails", i
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installFailureTrigger(db, userId, "LOGIN_SUCCESS");
-      await assert.rejects(persistTestSession(db, userId, tokenHash), /injected login audit persistence failure/);
+      await assert.rejects(persistTestSession(db, userId, tokenHash), (error: unknown) => hasNestedErrorMessage(error, "injected login audit persistence failure"));
       assert.equal(await db.authSession.count({ where: { userId } }), 0);
       assert.equal(await db.authAuditEvent.count({ where: { userId, eventType: "LOGIN_SUCCESS" } }), 0);
     } finally {
@@ -145,7 +145,7 @@ test("logout rolls back session revocation when logout audit persistence fails",
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installFailureTrigger(db, userId, "LOGOUT");
-      await assert.rejects(revokeAuthSession(drizzleDb, tokenHash, "LOGOUT"), /injected login audit persistence failure/);
+      await assert.rejects(revokeAuthSession(drizzleDb, tokenHash, "LOGOUT"), (error: unknown) => hasNestedErrorMessage(error, "injected login audit persistence failure"));
       const unchanged = await db.authSession.findUniqueOrThrow({ where: { id: session.id } });
       assert.equal(unchanged.revokedAt, null);
       assert.equal((await db.secureChannel.findFirstOrThrow({ where: { sessionId: session.id } })).status, "ACTIVE");
@@ -158,6 +158,16 @@ test("logout rolls back session revocation when logout audit persistence fails",
   });
 });
 
+
+
+function hasNestedErrorMessage(error: unknown, expected: string): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if (current.message.includes(expected)) return true;
+    current = (current as Error & { cause?: unknown }).cause;
+  }
+  return false;
+}
 
 function requiredAt<T>(values: readonly T[], index: number): T {
   const value = values[index];

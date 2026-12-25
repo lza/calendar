@@ -17,8 +17,9 @@ async function getDatabaseSessionExpiry(): Promise<Date> {
   const result = await db.execute<{ expiresAt: Date }>(
     sql`SELECT clock_timestamp() + (${SESSION_MAX_AGE_SECONDS} * INTERVAL '1 second') AS "expiresAt"`,
   );
-  const expiresAt = result.rows[0]?.expiresAt;
-  if (!(expiresAt instanceof Date) || !Number.isFinite(expiresAt.getTime())) {
+  const rawExpiry = result.rows[0]?.expiresAt;
+  const expiresAt = rawExpiry instanceof Date ? rawExpiry : new Date(rawExpiry as unknown as string);
+  if (!Number.isFinite(expiresAt.getTime())) {
     throw new Error("AUTH_SESSION_EXPIRY_UNAVAILABLE");
   }
   return expiresAt;

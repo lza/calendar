@@ -180,7 +180,7 @@ test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fa
         tokenHash,
         expiresAt: requiredAt(expiry, 0).expiresAt,
       }),
-      /injected OPAQUE login audit persistence failure/,
+      (error: unknown) => hasNestedErrorMessage(error, "injected OPAQUE login audit persistence failure"),
     );
 
     assert.equal(await db.authSession.count({ where: { userId, tokenHash } }), 0);
@@ -198,6 +198,16 @@ test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fa
   }
 });
 
+
+
+function hasNestedErrorMessage(error: unknown, expected: string): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if (current.message.includes(expected)) return true;
+    current = (current as Error & { cause?: unknown }).cause;
+  }
+  return false;
+}
 
 function requiredAt<T>(values: readonly T[], index: number): T {
   const value = values[index];
