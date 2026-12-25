@@ -5,6 +5,7 @@ import {
   pgTable,
   primaryKey,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -25,7 +26,7 @@ export const opaqueServerKeyVersion = pgTable(
   },
   (table) => [
     primaryKey({ name: "OpaqueServerKeyVersion_pkey", columns: [table.id] }),
-    uniqueIndex("OpaqueServerKeyVersion_id_purpose_key").on(table.id, table.purpose),
+    unique("OpaqueServerKeyVersion_id_purpose_key").on(table.id, table.purpose),
     uniqueIndex("OpaqueServerKeyVersion_one_active_per_purpose_key")
       .on(table.purpose)
       .where(sql`${table.status} = 'ACTIVE'::"AuthKeyStatus"`),
