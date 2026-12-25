@@ -147,6 +147,61 @@ jobs:
           TS
           pnpm exec drizzle-kit generate --config drizzle-dependency-probe/drizzle.config.ts
 
+      - name: Generate SQL from the actual project Drizzle schema entry point
+        run: |
+          mkdir -p drizzle-dependency-probe/project-migrations
+          cat > drizzle-dependency-probe/project-schema.config.ts <<'TS'
+          import { defineConfig } from 'drizzle-kit';
+
+          export default defineConfig({
+            dialect: 'postgresql',
+            schema: './lib/db/schema/index.ts',
+            out: './drizzle-dependency-probe/project-migrations',
+          });
+          TS
+          pnpm exec drizzle-kit generate --config drizzle-dependency-probe/project-schema.config.ts
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+
+          const root = 'drizzle-dependency-probe/project-migrations';
+          const sqlFiles = [];
+          const walk = (directory) => {
+            for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+              const target = path.join(directory, entry.name);
+              if (entry.isDirectory()) walk(target);
+              else if (entry.name.endsWith('.sql')) sqlFiles.push(target);
+            }
+          };
+          walk(root);
+          if (sqlFiles.length === 0) {
+            throw new Error('Drizzle Kit generated no SQL from lib/db/schema/index.ts');
+          }
+          const sql = sqlFiles.map((file) => fs.readFileSync(file, 'utf8')).join('\\n');
+          const enums = [
+            'UserRole',
+            'CustomFestivalScope',
+            'AuthScheme',
+            'AuthDeviceStatus',
+            'AuthChallengeStatus',
+            'OpaqueAccountRecoveryStatus',
+            'SecureChannelStatus',
+            'AuthKeyPurpose',
+            'AuthKeyStatus',
+            'AuthKeyRotationStatus',
+          ];
+          for (const name of enums) {
+            if (!new RegExp('CREATE\\s+TYPE\\s+(?:"public"\\.)?"' + name + '"\\s+AS\\s+ENUM', 'i').test(sql)) {
+              throw new Error('Generated SQL is missing PostgreSQL enum ' + name);
+            }
+          }
+          if (/CREATE\\s+TABLE|ALTER\\s+TABLE/i.test(sql)) {
+            throw new Error('The enum-only foundation unexpectedly generated table DDL');
+          }
+          console.log('Actual project schema generated all 10 PostgreSQL enums and no table DDL.');
+          NODE
+          git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
+
       - name: Smoke-test drizzle-zod with project Zod 4
         run: |
           cat > drizzle-dependency-probe/zod-smoke.ts <<'TS'

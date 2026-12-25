@@ -2599,3 +2599,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - D1.10 next slice: add table modules by bounded domains, starting with the low-dependency calendar/reference-data tables; after each batch, run Drizzle Kit schema loading and compare generated SQL/catalog output against PostgreSQL 16 baseline.
 
 **Acceptance boundary:** enum declarations are source-authored but not yet proven by a fresh PostgreSQL 16 apply/catalog comparison. Do not mark D1 schema parity complete until all 24 tables, 10 enums, 88 indexes, 22 CHECK constraints, exact defaults, and zero FK / zero user-defined trigger invariants are verified.
+
+
+## 6.37 D1.10 actual project-schema generation gate (2026-12-25)
+
+- The exact HEAD `5a34db046198722b399a290893b4a66bc837ff12` passed Push CI [51714194370](https://github.com/lza/calendar/actions/runs/51714194370), PR CI [51714200786](https://github.com/lza/calendar/actions/runs/51714200786), Drizzle Dependency Probe [51714200713](https://github.com/lza/calendar/actions/runs/51714200713), and PostgreSQL 16 Catalog Audit [51714200653](https://github.com/lza/calendar/actions/runs/51714200653). Push CI correctly skipped the shared quality job because an open PR exists; PR CI executed both independent PostgreSQL migration validation and the typecheck/test/build/container job. PR Agent Review [51714200656](https://github.com/lza/calendar/actions/runs/51714200656) was skipped and is non-blocking.
+- Added a read-only dependency-probe step that invokes Drizzle Kit against the actual project schema export root `lib/db/schema/index.ts`, using the same PostgreSQL dialect and an isolated temporary output directory. It asserts that all 10 catalog enums are present in generated SQL and that the enum-only foundation emits no table DDL.
+- The disposable-tooling smoke test remains separate; it does not substitute for this actual-project-schema gate. Generated probe files remain under the workflow artifact directory and are not committed to `drizzle/migrations`.
+- The workflow retains `contents: read`; it has no commit/push/ref-update job. All repository changes remain manually controlled.
+- PR #73 remains Open / Draft / Unmerged. This commit does not merge or change PR state.
+
+**Next:** validate this new generation gate on its exact HEAD. If it passes, begin the first bounded table-schema batch (calendar/reference data), preserving exact PostgreSQL catalog names, types, nullability, defaults, indexes, and checks. Do not switch runtime Prisma queries or create production migrations in this batch.
