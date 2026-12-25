@@ -177,7 +177,7 @@ jobs:
           if (sqlFiles.length === 0) {
             throw new Error('Drizzle Kit generated no SQL from lib/db/schema/index.ts');
           }
-          const sql = sqlFiles.map((file) => fs.readFileSync(file, 'utf8')).join('\\n');
+          const sql = sqlFiles.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
           const enums = [
             'UserRole',
             'CustomFestivalScope',
@@ -191,11 +191,11 @@ jobs:
             'AuthKeyRotationStatus',
           ];
           for (const name of enums) {
-            if (!new RegExp('CREATE\\s+TYPE\\s+(?:"public"\\.)?"' + name + '"\\s+AS\\s+ENUM', 'i').test(sql)) {
+            if (!new RegExp('CREATE\s+TYPE\s+(?:"public"\\.)?"' + name + '"\s+AS\s+ENUM', 'i').test(sql)) {
               throw new Error('Generated SQL is missing PostgreSQL enum ' + name);
             }
           }
-          if (/CREATE\\s+TABLE|ALTER\\s+TABLE/i.test(sql)) {
+          if (/CREATE\s+TABLE|ALTER\s+TABLE/i.test(sql)) {
             throw new Error('The enum-only foundation unexpectedly generated table DDL');
           }
           console.log('Actual project schema generated all 10 PostgreSQL enums and no table DDL.');
