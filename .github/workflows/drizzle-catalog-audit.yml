@@ -6,6 +6,9 @@ on:
     paths:
       - "prisma/**"
       - "scripts/export-postgres-catalog.mjs"
+      - "scripts/export-legacy-prisma-migration-sha256.mjs"
+      - "scripts/check-legacy-prisma-migrations.mjs"
+      - "prisma/migrations/**"
       - ".github/workflows/drizzle-catalog-audit.yml"
   workflow_dispatch:
 
@@ -43,6 +46,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+      - name: Verify historical Prisma migrations are immutable
+        run: node scripts/check-legacy-prisma-migrations.mjs
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -61,6 +66,8 @@ jobs:
       - name: Export PostgreSQL catalog as the D1 authority
         run: node scripts/export-postgres-catalog.mjs artifacts/postgres-catalog.json
       - name: Export SHA-256 manifest for historical Prisma migrations
+        env:
+          LEGACY_PRISMA_MIGRATION_BASELINE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/export-legacy-prisma-migration-sha256.mjs artifacts/legacy-prisma-migrations-sha256.json
       - name: Upload PostgreSQL catalog and migration digest artifacts
         uses: actions/upload-artifact@v6

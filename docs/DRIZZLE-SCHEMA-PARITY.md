@@ -279,3 +279,12 @@ The KEK rotation index is confirmed by `pg_get_indexdef` as `USING btree ((1))`;
 - The extra physical table and eight columns are Prisma's `_prisma_migrations`, not missing application models. Do not add it to Drizzle application schema.
 - D1.4 catalog gate: [x] 28 historical migrations applied; [x] 24/24 model tables and 10/10 enums; [x] seven partial unique indexes and 22 CHECK constraints; [x] zero FK and user-defined triggers.
 - Still pending: Drizzle baseline generation and comparison against this catalog; historical migration SHA-256 manifest and CI immutability enforcement.
+
+
+## Historical Prisma migration immutability baseline
+
+- Baseline manifest: `prisma/migrations/legacy-sha256.json`.
+- It records SHA-256 digests of the exact 28 historical `migration.sql` files, computed from raw file bytes using Node's `node:crypto`.
+- CI validates the exact migration directory/path set and every file digest before dependency installation. Adding, removing, renaming, replacing, or editing a legacy migration file fails the audit.
+- The manifest's `baselineCommit` identifies the branch HEAD whose migration files were hashed. The exporter explicitly uses `github.event.pull_request.head.sha` on pull requests (not the synthetic merge SHA); manual runs use `github.sha`.
+- This immutable set applies only to the 28 legacy Prisma migrations. New Drizzle migrations must live outside `prisma/migrations` and follow the new migration workflow.

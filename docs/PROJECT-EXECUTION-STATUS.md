@@ -2333,3 +2333,35 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - Live catalog revealed two CHECK constraints omitted from earlier prose: `DeviceEnrollmentChallenge_consumedAt_matches_status` and `OpaqueRecoveryRegistrationChallenge_credentialVersion_check`; both were added to the parity matrix.
 - Added `scripts/export-legacy-prisma-migration-sha256.mjs`, which hashes raw migration file bytes with Node crypto. Catalog workflow now uploads the generated manifest alongside catalog JSON. This first artifact run will provide the exact 28-file baseline; Git blob IDs are not used as SHA-256 substitutes.
 - The hash manifest is not yet enforced. Next: retrieve the artifact, commit the manifest and checker, then rerun Push / PR CI.
+
+
+## 6.26 Drizzle D1.5 历史 Prisma Migration SHA-256 固化与 CI 不可变性门禁（2026-12-25）
+
+**CI 验收基线**
+- 本轮变更前 HEAD：`adb2c89d7b8f609f16769e564f7dbc36a0144637`。
+- Push run [51706158546](https://github.com/lza/calendar/actions/runs/51706158546)：completed / success；开放 PR 检测成功，公共检查按 Push/PR 去重策略不重复执行。
+- PR run [51706165808](https://github.com/lza/calendar/actions/runs/51706165808)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build and container 两个 required jobs 均成功。
+- Catalog audit run [51706165887](https://github.com/lza/calendar/actions/runs/51706165887)：completed / success；28 条历史 Prisma Migration 应用、零物理 FK / 零用户 Trigger 检查及 artifact 上传均成功。
+- Artifact ID `17817171730` 包含 live catalog 与 SHA-256 manifest。清单包含 28 个 migration.sql 文件，哈希由 Node crypto 对原始文件字节计算，不使用 Git blob SHA。
+- PR workflow 的 `GITHUB_SHA` 是合并测试引用；exporter 改为显式记录 PR head SHA（手动运行时回退到 `github.sha`），避免将合并提交误标为分支基线。
+
+**本轮实现**
+- 固化 `prisma/migrations/legacy-sha256.json`，记录 28 个历史 migration.sql 的 SHA-256、格式版本、算法和基线提交。
+- 新增 `scripts/check-legacy-prisma-migrations.mjs`：只使用 Node 内置模块，校验 manifest 格式、完整路径集合、28 个历史迁移目录集合、普通文件属性及每个文件的 SHA-256。
+- Catalog Audit workflow 在 Checkout 后、依赖安装前执行不可变性检查；workflow path filters 覆盖历史 migration 文件、manifest、checker 与 exporter。
+- 该门禁只保护 28 条既有 Prisma 历史 migration；未来 Drizzle migration 应放在独立目录。
+
+**D1 状态**
+- [x] 24 张应用表 / 10 个 enum 源码清点。
+- [x] PostgreSQL 16.16 live catalog 核对：24 应用表、10 enums、7 个部分唯一索引、22 个 CHECK、零 FK、零用户 Trigger。
+- [x] 28 个历史 Prisma migration.sql 文件 SHA-256 基线生成并固化。
+- [ ] 等待本轮新 HEAD 的 Push / PR CI 与 Catalog Audit 复验。
+- [ ] 补齐所有索引名称/列/谓词/默认值的最终矩阵。
+- [ ] 生成 24 表 / 10 enum Drizzle schema，并在全新 PostgreSQL 16 数据库验证 DDL/catalog parity。
+- [ ] 完成 Drizzle Kit 传递依赖安全审查与 CLI smoke test；此前确认不在依赖未审查前添加 Drizzle 包。
+
+**下一步**
+1. 验证 checker 在 CI 实际执行成功，并确认 workflow path filters 覆盖 manifest 与历史 migration 文件。
+2. 继续 D1：按 live catalog 生成 Drizzle schema 与显式 SQL-only constraints/indexes；Prisma 仍保持唯一业务 ORM。
+3. D1 通过后再进入 D2：测试事务 rollback harness；并发与真实提交测试保留独立连接/事务。
+4. PR #73 与 PR #72 继续 Open / Draft / Unmerged；不改变 Branch Protection / Ruleset。

@@ -16,6 +16,6 @@ for (const directory of directories) {
 if (directories.length !== 28 || Object.keys(files).length !== 28) {
   throw new Error(`Expected exactly 28 historical Prisma migrations; found ${directories.length} migration directories.`);
 }
-const manifest = { formatVersion: 1, algorithm: "SHA-256", baselineCommit: process.env.GITHUB_SHA ?? "local-generation", fileCount: Object.keys(files).length, files };
+const manifest = { formatVersion: 1, algorithm: "SHA-256", baselineCommit: process.env.LEGACY_PRISMA_MIGRATION_BASELINE_COMMIT ?? process.env.GITHUB_SHA ?? "local-generation", fileCount: Object.keys(files).length, files };
 await writeFile(output, `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`Exported SHA-256 digests for ${manifest.fileCount} historical Prisma migrations: ${output}`);
