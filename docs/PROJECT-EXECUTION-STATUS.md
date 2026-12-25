@@ -2759,3 +2759,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - **Batch 3 remains pending** until the corrected probe and all required gates pass on the new exact HEAD. PR #73 and PR #72 remain Open / Draft / Unmerged.
 
 **Next:** validate the probe correction on the new exact HEAD. Accept batch 3 only after PR CI, dependency probe, and fresh PostgreSQL 16 catalog audit pass; retain the current PR states.
+
+
+## 6.51 D1.10 third-batch key-management schema acceptance (2026-12-25)
+
+- Exact branch HEAD `1f438185079f019edec503c777edf2533f6ecb0a` passed all required checks: Push CI [51729690112](https://github.com/lza/calendar/actions/runs/51729690112); PR CI [51729697316](https://github.com/lza/calendar/actions/runs/51729697316), including independent PostgreSQL migration validation and typecheck/tests/build/container; Drizzle Dependency Probe [51729697302](https://github.com/lza/calendar/actions/runs/51729697302); and fresh PostgreSQL 16 historical Catalog Audit [51729697325](https://github.com/lza/calendar/actions/runs/51729697325).
+- The corrected dependency probe separately asserts `OpaqueServerKeyVersion_id_purpose_key` as a named table UNIQUE constraint, rather than incorrectly requiring it to appear in the standalone index declaration list. The catalog audit passed with exact historical parity.
+- D1.10 batch 3 is **accepted**: 12 tables, 126 columns, 41 enum labels, 44 indexes, 26 constraints, and zero triggers.
+- The third batch remains schema-only: no Drizzle runtime query/client, no Drizzle migration applied to the application database, no key material stored, and no key rotation workflow enabled or executed. Prisma remains the runtime business ORM. Historical migrations and the strict catalog comparator remain unchanged.
+- PR #73 remains Open / Draft / Unmerged and stacked on PR #72; PR #72 remains Open / Draft / Unmerged. GitHub Actions remain read-only; repository edits, commits, and pushes are manually controlled.
+
+**Next:** inventory the remaining historical tables against the Prisma schema and catalog baseline, then define the next bounded schema batch. Do not begin runtime ORM cutover, create/apply Drizzle migrations, or execute KEK rotation as part of schema parity work.
