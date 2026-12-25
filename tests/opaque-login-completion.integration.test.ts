@@ -93,7 +93,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
   };
 
   const createChallenge = async (userId: string, serverLoginState: string, credentialVersion = 7) => {
-    const persisted = await persistOpaqueLoginState(db, {
+    const persisted = await persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: credentialVersion,
       expectedOpaqueKeyId: "opaque-ristretto255-v1",

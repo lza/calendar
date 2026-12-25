@@ -3156,3 +3156,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 ### D1.19 Drizzle cutover import normalization
 
 - During post-commit source review of `c7168d60e9bc85c03c7d1dc9f7880eddb824cf18`, found a duplicate type-only import of the shared database types in `opaque-login-state.ts`. Consolidated it before accepting the CI result. No runtime behavior changed; the new exact HEAD must pass a fresh full CI cycle.
+
+
+### D1.19 OPAQUE login-state persistence call-site correction
+
+- Exact-HEAD PR CI for `b9a33fff31b37387903694523bb201f2fda0e388` passed the Drizzle Dependency Probe and PostgreSQL 16 baseline/catalog audit, but stopped at TypeScript typecheck before database tests/build.
+- The login-start route still passed the transitional Prisma client to `persistOpaqueLoginState`, and the login-completion integration test did the same when creating challenges. Both now pass the shared Drizzle database. Prisma remains in the route only for the still-unmigrated account lookup; in the test it remains for fixture setup, inspection and cleanup.
+- This corrects the adapter boundary only; no query semantics, schema or migration history changed. The new exact HEAD must pass typecheck, the complete PostgreSQL integration suite, build, Dependency Probe and Catalog Audit before D1.19 can be accepted.

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
 import { withOpaqueServer } from "@/lib/security/opaque-server";
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
     let challengeId: string = randomUUID();
     if (serverLoginState && account && credential) {
       failureStage = "persist_login_state";
-      const persisted = await persistOpaqueLoginState(prisma, {
+      const persisted = await persistOpaqueLoginState(db, {
         userId: account.id,
         expectedCredentialVersion: credential.credentialVersion,
         expectedOpaqueKeyId: credential.opaqueKeyId ?? "",
