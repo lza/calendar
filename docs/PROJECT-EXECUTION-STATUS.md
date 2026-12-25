@@ -3244,3 +3244,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Exact-HEAD PR CI for `c95d5f48fc1fdc66117a82483f3a5afd65da866d` passed the Drizzle Dependency Resolution Probe and PostgreSQL 16 Catalog Audit; Push CI passed. PR CI failed at TypeScript typecheck because the OPAQUE recovery-start route still passed the transitional Prisma client to the already-Drizzle password-reset email budget and outcome services.
 - Removed the route's remaining Prisma dependency. Account/credential lookup now uses a typed Drizzle LEFT JOIN, and SMTP reservation/outcome persistence uses the shared Drizzle database. OPAQUE record/key presence checks, generic public response, deferred work, token handling, and delivery-ambiguity behavior are retained.
 - This is a missed call-site adapter migration discovered by exact-HEAD CI. No schema or migration changed. The corrective exact HEAD requires a fresh full PR CI, Dependency Probe and PostgreSQL 16 Catalog Audit; no prior green gate is reused.
+
+
+## 2026-12-25 Drizzle 认证入口继续迁移
+
+- `55ea20d` 的最新 HEAD 专属 Push CI、PR CI、Drizzle Dependency Probe 与 PostgreSQL Catalog Audit 全部通过；PR CI 的 PostgreSQL 集成测试和 Next.js production build 均已完成成功。
+- 本轮将 `app/api/auth/register/route.ts` 从 Prisma 查询/事务切换到共享 Drizzle `db`：邮箱预查、User 创建和 CalendarSettings 初始化均由 Drizzle 完成；用户与设置仍处于同一数据库事务，账号创建仍不自动登录。
+- 保留 IP / 邮箱限流、先执行密码 KDF 的重复邮箱路径、统一公开响应，以及并发唯一键冲突的幂等响应。PostgreSQL 唯一约束冲突按 SQLSTATE `23505` 处理。
+- 当前提交只覆盖注册入口；设备登记服务及 start/finish 路由仍待迁移，相关 PostgreSQL 测试仍使用 Prisma fixture。不得把本次提交视为设备登记子任务完成。
+- Drizzle 子任务：D1.19 OPAQUE 恢复/注册挑战与登录链路迁移已完成；密码重置邮件控制与 OPAQUE recovery start 调用方已迁移；本轮完成普通账号注册入口。设备登记、脚本/seeds/fixtures、数据库生命周期命令、Prisma 历史归档与运行时完全移除仍未完成。
+- 本轮提交后必须以新 SHA 的 Push / PR CI 重新验收；不沿用 `55ea20d` 的绿灯。
