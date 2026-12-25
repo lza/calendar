@@ -13,9 +13,9 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
-
 import { authChallengeStatusEnum, authDeviceStatusEnum, authSchemeEnum, userRoleEnum } from "./enums.js";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 export const user = pgTable(
   "User",
