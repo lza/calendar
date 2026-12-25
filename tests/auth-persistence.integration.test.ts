@@ -993,6 +993,36 @@ test("rate limit bucket increments atomically under concurrent PostgreSQL reques
 });
 
 
+test("rate limit bucket resets atomically after its database window expires", integrationOptions, async () => {
+  if (!databaseUrl) return;
+  const prismaDb = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const identifier = `window-reset-rate-limit-${randomUUID()}`;
+  const scope = "integration-test";
+  const key = createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
+
+  try {
+    const first = await consumeAuthRateLimitBucket(drizzleDb, {
+      scope, identifier, limit: 1, windowMs: 5,
+    });
+    assert.equal(first.allowed, true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const second = await consumeAuthRateLimitBucket(drizzleDb, {
+      scope, identifier, limit: 1, windowMs: 5,
+    });
+    assert.equal(second.allowed, true);
+
+    const rows = await prismaDb.$queryRaw<Array<{ count: number }>>`
+      SELECT "count" FROM "AuthRateLimit" WHERE "key" = ${key}
+    `;
+    assert.equal(rows.length, 1);
+    assert.equal(requiredAt(rows, 0).count, 1);
+  } finally {
+    await prismaDb.authRateLimit.deleteMany({ where: { key } });
+    await prismaDb.$disconnect();
+  }
+});
+
+
 test("password reset token cleanup is owner-scoped and uses the application service", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
