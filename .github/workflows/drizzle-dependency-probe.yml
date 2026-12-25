@@ -1,0 +1,84 @@
+name: Drizzle Dependency Resolution Probe
+
+on:
+  pull_request:
+    branches:
+      - feat/drizzle-migration
+    paths:
+      - ".github/workflows/drizzle-dependency-probe.yml"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drizzle-dependency-probe-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  resolve-and-audit:
+    name: Resolve stable Drizzle packages and audit dependency graph
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10.12.1
+          cache: true
+
+      - name: Resolve exact stable Drizzle versions into a candidate lockfile
+        run: |
+          pnpm add --save-exact --lockfile-only drizzle-orm@0.45.4 drizzle-zod@0.8.3
+          pnpm add --save-dev --save-exact --lockfile-only drizzle-kit@0.31.11
+
+      - name: Install candidate lockfile in frozen mode
+        run: pnpm install --frozen-lockfile
+
+      - name: Capture resolved esbuild dependency graph
+        run: |
+          mkdir -p drizzle-dependency-probe
+          pnpm why esbuild > drizzle-dependency-probe/pnpm-why-esbuild.txt
+          pnpm list esbuild @esbuild-kit/esm-loader @esbuild-kit/core-utils drizzle-kit --depth 20 > drizzle-dependency-probe/pnpm-list.txt
+
+      - name: Run package audit
+        id: audit
+        shell: bash
+        run: |
+          set +e
+          pnpm audit --json > drizzle-dependency-probe/pnpm-audit.json
+          status=$?
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Smoke-test Drizzle Kit CLI
+        run: pnpm exec drizzle-kit --version
+
+      - name: Upload candidate manifest, lockfile and audit evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: drizzle-dependency-probe-${{ github.sha }}
+          path: |
+            package.json
+            pnpm-lock.yaml
+            drizzle-dependency-probe/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Enforce clean dependency audit
+        if: steps.audit.outputs.exit_code != '0'
+        run: |
+          echo "pnpm audit reported advisories; inspect the uploaded evidence before accepting this dependency graph."
+          exit 1

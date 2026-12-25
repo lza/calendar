@@ -2443,3 +2443,27 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 以 live PostgreSQL catalog 为准，生成 24 表 / 10 enum 的模块化 Drizzle Schema，保留全部 88 应用索引、22 CHECK、特殊默认值及 SQL-only 部分索引；禁止物理 FK / 用户 Trigger。
 3. 在全新 PostgreSQL 16 数据库执行 Drizzle baseline 并逐项比较 catalog；通过前 Prisma 仍是唯一业务 ORM。
 4. D1 parity 完成后才进入 D2 测试事务 rollback harness；并发、跨事务和真实提交可见性测试继续使用独立事务策略。
+
+
+
+## 6.31 Drizzle D1.9 可复现依赖解析探针（2026-12-25）
+
+**上一提交验收**
+- HEAD `7f95f78a8a9b55e3b46e66cec528e0523552c6f8` 的 PR CI run [51709312101](https://github.com/lza/calendar/actions/runs/51709312101)：completed / success；两个 required jobs 均通过。
+- Catalog Audit run [51709312133](https://github.com/lza/calendar/actions/runs/51709312133)：completed / success。
+- Push run [51709307059](https://github.com/lza/calendar/actions/runs/51709307059)：completed / success；共享质量检查因 PR 去重而 skipped。
+- PR #73 仍 Open / Draft / Unmerged；PR #72 未修改。
+
+**本轮工作**
+- 新增非 required workflow `.github/workflows/drizzle-dependency-probe.yml`，在 PR 文件路径变化时使用 Node 24 + pnpm 10.12.1，解析精确版本 `drizzle-orm@0.45.4`、`drizzle-zod@0.8.3`、`drizzle-kit@0.31.11`。
+- 探针在 runner 临时工作区通过 pnpm 命令生成候选 package.json / pnpm-lock.yaml，不手工编辑锁文件；随后必须以 `pnpm install --frozen-lockfile` 验证候选锁文件可重现安装。
+- 收集 `pnpm why esbuild`、深层依赖树、`pnpm audit --json)，并运行 Drizzle Kit CLI version smoke test。
+- 上传候选 package.json、lockfile 和审计证据为 14 天 artifact。该 workflow 不自动提交文件、不更改仓库依赖、不接触数据库，也不属于 Branch Protection required checks。
+- audit 发现任何 advisory 时探针失败并保留 artifact；先审查具体包、版本、advisory 与可达路径，再决定是否接受或最小化修复。不会预设 esbuild override。
+- 本轮仅建立可重复的 CI 解析环境；Drizzle 依赖尚未正式写入仓库，Prisma 仍是唯一业务 ORM。
+
+**下一步**
+1. 等待依赖探针完成，下载并审查候选 lockfile、完整依赖树和 audit JSON。
+2. 若 CLI / frozen install / audit 全部通过，将候选 package.json 与 pnpm-lock.yaml 正式纳入 PR；若 audit 有问题，先修复再纳入。
+3. 建立 24 表 / 10 enum Drizzle schema，保持物理 FK / 用户 Trigger 为零，完整保留 88 个应用索引与 22 个 CHECK。
+4. 在全新 PostgreSQL 16 数据库验证生成 DDL 的 catalog parity；通过前不迁移业务查询。
