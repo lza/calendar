@@ -2507,3 +2507,11 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 验证没有 esbuild 0.18.x，运行 Drizzle Kit 配置加载 / SQL generation 和 drizzle-zod + Zod 4 smoke tests。
 3. 下载并审查通过后的候选 artifact，再正式提交 package.json 与 pnpm-lock.yaml。
 4. 继续完成 24 表 / 10 enum Schema、88 索引 / 22 CHECK、零 FK / 零用户 Trigger 的 PostgreSQL 16 fresh-catalog parity。
+
+
+## 6.34 Drizzle dependency artifact commit guard (2026-12-25)
+
+- The dependency probe now generates a candidate lockfile in a clean Node 24 / pnpm 10.12.1 runner, applies only the tested `@esbuild-kit/core-utils>esbuild: 0.28.2` override, compares candidate audit findings against the PR base branch, and tests Drizzle Kit SQL generation plus drizzle-zod / Zod 4 runtime compatibility.
+- The candidate artifact is not committed until the workflow confirms that the PR CI and PostgreSQL Catalog Audit for the exact same PR HEAD have both completed successfully.
+- The commit job is restricted to same-repository pull requests, downloads only the validated artifact, performs a second `pnpm install --frozen-lockfile`, appends the exact evidence to this status log, and pushes package.json + pnpm-lock.yaml + status documentation together.
+- This sequencing preserves the rule against advancing HEAD while its required CI / catalog checks are still running. Pushes made by GITHUB_TOKEN do not substitute for the next connector-triggered PR validation; after the candidate commit, a follow-up status-log commit will trigger the full checks on the new HEAD.
