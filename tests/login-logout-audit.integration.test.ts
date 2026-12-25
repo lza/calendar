@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { db as drizzleDb } from "../lib/db/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
@@ -87,7 +88,7 @@ async function attachSessionArtifacts(db: PrismaClient, userId: string, sessionI
 
 async function persistTestSession(db: PrismaClient, userId: string, tokenHash: string) {
   const rows = await db.$queryRawUnsafe<Array<{ expiresAt: Date }>>("SELECT clock_timestamp() + interval '30 minutes' AS \"expiresAt\"");
-  await persistAuthSession(db, {
+  await persistAuthSession(drizzleDb, {
     userId,
     expectedCredentialVersion: 0,
     tokenHash,
@@ -106,7 +107,7 @@ test("successful login and explicit logout are recorded against the same session
     });
     assert.equal(loginAudit.sessionId, session.id);
 
-    assert.equal(await revokeAuthSession(db, tokenHash, "LOGOUT"), true);
+    assert.equal(await revokeAuthSession(drizzleDb, tokenHash, "LOGOUT"), true);
     const logoutAudit = await db.authAuditEvent.findFirstOrThrow({
       where: { userId, sessionId: session.id, eventType: "LOGOUT", result: "SUCCESS" },
     });
@@ -114,7 +115,7 @@ test("successful login and explicit logout are recorded against the same session
     assert.deepEqual(logoutAudit.metadata, { enrollmentChallengesRevoked: 1, channelsRevoked: 1, challengesRevoked: 1 });
     assert.equal((await db.deviceEnrollmentChallenge.findFirstOrThrow({ where: { userId, sessionId: session.id } })).status, "REVOKED");
     assert.ok((await db.authSession.findUniqueOrThrow({ where: { id: session.id } })).revokedAt);
-    assert.equal(await revokeAuthSession(db, tokenHash, "LOGOUT"), false);
+    assert.equal(await revokeAuthSession(drizzleDb, tokenHash, "LOGOUT"), false);
     assert.equal(await db.authAuditEvent.count({ where: { userId, sessionId: session.id, eventType: "LOGOUT" } }), 1);
   });
 });
@@ -144,7 +145,7 @@ test("logout rolls back session revocation when logout audit persistence fails",
     let removeTrigger: (() => Promise<void>) | undefined;
     try {
       removeTrigger = await installFailureTrigger(db, userId, "LOGOUT");
-      await assert.rejects(revokeAuthSession(db, tokenHash, "LOGOUT"), /injected login audit persistence failure/);
+      await assert.rejects(revokeAuthSession(drizzleDb, tokenHash, "LOGOUT"), /injected login audit persistence failure/);
       const unchanged = await db.authSession.findUniqueOrThrow({ where: { id: session.id } });
       assert.equal(unchanged.revokedAt, null);
       assert.equal((await db.secureChannel.findFirstOrThrow({ where: { sessionId: session.id } })).status, "ACTIVE");

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { db as drizzleDb } from "../lib/db/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { issueDeviceEnrollmentChallenge } from "../lib/security/device-enrollment";
@@ -98,7 +99,7 @@ test("concurrent logout and enrollment issuance never leave a pending challenge"
   await withFixture(async (db, ids) => {
     const [issued, revoked] = await Promise.all([
       issueDeviceEnrollmentChallenge(db, { userId: ids.userId, sessionId: ids.sessionId, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }),
-      revokeAuthSession(db, ids.tokenHash),
+      revokeAuthSession(drizzleDb, ids.tokenHash),
     ]);
     assert.equal(revoked, true);
     assert.ok(issued.ok || (!issued.ok && issued.reason === "SESSION_UNAVAILABLE"));

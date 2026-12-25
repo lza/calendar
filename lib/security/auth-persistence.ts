@@ -341,10 +341,6 @@ export async function revokeUserAuthSessions(
  * Revoke one application session and every authorization artifact bound to it.
  * The session row is locked first so logout serializes with recovery completion.
  */
-/**
- * Revoke one application session and every authorization artifact bound to it.
- * The session row is locked first so logout serializes with recovery completion.
- */
 export async function revokeAuthSession(
   database: Database,
   tokenHash: string,

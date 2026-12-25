@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { realpath } from "node:fs/promises";
 import { test } from "node:test";
+import { db as drizzleDb } from "../lib/db/client";
 import * as opaque from "@serenity-kit/opaque";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
@@ -107,7 +108,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     `;
     const expiry = expiryRows[0];
     if (!expiry) throw new Error("Unable to calculate test session expiry");
-    await persistOpaqueAuthSession(db, {
+    await persistOpaqueAuthSession(drizzleDb, {
       userId,
       expectedCredentialVersion,
       tokenHash: randomBytes(32).toString("hex"),

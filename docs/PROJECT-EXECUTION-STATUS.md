@@ -3027,3 +3027,8 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - No application database was modified and no Prisma migration was executed.
 
 **Next:** migrate the remaining auth-persistence operations (device revocation, user-wide session revocation, recovery challenge completion) as one security-domain batch; preserve the User -> credential -> device -> session -> challenge lock order and the SSO authorization linearization guarantees.
+
+
+### D1.16 test call-site audit correction
+
+The first D1.16 Typecheck found three additional integration-test files still passing Prisma fixtures to the newly Drizzle-typed session/revocation services. Updated those call sites to use the shared Drizzle runtime while retaining Prisma only for fixture creation, trigger setup and cleanup. The failure was limited to test argument types; the new runtime service implementation had no TypeScript diagnostics in that run. The corrected exact HEAD must pass the full CI suite before D1.16 is accepted.
