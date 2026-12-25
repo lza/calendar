@@ -2655,3 +2655,16 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - No historical Prisma migration was modified. No Drizzle migration, runtime client, repository/query, physical FK, or trigger was introduced. Prisma remains the only business ORM. GitHub Actions remains read-only; repository commits and pushes are manually controlled.
 
 **Next:** validate the enum-order correction on its exact HEAD. If the probe and catalog audit pass, record D1.10 batch 1 as catalog-parity accepted and then proceed to the next bounded table group. PR #73 remains Open / Draft / Unmerged.
+
+
+## 6.42 D1.10 clean PostgreSQL 16 Drizzle catalog parity gate (2026-12-25)
+
+- The exact HEAD `4f8b0d90fd066a3c8b651409db780f53f046c206` passed Push CI [51716805080](https://github.com/lza/calendar/actions/runs/51716805080), PR CI [51716810293](https://github.com/lza/calendar/actions/runs/51716810293), Drizzle Dependency Probe [51716810300](https://github.com/lza/calendar/actions/runs/51716810300), and PostgreSQL 16 historical Catalog Audit [51716810298](https://github.com/lza/calendar/actions/runs/51716810298). PR #73 remains Open / Draft / Unmerged.
+- Inspected exact-HEAD artifacts. Correction to the prior progress note: the first five tables contain **60 columns** (not 63). Their DDL has 5 primary keys, 11 named secondary/unique indexes (16 indexes total), and 4 CHECK constraints (9 constraints including primary keys). The 10 enums contain 41 labels, including corrected `AuthKeyStatus` catalog order.
+- The historical catalog audit applies unchanged Prisma migrations to a disposable PostgreSQL 16 database and exports the live catalog. The dependency probe generates Drizzle DDL and checks its structure, but does not apply that DDL to PostgreSQL. A fresh-database apply-and-compare gate is therefore required before accepting this batch.
+- Added `scripts/validate-drizzle-schema-catalog.mjs` and extended the PostgreSQL 16 Catalog Audit workflow. It generates DDL from the actual `lib/db/schema/index.ts`, creates a separate disposable `calendar_drizzle_candidate_test` database, applies every generated statement, exports its real PostgreSQL catalog, and compares the five tables, all columns, ten enums / 41 labels, indexes, constraints, and triggers against the historical Prisma-migration catalog.
+- The new gate expects 5 tables, 60 columns, 41 enum labels, 16 indexes, 9 constraints, and zero triggers. It compares actual catalog definitions (column types/defaults/nullability, index definitions, constraint definitions, and enum sort order), not only object names.
+- No historical Prisma migration is modified. This remains schema validation only: no Drizzle migration is committed, no business runtime ORM/query is switched, no physical FK or trigger is introduced, and Prisma remains the only business ORM. All DB state is disposable test data.
+- **Acceptance status:** first-batch Schema parity is pending the new exact-HEAD clean PostgreSQL 16 apply-and-compare workflow. Do not start the next table batch until this gate passes.
+
+**Next:** verify the new clean-database catalog gate and all other required CI checks on the exact new HEAD. If exact parity passes, mark D1.10 batch 1 accepted and proceed to the next bounded schema group. Keep PR #73 Open / Draft / Unmerged; GitHub Actions remains read-only and all commits/pushes remain manually controlled.

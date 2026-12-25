@@ -8,6 +8,7 @@ on:
       - "scripts/export-postgres-catalog.mjs"
       - "scripts/export-legacy-prisma-migration-sha256.mjs"
       - "scripts/check-legacy-prisma-migrations.mjs"
+      - "scripts/validate-drizzle-schema-catalog.mjs"
       - "prisma/migrations/**"
       - ".github/workflows/drizzle-catalog-audit.yml"
   workflow_dispatch:
@@ -65,6 +66,24 @@ jobs:
         run: pnpm db:assert-no-physical-fks
       - name: Export PostgreSQL catalog as the D1 authority
         run: node scripts/export-postgres-catalog.mjs artifacts/postgres-catalog.json
+      - name: Generate actual project Drizzle DDL for a clean-database parity test
+        run: |
+          mkdir -p artifacts/drizzle-candidate-migrations
+          cat > artifacts/drizzle-candidate.config.ts <<'TS'
+          import { defineConfig } from 'drizzle-kit';
+
+          export default defineConfig({
+            dialect: 'postgresql',
+            schema: './lib/db/schema/index.ts',
+            out: './artifacts/drizzle-candidate-migrations',
+          });
+          TS
+          pnpm exec drizzle-kit generate --config artifacts/drizzle-candidate.config.ts
+          git diff --exit-code -- drizzle.config.ts lib/db/schema drizzle/migrations
+
+      - name: Apply Drizzle DDL to a fresh PostgreSQL 16 database and compare catalog
+        run: node scripts/validate-drizzle-schema-catalog.mjs artifacts/drizzle-candidate-migrations/0000_*.sql artifacts/postgres-catalog.json artifacts/drizzle-candidate-catalog.json
+
       - name: Export SHA-256 manifest for historical Prisma migrations
         env:
           LEGACY_PRISMA_MIGRATION_BASELINE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
