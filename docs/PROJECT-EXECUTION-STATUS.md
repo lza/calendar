@@ -3305,3 +3305,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - 保留六项原有测试语义：token digest-only、邮件确认单次消费、重复请求撤销旧恢复事务、过期与 credentialVersion 失效、并发确认单一赢家、并发恢复请求串行化。
 - 只改测试持久化层，不改变生产服务行为或数据库 Schema；清理通过 Drizzle transaction 按逻辑引用顺序显式执行。
 - 下一步继续分批迁移其他 integration test 的 Prisma fixture/setup/assertion；真实并发用例保留独立连接/事务，不改造成单事务回滚测试。
+
+
+## 2026-12-26 recovery email integration assertion correction
+
+- Exact-HEAD PR CI for `f9d9498` passed TypeScript, Drizzle lifecycle contract, shared-pool contract, empty PostgreSQL 16 baseline, fixture rollback/retry, system seed, static database policy and PostgreSQL catalog checks. Push CI, Dependency Probe and Catalog Audit also passed.
+- PostgreSQL integration tests exposed one incorrect assertion in the newly Drizzle-migrated recovery-email test: it counted every audit event for the fixture user, including the expected recovery-start event, while asserting that only the email-verification event existed.
+- Narrowed the assertion to `OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED` with result `SUCCESS`. The concurrent confirmation result assertion itself was already passing; this is a test assertion correction, not a production-service concurrency change.
+- No schema, migration, production service, or workflow change. The corrective commit requires fresh exact-HEAD Push/PR CI and the Drizzle-specific gates.

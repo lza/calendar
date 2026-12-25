@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { test } from "node:test";
 import { db } from "../lib/db/client";
 import {
@@ -149,9 +149,11 @@ test("concurrent email confirmation attempts have one winner", integrationOption
     const [consumed] = await db.select({ total: count() }).from(opaqueAccountRecoveryToken)
       .where(eq(opaqueAccountRecoveryToken.recoveryId, started.recoveryId));
     assert.equal(consumed?.total, 1);
-    const [audits] = await db.select({ total: count() }).from(authAuditEvent).where(
+    const [audits] = await db.select({ total: count() }).from(authAuditEvent).where(and(
       eq(authAuditEvent.userId, f.userId),
-    );
+      eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED"),
+      eq(authAuditEvent.result, "SUCCESS"),
+    ));
     assert.equal(audits?.total, 1);
   } finally { await cleanup(f); }
 });
