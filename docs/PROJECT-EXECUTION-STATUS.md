@@ -2865,3 +2865,13 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - GitHub Actions remain read-only: no workflow commit/push permission or automatic commit job has been reintroduced. Repository file edits, commits, pushes, and PR updates remain manually controlled. PR #73 and PR #72 remain Open / Draft / Unmerged; neither is authorized to merge or change state.
 
 **Next:** validate this documentation-only acceptance commit on its own exact HEAD. After its required CI gates pass, proceed to the next planned Drizzle migration-toolchain/runtime-cutover readiness step; do not generate or apply application migrations until the toolchain and migration plan are explicitly validated.
+
+## 6.59 D1.11 Drizzle migration authority transition plan (2026-12-25)
+
+- D1.10 schema parity is fully accepted: all seven batches passed exact-HEAD Push CI, PR CI, Drizzle Dependency Probe, and PostgreSQL 16 Catalog Audit. The implementation HEAD `022ff2edf590b8d281fbb391bc88cd0d1f5f79ff` and its acceptance-document HEAD `699604bfb919ebf602b07c1cda618e3b92f89219` both passed all four gates; the latter is the current validated branch HEAD before this plan update.
+- Added `docs/architecture/drizzle-migration-authority-transition.md` to define the safe migration authority handoff. It records the current pinned versions (Drizzle ORM 0.45.4 / Drizzle Kit 0.31.11 / drizzle-zod 0.8.3), immutable Prisma migration history, separate migration ledger, and the prohibition on applying a generated full-schema baseline to an already initialized application database.
+- Identified a version-sensitive baseline risk: current Drizzle documentation describes `pull --init`, but the repository's pinned Drizzle Kit is 0.31.11. The CLI capability and exact migrator ledger contract must be verified from the frozen package and disposable PostgreSQL 16 tests; newer online documentation is not proof of support in the pinned version.
+- No migration was generated or applied; no database was modified; no Prisma runtime or migration authority was changed; no historical migration was edited. No `drizzle-kit push` is authorized. GitHub Actions remain read-only and all commits/pushes remain manually controlled.
+- PR #73 remains Open / Draft / Unmerged and stacked on PR #72. PR #72 remains Open / Draft / Unmerged.
+
+**Next:** implement the D1.11 CI-only migration-adoption capability probe against disposable PostgreSQL 16, record the exact pinned CLI/migrator behavior, and prove baseline adoption plus one additive fixture migration and repeat-run no-op before authorizing any application migration workflow.
