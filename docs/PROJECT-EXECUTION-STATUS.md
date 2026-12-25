@@ -2322,3 +2322,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - 等待 Catalog workflow 实际运行并取得 artifact；未取得前不宣称 live catalog parity 完成。
 - 基于真实 catalog 核对 24 tables / 10 enums、索引、约束、默认值和列类型；随后固化 28 个历史 Migration 的 SHA-256 manifest 与 CI immutability check。
 - D1 完成后才进入 D2；Prisma 继续是唯一业务 ORM。
+
+
+## 6.25 D1.4 live Catalog audit result and migration hash export（2026-12-25）
+
+- Catalog workflow [51705425681](https://github.com/lza/calendar/actions/runs/51705425681) succeeded on HEAD `5d85d34`; PostgreSQL 16.16, disposable `postgres:16-alpine`.
+- Retrieved and inspected artifact `postgres-16-catalog-9bcb56053c68ebc098f3dc2006aacd33a0119e8b`.
+- Catalog: 24 application tables plus `_prisma_migrations`; 233 columns total (225 application); 10 enums / 41 labels; 89 indexes (49 unique, 40 non-unique); 48 constraints (25 PK, 22 CHECK, 1 UNIQUE); zero FK; zero user-defined triggers.
+- All seven partial unique indexes match the source audit, including KEK constant expression `(1)`.
+- Live catalog revealed two CHECK constraints omitted from earlier prose: `DeviceEnrollmentChallenge_consumedAt_matches_status` and `OpaqueRecoveryRegistrationChallenge_credentialVersion_check`; both were added to the parity matrix.
+- Added `scripts/export-legacy-prisma-migration-sha256.mjs`, which hashes raw migration file bytes with Node crypto. Catalog workflow now uploads the generated manifest alongside catalog JSON. This first artifact run will provide the exact 28-file baseline; Git blob IDs are not used as SHA-256 substitutes.
+- The hash manifest is not yet enforced. Next: retrieve the artifact, commit the manifest and checker, then rerun Push / PR CI.

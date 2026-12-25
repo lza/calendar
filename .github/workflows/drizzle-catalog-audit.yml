@@ -60,10 +60,12 @@ jobs:
         run: pnpm db:assert-no-physical-fks
       - name: Export PostgreSQL catalog as the D1 authority
         run: node scripts/export-postgres-catalog.mjs artifacts/postgres-catalog.json
-      - name: Upload PostgreSQL catalog artifact
+      - name: Export SHA-256 manifest for historical Prisma migrations
+        run: node scripts/export-legacy-prisma-migration-sha256.mjs artifacts/legacy-prisma-migrations-sha256.json
+      - name: Upload PostgreSQL catalog and migration digest artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: postgres-16-catalog-${{ github.sha }}
-          path: artifacts/postgres-catalog.json
+          name: postgres-16-catalog-and-legacy-hashes-${{ github.sha }}
+          path: artifacts/*.json
           if-no-files-found: error
           retention-days: 30
