@@ -13,7 +13,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
-import { authChallengeStatusEnum, authDeviceStatusEnum, authSchemeEnum, userRoleEnum } from "./enums.js";
+import { authChallengeStatusEnum, authDeviceStatusEnum, authSchemeEnum, userRoleEnum } from "./enums";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 

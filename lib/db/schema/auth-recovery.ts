@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
-import { opaqueAccountRecoveryStatusEnum } from "./enums.js";
+import { opaqueAccountRecoveryStatusEnum } from "./enums";
 
 export const opaqueAccountRecovery = pgTable(
   "OpaqueAccountRecovery",

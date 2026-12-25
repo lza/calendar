@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigint, customType, index, integer, jsonb, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
-import { authChallengeStatusEnum, secureChannelStatusEnum } from "./enums.js";
+import { authChallengeStatusEnum, secureChannelStatusEnum } from "./enums";
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 export const recoveryChallenge = pgTable("RecoveryChallenge", {

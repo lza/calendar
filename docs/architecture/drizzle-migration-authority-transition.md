@@ -168,3 +168,10 @@ A partial local lifecycle cutover follows:
 The initial shared runtime now lives in `lib/db/client.ts`. It owns the only application `pg.Pool`, validates the same immutable DATABASE_URL / DATABASE_POOL_MAX process configuration, and exports the schema-aware Drizzle database and typed transaction boundary. The transitional Prisma adapter imports that pool rather than creating its own. This prevents the migration period from doubling pool capacity while both clients coexist.
 
 The runtime foundation is not yet a repository migration. Existing Prisma query consumers remain on the compatibility client until each bounded domain is converted and verified. No Prisma migration or database initialization is part of this runtime setup.
+
+
+### D1.14 build and transaction acceptance refinement
+
+The first shared-runtime CI exposed a Next.js/Turbopack resolution issue in the schema barrel: explicit `.js` specifiers pointed at TypeScript-only source files. Schema-local imports and exports now use extensionless relative specifiers. A new disposable-PostgreSQL integration test checks that the Drizzle client exposes the exact shared `pg.Pool` and verifies rollback after a transaction callback throws. This test requires an exact match between `DATABASE_URL` and `AUTH_PERSISTENCE_TEST_DATABASE_URL` plus a `_test` database name.
+
+D1.14 remains pending until the corrected exact HEAD passes all four workflow gates, including the production build.

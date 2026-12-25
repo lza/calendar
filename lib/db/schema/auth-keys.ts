@@ -11,7 +11,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
-import { authKeyPurposeEnum, authKeyRotationStatusEnum, authKeyStatusEnum } from "./enums.js";
+import { authKeyPurposeEnum, authKeyRotationStatusEnum, authKeyStatusEnum } from "./enums";
 
 export const opaqueServerKeyVersion = pgTable(
   "OpaqueServerKeyVersion",

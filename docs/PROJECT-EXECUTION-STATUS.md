@@ -2991,3 +2991,15 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 and PR #72 remain Open / Draft / Unmerged. Actions remain read-only and do not commit or push.
 
 **Next:** accept the shared runtime on exact-HEAD CI, then migrate one bounded repository domain using Drizzle while retaining the existing security-sensitive transaction semantics. Continue the repository-wide Prisma consumer inventory before choosing subsequent domains.
+
+
+## 6.69 D1.14 runtime build compatibility and transactional smoke coverage (2026-12-25)
+
+- The first D1.14 exact-HEAD CI run confirmed TypeScript typecheck, unit tests, PostgreSQL integration tests, the Drizzle dependency probe, and the PostgreSQL 16 baseline/catalog/forward-migration audit all passed. The Next.js production build exposed a Turbopack module-resolution issue: schema barrel exports used explicit `.js` suffixes for TypeScript source files. This was not a database/schema parity failure.
+- Normalized all Drizzle schema-local TypeScript imports/exports to extensionless relative specifiers so Next.js/Turbopack, TypeScript bundler resolution, and Drizzle Kit resolve the same source modules.
+- Added PostgreSQL integration coverage proving the exported Drizzle database uses the exact shared `pg.Pool` instance and that a thrown transaction callback rolls back its inserted row. The test is enabled only when `DATABASE_URL` exactly matches the explicit `AUTH_PERSISTENCE_TEST_DATABASE_URL` and the database name has the required `_test` suffix.
+- Previous exact HEAD `a2bde09c154f0a088df8e1c50bdaa08b6cd3d281`: Push entry succeeded and skipped duplicate shared gates because the branch already had an open PR; PR CI failed only at Next.js build; Dependency Probe and PostgreSQL Catalog Audit passed. Typecheck and the complete pre-build test step passed.
+- The corrected schema source and new transaction tests are submitted together for one exact-HEAD CI cycle. D1.14 remains pending until Typecheck, the complete PostgreSQL suite, Next.js production build, Dependency Probe and Catalog Audit all pass on the corrected HEAD.
+- No application database was modified, no Prisma migration was executed, and the Prisma compatibility adapter remains temporary.
+
+**Next:** after exact-HEAD acceptance, migrate a bounded authentication persistence slice to Drizzle and update its PostgreSQL tests in the same batch, preserving conditional writes, row-lock order, single-use semantics, and credential-version checks.

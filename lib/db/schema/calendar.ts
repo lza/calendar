@@ -15,7 +15,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
-import { customFestivalScopeEnum } from "./enums.js";
+import { customFestivalScopeEnum } from "./enums";
 
 export const calendarSettings = pgTable(
   "CalendarSettings",
