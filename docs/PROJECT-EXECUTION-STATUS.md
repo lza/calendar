@@ -2588,3 +2588,14 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - No GitHub Actions job is authorized to commit, push, create commits, or update branch refs. Future workflow changes must preserve this boundary unless the user explicitly approves a narrowly scoped exception.
 
 **Next:** validate this workflow-only change on the new PR HEAD, then continue D1.10 schema work with all Git operations manually orchestrated.
+
+## 6.36 D1.10 modular Drizzle schema foundation — PostgreSQL enums (2026-12-25)
+
+- User confirmed GitHub Actions must validate only; commits and pushes remain explicitly controlled by the assistant. This batch was committed manually after the preceding read-only workflow set passed.
+- Added `lib/db/schema/enums.ts` with all 10 PostgreSQL enum declarations and exact catalog type names, label values, and order from the reviewed Prisma schema / live PostgreSQL catalog.
+- Added `lib/db/schema/index.ts` as the single schema export root and `drizzle.config.ts` pointing Drizzle Kit to that root. No database URL is needed for schema loading or SQL generation; no runtime DB client was introduced.
+- This is only the enum foundation. No tables, indexes, CHECK constraints, migrations, application queries, Prisma runtime wiring, or physical relations were changed.
+- The existing Prisma ORM remains the sole business/runtime ORM. No `references()`, relation helpers, foreign keys, or triggers were introduced.
+- D1.10 next slice: add table modules by bounded domains, starting with the low-dependency calendar/reference-data tables; after each batch, run Drizzle Kit schema loading and compare generated SQL/catalog output against PostgreSQL 16 baseline.
+
+**Acceptance boundary:** enum declarations are source-authored but not yet proven by a fresh PostgreSQL 16 apply/catalog comparison. Do not mark D1 schema parity complete until all 24 tables, 10 enums, 88 indexes, 22 CHECK constraints, exact defaults, and zero FK / zero user-defined trigger invariants are verified.
