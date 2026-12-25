@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mimeType = detectImageMime(bytes);
     if (!mimeType) return NextResponse.json({ message: "仅支持有效的 JPG、PNG 或 WebP 图片" }, { status: 415 });
-    await db.update(user).set({ avatarData: bytes, avatarMimeType: mimeType, avatarUpdatedAt: new Date() }).where(eq(user.id, current.id));
+    await db.update(user).set({ avatarData: Buffer.from(bytes), avatarMimeType: mimeType, avatarUpdatedAt: new Date() }).where(eq(user.id, current.id));
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Avatar upload failed", error);
