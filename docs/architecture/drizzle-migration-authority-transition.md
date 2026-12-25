@@ -182,3 +182,10 @@ D1.14 remains pending until the corrected exact HEAD passes all four workflow ga
 The authentication rate-limit service now uses the schema-typed Drizzle runtime. It retains a single PostgreSQL `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` statement for each bucket, so concurrent increments and window resets remain database-atomic. Cleanup is expressed through the Drizzle table declaration. Public routes keep their existing service API and use the shared Drizzle database by default; integration tests explicitly exercise the Drizzle path under the isolated PostgreSQL test database.
 
 The runtime acceptance checks are split appropriately: CI statically verifies that Drizzle and the transitional Prisma adapter receive the same pool instance and that Prisma creates no second pool; PostgreSQL integration tests verify the Drizzle connection target and transaction rollback behavior.
+
+
+### D1.16 session lifecycle migration
+
+Session reads and writes now use the shared schema-typed Drizzle runtime. Legacy and OPAQUE issuance lock the User row before reading credential state, validate the supplied expected credentialVersion, validate expiry using PostgreSQL's clock, and insert the session plus LOGIN_SUCCESS audit record in one transaction. OPAQUE issuance also requires the exact OPAQUE scheme, pinned key identifier, current version and non-empty record.
+
+Single-session revocation now uses Drizzle while retaining the session-row lock, a single PostgreSQL timestamp, ordered locks for enrollment challenges, secure channels and recovery challenges, conditional dependent-state updates, and optional atomic LOGOUT audit insertion. Tests for credential-version races, OPAQUE issuance, audit rollback and session revocation now exercise the Drizzle services. Device-wide and user-wide revocation and recovery completion remain Prisma consumers until their separate migration batch.

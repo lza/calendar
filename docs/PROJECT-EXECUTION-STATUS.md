@@ -3015,3 +3015,15 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - D1.15 is pending exact-HEAD Typecheck, PostgreSQL integration suite, production build, Dependency Probe and Catalog Audit.
 
 **Next:** migrate session persistence and the session lookup path as one security-sensitive batch, then migrate the dependent revocation transaction APIs while preserving User-first lock order, credentialVersion checks, audit atomicity and session/channel/challenge invalidation.
+
+
+## 6.71 D1.16 Drizzle session lifecycle migration (2026-12-25)
+
+- Migrated session lookup, legacy and OPAQUE session issuance, expiry calculation, and single-session revocation from Prisma Client to the shared Drizzle runtime.
+- Session issuance preserves the User-row serialization point, current credentialVersion recheck, PostgreSQL-clock expiry validation, and atomic AuthSession + LOGIN_SUCCESS audit insertion. OPAQUE issuance additionally verifies authScheme, exact credentialVersion, pinned opaqueKeyId and non-empty record under the same User lock.
+- Single-session revocation preserves the session-row lock, PostgreSQL timestamp, deterministic dependent-row lock order (DeviceEnrollmentChallenge -> SecureChannel -> RecoveryChallenge), conditional updates, and optional atomic LOGOUT audit event.
+- Updated legacy-session version/race tests, OPAQUE session credential/audit rollback tests, and auth-persistence revocation tests to invoke these services through Drizzle. Prisma remains in the fixture helpers and in not-yet-migrated persistence domains only.
+- This batch does not alter schema or migrations. D1.16 is pending exact-HEAD Typecheck, all PostgreSQL tests, production build, Dependency Probe and Catalog Audit. No local test execution is claimed.
+- No application database was modified and no Prisma migration was executed.
+
+**Next:** migrate the remaining auth-persistence operations (device revocation, user-wide session revocation, recovery challenge completion) as one security-domain batch; preserve the User -> credential -> device -> session -> challenge lock order and the SSO authorization linearization guarantees.

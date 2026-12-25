@@ -2,6 +2,7 @@ import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-u
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { db as drizzleDb } from "../lib/db/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { persistAuthSession } from "../lib/session";
@@ -30,7 +31,7 @@ test("legacy sessions capture and enforce the current credential version", optio
 
     // Historical users without UserCredential are treated as version zero.
     const legacyToken = tokenHash();
-    assert.equal(await persistAuthSession(db, {
+    assert.equal(await persistAuthSession(drizzleDb, {
       userId, expectedCredentialVersion: 0, tokenHash: legacyToken, expiresAt,
     }), 0);
     const legacySession = await db.authSession.findUniqueOrThrow({
@@ -50,14 +51,14 @@ test("legacy sessions capture and enforce the current credential version", optio
     assert.notEqual(legacySession.credentialVersion, currentCredential.credentialVersion);
 
     await assert.rejects(
-      () => persistAuthSession(db, {
+      () => persistAuthSession(drizzleDb, {
         userId, expectedCredentialVersion: 0, tokenHash: tokenHash(), expiresAt,
       }),
       (error: unknown) => error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED",
     );
 
     const currentToken = tokenHash();
-    assert.equal(await persistAuthSession(db, {
+    assert.equal(await persistAuthSession(drizzleDb, {
       userId, expectedCredentialVersion: 1, tokenHash: currentToken, expiresAt,
     }), 1);
     const currentSession = await db.authSession.findUniqueOrThrow({
@@ -68,7 +69,7 @@ test("legacy sessions capture and enforce the current credential version", optio
     const expiredToken = tokenHash();
     const expiredAt = await databaseExpiry(db, -60_000);
     await assert.rejects(
-      () => persistAuthSession(db, {
+      () => persistAuthSession(drizzleDb, {
         userId,
         expectedCredentialVersion: 1,
         tokenHash: expiredToken,
@@ -104,7 +105,7 @@ test("legacy session persistence serializes with credential changes on the User 
         where: { userId },
         data: { credentialVersion: { increment: 1 } },
       });
-      stalePersistence = persistAuthSession(db, {
+      stalePersistence = persistAuthSession(drizzleDb, {
         userId,
         expectedCredentialVersion: 0,
         tokenHash: randomBytes(32).toString("hex"),

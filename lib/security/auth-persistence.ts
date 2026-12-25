@@ -1,4 +1,8 @@
 import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
+import { randomUUID } from "node:crypto";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { Database } from "@/lib/db/client";
+import { authAuditEvent, authSession, deviceEnrollmentChallenge, recoveryChallenge, secureChannel } from "@/lib/db/schema";
 
 export type RecoveryChallengeInput = {
   challengeId: string;
@@ -337,85 +341,114 @@ export async function revokeUserAuthSessions(
  * Revoke one application session and every authorization artifact bound to it.
  * The session row is locked first so logout serializes with recovery completion.
  */
+/**
+ * Revoke one application session and every authorization artifact bound to it.
+ * The session row is locked first so logout serializes with recovery completion.
+ */
 export async function revokeAuthSession(
-  db: PrismaClient,
+  database: Database,
   tokenHash: string,
   auditEventType?: "LOGOUT",
 ): Promise<boolean> {
-  return db.$transaction(async (tx) => {
-    const sessions = await tx.$queryRaw<Array<{ id: string; userId: string; revokedAt: Date | null }>>`
-      SELECT "id", "userId", "revokedAt"
-      FROM "AuthSession"
-      WHERE "tokenHash" = ${tokenHash}
-      FOR UPDATE
-    `;
+  return database.transaction(async (tx) => {
+    const sessions = await tx
+      .select({
+        id: authSession.id,
+        userId: authSession.userId,
+        revokedAt: authSession.revokedAt,
+      })
+      .from(authSession)
+      .where(eq(authSession.tokenHash, tokenHash))
+      .for("update")
+      .limit(1);
     const session = sessions[0];
     if (!session || session.revokedAt) return false;
 
-    const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+    const clock = await tx.execute<{ now: Date }>(sql`
       SELECT clock_timestamp() AS "now"
-    `;
-    const now = clockRows[0]?.now;
+    `);
+    const now = clock.rows[0]?.now;
     if (!now) throw new Error("Unable to read PostgreSQL clock");
 
-    const sessionId = session.id;
-    const updated = await tx.authSession.updateMany({
-      where: { id: sessionId, revokedAt: null },
-      data: { revokedAt: now },
-    });
-    if (updated.count !== 1) return false;
+    const updated = await tx
+      .update(authSession)
+      .set({ revokedAt: now })
+      .where(and(eq(authSession.id, session.id), isNull(authSession.revokedAt)))
+      .returning({ id: authSession.id });
+    if (updated.length !== 1) return false;
 
-    // Keep the dependent lock order identical to device and user revocation.
-    await tx.$queryRaw`
-      SELECT "id" FROM "DeviceEnrollmentChallenge"
-      WHERE "sessionId" = ${sessionId}::uuid AND "status" = 'PENDING'
-      ORDER BY "id" FOR UPDATE
-    `;
-    await tx.$queryRaw`
-      SELECT "id" FROM "SecureChannel"
-      WHERE "sessionId" = ${sessionId}::uuid
-        AND "status" IN ('ACTIVE', 'ROTATION_REQUIRED')
-        AND "revokedAt" IS NULL
-      ORDER BY "id" FOR UPDATE
-    `;
-    await tx.$queryRaw`
-      SELECT "id" FROM "RecoveryChallenge"
-      WHERE "sessionId" = ${sessionId}::uuid AND "status" = 'PENDING'
-      ORDER BY "id" FOR UPDATE
-    `;
-    const channels = await tx.secureChannel.updateMany({
-      where: {
-        sessionId,
-        status: { in: ["ACTIVE", "ROTATION_REQUIRED"] },
-        revokedAt: null,
-      },
-      data: { status: "REVOKED", revokedAt: now },
-    });
-    const challenges = await tx.recoveryChallenge.updateMany({
-      where: { sessionId, status: "PENDING" },
-      data: { status: "REVOKED" },
-    });
-    const enrollmentChallenges = await tx.deviceEnrollmentChallenge.updateMany({
-      where: { sessionId, status: "PENDING" },
-      data: { status: "REVOKED" },
-    });
+    // Preserve the existing dependent lock order and deterministic primary-key
+    // acquisition order before changing any authorization artifact.
+    await tx
+      .select({ id: deviceEnrollmentChallenge.id })
+      .from(deviceEnrollmentChallenge)
+      .where(and(
+        eq(deviceEnrollmentChallenge.sessionId, session.id),
+        eq(deviceEnrollmentChallenge.status, "PENDING"),
+      ))
+      .orderBy(deviceEnrollmentChallenge.id)
+      .for("update");
+    await tx
+      .select({ id: secureChannel.id })
+      .from(secureChannel)
+      .where(and(
+        eq(secureChannel.sessionId, session.id),
+        inArray(secureChannel.status, ["ACTIVE", "ROTATION_REQUIRED"]),
+        isNull(secureChannel.revokedAt),
+      ))
+      .orderBy(secureChannel.id)
+      .for("update");
+    await tx
+      .select({ id: recoveryChallenge.id })
+      .from(recoveryChallenge)
+      .where(and(
+        eq(recoveryChallenge.sessionId, session.id),
+        eq(recoveryChallenge.status, "PENDING"),
+      ))
+      .orderBy(recoveryChallenge.id)
+      .for("update");
+
+    const channels = await tx
+      .update(secureChannel)
+      .set({ status: "REVOKED", revokedAt: now })
+      .where(and(
+        eq(secureChannel.sessionId, session.id),
+        inArray(secureChannel.status, ["ACTIVE", "ROTATION_REQUIRED"]),
+        isNull(secureChannel.revokedAt),
+      ))
+      .returning({ id: secureChannel.id });
+    const challenges = await tx
+      .update(recoveryChallenge)
+      .set({ status: "REVOKED" })
+      .where(and(
+        eq(recoveryChallenge.sessionId, session.id),
+        eq(recoveryChallenge.status, "PENDING"),
+      ))
+      .returning({ id: recoveryChallenge.id });
+    const enrollmentChallenges = await tx
+      .update(deviceEnrollmentChallenge)
+      .set({ status: "REVOKED" })
+      .where(and(
+        eq(deviceEnrollmentChallenge.sessionId, session.id),
+        eq(deviceEnrollmentChallenge.status, "PENDING"),
+      ))
+      .returning({ id: deviceEnrollmentChallenge.id });
 
     if (auditEventType === "LOGOUT") {
-      await tx.authAuditEvent.create({
-        data: {
-          userId: session.userId,
-          sessionId,
-          eventType: "LOGOUT",
-          result: "SUCCESS",
-          metadata: {
-            enrollmentChallengesRevoked: enrollmentChallenges.count,
-            channelsRevoked: channels.count,
-            challengesRevoked: challenges.count,
-          },
+      await tx.insert(authAuditEvent).values({
+        id: randomUUID(),
+        userId: session.userId,
+        sessionId: session.id,
+        eventType: "LOGOUT",
+        result: "SUCCESS",
+        metadata: {
+          enrollmentChallengesRevoked: enrollmentChallenges.length,
+          channelsRevoked: channels.length,
+          challengesRevoked: challenges.length,
         },
       });
     }
 
     return true;
-  }, { isolationLevel: "ReadCommitted" });
+  }, { isolationLevel: "read committed" });
 }

@@ -2,6 +2,7 @@ import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-u
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { db as drizzleDb } from "../lib/db/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { persistOpaqueAuthSession } from "../lib/session";
@@ -34,7 +35,7 @@ test("OPAQUE session persistence requires the exact current credential version",
     });
 
     const validTokenHash = randomBytes(32).toString("hex");
-    await persistOpaqueAuthSession(db, {
+    await persistOpaqueAuthSession(drizzleDb, {
       userId,
       expectedCredentialVersion: 7,
       tokenHash: validTokenHash,
@@ -59,7 +60,7 @@ test("OPAQUE session persistence requires the exact current credential version",
 
     const staleTokenHash = randomBytes(32).toString("hex");
     await assert.rejects(
-      () => persistOpaqueAuthSession(db, {
+      () => persistOpaqueAuthSession(drizzleDb, {
         userId,
         expectedCredentialVersion: 6,
         tokenHash: staleTokenHash,
@@ -75,7 +76,7 @@ test("OPAQUE session persistence requires the exact current credential version",
     });
     const outdatedTokenHash = randomBytes(32).toString("hex");
     await assert.rejects(
-      () => persistOpaqueAuthSession(db, {
+      () => persistOpaqueAuthSession(drizzleDb, {
         userId,
         expectedCredentialVersion: 7,
         tokenHash: outdatedTokenHash,
@@ -88,7 +89,7 @@ test("OPAQUE session persistence requires the exact current credential version",
     const expiredTokenHash = randomBytes(32).toString("hex");
     const expiredAt = await databaseExpiry(-60_000);
     await assert.rejects(
-      () => persistOpaqueAuthSession(db, {
+      () => persistOpaqueAuthSession(drizzleDb, {
         userId,
         expectedCredentialVersion: 8,
         tokenHash: expiredTokenHash,
@@ -105,7 +106,7 @@ test("OPAQUE session persistence requires the exact current credential version",
     const missingRecordTokenHash = randomBytes(32).toString("hex");
     const missingRecordExpiresAt = await databaseExpiry(60_000);
     await assert.rejects(
-      () => persistOpaqueAuthSession(db, {
+      () => persistOpaqueAuthSession(drizzleDb, {
         userId,
         expectedCredentialVersion: 8,
         tokenHash: missingRecordTokenHash,
@@ -173,7 +174,7 @@ test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fa
       SELECT clock_timestamp() + interval '60 seconds' AS "expiresAt"
     `;
     await assert.rejects(
-      persistOpaqueAuthSession(db, {
+      persistOpaqueAuthSession(drizzleDb, {
         userId,
         expectedCredentialVersion: 3,
         tokenHash,

@@ -208,7 +208,7 @@ test("single-session logout revokes only artifacts bound to that session", integ
       },
     });
 
-    assert.equal(await revokeAuthSession(db, ids.tokenHash), true);
+    assert.equal(await revokeAuthSession(drizzleDb, ids.tokenHash), true);
 
     const [session, channel, challenge, enrollmentChallenge, otherSession, otherChannel, otherChallenge] = await Promise.all([
       db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
@@ -229,7 +229,7 @@ test("single-session logout revokes only artifacts bound to that session", integ
     assert.equal(otherChannel.revokedAt, null);
     assert.equal(otherChallenge.status, "PENDING");
 
-    assert.equal(await revokeAuthSession(db, ids.tokenHash), false);
+    assert.equal(await revokeAuthSession(drizzleDb, ids.tokenHash), false);
   });
 });
 
