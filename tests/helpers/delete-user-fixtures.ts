@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import { db } from "../../lib/db/client";
 import {
@@ -85,12 +86,16 @@ export async function deleteUserFixtures(
  */
 export async function createUserWithCredential(
   _legacyClient: unknown,
-  userData: Omit<typeof user.$inferInsert, "updatedAt"> & { updatedAt?: Date },
-  credentialData: Omit<typeof userCredential.$inferInsert, "userId">,
+  userData: Omit<typeof user.$inferInsert, "id" | "updatedAt"> & { id?: string; updatedAt?: Date },
+  credentialData: Omit<typeof userCredential.$inferInsert, "id" | "userId" | "updatedAt"> & {
+    id?: string;
+    updatedAt?: Date;
+  },
 ): Promise<{ id: string; email: string | null }> {
   return db.transaction(async (tx) => {
     const [createdUser] = await tx.insert(user).values({
       ...userData,
+      id: userData.id ?? randomUUID(),
       updatedAt: userData.updatedAt ?? new Date(),
     }).returning({
       id: user.id,
@@ -100,7 +105,9 @@ export async function createUserWithCredential(
 
     await tx.insert(userCredential).values({
       ...credentialData,
+      id: credentialData.id ?? randomUUID(),
       userId: createdUser.id,
+      updatedAt: credentialData.updatedAt ?? new Date(),
     });
     return createdUser;
   });

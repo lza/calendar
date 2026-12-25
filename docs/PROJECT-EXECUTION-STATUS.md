@@ -3321,3 +3321,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Kept existing call sites source-compatible temporarily, but made the first legacy client argument intentionally unused. Both `deleteUserFixtures` and `createUserWithCredential` now execute all persistence through the shared Drizzle pool and their own Drizzle transactions.
 - This avoids retaining a Prisma dependency inside the helper and avoids a broad unrelated test-call-site rewrite in the same fix. The compatibility argument is transitional and can be removed as each remaining integration test is migrated.
 - No schema, migration, production runtime, or test assertion behavior changed. Exact-HEAD PR CI must rerun typecheck, PostgreSQL integration suite, build, Dependency Probe and Catalog Audit.
+
+
+## 2026-12-26 Drizzle fixture generated-field compatibility correction
+
+- Exact-HEAD PR CI for `f767d6134064ad2c4a785782bfec725b115b31eb` passed the Drizzle Dependency Resolution Probe, PostgreSQL 16 Catalog Audit and Caddy ingress validation, but stopped at TypeScript typecheck. The migrated shared fixture helper's Drizzle insert types incorrectly required `User.id`, `User.updatedAt`, `UserCredential.id` and `UserCredential.updatedAt` at existing call sites that previously relied on Prisma-generated fixture defaults.
+- Updated `createUserWithCredential` to make those four fields optional at the helper boundary and explicitly generate UUIDs plus timestamps when callers omit them. Explicit caller-supplied IDs/timestamps remain honored. Both inserts still execute in one Drizzle transaction through the shared pool.
+- The first legacy Prisma-client parameter remains temporarily accepted but unused for call-site compatibility; it is not used for persistence.
+- This correction changes test fixture construction only; no production service, schema, migration, workflow, or assertion semantics changed. The next exact-HEAD PR run must pass TypeScript before PostgreSQL integration and build can be considered.
