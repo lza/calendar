@@ -3151,3 +3151,8 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - PR #72 and PR #73 remain Open / Draft / Unmerged. No application database or Prisma migration was run.
 
 **Next:** migrate remaining OPAQUE recovery completion/credential replacement and its routes/tests as one atomic domain slice; then continue registration/login challenge persistence and fixtures/scripts/lifecycle migration.
+
+
+### D1.19 Drizzle cutover import normalization
+
+- During post-commit source review of `c7168d60e9bc85c03c7d1dc9f7880eddb824cf18`, found a duplicate type-only import of the shared database types in `opaque-login-state.ts`. Consolidated it before accepting the CI result. No runtime behavior changed; the new exact HEAD must pass a fresh full CI cycle.
