@@ -2420,3 +2420,26 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - npm 元数据确认 drizzle-zod@0.8.3 peerDependencies 为 `drizzle-orm >=0.36.0` 和 `zod ^3.25.0 || ^4.0.0`，与项目 Zod 4 兼容，无需降级或使用 zod/v4 workaround。
 - 后续只添加精确版本并通过 pnpm 10.12.1 重新生成 lockfile；审查真实解析树并执行 pnpm audit。只有实际解析结果证明存在受影响版本，才讨论最小化 override。
 - D1.7 中关于 Drizzle stable 0.45.x、避免未经审查的 1.0 RC、使用独立 drizzle-zod 包的方向保留；仅 esbuild 漏洞链路与 override 建议被本节取代。
+
+
+
+## 6.30 Drizzle D1.9 CI 复验与依赖安装执行边界（2026-12-25）
+
+**最新 HEAD 验收**
+- HEAD：`1ded7e7760eb603aa1f996c47ef26cd5974423fc`。
+- Push run [51708823196](https://github.com/lza/calendar/actions/runs/51708823196)：completed / success；检测到 PR #73 后按去重策略跳过 Shared CI，不能单独视为 Push 质量门禁执行。
+- PR run [51708827895](https://github.com/lza/calendar/actions/runs/51708827895)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build and container 两个 required jobs 均成功。
+- Catalog Audit run [51708827979](https://github.com/lza/calendar/actions/runs/51708827979)：completed / success；PostgreSQL 16.16 历史迁移、SHA-256 不可变性、零物理 FK / 零用户 Trigger、Catalog 与 hash artifacts 均成功。
+- PR #73 仍 Open / Draft / Unmerged；PR #72 未修改。
+
+**D1.9 依赖安装边界**
+- 已确认依赖候选：`drizzle-orm@0.45.4`、`drizzle-kit@0.31.11`、`drizzle-zod@0.8.3`；drizzle-zod 的 peer range 接受项目当前 Zod 4。
+- 当前 package.json 与 pnpm-lock.yaml 仍未加入 Drizzle 依赖；不得把候选版本或静态 metadata 审查描述为已安装、已解析或已测试。
+- 当前执行环境仅具备 GitHub 文件/提交/Actions 连接器，没有仓库工作区或 pnpm shell，不能在这里诚实地运行 pnpm 10.12.1、生成 lockfile、检查真实依赖树或执行 pnpm audit。不能手工拼接 pnpm-lock.yaml，也不能降低 frozen-lockfile CI 门禁。
+- 因此本轮不提交不完整的 package.json 变更，也不使用未经实际解析验证的 esbuild override。待有可执行的仓库 pnpm 工作区后，先精确添加上述版本并由 pnpm 10.12.1 生成锁文件，再核对解析树、pnpm audit、Drizzle Kit CLI smoke test；之后才进入 schema 声明实现。
+
+**下一步**
+1. 在真实 pnpm 工作区完成 D1.9：安装三个精确版本、生成并审查 lockfile、运行依赖树与安全审计。
+2. 以 live PostgreSQL catalog 为准，生成 24 表 / 10 enum 的模块化 Drizzle Schema，保留全部 88 应用索引、22 CHECK、特殊默认值及 SQL-only 部分索引；禁止物理 FK / 用户 Trigger。
+3. 在全新 PostgreSQL 16 数据库执行 Drizzle baseline 并逐项比较 catalog；通过前 Prisma 仍是唯一业务 ORM。
+4. D1 parity 完成后才进入 D2 测试事务 rollback harness；并发、跨事务和真实提交可见性测试继续使用独立事务策略。
