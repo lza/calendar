@@ -1,82 +1,137 @@
-# Drizzle Migration Authority Transition
+# Drizzle-Only Database Lifecycle and Prisma Retirement
 
-> Status: design and validation plan; no migration authority switch or database write has been approved.
-> Applies to the current root application while Prisma remains the runtime ORM and historical migration authority.
+> Status: user-approved target architecture; implementation is not yet authorized by this design note alone.
+> Drizzle becomes the sole schema, migration, runtime ORM, and validation authority. Prisma migration SQL is retained only as immutable historical archive material.
 
-## 1. Current baseline
+## 1. User-approved architecture
 
-- Drizzle ORM `0.45.4`, Drizzle Kit `0.31.11`, and drizzle-zod `0.8.3` are pinned in the current branch.
-- D1.10 has established exact PostgreSQL 16 catalog parity for all 24 application tables, 225 columns, 41 enum labels, 88 indexes, and 47 constraints; the strict comparator reports zero differences.
-- The historical Prisma SQL migrations remain immutable and continue to describe how existing databases reached the current schema.
-- Drizzle schema declarations are currently a parallel, read-only representation. No Drizzle migration has been generated for application use, applied to an application database, or made authoritative.
-- The Prisma migration metadata table `_prisma_migrations` is intentionally not part of the Drizzle application schema.
+The project is still pre-production and its database contents are test data. The migration strategy therefore does **not** preserve Prisma as an initialization or migration mechanism and does not need to adopt an existing Prisma migration ledger.
 
-## 2. Non-negotiable migration safety rules
+The target is a clean, Drizzle-owned database lifecycle:
 
-1. Never edit, delete, rename, reorder, or regenerate an already committed Prisma migration. Preserve the historical SHA-256 manifest and continue checking it in CI.
-2. Do not run `drizzle-kit push` against a development, test, staging, or production application database. Direct schema push has no committed migration artifact and is not the chosen release path.
-3. The target workflow is reviewed SQL files generated from the Drizzle schema, followed by a controlled migration runner. Generation and application are separate operations.
-4. Do not run a generated initial `CREATE TABLE` baseline against a database whose 24 application tables already exist.
-5. Do not create or manually seed Drizzle's migration ledger in any persistent application database until the exact pinned-version behavior has been demonstrated against disposable PostgreSQL 16 databases.
-6. Preserve the existing zero-physical-FK / zero-user-trigger policy, all named constraints, and the exact catalog comparator. Do not weaken catalog assertions to accommodate migration tooling.
-7. Keep database credentials out of committed config. Any future migration command must use the existing explicit test/development/deploy target guard and must reject a production target unless a separately approved release procedure invokes it.
-8. No application migration, production migration, ORM runtime cutover, or Prisma removal is authorized by this document.
+1. The verified Drizzle schema is the source of truth for all 24 application tables, enums, indexes, primary keys, unique constraints, CHECK constraints, defaults, and PostgreSQL types.
+2. Generate and review a complete first Drizzle baseline migration from that schema. This baseline creates the entire application schema from an empty PostgreSQL database.
+3. Apply the baseline with the Drizzle migration runner to a fresh, empty PostgreSQL 16 database. The baseline must be deterministic, complete, and repeatable as part of the normal initialization path.
+4. Every later schema change is a forward-only Drizzle migration generated from the current Drizzle schema and prior Drizzle snapshots, reviewed, committed, and applied in order.
+5. Fresh environments initialize exclusively through the Drizzle baseline and subsequent Drizzle migrations. No Prisma command, schema, migration history, or migration ledger participates.
+6. Because all current databases contain disposable test data, existing development/test databases will be reset/recreated from empty and initialized through Drizzle. No Prisma-to-Drizzle adoption or baseline-stamping operation is required.
+7. Once all runtime repositories, scripts, seeds, routes, tests, and CI have moved to Drizzle, remove Prisma runtime code and dependencies completely.
+8. Retain the historical Prisma migration SQL, migration lock metadata, and integrity manifest in a clearly named archive location. The archive is read-only evidence only: it must never be executed by application initialization, CI migration tests, deployment scripts, or runtime code.
 
-## 3. Migration adoption problem
+## 2. Accepted schema baseline
 
-The project is not starting from an empty database. Existing databases already contain the application schema and the complete Prisma migration history. A naive first Drizzle migration generated from the complete 24-table schema would describe object creation; applying it to an already initialized database would attempt to create objects that already exist.
+D1.10 schema parity is accepted. The complete Drizzle schema currently represents:
 
-Drizzle's documented code-first flow uses `generate` to compare the current schema against prior migration snapshots and write SQL migration artifacts. Its migrator reads those SQL artifacts, consults a migration log table, applies pending migrations, and records successful applications. The default PostgreSQL log table is `drizzle.__drizzle_migrations`; its schema/table can be configured. See the official [generate](https://orm.drizzle.team/docs/drizzle-kit-generate), [migrate](https://orm.drizzle.team/docs/drizzle-kit-migrate), and [configuration](https://orm.drizzle.team/docs/drizzle-config-file) documentation.
+- 24 application tables;
+- 225 columns;
+- 41 PostgreSQL enum labels;
+- 88 indexes;
+- 47 constraints;
+- zero physical foreign keys;
+- zero user-defined triggers.
 
-The official documentation currently describes a `pull --init` path for adopting an existing database. However, the project pins Drizzle Kit `0.31.11`, and current online documentation may describe behavior from a different release line. Do not assume that a flag or migration-ledger behavior documented for a newer release exists or is safe in 0.31.11. The exact installed CLI help, package source, and disposable-database behavior must be verified before selecting a baseline strategy.
+The strict PostgreSQL 16 catalog comparator reported zero differences against the accepted application catalog. The Prisma metadata table `_prisma_migrations` is not an application table and will not appear in the new Drizzle baseline.
 
-## 4. Required version-specific proof (D1.11)
+Schema parity is necessary but not sufficient for baseline acceptance. The generated initial migration must independently recreate the accepted catalog from an empty database, including exact column order, types, nullability, defaults, enum order, index definitions, named constraints, partial indexes, and all CHECK expressions. The zero-FK/zero-trigger policy remains mandatory.
 
-Run only in CI-created disposable PostgreSQL 16 databases. The source database must remain untouched.
+## 3. Historical Prisma archive policy
 
-### 4.1 Capability and contract discovery
+- Never execute, regenerate, edit, reorder, or delete historical Prisma migration SQL.
+- At the final Prisma-removal milestone, move the historical migration directory and its lock metadata into a clearly named archive directory (proposed: `archive/prisma-migrations/`). Preserve the existing SHA-256 manifest and verify every archived SQL file against it.
+- Update the historical integrity audit so it reads the archive path and remains a read-only integrity check; it must not require Prisma CLI, Prisma Client, a Prisma schema, or a Prisma migration table.
+- Archive `schema.prisma` only if it has historical/documentary value; it must not remain a live build, runtime, test, or migration input. Prefer retaining the original file under the same archive boundary with an explicit non-executable name, or deleting it if the user later chooses a narrower archive.
+- Remove Prisma packages, generated client imports, adapter usage, config, scripts, environment assumptions, and workflow steps after all consumers have migrated.
+- Do not create compatibility shims that continue to import or invoke Prisma.
 
-- [ ] Record exact `drizzle-kit --version`, `drizzle-orm` version, and `drizzle-kit pull --help` output for the frozen lockfile.
-- [ ] Determine whether the pinned CLI supports an official existing-database baseline operation. Do not infer support from unversioned/latest docs.
-- [ ] Inspect the exact pinned migrator implementation and document the migration-ledger schema, hash calculation, ordering/timestamp semantics, and repeat-run behavior.
-- [ ] Confirm how the configured migration schema/table are created and whether the migration runner requires privileges beyond the application role.
+## 4. Drizzle baseline construction and acceptance
 
-### 4.2 Disposable adoption experiment
+### 4.1 Generate the initial baseline
 
-- [ ] Create a fresh PostgreSQL 16 database and apply the already-reviewed full Drizzle candidate DDL only to this disposable database.
-- [ ] Clone that schema into a second disposable database representing an existing Prisma-managed database. Keep the original catalog source read-only.
-- [ ] Establish a baseline using only a version-supported and source-verified mechanism. Do not handcraft ledger rows unless the exact pinned migrator contract has been independently proven and the custom operation has its own tests.
-- [ ] Generate one isolated additive sentinel migration in a temporary fixture schema/table, apply it through the pinned Drizzle migrator, and verify the expected object appears exactly once.
-- [ ] Run the migrator a second time and verify it is a no-op; verify no historical Prisma migration SQL was replayed and no existing application object changed.
-- [ ] Verify the Drizzle migration ledger contents and ensure the ledger is isolated from the 24 application tables.
-- [ ] Export the post-migration PostgreSQL catalog and prove that only the intended sentinel change occurred; retain logs and artifact evidence.
-- [ ] Test failure before ledger recording and retry semantics on disposable databases. Never infer transactional behavior from documentation alone.
-- [ ] Remove the temporary fixture database and ensure no persistent development/test database was altered.
+- [ ] Freeze the accepted Drizzle schema and exact Drizzle ORM / Drizzle Kit / drizzle-zod versions for the baseline batch.
+- [ ] Generate the first migration into the committed Drizzle migrations directory from an empty migration history. It must contain the full schema, not a delta against Prisma.
+- [ ] Review generated SQL for all 24 tables, 10 enum types, columns, defaults, indexes, partial indexes, unique constraints, CHECK constraints, and absence of physical foreign keys and user triggers.
+- [ ] Commit the Drizzle snapshot metadata alongside SQL so future `drizzle-kit generate` calls produce forward-only deltas.
+- [ ] Keep generation and application separate. Do not use `drizzle-kit push` as the initialization or upgrade mechanism.
 
-### 4.3 Acceptance gate
+### 4.2 Fresh-database initialization proof
 
-D1.11 is complete only when all of the following are recorded in Git:
+Use only CI-created disposable PostgreSQL 16 databases:
 
-- exact pinned-version capability report;
-- source-backed explanation of the migration ledger contract;
-- repeatable disposable PostgreSQL 16 adoption test;
-- successful additive migration and repeat-run/no-op test;
-- proof that no legacy Prisma SQL is replayed;
-- before/after catalog diff containing only the intended fixture change;
-- CI Push and PR checks on the exact acceptance HEAD.
+- [ ] Start from a genuinely empty database with no application tables and no Prisma metadata.
+- [ ] Apply the complete Drizzle baseline through the selected Drizzle migration runner.
+- [ ] Compare the resulting PostgreSQL catalog to the accepted D1.10 catalog; require exact equality for all application objects and zero differences.
+- [ ] Verify the migration ledger is created and records the baseline exactly once.
+- [ ] Run the migration command again; it must be a no-op and must not modify application objects or ledger history.
+- [ ] Verify the initializer does not invoke Prisma, read archived SQL, or require `_prisma_migrations`.
+- [ ] Retain the baseline SQL, snapshot, logs, catalog export, comparator report, and dependency/version evidence as CI artifacts.
 
-If the pinned version has no safe supported baseline path, stop and evaluate a controlled alternative (including a deliberate Drizzle Kit upgrade) as a separate dependency/security decision. Do not invent or silently patch migration-ledger state.
+### 4.3 Forward-migration proof
 
-## 5. Work sequence after D1.11
+- [ ] Add an isolated additive fixture change to a temporary schema/table through the normal Drizzle schema + generate workflow.
+- [ ] Apply the generated migration through the same runner used by application initialization.
+- [ ] Verify the expected object/change appears once, and a second migration run is a no-op.
+- [ ] Verify a deliberately failing disposable migration does not create a false successful ledger record; verify the documented recovery/retry behavior against the exact pinned versions.
+- [ ] Remove the fixture and prove cleanup leaves no unrelated catalog changes.
+- [ ] Confirm the migration sequence works from a blank database using baseline + all committed forward migrations.
 
-1. Accept the migration baseline/adoption proof.
-2. Design the runtime Drizzle client and transaction wrapper while preserving current pool limits, test database guards, transaction boundaries, and security-sensitive locking semantics.
-3. Build a compatibility layer so repositories can migrate in bounded domains without changing business behavior.
-4. Migrate read/write repositories and drizzle-zod validators with regression tests.
-5. Implement the per-test rollback harness for ordinary PostgreSQL integration tests; retain real independent transactions for concurrency, commit-visibility, and lock-contention tests.
-6. Only after all repositories, scripts, seeds, routes, and tests have moved, plan Prisma removal and the final migration authority transition.
-7. Keep production deployment, production database migration, and any production-data operation in the later Stage 10 acceptance scope.
+### 4.4 Acceptance gate
 
-## 6. Current decision
+The baseline toolchain is accepted only after Git records:
 
-**D1.11 is a validation task, not an implementation shortcut.** The next code change should add a dedicated CI-only migration-adoption proof using the exact lockfile versions. It must never add automatic commits, automatic pushes, or persistent-database migration behavior.
+- the complete reviewed initial baseline and Drizzle snapshot;
+- a fresh PostgreSQL 16 initialization from empty;
+- exact catalog parity with the accepted schema;
+- repeat-run/no-op proof;
+- at least one additive forward migration and repeat-run proof;
+- failure/retry semantics;
+- proof that Prisma CLI, Prisma Client, Prisma migration SQL, and `_prisma_migrations` are not used;
+- exact-HEAD Push CI and PR CI success, plus PostgreSQL 16 migration/catalog gates.
+
+If Drizzle Kit 0.31.11 cannot produce a correct baseline or snapshot workflow, evaluate a deliberate pinned-version upgrade as a separate dependency change. Do not patch or seed Drizzle's migration ledger by hand to simulate success.
+
+## 5. Runtime migration and full Prisma removal
+
+After the baseline acceptance gate:
+
+1. Implement a single Drizzle PostgreSQL client/pool lifecycle and typed transaction wrapper. Preserve pool sizing, connection lifecycle, database-target guards, transaction isolation, lock order, advisory locks, and transaction boundaries.
+2. Migrate repository/service modules in bounded domains. Preserve all security-sensitive semantics, including row locks, conditional updates, single-use consumption, credentialVersion checks, and SSO authorization linearization.
+3. Replace Prisma query helpers, raw SQL wrappers, nested writes, generated types, and all application imports. No dual-write or permanent Prisma compatibility layer.
+4. Use drizzle-zod for insert/update/input schemas where it is the authoritative DB-derived validation layer; keep domain-specific refinements and API boundary rules explicit.
+5. Migrate seed scripts, administrative scripts, auth/key registry scripts, test fixtures, and all integration tests.
+6. Implement per-test transaction rollback for ordinary PostgreSQL integration tests. Concurrency, commit-visibility, advisory-lock, and independent-session tests must retain real independent transactions/connections.
+7. Change `dev`, `build`, `typecheck`, test, database initialization/reset/migrate/deploy, seed, and CI workflows so none invokes Prisma.
+8. Search the complete repository for `prisma`, `@prisma`, `PrismaClient`, generated client imports, `prisma generate`, `prisma migrate`, and `_prisma_migrations`. Every remaining occurrence must be either the explicit historical archive/integrity check or explanatory documentation; executable application/build/test/CI paths must contain none.
+9. Only after all above gates pass, remove Prisma packages and live configuration, archive historical migration material, and run the complete blank-database initialization + integration + build suite.
+
+## 6. Database initialization contract after cutover
+
+The eventual command contract should be simple and Drizzle-only:
+
+- `db:init`: assert a permitted empty development/test database target, run committed Drizzle migrations from baseline to HEAD, then run reference-data seeds.
+- `db:reset`: assert an explicitly permitted reset target, drop/recreate the disposable development/test database according to the established guard, then invoke the same Drizzle-only initialization path and seeds.
+- `db:migrate`: generate a migration locally from the current Drizzle schema; it must not apply to a database implicitly.
+- `db:deploy`: apply committed Drizzle migrations only to an explicitly permitted non-production target during this development phase. Production remains a later Stage 10 decision.
+- CI migration validation: start from empty PostgreSQL 16, apply the full committed Drizzle migration chain, run strict catalog audit, tests, and build. No Prisma baseline database or historical Prisma replay.
+
+Exact script names and reset mechanics will be finalized when implementing the migration runner; this contract does not authorize destructive commands before target guards and disposable database checks exist.
+
+## 7. Explicitly prohibited approaches
+
+- Prisma migrations as the source of database initialization.
+- Running Prisma migrations to create a database before switching to Drizzle.
+- Adopting or stamping an existing Prisma migration history into Drizzle's ledger.
+- Running a full Drizzle baseline against a non-empty Prisma-initialized database.
+- `drizzle-kit push` as a substitute for committed migration history.
+- Handwritten ledger rows or undocumented baseline shortcuts.
+- Dual migration authority after the Drizzle cutover.
+- Removing historical Prisma SQL from the repository without preserving the archive and integrity evidence.
+- Any Actions workflow that commits or pushes code, dependency changes, lockfiles, or status documentation automatically.
+
+## 8. Current execution state
+
+- D1.10 complete: exact Drizzle schema parity for all 24 application tables.
+- D1.11 previous existing-database adoption experiment is superseded and cancelled by the user's decision. No Prisma database adoption is required.
+- The next task is D1.12: validate the pinned Drizzle Kit baseline generation and fresh-empty-database initialization path in disposable PostgreSQL 16 CI.
+- No application database has been modified; no migration has been generated or applied; Prisma remains temporarily required by the current runtime and scripts until the repository-wide cutover is complete.
+- GitHub Actions remain read-only. All source edits, commits, pushes, and PR updates remain manually controlled.
+- PR #73 and PR #72 remain Open / Draft / Unmerged.

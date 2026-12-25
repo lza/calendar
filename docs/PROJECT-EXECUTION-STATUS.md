@@ -2875,3 +2875,20 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR #73 remains Open / Draft / Unmerged and stacked on PR #72. PR #72 remains Open / Draft / Unmerged.
 
 **Next:** implement the D1.11 CI-only migration-adoption capability probe against disposable PostgreSQL 16, record the exact pinned CLI/migrator behavior, and prove baseline adoption plus one additive fixture migration and repeat-run no-op before authorizing any application migration workflow.
+
+
+## 6.60 用户确认 Drizzle 全新基线与 Prisma 完全退役路线（2026-12-25）
+
+- 用户明确调整数据库迁移目标：历史 Prisma Migration 只作为历史存档；不再研究或实现 Prisma 现存数据库的 Drizzle adoption / ledger stamping，也不允许依赖 Prisma 完成历史数据库初始化。
+- 新的唯一迁移权威为 Drizzle：以已通过 D1.10 PostgreSQL 16 catalog parity 的完整 Drizzle Schema 生成第一版全量 baseline migration；从真正空的 PostgreSQL 16 数据库通过 Drizzle migration runner 初始化；之后所有结构变更均为有版本、有快照、可审查的前向 Drizzle Migration。
+- 项目数据库目前全部为研发测试数据，因此已有开发/测试库在切换时应按显式 target guard 重建为空库，再由 Drizzle baseline + 后续 migrations 初始化。不做 Prisma migration history adoption，不手工写 Drizzle ledger，不运行 Prisma 初始化，也不对非空旧库执行全量 baseline。
+- 历史 Prisma SQL、migration lock metadata 与 SHA-256 manifest 将在最终 Prisma 退役时移入只读归档（拟为 `archive/prisma-migrations/`）；完整性检查改为读取归档文件，不依赖 Prisma CLI/Client/schema。归档 SQL 永不进入应用初始化、CI migration chain 或部署执行路径。
+- Drizzle 替换完成的最终定义扩大为：所有 repository/service、raw query、seed、脚本、测试 fixture、build/typecheck/dev/test/db scripts 与 CI 均迁移；删除 Prisma runtime imports、generated client、adapter、依赖、配置和可执行逻辑。历史 Prisma migration 仅保留归档与校验。
+- 保留既定约束：24 张应用表、225 列、41 个 enum labels、88 个 indexes、47 个 constraints、0 物理 FK、0 user triggers；基线必须从空库重建并与该 catalog 精确一致。后续增量 Migration 必须通过同一 Drizzle runner 验证。
+- D1.11 原“已有 Prisma DB adoption / ledger stamping”路线被用户决策取代并取消；新的下一步编号为 D1.12：验证锁定版本 Drizzle Kit 的 baseline 生成能力，以及 PostgreSQL 16 空库初始化、重复执行 no-op、增量 migration 和失败重试语义。
+- 当前代码状态不变：Drizzle ORM 0.45.4 / Drizzle Kit 0.31.11 / drizzle-zod 0.8.3 已安装；Prisma 仍被当前 dev/build/typecheck/test/db scripts 与业务代码使用，尚未切换。没有生成/应用应用数据库 migration，没有修改任何数据库。
+- 本轮开始前提交 `e38c103de622543fca831ea6c395b2e6e65f1c32` 的 Push CI、PR CI、Drizzle Dependency Probe、PostgreSQL 16 Catalog Audit 四项均在该精确 HEAD 成功：runs `51744399914`、`51744405677`、`51744405720`、`51744405652`。
+- PR #73 仍 Open / Draft / Unmerged，head 为 `e38c103de622543fca831ea6c395b2e6e65f1c32`；PR #72 仍 Open / Draft / Unmerged。未改变任何 PR 状态。
+- Actions 保持只读；禁止自动 commit/push。所有代码、依赖、lockfile、归档和状态文档更新由助手按计划手动控制。
+
+**下一步：** 实施 D1.12 的 CI-only 空库 baseline 生成/初始化能力探针。先在临时工作目录生成全量 Drizzle baseline，并在 disposable PostgreSQL 16 上执行；验证 exact catalog parity、第二次 migrate no-op、后续增量 migration 与失败重试。通过前不修改应用数据库初始化脚本、不删除 Prisma、不迁移 runtime。
