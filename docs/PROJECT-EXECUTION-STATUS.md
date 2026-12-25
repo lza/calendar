@@ -3254,3 +3254,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - 当前提交只覆盖注册入口；设备登记服务及 start/finish 路由仍待迁移，相关 PostgreSQL 测试仍使用 Prisma fixture。不得把本次提交视为设备登记子任务完成。
 - Drizzle 子任务：D1.19 OPAQUE 恢复/注册挑战与登录链路迁移已完成；密码重置邮件控制与 OPAQUE recovery start 调用方已迁移；本轮完成普通账号注册入口。设备登记、脚本/seeds/fixtures、数据库生命周期命令、Prisma 历史归档与运行时完全移除仍未完成。
 - 本轮提交后必须以新 SHA 的 Push / PR CI 重新验收；不沿用 `55ea20d` 的绿灯。
+
+
+## 2026-12-25 Device enrollment Drizzle cutover
+
+- Migrated the device-enrollment challenge issuance and proof-completion services to the shared typed Drizzle database. User -> UserCredential -> Session -> EnrollmentChallenge lock order, PostgreSQL clock authority, pending-challenge replacement, single-use challenge consumption, P-256 SPKI/signature verification, atomic device creation/session binding/audit, and rollback on audit or binding failure are retained.
+- Migrated both device-enrollment start/finish API routes to the shared Drizzle runtime. They no longer import the Prisma compatibility client.
+- Updated issuance and completion integration tests to invoke the Drizzle services. Prisma remains in these tests only for transitional fixture creation, direct assertions, trigger setup, and cleanup; the dedicated schema-constraint challenge suite remains on the transitional fixture client.
+- No schema or migration changed. No local pnpm checks are claimed. This batch requires exact-HEAD TypeScript, PostgreSQL integration/concurrency/rollback tests, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit.
+- Device enrollment service/routes are no longer outstanding Prisma runtime consumers. Remaining Drizzle work includes remaining fixture/setup helpers, scripts/seeds/database lifecycle commands, and final Prisma archive/runtime/package removal.

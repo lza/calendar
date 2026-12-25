@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentAuthSessionContext } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { getValidatedDeviceEnrollmentOrigin, issueDeviceEnrollmentChallenge } from "@/lib/security/device-enrollment";
 
 export const runtime = "nodejs";
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   ]);
   if (limited) return limited;
   try {
-    const result = await issueDeviceEnrollmentChallenge(prisma, {
+    const result = await issueDeviceEnrollmentChallenge(db, {
       userId: context.user.id, sessionId: context.sessionId,
       expectedCredentialVersion: context.credentialVersion, origin,
     });

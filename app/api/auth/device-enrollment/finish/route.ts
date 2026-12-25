@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentAuthSessionContext } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { completeDeviceEnrollment, getValidatedDeviceEnrollmentOrigin } from "@/lib/security/device-enrollment";
 
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "设备登记证明无效" }, { status: 422, headers: { "Cache-Control": "no-store" } });
   }
   try {
-    const result = await completeDeviceEnrollment(prisma, {
+    const result = await completeDeviceEnrollment(db, {
       userId: context.user.id, sessionId: context.sessionId, expectedCredentialVersion: context.credentialVersion,
       challengeId: parsed.data.challengeId, nonce: parsed.data.nonce, origin, publicKeySpki, signature,
       ...(parsed.data.label !== undefined ? { label: parsed.data.label } : {}),

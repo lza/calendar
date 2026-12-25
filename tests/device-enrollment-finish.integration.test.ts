@@ -3,6 +3,7 @@ import { randomBytes, randomUUID, webcrypto } from "node:crypto";
 import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
+import { db as drizzleDb } from "../lib/db/client";
 import { completeDeviceEnrollment, issueDeviceEnrollmentChallenge } from "../lib/security/device-enrollment";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 
@@ -29,7 +30,7 @@ async function withFixture(run: (db: PrismaClient, ids: { userId: string; sessio
 }
 
 async function prepare(db: PrismaClient, ids: { userId: string; sessionId: string }) {
-  const challenge = await issueDeviceEnrollmentChallenge(db, {
+  const challenge = await issueDeviceEnrollmentChallenge(drizzleDb, {
     ...ids, expectedCredentialVersion: 0, origin,
   });
   assert.equal(challenge.ok, true);
@@ -76,7 +77,7 @@ async function installAuditFailure(db: PrismaClient, userId: string) {
 test("valid P-256 proof atomically consumes challenge, creates ACTIVE device, binds Session and audits", options, async () => {
   await withFixture(async (db, ids) => {
     const { input, publicKeySpki } = await prepare(db, ids);
-    const result = await completeDeviceEnrollment(db, input);
+    const result = await completeDeviceEnrollment(drizzleDb, input);
     assert.equal(result.ok, true);
     if (!result.ok) return;
     const [challenge, session, device, audit] = await Promise.all([

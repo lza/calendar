@@ -31,7 +31,7 @@ async function withFixture(run: (db: PrismaClient, ids: { userId: string; sessio
 
 test("issuance returns a one-time nonce while persisting only its digest", options, async () => {
   await withFixture(async (db, ids) => {
-    const result = await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
+    const result = await issueDeviceEnrollmentChallenge(drizzleDb, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
     assert.equal(result.ok, true);
     if (!result.ok) return;
     assert.match(result.nonce, /^[A-Za-z0-9_-]{43}$/);
