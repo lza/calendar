@@ -520,7 +520,7 @@ test("device revocation waits for an in-flight recovery transaction and then inv
           FROM pg_stat_activity
           WHERE pid <> pg_backend_pid()
             AND wait_event_type = 'Lock'
-            AND query LIKE '%FROM "AuthDevice"%'
+            AND query ILIKE '%from "AuthDevice"%'
         `;
         if (Number(waiting[0]?.count ?? 0) > 0) {
           lockWaitObserved = true;
@@ -1379,7 +1379,7 @@ test("device revocation rolls back every state change when audit persistence fai
     try {
       await assert.rejects(
         revokeAuthDevice(drizzleDb, { userId: ids.userId, deviceId: ids.deviceId, reason: "audit-failure-test" }),
-        /injected device revocation audit failure/,
+        (error: unknown) => hasNestedErrorMessage(error, "injected device revocation audit failure"),
       );
 
       const [device, session, channel, challenge, enrollmentChallenge, auditCount] = await Promise.all([
@@ -1404,6 +1404,16 @@ test("device revocation rolls back every state change when audit persistence fai
   });
 });
 
+
+
+function hasNestedErrorMessage(error: unknown, expected: string): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if (current.message.includes(expected)) return true;
+    current = (current as Error & { cause?: unknown }).cause;
+  }
+  return false;
+}
 
 function requiredAt<T>(values: readonly T[], index: number): T {
   const value = values[index];

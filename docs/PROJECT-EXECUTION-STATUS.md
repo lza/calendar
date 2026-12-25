@@ -3066,3 +3066,8 @@ The first D1.17 PostgreSQL run passed 122 tests and skipped one; one concurrency
 - D1.18 is pending exact-HEAD Typecheck, PostgreSQL tests, production build, Dependency Probe and Catalog Audit. No local test execution is claimed.
 
 **Next:** migrate recovery challenge completion and the OPAQUE recovery transaction callback to typed Drizzle transactions, then migrate the remaining OPAQUE registration/login challenge state repositories.
+
+
+### D1.18 device-revocation test probe correction
+
+The first D1.18 PostgreSQL run passed Typecheck and all database migration gates; the integration suite passed 121 tests and skipped one, with two test-harness assertions failing. The concurrent-recovery probe matched uppercase Prisma SQL with case-sensitive LIKE, while the Drizzle query is lowercase; it now uses ILIKE. The audit-failure test now inspects nested Drizzle query causes, as the database exception is wrapped by the driver. Device revocation production behavior is unchanged; the corrected exact HEAD must rerun all tests.
