@@ -3280,3 +3280,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Preserved strict local `calendar_auth_test` target checks, explicit external-email opt-in, unique new-account-only behavior, OPAQUE client/server registration, credential format validation, atomic User + UserCredential creation, and secret-buffer cleanup.
 - The fixture now closes the shared PostgreSQL pool instead of disconnecting Prisma. No schema or migration changed.
 - Exact-HEAD TypeScript, full PostgreSQL integration suite, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit are required before acceptance.
+
+
+## 2026-12-26 Device recovery challenge Drizzle cutover
+
+- Migrated `completeRecoveryWithChallenge` from Prisma Client transactions/raw queries to the shared typed Drizzle transaction runtime; all device-recovery persistence integration calls now invoke it through `drizzleDb`.
+- Preserved the User -> UserCredential -> device -> session -> recovery challenge lock order, credential-version match, owner/device/session binding, pending-state checks, PostgreSQL-clock expiry enforcement, conditional single-use challenge consumption, and callback-in-transaction rollback semantics.
+- The concurrent recovery-versus-device-revocation test remains a real multi-connection lock test; it was not converted to a rollback-only fixture transaction.
+- No schema or migration changed. Exact-HEAD CI must verify TypeScript, all PostgreSQL integration/concurrency/rollback tests, Next.js build, Dependency Probe and Catalog Audit.

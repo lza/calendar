@@ -1,4 +1,3 @@
-import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
@@ -22,34 +21,35 @@ export type RecoveryChallengeInput = {
  * session/channel/challenge order; it never needs to acquire the User row.
  */
 export async function completeRecoveryWithChallenge<T>(
-  db: PrismaClient,
+  db: PrismaClient,export async function completeRecoveryWithChallenge<T>(
+  database: Database,
   input: RecoveryChallengeInput,
-  complete: (tx: Prisma.TransactionClient) => Promise<T>,
+  complete: (tx: DatabaseTransaction) => Promise<T>,
 ): Promise<T | null> {
-  return db.$transaction(async (tx) => {
-    const users = await tx.$queryRaw<Array<{ id: string }>>`
+  return database.transaction(async (tx) => {
+    const users = await tx.execute<{ id: string }>(sql`
       SELECT "id" FROM "User" WHERE "id" = ${input.userId}::uuid FOR UPDATE
-    `;
-    if (users.length !== 1) return null;
+    `);
+    if (users.rows.length !== 1) return null;
 
-    const credentials = await tx.$queryRaw<Array<{ credentialVersion: number }>>`
+    const credentials = await tx.execute<{ credentialVersion: number }>(sql`
       SELECT "credentialVersion"
       FROM "UserCredential"
       WHERE "userId" = ${input.userId}::uuid
       FOR UPDATE
-    `;
-    const currentCredentialVersion = credentials[0]?.credentialVersion ?? 0;
+    `);
+    const currentCredentialVersion = credentials.rows[0]?.credentialVersion ?? 0;
 
-    const devices = await tx.$queryRaw<Array<{ id: string; status: string; revokedAt: Date | null }>>`
+    const devices = await tx.execute<{ id: string; status: string; revokedAt: Date | null }>(sql`
       SELECT "id", "status", "revokedAt"
       FROM "AuthDevice"
       WHERE "id" = ${input.deviceId}::uuid AND "userId" = ${input.userId}::uuid
       FOR UPDATE
-    `;
-    const device = devices[0];
+    `);
+    const device = devices.rows[0];
     if (!device || device.status !== "ACTIVE" || device.revokedAt) return null;
 
-    const sessions = await tx.$queryRaw<Array<{ id: string; credentialVersion: number }>>`
+    const sessions = await tx.execute<{ id: string; credentialVersion: number }>(sql`
       SELECT "id", "credentialVersion"
       FROM "AuthSession"
       WHERE "id" = ${input.sessionId}::uuid
@@ -58,11 +58,11 @@ export async function completeRecoveryWithChallenge<T>(
         AND "deviceOwnerId" = ${input.userId}::uuid
         AND "revokedAt" IS NULL
       FOR UPDATE
-    `;
-    const session = sessions[0];
+    `);
+    const session = sessions.rows[0];
     if (!session || session.credentialVersion !== currentCredentialVersion) return null;
 
-    const challenges = await tx.$queryRaw<Array<{ id: string }>>`
+    const challenges = await tx.execute<{ id: string }>(sql`
       SELECT "id"
       FROM "RecoveryChallenge"
       WHERE "id" = ${input.challengeId}::uuid
@@ -73,13 +73,12 @@ export async function completeRecoveryWithChallenge<T>(
         AND "purpose" = 'DEVICE_RECOVERY'
         AND "status" = 'PENDING'
       FOR UPDATE
-    `;
-    if (challenges.length !== 1) return null;
+    `);
+    if (challenges.rows.length !== 1) return null;
 
-    // Use PostgreSQL's clock at the final conditional update, not an
-    // application-instance clock sampled before the write. This also closes
-    // the small expiry window between checking and consuming the challenge.
-    const consumed = await tx.$queryRaw<Array<{ id: string }>>`
+    // PostgreSQL remains the time authority; the conditional UPDATE closes
+    // the expiry window between row locking and single-use challenge claim.
+    const consumed = await tx.execute<{ id: string }>(sql`
       WITH db_clock AS MATERIALIZED (
         SELECT clock_timestamp() AS "now"
       )
@@ -105,13 +104,12 @@ export async function completeRecoveryWithChallenge<T>(
             AND session."expiresAt" > db_clock."now"
         )
       RETURNING challenge."id"
-    `;
-    if (consumed.length !== 1) return null;
+    `);
+    if (consumed.rows.length !== 1) return null;
 
     return complete(tx);
-  }, { isolationLevel: "ReadCommitted" });
+  }, { isolationLevel: "read committed" });
 }
-
 export type RevokeAuthDeviceResult = {
   revoked: boolean;
   sessionsRevoked: number;

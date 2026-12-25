@@ -95,8 +95,8 @@ test("recovery challenge is consumed exactly once under concurrent requests", in
     let completed = 0;
     const input = { ...ids };
     const results = await Promise.all([
-      completeRecoveryWithChallenge(db, input, async () => { completed += 1; return "ok"; }),
-      completeRecoveryWithChallenge(db, input, async () => { completed += 1; return "ok"; }),
+      completeRecoveryWithChallenge(drizzleDb, input, async () => { completed += 1; return "ok"; }),
+      completeRecoveryWithChallenge(drizzleDb, input, async () => { completed += 1; return "ok"; }),
     ]);
     assert.equal(results.filter((value) => value === "ok").length, 1);
     assert.equal(completed, 1);
@@ -121,7 +121,7 @@ test("recovery rejects a challenge that expires while waiting for the challenge 
       `;
 
       recoveryPromise = completeRecoveryWithChallenge(
-        db,
+        drizzleDb,
         { ...ids },
         async () => "must-not-complete",
       );
@@ -152,7 +152,7 @@ test("recovery rejects a session that expires while waiting for the session lock
       `;
 
       recoveryPromise = completeRecoveryWithChallenge(
-        db,
+        drizzleDb,
         { ...ids },
         async () => "must-not-complete",
       );
@@ -313,7 +313,7 @@ test("device revocation invalidates every session bound to the device even with 
       where: { userId: ids.userId, deviceId: ids.deviceId, eventType: "DEVICE_REVOKED", result: "SUCCESS" },
     }), 1);
 
-    const recovery = await completeRecoveryWithChallenge(db, { ...ids }, async () => "unexpected");
+    const recovery = await completeRecoveryWithChallenge(drizzleDb, { ...ids }, async () => "unexpected");
     assert.equal(recovery, null);
   });
 });
@@ -410,7 +410,7 @@ test("device revocation clears cross-owner dangling references without granting 
 
       let callbackCalled = false;
       const recovery = await completeRecoveryWithChallenge(
-        db,
+        drizzleDb,
         {
           userId: otherUserId,
           deviceId: ids.deviceId,
@@ -464,7 +464,7 @@ test("device revocation clears cross-owner dangling references without granting 
 test("failed recovery completion rolls back challenge consumption", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
     await assert.rejects(
-      () => completeRecoveryWithChallenge(db, { ...ids }, async () => {
+      () => completeRecoveryWithChallenge(drizzleDb, { ...ids }, async () => {
         throw new Error("simulated channel persistence failure");
       }),
       /simulated channel persistence failure/,
@@ -482,7 +482,7 @@ test("device revocation waits for an in-flight recovery transaction and then inv
     const callbackStarted = new Promise<void>((resolve) => { markCallbackStarted = resolve; });
     const recoveryGate = new Promise<void>((resolve) => { releaseRecovery = resolve; });
 
-    const recoveryPromise = completeRecoveryWithChallenge(db, { ...ids }, async () => {
+    const recoveryPromise = completeRecoveryWithChallenge(drizzleDb, { ...ids }, async () => {
       markCallbackStarted();
       await recoveryGate;
       return "recovery-completed";
@@ -580,7 +580,7 @@ test("recovery rejects a session whose credential version is stale even when it 
     });
 
     let callbackCalled = false;
-    const result = await completeRecoveryWithChallenge(db, { ...ids }, async () => {
+    const result = await completeRecoveryWithChallenge(drizzleDb, { ...ids }, async () => {
       callbackCalled = true;
       return "must-not-complete";
     });
@@ -621,14 +621,14 @@ test("application recovery guard rejects mismatched session and device reference
     });
 
     const mismatchedDevice = await completeRecoveryWithChallenge(
-      db,
+      drizzleDb,
       { ...ids, deviceId: otherDeviceId },
       async () => "must-not-complete",
     );
     assert.equal(mismatchedDevice, null);
 
     const mismatchedSession = await completeRecoveryWithChallenge(
-      db,
+      drizzleDb,
       { ...ids, sessionId: otherSessionId, deviceId: otherDeviceId },
       async () => "must-not-complete",
     );
