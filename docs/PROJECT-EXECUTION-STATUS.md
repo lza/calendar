@@ -4728,3 +4728,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 该脚本只读取仓库 Markdown 并执行 CI 规则检查，不访问或修改受保护业务数据；本轮将按 repository-validation / read-only / auditRequired=false 登记，保留维护脚本完整盘点门禁，不降低审计要求。
 - 同步增强追踪矩阵，为每条 GOV Requirement ID 增加 ADR 决策来源映射；ADR 关联只表示决策来源，不将 APPROVED/DOCUMENTED 误记为 IMPLEMENTED 或 CI_VERIFIED。
 - 当前分支基于 `7202706beffe115424284408ca03598813dd2900`；PR #72 仍 Open / Draft / Unmerged。下一步重新执行完整 PR CI，并根据后续失败继续修复。
+
+### 2026-12-27：Calendar 年度安排/法定规则拒绝审计第一批实现（待 CI 验收）
+
+- 上一批治理 CI Run `51986729550` 对精确提交 `334fb56b2b095f68d68c094ab88a15b1da5e30c5` 全部通过：追踪矩阵校验、文档治理、TypeScript安全策略、审计metadata/catalog、Drizzle生命周期/空库基线/部署幂等性、ACL、无物理FK/Trigger、Unit/PostgreSQL integration和Next.js production build均成功。
+- 为 Calendar 年度安排与法定规则的PATCH启停、DELETE目标缺失分支增加统一拒绝事件 `CALENDAR_OPERATION_REJECTED`；元数据只允许资源类型与封闭reason code，禁止写入资源ID和请求体。
+- 四个服务在业务事务返回not-found/并发影响行数为零后，使用独立事务追加FAILURE事件；事件写入失败向调用方传播，保持fail-closed。成功业务变更与成功审计仍在同一事务。
+- 启用版本时若目标在更新阶段消失，先抛出内部竞态哨兵以回滚同事务内此前对其他版本的停用，再独立写入失败事件，避免部分状态提交。
+- 新增四个操作的PostgreSQL集成测试，断言operation key、reason、actor/session/device、无资源ID，以及审计写入失败时fail-closed。
+- 本批代码和测试提交后，必须以PR CI为准；尚未验收前不标记G4子任务完成，不把这些操作的outcome coverage提升为verified。
+- 后续仍需覆盖Calendar CustomFestival/ChinaFestival拒绝分支、隐藏scope/owner场景、竞态与重试矩阵，再推进统一PEP运行时。

@@ -23,6 +23,7 @@ test("audit metadata accepts only the declared fields for each event type", () =
   assert.deepEqual(buildAuthAuditMetadata("OPAQUE_RECOVERY_CODES_ROTATED", { credentialVersion: 4, codeCount: 10 }), { credentialVersion: 4, codeCount: 10 });
   assert.deepEqual(buildAuthAuditMetadata("CALENDAR_SETTINGS_SAVED", { year: 2098, operationKey: "calendar.settings.patch" }), { year: 2098, operationKey: "calendar.settings.patch" });
   assert.deepEqual(buildAuthAuditMetadata("CUSTOM_FESTIVAL_CREATED", { resourceId: "00000000-0000-4000-8000-000000000001", scope: "PERSONAL" }), { resourceId: "00000000-0000-4000-8000-000000000001", scope: "PERSONAL" });
+  assert.deepEqual(buildAuthAuditMetadata("CALENDAR_OPERATION_REJECTED", { operationKey: "calendar.admin.annualschedules.id.patch", resourceType: "ANNUAL_SCHEDULE", reasonCode: "TARGET_NOT_FOUND" }), { operationKey: "calendar.admin.annualschedules.id.patch", resourceType: "ANNUAL_SCHEDULE", reasonCode: "TARGET_NOT_FOUND" });
   assert.equal(buildAuthAuditMetadata("LOGIN_SUCCESS"), null);
 });
 
@@ -45,6 +46,8 @@ test("audit metadata rejects invalid enum values, UUIDs, and counters", () => {
   assert.throws(() => buildAuthAuditMetadata("AVATAR_UPLOADED", { mimeType: "image/svg+xml", byteLength: 10 }), /AUTH_AUDIT_METADATA_INVALID/);
   assert.throws(() => buildAuthAuditMetadata("AVATAR_ACCESSED", { found: true, mimeType: "image/png", byteLength: 2 * 1024 * 1024 + 1 }), /AUTH_AUDIT_METADATA_INVALID/);
   assert.throws(() => buildAuthAuditMetadata("AVATAR_ACCESSED", { found: false, mimeType: "image/png", byteLength: 10 }), /AUTH_AUDIT_METADATA_INVALID/);
+  assert.throws(() => buildAuthAuditMetadata("CALENDAR_OPERATION_REJECTED", { operationKey: "calendar.admin.annualschedules.id.patch", resourceType: "ANNUAL_SCHEDULE", reasonCode: "TARGET_NOT_FOUND", resourceId: "00000000-0000-4000-8000-000000000001" }), /AUTH_AUDIT_METADATA_INVALID/);
+  assert.throws(() => buildAuthAuditMetadata("CALENDAR_OPERATION_REJECTED", { operationKey: "calendar.admin.annualschedules.id.patch", resourceType: "ANNUAL_SCHEDULE", reasonCode: "user-supplied" }), /AUTH_AUDIT_METADATA_INVALID/);
 });
 
 test("device revocation reasons are reduced to a bounded code set", () => {

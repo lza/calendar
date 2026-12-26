@@ -11,6 +11,7 @@ export type CalendarAuditEventType = Extract<AuthAuditEventType,
   | "CHINA_FESTIVAL_CREATED" | "CHINA_FESTIVAL_UPDATED" | "CHINA_FESTIVAL_ACTIVATED" | "CHINA_FESTIVAL_DEACTIVATED" | "CHINA_FESTIVAL_DELETED"
   | "ANNUAL_SCHEDULE_IMPORTED" | "ANNUAL_SCHEDULE_ACTIVATED" | "ANNUAL_SCHEDULE_DEACTIVATED" | "ANNUAL_SCHEDULE_DELETED"
   | "STATUTORY_RULE_SET_IMPORTED" | "STATUTORY_RULE_SET_ACTIVATED" | "STATUTORY_RULE_SET_DEACTIVATED" | "STATUTORY_RULE_SET_DELETED"
+  | "CALENDAR_OPERATION_REJECTED"
 >;
 
 export type CalendarOperationKey =
@@ -42,6 +43,7 @@ const operationKeysByEvent: Record<CalendarAuditEventType, readonly CalendarOper
   STATUTORY_RULE_SET_ACTIVATED: ["calendar.admin.holidayrules.id.patch"],
   STATUTORY_RULE_SET_DEACTIVATED: ["calendar.admin.holidayrules.id.patch"],
   STATUTORY_RULE_SET_DELETED: ["calendar.admin.holidayrules.id.delete"],
+  CALENDAR_OPERATION_REJECTED: ["calendar.admin.annualschedules.id.patch", "calendar.admin.annualschedules.id.delete", "calendar.admin.holidayrules.id.patch", "calendar.admin.holidayrules.id.delete"],
 };
 
 export async function appendCalendarAuditEvent(
@@ -63,5 +65,22 @@ export async function appendCalendarAuditEvent(
     eventType,
     result: "SUCCESS",
     metadata: buildAuthAuditMetadata(eventType, { ...metadata, operationKey }),
+  });
+}
+
+
+export type CalendarRejectedResourceType = "ANNUAL_SCHEDULE" | "STATUTORY_RULE_SET";
+export type CalendarRejectedReasonCode = "TARGET_NOT_FOUND" | "CONCURRENT_CHANGE";
+
+export async function appendCalendarRejectedOperationAuditEvent(
+  tx: DatabaseTransaction, userId: string, operationKey: CalendarOperationKey,
+  resourceType: CalendarRejectedResourceType, reasonCode: CalendarRejectedReasonCode,
+  actor: CalendarAuditActor | null = null,
+): Promise<void> {
+  if (!operationKeysByEvent.CALENDAR_OPERATION_REJECTED.includes(operationKey)) throw new Error("CALENDAR_AUDIT_OPERATION_KEY_MISMATCH:CALENDAR_OPERATION_REJECTED");
+  await tx.insert(authAuditEvent).values({
+    id: randomUUID(), userId, sessionId: actor?.sessionId ?? null, deviceId: actor?.deviceId ?? null,
+    eventType: "CALENDAR_OPERATION_REJECTED", result: "FAILURE",
+    metadata: buildAuthAuditMetadata("CALENDAR_OPERATION_REJECTED", { operationKey, resourceType, reasonCode }),
   });
 }

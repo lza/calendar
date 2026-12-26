@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db, type Database, type DatabaseTransaction } from "@/lib/db/client";
 import { user, annualHolidaySchedule, statutoryRuleSet } from "@/lib/db/schema";
-import { appendCalendarAuditEvent, type CalendarAuditActor } from "@/lib/security/calendar-audit";
+import { appendCalendarAuditEvent, appendCalendarRejectedOperationAuditEvent, type CalendarAuditActor, type CalendarRejectedReasonCode, type CalendarRejectedResourceType, type CalendarOperationKey } from "@/lib/security/calendar-audit";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "@/lib/schemas/holiday-import";
 
 async function lockAdmin(tx: DatabaseTransaction, userId: string) {
@@ -12,6 +12,10 @@ async function lockAdmin(tx: DatabaseTransaction, userId: string) {
 
 async function lockVersionKey(tx: DatabaseTransaction, key: string) {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+}
+
+async function recordRejectedVersionMutation(database: Database | DatabaseTransaction, userId: string, operationKey: CalendarOperationKey, resourceType: CalendarRejectedResourceType, reasonCode: CalendarRejectedReasonCode, auditActor: CalendarAuditActor | null): Promise<void> {
+  await database.transaction(async (tx) => { await appendCalendarRejectedOperationAuditEvent(tx, userId, operationKey, resourceType, reasonCode, auditActor); });
 }
 
 export async function importAnnualSchedule(
@@ -79,17 +83,19 @@ export async function importStatutoryRules(
 }
 
 export async function setAnnualScheduleActive(database: Database | DatabaseTransaction, userId: string, id: string, isActive: boolean, auditActor: CalendarAuditActor | null = null) {
-  return database.transaction(async (tx) => {
+  let outcome: { value: typeof annualHolidaySchedule.$inferSelect; rejection: null } | { value: null; rejection: "TARGET_NOT_FOUND" };
+  try {
+    outcome = await database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select().from(annualHolidaySchedule).where(and(
       eq(annualHolidaySchedule.id, id), eq(annualHolidaySchedule.country, "CN"),
     ));
-    if (!candidate) return null;
+    if (!candidate) return { value: null, rejection: "TARGET_NOT_FOUND" as const };
     await lockVersionKey(tx, `annual-schedule:CN:${candidate.year}`);
     const [current] = await tx.select().from(annualHolidaySchedule).where(and(
       eq(annualHolidaySchedule.id, id), eq(annualHolidaySchedule.country, "CN"),
     ));
-    if (!current) return null;
+    if (!current) return { value: null, rejection: "TARGET_NOT_FOUND" as const };
     if (isActive) await tx.update(annualHolidaySchedule).set({ isActive: false }).where(and(
       eq(annualHolidaySchedule.country, "CN"), eq(annualHolidaySchedule.year, current.year),
       eq(annualHolidaySchedule.isActive, true),
@@ -97,24 +103,36 @@ export async function setAnnualScheduleActive(database: Database | DatabaseTrans
     const [updated] = await tx.update(annualHolidaySchedule).set({ isActive }).where(and(
       eq(annualHolidaySchedule.id, id), eq(annualHolidaySchedule.country, "CN"),
     )).returning();
-    if (!updated) return null;
+    if (!updated) throw new Error("CALENDAR_VERSION_MUTATION_TARGET_CHANGED");
     await appendCalendarAuditEvent(tx, userId, "calendar.admin.annualschedules.id.patch", isActive ? "ANNUAL_SCHEDULE_ACTIVATED" : "ANNUAL_SCHEDULE_DEACTIVATED", { resourceId: updated.id, year: updated.year }, auditActor);
-    return updated;
-  });
+    return { value: updated, rejection: null };
+    });
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== "CALENDAR_VERSION_MUTATION_TARGET_CHANGED") throw error;
+    await recordRejectedVersionMutation(database, userId, "calendar.admin.annualschedules.id.patch", "ANNUAL_SCHEDULE", "CONCURRENT_CHANGE", auditActor);
+    return null;
+  }
+  if (outcome.rejection) {
+    await recordRejectedVersionMutation(database, userId, "calendar.admin.annualschedules.id.patch", "ANNUAL_SCHEDULE", outcome.rejection, auditActor);
+    return null;
+  }
+  return outcome.value;
 }
 
 export async function setStatutoryRuleActive(database: Database | DatabaseTransaction, userId: string, id: string, isActive: boolean, auditActor: CalendarAuditActor | null = null) {
-  return database.transaction(async (tx) => {
+  let outcome: { value: typeof statutoryRuleSet.$inferSelect; rejection: null } | { value: null; rejection: "TARGET_NOT_FOUND" };
+  try {
+    outcome = await database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select().from(statutoryRuleSet).where(and(
       eq(statutoryRuleSet.id, id), eq(statutoryRuleSet.country, "CN"),
     ));
-    if (!candidate) return null;
+    if (!candidate) return { value: null, rejection: "TARGET_NOT_FOUND" as const };
     await lockVersionKey(tx, "statutory-rules:CN");
     const [current] = await tx.select().from(statutoryRuleSet).where(and(
       eq(statutoryRuleSet.id, id), eq(statutoryRuleSet.country, "CN"),
     ));
-    if (!current) return null;
+    if (!current) return { value: null, rejection: "TARGET_NOT_FOUND" as const };
     if (isActive) {
       const end = current.effectiveTo ?? new Date("9999-12-31T00:00:00.000Z");
       const overlapping = await tx.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet).where(and(
@@ -128,44 +146,64 @@ export async function setStatutoryRuleActive(database: Database | DatabaseTransa
     const [updated] = await tx.update(statutoryRuleSet).set({ isActive }).where(and(
       eq(statutoryRuleSet.id, id), eq(statutoryRuleSet.country, "CN"),
     )).returning();
-    if (!updated) return null;
+    if (!updated) throw new Error("CALENDAR_VERSION_MUTATION_TARGET_CHANGED");
     await appendCalendarAuditEvent(tx, userId, "calendar.admin.holidayrules.id.patch", isActive ? "STATUTORY_RULE_SET_ACTIVATED" : "STATUTORY_RULE_SET_DEACTIVATED", { resourceId: updated.id }, auditActor);
-    return updated;
-  });
+    return { value: updated, rejection: null };
+    });
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== "CALENDAR_VERSION_MUTATION_TARGET_CHANGED") throw error;
+    await recordRejectedVersionMutation(database, userId, "calendar.admin.holidayrules.id.patch", "STATUTORY_RULE_SET", "CONCURRENT_CHANGE", auditActor);
+    return null;
+  }
+  if (outcome.rejection) {
+    await recordRejectedVersionMutation(database, userId, "calendar.admin.holidayrules.id.patch", "STATUTORY_RULE_SET", outcome.rejection, auditActor);
+    return null;
+  }
+  return outcome.value;
 }
 
 export async function deleteAnnualSchedule(database: Database | DatabaseTransaction, userId: string, id: string, auditActor: CalendarAuditActor | null = null) {
-  return database.transaction(async (tx) => {
+  const outcome = await database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select({ year: annualHolidaySchedule.year }).from(annualHolidaySchedule).where(and(
       eq(annualHolidaySchedule.id, id), eq(annualHolidaySchedule.country, "CN"),
     ));
-    if (!candidate) return false;
+    if (!candidate) return { deleted: false, rejection: "TARGET_NOT_FOUND" as const };
     await lockVersionKey(tx, `annual-schedule:CN:${candidate.year}`);
     const deleted = await tx.delete(annualHolidaySchedule).where(and(
       eq(annualHolidaySchedule.id, id), eq(annualHolidaySchedule.country, "CN"),
     )).returning({ id: annualHolidaySchedule.id });
-    if (deleted.length !== 1) return false;
+    if (deleted.length !== 1) return { deleted: false, rejection: "CONCURRENT_CHANGE" as const };
     await appendCalendarAuditEvent(tx, userId, "calendar.admin.annualschedules.id.delete", "ANNUAL_SCHEDULE_DELETED", { resourceId: id, year: candidate.year }, auditActor);
-    return true;
+    return { deleted: true, rejection: null };
   });
+  if (outcome.rejection) {
+    await recordRejectedVersionMutation(database, userId, "calendar.admin.annualschedules.id.delete", "ANNUAL_SCHEDULE", outcome.rejection, auditActor);
+    return false;
+  }
+  return outcome.deleted;
 }
 
 export async function deleteStatutoryRuleSet(database: Database | DatabaseTransaction, userId: string, id: string, auditActor: CalendarAuditActor | null = null) {
-  return database.transaction(async (tx) => {
+  const outcome = await database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet).where(and(
       eq(statutoryRuleSet.id, id), eq(statutoryRuleSet.country, "CN"),
     ));
-    if (!candidate) return false;
+    if (!candidate) return { deleted: false, rejection: "TARGET_NOT_FOUND" as const };
     await lockVersionKey(tx, "statutory-rules:CN");
     const deleted = await tx.delete(statutoryRuleSet).where(and(
       eq(statutoryRuleSet.id, id), eq(statutoryRuleSet.country, "CN"),
     )).returning({ id: statutoryRuleSet.id });
-    if (deleted.length !== 1) return false;
+    if (deleted.length !== 1) return { deleted: false, rejection: "TARGET_NOT_FOUND" as const };
     await appendCalendarAuditEvent(tx, userId, "calendar.admin.holidayrules.id.delete", "STATUTORY_RULE_SET_DELETED", { resourceId: id }, auditActor);
-    return true;
+    return { deleted: true, rejection: null };
   });
+  if (outcome.rejection) {
+    await recordRejectedVersionMutation(database, userId, "calendar.admin.holidayrules.id.delete", "STATUTORY_RULE_SET", outcome.rejection, auditActor);
+    return false;
+  }
+  return outcome.deleted;
 }
 
 export { db as calendarVersionDatabase };

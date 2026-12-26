@@ -182,16 +182,18 @@
       "implementationStatus": "verified",
       "eventTypes": [
         "ANNUAL_SCHEDULE_ACTIVATED",
-        "ANNUAL_SCHEDULE_DEACTIVATED"
+        "ANNUAL_SCHEDULE_DEACTIVATED",
+        "CALENDAR_OPERATION_REJECTED"
       ],
       "evidence": [
         "lib/calendar-version-drizzle.ts",
+        "lib/security/calendar-audit.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
-      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+      "outcomeCoverageReason": "Success and bounded target-not-found failure event paths are implemented and tested; concealed-scope outcomes, race-to-zero fault injection, route-level denial and complete retry/replay outcome matrix remain pending."
     },
     {
       "operationKey": "calendar.admin.annualschedules.id.delete",
@@ -202,16 +204,18 @@
       "auditRequired": true,
       "implementationStatus": "verified",
       "eventTypes": [
-        "ANNUAL_SCHEDULE_DELETED"
+        "ANNUAL_SCHEDULE_DELETED",
+        "CALENDAR_OPERATION_REJECTED"
       ],
       "evidence": [
         "lib/calendar-version-drizzle.ts",
+        "lib/security/calendar-audit.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
-      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+      "outcomeCoverageReason": "Success and bounded target-not-found failure event paths are implemented and tested; concealed-scope outcomes, race-to-zero fault injection, route-level denial and complete retry/replay outcome matrix remain pending."
     },
     {
       "operationKey": "calendar.admin.annualschedules.import.post",
@@ -326,16 +330,18 @@
       "implementationStatus": "verified",
       "eventTypes": [
         "STATUTORY_RULE_SET_ACTIVATED",
-        "STATUTORY_RULE_SET_DEACTIVATED"
+        "STATUTORY_RULE_SET_DEACTIVATED",
+        "CALENDAR_OPERATION_REJECTED"
       ],
       "evidence": [
         "lib/calendar-version-drizzle.ts",
+        "lib/security/calendar-audit.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
-      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+      "outcomeCoverageReason": "Success and bounded target-not-found failure event paths are implemented and tested; concealed-scope outcomes, race-to-zero fault injection, route-level denial and complete retry/replay outcome matrix remain pending."
     },
     {
       "operationKey": "calendar.admin.holidayrules.id.delete",
@@ -346,16 +352,18 @@
       "auditRequired": true,
       "implementationStatus": "verified",
       "eventTypes": [
-        "STATUTORY_RULE_SET_DELETED"
+        "STATUTORY_RULE_SET_DELETED",
+        "CALENDAR_OPERATION_REJECTED"
       ],
       "evidence": [
         "lib/calendar-version-drizzle.ts",
+        "lib/security/calendar-audit.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
-      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+      "outcomeCoverageReason": "Success and bounded target-not-found failure event paths are implemented and tested; concealed-scope outcomes, race-to-zero fault injection, route-level denial and complete retry/replay outcome matrix remain pending."
     },
     {
       "operationKey": "calendar.admin.holidayrules.import.post",

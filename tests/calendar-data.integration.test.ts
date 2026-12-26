@@ -459,6 +459,36 @@ test("holiday version mutation services reject records outside the China scope",
   });
 });
 
+test("annual schedule and statutory rule not-found mutations append bounded failure audit events", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    const actor = { sessionId: randomUUID(), deviceId: randomUUID() };
+    const missingId = randomUUID();
+    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, missingId, true, actor), null);
+    assert.equal(await deleteAnnualScheduleDrizzle(tx, ids.adminId, missingId, actor), false);
+    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, missingId, true, actor), null);
+    assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, missingId, actor), false);
+    const events = await tx.select({ result: authAuditEvent.result, metadata: authAuditEvent.metadata, sessionId: authAuditEvent.sessionId, deviceId: authAuditEvent.deviceId })
+      .from(authAuditEvent).where(and(eq(authAuditEvent.userId, ids.adminId), eq(authAuditEvent.eventType, "CALENDAR_OPERATION_REJECTED")));
+    assert.equal(events.length, 4);
+    assert.deepEqual(new Set(events.map((event) => (event.metadata as Record<string, unknown>)["operationKey"])), new Set(["calendar.admin.annualschedules.id.patch", "calendar.admin.annualschedules.id.delete", "calendar.admin.holidayrules.id.patch", "calendar.admin.holidayrules.id.delete"]));
+    for (const event of events) {
+      const metadata = event.metadata as Record<string, unknown>;
+      assert.equal(event.result, "FAILURE");
+      assert.equal(metadata["reasonCode"], "TARGET_NOT_FOUND");
+      assert.ok(["ANNUAL_SCHEDULE", "STATUTORY_RULE_SET"].includes(String(metadata["resourceType"])));
+      assert.equal(Object.hasOwn(metadata, "resourceId"), false);
+      assert.equal(event.sessionId, actor.sessionId);
+      assert.equal(event.deviceId, actor.deviceId);
+    }
+  });
+});
+
+test("calendar rejected-operation audit failure fails closed for version mutations", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    await installAuditFailureTrigger(tx, { userId: ids.adminId, eventType: "CALENDAR_OPERATION_REJECTED", message: "injected rejected-operation audit failure" });
+    await assert.rejects(() => deleteAnnualScheduleDrizzle(tx, ids.adminId, randomUUID()), (error: unknown) => hasNestedErrorMessage(error, "injected rejected-operation audit failure"));
+  });
+});
 test("ChinaFestival JSON data fails closed for unknown schema versions and malformed version 1 values", integrationOptions, async () => {
   await withRollbackTransaction(async (tx) => {
     const unknownKey = `schema-unknown-${randomUUID()}`; const malformedKey = `schema-malformed-${randomUUID()}`;
