@@ -4469,3 +4469,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Cleanup now requires `DATABASE_ENVIRONMENT=test`, the separated `calendar_runtime` and `calendar_migrator` identities, and exact target identity equality for both URLs before any DROP statement.
 - Added four unit cases for matching target identity, mismatched database, mismatched host/port and invalid URLs; included the test in `test:unit`.
 - Maintenance inventory now covers 34/34 scripts. This guard hardens only test-trigger cleanup; the 17 production-capable maintenance audit implementations remain unverified.
+
+
+## 2026-12-26 — maintenance inventory release gate and page-query coverage
+
+- `scripts/check-audit-operation-catalog.mjs` now scans every Server Component page/layout for direct Drizzle database query calls and rejects any page not present in the sensitive-read inventory.
+- The checker also requires `scripts/deploy-ubuntu.sh` to invoke the strict audit completeness release gate.
+- The deployment script runs `pnpm audit:check-operation-catalog:release` inside the built app image with `--no-deps`, before database startup or migration. Current 17 privileged maintenance audit gaps intentionally block production deployment.
+- These changes are prepared but not yet included in a CI-validated commit.

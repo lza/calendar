@@ -43,6 +43,8 @@ test("sensitive Server Component reads are cataloged with audit evidence", () =>
 test("every repository maintenance script has an explicit audit disposition", () => {
   assert.ok(Array.isArray(catalog.maintenanceScripts));
   assert.equal(new Set(catalog.maintenanceScripts.map((entry) => entry.script)).size, catalog.maintenanceScripts.length);
+  const maintenanceKeys = catalog.maintenanceScripts.filter((entry) => entry.auditRequired).map((entry) => entry.operationKey);
+  assert.equal(new Set(maintenanceKeys).size, maintenanceKeys.length);
   assert.ok(catalog.maintenanceScripts.length > 0);
   for (const entry of catalog.maintenanceScripts) {
     assert.equal(typeof entry.auditRequired, "boolean");

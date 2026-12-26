@@ -183,6 +183,10 @@ fi
 log "构建 Next.js 生产镜像（next build）"
 docker compose build app
 
+log "执行审计完整性发布门禁"
+docker compose run --rm --no-deps app pnpm run audit:check-operation-catalog:release || die "审计完整性发布门禁未通过；必须先完成所有受保护操作与维护命令的持久审计验收。"
+
+
 log "启动 PostgreSQL"
 docker compose up -d db
 

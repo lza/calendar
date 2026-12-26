@@ -94,6 +94,7 @@ for (const entry of pageReads) {
 }
 const maintenanceScripts = catalog.maintenanceScripts ?? [];
 const seenMaintenanceScripts = new Set();
+const seenMaintenanceOperationKeys = new Set();
 for (const entry of maintenanceScripts) {
   if (!entry.script?.startsWith("scripts/")) errors.push("Invalid maintenance script path: " + entry.script);
   if (seenMaintenanceScripts.has(entry.script)) errors.push("Duplicate maintenance script inventory entry: " + entry.script);
@@ -106,6 +107,10 @@ for (const entry of maintenanceScripts) {
   if (entry.auditRequired && !/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+$/.test(entry.operationKey ?? "")) {
     errors.push("Audited maintenance script lacks a stable operation key: " + entry.script);
   }
+  if (entry.auditRequired) {
+    if (seenMaintenanceOperationKeys.has(entry.operationKey)) errors.push("Duplicate maintenance operation key: " + entry.operationKey);
+    seenMaintenanceOperationKeys.add(entry.operationKey);
+  }
   try { await access(resolve(entry.script)); }
   catch { errors.push("Missing maintenance script file: " + entry.script); }
   if (strict && entry.auditRequired && entry.implementationStatus !== "verified") {
@@ -115,6 +120,20 @@ for (const entry of maintenanceScripts) {
 const discoveredScripts = new Set((await walk(resolve("scripts"))).map((path) => relative(resolve("."), path).replaceAll("\\", "/")));
 for (const script of discoveredScripts) if (!seenMaintenanceScripts.has(script)) errors.push("Maintenance script missing from inventory: " + script);
 for (const script of seenMaintenanceScripts) if (!discoveredScripts.has(script)) errors.push("Stale maintenance script inventory entry: " + script);
+const pageReadPaths = new Set(pageReads.map((entry) => entry.page));
+const appFiles = await walk(resolve("app"));
+for (const file of appFiles.filter((path) => path.endsWith("/page.tsx") || path.endsWith("/layout.tsx"))) {
+  const relativePath = relative(resolve("."), file).replaceAll("\\", "/");
+  const source = await readFile(file, "utf8");
+  const hasDirectDatabaseQuery = /\bdb\.(?:select|insert|update|delete|execute|query)\s*\(/.test(source);
+  if (hasDirectDatabaseQuery && !pageReadPaths.has(relativePath)) {
+    errors.push("Server Component direct database access missing from sensitive-read catalog: " + relativePath);
+  }
+}
+const deployScript = await readFile(resolve("scripts/deploy-ubuntu.sh"), "utf8");
+if (!deployScript.includes("audit:check-operation-catalog:release")) {
+  errors.push("Production deployment script must run the strict audit completeness release gate.");
+}
 const unverified = catalog.entries.filter((entry) => entry.implementationStatus !== "verified");
 if (errors.length) {
   for (const error of errors) console.error("- " + error);

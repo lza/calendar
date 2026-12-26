@@ -30,7 +30,7 @@ Production-capable maintenance, deployment, backup/restore, key-management, priv
 | `assert-no-physical-foreign-keys.ts` | `maintenance.database.foreignkeys.inspect` | Unverified | Operator, target DB identity, catalog finding counts and outcome |
 | `audit-database-policy.ts` | `maintenance.database.policy.audit` | Unverified | Operator, target DB identity, policy finding counts and outcome |
 
-The current inventory deliberately leaves these operations unverified. The release check `pnpm audit:check-operation-catalog:release` must fail until every production-capable operation has a verified durable audit implementation.
+The current inventory deliberately leaves these operations unverified. The Ubuntu deployment script now runs `pnpm audit:check-operation-catalog:release` inside the built app image before database startup or migration; it must fail until every production-capable operation has a verified durable audit implementation.
 
 ## Test-only operations
 
