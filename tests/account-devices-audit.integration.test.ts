@@ -8,6 +8,15 @@ import { listAuthDevicesWithAudit } from "../lib/security/account-devices";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
 
+function hasNestedErrorMessage(error: unknown, expected: string): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if (current.message.includes(expected)) return true;
+    current = (current as Error & { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !databaseUrl, timeout: 30_000 };
 
@@ -45,6 +54,6 @@ test("device list fails closed when its audit append fails", options, async () =
     });
     await assert.rejects(() => listAuthDevicesWithAudit(tx, {
       user: { id: userId }, sessionId: randomUUID(), deviceId: null, deviceOwnerId: null,
-    }), /injected device-list audit failure/);
+    }), (error: unknown) => hasNestedErrorMessage(error, "injected device-list audit failure"));
   });
 });

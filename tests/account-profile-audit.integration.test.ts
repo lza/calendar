@@ -13,6 +13,15 @@ import {
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
 
+function hasNestedErrorMessage(error: unknown, expected: string): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if (current.message.includes(expected)) return true;
+    current = (current as Error & { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !databaseUrl, timeout: 30_000 };
 
@@ -68,7 +77,7 @@ test("avatar mutation rolls back if its immutable audit append fails", options, 
     });
     await assert.rejects(
       () => saveUserAvatarWithAudit(tx, userId, Buffer.from([1, 2, 3]), "image/png"),
-      /injected avatar audit failure/,
+      (error: unknown) => hasNestedErrorMessage(error, "injected avatar audit failure"),
     );
     const [stored] = await tx.select({ avatarData: user.avatarData, avatarMimeType: user.avatarMimeType })
       .from(user).where(eq(user.id, userId));

@@ -13,8 +13,6 @@ import {
   listPublicCustomFestivalsAdminWithAudit as listPublicCustomFestivalsAdminWithAuditDrizzle,
   getCalendarSettingsWithAudit as getCalendarSettingsWithAuditDrizzle,
   listAdminHolidayHistoryWithAudit as listAdminHolidayHistoryWithAuditDrizzle,
-  getCalendarSettingsWithAudit as getCalendarSettingsWithAuditDrizzle,
-  listAdminHolidayHistoryWithAudit as listAdminHolidayHistoryWithAuditDrizzle,
   patchChinaFestival as patchChinaFestivalDrizzle,
   patchCustomFestival as patchCustomFestivalDrizzle,
   setChinaFestivalActive as setChinaFestivalActiveDrizzle,
