@@ -11,3 +11,5 @@ export * from "./auth-security";
 export * from "./auth-recovery";
 export * from "./opaque-login-state";
 export * from "./password-reset";
+
+export * from "./validators";
