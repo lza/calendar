@@ -457,7 +457,7 @@ test("device revocation waits for an in-flight recovery transaction and then inv
     );
 
     const revocationPromise = revokeAuthDevice(drizzleDb, {
-      userId: ids.userId, deviceId: ids.deviceId, reason: "OTHER",
+      userId: ids.userId, deviceId: ids.deviceId, reason: "concurrent-recovery-test",
     });
     let lockWaitObserved = false;
     try {
@@ -507,7 +507,7 @@ test("device revocation waits for an in-flight recovery transaction and then inv
     assert.ok(challenge.consumedAt);
     assert.equal(auditEvent.result, "SUCCESS");
     assert.deepEqual(auditEvent.metadata, {
-      reason: "concurrent-recovery-test",
+      reason: "OTHER",
       sessionsRevoked: 1,
       channelsRevoked: 1,
       challengesRevoked: 0,
