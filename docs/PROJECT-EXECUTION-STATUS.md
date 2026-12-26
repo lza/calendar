@@ -3392,3 +3392,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 
 
 - CI 修复跟进：删除旧 Calendar integrity 模块后，Typecheck 揭示管理节日页面与日历 bootstrap 仍引用旧服务。已将管理页分页/计数改为 `listPublicCustomFestivalsAdmin`，设置写入和可见节日读取改为 Drizzle `calendar-drizzle`；同时移除这两个调用方对 Prisma 的读取依赖。该修复随新提交重新触发全套 CI。
+
+
+### Drizzle calendar-settings bootstrap correction
+
+- The `66c6897` PR quality gate exposed that calendar bootstrap and the admin festival page need a year-only settings upsert, not a replacement of the user's full preference record.
+- Drizzle `upsertCalendarSettings` now accepts a required year plus optional preference fields. New rows receive the database-schema defaults; conflict updates modify only supplied fields, preserving existing user preferences.
+- Added PostgreSQL integration coverage for default creation and partial preference updates. The new commit requires fresh CI acceptance.

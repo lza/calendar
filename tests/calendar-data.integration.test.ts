@@ -17,7 +17,7 @@ import {
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "../lib/schemas/holiday-import";
 import { parseChinaFestivalDateRule } from "../lib/schemas/china-festival";
 import { db as drizzleDb } from "../lib/db/client";
-import { annualHolidaySchedule, chinaFestival, customFestival, statutoryRuleSet, user } from "../lib/db/schema";
+import { annualHolidaySchedule, calendarSettings, chinaFestival, customFestival, statutoryRuleSet, user } from "../lib/db/schema";
 import { importAnnualSchedule as importAnnualScheduleDrizzle, importStatutoryRules as importStatutoryRulesDrizzle, setAnnualScheduleActive as setAnnualScheduleActiveDrizzle, setStatutoryRuleActive as setStatutoryRuleActiveDrizzle, deleteAnnualSchedule as deleteAnnualScheduleDrizzle, deleteStatutoryRuleSet as deleteStatutoryRuleSetDrizzle } from "../lib/calendar-version-drizzle";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
@@ -155,6 +155,27 @@ test("calendar settings writes reject a missing logical user reference", integra
   });
 });
 
+test("calendar settings bootstrap applies defaults and preserves saved preferences on year change", integrationOptions, async () => {
+  await withUsers(async (db, ids) => {
+    const created = await upsertCalendarSettingsDrizzle(ids.userId, { year: 2098 });
+    assert.equal(created.paperSize, "A4");
+    assert.equal(created.orientation, "landscape");
+    assert.equal(created.weekStart, "monday");
+    assert.equal(created.lunarFormat, "short");
+    assert.equal(created.showLunar, true);
+    assert.equal(created.themeColor, "#6486a5");
+    const changed = await upsertCalendarSettingsDrizzle(ids.userId, { year: 2099, themeColor: "#123456", weekStart: "sunday" });
+    assert.equal(changed.year, 2099);
+    assert.equal(changed.themeColor, "#123456");
+    assert.equal(changed.weekStart, "sunday");
+    assert.equal(changed.paperSize, "A4");
+    assert.equal(changed.showLunar, true);
+    const stored = await db.select().from(calendarSettings).where(eq(calendarSettings.userId, ids.userId));
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0]?.year, 2099);
+    assert.equal(stored[0]?.themeColor, "#123456");
+  });
+});
 test("concurrent annual schedule imports serialize to one active version per country and year", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
     const year = 2097;

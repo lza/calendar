@@ -17,15 +17,23 @@ async function lockAdmin(tx: DatabaseTransaction, userId: string) {
 
 export async function upsertCalendarSettings(
   userId: string,
-  input: CalendarSettingsInput,
+  input: Pick<CalendarSettingsInput, "year"> & Partial<Omit<CalendarSettingsInput, "year">>,
 ) {
   return db.transaction(async (tx) => {
     if (!await lockUser(tx, userId)) throw new Error("CALENDAR_USER_UNAVAILABLE");
     const now = new Date();
     const [row] = await tx.insert(calendarSettings).values({
-      id: randomUUID(),
-      userId,
-      ...input,
+      id: randomUUID(), userId, year: input.year,
+      paperSize: input.paperSize ?? "A4",
+      orientation: input.orientation ?? "landscape",
+      weekStart: input.weekStart ?? "monday",
+      lunarFormat: input.lunarFormat ?? "short",
+      showLunar: input.showLunar ?? true,
+      showSolarTerms: input.showSolarTerms ?? true,
+      showFestivals: input.showFestivals ?? true,
+      showChinaHolidays: input.showChinaHolidays ?? true,
+      showCustomFestivals: input.showCustomFestivals ?? true,
+      themeColor: input.themeColor ?? "#6486a5",
       updatedAt: now,
     }).onConflictDoUpdate({
       target: calendarSettings.userId,
