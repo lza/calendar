@@ -49,3 +49,10 @@ The Calendar integration suite now injects audit INSERT failures independently f
 ## Production-source binding gate
 
 The catalog checker and unit test now require every API operation key marked as persisted to appear in at least one non-test implementation evidence file. Test fixtures can no longer make a missing production operation-key binding appear verified. Sensitive Server Component operation-key matching is likewise restricted to production page/service evidence. This is a static source-presence check; runtime persistence and event durability still require PostgreSQL integration assertions.
+
+## Account device-list empty-result branch (2026-12-26)
+
+- Added a PostgreSQL integration regression for a valid authenticated account with no registered devices.
+- The service returns an empty DTO list and still appends exactly one `DEVICES_LISTED` event with `deviceCount: 0`, the stable operation key, the trusted sessionId, and a null deviceId for an unbound session.
+- This closes the empty-result success branch for `calendar.account.devices.get`; the existing non-empty result test covers the populated success branch, and the existing injected INSERT failure test covers fail-closed behavior.
+- The operation remains `pending`: authentication denial, invalid request handling at the route boundary, any applicable retry semantics, and complete branch evidence are not all established by these tests. No catalog entry is promoted to verified.

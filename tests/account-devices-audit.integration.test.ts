@@ -50,6 +50,26 @@ test("device list read appends its operation key and returns only the bounded de
   });
 });
 
+
+test("empty device-list read still appends a durable zero-result audit event", options, async () => {
+  if (!databaseUrl) return;
+  await withRollbackTransaction(async (tx) => {
+    const userId = randomUUID();
+    const sessionId = randomUUID();
+    await tx.insert(user).values({ id: userId, email: `${userId}@account-devices-audit-test.invalid`, updatedAt: new Date() });
+    const devices = await listAuthDevicesWithAudit(tx, {
+      user: { id: userId }, sessionId, deviceId: null, deviceOwnerId: null,
+    });
+    assert.deepEqual(devices, []);
+    const [event] = await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId));
+    assert.ok(event);
+    assert.equal(event.eventType, "DEVICES_LISTED");
+    assert.equal(event.sessionId, sessionId);
+    assert.equal(event.deviceId, null);
+    assert.deepEqual(event.metadata, { deviceCount: 0, operationKey: "calendar.account.devices.get" });
+  });
+});
+
 test("device list fails closed when its audit append fails", options, async () => {
   await withUser(async (tx, userId) => {
     await installAuditFailureTrigger(tx, {

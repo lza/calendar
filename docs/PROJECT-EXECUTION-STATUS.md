@@ -4588,3 +4588,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 对应unit test逐条读取每个API条目的生产证据并断言稳定operation key真实存在；文档明确静态存在检查不替代数据库持久化断言。
 - 现有39个API条目、9个Server Component读取和34个维护脚本的既有分类不作虚假升级；48个API/页面结果分支矩阵仍pending，17个生产级维护操作仍未具备持久审计实现。
 - 当前基线 `a7cc251` 的PR CI已通过；本次门禁加固需以新HEAD完整PR CI复验。
+
+### 2026-12-26：审计操作分支矩阵——设备列表空结果分支
+
+- 已复核最新 PR CI：run `51968998849` 对 HEAD `a2753b5f3af6a5ae1b5df3b40890bb7b1305b9ec` 的共享质量门禁 job `160679320107` 已完成且 success；PR #72 仍 Open / Draft / Unmerged。
+- 在 `tests/account-devices-audit.integration.test.ts` 增加 PostgreSQL 集成回归：账户没有任何设备时，列表返回空数组，但仍必须在同一事务追加 `DEVICES_LISTED`，记录 `deviceCount: 0`、operation key、sessionId 和 null deviceId。
+- 更新 `docs/security/audit-operation-branch-coverage.md`，将该证据明确限定为 `calendar.account.devices.get` 的 empty-result success 分支；现有非空成功与审计INSERT失败用例共同形成该操作的部分证据。
+- **没有**将该操作或其他条目的 `outcomeCoverageStatus` 标为 verified：未完成的认证拒绝、路由输入分支、适用的重试语义等仍须逐项核实。全量48项矩阵和17个维护操作门槛保持未关闭。
+- 本次新增集成测试尚未通过新 HEAD CI 验收；不得声称测试已执行成功。下一步以最新 PR CI 验证，再按同一证据标准扩展到其他读取操作。
