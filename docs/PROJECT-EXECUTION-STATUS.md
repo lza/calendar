@@ -3549,3 +3549,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The first corrective exact-HEAD run for `6915ab7` advanced past the raw catalog result typing but still stopped at TypeScript: the Drizzle `userCredential` insert schema requires explicit `id` and `updatedAt` values in this repository's current schema declaration.
 - Added a generated UUID and explicit timestamp to the legacy-credential test fixture. This is test fixture data only; credential-version and recovery rejection assertions are unchanged.
 - Catalog Audit and Dependency Probe passed on the prior candidate; the next exact-HEAD PR quality gate must rerun before acceptance.
+
+
+## 2026-12-26 — Drizzle recovery expiry and lock-contention test migration
+
+- Exact HEAD `05860d1b8bbbb989580781b6d3fc6132c9df230e` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. Typecheck, PostgreSQL integration tests and Next.js production build all succeeded.
+- Migrated recovery-challenge single-use concurrency, challenge-expiry-while-waiting, session-expiry-while-waiting, and in-flight recovery versus device-revocation tests to the Drizzle-only fixture path.
+- Lock holders now use explicit Drizzle transactions and typed updates; lock-wait observation uses a separate shared-pool query connection. The service under test continues to execute on its own connection, preserving real PostgreSQL row-lock contention and database-clock expiry behavior.
+- The remaining auth-persistence Prisma call sites are concentrated in session/user revocation concurrency, password-reset scenarios, and audit-failure trigger setup/assertions. The next exact-HEAD CI run must validate the new test batch.

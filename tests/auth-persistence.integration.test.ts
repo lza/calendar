@@ -122,7 +122,7 @@ async function withDrizzleFixture(run: (ids: {
 }
 
 test("recovery challenge is consumed exactly once under concurrent requests", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     let completed = 0;
     const input = { ...ids };
     const results = await Promise.all([
@@ -131,69 +131,56 @@ test("recovery challenge is consumed exactly once under concurrent requests", in
     ]);
     assert.equal(results.filter((value) => value === "ok").length, 1);
     assert.equal(completed, 1);
-    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    const challenge = await drizzleDb.select().from(recoveryChallenge)
+      .where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0));
     assert.equal(challenge.status, "CONSUMED");
     assert.ok(challenge.consumedAt);
   });
 });
 
 test("recovery rejects a challenge that expires while waiting for the challenge lock", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     let recoveryPromise: Promise<string | null> | undefined;
-
-    await db.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`
+    await drizzleDb.transaction(async (tx) => {
+      await tx.execute(sql`
         SELECT "id" FROM "RecoveryChallenge" WHERE "id" = ${ids.challengeId}::uuid FOR UPDATE
-      `;
-      await tx.$executeRaw`
-        UPDATE "RecoveryChallenge"
-        SET "expiresAt" = clock_timestamp() + interval '100 milliseconds'
-        WHERE "id" = ${ids.challengeId}::uuid
-      `;
-
+      `);
+      await tx.update(recoveryChallenge)
+        .set({ expiresAt: sql<Date>`clock_timestamp() + interval '100 milliseconds'` })
+        .where(eq(recoveryChallenge.id, ids.challengeId));
       recoveryPromise = completeRecoveryWithChallenge(
-        drizzleDb,
-        { ...ids },
-        async () => "must-not-complete",
+        drizzleDb, { ...ids }, async () => "must-not-complete",
       );
-
       await new Promise((resolve) => setTimeout(resolve, 300));
     });
-
     assert.ok(recoveryPromise);
     assert.equal(await recoveryPromise, null);
-    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    const challenge = await drizzleDb.select().from(recoveryChallenge)
+      .where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0));
     assert.equal(challenge.status, "PENDING");
     assert.equal(challenge.consumedAt, null);
   });
 });
 
 test("recovery rejects a session that expires while waiting for the session lock", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     let recoveryPromise: Promise<string | null> | undefined;
-
-    await db.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`
+    await drizzleDb.transaction(async (tx) => {
+      await tx.execute(sql`
         SELECT "id" FROM "AuthSession" WHERE "id" = ${ids.sessionId}::uuid FOR UPDATE
-      `;
-      await tx.$executeRaw`
-        UPDATE "AuthSession"
-        SET "expiresAt" = clock_timestamp() + interval '100 milliseconds'
-        WHERE "id" = ${ids.sessionId}::uuid
-      `;
-
+      `);
+      await tx.update(authSession)
+        .set({ expiresAt: sql<Date>`clock_timestamp() + interval '100 milliseconds'` })
+        .where(eq(authSession.id, ids.sessionId));
       recoveryPromise = completeRecoveryWithChallenge(
-        drizzleDb,
-        { ...ids },
-        async () => "must-not-complete",
+        drizzleDb, { ...ids }, async () => "must-not-complete",
       );
-
       await new Promise((resolve) => setTimeout(resolve, 300));
     });
-
     assert.ok(recoveryPromise);
     assert.equal(await recoveryPromise, null);
-    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    const challenge = await drizzleDb.select().from(recoveryChallenge)
+      .where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0));
     assert.equal(challenge.status, "PENDING");
     assert.equal(challenge.consumedAt, null);
   });
@@ -444,20 +431,17 @@ test("failed recovery completion rolls back challenge consumption", integrationO
 });
 
 test("device revocation waits for an in-flight recovery transaction and then invalidates its state", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     let markCallbackStarted!: () => void;
     let releaseRecovery!: () => void;
     const callbackStarted = new Promise<void>((resolve) => { markCallbackStarted = resolve; });
     const recoveryGate = new Promise<void>((resolve) => { releaseRecovery = resolve; });
-
     const recoveryPromise = completeRecoveryWithChallenge(drizzleDb, { ...ids }, async () => {
       markCallbackStarted();
       await recoveryGate;
       return "recovery-completed";
     });
 
-    // Fail promptly if recovery returns before entering the completion callback;
-    // otherwise a regression here would leave this test waiting forever.
     const startup = await Promise.race([
       callbackStarted.then(() => ({ callbackStarted: true as const })),
       recoveryPromise.then((result) => ({ callbackStarted: false as const, result })),
@@ -468,29 +452,21 @@ test("device revocation waits for an in-flight recovery transaction and then inv
       `recovery should reach its callback before revocation starts; got ${"result" in startup ? String(startup.result) : "no result"}`,
     );
 
-    let revocationFinished = false;
     const revocationPromise = revokeAuthDevice(drizzleDb, {
-      userId: ids.userId,
-      deviceId: ids.deviceId,
-      reason: "concurrent-recovery-test",
-    }).finally(() => {
-      revocationFinished = true;
+      userId: ids.userId, deviceId: ids.deviceId, reason: "concurrent-recovery-test",
     });
-
-    // Confirm PostgreSQL has actually queued the revocation on the device row
-    // before allowing the recovery callback to commit. Always release the gate,
-    // even if lock observation fails, so a failed assertion cannot hang cleanup.
     let lockWaitObserved = false;
     try {
       for (let attempt = 0; attempt < 40; attempt += 1) {
-        const waiting = await db.$queryRaw<Array<{ count: bigint }>>`
+        const waiting = await drizzleDb.execute(sql`
           SELECT COUNT(*)::bigint AS "count"
           FROM pg_stat_activity
           WHERE pid <> pg_backend_pid()
             AND wait_event_type = 'Lock'
             AND query ILIKE '%from "AuthDevice"%'
-        `;
-        if (Number(waiting[0]?.count ?? 0) > 0) {
+        `);
+        const rows = waiting.rows as Array<{ count: bigint | string }>;
+        if (Number(requiredAt(rows, 0).count) > 0) {
           lockWaitObserved = true;
           break;
         }
@@ -504,25 +480,20 @@ test("device revocation waits for an in-flight recovery transaction and then inv
     const revocation = await revocationPromise;
     assert.equal(lockWaitObserved, true, "revocation should wait on the device row held by recovery");
     assert.equal(recoveryResult, "recovery-completed");
-
     assert.deepEqual(revocation, {
-      revoked: true,
-      sessionsRevoked: 1,
-      channelsRevoked: 1,
-      challengesRevoked: 0,
-      enrollmentChallengesRevoked: 1,
+      revoked: true, sessionsRevoked: 1, channelsRevoked: 1,
+      challengesRevoked: 0, enrollmentChallengesRevoked: 1,
     });
 
     const [device, session, channel, challenge, auditEvent] = await Promise.all([
-      db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
-      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
-      db.secureChannel.findFirstOrThrow({ where: { deviceId: ids.deviceId } }),
-      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
-      db.authAuditEvent.findFirstOrThrow({
-        where: { userId: ids.userId, eventType: "DEVICE_REVOKED" },
-      }),
+      drizzleDb.select().from(authDevice).where(eq(authDevice.id, ids.deviceId)).then((rows) => requiredAt(rows, 0)),
+      drizzleDb.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+      drizzleDb.select().from(secureChannel).where(eq(secureChannel.deviceId, ids.deviceId)).then((rows) => requiredAt(rows, 0)),
+      drizzleDb.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
+      drizzleDb.select().from(authAuditEvent).where(and(
+        eq(authAuditEvent.userId, ids.userId), eq(authAuditEvent.eventType, "DEVICE_REVOKED"),
+      )).then((rows) => requiredAt(rows, 0)),
     ]);
-
     assert.equal(device.status, "REVOKED");
     assert.ok(device.revokedAt);
     assert.ok(session.revokedAt);
