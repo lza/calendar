@@ -263,3 +263,8 @@ The first executable catalog baseline is `config/audit-operation-catalog.json`. 
 - Initial scope is the HTTP API surface. The next catalog expansion must include sensitive Server Component reads, service entrypoints, scripts, maintenance commands and any future jobs/consumers. The repository was previously inspected for current Server Actions and background worker/cron modules; any new entrypoint type must be added to the discovery gate before use.
 - Each verified catalog item must carry event type(s) and test/evidence references; cross-database child apps must declare local transactional outbox semantics rather than pretending to share the SSO transaction.
 - Run `pnpm audit:check-operation-catalog -- --strict` as the release readiness check. CI currently enforces complete inventory, while full strict release readiness remains blocked until all items have verified implementation evidence.
+
+
+### Verified-operation evidence discipline
+
+An operation is marked `verified` only when its catalog entry names one or more event types from the strict metadata schema and references both implementation and regression-test files. The catalog checker validates those references against the repository. An entry with a code write but no assertion of the event/outcome/rollback behavior remains `unverified`; adding an event INSERT alone is insufficient.

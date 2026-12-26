@@ -4337,3 +4337,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 后续工作：逐项从Route追踪到Service、事务与AuthAuditEvent写入，补齐成功/失败/拒绝/回滚测试；随后扩展至敏感Server Component读取、维护脚本和未来异步任务。跨应用场景须使用Transactional Outbox。
 - 数据增长与检索章节继续适用于审计账本及全部数据域；本次不引入专用搜索或分区设施。
 - PR #72 仍保持 Open / Draft / Unmerged；Stage 4 未关闭。
+
+
+## 2026-12-26 — 审计 operation catalog 增加证据校验与恢复发起回归
+
+- 对第一版39个API operation逐项回溯事件写入路径；13项有明确事件、实现和测试证据的操作标为verified，其余26项保留unverified及明确reviewReason。
+- catalog checker现在对verified条目校验：至少一个事件类型、至少一个证据文件、事件类型必须存在于严格metadata schema、所有证据路径必须存在；unverified必须说明审计核验缺口。strict模式仍阻断全部未验证项。
+- 发现OPAQUE recovery start虽在service事务内写入 `OPAQUE_ACCOUNT_RECOVERY_STARTED`，旧测试未断言该事件。新增成功事件/metadata断言与审计写入失败回滚测试，确保recovery、token和audit同事务。
+- 新增回归后，OPAQUE recovery start纳入verified证据集合。该补充尚待CI执行。
+- 当前39项API catalog并不意味着全部完成审计；敏感读取、账户profile/avatar、Calendar写入、管理员读写、注册和部分认证入口仍待逐项补齐。

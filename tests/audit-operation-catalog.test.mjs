@@ -17,6 +17,12 @@ test("audit operation catalog has stable unique keys and route-method pairs", ()
     assert.ok(["verified", "unverified"].includes(entry.implementationStatus));
     assert.ok(Array.isArray(entry.eventTypes));
     assert.ok(Array.isArray(entry.evidence));
+    if (entry.implementationStatus === "verified") {
+      assert.ok(entry.eventTypes.length > 0);
+      assert.ok(entry.evidence.length > 0);
+    } else {
+      assert.ok(entry.reviewReason);
+    }
   }
 });
 

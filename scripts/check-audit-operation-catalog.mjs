@@ -1,9 +1,11 @@
-import { readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 
 const catalog = JSON.parse(await readFile(resolve("config/audit-operation-catalog.json"), "utf8"));
 const strict = process.argv.includes("--strict");
 const errors = [];
+const metadataSource = await readFile(resolve("lib/security/auth-audit-metadata.ts"), "utf8");
+const metadataEventTypes = new Set([...metadataSource.matchAll(/^\s{2}([A-Z][A-Z0-9_]+): z\./gm)].map((match) => match[1]));
 const seenKeys = new Set();
 const seenRoutes = new Set();
 const extensions = [".ts", ".tsx"];
@@ -29,6 +31,14 @@ for (const entry of catalog.entries ?? []) {
   if (entry.auditRequired !== true) errors.push(`Protected API operation cannot silently opt out: ${routeKey}`);
   if (!entry.area || !entry.classification) errors.push(`Missing operation classification: ${routeKey}`);
   if (entry.implementationStatus !== "verified" && entry.implementationStatus !== "unverified") errors.push(`Invalid implementation status: ${routeKey}`);
+  if (entry.implementationStatus === "verified") {
+    if (!entry.eventTypes?.length || !entry.evidence?.length) errors.push(`Verified operation lacks event/evidence references: ${routeKey}`);
+    for (const eventType of entry.eventTypes ?? []) if (!metadataEventTypes.has(eventType)) errors.push(`Unknown audit event type ${eventType}: ${routeKey}`);
+    for (const evidencePath of entry.evidence ?? []) {
+      try { await access(resolve(evidencePath)); }
+      catch { errors.push(`Missing audit evidence file ${evidencePath}: ${routeKey}`); }
+    }
+  } else if (!entry.reviewReason) errors.push(`Unverified operation must state its audit review gap: ${routeKey}`);
   if (strict && entry.implementationStatus !== "verified") errors.push(`Unverified audit implementation: ${routeKey}`);
 }
 

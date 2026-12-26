@@ -11,6 +11,7 @@ import {
   confirmOpaqueAccountRecoveryEmail, startOpaqueAccountRecovery,
 } from "../lib/security/opaque-account-recovery-email";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
@@ -76,6 +77,35 @@ test("recovery start stores only a token digest and creates a pending email tran
     const [sessions] = await tx.select({ total: count() }).from(authSession)
       .where(eq(authSession.userId, f.userId));
     assert.equal(sessions?.total, 0);
+    const [startAudit] = await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, f.userId),
+      eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_STARTED"),
+      eq(authAuditEvent.result, "SUCCESS"),
+    )).limit(1);
+    assert.ok(startAudit);
+    assert.deepEqual(startAudit.metadata, { recoveryId: started.recoveryId, credentialVersion: f.credentialVersion });
+  });
+});
+
+test("recovery start rolls back when audit persistence fails", integrationOptions, async () => {
+  await withRollbackTransaction(async (tx) => {
+    const f = await fixture(tx);
+    await installAuditFailureTrigger(tx, {
+      userId: f.userId,
+      eventType: "OPAQUE_ACCOUNT_RECOVERY_STARTED",
+      message: "injected recovery start audit persistence failure",
+    });
+    await assert.rejects(
+      startOpaqueAccountRecovery(tx, { userId: f.userId }),
+      /injected recovery start audit persistence failure/,
+    );
+    assert.equal((await tx.select({ total: count() }).from(opaqueAccountRecovery).where(eq(opaqueAccountRecovery.userId, f.userId)))[0]?.total, 0);
+    assert.equal((await tx.select({ total: count() }).from(opaqueAccountRecoveryToken)
+      .innerJoin(opaqueAccountRecovery, eq(opaqueAccountRecoveryToken.recoveryId, opaqueAccountRecovery.id))
+      .where(eq(opaqueAccountRecovery.userId, f.userId)))[0]?.total, 0);
+    assert.equal((await tx.select({ total: count() }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, f.userId), eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_STARTED"),
+    )))[0]?.total, 0);
   });
 });
 
