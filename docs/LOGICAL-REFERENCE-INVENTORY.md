@@ -1,0 +1,54 @@
+# Logical Reference Inventory
+
+> Audit artifact for Stage 4 (logical references and application integrity). The schema intentionally declares no physical PostgreSQL foreign keys. This inventory records the application-owned references, the service boundary responsible for preserving them, and the current regression evidence. It is not a claim that Stage 4 is complete.
+
+## Identity and authorization references
+
+| Source field(s) | Logical target / invariant | Enforcement boundary | Regression evidence |
+|---|---|---|---|
+| `UserCredential.userId` | Exactly one credential row per `User.id` | Credential/session/password/OPAQUE services lock User before credential mutation; unique index on `userId` | `auth-persistence.integration.test.ts`, `auth-session-version.integration.test.ts`, password/OPAQUE integration suites |
+| `AuthDevice.userId` | Device belongs to one User | Device enrollment and revoke services bind owner from authenticated context; revoke predicates include both device ID and owner ID | `device-enrollment-finish.integration.test.ts`; auth persistence device-revocation tests |
+| `AuthSession.userId` | Session belongs to one User | Session issuance locks User and reads current credential version; session resolution joins session to User and credential | `auth-session-version.integration.test.ts`, `auth-persistence.integration.test.ts` |
+| `AuthSession.deviceId`, `deviceOwnerId` | Optional device binding must match the same owner as the session | Device enrollment locks User, credential, session and challenge; only then binds device ID and owner ID. Revocation clears/revokes dependent authorization state | `device-enrollment-finish.integration.test.ts` cross-user/session transplant case; `auth-persistence.integration.test.ts` mismatched session/device and dangling-reference cases |
+| `DeviceEnrollmentChallenge.userId`, `sessionId` | Challenge belongs to the exact user and session | Issue/finish services bind both IDs; finish rechecks them under row locks and consumes the challenge atomically | `device-enrollment-issuance.integration.test.ts`, `device-enrollment-finish.integration.test.ts` |
+| `RecoveryChallenge.userId`, `sessionId`, `deviceId` | Recovery proof belongs to the exact active user/session/device tuple | Recovery authorization and consumption services recheck the tuple, expiry, status and credential version transactionally | `auth-persistence.integration.test.ts` recovery and mismatched-reference cases |
+| `SecureChannel.userId`, `sessionId`, `deviceId` | Secure channel is bound to one user/session/device | Auth persistence/revocation transactions revoke by owner and dependent IDs; recovery completion locks related rows in deterministic order | `auth-persistence.integration.test.ts`; `opaque-account-recovery-completion.integration.test.ts` |
+| `AuthAuditEvent.userId`, `sessionId`, `deviceId` | Optional historical attribution; references may outlive revoked/deleted authorization artifacts | Audit writes are committed in the same transaction as the security event; intentionally treated as historical/soft references, not live authorization joins | login/logout, password credential, device enrollment and recovery audit integration suites |
+| `AuthKeyRotation.oldKekId`, `newKekId` | Rotation endpoints identify registered key versions | Rotation service locks/validates key registry rows and serializes in-flight rotations | `auth-persistence.integration.test.ts` key rotation tests |
+
+## Recovery and credential references
+
+| Source field(s) | Logical target / invariant | Enforcement boundary | Regression evidence |
+|---|---|---|---|
+| `OpaqueLoginState.userId` | Login state belongs to one account and is single-use | State persistence/consumption predicates include owner, expiry and consumed state | `opaque-login-state.integration.test.ts`, `opaque-login-completion.integration.test.ts` |
+| `OpaqueRegistrationChallenge.userId` | Registration challenge belongs to the authenticated account | Start/finish services lock User and consume challenge only for the same user and credential snapshot | `opaque-registration-challenge.integration.test.ts` |
+| `OpaqueAccountRecovery.userId` | Recovery transaction belongs to one account and credential version | Email start/confirmation, factor verification and completion lock User/credential/recovery rows and revalidate state | `opaque-account-recovery-email.integration.test.ts`, `opaque-account-recovery-completion.integration.test.ts` |
+| `OpaqueAccountRecoveryToken.recoveryId` | One email token belongs to one recovery transaction | Unique recovery/token constraints plus token digest, expiry and atomic single-use consumption | `opaque-account-recovery-email.integration.test.ts` |
+| `OpaqueRecoveryCode.userId`, `consumedByRecoveryId` | Code belongs to one user/version; optional consumption points to the recovery transaction that consumed it | Code store/consume services lock User, credential, recovery and code rows; owner/version/status are part of predicates | `opaque-recovery-code-store.integration.test.ts`, `opaque-recovery-code-consumption.integration.test.ts` |
+| `OpaqueRecoveryRegistrationChallenge.userId`, `recoveryId` | Registration challenge is tied to the same owner and verified recovery | Start/finish services resolve owner then lock/revalidate User, credential, recovery and challenge | `opaque-recovery-registration.integration.test.ts` |
+| `PasswordResetToken.userId` | Reset token belongs to one account and can be consumed once | Token digest/expiry and owner are rechecked during atomic consumption; credential version and dependent sessions are updated in the same transaction | `auth-persistence.integration.test.ts`, `password-credential-audit.integration.test.ts` |
+
+## Calendar and domain references
+
+| Source field(s) | Logical target / invariant | Enforcement boundary | Regression evidence |
+|---|---|---|---|
+| `CalendarSettings.userId` | One settings row per User | Settings service locks User and upserts by unique userId; route derives owner from session | `calendar-data.integration.test.ts` missing-user and bootstrap cases |
+| `CustomFestival.userId` | Creator/owner of PERSONAL festival; PUBLIC scope is global | Create derives scope from locked persisted role; list filters by current role; patch/delete lock User and row and verify owner/scope | `calendar-data.integration.test.ts` ownership, role promotion/demotion and scope cases |
+| `StatutoryRuleSet.importedById` | Importing administrator | Import/activate/delete services lock and recheck ADMIN; records and mutations are CN-scoped | `calendar-data.integration.test.ts` admin and country-scope cases |
+| `AnnualHolidaySchedule.importedById` | Importing administrator | Import/activate/delete services lock and recheck ADMIN; records and mutations are CN-scoped | `calendar-data.integration.test.ts` admin and country-scope cases |
+| `ChinaFestival` | Global catalog; no user owner reference; current application scope is CN | Admin service locks/rechecks ADMIN and constrains writes/reads to CN | `calendar-data.integration.test.ts` CN restriction and service-boundary cases |
+
+## Intentionally independent / historical data
+
+- `AuthRateLimit` is keyed by a one-way bucket hash and does not reference a User row; IP and email buckets must work before authentication and for unknown accounts.
+- `PasswordResetEmailControl` is a singleton system-control row, not a user-owned record.
+- `OpaqueServerKeyVersion` is the key registry root; rotation records reference its IDs.
+- `StatutoryRuleSet` and `AnnualHolidaySchedule` are China-scoped versioned records; importer identity is attribution, not ownership of the version.
+- `AuthAuditEvent` is an immutable historical ledger. Optional session/device references are not used to authorize requests and are not required to remain live.
+
+## Stage 4 remaining verification
+
+1. Cross-check every field above against all transaction branches, including cleanup/rollback paths, not only the happy path.
+2. Confirm every reference whose target is security-critical has a negative test for mismatched owner, mismatched parent, missing parent, stale version, and concurrent revocation where applicable.
+3. Decide and document retention semantics for historical audit references and cleanup semantics for orphaned non-audit rows.
+4. Keep Stage 4 open until this matrix is reconciled with all 24 table definitions, all application write services, and the complete regression suite.
