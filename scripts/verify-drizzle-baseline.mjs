@@ -64,7 +64,7 @@ try{
   if(ledger2.rows[0].count!==ledger1.rows[0].count)throw new Error("Second migrate run changed ledger history.");
   const second=await catalogDigest();
   if(first.digest!==second.digest)throw new Error("Second migrate run changed the application catalog.");
-  const prisma=await pool.query("SELECT to_regclass('public._prisma_migrations') AS relation");
-  if(prisma.rows[0].relation!==null)throw new Error("Prisma migration ledger unexpectedly exists.");
+  const legacyLedger=await pool.query("SELECT to_regclass('public._prisma_migrations') AS relation");
+  if(legacyLedger.rows[0].relation!==null)throw new Error("Prisma migration ledger unexpectedly exists.");
   console.log(JSON.stringify({database,postgresVersion:first.postgresVersion,migration:sqlFiles[0],journalEntries:journal.entries.length,snapshotFiles:snapshots.length,drizzleLedgerEntries:ledger1.rows[0].count,firstRun:first,secondRun:second,secondRunNoOp:true,prismaLedgerPresent:false},null,2));
 }finally{await pool.end();}
