@@ -920,32 +920,32 @@ test("password reset consumption is single-use and atomically revokes authorizat
 });
 
 test("password reset consumption rolls back token, credential, and session changes when revocation fails", integrationOptions, async () => {
-  await withDrizzleFixture(async (ids) => {
+  await withRollbackDrizzleFixture(async (tx, ids) => {
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const oldPasswordHash = "legacy-password-hash-before-reset";
-    await drizzleDb.update(user).set({ passwordHash: oldPasswordHash }).where(eq(user.id, ids.userId));
-    await drizzleDb.insert(userCredential).values({
+    await tx.update(user).set({ passwordHash: oldPasswordHash }).where(eq(user.id, ids.userId));
+    await tx.insert(userCredential).values({
       id: randomUUID(), userId: ids.userId, authScheme: "LEGACY_SCRYPT",
       credentialVersion: 8, updatedAt: new Date(),
     });
     const tokenId = randomUUID();
-    await drizzleDb.insert(passwordResetToken).values({
+    await tx.insert(passwordResetToken).values({
       id: tokenId, userId: ids.userId, tokenHash,
       expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'`,
     });
     await assert.rejects(
-      () => consumePasswordResetToken(drizzleDb, {
+      () => consumePasswordResetToken(tx, {
         tokenId, tokenHash, userId: ids.userId, passwordHash: "should-rollback",
       }, { revokeSessions: async () => { throw new Error("INJECTED_SESSION_REVOCATION_FAILURE"); } }),
       /INJECTED_SESSION_REVOCATION_FAILURE/,
     );
     const [userRow, credential, session, channel, challenge, tokens] = await Promise.all([
-      drizzleDb.select().from(user).where(eq(user.id, ids.userId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(userCredential).where(eq(userCredential.userId, ids.userId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(secureChannel).where(eq(secureChannel.sessionId, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select({ id: passwordResetToken.id }).from(passwordResetToken).where(eq(passwordResetToken.userId, ids.userId)),
+      tx.select().from(user).where(eq(user.id, ids.userId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(userCredential).where(eq(userCredential.userId, ids.userId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(secureChannel).where(eq(secureChannel.sessionId, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
+      tx.select({ id: passwordResetToken.id }).from(passwordResetToken).where(eq(passwordResetToken.userId, ids.userId)),
     ]);
     assert.equal(userRow.passwordHash, oldPasswordHash);
     assert.equal(credential.credentialVersion, 8);
@@ -957,30 +957,30 @@ test("password reset consumption rolls back token, credential, and session chang
 });
 
 test("OPAQUE password reset token is consumed without changing the OPAQUE credential", integrationOptions, async () => {
-  await withDrizzleFixture(async (ids) => {
+  await withRollbackDrizzleFixture(async (tx, ids) => {
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const secondTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const oldPasswordHash = "retained-legacy-hash";
-    await drizzleDb.update(user).set({ passwordHash: oldPasswordHash }).where(eq(user.id, ids.userId));
-    await drizzleDb.insert(userCredential).values({
+    await tx.update(user).set({ passwordHash: oldPasswordHash }).where(eq(user.id, ids.userId));
+    await tx.insert(userCredential).values({
       id: randomUUID(), userId: ids.userId, authScheme: "OPAQUE",
       opaqueRecord: randomBytes(128), opaqueKeyId: "opaque-ristretto255-v1",
       credentialVersion: 11, updatedAt: new Date(),
     });
     const tokenId = randomUUID();
-    await drizzleDb.insert(passwordResetToken).values([
+    await tx.insert(passwordResetToken).values([
       { id: tokenId, userId: ids.userId, tokenHash, expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'` },
       { id: randomUUID(), userId: ids.userId, tokenHash: secondTokenHash, expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'` },
     ]);
-    const result = await consumePasswordResetToken(drizzleDb, {
+    const result = await consumePasswordResetToken(tx, {
       tokenId, tokenHash, userId: ids.userId, passwordHash: "must-not-be-applied",
     });
     assert.equal(result, "UNSUPPORTED_SCHEME");
     const [userRow, credential, session, tokens] = await Promise.all([
-      drizzleDb.select().from(user).where(eq(user.id, ids.userId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(userCredential).where(eq(userCredential.userId, ids.userId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select({ id: passwordResetToken.id }).from(passwordResetToken).where(eq(passwordResetToken.userId, ids.userId)),
+      tx.select().from(user).where(eq(user.id, ids.userId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(userCredential).where(eq(userCredential.userId, ids.userId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+      tx.select({ id: passwordResetToken.id }).from(passwordResetToken).where(eq(passwordResetToken.userId, ids.userId)),
     ]);
     assert.equal(userRow.passwordHash, oldPasswordHash);
     assert.equal(credential.credentialVersion, 11);
