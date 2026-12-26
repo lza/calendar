@@ -72,9 +72,10 @@ test("OPAQUE session persistence requires the exact current credential version",
     assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.tokenHash, outdatedTokenHash))).length, 0);
 
     const expiredTokenHash = randomBytes(32).toString("hex");
+    const expiredAt = await databaseExpiry(-60_000);
     await assert.rejects(
       () => persistOpaqueAuthSession(db, {
-        userId, expectedCredentialVersion: 8, tokenHash: expiredTokenHash, expiresAt: await databaseExpiry(-60_000),
+        userId, expectedCredentialVersion: 8, tokenHash: expiredTokenHash, expiresAt,
       }),
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_SESSION_EXPIRY_INVALID",
     );
@@ -83,9 +84,10 @@ test("OPAQUE session persistence requires the exact current credential version",
     await db.update(userCredential).set({ opaqueRecord: null, opaqueKeyId: null })
       .where(eq(userCredential.userId, userId));
     const missingRecordTokenHash = randomBytes(32).toString("hex");
+    const missingRecordExpiresAt = await databaseExpiry(60_000);
     await assert.rejects(
       () => persistOpaqueAuthSession(db, {
-        userId, expectedCredentialVersion: 8, tokenHash: missingRecordTokenHash, expiresAt: await databaseExpiry(60_000),
+        userId, expectedCredentialVersion: 8, tokenHash: missingRecordTokenHash, expiresAt: missingRecordExpiresAt,
       }),
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED",
     );
@@ -114,23 +116,23 @@ test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fa
     const functionName = "test_opaque_login_audit_abort_" + suffix;
     const triggerName = "test_opaque_login_audit_abort_trigger_" + suffix;
     await db.execute(sql.raw(
-      "CREATE FUNCTION \\"" + functionName + "\\"() RETURNS trigger LANGUAGE plpgsql AS $$ " +
-      "BEGIN IF NEW.\\"userId\\" = '" + userId + "'::uuid AND NEW.\\"eventType\\" = 'LOGIN_SUCCESS' " +
+      "CREATE FUNCTION \"" + functionName + "\"() RETURNS trigger LANGUAGE plpgsql AS $$ " +
+      "BEGIN IF NEW.\"userId\" = '" + userId + "'::uuid AND NEW.\"eventType\" = 'LOGIN_SUCCESS' " +
       "THEN RAISE EXCEPTION 'injected OPAQUE login audit persistence failure'; END IF; " +
       "RETURN NEW; END; $$",
     ));
     try {
       await db.execute(sql.raw(
-        "CREATE TRIGGER \\"" + triggerName + "\\" BEFORE INSERT ON \\"AuthAuditEvent\\" " +
-        "FOR EACH ROW EXECUTE FUNCTION \\"" + functionName + "\\"()",
+        "CREATE TRIGGER \"" + triggerName + "\" BEFORE INSERT ON \"AuthAuditEvent\" " +
+        "FOR EACH ROW EXECUTE FUNCTION \"" + functionName + "\"()",
       ));
     } catch (error) {
-      await db.execute(sql.raw("DROP FUNCTION IF EXISTS \\"" + functionName + "\\"()"));
+      await db.execute(sql.raw("DROP FUNCTION IF EXISTS \"" + functionName + "\"()"));
       throw error;
     }
     removeTrigger = async () => {
-      try { await db.execute(sql.raw("DROP TRIGGER IF EXISTS \\"" + triggerName + "\\" ON \\"AuthAuditEvent\\"")); }
-      finally { await db.execute(sql.raw("DROP FUNCTION IF EXISTS \\"" + functionName + "\\"()")); }
+      try { await db.execute(sql.raw("DROP TRIGGER IF EXISTS \"" + triggerName + "\" ON \"AuthAuditEvent\"")); }
+      finally { await db.execute(sql.raw("DROP FUNCTION IF EXISTS \"" + functionName + "\"()")); }
     };
 
     await assert.rejects(

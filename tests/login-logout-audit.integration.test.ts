@@ -30,23 +30,23 @@ async function installFailureTrigger(userId: string, eventType: "LOGIN_SUCCESS" 
   const suffix = randomUUID().replace(/-/g, "");
   const fn = "test_login_audit_abort_" + suffix;
   const trigger = "test_login_audit_abort_trigger_" + suffix;
-  const condition = "NEW.\\"userId\\" = '" + userId + "'::uuid AND NEW.\\"eventType\\" = '" + eventType + "'";
+  const condition = "NEW.\"userId\" = '" + userId + "'::uuid AND NEW.\"eventType\" = '" + eventType + "'";
   await db.execute(sql.raw(
-    "CREATE FUNCTION \\"" + fn + "\\"() RETURNS trigger LANGUAGE plpgsql AS $$ " +
+    "CREATE FUNCTION \"" + fn + "\"() RETURNS trigger LANGUAGE plpgsql AS $$ " +
     "BEGIN IF " + condition + " THEN RAISE EXCEPTION 'injected login audit persistence failure'; END IF; " +
     "RETURN NEW; END; $$",
   ));
   try {
     await db.execute(sql.raw(
-      "CREATE TRIGGER \\"" + trigger + "\\" BEFORE INSERT ON \\"AuthAuditEvent\\" FOR EACH ROW EXECUTE FUNCTION \\"" + fn + "\\"()",
+      "CREATE TRIGGER \"" + trigger + "\" BEFORE INSERT ON \"AuthAuditEvent\" FOR EACH ROW EXECUTE FUNCTION \"" + fn + "\"()",
     ));
   } catch (error) {
-    await db.execute(sql.raw("DROP FUNCTION IF EXISTS \\"" + fn + "\\"()"));
+    await db.execute(sql.raw("DROP FUNCTION IF EXISTS \"" + fn + "\"()"));
     throw error;
   }
   return async () => {
-    try { await db.execute(sql.raw("DROP TRIGGER IF EXISTS \\"" + trigger + "\\" ON \\"AuthAuditEvent\\"")); }
-    finally { await db.execute(sql.raw("DROP FUNCTION IF EXISTS \\"" + fn + "\\"()")); }
+    try { await db.execute(sql.raw("DROP TRIGGER IF EXISTS \"" + trigger + "\" ON \"AuthAuditEvent\"")); }
+    finally { await db.execute(sql.raw("DROP FUNCTION IF EXISTS \"" + fn + "\"()")); }
   };
 }
 
