@@ -271,6 +271,23 @@ test("Calendar read operations append audit facts for empty result sets", integr
     });
     assert.equal(settingsEvent.sessionId, actor.sessionId);
     assert.equal(settingsEvent.deviceId, actor.deviceId);
+
+    await tx.delete(statutoryRuleSet).where(eq(statutoryRuleSet.country, "CN"));
+    await tx.delete(annualHolidaySchedule).where(eq(annualHolidaySchedule.country, "CN"));
+    const holidayHistory = await listAdminHolidayHistoryWithAuditDrizzle(ids.adminId, tx, actor);
+    assert.deepEqual(holidayHistory, { rules: [], schedules: [] });
+    const [holidayHistoryEvent] = await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, ids.adminId),
+      eq(authAuditEvent.eventType, "ADMIN_HOLIDAY_HISTORY_LISTED"),
+    ));
+    assert.ok(holidayHistoryEvent);
+    assert.deepEqual(holidayHistoryEvent.metadata, {
+      ruleSetCount: 0,
+      scheduleCount: 0,
+      operationKey: "calendar.admin.holidayhistory.get",
+    });
+    assert.equal(holidayHistoryEvent.sessionId, actor.sessionId);
+    assert.equal(holidayHistoryEvent.deviceId, actor.deviceId);
   });
 });
 

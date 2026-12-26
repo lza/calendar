@@ -80,3 +80,11 @@ The catalog checker and unit test now require every API operation key marked as 
 - This closes only the named empty-result/default-result success branches. The operation catalog remains pending until all applicable route validation, authentication/authorization denial, failure, and retry/replay branches are evidenced.
 
 - CI follow-up: the first run rejected the test fixture's settings year (2199), because the production audit contract intentionally bounds calendar settings years to 1900–2100. The fixture now uses the valid upper boundary (2100); the production schema and strict metadata allowlist remain unchanged.
+
+
+## Calendar holiday-history empty-result branch (2026-12-27)
+
+- Extended the PostgreSQL Calendar empty-result regression to remove CN statutory-rule and annual-schedule rows inside the per-test rollback transaction, then read the administrator holiday-history view.
+- The service must return empty rule/schedule collections and append exactly the bounded `ADMIN_HOLIDAY_HISTORY_LISTED` event with `ruleSetCount: 0`, `scheduleCount: 0`, the stable operation key, and the trusted sessionId/deviceId.
+- The fixture changes are transaction-local and are rolled back after the test; they do not alter shared catalog data.
+- This closes only the holiday-history empty-result success branch. The corresponding operation and all other Calendar operation entries remain pending until the full applicable outcome matrix is evidenced.

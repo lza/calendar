@@ -4634,3 +4634,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 根因：测试把默认设置年份设为2199，但生产 `CALENDAR_SETTINGS_ACCESSED` metadata契约将年份限制在1900–2100。属于测试夹具超出既定产品边界，不是生产实现缺陷。
 - 已将该测试改为合法上边界2100，未放宽Zod schema、审计字段白名单或业务年份边界。
 - 原提交新增的其余空结果审计分支保持不变；等待修复提交的完整PR CI复验。
+
+
+## 2026-12-27 — Calendar holiday-history empty-result audit branch
+
+- Latest baseline before this change: `d6c1fcad7c45e3ef5b857c834af50e4831ac7cec`; PR CI run `51972712683` passed all shared quality gates, including TypeScript, audit policy/catalog checks, Drizzle migration contracts, PostgreSQL integration tests, and Next.js production build.
+- Extended `tests/calendar-data.integration.test.ts` so the Calendar empty-result regression deletes CN statutory-rule and annual-schedule rows only inside its outer rollback transaction, calls the admin holiday-history read service, and asserts empty collections plus the exact zero-count audit metadata and trusted session/device attribution.
+- Updated `docs/security/audit-operation-branch-coverage.md` with the precise branch evidence and its limitation. No catalog operation was promoted from pending; this does not prove authorization denial, invalid route input, retries, or all other branches.
+- No local tests are claimed. The exact new HEAD must pass the full PR CI before this evidence is accepted.
