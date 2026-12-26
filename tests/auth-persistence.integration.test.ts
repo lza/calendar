@@ -2,9 +2,9 @@ import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
-import { authKeyRotation, authRateLimit, opaqueServerKeyVersion } from "../lib/db/schema";
+import { authAuditEvent, authDevice, authKeyRotation, authRateLimit, authSession, deviceEnrollmentChallenge, opaqueServerKeyVersion, recoveryChallenge, secureChannel, user } from "../lib/db/schema";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
@@ -29,62 +29,47 @@ async function withFixture(run: (db: PrismaClient, ids: {
   const nonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
   const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
   try {
-    await db.user.create({ data: { id: userId, email: `${userId}@auth-persistence-test.invalid` } });
-    await db.authDevice.create({
-      data: { id: deviceId, userId, publicKeySpki: randomBytes(91), status: "ACTIVE" },
+    const now = new Date();
+    await drizzleDb.insert(user).values({
+      id: userId,
+      email: `${userId}@auth-persistence-test.invalid`,
+      updatedAt: now,
     });
-    await db.authSession.create({
-      data: {
-        id: sessionId,
-        userId,
-        deviceId,
-        deviceOwnerId: userId,
-        tokenHash,
-        expiresAt: new Date(Date.now() + 60_000),
-      },
+    await drizzleDb.insert(authDevice).values({
+      id: deviceId, userId, publicKeySpki: randomBytes(91), status: "ACTIVE",
     });
-    await db.recoveryChallenge.create({
-      data: {
-        id: challengeId, userId, sessionId, deviceId, nonceHash,
-        expiresAt: new Date(Date.now() + 60_000),
-      },
+    await drizzleDb.insert(authSession).values({
+      id: sessionId, userId, deviceId, deviceOwnerId: userId, tokenHash,
+      expiresAt: new Date(Date.now() + 60_000),
     });
-    await db.deviceEnrollmentChallenge.create({
-      data: {
-        id: enrollmentChallengeId, userId, sessionId, credentialVersion: 0,
-        nonceHash, origin: "https://calendar.example.test", expiresAt: new Date(Date.now() + 60_000),
-      },
+    await drizzleDb.insert(recoveryChallenge).values({
+      id: challengeId, userId, sessionId, deviceId, nonceHash,
+      expiresAt: new Date(Date.now() + 60_000),
     });
-    await db.secureChannel.create({
-      data: {
-        id: randomUUID(), userId, sessionId, deviceId, keyVersion: "test-v1",
-        wrappedTrafficKeys: randomBytes(64), noncePrefixClient: randomBytes(4),
-        noncePrefixServer: randomBytes(4), expiresAt: new Date(Date.now() + 60_000),
-      },
+    await drizzleDb.insert(deviceEnrollmentChallenge).values({
+      id: enrollmentChallengeId, userId, sessionId, credentialVersion: 0,
+      nonceHash, origin: "https://calendar.example.test", expiresAt: new Date(Date.now() + 60_000),
+    });
+    await drizzleDb.insert(secureChannel).values({
+      id: randomUUID(), userId, sessionId, deviceId, keyVersion: "test-v1",
+      wrappedTrafficKeys: randomBytes(64), noncePrefixClient: randomBytes(4),
+      noncePrefixServer: randomBytes(4), expiresAt: new Date(Date.now() + 60_000),
     });
     // The persistence layer deliberately treats PostgreSQL as the authoritative
     // clock. Generate valid fixture expiries from that same clock rather than
     // relying on the Node process clock being synchronized with the DB host.
-    await db.$executeRaw`
-      UPDATE "AuthSession"
-      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
-      WHERE "id" = ${sessionId}::uuid
-    `;
-    await db.$executeRaw`
-      UPDATE "RecoveryChallenge"
-      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
-      WHERE "id" = ${challengeId}::uuid
-    `;
-    await db.$executeRaw`
-      UPDATE "DeviceEnrollmentChallenge"
-      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
-      WHERE "id" = ${enrollmentChallengeId}::uuid
-    `;
-    await db.$executeRaw`
-      UPDATE "SecureChannel"
-      SET "expiresAt" = clock_timestamp() + interval '60 seconds'
-      WHERE "sessionId" = ${sessionId}::uuid
-    `;
+    await drizzleDb.update(authSession)
+      .set({ expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'` })
+      .where(eq(authSession.id, sessionId));
+    await drizzleDb.update(recoveryChallenge)
+      .set({ expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'` })
+      .where(eq(recoveryChallenge.id, challengeId));
+    await drizzleDb.update(deviceEnrollmentChallenge)
+      .set({ expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'` })
+      .where(eq(deviceEnrollmentChallenge.id, enrollmentChallengeId));
+    await drizzleDb.update(secureChannel)
+      .set({ expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'` })
+      .where(eq(secureChannel.sessionId, sessionId));
     await run(db, { userId, deviceId, sessionId, challengeId, enrollmentChallengeId, nonceHash, tokenHash });
   } finally {
     await deleteUserFixtures(db, userId);
