@@ -41,6 +41,7 @@ export async function importAnnualSchedule(
 
 export async function importStatutoryRules(
   database: Database | DatabaseTransaction, userId: string, document: StatutoryRulesDocument, sourceYaml: string,
+  auditActor: CalendarAuditActor | null = null,
 ) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
@@ -102,7 +103,7 @@ export async function setAnnualScheduleActive(database: Database | DatabaseTrans
   });
 }
 
-export async function setStatutoryRuleActive(database: Database | DatabaseTransaction, userId: string, id: string, isActive: boolean) {
+export async function setStatutoryRuleActive(database: Database | DatabaseTransaction, userId: string, id: string, isActive: boolean, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select().from(statutoryRuleSet).where(and(
@@ -150,7 +151,7 @@ export async function deleteAnnualSchedule(database: Database | DatabaseTransact
   });
 }
 
-export async function deleteStatutoryRuleSet(database: Database | DatabaseTransaction, userId: string, id: string) {
+export async function deleteStatutoryRuleSet(database: Database | DatabaseTransaction, userId: string, id: string, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet).where(and(
