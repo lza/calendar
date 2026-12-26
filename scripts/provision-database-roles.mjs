@@ -21,7 +21,7 @@ if (environment === "production" && process.env.DATABASE_ROLE_PROVISION_CONFIRMA
 const client = new Client({ connectionString: adminRaw, connectionTimeoutMillis: 5000, application_name: "carve-time-database-role-provisioning" });
 const runDdl = async (statement) => client.query(statement);
 const runGenerated = async (template, value) => {
-  const result = await client.query("SELECT format($1, $2) AS ddl", [template, value]);
+  const result = await client.query("SELECT format($1::text, $2::text) AS ddl", [template, value]);
   await client.query(result.rows[0].ddl);
 };
 try {
