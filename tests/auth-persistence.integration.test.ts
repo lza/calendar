@@ -531,11 +531,11 @@ test("application recovery guard rejects mismatched session and device reference
     });
 
     const mismatchedDevice = await completeRecoveryWithChallenge(
-      drizzleDb, { ...ids, deviceId: otherDeviceId }, async () => "must-not-complete",
+      tx, { ...ids, deviceId: otherDeviceId }, async () => "must-not-complete",
     );
     assert.equal(mismatchedDevice, null);
     const mismatchedSession = await completeRecoveryWithChallenge(
-      drizzleDb, { ...ids, sessionId: otherSessionId, deviceId: otherDeviceId },
+      tx, { ...ids, sessionId: otherSessionId, deviceId: otherDeviceId },
       async () => "must-not-complete",
     );
     assert.equal(mismatchedSession, null);
