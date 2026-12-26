@@ -297,7 +297,7 @@ test("device revocation invalidates every session bound to the device even with 
     const auditEvent = requiredAt(auditEvents, 0);
     assert.equal(auditEvent.result, "SUCCESS");
     assert.deepEqual(auditEvent.metadata, {
-      reason: "integration-test",
+      reason: "OTHER",
       sessionsRevoked: 2,
       channelsRevoked: 1,
       challengesRevoked: 1,

@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, passwordResetToken, user, userCredential } from "@/lib/db/schema";
 import { revokeUserAuthSessions } from "@/lib/security/auth-persistence";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 /** Changes a legacy password and invalidates prior authorization state atomically. */
 export async function changeLegacyPassword(
@@ -66,7 +67,7 @@ export async function changeLegacyPassword(
       userId: input.userId,
       eventType: "PASSWORD_CHANGED",
       result: "SUCCESS",
-      metadata: { credentialVersion, sessionsRevoked },
+      metadata: buildAuthAuditMetadata("PASSWORD_CHANGED", { credentialVersion, sessionsRevoked }),
     });
     return credentialVersion;
   });

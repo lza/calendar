@@ -3,6 +3,7 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, passwordResetToken, user, userCredential } from "@/lib/db/schema";
 import { revokeUserAuthSessions } from "@/lib/security/auth-persistence";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 export type ConsumePasswordResetTokenResult =
   | "APPLIED"
@@ -106,7 +107,7 @@ export async function consumePasswordResetToken(
       userId: input.userId,
       eventType: "PASSWORD_RESET_COMPLETED",
       result: "SUCCESS",
-      metadata: { credentialVersion, sessionsRevoked },
+      metadata: buildAuthAuditMetadata("PASSWORD_RESET_COMPLETED", { credentialVersion, sessionsRevoked }),
     });
     return "APPLIED";
   });
