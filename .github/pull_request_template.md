@@ -1,6 +1,20 @@
 ## Requirement intake & documentation-first governance
 
-<!-- State whether this PR implements a new user requirement. If yes, state whether the user approved global scope (YES/NO), the unique GOV ID and ADR. If global, link the already-committed G0/G1/G2 specification, registry and traceability baseline; list the earlier documentation commit SHA and the later implementation commit SHA. If no new requirement, state N/A with a reason. -->
+New user requirement: YES/NO
+
+Global scope approved by user: YES/NO/N/A
+
+GOV ID: GOV-XXX-001 / N/A
+
+ADR: ADR-000 / N/A
+
+Authority document: docs/architecture/example-standard.md / N/A
+
+Documentation baseline commit: [full SHA] / N/A
+
+Implementation commit(s): [full SHA(s)] / N/A
+
+Scope/reason: [Explain local scope or why no new requirement applies.]
 
 ## Summary
 

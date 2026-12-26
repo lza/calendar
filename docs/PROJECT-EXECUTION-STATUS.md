@@ -4772,3 +4772,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - G2：新增唯一要求 ID `GOV-GOVERNANCE-001`，映射 ADR-027、权威规范、计划检查器/测试/CI；无实现和CI证据的部分明确 PENDING。
 - G3：待实现PR需求受理声明校验、GOV/ADR/registry/matrix一致性校验、规范文档提交先于业务实现的提交序检查，并为检查器建立负向测试和自身覆盖率门禁。
 - 顺序约束：本批只建立并提交规范文档基线；G3治理检查器作为下一阶段独立代码提交。受治理的业务功能不得先于G0–G3完成。
+
+### 2026-12-27：GOV-GOVERNANCE-001 的 G3 自动门禁实现（CI 待验收）
+
+- 新增 `scripts/lib/requirement-governance-policy.mjs` 和 `scripts/check-requirement-governance-order.mjs`。
+- PR 必须声明是否存在新用户要求、用户是否批准全局范围、GOV ID、ADR、权威规范文件、文档基线提交 SHA、实现提交 SHA；无新增要求或局部要求必须给出具体理由。
+- 对全局要求，检查唯一 GOV/ADR 格式、ADR 登记、GOV→ADR 追踪、权威文档 AUTHORITATIVE 登记、全局索引/ADR/traceability/registry/AGENTS 基线变更，以及文档基线提交必须严格早于业务实现提交；同一提交混入文档和业务实现会失败。
+- PR 模板新增强制需求受理区；共享 CI 增加需求治理检查和策略模块 line/branch/function 100% 覆盖率门禁。
+- 新增 `tests/requirement-governance-policy.test.mjs` 覆盖正常流程、局部/非新需求、缺少声明、GOV/ADR无效、文档登记缺失、矩阵映射缺失、缺少完整文档基线、实现先于文档、同提交混合、SHA不符和未声明实现提交等负向路径。
+- 本批只实现治理检查器与CI门禁，不提前扩展业务代码；首轮CI及真实非Draft PR路径尚待验收。

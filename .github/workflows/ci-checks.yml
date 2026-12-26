@@ -80,6 +80,12 @@ jobs:
       - name: Enforce PR test-layer mapping before review
         run: pnpm governance:check-pr-test-mapping
 
+      - name: Enforce requirement intake and documentation-first governance
+        run: pnpm governance:check-requirement-intake
+
+      - name: Enforce 100% coverage for requirement governance policy
+        run: pnpm governance:test-requirement-policy
+
       - name: Typecheck
         run: pnpm typecheck
 

@@ -8,7 +8,9 @@
 - [x] G0：新增权威规范 `requirement-intake-and-governance-lifecycle.md`，更新唯一索引与 ADR-027。
 - [x] G1：新增权威文档纳入生命周期登记册；更新 AGENTS.md、PR 模板及治理闭环；历史文档语义核验仍需持续。
 - [x] G2：分配 `GOV-GOVERNANCE-001`，关联 ADR-027、规范章节、计划检查器/测试/CI。
-- [ ] G3：PR 需求受理声明检查、GOV/ADR/registry/matrix映射和“规范提交先于业务实现”检查器尚待实现与 CI 验收；完成前不得声称此流程已被机器强制。
+- [x] G3 检查器已实现：`scripts/check-requirement-governance-order.mjs`、`scripts/lib/requirement-governance-policy.mjs`；PR 模板要求明确新需求/全局范围/GOV/ADR/规范文档/文档提交 SHA/实现提交 SHA。
+- [x] G3 共享 CI 已接入需求受理检查与策略模块 100% line/branch/function 覆盖率检查；首次 CI 验收待执行，Draft PR 按既定规则延后。
+- [ ] G3 完成态仍待 CI 成功、负向路径验证和 PR 转 Ready 前的真实非Draft检查；不得把已接线等同于 CI_VERIFIED。
 
 ## G0 — 冻结权威规范
 - [x] 全局索引和决策登记册已存在。
@@ -32,6 +34,8 @@
 - [x] 所有追踪行加入 APPROVED / DOCUMENTED / IMPLEMENTED / CI_VERIFIED / PENDING 等机器可识别状态；无证据项不得冒充验收。
 
 ## G3 — 自动化硬门禁
+- [x] 用户新要求受理与文档优先检查器已加入共享 CI：要求声明、全局范围批准、GOV/ADR关联、权威文档登记、完整G0–G2基线，以及文档提交必须早于业务实现提交；Draft PR 延后，非Draft强制。
+- [x] 需求治理策略模块配置 line/branch/function 100% 覆盖率阈值；CI 首次验收待执行。
 - [x] Node 24.24 test runner 已为 `lib/security/audit-operation-change-review.mjs` 建立 line/branch/function 100% 硬门禁，验证覆盖率命令和CI接线；[ ] 全项目 Unit/Integration/E2E 100% 分层报告和硬阈值仍未完成。
 - [ ] 统一 PEP、AuthorizationIntent、Execution Fence 入口覆盖。
 - [x] 生产部署脚本 `scripts/deploy-ubuntu.sh` 已强制 strict Operation Catalog release gate；[x] PR 层新增变更路由必须同步更新 Catalog `changeReviews`，列明审计影响/无影响理由、operation keys 和测试证据；全量 outcome gate 仍被未验证条目阻塞。
