@@ -3463,3 +3463,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - PostgreSQL integration execution exposed a node-postgres runtime detail not represented by the `sql<Date>` TypeScript annotation: clock-derived timestamp expressions returned strings. Passing those values directly into Drizzle timestamp columns caused `value.toISOString is not a function` in the device-enrollment fixture; the OPAQUE session fixture similarly failed the strict Date input validation.
 - Normalize both clock-derived fixture timestamps to JavaScript `Date` values at the test boundary before inserting/persisting sessions. This changes only integration-test fixture adaptation, not production expiry validation or database clock authority.
 - The run reported 116 passing, 8 failing and 1 skipped tests; all 8 failures are accounted for by the shared device-enrollment fixture timestamp issue (7 cases) and OPAQUE session fixture timestamp issue (1 case). Next exact-HEAD CI must rerun the full quality gate, PostgreSQL integration suite, build, Catalog Audit and Dependency Probe.
+
+
+## 2026-12-26 Device enrollment secondary-user fixture timestamp correction
+
+- The exact-HEAD `2c2ad9c` run passed Typecheck, TypeScript safety policy, Drizzle lifecycle/runtime contracts, empty-database baseline, migration rollback/retry, idempotent seed, static database policy, PostgreSQL catalog audit and Dependency Probe.
+- PostgreSQL integration tests reached 123 passing / 1 failing / 1 skipped. The sole remaining failure was the cross-user/session transplant test's secondary-user fixture, which had one clock-derived timestamp normalization call site not included in the prior correction.
+- Normalize that secondary user's session expiry to a JavaScript `Date` before the Drizzle insert, matching the primary-user fixture. No production logic or test scenario changes.
+- Next exact-HEAD CI must rerun the complete quality gate and build.

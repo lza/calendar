@@ -198,7 +198,7 @@ test("proof cannot be transplanted to another user or Session", options, async (
       const expiry = await db.select({ expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'` }).from(user).where(eq(user.id, otherUserId));
       await db.insert(authSession).values({
         id: otherSessionId, userId: otherUserId, tokenHash: randomBytes(32).toString("hex"),
-        expiresAt: requiredAt(expiry, 0).expiresAt,
+        expiresAt: new Date(requiredAt(expiry, 0).expiresAt as unknown as string),
       });
       assert.deepEqual(await completeDeviceEnrollment(db, {
         ...input, userId: otherUserId, sessionId: otherSessionId,
