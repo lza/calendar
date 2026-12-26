@@ -422,14 +422,14 @@ test("calendar and administrator mutations append audit facts in the same transa
     assert.equal(await deleteChinaFestivalDrizzle(ids.adminId, china.id, tx, adminAuditActor), true);
 
     const annual = await importAnnualScheduleDrizzle(tx, ids.adminId, annualDocument(2096, "audit-annual"), "test-fixture", adminAuditActor);
-    assert.ok(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, false));
-    assert.ok(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, true));
-    assert.equal(await deleteAnnualScheduleDrizzle(tx, ids.adminId, annual.id), true);
+    assert.ok(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, false, adminAuditActor));
+    assert.ok(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, true, adminAuditActor));
+    assert.equal(await deleteAnnualScheduleDrizzle(tx, ids.adminId, annual.id, adminAuditActor), true);
 
     const statutory = await importStatutoryRulesDrizzle(tx, ids.adminId, statutoryDocument("audit-statutory"), "test-fixture", adminAuditActor);
-    assert.ok(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, false));
-    assert.ok(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, true));
-    assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, statutory.id), true);
+    assert.ok(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, false, adminAuditActor));
+    assert.ok(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, true, adminAuditActor));
+    assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, statutory.id, adminAuditActor), true);
 
     const rows = await tx.select({ eventType: authAuditEvent.eventType, metadata: authAuditEvent.metadata, sessionId: authAuditEvent.sessionId, deviceId: authAuditEvent.deviceId })
       .from(authAuditEvent).where(inArray(authAuditEvent.userId, [ids.userId, ids.adminId]));
@@ -442,14 +442,6 @@ test("calendar and administrator mutations append audit facts in the same transa
       assert.equal(row.deviceId, userAuditActor.deviceId);
     }
     for (const row of rows.filter((event) => ["CHINA_FESTIVAL_CREATED", "CHINA_FESTIVAL_UPDATED", "CHINA_FESTIVAL_DEACTIVATED", "CHINA_FESTIVAL_ACTIVATED", "CHINA_FESTIVAL_DELETED", "ANNUAL_SCHEDULE_IMPORTED", "ANNUAL_SCHEDULE_DEACTIVATED", "ANNUAL_SCHEDULE_ACTIVATED", "ANNUAL_SCHEDULE_DELETED", "STATUTORY_RULE_SET_IMPORTED", "STATUTORY_RULE_SET_DEACTIVATED", "STATUTORY_RULE_SET_ACTIVATED", "STATUTORY_RULE_SET_DELETED"].includes(event.eventType))) {
-      assert.equal(row.sessionId, adminAuditActor.sessionId);
-      assert.equal(row.deviceId, adminAuditActor.deviceId);
-    }
-    for (const row of rows.filter((event) => ["CALENDAR_SETTINGS_SAVED", "CUSTOM_FESTIVAL_CREATED", "CUSTOM_FESTIVAL_UPDATED", "CUSTOM_FESTIVAL_DELETED"].includes(event.eventType))) {
-      assert.equal(row.sessionId, userAuditActor.sessionId);
-      assert.equal(row.deviceId, userAuditActor.deviceId);
-    }
-    for (const row of rows.filter((event) => ["CHINA_FESTIVAL_CREATED", "CHINA_FESTIVAL_UPDATED", "CHINA_FESTIVAL_DEACTIVATED", "CHINA_FESTIVAL_ACTIVATED", "CHINA_FESTIVAL_DELETED"].includes(event.eventType))) {
       assert.equal(row.sessionId, adminAuditActor.sessionId);
       assert.equal(row.deviceId, adminAuditActor.deviceId);
     }
