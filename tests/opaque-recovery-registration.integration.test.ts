@@ -59,7 +59,7 @@ test("recovery registration challenge is bound to the factor-verified owner and 
     const f = await fixture(tx);
     const started = await startOpaqueRecoveryRegistration(tx, { recoveryId: f.recoveryId });
     assert.equal(started.ok, true);
-    if (!started.ok) return;
+    if (!started.ok) throw new Error("Expected a recovery registration challenge");
     assert.equal(started.userId, f.userId);
     assert.equal(started.credentialVersion, f.credentialVersion);
 
