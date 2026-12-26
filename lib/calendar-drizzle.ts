@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, count, eq, ilike, or } from "drizzle-orm";
+import { and, asc, count, eq, gte, ilike, lte, or } from "drizzle-orm";
 import { db, type DatabaseTransaction } from "@/lib/db/client";
 import { calendarSettings, chinaFestival, customFestival, user } from "@/lib/db/schema";
 import { customFestivalInputSchema, type CalendarSettingsInput, type CustomFestivalInput } from "@/lib/schemas/calendar";
@@ -166,7 +166,8 @@ export async function listChinaFestivalsAdmin(page: number, pageSize: number, se
     eq(chinaFestival.country, "CN"),
     search ? or(ilike(chinaFestival.name, `%${search}%`), ilike(chinaFestival.key, `%${search}%`)) : undefined,
   );
-  const [{ total }] = await db.select({ total: count() }).from(chinaFestival).where(where);
+  const countRows = await db.select({ total: count() }).from(chinaFestival).where(where);
+  const total = countRows[0]?.total ?? 0;
   const totalPages = Math.ceil(total / pageSize);
   const currentPage = totalPages === 0 ? 1 : Math.min(page, totalPages);
   const items = await db.select().from(chinaFestival).where(where)
@@ -189,7 +190,8 @@ export async function listPublicCustomFestivalsAdmin(
     ) : undefined,
     search ? ilike(customFestival.name, `%${search}%`) : undefined,
   );
-  const [{ total }] = await db.select({ total: count() }).from(customFestival).where(where);
+  const countRows = await db.select({ total: count() }).from(customFestival).where(where);
+  const total = countRows[0]?.total ?? 0;
   const totalPages = Math.ceil(total / pageSize);
   const currentPage = totalPages === 0 ? 1 : Math.min(page, totalPages);
   const items = await db.select().from(customFestival).where(where)

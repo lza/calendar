@@ -3348,3 +3348,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated China Festival admin list/create/update/activation/delete endpoints to Drizzle. List pagination/search is typed, writes recheck ADMIN role under a row lock, and every mutation is constrained to country CN. JSON date-rule schema-version validation remains at the response boundary.
 - Added a dedicated Drizzle calendar persistence module. Existing Prisma-backed calendar domain functions remain temporarily for the holiday-version import/history routes and their integration tests; this commit does not claim the entire calendar domain is Prisma-free.
 - No schema or migration changed. Exact-HEAD TypeScript, PostgreSQL integration tests, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit are required before acceptance. No local pnpm checks are claimed.
+
+
+## 2026-12-26 Calendar API exact-HEAD TypeScript correction
+
+- Exact-HEAD PR CI for `928d29b01a6603581d53c6526328d1385ac81988` passed Push CI, Drizzle Dependency Resolution Probe and PostgreSQL 16 Catalog Audit. The PR quality gate stopped at TypeScript typecheck before integration tests/build.
+- Corrected three type errors in the new calendar Drizzle persistence layer: imported the date-bound operators used by the admin public-festival year filter; handled the aggregate count query as a potentially empty result; and normalized Zod partial-patch fields so absent properties are omitted rather than passed as explicit `undefined` under `exactOptionalPropertyTypes`.
+- No behavior, schema, migration, lock ordering, route contract or authorization policy changed. All prior green gates are tied to the old SHA and must be rerun on the corrective commit.
