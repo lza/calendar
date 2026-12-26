@@ -21,7 +21,7 @@ function callName(expression) {
 
 export function findNetworkCallsInsideTransactions(sourceText, fileName = "source.ts") {
   const source = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, true,
-    fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    /\.(?:js|jsx|mjs|cjs)$/.test(fileName) ? ts.ScriptKind.JS : fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const findings = [];
   function inspectCallback(callback) {
     const body = ts.isArrowFunction(callback) || ts.isFunctionExpression(callback) ? callback.body : undefined;
@@ -57,7 +57,7 @@ async function walk(directory) {
     const absolute = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       if (!ignored.has(entry.name)) found.push(...await walk(absolute));
-    } else if (entry.isFile() && /\.(?:ts|tsx|mts|cts)$/.test(entry.name)) {
+    } else if (entry.isFile() && /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(entry.name)) {
       found.push(absolute);
     }
   }

@@ -1,6 +1,6 @@
 # 历史 Prisma 逻辑引用整改清单（2026-12-23 快照）
 
-> 状态：HISTORICAL / SUPERSEDED。历史基线：`feat/opaque-rfc9807-prototype`，提交 `8062f434c4c54354a01ba98e49603bdaea2fca36`。当前数据库权威为 Drizzle；本文件仅保留当时 Prisma 逻辑引用整改证据，不得作为当前 schema 或 migration 指令。替代规范：[全局数据库与 API 契约规范](./database-and-api-contract-standard.md)、[当前逻辑引用清单](./LOGICAL-REFERENCE-INVENTORY.md)。
+> 状态：HISTORICAL / SUPERSEDED。历史基线：`feat/opaque-rfc9807-prototype`，提交 `8062f434c4c54354a01ba98e49603bdaea2fca36`。当前数据库权威为 Drizzle；本文件仅保留当时 Prisma 逻辑引用整改证据，不得作为当前 schema 或 migration 指令。替代规范：[全局数据库与 API 契约规范](./database-and-api-contract-standard.md)、[当前逻辑引用清单](../LOGICAL-REFERENCE-INVENTORY.md)。
 >
 > 本文全部 Prisma Schema、Migration、命令和状态均为历史记录，不再描述当前执行状态。
 >
