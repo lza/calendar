@@ -644,18 +644,10 @@ test("concurrent key rotation starts have one winner and reject serialization co
 });
 
 test("database permits at most one ACTIVE key version per purpose", integrationOptions, async () => {
-  if (!databaseUrl) return;
-  const suffix = randomUUID();
-  const createdIds: string[] = [];
-  const purposes = [
-    { purpose: "OPAQUE_SERVER_SETUP" as const, code: "opaque", algorithm: "OPAQUE-3DH" },
-    { purpose: "SERVER_SIGNING" as const, code: "sign", algorithm: "ECDSA_P256" },
-    { purpose: "KEK" as const, code: "kek", algorithm: "AES-256-GCM" },
-  ];
+  await withRollbackTransaction(async (tx) => {
 
-  try {
     for (const { purpose, code, algorithm } of purposes) {
-      const existingActive = await drizzleDb.select({ id: opaqueServerKeyVersion.id })
+      const existingActive = await tx.select({ id: opaqueServerKeyVersion.id })
         .from(opaqueServerKeyVersion)
         .where(and(
           eq(opaqueServerKeyVersion.purpose, purpose),
@@ -665,15 +657,16 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
 
       if (existingActive.length === 0) {
         const anchorId = `tka-${code}-${suffix}`;
-        await drizzleDb.insert(opaqueServerKeyVersion).values({
+        await tx.insert(opaqueServerKeyVersion).values({
           id: anchorId, purpose, status: "ACTIVE", algorithm,
         });
-        createdIds.push(anchorId);
       }
 
       await assert.rejects(
-        () => drizzleDb.insert(opaqueServerKeyVersion).values({
-          id: `tkd-${code}-${suffix}`, purpose, status: "ACTIVE", algorithm,
+        () => tx.transaction(async (savepoint) => {
+          await savepoint.insert(opaqueServerKeyVersion).values({
+            id: `tkd-${code}-${suffix}`, purpose, status: "ACTIVE", algorithm,
+          });
         }),
         (error: unknown) => {
           if (typeof error !== "object" || error === null || !("cause" in error)) return false;
@@ -684,17 +677,11 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
     }
 
     const retiringId = `tkr-${suffix}`;
-    await drizzleDb.insert(opaqueServerKeyVersion).values({
+    await tx.insert(opaqueServerKeyVersion).values({
       id: retiringId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM",
     });
-    createdIds.push(retiringId);
-  } finally {
-    if (createdIds.length > 0) {
-      await drizzleDb.delete(opaqueServerKeyVersion).where(inArray(opaqueServerKeyVersion.id, createdIds));
-    }
-  }
+  });
 });
-
 test("password changes revoke active sessions without deleting session records", integrationOptions, async () => {
   await withRollbackDrizzleFixture(async (tx, ids) => {
     const secondSessionId = randomUUID();
