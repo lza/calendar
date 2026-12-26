@@ -4364,3 +4364,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 根因：编辑时从分支原文件重新读取，覆盖了先前尚未提交的版本服务改动；并非服务逻辑或数据库事务问题。
 - 已重新在当前分支文件上补齐 annual/statutory import、activate/deactivate、delete 共6处同事务审计写入，并保持Database/DatabaseTransaction兼容。
 - 失败回归继续保留，待重新CI验证全部17种Calendar/管理员事件和原子回滚。
+
+
+## 2026-12-26 — Calendar operationKey写入运行时审计metadata
+
+- Calendar 13个已实现写操作不再只在catalog静态登记operationKey；事件metadata现在持久化稳定operationKey。
+- `appendCalendarAuditEvent` 校验eventType与operationKey映射，防止调用方将事件归属到错误的API操作。
+- `buildAuthAuditMetadata` 仅额外允许格式受控的保留字段operationKey，仍对事件payload执行严格schema校验并拒绝其他未知字段。
+- catalog新增operationKeyPersisted，CI核对实现证据文件中确实存在对应key；strict release gate要求每个API入口都已完成运行时key绑定。
+- 当前13个Calendar/管理员写操作已绑定；其余26个API操作尚未完成运行时key绑定，正式发布门禁保持阻断。
+- 本批代码尚待CI验证。

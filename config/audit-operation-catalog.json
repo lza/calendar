@@ -13,7 +13,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.account.avatar.post",
@@ -25,7 +26,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.account.avatar.delete",
@@ -37,7 +39,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.account.devices.deviceid.delete",
@@ -53,7 +56,8 @@
       "evidence": [
         "lib/security/auth-persistence.ts",
         "tests/auth-persistence.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.account.devices.get",
@@ -65,7 +69,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.account.opaquerecoverycodes.post",
@@ -82,7 +87,8 @@
       "evidence": [
         "lib/security/opaque-recovery-code-store.ts",
         "tests/opaque-recovery-code-store.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.account.password.patch",
@@ -98,7 +104,8 @@
       "evidence": [
         "lib/security/password-change.ts",
         "tests/password-credential-audit.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.account.profile.patch",
@@ -110,7 +117,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.admin.annualschedules.id.patch",
@@ -128,7 +136,8 @@
         "lib/calendar-version-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.admin.annualschedules.id.delete",
@@ -145,7 +154,8 @@
         "lib/calendar-version-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.admin.annualschedules.import.post",
@@ -162,7 +172,8 @@
         "lib/calendar-version-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.admin.chinafestivals.id.patch",
@@ -181,7 +192,8 @@
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.admin.chinafestivals.id.delete",
@@ -198,7 +210,8 @@
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.admin.chinafestivals.get",
@@ -210,7 +223,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.admin.chinafestivals.post",
@@ -227,7 +241,8 @@
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.admin.holidayrules.id.patch",
@@ -245,7 +260,8 @@
         "lib/calendar-version-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.admin.holidayrules.id.delete",
@@ -262,7 +278,8 @@
         "lib/calendar-version-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.admin.holidayrules.import.post",
@@ -279,7 +296,8 @@
         "lib/calendar-version-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.deviceenrollment.finish.post",
@@ -295,7 +313,8 @@
       "evidence": [
         "lib/security/device-enrollment.ts",
         "tests/device-enrollment-finish.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.deviceenrollment.start.post",
@@ -307,7 +326,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.forgotpassword.post",
@@ -319,7 +339,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.login.post",
@@ -338,7 +359,8 @@
         "lib/security/login-audit.ts",
         "tests/login-failure-audit.integration.test.ts",
         "tests/login-logout-audit.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.logout.post",
@@ -355,7 +377,8 @@
         "lib/session.ts",
         "lib/security/auth-persistence.ts",
         "tests/login-logout-audit.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.opaque.login.finish.post",
@@ -374,7 +397,8 @@
         "lib/security/login-audit.ts",
         "tests/opaque-auth-session.integration.test.ts",
         "tests/login-failure-audit.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.opaque.login.start.post",
@@ -386,7 +410,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.confirmemail.post",
@@ -402,7 +427,8 @@
       "evidence": [
         "lib/security/opaque-account-recovery-email.ts",
         "tests/opaque-account-recovery-email.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.registration.finish.post",
@@ -418,7 +444,8 @@
       "evidence": [
         "lib/security/opaque-account-recovery-completion.ts",
         "tests/opaque-account-recovery-completion.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.registration.start.post",
@@ -434,7 +461,8 @@
       "evidence": [
         "lib/security/opaque-recovery-registration.ts",
         "tests/opaque-recovery-registration.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.start.post",
@@ -450,7 +478,8 @@
       "evidence": [
         "lib/security/opaque-account-recovery-email.ts",
         "tests/opaque-account-recovery-email.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.verifycode.post",
@@ -466,7 +495,8 @@
       "evidence": [
         "lib/security/opaque-recovery-code-consumption.ts",
         "tests/opaque-recovery-code-consumption.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.opaque.registration.finish.post",
@@ -478,7 +508,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.opaque.registration.start.post",
@@ -490,7 +521,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.register.post",
@@ -502,7 +534,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.auth.resetpassword.post",
@@ -518,7 +551,8 @@
       "evidence": [
         "lib/security/password-reset-consumption.ts",
         "tests/password-credential-audit.integration.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.festivals.id.patch",
@@ -535,7 +569,8 @@
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.festivals.id.delete",
@@ -552,7 +587,8 @@
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.festivals.get",
@@ -564,7 +600,8 @@
       "implementationStatus": "unverified",
       "eventTypes": [],
       "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "operationKeyPersisted": false
     },
     {
       "operationKey": "calendar.festivals.post",
@@ -581,7 +618,8 @@
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.settings.patch",
@@ -598,7 +636,8 @@
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
-      ]
+      ],
+      "operationKeyPersisted": true
     }
   ]
 }

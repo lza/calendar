@@ -12,6 +12,7 @@ test("audit operation catalog has stable unique keys and route-method pairs", ()
   for (const entry of catalog.entries) {
     assert.match(entry.operationKey, /^calendar\.[a-z0-9.]+$/);
     assert.equal(entry.auditRequired, true);
+    assert.equal(typeof entry.operationKeyPersisted, "boolean");
     assert.ok(entry.area);
     assert.ok(entry.classification);
     assert.ok(["verified", "unverified"].includes(entry.implementationStatus));

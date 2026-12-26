@@ -11,18 +11,48 @@ export type CalendarAuditEventType = Extract<AuthAuditEventType,
   | "STATUTORY_RULE_SET_IMPORTED" | "STATUTORY_RULE_SET_ACTIVATED" | "STATUTORY_RULE_SET_DEACTIVATED" | "STATUTORY_RULE_SET_DELETED"
 >;
 
-/** Append a calendar/admin audit fact in the same transaction as its business mutation. */
+export type CalendarOperationKey =
+  | "calendar.settings.patch"
+  | "calendar.festivals.post" | "calendar.festivals.id.patch" | "calendar.festivals.id.delete"
+  | "calendar.admin.chinafestivals.post" | "calendar.admin.chinafestivals.id.patch" | "calendar.admin.chinafestivals.id.delete"
+  | "calendar.admin.annualschedules.import.post" | "calendar.admin.annualschedules.id.patch" | "calendar.admin.annualschedules.id.delete"
+  | "calendar.admin.holidayrules.import.post" | "calendar.admin.holidayrules.id.patch" | "calendar.admin.holidayrules.id.delete";
+
+const operationKeysByEvent: Record<CalendarAuditEventType, readonly CalendarOperationKey[]> = {
+  CALENDAR_SETTINGS_SAVED: ["calendar.settings.patch"],
+  CUSTOM_FESTIVAL_CREATED: ["calendar.festivals.post"],
+  CUSTOM_FESTIVAL_UPDATED: ["calendar.festivals.id.patch"],
+  CUSTOM_FESTIVAL_DELETED: ["calendar.festivals.id.delete"],
+  CHINA_FESTIVAL_CREATED: ["calendar.admin.chinafestivals.post"],
+  CHINA_FESTIVAL_UPDATED: ["calendar.admin.chinafestivals.id.patch"],
+  CHINA_FESTIVAL_ACTIVATED: ["calendar.admin.chinafestivals.id.patch"],
+  CHINA_FESTIVAL_DEACTIVATED: ["calendar.admin.chinafestivals.id.patch"],
+  CHINA_FESTIVAL_DELETED: ["calendar.admin.chinafestivals.id.delete"],
+  ANNUAL_SCHEDULE_IMPORTED: ["calendar.admin.annualschedules.import.post"],
+  ANNUAL_SCHEDULE_ACTIVATED: ["calendar.admin.annualschedules.id.patch"],
+  ANNUAL_SCHEDULE_DEACTIVATED: ["calendar.admin.annualschedules.id.patch"],
+  ANNUAL_SCHEDULE_DELETED: ["calendar.admin.annualschedules.id.delete"],
+  STATUTORY_RULE_SET_IMPORTED: ["calendar.admin.holidayrules.import.post"],
+  STATUTORY_RULE_SET_ACTIVATED: ["calendar.admin.holidayrules.id.patch"],
+  STATUTORY_RULE_SET_DEACTIVATED: ["calendar.admin.holidayrules.id.patch"],
+  STATUTORY_RULE_SET_DELETED: ["calendar.admin.holidayrules.id.delete"],
+};
+
 export async function appendCalendarAuditEvent(
   tx: DatabaseTransaction,
   userId: string,
+  operationKey: CalendarOperationKey,
   eventType: CalendarAuditEventType,
-  metadata: unknown,
+  metadata: Record<string, unknown>,
 ): Promise<void> {
+  if (!operationKeysByEvent[eventType].includes(operationKey)) {
+    throw new Error(`CALENDAR_AUDIT_OPERATION_KEY_MISMATCH:${eventType}`);
+  }
   await tx.insert(authAuditEvent).values({
     id: randomUUID(),
     userId,
     eventType,
     result: "SUCCESS",
-    metadata: buildAuthAuditMetadata(eventType, metadata),
+    metadata: buildAuthAuditMetadata(eventType, { ...metadata, operationKey }),
   });
 }

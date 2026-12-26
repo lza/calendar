@@ -275,3 +275,8 @@ An operation is marked `verified` only when its catalog entry names one or more 
 Calendar settings, personal/public custom festivals, the global China festival catalog, statutory-rule versions and annual holiday schedules now append allowlisted audit events inside the same Drizzle transaction as their state changes. Events carry only stable resource identifiers, scope/status, year and version identifiers; source YAML, user-provided descriptions and full business payloads are excluded. The Calendar integration suite asserts the full mutation event set and injects an audit-write failure to prove the custom-festival mutation rolls back with the audit insert.
 
 The operation catalog marks these 13 API write operations verified against the shared Calendar service and integration evidence. Sensitive reads and remaining account/authentication endpoints are still tracked separately as unverified.
+
+
+### Runtime operation-key binding
+
+Calendar audit writers now persist the catalog's stable `operationKey` in the strict metadata envelope. The shared metadata builder treats this as a reserved, syntax-validated field while continuing to reject all other undeclared keys. The Calendar writer also checks the allowed event-type-to-operation-key mapping before inserting. The catalog checker verifies that entries marked `operationKeyPersisted` have the key in their implementation evidence; strict release mode rejects entries without runtime key binding.

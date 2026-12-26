@@ -43,7 +43,7 @@ export async function upsertCalendarSettings(
       set: { ...input, updatedAt: now },
     }).returning();
     if (!row) throw new Error("CALENDAR_SETTINGS_UPSERT_FAILED");
-    await appendCalendarAuditEvent(tx, userId, "CALENDAR_SETTINGS_SAVED", { year: input.year });
+    await appendCalendarAuditEvent(tx, userId, "calendar.settings.patch", "CALENDAR_SETTINGS_SAVED", { year: input.year });
     return row;
   });
 }
@@ -64,7 +64,7 @@ export async function createCustomFestival(userId: string, input: CustomFestival
       updatedAt: now,
     }).returning();
     if (!row) throw new Error("CUSTOM_FESTIVAL_CREATE_FAILED");
-    await appendCalendarAuditEvent(tx, userId, "CUSTOM_FESTIVAL_CREATED", { resourceId: row.id, scope: row.scope });
+    await appendCalendarAuditEvent(tx, userId, "calendar.festivals.post", "CUSTOM_FESTIVAL_CREATED", { resourceId: row.id, scope: row.scope });
     return row;
   });
 }
@@ -117,7 +117,7 @@ export async function patchCustomFestival(
       updatedAt: new Date(),
     }).where(eq(customFestival.id, existing.id)).returning();
     if (!row) return { kind: "not-found" as const };
-    await appendCalendarAuditEvent(tx, userId, "CUSTOM_FESTIVAL_UPDATED", { resourceId: row.id, scope: row.scope });
+    await appendCalendarAuditEvent(tx, userId, "calendar.festivals.id.patch", "CUSTOM_FESTIVAL_UPDATED", { resourceId: row.id, scope: row.scope });
     return { kind: "updated" as const, row };
   });
 }
@@ -133,7 +133,7 @@ export async function deleteCustomFestival(userId: string, festivalId: string, d
       : existing.userId !== userId || existing.scope !== "PERSONAL")) return false;
     const deleted = await tx.delete(customFestival).where(eq(customFestival.id, festivalId)).returning({ id: customFestival.id });
     if (deleted.length !== 1) return false;
-    await appendCalendarAuditEvent(tx, userId, "CUSTOM_FESTIVAL_DELETED", { resourceId: existing.id, scope: existing.scope });
+    await appendCalendarAuditEvent(tx, userId, "calendar.festivals.id.delete", "CUSTOM_FESTIVAL_DELETED", { resourceId: existing.id, scope: existing.scope });
     return true;
   });
 }
@@ -149,7 +149,7 @@ export async function createChinaFestival(userId: string, input: ChinaFestivalIn
       createdAt: now, updatedAt: now,
     }).returning();
     if (!row) throw new Error("CHINA_FESTIVAL_CREATE_FAILED");
-    await appendCalendarAuditEvent(tx, userId, "CHINA_FESTIVAL_CREATED", { resourceId: row.id });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.post", "CHINA_FESTIVAL_CREATED", { resourceId: row.id });
     return row;
   });
 }
@@ -166,7 +166,7 @@ export async function patchChinaFestival(userId: string, festivalId: string, pat
       updatedAt: new Date(),
     }).where(and(eq(chinaFestival.id, festivalId), eq(chinaFestival.country, "CN"))).returning();
     if (!row) return null;
-    await appendCalendarAuditEvent(tx, userId, "CHINA_FESTIVAL_UPDATED", { resourceId: row.id });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.id.patch", "CHINA_FESTIVAL_UPDATED", { resourceId: row.id });
     return row;
   });
 }
@@ -178,7 +178,7 @@ export async function setChinaFestivalActive(userId: string, festivalId: string,
       .where(and(eq(chinaFestival.id, festivalId), eq(chinaFestival.country, "CN")))
       .returning({ id: chinaFestival.id });
     if (rows.length !== 1) return false;
-    await appendCalendarAuditEvent(tx, userId, isActive ? "CHINA_FESTIVAL_ACTIVATED" : "CHINA_FESTIVAL_DEACTIVATED", { resourceId: festivalId });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.id.patch", isActive ? "CHINA_FESTIVAL_ACTIVATED" : "CHINA_FESTIVAL_DEACTIVATED", { resourceId: festivalId });
     return true;
   });
 }
@@ -190,7 +190,7 @@ export async function deleteChinaFestival(userId: string, festivalId: string, da
       .where(and(eq(chinaFestival.id, festivalId), eq(chinaFestival.country, "CN")))
       .returning({ id: chinaFestival.id });
     if (rows.length !== 1) return false;
-    await appendCalendarAuditEvent(tx, userId, "CHINA_FESTIVAL_DELETED", { resourceId: festivalId });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.id.delete", "CHINA_FESTIVAL_DELETED", { resourceId: festivalId });
     return true;
   });
 }

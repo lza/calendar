@@ -29,6 +29,7 @@ for (const entry of catalog.entries ?? []) {
   seenRoutes.add(routeKey);
   if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(entry.method)) errors.push(`Unsupported method: ${routeKey}`);
   if (entry.auditRequired !== true) errors.push(`Protected API operation cannot silently opt out: ${routeKey}`);
+  if (typeof entry.operationKeyPersisted !== "boolean") errors.push(`Missing operationKey persistence status: ${routeKey}`);
   if (!entry.area || !entry.classification) errors.push(`Missing operation classification: ${routeKey}`);
   if (entry.implementationStatus !== "verified" && entry.implementationStatus !== "unverified") errors.push(`Invalid implementation status: ${routeKey}`);
   if (entry.implementationStatus === "verified") {
@@ -39,7 +40,19 @@ for (const entry of catalog.entries ?? []) {
       catch { errors.push(`Missing audit evidence file ${evidencePath}: ${routeKey}`); }
     }
   } else if (!entry.reviewReason) errors.push(`Unverified operation must state its audit review gap: ${routeKey}`);
-  if (strict && entry.implementationStatus !== "verified") errors.push(`Unverified audit implementation: ${routeKey}`);
+  if (entry.operationKeyPersisted === true) {
+    let foundOperationKey = false;
+    for (const evidencePath of entry.evidence ?? []) {
+      try {
+        const source = await readFile(resolve(evidencePath), "utf8");
+        if (source.includes(entry.operationKey)) foundOperationKey = true;
+      } catch { /* evidence-path errors are reported above */ }
+    }
+    if (!foundOperationKey) errors.push(`Operation key is not bound by implementation evidence: ${routeKey}`);
+  }
+  if (strict && (entry.implementationStatus !== "verified" || entry.operationKeyPersisted !== true)) {
+    errors.push(`Strict audit release gate blocked: ${routeKey}`);
+  }
 }
 
 const routeFiles = await walk(resolve("app/api"));

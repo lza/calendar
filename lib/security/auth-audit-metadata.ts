@@ -6,6 +6,7 @@ const recoveryId = z.string().uuid();
 const resourceId = z.string().uuid();
 const versionLabel = z.string().min(1).max(40);
 const calendarScope = z.enum(["PERSONAL", "PUBLIC"]);
+const operationKeySchema = z.string().regex(/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+$/).max(160);
 
 const metadataSchemas = {
   LOGIN_SUCCESS: z.object({}).strict(),
@@ -66,9 +67,20 @@ export type DeviceRevocationReason = "USER_REQUEST" | "ADMIN_REQUEST" | "SECURIT
 
 /** Reject unknown keys and values before audit metadata reaches permanent storage. */
 export function buildAuthAuditMetadata(eventType: AuthAuditEventType, metadata?: unknown): Record<string, unknown> | null {
-  const parsed = metadataSchemas[eventType].safeParse(metadata ?? {});
+  const source = metadata ?? {};
+  let payload: unknown = source;
+  let operationKey: string | undefined;
+  if (source !== null && typeof source === "object" && !Array.isArray(source) && Object.hasOwn(source, "operationKey")) {
+    const record = source as Record<string, unknown>;
+    const parsedOperationKey = operationKeySchema.safeParse(record.operationKey);
+    if (!parsedOperationKey.success) throw new Error(`AUTH_AUDIT_METADATA_INVALID:${eventType}`);
+    operationKey = parsedOperationKey.data;
+    const { operationKey: _operationKey, ...rest } = record;
+    payload = rest;
+  }
+  const parsed = metadataSchemas[eventType].safeParse(payload);
   if (!parsed.success) throw new Error(`AUTH_AUDIT_METADATA_INVALID:${eventType}`);
-  const value = parsed.data as Record<string, unknown>;
+  const value = { ...(parsed.data as Record<string, unknown>), ...(operationKey ? { operationKey } : {}) };
   return Object.keys(value).length === 0 ? null : value;
 }
 
