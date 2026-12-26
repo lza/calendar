@@ -3526,3 +3526,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The next batch also migrates user-wide credential revocation and device revocation with incomplete legacy owner metadata to Drizzle-only fixture setup, inserts, reads and audit assertions. Repeated device revocation remains idempotent, and recovery remains denied after revocation.
 - The test suite still contains Prisma-backed fixture/query usage in other scenarios; no claim of complete Prisma removal is made. The shared test fixture helper retains a temporary ignored legacy parameter until all remaining call sites have migrated.
 - The new combined code + ledger commit requires exact-HEAD PR CI, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. PR #72 and #73 remain Open / Draft / Unmerged.
+
+
+## 2026-12-26 — Drizzle recovery and cross-owner device-reference test migration
+
+- Exact HEAD `3f34e865e9285f1ef83fdff0ec73a0ea9d601582` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. The shared quality gate included TypeScript checks, PostgreSQL integration tests and the Next.js production build.
+- Migrated user-wide session/challenge revocation, device revocation with incomplete legacy owner metadata, cross-owner dangling device references, failed recovery rollback, stale credential-version recovery rejection, and mismatched session/device recovery guards to the Drizzle-only fixture path.
+- Replaced Prisma CRUD and assertions in these scenarios with typed Drizzle inserts/selects and explicit Drizzle SQL for PostgreSQL catalog constraint inspection. The cross-owner case still verifies the database CHECK rejects an explicit owner/user mismatch while device revocation clears permitted dangling references without granting recovery.
+- The independent in-flight recovery-versus-device-revocation lock test and expiry-while-waiting tests remain separate transaction/concurrency coverage and are not wrapped in a shared rollback transaction. Other auth-persistence cases still use transitional Prisma and remain to be migrated.
+- The combined code + ledger commit requires exact-HEAD PR quality gate, Catalog Audit and Dependency Probe. PR #72/#73 remain Open / Draft / Unmerged.

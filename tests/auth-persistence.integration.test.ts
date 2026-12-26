@@ -330,7 +330,7 @@ test("device revocation invalidates every session bound to the device even with 
 });
 
 test("device revocation clears cross-owner dangling references without granting recovery", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     const otherUserId = randomUUID();
     const otherSessionId = randomUUID();
     const otherChallengeId = randomUUID();
@@ -339,148 +339,104 @@ test("device revocation clears cross-owner dangling references without granting 
     const otherTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const otherNonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
 
-    await db.user.create({
-      data: { id: otherUserId, email: `${otherUserId}@auth-persistence-test.invalid` },
+    await drizzleDb.insert(user).values({
+      id: otherUserId, email: `${otherUserId}@auth-persistence-test.invalid`, updatedAt: new Date(),
     });
-
     try {
-      // The CHECK only compares deviceOwnerId with the Session's userId.
-      // It cannot prove that the referenced AuthDevice belongs to that user
-      // after physical foreign keys have been removed.
-      const constraints = await db.$queryRaw<Array<{ definition: string; validated: boolean }>>`
+      const constraints = await drizzleDb.execute(sql<{ definition: string; validated: boolean }>`
         SELECT pg_get_constraintdef(oid) AS "definition", convalidated AS "validated"
         FROM pg_constraint
         WHERE conrelid = '"AuthSession"'::regclass
           AND conname = 'AuthSession_deviceOwner_matches_user_check'
-      `;
-      assert.equal(constraints.length, 1);
-      assert.equal(requiredAt(constraints, 0).validated, true);
-      assert.match(requiredAt(constraints, 0).definition, /deviceOwnerId.*userId/);
+      `);
+      assert.equal(constraints.rows.length, 1);
+      assert.equal(requiredAt(constraints.rows, 0).validated, true);
+      assert.match(requiredAt(constraints.rows, 0).definition, /deviceOwnerId.*userId/);
 
       const rejectedOwnerSessionId = randomUUID();
-      await assert.rejects(() => db.authSession.create({
-        data: {
-          id: rejectedOwnerSessionId,
-          userId: otherUserId,
-          deviceId: ids.deviceId,
-          deviceOwnerId: ids.userId,
-          tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
-          expiresAt: new Date(Date.now() + 60_000),
-        },
+      await assert.rejects(() => drizzleDb.insert(authSession).values({
+        id: rejectedOwnerSessionId, userId: otherUserId, deviceId: ids.deviceId,
+        deviceOwnerId: ids.userId,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
       }));
-      assert.equal(
-        await db.authSession.findUnique({ where: { id: rejectedOwnerSessionId } }),
-        null,
-        "the CHECK must reject an explicit owner/user mismatch",
-      );
+      const rejectedRows = await drizzleDb.select({ id: authSession.id }).from(authSession)
+        .where(eq(authSession.id, rejectedOwnerSessionId));
+      assert.equal(rejectedRows.length, 0, "the CHECK must reject an explicit owner/user mismatch");
 
-      await db.authSession.create({
-        data: {
-          id: otherSessionId,
-          userId: otherUserId,
-          deviceId: ids.deviceId,
-          deviceOwnerId: otherUserId,
-          tokenHash: otherTokenHash,
-          expiresAt: new Date(Date.now() + 60_000),
-        },
+      await drizzleDb.insert(authSession).values({
+        id: otherSessionId, userId: otherUserId, deviceId: ids.deviceId,
+        deviceOwnerId: otherUserId, tokenHash: otherTokenHash,
+        expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
       });
-      await db.recoveryChallenge.create({
-        data: {
-          id: otherChallengeId,
-          userId: otherUserId,
-          sessionId: otherSessionId,
-          deviceId: ids.deviceId,
-          nonceHash: otherNonceHash,
-          expiresAt: new Date(Date.now() + 60_000),
-        },
+      await drizzleDb.insert(recoveryChallenge).values({
+        id: otherChallengeId, userId: otherUserId, sessionId: otherSessionId,
+        deviceId: ids.deviceId, nonceHash: otherNonceHash,
+        expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
       });
-      await db.deviceEnrollmentChallenge.create({
-        data: {
-          id: otherEnrollmentChallengeId,
-          userId: otherUserId,
-          sessionId: otherSessionId,
-          credentialVersion: 0,
-          nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
-          origin: "https://calendar.example.test",
-          expiresAt: new Date(Date.now() + 60_000),
-        },
+      await drizzleDb.insert(deviceEnrollmentChallenge).values({
+        id: otherEnrollmentChallengeId, userId: otherUserId, sessionId: otherSessionId,
+        credentialVersion: 0, nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        origin: "https://calendar.example.test",
+        expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
       });
-      await db.secureChannel.create({
-        data: {
-          id: otherChannelId,
-          userId: otherUserId,
-          sessionId: otherSessionId,
-          deviceId: ids.deviceId,
-          keyVersion: "test-v1",
-          wrappedTrafficKeys: randomBytes(64),
-          noncePrefixClient: randomBytes(4),
-          noncePrefixServer: randomBytes(4),
-          expiresAt: new Date(Date.now() + 60_000),
-        },
+      await drizzleDb.insert(secureChannel).values({
+        id: otherChannelId, userId: otherUserId, sessionId: otherSessionId,
+        deviceId: ids.deviceId, keyVersion: "test-v1", wrappedTrafficKeys: randomBytes(64),
+        noncePrefixClient: randomBytes(4), noncePrefixServer: randomBytes(4),
+        expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
       });
 
       let callbackCalled = false;
-      const recovery = await completeRecoveryWithChallenge(
-        drizzleDb,
-        {
-          userId: otherUserId,
-          deviceId: ids.deviceId,
-          sessionId: otherSessionId,
-          challengeId: otherChallengeId,
-          nonceHash: otherNonceHash,
-        },
-        async () => {
-          callbackCalled = true;
-          return "must-not-complete";
-        },
-      );
+      const recovery = await completeRecoveryWithChallenge(drizzleDb, {
+        userId: otherUserId, deviceId: ids.deviceId, sessionId: otherSessionId,
+        challengeId: otherChallengeId, nonceHash: otherNonceHash,
+      }, async () => {
+        callbackCalled = true;
+        return "must-not-complete";
+      });
       assert.equal(recovery, null);
       assert.equal(callbackCalled, false);
 
-      const beforeRevoke = await db.recoveryChallenge.findUniqueOrThrow({
-        where: { id: otherChallengeId },
-      });
+      const beforeRevoke = await drizzleDb.select().from(recoveryChallenge)
+        .where(eq(recoveryChallenge.id, otherChallengeId)).then((rows) => requiredAt(rows, 0));
       assert.equal(beforeRevoke.status, "PENDING");
       assert.equal(beforeRevoke.consumedAt, null);
 
       const result = await revokeAuthDevice(drizzleDb, {
-        userId: ids.userId,
-        deviceId: ids.deviceId,
-        reason: "cross-owner-dangling-reference-test",
+        userId: ids.userId, deviceId: ids.deviceId, reason: "cross-owner-dangling-reference-test",
       });
       assert.deepEqual(result, {
-        revoked: true,
-        sessionsRevoked: 2,
-        channelsRevoked: 2,
-        challengesRevoked: 2,
-        enrollmentChallengesRevoked: 2,
+        revoked: true, sessionsRevoked: 2, channelsRevoked: 2,
+        challengesRevoked: 2, enrollmentChallengesRevoked: 2,
       });
 
       const [otherSession, otherChallenge, otherChannel, otherEnrollmentChallenge] = await Promise.all([
-        db.authSession.findUniqueOrThrow({ where: { id: otherSessionId } }),
-        db.recoveryChallenge.findUniqueOrThrow({ where: { id: otherChallengeId } }),
-        db.secureChannel.findUniqueOrThrow({ where: { id: otherChannelId } }),
-        db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: otherEnrollmentChallengeId } }),
+        drizzleDb.select().from(authSession).where(eq(authSession.id, otherSessionId)).then((rows) => requiredAt(rows, 0)),
+        drizzleDb.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, otherChallengeId)).then((rows) => requiredAt(rows, 0)),
+        drizzleDb.select().from(secureChannel).where(eq(secureChannel.id, otherChannelId)).then((rows) => requiredAt(rows, 0)),
+        drizzleDb.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, otherEnrollmentChallengeId)).then((rows) => requiredAt(rows, 0)),
       ]);
       assert.ok(otherSession.revokedAt);
       assert.equal(otherChallenge.status, "REVOKED");
       assert.equal(otherChannel.status, "REVOKED");
       assert.equal(otherEnrollmentChallenge.status, "REVOKED");
     } finally {
-      await deleteUserFixtures(db, otherUserId);
+      await deleteUserFixtures(drizzleDb, otherUserId);
     }
   });
 });
 
 test("failed recovery completion rolls back challenge consumption", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     await assert.rejects(
       () => completeRecoveryWithChallenge(drizzleDb, { ...ids }, async () => {
         throw new Error("simulated channel persistence failure");
       }),
       /simulated channel persistence failure/,
     );
-    const challenge = await db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } });
+    const challenge = await drizzleDb.select().from(recoveryChallenge)
+      .where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0));
     assert.equal(challenge.status, "PENDING");
     assert.equal(challenge.consumedAt, null);
   });
@@ -585,9 +541,9 @@ test("device revocation waits for an in-flight recovery transaction and then inv
 });
 
 test("recovery rejects a session whose credential version is stale even when it was not revoked", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
-    await db.userCredential.create({
-      data: { userId: ids.userId, authScheme: "LEGACY_SCRYPT", credentialVersion: 1 },
+  await withDrizzleFixture(async (ids) => {
+    await drizzleDb.insert(userCredential).values({
+      userId: ids.userId, authScheme: "LEGACY_SCRYPT", credentialVersion: 1,
     });
 
     let callbackCalled = false;
@@ -595,12 +551,11 @@ test("recovery rejects a session whose credential version is stale even when it 
       callbackCalled = true;
       return "must-not-complete";
     });
-
     assert.equal(result, null);
     assert.equal(callbackCalled, false);
     const [session, challenge] = await Promise.all([
-      db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
-      db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
+      drizzleDb.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+      drizzleDb.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
     ]);
     assert.equal(session.revokedAt, null);
     assert.equal(session.credentialVersion, 0);
@@ -609,45 +564,31 @@ test("recovery rejects a session whose credential version is stale even when it 
   });
 });
 test("application recovery guard rejects mismatched session and device references", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     const otherDeviceId = randomUUID();
     const otherSessionId = randomUUID();
-    await db.authDevice.create({
-      data: {
-        id: otherDeviceId,
-        userId: ids.userId,
-        publicKeySpki: randomBytes(91),
-        status: "ACTIVE",
-      },
+    await drizzleDb.insert(authDevice).values({
+      id: otherDeviceId, userId: ids.userId, publicKeySpki: randomBytes(91), status: "ACTIVE",
     });
-    await db.authSession.create({
-      data: {
-        id: otherSessionId,
-        userId: ids.userId,
-        deviceOwnerId: ids.userId,
-        deviceId: otherDeviceId,
-        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
-        expiresAt: new Date(Date.now() + 60_000),
-      },
+    await drizzleDb.insert(authSession).values({
+      id: otherSessionId, userId: ids.userId, deviceOwnerId: ids.userId,
+      deviceId: otherDeviceId,
+      tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+      expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
     });
 
     const mismatchedDevice = await completeRecoveryWithChallenge(
-      drizzleDb,
-      { ...ids, deviceId: otherDeviceId },
-      async () => "must-not-complete",
+      drizzleDb, { ...ids, deviceId: otherDeviceId }, async () => "must-not-complete",
     );
     assert.equal(mismatchedDevice, null);
-
     const mismatchedSession = await completeRecoveryWithChallenge(
-      drizzleDb,
-      { ...ids, sessionId: otherSessionId, deviceId: otherDeviceId },
+      drizzleDb, { ...ids, sessionId: otherSessionId, deviceId: otherDeviceId },
       async () => "must-not-complete",
     );
     assert.equal(mismatchedSession, null);
 
-    const challenge = await db.recoveryChallenge.findUniqueOrThrow({
-      where: { id: ids.challengeId },
-    });
+    const challenge = await drizzleDb.select().from(recoveryChallenge)
+      .where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0));
     assert.equal(challenge.status, "PENDING");
     assert.equal(challenge.consumedAt, null);
   });
