@@ -27,6 +27,7 @@ test("audit operation catalog has stable unique keys and route-method pairs", ()
   }
 });
 
-test("unverified operations remain visible as explicit release debt", () => {
-  assert.ok(catalog.entries.some((entry) => entry.implementationStatus === "unverified"));
+test("all cataloged Calendar API operations have verified audit evidence", () => {
+  assert.ok(catalog.entries.every((entry) => entry.implementationStatus === "verified"));
+  assert.ok(catalog.entries.every((entry) => entry.operationKeyPersisted === true));
 });
