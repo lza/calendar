@@ -4011,3 +4011,16 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `reset-drizzle-database.ts` is the only intentional destructive schema reset path; it revalidates the explicit target and connected database identity, rejects production, and executes the schema reset in a transaction. Seed entrypoints also call database-target guards.
 - Raw `pg` SQL in baseline/forward-migration/catalog verification scripts is confined to isolated migration/catalog tests; historical Prisma checksum scripts only read archive manifests and never initialize a database.
 - This is a first-pass scripts/seed audit. Remaining work is to enumerate application raw SQL, Server Components/Actions and all background/bulk write paths before Stage 4 can close.
+
+
+## 2026-12-26 — Drizzle D4 收尾、validators 与 CI 验收
+
+- 分支：`feat/drizzle-migration`；PR #73 base：`feat/opaque-rfc9807-prototype`。
+- 当前验收代码 HEAD：`84f315f7d6c9391b0e406facc9ea1fe0430f32aa`。
+- 新增表级 drizzle-zod validators：24 张表各导出 select / insert / update schema，共 72 个；insert/update 对服务端管理字段采用 omit 边界。新增 `tests/drizzle-zod-schema.test.ts`，并纳入 `pn test:unit`。
+- D4 核对覆盖仓库全部 22 个 PostgreSQL integration test 文件。普通单事务路径使用 `withRollbackTransaction` 或其 fixture wrapper；真实并发、行锁、single-winner、独立 HTTP 子进程、文件密钥 Provider、纯协议测试保留独立连接/进程或不使用数据库。确认 `withUser`、`withOpaqueUser`、`withLegacyCredential` 内部均包装 rollback；独立 fixture 与 HTTP child process 均有 finally 清理；Password Reset Email 全局控制状态在 finally 重置。
+- CI：PR 主质量门 `51932084286` success（Typecheck、Unit + PostgreSQL integration、Next.js production build）；Dependency Probe `51932084113` success；PostgreSQL 16 Catalog Audit `51932084152` success；Push CI `51932080652` success。PR Agent Review `51932084131` skipped，非质量门。
+- GitHub Actions job steps 全部完成且成功，包括空库 Drizzle baseline、增量迁移失败回滚/重试、seed 幂等、历史 Prisma archive checksum、静态 DB policy、无物理 FK/trigger、单元与 PostgreSQL 集成测试及 production build。
+- 未执行本地 pnpm 命令；本轮验收完全依据 GitHub Actions 对上述精确 HEAD 的结果。
+- PR #73 仍 Open / Draft / Unmerged，尚未执行 merge；PR #72 保持 Open / Draft / Unmerged。用户已明确授权：Drizzle 子任务完成后优先合并 PR #73，再回到 `feat/opaque-rfc9807-prototype` 继续主线。
+- 主线 Stage 4 object-scope / field-level authorization audit 仍未完成；Drizzle D4 完成不代表 Stage 4 完成。生产 Migration / 部署仍留到 Stage 10。
