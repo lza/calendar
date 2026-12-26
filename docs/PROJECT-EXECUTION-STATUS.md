@@ -3914,3 +3914,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 
 - Follow-up source review caught two missed fixture-wrapper substitutions in the ordinary session-revocation cases before CI acceptance. Both tests now explicitly enter `withRollbackDrizzleFixture((tx, ids) => ...)`; all inserts, service calls, and reads use that transaction.
 - The user-wide revocation call retains its direct transaction argument; the single-session logout repeat check also uses the transaction. The prior commit is superseded for acceptance by this correction.
+
+
+## 2026-12-26 — Roll back ordinary device-revocation integration scenario
+
+- The device-revocation case covering incomplete legacy owner metadata now runs inside the shared outer rollback fixture. The ownerless session, device/session/channel/recovery/enrollment records, service calls, audit assertions, idempotent second attempt, and recovery-denial check all use the same transaction.
+- `revokeAuthDevice` and `completeRecoveryWithChallenge` accept an existing Drizzle transaction as well as the shared database; nested service transactions become savepoints while preserving the existing device/session/challenge lock order and atomic state transitions.
+- The cross-owner dangling-reference case, device-revocation versus in-flight recovery lock race, and audit-failure rollback case remain independent committed fixtures or dedicated failure-injection transactions; no real concurrency assertion is hidden inside a single outer transaction.
+- This batch is awaiting exact-HEAD Push CI, PR main quality gates, PostgreSQL 16 Catalog Audit, and Drizzle Dependency Probe. No local test/typecheck/build execution is claimed.

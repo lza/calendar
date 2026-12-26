@@ -21,7 +21,7 @@ export type RecoveryChallengeInput = {
  * session/channel/challenge order; it never needs to acquire the User row.
  */
 export async function completeRecoveryWithChallenge<T>(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: RecoveryChallengeInput,
   complete: (tx: DatabaseTransaction) => Promise<T>,
 ): Promise<T | null> {
@@ -122,7 +122,7 @@ export type RevokeAuthDeviceResult = {
  * This is idempotent: a missing or already-revoked device returns revoked=false.
  */
 export async function revokeAuthDevice(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: { userId: string; deviceId: string; reason?: string },
 ): Promise<RevokeAuthDeviceResult> {
   return database.transaction(async (tx) => {
