@@ -3667,3 +3667,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Removed the ignored legacy-client parameter from `createUserWithCredential` and `deleteUserFixtures`; both helpers now expose Drizzle-only signatures.
 - Updated all integration-test call sites to pass only the fixture data or user IDs. No test helper accepts a Prisma client for compatibility.
 - This is a fixture API cleanup only. Four remaining integration suites still need their direct Prisma setup/query paths migrated before Prisma packages can be removed.
+
+
+## 2026-12-26 — OPAQUE recovery-completion and HTTP integration fixtures moved off Prisma
+
+- Reworked the recovery-completion integration suite to create, query, mutate, lock, and clean up all fixtures through the shared Drizzle pool. The independent-connection device-before-session lock-order assertion and concurrent single-winner behavior remain covered.
+- The recovery-completion suite retains rollback assertions for both audit insertion failure and session-revocation failure, using PostgreSQL trigger/function injection through Drizzle.
+- Migrated the OPAQUE login HTTP integration suite's fixture setup and all persistence assertions to Drizzle, including legacy accounts, credentials, sessions, password-reset tokens, recovery-code sets, audit events, and stale-version mutations.
+- Removed the Prisma adapter/client from these suites; the HTTP test continues to exercise the isolated Next.js process and browser-facing OPAQUE flow. The OPAQUE HTTP test remains opt-in via its existing environment flag.

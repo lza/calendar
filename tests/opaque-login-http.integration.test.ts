@@ -8,8 +8,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import * as opaque from "@serenity-kit/opaque";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../app/generated/prisma/client";
+import { and, eq, sql } from "drizzle-orm";
+import { db as drizzleDb } from "../lib/db/client";
+import { authAuditEvent, authSession, opaqueRecoveryCode, passwordResetToken, user, userCredential } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
 import {
@@ -76,13 +77,12 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
   if (!databaseUrl) return;
   await opaque.ready;
 
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const db = drizzleDb;
   const databaseFutureDate = async () => {
-    const [row] = await db.$queryRaw<Array<{ expiresAt: Date }>>`
-      SELECT clock_timestamp() + INTERVAL '5 minutes' AS "expiresAt"
-    `;
-    if (!row) throw new Error("Unable to calculate test session expiry");
-    return row.expiresAt;
+    const result = await db.execute(sql`SELECT clock_timestamp() + INTERVAL '5 minutes' AS "expiresAt"`);
+    const value = (result.rows[0] as { expiresAt?: Date | string } | undefined)?.expiresAt;
+    if (!value) throw new Error("Unable to calculate test session expiry");
+    return value instanceof Date ? value : new Date(value);
   };
   const userIds: string[] = [];
   // FileKeyProvider rejects symlinked directory paths. macOS may expose
@@ -148,10 +148,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       opaqueKeyId: "opaque-ristretto255-v1",
       credentialVersion: 4,
     });
-    const storedCredential = await db.userCredential.findUniqueOrThrow({
-      where: { userId: id },
-      select: { opaqueRecord: true },
-    });
+    const storedCredentialRows = await db.select({ opaqueRecord: userCredential.opaqueRecord }).from(userCredential).where(eq(userCredential.userId, id));
+    const storedCredential = requiredAt(storedCredentialRows, 0);
     assert.deepEqual(Buffer.from(storedCredential.opaqueRecord ?? []), recordBytes);
     recordBytes.fill(0);
     userIds.push(id);
@@ -335,26 +333,26 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       password: account.password,
     });
     assert.equal(legacyFallback.status, 401);
-    assert.equal(await db.authSession.count({ where: { userId: account.id } }), 0);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.userId, account.id))).length, 0);
     assert.equal(legacyFallback.headers.get("set-cookie"), null);
 
     // Historical accounts without a UserCredential row remain compatible
     // with legacy login until an explicit credential row is provisioned.
     const legacyPassword = randomBytes(24).toString("base64url");
-    const legacyUser = await db.user.create({
-      data: {
-        email: `legacy-http-${randomUUID()}@example.invalid`,
-        passwordHash: await hashPassword(legacyPassword),
-      },
-      select: { id: true, email: true },
-    });
+    const legacyUserId = randomUUID();
+    const legacyUser = requiredAt(await db.insert(user).values({
+      id: legacyUserId,
+      email: `legacy-http-${randomUUID()}@example.invalid`,
+      passwordHash: await hashPassword(legacyPassword),
+      updatedAt: new Date(),
+    }).returning({ id: user.id, email: user.email }), 0);
     userIds.push(legacyUser.id);
     const legacyLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
       email: legacyUser.email,
       password: legacyPassword,
     });
     assert.equal(legacyLogin.status, 200);
-    assert.equal(await db.authSession.count({ where: { userId: legacyUser.id } }), 1);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.userId, legacyUser.id))).length, 1);
 
     // The explicit L1 state (LEGACY_SCRYPT plus an enrolled OPAQUE record)
     // must continue to authenticate with scrypt until the user opts into cutover.
@@ -373,7 +371,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       password: enrolledLegacyPassword,
     });
     assert.equal(enrolledLegacyLogin.status, 200);
-    assert.equal(await db.authSession.count({ where: { userId: enrolledLegacyUser.id } }), 1);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.userId, enrolledLegacyUser.id))).length, 1);
 
     // L1 remains a legacy-authenticated account: password change is allowed
     // until an explicit OPAQUE cutover changes authScheme.
@@ -396,10 +394,11 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       }),
     });
     assert.equal(enrolledChange.status, 200);
-    const enrolledCredential = await db.userCredential.findUnique({
-      where: { userId: enrolledLegacyUser.id },
-      select: { authScheme: true, credentialVersion: true, opaqueRecord: true },
-    });
+    const enrolledCredential = (await db.select({
+      authScheme: userCredential.authScheme,
+      credentialVersion: userCredential.credentialVersion,
+      opaqueRecord: userCredential.opaqueRecord,
+    }).from(userCredential).where(eq(userCredential.userId, enrolledLegacyUser.id)))[0];
     assert.equal(enrolledCredential?.authScheme, "LEGACY_SCRYPT");
     assert.equal(enrolledCredential?.credentialVersion, 1);
     const enrolledRecord = enrolledCredential?.opaqueRecord;
@@ -409,22 +408,21 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // A historical account without a credential row can still use the
     // legacy reset flow; the transaction provisions version 1 atomically.
     const legacyResetToken = randomBytes(32).toString("hex");
-    await db.passwordResetToken.create({
-      data: {
-        userId: legacyUser.id,
-        tokenHash: hashToken(legacyResetToken),
-        expiresAt: await databaseFutureDate(),
-      },
+    await db.insert(passwordResetToken).values({
+      id: randomUUID(),
+      userId: legacyUser.id,
+      tokenHash: hashToken(legacyResetToken),
+      expiresAt: await databaseFutureDate(),
     });
     const legacyReset = await jsonRequest(`${baseUrl}/api/auth/reset-password`, {
       token: legacyResetToken,
       password: randomBytes(24).toString("base64url"),
     });
     assert.equal(legacyReset.status, 200, `legacy reset failed: ${await legacyReset.clone().text()}`);
-    const resetCredential = await db.userCredential.findUnique({
-      where: { userId: legacyUser.id },
-      select: { authScheme: true, credentialVersion: true },
-    });
+    const resetCredential = (await db.select({
+      authScheme: userCredential.authScheme,
+      credentialVersion: userCredential.credentialVersion,
+    }).from(userCredential).where(eq(userCredential.userId, legacyUser.id)))[0];
     assert.equal(resetCredential?.authScheme, "LEGACY_SCRYPT");
     assert.equal(resetCredential?.credentialVersion, 1);
 
@@ -451,7 +449,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       keyStretching: OPAQUE_KEY_STRETCHING,
     });
     assert.equal(wrongFinish, undefined);
-    assert.equal(await db.authSession.count({ where: { userId: account.id } }), 0);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.userId, account.id))).length, 0);
 
     // Correct protocol completion returns a real HttpOnly application cookie
     // and persists only the hash of its independent random session token.
@@ -491,11 +489,11 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.match(cookie, /Path=\//i);
     const token = cookie.match(/(?:^|[,; ])calendar_auth=([a-f0-9]{64})(?:;|$)/i)?.[1];
     assert.ok(token, "application session cookie token must be present");
-    const session = await db.authSession.findUnique({ where: { tokenHash: hashToken(token) } });
+    const session = (await db.select().from(authSession).where(eq(authSession.tokenHash, hashToken(token))))[0];
     assert.ok(session);
     assert.equal(session.userId, account.id);
     assert.equal(session.credentialVersion, 4);
-    assert.equal(await db.authSession.count({ where: { userId: account.id } }), 1);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.userId, account.id))).length, 1);
 
     // Recovery-code issuance requires a fresh OPAQUE proof, not merely the
     // authenticated application Session. The proof is consumed atomically
@@ -525,9 +523,10 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     const initialRecoveryPayload = await initialRecoveryResponse.json() as { codes: string[] };
     assert.equal(initialRecoveryPayload.codes.length, 10);
     assert.equal(new Set(initialRecoveryPayload.codes).size, 10);
-    const initialRecoveryRows = await db.opaqueRecoveryCode.findMany({
-      where: { userId: account.id, credentialVersion: 4 },
-    });
+    const initialRecoveryRows = await db.select().from(opaqueRecoveryCode).where(and(
+      eq(opaqueRecoveryCode.userId, account.id),
+      eq(opaqueRecoveryCode.credentialVersion, 4),
+    ));
     assert.equal(initialRecoveryRows.length, 10);
     assert.deepEqual(
       new Set(initialRecoveryRows.map((row) => row.codeHash)),
@@ -544,7 +543,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       { mode: "INITIAL", ...initialRecoveryProof },
     );
     assert.equal(recoveryProofReplay.status, 409);
-    assert.equal(await db.opaqueRecoveryCode.count({ where: { userId: account.id } }), 10);
+    assert.equal((await db.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(eq(opaqueRecoveryCode.userId, account.id))).length, 10);
 
     const rotationProof = await startLogin(account);
     const rotationResponse = await authenticatedJsonRequest(
@@ -562,9 +561,10 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(rotatedPayload.codes.length, 10);
     assert.equal(new Set(rotatedPayload.codes).size, 10);
     assert.equal(rotatedPayload.codes.some((code) => initialRecoveryPayload.codes.includes(code)), false);
-    const allRecoveryRows = await db.opaqueRecoveryCode.findMany({
-      where: { userId: account.id, credentialVersion: 4 },
-    });
+    const allRecoveryRows = await db.select().from(opaqueRecoveryCode).where(and(
+      eq(opaqueRecoveryCode.userId, account.id),
+      eq(opaqueRecoveryCode.credentialVersion, 4),
+    ));
     assert.equal(allRecoveryRows.length, 20);
     assert.equal(allRecoveryRows.filter((row) => row.revokedAt !== null).length, 10);
     assert.equal(allRecoveryRows.filter((row) => row.revokedAt === null && row.consumedAt === null).length, 10);
@@ -572,12 +572,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       new Set(allRecoveryRows.filter((row) => row.revokedAt === null).map((row) => row.codeHash)),
       new Set(rotatedPayload.codes.map(hashOpaqueRecoveryCode)),
     );
-    assert.equal(await db.authAuditEvent.count({
-      where: { userId: account.id, eventType: "OPAQUE_RECOVERY_CODES_CREATED", result: "SUCCESS" },
-    }), 1);
-    assert.equal(await db.authAuditEvent.count({
-      where: { userId: account.id, eventType: "OPAQUE_RECOVERY_CODES_ROTATED", result: "SUCCESS" },
-    }), 1);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, account.id), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_CREATED"), eq(authAuditEvent.result, "SUCCESS")))).length, 1);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, account.id), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_ROTATED"), eq(authAuditEvent.result, "SUCCESS")))).length, 1);
 
     // Authenticated account JSON endpoints share the same 16 KiB streaming body limit.
     for (const route of ["/api/account/password", "/api/account/profile"]) {
@@ -597,10 +593,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
 
     // Legacy password mutation endpoints must not alter an OPAQUE account,
     // even while its historical scrypt hash is retained for a controlled rollback.
-    const opaqueHashBefore = (await db.user.findUnique({
-      where: { id: account.id },
-      select: { passwordHash: true },
-    }))?.passwordHash;
+    const opaqueHashBefore = (await db.select({ passwordHash: user.passwordHash }).from(user).where(eq(user.id, account.id)))[0]?.passwordHash;
     const legacyPasswordChange = await fetch(`${baseUrl}/api/account/password`, {
       method: "PATCH",
       headers: {
@@ -615,37 +608,30 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       }),
     });
     assert.equal(legacyPasswordChange.status, 409);
-    assert.equal((await db.user.findUnique({
-      where: { id: account.id },
-      select: { passwordHash: true },
-    }))?.passwordHash, opaqueHashBefore);
-    assert.equal(await db.authSession.count({ where: { userId: account.id, revokedAt: null } }), 1);
+    assert.equal((await db.select({ passwordHash: user.passwordHash }).from(user).where(eq(user.id, account.id)))[0]?.passwordHash, opaqueHashBefore);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(and(eq(authSession.userId, account.id), sql`"revokedAt" IS NULL`))).length, 1);
 
     // A reset token created before a possible credential cutover is consumed
     // but cannot mutate the retained scrypt hash after the account is OPAQUE.
     const resetToken = randomBytes(32).toString("hex");
     const resetTokenHash = hashToken(resetToken);
-    await db.passwordResetToken.create({
-      data: {
-        userId: account.id,
-        tokenHash: resetTokenHash,
-        expiresAt: await databaseFutureDate(),
-      },
+    await db.insert(passwordResetToken).values({
+      id: randomUUID(),
+      userId: account.id,
+      tokenHash: resetTokenHash,
+      expiresAt: await databaseFutureDate(),
     });
     const legacyPasswordReset = await jsonRequest(`${baseUrl}/api/auth/reset-password`, {
       token: resetToken,
       password: randomBytes(24).toString("base64url"),
     });
     assert.equal(legacyPasswordReset.status, 400);
-    assert.equal(await db.passwordResetToken.count({ where: { tokenHash: resetTokenHash } }), 0);
-    assert.equal((await db.user.findUnique({
-      where: { id: account.id },
-      select: { passwordHash: true },
-    }))?.passwordHash, opaqueHashBefore);
+    assert.equal((await db.select({ id: passwordResetToken.id }).from(passwordResetToken).where(eq(passwordResetToken.tokenHash, resetTokenHash))).length, 0);
+    assert.equal((await db.select({ passwordHash: user.passwordHash }).from(user).where(eq(user.id, account.id)))[0]?.passwordHash, opaqueHashBefore);
 
     // Forgot-password remains enumeration-safe and does not issue a legacy
     // reset token for an OPAQUE account.
-    const resetCountBeforeRequest = await db.passwordResetToken.count({ where: { userId: account.id } });
+    const resetCountBeforeRequest = (await db.select({ id: passwordResetToken.id }).from(passwordResetToken).where(eq(passwordResetToken.userId, account.id))).length;
     const forgotOpaque = await jsonRequest(`${baseUrl}/api/auth/forgot-password`, {
       email: account.email,
     });
@@ -654,7 +640,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。",
     });
     assert.equal(
-      await db.passwordResetToken.count({ where: { userId: account.id } }),
+      (await db.select({ id: passwordResetToken.id }).from(passwordResetToken).where(eq(passwordResetToken.userId, account.id))).length,
       resetCountBeforeRequest,
     );
 
@@ -662,7 +648,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     const replay = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, finishBody);
     assert.equal(replay.status, 401);
     assert.equal(replay.headers.get("set-cookie"), null);
-    assert.equal(await db.authSession.count({ where: { userId: account.id } }), 1);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.userId, account.id))).length, 1);
 
     // A tampered protocol message is rejected without a cookie or session.
     const tamperAccount = await createOpaqueUser(
@@ -683,7 +669,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     });
     assert.equal(tamperResponse.status, 401);
     assert.equal(tamperResponse.headers.get("set-cookie"), null);
-    assert.equal(await db.authSession.count({ where: { userId: tamperAccount.id } }), 0);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.userId, tamperAccount.id))).length, 0);
 
     // A credential-version change after start invalidates the old challenge.
     const staleAccount = await createOpaqueUser(
@@ -691,10 +677,9 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       randomBytes(24).toString("base64url"),
     );
     const stale = await startLogin(staleAccount);
-    await db.userCredential.update({
-      where: { userId: staleAccount.id },
-      data: { credentialVersion: { increment: 1 } },
-    });
+    await db.update(userCredential)
+      .set({ credentialVersion: sql`"credentialVersion" + 1` })
+      .where(eq(userCredential.userId, staleAccount.id));
     const staleResponse = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, {
       email: staleAccount.email,
       challengeId: stale.challengeId,
@@ -702,7 +687,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     });
     assert.equal(staleResponse.status, 401);
     assert.equal(staleResponse.headers.get("set-cookie"), null);
-    assert.equal(await db.authSession.count({ where: { userId: staleAccount.id } }), 0);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.userId, staleAccount.id))).length, 0);
 
     // Unknown users take the dummy OPAQUE start path with the same response shape.
     const unknownClient = opaque.client.startLogin({ password: randomBytes(24).toString("base64url") });
@@ -716,7 +701,6 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
   } finally {
     if (child) await stopServer(child);
     await deleteUserFixtures( userIds);
-    await db.$disconnect();
     await rm(keyDirectory, { recursive: true, force: true });
     await rm(path.join(process.cwd(), distDir), { recursive: true, force: true });
   }
