@@ -88,3 +88,13 @@ The catalog checker and unit test now require every API operation key marked as 
 - The service must return empty rule/schedule collections and append exactly the bounded `ADMIN_HOLIDAY_HISTORY_LISTED` event with `ruleSetCount: 0`, `scheduleCount: 0`, the stable operation key, and the trusted sessionId/deviceId.
 - The fixture changes are transaction-local and are rolled back after the test; they do not alter shared catalog data.
 - This closes only the holiday-history empty-result success branch. The corresponding operation and all other Calendar operation entries remain pending until the full applicable outcome matrix is evidenced.
+
+
+## Admin version mutation target-not-found audit gap (2026-12-27)
+
+- Source review of `app/api/admin/annual-schedules/[id]/route.ts` and `app/api/admin/holiday-rules/[id]/route.ts` found that authenticated ADMIN PATCH/DELETE requests with a syntactically valid but nonexistent CN record receive HTTP 404.
+- The domain services `setAnnualScheduleActive`, `deleteAnnualSchedule`, `setStatutoryRuleActive`, and `deleteStatutoryRuleSet` currently return `null`/`false` before appending an audit event when the target row is absent. Thus the failed protected attempt is not durably represented in the audit ledger.
+- This is an implementation gap, not merely missing test coverage. Do not add a test that treats absence of an event as acceptable completion, and do not mark the four operation catalog entries verified.
+- Required follow-up: define a bounded failure/rejection event contract (including stable operation key, resource type, opaque/nonexistent resource identifier policy, reason code, trusted actor/session/device, and result semantics); append the failure event in a separate transaction after the mutation transaction returns not-found, while ensuring an audit-write failure is surfaced rather than silently returning 404. Avoid logging untrusted raw identifiers or request payloads.
+- Extend PostgreSQL integration tests for all four operations to assert 404-equivalent service outcomes and exactly one bounded failure event; add injected failure coverage for the failure-event append path. Revisit concurrency semantics so a row disappearing between lookup and mutation cannot bypass failure auditing.
+- The full success mutation remains atomic with its success event. This finding is limited to target-not-found branches; unauthenticated/unauthorized and invalid-input route branches need a separate policy decision on whether and how they are durably audited.

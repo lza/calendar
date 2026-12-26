@@ -4642,3 +4642,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Extended `tests/calendar-data.integration.test.ts` so the Calendar empty-result regression deletes CN statutory-rule and annual-schedule rows only inside its outer rollback transaction, calls the admin holiday-history read service, and asserts empty collections plus the exact zero-count audit metadata and trusted session/device attribution.
 - Updated `docs/security/audit-operation-branch-coverage.md` with the precise branch evidence and its limitation. No catalog operation was promoted from pending; this does not prove authorization denial, invalid route input, retries, or all other branches.
 - No local tests are claimed. The exact new HEAD must pass the full PR CI before this evidence is accepted.
+
+
+### 2026-12-27：管理员版本变更目标不存在时缺少失败审计（实现缺口）
+
+- 最新提交 `d6fd39472294856859c8a8a6541a1d7b0e333625` 的 PR CI run `51973532607` 已全部通过：Typecheck、TypeScript安全策略、审计metadata/catalog门禁、Drizzle生命周期与空库基线、审计表ACL、无物理外键/用户Trigger检查、Unit/PostgreSQL集成测试、Next.js production build 均 success。
+- 复核 `app/api/admin/annual-schedules/[id]/route.ts`、`app/api/admin/holiday-rules/[id]/route.ts` 及其领域服务发现：合法ADMIN对不存在目标执行PATCH/DELETE时，服务返回 `null`/`false`，路由返回404，但不会写入失败审计事件。
+- 影响服务：`setAnnualScheduleActive`、`deleteAnnualSchedule`、`setStatutoryRuleActive`、`deleteStatutoryRuleSet`。这违反受保护操作必须覆盖失败结果的全系统审计完整性目标；目前按实现缺口登记，不能仅通过增加测试来合理化“无事件”。
+- 后续需先扩展严格审计事件契约，定义失败事件、固定reason code、operation key、资源类型/标识策略、可信actor/session/device和result语义；再在业务事务确认not-found后，以独立事务持久化失败事件。失败事件写入失败必须显式失败关闭，不能静默返回404。
+- 后续增加四个服务的PostgreSQL目标不存在事件断言、失败事件INSERT故障注入、并发删除/目标消失竞态覆盖。未经这些测试，不将对应catalog operation标记为verified。
+- PR #72继续Open / Draft / Unmerged；Stage 4和全系统审计完整性发布门槛保持进行中。
