@@ -3566,3 +3566,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The concurrent session creator now holds the User row through an explicit Drizzle transaction while the revocation service waits on a separate shared-pool connection; the test still verifies both sessions are revoked after the serialized commit.
 - Password-reset tests now use Drizzle for user/credential/token setup and all postcondition reads. Token single-use, credential version increment, authorization-state revocation and token cleanup assertions are preserved.
 - Other password-reset rollback/OPAQUE/cooldown tests and audit-failure trigger scenarios remain to migrate. The next exact-HEAD CI run is required for this batch.
+
+
+## 2026-12-26 — Drizzle password-reset rollback coverage
+
+- Exact HEAD `cece192775671e08af61151f2365f183800f3b01` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe.
+- Migrated password-reset rollback-on-session-revocation-failure and OPAQUE credential-protection tests to the Drizzle-only fixture path. User password, credential and token fixtures plus all postcondition reads now use typed Drizzle operations.
+- Preserved the atomic rollback assertions for legacy credential reset and the unsupported-OPAQUE behavior, including token cleanup without mutating the OPAQUE credential or revoking sessions.
+- Other password-reset cooldown/validation tests and audit-failure trigger coverage remain in migration scope. This batch requires exact-HEAD CI.
