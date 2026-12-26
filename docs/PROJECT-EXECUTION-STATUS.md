@@ -4086,5 +4086,5 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 移除独立 `drizzle-dependency-probe` 与 `drizzle-catalog-audit` 工作流；主 CI 不再生成临时 schema、候选 lockfile 或 forward migration fixture，也不再运行重复的迁移专用契约和历史 Prisma 哈希校验。
 - 主 CI 保留实际必需的数据库初始化，改为通过受保护的 `pnpm db:deploy` 应用已提交 Drizzle migration；随后保留系统数据幂等初始化、数据库策略检查、无物理外键检查、全部业务单元/集成测试和 Next.js build。
 - 删除只为上述探针服务的脚本及 `drizzle-runtime.integration.test.ts`；保留唯一正式 Drizzle baseline SQL、schema/snapshot/journal、`drizzle-zod` 业务 schema 测试、数据库目标保护、事务回滚测试辅助器和全部业务集成测试。历史 Prisma SQL 文件继续只读归档，删除的是一次性哈希 manifest 与其生成/校验程序，不修改历史 SQL。
-- 清理未被业务调用的 `lib/observability/logger.ts` 占位实现；不删除 `docker-compose.yml` 或 Ubuntu 部署脚本，因为 README 与 `deploy-ubuntu.sh` 仍将其作为生产部署路径使用（本地开发仍使用本机 PostgreSQL，不要求 Compose）。
+- 初次静态审查将 `lib/observability/logger.ts` 误判为未使用；清理后全量 CI 的 TypeScript 检查发现 `lib/db/client.ts` 仍通过它记录连接池初始化与客户端错误，因此已在后续修复提交中恢复该模块。未删除 `docker-compose.yml` 或 Ubuntu 部署脚本，因为 README 与 `deploy-ubuntu.sh` 仍将其作为生产部署路径使用（本地开发仍使用本机 PostgreSQL，不要求 Compose）。
 - 本次清理尚待 GitHub CI 对新提交执行验证；不能将迁移任务旧 run 的成功结果视为清理后代码的 CI 结果。
