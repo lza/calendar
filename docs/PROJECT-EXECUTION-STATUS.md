@@ -3399,3 +3399,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The `66c6897` PR quality gate exposed that calendar bootstrap and the admin festival page need a year-only settings upsert, not a replacement of the user's full preference record.
 - Drizzle `upsertCalendarSettings` now accepts a required year plus optional preference fields. New rows receive the database-schema defaults; conflict updates modify only supplied fields, preserving existing user preferences.
 - Added PostgreSQL integration coverage for default creation and partial preference updates. The new commit requires fresh CI acceptance.
+
+
+## 2026-12-26 Drizzle Prisma 引用清理批次
+
+- 精确 HEAD `fca4fc4ea3afcebbb197fd441d769e62006a8de3` 的 Push 工作流、PR 主质量门、Drizzle PostgreSQL Catalog Audit、Dependency Resolution Probe 均 completed / success；PR Agent Review 为 skipped。该提交的 CI 验收完成。
+- 继续审计运行时代码后，定位到两个残留 Prisma 引用：`app/admin/holidays/page.tsx` 的法定规则/年度安排读取，以及设备撤销 Route Handler 中未使用的 Prisma import。
+- 本批将管理员假期页的 CN 规则集和年度安排查询改为共享 Drizzle 数据库与 schema 表；保留原有管理员身份检查、CN 范围、排序和 DTO 映射。设备撤销路由移除无用 Prisma import，撤销仍由已迁移的 Drizzle 持久化服务执行。
+- 本批不删除 Prisma 兼容层、依赖、配置或历史 Migration。待全仓库运行时/测试/脚本引用审计完成后，再统一切换 package scripts 和移除 Prisma runtime/CLI。
+- 本提交尚待新的 Push / PR CI 验收；未声称本地执行测试。
