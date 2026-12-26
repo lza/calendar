@@ -297,7 +297,7 @@ test("device revocation invalidates every session bound to the device even with 
 });
 
 test("device revocation clears cross-owner dangling references without granting recovery", integrationOptions, async () => {
-  await withDrizzleFixture(async (ids) => {
+  await withRollbackDrizzleFixture(async (tx, ids) => {
     const otherUserId = randomUUID();
     const otherSessionId = randomUUID();
     const otherChallengeId = randomUUID();
@@ -306,11 +306,10 @@ test("device revocation clears cross-owner dangling references without granting 
     const otherTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const otherNonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
 
-    await drizzleDb.insert(user).values({
+    await tx.insert(user).values({
       id: otherUserId, email: `${otherUserId}@auth-persistence-test.invalid`, updatedAt: new Date(),
     });
-    try {
-      const constraints = await drizzleDb.execute(sql`
+      const constraints = await tx.execute(sql`
         SELECT pg_get_constraintdef(oid) AS "definition", convalidated AS "validated"
         FROM pg_constraint
         WHERE conrelid = '"AuthSession"'::regclass
@@ -322,33 +321,35 @@ test("device revocation clears cross-owner dangling references without granting 
       assert.match(requiredAt(constraintRows, 0).definition, /deviceOwnerId.*userId/);
 
       const rejectedOwnerSessionId = randomUUID();
-      await assert.rejects(() => drizzleDb.insert(authSession).values({
-        id: rejectedOwnerSessionId, userId: otherUserId, deviceId: ids.deviceId,
-        deviceOwnerId: ids.userId,
-        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
-        expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
+      await assert.rejects(() => tx.transaction(async (savepoint) => {
+        await savepoint.insert(authSession).values({
+          id: rejectedOwnerSessionId, userId: otherUserId, deviceId: ids.deviceId,
+          deviceOwnerId: ids.userId,
+          tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+          expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
+        });
       }));
-      const rejectedRows = await drizzleDb.select({ id: authSession.id }).from(authSession)
+      const rejectedRows = await tx.select({ id: authSession.id }).from(authSession)
         .where(eq(authSession.id, rejectedOwnerSessionId));
       assert.equal(rejectedRows.length, 0, "the CHECK must reject an explicit owner/user mismatch");
 
-      await drizzleDb.insert(authSession).values({
+      await tx.insert(authSession).values({
         id: otherSessionId, userId: otherUserId, deviceId: ids.deviceId,
         deviceOwnerId: otherUserId, tokenHash: otherTokenHash,
         expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
       });
-      await drizzleDb.insert(recoveryChallenge).values({
+      await tx.insert(recoveryChallenge).values({
         id: otherChallengeId, userId: otherUserId, sessionId: otherSessionId,
         deviceId: ids.deviceId, nonceHash: otherNonceHash,
         expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
       });
-      await drizzleDb.insert(deviceEnrollmentChallenge).values({
+      await tx.insert(deviceEnrollmentChallenge).values({
         id: otherEnrollmentChallengeId, userId: otherUserId, sessionId: otherSessionId,
         credentialVersion: 0, nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
         origin: "https://calendar.example.test",
         expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
       });
-      await drizzleDb.insert(secureChannel).values({
+      await tx.insert(secureChannel).values({
         id: otherChannelId, userId: otherUserId, sessionId: otherSessionId,
         deviceId: ids.deviceId, keyVersion: "test-v1", wrappedTrafficKeys: randomBytes(64),
         noncePrefixClient: randomBytes(4), noncePrefixServer: randomBytes(4),
@@ -366,7 +367,7 @@ test("device revocation clears cross-owner dangling references without granting 
       assert.equal(recovery, null);
       assert.equal(callbackCalled, false);
 
-      const beforeRevoke = await drizzleDb.select().from(recoveryChallenge)
+      const beforeRevoke = await tx.select().from(recoveryChallenge)
         .where(eq(recoveryChallenge.id, otherChallengeId)).then((rows) => requiredAt(rows, 0));
       assert.equal(beforeRevoke.status, "PENDING");
       assert.equal(beforeRevoke.consumedAt, null);
@@ -380,21 +381,17 @@ test("device revocation clears cross-owner dangling references without granting 
       });
 
       const [otherSession, otherChallenge, otherChannel, otherEnrollmentChallenge] = await Promise.all([
-        drizzleDb.select().from(authSession).where(eq(authSession.id, otherSessionId)).then((rows) => requiredAt(rows, 0)),
-        drizzleDb.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, otherChallengeId)).then((rows) => requiredAt(rows, 0)),
-        drizzleDb.select().from(secureChannel).where(eq(secureChannel.id, otherChannelId)).then((rows) => requiredAt(rows, 0)),
-        drizzleDb.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, otherEnrollmentChallengeId)).then((rows) => requiredAt(rows, 0)),
+        tx.select().from(authSession).where(eq(authSession.id, otherSessionId)).then((rows) => requiredAt(rows, 0)),
+        tx.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, otherChallengeId)).then((rows) => requiredAt(rows, 0)),
+        tx.select().from(secureChannel).where(eq(secureChannel.id, otherChannelId)).then((rows) => requiredAt(rows, 0)),
+        tx.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, otherEnrollmentChallengeId)).then((rows) => requiredAt(rows, 0)),
       ]);
       assert.ok(otherSession.revokedAt);
       assert.equal(otherChallenge.status, "REVOKED");
       assert.equal(otherChannel.status, "REVOKED");
       assert.equal(otherEnrollmentChallenge.status, "REVOKED");
-    } finally {
-      await deleteUserFixtures( otherUserId);
-    }
   });
 });
-
 test("failed recovery completion rolls back challenge consumption", integrationOptions, async () => {
   await withRollbackDrizzleFixture(async (tx, ids) => {
     await assert.rejects(
