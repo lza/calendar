@@ -3746,3 +3746,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated all three login/logout audit integration cases to the outer rollback wrapper. User, device, session, channel, recovery, enrollment and audit fixtures are created and asserted inside the same transaction.
 - Widened `persistAuthSession` and `revokeAuthSession` to accept an existing Drizzle transaction; their own transaction scopes become nested savepoints, preserving atomicity while allowing the test wrapper to roll back the complete case.
 - PostgreSQL trigger DDL for injected login/logout audit failures is now transaction-scoped; explicit fixture and trigger cleanup is no longer required in these cases.
+
+
+## 2026-12-26 — Extend automatic rollback to password and reset audit tests
+
+- Migrated all four password-change/password-reset audit integration cases to the rollback wrapper. User, credential, session, reset-token and trigger fixtures now live entirely inside the test transaction.
+- Widened the password-change and password-reset services to accept an existing Drizzle transaction. Their inner transaction scopes now nest as savepoints; PostgreSQL's default READ COMMITTED isolation is retained without forcing a new top-level isolation setting.
+- Injected audit-trigger failures now roll back only the service savepoint, allowing the test to inspect unchanged credentials, reset tokens and sessions before the outer test transaction is rolled back.

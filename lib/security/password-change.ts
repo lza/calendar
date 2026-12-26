@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import type { Database } from "@/lib/db/client";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, passwordResetToken, user, userCredential } from "@/lib/db/schema";
 import { revokeUserAuthSessions } from "@/lib/security/auth-persistence";
 
 /** Changes a legacy password and invalidates prior authorization state atomically. */
 export async function changeLegacyPassword(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: { userId: string; expectedPasswordHash: string; nextPasswordHash: string },
 ): Promise<number> {
   return database.transaction(async (tx) => {
@@ -69,5 +69,5 @@ export async function changeLegacyPassword(
       metadata: { credentialVersion, sessionsRevoked },
     });
     return credentialVersion;
-  }, { isolationLevel: "read committed" });
+  });
 }

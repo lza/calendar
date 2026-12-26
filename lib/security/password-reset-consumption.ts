@@ -29,7 +29,7 @@ type ConsumePasswordResetTokenDependencies = {
  * that a failure after credential mutation rolls the whole transaction back.
  */
 export async function consumePasswordResetToken(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: ConsumePasswordResetTokenInput,
   dependencies: ConsumePasswordResetTokenDependencies = {},
 ): Promise<ConsumePasswordResetTokenResult> {
@@ -109,5 +109,5 @@ export async function consumePasswordResetToken(
       metadata: { credentialVersion, sessionsRevoked },
     });
     return "APPLIED";
-  }, { isolationLevel: "read committed" });
+  });
 }
