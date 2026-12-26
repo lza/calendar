@@ -61,7 +61,7 @@ PostgreSQL 集成测试通过生产使用的 `consumeAuthRateLimitBucket()` 执�
 
 ## Account profile / avatar 写入拒绝路径测试
 
-PostgreSQL 集成测试将隔离 PrismaClient 注入共享 `enforceAuthRateLimit()`，验证超过用户桶额度时返回 429、包含 `Retry-After` 与 `Cache-Control: no-store`，且模拟 Route Handler 的 guard 不会继续执行用户字段更新。该测试覆盖共享 enforcement 层与写入守卫语义，不等同于真实 Next.js HTTP Route Handler E2E；Route 源码同时核对了限流调用位于 body parser / Prisma update 之前。
+PostgreSQL 集成测试将隔离 Drizzle database client 注入共享 `enforceAuthRateLimit()`，验证超过用户桶额度时返回 429、包含 `Retry-After` 与 `Cache-Control: no-store`，且模拟 Route Handler 的 guard 不会继续执行用户字段更新。该测试覆盖共享 enforcement 层与写入守卫语义，不等同于真实 Next.js HTTP Route Handler E2E；Route 源码同时核对了限流调用位于 body parser / Drizzle update 之前。
 
 ## 认证 API 响应缓存策略
 
