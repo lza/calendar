@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { db } from "@/lib/db/client";
 
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentUser } from "@/lib/session";

@@ -35,7 +35,7 @@ export async function readUserAvatarWithAudit(database: Executor, userId: string
   });
 }
 
-export async function saveUserAvatarWithAudit(database: Executor, userId: string, bytes: Buffer, mimeType: "image/jpeg" | "image/png" | "image/webp") {
+export async function saveUserAvatarWithAudit(database: Executor, userId: string, bytes: Buffer, mimeType: string) {
   return database.transaction(async (tx) => {
     const [updated] = await tx.update(user).set({ avatarData: bytes, avatarMimeType: mimeType, avatarUpdatedAt: new Date() })
       .where(eq(user.id, userId)).returning({ id: user.id });
