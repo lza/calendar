@@ -15,7 +15,7 @@ test("accepts a no-audit-impact review with an explicit reason and test evidence
   assert.deepEqual(validate({ catalog: { entries: [entry], changeReviews: [{ ...review, disposition: "no-audit-impact", reviewedOperationKeys: [], reason: "Only response formatting changes; no protected action changes." }] } }), []);
 });
 test("does not require catalog review when no API operations changed", () => assert.deepEqual(validate({ changedOperations: [], catalogChanged: false }), []));
-test("rejects changed handlers without a catalog update", () => assert.ok(validate({ catalogChanged: false }).some(error => error.includes("without updating")));
+test("rejects changed handlers without a catalog update", () => assert.ok(validate({ catalogChanged: false }).some(error => error.includes("without updating"))));
 test("rejects unsupported methods", () => assert.ok(validate({ changedOperations: [{ ...operation, method: "OPTIONS" }] }).some(error => error.includes("Unsupported"))));
 test("rejects operations missing from the catalog", () => assert.ok(validate({ catalog: { entries: [], changeReviews: [] } }).some(error => error.includes("no catalog entry"))));
 test("rejects missing explicit review", () => assert.ok(validate({ catalog: { entries: [entry], changeReviews: [] } }).some(error => error.includes("explicit audit change review"))));

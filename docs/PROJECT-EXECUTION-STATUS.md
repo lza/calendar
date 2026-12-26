@@ -4757,3 +4757,4 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 使用Node 24.24内置测试覆盖率，为该治理关键模块建立line/branch/function 100%硬门禁；这是首个可执行覆盖率切片，不代表整个Unit suite或Integration/E2E达到100%。
 - 新增PR模板要求为每个变更API route提供Catalog changeReviews证据。当前分支仍为Draft，因此PR增量检查在Draft期间按规则跳过；转为Ready后强制执行。
 - 本批 commit SHA 与 PR CI run 待补充；失败时先修复，不扩大到G4业务代码。
+- 首次 PR CI Run `51992159696` 已验证增量审查脚本通过，但治理覆盖率测试文件有一处括号语法错误，导致 Node test runner 在收集阶段退出；已修复测试文件，保持100%阈值不变，等待下一轮 CI。
