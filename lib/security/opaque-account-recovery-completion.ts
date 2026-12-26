@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { Database } from "@/lib/db/client";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
 
 const CHALLENGE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RECOVERY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -12,7 +12,7 @@ export type CompleteOpaqueAccountRecoveryResult =
   | { ok: false };
 
 export async function completeOpaqueAccountRecovery(
-  db: Database,
+  db: Database | DatabaseTransaction,
   input: { challengeId: string; registrationRecord: Uint8Array; opaqueKeyId: string },
 ): Promise<CompleteOpaqueAccountRecoveryResult> {
   if (
