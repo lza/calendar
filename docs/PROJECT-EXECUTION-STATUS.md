@@ -3623,3 +3623,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated `tests/opaque-recovery-code-store.integration.test.ts` to Drizzle-only fixture creation/cleanup, recovery-code reads/counts, audit assertions, and temporary PostgreSQL trigger/function DDL.
 - Preserved ten-digest-only storage, initial issuance idempotency, atomic rotation/revocation, stale credential-version rejection, one-time proof arbitration, and rollback when audit persistence fails. Trigger/function cleanup remains in finally blocks.
 - Removed Prisma Client/adapter usage and per-test connection lifecycle from this suite. Exact-HEAD CI must validate the migration.
+
+
+## 2026-12-26 — Recovery-code store test migration typecheck correction
+
+- The first exact-HEAD run for `6f630d81710112274e62e531a6ecceffdd0f06d9` passed the PostgreSQL 16 Catalog Audit and Dependency Probe but stopped at TypeScript due duplicate Drizzle imports and a missing local `requiredAt` helper.
+- Removed duplicate imports and added the bounded array accessor used by the Drizzle audit lookup. No application logic, test scenarios or assertions were changed.
+- A new exact-HEAD PR quality gate is required.

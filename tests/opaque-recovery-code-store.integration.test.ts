@@ -6,8 +6,6 @@ import { and, eq, sql } from "drizzle-orm";
 import { authAuditEvent, opaqueRecoveryCode, userCredential } from "../lib/db/schema";
 import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
 import { db as drizzleDb } from "../lib/db/client";
-import { and, eq, sql } from "drizzle-orm";
-import { authAuditEvent, opaqueRecoveryCode, userCredential } from "../lib/db/schema";
 import { replaceOpaqueRecoveryCodeSet } from "../lib/security/opaque-recovery-code-store";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
@@ -236,3 +234,9 @@ test("recovery code issuance rolls back code digests when audit persistence fail
     } finally { await removeTrigger?.(); }
   });
 });
+
+function requiredAt<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  assert.ok(value, `Expected a value at index ${index}`);
+  return value;
+}
