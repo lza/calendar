@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import type { Database } from "@/lib/db/client";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { passwordResetEmailControl } from "@/lib/db/schema";
 
 export type PasswordResetEmailReservation =
@@ -32,7 +32,7 @@ function asDate(value: Date | string | undefined): Date {
 
 /** Reserve one global SMTP attempt under a PostgreSQL singleton-row lock. */
 export async function reservePasswordResetEmail(
-  database: Database, policy: PasswordResetEmailPolicy = getPasswordResetEmailPolicy(),
+  database: Database | DatabaseTransaction, policy: PasswordResetEmailPolicy = getPasswordResetEmailPolicy(),
 ): Promise<PasswordResetEmailReservation> {
   return database.transaction(async (tx) => {
     const rows = await tx.select({
@@ -72,7 +72,7 @@ export async function reservePasswordResetEmail(
 
 /** Apply an SMTP result only while the reservation's generation remains current. */
 export async function recordPasswordResetEmailOutcome(
-  database: Database, reservation: Extract<PasswordResetEmailReservation, { allowed: true }>,
+  database: Database | DatabaseTransaction, reservation: Extract<PasswordResetEmailReservation, { allowed: true }>,
   succeeded: boolean, policy: PasswordResetEmailPolicy = getPasswordResetEmailPolicy(),
 ): Promise<void> {
   await database.transaction(async (tx) => {

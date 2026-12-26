@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eq, sql } from "drizzle-orm";
-import { db } from "../lib/db/client";
+import { db, type Database, type DatabaseTransaction } from "../lib/db/client";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import { passwordResetEmailControl } from "../lib/db/schema";
 import { reservePasswordResetEmail, recordPasswordResetEmailOutcome, type PasswordResetEmailPolicy } from "../lib/security/password-reset-email-control";
 
@@ -9,8 +10,8 @@ const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
 const policy: PasswordResetEmailPolicy = { hourlyBudget: 7, failureThreshold: 2, openDurationMs: 10_000, probeLeaseMs: 30_000 };
 
-async function resetControl() {
-  await db.update(passwordResetEmailControl).set({
+async function resetControl(database: Database | DatabaseTransaction = db) {
+  await database.update(passwordResetEmailControl).set({
     budgetWindowStartedAt: sql<Date>`clock_timestamp()`, budgetCount: 0, consecutiveFailures: 0,
     circuitOpenedUntil: null, probeLeaseUntil: null, generation: sql<number>`"generation" + 1`,
     updatedAt: sql<Date>`clock_timestamp()`,
@@ -68,19 +69,19 @@ test("SMTP breaker opens, permits one half-open probe, and recovers only after p
 });
 
 test("SMTP breaker ignores a late success from an older generation", integrationOptions, async () => {
-  try {
-    await resetControl();
-    const older = await reservePasswordResetEmail(db, policy);
-    const failureOne = await reservePasswordResetEmail(db, policy);
-    const failureTwo = await reservePasswordResetEmail(db, policy);
+  await withRollbackTransaction(async (tx) => {
+    await resetControl(tx);
+    const older = await reservePasswordResetEmail(tx, policy);
+    const failureOne = await reservePasswordResetEmail(tx, policy);
+    const failureTwo = await reservePasswordResetEmail(tx, policy);
     if (!older.allowed || !failureOne.allowed || !failureTwo.allowed) throw new Error("expected normal reservations");
-    await recordPasswordResetEmailOutcome(db, failureOne, false, policy);
-    await recordPasswordResetEmailOutcome(db, failureTwo, false, policy);
-    await recordPasswordResetEmailOutcome(db, older, true, policy);
-    const state = await db.select({ circuitOpenedUntil: passwordResetEmailControl.circuitOpenedUntil })
+    await recordPasswordResetEmailOutcome(tx, failureOne, false, policy);
+    await recordPasswordResetEmailOutcome(tx, failureTwo, false, policy);
+    await recordPasswordResetEmailOutcome(tx, older, true, policy);
+    const state = await tx.select({ circuitOpenedUntil: passwordResetEmailControl.circuitOpenedUntil })
       .from(passwordResetEmailControl).where(eq(passwordResetEmailControl.id, 1));
     assert.ok(requiredAt(state, 0).circuitOpenedUntil);
-  } finally { await resetControl(); }
+  });
 });
 
 test("SMTP budget reservation fails closed when PostgreSQL is unavailable", async () => {

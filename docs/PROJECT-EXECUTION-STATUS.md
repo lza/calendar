@@ -3864,3 +3864,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The five ordinary issuance scenarios (nonce digest persistence, replacement/revocation, stale credential version, expired/revoked session, and already-bound session) now create fixtures and run assertions inside `withRollbackTransaction`.
 - Both concurrent issuance scenarios remain on committed fixtures and independent pool connections, preserving the actual row-lock and logout/issuance race assertions.
 - Exact HEAD `471d6372ff52f0af0e24fc13c8bdadd9f09f7b7e` is awaiting its own Push/PR CI, PostgreSQL Catalog Audit, and Dependency Resolution Probe; no acceptance is claimed until those checks complete.
+
+
+## 2026-12-26 — Roll back stale-generation SMTP breaker integration case
+
+- The sequential stale-generation scenario in `tests/password-reset-email-control.integration.test.ts` now runs inside the shared outer rollback transaction; its singleton control-row reset, reservation/outcome transitions, and assertions all use the same transaction.
+- The reservation service and outcome recorder accept an existing Drizzle transaction, so nested service transactions become savepoints and the test leaves the global control row unchanged.
+- The 40-request budget contention test and the half-open probe single-winner test remain on independent committed connections; the unavailable-database fail-closed test remains a unit-style isolated fake.
+- This batch intentionally does not wrap tests that assert actual concurrent PostgreSQL serialization.
