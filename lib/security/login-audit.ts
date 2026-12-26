@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent } from "@/lib/db/schema";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 export type LoginFailureMethod = "LEGACY_SCRYPT" | "OPAQUE";
 export type LoginFailureReason =
@@ -27,10 +28,10 @@ export async function recordLoginFailure(
           userId: input.userId,
           eventType: "LOGIN_FAILURE",
           result: "FAILURE",
-          metadata: {
+          metadata: buildAuthAuditMetadata("LOGIN_FAILURE", {
             method: input.method,
             reasonCode: input.reasonCode,
-          },
+          }),
         })
         .returning({ id: authAuditEvent.id });
       return event?.id ?? null;

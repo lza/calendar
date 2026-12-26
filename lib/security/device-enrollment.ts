@@ -2,6 +2,7 @@ import { createHash, createPublicKey, randomBytes, randomUUID, verify as verifyS
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, user, userCredential } from "@/lib/db/schema";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 export const DEVICE_ENROLLMENT_AUDIENCE = "carve-time-calendar:device-enrollment:v1";
@@ -199,7 +200,7 @@ export async function completeDeviceEnrollment(
     await tx.insert(authAuditEvent).values({
       id: randomUUID(), userId: input.userId, sessionId: input.sessionId, deviceId,
       eventType: "DEVICE_ENROLLED", result: "SUCCESS",
-      metadata: { algorithm: ALGORITHM, credentialVersion: version },
+      metadata: buildAuthAuditMetadata("DEVICE_ENROLLED", { algorithm: ALGORITHM, credentialVersion: version }),
     });
     return { ok: true, deviceId } as const;
   }, { isolationLevel: "read committed" });

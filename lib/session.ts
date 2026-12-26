@@ -5,6 +5,7 @@ import { db, type Database, type DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, authSession, userCredential } from "@/lib/db/schema";
 import type { AuthUser } from "@/lib/schemas/auth";
 import { revokeAuthSession } from "@/lib/security/auth-persistence";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 const AUTH_COOKIE = "calendar_auth";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
@@ -153,6 +154,7 @@ export async function persistAuthSession(
       sessionId,
       eventType: "LOGIN_SUCCESS",
       result: "SUCCESS",
+      metadata: buildAuthAuditMetadata("LOGIN_SUCCESS"),
     });
     return currentVersion;
   });
@@ -237,6 +239,7 @@ export async function persistOpaqueAuthSession(
       sessionId,
       eventType: "LOGIN_SUCCESS",
       result: "SUCCESS",
+      metadata: buildAuthAuditMetadata("LOGIN_SUCCESS"),
     });
   });
 }

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, recoveryChallenge, secureChannel, user } from "@/lib/db/schema";
+import { buildAuthAuditMetadata, normalizeDeviceRevocationReason } from "@/lib/security/auth-audit-metadata";
 
 export type RecoveryChallengeInput = {
   challengeId: string;
@@ -263,13 +264,13 @@ export async function revokeAuthDevice(
       deviceId: input.deviceId,
       eventType: "DEVICE_REVOKED",
       result: "SUCCESS",
-      metadata: {
-        reason: input.reason ?? "unspecified",
+      metadata: buildAuthAuditMetadata("DEVICE_REVOKED", {
+        reason: normalizeDeviceRevocationReason(input.reason),
         sessionsRevoked: sessions.length,
         channelsRevoked: channels.length,
         challengesRevoked: challenges.length,
         enrollmentChallengesRevoked: enrollmentChallenges.length,
-      },
+      }),
     });
 
     return {
@@ -483,11 +484,11 @@ export async function revokeAuthSession(
         sessionId: session.id,
         eventType: "LOGOUT",
         result: "SUCCESS",
-        metadata: {
+        metadata: buildAuthAuditMetadata("LOGOUT", {
           enrollmentChallengesRevoked: enrollmentChallenges.length,
           channelsRevoked: channels.length,
           challengesRevoked: challenges.length,
-        },
+        }),
       });
     }
 
