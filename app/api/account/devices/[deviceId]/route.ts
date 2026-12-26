@@ -28,6 +28,7 @@ export async function DELETE(
       userId: auth.user.id,
       deviceId: parsed.data,
       reason: "USER_REQUEST",
+      actorSessionId: auth.sessionId,
       operationKey: "calendar.account.devices.deviceid.delete",
     });
     if (!result.revoked) return NextResponse.json({ message: "设备不存在或已经撤销" }, {

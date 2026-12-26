@@ -267,7 +267,7 @@ test("device revocation invalidates every session bound to the device even with 
     });
 
     const result = await revokeAuthDevice(tx, {
-      userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test",
+      userId: ids.userId, deviceId: ids.deviceId, reason: "integration-test", actorSessionId: ids.sessionId,
     });
     assert.deepEqual(result, {
       revoked: true, sessionsRevoked: 2, channelsRevoked: 1,
@@ -296,6 +296,7 @@ test("device revocation invalidates every session bound to the device even with 
     ));
     const auditEvent = requiredAt(auditEvents, 0);
     assert.equal(auditEvent.result, "SUCCESS");
+    assert.equal(auditEvent.sessionId, ids.sessionId);
     assert.deepEqual(auditEvent.metadata, {
       reason: "OTHER",
       sessionsRevoked: 2,

@@ -124,7 +124,7 @@ export type RevokeAuthDeviceResult = {
  */
 export async function revokeAuthDevice(
   database: Database | DatabaseTransaction,
-  input: { userId: string; deviceId: string; reason?: string; operationKey?: string },
+  input: { userId: string; deviceId: string; reason?: string; operationKey?: string; actorSessionId?: string },
 ): Promise<RevokeAuthDeviceResult> {
   return database.transaction(async (tx) => {
     const devices = await tx
@@ -261,6 +261,7 @@ export async function revokeAuthDevice(
     await tx.insert(authAuditEvent).values({
       id: randomUUID(),
       userId: input.userId,
+      sessionId: input.actorSessionId ?? null,
       deviceId: input.deviceId,
       eventType: "DEVICE_REVOKED",
       result: "SUCCESS",
