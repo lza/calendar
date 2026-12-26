@@ -3651,3 +3651,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 
 - The exact-HEAD retry for `4ef29604806fcd81c2296a5b05f66278da70ea03` passed Catalog Audit and Dependency Probe but TypeScript identified the same required `updatedAt` field on the second, cross-user `opaqueAccountRecovery` fixture insert.
 - Added the missing timestamp to that fixture as well. No runtime behavior or assertions changed; exact-HEAD CI is rerun.
+
+
+## 2026-12-26 — OPAQUE account-recovery completion integration suite Drizzle cutover
+
+- Migrated `tests/opaque-account-recovery-completion.integration.test.ts` to the shared Drizzle pool for user/credential and recovery fixtures, authorization-state setup, reads, counts, expiry updates, lock observation, and PostgreSQL failure-trigger injection.
+- Preserved atomic OPAQUE credential replacement, credential-version advancement, revocation of sessions/devices/channels/enrollment and recovery challenges, login/registration state invalidation, recovery-code revocation, audit metadata, and the guarantee that recovery completion does not create a new session.
+- Kept the device-before-session lock-order test as a real independent-connection PostgreSQL contention test; concurrent completion remains a two-submission single-winner test.
+- Retained failure injection for both audit insertion and session revocation, verifying the full credential/recovery/authorization-state transaction rolls back and ensuring trigger/function cleanup in finally blocks.
+- This is a test-suite-only Drizzle cutover. Exact-HEAD PR quality gate, PostgreSQL 16 Catalog Audit, and Dependency Resolution Probe are required before acceptance.
