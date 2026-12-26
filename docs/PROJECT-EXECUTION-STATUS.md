@@ -3967,3 +3967,5 @@ CI/source correction (2026-12-26): the first account-write rate-limit rollback c
 - `lib/calendar-drizzle.ts` accepts an optional `Database | DatabaseTransaction` for the calendar domain operations and read helpers; production callers retain the shared application database default. Calendar version services continue to receive the database/transaction explicitly.
 - Four true concurrency tests (annual schedule/statutory import and activation serialization) remain on committed fixtures and independent connections. No concurrency/lock assertion was converted to a single outer transaction.
 - Exact-HEAD CI is required before acceptance; no local typecheck, PostgreSQL test, or build execution is claimed.
+
+CI/source correction (2026-12-26): post-commit source review found that the final calendar version-role test had been appended rather than replaced, leaving its previous committed-fixture variant duplicated. The duplicate legacy test block is removed; exactly one rollback-backed version-role test remains. The correction is recorded before accepting CI for this batch.
