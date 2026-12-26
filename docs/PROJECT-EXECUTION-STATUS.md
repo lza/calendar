@@ -3592,3 +3592,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Removed the last `PrismaClient` / `PrismaPg` imports, Prisma per-test client construction, legacy callback fixture helper, and `$disconnect` from `tests/auth-persistence.integration.test.ts`. All scenarios in this integration suite now use Drizzle for fixture creation, reads, writes, concurrency lock observation, and cleanup.
 - The file-level migration is complete; other test files and repository runtime/scripts may still contain Prisma references. Next work is a repository-wide Prisma reference audit and migration of remaining test helpers/call sites before removing Prisma packages and runtime configuration.
 - This combined code + ledger commit requires exact-HEAD PR quality gate, Catalog Audit and Dependency Probe.
+
+
+## 2026-12-26 — Password credential and audit integration suite Drizzle cutover
+
+- Exact HEAD `20abef39d4d0042941ffce8c6202b12b04c32500` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. The complete `auth-persistence.integration.test.ts` suite is now Prisma-free.
+- Migrated `tests/password-credential-audit.integration.test.ts` to Drizzle-only fixture creation, active-session setup, audit queries, credential/password/token assertions, and cleanup.
+- Password-change and password-reset audit-failure injection remains real PostgreSQL trigger DDL executed through Drizzle; triggers/functions are removed in finally blocks. Success audit metadata, credential-version increments, session revocation, and rollback-on-audit-failure assertions are retained.
+- Removed Prisma Client/adapter and per-test Prisma connection lifecycle from this suite. The next exact-HEAD CI run must validate the migration.
