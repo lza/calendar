@@ -1,6 +1,6 @@
 # SSO 数据库 ER 模型设计
 
-> 状态：概念 ER 设计稿，供数据库评审；不是 Drizzle Schema，也不代表数据库迁移已经实施。模型仅覆盖独立 SSO PostgreSQL 集群，不包含 Calendar 或未来业务应用的业务表。
+> 状态：用户批准的 SSO 目标数据架构设计；不是 Drizzle Schema，也不代表数据库迁移已经实施。模型仅覆盖独立 SSO PostgreSQL 集群，不包含 Calendar 或未来业务应用的业务表。
 
 > 当前实现约束：所有物理外键、ORM relation navigation 和用户自定义 Trigger 均禁止。本文 ER 连线仅表示逻辑引用，以标量 ID 保存，由权威服务在同一事务中验证目标存在、状态、归属、Tenant/Application/Version 一致性及并发变化。
 
@@ -356,7 +356,7 @@ Calendar 等业务库的事务不能与 SSO DB 原子提交。业务应用在本
 
 ### 9.3 Audit Explorer 查询访问审计
 
-Audit Explorer 不创建可变审计副本。管理员 list/read/export 操作都通过统一 AuditEvent 记录访问审计；查询访问事件至少包括 actorSubjectId、actorSessionId、tenantId/scope、queryRange、normalizedFilterDigest、resultCount、exportArtifactDigest（如适用）、outcome 和 requestId。查询结果只显示脱敏白名单字段。访问事件在当前查询结果形成后追加，避免把本次查询日志本身递归加入结果。Audit Explorer 使用只读 SELECT 数据库身份，Audit Writer 使用独立最小权限身份追加事件；管理员/普通 API 角色均无 AuditEvent UPDATE/DELETE/TRUNCATE 权限。
+Audit Explorer 不创建可变审计副本。管理员 list/read/export 操作都通过统一 AuditEvent 记录访问审计；查询访问事件至少包括 actorSubjectId、actorSessionId、tenantId/scope、queryRange、normalizedFilterDigest、resultCount、exportArtifactDigest（如适用）、outcome 和 requestId。查询结果只显示脱敏白名单字段。访问事件在当前查询结果形成后追加，避免把本次查询日志本身递归加入结果。Audit Explorer 使用只读 SELECT 数据库身份，统一审计接收/持久化服务使用受控最小权限身份追加事件；管理员/普通 API 角色均无 AuditEvent UPDATE/DELETE/TRUNCATE 权限。
 
 ## 10. 索引与唯一约束清单
 
@@ -586,9 +586,9 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 - 租户管理员仅能查询其被授权 Tenant 范围内的事件；平台审计角色只有在显式授予 PLATFORM scope 时才能跨 Tenant 查询。查询 API 必须由服务端执行 Tenant/Scope 过滤，不能信任浏览器传入的 tenantId 或任意 SQL/JSON path。
 - 支持按时间范围、actor Subject/类型、Tenant、来源 Application/Service、operationKey/eventType、风险等级、结果、target 类型/ID、requestId/correlationId 等过滤；敏感字段仅显示 schema 白名单脱敏字段。使用 keyset/cursor pagination，限制最大时间跨度、结果量和导出大小。
 - 审计查询本身属于管理员敏感读取操作：每次查询、详情读取和导出都向同一 AuditEvent 追加审计事件，记录操作者、会话、授权 scope、查询时间范围、规范化过滤条件摘要、结果数、导出任务/文件摘要和结果。不要把查询结果中的敏感内容复制进查询访问事件。查询访问事件在本次结果快照生成后追加，避免递归结果集。
-- 审计查询访问事件只能追加，不能改变被查询的历史事件。管理员查询 API 使用 SELECT-only 数据库身份；审计写入由独立受控 Audit Writer/ingestion path 完成。业务/管理 API 身份不得对 AuditEvent 执行 UPDATE、DELETE 或 TRUNCATE。
+- 审计查询访问事件只能追加，不能改变被查询的历史事件。管理员查询 API 使用 SELECT-only 数据库身份；审计写入由统一 PEP/审计执行管线触发，并由受控中央 ingestion/persistence path 完成；子应用通过本地事务 Outbox 可靠投递。业务/管理 API 身份不得对 AuditEvent 执行 UPDATE、DELETE 或 TRUNCATE。
 - 数据库层撤销普通应用/管理 API 对 AuditEvent 的 UPDATE/DELETE/TRUNCATE 权限，并以触发器/受控写入接口作为纵深防护。数据库超级用户仍属于信任边界，必须通过独立归档副本、完整性校验和运维访问审计检测越权篡改。
-- AuditEvent 建议字段补齐 schemaVersion、tenantId、sourceApplicationId、operationKey、riskLevel、actorSessionId、actorTenantMembershipId、targetType、targetId、sourceEventId、eventHash、previousHash、streamId/streamSequence 或等价完整性字段。actor 类型必须与 Subject/Application/ServiceIdentity 标量 ID 组合一致，并由 Audit Writer 验证；system actor 使用明确 system identity，不允许伪装普通 Subject。
+- AuditEvent 建议字段补齐 schemaVersion、tenantId、sourceApplicationId、operationKey、riskLevel、actorSessionId、actorTenantMembershipId、targetType、targetId、sourceEventId、eventHash、previousHash、streamId/streamSequence 或等价完整性字段。actor 类型必须与 Subject/Application/ServiceIdentity 标量 ID 组合一致，并由统一审计接收端验证；system actor 使用明确 system identity，不允许伪装普通 Subject。
 - AuditEventIdentity（或 AuditIngestionReceipt 的全局唯一部分）保存 eventId PK、sourceApplicationId、sourceEventId、payloadHash、firstReceivedAt、auditEventOccurredAt/partition locator，保证分区 AuditEvent 的全局幂等去重。AuditEvent 分区键若为 occurredAt，则分区表 UNIQUE/PK 必须包含 occurredAt，不能错误假设 eventId 单列可全局唯一。
 - AuditIngestionReceipt 保存 sourceApplicationId、sourceEventId、payloadHash、receivedAt、result、auditEventId/partition locator；UNIQUE (sourceApplicationId, sourceEventId)。仅认证的来源 Application/ServiceIdentity 可提交本应用事件，重复 eventId 且 payloadHash 不同必须拒绝并告警。
 - AuditOutbox 仅用于 SSO 本地事务内可靠派发；子应用各自维护本地 outbox。跨库接收回执不意味着跨数据库原子事务。
@@ -603,7 +603,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 1. **TenantMembership 先前只有增量提及，没有完整实体定义。** 已补充 TenantMembership、单一默认 Tenant 约束、OrganizationMembership 复合租户归属和 ApplicationTenant；Subject 可以属于多个 Tenant。
 2. **RoleAssignment 缺少所有非平台授权的 Tenant 上下文。** 已要求 tenantId + Subject TenantMembership 复合约束；Organization/tenant/resource/application scope 均校验同一 Tenant；PLATFORM scope 单独约束。
-3. **审计只读查询权限与审计事件不可变性此前未落入 ER。** 已补充只读查询资源权限、租户范围过滤、查询/详情/导出访问审计、SELECT-only 查询身份、独立 Audit Writer 和数据库 UPDATE/DELETE/TRUNCATE 防护。
+3. **审计只读查询权限与审计事件不可变性此前未落入 ER。** 已补充只读查询资源权限、租户范围过滤、查询/详情/导出访问审计、SELECT-only 查询身份、受控中央审计接收路径和数据库 UPDATE/DELETE/TRUNCATE 防护。
 4. **旧审批章节仍残留双人审批描述。** 已将模型基线统一为：管理员直接操作单人执行；用户授权/撤权申请由一名管理员审批；不配置第二名管理员审批。
 5. **首期 OIDC Client 仍允许 PUBLIC 类型，Access Token 仍保留 opaque 分支。** 已收敛为仅 CONFIDENTIAL Web BFF、JWT ID Token、短期 JWT Access Token、opaque rotating Refresh Token。
 

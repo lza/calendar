@@ -300,7 +300,7 @@ CHECK 不得用于跨表存在性、用户权限、Tenant 成员关系、业务�
 - Migration/DDL 账号：只用于受控发布流程。
 - Application Runtime 账号：仅拥有运行所需的 SELECT/INSERT/UPDATE/DELETE 等最小权限，不拥有 DDL 权限。
 - Audit Query 账号：只读，不能修改或删除审计数据。
-- Audit Writer：仅能按受控接口追加审计记录，不允许 UPDATE/DELETE/TRUNCATE。
+- 中央 Audit Ingestion/Persistence 身份：仅由统一审计接收服务使用，按受控接口追加审计记录；业务应用 Runtime 不拥有审计表，不允许 UPDATE/DELETE/TRUNCATE。
 - Backup/Restore 账号：由运维流程单独管理。
 
 凭据不得提交到仓库、写入日志或通过共享开发配置传播。
