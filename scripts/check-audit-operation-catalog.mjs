@@ -88,15 +88,24 @@ for (const entry of pageReads) {
   if (!entry.evidence?.length) errors.push("Server component read lacks evidence: " + pageKey);
   let foundPage = false;
   let foundOperationKey = false;
+  let foundAuditedService = false;
+  const requiredEvents = entry.eventTypes ?? [];
+  if (requiredEvents.length === 0) errors.push("Server component read lacks an audit event: " + pageKey);
   for (const evidencePath of entry.evidence ?? []) {
     try {
       const source = await readFile(resolve(evidencePath), "utf8");
       if (evidencePath === entry.page) foundPage = true;
-      if (source.includes(entry.operationKey)) foundOperationKey = true;
+      if (source.includes(entry.operationKey)) {
+        foundOperationKey = true;
+        const hasAllEvents = requiredEvents.every((eventType) => source.includes(eventType));
+        const hasAuditWriter = /appendCalendarAuditEvent|authAuditEvent/.test(source);
+        if (hasAllEvents && hasAuditWriter) foundAuditedService = true;
+      }
     } catch { errors.push("Missing server component evidence file " + evidencePath + ": " + pageKey); }
   }
   if (!foundPage) errors.push("Server component read lacks page evidence: " + pageKey);
   if (!foundOperationKey) errors.push("Server component operation key is not bound by evidence: " + pageKey);
+  if (!foundAuditedService) errors.push("Server component operation lacks matching event type and audit writer evidence: " + pageKey);
 }
 const maintenanceScripts = catalog.maintenanceScripts ?? [];
 const seenMaintenanceScripts = new Set();

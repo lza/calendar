@@ -4486,3 +4486,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - API catalog's 39/39 and Server Component catalog's 9/9 counts refer only to stable operation-key/primary-event implementation evidence. All 48 entries now explicitly remain `outcomeCoverageStatus=pending` until complete branch matrices are tested.
 - Strict release gate now blocks incomplete outcome coverage in addition to the 17 unverified privileged maintenance operations.
 - The previous strict-gate/deployment-scanner batch at commit `23c21a8` passed full CI run `51961508659`; this avatar/outcome batch is not yet CI-validated.
+
+
+- 加强Server Component审计目录CI校验：每条敏感读取必须在证据文件中同时找到稳定operationKey、声明的全部eventType以及具体审计写入器（`appendCalendarAuditEvent`或`authAuditEvent`），避免仅凭目录声明/测试夹具字符串将实现标为verified。
+- 账户页审计服务事务边界已复核：Drizzle嵌套事务使用savepoint；页面在数据库事务中写审计，集成测试在外层回滚事务内调用，审计INSERT失败会回滚服务savepoint并向页面传播错误。

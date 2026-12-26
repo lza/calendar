@@ -340,3 +340,6 @@ The operation-catalog CI check also scans every Server Component page/layout for
 ### Explicit outcome branch status
 
 The API and Server Component catalogs now distinguish primary operation-key/event-path evidence from full outcome-branch evidence. All 48 current API/page entries remain `outcomeCoverageStatus=pending` until their applicable success, empty/not-found, invalid-input, authorization-denial, audit-failure/rollback, concurrency/replay and retry branches are covered by named automated tests. The strict release check rejects any pending outcome matrix. The branch-coverage plan is in `docs/security/audit-operation-branch-coverage.md`.
+
+
+The Server Component inventory gate validates more than a page/evidence-file association: at least one evidence source must contain the stable operation key, every declared event type, and a concrete audit writer reference (`appendCalendarAuditEvent` or `authAuditEvent`). This prevents an inventory row from being marked verified merely because its operation key appears in a page or test fixture.
