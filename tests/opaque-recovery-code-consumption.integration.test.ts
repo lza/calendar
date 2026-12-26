@@ -21,7 +21,7 @@ async function createRecoveryFixture() {
   const recoveryId = randomUUID();
   const credentialVersion = 11;
 
-  await createUserWithCredential(db, {
+  await createUserWithCredential( {
     id: userId,
     email: `${userId}@opaque-recovery-consumption-test.invalid`,
   }, {
@@ -43,14 +43,14 @@ async function createRecoveryFixture() {
     assert.ok(issued);
     return { db, userId, recoveryId, credentialVersion, codes: issued.codes };
   } catch (error) {
-    await deleteUserFixtures(db, userId);
+    await deleteUserFixtures( userId);
     
     throw error;
   }
 }
 
 async function closeFixture(fixture: Awaited<ReturnType<typeof createRecoveryFixture>>) {
-  await deleteUserFixtures(fixture.db, fixture.userId);
+  await deleteUserFixtures( fixture.userId);
   
 }
 
@@ -122,7 +122,7 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
   const otherUserId = randomUUID();
   const otherRecoveryId = randomUUID();
   try {
-    await createUserWithCredential(fixture.db, {
+    await createUserWithCredential( {
       id: otherUserId,
       email: `${otherUserId}@opaque-recovery-consumption-test.invalid`,
     }, {
@@ -165,7 +165,7 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
 
     assert.equal(await (await fixture.db.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(eq(opaqueRecoveryCode.userId, fixture.userId), sql`"consumedAt" IS NOT NULL`))).length, 0);
   } finally {
-    await deleteUserFixtures(fixture.db, otherUserId);
+    await deleteUserFixtures( otherUserId);
     await closeFixture(fixture);
   }
 });

@@ -21,7 +21,7 @@ async function withUser(run: (userId: string) => Promise<void>) {
     });
     await run(userId);
   } finally {
-    await deleteUserFixtures(undefined, userId);
+    await deleteUserFixtures( userId);
   }
 }
 

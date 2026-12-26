@@ -18,7 +18,7 @@ async function withFixture(run: (ids: { userId: string; sessionId: string }) => 
     await db.insert(authSession).values({ id: sessionId, userId, tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"), expiresAt: new Date(Date.now() + 60_000) });
     await run({ userId, sessionId });
   } finally {
-    await deleteUserFixtures(db, userId);
+    await deleteUserFixtures( userId);
   }
 }
 

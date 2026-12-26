@@ -135,7 +135,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.match(record, /^[A-Za-z0-9_-]+$/);
     const recordBytes = Buffer.from(record, "base64url");
     assert.equal(recordBytes.toString("base64url"), record);
-    await createUserWithCredential(db, {
+    await createUserWithCredential( {
       id,
       email,
       // Simulate the controlled rollback window: an OPAQUE account may
@@ -359,7 +359,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // The explicit L1 state (LEGACY_SCRYPT plus an enrolled OPAQUE record)
     // must continue to authenticate with scrypt until the user opts into cutover.
     const enrolledLegacyPassword = randomBytes(24).toString("base64url");
-    const enrolledLegacyUser = await createUserWithCredential(db, {
+    const enrolledLegacyUser = await createUserWithCredential( {
       email: `legacy-enrolled-${randomUUID()}@example.invalid`,
       passwordHash: await hashPassword(enrolledLegacyPassword),
     }, {
@@ -715,7 +715,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.deepEqual(Object.keys(unknownPayload).sort(), ["challengeId", "identifiers", "loginResponse"]);
   } finally {
     if (child) await stopServer(child);
-    await deleteUserFixtures(db, userIds);
+    await deleteUserFixtures( userIds);
     await db.$disconnect();
     await rm(keyDirectory, { recursive: true, force: true });
     await rm(path.join(process.cwd(), distDir), { recursive: true, force: true });

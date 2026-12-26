@@ -15,12 +15,12 @@ async function withLegacyCredential(run: (userId: string) => Promise<void>) {
   if (!databaseUrl) return;
   const userId = randomUUID();
   try {
-    await createUserWithCredential(drizzleDb, {
+    await createUserWithCredential( {
       id: userId, email: userId + "@password-audit-test.invalid", passwordHash: "old-password-hash",
     }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 4 });
     await run(userId);
   } finally {
-    await deleteUserFixtures(drizzleDb, userId);
+    await deleteUserFixtures( userId);
   }
 }
 

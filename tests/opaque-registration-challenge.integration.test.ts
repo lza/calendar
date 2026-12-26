@@ -26,7 +26,7 @@ async function withUsers(run: (db: typeof drizzleDb, userId: string, otherUserId
     ]);
     await run(db, userId, otherUserId);
   } finally {
-    await deleteUserFixtures(db, [userId, otherUserId]);
+    await deleteUserFixtures( [userId, otherUserId]);
   }
 }
 

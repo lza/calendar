@@ -54,7 +54,7 @@ async function withDrizzleFixture(run: (ids: {
     });
     await run({ userId, deviceId, sessionId, challengeId, enrollmentChallengeId, nonceHash, tokenHash });
   } finally {
-    await deleteUserFixtures(drizzleDb, userId);
+    await deleteUserFixtures( userId);
   }
 }
 
@@ -347,7 +347,7 @@ test("device revocation clears cross-owner dangling references without granting 
       assert.equal(otherChannel.status, "REVOKED");
       assert.equal(otherEnrollmentChallenge.status, "REVOKED");
     } finally {
-      await deleteUserFixtures(drizzleDb, otherUserId);
+      await deleteUserFixtures( otherUserId);
     }
   });
 });

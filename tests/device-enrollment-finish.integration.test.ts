@@ -29,7 +29,7 @@ async function withFixture(run: (ids: { userId: string; sessionId: string }) => 
     });
     await run({ userId, sessionId });
   } finally {
-    await deleteUserFixtures(db, userId);
+    await deleteUserFixtures( userId);
   }
 }
 
@@ -208,7 +208,7 @@ test("proof cannot be transplanted to another user or Session", options, async (
       const [challenge] = await db.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, input.challengeId));
       assert.equal(challenge?.status, "PENDING");
     } finally {
-      await deleteUserFixtures(db, otherUserId);
+      await deleteUserFixtures( otherUserId);
     }
   });
 });

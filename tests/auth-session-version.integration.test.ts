@@ -89,7 +89,7 @@ test("legacy sessions capture and enforce the current credential version", optio
       .where(eq(authSession.tokenHash, expiredToken)).limit(1);
     assert.equal(expiredSession, undefined);
   } finally {
-    await deleteUserFixtures(db, userId);
+    await deleteUserFixtures( userId);
   }
 });
 
@@ -99,7 +99,7 @@ test("legacy session persistence serializes with credential changes on the User 
   const expiresAt = await databaseExpiry(60_000);
 
   try {
-    await createUserWithCredential(db, {
+    await createUserWithCredential( {
       id: userId,
       email: `${userId}@legacy-session-race.invalid`,
     }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
@@ -131,6 +131,6 @@ test("legacy session persistence serializes with credential changes on the User 
       .where(eq(authSession.userId, userId)).limit(1);
     assert.equal(remaining, undefined);
   } finally {
-    await deleteUserFixtures(db, userId);
+    await deleteUserFixtures( userId);
   }
 });

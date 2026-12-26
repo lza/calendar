@@ -26,13 +26,11 @@ import {
 /**
  * Explicitly removes rows owned by isolated integration-test users.
  *
- * The first argument remains temporarily accepted for existing test call sites,
- * but is intentionally ignored: all SQL runs through the shared Drizzle pool.
+ * All SQL runs through the shared Drizzle pool; no legacy ORM client is accepted.
  * This helper does not rely on PostgreSQL foreign keys. Keep deletion order
  * aligned with logical references in the Drizzle schema.
  */
 export async function deleteUserFixtures(
-  _legacyClient: unknown,
   userIdsInput: string | readonly string[],
 ): Promise<void> {
   const userIds = [...new Set(
@@ -82,10 +80,8 @@ export async function deleteUserFixtures(
 
 /**
  * Creates an isolated test user and credential through Drizzle.
- * The legacy first argument is temporarily accepted for existing test call sites.
  */
 export async function createUserWithCredential(
-  _legacyClient: unknown,
   userData: Omit<typeof user.$inferInsert, "id" | "updatedAt"> & { id?: string; updatedAt?: Date },
   credentialData: Omit<typeof userCredential.$inferInsert, "id" | "userId" | "updatedAt"> & {
     id?: string;

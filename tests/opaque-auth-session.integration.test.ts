@@ -29,7 +29,7 @@ test("OPAQUE session persistence requires the exact current credential version",
   const userId = randomUUID();
   const email = `${userId}@opaque-session-test.invalid`;
   try {
-    await createUserWithCredential(undefined, { id: userId, email }, {
+    await createUserWithCredential( { id: userId, email }, {
       authScheme: "OPAQUE", opaqueRecord: Buffer.from("opaque-integration-test-record"),
       opaqueKeyId: "opaque-ristretto255-v1", credentialVersion: 7,
     });
@@ -93,7 +93,7 @@ test("OPAQUE session persistence requires the exact current credential version",
     );
     assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.tokenHash, missingRecordTokenHash))).length, 0);
   } finally {
-    await deleteUserFixtures(undefined, userId);
+    await deleteUserFixtures( userId);
   }
 });
 
@@ -107,7 +107,7 @@ test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fa
   const tokenHash = randomBytes(32).toString("hex");
   let removeTrigger: (() => Promise<void>) | undefined;
   try {
-    await createUserWithCredential(undefined, { id: userId, email }, {
+    await createUserWithCredential( { id: userId, email }, {
       authScheme: "OPAQUE", opaqueRecord: Buffer.from("opaque-audit-failure-test-record"),
       opaqueKeyId: "opaque-ristretto255-v1", credentialVersion: 3,
     });
@@ -150,7 +150,7 @@ test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fa
     ))).length, 0);
   } finally {
     try { await removeTrigger?.(); }
-    finally { await deleteUserFixtures(undefined, userId); }
+    finally { await deleteUserFixtures( userId); }
   }
 });
 

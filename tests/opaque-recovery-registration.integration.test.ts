@@ -19,7 +19,7 @@ async function fixture() {
   const recoveryId = randomUUID();
   const credentialVersion = 7;
   try {
-    await createUserWithCredential(db, {
+    await createUserWithCredential( {
       id: userId,
       email: `${userId}@opaque-recovery-registration-test.invalid`,
     }, {
@@ -45,13 +45,13 @@ async function fixture() {
     assert.equal(accepted, true);
     return { db, userId, recoveryId, credentialVersion };
   } catch (error) {
-    await deleteUserFixtures(db, userId);
+    await deleteUserFixtures( userId);
     throw error;
   }
 }
 
 async function close(f: Awaited<ReturnType<typeof fixture>>) {
-  await deleteUserFixtures(f.db, f.userId);
+  await deleteUserFixtures( f.userId);
 }
 
 test("recovery registration challenge is bound to the factor-verified owner and credential version", integrationOptions, async () => {

@@ -3660,3 +3660,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Kept the device-before-session lock-order test as a real independent-connection PostgreSQL contention test; concurrent completion remains a two-submission single-winner test.
 - Retained failure injection for both audit insertion and session revocation, verifying the full credential/recovery/authorization-state transaction rolls back and ensuring trigger/function cleanup in finally blocks.
 - This is a test-suite-only Drizzle cutover. Exact-HEAD PR quality gate, PostgreSQL 16 Catalog Audit, and Dependency Resolution Probe are required before acceptance.
+
+
+## 2026-12-26 — Remove legacy ORM arguments from Drizzle test fixtures
+
+- Removed the ignored legacy-client parameter from `createUserWithCredential` and `deleteUserFixtures`; both helpers now expose Drizzle-only signatures.
+- Updated all integration-test call sites to pass only the fixture data or user IDs. No test helper accepts a Prisma client for compatibility.
+- This is a fixture API cleanup only. Four remaining integration suites still need their direct Prisma setup/query paths migrated before Prisma packages can be removed.

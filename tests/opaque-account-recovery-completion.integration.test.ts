@@ -22,7 +22,7 @@ async function fixture() {
   try {
     const databaseClock = await db.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS "now"`;
     const now = new Date(requiredAt(databaseClock, 0).now.getTime() + 10 * 60_000);
-    await createUserWithCredential(db, {
+    await createUserWithCredential( {
       id: userId,
       email: `${userId}@opaque-recovery-finish-test.invalid`,
     }, {
@@ -109,7 +109,7 @@ async function fixture() {
     });
     return { db, userId, recoveryId, challengeId, legacyChallengeId, enrollmentChallengeId, deviceId: device.id, sessionId: session.id, credentialVersion };
   } catch (error) {
-    await deleteUserFixtures(db, userId);
+    await deleteUserFixtures( userId);
     await db.$disconnect();
     throw error;
   }
@@ -117,7 +117,7 @@ async function fixture() {
 
 async function close(f: Awaited<ReturnType<typeof fixture>>) {
   try {
-    await deleteUserFixtures(f.db, f.userId);
+    await deleteUserFixtures( f.userId);
   } finally {
     // A failed fixture cleanup must not leave the PostgreSQL client connected.
     await f.db.$disconnect();

@@ -19,7 +19,7 @@ async function withFixture(run: (ids: { userId: string; sessionId: string; token
     await db.insert(user).values({ id: userId, email: userId + "@device-enrollment-service-test.invalid", updatedAt: new Date() });
     await db.insert(authSession).values({ id: sessionId, userId, tokenHash, expiresAt: new Date(Date.now() + 60_000) });
     await run({ userId, sessionId, tokenHash });
-  } finally { await deleteUserFixtures(db, userId); }
+  } finally { await deleteUserFixtures( userId); }
 }
 
 test("issuance returns a one-time nonce while persisting only its digest", options, async () => {

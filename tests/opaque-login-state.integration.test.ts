@@ -44,7 +44,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     }), { mode: 0o600 });
     process.env.AUTH_KEY_FILE = keyFile;
 
-    await createUserWithCredential(drizzleDb, {
+    await createUserWithCredential( {
       id: userId,
       email: `${userId}@opaque-state-test.invalid`,
     }, {
@@ -53,7 +53,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       opaqueKeyId: "opaque-ristretto255-v1",
       credentialVersion: 3,
     });
-    await createUserWithCredential(drizzleDb, {
+    await createUserWithCredential( {
       id: otherUserId,
       email: `${otherUserId}@opaque-state-test.invalid`,
     }, {
@@ -252,7 +252,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       userId,
     }), null);
   } finally {
-    await deleteUserFixtures(drizzleDb, [userId, otherUserId]);
+    await deleteUserFixtures( [userId, otherUserId]);
     if (previousKeyFile === undefined) delete process.env.AUTH_KEY_FILE;
     else process.env.AUTH_KEY_FILE = previousKeyFile;
     await rm(keyDirectory, { recursive: true, force: true });

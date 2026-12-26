@@ -22,7 +22,7 @@ async function withOpaqueCredential(
   const credentialVersion = 7;
 
   try {
-    await createUserWithCredential(drizzleDb, {
+    await createUserWithCredential( {
       id: userId,
       email: `${userId}@opaque-recovery-code-test.invalid`,
     }, {
@@ -33,7 +33,7 @@ async function withOpaqueCredential(
     });
     await run({ userId, credentialVersion });
   } finally {
-    await deleteUserFixtures(drizzleDb, userId);
+    await deleteUserFixtures( userId);
   }
 }
 

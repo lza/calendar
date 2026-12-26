@@ -59,7 +59,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
 
   const createUser = async (fixture: ProtocolFixture, userId: string) => {
     userIds.push(userId);
-    await createUserWithCredential(db, {
+    await createUserWithCredential( {
       id: userId, email: `${userId}@opaque-login-test.invalid`, updatedAt: new Date(),
     }, {
       authScheme: "OPAQUE", opaqueRecord: Buffer.from(fixture.registrationRecord, "utf8"),
@@ -185,7 +185,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     }));
     assert.equal((await db.select().from(authSession).where(eq(authSession.userId, raceUserId))).length, 0);
   } finally {
-    await deleteUserFixtures(db, userIds);
+    await deleteUserFixtures( userIds);
     if (previousKeyFile === undefined) delete process.env.AUTH_KEY_FILE;
     else process.env.AUTH_KEY_FILE = previousKeyFile;
     await rm(keyDirectory, { recursive: true, force: true });

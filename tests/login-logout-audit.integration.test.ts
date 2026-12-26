@@ -22,7 +22,7 @@ async function withUser(run: (userId: string) => Promise<void>) {
     await db.insert(user).values({ id: userId, email: userId + "@login-audit-test.invalid", updatedAt: new Date() });
     await run(userId);
   } finally {
-    await deleteUserFixtures(undefined, userId);
+    await deleteUserFixtures( userId);
   }
 }
 

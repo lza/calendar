@@ -39,7 +39,7 @@ async function withUsers(
     ]);
     await run(db, ids);
   } finally {
-    await deleteUserFixtures(undefined, [ids.adminId, ids.secondAdminId, ids.userId, ids.otherUserId]);
+    await deleteUserFixtures( [ids.adminId, ids.secondAdminId, ids.userId, ids.otherUserId]);
   }
 }
 
