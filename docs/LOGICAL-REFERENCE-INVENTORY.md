@@ -52,3 +52,33 @@
 2. Confirm every reference whose target is security-critical has a negative test for mismatched owner, mismatched parent, missing parent, stale version, and concurrent revocation where applicable.
 3. Decide and document retention semantics for historical audit references and cleanup semantics for orphaned non-audit rows.
 4. Keep Stage 4 open until this matrix is reconciled with all 24 table definitions, all application write services, and the complete regression suite.
+
+
+## 2026-12-26 — Recovery-code, email-token, and audit-ledger lifecycle review
+
+### OpaqueRecoveryCode
+
+- consumeOpaqueRecoveryCode starts one transaction and locks User, the unique UserCredential row, the recovery row selected by both recoveryId and userId, and the candidate code selected by userId, credentialVersion, digest, and unused/unrevoked state.
+- The recovery must be EMAIL_VERIFIED, have the same credential version, and remain unexpired according to PostgreSQL's clock. The code's consumedAt and consumedByRecoveryId are written together; the recovery transition to FACTOR_VERIFIED and AuthAuditEvent insert share the transaction. Audit insert failure rolls the whole operation back.
+- Existing integration coverage already includes wrong-user code use, a recovery owned by another user, malformed input, stale credential version, expired/non-email-verified recovery, concurrent single-winner consumption, server-side owner derivation, and audit-failure rollback. No duplicate test was added.
+- ROTATE revokes only unused/unrevoked codes. Previously consumed rows and their consumedByRecoveryId attribution remain; recovery-start revokes active recovery transactions but does not erase consumed-code history. Credential-version checks prevent old-version codes from authorizing a later credential generation.
+- There is no FK/trigger for consumedByRecoveryId; correctness is enforced by transactional owner/version predicates. The referenced recovery row is currently retained, so no dangling-reference cleanup is required by an existing deletion path.
+
+### OpaqueAccountRecoveryToken and recovery rows
+
+- Email confirmation joins token to recovery, then locks User → UserCredential → owner-matched recovery → token. It requires PENDING_EMAIL, matching credential version, unconsumed token, and both recovery/token expiry; token consumption and transition to EMAIL_VERIFIED are atomic.
+- A new recovery start marks prior active recovery rows REVOKED. Their token rows are not deleted, but cannot confirm because the recovery status is no longer PENDING_EMAIL. Expired, consumed, and revoked token digests therefore remain stored as inert historical rows.
+- No scheduled worker, cron, queue, or application cleanup path for these token/recovery rows was identified in the repository inventory. The schema has expiry/status indexes but no TTL behavior. Retention is therefore currently indefinite unless an operator performs out-of-band maintenance.
+- Do not add opportunistic deletion to request paths: it would complicate concurrent confirmation and recovery evidence. A future retention job needs an explicit retention window, lock/order rules, and a policy for preserving recovery attribution before any deletion is implemented.
+
+### AuthAuditEvent
+
+- The current schema stores optional user/session/device attribution as scalar historical fields and indexes user/time and event-type/time. These references are not live authorization dependencies.
+- The application writes audit rows in the same transaction as the corresponding security state transition. The repository's reviewed write paths are append-oriented; no product retention/cleanup workflow is currently defined.
+- “Immutable” describes intended application ledger semantics, not a database-enforced property: the schema does not itself prohibit UPDATE/DELETE. No retention period or purge mechanism is currently specified. Any future retention must be a separately reviewed security-governance operation, not ordinary user/session/device cleanup.
+
+### Lifecycle decision and remaining work
+
+- Current behavior is retain recovery rows, token digests, recovery-code digests/consumption attribution, and audit events; no automatic cleanup. This is the observed implementation, not a claim that indefinite retention is the final compliance policy.
+- Before production, define bounded retention and privacy requirements for expired/revoked recovery rows and token digests, and separately define audit-event retention/immutability controls. Until that decision is approved, preserve the rows and do not introduce deletion.
+- Code-consumption owner-binding and rollback invariants are already covered by existing PostgreSQL tests; this review found no runtime defect requiring a code change. Stage 4 remains OPEN pending remaining 24-table/write-service reconciliation and full regression acceptance.
