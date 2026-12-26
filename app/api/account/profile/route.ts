@@ -2,18 +2,18 @@ import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { db } from "@/lib/db/client";
 import { updateUserProfileWithAudit } from "@/lib/security/account-profile-audit";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { profilePatchSchema } from "@/lib/schemas/auth";
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
 
   const rateLimit = await enforceAuthRateLimit(request, [
     { scope: "profile-patch:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
-    { scope: "profile-patch:user", identifier: current.id, limit: 20, windowMs: 60 * 60 * 1000 },
+    { scope: "profile-patch:user", identifier: context.user.id, limit: 20, windowMs: 60 * 60 * 1000 },
   ]);
   if (rateLimit) return rateLimit;
 
@@ -27,7 +27,7 @@ export async function PATCH(request: Request) {
   const parsed = profilePatchSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "个人信息不合法" }, { status: 422 });
   try {
-    const updatedUser = await updateUserProfileWithAudit(db, current.id, parsed.data.nickname);
+    const updatedUser = await updateUserProfileWithAudit(db, context, parsed.data.nickname);
     if (!updatedUser) return NextResponse.json({ message: "账号不存在或已不可用" }, { status: 404 });
     return NextResponse.json({ user: updatedUser });
   } catch (error) {

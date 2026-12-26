@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
 import { deleteUserAvatarWithAudit, readUserAvatarWithAudit, saveUserAvatarWithAudit } from "@/lib/security/account-profile-audit";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { readLimitedFormData } from "@/lib/security/read-limited-form-data";
 import { parseAvatarFormData } from "@/lib/security/avatar-form-data";
@@ -26,9 +26,9 @@ function detectImageMime(bytes: Uint8Array): string | null {
 }
 
 export async function GET() {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-  const avatar = await readUserAvatarWithAudit(db, current.id);
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const avatar = await readUserAvatarWithAudit(db, context);
   if (!avatar?.avatarData || !avatar.avatarMimeType) return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   return new Response(Buffer.from(avatar.avatarData), {
     headers: { "Content-Type": avatar.avatarMimeType, "Content-Length": String(avatar.avatarData.byteLength), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
@@ -36,9 +36,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-  const rateLimit = await enforceAvatarWriteLimit(request, current.id);
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const rateLimit = await enforceAvatarWriteLimit(request, context.user.id);
   if (rateLimit) return rateLimit;
 
   try {
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mimeType = detectImageMime(bytes);
     if (!mimeType) return NextResponse.json({ message: "仅支持有效的 JPG、PNG 或 WebP 图片" }, { status: 415 });
-    await saveUserAvatarWithAudit(db, current.id, Buffer.from(bytes), mimeType);
+    await saveUserAvatarWithAudit(db, context, Buffer.from(bytes), mimeType);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Avatar upload failed", error);
@@ -70,13 +70,13 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-  const rateLimit = await enforceAvatarWriteLimit(request, current.id);
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const rateLimit = await enforceAvatarWriteLimit(request, context.user.id);
   if (rateLimit) return rateLimit;
 
   try {
-    await deleteUserAvatarWithAudit(db, current.id);
+    await deleteUserAvatarWithAudit(db, context);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Avatar deletion failed", error);

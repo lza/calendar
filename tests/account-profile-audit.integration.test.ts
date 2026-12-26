@@ -25,7 +25,7 @@ function hasNestedErrorMessage(error: unknown, expected: string): boolean {
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !databaseUrl, timeout: 30_000 };
 
-async function withUser(run: (tx: DatabaseTransaction, userId: string) => Promise<void>) {
+async function withUser(run: (tx: DatabaseTransaction, userId: string, context: { user: { id: string }; sessionId: string; deviceId: string }) => Promise<void>) {
   if (!databaseUrl) return;
   await withRollbackTransaction(async (tx) => {
     const userId = randomUUID();
@@ -34,22 +34,22 @@ async function withUser(run: (tx: DatabaseTransaction, userId: string) => Promis
       email: `${userId}@account-audit-test.invalid`,
       updatedAt: new Date(),
     });
-    await run(tx, userId);
+    await run(tx, userId, { user: { id: userId }, sessionId: randomUUID(), deviceId: randomUUID() });
   });
 }
 
 test("profile and avatar reads/writes persist bounded audit events in their mutation/read transactions", options, async () => {
-  await withUser(async (tx, userId) => {
-    const updated = await updateUserProfileWithAudit(tx, userId, "测试昵称");
+  await withUser(async (tx, userId, context) => {
+    const updated = await updateUserProfileWithAudit(tx, context, "测试昵称");
     assert.equal(updated?.nickname, "测试昵称");
 
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x01, 0x02]);
-    assert.equal(await saveUserAvatarWithAudit(tx, userId, bytes, "image/png"), true);
-    const avatar = await readUserAvatarWithAudit(tx, userId);
+    assert.equal(await saveUserAvatarWithAudit(tx, context, bytes, "image/png"), true);
+    const avatar = await readUserAvatarWithAudit(tx, context);
     assert.deepEqual(Buffer.from(avatar?.avatarData ?? []), bytes);
     assert.equal(avatar?.avatarMimeType, "image/png");
-    assert.equal(await deleteUserAvatarWithAudit(tx, userId), true);
-    const afterDelete = await readUserAvatarWithAudit(tx, userId);
+    assert.equal(await deleteUserAvatarWithAudit(tx, context), true);
+    const afterDelete = await readUserAvatarWithAudit(tx, context);
     assert.equal(afterDelete?.avatarData, null);
 
     const events = await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId));
@@ -63,6 +63,8 @@ test("profile and avatar reads/writes persist bounded audit events in their muta
       const event = events.find((candidate) => candidate.eventType === eventType);
       assert.ok(event, `missing ${eventType}`);
       assert.equal((event.metadata as Record<string, unknown> | null)?.["operationKey"], operationKey);
+      assert.equal(event.sessionId, context.sessionId);
+      assert.equal(event.deviceId, context.deviceId);
     }
     assert.equal(events.some((event) => JSON.stringify(event.metadata).includes(bytes.toString("base64"))), false);
     const avatarAccessEvents = events.filter((event) => event.eventType === "AVATAR_ACCESSED");
@@ -86,7 +88,7 @@ test("avatar mutation rolls back if its immutable audit append fails", options, 
       message: "injected avatar audit failure",
     });
     await assert.rejects(
-      () => saveUserAvatarWithAudit(tx, userId, Buffer.from([1, 2, 3]), "image/png"),
+      () => saveUserAvatarWithAudit(tx, { user: { id: userId }, sessionId: randomUUID(), deviceId: null }, Buffer.from([1, 2, 3]), "image/png"),
       (error: unknown) => hasNestedErrorMessage(error, "injected avatar audit failure"),
     );
     const [stored] = await tx.select({ avatarData: user.avatarData, avatarMimeType: user.avatarMimeType })
