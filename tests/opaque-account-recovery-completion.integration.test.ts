@@ -1,4 +1,4 @@
-import { createUserWithCredential, createUserWithCredentialInTransaction, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredentialInTransaction, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
@@ -233,7 +233,7 @@ test("recovery finish rejects expired challenges, stale credentials, and unsuppo
     const f = await fixture(tx);
     {
     await f.db.execute(sql`UPDATE "OpaqueRecoveryRegistrationChallenge" SET "expiresAt" = clock_timestamp() - INTERVAL '1 second' WHERE "id" = ${f.challengeId}::uuid`);
-    const expired = await completeOpaqueAccountRecovery(drizzleDb, {
+    const expired = await completeOpaqueAccountRecovery(f.db, {
       challengeId: f.challengeId,
       registrationRecord: Buffer.from("new-opaque-record"),
       opaqueKeyId: "opaque-ristretto255-v1",
@@ -241,7 +241,7 @@ test("recovery finish rejects expired challenges, stale credentials, and unsuppo
     assert.deepEqual(expired, { ok: false });
 
     await f.db.execute(sql`UPDATE "OpaqueRecoveryRegistrationChallenge" SET "expiresAt" = clock_timestamp() + INTERVAL '5 minutes' WHERE "id" = ${f.challengeId}::uuid`);
-    const unsupported = await completeOpaqueAccountRecovery(drizzleDb, {
+    const unsupported = await completeOpaqueAccountRecovery(f.db, {
       challengeId: f.challengeId,
       registrationRecord: Buffer.from("new-opaque-record"),
       opaqueKeyId: "unsupported-key-id",
