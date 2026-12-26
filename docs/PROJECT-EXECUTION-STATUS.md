@@ -4,9 +4,9 @@
 > 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。聊天记录不是唯一计划载体。
 >
 > 最后核对：2026-12-26  
-> 当前工作分支：`feat/drizzle-migration`  
-> 当前 PR：[#73](https://github.com/lza/calendar/pull/73)（Open / Draft / 未合并；base 为 `feat/opaque-rfc9807-prototype`）；[#72](https://github.com/lza/calendar/pull/72) 继续保持 Open / Draft / 未合并。未经用户明确授权不得合并、关闭或转 Ready。  
-> 最新代码提交 HEAD：`df1d4ee0b3cb0e27583fc5fcada31a2cde980920`；本轮台账更新将在该提交之上追加新提交
+> 当前工作分支：`feat/opaque-rfc9807-prototype`  
+> 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
+> 本轮开始时分支 HEAD：`cabd49ccca750a66e37bf4be39e1b76749c917ad`；最近一次代码变更提交：`549d780d7d488d619c699ff7bce0e701a8691cc8`。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4128,3 +4128,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - 新增 `docs/LOGICAL-REFERENCE-INVENTORY.md`，将 User/Credential/Session/Device/Challenge/SecureChannel、OPAQUE 恢复链、PasswordResetToken、CalendarSettings/CustomFestival、管理员导入版本等逻辑引用按 source field → target/invariant → service enforcement → regression evidence 建立清单。审计已明确区分可授权的实时引用与 AuthAuditEvent 等历史软引用；清单标注为 Stage 4 工作底稿，不代表所有负向测试已逐项关闭。
 - 本轮确认当前 schema 仍为应用层逻辑引用模式，无物理 FK；数据库写入口盘点发现的业务写服务及维护脚本均有明确 owner/role/state 或数据库目标校验。下一批按逻辑引用清单逐项核对缺失父记录、错误 owner、过期版本、并发撤销与清理路径，补齐实际缺口后再决定 Stage 4 是否可关闭。
+
+
+## 2026-12-26 — Stage 4 user-wide authorization cleanup and logical-reference correction
+
+- 对照 Session—Device 逻辑引用清单复核 `revokeAuthDevice`、`revokeAuthSession`、`revokeUserAuthSessions` 与恢复挑战消费路径。设备撤销已有测试覆盖 ownerless legacy session、跨用户悬空 session/channel/challenge 引用、恢复拒绝、并发恢复与设备撤销、幂等重复撤销及审计失败事务回滚；没有重复添加这些既有场景。
+- 发现 `revokeUserAuthSessions` 对 `SecureChannel` 与 `RecoveryChallenge` 的清理先通过本用户的 AuthSession ID 集合间接定位。若无物理 FK 模式下存在同一用户拥有、但 sessionId 已悬空的 channel/challenge，撤销所有会话后这些仍处于 ACTIVE/PENDING 的授权材料会遗留。修复为直接按各记录自身的 userId 锁定并撤销所有活动 SecureChannel 与待处理 RecoveryChallenge；保留 User → sessions → enrollment challenges → channels → recovery challenges 的锁顺序。清理现在不依赖目标 Session 仍存在。
+- 扩展 PostgreSQL 集成回归：在用户拥有的 enrollment challenge、RecoveryChallenge 和 SecureChannel 中额外插入引用不存在 session 的记录；执行 user-wide revocation 后断言所有这些记录均已撤销。
+- 复核 `UserCredential.userId` 规则时确认历史 legacy 用户允许暂时没有 UserCredential 行，认证兼容路径将其视为 credentialVersion=0；首次凭据变更会创建记录并使旧版本 Session 失效。`auth-session-version.integration.test.ts` 已覆盖这一显式兼容契约，因此修正逻辑引用清单，避免错误要求每个历史用户预先存在 credential row。
+- 本轮修改代码和测试后需以 GitHub Actions 对新 HEAD 的结果作为验收依据；Stage 4 仍 OPEN，后续继续审查其他 owner-bound 引用的 orphan cleanup 和负向路径。

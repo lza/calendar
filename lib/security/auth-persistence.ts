@@ -315,27 +315,27 @@ export async function revokeUserAuthSessions(
     .orderBy(deviceEnrollmentChallenge.id)
     .for("update");
 
-  if (sessionIds.length > 0) {
-    await tx
-      .select({ id: secureChannel.id })
-      .from(secureChannel)
-      .where(and(
-        inArray(secureChannel.sessionId, sessionIds),
-        inArray(secureChannel.status, ["ACTIVE", "ROTATION_REQUIRED"]),
-        isNull(secureChannel.revokedAt),
-      ))
-      .orderBy(secureChannel.id)
-      .for("update");
-    await tx
-      .select({ id: recoveryChallenge.id })
-      .from(recoveryChallenge)
-      .where(and(
-        inArray(recoveryChallenge.sessionId, sessionIds),
-        eq(recoveryChallenge.status, "PENDING"),
-      ))
-      .orderBy(recoveryChallenge.id)
-      .for("update");
-  }
+  // These rows carry their own owner IDs. Revoke by owner rather than
+  // traversing session IDs so orphaned rows cannot survive a user-wide logout.
+  await tx
+    .select({ id: secureChannel.id })
+    .from(secureChannel)
+    .where(and(
+      eq(secureChannel.userId, userId),
+      inArray(secureChannel.status, ["ACTIVE", "ROTATION_REQUIRED"]),
+      isNull(secureChannel.revokedAt),
+    ))
+    .orderBy(secureChannel.id)
+    .for("update");
+  await tx
+    .select({ id: recoveryChallenge.id })
+    .from(recoveryChallenge)
+    .where(and(
+      eq(recoveryChallenge.userId, userId),
+      eq(recoveryChallenge.status, "PENDING"),
+    ))
+    .orderBy(recoveryChallenge.id)
+    .for("update");
 
   const clock = await tx.execute<{ now: Date }>(sql`
     SELECT clock_timestamp() AS "now"
@@ -363,23 +363,21 @@ export async function revokeUserAuthSessions(
       eq(deviceEnrollmentChallenge.status, "PENDING"),
     ));
 
-  if (sessionIds.length > 0) {
-    await tx
-      .update(secureChannel)
-      .set({ status: "REVOKED", revokedAt: now })
-      .where(and(
-        inArray(secureChannel.sessionId, sessionIds),
-        inArray(secureChannel.status, ["ACTIVE", "ROTATION_REQUIRED"]),
-        isNull(secureChannel.revokedAt),
-      ));
-    await tx
-      .update(recoveryChallenge)
-      .set({ status: "REVOKED" })
-      .where(and(
-        inArray(recoveryChallenge.sessionId, sessionIds),
-        eq(recoveryChallenge.status, "PENDING"),
-      ));
-  }
+  await tx
+    .update(secureChannel)
+    .set({ status: "REVOKED", revokedAt: now })
+    .where(and(
+      eq(secureChannel.userId, userId),
+      inArray(secureChannel.status, ["ACTIVE", "ROTATION_REQUIRED"]),
+      isNull(secureChannel.revokedAt),
+    ));
+  await tx
+    .update(recoveryChallenge)
+    .set({ status: "REVOKED" })
+    .where(and(
+      eq(recoveryChallenge.userId, userId),
+      eq(recoveryChallenge.status, "PENDING"),
+    ));
 
   return revokedSessions.length;
 }

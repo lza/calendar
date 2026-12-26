@@ -212,21 +212,46 @@ test("single-session logout revokes only artifacts bound to that session", integ
   });
 });
 
-test("user-wide credential revocation invalidates pending and dangling enrollment challenges", integrationOptions, async () => {
+test("user-wide credential revocation invalidates pending and dangling user-owned authorization references", integrationOptions, async () => {
   await withRollbackDrizzleFixture(async (tx, ids) => {
-    const danglingChallengeId = randomUUID();
+    const danglingEnrollmentChallengeId = randomUUID();
+    const danglingRecoveryChallengeId = randomUUID();
+    const danglingChannelId = randomUUID();
+    const danglingSessionId = randomUUID();
     await tx.insert(deviceEnrollmentChallenge).values({
-      id: danglingChallengeId, userId: ids.userId, sessionId: randomUUID(),
+      id: danglingEnrollmentChallengeId, userId: ids.userId, sessionId: danglingSessionId,
       credentialVersion: 0, nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
       origin: "https://calendar.example.test",
       expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
     });
+    await tx.insert(recoveryChallenge).values({
+      id: danglingRecoveryChallengeId, userId: ids.userId, sessionId: danglingSessionId,
+      deviceId: ids.deviceId, nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+      expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
+    });
+    await tx.insert(secureChannel).values({
+      id: danglingChannelId, userId: ids.userId, sessionId: danglingSessionId,
+      deviceId: ids.deviceId, keyVersion: "test-v1", wrappedTrafficKeys: randomBytes(64),
+      noncePrefixClient: randomBytes(4), noncePrefixServer: randomBytes(4),
+      expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
+    });
+
     const revokedCount = await revokeUserAuthSessions(tx, ids.userId);
     assert.equal(revokedCount, 1);
-    const challenges = await tx.select().from(deviceEnrollmentChallenge)
+    const enrollmentChallenges = await tx.select().from(deviceEnrollmentChallenge)
       .where(eq(deviceEnrollmentChallenge.userId, ids.userId));
-    assert.equal(challenges.length, 2);
-    assert.ok(challenges.every((challenge) => challenge.status === "REVOKED"));
+    assert.equal(enrollmentChallenges.length, 2);
+    assert.ok(enrollmentChallenges.every((challenge) => challenge.status === "REVOKED"));
+
+    const recoveryChallenges = await tx.select().from(recoveryChallenge)
+      .where(eq(recoveryChallenge.userId, ids.userId));
+    assert.equal(recoveryChallenges.length, 2);
+    assert.ok(recoveryChallenges.every((challenge) => challenge.status === "REVOKED"));
+
+    const channels = await tx.select().from(secureChannel)
+      .where(eq(secureChannel.userId, ids.userId));
+    assert.equal(channels.length, 2);
+    assert.ok(channels.every((channel) => channel.status === "REVOKED" && channel.revokedAt));
   });
 });
 
