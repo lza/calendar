@@ -98,3 +98,17 @@ The catalog checker and unit test now require every API operation key marked as 
 - Required follow-up: define a bounded failure/rejection event contract (including stable operation key, resource type, opaque/nonexistent resource identifier policy, reason code, trusted actor/session/device, and result semantics); append the failure event in a separate transaction after the mutation transaction returns not-found, while ensuring an audit-write failure is surfaced rather than silently returning 404. Avoid logging untrusted raw identifiers or request payloads.
 - Extend PostgreSQL integration tests for all four operations to assert 404-equivalent service outcomes and exactly one bounded failure event; add injected failure coverage for the failure-event append path. Revisit concurrency semantics so a row disappearing between lookup and mutation cannot bypass failure auditing.
 - The full success mutation remains atomic with its success event. This finding is limited to target-not-found branches; unauthenticated/unauthorized and invalid-input route branches need a separate policy decision on whether and how they are durably audited.
+
+
+## Expanded Calendar mutation rejection/not-found audit gap (2026-12-27)
+
+A second pass over the Calendar domain services found the same missing failure-event pattern beyond annual/statutory versions:
+
+- `patchCustomFestival`: missing user, missing target, wrong owner/scope, and merged-payload validation failure return a result discriminator without appending an audit event.
+- `deleteCustomFestival`: missing user, missing target, wrong owner/scope, or a lost delete race return `false` without a failure/denial event.
+- `patchChinaFestival`, `setChinaFestivalActive`, and `deleteChinaFestival`: a missing/non-CN target returns `null`/`false` without a failure event.
+- Annual schedule and statutory rule activate/deactivate/delete services have the same not-found behavior, as recorded above.
+
+These branches include both ordinary not-found and deliberately concealed ownership/scope denial. Preserve the existing anti-enumeration HTTP response behavior; the audit event should use a bounded reason code and must not reveal whether a concealed target belongs to another user. Do not persist arbitrary user-supplied resource IDs or validation payloads in metadata.
+
+Required implementation sequence: (1) define a shared strict rejected-operation event contract and metadata allowlist; (2) make the domain service return a typed outcome that distinguishes safe internal reasons without leaking them to the caller; (3) commit success mutations and success events atomically; (4) after a rejected outcome, append a failure/denial event in a separate transaction using the trusted actor context; (5) fail closed if that event cannot be persisted; (6) add per-operation PostgreSQL tests for not-found, concealed owner/scope denial, invalid merged state, race-to-zero affected rows, and failure-event append failure. The outcome catalog remains pending until the applicable matrix is tested.

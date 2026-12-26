@@ -4652,3 +4652,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 后续需先扩展严格审计事件契约，定义失败事件、固定reason code、operation key、资源类型/标识策略、可信actor/session/device和result语义；再在业务事务确认not-found后，以独立事务持久化失败事件。失败事件写入失败必须显式失败关闭，不能静默返回404。
 - 后续增加四个服务的PostgreSQL目标不存在事件断言、失败事件INSERT故障注入、并发删除/目标消失竞态覆盖。未经这些测试，不将对应catalog operation标记为verified。
 - PR #72继续Open / Draft / Unmerged；Stage 4和全系统审计完整性发布门槛保持进行中。
+
+
+### 2026-12-27：扩展复核 Calendar 变更拒绝/目标缺失审计缺口
+
+- 在年度安排/法定规则四个版本变更入口之外，继续检查 `lib/calendar-drizzle.ts`，发现相同模式存在于 CustomFestival 与 ChinaFestival：
+  - CustomFestival PATCH 对缺失用户、缺失目标、错误owner/scope及合并后输入校验失败返回typed outcome，但不写失败/拒绝审计。
+  - CustomFestival DELETE 对缺失用户、缺失目标、错误owner/scope或删除影响行数为零返回false，不写失败/拒绝审计。
+  - ChinaFestival PATCH、启停、DELETE 对缺失或非CN目标返回null/false，不写失败审计。
+  - AnnualSchedule / StatutoryRuleSet启停、删除同样存在目标缺失无失败审计。
+- 这些服务目前只在成功分支追加成功事件。对于故意隐藏的跨owner/scope资源，必须继续保持外部404/统一响应，不能通过审计修复引入资源枚举；内部事件使用有限reason code和最小化资源信息。
+- 已扩展 `docs/security/audit-operation-branch-coverage.md` 记录上述范围与实现顺序：统一严格的rejected-operation事件合同、typed内部结果、成功事务原子审计、拒绝结果独立事务追加、审计写入失败fail closed，以及逐操作PostgreSQL负向/竞态测试。
+- 目前只完成缺口发现和文档化，尚未实现失败事件类型/metadata schema/写入器，也没有把任何outcome coverage标为verified。后续优先设计并实现统一事件合同，避免每个服务各自发明失败日志。
