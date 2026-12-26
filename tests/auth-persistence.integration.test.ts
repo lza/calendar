@@ -1076,7 +1076,7 @@ test("password reset token replacement is atomic and rejects expired caller-supp
 });
 
 test("account write rate limiting rejects before the protected user update", integrationOptions, async () => {
-  await withDrizzleFixture(async (ids) => {
+  await withRollbackDrizzleFixture(async (tx, ids) => {
     const request = new Request("https://example.test/api/account/profile", { method: "PATCH" });
     const scope = "profile-patch:user";
     const bucket = { scope, identifier: ids.userId, limit: 1, windowMs: 60_000 };
