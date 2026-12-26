@@ -4534,3 +4534,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Calendar PostgreSQL 集成测试增加独立 USER/ADMIN 测试 actor，并对 settings、custom festival、ChinaFestival 事件的 session/device 归属进行断言。
 - 领域服务为直接内部调用保留可空 actor 参数；生产 Route Handler / Server Component 本批均传递实际上下文。下一批需将同一模式扩展到年度安排和法定规则导入/启停/删除路径，并审查其管理页面读取。
 - 账户资料/头像审计改造 PR CI run `51965830044` 已成功；Calendar actor 改造的 commits `5d2a7b0`、`57a253e`、`a801d49` 尚未完成对应 PR CI 验收。
+
+
+### 2026-12-26：Calendar API / Server Component 审计主体传递（待 CI 验收）
+
+- Calendar settings、CustomFestival、ChinaFestival 领域服务的审计追加接口支持 session/device actor，并仍与领域数据变更或敏感读取处于同一事务。
+- `/api/settings`、`/api/festivals`、`/api/festivals/[id]`、`/api/admin/china-festivals` 及其 ID 路由已改用 `getCurrentAuthSessionContext()`，向领域服务传递服务端 sessionId/deviceId。
+- 管理员自定义节日页面和假期历史页面同样传递可信 session/device context；不从客户端输入构造审计主体。
+- Calendar PostgreSQL 集成测试增加独立 USER/ADMIN 测试 actor，并对 settings、custom festival、ChinaFestival 事件的 session/device 归属进行断言。
+- 领域服务为直接内部测试/维护调用保留可空 actor 参数；生产 Route Handler / Server Component 本批均传递实际上下文。下一批需将同一模式扩展到年度安排和法定规则导入/启停/删除路径，并审查其管理页面读取。
+- 账户资料/头像审计改造 PR CI run `51965830044` 已成功；Calendar actor 改造 commits `5d2a7b0`、`57a253e`、`a801d49`、`3d2e568` 尚未完成最新 HEAD PR CI 验收。

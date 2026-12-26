@@ -445,6 +445,14 @@ test("calendar and administrator mutations append audit facts in the same transa
       assert.equal(row.sessionId, adminAuditActor.sessionId);
       assert.equal(row.deviceId, adminAuditActor.deviceId);
     }
+    for (const row of rows.filter((event) => ["CALENDAR_SETTINGS_SAVED", "CUSTOM_FESTIVAL_CREATED", "CUSTOM_FESTIVAL_UPDATED", "CUSTOM_FESTIVAL_DELETED"].includes(event.eventType))) {
+      assert.equal(row.sessionId, userAuditActor.sessionId);
+      assert.equal(row.deviceId, userAuditActor.deviceId);
+    }
+    for (const row of rows.filter((event) => ["CHINA_FESTIVAL_CREATED", "CHINA_FESTIVAL_UPDATED", "CHINA_FESTIVAL_DEACTIVATED", "CHINA_FESTIVAL_ACTIVATED", "CHINA_FESTIVAL_DELETED"].includes(event.eventType))) {
+      assert.equal(row.sessionId, adminAuditActor.sessionId);
+      assert.equal(row.deviceId, adminAuditActor.deviceId);
+    }
     for (const eventType of [
       "CALENDAR_SETTINGS_SAVED",
       "CUSTOM_FESTIVAL_CREATED", "CUSTOM_FESTIVAL_UPDATED", "CUSTOM_FESTIVAL_DELETED",
