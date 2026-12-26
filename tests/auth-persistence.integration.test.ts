@@ -1079,25 +1079,19 @@ test("account write rate limiting rejects before the protected user update", int
   await withDrizzleFixture(async (ids) => {
     const request = new Request("https://example.test/api/account/profile", { method: "PATCH" });
     const scope = "profile-patch:user";
-    const identifier = ids.userId;
-    const key = createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
-    const bucket = { scope, identifier, limit: 1, windowMs: 60_000 };
-    try {
-      const first = await enforceAuthRateLimit(request, [bucket], drizzleDb);
+    const bucket = { scope, identifier: ids.userId, limit: 1, windowMs: 60_000 };
+      const first = await enforceAuthRateLimit(request, [bucket], tx);
       assert.equal(first, null);
-      await drizzleDb.update(user).set({ nickname: "first-write" }).where(eq(user.id, ids.userId));
-      const rejected = await enforceAuthRateLimit(request, [bucket], drizzleDb);
+      await tx.update(user).set({ nickname: "first-write" }).where(eq(user.id, ids.userId));
+      const rejected = await enforceAuthRateLimit(request, [bucket], tx);
       assert.ok(rejected);
       assert.equal(rejected.status, 429);
       assert.ok(Number(rejected.headers.get("Retry-After")) >= 1);
       assert.equal(rejected.headers.get("Cache-Control"), "no-store");
-      if (!rejected) await drizzleDb.update(user).set({ nickname: "must-not-write" }).where(eq(user.id, ids.userId));
-      const userRow = await drizzleDb.select({ nickname: user.nickname }).from(user)
+      if (!rejected) await tx.update(user).set({ nickname: "must-not-write" }).where(eq(user.id, ids.userId));
+      const userRow = await tx.select({ nickname: user.nickname }).from(user)
         .where(eq(user.id, ids.userId)).then((rows) => requiredAt(rows, 0));
       assert.equal(userRow.nickname, "first-write");
-    } finally {
-      await drizzleDb.delete(authRateLimit).where(eq(authRateLimit.key, key));
-    }
   });
 });
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { lt, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { db as applicationDb, type Database } from "@/lib/db/client";
+import { db as applicationDb, type Database, type DatabaseTransaction } from "@/lib/db/client";
 import { authRateLimit } from "@/lib/db/schema/auth-security";
 import { getTrustedClientIp } from "@/lib/security/client-ip";
 
@@ -26,7 +26,7 @@ export function getClientIp(request: Request) {
   return getTrustedClientIp(request, process.env.AUTH_TRUSTED_CLIENT_IP_HEADER);
 }
 
-export async function consumeAuthRateLimitBucket(database: Database, bucket: RateLimitBucket) {
+export async function consumeAuthRateLimitBucket(database: Database | DatabaseTransaction, bucket: RateLimitBucket) {
   const key = hashKey(bucket.scope, bucket.identifier);
   // Keep the increment/reset in one PostgreSQL UPSERT. The conflict UPDATE
   // evaluates against the latest row version, so concurrent requests cannot
@@ -65,7 +65,7 @@ export async function consumeAuthRateLimitBucket(database: Database, bucket: Rat
   // Run cleanup after every hundred consumed buckets, including requests
   // rejected by a limit. Otherwise blocked traffic can prevent cleanup forever.
   cleanupCounter += 1;
-  if (cleanupCounter % 100 === 0) {
+  if (database === applicationDb && cleanupCounter % 100 === 0) {
     void database
       .delete(authRateLimit)
       .where(lt(authRateLimit.updatedAt, new Date(Date.now() - 48 * 60 * 60 * 1000)))
@@ -79,7 +79,7 @@ export async function consumeAuthRateLimitBucket(database: Database, bucket: Rat
 export async function enforceAuthRateLimit(
   request: Request,
   buckets: RateLimitBucket[],
-  database: Database = applicationDb,
+  database: Database | DatabaseTransaction = applicationDb,
 ) {
   const ip = getClientIp(request);
   for (const bucket of buckets) {
