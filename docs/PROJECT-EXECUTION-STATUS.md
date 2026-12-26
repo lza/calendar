@@ -3769,3 +3769,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - User, session and challenge fixtures are now transaction-scoped; successful cases leave no rows behind and no fixture cleanup transaction is required.
 - Expected PostgreSQL constraint failures run inside nested Drizzle savepoints, so a rejected insert does not poison the enclosing test transaction and later assertions remain meaningful.
 - These cases test row shape, uniqueness and check constraints only; no cross-connection lock contention or commit-visibility behavior is hidden by rollback.
+
+
+## 2026-12-26 Drizzle PostgreSQL 测试事务回滚覆盖
+
+- 将 `tests/auth-session-version.integration.test.ts` 中普通凭据版本/会话生命周期测试改为共享 `withRollbackTransaction`：User、UserCredential、会话写入与断言全部在同一测试事务内完成，测试结束统一回滚，不再逐项清理测试数据。
+- 保留同文件中的 `legacy session persistence serializes with credential changes on the User row` 为独立连接测试：它必须验证 User 行锁等待与跨连接提交可见性，不能放进外层回滚事务。
+- `auth-persistence`、OPAQUE 单次消费/竞争、设备签发/完成竞争、密码重置预算原子性及 HTTP 独立进程测试继续保留独立事务；后续仅将其中可明确隔离的非竞争用例逐项迁移。
+- 本轮代码提交后，以该新 HEAD 的 Push CI、PR 主质量门、Drizzle Dependency Probe、PostgreSQL 16 Catalog Audit 重新验收；PR #72/#73 维持 Open / Draft / Unmerged。

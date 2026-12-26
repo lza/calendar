@@ -3,16 +3,17 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { test } from "node:test";
-import { db } from "../lib/db/client";
+import { db, type DatabaseTransaction } from "../lib/db/client";
 import { authSession, user, userCredential } from "../lib/db/schema";
 import { persistAuthSession } from "../lib/session";
 import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !databaseUrl, timeout: 30_000 };
 
-async function databaseExpiry(offsetMs: number): Promise<Date> {
-  const result = await db.execute(sql`
+async function databaseExpiry(tx: DatabaseTransaction, offsetMs: number): Promise<Date> {
+  const result = await tx.execute(sql`
     SELECT clock_timestamp() + (${offsetMs} * INTERVAL '1 millisecond') AS "expiresAt"
   `);
   const row = result.rows[0] as { expiresAt: Date | string } | undefined;
@@ -24,12 +25,12 @@ async function databaseExpiry(offsetMs: number): Promise<Date> {
 
 test("legacy sessions capture and enforce the current credential version", options, async () => {
   if (!databaseUrl) return;
+  await withRollbackTransaction(async (tx) => {
   const userId = randomUUID();
   const tokenHash = () => randomBytes(32).toString("hex");
-  const expiresAt = await databaseExpiry(60_000);
+  const expiresAt = await databaseExpiry(tx, 60_000);
 
-  try {
-    await db.insert(user).values({
+    await tx.insert(user).values({
       id: userId,
       email: `${userId}@legacy-session-test.invalid`,
       updatedAt: new Date(),
@@ -37,22 +38,22 @@ test("legacy sessions capture and enforce the current credential version", optio
 
     // Historical users without UserCredential are treated as version zero.
     const legacyToken = tokenHash();
-    assert.equal(await persistAuthSession(db, {
+    assert.equal(await persistAuthSession(tx, {
       userId, expectedCredentialVersion: 0, tokenHash: legacyToken, expiresAt,
     }), 0);
-    const [legacySession] = await db.select().from(authSession)
+    const [legacySession] = await tx.select().from(authSession)
       .where(eq(authSession.tokenHash, legacyToken)).limit(1);
     assert.ok(legacySession);
     assert.equal(legacySession.credentialVersion, 0);
 
     // Provisioning a credential row invalidates compatibility sessions.
-    await db.insert(userCredential).values({
+    await tx.insert(userCredential).values({
       id: randomUUID(),
       userId,
       credentialVersion: 1,
       updatedAt: new Date(),
     });
-    const [currentCredential] = await db.select().from(userCredential)
+    const [currentCredential] = await tx.select().from(userCredential)
       .where(eq(userCredential.userId, userId)).limit(1);
     assert.ok(currentCredential);
     assert.equal(currentCredential.credentialVersion, 1);
@@ -75,7 +76,7 @@ test("legacy sessions capture and enforce the current credential version", optio
     assert.equal(currentSession.credentialVersion, 1);
 
     const expiredToken = tokenHash();
-    const expiredAt = await databaseExpiry(-60_000);
+    const expiredAt = await databaseExpiry(tx, -60_000);
     await assert.rejects(
       () => persistAuthSession(db, {
         userId,
@@ -85,12 +86,10 @@ test("legacy sessions capture and enforce the current credential version", optio
       }),
       (error: unknown) => error instanceof Error && error.message === "AUTH_SESSION_EXPIRY_INVALID",
     );
-    const [expiredSession] = await db.select({ id: authSession.id }).from(authSession)
+    const [expiredSession] = await tx.select({ id: authSession.id }).from(authSession)
       .where(eq(authSession.tokenHash, expiredToken)).limit(1);
     assert.equal(expiredSession, undefined);
-  } finally {
-    await deleteUserFixtures( userId);
-  }
+  });
 });
 
 test("legacy session persistence serializes with credential changes on the User row", options, async () => {
