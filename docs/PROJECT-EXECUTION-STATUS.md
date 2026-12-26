@@ -4820,3 +4820,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 剩余未覆盖分支定位于完整 governance baseline commit 判断的第二个条件：提交包含全部强制治理基线文件、但未包含本次 authoritative document。
 - 已补充该边界测试，验证不能把“治理基线齐全但权威规范文件不在同一提交”的提交误判为合格文档基线。
 - 100% line/branch/function 阈值保持不变；等待下一轮 CI 验收。
+
+
+### 2026-12-27：GOV-GOVERNANCE-001 最后一个注册表匹配分支
+
+- PR CI run `51994952749` 执行 31/31 tests，语句/函数覆盖率 100%，分支覆盖率仍为 98.70%。
+- 补查发现测试已覆盖注册文档匹配成功、匹配后状态错误、registry/documents 缺失，但未覆盖 documents 列表非空而路径完全不匹配时的 `find()` false 分支。
+- 新增路径不匹配用例，验证同为 AUTHORITATIVE 的其他文档不能替代 PR 声明的权威文档。
+- 下一轮 CI 将确认分支覆盖率是否达到 100%；门槛不变。

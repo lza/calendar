@@ -115,3 +115,8 @@ test("requires the authoritative document in the same baseline commit as all req
   const errors = validateRequirementGovernance(input({ commits: [incompleteAuthorityCommit, implementationCommit] }));
   assert.ok(errors.some(error => error.includes("single earlier documentation-baseline commit")));
 });
+
+test("requires the authority document path to match a registered document", () => {
+  const errors = validateRequirementGovernance(input({ registry: { documents: [{ path: "docs/architecture/other-policy.md", status: "AUTHORITATIVE" }] } }));
+  assert.ok(errors.some(error => error.includes("registered as AUTHORITATIVE")));
+});
