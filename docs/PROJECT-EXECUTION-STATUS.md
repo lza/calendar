@@ -4124,3 +4124,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 独立维护脚本写入面：管理员 seed、ChinaFestival seed、system singleton seed、OPAQUE test-account seed、auth-key metadata registration、Drizzle reset。相关脚本通过 `validateDatabaseTarget` 或其命令入口的 `assert-database-target` 执行目标限制；OPAQUE test-account seed 要求 DATABASE_URL 精确等于 AUTH_PERSISTENCE_TEST_DATABASE_URL；reset 还要求精确数据库名确认。迁移验收探针仅允许显式 disposable test DB。
 - 未发现额外的后台 worker/cron 写路径，也未发现新的跨用户对象 IDOR 或 API 响应字段泄露。当前剩余工作转为逐项核对逻辑引用（无物理 FK）在删除/停用/替换时的完整性策略，并将剩余需要的负向测试与实际 service transaction 边界对应；Stage 4 仍保持 OPEN。
 - 本轮为只读审计与文档记录，没有代码变更；上一个代码提交 `549d780d7d488d619c699ff7bce0e701a8691cc8` 的完整 PR CI `51936870324` 已 success。本次文档提交不需要重复运行代码 CI。PR #72 继续保持 Open / Draft / Unmerged。
+
+
+- 新增 `docs/LOGICAL-REFERENCE-INVENTORY.md`，将 User/Credential/Session/Device/Challenge/SecureChannel、OPAQUE 恢复链、PasswordResetToken、CalendarSettings/CustomFestival、管理员导入版本等逻辑引用按 source field → target/invariant → service enforcement → regression evidence 建立清单。审计已明确区分可授权的实时引用与 AuthAuditEvent 等历史软引用；清单标注为 Stage 4 工作底稿，不代表所有负向测试已逐项关闭。
+- 本轮确认当前 schema 仍为应用层逻辑引用模式，无物理 FK；数据库写入口盘点发现的业务写服务及维护脚本均有明确 owner/role/state 或数据库目标校验。下一批按逻辑引用清单逐项核对缺失父记录、错误 owner、过期版本、并发撤销与清理路径，补齐实际缺口后再决定 Stage 4 是否可关闭。
