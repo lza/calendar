@@ -249,10 +249,10 @@ test("device revocation invalidates every session bound to the device even with 
 
     const [device, session, ownerlessSession, channel, challenge] = await Promise.all([
       tx.select().from(authDevice).where(eq(authDevice.id, ids.deviceId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(authSession).where(eq(authSession.id, ownerlessSessionId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(secureChannel).where(eq(secureChannel.deviceId, ids.deviceId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(authSession).where(eq(authSession.id, ownerlessSessionId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(secureChannel).where(eq(secureChannel.deviceId, ids.deviceId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
     ]);
     assert.equal(device.status, "REVOKED");
     assert.ok(device.revokedAt);
@@ -262,7 +262,7 @@ test("device revocation invalidates every session bound to the device even with 
     assert.ok(channel.revokedAt);
     assert.equal(challenge.status, "REVOKED");
 
-    const auditEvents = await drizzleDb.select().from(authAuditEvent).where(and(
+    const auditEvents = await tx.select().from(authAuditEvent).where(and(
       eq(authAuditEvent.userId, ids.userId),
       eq(authAuditEvent.deviceId, ids.deviceId),
       eq(authAuditEvent.eventType, "DEVICE_REVOKED"),
@@ -277,7 +277,7 @@ test("device revocation invalidates every session bound to the device even with 
       enrollmentChallengesRevoked: 1,
     });
 
-    assert.deepEqual(await revokeAuthDevice(drizzleDb, {
+    assert.deepEqual(await revokeAuthDevice(tx, {
       userId: ids.userId, deviceId: ids.deviceId, reason: "duplicate-attempt",
     }), {
       revoked: false, sessionsRevoked: 0, channelsRevoked: 0,
