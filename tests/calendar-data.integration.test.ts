@@ -402,22 +402,24 @@ test("all calendar version mutations recheck administrator role inside the domai
 
 test("calendar and administrator mutations append audit facts in the same transaction", integrationOptions, async () => {
   await withRollbackUsers(async (tx, ids) => {
-    await upsertCalendarSettingsDrizzle(ids.userId, { year: 2098 }, tx);
+    const userAuditActor = { sessionId: randomUUID(), deviceId: randomUUID() };
+    const adminAuditActor = { sessionId: randomUUID(), deviceId: randomUUID() };
+    await upsertCalendarSettingsDrizzle(ids.userId, { year: 2098 }, tx, userAuditActor);
     const custom = await createCustomFestivalDrizzle(ids.userId, {
       name: "审计个人节日", startDate: "2098-05-01", endDate: "2098-05-01",
-    }, tx);
-    await patchCustomFestivalDrizzle(ids.userId, custom.id, { name: "审计个人节日更新" }, tx);
-    assert.equal(await deleteCustomFestivalDrizzle(ids.userId, custom.id, tx), true);
+    }, tx, userAuditActor);
+    await patchCustomFestivalDrizzle(ids.userId, custom.id, { name: "审计个人节日更新" }, tx, userAuditActor);
+    assert.equal(await deleteCustomFestivalDrizzle(ids.userId, custom.id, tx, userAuditActor), true);
 
     const china = await createChinaFestivalDrizzle(ids.adminId, {
       key: "audit-test-festival", name: "审计测试节日",
       dateRule: { type: "solar-fixed", month: 5, day: 1, offsetDays: 0, durationDays: 1 },
       sortOrder: 999,
-    }, tx);
-    await patchChinaFestivalDrizzle(ids.adminId, china.id, { name: "审计测试节日更新" }, tx);
-    assert.equal(await setChinaFestivalActiveDrizzle(ids.adminId, china.id, false, tx), true);
-    assert.equal(await setChinaFestivalActiveDrizzle(ids.adminId, china.id, true, tx), true);
-    assert.equal(await deleteChinaFestivalDrizzle(ids.adminId, china.id, tx), true);
+    }, tx, adminAuditActor);
+    await patchChinaFestivalDrizzle(ids.adminId, china.id, { name: "审计测试节日更新" }, tx, adminAuditActor);
+    assert.equal(await setChinaFestivalActiveDrizzle(ids.adminId, china.id, false, tx, adminAuditActor), true);
+    assert.equal(await setChinaFestivalActiveDrizzle(ids.adminId, china.id, true, tx, adminAuditActor), true);
+    assert.equal(await deleteChinaFestivalDrizzle(ids.adminId, china.id, tx, adminAuditActor), true);
 
     const annual = await importAnnualScheduleDrizzle(tx, ids.adminId, annualDocument(2096, "audit-annual"), "test-fixture");
     assert.ok(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, false));
@@ -429,12 +431,20 @@ test("calendar and administrator mutations append audit facts in the same transa
     assert.ok(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, true));
     assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, statutory.id), true);
 
-    const rows = await tx.select({ eventType: authAuditEvent.eventType, metadata: authAuditEvent.metadata })
+    const rows = await tx.select({ eventType: authAuditEvent.eventType, metadata: authAuditEvent.metadata, sessionId: authAuditEvent.sessionId, deviceId: authAuditEvent.deviceId })
       .from(authAuditEvent).where(inArray(authAuditEvent.userId, [ids.userId, ids.adminId]));
     const counts = new Map<string, number>();
     for (const row of rows) counts.set(row.eventType, (counts.get(row.eventType) ?? 0) + 1);
     const settingsAudit = rows.find((row) => row.eventType === "CALENDAR_SETTINGS_SAVED");
     assert.equal((settingsAudit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.settings.patch");
+    for (const row of rows.filter((event) => ["CALENDAR_SETTINGS_SAVED", "CUSTOM_FESTIVAL_CREATED", "CUSTOM_FESTIVAL_UPDATED", "CUSTOM_FESTIVAL_DELETED"].includes(event.eventType))) {
+      assert.equal(row.sessionId, userAuditActor.sessionId);
+      assert.equal(row.deviceId, userAuditActor.deviceId);
+    }
+    for (const row of rows.filter((event) => ["CHINA_FESTIVAL_CREATED", "CHINA_FESTIVAL_UPDATED", "CHINA_FESTIVAL_DEACTIVATED", "CHINA_FESTIVAL_ACTIVATED", "CHINA_FESTIVAL_DELETED"].includes(event.eventType))) {
+      assert.equal(row.sessionId, adminAuditActor.sessionId);
+      assert.equal(row.deviceId, adminAuditActor.deviceId);
+    }
     for (const eventType of [
       "CALENDAR_SETTINGS_SAVED",
       "CUSTOM_FESTIVAL_CREATED", "CUSTOM_FESTIVAL_UPDATED", "CUSTOM_FESTIVAL_DELETED",
