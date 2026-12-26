@@ -33,15 +33,18 @@ async function withUser(run: (tx: DatabaseTransaction, userId: string, deviceId:
 
 test("device list read appends its operation key and returns only the bounded device DTO", options, async () => {
   await withUser(async (tx, userId, deviceId) => {
+    const sessionId = randomUUID();
     const devices = await listAuthDevicesWithAudit(tx, {
-      user: { id: userId }, sessionId: randomUUID(), deviceId, deviceOwnerId: userId,
+      user: { id: userId }, sessionId, deviceId, deviceOwnerId: userId,
     });
     assert.equal(devices.length, 1);
     assert.equal(devices[0]?.id, deviceId);
     assert.equal(devices[0]?.isCurrentSession, true);
     const event = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId)))
       .find((row) => row.eventType === "DEVICES_LISTED");
-    assert.ok(event);\n    assert.equal(event.sessionId, sessionId);\n    assert.equal(event.deviceId, deviceId);
+    assert.ok(event);
+    assert.equal(event.sessionId, sessionId);
+    assert.equal(event.deviceId, deviceId);
     assert.equal((event.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.account.devices.get");
     assert.equal((event.metadata as Record<string, unknown> | null)?.["deviceCount"], 1);
   });
