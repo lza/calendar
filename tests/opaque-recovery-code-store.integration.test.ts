@@ -59,9 +59,11 @@ async function createOpaqueCredentialInTransaction(tx: DatabaseTransaction) {
 test("initial recovery code issuance persists only ten digests", integrationOptions, async () => {
   await withRollbackTransaction(async (tx) => {
     const ids = await createOpaqueCredentialInTransaction(tx);
+    const sessionId = randomUUID();
+    const deviceId = randomUUID();
     const result = await replaceOpaqueRecoveryCodeSet(
       tx,
-      { ...ids, mode: "INITIAL" },
+      { ...ids, mode: "INITIAL", actor: { sessionId, deviceId } },
       async (tx, authorization) => {
         assert.equal(authorization.userId, ids.userId);
         assert.equal(authorization.credentialVersion, ids.credentialVersion);
@@ -97,6 +99,8 @@ test("initial recovery code issuance persists only ten digests", integrationOpti
       credentialVersion: ids.credentialVersion,
       codeCount: 10,
     });
+    assert.equal(audit.sessionId, sessionId);
+    assert.equal(audit.deviceId, deviceId);
   });
 });
 

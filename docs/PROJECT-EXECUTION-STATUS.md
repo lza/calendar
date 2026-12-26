@@ -4571,3 +4571,6 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 传统密码修改与恢复码签发/轮换的审计事件现在写入发起操作的 sessionId/deviceId；仍在对应凭据/恢复码数据库事务中写入，审计失败会回滚业务变更。
 - 未绑定设备的有效 session 允许 deviceId=null；sessionId始终来自已认证服务端上下文。
 - 对应集成测试原有事务、并发与失败回滚断言继续适用；本次新字段的完整回归等待最新 PR CI。
+
+
+- **账户凭据审计主体回归测试**：`password-credential-audit.integration.test.ts` 与 `opaque-recovery-code-store.integration.test.ts` 的成功路径现在显式传递测试 session/device ID，并断言数据库审计行的两个归属列精确匹配；原有 audit-write failure rollback、并发与单次证明测试保留。

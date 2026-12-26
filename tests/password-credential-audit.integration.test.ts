@@ -46,8 +46,10 @@ async function installAuditFailure(tx: DatabaseTransaction, userId: string, even
 test("password change writes a success audit event in the credential transaction", integrationOptions, async () => {
   await withLegacyCredential(async (tx, userId) => {
     const session = await createActiveSession(tx, userId);
+    const deviceId = randomUUID();
     const version = await changeLegacyPassword(tx, {
       userId, expectedPasswordHash: "old-password-hash", nextPasswordHash: "new-password-hash",
+      actor: { sessionId: session.id, deviceId },
     });
     assert.equal(version, 5);
     const [userRow, audit, activeSession] = await Promise.all([
@@ -60,6 +62,8 @@ test("password change writes a success audit event in the credential transaction
     ]);
     assert.equal(userRow.passwordHash, "new-password-hash");
     assert.deepEqual(audit.metadata, { credentialVersion: 5, sessionsRevoked: 1 });
+    assert.equal(audit.sessionId, session.id);
+    assert.equal(audit.deviceId, deviceId);
     assert.ok(activeSession.revokedAt);
   });
 });
