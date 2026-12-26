@@ -65,6 +65,16 @@ test("profile and avatar reads/writes persist bounded audit events in their muta
       assert.equal((event.metadata as Record<string, unknown> | null)?.["operationKey"], operationKey);
     }
     assert.equal(events.some((event) => JSON.stringify(event.metadata).includes(bytes.toString("base64"))), false);
+    const avatarAccessEvents = events.filter((event) => event.eventType === "AVATAR_ACCESSED");
+    assert.equal(avatarAccessEvents.length, 2);
+    const foundAvatarEvent = avatarAccessEvents.find((event) => (event.metadata as Record<string, unknown> | null)?.["found"] === true);
+    const missingAvatarEvent = avatarAccessEvents.find((event) => (event.metadata as Record<string, unknown> | null)?.["found"] === false);
+    assert.deepEqual(foundAvatarEvent?.metadata, {
+      found: true, mimeType: "image/png", byteLength: bytes.byteLength, operationKey: "calendar.account.avatar.get",
+    });
+    assert.deepEqual(missingAvatarEvent?.metadata, {
+      found: false, operationKey: "calendar.account.avatar.get",
+    });
   });
 });
 

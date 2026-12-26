@@ -1,0 +1,41 @@
+# Audit Operation Outcome Branch Coverage
+
+Status: branch-matrix work is in progress. Stable operation-key binding and primary event persistence are not equivalent to complete audit coverage.
+
+## Current inventory state
+
+- 39/39 Calendar API operations have a stable operation key and a primary audit event path with implementation evidence.
+- 9/9 sensitive Server Component reads have a stable operation key and primary event path.
+- All 48 API/page entries currently carry `outcomeCoverageStatus: pending`. This is deliberate: exhaustive branch evidence has not yet been completed for every operation.
+- 17 production-capable maintenance operations remain separately unverified in the maintenance script inventory.
+
+## Required branch dimensions
+
+The required dimensions depend on the operation class; irrelevant dimensions must be explicitly marked not applicable with a reason, not silently omitted.
+
+| Dimension | Read operations | Mutating operations | Authentication/recovery |
+|---|---|---|---|
+| Primary success | Required | Required | Required |
+| Empty/not found | Required where resource may be absent | Required where target may be absent | Required for missing challenge/token/account states |
+| Invalid input | Required for validated API inputs | Required | Required |
+| Authorization denied | Required for role/ownership boundaries | Required | Required for protected state transitions |
+| Audit persistence failure | Must fail closed | Must fail closed and roll back mutation | Must fail closed and roll back credential/session state |
+| Concurrency/replay | Required for mutable visibility/ownership decisions | Required | Required for single-use challenges, tokens and recovery codes |
+| Retry/idempotency | Required where retry is supported | Required where retry is supported | Required for replay-safe protocol transitions |
+| Stale version/parent mismatch | Required where versioned references exist | Required | Required for credential and recovery state |
+
+## Evidence rules
+
+- A catalog entry may be marked `outcomeCoverageStatus: verified` only when each applicable branch has a named automated test and the test asserts the durable database event or the absence of mutation after a failed audit append.
+- A route's primary event type alone does not prove failure, denial, rollback, or replay coverage.
+- Tests must verify bounded metadata and prove that passwords, tokens, cookies, raw request bodies, OPAQUE records, recovery codes, and secret key bytes never enter the audit ledger.
+- For multi-database or asynchronous delivery, retry, duplicate delivery, dead-letter/alerting and recovery must be tested; a successful enqueue is not proof of final delivery.
+- The catalog checker validates that every API/page entry has an explicit outcome coverage state and gap reason. The strict release gate rejects every entry still marked pending.
+
+## Known branch gap found during this review
+
+The avatar GET handler returned 404 when no avatar was stored, but the audit service only appended `AVATAR_ACCESSED` when bytes existed. This left a successful authenticated read attempt without an event. The service now appends an event for both `found: true` and `found: false`, with a strict discriminated metadata schema and PostgreSQL regression assertions.
+
+## Release rule
+
+The current API/page counts are inventory and primary-path evidence only. Production deployment remains blocked until all applicable branch dimensions are verified and the 17 production-capable maintenance operations have durable trusted-actor audit records.

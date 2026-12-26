@@ -32,6 +32,9 @@ for (const entry of catalog.entries ?? []) {
   if (typeof entry.operationKeyPersisted !== "boolean") errors.push(`Missing operationKey persistence status: ${routeKey}`);
   if (!entry.area || !entry.classification) errors.push(`Missing operation classification: ${routeKey}`);
   if (entry.implementationStatus !== "verified" && entry.implementationStatus !== "unverified") errors.push(`Invalid implementation status: ${routeKey}`);
+  if (!["verified", "pending"].includes(entry.outcomeCoverageStatus)) errors.push("Missing outcome branch coverage status: " + routeKey);
+  if (entry.outcomeCoverageStatus === "pending" && !entry.outcomeCoverageReason) errors.push("Pending outcome coverage requires an explicit gap reason: " + routeKey);
+  if (strict && entry.outcomeCoverageStatus !== "verified") errors.push("Strict audit release gate blocked by incomplete outcome coverage: " + routeKey);
   if (entry.implementationStatus === "verified") {
     if (!entry.eventTypes?.length || !entry.evidence?.length) errors.push(`Verified operation lacks event/evidence references: ${routeKey}`);
     for (const eventType of entry.eventTypes ?? []) if (!metadataEventTypes.has(eventType)) errors.push(`Unknown audit event type ${eventType}: ${routeKey}`);
@@ -78,6 +81,9 @@ for (const entry of pageReads) {
   seenPageReads.add(pageKey);
   if (entry.auditRequired !== true) errors.push("Server component sensitive read cannot opt out: " + pageKey);
   if (entry.implementationStatus !== "verified") errors.push("Server component read is not verified: " + pageKey);
+  if (!["verified", "pending"].includes(entry.outcomeCoverageStatus)) errors.push("Server Component read lacks outcome coverage status: " + pageKey);
+  if (entry.outcomeCoverageStatus === "pending" && !entry.outcomeCoverageReason) errors.push("Pending Server Component outcome coverage requires a gap reason: " + pageKey);
+  if (strict && entry.outcomeCoverageStatus !== "verified") errors.push("Strict audit release gate blocked by Server Component outcome coverage: " + pageKey);
   if (!metadataEventTypes.has(entry.eventTypes?.[0] ?? "")) errors.push("Unknown server component audit event: " + pageKey);
   if (!entry.evidence?.length) errors.push("Server component read lacks evidence: " + pageKey);
   let foundPage = false;
@@ -135,9 +141,10 @@ if (!deployScript.includes("audit:check-operation-catalog:release")) {
   errors.push("Production deployment script must run the strict audit completeness release gate.");
 }
 const unverified = catalog.entries.filter((entry) => entry.implementationStatus !== "verified");
+const pendingOutcomes = [...catalog.entries, ...pageReads].filter((entry) => entry.outcomeCoverageStatus !== "verified");
 if (errors.length) {
   for (const error of errors) console.error("- " + error);
   throw new Error("Audit operation catalog contract failed.");
 }
-console.log(`Audit operation catalog passed: ${discovered.size} API operations and ${pageReads.length} sensitive Server Component reads plus ${maintenanceScripts.length} maintenance scripts inventoried; ${maintenanceScripts.filter((entry) => entry.auditRequired && entry.implementationStatus !== "verified").length} privileged maintenance operation(s) still require audit implementation; ${unverified.length} API implementation(s) still require evidence.`);
+console.log(`Audit operation catalog passed: ${discovered.size} API operations and ${pageReads.length} sensitive Server Component reads plus ${maintenanceScripts.length} maintenance scripts inventoried; ${maintenanceScripts.filter((entry) => entry.auditRequired && entry.implementationStatus !== "verified").length} privileged maintenance operation(s) still require audit implementation; ${unverified.length} API implementation(s) still require evidence; ${pendingOutcomes.length} operation/page outcome matrix/matrices still require branch evidence.`);
 if (strict && unverified.length) throw new Error("Strict audit release gate blocked by unverified operations.");

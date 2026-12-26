@@ -20,7 +20,9 @@
         "lib/security/account-profile-audit.ts",
         "tests/account-profile-audit.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.account.avatar.post",
@@ -39,7 +41,9 @@
         "lib/security/account-profile-audit.ts",
         "tests/account-profile-audit.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.account.avatar.delete",
@@ -58,7 +62,9 @@
         "lib/security/account-profile-audit.ts",
         "tests/account-profile-audit.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.account.devices.deviceid.delete",
@@ -77,7 +83,9 @@
         "tests/auth-persistence.integration.test.ts",
         "app/api/account/devices/[deviceId]/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.account.devices.get",
@@ -96,7 +104,9 @@
         "lib/security/account-devices.ts",
         "tests/account-devices-audit.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.account.opaquerecoverycodes.post",
@@ -115,7 +125,9 @@
         "tests/opaque-recovery-code-store.integration.test.ts",
         "app/api/account/opaque-recovery-codes/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.account.password.patch",
@@ -135,7 +147,9 @@
         "tests/password-credential-audit.integration.test.ts",
         "app/api/account/password/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.account.profile.patch",
@@ -154,7 +168,9 @@
         "lib/security/account-profile-audit.ts",
         "tests/account-profile-audit.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.admin.annualschedules.id.patch",
@@ -173,7 +189,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.admin.annualschedules.id.delete",
@@ -191,7 +209,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.admin.annualschedules.import.post",
@@ -209,7 +229,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.admin.chinafestivals.id.patch",
@@ -229,7 +251,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.admin.chinafestivals.id.delete",
@@ -247,7 +271,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.admin.chinafestivals.get",
@@ -266,7 +292,9 @@
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.admin.chinafestivals.post",
@@ -284,7 +312,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.admin.holidayrules.id.patch",
@@ -303,7 +333,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.admin.holidayrules.id.delete",
@@ -321,7 +353,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.admin.holidayrules.import.post",
@@ -339,7 +373,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.deviceenrollment.finish.post",
@@ -357,7 +393,9 @@
         "tests/device-enrollment-finish.integration.test.ts",
         "app/api/auth/device-enrollment/finish/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.deviceenrollment.start.post",
@@ -375,7 +413,9 @@
         "lib/security/device-enrollment.ts",
         "tests/device-enrollment-issuance.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.forgotpassword.post",
@@ -393,7 +433,9 @@
         "lib/security/password-reset-request-audit.ts",
         "tests/password-reset-request-audit.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.login.post",
@@ -414,7 +456,9 @@
         "tests/login-logout-audit.integration.test.ts",
         "app/api/auth/login/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.logout.post",
@@ -433,7 +477,9 @@
         "tests/login-logout-audit.integration.test.ts",
         "app/api/auth/logout/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.opaque.login.finish.post",
@@ -454,7 +500,9 @@
         "tests/login-failure-audit.integration.test.ts",
         "app/api/auth/opaque/login/finish/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.opaque.login.start.post",
@@ -475,7 +523,9 @@
         "lib/security/login-audit.ts",
         "tests/login-failure-audit.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.confirmemail.post",
@@ -493,7 +543,9 @@
         "tests/opaque-account-recovery-email.integration.test.ts",
         "app/api/auth/opaque/recovery/confirm-email/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.registration.finish.post",
@@ -511,7 +563,9 @@
         "tests/opaque-account-recovery-completion.integration.test.ts",
         "app/api/auth/opaque/recovery/registration/finish/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.registration.start.post",
@@ -529,7 +583,9 @@
         "tests/opaque-recovery-registration.integration.test.ts",
         "app/api/auth/opaque/recovery/registration/start/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.start.post",
@@ -547,7 +603,9 @@
         "tests/opaque-account-recovery-email.integration.test.ts",
         "app/api/auth/opaque/recovery/start/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.verifycode.post",
@@ -565,7 +623,9 @@
         "tests/opaque-recovery-code-consumption.integration.test.ts",
         "app/api/auth/opaque/recovery/verify-code/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.opaque.registration.finish.post",
@@ -583,7 +643,9 @@
         "lib/security/opaque-registration.ts",
         "tests/opaque-registration-challenge.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.opaque.registration.start.post",
@@ -601,7 +663,9 @@
         "lib/security/opaque-registration.ts",
         "tests/opaque-registration-challenge.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.register.post",
@@ -619,7 +683,9 @@
         "lib/security/account-registration.ts",
         "tests/account-registration-audit.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.auth.resetpassword.post",
@@ -637,7 +703,9 @@
         "tests/password-credential-audit.integration.test.ts",
         "app/api/auth/reset-password/route.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.festivals.id.patch",
@@ -655,7 +723,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.festivals.id.delete",
@@ -673,7 +743,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.festivals.get",
@@ -692,7 +764,9 @@
         "tests/auth-audit-metadata.test.ts",
         "tests/calendar-data.integration.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.festivals.post",
@@ -710,7 +784,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "operationKey": "calendar.settings.patch",
@@ -728,7 +804,9 @@
         "tests/calendar-data.integration.test.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "operationKeyPersisted": true
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     }
   ],
   "serverComponentReads": [
@@ -746,7 +824,9 @@
         "lib/calendar-bootstrap.ts",
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
-      ]
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "page": "app/calendar/[year]/page.tsx",
@@ -762,7 +842,9 @@
         "lib/calendar-bootstrap.ts",
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
-      ]
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "page": "app/calendar/[year]/festivals/page.tsx",
@@ -778,7 +860,9 @@
         "lib/calendar-bootstrap.ts",
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
-      ]
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "page": "app/calendar/[year]/festivals/page.tsx",
@@ -794,7 +878,9 @@
         "lib/calendar-bootstrap.ts",
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
-      ]
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "page": "app/admin/china-festivals/page.tsx",
@@ -809,7 +895,9 @@
         "app/admin/china-festivals/page.tsx",
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
-      ]
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "page": "app/admin/festivals/page.tsx",
@@ -824,7 +912,9 @@
         "app/admin/festivals/page.tsx",
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
-      ]
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "page": "app/admin/festivals/page.tsx",
@@ -839,7 +929,9 @@
         "app/admin/festivals/page.tsx",
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
-      ]
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "page": "app/admin/holidays/page.tsx",
@@ -854,7 +946,9 @@
         "app/admin/holidays/page.tsx",
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
-      ]
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     },
     {
       "page": "app/account/page.tsx",
@@ -869,7 +963,9 @@
         "app/account/page.tsx",
         "lib/security/account-page-audit.ts",
         "tests/account-page-audit.integration.test.ts"
-      ]
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
     }
   ],
   "maintenanceScripts": [

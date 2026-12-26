@@ -4477,3 +4477,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The checker also requires `scripts/deploy-ubuntu.sh` to invoke the strict audit completeness release gate.
 - The deployment script runs `pnpm audit:check-operation-catalog:release` inside the built app image with `--no-deps`, before database startup or migration. Current 17 privileged maintenance audit gaps intentionally block production deployment.
 - These changes are prepared but not yet included in a CI-validated commit.
+
+
+## 2026-12-26 — avatar empty-result branch and outcome gate
+
+- Avatar GET now appends `AVATAR_ACCESSED` whether avatar bytes exist or not. The metadata schema is a strict discriminated union: `found=true` includes bounded MIME/byte count; `found=false` includes no file metadata.
+- PostgreSQL integration tests now assert both the existing-avatar and missing-avatar events; unit tests cover both metadata variants and reject contradictory fields.
+- API catalog's 39/39 and Server Component catalog's 9/9 counts refer only to stable operation-key/primary-event implementation evidence. All 48 entries now explicitly remain `outcomeCoverageStatus=pending` until complete branch matrices are tested.
+- Strict release gate now blocks incomplete outcome coverage in addition to the 17 unverified privileged maintenance operations.
+- The previous strict-gate/deployment-scanner batch at commit `23c21a8` passed full CI run `51961508659`; this avatar/outcome batch is not yet CI-validated.

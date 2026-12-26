@@ -7,6 +7,8 @@ test("audit metadata accepts only the declared fields for each event type", () =
   assert.deepEqual(buildAuthAuditMetadata("PASSWORD_CHANGED", { credentialVersion: 3, sessionsRevoked: 2 }), { credentialVersion: 3, sessionsRevoked: 2 });
   assert.deepEqual(buildAuthAuditMetadata("PROFILE_UPDATED", { changedFields: ["nickname"], operationKey: "calendar.account.profile.patch" }), { changedFields: ["nickname"], operationKey: "calendar.account.profile.patch" });
   assert.deepEqual(buildAuthAuditMetadata("AVATAR_UPLOADED", { mimeType: "image/png", byteLength: 1024, operationKey: "calendar.account.avatar.post" }), { mimeType: "image/png", byteLength: 1024, operationKey: "calendar.account.avatar.post" });
+  assert.deepEqual(buildAuthAuditMetadata("AVATAR_ACCESSED", { found: true, mimeType: "image/png", byteLength: 1024, operationKey: "calendar.account.avatar.get" }), { found: true, mimeType: "image/png", byteLength: 1024, operationKey: "calendar.account.avatar.get" });
+  assert.deepEqual(buildAuthAuditMetadata("AVATAR_ACCESSED", { found: false, operationKey: "calendar.account.avatar.get" }), { found: false, operationKey: "calendar.account.avatar.get" });
   assert.deepEqual(buildAuthAuditMetadata("DEVICE_ENROLLMENT_CHALLENGE_ISSUED", { credentialVersion: 2, operationKey: "calendar.auth.deviceenrollment.start.post" }), { credentialVersion: 2, operationKey: "calendar.auth.deviceenrollment.start.post" });
   assert.deepEqual(buildAuthAuditMetadata("OPAQUE_REGISTRATION_STARTED", { credentialVersion: 0, operationKey: "calendar.auth.opaque.registration.start.post" }), { credentialVersion: 0, operationKey: "calendar.auth.opaque.registration.start.post" });
   assert.deepEqual(buildAuthAuditMetadata("OPAQUE_REGISTRATION_COMPLETED", { credentialVersion: 0, operationKey: "calendar.auth.opaque.registration.finish.post" }), { credentialVersion: 0, operationKey: "calendar.auth.opaque.registration.finish.post" });
@@ -41,7 +43,8 @@ test("audit metadata rejects invalid enum values, UUIDs, and counters", () => {
   assert.throws(() => buildAuthAuditMetadata("CUSTOM_FESTIVAL_CREATED", { resourceId: "bad", scope: "PERSONAL", name: "unbounded" }), /AUTH_AUDIT_METADATA_INVALID/);
   assert.throws(() => buildAuthAuditMetadata("LOGIN_SUCCESS", { operationKey: "not-a-valid-key" }), /AUTH_AUDIT_METADATA_INVALID/);
   assert.throws(() => buildAuthAuditMetadata("AVATAR_UPLOADED", { mimeType: "image/svg+xml", byteLength: 10 }), /AUTH_AUDIT_METADATA_INVALID/);
-  assert.throws(() => buildAuthAuditMetadata("AVATAR_ACCESSED", { mimeType: "image/png", byteLength: 2 * 1024 * 1024 + 1 }), /AUTH_AUDIT_METADATA_INVALID/);
+  assert.throws(() => buildAuthAuditMetadata("AVATAR_ACCESSED", { found: true, mimeType: "image/png", byteLength: 2 * 1024 * 1024 + 1 }), /AUTH_AUDIT_METADATA_INVALID/);
+  assert.throws(() => buildAuthAuditMetadata("AVATAR_ACCESSED", { found: false, mimeType: "image/png", byteLength: 10 }), /AUTH_AUDIT_METADATA_INVALID/);
 });
 
 test("device revocation reasons are reduced to a bounded code set", () => {

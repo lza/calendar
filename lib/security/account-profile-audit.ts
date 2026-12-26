@@ -23,14 +23,18 @@ export async function readUserAvatarWithAudit(database: Executor, userId: string
   return database.transaction(async (tx) => {
     const [avatar] = await tx.select({ avatarData: user.avatarData, avatarMimeType: user.avatarMimeType })
       .from(user).where(eq(user.id, userId)).limit(1);
-    if (avatar?.avatarData && avatar.avatarMimeType) {
-      await tx.insert(authAuditEvent).values({
-        id: randomUUID(), userId, eventType: "AVATAR_ACCESSED", result: "SUCCESS",
-        metadata: buildAuthAuditMetadata("AVATAR_ACCESSED", {
-          mimeType: avatar.avatarMimeType, byteLength: avatar.avatarData.byteLength, operationKey: "calendar.account.avatar.get",
-        }),
-      });
-    }
+    const metadata = avatar?.avatarData && avatar.avatarMimeType
+      ? {
+          found: true as const,
+          mimeType: avatar.avatarMimeType,
+          byteLength: avatar.avatarData.byteLength,
+          operationKey: "calendar.account.avatar.get",
+        }
+      : { found: false as const, operationKey: "calendar.account.avatar.get" };
+    await tx.insert(authAuditEvent).values({
+      id: randomUUID(), userId, eventType: "AVATAR_ACCESSED", result: "SUCCESS",
+      metadata: buildAuthAuditMetadata("AVATAR_ACCESSED", metadata),
+    });
     return avatar;
   });
 }

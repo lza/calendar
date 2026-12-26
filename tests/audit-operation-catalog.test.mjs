@@ -12,6 +12,8 @@ test("audit operation catalog has stable unique keys and route-method pairs", ()
   for (const entry of catalog.entries) {
     assert.match(entry.operationKey, /^calendar\.[a-z0-9.]+$/);
     assert.equal(entry.auditRequired, true);
+    assert.ok(["verified", "pending"].includes(entry.outcomeCoverageStatus));
+    if (entry.outcomeCoverageStatus === "pending") assert.ok(entry.outcomeCoverageReason);
     assert.equal(typeof entry.operationKeyPersisted, "boolean");
     assert.ok(entry.area);
     assert.ok(entry.classification);
@@ -37,6 +39,7 @@ test("sensitive Server Component reads are cataloged with audit evidence", () =>
   assert.ok(catalog.serverComponentReads.length > 0);
   assert.ok(catalog.serverComponentReads.every((entry) => entry.auditRequired === true));
   assert.ok(catalog.serverComponentReads.every((entry) => entry.implementationStatus === "verified"));
+  assert.ok(catalog.serverComponentReads.every((entry) => ["verified", "pending"].includes(entry.outcomeCoverageStatus)));
   assert.ok(catalog.serverComponentReads.every((entry) => entry.eventTypes.length > 0 && entry.evidence.includes(entry.page)));
 });
 

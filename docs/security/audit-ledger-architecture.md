@@ -335,3 +335,8 @@ Backup, restore, schema reset, and database-role provisioning require an indepen
 
 
 The operation-catalog CI check also scans every Server Component page/layout for direct database query calls and requires those pages to appear in the sensitive-read inventory. The Ubuntu deployment entrypoint invokes the strict release check inside the built app container before starting PostgreSQL or applying migrations; unresolved maintenance audit debt therefore blocks deployment rather than being silently waived.
+
+
+### Explicit outcome branch status
+
+The API and Server Component catalogs now distinguish primary operation-key/event-path evidence from full outcome-branch evidence. All 48 current API/page entries remain `outcomeCoverageStatus=pending` until their applicable success, empty/not-found, invalid-input, authorization-denial, audit-failure/rollback, concurrency/replay and retry branches are covered by named automated tests. The strict release check rejects any pending outcome matrix. The branch-coverage plan is in `docs/security/audit-operation-branch-coverage.md`.
