@@ -23,7 +23,7 @@ async function withFixture(run: (ids: { userId: string; sessionId: string }) => 
     });
     const expiry = await db.select({
       expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'`,
-    }).from(sql`(SELECT 1) AS fixture_clock`);
+    }).from(user).where(eq(user.id, userId));
     await db.insert(authSession).values({
       id: sessionId, userId, tokenHash: randomBytes(32).toString("hex"), expiresAt: requiredAt(expiry, 0).expiresAt,
     });
@@ -195,7 +195,7 @@ test("proof cannot be transplanted to another user or Session", options, async (
       await db.insert(user).values({
         id: otherUserId, email: otherUserId + "@device-enrollment-other-user.invalid", updatedAt: new Date(),
       });
-      const expiry = await db.select({ expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'` }).from(sql`(SELECT 1) AS fixture_clock`);
+      const expiry = await db.select({ expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'` }).from(user).where(eq(user.id, otherUserId));
       await db.insert(authSession).values({
         id: otherSessionId, userId: otherUserId, tokenHash: randomBytes(32).toString("hex"),
         expiresAt: requiredAt(expiry, 0).expiresAt,

@@ -3452,3 +3452,6 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The first CI pass for the device-enrollment-finish and OPAQUE-login-completion test cutover caught three Drizzle query-builder typing errors: timestamp fixture reads used select builders without a FROM clause, so the builder was not awaited as a query.
 - Added a one-row SQL FROM source to each clock-derived fixture query, making the Drizzle query execute and return the typed result rows before destructuring.
 - The initial failed run stopped at Typecheck; PostgreSQL integration tests and Next.js build did not run. A new exact-HEAD CI run is required.
+
+
+- Follow-up static review tightened the clock fixture SELECTs to read from the already-inserted fixture User row rather than a raw SQL FROM fragment, keeping all fixture reads on typed Drizzle tables.

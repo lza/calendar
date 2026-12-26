@@ -6,7 +6,7 @@ import path from "node:path";
 import { and, eq, sql } from "drizzle-orm";
 import { test } from "node:test";
 import { db } from "../lib/db/client";
-import { authSession, opaqueLoginState, userCredential } from "../lib/db/schema";
+import { authSession, opaqueLoginState, user, userCredential } from "../lib/db/schema";
 import * as opaque from "@serenity-kit/opaque";
 import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import { completeOpaqueLogin } from "../lib/security/opaque-login";
@@ -79,7 +79,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
   const sessionWriter = (userId: string, expectedCredentialVersion: number) => async () => {
     const [expiry] = await db.select({
       expiresAt: sql<Date>`clock_timestamp() + INTERVAL '60 seconds'`,
-    }).from(sql`(SELECT 1) AS fixture_clock`);
+    }).from(user).where(eq(user.id, userId));
     if (!expiry) throw new Error("Unable to calculate test session expiry");
     await persistOpaqueAuthSession(db, {
       userId, expectedCredentialVersion, tokenHash: randomBytes(32).toString("hex"), expiresAt: expiry.expiresAt,
