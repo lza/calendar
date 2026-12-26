@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 
-const manifest = JSON.parse(await readFile(resolve("prisma/migrations/legacy-sha256.json"), "utf8"));
-const root = resolve("prisma/migrations");
+const manifest = JSON.parse(await readFile(resolve("archive/prisma-migrations/legacy-sha256.json"), "utf8"));
+const root = resolve("archive/prisma-migrations");
 
 if (manifest.formatVersion !== 1 || manifest.algorithm !== "SHA-256") throw new Error("Unsupported legacy migration manifest format.");
 if (manifest.fileCount !== 28 || !Number.isSafeInteger(manifest.fileCount)) throw new Error("Expected exactly 28 historical migration files.");
