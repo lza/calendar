@@ -3574,3 +3574,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated password-reset rollback-on-session-revocation-failure and OPAQUE credential-protection tests to the Drizzle-only fixture path. User password, credential and token fixtures plus all postcondition reads now use typed Drizzle operations.
 - Preserved the atomic rollback assertions for legacy credential reset and the unsupported-OPAQUE behavior, including token cleanup without mutating the OPAQUE credential or revoking sessions.
 - Other password-reset cooldown/validation tests and audit-failure trigger coverage remain in migration scope. This batch requires exact-HEAD CI.
+
+
+## 2026-12-26 — Drizzle password-reset cooldown and token-policy coverage
+
+- Exact HEAD `e061b431c5134b7ec60aea85779da882b902178d` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe.
+- Migrated concurrent password-reset cooldown reservation, OPAQUE credential cooldown non-consumption, SHA-256 digest/timing-policy rejection, and atomic token-replacement/expiry validation tests to Drizzle-only fixtures and typed queries.
+- Preserved the one-token-per-cooldown concurrency assertion, PostgreSQL-clock lifetime bounds, unchanged cooldown for unsupported OPAQUE credentials, and rollback of the previous token when a caller-supplied successor expiry is invalid.
+- Account-write rate-limit and audit-trigger failure tests remain the final Prisma-backed scenarios in this integration suite; exact-HEAD CI is required for the current batch.

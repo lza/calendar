@@ -1005,145 +1005,99 @@ test("OPAQUE password reset token is consumed without changing the OPAQUE creden
 });
 
 test("concurrent password reset requests reserve at most one token per cooldown", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     const tokenHashes = [
       createHash("sha256").update(randomBytes(32)).digest("hex"),
       createHash("sha256").update(randomBytes(32)).digest("hex"),
     ];
-
     const reservations = await Promise.all(tokenHashes.map((tokenHash) =>
-      reservePasswordResetToken(drizzleDb, {
-        userId: ids.userId,
-        tokenHash,
-        expiresInMs: 30 * 60 * 1000,
-      }),
+      reservePasswordResetToken(drizzleDb, { userId: ids.userId, tokenHash, expiresInMs: 30 * 60 * 1000 }),
     ));
-
     assert.equal(reservations.filter(Boolean).length, 1);
-    const tokens = await db.passwordResetToken.findMany({ where: { userId: ids.userId } });
+    const tokens = await drizzleDb.select().from(passwordResetToken).where(eq(passwordResetToken.userId, ids.userId));
     assert.equal(tokens.length, 1);
     assert.ok(tokenHashes.includes(requiredAt(tokens, 0).tokenHash));
-    const expiry = await db.$queryRaw<Array<{ validLifetime: boolean }>>`
-      SELECT "expiresAt" > clock_timestamp() + interval '29 minutes'
-        AND "expiresAt" <= clock_timestamp() + interval '30 minutes' AS "validLifetime"
-      FROM "PasswordResetToken"
-      WHERE "id" = ${requiredAt(tokens, 0).id}::uuid
-    `;
+    const expiry = await drizzleDb.select({
+      validLifetime: sql<boolean>`"expiresAt" > clock_timestamp() + interval '29 minutes'
+        AND "expiresAt" <= clock_timestamp() + interval '30 minutes'`,
+    }).from(passwordResetToken).where(eq(passwordResetToken.id, requiredAt(tokens, 0).id));
     assert.equal(requiredAt(expiry, 0).validLifetime, true);
   });
 });
 
-
 test("password reset reservation refuses OPAQUE credentials without consuming the cooldown", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
-    await db.userCredential.create({
-      data: {
-        userId: ids.userId,
-        authScheme: "OPAQUE",
-        opaqueRecord: randomBytes(128),
-        opaqueKeyId: "opaque-ristretto255-v1",
-        credentialVersion: 4,
-      },
+  await withDrizzleFixture(async (ids) => {
+    await drizzleDb.insert(userCredential).values({
+      id: randomUUID(), userId: ids.userId, authScheme: "OPAQUE",
+      opaqueRecord: randomBytes(128), opaqueKeyId: "opaque-ristretto255-v1",
+      credentialVersion: 4, updatedAt: new Date(),
     });
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-    const reserved = await reservePasswordResetToken(drizzleDb, {
-      userId: ids.userId,
-      tokenHash,
-      expiresInMs: 30 * 60 * 1000,
-    });
-    assert.equal(reserved, false);
-    assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId } }), 0);
-    const rows = await db.$queryRaw<Array<{ cooldownUnused: boolean }>>`
-      SELECT "passwordResetRequestedAt" IS NULL AS "cooldownUnused"
-      FROM "User" WHERE "id" = ${ids.userId}::uuid
-    `;
-    assert.equal(rows[0]?.cooldownUnused, true);
+    assert.equal(await reservePasswordResetToken(drizzleDb, {
+      userId: ids.userId, tokenHash, expiresInMs: 30 * 60 * 1000,
+    }), false);
+    const tokens = await drizzleDb.select({ id: passwordResetToken.id }).from(passwordResetToken)
+      .where(eq(passwordResetToken.userId, ids.userId));
+    assert.equal(tokens.length, 0);
+    const rows = await drizzleDb.select({
+      cooldownUnused: sql<boolean>`"passwordResetRequestedAt" IS NULL`,
+    }).from(user).where(eq(user.id, ids.userId));
+    assert.equal(requiredAt(rows, 0).cooldownUnused, true);
   });
 });
 
 test("password reset reservations accept only SHA-256 digests and bounded timing policy", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
-    await assert.rejects(
-      () => reservePasswordResetToken(drizzleDb, {
-        userId: ids.userId,
-        tokenHash: "plaintext-token",
-        expiresInMs: 30 * 60 * 1000,
-      }),
-      /Invalid password reset token digest/,
-    );
-    await assert.rejects(
-      () => reservePasswordResetToken(drizzleDb, {
-        userId: ids.userId,
-        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
-        expiresInMs: 30 * 60 * 1000,
-        cooldownMs: 0,
-      }),
-      /Invalid password reset cooldown/,
-    );
-    await assert.rejects(
-      () => reservePasswordResetToken(drizzleDb, {
-        userId: ids.userId,
-        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
-        expiresInMs: 24 * 60 * 60 * 1000 + 1,
-      }),
-      /Invalid password reset token lifetime/,
-    );
-    assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId } }), 0);
+  await withDrizzleFixture(async (ids) => {
+    await assert.rejects(() => reservePasswordResetToken(drizzleDb, {
+      userId: ids.userId, tokenHash: "plaintext-token", expiresInMs: 30 * 60 * 1000,
+    }), /Invalid password reset token digest/);
+    await assert.rejects(() => reservePasswordResetToken(drizzleDb, {
+      userId: ids.userId, tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+      expiresInMs: 30 * 60 * 1000, cooldownMs: 0,
+    }), /Invalid password reset cooldown/);
+    await assert.rejects(() => reservePasswordResetToken(drizzleDb, {
+      userId: ids.userId, tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+      expiresInMs: 24 * 60 * 60 * 1000 + 1,
+    }), /Invalid password reset token lifetime/);
+    const tokens = await drizzleDb.select({ id: passwordResetToken.id }).from(passwordResetToken)
+      .where(eq(passwordResetToken.userId, ids.userId));
+    assert.equal(tokens.length, 0);
   });
 });
 
 test("password reset token replacement is atomic and rejects expired caller-supplied expiry", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     const oldHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const nextHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     assert.equal(await reservePasswordResetToken(drizzleDb, {
-      userId: ids.userId,
-      tokenHash: oldHash,
-      expiresInMs: 30 * 60 * 1000,
+      userId: ids.userId, tokenHash: oldHash, expiresInMs: 30 * 60 * 1000,
     }), true);
-
-    // Expire the cooldown deterministically so the next attempt reaches
-    // the token-expiry validation rather than being rejected by throttling.
-    await db.$executeRaw`
-      UPDATE "User"
-      SET "passwordResetRequestedAt" = clock_timestamp() - interval '2 minutes'
-      WHERE "id" = ${ids.userId}::uuid
-    `;
-
-    // An invalid successor must roll back both the previous-token deletion
-    // and the cooldown reservation.
-    await assert.rejects(
-      () => reservePasswordResetToken(drizzleDb, {
-        userId: ids.userId,
-        tokenHash: nextHash,
-        expiresAt: new Date(0),
-        cooldownMs: 1,
-      }),
-      /Password reset token expiry must be in the future/,
-    );
-    assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId, tokenHash: oldHash } }), 1);
-    assert.equal(await db.passwordResetToken.count({ where: { userId: ids.userId, tokenHash: nextHash } }), 0);
-
-    const cooldown = await db.$queryRaw<Array<{ stillExpired: boolean }>>`
-      SELECT "passwordResetRequestedAt" <= clock_timestamp() - interval '1 minute' AS "stillExpired"
-      FROM "User"
-      WHERE "id" = ${ids.userId}::uuid
-    `;
-    assert.equal(cooldown[0]?.stillExpired, true);
-
+    await drizzleDb.update(user)
+      .set({ passwordResetRequestedAt: sql<Date>`clock_timestamp() - interval '2 minutes'` })
+      .where(eq(user.id, ids.userId));
+    await assert.rejects(() => reservePasswordResetToken(drizzleDb, {
+      userId: ids.userId, tokenHash: nextHash, expiresAt: new Date(0), cooldownMs: 1,
+    }), /Password reset token expiry must be in the future/);
+    const [oldTokens, nextTokens] = await Promise.all([
+      drizzleDb.select({ id: passwordResetToken.id }).from(passwordResetToken)
+        .where(and(eq(passwordResetToken.userId, ids.userId), eq(passwordResetToken.tokenHash, oldHash))),
+      drizzleDb.select({ id: passwordResetToken.id }).from(passwordResetToken)
+        .where(and(eq(passwordResetToken.userId, ids.userId), eq(passwordResetToken.tokenHash, nextHash))),
+    ]);
+    assert.equal(oldTokens.length, 1);
+    assert.equal(nextTokens.length, 0);
+    const cooldown = await drizzleDb.select({
+      stillExpired: sql<boolean>`"passwordResetRequestedAt" <= clock_timestamp() - interval '1 minute'`,
+    }).from(user).where(eq(user.id, ids.userId));
+    assert.equal(requiredAt(cooldown, 0).stillExpired, true);
     assert.equal(await reservePasswordResetToken(drizzleDb, {
-      userId: ids.userId,
-      tokenHash: nextHash,
-      expiresInMs: 30 * 60 * 1000,
+      userId: ids.userId, tokenHash: nextHash, expiresInMs: 30 * 60 * 1000,
     }), true);
-    const tokens = await db.passwordResetToken.findMany({
-      where: { userId: ids.userId },
-      select: { tokenHash: true },
-    });
+    const tokens = await drizzleDb.select({ tokenHash: passwordResetToken.tokenHash })
+      .from(passwordResetToken).where(eq(passwordResetToken.userId, ids.userId));
     assert.deepEqual(tokens.map((token) => token.tokenHash), [nextHash]);
   });
 });
-
 
 test("account write rate limiting rejects before the protected user update", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
