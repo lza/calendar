@@ -28,7 +28,7 @@ export async function listAuthDevicesWithAudit(database: Executor, context: Devi
       .orderBy(desc(authDevice.createdAt), asc(authDevice.id))
       .limit(100);
     await tx.insert(authAuditEvent).values({
-      id: randomUUID(), userId: context.user.id, sessionId: context.sessionId,
+      id: randomUUID(), userId: context.user.id, sessionId: context.sessionId, deviceId: context.deviceId,
       eventType: "DEVICES_LISTED", result: "SUCCESS",
       metadata: buildAuthAuditMetadata("DEVICES_LISTED", {
         deviceCount: rows.length, operationKey: "calendar.account.devices.get",

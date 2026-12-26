@@ -4503,3 +4503,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Strengthened the PostgreSQL integration assertion to use a bound session and verify exact userId/sessionId/deviceId linkage plus the bounded operation metadata. The audit-failure fail-closed test remains.
 - This closes device attribution for this one sensitive page-read operation only. Calendar service audit calls and other account-profile/avatar paths still require explicit trusted session/device propagation; do not infer completion from this targeted change.
 - CI validation is pending for this commit. PR #72 remains Open / Draft / Unmerged; Stage 4 and the platform-wide audit release gate remain open.
+
+
+## 2026-12-26 — correct device-list audit device attribution
+
+- PR CI exposed that `listAuthDevicesWithAudit` accepted the trusted deviceId in its context but omitted it from the AuthAuditEvent INSERT. The integration test correctly failed because the stored dedicated column was NULL.
+- Persist `context.deviceId` alongside the exact sessionId. This remains nullable for unbound sessions and is sourced only from the authenticated server-side context.
+- The existing integration test asserts the exact sessionId/deviceId values. Re-run the full PR quality gates before treating this as verified.
