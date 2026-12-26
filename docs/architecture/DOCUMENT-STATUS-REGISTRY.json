@@ -8,75 +8,6 @@
       "supersededBy": []
     },
     {
-      "path": "PRODUCT_ANALYSIS.md",
-      "status": "ACTIVE",
-      "supersededBy": []
-    },
-    {
-      "path": "README.md",
-      "status": "ACTIVE",
-      "supersededBy": []
-    },
-    {
-      "path": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
-      "status": "AUTHORITATIVE",
-      "supersededBy": []
-    },
-    {
-      "path": "docs/DRIZZLE-MIGRATION-PLAN.md",
-      "status": "HISTORICAL_SUPERSEDED",
-      "supersededBy": [
-        "docs/architecture/database-and-api-contract-standard.md",
-        "docs/PROJECT-EXECUTION-STATUS.md"
-      ]
-    },
-    {
-      "path": "docs/DRIZZLE-SCHEMA-PARITY.md",
-      "status": "HISTORICAL_SUPERSEDED",
-      "supersededBy": [
-        "docs/architecture/database-and-api-contract-standard.md",
-        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
-      ]
-    },
-    {
-      "path": "docs/LOGICAL-REFERENCE-INVENTORY.md",
-      "status": "ACTIVE",
-      "supersededBy": [
-        "docs/architecture/database-and-api-contract-standard.md"
-      ]
-    },
-    {
-      "path": "docs/PROJECT-EXECUTION-STATUS.md",
-      "status": "EXECUTION_LEDGER",
-      "supersededBy": [
-        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
-      ]
-    },
-    {
-      "path": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
-      "status": "AUTHORITATIVE",
-      "supersededBy": []
-    },
-    {
-      "path": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
-      "status": "AUTHORITATIVE",
-      "supersededBy": []
-    },
-    {
-      "path": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
-      "status": "ACTIVE",
-      "supersededBy": [
-        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
-      ]
-    },
-    {
-      "path": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
-      "status": "ACTIVE",
-      "supersededBy": [
-        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
-      ]
-    },
-    {
       "path": "docs/architecture/data-ownership-map.md",
       "status": "HISTORICAL_SUPERSEDED",
       "supersededBy": [
@@ -160,6 +91,30 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
+      ]
+    },
+    {
       "path": "docs/architecture/postgresql-database-development-standard.md",
       "status": "AUTHORITATIVE",
       "supersededBy": [
@@ -168,6 +123,11 @@
     },
     {
       "path": "docs/architecture/product-decision-register.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/requirement-intake-and-governance-lifecycle.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []
     },
@@ -212,6 +172,27 @@
       "supersededBy": []
     },
     {
+      "path": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/DRIZZLE-MIGRATION-PLAN.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/architecture/database-and-api-contract-standard.md",
+        "docs/PROJECT-EXECUTION-STATUS.md"
+      ]
+    },
+    {
+      "path": "docs/DRIZZLE-SCHEMA-PARITY.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/architecture/database-and-api-contract-standard.md",
+        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
+      ]
+    },
+    {
       "path": "docs/email-smtp-setup.md",
       "status": "ACTIVE",
       "supersededBy": []
@@ -220,6 +201,20 @@
       "path": "docs/fonts.md",
       "status": "ACTIVE",
       "supersededBy": []
+    },
+    {
+      "path": "docs/LOGICAL-REFERENCE-INVENTORY.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/architecture/database-and-api-contract-standard.md"
+      ]
+    },
+    {
+      "path": "docs/PROJECT-EXECUTION-STATUS.md",
+      "status": "EXECUTION_LEDGER",
+      "supersededBy": [
+        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
+      ]
     },
     {
       "path": "docs/security.md",
@@ -310,6 +305,16 @@
         "docs/architecture/unified-authorization-audit-execution.md",
         "docs/architecture/sso-authorization-architecture-v1.md"
       ]
+    },
+    {
+      "path": "PRODUCT_ANALYSIS.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "README.md",
+      "status": "ACTIVE",
+      "supersededBy": []
     }
   ]
 }

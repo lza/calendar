@@ -1,3 +1,7 @@
+## Requirement intake & documentation-first governance
+
+<!-- State whether this PR implements a new user requirement. If yes, state whether the user approved global scope (YES/NO), the unique GOV ID and ADR. If global, link the already-committed G0/G1/G2 specification, registry and traceability baseline; list the earlier documentation commit SHA and the later implementation commit SHA. If no new requirement, state N/A with a reason. -->
+
 ## Summary
 
 <!-- Describe the user-visible or platform-level change. -->

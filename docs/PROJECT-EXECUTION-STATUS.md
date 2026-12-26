@@ -4762,3 +4762,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 第二轮 PR CI Run `51992357741` 中，增量审查脚本通过；治理策略测试 15/15 通过，但 Node 覆盖报告显示 line 100%、function 100%、branch 93.02%，因此100%分支门禁正确阻断。新增无关route/review匹配与缺省reviewedOperationKeys分支测试，不降低阈值，等待复验。
 
 - 第三轮 PR CI Run `51992572483` 中，增量审查门禁通过，治理策略测试17/17通过；line/function 100%，branch 95.65%。剩余分支为Catalog缺省 `entries` / `changeReviews` 时的nullish fallback，已补充缺省集合测试，继续保持全部100%阈值。
+
+
+### 2026-12-27：GOV-GOVERNANCE-001 用户需求受理与文档优先治理规则（G0–G2 文档基线已建立，G3 待实现）
+
+- 用户明确要求：以后提出任何新项目要求，助手必须提醒是否纳入全局规范；确认纳入后自动补齐 G0–G3；先文档、后代码；该流程自身也作为全局硬性规定，不得因对话上下文切换而偏移。
+- G0：新增权威规范 `docs/architecture/requirement-intake-and-governance-lifecycle.md`；全局索引新增入口；ADR-027 记录用户批准决策。
+- G1：文档登记册将新规范登记为 AUTHORITATIVE；更新 AGENTS.md、PR 模板和治理闭环。旧文档语义冲突抽查仍按持续治理要求执行。
+- G2：新增唯一要求 ID `GOV-GOVERNANCE-001`，映射 ADR-027、权威规范、计划检查器/测试/CI；无实现和CI证据的部分明确 PENDING。
+- G3：待实现PR需求受理声明校验、GOV/ADR/registry/matrix一致性校验、规范文档提交先于业务实现的提交序检查，并为检查器建立负向测试和自身覆盖率门禁。
+- 顺序约束：本批只建立并提交规范文档基线；G3治理检查器作为下一阶段独立代码提交。受治理的业务功能不得先于G0–G3完成。
