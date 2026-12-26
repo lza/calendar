@@ -3,10 +3,10 @@
 > **本文件是“雕刻时光 / Monorepo + 独立 SSO 平台”项目的跨对话恢复基线。**
 > 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。聊天记录不是唯一计划载体。
 >
-> 最后核对：2026-12-24  
-> 当前工作分支：`feat/opaque-rfc9807-prototype`  
-> 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；未经用户明确授权不得合并、关闭或转 Ready）  
-> 最新代码提交 HEAD：`a63a610236d6c2ae66b317460bf12468e23270cf`；本轮台账更新将在该提交之上追加新提交
+> 最后核对：2026-12-26  
+> 当前工作分支：`feat/drizzle-migration`  
+> 当前 PR：[#73](https://github.com/lza/calendar/pull/73)（Open / Draft / 未合并；base 为 `feat/opaque-rfc9807-prototype`）；[#72](https://github.com/lza/calendar/pull/72) 继续保持 Open / Draft / 未合并。未经用户明确授权不得合并、关闭或转 Ready。  
+> 最新代码提交 HEAD：`df1d4ee0b3cb0e27583fc5fcada31a2cde980920`；本轮台账更新将在该提交之上追加新提交
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -3950,3 +3950,12 @@ CI/source correction (2026-12-26): retained the key-purpose test's local unique 
 Drizzle integration-test rollback coverage (2026-12-26): the ordinary account-write rate-limit scenario now runs with its User fixture, rate-limit UPSERT, protected update, and assertions inside the shared outer rollback transaction. The rate-limit functions accept an existing Drizzle transaction. Periodic stale-bucket cleanup remains restricted to the shared application pool, so an injected transaction is never used by detached background cleanup; concurrent bucket-increment and expiry-window tests remain on independent connections.
 
 CI/source correction (2026-12-26): the first account-write rate-limit rollback commit updated the test's operations to use `tx` but left the legacy `withDrizzleFixture` callback wrapper, which does not define that variable. The wrapper now uses `withRollbackDrizzleFixture(async (tx, ids) => ...)`; the source was re-read to verify the transaction binding before CI acceptance.
+
+## 2026-12-26 — Drizzle cutover / Prisma residue audit
+
+- Exact branch HEAD `df1d4ee0b3cb0e27583fc5fcada31a2cde980920` has no active `schema.prisma`, top-level `prisma/` directory, `lib/prisma/` directory, `@prisma/client` dependency, `prisma` devDependency, or Prisma-backed `db:init` / `db:deploy` scripts.
+- `package.json` database lifecycle commands now use Drizzle Kit and the Drizzle-backed seed/reset scripts; runtime schema entrypoint is `lib/db/schema/index.ts`, and the active migration journal is under `drizzle/migrations/`.
+- Remaining `archive/prisma-migrations/` content is intentionally retained as historical SQL migration evidence only. The two `scripts/*legacy-prisma-migrations*` utilities verify/export archival checksums; they are not runtime migration or database-initialization paths.
+- `pnpm-lock.yaml` contains Prisma names only in Drizzle ORM's optional peer-dependency metadata; no Prisma package is a project dependency or resolved package entry.
+- Exact HEAD CI acceptance: Typecheck, PostgreSQL integration tests, Next.js build/container checks, fresh PostgreSQL 16 Drizzle baseline/catalog audit, and Drizzle dependency-resolution probe all succeeded. Push workflow PR detection succeeded; shared quality/OCI jobs were skipped by PR policy.
+- PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged. No merge or status transition was performed.
