@@ -351,12 +351,12 @@ test("holiday version mutation services reject records outside the China scope",
     const [annual] = await tx.insert(annualHolidaySchedule).values({ id: randomUUID(), country: "US", schemaVersion: 1, year, version: `foreign-${suffix}`, title: "境外年度安排", notice: { authority: "Test", documentNo: `FOREIGN-${suffix}`, issuedAt: "2093-01-01", sourceUrl: "https://example.com/foreign-schedule" }, holidayPeriods: [{ name: "Foreign Holiday", startDate: "2093-01-01", endDate: "2093-01-02" }], makeupWorkdays: [], sourceYaml: "foreign fixture", isActive: true, importedById: ids.adminId }).returning();
     const [statutory] = await tx.insert(statutoryRuleSet).values({ id: randomUUID(), country: "US", schemaVersion: 1, version: `foreign-${suffix}`, title: "境外法定规则", legalBasis: { authority: "Test", documentNo: `FOREIGN-${suffix}`, issuedAt: "2093-01-01", effectiveFrom: "2093-01-01", sourceUrl: "https://example.com/foreign-rules" }, effectiveFrom: new Date("2093-01-01T00:00:00.000Z"), effectiveTo: null, rules: [], sourceYaml: "foreign fixture", isActive: true, importedById: ids.adminId }).returning();
     assert.ok(annual); assert.ok(statutory);
-    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, false, adminAuditActor), null);
-    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, true, adminAuditActor), null);
-    assert.equal(await deleteAnnualScheduleDrizzle(tx, ids.adminId, annual.id, adminAuditActor), false);
-    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, false, adminAuditActor), null);
-    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, true, adminAuditActor), null);
-    assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, statutory.id, adminAuditActor), false);
+    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, false), null);
+    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, true), null);
+    assert.equal(await deleteAnnualScheduleDrizzle(tx, ids.adminId, annual.id), false);
+    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, false), null);
+    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, true), null);
+    assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, statutory.id), false);
     const unchangedAnnual = await firstOrThrow(tx.select().from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annual.id)));
     const unchangedStatutory = await firstOrThrow(tx.select().from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutory.id)));
     assert.equal(unchangedAnnual.country, "US"); assert.equal(unchangedAnnual.isActive, true);
