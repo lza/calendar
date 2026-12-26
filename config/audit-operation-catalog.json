@@ -1081,6 +1081,13 @@
       "reason": "Checks immutable historical migration archive; no runtime data access."
     },
     {
+      "script": "scripts/check-requirements-traceability.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only CI validation of the governance traceability matrix structure and ADR references; no runtime business data access."
+    },
+    {
       "script": "scripts/cleanup-test-audit-triggers.mjs",
       "classification": "test-only",
       "auditRequired": false,
@@ -1125,6 +1132,13 @@
       "implementationStatus": "unverified",
       "reason": "Initializes server cryptographic setup; record key IDs and outcome only, never secret material.",
       "operationKey": "maintenance.opaque.server.setup"
+    },
+    {
+      "script": "scripts/maintenance-db-target.mjs",
+      "classification": "policy-helper",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure PostgreSQL URL identity comparison helper used to enforce disposable-test database boundaries."
     },
     {
       "script": "scripts/provision-database-roles.mjs",
@@ -1223,13 +1237,6 @@
       "auditRequired": false,
       "implementationStatus": "test-only",
       "reason": "Requires DATABASE_ENVIRONMENT=test and exact disposable test database identity."
-    },
-    {
-      "script": "scripts/maintenance-db-target.mjs",
-      "classification": "policy-helper",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Pure PostgreSQL URL identity comparison helper used to enforce disposable-test database boundaries."
     }
   ]
 }

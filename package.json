@@ -39,7 +39,8 @@
     "audit:check-metadata-writes": "node scripts/check-audit-metadata-write-policy.mjs",
     "audit:check-operation-catalog": "node scripts/check-audit-operation-catalog.mjs",
     "audit:check-operation-catalog:release": "node scripts/check-audit-operation-catalog.mjs --strict",
-    "docs:check-governance": "node scripts/check-document-governance.mjs"
+    "docs:check-governance": "node scripts/check-document-governance.mjs",
+    "docs:check-traceability": "node scripts/check-requirements-traceability.mjs"
   },
   "dependencies": {
     "@serenity-kit/opaque": "1.1.0",
