@@ -41,8 +41,8 @@ test("calendar persistence validators derive writable fields without accepting o
     userId: "00000000-0000-4000-8000-000000000001",
     scope: "PUBLIC",
     name: "Test",
-    startDate: "2026-12-26",
-    endDate: "2026-12-27",
+    startDate: new Date("2026-12-26T00:00:00.000Z"),
+    endDate: new Date("2026-12-27T00:00:00.000Z"),
   });
   assert.equal(festival.name, "Test");
   assert.equal("userId" in festival, false);
