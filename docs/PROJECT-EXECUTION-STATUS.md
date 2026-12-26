@@ -4556,3 +4556,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 
 - **Calendar 主日历敏感读取补齐**：`getCalendarBootstrap` 现在要求显式 CalendarAuditActor；`/calendar/[year]` 使用 `getCurrentAuthSessionContext()` 并把 sessionId/deviceId 传给设置读取与自定义节日列表读取。避免主日历页面继续通过仅 userId 的旧入口写审计。
+
+### 2026-12-26：Calendar 审计上下文 CI 类型错误修复（待复验）
+
+- PR CI `51967220407` 在 Typecheck 阶段发现三个动态路由把 Next.js 路由参数 `context` 与认证上下文局部变量重名，以及个人节日管理页仍调用旧的两参数 Calendar bootstrap。
+- 已将动态路由参数统一命名为 `routeContext`，认证主体命名为 `authContext`，保留 route params 解析与服务端 session/device 归属。
+- `/calendar/[year]/festivals` 改用 `getCurrentAuthSessionContext()`，并向 Calendar bootstrap 传递认证 sessionId/deviceId。
+- 本次修复只针对 CI 明确报告的编译错误；必须以新 HEAD PR CI 的 Typecheck、PostgreSQL integration、build 全部成功作为验收依据。

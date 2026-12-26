@@ -25,12 +25,12 @@ function toResponse(row: {
   });
 }
 
-export async function PATCH(request: Request, context: Context) {
-  const context = await getCurrentAuthSessionContext();
-  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-  const current = context.user;
+export async function PATCH(request: Request, routeContext: Context) {
+  const authContext = await getCurrentAuthSessionContext();
+  if (!authContext) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const current = authContext.user;
   if (current.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
-  const { id: rawId } = await context.params;
+  const { id: rawId } = await routeContext.params;
   const parsedId = adminRecordIdSchema.safeParse(rawId);
   if (!parsedId.success) return NextResponse.json({ message: "节日 ID 格式不合法" }, { status: 422 });
   const id = parsedId.data;
@@ -40,7 +40,7 @@ export async function PATCH(request: Request, context: Context) {
   const activePatch = adminActivePatchSchema.safeParse(body);
   if (activePatch.success) {
     try {
-      const updated = await setChinaFestivalActive(current.id, id, activePatch.data.isActive, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
+      const updated = await setChinaFestivalActive(current.id, id, activePatch.data.isActive, undefined, { sessionId: authContext.sessionId, deviceId: authContext.deviceId });
       return updated ? NextResponse.json({ success: true }) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
     } catch (error) {
       if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
@@ -57,7 +57,7 @@ export async function PATCH(request: Request, context: Context) {
       ...(parsed.data.description !== undefined ? { description: parsed.data.description } : {}),
       ...(parsed.data.sortOrder !== undefined ? { sortOrder: parsed.data.sortOrder } : {}),
     };
-    const row = await patchChinaFestival(current.id, id, patch, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
+    const row = await patchChinaFestival(current.id, id, patch, undefined, { sessionId: authContext.sessionId, deviceId: authContext.deviceId });
     return row ? NextResponse.json(toResponse(row)) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
   } catch (error) {
     if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
@@ -65,16 +65,16 @@ export async function PATCH(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_request: Request, context: Context) {
-  const context = await getCurrentAuthSessionContext();
-  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-  const current = context.user;
+export async function DELETE(_request: Request, routeContext: Context) {
+  const authContext = await getCurrentAuthSessionContext();
+  if (!authContext) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const current = authContext.user;
   if (current.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
-  const { id: rawId } = await context.params;
+  const { id: rawId } = await routeContext.params;
   const parsedId = adminRecordIdSchema.safeParse(rawId);
   if (!parsedId.success) return NextResponse.json({ message: "节日 ID 格式不合法" }, { status: 422 });
   try {
-    const deleted = await deleteChinaFestival(current.id, parsedId.data, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
+    const deleted = await deleteChinaFestival(current.id, parsedId.data, undefined, { sessionId: authContext.sessionId, deviceId: authContext.deviceId });
     return deleted ? NextResponse.json({ success: true }) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
   } catch (error) {
     if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
