@@ -3889,3 +3889,6 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The injected audit trigger/function is created inside the outer transaction, allowing the test to inspect the service savepoint rollback; the outer rollback removes both DDL and fixtures.
 - The concurrent same-challenge completion test deliberately remains on committed fixtures and independent pool connections, preserving its true single-winner guarantee.
 - Exact HEAD CI acceptance is pending; no local test/typecheck/build execution is claimed.
+
+
+- Follow-up CI correction: the expiry assertion is a separate ordinary scenario inside the stale/revoked/expired test and now also uses its own rollback fixture; the initial batch left that block on a removed legacy fixture helper. The initial exact-SHA typecheck exposed it before test execution.
