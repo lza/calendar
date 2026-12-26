@@ -3615,3 +3615,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The first exact-HEAD run for `a3d01e74f3078de97e644b084d5cdc2342e25a5b` passed Catalog Audit and Dependency Probe but stopped at TypeScript before integration tests/build.
 - Corrected the second owner fixture to use the Drizzle shared pool rather than the removed Prisma variable, and imported the `userCredential` schema for the credential-version mutation used by the test.
 - No protocol assertions, cryptographic behavior, locking, expiry policy or production code changed. A new exact-HEAD PR quality gate is required.
+
+
+## 2026-12-26 — OPAQUE recovery-code store integration suite Drizzle cutover
+
+- Exact HEAD `e446b9e21d2ee6ebf8541ba4f58dea45c39e7826` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. The OPAQUE login-state suite now uses Drizzle exclusively.
+- Migrated `tests/opaque-recovery-code-store.integration.test.ts` to Drizzle-only fixture creation/cleanup, recovery-code reads/counts, audit assertions, and temporary PostgreSQL trigger/function DDL.
+- Preserved ten-digest-only storage, initial issuance idempotency, atomic rotation/revocation, stale credential-version rejection, one-time proof arbitration, and rollback when audit persistence fails. Trigger/function cleanup remains in finally blocks.
+- Removed Prisma Client/adapter usage and per-test connection lifecycle from this suite. Exact-HEAD CI must validate the migration.
