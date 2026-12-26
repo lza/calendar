@@ -527,3 +527,7 @@ sudo bash scripts/restore-db.sh backups/calendar-YYYYMMDD-HHMMSS.sql.gz
 - 生产环境优先配置域名 HTTPS；没有域名时 IP HTTP 模式不适合传输真实账号密码。
 - 定期备份数据库并验证恢复流程；升级前先备份。
 - Docker 安装通过 Docker 官方 convenience script 执行，服务器需能够访问 Docker 官方站点和镜像仓库。
+
+## CI 验收
+
+CI 将 Drizzle 迁移与业务质量门合并在同一个 PostgreSQL 16 service 和一次依赖安装中：执行 runtime/lifecycle 契约、空库 baseline + catalog fingerprint、前向 migration 失败回滚/重试、正式 `pnpm db:deploy` 幂等性、28 个历史 Prisma SQL 文件 SHA-256 归档校验、静态数据库策略、无物理 FK/Trigger、Unit + PostgreSQL integration 和 Next.js production build。独立 Catalog Audit / Dependency Probe 工作流不再重复启动数据库或安装依赖；必要门禁仍保留在主质量门。

@@ -228,3 +228,9 @@
 ## 2026-12-26 — Mainline continuation after Drizzle merge
 
 Drizzle migration has been merged (see merge record above). D0–D5 are closed. The remaining work tracked here is limited to historical CI duration comparison; mainline Stage 4 authorization and logical-reference audit proceeds in PROJECT-EXECUTION-STATUS.md and is not a Drizzle migration blocker.
+
+## 2026-12-26 — CI gate consolidation (recovery)
+
+- The main shared CI job retains essential Drizzle migration acceptance checks without separate Catalog Audit / Dependency Probe workflows: runtime and lifecycle contracts; empty PostgreSQL baseline and catalog fingerprint; additive forward migration failure rollback/retry; real `pnpm db:deploy` no-op; historical Prisma SQL SHA-256 archive verification; static DB policy and physical-FK/trigger checks.
+- All checks share one PostgreSQL 16 service and one `pnpm install --frozen-lockfile`, avoiding duplicate workflow preparation while retaining the original D2 acceptance evidence.
+- `drizzle.config.ts` explicitly sets `dbCredentials.url` from `DATABASE_URL`; without it the real CLI `drizzle-kit migrate` cannot connect even though the lower-level migrator works.

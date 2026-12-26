@@ -4092,3 +4092,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 清理后的首次完整 CI 还验证出 `drizzle.config.ts` 缺少 `dbCredentials.url`：此前基线探针直接使用 `pg`，没有覆盖 `drizzle-kit migrate`。已为 Drizzle Kit 增加显式 `DATABASE_URL` 配置和不可达默认哨兵；正式 `db:init` / `db:deploy` 仍先通过 `assert-database-target.ts` 校验目标，随后才连接数据库。该修复进入本轮复验。
 
 - 清理与 Drizzle CLI 配置修复后的完整 CI 已通过：run `51934925484`（commit `92f1e8b8e3ab23bb9cfa5e2c25ef31de5a269893`）；Typecheck、TypeScript 安全审计、Drizzle migration apply、幂等 seed、DB policy、无物理 FK 检查、全部单元/PG 集成测试及 Next.js production build 均 success。完整质量门通过，PR #72 仍保持 Open / Draft / Unmerged。
+
+## 2026-12-26 — CI gate recovery and consolidation
+
+- `drizzle.config.ts` now explicitly supplies `dbCredentials.url` from `DATABASE_URL`, with an unreachable sentinel fallback; the exact HEAD `92f1e8b8e3ab23bb9cfa5e2c25ef31de5a269893` passed Typecheck, PostgreSQL integration, build/container and Push CI after this correction.
+- Restoring migration gates into the single shared CI job: Drizzle runtime/lifecycle contracts, empty baseline + catalog fingerprint, forward migration failure rollback/retry, `pnpm db:deploy` idempotency, historical Prisma SQL SHA-256 archive verification, static database policy and no physical FK/trigger.
+- Independent Catalog Audit and Dependency Probe workflows remain retired to avoid duplicate service startup and package installation; no essential gate is dropped from the shared quality job.
+- The prior `ff2c596` cleanup removed `logger.ts` while it remained imported (restored in `01e7465`) and exposed missing `dbCredentials.url` (fixed in `92f1e8b`). The current recovery batch restores the missing migration regression scripts and adds the deploy CLI no-op check.
