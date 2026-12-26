@@ -54,3 +54,8 @@ test("allows no-audit-impact reviews when reviewedOperationKeys is omitted", () 
   const omittedKeysReview = { ...review, disposition: "no-audit-impact", reviewedOperationKeys: undefined, reason: "The route changes presentation only, not protected operations." };
   assert.deepEqual(validate({ catalog: { entries: [entry], changeReviews: [omittedKeysReview] } }), []);
 });
+
+test("handles catalogs that omit entries and changeReviews collections", () => {
+  const errors = validateAuditOperationChangeReviews({ changedOperations: [operation], catalog: {}, catalogChanged: true });
+  assert.ok(errors.some(error => error.includes("no catalog entry")));
+});

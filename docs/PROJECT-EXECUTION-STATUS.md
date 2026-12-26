@@ -4760,3 +4760,5 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 首次 PR CI Run `51992159696` 已验证增量审查脚本通过，但治理覆盖率测试文件有一处括号语法错误，导致 Node test runner 在收集阶段退出；已修复测试文件，保持100%阈值不变，等待下一轮 CI。
 
 - 第二轮 PR CI Run `51992357741` 中，增量审查脚本通过；治理策略测试 15/15 通过，但 Node 覆盖报告显示 line 100%、function 100%、branch 93.02%，因此100%分支门禁正确阻断。新增无关route/review匹配与缺省reviewedOperationKeys分支测试，不降低阈值，等待复验。
+
+- 第三轮 PR CI Run `51992572483` 中，增量审查门禁通过，治理策略测试17/17通过；line/function 100%，branch 95.65%。剩余分支为Catalog缺省 `entries` / `changeReviews` 时的nullish fallback，已补充缺省集合测试，继续保持全部100%阈值。
