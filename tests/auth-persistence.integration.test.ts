@@ -1112,45 +1112,27 @@ test("account write rate limiting rejects before the protected user update", int
 });
 
 test("device revocation rolls back every state change when audit persistence fails", integrationOptions, async () => {
-  await withDrizzleFixture(async (ids) => {
+  await withRollbackDrizzleFixture(async (tx, ids) => {
     const suffix = randomUUID().replace(/-/g, "");
     const functionName = "test_device_revoke_audit_abort_" + suffix;
     const triggerName = "test_device_revoke_audit_abort_trigger_" + suffix;
-    let removeTrigger: (() => Promise<void>) | undefined;
     const functionSql =
       `CREATE FUNCTION "${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$ ` +
       `BEGIN IF NEW."userId" = '${ids.userId}'::uuid AND NEW."eventType" = 'DEVICE_REVOKED' ` +
       "THEN RAISE EXCEPTION 'injected device revocation audit failure'; END IF; " +
       "RETURN NEW; END; $$";
-    await drizzleDb.execute(sql.raw(functionSql));
-    try {
-      await drizzleDb.execute(sql.raw(
-        `CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`,
-      ));
-    } catch (error) {
-      await drizzleDb.execute(sql.raw(`DROP FUNCTION IF EXISTS "${functionName}"()`));
-      throw error;
-    }
-    removeTrigger = async () => {
-      try {
-        await drizzleDb.execute(sql.raw(`DROP TRIGGER IF EXISTS "${triggerName}" ON "AuthAuditEvent"`));
-      } finally {
-        await drizzleDb.execute(sql.raw(`DROP FUNCTION IF EXISTS "${functionName}"()`));
-      }
-    };
-
-    try {
+    await tx.execute(sql.raw(functionSql));
       await assert.rejects(
-        revokeAuthDevice(drizzleDb, { userId: ids.userId, deviceId: ids.deviceId, reason: "audit-failure-test" }),
+        revokeAuthDevice(tx, { userId: ids.userId, deviceId: ids.deviceId, reason: "audit-failure-test" }),
         (error: unknown) => hasNestedErrorMessage(error, "injected device revocation audit failure"),
       );
       const [device, session, channel, challenge, enrollmentChallenge, audits] = await Promise.all([
-        drizzleDb.select().from(authDevice).where(eq(authDevice.id, ids.deviceId)).then((rows) => requiredAt(rows, 0)),
-        drizzleDb.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
-        drizzleDb.select().from(secureChannel).where(eq(secureChannel.sessionId, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
-        drizzleDb.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
-        drizzleDb.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, ids.enrollmentChallengeId)).then((rows) => requiredAt(rows, 0)),
-        drizzleDb.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+        tx.select().from(authDevice).where(eq(authDevice.id, ids.deviceId)).then((rows) => requiredAt(rows, 0)),
+        tx.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+        tx.select().from(secureChannel).where(eq(secureChannel.sessionId, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+        tx.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
+        tx.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, ids.enrollmentChallengeId)).then((rows) => requiredAt(rows, 0)),
+        tx.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
           eq(authAuditEvent.userId, ids.userId), eq(authAuditEvent.eventType, "DEVICE_REVOKED"),
         )),
       ]);
@@ -1162,12 +1144,8 @@ test("device revocation rolls back every state change when audit persistence fai
       assert.equal(challenge.status, "PENDING");
       assert.equal(enrollmentChallenge.status, "PENDING");
       assert.equal(audits.length, 0);
-    } finally {
-      await removeTrigger?.();
-    }
   });
 });
-
 function hasNestedErrorMessage(error: unknown, expected: string): boolean {
   let current: unknown = error;
   while (current instanceof Error) {
