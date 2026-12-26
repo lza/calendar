@@ -82,7 +82,8 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     }).from(user).where(eq(user.id, userId));
     if (!expiry) throw new Error("Unable to calculate test session expiry");
     await persistOpaqueAuthSession(db, {
-      userId, expectedCredentialVersion, tokenHash: randomBytes(32).toString("hex"), expiresAt: expiry.expiresAt,
+      userId, expectedCredentialVersion, tokenHash: randomBytes(32).toString("hex"),
+      expiresAt: new Date(expiry.expiresAt as unknown as string),
     });
   };
 

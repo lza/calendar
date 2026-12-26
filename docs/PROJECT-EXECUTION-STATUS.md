@@ -3455,3 +3455,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 
 
 - Follow-up static review tightened the clock fixture SELECTs to read from the already-inserted fixture User row rather than a raw SQL FROM fragment, keeping all fixture reads on typed Drizzle tables.
+
+
+## 2026-12-26 Drizzle clock fixture runtime normalization
+
+- Exact-HEAD CI for `d6dabb60` passed Typecheck, TypeScript safety policy, Drizzle lifecycle/shared-pool contracts, empty-database baseline and migration checks, seed idempotency, static DB policy, and PostgreSQL no-FK/no-trigger audit.
+- PostgreSQL integration execution exposed a node-postgres runtime detail not represented by the `sql<Date>` TypeScript annotation: clock-derived timestamp expressions returned strings. Passing those values directly into Drizzle timestamp columns caused `value.toISOString is not a function` in the device-enrollment fixture; the OPAQUE session fixture similarly failed the strict Date input validation.
+- Normalize both clock-derived fixture timestamps to JavaScript `Date` values at the test boundary before inserting/persisting sessions. This changes only integration-test fixture adaptation, not production expiry validation or database clock authority.
+- The run reported 116 passing, 8 failing and 1 skipped tests; all 8 failures are accounted for by the shared device-enrollment fixture timestamp issue (7 cases) and OPAQUE session fixture timestamp issue (1 case). Next exact-HEAD CI must rerun the full quality gate, PostgreSQL integration suite, build, Catalog Audit and Dependency Probe.

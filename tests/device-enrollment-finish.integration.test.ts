@@ -25,7 +25,7 @@ async function withFixture(run: (ids: { userId: string; sessionId: string }) => 
       expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'`,
     }).from(user).where(eq(user.id, userId));
     await db.insert(authSession).values({
-      id: sessionId, userId, tokenHash: randomBytes(32).toString("hex"), expiresAt: requiredAt(expiry, 0).expiresAt,
+      id: sessionId, userId, tokenHash: randomBytes(32).toString("hex"), expiresAt: new Date(requiredAt(expiry, 0).expiresAt as unknown as string),
     });
     await run({ userId, sessionId });
   } finally {
