@@ -4113,3 +4113,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 当前仍不能关闭 Stage 4：尚需把全部 Route Handler 的响应 allowlist 与逻辑引用清单逐项最终交叉核对，并对剩余每类外部对象 ID 补齐必要的负向测试；本轮未执行形式化 taint analysis。Server Action / 独立 worker / cron 清单仍按此前源码盘点记录；唯一发现的 Next.js post-response 工作仍是 OPAQUE recovery email 的 `after()`。
 - Drizzle migration acceptance gates 已在 `f1a7768752e289ad6e2aa5e3167b975cdf723d0a` 恢复到共享 CI；其 PR CI run `51935495760` success。CI 精简只移除重复的独立工作流入口，不再以“删除迁移验收门禁”描述当前状态。
 - PR #72 保持 Open / Draft / Unmerged；本轮未修改 PR 状态。Stage 4 继续推进，未提前签署完成。
+
+
+## 2026-12-26 — Stage 4 全仓入口与数据写入面复核
+
+- 以当前分支 Git tree 为基准重新枚举：31 个 Route Handler、13 个 Server Component page/layout、10 个客户端业务组件；逐个读取全部 31 个 route 文件、13 个页面/布局以及 10 个客户端组件。
+- 对 31 个 Route Handler 与 13 个页面/布局的源码检查未发现 Next.js `"use server"` 指令；10 个客户端组件也没有 `"use server"`、`formAction` 或原生 Server Action `action={...}` 绑定。仓库树中没有独立 actions、worker、cron、queue 或后台 job 模块。已知唯一延后执行入口仍是 OPAQUE recovery start route 的 Next.js `after()`，其工作为账户/凭据查询、恢复服务调用和邮件发送，不接受任意对象 ID 作为写入主体。
+- 全量检查 31 个 API 响应路径的字段边界：个人资料使用显式 `returning({ id, email, nickname, role })`；设备列表显式选择 allowlist 且不返回公钥/凭据；自定义节日经 `toFestivalDto` + Zod 响应 schema 且不返回数据库 `userId`；ChinaFestival 使用响应 schema；设置使用 response schema；登录/OPAQUE 登录/设备登记返回显式字段；恢复码仅在新鲜 OPAQUE 证明成功后返回，并设置 `no-store`。管理员年度安排/法定规则的完整导入结果只向通过 ADMIN 检查的管理路由返回。
+- 数据库写入 primitive 盘点覆盖全部 64 个 `lib/**/*.ts` 文件和 24 个 `scripts/*` 源文件。业务写入集中在 auth rate-limit、calendar/calendar-version、session/auth-persistence、device enrollment、login audit、OPAQUE registration/login/recovery、password change/reset、email control、auth-key rotation 等服务；所有受用户身份影响的写服务以 session subject 或显式 service userId 为输入，并在事务内执行 owner / role / country / state 检查。
+- 独立维护脚本写入面：管理员 seed、ChinaFestival seed、system singleton seed、OPAQUE test-account seed、auth-key metadata registration、Drizzle reset。相关脚本通过 `validateDatabaseTarget` 或其命令入口的 `assert-database-target` 执行目标限制；OPAQUE test-account seed 要求 DATABASE_URL 精确等于 AUTH_PERSISTENCE_TEST_DATABASE_URL；reset 还要求精确数据库名确认。迁移验收探针仅允许显式 disposable test DB。
+- 未发现额外的后台 worker/cron 写路径，也未发现新的跨用户对象 IDOR 或 API 响应字段泄露。当前剩余工作转为逐项核对逻辑引用（无物理 FK）在删除/停用/替换时的完整性策略，并将剩余需要的负向测试与实际 service transaction 边界对应；Stage 4 仍保持 OPEN。
+- 本轮为只读审计与文档记录，没有代码变更；上一个代码提交 `549d780d7d488d619c699ff7bce0e701a8691cc8` 的完整 PR CI `51936870324` 已 success。本次文档提交不需要重复运行代码 CI。PR #72 继续保持 Open / Draft / Unmerged。
