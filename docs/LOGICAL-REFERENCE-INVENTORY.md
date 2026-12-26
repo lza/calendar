@@ -84,3 +84,8 @@
 - Code-consumption owner-binding and rollback invariants are already covered by existing PostgreSQL tests; this review found no runtime defect requiring a code change. Stage 4 remains OPEN pending remaining 24-table/write-service reconciliation and full regression acceptance.
 
 - Recovery completion additionally sets revokedAt on every remaining non-revoked OpaqueRecoveryCode row for the user, including previously consumed rows; it preserves consumedAt and consumedByRecoveryId as historical attribution. The completion integration suite asserts recovery-code revocation, and its rollback cases assert that a failed completion leaves the prior code set active.
+
+
+## 审计账本追加约束（2026-12-26）
+
+AuthAuditEvent 除应用层追加式写入外，必须满足数据库层不可变：runtime role 不得拥有表，也不得获得 UPDATE、DELETE、TRUNCATE、DDL 或 owner 权限；由独立 migration owner 管理结构，并以 PostgreSQL ACL/catalog gate 和 runtime-role 负向测试验证。项目禁止用户 Trigger 的约束保持不变。审计事件永久保留，不参与 TTL、普通清理或用户/设备/Session 清理。长期备份采用连续 WAL/PITR、独立故障域 WORM 副本、签名归档 manifest 和定期恢复校验。规模化检索按实际数据量分阶段引入索引优化、cursor pagination、只读检索副本、时间分区和冷归档；分区前必须解决 PostgreSQL 分区唯一键包含分区键与当前 UUID 单列主键的兼容问题。详细方案见 [审计事件不可变、永久保留与规模化架构](./security/audit-ledger-architecture.md)。当前仅完成架构决策登记，数据库 ACL、备份和检索扩展尚未实施。

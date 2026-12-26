@@ -4195,3 +4195,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - AuthAuditEvent is application-append-oriented historical evidence, but immutability is not database-enforced by the Drizzle schema. No product retention/purge policy is defined. The logical-reference inventory now distinguishes intended append-only semantics from actual DB enforcement.
 - Decision recorded: preserve recovery/audit rows as implemented; do not add request-path deletion or speculative cleanup. Before production, define explicit retention windows and privacy/security governance for recovery metadata and audit events, then implement a separately reviewed maintenance path if required.
 - This was a read-only runtime audit and documentation-only update; no code CI rerun is needed. Last code/test CI remains run 51940595377 success. PR #72 remains Open / Draft / Unmerged; Stage 4 remains OPEN.
+
+
+## 2026-12-26 — 审计数据不可变、永久保留与规模化架构要求
+
+- 用户明确新增强制要求：除应用正常流程追加写入外，数据库本身必须保证审计记录不可修改；审计数据永久保留；必须设计数据增长后的备份、恢复、检索性能与冷热分层。
+- 新增专项架构文档 `docs/security/audit-ledger-architecture.md`，区分当前事实、目标控制、实施阶段和验收门槛。
+- 关键决策：继续遵守全局“不使用用户 Trigger”约束；通过独立 migration/table-owner 与 runtime DB role、PostgreSQL ACL、CI catalog 检查和 runtime-role 负向测试，使应用身份无法 UPDATE/DELETE/TRUNCATE/DDL。当前共享连接池尚未完成该身份分离，故不得声称数据库已具备不可变保证。
+- 永久保留要求覆盖主库、PITR/WAL、独立故障域 WORM/Object Lock 备份、签名归档 manifest 和恢复演练。普通清理、TTL 和业务级删除均不得触及审计数据。
+- 检索架构按阶段推进：先测量现有索引与查询；必要时引入 BRIN；cursor pagination；按指标决定时间分区和冷热分层；对象存储归档/搜索投影不能取代权威审计记录。
+- 重要技术约束：PostgreSQL 分区唯一约束必须包含分区键；当前 UUID 单列主键不能未经方案设计直接分区。第一阶段保持单表，待数据量/查询计划证据支持再迁移。
+- 生产前仍需确定 RPO/RTO、备份频率、跨区域策略、密钥托管与恢复演练要求；本轮没有连接生产数据库、没有实施 ACL migration 或备份基础设施。
+- 本轮为架构决策与文档提交，不代表 Stage 4 已关闭。PR #72 继续保持 Open / Draft / Unmerged。
