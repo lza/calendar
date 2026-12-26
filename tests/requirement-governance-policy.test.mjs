@@ -120,3 +120,12 @@ test("requires the authority document path to match a registered document", () =
   const errors = validateRequirementGovernance(input({ registry: { documents: [{ path: "docs/architecture/other-policy.md", status: "AUTHORITATIVE" }] } }));
   assert.ok(errors.some(error => error.includes("registered as AUTHORITATIVE")));
 });
+
+test("handles a globally scoped intake when the PR has no commits yet", () => {
+  const errors = validateRequirementGovernance(input({
+    commits: [],
+    changedPaths: baseline,
+    intake: { ...input().intake, documentationCommitSha: "", implementationCommitSha: "N/A" },
+  }));
+  assert.ok(errors.some(error => error.includes("single earlier documentation-baseline commit")));
+});

@@ -4828,3 +4828,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 补查发现测试已覆盖注册文档匹配成功、匹配后状态错误、registry/documents 缺失，但未覆盖 documents 列表非空而路径完全不匹配时的 `find()` false 分支。
 - 新增路径不匹配用例，验证同为 AUTHORITATIVE 的其他文档不能替代 PR 声明的权威文档。
 - 下一轮 CI 将确认分支覆盖率是否达到 100%；门槛不变。
+
+
+### 2026-12-27：GOV-GOVERNANCE-001 空提交集合边界
+
+- PR CI run `51995145522` 执行 32/32 tests，分支覆盖率仍为 98.70%；此前补充的 registry path mismatch 测试未改变报告百分比。
+- 继续补充 PR 尚无 commits 的空集合场景，覆盖 commit 扫描循环的零次迭代、无文档基线和无业务实现的组合；不放宽门槛。
+- 如果下一轮仍未达到 100%，将改为通过 CI 暴露精确 V8 branch range，而不是继续猜测。
