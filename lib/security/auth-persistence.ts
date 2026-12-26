@@ -124,7 +124,7 @@ export type RevokeAuthDeviceResult = {
  */
 export async function revokeAuthDevice(
   database: Database | DatabaseTransaction,
-  input: { userId: string; deviceId: string; reason?: string },
+  input: { userId: string; deviceId: string; reason?: string; operationKey?: string },
 ): Promise<RevokeAuthDeviceResult> {
   return database.transaction(async (tx) => {
     const devices = await tx
