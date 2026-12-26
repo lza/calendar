@@ -113,7 +113,7 @@ test("a consumed recovery code cannot be replayed", integrationOptions, async ()
       code: requiredAt(fixture.codes, 0),
     };
     assert.equal(await consumeOpaqueRecoveryCode(fixture.db, input), true);
-    assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, input), false);
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, input), false);
     assert.equal(await (await fixture.db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, fixture.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODE_CONSUMED")))).length, 1);
 
   });
@@ -136,7 +136,7 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
     });
     await fixture.db.insert(opaqueAccountRecovery).values({ id: otherRecoveryId, userId: otherUserId, credentialVersion: fixture.credentialVersion, status: "EMAIL_VERIFIED", expiresAt: sql<Date>`clock_timestamp() + interval '10 minutes'`, emailVerifiedAt: new Date(), updatedAt: new Date() });
 
-    assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, {
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
       userId: otherUserId,
       recoveryId: otherRecoveryId,
       credentialVersion: fixture.credentialVersion,
@@ -145,21 +145,21 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
 
     // A recovery transaction owned by another user must not be attached to
     // this user's recovery code, even without a database trigger/FK.
-    assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, {
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: otherRecoveryId,
       credentialVersion: fixture.credentialVersion,
       code: requiredAt(fixture.codes, 0),
     }), false);
 
-    assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, {
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
       code: "NOT-A-VALID-RECOVERY-CODE",
     }), false);
 
-    assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, {
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion + 1,
@@ -174,7 +174,7 @@ test("expired or non-email-verified recovery transactions cannot consume a code"
     const fixture = await createRecoveryFixture(tx);
 
     await fixture.db.update(opaqueAccountRecovery).set({ expiresAt: sql<Date>`clock_timestamp() - interval '1 minute'` }).where(eq(opaqueAccountRecovery.id, fixture.recoveryId));
-    assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, {
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
@@ -182,7 +182,7 @@ test("expired or non-email-verified recovery transactions cannot consume a code"
     }), false);
 
     await fixture.db.update(opaqueAccountRecovery).set({ expiresAt: sql<Date>`clock_timestamp() + interval '10 minutes'`, status: "PENDING_EMAIL" }).where(eq(opaqueAccountRecovery.id, fixture.recoveryId));
-    assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, {
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
@@ -204,8 +204,8 @@ test("concurrent attempts to consume the same recovery code have one winner", in
       code: requiredAt(fixture.codes, 0),
     };
     const results = await Promise.all([
-      consumeOpaqueRecoveryCode(drizzleDb, input),
-      consumeOpaqueRecoveryCode(drizzleDb, input),
+      consumeOpaqueRecoveryCode(fixture.db, input),
+      consumeOpaqueRecoveryCode(fixture.db, input),
     ]);
     assert.equal(results.filter(Boolean).length, 1);
     assert.equal(await (await fixture.db.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(eq(opaqueRecoveryCode.userId, fixture.userId), sql`"consumedAt" IS NOT NULL`))).length, 1);
@@ -233,7 +233,7 @@ test("recovery code transaction lookup derives its owner and version server-side
       recoveryId: randomUUID(),
       code: requiredAt(fixture.codes, 1),
     }), false);
-    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(drizzleDb, {
+    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
       recoveryId: "not-a-uuid",
       code: requiredAt(fixture.codes, 1),
     }), false);
@@ -273,7 +273,7 @@ test("recovery code consumption rolls back code consumption and factor transitio
   let removeTrigger: (() => Promise<void>) | undefined;
   try {
     removeTrigger = await installAuditFailureTrigger(fixture.db, fixture.userId, "OPAQUE_RECOVERY_CODE_CONSUMED");
-    await assert.rejects(consumeOpaqueRecoveryCode(drizzleDb, {
+    await assert.rejects(consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId, recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion, code: requiredAt(fixture.codes, 0),
     }));
