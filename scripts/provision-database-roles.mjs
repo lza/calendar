@@ -53,7 +53,6 @@ try {
   for (const row of types.rows) await runDdl("ALTER TYPE \"" + row.schema_name.replace(/"/g, '""') + "\".\"" + row.type_name.replace(/"/g, '""') + "\" OWNER TO calendar_migrator");
   await runDdl("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO calendar_runtime");
   await runDdl("GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO calendar_runtime");
-  await runDdl("GRANT USAGE ON ALL TYPES IN SCHEMA public TO calendar_runtime");
   await runDdl("ALTER DEFAULT PRIVILEGES FOR ROLE calendar_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO calendar_runtime");
   await runDdl("ALTER DEFAULT PRIVILEGES FOR ROLE calendar_migrator IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO calendar_runtime");
   await runDdl("ALTER DEFAULT PRIVILEGES FOR ROLE calendar_migrator IN SCHEMA public GRANT USAGE ON TYPES TO calendar_runtime");
