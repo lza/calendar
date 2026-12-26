@@ -4277,3 +4277,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 设备撤销事件不再永久保存自由文本 reason；未知/测试输入被归一化为 `OTHER`。
 - ACL catalog gate 和测试后清理 gate 均通过；运行账号仍仅有 AuthAuditEvent SELECT/INSERT。
 - Stage 4 审计账本第一阶段（运行身份隔离、数据库不可变 ACL、metadata allowlist）已完成代码与 CI 验收；WORM/Object Lock、PITR/WAL、签名归档、RPO/RTO、恢复演练和长期检索扩展仍未完成。
+
+
+## 2026-12-26 — 审计 metadata 写入路径防漂移检查（待 CI）
+
+- 新增静态检查脚本，扫描 `lib/`、`app/`、`scripts/` 中的 Drizzle AuthAuditEvent INSERT 和 raw SQL INSERT。
+- 每一条写入都必须在实际 values/SQL block 内调用 `buildAuthAuditMetadata`；仅检查文件中是否导入 helper 不足以通过。
+- CI 与 Drizzle lifecycle contract 同时锁定该脚本入口，防止未来子模块绕过严格 metadata allowlist。
+- 该项是对已通过 CI 的 metadata schema 的持续防漂移保护，等待本轮 CI 验证。

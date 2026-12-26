@@ -35,7 +35,8 @@
     "audit:types": "tsx scripts/audit-typescript-safety.ts",
     "db:seed-system-data": "tsx scripts/seed-drizzle-system-data.ts",
     "db:roles:provision": "node scripts/provision-database-roles.mjs",
-    "db:assert-audit-privileges": "node scripts/assert-audit-ledger-privileges.mjs"
+    "db:assert-audit-privileges": "node scripts/assert-audit-ledger-privileges.mjs",
+    "audit:check-metadata-writes": "node scripts/check-audit-metadata-write-policy.mjs"
   },
   "dependencies": {
     "@serenity-kit/opaque": "1.1.0",

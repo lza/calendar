@@ -69,6 +69,9 @@ jobs:
       - name: Enforce TypeScript safety escape-hatch policy
         run: pnpm audit:types -- --strict
 
+      - name: Enforce audit metadata allowlist write policy
+        run: pnpm audit:check-metadata-writes
+
       - name: Verify Drizzle database lifecycle command contract
         run: node scripts/check-drizzle-lifecycle-contract.mjs
 

@@ -9,6 +9,7 @@ const expected = {
   "db:studio": "tsx scripts/assert-database-target.ts development && drizzle-kit studio",
   "db:roles:provision": "node scripts/provision-database-roles.mjs",
   "db:assert-audit-privileges": "node scripts/assert-audit-ledger-privileges.mjs",
+  "audit:check-metadata-writes": "node scripts/check-audit-metadata-write-policy.mjs",
   "test:integration": "tsx scripts/assert-database-target.ts deploy && node scripts/run-integration-tests.mjs",
 };
 for (const [name, command] of Object.entries(expected)) {
