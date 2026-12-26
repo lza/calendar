@@ -5,16 +5,16 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import {
-  createChinaFestival,
-  createCustomFestival,
-  deleteChinaFestival,
-  deleteCustomFestival,
-  listVisibleCustomFestivals,
-  patchChinaFestival,
-  patchCustomFestival,
-  setChinaFestivalActive,
-  upsertCalendarSettings,
-} from "../lib/calendar-integrity";
+  createChinaFestival as createChinaFestivalDrizzle,
+  createCustomFestival as createCustomFestivalDrizzle,
+  deleteChinaFestival as deleteChinaFestivalDrizzle,
+  deleteCustomFestival as deleteCustomFestivalDrizzle,
+  listVisibleCustomFestivals as listVisibleCustomFestivalsDrizzle,
+  patchChinaFestival as patchChinaFestivalDrizzle,
+  patchCustomFestival as patchCustomFestivalDrizzle,
+  setChinaFestivalActive as setChinaFestivalActiveDrizzle,
+  upsertCalendarSettings as upsertCalendarSettingsDrizzle,
+} from "../lib/calendar-drizzle";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "../lib/schemas/holiday-import";
 import { parseChinaFestivalDateRule } from "../lib/schemas/china-festival";
 import { db as drizzleDb } from "../lib/db/client";
@@ -86,7 +86,7 @@ function statutoryDocument(version: string): StatutoryRulesDocument {
 
 test("PUBLIC custom festivals remain visible after their creator is no longer an administrator", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
-    const festival = await createCustomFestival(db, ids.adminId, {
+    const festival = await createCustomFestivalDrizzle(drizzleDb, ids.adminId, {
       name: "全站节日",
       startDate: "2098-05-01",
       endDate: "2098-05-01",
@@ -94,21 +94,21 @@ test("PUBLIC custom festivals remain visible after their creator is no longer an
     assert.equal(festival.scope, "PUBLIC");
 
     await db.user.update({ where: { id: ids.adminId }, data: { role: "USER" } });
-    const visible = await listVisibleCustomFestivals(db, ids.userId);
+    const visible = await listVisibleCustomFestivalsDrizzle(ids.userId);
     assert.ok(visible.some((item) => item.id === festival.id));
   });
 });
 
 test("custom festival ownership is enforced inside the mutation transaction", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
-    const festival = await createCustomFestival(db, ids.userId, {
+    const festival = await createCustomFestivalDrizzle(drizzleDb, ids.userId, {
       name: "个人节日",
       startDate: "2098-06-01",
       endDate: "2098-06-01",
     });
-    const result = await patchCustomFestival(db, ids.otherUserId, festival.id, { name: "越权修改" });
+    const result = await patchCustomFestivalDrizzle(drizzleDb, ids.otherUserId, festival.id, { name: "越权修改" });
     assert.equal(result.kind, "not-found");
-    assert.equal(await deleteCustomFestival(db, ids.otherUserId, festival.id), false);
+    assert.equal(await deleteCustomFestivalDrizzle(drizzleDb, ids.otherUserId, festival.id), false);
     const unchanged = await db.customFestival.findUniqueOrThrow({ where: { id: festival.id } });
     assert.equal(unchanged.name, "个人节日");
   });
@@ -117,7 +117,7 @@ test("custom festival ownership is enforced inside the mutation transaction", in
 test("custom festival scope is derived from the locked current database role", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
     await db.user.update({ where: { id: ids.adminId }, data: { role: "USER" } });
-    const festival = await createCustomFestival(db, ids.adminId, {
+    const festival = await createCustomFestivalDrizzle(drizzleDb, ids.adminId, {
       name: "角色降级后的节日",
       startDate: "2098-07-01",
       endDate: "2098-07-01",
@@ -129,7 +129,7 @@ test("custom festival scope is derived from the locked current database role", i
 test("calendar settings writes reject a missing logical user reference", integrationOptions, async () => {
   await withUsers(async (db) => {
     await assert.rejects(
-      () => upsertCalendarSettings(db, randomUUID(), { year: 2098 }),
+      () => upsertCalendarSettingsDrizzle(drizzleDb, randomUUID(), { year: 2098 }),
       /CALENDAR_USER_UNAVAILABLE/,
     );
   });
@@ -225,14 +225,14 @@ test("ChinaFestival updates are restricted to CN records", integrationOptions, a
       },
     });
     try {
-      const rejected = await patchChinaFestival(db, ids.adminId, foreign.id, { name: "越权修改" });
+      const rejected = await patchChinaFestivalDrizzle(drizzleDb, ids.adminId, foreign.id, { name: "越权修改" });
       assert.equal(rejected, null);
       assert.equal(
         (await db.chinaFestival.findUniqueOrThrow({ where: { id: foreign.id } })).name,
         "境外记录",
       );
 
-      const updated = await patchChinaFestival(db, ids.adminId, china.id, { name: "中国记录已更新" });
+      const updated = await patchChinaFestivalDrizzle(drizzleDb, ids.adminId, china.id, { name: "中国记录已更新" });
       assert.equal(updated?.name, "中国记录已更新");
     } finally {
       await db.chinaFestival.deleteMany({ where: { id: { in: [china.id, foreign.id] } } });
@@ -244,7 +244,7 @@ test("ChinaFestival create, activation and deletion stay inside the domain servi
   await withUsers(async (db, ids) => {
     const suffix = randomUUID();
     const dateRule = { type: "solar-fixed" as const, month: 1, day: 1, offsetDays: 0, durationDays: 1 };
-    const created = await createChinaFestival(db, ids.adminId, {
+    const created = await createChinaFestivalDrizzle(drizzleDb, ids.adminId, {
       key: `service-${suffix.slice(0, 12)}`,
       name: "领域服务创建",
       dateRule,
@@ -264,7 +264,7 @@ test("ChinaFestival create, activation and deletion stay inside the domain servi
       assert.equal(created.country, "CN");
       assert.equal(created.dateRuleSchemaVersion, 1);
       await assert.rejects(
-        () => createChinaFestival(db, ids.userId, {
+        () => createChinaFestivalDrizzle(drizzleDb, ids.userId, {
           key: `denied-${suffix.slice(0, 12)}`,
           name: "普通用户不得创建",
           dateRule,
@@ -273,15 +273,15 @@ test("ChinaFestival create, activation and deletion stay inside the domain servi
         /CALENDAR_ADMIN_REQUIRED/,
       );
 
-      assert.equal(await setChinaFestivalActive(db, ids.adminId, foreign.id, false), false);
-      assert.equal(await deleteChinaFestival(db, ids.adminId, foreign.id), false);
+      assert.equal(await setChinaFestivalActiveDrizzle(drizzleDb, ids.adminId, foreign.id, false), false);
+      assert.equal(await deleteChinaFestivalDrizzle(drizzleDb, ids.adminId, foreign.id), false);
       const unchanged = await db.chinaFestival.findUniqueOrThrow({ where: { id: foreign.id } });
       assert.equal(unchanged.country, "US");
       assert.equal(unchanged.isActive, true);
 
-      assert.equal(await setChinaFestivalActive(db, ids.adminId, created.id, false), true);
+      assert.equal(await setChinaFestivalActiveDrizzle(drizzleDb, ids.adminId, created.id, false), true);
       assert.equal((await db.chinaFestival.findUniqueOrThrow({ where: { id: created.id } })).isActive, false);
-      assert.equal(await deleteChinaFestival(db, ids.adminId, created.id), true);
+      assert.equal(await deleteChinaFestivalDrizzle(drizzleDb, ids.adminId, created.id), true);
       assert.equal(await db.chinaFestival.findUnique({ where: { id: created.id } }), null);
     } finally {
       await db.chinaFestival.deleteMany({ where: { id: { in: [created.id, foreign.id] } } });
