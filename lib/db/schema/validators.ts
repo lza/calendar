@@ -7,32 +7,13 @@
  */
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-zod";
 
-import {
-  annualHolidaySchedule,
-  authAuditEvent,
-  authDevice,
-  authKeyRotation,
-  authRateLimit,
-  authSession,
-  calendarSettings,
-  chinaFestival,
-  customFestival,
-  deviceEnrollmentChallenge,
-  opaqueAccountRecovery,
-  opaqueAccountRecoveryToken,
-  opaqueLoginState,
-  opaqueRecoveryCode,
-  opaqueRecoveryRegistrationChallenge,
-  opaqueRegistrationChallenge,
-  opaqueServerKeyVersion,
-  passwordResetEmailControl,
-  passwordResetToken,
-  recoveryChallenge,
-  secureChannel,
-  statutoryRuleSet,
-  user,
-  userCredential,
-} from "./index";
+import { user, userCredential, authDevice, authSession, deviceEnrollmentChallenge } from "./auth-core";
+import { opaqueServerKeyVersion, authKeyRotation } from "./auth-keys";
+import { opaqueAccountRecovery, opaqueAccountRecoveryToken, opaqueRecoveryCode, opaqueRecoveryRegistrationChallenge } from "./auth-recovery";
+import { recoveryChallenge, secureChannel, authAuditEvent, authRateLimit } from "./auth-security";
+import { calendarSettings, customFestival, chinaFestival, statutoryRuleSet, annualHolidaySchedule } from "./calendar";
+import { opaqueLoginState, opaqueRegistrationChallenge } from "./opaque-login-state";
+import { passwordResetEmailControl, passwordResetToken } from "./password-reset";
 
 // Select schemas retain the complete persisted representation for trusted,
 // server-side reads. Insert/update schemas omit identity, ownership, lifecycle,
