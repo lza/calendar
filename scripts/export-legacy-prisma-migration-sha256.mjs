@@ -3,13 +3,13 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import process from "node:process";
 
-const root = resolve("prisma/migrations");
+const root = resolve("archive/prisma-migrations");
 const output = resolve(process.argv[2] ?? "artifacts/legacy-prisma-migrations-sha256.json");
 const entries = await readdir(root, { withFileTypes: true });
 const directories = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
 const files = {};
 for (const directory of directories) {
-  const relativePath = `prisma/migrations/${directory}/migration.sql`;
+  const relativePath = `archive/prisma-migrations/${directory}/migration.sql`;
   const bytes = await readFile(join(root, directory, "migration.sql"));
   files[relativePath] = createHash("sha256").update(bytes).digest("hex");
 }

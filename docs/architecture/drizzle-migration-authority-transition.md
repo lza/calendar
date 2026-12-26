@@ -37,10 +37,10 @@ Schema parity is necessary but not sufficient for baseline acceptance. The gener
 ## 3. Historical Prisma archive policy
 
 - Never execute, regenerate, edit, reorder, or delete historical Prisma migration SQL.
-- At the final Prisma-removal milestone, move the historical migration directory and its lock metadata into a clearly named archive directory (proposed: `archive/prisma-migrations/`). Preserve the existing SHA-256 manifest and verify every archived SQL file against it.
+- [x] Historical migration SQL, migration lock metadata, and the SHA-256 manifest are stored in `archive/prisma-migrations/`; the integrity checker verifies the unchanged SQL bytes.
 - Update the historical integrity audit so it reads the archive path and remains a read-only integrity check; it must not require Prisma CLI, Prisma Client, a Prisma schema, or a Prisma migration table.
-- Archive `schema.prisma` only if it has historical/documentary value; it must not remain a live build, runtime, test, or migration input. Prefer retaining the original file under the same archive boundary with an explicit non-executable name, or deleting it if the user later chooses a narrower archive.
-- Remove Prisma packages, generated client imports, adapter usage, config, scripts, environment assumptions, and workflow steps after all consumers have migrated.
+- [x] The live `prisma/schema.prisma` was deleted; only immutable SQL migration evidence, lock metadata, and the integrity manifest are retained.
+- [x] Prisma packages, generated client imports, adapter usage, live config, runtime scripts, environment assumptions, and workflow steps have been removed.
 - Do not create compatibility shims that continue to import or invoke Prisma.
 
 ## 4. Drizzle baseline construction and acceptance
@@ -201,3 +201,14 @@ User-wide revocation now uses a typed Drizzle transaction and preserves User -> 
 ### D1.18 device revocation migration
 
 Device revocation now runs through Drizzle. It locks the AuthDevice row first, takes one PostgreSQL timestamp, conditionally revokes the device, then locks dependent sessions and authorization artifacts in deterministic primary-key order before updating them. The DEVICE_REVOKED audit event is part of the same transaction. The route and integration tests use the Drizzle service; fixture setup/cleanup remains temporarily Prisma-backed.
+
+
+## 2026-12-26 Final cutover state
+
+The following supersedes the earlier interim progress notes in this document:
+
+- The application, scripts, seeds, tests, Dockerfile, deployment entry point, and CI use Drizzle only. No Prisma Client, adapter, CLI, live schema, config, or generated client remains.
+- The 28 original SQL migration files and their migration lock metadata are preserved under `archive/prisma-migrations/`. The SHA-256 manifest preserves every original digest; only its path keys point to the new archive directory.
+- The archive is not a migration source. Fresh databases initialize only from `drizzle/migrations/`; the historical checker reads archived SQL bytes without invoking Prisma.
+- The active static database policy audit inspects Drizzle TypeScript schema files and both the immutable archive and active Drizzle migration chain.
+- D4 per-test automatic rollback is still a separate follow-up: ordinary PostgreSQL integration tests have not all been converted to the rollback wrapper; real concurrency/commit-visibility tests must remain independent-transaction tests.

@@ -3,7 +3,7 @@ import path from "node:path";
 
 const root = process.cwd();
 const schemaDirectory = path.join(root, "lib", "db", "schema");
-const legacyMigrationsPath = path.join(root, "prisma", "migrations");
+const legacyMigrationsPath = path.join(root, "archive", "prisma-migrations");
 const drizzleMigrationsPath = path.join(root, "drizzle", "migrations");
 const strict = process.argv.includes("--strict");
 
@@ -187,7 +187,7 @@ for (const file of sqlFiles) {
   const source = await readFile(file, "utf8");
   const scanSource = stripSqlComments(source);
   const relative = path.relative(root, file);
-  const legacyArchive = relative.startsWith("prisma/migrations/");
+  const legacyArchive = relative.startsWith("archive/prisma-migrations/");
   const migrationName = legacyArchive
     ? path.basename(path.dirname(file))
     : path.basename(file, ".sql");

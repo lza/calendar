@@ -14,7 +14,7 @@ const paths = Object.keys(manifest.files).sort();
 if (paths.length !== manifest.fileCount) throw new Error("Manifest path count does not match fileCount.");
 const expectedDirectories = [];
 for (const path of paths) {
-  const match = /^prisma\/migrations\/([^/]+)\/migration\.sql$/.exec(path);
+  const match = /^archive\/prisma-migrations\/([^/]+)\/migration\.sql$/.exec(path);
   if (!match) throw new Error("Unexpected manifest path: " + path);
   if (typeof manifest.files[path] !== "string" || !/^[0-9a-f]{64}$/.test(manifest.files[path])) throw new Error("Invalid SHA-256 digest: " + path);
   expectedDirectories.push(match[1]);

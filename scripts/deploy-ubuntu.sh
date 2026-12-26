@@ -113,7 +113,7 @@ fi
 [[ "$POSTGRES_DB" =~ ^[A-Za-z0-9_]+$ ]] || die "POSTGRES_DB 只允许字母、数字和下划线。"
 [[ "$POSTGRES_USER" =~ ^[A-Za-z0-9_]+$ ]] || die "POSTGRES_USER 只允许字母、数字和下划线。"
 
-DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public"
+DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
 
 # 安全写入 Compose .env。密码字符集不允许单引号和美元符号。
 write_env() { printf "%s='%s'\n" "$1" "$2"; }
@@ -180,7 +180,7 @@ if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: a
   ufw allow 443/udp || true
 fi
 
-log "构建 Next.js 生产镜像（包含 Prisma Client 生成和 next build）"
+log "构建 Next.js 生产镜像（next build）"
 docker compose build app
 
 log "启动 PostgreSQL"
@@ -197,7 +197,7 @@ for _ in $(seq 1 60); do
 done
 [[ "$DB_READY" == "true" ]] || die "PostgreSQL 启动超时。可运行：docker compose logs db"
 
-log "执行 Prisma 数据库迁移"
+log "执行 Drizzle 数据库 migrations"
 docker compose run --rm app pnpm run db:deploy
 
 if [[ "$ADMIN_INITIALIZED" != "true" ]]; then

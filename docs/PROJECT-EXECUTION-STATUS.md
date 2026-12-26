@@ -114,7 +114,7 @@
 - [x] Seed 与 OPAQUE 注册路径移除关系嵌套依赖。
 - [x] 当前 Prisma Schema 的 `@relation` 数量为 0；没有 Prisma relation navigation fields。
 - [x] 没有启用 `relationMode = "prisma"`；没有保留显式 referential actions。
-- [x] 新增前向 Migration：`prisma/migrations/20261223120000_remove_physical_foreign_keys/migration.sql`。
+- [x] 新增前向 Migration：`archive/prisma-migrations/20261223120000_remove_physical_foreign_keys/migration.sql`。
 - [ ] 在研发/测试数据库执行前向 Migration，确认迁移可重复部署、无意外数据丢失，并通过 PostgreSQL catalog gate。
 - [ ] 在独立测试数据库执行完整集成回归，验证原 FK/Trigger 所承担的业务完整性均由应用层服务接管。
 - [ ] 对研发/测试 Migration 的失败/重试/恢复路径进行验证；不能简单恢复历史 FK 替代应用层完整性。
@@ -2346,7 +2346,7 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 - PR workflow 的 `GITHUB_SHA` 是合并测试引用；exporter 改为显式记录 PR head SHA（手动运行时回退到 `github.sha`），避免将合并提交误标为分支基线。
 
 **本轮实现**
-- 固化 `prisma/migrations/legacy-sha256.json`，记录 28 个历史 migration.sql 的 SHA-256、格式版本、算法和基线提交。
+- 固化 `archive/prisma-migrations/legacy-sha256.json`，记录 28 个历史 migration.sql 的 SHA-256、格式版本、算法和基线提交。
 - 新增 `scripts/check-legacy-prisma-migrations.mjs`：只使用 Node 内置模块，校验 manifest 格式、完整路径集合、28 个历史迁移目录集合、普通文件属性及每个文件的 SHA-256。
 - Catalog Audit workflow 在 Checkout 后、依赖安装前执行不可变性检查；workflow path filters 覆盖历史 migration 文件、manifest、checker 与 exporter。
 - 该门禁只保护 28 条既有 Prisma 历史 migration；未来 Drizzle migration 应放在独立目录。
@@ -2896,7 +2896,7 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 
 ## 6.61 D1.12a Drizzle full-baseline empty-database proof (2026-12-25)
 
-- Replaced the PostgreSQL Catalog Audit workflow's Prisma-based catalog source. It no longer runs `pnpm db:deploy`, replays `prisma/migrations`, creates `_prisma_migrations`, or reads the historical Prisma archive. It now generates a complete candidate baseline from `lib/db/schema/index.ts` using pinned Drizzle Kit 0.31.11.
+- Replaced the PostgreSQL Catalog Audit workflow's Prisma-based catalog source. It no longer runs `pnpm db:deploy`, replays `archive/prisma-migrations`, creates `_prisma_migrations`, or reads the historical Prisma archive. It now generates a complete candidate baseline from `lib/db/schema/index.ts` using pinned Drizzle Kit 0.31.11.
 - Added `scripts/verify-drizzle-baseline.mjs`: it requires `DATABASE_ENVIRONMENT=test`, identical explicit `DATABASE_URL` / `AUTH_PERSISTENCE_TEST_DATABASE_URL`, a `*_test` database, PostgreSQL 16, and a genuinely empty database. It requires exactly one generated SQL migration, one journal entry and one snapshot; applies with `drizzle-orm/node-postgres/migrator`; verifies one Drizzle ledger row; runs migrate a second time; verifies unchanged ledger and application catalog; and rejects a Prisma migration ledger.
 - Exact candidate HEAD `faccfb122f68425e9a151476d6c5d3088b809f37` passed Push CI [51746795553](https://github.com/lza/calendar/actions/runs/51746795553), Dependency Probe [51746801179](https://github.com/lza/calendar/actions/runs/51746801179), and PostgreSQL 16 Catalog Audit [51746801190](https://github.com/lza/calendar/actions/runs/51746801190). Catalog Audit and Dependency Probe succeeded; the PR CI typecheck/test/build job was still running at the time of this update.
 - Downloaded and inspected baseline artifact [17833167261](https://github.com/lza/calendar/actions/runs/51746801190/artifacts/17833167261). Pinned Drizzle Kit generated `0000_long_lady_vermin.sql`, one snapshot and one journal entry. Fresh PostgreSQL 16.16 catalog fingerprint matched D1.10 exactly: `57a4fb31d0e73d71e13f5feee245d652f7e800d3e0a2555aec4f164f5530206b`; 24 tables, 225 columns, 41 enum labels, 88 indexes, 47 constraints, zero triggers. The second migrate invocation was a no-op; exactly one Drizzle ledger row existed; no `_prisma_migrations` table existed.
@@ -3688,7 +3688,7 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 
 ## 2026-12-26 — Remove the Prisma runtime and build-toolchain compatibility layer
 
-- All application/library/script/test source queries and fixtures have been moved to Drizzle; this cutover removes `lib/prisma.ts`, `prisma.config.ts`, and the executable Prisma schema. The original `prisma/migrations` SQL, migration lock file, and SHA-256 manifest remain untouched as read-only historical evidence only.
+- All application/library/script/test source queries and fixtures have been moved to Drizzle; this cutover removes `lib/prisma.ts`, `prisma.config.ts`, and the executable Prisma schema. The original `archive/prisma-migrations` SQL, migration lock file, and SHA-256 manifest remain untouched as read-only historical evidence only.
 - Removed Prisma Client, PostgreSQL adapter, and CLI dependencies from `package.json`; removed all Prisma generate hooks from dev/build/typecheck/unit/integration scripts.
 - Replaced the transitional shared Drizzle/Prisma pool assertion with a Drizzle-only single-pool/schema-resolution contract and updated the CI step name.
 - Updated the pnpm importer and resolved Drizzle peer snapshot so no Prisma runtime package is installed. Drizzle ORM's own optional peer metadata may still name Prisma because the upstream package supports optional integrations; it is not a project dependency or runtime import.
@@ -3709,3 +3709,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Replaced that dependency with a recursive audit of the Drizzle TypeScript schema directory. The gate now rejects Drizzle `foreignKey()`, `.references()`, `relations()`, and unsafe delete-action declarations.
 - Expanded migration SQL scanning to include both the immutable Prisma SQL archive and the active Drizzle migration chain. Historical SQL is classified separately; the strict gate continues to reject new physical foreign keys and triggers.
 - No Prisma schema or CLI is required by database policy checks.
+
+
+## 2026-12-26 — Move immutable Prisma migration history into the explicit archive
+
+- Moved all 28 original Prisma migration SQL files, `migration_lock.toml`, and the SHA-256 manifest from `prisma/migrations/` to `archive/prisma-migrations/`.
+- The 28 SQL blob contents are unchanged. The manifest's path keys were updated to the archive location; all digest values and the original baseline commit remain unchanged.
+- Updated the historical integrity checker, manifest exporter, and static database policy audit to read the archive path. None invokes Prisma CLI, Client, schema, or migration ledger.
+- Deleted the live Prisma schema earlier; the historical archive intentionally retains only the SQL migration evidence, lock metadata, and integrity manifest.

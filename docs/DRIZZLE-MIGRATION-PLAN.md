@@ -53,7 +53,7 @@
 
 ### D2 — Migration 工具链切换
 
-- 保留 prisma/migrations 原始 28 个 SQL 文件，只读归档。
+- 保留 archive/prisma-migrations 原始 28 个 SQL 文件，只读归档。
 - 创建 Drizzle baseline SQL + snapshot，表示基线提交时完整的现有数据库结构。
 - 新空库从 Drizzle baseline 初始化；现有开发测试库在环境保护后，采用显式受控重建流程进入 Drizzle 管理状态。
 - 将 db:init、db:reset、db:migrate、db:deploy 改为 Drizzle 命令/脚本。
@@ -88,7 +88,7 @@
 ### D5 — 移除 Prisma 与 CI 优化
 
 - 移除 @prisma/client、@prisma/adapter-pg、prisma CLI、generated Prisma files 和运行时 schema 依赖。
-- 保留 prisma/migrations 历史 SQL 归档及迁移说明；原始文件不得改写。
+- 保留 archive/prisma-migrations 历史 SQL 归档及迁移说明；原始文件不得改写。
 - 所有 scripts、seed、backup/restore 文档、README、deploy 文档和 env example 全面切换。
 - 取消每次 dev/build/typecheck/test 前的 prisma generate。
 - 合并当前两个顺序 CI jobs，复用同一个 PostgreSQL service 和一次依赖安装；先创建独立 migration database 验证空库，再运行主测试数据库。保留空库 Migration gate 与主质量 gate 的独立结果/required check 名称。

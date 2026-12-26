@@ -2,9 +2,9 @@
 
 > 状态：平台级规范草案（Draft）
 >
-> 适用范围：SSO、Calendar 及所有未来业务子应用的 PostgreSQL 数据库、Prisma Schema、SQL Migration、数据库访问代码和数据库运维流程。
+> 适用范围：SSO、Calendar 及所有未来业务子应用的 PostgreSQL 数据库、Drizzle Schema、SQL Migration、数据库访问代码和数据库运维流程。
 >
-> 本规范将阿里巴巴《Java 开发手册》、美团公开数据库治理实践中的通用原则，结合本项目 PostgreSQL、Prisma、物理数据库隔离和 SSO 授权架构要求进行适配。阿里手册中的 MySQL 专属类型、语法和存储引擎规则不直接套用于 PostgreSQL。
+> 本规范将阿里巴巴《Java 开发手册》、美团公开数据库治理实践中的通用原则，结合本项目 PostgreSQL、Drizzle ORM、物理数据库隔离和 SSO 授权架构要求进行适配。阿里手册中的 MySQL 专属类型、语法和存储引擎规则不直接套用于 PostgreSQL。
 >
 > 本文是数据库设计与开发基线，不代表所有条款已经在现有 Schema、Migration 或运行环境中实施。存量整改必须通过独立迁移计划完成。
 
@@ -538,3 +538,8 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 - CI 独立空库和主隔离测试库：Migration 后 `pg_constraint.contype = 'f'` 为零，用户定义 Trigger 为零。
 - 严格静态门禁与数据库目录门禁均在 Push / Pull Request CI 中阻断执行。
 - 生产数据库尚未执行该 Migration；须在生产发布流程中备份、执行、复核目录并验证应用读写。
+
+
+## 2026-12-26 ORM authority update
+
+当前 Calendar 数据库 Schema、Migration、运行时查询和表级派生校验均以 Drizzle 为唯一权威。本文此前有关 Prisma Schema、Prisma Client、Prisma CLI 和 `@relation` 的约束属于历史治理记录，不再描述当前可执行技术栈；当前静态门禁检查 `lib/db/schema/` 中的 Drizzle `foreignKey()`、`.references()`、`relations()` 和危险删除动作，并检查 Drizzle migrations 与 PostgreSQL 目录。原始 Prisma SQL 仅作为只读证据保存在 `archive/prisma-migrations/`。

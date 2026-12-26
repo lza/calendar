@@ -1,6 +1,6 @@
 # 雕刻时光｜Next.js 全栈日历项目
 
-基于 Next.js App Router、React、TypeScript、Tailwind CSS 4、Prisma 7、PostgreSQL 和 Zod 的可打印全年日历应用。支持公历/农历、节气、中国法定节日、国务院年度调休、个人自定义节日、SVG/PNG/打印导出，以及注册登录和角色权限。
+基于 Next.js App Router、React、TypeScript、Tailwind CSS 4、Drizzle ORM 0.45、PostgreSQL 和 Zod 的可打印全年日历应用。支持公历/农历、节气、中国法定节日、国务院年度调休、个人自定义节日、SVG/PNG/打印导出，以及注册登录和角色权限。
 
 ## 核心功能
 
@@ -33,7 +33,7 @@
 
 - Next.js 16 App Router / React 19 / TypeScript（ESM 项目）
 - Tailwind CSS 4
-- Prisma ORM 7 + PostgreSQL (`@prisma/adapter-pg`)
+- Drizzle ORM 0.45 + PostgreSQL (`node-postgres` Pool)
 - Zod 4：前端表单、API 请求、查询参数、YAML 解析结果和数据库输出校验
 - `yaml`：人类可读的 YAML 配置解析
 - `lunar-javascript`：农历及节气计算
@@ -41,18 +41,18 @@
 
 ## 环境要求
 
-- Node.js 20.19 或更高版本（推荐 Node.js 22 LTS）
-- PostgreSQL 14+
+- Node.js 24 或更高版本
+- PostgreSQL 16
 
 ## 本地开发调试（推荐方式）
 
-本地开发使用**本机安装并运行的 PostgreSQL**，Next.js 和 Prisma 直接通过 `DATABASE_URL` 连接数据库。此流程不依赖 Docker 或 Docker Compose。
+本地开发使用**本机安装并运行的 PostgreSQL**，Next.js 和 Drizzle 直接通过 `DATABASE_URL` 连接数据库。此流程不依赖 Docker 或 Docker Compose。
 
 ### 1. 环境要求
 
-- Node.js 20.19 或更高版本（推荐 Node.js 22 LTS）
+- Node.js 24 或更高版本
 - Corepack / pnpm 10.12.1
-- PostgreSQL 14+
+- PostgreSQL 16
 
 检查版本：
 
@@ -147,7 +147,7 @@ Copy-Item .env.example .env
 编辑 `.env`，保留模板中的字段，通过 `DATABASE_URL` 配置本机 PostgreSQL：
 
 ```dotenv
-DATABASE_URL="postgresql://calendar:calendar_dev_password@localhost:5432/calendar?schema=public"
+DATABASE_URL="postgresql://calendar:calendar_dev_password@localhost:5432/calendar"
 ADMIN_EMAIL="admin@example.com"
 ADMIN_PASSWORD="替换为强密码"
 ```
@@ -165,9 +165,8 @@ pnpm db:init
 
 `pnpm db:init` 是标准初始化入口，依次执行：
 
-1. `prisma migrate deploy`：应用仓库中的数据库迁移。
-2. `prisma generate`：生成 Prisma Client。
-3. 初始化内置中国节日数据（可重复执行）。
+1. `drizzle-kit migrate`：应用已提交的 Drizzle SQL migrations。
+2. 初始化内置中国节日数据（可重复执行）。
 
 该命令不会清空数据库，也不会创建或重置管理员密码。首次需要管理员账号时，单独执行：
 
@@ -201,10 +200,10 @@ pnpm check
 常用数据库操作：
 
 ```bash
-pnpm db:migrate --name add_some_field  # 开发阶段创建并应用迁移
+pnpm db:migrate                       # 生成新的 Drizzle SQL migration
 pnpm db:deploy                         # 仅应用已提交的迁移
 pnpm db:seed-festivals                 # 单独补齐/更新中国节日数据
-pnpm db:studio                         # 打开 Prisma Studio
+pnpm db:studio                         # 打开 Drizzle Studio
 ```
 
 ### 7. 破坏性重置本地数据库
@@ -215,7 +214,7 @@ pnpm db:studio                         # 打开 Prisma Studio
 pnpm db:reset
 ```
 
-该命令会先由 Prisma 要求交互确认，然后删除并重建当前 `DATABASE_URL` 指向的数据库 schema、重新执行全部迁移、生成 Prisma Client 并初始化中国节日数据。用户账号、管理员账号、登录会话、个人日历设置、自定义节日、法定节日规则和年度调休导入版本都会丢失。管理员账号如需恢复，重置后再执行 `pnpm db:seed-admin`。
+该命令先校验显式数据库目标，再删除并重建当前 `DATABASE_URL` 指向的测试数据库 schema，重新执行全部 Drizzle migrations 并初始化中国节日数据。用户账号、管理员账号、登录会话、个人日历设置、自定义节日、法定节日规则和年度调休导入版本都会丢失。管理员账号如需恢复，重置后再执行 `pnpm db:seed-admin`。
 
 **执行前务必确认 `.env` 中的 `DATABASE_URL` 指向本地开发数据库。不要对生产数据库执行此命令。** 需要保留数据时，不要使用 `db:reset`，日常升级只运行 `pnpm db:init`。
 
@@ -233,7 +232,7 @@ sudo systemctl stop postgresql
 
 项目已提供 `.gitignore`、`.gitattributes` 和 `.editorconfig`：
 
-- `.gitignore` 排除 `node_modules`、Next.js 构建产物、`.env`、本地数据库、备份、日志和编辑器临时文件；`.env.example`、Prisma migrations、YAML 节假日标准文件及 `pnpm-lock.yaml` 应纳入版本控制。
+- `.gitignore` 排除 `node_modules`、Next.js 构建产物、`.env`、本地数据库、备份、日志和编辑器临时文件；`.env.example`、Drizzle migrations、YAML 节假日标准文件及 `pnpm-lock.yaml` 应纳入版本控制。
 - `.gitattributes` 将文本文件统一规范为 LF 换行，并将图片、字体、PDF 等标记为二进制文件。
 - `.editorconfig` 统一 UTF-8、两个空格缩进及文件末尾换行。
 
@@ -413,9 +412,10 @@ lib/
   server/holiday-import.ts   # YAML 解析
   session.ts                 # 正式账号随机令牌会话管理
   holiday-data.ts            # 按年份装载生效规则及年度通知
-prisma/
-  schema.prisma
-  migrations/
+drizzle/
+  migrations/                  # Drizzle baseline 与前向 SQL migrations
+archive/
+  prisma-migrations/           # 只读历史 SQL、lock metadata 与 SHA-256 manifest
 data/holiday-standards/      # 可人工编辑的官方数据标准示例
 scripts/seed-admin.ts        # 管理员初始化命令
 .gitignore                   # 忽略依赖、构建产物、密钥和本地备份
@@ -425,11 +425,11 @@ scripts/seed-admin.ts        # 管理员初始化命令
 
 ## 验证说明
 
-本次变更的 38 个 TypeScript/TSX 源文件已通过 TypeScript 转译语法检查；新增 Prisma Schema 与 SQL 迁移已做静态一致性检查，权限查询和创建/修改/删除条件已逐项复核。当前执行环境未安装项目依赖，且 pnpm 包仓库网络不可达，因此尚未完成 Prisma Client 生成、完整 TypeScript 类型检查、真实 PostgreSQL 迁移和端到端测试。请在可访问 pnpm 包仓库 且配置 PostgreSQL 的环境中执行上述部署步骤。
+项目 CI 对每个提交执行 TypeScript 类型检查、数据库静态策略、Drizzle 空库 baseline 与前向 migration 回滚/重试验证、PostgreSQL 集成测试、Catalog Audit、依赖安全审计和 Next.js 生产构建。历史 Prisma migrations 仅作为只读证据保存在 `archive/prisma-migrations/`，不会参与初始化、升级或部署。
 
 ## Ubuntu 生产环境一键部署（Docker Compose）
 
-项目提供 Docker Compose 生产部署方式：Next.js 应用、PostgreSQL 和 Caddy 反向代理分别运行。服务器无需预装 Node.js；部署脚本会检查/安装 Docker Engine 与 Compose 插件，生成随机数据库密码和会话密钥，构建 Next.js 镜像、启动 PostgreSQL、执行 Prisma 迁移、初始化管理员并启动服务。
+项目提供 Docker Compose 生产部署方式：Next.js 应用、PostgreSQL 和 Caddy 反向代理分别运行。服务器无需预装 Node.js；部署脚本会检查/安装 Docker Engine 与 Compose 插件，生成随机数据库密码和会话密钥，构建 Next.js 镜像、启动 PostgreSQL、执行 Drizzle migrations、初始化管理员并启动服务。
 
 ### 环境要求
 
@@ -496,7 +496,7 @@ sudo bash scripts/backup-db.sh
 sudo bash scripts/deploy-ubuntu.sh
 ```
 
-重复执行部署脚本会重新构建镜像、执行未应用的 Prisma 迁移并重启服务；由于 `ADMIN_INITIALIZED=true`，不会重置管理员密码。不要删除 `.env` 或 `postgres_data` 数据卷，否则会丢失连接配置或数据库数据。
+重复执行部署脚本会重新构建镜像、执行未应用的 Drizzle migrations 并重启服务；由于 `ADMIN_INITIALIZED=true`，不会重置管理员密码。不要删除 `.env` 或 `postgres_data` 数据卷，否则会丢失连接配置或数据库数据。
 
 ### 数据库备份与恢复
 
@@ -512,7 +512,7 @@ sudo bash scripts/restore-db.sh backups/calendar-YYYYMMDD-HHMMSS.sql.gz
 
 ### 部署文件说明
 
-- `Dockerfile`：构建 Next.js + Prisma 生产镜像。
+- `Dockerfile`：构建 Next.js + Drizzle 生产镜像。
 - `docker-compose.yml`：定义 PostgreSQL、应用和 Caddy 服务及持久化卷。
 - `install.sh`：一键部署入口。
 - `scripts/deploy-ubuntu.sh`：Ubuntu 部署/升级主脚本。
