@@ -4088,3 +4088,5 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 删除只为上述探针服务的脚本及 `drizzle-runtime.integration.test.ts`；保留唯一正式 Drizzle baseline SQL、schema/snapshot/journal、`drizzle-zod` 业务 schema 测试、数据库目标保护、事务回滚测试辅助器和全部业务集成测试。历史 Prisma SQL 文件继续只读归档，删除的是一次性哈希 manifest 与其生成/校验程序，不修改历史 SQL。
 - 初次静态审查将 `lib/observability/logger.ts` 误判为未使用；清理后全量 CI 的 TypeScript 检查发现 `lib/db/client.ts` 仍通过它记录连接池初始化与客户端错误，因此已在后续修复提交中恢复该模块。未删除 `docker-compose.yml` 或 Ubuntu 部署脚本，因为 README 与 `deploy-ubuntu.sh` 仍将其作为生产部署路径使用（本地开发仍使用本机 PostgreSQL，不要求 Compose）。
 - 本次清理尚待 GitHub CI 对新提交执行验证；不能将迁移任务旧 run 的成功结果视为清理后代码的 CI 结果。
+
+- 清理后的首次完整 CI 还验证出 `drizzle.config.ts` 缺少 `dbCredentials.url`：此前基线探针直接使用 `pg`，没有覆盖 `drizzle-kit migrate`。已为 Drizzle Kit 增加显式 `DATABASE_URL` 配置和不可达默认哨兵；正式 `db:init` / `db:deploy` 仍先通过 `assert-database-target.ts` 校验目标，随后才连接数据库。该修复进入本轮复验。
