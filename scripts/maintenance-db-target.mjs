@@ -1,6 +1,6 @@
 export function assertSamePostgresTarget(expectedUrl, actualUrl) {
-  let expected: URL;
-  let actual: URL;
+  let expected;
+  let actual;
   try {
     expected = new URL(expectedUrl);
     actual = new URL(actualUrl);
@@ -8,7 +8,7 @@ export function assertSamePostgresTarget(expectedUrl, actualUrl) {
     throw new Error("PostgreSQL target URLs must be valid.");
   }
 
-  const identity = (url: URL) => ({
+  const identity = (url) => ({
     protocol: url.protocol,
     hostname: url.hostname.toLowerCase(),
     port: url.port || "5432",
