@@ -6,7 +6,7 @@
 > 最后核对：2026-12-26  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD：`846cbc6b438a8b85fe08d134ae68041fea182efb`；最近一次代码与测试提交：`713ce71117a83055ff1187650571c287a49c0bcf`。
+> 当前分支 HEAD：`54286924f6183f08c31825e5540fcd43bb99c4be`；最近一次代码与测试提交：`54286924f6183f08c31825e5540fcd43bb99c4be`。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4154,3 +4154,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增 PostgreSQL 集成回归：将某用户的 OpaqueRecoveryRegistrationChallenge.recoveryId 篡改为另一用户的有效 FACTOR_VERIFIED recovery，断言 completion 返回失败且双方 credential/recovery 状态均未改变；随后覆盖 dangling recovery parent 和缺失 UserCredential 两种情况，断言 challenge 未被消费。
 - 修正逻辑引用清单中 OpaqueRecoveryRegistrationChallenge 的不变量和回归证据。没有改变恢复服务的业务逻辑；本轮是对已有服务边界的负向证明。
 - 本轮代码/测试/文档提交后执行完整 GitHub Actions 共享质量门。Stage 4 保持 OPEN；下一步继续检查 recovery token/code cleanup 及 PasswordResetToken 的父记录和凭据版本边界。
+
+
+## 2026-12-26 — Stage 4 OPAQUE recovery parent negative tests accepted by CI
+
+- 完整验证分支：`ci/stage4-recovery-parent-negative-20261226`；应用代码/测试提交：`54286924f6183f08c31825e5540fcd43bb99c4be`；验证提交：`ac38fee969c9f9269c731e0094ab9f971c409415`（仅增加 CI 说明文档）。
+- GitHub Actions run [51940101664](https://github.com/lza/calendar/actions/runs/51940101664) completed successfully. Shared CI quality gates 全部成功：Typecheck、TypeScript safety policy、Drizzle lifecycle/pool contract、empty baseline、deploy idempotency、forward migration rollback/retry、seed idempotency、historical Prisma archive integrity、static DB policy、no physical FK/trigger、Unit + PostgreSQL integration tests、Next.js production build。OCI validation/publish 按研发阶段策略 skipped。
+- 新增负向测试覆盖挑战指向跨用户 recovery、缺失 recovery parent、缺失 UserCredential；三种情况均不应更换凭据或消费挑战。Stage 4 保持 OPEN。
+- PR #72 状态核验：Open / Draft / Unmerged；未改变 PR 状态。下一项继续核对 PasswordResetToken 跨用户 tokenId 移植、credential 缺失/版本变化，以及恢复token/code的孤儿清理语义。
