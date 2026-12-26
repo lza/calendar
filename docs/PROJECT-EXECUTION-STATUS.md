@@ -3379,3 +3379,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated custom festival, ChinaFestival, annual schedule and statutory-rule fixture writes, reads, counts and cleanup statements to typed Drizzle table operations. Domain service calls remain on their already-migrated Drizzle implementations.
 - Preserved the test scenarios and independent pool-backed concurrency behavior: annual schedule imports/activations and statutory-rule imports/activations still execute concurrent service transactions via `Promise.all`; no encompassing rollback transaction was introduced.
 - No production runtime, schema, migration, or authorization behavior changed. Exact-HEAD TypeScript, PostgreSQL integration tests, Next.js build, Dependency Probe and Catalog Audit must pass before acceptance. No local test execution is claimed.
+
+
+## 2026-12-26：Calendar Prisma 领域服务遗留模块清理
+
+- 上一批代码 HEAD：`65387c68ec868f29d9fb2a1ac2886a8de6d68a59`；对应 Push CI、PR 主质量门、Drizzle Catalog Audit、Dependency Resolution Probe 均通过。
+- Calendar 领域写服务已分别由 `lib/calendar-drizzle.ts` 与 `lib/calendar-version-drizzle.ts` 承接；日历集成测试已迁移到 Drizzle。
+- 删除已被 Drizzle 领域服务替代的旧 `lib/calendar-integrity.ts`，避免保留一份仍依赖 Prisma Client 的重复实现。
+- 本次删除以 CI Typecheck、测试和构建作为引用完整性验证；如发现残留导入，将在下一批优先修复，不会移除 Prisma 运行时兼容层或依赖，直到全仓库引用审计完成。
+- 尚未修改 `lib/prisma.ts`、Prisma schema/client、历史 Prisma migrations、依赖或 package scripts。历史 Prisma migrations 继续仅作档案；Drizzle baseline 是空 PostgreSQL 初始化基线。
+- 未运行本地测试；由新 HEAD 的 GitHub Actions 进行验收。未触碰 PR #72/#73 状态。
