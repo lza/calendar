@@ -4626,3 +4626,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 该提交只补齐所列空结果/默认结果成功分支，不把对应 API 或 Server Component operation 的整体 outcomeCoverageStatus 标记为 verified。认证/授权拒绝、输入验证、审计失败和适用的重试/重放分支仍须分别验收。
 - Drizzle 迁移已由 PR #73 合并；本批仅沿用 Drizzle PostgreSQL 集成测试，不存在待合并的 Drizzle 分支。
 - 本批待 PR #72 最新 HEAD 完整 CI 验收；PR #72 必须保持 Open / Draft / Unmerged。
+
+
+### 2026-12-26：修正 Calendar 默认设置审计测试年份边界
+
+- PR CI 首次运行：Typecheck、TypeScript安全策略、审计metadata白名单、operation catalog、Drizzle空库baseline、ACL、静态数据库策略均通过；PostgreSQL集成测试新增用例失败。
+- 根因：测试把默认设置年份设为2199，但生产 `CALENDAR_SETTINGS_ACCESSED` metadata契约将年份限制在1900–2100。属于测试夹具超出既定产品边界，不是生产实现缺陷。
+- 已将该测试改为合法上边界2100，未放宽Zod schema、审计字段白名单或业务年份边界。
+- 原提交新增的其余空结果审计分支保持不变；等待修复提交的完整PR CI复验。

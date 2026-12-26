@@ -78,3 +78,5 @@ The catalog checker and unit test now require every API operation key marked as 
 - Each read must append the operation-specific event with zero item count or `stored: false`, and the persisted event must retain the trusted sessionId/deviceId context.
 - The test uses a unique no-match search term and a future calendar year so it does not depend on mutable shared catalog fixtures.
 - This closes only the named empty-result/default-result success branches. The operation catalog remains pending until all applicable route validation, authentication/authorization denial, failure, and retry/replay branches are evidenced.
+
+- CI follow-up: the first run rejected the test fixture's settings year (2199), because the production audit contract intentionally bounds calendar settings years to 1900–2100. The fixture now uses the valid upper boundary (2100); the production schema and strict metadata allowlist remain unchanged.

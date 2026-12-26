@@ -256,8 +256,8 @@ test("Calendar read operations append audit facts for empty result sets", integr
     assert.equal(publicEvent.sessionId, actor.sessionId);
     assert.equal(publicEvent.deviceId, actor.deviceId);
 
-    const settings = await getCalendarSettingsWithAuditDrizzle(ids.otherUserId, 2199, tx, actor);
-    assert.equal(settings.year, 2199);
+    const settings = await getCalendarSettingsWithAuditDrizzle(ids.otherUserId, 2100, tx, actor);
+    assert.equal(settings.year, 2100);
     assert.equal((await tx.select().from(calendarSettings).where(eq(calendarSettings.userId, ids.otherUserId))).length, 0);
     const [settingsEvent] = await tx.select().from(authAuditEvent).where(and(
       eq(authAuditEvent.userId, ids.otherUserId),
@@ -265,7 +265,7 @@ test("Calendar read operations append audit facts for empty result sets", integr
     ));
     assert.ok(settingsEvent);
     assert.deepEqual(settingsEvent.metadata, {
-      year: 2199,
+      year: 2100,
       stored: false,
       operationKey: "calendar.settings.read",
     });
