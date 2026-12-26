@@ -1,4 +1,4 @@
-export function assertSamePostgresTarget(expectedUrl: string, actualUrl: string): void {
+export function assertSamePostgresTarget(expectedUrl, actualUrl) {
   let expected: URL;
   let actual: URL;
   try {
