@@ -4521,3 +4521,6 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 本批仅覆盖账户资料和头像 API；不代表其他 Calendar 写入/读取服务已完成会话设备归属审计。
 - 上一代码 HEAD `15654f1ccb0b9df9f4f2db79d1a48344aa8c64ac` 的 PR CI run `51964995263` 已完成，Typecheck、审计 metadata 与 operation catalog 门禁、PostgreSQL 集成测试和 production build 均成功。
 - 本批代码尚未提交/尚未取得对应 HEAD 的 CI 结果；不得提前标记验收完成。
+
+
+- **CI 首轮反馈与修复**：PR run `51965627832` 的 Typecheck 因 `AccountAuditContext` 误要求完整 `AuthUser` 而失败；实际服务只消费 `user.id`、`sessionId`、`deviceId`。已将类型收窄为 `user: Pick<AuthUser, "id">` 加 session/device 字段，保留从服务端 session resolver 获取上下文的边界。修复提交后的 CI 仍待执行，不能把首轮失败记为通过。

@@ -6,7 +6,9 @@ import type { CurrentAuthSessionContext } from "@/lib/session";
 import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 type Executor = Database | DatabaseTransaction;
-type AccountAuditContext = Pick<CurrentAuthSessionContext, "user" | "sessionId" | "deviceId">;
+type AccountAuditContext = Pick<CurrentAuthSessionContext, "sessionId" | "deviceId"> & {
+  user: Pick<CurrentAuthSessionContext["user"], "id">;
+};
 
 export async function updateUserProfileWithAudit(database: Executor, context: AccountAuditContext, nickname: string) {
   return database.transaction(async (tx) => {
