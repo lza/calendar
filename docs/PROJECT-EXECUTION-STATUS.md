@@ -3478,3 +3478,16 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The two PostgreSQL rate-limit integration tests in `tests/auth-persistence.integration.test.ts` now use the shared Drizzle client for reads and cleanup; removed their per-test Prisma adapter/client instances.
 - Preserved the 40-request atomic bucket contention assertion, window-expiry reset assertion, and guaranteed key-scoped cleanup.
 - The remaining auth-persistence scenarios are still under migration; this is not the completion of the test-file or Prisma removal work.
+
+
+## Drizzle ORM 替换执行补充（2026-12-26）
+
+> 本节记录横向 ORM 替换子任务；它不改变上文十阶段主路线，也不表示阶段 4/5 已关闭。
+
+- Drizzle 首版完整 baseline 已由空 PostgreSQL 16 数据库验证；重复迁移 no-op、失败回滚/重试、catalog fingerprint 与幂等 system seed 均已有 CI 门禁。
+- 认证、设备、恢复、密码重置、Calendar API/页面及多组集成测试已迁移至 Drizzle。普通数据库 CRUD 测试逐步改为 Drizzle；真实并发、跨连接锁竞争和提交可见性测试继续使用独立连接。
+- 当前横向子任务剩余重点：tests/auth-persistence.integration.test.ts 的 Prisma fixture/query/assertion 迁移；随后全仓 Prisma 引用盘点、移除 Prisma runtime/CLI/generated client/adapter 与配置。
+- 本轮将 db:init、db:reset、db:studio 的命令入口切换为 Drizzle-only：初始化执行 Drizzle migration + system/reference seeds；reset 先经显式目标确认，在单一事务内重建 public schema，再执行完整 Drizzle migration 和 seeds；Studio 使用 drizzle-kit studio。
+- scripts/check-drizzle-lifecycle-contract.mjs 同步扩展为检查五个数据库生命周期命令，阻止 Prisma 命令重新进入这些入口。
+- 当前最新已核验代码基线：3ab748ee60a77ffa2cd9a277115d906426ce3323；Push CI、PR CI、Catalog Audit、Dependency Probe 均成功。PR #73 和 PR #72 保持 Open / Draft / Unmerged。
+- 本轮数据库生命周期切换提交及其新 HEAD 的 CI 结果须在后续记录；此处不把基线 SHA 的绿色结果冒充新提交验收。
