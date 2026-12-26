@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
 import FestivalManager from "@/components/festival-manager";
-import { prisma } from "@/lib/prisma";
 import { toFestivalDto } from "@/lib/festival-dto";
 import { getCurrentUser } from "@/lib/session";
 import { calendarYearSchema, type CustomFestivalDto } from "@/lib/schemas/calendar";
-import { upsertCalendarSettings } from "@/lib/calendar-integrity";
+import { listPublicCustomFestivalsAdmin, upsertCalendarSettings } from "@/lib/calendar-drizzle";
 
 export const dynamic = "force-dynamic";
 
@@ -26,30 +25,20 @@ export default async function AdminFestivalsPage({ searchParams }: Props) {
   const requestedPage = positiveInteger(query.page, 1);
   const requestedPageSize = positiveInteger(query.pageSize, 10);
   const pageSize = [10, 20, 50].includes(requestedPageSize) ? requestedPageSize : 10;
-  const where = { scope: "PUBLIC" as const };
-
-  const [total, settings] = await Promise.all([
-    prisma.customFestival.count({ where }),
-    upsertCalendarSettings(prisma, user.id, { year }),
+  const [listing, settings] = await Promise.all([
+    listPublicCustomFestivalsAdmin(year, requestedPage, pageSize, ""),
+    upsertCalendarSettings(user.id, { year }),
   ]);
-  const totalPages = Math.ceil(total / pageSize);
-  const page = totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
-  const rows = await prisma.customFestival.findMany({
-    where,
-    orderBy: [{ startDate: "asc" }, { name: "asc" }, { id: "asc" }],
-    skip: (page - 1) * pageSize,
-    take: pageSize,
-  });
-  const festivals: CustomFestivalDto[] = rows.map((row) => toFestivalDto(row, true));
+  const festivals: CustomFestivalDto[] = listing.items.map((row) => toFestivalDto(row, true));
 
   return (
     <FestivalManager
       year={year}
       initialFestivals={festivals}
-      initialTotal={total}
-      initialPage={page}
+      initialTotal={listing.total}
+      initialPage={listing.page}
       initialPageSize={pageSize}
-      initialTotalPages={totalPages}
+      initialTotalPages={listing.totalPages}
       themeColor={settings.themeColor}
       mode="admin"
     />

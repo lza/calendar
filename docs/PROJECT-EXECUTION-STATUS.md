@@ -3389,3 +3389,6 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - 本次删除以 CI Typecheck、测试和构建作为引用完整性验证；如发现残留导入，将在下一批优先修复，不会移除 Prisma 运行时兼容层或依赖，直到全仓库引用审计完成。
 - 尚未修改 `lib/prisma.ts`、Prisma schema/client、历史 Prisma migrations、依赖或 package scripts。历史 Prisma migrations 继续仅作档案；Drizzle baseline 是空 PostgreSQL 初始化基线。
 - 未运行本地测试；由新 HEAD 的 GitHub Actions 进行验收。未触碰 PR #72/#73 状态。
+
+
+- CI 修复跟进：删除旧 Calendar integrity 模块后，Typecheck 揭示管理节日页面与日历 bootstrap 仍引用旧服务。已将管理页分页/计数改为 `listPublicCustomFestivalsAdmin`，设置写入和可见节日读取改为 Drizzle `calendar-drizzle`；同时移除这两个调用方对 Prisma 的读取依赖。该修复随新提交重新触发全套 CI。

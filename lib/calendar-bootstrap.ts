@@ -1,13 +1,12 @@
-import { prisma } from "@/lib/prisma";
 import { calendarBootstrapSchema } from "@/lib/schemas/calendar";
 import { toFestivalDto } from "@/lib/festival-dto";
-import { listVisibleCustomFestivals, upsertCalendarSettings } from "@/lib/calendar-integrity";
+import { listVisibleCustomFestivals, upsertCalendarSettings } from "@/lib/calendar-drizzle";
 import type { AuthUser } from "@/lib/schemas/auth";
 
 export async function getCalendarBootstrap(routeYear: number, user: Pick<AuthUser, "id" | "role">) {
   const [settings, festivals] = await Promise.all([
-    upsertCalendarSettings(prisma, user.id, { year: routeYear }),
-    listVisibleCustomFestivals(prisma, user.id, user.role),
+    upsertCalendarSettings(user.id, { year: routeYear }),
+    listVisibleCustomFestivals(user.id, user.role),
   ]);
 
   return calendarBootstrapSchema.parse({
