@@ -3364,3 +3364,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Preserved annual schedule single-active-version-per-country/year behavior and statutory effective-date timeline clipping/deactivation rules. Country CN scope remains enforced for activation and deletion; imports retain the document country and unique-version enforcement.
 - Updated calendar integration coverage to invoke the Drizzle version services while retaining transitional Prisma only for existing fixture creation, non-version calendar domain coverage, and independent read assertions. Concurrent import and activation cases remain real concurrent transactions.
 - No schema or migration changed. Exact-HEAD CI must verify TypeScript, PostgreSQL integration/concurrency tests, Next.js build, Dependency Probe and Catalog Audit; no local checks are claimed.
+
+
+## 2026-12-26 Calendar integration settings fixture type correction
+
+- Exact-HEAD PR CI for `46a91b2` passed Push CI, Drizzle Dependency Resolution Probe, PostgreSQL 16 Catalog Audit and Caddy ingress validation. The PR quality gate stopped at TypeScript typecheck because the missing-user rejection test passed only `year` to `upsertCalendarSettings`, whose production contract correctly requires the complete `CalendarSettingsInput`.
+- Updated that negative test to pass a complete, schema-valid settings object while retaining its randomly generated nonexistent user ID and the expected `CALENDAR_USER_UNAVAILABLE` assertion.
+- This is a test-fixture typing correction only; no production code, schema, migration, workflow, or runtime behavior changed. Exact-HEAD PR CI must rerun before further migration work is stacked.

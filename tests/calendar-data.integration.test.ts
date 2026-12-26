@@ -129,7 +129,19 @@ test("custom festival scope is derived from the locked current database role", i
 test("calendar settings writes reject a missing logical user reference", integrationOptions, async () => {
   await withUsers(async (db) => {
     await assert.rejects(
-      () => upsertCalendarSettingsDrizzle(randomUUID(), { year: 2098 }),
+      () => upsertCalendarSettingsDrizzle(randomUUID(), {
+        year: 2098,
+        paperSize: "A4",
+        orientation: "landscape",
+        weekStart: "monday",
+        lunarFormat: "short",
+        showLunar: true,
+        showSolarTerms: true,
+        showFestivals: true,
+        showChinaHolidays: true,
+        showCustomFestivals: true,
+        themeColor: "#6486a5",
+      }),
       /CALENDAR_USER_UNAVAILABLE/,
     );
   });
