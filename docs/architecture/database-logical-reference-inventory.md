@@ -848,3 +848,12 @@ PostgreSQL CHECK 对 UNKNOWN 结果同样放行。因此 deviceId 非空、devic
 - `seed-opaque-test-account.ts` is constrained to local `calendar_auth_test`, requires explicit test environment and key file, rejects existing email reuse, and atomically inserts User + UserCredential.
 - `reset-drizzle-database.ts` is an intentional destructive reset, guarded by database environment/identity checks and an explicit production refusal; raw PostgreSQL catalog/baseline verification scripts do not write application data.
 - The first pass found no Prisma runtime calls in tracked scripts; remaining `archive/prisma-migrations` utilities are read-only historical checksum verification/export.
+
+## 2026-12-26 — App/lib/background-task inventory
+
+- Enumerated 54 TypeScript/TSX files under `app/` and `components/` (31 Route Handler files, 13 pages/layouts, 10 client components) and 64 TypeScript/TSX files under `lib/`. No `use server` directive / Server Action module or separate timer/worker scheduler was found in these tracked paths.
+- Client components communicate through API routes and do not import the Drizzle DB client. Server pages use session-derived identity; admin pages gate ADMIN before reading CN-only holiday history; Calendar pages read only active CN festivals and CN holiday data.
+- Direct self-service profile/avatar mutations are scoped to the current session user. Session resolver returns an explicit safe AuthUser projection and never includes passwordHash, avatarData, UserCredential, token hashes or cryptographic material.
+- The only Next.js `after()` task is OPAQUE account-recovery email delivery after an enumeration-safe public response; DB-backed email reservation/breaker state is retained. No durable queue or retry worker is currently implemented.
+- Runtime raw SQL uses tagged templates with bound values; `sql.raw` is used for constant clock expressions. PostgreSQL DDL in the reset script is guarded by explicit target identity and production refusal.
+- This inventory does not close Stage 4; final response-field allowlist and negative owner/scope tests remain to be completed.
