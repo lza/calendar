@@ -4,10 +4,11 @@ import { listVisibleCustomFestivals, upsertCalendarSettings } from "@/lib/calend
 import type { AuthUser } from "@/lib/schemas/auth";
 
 export async function getCalendarBootstrap(routeYear: number, user: Pick<AuthUser, "id" | "role">) {
-  const [settings, festivals] = await Promise.all([
+  const [settings, visibleFestivals] = await Promise.all([
     upsertCalendarSettings(user.id, { year: routeYear }),
-    listVisibleCustomFestivals(user.id, user.role),
+    listVisibleCustomFestivals(user.id),
   ]);
+  const currentRole = visibleFestivals.role ?? user.role;
 
   return calendarBootstrapSchema.parse({
     settings: {
@@ -24,9 +25,9 @@ export async function getCalendarBootstrap(routeYear: number, user: Pick<AuthUse
       themeColor: settings.themeColor,
       updatedAt: settings.updatedAt.toISOString(),
     },
-    festivals: festivals.map((row) => toFestivalDto(
+    festivals: visibleFestivals.items.map((row) => toFestivalDto(
       row,
-      user.role === "ADMIN" || (row.userId === user.id && row.scope === "PERSONAL"),
+      currentRole === "ADMIN" || (row.userId === user.id && row.scope === "PERSONAL"),
     )),
   });
 }
