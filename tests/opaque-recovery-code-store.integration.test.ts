@@ -1,4 +1,6 @@
-import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, createUserWithCredentialInTransaction, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
+import type { DatabaseTransaction } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -37,10 +39,26 @@ async function withOpaqueCredential(
   }
 }
 
+async function createOpaqueCredentialInTransaction(tx: DatabaseTransaction) {
+  const userId = randomUUID();
+  const credentialVersion = 7;
+  await createUserWithCredentialInTransaction(tx, {
+    id: userId,
+    email: `${userId}@opaque-recovery-code-test.invalid`,
+  }, {
+    authScheme: "OPAQUE",
+    opaqueRecord: Buffer.from("opaque-record-fixture"),
+    opaqueKeyId: "opaque-test-key-v1",
+    credentialVersion,
+  });
+  return { userId, credentialVersion };
+}
+
 test("initial recovery code issuance persists only ten digests", integrationOptions, async () => {
-  await withOpaqueCredential(async (ids) => {
+  await withRollbackTransaction(async (tx) => {
+    const ids = await createOpaqueCredentialInTransaction(tx);
     const result = await replaceOpaqueRecoveryCodeSet(
-      drizzleDb,
+      tx,
       { ...ids, mode: "INITIAL" },
       async (tx, authorization) => {
         assert.equal(authorization.userId, ids.userId);
@@ -56,7 +74,7 @@ test("initial recovery code issuance persists only ten digests", integrationOpti
     assert.equal(result.codes.length, 10);
     assert.equal(new Set(result.codes).size, 10);
 
-    const stored = await drizzleDb.select().from(opaqueRecoveryCode).where(and(
+    const stored = await tx.select().from(opaqueRecoveryCode).where(and(
       eq(opaqueRecoveryCode.userId, ids.userId), eq(opaqueRecoveryCode.credentialVersion, ids.credentialVersion),
     ));
     assert.equal(stored.length, 10);
@@ -81,12 +99,13 @@ test("initial recovery code issuance persists only ten digests", integrationOpti
 });
 
 test("initial issuance cannot silently recreate an existing recovery code set", integrationOptions, async () => {
-  await withOpaqueCredential(async (ids) => {
-    await replaceOpaqueRecoveryCodeSet(drizzleDb, { ...ids, mode: "INITIAL" }, async () => true);
+  await withRollbackTransaction(async (tx) => {
+    const ids = await createOpaqueCredentialInTransaction(tx);
+    await replaceOpaqueRecoveryCodeSet(tx, { ...ids, mode: "INITIAL" }, async () => true);
     let authorizationCalled = false;
 
     const duplicate = await replaceOpaqueRecoveryCodeSet(
-      drizzleDb,
+      tx,
       { ...ids, mode: "INITIAL" },
       async () => {
         authorizationCalled = true;
@@ -96,7 +115,7 @@ test("initial issuance cannot silently recreate an existing recovery code set", 
 
     assert.equal(duplicate, null);
     assert.equal(authorizationCalled, false);
-    const stored = await drizzleDb.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(
+    const stored = await tx.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(
       eq(opaqueRecoveryCode.userId, ids.userId), eq(opaqueRecoveryCode.credentialVersion, ids.credentialVersion),
     ));
     assert.equal(stored.length, 10);
@@ -104,21 +123,22 @@ test("initial issuance cannot silently recreate an existing recovery code set", 
 });
 
 test("rotation revokes the previous set and stores a fresh set atomically", integrationOptions, async () => {
-  await withOpaqueCredential(async (ids) => {
+  await withRollbackTransaction(async (tx) => {
+    const ids = await createOpaqueCredentialInTransaction(tx);
     const initial = await replaceOpaqueRecoveryCodeSet(
-      drizzleDb, { ...ids, mode: "INITIAL" }, async () => true,
+      tx, { ...ids, mode: "INITIAL" }, async () => true,
     );
     assert.ok(initial);
 
     const rotated = await replaceOpaqueRecoveryCodeSet(
-      drizzleDb, { ...ids, mode: "ROTATE" }, async () => true,
+      tx, { ...ids, mode: "ROTATE" }, async () => true,
     );
     assert.ok(rotated);
     assert.equal(rotated.codes.length, 10);
     assert.equal(new Set(rotated.codes).size, 10);
     assert.equal(rotated.codes.some((code) => initial.codes.includes(code)), false);
 
-    const rows = await drizzleDb.select().from(opaqueRecoveryCode).where(and(
+    const rows = await tx.select().from(opaqueRecoveryCode).where(and(
       eq(opaqueRecoveryCode.userId, ids.userId), eq(opaqueRecoveryCode.credentialVersion, ids.credentialVersion),
     ));
     assert.equal(rows.length, 20);
@@ -128,7 +148,7 @@ test("rotation revokes the previous set and stores a fresh set atomically", inte
       new Set(rows.filter((row) => row.revokedAt === null).map((row) => row.codeHash)),
       new Set(rotated.codes.map(hashOpaqueRecoveryCode)),
     );
-    const rotationAudits = await drizzleDb.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+    const rotationAudits = await tx.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
       eq(authAuditEvent.userId, ids.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_ROTATED"),
       eq(authAuditEvent.result, "SUCCESS"),
     ));
@@ -137,10 +157,11 @@ test("rotation revokes the previous set and stores a fresh set atomically", inte
 });
 
 test("stale credential versions and failed fresh proofs cannot issue recovery codes", integrationOptions, async () => {
-  await withOpaqueCredential(async (ids) => {
+  await withRollbackTransaction(async (tx) => {
+    const ids = await createOpaqueCredentialInTransaction(tx);
     let staleAuthorizationCalled = false;
     const stale = await replaceOpaqueRecoveryCodeSet(
-      drizzleDb,
+      tx,
       { userId: ids.userId, credentialVersion: ids.credentialVersion + 1, mode: "INITIAL" },
       async () => {
         staleAuthorizationCalled = true;
@@ -151,12 +172,12 @@ test("stale credential versions and failed fresh proofs cannot issue recovery co
     assert.equal(staleAuthorizationCalled, false);
 
     const unauthorized = await replaceOpaqueRecoveryCodeSet(
-      drizzleDb,
+      tx,
       { ...ids, mode: "INITIAL" },
       async () => false,
     );
     assert.equal(unauthorized, null);
-    const stored = await drizzleDb.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode)
+    const stored = await tx.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode)
       .where(eq(opaqueRecoveryCode.userId, ids.userId));
     assert.equal(stored.length, 0);
   });
@@ -190,12 +211,12 @@ test("concurrent rotations using the same one-time proof allow only one winner",
   });
 });
 
-async function installAuditFailureTrigger( userId: string, eventType: string) {
+async function installAuditFailureTrigger(db: DatabaseTransaction, userId: string, eventType: string) {
   const suffix = randomUUID().replace(/-/g, "");
   const functionName = "test_recovery_code_audit_abort_" + suffix;
   const triggerName = "test_recovery_code_audit_abort_trigger_" + suffix;
   const condition = `NEW."userId" = '${userId}'::uuid AND NEW."eventType" = '${eventType}'`;
-  await drizzleDb.execute(sql.raw([
+  await db.execute(sql.raw([
     `CREATE FUNCTION "${functionName}"() RETURNS trigger`,
     "LANGUAGE plpgsql AS $$",
     "BEGIN",
@@ -204,34 +225,24 @@ async function installAuditFailureTrigger( userId: string, eventType: string) {
     "END;",
     "$$"
   ].join("\n")));
-  try {
-    await drizzleDb.execute(sql.raw(`CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`));
-  } catch (error) {
-    await drizzleDb.execute(sql.raw(`DROP FUNCTION IF EXISTS "${functionName}"()`));
-    throw error;
-  }
-  return async () => {
-    try { await drizzleDb.execute(sql.raw(`DROP TRIGGER IF EXISTS "${triggerName}" ON "AuthAuditEvent"`)); }
-    finally { await drizzleDb.execute(sql.raw(`DROP FUNCTION IF EXISTS "${functionName}"()`)); }
-  };
+  await db.execute(sql.raw(`CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`));
 }
+
 test("recovery code issuance rolls back code digests when audit persistence fails", integrationOptions, async () => {
-  await withOpaqueCredential(async (ids) => {
-    let removeTrigger: (() => Promise<void>) | undefined;
-    try {
-      removeTrigger = await installAuditFailureTrigger(ids.userId, "OPAQUE_RECOVERY_CODES_CREATED");
-      await assert.rejects(replaceOpaqueRecoveryCodeSet(drizzleDb, { ...ids, mode: "INITIAL" }, async () => true));
-      const [codes, audits] = await Promise.all([
-        drizzleDb.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(
-          eq(opaqueRecoveryCode.userId, ids.userId), eq(opaqueRecoveryCode.credentialVersion, ids.credentialVersion),
-        )),
-        drizzleDb.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
-          eq(authAuditEvent.userId, ids.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_CREATED"),
-        )),
-      ]);
-      assert.equal(codes.length, 0);
-      assert.equal(audits.length, 0);
-    } finally { await removeTrigger?.(); }
+  await withRollbackTransaction(async (tx) => {
+    const ids = await createOpaqueCredentialInTransaction(tx);
+    await installAuditFailureTrigger(tx, ids.userId, "OPAQUE_RECOVERY_CODES_CREATED");
+    await assert.rejects(replaceOpaqueRecoveryCodeSet(tx, { ...ids, mode: "INITIAL" }, async () => true));
+    const [codes, audits] = await Promise.all([
+      tx.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(
+        eq(opaqueRecoveryCode.userId, ids.userId), eq(opaqueRecoveryCode.credentialVersion, ids.credentialVersion),
+      )),
+      tx.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+        eq(authAuditEvent.userId, ids.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_CREATED"),
+      )),
+    ]);
+    assert.equal(codes.length, 0);
+    assert.equal(audits.length, 0);
   });
 });
 

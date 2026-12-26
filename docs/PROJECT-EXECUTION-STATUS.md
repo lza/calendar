@@ -3822,3 +3822,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - fixture 构造失败时，仅对独立 fixture 执行外部清理；事务 fixture 不再错误地通过共享连接池清理未提交数据。
 - 保留设备锁顺序与并发单赢家用例为独立已提交 fixture，继续验证真实跨连接锁等待和 single-winner 行为。
 - 本批变更待精确 HEAD 的 Push CI、PR 主质量门、Drizzle Dependency Probe 和 PostgreSQL 16 Catalog Audit 验收。
+
+
+### Drizzle 集成测试回滚覆盖：OPAQUE 恢复码存储
+
+- 普通初始签发、重复 INITIAL 拒绝、ROTATE 原子替换、旧 credentialVersion 与新鲜证明失败场景统一使用 withRollbackTransaction。
+- User / UserCredential fixture 通过 createUserWithCredentialInTransaction 写入外层事务；恢复码服务、授权回调、审计和数据断言均复用同一事务，服务内部事务通过 savepoint 执行。
+- 审计失败注入 trigger/function 在外层事务中创建；服务内部 savepoint 回滚后验证恢复码和审计均未写入，外层 rollback 同时清理 DDL 与 fixture。
+- 保留 concurrent rotations 单赢家测试使用已提交 fixture 和共享池独立连接，继续覆盖真实跨连接锁竞争；没有将并发测试包装为回滚事务。
+- 本批代码提交后待精确 HEAD 的 Push CI、PR 主质量门、Drizzle Dependency Probe 与 PostgreSQL 16 Catalog Audit 验收。
