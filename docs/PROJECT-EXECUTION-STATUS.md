@@ -6,7 +6,7 @@
 > 最后核对：2026-12-26  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD：`54286924f6183f08c31825e5540fcd43bb99c4be`；最近一次代码与测试提交：`54286924f6183f08c31825e5540fcd43bb99c4be`。
+> 当前分支 HEAD：`ac21b93192021bf153361444d5007e08c0907285`；最近一次代码与测试提交：`ac21b93192021bf153361444d5007e08c0907285`。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4170,3 +4170,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增 PostgreSQL 集成回归：为账户 A 建立有效重置 token，为账户 B 建立独立 LEGACY_SCRYPT credential，然后使用 B 的 userId 搭配 A 的 tokenId/hash 调用消费服务。断言返回 INVALID、A 的 token 仍存在且归属不变、B 的密码哈希和 credentialVersion 不变。
 - 更新逻辑引用清单，明确 PasswordResetToken.userId 的跨账户移植约束。此轮仅补充负向证明，不改变服务实现。
 - 完整 CI 需在本批提交后重新执行；PR #72 继续保持 Open / Draft / Unmerged。
+
+
+## 2026-12-26 — Stage 4 password-reset owner binding CI acceptance
+
+- 本批代码/测试提交：`ac21b93192021bf153361444d5007e08c0907285`；完整 CI 验证分支：`ci/stage4-password-reset-owner-20261226`；验证提交：`e6d6ff340fa4ab4dccea2da3601a895e25d08cdf`（仅增加验证说明）。
+- GitHub Actions run [51940595377](https://github.com/lza/calendar/actions/runs/51940595377) completed successfully。共享质量门完整通过：Typecheck、TypeScript safety policy、Drizzle lifecycle/pool contract、baseline/deploy/migration/seed/archive/DB policy、无物理 FK/trigger、Unit + PostgreSQL integration tests、Next.js production build。OCI validation/publish skipped（研发阶段策略）。
+- 新增 PasswordResetToken 跨账户移植回归：用账户 B 的 userId 搭配账户 A 的有效 tokenId/hash，消费必须返回 INVALID；A 的 token 所有权保持不变，B 的密码哈希与 credentialVersion 不变。
+- PR #72 仍 Open / Draft / Unmerged。Stage 4 继续 OPEN；接下来核对 RecoveryCode 的 consumedByRecoveryId 父记录归属和过期/撤销后的清理语义，以及 AuthAuditEvent 保留策略。
