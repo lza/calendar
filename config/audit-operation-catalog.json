@@ -51,13 +51,15 @@
       "auditRequired": true,
       "implementationStatus": "verified",
       "eventTypes": [
-        "DEVICE_REVOKED"
+        "DEVICE_REVOKED",
+        "LOGOUT"
       ],
       "evidence": [
         "lib/security/auth-persistence.ts",
-        "tests/auth-persistence.integration.test.ts"
+        "tests/auth-persistence.integration.test.ts",
+        "app/api/account/devices/[deviceId]/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.account.devices.get",
@@ -99,13 +101,16 @@
       "auditRequired": true,
       "implementationStatus": "verified",
       "eventTypes": [
-        "PASSWORD_CHANGED"
+        "PASSWORD_CHANGED",
+        "LOGOUT",
+        "LOGIN_SUCCESS"
       ],
       "evidence": [
         "lib/security/password-change.ts",
-        "tests/password-credential-audit.integration.test.ts"
+        "tests/password-credential-audit.integration.test.ts",
+        "app/api/account/password/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.account.profile.patch",
@@ -312,9 +317,10 @@
       ],
       "evidence": [
         "lib/security/device-enrollment.ts",
-        "tests/device-enrollment-finish.integration.test.ts"
+        "tests/device-enrollment-finish.integration.test.ts",
+        "app/api/auth/device-enrollment/finish/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.deviceenrollment.start.post",
@@ -358,9 +364,10 @@
         "lib/session.ts",
         "lib/security/login-audit.ts",
         "tests/login-failure-audit.integration.test.ts",
-        "tests/login-logout-audit.integration.test.ts"
+        "tests/login-logout-audit.integration.test.ts",
+        "app/api/auth/login/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.logout.post",
@@ -376,9 +383,10 @@
       "evidence": [
         "lib/session.ts",
         "lib/security/auth-persistence.ts",
-        "tests/login-logout-audit.integration.test.ts"
+        "tests/login-logout-audit.integration.test.ts",
+        "app/api/auth/logout/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.opaque.login.finish.post",
@@ -396,9 +404,10 @@
         "lib/session.ts",
         "lib/security/login-audit.ts",
         "tests/opaque-auth-session.integration.test.ts",
-        "tests/login-failure-audit.integration.test.ts"
+        "tests/login-failure-audit.integration.test.ts",
+        "app/api/auth/opaque/login/finish/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.opaque.login.start.post",
@@ -550,9 +559,10 @@
       ],
       "evidence": [
         "lib/security/password-reset-consumption.ts",
-        "tests/password-credential-audit.integration.test.ts"
+        "tests/password-credential-audit.integration.test.ts",
+        "app/api/auth/reset-password/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.festivals.id.patch",

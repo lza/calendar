@@ -270,6 +270,7 @@ export async function revokeAuthDevice(
         channelsRevoked: channels.length,
         challengesRevoked: challenges.length,
         enrollmentChallengesRevoked: enrollmentChallenges.length,
+        ...(input.operationKey ? { operationKey: input.operationKey } : {}),
       }),
     });
 
@@ -391,6 +392,7 @@ export async function revokeAuthSession(
   database: Database | DatabaseTransaction,
   tokenHash: string,
   auditEventType?: "LOGOUT",
+  operationKey?: string,
 ): Promise<boolean> {
   return database.transaction(async (tx) => {
     const sessions = await tx
@@ -488,6 +490,7 @@ export async function revokeAuthSession(
           enrollmentChallengesRevoked: enrollmentChallenges.length,
           channelsRevoked: channels.length,
           challengesRevoked: challenges.length,
+          ...(operationKey ? { operationKey } : {}),
         }),
       });
     }

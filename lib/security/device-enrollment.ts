@@ -109,7 +109,7 @@ export async function issueDeviceEnrollmentChallenge(
 export type CompleteDeviceEnrollmentInput = {
   userId: string; sessionId: string; expectedCredentialVersion: number;
   challengeId: string; nonce: string; origin: string;
-  publicKeySpki: Uint8Array; signature: Uint8Array; label?: string;
+  publicKeySpki: Uint8Array; signature: Uint8Array; label?: string; operationKey?: string;
 };
 export type CompleteDeviceEnrollmentResult = { ok: true; deviceId: string } | { ok: false };
 function verifyProof(input: CompleteDeviceEnrollmentInput, challenge: {
@@ -200,7 +200,7 @@ export async function completeDeviceEnrollment(
     await tx.insert(authAuditEvent).values({
       id: randomUUID(), userId: input.userId, sessionId: input.sessionId, deviceId,
       eventType: "DEVICE_ENROLLED", result: "SUCCESS",
-      metadata: buildAuthAuditMetadata("DEVICE_ENROLLED", { algorithm: ALGORITHM, credentialVersion: version }),
+      metadata: buildAuthAuditMetadata("DEVICE_ENROLLED", { algorithm: ALGORITHM, credentialVersion: version, ...(input.operationKey ? { operationKey: input.operationKey } : {}) }),
     });
     return { ok: true, deviceId } as const;
   }, { isolationLevel: "read committed" });

@@ -4374,3 +4374,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - catalog新增operationKeyPersisted，CI核对实现证据文件中确实存在对应key；strict release gate要求每个API入口都已完成运行时key绑定。
 - 当前13个Calendar/管理员写操作已绑定；其余26个API操作尚未完成运行时key绑定，正式发布门禁保持阻断。
 - 本批代码尚待CI验证。
+
+
+## 2026-12-26 — 认证/账户审计operationKey绑定（第一批）
+
+- Legacy login与OPAQUE login finish：登录成功和失败事件均携带对应Route Handler的稳定operationKey。
+- Device enrollment finish、设备撤销、密码修改、密码重置：Route Handler向service传入operationKey，审计metadata在原有事务内保存。
+- 密码修改和设备撤销引发的当前会话撤销事件，以及密码修改后的会话重建事件，均保留源操作operationKey；独立logout不受影响。
+- Catalog相应条目增加Route Handler证据和真实事件集合。当前认证/账户六个入口已完成运行时绑定。
+- 尚待CI验证。

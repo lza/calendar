@@ -280,3 +280,8 @@ The operation catalog marks these 13 API write operations verified against the s
 ### Runtime operation-key binding
 
 Calendar audit writers now persist the catalog's stable `operationKey` in the strict metadata envelope. The shared metadata builder treats this as a reserved, syntax-validated field while continuing to reject all other undeclared keys. The Calendar writer also checks the allowed event-type-to-operation-key mapping before inserting. The catalog checker verifies that entries marked `operationKeyPersisted` have the key in their implementation evidence; strict release mode rejects entries without runtime key binding.
+
+
+### Authentication operation-key binding
+
+Authentication and account lifecycle writers accept the stable catalog operation key from their Route Handler and persist it in the same audit event transaction. This includes legacy/OPAQUE login success and failure, device enrollment/revocation, password change/reset, and the logout/session-renewal side effects initiated by account lifecycle operations. Route Handler evidence is part of each catalog entry so a service's optional test call shape cannot silently imply production coverage.

@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     const passwordHash = await hashPassword(parsed.data.password);
     const resetResult = await consumePasswordResetToken(db, {
       tokenId: record.id, tokenHash, userId: record.userId, passwordHash,
+      operationKey: "calendar.auth.resetpassword.post",
     });
     if (resetResult === "INVALID") return NextResponse.json({ message: "重置链接已失效，请重新申请。" }, { status: 400 });
     if (resetResult === "UNSUPPORTED_SCHEME") {

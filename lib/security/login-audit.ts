@@ -17,6 +17,7 @@ export async function recordLoginFailure(
     userId: string | null;
     method: LoginFailureMethod;
     reasonCode: LoginFailureReason;
+    operationKey?: string;
   },
 ): Promise<string | null> {
   try {
@@ -31,6 +32,7 @@ export async function recordLoginFailure(
           metadata: buildAuthAuditMetadata("LOGIN_FAILURE", {
             method: input.method,
             reasonCode: input.reasonCode,
+            ...(input.operationKey ? { operationKey: input.operationKey } : {}),
           }),
         })
         .returning({ id: authAuditEvent.id });

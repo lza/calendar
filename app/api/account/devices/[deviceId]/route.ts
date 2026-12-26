@@ -28,12 +28,13 @@ export async function DELETE(
       userId: auth.user.id,
       deviceId: parsed.data,
       reason: "USER_REQUEST",
+      operationKey: "calendar.account.devices.deviceid.delete",
     });
     if (!result.revoked) return NextResponse.json({ message: "设备不存在或已经撤销" }, {
       status: 404, headers: { "Cache-Control": "no-store" },
     });
     const currentSessionRevoked = auth.deviceId === parsed.data && auth.deviceOwnerId === auth.user.id;
-    if (currentSessionRevoked) await destroyAuthSession();
+    if (currentSessionRevoked) await destroyAuthSession("calendar.account.devices.deviceid.delete");
     return NextResponse.json({ ...result, currentSessionRevoked }, {
       headers: { "Cache-Control": "no-store", Pragma: "no-cache" },
     });

@@ -15,6 +15,7 @@ type ConsumePasswordResetTokenInput = {
   tokenHash: string;
   userId: string;
   passwordHash: string;
+  operationKey?: string;
 };
 
 type ConsumePasswordResetTokenDependencies = {
@@ -107,7 +108,7 @@ export async function consumePasswordResetToken(
       userId: input.userId,
       eventType: "PASSWORD_RESET_COMPLETED",
       result: "SUCCESS",
-      metadata: buildAuthAuditMetadata("PASSWORD_RESET_COMPLETED", { credentialVersion, sessionsRevoked }),
+      metadata: buildAuthAuditMetadata("PASSWORD_RESET_COMPLETED", { credentialVersion, sessionsRevoked, ...(input.operationKey ? { operationKey: input.operationKey } : {}) }),
     });
     return "APPLIED";
   });

@@ -106,7 +106,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
  */
 export async function persistAuthSession(
   database: Database | DatabaseTransaction,
-  input: { userId: string; expectedCredentialVersion?: number; tokenHash: string; expiresAt: Date },
+  input: { userId: string; expectedCredentialVersion?: number; tokenHash: string; expiresAt: Date; operationKey?: string },
 ): Promise<number> {
   if (
     !/^[a-f0-9]{64}$/.test(input.tokenHash) ||
@@ -154,13 +154,13 @@ export async function persistAuthSession(
       sessionId,
       eventType: "LOGIN_SUCCESS",
       result: "SUCCESS",
-      metadata: buildAuthAuditMetadata("LOGIN_SUCCESS"),
+      metadata: buildAuthAuditMetadata("LOGIN_SUCCESS", input.operationKey ? { operationKey: input.operationKey } : {}),
     });
     return currentVersion;
   });
 }
 
-export async function createAuthSession(userId: string, expectedCredentialVersion?: number) {
+export async function createAuthSession(userId: string, expectedCredentialVersion?: number, operationKey?: string) {
   const token = randomBytes(32).toString("hex");
   const expiresAt = await getDatabaseSessionExpiry();
   await persistAuthSession(db, {
@@ -168,6 +168,7 @@ export async function createAuthSession(userId: string, expectedCredentialVersio
     ...(expectedCredentialVersion !== undefined ? { expectedCredentialVersion } : {}),
     tokenHash: hashToken(token),
     expiresAt,
+    ...(operationKey ? { operationKey } : {}),
   });
   const store = await cookies();
   store.set(AUTH_COOKIE, token, {
@@ -181,7 +182,7 @@ export async function createAuthSession(userId: string, expectedCredentialVersio
 
 export async function persistOpaqueAuthSession(
   database: Database | DatabaseTransaction,
-  input: { userId: string; expectedCredentialVersion: number; tokenHash: string; expiresAt: Date },
+  input: { userId: string; expectedCredentialVersion: number; tokenHash: string; expiresAt: Date; operationKey?: string },
 ): Promise<void> {
   if (
     !/^[a-f0-9]{64}$/.test(input.tokenHash) ||
@@ -239,12 +240,12 @@ export async function persistOpaqueAuthSession(
       sessionId,
       eventType: "LOGIN_SUCCESS",
       result: "SUCCESS",
-      metadata: buildAuthAuditMetadata("LOGIN_SUCCESS"),
+      metadata: buildAuthAuditMetadata("LOGIN_SUCCESS", input.operationKey ? { operationKey: input.operationKey } : {}),
     });
   });
 }
 
-export async function createOpaqueAuthSession(userId: string, expectedCredentialVersion: number) {
+export async function createOpaqueAuthSession(userId: string, expectedCredentialVersion: number, operationKey?: string) {
   const token = randomBytes(32).toString("hex");
   const expiresAt = await getDatabaseSessionExpiry();
   await persistOpaqueAuthSession(db, {
@@ -252,6 +253,7 @@ export async function createOpaqueAuthSession(userId: string, expectedCredential
     expectedCredentialVersion,
     tokenHash: hashToken(token),
     expiresAt,
+    ...(operationKey ? { operationKey } : {}),
   });
   const store = await cookies();
   store.set(AUTH_COOKIE, token, {
@@ -263,11 +265,11 @@ export async function createOpaqueAuthSession(userId: string, expectedCredential
   });
 }
 
-export async function destroyAuthSession() {
+export async function destroyAuthSession(operationKey?: string) {
   const store = await cookies();
   const token = store.get(AUTH_COOKIE)?.value;
   if (token && /^[a-f0-9]{64}$/i.test(token)) {
-    await revokeAuthSession(db, hashToken(token), "LOGOUT");
+    await revokeAuthSession(db, hashToken(token), "LOGOUT", operationKey);
   }
   store.delete(AUTH_COOKIE);
 }

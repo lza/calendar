@@ -48,6 +48,7 @@ export async function POST(request: Request) {
     const result = await completeDeviceEnrollment(db, {
       userId: context.user.id, sessionId: context.sessionId, expectedCredentialVersion: context.credentialVersion,
       challengeId: parsed.data.challengeId, nonce: parsed.data.nonce, origin, publicKeySpki, signature,
+      operationKey: "calendar.auth.deviceenrollment.finish.post",
       ...(parsed.data.label !== undefined ? { label: parsed.data.label } : {}),
     });
     if (!result.ok) return NextResponse.json({ message: "设备登记挑战已失效或证明无效，请重新开始登记。" }, {

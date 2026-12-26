@@ -81,6 +81,7 @@ export async function POST(request: Request) {
         userId: auditUserId,
         method: "OPAQUE",
         reasonCode: account ? "OPAQUE_CREDENTIAL_UNAVAILABLE" : "ACCOUNT_NOT_FOUND",
+        operationKey: "calendar.auth.opaque.login.finish.post",
       });
       return NextResponse.json(INVALID_CREDENTIALS, {
         status: 401,
@@ -105,7 +106,7 @@ export async function POST(request: Request) {
       },
       createSession: () => {
         failureStage = "session";
-        return createOpaqueAuthSession(account.id, credential.credentialVersion);
+        return createOpaqueAuthSession(account.id, credential.credentialVersion, "calendar.auth.opaque.login.finish.post");
       },
     });
 
@@ -126,6 +127,7 @@ export async function POST(request: Request) {
         userId: auditUserId,
         method: "OPAQUE",
         reasonCode: "OPAQUE_FINISH_REJECTED",
+        operationKey: "calendar.auth.opaque.login.finish.post",
       });
     }
     return NextResponse.json(INVALID_CREDENTIALS, {

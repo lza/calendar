@@ -48,11 +48,12 @@ export async function PATCH(request: Request) {
       userId: current.id,
       expectedPasswordHash: account.passwordHash,
       nextPasswordHash: passwordHash,
+      operationKey: "calendar.account.password.patch",
     });
     // The old cookie now points to a revoked row; clear it before issuing a
     // fresh session for this browser.
-    await destroyAuthSession();
-    await createAuthSession(current.id, credentialVersion);
+    await destroyAuthSession("calendar.account.password.patch");
+    await createAuthSession(current.id, credentialVersion, "calendar.account.password.patch");
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Error && error.message === "PASSWORD_SCHEME_UNSUPPORTED") {

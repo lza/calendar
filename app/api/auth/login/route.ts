@@ -62,11 +62,12 @@ export async function POST(request: Request) {
         userId: auditUserId,
         method: "LEGACY_SCRYPT",
         reasonCode: account ? "INVALID_CREDENTIALS" : "ACCOUNT_NOT_FOUND",
+        operationKey: "calendar.auth.login.post",
       });
       return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     }
 
-    await createAuthSession(account.id, account.credentialVersion ?? 0);
+    await createAuthSession(account.id, account.credentialVersion ?? 0, "calendar.auth.login.post");
     return NextResponse.json({ user: { id: account.id, email: account.email, nickname: account.nickname, hasAvatar: Boolean(account.avatarMimeType), role: account.role } });
   } catch (error) {
     if (error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED") {
@@ -74,6 +75,7 @@ export async function POST(request: Request) {
         userId: auditUserId,
         method: "LEGACY_SCRYPT",
         reasonCode: "CREDENTIAL_VERSION_CHANGED",
+        operationKey: "calendar.auth.login.post",
       });
       return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     }
