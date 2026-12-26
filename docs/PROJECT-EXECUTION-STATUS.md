@@ -3517,3 +3517,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The latest auth-persistence test batch moved the common fixture inserts and PostgreSQL-clock expiry normalization to typed Drizzle operations. Prisma remains temporarily for legacy fixture callback reads/writes and selected transaction/lock-observation assertions; the test file is not yet Prisma-free.
 - PR #73 remains Open / Draft / Unmerged. PR #72 remains Open / Draft / Unmerged. No merge or close action was taken.
 - Next: continue migrating the remaining `tests/auth-persistence.integration.test.ts` fixture operations, CRUD assertions, and explicit PostgreSQL lock/trigger operations to Drizzle; preserve independent connections for concurrency tests. Then remove transitional Prisma test helpers and perform a repository-wide Prisma reference audit before deleting Prisma packages/runtime/configuration.
+
+
+## 2026-12-26 — Drizzle auth-persistence session/device revocation test migration
+
+- Exact HEAD `7aa13e4b73b5faf0c048b76ab7a740f893f22826` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Drizzle Dependency Resolution Probe. The shared quality gate included typecheck, PostgreSQL integration tests and Next.js production build.
+- Migrated the single-session logout integration scenario to a Drizzle-only fixture path. Its second session, recovery challenge and SecureChannel are inserted and asserted through typed Drizzle queries; the test confirms logout revokes only the selected session's artifacts.
+- The next batch also migrates user-wide credential revocation and device revocation with incomplete legacy owner metadata to Drizzle-only fixture setup, inserts, reads and audit assertions. Repeated device revocation remains idempotent, and recovery remains denied after revocation.
+- The test suite still contains Prisma-backed fixture/query usage in other scenarios; no claim of complete Prisma removal is made. The shared test fixture helper retains a temporary ignored legacy parameter until all remaining call sites have migrated.
+- The new combined code + ledger commit requires exact-HEAD PR CI, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. PR #72 and #73 remain Open / Draft / Unmerged.
