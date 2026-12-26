@@ -3542,3 +3542,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Exact-HEAD PR CI for `ea2aca437bb253356a8e04831d381ff877c4ac22` stopped at TypeScript typecheck before PostgreSQL integration tests or Next.js build. Catalog Audit and Dependency Resolution Probe both passed.
 - Corrected the new typed Drizzle auth-persistence tests by importing the `userCredential` schema used by the stale-credential recovery case and explicitly narrowing the raw PostgreSQL catalog query result rows before accessing the named columns under `noPropertyAccessFromIndexSignature`.
 - No production code, schema, migration, SQL policy, transaction boundary, or test assertion semantics changed. A new exact-HEAD PR CI run is required.
+
+
+## 2026-12-26 — Drizzle auth-persistence credential fixture typing correction
+
+- The first corrective exact-HEAD run for `6915ab7` advanced past the raw catalog result typing but still stopped at TypeScript: the Drizzle `userCredential` insert schema requires explicit `id` and `updatedAt` values in this repository's current schema declaration.
+- Added a generated UUID and explicit timestamp to the legacy-credential test fixture. This is test fixture data only; credential-version and recovery rejection assertions are unchanged.
+- Catalog Audit and Dependency Probe passed on the prior candidate; the next exact-HEAD PR quality gate must rerun before acceptance.

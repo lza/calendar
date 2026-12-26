@@ -544,7 +544,8 @@ test("device revocation waits for an in-flight recovery transaction and then inv
 test("recovery rejects a session whose credential version is stale even when it was not revoked", integrationOptions, async () => {
   await withDrizzleFixture(async (ids) => {
     await drizzleDb.insert(userCredential).values({
-      userId: ids.userId, authScheme: "LEGACY_SCRYPT", credentialVersion: 1,
+      id: randomUUID(), userId: ids.userId, authScheme: "LEGACY_SCRYPT",
+      credentialVersion: 1, updatedAt: new Date(),
     });
 
     let callbackCalled = false;
