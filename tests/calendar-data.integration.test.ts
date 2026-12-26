@@ -406,22 +406,22 @@ test("non-administrators cannot import annual schedules even when invoking the d
 test("all calendar version mutations recheck administrator role inside the domain service", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
     const suffix = randomUUID().slice(0, 8);
-    const annual = await importAnnualSchedule(
-      db,
+    const annual = await importAnnualScheduleDrizzle(
+      drizzleDb,
       ids.adminId,
       annualDocument(2094, `admin-boundary-${suffix}`),
       "admin-boundary-annual",
     );
-    const statutory = await importStatutoryRules(
-      db,
+    const statutory = await importStatutoryRulesDrizzle(
+      drizzleDb,
       ids.adminId,
       statutoryDocument(`admin-boundary-${suffix}`),
       "admin-boundary-statutory",
     );
 
     await assert.rejects(
-      () => importStatutoryRules(
-        db,
+      () => importStatutoryRulesDrizzle(
+        drizzleDb,
         ids.userId,
         statutoryDocument(`unauthorized-${suffix}`),
         "unauthorized",
