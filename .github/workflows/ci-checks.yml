@@ -63,52 +63,13 @@ jobs:
       - name: Enforce TypeScript safety escape-hatch policy
         run: pnpm audit:types -- --strict
 
-      - name: Verify Drizzle database lifecycle command contract
-        run: node scripts/check-drizzle-lifecycle-contract.mjs
+      - name: Apply committed Drizzle migrations to the disposable test database
+        run: pnpm db:deploy
 
-      - name: Verify shared Drizzle PostgreSQL pool contract
-        run: node scripts/check-drizzle-runtime-contract.mjs
-
-
-      - name: Apply the committed Drizzle baseline to the empty test database
-        run: |
-          test -f drizzle/migrations/0000_kind_madrox.sql
-          test -f drizzle/migrations/meta/0000_snapshot.json
-          test "$(node -e "const j=require('./drizzle/migrations/meta/_journal.json'); process.stdout.write(String(j.entries.length))")" = "1"
-          mkdir -p artifacts
-          cp -R drizzle/migrations artifacts/drizzle-baseline
-          node scripts/verify-drizzle-baseline.mjs artifacts/drizzle-baseline artifacts/drizzle-baseline-catalog.json
-      - name: Generate additive fixture and verify rollback/retry semantics
-        run: |
-          cat > artifacts/drizzle-forward-schema.ts <<'TS'
-          export * from '../lib/db/schema/index';
-          import { integer, pgTable, text } from 'drizzle-orm/pg-core';
-
-          export const drizzleMigrationProbe = pgTable('drizzle_migration_probe', {
-            id: integer('id').primaryKey(),
-            label: text('label').notNull(),
-          });
-          TS
-          cat > artifacts/drizzle-forward.config.ts <<'TS'
-          import { defineConfig } from 'drizzle-kit';
-
-          export default defineConfig({
-            dialect: 'postgresql',
-            schema: './artifacts/drizzle-forward-schema.ts',
-            out: './artifacts/drizzle-baseline',
-          });
-          TS
-          pnpm exec drizzle-kit generate --config artifacts/drizzle-forward.config.ts
-          node scripts/verify-drizzle-forward-migration.mjs artifacts/drizzle-baseline
-
-          
       - name: Seed required Drizzle system data idempotently
         run: |
           pnpm db:seed-system-data
           pnpm db:seed-system-data
-
-      - name: Verify immutable historical Prisma migration archive integrity
-        run: node scripts/check-legacy-prisma-migrations.mjs
 
       - name: Enforce static database policy
         run: pnpm db:check-policy

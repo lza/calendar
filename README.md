@@ -415,7 +415,7 @@ lib/
 drizzle/
   migrations/                  # Drizzle baseline 与前向 SQL migrations
 archive/
-  prisma-migrations/           # 只读历史 SQL、lock metadata 与 SHA-256 manifest
+  prisma-migrations/           # 只读历史 SQL 与 migration lock metadata
 data/holiday-standards/      # 可人工编辑的官方数据标准示例
 scripts/seed-admin.ts        # 管理员初始化命令
 .gitignore                   # 忽略依赖、构建产物、密钥和本地备份
@@ -425,7 +425,7 @@ scripts/seed-admin.ts        # 管理员初始化命令
 
 ## 验证说明
 
-项目 CI 对每个提交执行 TypeScript 类型检查、数据库静态策略、Drizzle 空库 baseline 与前向 migration 回滚/重试验证、PostgreSQL 集成测试、Catalog Audit、依赖安全审计和 Next.js 生产构建。历史 Prisma migrations 仅作为只读证据保存在 `archive/prisma-migrations/`，不会参与初始化、升级或部署。
+项目 CI 对每个提交执行 TypeScript 类型检查、数据库静态策略、PostgreSQL 集成测试和 Next.js 生产构建；测试数据库通过受保护的 `pnpm db:deploy` 应用已提交的 Drizzle migrations，再执行系统数据幂等初始化。历史 Prisma migrations 仅作为只读 SQL 证据保存在 `archive/prisma-migrations/`，不会参与初始化、升级或部署。
 
 ## Ubuntu 生产环境一键部署（Docker Compose）
 

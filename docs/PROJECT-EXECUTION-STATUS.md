@@ -4078,3 +4078,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - One Next.js post-response task exists: `app/api/auth/opaque/recovery/start/route.ts` uses `after()` for enumeration-safe account lookup and SMTP recovery mail. It has rate limits, DB-backed email budget/circuit-breaker reservations, catches delivery/state-update failures, and does not expose account existence in the response. No separate queue/worker/cron entrypoint was found in the tracked app/lib/scripts tree; durable retry/outbox semantics remain a future reliability consideration, not an authorization bypass.
 - `sql.raw` in runtime library code is limited to constant PostgreSQL clock expressions; other raw SQL uses tagged templates with bound interpolation for identifiers/values and row locks. No user-controlled string concatenation into SQL was found in the inspected lib services. Raw `pg` writes remain confined to the guarded destructive Drizzle reset and migration/catalog verification scripts.
 - Stage 4 remains open: this pass is source inventory, not a formal taint analysis or PDP/PEP decision proof. Remaining work is to complete field-level response allowlists for all route outputs, test negative owner/scope cases for each exposed ID, and perform a final cross-check against the logical-reference inventory before sign-off.
+
+
+## 2026-12-26 — Drizzle cutover 后清理与 CI 精简
+
+- 对照 Drizzle 迁移验收工作流和主 CI，识别出一次性依赖解析探针、重复的独立 Catalog Audit、空库/前向迁移探针、静态 ORM 迁移契约、历史 Prisma SQL 哈希清单生成/校验工具，以及单独的 Drizzle 连接/回滚探针测试。这些均不承载产品运行时业务。
+- 移除独立 `drizzle-dependency-probe` 与 `drizzle-catalog-audit` 工作流；主 CI 不再生成临时 schema、候选 lockfile 或 forward migration fixture，也不再运行重复的迁移专用契约和历史 Prisma 哈希校验。
+- 主 CI 保留实际必需的数据库初始化，改为通过受保护的 `pnpm db:deploy` 应用已提交 Drizzle migration；随后保留系统数据幂等初始化、数据库策略检查、无物理外键检查、全部业务单元/集成测试和 Next.js build。
+- 删除只为上述探针服务的脚本及 `drizzle-runtime.integration.test.ts`；保留唯一正式 Drizzle baseline SQL、schema/snapshot/journal、`drizzle-zod` 业务 schema 测试、数据库目标保护、事务回滚测试辅助器和全部业务集成测试。历史 Prisma SQL 文件继续只读归档，删除的是一次性哈希 manifest 与其生成/校验程序，不修改历史 SQL。
+- 清理未被业务调用的 `lib/observability/logger.ts` 占位实现；不删除 `docker-compose.yml` 或 Ubuntu 部署脚本，因为 README 与 `deploy-ubuntu.sh` 仍将其作为生产部署路径使用（本地开发仍使用本机 PostgreSQL，不要求 Compose）。
+- 本次清理尚待 GitHub CI 对新提交执行验证；不能将迁移任务旧 run 的成功结果视为清理后代码的 CI 结果。
