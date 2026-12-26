@@ -3,6 +3,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, opaqueAccountRecovery, opaqueRecoveryCode, user, userCredential } from "@/lib/db/schema";
 import { hashOpaqueRecoveryCode } from "./opaque-recovery-code";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 export type ConsumeOpaqueRecoveryCodeInput = {
   userId: string;
@@ -107,7 +108,7 @@ export async function consumeOpaqueRecoveryCode(
       userId: input.userId,
       eventType: "OPAQUE_RECOVERY_CODE_CONSUMED",
       result: "SUCCESS",
-      metadata: { credentialVersion: input.credentialVersion, recoveryId: input.recoveryId },
+      metadata: buildAuthAuditMetadata("OPAQUE_RECOVERY_CODE_CONSUMED", { credentialVersion: input.credentialVersion, recoveryId: input.recoveryId }),
     });
     return true;
   }, { isolationLevel: "read committed" });

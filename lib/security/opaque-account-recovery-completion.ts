@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 const CHALLENGE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RECOVERY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -215,7 +216,7 @@ export async function completeOpaqueAccountRecovery(
       WHERE "userId" = ${userId}::uuid AND "consumedAt" IS NULL
     `);
 
-    const metadata = JSON.stringify({
+    const metadata = JSON.stringify(buildAuthAuditMetadata("OPAQUE_ACCOUNT_RECOVERY_COMPLETED", {
       recoveryId,
       credentialVersion: credential.credentialVersion + 1,
       sessionsRevoked: revokedSessions.rows.length,
@@ -223,7 +224,7 @@ export async function completeOpaqueAccountRecovery(
       devicesRevoked: revokedDevices.rows.length,
       enrollmentChallengesRevoked: revokedEnrollmentChallenges.rows.length,
       challengesRevoked: revokedChallenges.rows.length,
-    });
+    }));
     await tx.execute(sql`
       INSERT INTO "AuthAuditEvent" ("id", "userId", "eventType", "result", "metadata")
       VALUES (${randomUUID()}::uuid, ${userId}::uuid, 'OPAQUE_ACCOUNT_RECOVERY_COMPLETED', 'SUCCESS', ${metadata}::jsonb)

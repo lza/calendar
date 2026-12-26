@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 import {
   authAuditEvent,
   opaqueAccountRecovery,
@@ -78,7 +79,7 @@ export async function startOpaqueAccountRecovery(
     await tx.insert(authAuditEvent).values({
       id: randomUUID(), userId: input.userId,
       eventType: "OPAQUE_ACCOUNT_RECOVERY_STARTED", result: "SUCCESS",
-      metadata: { recoveryId, credentialVersion: credential.credentialVersion },
+      metadata: buildAuthAuditMetadata("OPAQUE_ACCOUNT_RECOVERY_STARTED", { recoveryId, credentialVersion: credential.credentialVersion }),
     });
     return { recoveryId, email: owner.email, token, credentialVersion: credential.credentialVersion };
   });
@@ -173,7 +174,7 @@ export async function confirmOpaqueAccountRecoveryEmail(
     await tx.insert(authAuditEvent).values({
       id: randomUUID(), userId: candidate.userId,
       eventType: "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED", result: "SUCCESS",
-      metadata: { recoveryId: candidate.recoveryId, credentialVersion: credential.credentialVersion },
+      metadata: buildAuthAuditMetadata("OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED", { recoveryId: candidate.recoveryId, credentialVersion: credential.credentialVersion }),
     });
     return { recoveryId: candidate.recoveryId, userId: candidate.userId, credentialVersion: credential.credentialVersion };
   });

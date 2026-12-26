@@ -7,6 +7,7 @@ import {
   opaqueAccountRecovery,
   opaqueRecoveryRegistrationChallenge,
 } from "@/lib/db/schema";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 const RECOVERY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -119,10 +120,10 @@ export async function startOpaqueRecoveryRegistration(
       userId,
       eventType: "OPAQUE_RECOVERY_REGISTRATION_STARTED",
       result: "SUCCESS",
-      metadata: {
+      metadata: buildAuthAuditMetadata("OPAQUE_RECOVERY_REGISTRATION_STARTED", {
         recoveryId: input.recoveryId,
         credentialVersion: credential.credentialVersion,
-      },
+      }),
     });
 
     return {
