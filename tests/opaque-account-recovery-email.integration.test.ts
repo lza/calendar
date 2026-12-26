@@ -16,6 +16,15 @@ import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trig
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
 
+function hasNestedErrorMessage(error: unknown, expected: string): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if (current.message.includes(expected)) return true;
+    current = (current as Error & { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 function digest(token: string) {
   return createHash("sha256").update("carve-time:opaque-account-recovery-email:v1:", "utf8")
     .update(token, "ascii").digest("hex");
@@ -97,7 +106,7 @@ test("recovery start rolls back when audit persistence fails", integrationOption
     });
     await assert.rejects(
       startOpaqueAccountRecovery(tx, { userId: f.userId }),
-      /injected recovery start audit persistence failure/,
+      (error: unknown) => hasNestedErrorMessage(error, "injected recovery start audit persistence failure"),
     );
     assert.equal((await tx.select({ total: count() }).from(opaqueAccountRecovery).where(eq(opaqueAccountRecovery.userId, f.userId)))[0]?.total, 0);
     assert.equal((await tx.select({ total: count() }).from(opaqueAccountRecoveryToken)
