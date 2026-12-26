@@ -55,7 +55,7 @@ export type IssueDeviceEnrollmentChallengeResult =
   | { ok: false; reason: "SESSION_UNAVAILABLE" | "SESSION_ALREADY_BOUND" | "CREDENTIAL_CHANGED" };
 
 export async function issueDeviceEnrollmentChallenge(
-  db: Database,
+  db: Database | DatabaseTransaction,
   input: { userId: string; sessionId: string; expectedCredentialVersion: number; origin: string },
 ): Promise<IssueDeviceEnrollmentChallengeResult> {
   if (!UUID.test(input.userId) || !UUID.test(input.sessionId) ||
