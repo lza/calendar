@@ -21,12 +21,15 @@ export async function GET(request: Request) {
       if (!parsed.success) throw new Error("Database festival data failed response validation");
       return NextResponse.json({ ...result, items: parsed.data });
     }
-    const visible = await listVisibleCustomFestivals(current.id, current.role);
+    const visible = await listVisibleCustomFestivals(current.id);
     const year = query.data.year;
-    const rows = year ? visible.filter((row) =>
+    const rows = year ? visible.items.filter((row) =>
       row.startDate <= new Date(Date.UTC(year, 11, 31)) && row.endDate >= new Date(Date.UTC(year, 0, 1)),
-    ) : visible;
-    const payload = rows.map((row) => toFestivalDto(row, row.userId === current.id && row.scope === "PERSONAL"));
+    ) : visible.items;
+    const payload = rows.map((row) => toFestivalDto(
+      row,
+      visible.role === "ADMIN" || (row.userId === current.id && row.scope === "PERSONAL"),
+    ));
     const parsed = customFestivalSchema.array().safeParse(payload);
     if (!parsed.success) throw new Error("Database festival data failed response validation");
     return NextResponse.json(parsed.data);
