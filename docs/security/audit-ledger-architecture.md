@@ -325,3 +325,10 @@ The catalog checker now validates the explicit Server Component sensitive-read i
 
 
 The account settings Server Component is also a sensitive read: it exposes profile fields and the current session's device-binding state. It now appends `ACCOUNT_PAGE_ACCESSED` with the exact session ID and bounded device-status classification before rendering. Audit persistence failure blocks the page response. Global navigation's minimal session-principal resolution remains a non-sensitive authentication prerequisite and is not treated as a separate account-detail read.
+
+
+### Privileged maintenance and control-plane audit
+
+All repository scripts are now explicitly inventoried in `config/audit-operation-catalog.json`. Production-capable backup/restore, deployment, role provisioning, schema reset, seed, key-management, and sensitive database-inspection commands have stable operation keys but remain release debt until they emit trusted-actor start and terminal outcome records.
+
+Backup, restore, schema reset, and database-role provisioning require an independent append-only control-plane audit sink because the target database ledger may be unavailable or being replaced. The detailed per-script dispositions and required evidence are maintained in `docs/security/maintenance-operation-inventory.md`. The strict release command `pnpm audit:check-operation-catalog:release` must remain a release gate; it intentionally fails while any production-capable maintenance operation is unverified.

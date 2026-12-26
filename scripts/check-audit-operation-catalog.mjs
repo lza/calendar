@@ -8,7 +8,7 @@ const metadataSource = await readFile(resolve("lib/security/auth-audit-metadata.
 const metadataEventTypes = new Set([...metadataSource.matchAll(/^\s{2}([A-Z][A-Z0-9_]+): z\./gm)].map((match) => match[1]));
 const seenKeys = new Set();
 const seenRoutes = new Set();
-const extensions = [".ts", ".tsx"];
+const extensions = [".ts", ".tsx", ".mjs", ".sh"];
 
 async function walk(directory) {
   const found = [];
@@ -92,10 +92,33 @@ for (const entry of pageReads) {
   if (!foundPage) errors.push("Server component read lacks page evidence: " + pageKey);
   if (!foundOperationKey) errors.push("Server component operation key is not bound by evidence: " + pageKey);
 }
+const maintenanceScripts = catalog.maintenanceScripts ?? [];
+const seenMaintenanceScripts = new Set();
+for (const entry of maintenanceScripts) {
+  if (!entry.script?.startsWith("scripts/")) errors.push("Invalid maintenance script path: " + entry.script);
+  if (seenMaintenanceScripts.has(entry.script)) errors.push("Duplicate maintenance script inventory entry: " + entry.script);
+  seenMaintenanceScripts.add(entry.script);
+  if (typeof entry.auditRequired !== "boolean") errors.push("Missing maintenance audit disposition: " + entry.script);
+  if (!["verified", "unverified", "test-only", "read-only"].includes(entry.implementationStatus)) {
+    errors.push("Invalid maintenance implementation status: " + entry.script);
+  }
+  if (!entry.classification || !entry.reason) errors.push("Maintenance script lacks classification/reason: " + entry.script);
+  if (entry.auditRequired && !/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+$/.test(entry.operationKey ?? "")) {
+    errors.push("Audited maintenance script lacks a stable operation key: " + entry.script);
+  }
+  try { await access(resolve(entry.script)); }
+  catch { errors.push("Missing maintenance script file: " + entry.script); }
+  if (strict && entry.auditRequired && entry.implementationStatus !== "verified") {
+    errors.push("Strict audit release gate blocked by maintenance operation: " + entry.script);
+  }
+}
+const discoveredScripts = new Set((await walk(resolve("scripts"))).map((path) => relative(resolve("."), path).replaceAll("\\", "/")));
+for (const script of discoveredScripts) if (!seenMaintenanceScripts.has(script)) errors.push("Maintenance script missing from inventory: " + script);
+for (const script of seenMaintenanceScripts) if (!discoveredScripts.has(script)) errors.push("Stale maintenance script inventory entry: " + script);
 const unverified = catalog.entries.filter((entry) => entry.implementationStatus !== "verified");
 if (errors.length) {
   for (const error of errors) console.error("- " + error);
   throw new Error("Audit operation catalog contract failed.");
 }
-console.log(`Audit operation catalog passed: ${discovered.size} API operations and ${pageReads.length} sensitive Server Component reads inventoried; ${unverified.length} implementation(s) still require evidence.`);
+console.log(`Audit operation catalog passed: ${discovered.size} API operations and ${pageReads.length} sensitive Server Component reads plus ${maintenanceScripts.length} maintenance scripts inventoried; ${maintenanceScripts.filter((entry) => entry.auditRequired && entry.implementationStatus !== "verified").length} privileged maintenance operation(s) still require audit implementation; ${unverified.length} API implementation(s) still require evidence.`);
 if (strict && unverified.length) throw new Error("Strict audit release gate blocked by unverified operations.");

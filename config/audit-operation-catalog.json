@@ -871,5 +871,262 @@
         "tests/account-page-audit.integration.test.ts"
       ]
     }
+  ],
+  "maintenanceScripts": [
+    {
+      "script": "scripts/assert-audit-ledger-privileges.mjs",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Privileged inspection of immutable audit-table ownership and ACLs has no durable operator/run record.",
+      "operationKey": "maintenance.auditledger.privileges.inspect"
+    },
+    {
+      "script": "scripts/assert-database-target.ts",
+      "classification": "read-only-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Validates an explicit target before a separate command; does not itself read or mutate protected business data."
+    },
+    {
+      "script": "scripts/assert-no-physical-foreign-keys.ts",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Inspects production database catalog state without a durable maintenance-run record.",
+      "operationKey": "maintenance.database.foreignkeys.inspect"
+    },
+    {
+      "script": "scripts/assert-typescript-config-policy.ts",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static repository policy check; no runtime data access."
+    },
+    {
+      "script": "scripts/audit-auth-key-registry.ts",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Reads key registry and local key identifiers; needs durable operator audit without exposing key material.",
+      "operationKey": "maintenance.authkeys.registry.audit"
+    },
+    {
+      "script": "scripts/audit-database-policy.ts",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Inspects database roles, grants and schema policy; no durable operator audit.",
+      "operationKey": "maintenance.database.policy.audit"
+    },
+    {
+      "script": "scripts/audit-typescript-safety.ts",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static source inspection; no runtime data access."
+    },
+    {
+      "script": "scripts/backup-db.sh",
+      "classification": "backup",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Exports database contents; must emit external start/success/failure audit and verified backup manifest.",
+      "operationKey": "maintenance.database.backup"
+    },
+    {
+      "script": "scripts/check-audit-metadata-write-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static source inspection; no runtime data access."
+    },
+    {
+      "script": "scripts/check-audit-operation-catalog.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static source inspection; no runtime data access."
+    },
+    {
+      "script": "scripts/check-auth-key-file.ts",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Reads security key-file metadata and integrity state; must not log key bytes or secrets.",
+      "operationKey": "maintenance.authkeys.file.inspect"
+    },
+    {
+      "script": "scripts/check-drizzle-lifecycle-contract.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static repository policy check; no runtime data access."
+    },
+    {
+      "script": "scripts/check-drizzle-runtime-contract.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static repository policy check; no runtime data access."
+    },
+    {
+      "script": "scripts/check-legacy-prisma-migrations.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Checks immutable historical migration archive; no runtime data access."
+    },
+    {
+      "script": "scripts/cleanup-test-audit-triggers.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Requires DATABASE_ENVIRONMENT=test and exact host, port and database identity equality between runtime, migration and disposable-test URLs before dropping test-only objects."
+    },
+    {
+      "script": "scripts/deploy-ubuntu.sh",
+      "classification": "deployment",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Changes deployed runtime state and may apply migrations; needs a trusted actor/change identity and durable external run record.",
+      "operationKey": "maintenance.deployment.execute"
+    },
+    {
+      "script": "scripts/export-postgres-catalog.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Explicit disposable-test-database guard; exports catalog metadata for baseline verification."
+    },
+    {
+      "script": "scripts/init-auth-key-file.ts",
+      "classification": "secret-provisioning",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Creates local key material; record key IDs/digests only, never secret bytes.",
+      "operationKey": "maintenance.authkeys.file.initialize"
+    },
+    {
+      "script": "scripts/init-opaque-dummy-record.ts",
+      "classification": "secret-provisioning",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Creates OPAQUE dummy-record/key configuration; record identifiers and outcome only.",
+      "operationKey": "maintenance.opaque.dummyrecord.initialize"
+    },
+    {
+      "script": "scripts/init-opaque-server-setup.ts",
+      "classification": "secret-provisioning",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Initializes server cryptographic setup; record key IDs and outcome only, never secret material.",
+      "operationKey": "maintenance.opaque.server.setup"
+    },
+    {
+      "script": "scripts/provision-database-roles.mjs",
+      "classification": "privileged-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Creates/alters PostgreSQL roles and grants; requires external audit because DB ACL provisioning can precede the application audit ledger.",
+      "operationKey": "maintenance.database.roles.provision"
+    },
+    {
+      "script": "scripts/register-auth-key-metadata.ts",
+      "classification": "privileged-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Registers key-version metadata in PostgreSQL; must record actor, key IDs and result without key material.",
+      "operationKey": "maintenance.authkeys.registry.register"
+    },
+    {
+      "script": "scripts/reset-drizzle-database.ts",
+      "classification": "destructive-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Drops and recreates the public schema; must use a durable external pre/post operation record and exact target identity.",
+      "operationKey": "maintenance.database.reset"
+    },
+    {
+      "script": "scripts/restore-db.sh",
+      "classification": "destructive-restore",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Replaces database contents; must emit external start/success/failure records and link to a verified backup manifest.",
+      "operationKey": "maintenance.database.restore"
+    },
+    {
+      "script": "scripts/run-integration-tests.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Runs isolated disposable-database integration suites; per-test rollback and explicit test target guard apply."
+    },
+    {
+      "script": "scripts/seed-admin.ts",
+      "classification": "privileged-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Creates or promotes an administrator; must record the real operator as actor, not the seeded account.",
+      "operationKey": "maintenance.admin.seed"
+    },
+    {
+      "script": "scripts/seed-china-festivals.ts",
+      "classification": "privileged-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Seeds or updates global reference data; production use needs actor and result audit.",
+      "operationKey": "maintenance.reference.chinafestivals.seed"
+    },
+    {
+      "script": "scripts/seed-drizzle-system-data.ts",
+      "classification": "privileged-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Initializes system-level control data; production use needs actor and result audit.",
+      "operationKey": "maintenance.systemdata.seed"
+    },
+    {
+      "script": "scripts/seed-opaque-test-account.ts",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Requires DATABASE_URL to exactly equal AUTH_PERSISTENCE_TEST_DATABASE_URL."
+    },
+    {
+      "script": "scripts/stress-opaque-malformed-input.ts",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Security stress harness; must target a disposable test environment and must not use production credentials."
+    },
+    {
+      "script": "scripts/sync-fonts.mjs",
+      "classification": "local-tooling",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Synchronizes vendored static assets; does not access business data or security key material."
+    },
+    {
+      "script": "scripts/verify-drizzle-baseline.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Requires DATABASE_ENVIRONMENT=test and exact disposable test database identity."
+    },
+    {
+      "script": "scripts/verify-drizzle-forward-migration.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Requires DATABASE_ENVIRONMENT=test and exact disposable test database identity."
+    },
+    {
+      "script": "scripts/maintenance-db-target.mjs",
+      "classification": "policy-helper",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure PostgreSQL URL identity comparison helper used to enforce disposable-test database boundaries."
+    }
   ]
 }

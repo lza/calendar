@@ -4460,3 +4460,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增PostgreSQL集成测试，覆盖session绑定、metadata allowlist和审计INSERT失败。
 - Server Component敏感读取目录增加账户页，当前共9条；全局导航仅用于身份识别的最小session principal读取仍作为非敏感认证前置步骤排除。
 - 本批次尚未CI验收。
+
+
+## 2026-12-26 — harden test-only maintenance target identity
+
+- Review of the maintenance inventory found that `cleanup-test-audit-triggers.mjs` only checked for the presence of `AUTH_PERSISTENCE_TEST_DATABASE_URL` and the migration role; it did not prove the migration URL pointed to that same database.
+- Added `scripts/maintenance-db-target.mjs` to compare PostgreSQL protocol, host, port and database name while allowing runtime/migrator credentials to differ.
+- Cleanup now requires `DATABASE_ENVIRONMENT=test`, the separated `calendar_runtime` and `calendar_migrator` identities, and exact target identity equality for both URLs before any DROP statement.
+- Added four unit cases for matching target identity, mismatched database, mismatched host/port and invalid URLs; included the test in `test:unit`.
+- Maintenance inventory now covers 34/34 scripts. This guard hardens only test-trigger cleanup; the 17 production-capable maintenance audit implementations remain unverified.
