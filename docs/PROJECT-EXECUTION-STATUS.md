@@ -3777,3 +3777,29 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - 保留同文件中的 `legacy session persistence serializes with credential changes on the User row` 为独立连接测试：它必须验证 User 行锁等待与跨连接提交可见性，不能放进外层回滚事务。
 - `auth-persistence`、OPAQUE 单次消费/竞争、设备签发/完成竞争、密码重置预算原子性及 HTTP 独立进程测试继续保留独立事务；后续仅将其中可明确隔离的非竞争用例逐项迁移。
 - 本轮代码提交后，以该新 HEAD 的 Push CI、PR 主质量门、Drizzle Dependency Probe、PostgreSQL 16 Catalog Audit 重新验收；PR #72/#73 维持 Open / Draft / Unmerged。
+
+
+## 2026-12-26：Drizzle PostgreSQL 集成测试事务回滚覆盖与 CI 验收
+
+### 本轮开始时精确 HEAD 验收
+- Branch：`feat/drizzle-migration`。
+- HEAD：`cc63f19cad90642a78c02be15bee1737ca0cfbe8`（`fix: type legacy session expiry fixture`）。
+- Push run `51909800651`：completed / success；Push 质量门按工作流设计 skipped，Detect open PR 成功。
+- PR run `51909806347`：主质量门 completed / success；Typecheck、TS safety、Drizzle lifecycle/shared-pool contract、空库 baseline、rollback/retry、seed、历史 Prisma archive integrity、静态 DB policy、无物理 FK/用户 Trigger、Unit + PostgreSQL integration tests、Next.js production build 全部成功。
+- PostgreSQL 16 Catalog Audit `51909806334`：success。
+- Drizzle Dependency Resolution Probe `51909806373`：success。
+- PR #73 与 PR #72 均保持 Open / Draft / Unmerged；未经用户明确授权不改变状态。
+
+### 测试事务边界复核
+- `tests/auth-session-version.integration.test.ts`：普通凭据版本/过期 Session 场景使用 `withRollbackTransaction`；User 行锁与 credentialVersion 竞争场景继续使用独立事务和共享连接池，验证真实锁等待及提交可见性，不纳入回滚包装。
+- `tests/login-failure-audit.integration.test.ts`：两个审计场景均使用 `withRollbackTransaction`；注入 Trigger 的预期数据库异常通过服务层 savepoint 语义处理，测试结束回滚外层事务。
+- `tests/login-logout-audit.integration.test.ts`：成功登录/登出、登录审计失败回滚、登出审计失败回滚均经 `withRollbackTransaction` 执行。
+- `tests/opaque-auth-session.integration.test.ts`：OPAQUE Session 凭据版本、过期拒绝和登录成功审计失败回滚场景均经 `withRollbackTransaction` 执行。
+- `withRollbackTransaction` 使用外层事务 + sentinel rollback；嵌套服务事务使用 savepoint。不得用于跨连接并发、锁等待、提交可见性或独立 HTTP 进程测试。
+- `tests/opaque-account-recovery-completion.integration.test.ts` 仍包含真实设备锁顺序和并发单赢家场景，当前整体采用已提交 fixture / cleanup；后续若拆分普通用例回滚包装，必须保持这两类测试使用独立事务，不得让未提交 fixture 被其他连接访问。
+- `tests/opaque-recovery-code-consumption.integration.test.ts` 包含普通消费、重放/负向验证、审计失败回滚及并发单赢家场景；尚未整体改为外层回滚，需按用例拆分，保留并发用例真实独立连接。
+
+### 本轮结果与下一步
+- 本轮完成精确 SHA 的 Push / PR / Catalog / Dependency 四类 CI 结果核对；没有把旧 SHA 的绿灯用于替代当前 HEAD 验收。
+- 本轮文档记录的是对现有事务边界的核实，不宣称上述未拆分测试已完成回滚迁移。
+- 下一批优先拆分 OPAQUE recovery completion 与 recovery-code consumption 中的普通用例 fixture；并发、锁顺序、single-winner 测试继续保持已提交 fixture 和独立事务。每次提交后只按新 SHA 的完整 CI 结果验收，再推进下一批。
