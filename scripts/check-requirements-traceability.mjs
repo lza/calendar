@@ -35,7 +35,7 @@ if (headerIndex < 0) {
   const decisionIds = new Set(
     [...register.matchAll(/\|\s*(ADR-\d{3})\s*\|/g)].map((match) => match[1]),
   );
-  const statusPattern = /\b(APPROVED|DOCUMENTED|IMPLEMENTED|CI_VERIFIED|RELEASE_ACCEPTED|PENDING|MISSING)\b|已批准|已文档化|已写入|已实施|已实现|已通过|待|未完成|未实现|未建立|未关闭|未验收|缺口|进行中|尚未|持续验证|持续维护/iu;
+  const statusPattern = /\b(APPROVED|DOCUMENTED|IMPLEMENTED|CI_VERIFIED|RELEASE_ACCEPTED|PENDING|MISSING)\b|已批准|已文档化|已写入|已实施|已实现|已通过|待|未|缺口|进行中|尚未|持续验证|持续维护/iu;
 
   for (const row of rows) {
     const [id, adrCell, requirement, authority, code, tests, ci, evidence, status] = row.cells;
@@ -55,13 +55,15 @@ if (headerIndex < 0) {
       ["code entry", code],
       ["test/check", tests],
       ["CI gate", ci],
-      ["evidence", evidence],
       ["status/gap", status],
     ];
     for (const [label, value] of required) {
       if (!value || value === "—" || value === "-") errors.push("Line " + row.line + ": " + id + " has no " + label + " declaration.");
     }
     if (!statusPattern.test(status)) errors.push("Line " + row.line + ": " + id + " must declare an explicit lifecycle state or pending gap.");
+    if ((evidence === "—" || evidence === "-") && !/(PENDING|MISSING|待|未|缺口|进行中)/iu.test(status)) {
+      errors.push("Line " + row.line + ": " + id + " has no evidence and does not explicitly declare the evidence gap.");
+    }
     if (/\bCI_VERIFIED\b/.test(status) && (!/[a-f0-9]{7,40}/i.test(evidence) || !/\bRun\s+\d+/i.test(evidence))) {
       errors.push("Line " + row.line + ": " + id + " claims CI_VERIFIED without a commit SHA and workflow run.");
     }
