@@ -15,9 +15,11 @@ async function databaseExpiry(offsetMs: number): Promise<Date> {
   const result = await db.execute(sql`
     SELECT clock_timestamp() + (${offsetMs} * INTERVAL '1 millisecond') AS "expiresAt"
   `);
-  const row = result.rows[0] as { expiresAt: Date } | undefined;
+  const row = result.rows[0] as { expiresAt: Date | string } | undefined;
   assert.ok(row);
-  return row.expiresAt;
+  const expiresAt = row.expiresAt instanceof Date ? row.expiresAt : new Date(row.expiresAt);
+  assert.ok(Number.isFinite(expiresAt.getTime()));
+  return expiresAt;
 }
 
 test("legacy sessions capture and enforce the current credential version", options, async () => {
