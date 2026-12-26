@@ -3803,3 +3803,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - 本轮完成精确 SHA 的 Push / PR / Catalog / Dependency 四类 CI 结果核对；没有把旧 SHA 的绿灯用于替代当前 HEAD 验收。
 - 本轮文档记录的是对现有事务边界的核实，不宣称上述未拆分测试已完成回滚迁移。
 - 下一批优先拆分 OPAQUE recovery completion 与 recovery-code consumption 中的普通用例 fixture；并发、锁顺序、single-winner 测试继续保持已提交 fixture 和独立事务。每次提交后只按新 SHA 的完整 CI 结果验收，再推进下一批。
+
+
+### Drizzle 集成测试回滚覆盖：OPAQUE 恢复码消费（本轮新增）
+
+- [x] `tests/opaque-recovery-code-consumption.integration.test.ts` 的普通成功消费、重放拒绝、跨用户/畸形/旧版本拒绝、过期/未完成邮箱验证拒绝、服务端派生 owner/version、审计写入失败回滚场景改为 `withRollbackTransaction` 外层事务。
+- [x] 恢复码 fixture 的 User、UserCredential、恢复事务和恢复码集合均在同一个 Drizzle transaction 中建立；恢复码服务调用同一事务，内部事务使用 savepoint。
+- [x] 审计失败测试在外层事务中安装临时 PostgreSQL trigger；服务失败由内部 savepoint 回滚，最终外层 rollback 同时清理 fixture 与 trigger/function DDL。
+- [x] 同一恢复码并发单赢家测试继续使用已提交 fixture 和共享池独立连接，避免外层未提交事务导致并发测试失真。
+- [x] `consumeOpaqueRecoveryCodeForTransaction` 扩展为接受 `Database | DatabaseTransaction`，使 owner/version 查询与后续消费可以留在同一事务。
+- [ ] 本提交尚待精确 HEAD 的 Push CI、PR 主质量门、Dependency Probe 和 PostgreSQL Catalog Audit 验收。

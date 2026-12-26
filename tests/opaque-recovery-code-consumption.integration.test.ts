@@ -1,4 +1,6 @@
-import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredentialInTransaction, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
+import type { DatabaseTransaction } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -14,14 +16,14 @@ const integrationOptions = {
   timeout: 45_000,
 };
 
-async function createRecoveryFixture() {
+async function createRecoveryFixture(transaction?: DatabaseTransaction) {
   if (!databaseUrl) throw new Error("AUTH_PERSISTENCE_TEST_DATABASE_URL is required");
-  const db = drizzleDb
+  const db = transaction ?? drizzleDb;
   const userId = randomUUID();
   const recoveryId = randomUUID();
   const credentialVersion = 11;
 
-  await createUserWithCredential( {
+  await createUserWithCredentialInTransaction(db, {
     id: userId,
     email: `${userId}@opaque-recovery-consumption-test.invalid`,
   }, {
@@ -36,27 +38,28 @@ async function createRecoveryFixture() {
     // Use PostgreSQL's clock for timestamptz fixtures. The adapter's Date
     // parameter serialization can otherwise inherit a local UTC+8 offset.
     const issued = await replaceOpaqueRecoveryCodeSet(
-      drizzleDb,
+      db,
       { userId, credentialVersion, mode: "INITIAL" },
       async () => true,
     );
     assert.ok(issued);
-    return { db, userId, recoveryId, credentialVersion, codes: issued.codes };
+    return { db, userId, recoveryId, credentialVersion, codes: issued.codes, transactional: Boolean(transaction) };
   } catch (error) {
-    await deleteUserFixtures( userId);
+    if (!transaction) await deleteUserFixtures(userId);
     
     throw error;
   }
 }
 
 async function closeFixture(fixture: Awaited<ReturnType<typeof createRecoveryFixture>>) {
-  await deleteUserFixtures( fixture.userId);
+  if (!fixture.transactional) await deleteUserFixtures(fixture.userId);
   
 }
 
 test("valid recovery code is consumed once and advances the recovery transaction", integrationOptions, async () => {
-  const fixture = await createRecoveryFixture();
-  try {
+  await withRollbackTransaction(async (tx) => {
+    const fixture = await createRecoveryFixture(tx);
+
     // Assert each persisted precondition independently before exercising the
     // service. This makes a fixture/schema mismatch fail at its exact boundary.
     const credential = await fixture.db.select().from(userCredential).where(eq(userCredential.userId, fixture.userId)).then((rows) => requiredAt(rows, 0));
@@ -77,7 +80,7 @@ test("valid recovery code is consumed once and advances the recovery transaction
     assert.ok(storedCode, "matching unused recovery-code digest must exist");
 
     const diagnostics: { rejectionReason?: string } = {};
-    const accepted = await consumeOpaqueRecoveryCode(drizzleDb, {
+    const accepted = await consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion,
@@ -95,14 +98,14 @@ test("valid recovery code is consumed once and advances the recovery transaction
 
     const auditCount = await (await fixture.db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, fixture.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODE_CONSUMED")))).length;
     assert.equal(auditCount, 1);
-  } finally {
-    await closeFixture(fixture);
-  }
+
+  });
 });
 
 test("a consumed recovery code cannot be replayed", integrationOptions, async () => {
-  const fixture = await createRecoveryFixture();
-  try {
+  await withRollbackTransaction(async (tx) => {
+    const fixture = await createRecoveryFixture(tx);
+
     const input = {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
@@ -112,9 +115,8 @@ test("a consumed recovery code cannot be replayed", integrationOptions, async ()
     assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, input), true);
     assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, input), false);
     assert.equal(await (await fixture.db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, fixture.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODE_CONSUMED")))).length, 1);
-  } finally {
-    await closeFixture(fixture);
-  }
+
+  });
 });
 
 test("wrong-user, malformed, and stale-version recovery codes are rejected", integrationOptions, async () => {
@@ -122,7 +124,7 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
   const otherUserId = randomUUID();
   const otherRecoveryId = randomUUID();
   try {
-    await createUserWithCredential( {
+    await createUserWithCredentialInTransaction(fixture.db, {
       id: otherUserId,
       email: `${otherUserId}@opaque-recovery-consumption-test.invalid`,
     }, {
@@ -171,8 +173,9 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
 });
 
 test("expired or non-email-verified recovery transactions cannot consume a code", integrationOptions, async () => {
-  const fixture = await createRecoveryFixture();
-  try {
+  await withRollbackTransaction(async (tx) => {
+    const fixture = await createRecoveryFixture(tx);
+
     await fixture.db.update(opaqueAccountRecovery).set({ expiresAt: sql<Date>`clock_timestamp() - interval '1 minute'` }).where(eq(opaqueAccountRecovery.id, fixture.recoveryId));
     assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, {
       userId: fixture.userId,
@@ -189,14 +192,14 @@ test("expired or non-email-verified recovery transactions cannot consume a code"
       code: requiredAt(fixture.codes, 0),
     }), false);
     assert.equal(await (await fixture.db.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(eq(opaqueRecoveryCode.userId, fixture.userId), sql`"consumedAt" IS NOT NULL`))).length, 0);
-  } finally {
-    await closeFixture(fixture);
-  }
+
+  });
 });
 
 test("concurrent attempts to consume the same recovery code have one winner", integrationOptions, async () => {
-  const fixture = await createRecoveryFixture();
-  try {
+  await withRollbackTransaction(async (tx) => {
+    const fixture = await createRecoveryFixture(tx);
+
     const input = {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
@@ -210,16 +213,16 @@ test("concurrent attempts to consume the same recovery code have one winner", in
     assert.equal(results.filter(Boolean).length, 1);
     assert.equal(await (await fixture.db.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(eq(opaqueRecoveryCode.userId, fixture.userId), sql`"consumedAt" IS NOT NULL`))).length, 1);
     assert.equal(await (await fixture.db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, fixture.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODE_CONSUMED")))).length, 1);
-  } finally {
-    await closeFixture(fixture);
-  }
+
+  });
 });
 
 
 test("recovery code transaction lookup derives its owner and version server-side", integrationOptions, async () => {
-  const fixture = await createRecoveryFixture();
-  try {
-    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(drizzleDb, {
+  await withRollbackTransaction(async (tx) => {
+    const fixture = await createRecoveryFixture(tx);
+
+    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
       recoveryId: fixture.recoveryId,
       code: requiredAt(fixture.codes, 0),
     }), true);
@@ -238,9 +241,8 @@ test("recovery code transaction lookup derives its owner and version server-side
       code: requiredAt(fixture.codes, 1),
     }), false);
     assert.equal(await (await fixture.db.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(eq(opaqueRecoveryCode.userId, fixture.userId), sql`"consumedAt" IS NOT NULL`))).length, 1);
-  } finally {
-    await closeFixture(fixture);
-  }
+
+  });
 });
 
 async function installAuditFailureTrigger(db: typeof drizzleDb, userId: string, eventType: string) {
