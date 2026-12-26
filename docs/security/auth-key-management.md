@@ -109,7 +109,7 @@ pnpm auth:keys:audit
 export AUTH_PERSISTENCE_TEST_DATABASE_URL="postgresql://…/calendar_auth_test"
 : "${AUTH_PERSISTENCE_TEST_DATABASE_URL:?请先设置专用测试数据库连接}"
 export DATABASE_URL="$AUTH_PERSISTENCE_TEST_DATABASE_URL"
-pnpm prisma migrate deploy
+pnpm db:deploy
 pnpm test
 ```
 

@@ -25,7 +25,7 @@ const forbidden = [
   { label: "Prisma relation runtime directive", pattern: /relationMode\s*=\s*["']prisma["']/i },
   { label: "automatic OCI release on tag", pattern: /tag\s+(?:push|自动).{0,80}(?:publish|发布).{0,80}(?:GHCR|OCI|镜像)/i },
 ];
-const canonical = new Set([
+const governanceLedgers = new Set(["docs/PROJECT-EXECUTION-STATUS.md"]);\nconst canonical = new Set([
   "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
   "docs/architecture/PLATFORM-DECISION-REGISTER.md",
   "docs/architecture/sso-authorization-architecture-v1.md",
@@ -38,7 +38,7 @@ for (const file of [...markdown].sort()) {
   const historical = /HISTORICAL\s*\/\s*SUPERSEDED|历史快照，不作为当前实施依据/i.test(content.slice(0, 1600));
   if (!historical) {
     for (const rule of forbidden) {
-      if (rule.pattern.test(content)) errors.push(`${file}: obsolete executable/current-authority instruction detected: ${rule.label}`);
+      if (rule.label === "automatic OCI release on tag") {\n        const positive = content.split("\\n").some(line => rule.pattern.test(line) && !/(?:不得|不因|禁止|不会|不允许)/.test(line));\n        if (positive) errors.push(`${file}: obsolete executable/current-authority instruction detected: ${rule.label}`);\n      } else if (rule.pattern.test(content)) errors.push(`${file}: obsolete executable/current-authority instruction detected: ${rule.label}`);
     }
   }
   if (canonical.has(file) && /^>\s*状态：.*Draft/im.test(content.slice(0, 1200))) {

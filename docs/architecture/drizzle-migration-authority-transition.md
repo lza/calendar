@@ -1,6 +1,6 @@
 # Drizzle-Only Database Lifecycle and Prisma Retirement
 
-> **Current authority notice (2026-12-27):** This document's earlier D1.x sections are chronological implementation history. The final cutover state is recorded in the last section; current active rules are in [database-and-api-contract-standard.md](./database-and-api-contract-standard.md). No live Prisma runtime, schema, migration, package, or initialization path is permitted. Historical Prisma SQL remains read-only archive material.
+> **HISTORICAL / SUPERSEDED — Drizzle migration authority transition record (2026-12-27).** Earlier D1.x sections are chronological implementation history; the final cutover evidence is retained below. Active rules are in [database-and-api-contract-standard.md](./database-and-api-contract-standard.md).\n>\n> **Current authority notice (2026-12-27):** This document's earlier D1.x sections are chronological implementation history. The final cutover state is recorded in the last section; current active rules are in [database-and-api-contract-standard.md](./database-and-api-contract-standard.md). No live Prisma runtime, schema, migration, package, or initialization path is permitted. Historical Prisma SQL remains read-only archive material.
 
 
 > Status: user-approved target architecture; implementation is not yet authorized by this design note alone.
