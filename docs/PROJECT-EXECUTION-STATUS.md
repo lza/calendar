@@ -3675,3 +3675,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The recovery-completion suite retains rollback assertions for both audit insertion failure and session-revocation failure, using PostgreSQL trigger/function injection through Drizzle.
 - Migrated the OPAQUE login HTTP integration suite's fixture setup and all persistence assertions to Drizzle, including legacy accounts, credentials, sessions, password-reset tokens, recovery-code sets, audit events, and stale-version mutations.
 - Removed the Prisma adapter/client from these suites; the HTTP test continues to exercise the isolated Next.js process and browser-facing OPAQUE flow. The OPAQUE HTTP test remains opt-in via its existing environment flag.
+
+
+## 2026-12-26 — Complete the last Prisma-backed integration test cutovers
+
+- The repository audit identified two additional direct Prisma integration suites that had not actually been migrated despite earlier progress notes: OPAQUE recovery completion and OPAQUE login HTTP.
+- Both suites now use the shared Drizzle pool for fixture creation, reads, writes, counts, PostgreSQL clock queries, lock observation, trigger injection, and cleanup.
+- Recovery completion preserves device-before-session lock-order verification, single-winner concurrency, credential/version and authorization-state assertions, and rollback checks for audit/session persistence failures.
+- OPAQUE login HTTP preserves its opt-in isolated Next.js server test, session-cookie assertions, legacy-account behavior, recovery-code issuance/rotation, reset-token behavior, tamper rejection, and stale-credential rejection.
+- With these two suites migrated, the full code scan found no remaining direct Prisma imports or Prisma Client calls in application, library, scripts, or test TypeScript/JavaScript sources. Runtime/configuration/lockfile removal is the next cutover step; the Prisma history archive remains separately classified.
