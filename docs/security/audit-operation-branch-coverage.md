@@ -62,3 +62,10 @@ The catalog checker and unit test now require every API operation key marked as 
 - Added a PostgreSQL integration regression for a session context whose user row is no longer present at the point of account-page audit.
 - `recordAccountPageAccess` must reject with `ACCOUNT_PAGE_USER_UNAVAILABLE` after the locked principal lookup and must not append an `ACCOUNT_PAGE_ACCESSED` success event.
 - This documents the missing-principal-row failure branch only. It does not establish route authentication denial, session revocation races, or retry/replay coverage; the operation remains pending.
+
+## Account profile and avatar mutation branches (2026-12-26)
+
+- Added PostgreSQL integration evidence for missing-principal mutation outcomes: profile update returns null, avatar upload/delete return false, and no success audit event is appended when the target user row does not exist.
+- Added injected immutable-audit INSERT failure coverage for `PROFILE_UPDATED` and `AVATAR_DELETED`. Each test asserts the underlying user/profile or avatar state remains unchanged and no event row is committed.
+- Existing coverage continues to prove successful profile/avatar mutations, avatar reads with and without stored bytes, exact trusted session/device attribution, bounded metadata, and upload rollback on audit failure.
+- These cases close only the named service-level branches. Route authentication/authorization denial, malformed input, session revocation races, and applicable retry semantics remain separately unverified; no catalog entry is promoted to verified.

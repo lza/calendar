@@ -4602,3 +4602,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增 `tests/account-page-audit.integration.test.ts` PostgreSQL 回归：传入已不存在的用户ID时，`recordAccountPageAccess` 必须在锁定主体查询后以 `ACCOUNT_PAGE_USER_UNAVAILABLE` 失败，且数据库中不得出现 `ACCOUNT_PAGE_ACCESSED` 成功事件。
 - 更新审计分支覆盖文档，明确这只证明缺失主体行分支，不代表认证拒绝、session撤销竞态、重试/重放等分支已完成；目录状态仍为 pending。
 - 上一提交 `0b64c22` 的PR CI run `51969604761` 已成功。本次新增测试需等待新HEAD CI验收。
+
+### 2026-12-26：账户 Profile / Avatar 审计分支扩展
+
+- 最新账户页缺失主体行提交 `d8a05bc` 的 PR CI run `51970103576` 已完成 success；Typecheck、审计 metadata/catalog 门禁、Drizzle 空库基线与 ACL 检查、单元/PostgreSQL 集成测试及 Next.js production build 均通过。
+- 为 `account-profile-audit` 增加缺失主体写入分支：Profile 更新返回 null、Avatar 上传/删除返回 false，均不得追加成功审计事件。
+- 增加 `PROFILE_UPDATED` 与 `AVATAR_DELETED` 审计 INSERT 故障注入测试，验证资料/头像状态变更回滚且不留下审计行；原有 `AVATAR_UPLOADED` 回滚测试保留。
+- 这批只增加服务层分支证据，不将相关API的 `outcomeCoverageStatus` 标记为 verified；认证/授权拒绝、输入错误、session撤销竞态和适用的重试语义仍需覆盖。
+- 新增测试及文档更新待最新 HEAD PR CI 验收。PR #72 保持 Open / Draft / Unmerged。

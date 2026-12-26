@@ -98,3 +98,53 @@ test("avatar mutation rolls back if its immutable audit append fails", options, 
     assert.equal((await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId))).length, 0);
   });
 });
+
+test("profile and avatar mutations return not-found without appending success audit events", options, async () => {
+  await withRollbackTransaction(async (tx) => {
+    const missingUserId = randomUUID();
+    const context = { user: { id: missingUserId }, sessionId: randomUUID(), deviceId: null };
+    assert.equal(await updateUserProfileWithAudit(tx, context, "不可写入"), null);
+    assert.equal(await saveUserAvatarWithAudit(tx, context, Buffer.from([1, 2, 3]), "image/png"), false);
+    assert.equal(await deleteUserAvatarWithAudit(tx, context), false);
+    assert.equal((await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, missingUserId))).length, 0);
+  });
+});
+
+test("profile mutation rolls back if its immutable audit append fails", options, async () => {
+  await withUser(async (tx, userId, context) => {
+    await installAuditFailureTrigger(tx, {
+      userId,
+      eventType: "PROFILE_UPDATED",
+      message: "injected profile audit failure",
+    });
+    await assert.rejects(
+      () => updateUserProfileWithAudit(tx, context, "不得持久化"),
+      (error: unknown) => hasNestedErrorMessage(error, "injected profile audit failure"),
+    );
+    const [stored] = await tx.select({ nickname: user.nickname }).from(user).where(eq(user.id, userId));
+    assert.equal(stored?.nickname, null);
+    assert.equal((await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId))).length, 0);
+  });
+});
+
+test("avatar deletion rolls back if its immutable audit append fails", options, async () => {
+  await withUser(async (tx, userId, context) => {
+    const originalBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x07, 0x08]);
+    await tx.update(user).set({ avatarData: originalBytes, avatarMimeType: "image/png", avatarUpdatedAt: new Date() })
+      .where(eq(user.id, userId));
+    await installAuditFailureTrigger(tx, {
+      userId,
+      eventType: "AVATAR_DELETED",
+      message: "injected avatar deletion audit failure",
+    });
+    await assert.rejects(
+      () => deleteUserAvatarWithAudit(tx, context),
+      (error: unknown) => hasNestedErrorMessage(error, "injected avatar deletion audit failure"),
+    );
+    const [stored] = await tx.select({ avatarData: user.avatarData, avatarMimeType: user.avatarMimeType })
+      .from(user).where(eq(user.id, userId));
+    assert.deepEqual(Buffer.from(stored?.avatarData ?? []), originalBytes);
+    assert.equal(stored?.avatarMimeType, "image/png");
+    assert.equal((await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId))).length, 0);
+  });
+});
