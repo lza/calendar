@@ -6,7 +6,7 @@
 > 最后核对：2026-12-26  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD：`fbfae0a3627f8998d81047094fc22b49c7857596`；最近一次代码提交：`90d5fab762218536235f6880a7e56938aed59e05`；最近一次文档同步：`fbfae0a3627f8998d81047094fc22b49c7857596`。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次已通过 CI 的审计代码提交：`98a44f5a6945800e3dd9aa0506039f5b01b24c79`；文档同步持续跟进。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4267,3 +4267,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Updated device-revocation integration expectation for arbitrary test reasons to persist only `OTHER`.
 - Commit: `69a0cfb24132b75e98424d3227f90059b000d388` (password metadata integration and revocation test update); preceding commits `032a021`, `cb0e52c`, `71ea9be` contain schema/tests and remaining audit writer integration.
 - CI has not yet run against this metadata implementation. Audit metadata historical-data scan and external backup/WORM/PITR remain open. Stage 4 remains OPEN.
+
+
+## 2026-12-26 — 审计 metadata allowlist CI 验收通过
+
+- CI：<https://github.com/lza/calendar/actions/runs/51950350534>，结论 SUCCESS。
+- 审计 metadata 严格 schema 与写入路径改造通过 TypeScript 检查、Drizzle lifecycle/pool contract、PostgreSQL baseline/ACL migration、数据库策略检查、历史 Prisma Migration archive integrity 和 Next.js production build。
+- 测试：127 tests，126 pass、0 fail、1 skipped；包括审计 metadata schema 的未知字段拒绝、敏感字段拒绝、固定枚举/计数范围和事件 result 约束。
+- 设备撤销事件不再永久保存自由文本 reason；未知/测试输入被归一化为 `OTHER`。
+- ACL catalog gate 和测试后清理 gate 均通过；运行账号仍仅有 AuthAuditEvent SELECT/INSERT。
+- Stage 4 审计账本第一阶段（运行身份隔离、数据库不可变 ACL、metadata allowlist）已完成代码与 CI 验收；WORM/Object Lock、PITR/WAL、签名归档、RPO/RTO、恢复演练和长期检索扩展仍未完成。
