@@ -3408,3 +3408,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - 本批将管理员假期页的 CN 规则集和年度安排查询改为共享 Drizzle 数据库与 schema 表；保留原有管理员身份检查、CN 范围、排序和 DTO 映射。设备撤销路由移除无用 Prisma import，撤销仍由已迁移的 Drizzle 持久化服务执行。
 - 本批不删除 Prisma 兼容层、依赖、配置或历史 Migration。待全仓库运行时/测试/脚本引用审计完成后，再统一切换 package scripts 和移除 Prisma runtime/CLI。
 - 本提交尚待新的 Push / PR CI 验收；未声称本地执行测试。
+
+
+## 2026-12-26：认证会话版本集成测试迁移到 Drizzle
+
+- 将 `tests/auth-session-version.integration.test.ts` 从 Prisma Client / PrismaPg 改为共享 Drizzle DB 与 schema 查询；测试 fixture 创建和清理均通过 Drizzle helper。
+- 保留无 UserCredential 历史用户的 version-zero 兼容语义、凭据版本升级后的旧会话拒绝、过期时间校验和无效会话不落库断言。
+- 保留 credential update 与 session persistence 的真实跨连接竞争：测试事务持有 User 行锁，持久化服务通过共享 Pool 的另一连接等待后读取最新 credential version；未用单事务包装该并发路径。
+- 本批尚未移除 Prisma runtime 或依赖。该提交须由精确 HEAD 的 Typecheck、PostgreSQL integration、build、Catalog Audit 与 Dependency Probe 验收。

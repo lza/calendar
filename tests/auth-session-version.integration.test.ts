@@ -1,75 +1,81 @@
-import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { test } from "node:test";
-import { db as drizzleDb } from "../lib/db/client";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../app/generated/prisma/client";
+import { db } from "../lib/db/client";
+import { authSession, user, userCredential } from "../lib/db/schema";
 import { persistAuthSession } from "../lib/session";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !databaseUrl, timeout: 30_000 };
 
-async function databaseExpiry(db: PrismaClient, offsetMs: number): Promise<Date> {
-  const rows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
+async function databaseExpiry(offsetMs: number): Promise<Date> {
+  const result = await db.execute(sql`
     SELECT clock_timestamp() + (${offsetMs} * INTERVAL '1 millisecond') AS "expiresAt"
-  `;
-  return requiredAt(rows, 0).expiresAt;
+  `);
+  const row = result.rows[0] as { expiresAt: Date } | undefined;
+  assert.ok(row);
+  return row.expiresAt;
 }
 
 test("legacy sessions capture and enforce the current credential version", options, async () => {
   if (!databaseUrl) return;
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const userId = randomUUID();
   const tokenHash = () => randomBytes(32).toString("hex");
-  const expiresAt = await databaseExpiry(db, 60_000);
+  const expiresAt = await databaseExpiry(60_000);
 
   try {
-    await db.user.create({
-      data: { id: userId, email: `${userId}@legacy-session-test.invalid` },
+    await db.insert(user).values({
+      id: userId,
+      email: `${userId}@legacy-session-test.invalid`,
+      updatedAt: new Date(),
     });
 
     // Historical users without UserCredential are treated as version zero.
     const legacyToken = tokenHash();
-    assert.equal(await persistAuthSession(drizzleDb, {
+    assert.equal(await persistAuthSession(db, {
       userId, expectedCredentialVersion: 0, tokenHash: legacyToken, expiresAt,
     }), 0);
-    const legacySession = await db.authSession.findUniqueOrThrow({
-      where: { tokenHash: legacyToken },
-    });
+    const [legacySession] = await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, legacyToken)).limit(1);
+    assert.ok(legacySession);
     assert.equal(legacySession.credentialVersion, 0);
 
-    // A password reset/change must provision and increment a credential row,
-    // otherwise a version-zero session could survive the compatibility path.
-    await db.userCredential.upsert({
-      where: { userId },
-      update: { credentialVersion: { increment: 1 } },
-      create: { userId, credentialVersion: 1 },
+    // Provisioning a credential row invalidates compatibility sessions.
+    await db.insert(userCredential).values({
+      id: randomUUID(),
+      userId,
+      credentialVersion: 1,
+      updatedAt: new Date(),
     });
-    const currentCredential = await db.userCredential.findUniqueOrThrow({ where: { userId } });
+    const [currentCredential] = await db.select().from(userCredential)
+      .where(eq(userCredential.userId, userId)).limit(1);
+    assert.ok(currentCredential);
     assert.equal(currentCredential.credentialVersion, 1);
     assert.notEqual(legacySession.credentialVersion, currentCredential.credentialVersion);
 
     await assert.rejects(
-      () => persistAuthSession(drizzleDb, {
+      () => persistAuthSession(db, {
         userId, expectedCredentialVersion: 0, tokenHash: tokenHash(), expiresAt,
       }),
       (error: unknown) => error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED",
     );
 
     const currentToken = tokenHash();
-    assert.equal(await persistAuthSession(drizzleDb, {
+    assert.equal(await persistAuthSession(db, {
       userId, expectedCredentialVersion: 1, tokenHash: currentToken, expiresAt,
     }), 1);
-    const currentSession = await db.authSession.findUniqueOrThrow({
-      where: { tokenHash: currentToken },
-    });
+    const [currentSession] = await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, currentToken)).limit(1);
+    assert.ok(currentSession);
     assert.equal(currentSession.credentialVersion, 1);
 
     const expiredToken = tokenHash();
-    const expiredAt = await databaseExpiry(db, -60_000);
+    const expiredAt = await databaseExpiry(-60_000);
     await assert.rejects(
-      () => persistAuthSession(drizzleDb, {
+      () => persistAuthSession(db, {
         userId,
         expectedCredentialVersion: 1,
         tokenHash: expiredToken,
@@ -77,18 +83,18 @@ test("legacy sessions capture and enforce the current credential version", optio
       }),
       (error: unknown) => error instanceof Error && error.message === "AUTH_SESSION_EXPIRY_INVALID",
     );
-    assert.equal(await db.authSession.count({ where: { tokenHash: expiredToken } }), 0);
+    const [expiredSession] = await db.select({ id: authSession.id }).from(authSession)
+      .where(eq(authSession.tokenHash, expiredToken)).limit(1);
+    assert.equal(expiredSession, undefined);
   } finally {
     await deleteUserFixtures(db, userId);
-    await db.$disconnect();
   }
 });
 
 test("legacy session persistence serializes with credential changes on the User row", options, async () => {
   if (!databaseUrl) return;
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const userId = randomUUID();
-  const expiresAt = await databaseExpiry(db, 60_000);
+  const expiresAt = await databaseExpiry(60_000);
 
   try {
     await createUserWithCredential(db, {
@@ -97,15 +103,14 @@ test("legacy session persistence serializes with credential changes on the User 
     }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
 
     let stalePersistence: Promise<number> | undefined;
-    await db.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`
         SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
-      `;
-      await tx.userCredential.update({
-        where: { userId },
-        data: { credentialVersion: { increment: 1 } },
-      });
-      stalePersistence = persistAuthSession(drizzleDb, {
+      `);
+      await tx.update(userCredential)
+        .set({ credentialVersion: sql`${userCredential.credentialVersion} + 1`, updatedAt: new Date() })
+        .where(eq(userCredential.userId, userId));
+      stalePersistence = persistAuthSession(db, {
         userId,
         expectedCredentialVersion: 0,
         tokenHash: randomBytes(32).toString("hex"),
@@ -120,16 +125,10 @@ test("legacy session persistence serializes with credential changes on the User 
       persistence,
       (error: unknown) => error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED",
     );
-    assert.equal(await db.authSession.count({ where: { userId } }), 0);
+    const [remaining] = await db.select({ id: authSession.id }).from(authSession)
+      .where(eq(authSession.userId, userId)).limit(1);
+    assert.equal(remaining, undefined);
   } finally {
     await deleteUserFixtures(db, userId);
-    await db.$disconnect();
   }
 });
-
-
-function requiredAt<T>(values: readonly T[], index: number): T {
-  const value = values[index];
-  assert.ok(value, `Expected a value at index ${index}`);
-  return value;
-}
