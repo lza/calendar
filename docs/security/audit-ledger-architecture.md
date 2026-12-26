@@ -1,6 +1,7 @@
 # 审计事件不可变、永久保留与规模化架构
 
-> 状态：架构决策已登记；数据库权限隔离、备份流水线、检索扩展和恢复演练尚未实施。不得将本文档描述为已完成的数据库强制保护或已建立永久备份。\n> 全项目通用的数据增长与检索演进要求见 [全项目数据增长与检索架构规范](../DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md)；审计账本必须同时满足两份规范。
+> 状态：数据库身份分离、AuthAuditEvent ACL migration、运行身份负向测试与 CI catalog gate 已进入实现；首次 CI 验证待执行。WORM 永久归档、PITR/WAL 备份流水线、历史检索扩展和恢复演练仍未实施。不得将代码实现等同于生产数据库已完成部署或永久备份已建立。
+> 全项目通用的数据增长与检索演进要求见 [全项目数据增长与检索架构规范](../DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md)；审计账本必须同时满足两份规范。
 
 ## 1. 目标与强制原则
 
@@ -15,10 +16,10 @@
 
 - 当前 Drizzle 表为 AuthAuditEvent，字段包含 id、可空 userId/sessionId/deviceId、eventType、result、metadata、createdAt；现有索引为 (userId, createdAt) 与 (eventType, createdAt)。
 - 安全状态变更与对应审计事件在同一事务写入；审计写入失败会使相应状态变更回滚。
-- 当前应用设计是 append-oriented，但 Schema 本身没有阻止 UPDATE/DELETE 的机制。
-- 当前应用使用共享 node-postgres Pool；尚未完成 runtime database principal 与 migration/table-owner principal 的分离。
+- 应用运行身份与迁移 owner 已通过独立连接分离；ACL forward migration 将 AuthAuditEvent runtime 权限限制为 SELECT/INSERT，并保留迁移 owner 的 DDL 权限。
+- 应用 `DATABASE_URL` 固定使用 `calendar_runtime`；Drizzle CLI 使用独立 `MIGRATION_DATABASE_URL`（`calendar_migrator`）。运行角色不是表 owner，迁移角色不是 superuser；`DATABASE_ADMIN_URL` 仅用于一次性角色配置，不能进入 Web 进程。
 - 当前未定义正式审计保留期限、永久归档介质、PITR/WAL 归档、异地副本、RPO/RTO、恢复演练和历史检索服务。
-- 因此当前不能宣称数据库已经保证审计不可变，也不能宣称已实现永久备份。
+- 首次 CI 通过后，可以确认应用 runtime role 的 PostgreSQL ACL 不允许修改审计表；该保证不覆盖 superuser/可信 DBA、数据库主机 root 或存储层被攻破。生产角色配置仍需部署时执行。永久备份尚未实现。
 
 ## 3. 数据库不可变性：不使用 Trigger 的强制方案
 
@@ -53,6 +54,27 @@
 - 检查 PUBLIC、schema 默认权限、未来对象默认权限没有重新授予写权限。
 - CI 在 PostgreSQL catalog 中验证 owner、ACL、角色属性和成员关系；仅静态 grep 不算通过。
 - migration role 可以部署迁移，但不进入运行环境；所有 break-glass 改动需要独立审批和审计。
+
+### 3.4 当前实施与运行时权限边界
+
+- 应用连接 `DATABASE_URL` 必须认证为 `calendar_runtime`；该角色为 NOLOGIN? 不，必须为 LOGIN，但配置为 NOSUPERUSER、NOCREATEDB、NOCREATEROLE、NOINHERIT、NOBYPASSRLS，且不属于任何其他角色。
+- Drizzle CLI 与所有 schema-changing 命令使用 `MIGRATION_DATABASE_URL`，认证为 `calendar_migrator`。它拥有应用 schema、业务表与迁移账本，但不是 superuser；不得将该连接注入 Next.js 运行进程。
+- `DATABASE_ADMIN_URL` 只用于 `pnpm db:roles:provision` 的一次性角色与 owner 配置。CI 只在该步骤临时注入 admin URL，构建与测试步骤不接收该值。
+- `0001_audit_ledger_runtime_acl.sql` 对所有业务表授予 runtime 所需 CRUD；随后对 `AuthAuditEvent` 撤销全部权限并仅授予 SELECT、INSERT。未来 migrator 在 public schema 创建的普通业务表通过 default privileges 获得 CRUD。
+- `scripts/assert-audit-ledger-privileges.mjs` 以 runtime 身份读取 PostgreSQL catalogs，检查 AuthAuditEvent owner、runtime/migrator 角色属性、role membership、schema CREATE、PUBLIC ACL 以及 SELECT/INSERT-only 权限。CI 在迁移后和集成测试清理后各执行一次。
+- `tests/audit-ledger-immutability.integration.test.ts` 通过真实 runtime 连接验证 INSERT/SELECT 成功，UPDATE/DELETE/TRUNCATE 均因 PostgreSQL 权限拒绝失败。
+- 为保留“应用运行身份无 DDL 权限”，故障注入测试不再由 runtime 创建 trigger。统一 runner 通过 migrator 预置两条仅测试使用的通用 trigger，测试事务用 `SET LOCAL` 风格的自定义 GUC 精确启用，测试结束后统一删除；这些 trigger 不属于产品 schema，CI 前后均验证无残留。
+- 该 ACL 保证针对应用 runtime principal。拥有表的迁移身份、PostgreSQL superuser、数据库主机 root 和存储管理员仍属于受信任高权限边界；防御这些主体需要独立 WORM/Object Lock 副本、签名 manifest 与恢复校验。
+
+### 3.5 本地研发连接配置
+
+1. 在本机 PostgreSQL 创建目标数据库，准备一个有角色管理和 schema owner 配置权限的本地管理员连接。
+2. 在私有环境文件中配置 `DATABASE_URL`（calendar_runtime）、`MIGRATION_DATABASE_URL`（calendar_migrator）和临时 `DATABASE_ADMIN_URL`；三者必须指向同一数据库。
+3. 执行 `pnpm db:roles:provision`，确认成功后立即从应用启动环境中移除 `DATABASE_ADMIN_URL`。
+4. 执行 `pnpm db:init`；后续 migration/reset 由 migrator 身份执行，seed、业务服务和测试由 runtime 身份执行。
+5. 测试环境另建 `*_test` 数据库，并为两种角色分别配置连接；`AUTH_PERSISTENCE_TEST_DATABASE_URL` 必须与 runtime URL 完全一致。
+
+不要将管理员、迁移或运行时密码写入 Git；不要复用生产角色凭据到开发/CI。
 
 ## 4. 永久保留与防篡改副本
 
@@ -126,8 +148,8 @@
 
 - [x] 将数据库不可变、永久保留、长期备份和规模化检索列为强制产品要求。
 - [x] 记录当前 Schema/权限/备份能力差距。
-- [ ] 定义独立 migration owner 与 runtime role 的连接和 secret 生命周期。
-- [ ] 设计并实现 AuthAuditEvent ACL migration、CI catalog privilege gate 和 runtime-role 负向集成测试。
+- [x] 定义独立 migration owner 与 runtime role 的连接和 secret 生命周期（`MIGRATION_DATABASE_URL` / `DATABASE_URL`）。
+- [x] 实现 AuthAuditEvent ACL forward migration、CI catalog privilege gate 和 runtime-role UPDATE/DELETE/TRUNCATE 负向集成测试（首次 CI 验证待执行）。
 - [ ] 审核全部 AuthAuditEvent 写入点，确保只追加并与安全状态变更原子提交。
 - [ ] 为审计 metadata 建立字段 allowlist/secret redaction policy。
 - [ ] 建立数据增长、索引和查询基准测试。

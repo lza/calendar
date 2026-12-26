@@ -8,8 +8,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
 const { Pool } = pg;
-const url = process.env.DATABASE_URL?.trim();
-if (process.env.DATABASE_ENVIRONMENT !== "test" || !url || url !== process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL?.trim()) throw new Error("Explicit disposable test database required.");
+const url = process.env.MIGRATION_DATABASE_URL?.trim();
+const runtimeUrl = process.env.DATABASE_URL?.trim();
+if (process.env.DATABASE_ENVIRONMENT !== "test" || !url || !runtimeUrl || runtimeUrl !== process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL?.trim()) throw new Error("Explicit disposable test database and separated runtime/migration URLs required.");
+const runtimeTarget = new URL(runtimeUrl);
+const migrationTarget = new URL(url);
+if (runtimeTarget.hostname !== migrationTarget.hostname || (runtimeTarget.port || "5432") !== (migrationTarget.port || "5432") || runtimeTarget.pathname !== migrationTarget.pathname) throw new Error("Runtime and migration URLs must target the same test database.");
 const database = decodeURIComponent(new URL(url).pathname.replace(/^\//, ""));
 if (!database.endsWith("_test")) throw new Error("Database name must end in _test.");
 const folder = resolve(process.argv[2] ?? "artifacts/drizzle-baseline");
@@ -33,7 +37,7 @@ const fields = {
 const ids = {tables:["schema_name","table_name"],columns:["schema_name","table_name","ordinal_position"],enums:["schema_name","enum_name","sort_order"],indexes:["schema_name","table_name","index_name"],constraints:["schema_name","table_name","constraint_name"],triggers:["schema_name","table_name","trigger_name"]};
 const stable = (v) => Array.isArray(v) ? "["+v.map(stable).join(",")+"]" : v && typeof v==="object" ? "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+stable(v[k])).join(",")+"}" : JSON.stringify(v);
 async function catalogDigest() {
-  const result=spawnSync(process.execPath,["scripts/export-postgres-catalog.mjs",catalogPath],{encoding:"utf8",env:{...process.env,DATABASE_ENVIRONMENT:"test",DATABASE_URL:url,AUTH_PERSISTENCE_TEST_DATABASE_URL:url}});
+  const result=spawnSync(process.execPath,["scripts/export-postgres-catalog.mjs",catalogPath],{encoding:"utf8",env:{...process.env,DATABASE_ENVIRONMENT:"test",DATABASE_URL:runtimeUrl,AUTH_PERSISTENCE_TEST_DATABASE_URL:runtimeUrl}});
   if(result.status!==0){process.stderr.write(result.stdout??"");process.stderr.write(result.stderr??"");throw new Error("Catalog export failed.");}
   const catalog=JSON.parse(await readFile(catalogPath,"utf8")), shape={};
   for(const [category,selected] of Object.entries(fields)){

@@ -4225,3 +4225,20 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - [ ] 尚未部署生产级WORM归档、只读副本或专用搜索/分析系统；按研发阶段和实际容量证据分阶段推进。
 
 **后续执行强制规则：** 每次继续项目前读取本规范；新增或修改数据域时同步更新对应设计文档和本台账；每个子项目PR必须说明规范适用性和阶段验收证据。当前主线仍为阶段4逻辑引用完整性与审计账本治理，阶段4未完成。
+
+
+## 2026-12-26 — AuthAuditEvent 数据库不可变 ACL 第一阶段实现（CI 待验证）
+
+- 当前分支：`feat/opaque-rfc9807-prototype`；PR #72 必须保持 Open / Draft / Unmerged。
+- 原 CI 全部使用 PostgreSQL `postgres` 超级用户作为应用、迁移和测试连接；此前仅文档设计，不具备真实数据库不可变性。本轮改为双身份：
+  - `DATABASE_URL`：`calendar_runtime`，应用与业务集成测试使用，非 owner、非 superuser、NOINHERIT。
+  - `MIGRATION_DATABASE_URL`：`calendar_migrator`，Drizzle schema/migration owner，非 superuser。
+  - `DATABASE_ADMIN_URL`：只供角色首次 provision，不进入应用运行环境。
+- 新增 `scripts/provision-database-roles.mjs`：幂等配置角色、schema/table/type owner、连接权限、默认业务表权限和角色属性；拒绝 runtime 继承其他角色。
+- 新增 Drizzle forward migration `0001_audit_ledger_runtime_acl.sql`：业务表保留所需 CRUD；AuthAuditEvent 对 runtime 只授予 SELECT/INSERT，撤销全部其他权限；默认权限只对 migrator 创建的普通业务表授权。
+- Drizzle CLI 改用 `MIGRATION_DATABASE_URL`；reset/deploy guard 校验 runtime 与 migration URL 指向同一数据库且角色身份正确；baseline 验证只应用原始 0000 schema migration，之后再由 deploy 应用 0001 ACL migration。
+- 新增 `scripts/assert-audit-ledger-privileges.mjs` PostgreSQL catalog gate，验证表 owner、runtime/migration 角色属性、role membership、schema 权限、PUBLIC ACL 及 runtime 的 SELECT/INSERT-only 权限；CI 在迁移后和全部集成测试后各执行一次。
+- 新增 runtime integration regression，真实尝试 UPDATE / DELETE / TRUNCATE 均须以 PostgreSQL permission denied 失败，同时证明 INSERT / SELECT 成功。
+- 既有测试通过 migration role 安装短生命周期故障注入 trigger；runtime 只通过事务级 test GUC 激活，不具备 CREATE FUNCTION/TRIGGER 权限。集成测试统一 runner 在所有测试结束后清理测试 trigger；fixture cleanup 不再删除 AuthAuditEvent。
+- `.env.example` 已示例化两条独立连接；本轮没有访问或修改用户本地/生产数据库，也没有设置任何真实凭据。
+- 本次代码变更等待 CI 验证；CI 通过前不把数据库不可变控制标记为验收完成。永久备份/WORM、签名归档、PITR、RPO/RTO 和长期检索仍是未完成工作。Stage 4 继续 OPEN。

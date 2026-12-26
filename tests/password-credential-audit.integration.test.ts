@@ -9,6 +9,8 @@ import { authAuditEvent, authSession, passwordResetToken, user, userCredential }
 import { consumePasswordResetToken } from "../lib/security/password-reset-consumption";
 import { changeLegacyPassword } from "../lib/security/password-change";
 
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
+
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
 
@@ -37,23 +39,8 @@ async function createActiveSession(tx: DatabaseTransaction, userId: string) {
   return requiredAt(rows, 0);
 }
 
-async function installAuditFailureTrigger(tx: DatabaseTransaction, userId: string, eventType: string) {
-  const suffix = randomUUID().replace(/-/g, "");
-  const functionName = "test_password_audit_abort_" + suffix;
-  const triggerName = "test_password_audit_abort_trigger_" + suffix;
-  await tx.execute(sql.raw(`
-    CREATE FUNCTION "${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$
-    BEGIN
-      IF NEW."userId" = '${userId}'::uuid AND NEW."eventType" = '${eventType}' THEN
-        RAISE EXCEPTION 'injected password audit persistence failure';
-      END IF;
-      RETURN NEW;
-    END;
-    $$`));
-  await tx.execute(sql.raw(`
-    CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent"
-    FOR EACH ROW EXECUTE FUNCTION "${functionName}"()
-  `));
+async function installAuditFailure(tx: DatabaseTransaction, userId: string, eventType: string) {
+  await installAuditFailureTrigger(tx, { userId, eventType, message: "injected password audit persistence failure" });
 }
 
 test("password change writes a success audit event in the credential transaction", integrationOptions, async () => {
@@ -80,7 +67,7 @@ test("password change writes a success audit event in the credential transaction
 test("password change rolls back credential mutation when audit persistence fails", integrationOptions, async () => {
   await withLegacyCredential(async (tx, userId) => {
     const session = await createActiveSession(tx, userId);
-    await installAuditFailureTrigger(tx, userId, "PASSWORD_CHANGED");
+    await installAuditFailure(tx, userId, "PASSWORD_CHANGED");
     await assert.rejects(changeLegacyPassword(tx, {
       userId, expectedPasswordHash: "old-password-hash", nextPasswordHash: "must-rollback",
     }), (error: unknown) => hasNestedErrorMessage(error, "injected password audit persistence failure"));
@@ -139,7 +126,7 @@ test("password reset rolls back token and credential changes when audit persiste
       id: tokenId, userId, tokenHash,
       expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'`,
     });
-    await installAuditFailureTrigger(tx, userId, "PASSWORD_RESET_COMPLETED");
+    await installAuditFailure(tx, userId, "PASSWORD_RESET_COMPLETED");
     await assert.rejects(consumePasswordResetToken(tx, {
       tokenId, tokenHash, userId, passwordHash: "must-rollback",
     }), (error: unknown) => hasNestedErrorMessage(error, "injected password audit persistence failure"));

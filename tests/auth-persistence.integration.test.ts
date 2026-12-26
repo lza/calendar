@@ -12,6 +12,8 @@ import { discardPasswordResetToken, reservePasswordResetToken } from "../lib/sec
 import { consumePasswordResetToken } from "../lib/security/password-reset-consumption";
 import { startAuthKeyRotation } from "../lib/security/auth-key-rotation";
 
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
+
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
 
@@ -1170,18 +1172,7 @@ test("account write rate limiting rejects before the protected user update", int
 
 test("device revocation rolls back every state change when audit persistence fails", integrationOptions, async () => {
   await withRollbackDrizzleFixture(async (tx, ids) => {
-    const suffix = randomUUID().replace(/-/g, "");
-    const functionName = "test_device_revoke_audit_abort_" + suffix;
-    const triggerName = "test_device_revoke_audit_abort_trigger_" + suffix;
-    const functionSql =
-      `CREATE FUNCTION "${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$ ` +
-      `BEGIN IF NEW."userId" = '${ids.userId}'::uuid AND NEW."eventType" = 'DEVICE_REVOKED' ` +
-      "THEN RAISE EXCEPTION 'injected device revocation audit failure'; END IF; " +
-      "RETURN NEW; END; $$";
-    await tx.execute(sql.raw(functionSql));
-    await tx.execute(sql.raw(
-      `CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`,
-    ));
+    await installAuditFailureTrigger(tx, { userId: ids.userId, eventType: "DEVICE_REVOKED", message: "injected device revocation audit failure" });
       await assert.rejects(
         revokeAuthDevice(tx, { userId: ids.userId, deviceId: ids.deviceId, reason: "audit-failure-test" }),
         (error: unknown) => hasNestedErrorMessage(error, "injected device revocation audit failure"),

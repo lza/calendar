@@ -28,7 +28,7 @@ try {
   `);
   const identity = result.rows[0];
   if (!identity || identity.database_name !== target.databaseName) {
-    throw new Error("Connected PostgreSQL identity does not match DATABASE_URL. Operation refused.");
+    throw new Error("Connected PostgreSQL identity does not match the explicitly selected database URL. Operation refused.");
   }
   const expectedAddress = process.env.DATABASE_EXPECTED_SERVER_ADDRESS?.trim();
   if (expectedAddress && identity.server_address !== expectedAddress) {

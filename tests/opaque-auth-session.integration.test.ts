@@ -8,6 +8,8 @@ import { type DatabaseTransaction } from "../lib/db/client";
 import { authAuditEvent, authSession, userCredential } from "../lib/db/schema";
 import { persistOpaqueAuthSession } from "../lib/session";
 
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
+
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 
 async function databaseExpiry(tx: DatabaseTransaction, offsetMs: number): Promise<Date> {
@@ -107,22 +109,7 @@ test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fa
 }, async () => {
   await withOpaqueUser(async (tx, userId) => {
     const tokenHash = randomBytes(32).toString("hex");
-    const suffix = randomUUID().replace(/-/g, "");
-    const functionName = "test_opaque_login_audit_abort_" + suffix;
-    const triggerName = "test_opaque_login_audit_abort_trigger_" + suffix;
-    await tx.execute(sql.raw(`
-      CREATE FUNCTION "${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN
-        IF NEW."userId" = '${userId}'::uuid AND NEW."eventType" = 'LOGIN_SUCCESS' THEN
-          RAISE EXCEPTION 'injected OPAQUE login audit persistence failure';
-        END IF;
-        RETURN NEW;
-      END;
-      $$`));
-    await tx.execute(sql.raw(`
-      CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent"
-      FOR EACH ROW EXECUTE FUNCTION "${functionName}"()
-    `));
+    await installAuditFailureTrigger(tx, { userId, eventType: "LOGIN_SUCCESS", message: "injected OPAQUE login audit persistence failure" });
 
     await assert.rejects(
       persistOpaqueAuthSession(tx, {

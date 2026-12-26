@@ -10,6 +10,8 @@ import { completeDeviceEnrollment, issueDeviceEnrollmentChallenge } from "../lib
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
+
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !databaseUrl, timeout: 45_000 };
 const origin = "https://calendar.example.test";
@@ -71,17 +73,7 @@ async function prepare(database: typeof db | DatabaseTransaction, ids: { userId:
 }
 
 async function installAuditFailure(tx: DatabaseTransaction, userId: string) {
-  const suffix = randomUUID().replace(/-/g, "");
-  const fn = "test_device_enrollment_audit_fail_" + suffix;
-  const trigger = "test_device_enrollment_audit_fail_trigger_" + suffix;
-  await tx.execute(sql.raw(
-    "CREATE FUNCTION \"" + fn + "\"() RETURNS trigger LANGUAGE plpgsql AS $$ " +
-    "BEGIN IF NEW.\"userId\" = '" + userId + "'::uuid AND NEW.\"eventType\" = 'DEVICE_ENROLLED' " +
-    "THEN RAISE EXCEPTION 'injected device enrollment audit failure'; END IF; RETURN NEW; END; $$",
-  ));
-  await tx.execute(sql.raw(
-    "CREATE TRIGGER \"" + trigger + "\" BEFORE INSERT ON \"AuthAuditEvent\" FOR EACH ROW EXECUTE FUNCTION \"" + fn + "\"()",
-  ));
+  await installAuditFailureTrigger(tx, { userId, eventType: "DEVICE_ENROLLED", message: "injected device enrollment audit failure" });
 }
 
 

@@ -3,6 +3,7 @@ export type DatabaseTargetOperation = "development" | "seed" | "seed-reference" 
 
 export interface DatabaseTargetEnvironment {
   DATABASE_URL?: string;
+  MIGRATION_DATABASE_URL?: string;
   DATABASE_ENVIRONMENT?: string;
   AUTH_PERSISTENCE_TEST_DATABASE_URL?: string;
   DATABASE_RESET_CONFIRMATION?: string;
@@ -27,9 +28,12 @@ export function validateDatabaseTarget(
   env: DatabaseTargetEnvironment,
   operation: DatabaseTargetOperation,
 ): ValidatedDatabaseTarget {
-  const rawUrl = env.DATABASE_URL?.trim();
+  const usesMigrationIdentity = operation === "deploy" || operation === "reset";
+  const rawUrl = (usesMigrationIdentity ? env.MIGRATION_DATABASE_URL : env.DATABASE_URL)?.trim();
   if (!rawUrl) {
-    throw new Error("DATABASE_URL is required. No database command may use an implicit fallback.");
+    throw new Error(usesMigrationIdentity
+      ? "MIGRATION_DATABASE_URL is required for schema-changing database commands."
+      : "DATABASE_URL is required. No database command may use an implicit fallback.");
   }
 
   let url: URL;
@@ -55,6 +59,26 @@ export function validateDatabaseTarget(
 
   const normalizedEnvironment = environment as DatabaseEnvironment;
   const hostname = url.hostname.toLowerCase();
+  const runtimeRawUrl = env.DATABASE_URL?.trim();
+  if (usesMigrationIdentity) {
+    if (!runtimeRawUrl) throw new Error("DATABASE_URL is required alongside MIGRATION_DATABASE_URL.");
+    let runtimeUrl: URL;
+    try { runtimeUrl = new URL(runtimeRawUrl); }
+    catch { throw new Error("DATABASE_URL must be a valid PostgreSQL connection URL."); }
+    const sameTarget = runtimeUrl.protocol === url.protocol &&
+      runtimeUrl.hostname.toLowerCase() === hostname &&
+      (runtimeUrl.port || "5432") === (url.port || "5432") &&
+      decodeURIComponent(runtimeUrl.pathname.slice(1)) === databaseName;
+    if (!sameTarget) throw new Error("DATABASE_URL and MIGRATION_DATABASE_URL must target the same PostgreSQL server and database.");
+    if (decodeURIComponent(url.username) !== "calendar_migrator") {
+      throw new Error("MIGRATION_DATABASE_URL must authenticate as the non-superuser calendar_migrator role.");
+    }
+    if (decodeURIComponent(runtimeUrl.username) !== "calendar_runtime") {
+      throw new Error("DATABASE_URL must authenticate as the non-owner calendar_runtime role.");
+    }
+  } else if (decodeURIComponent(url.username) !== "calendar_runtime") {
+    throw new Error("DATABASE_URL must authenticate as the non-owner calendar_runtime role.");
+  }
   const isLoopback = LOOPBACK_HOSTS.has(hostname);
 
   if (operation === "development") {
@@ -77,7 +101,7 @@ export function validateDatabaseTarget(
       if (!databaseName.toLowerCase().endsWith("_test")) {
         throw new Error("Test seed scripts require a database name ending in _test.");
       }
-      if (!env.AUTH_PERSISTENCE_TEST_DATABASE_URL || rawUrl !== env.AUTH_PERSISTENCE_TEST_DATABASE_URL) {
+      if (!env.AUTH_PERSISTENCE_TEST_DATABASE_URL || runtimeRawUrl !== env.AUTH_PERSISTENCE_TEST_DATABASE_URL) {
         throw new Error("For test seeding, DATABASE_URL must exactly match AUTH_PERSISTENCE_TEST_DATABASE_URL.");
       }
     }
@@ -92,7 +116,7 @@ export function validateDatabaseTarget(
       if (!databaseName.toLowerCase().endsWith("_test")) {
         throw new Error("Test reference-data seeds require a database name ending in _test.");
       }
-      if (!env.AUTH_PERSISTENCE_TEST_DATABASE_URL || rawUrl !== env.AUTH_PERSISTENCE_TEST_DATABASE_URL) {
+      if (!env.AUTH_PERSISTENCE_TEST_DATABASE_URL || runtimeRawUrl !== env.AUTH_PERSISTENCE_TEST_DATABASE_URL) {
         throw new Error("For test reference-data seeds, DATABASE_URL must exactly match AUTH_PERSISTENCE_TEST_DATABASE_URL.");
       }
     }
@@ -115,7 +139,7 @@ export function validateDatabaseTarget(
       if (!databaseName.toLowerCase().endsWith("_test")) {
         throw new Error("Test database reset requires a database name ending in _test.");
       }
-      if (!env.AUTH_PERSISTENCE_TEST_DATABASE_URL || rawUrl !== env.AUTH_PERSISTENCE_TEST_DATABASE_URL) {
+      if (!env.AUTH_PERSISTENCE_TEST_DATABASE_URL || runtimeRawUrl !== env.AUTH_PERSISTENCE_TEST_DATABASE_URL) {
         throw new Error("For test reset, DATABASE_URL must exactly match AUTH_PERSISTENCE_TEST_DATABASE_URL.");
       }
       if (env.CI !== "true" && !isLoopback) {
@@ -129,7 +153,7 @@ export function validateDatabaseTarget(
       if (!databaseName.toLowerCase().endsWith("_test")) {
         throw new Error("A test deployment target must use a database name ending in _test.");
       }
-      if (!env.AUTH_PERSISTENCE_TEST_DATABASE_URL || rawUrl !== env.AUTH_PERSISTENCE_TEST_DATABASE_URL) {
+      if (!env.AUTH_PERSISTENCE_TEST_DATABASE_URL || runtimeRawUrl !== env.AUTH_PERSISTENCE_TEST_DATABASE_URL) {
         throw new Error("For test migrations, DATABASE_URL must exactly match AUTH_PERSISTENCE_TEST_DATABASE_URL.");
       }
     }

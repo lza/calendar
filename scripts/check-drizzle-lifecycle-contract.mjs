@@ -7,6 +7,9 @@ const expected = {
   "db:migrate": "drizzle-kit generate",
   "db:deploy": "tsx scripts/assert-database-target.ts deploy && drizzle-kit migrate",
   "db:studio": "tsx scripts/assert-database-target.ts development && drizzle-kit studio",
+  "db:roles:provision": "node scripts/provision-database-roles.mjs",
+  "db:assert-audit-privileges": "node scripts/assert-audit-ledger-privileges.mjs",
+  "test:integration": "tsx scripts/assert-database-target.ts deploy && node scripts/run-integration-tests.mjs",
 };
 for (const [name, command] of Object.entries(expected)) {
   if (pkg.scripts?.[name] !== command) throw new Error(`Expected ${name} to be: ${command}`);

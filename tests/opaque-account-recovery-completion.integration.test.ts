@@ -22,6 +22,8 @@ import {
 } from "../lib/db/schema";
 import { completeOpaqueAccountRecovery } from "../lib/security/opaque-account-recovery-completion";
 
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
+
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
 
@@ -343,27 +345,9 @@ async function installRecoveryFinishFailureTrigger(
   table: "AuthAuditEvent" | "AuthSession",
   userId: string,
 ) {
-  const suffix = randomUUID().replace(/-/g, "");
-  const functionName = `test_opaque_recovery_abort_${suffix}`;
-  const triggerName = `test_opaque_recovery_abort_trigger_${suffix}`;
-  const operation = table === "AuthAuditEvent" ? "INSERT" : "UPDATE";
-  const userPredicate = `NEW."userId" = '${userId}'::uuid`;
-  const condition = table === "AuthAuditEvent"
-    ? `${userPredicate} AND NEW."eventType" = 'OPAQUE_ACCOUNT_RECOVERY_COMPLETED'`
-    : `${userPredicate} AND NEW."revokedAt" IS NOT NULL`;
-
-  await db.execute(sql.raw(`
-    CREATE FUNCTION "${functionName}"() RETURNS trigger
-    LANGUAGE plpgsql AS $$
-    BEGIN
-      IF ${condition} THEN
-        RAISE EXCEPTION 'injected OPAQUE recovery completion failure';
-      END IF;
-      RETURN NEW;
-    END;
-    $$`));
-
-  await db.execute(sql.raw(`CREATE TRIGGER "${triggerName}" BEFORE ${operation} ON "${table}" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`));
+  await installAuditFailureTrigger(db, table === "AuthAuditEvent"
+    ? { table, operation: "INSERT", userId, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED", message: "injected OPAQUE recovery completion failure" }
+    : { table, operation: "UPDATE", userId, failWhenRevoked: true, message: "injected OPAQUE recovery completion failure" });
 }
 
 for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {

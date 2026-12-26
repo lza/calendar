@@ -11,6 +11,8 @@ import { persistAuthSession } from "../lib/session";
 import { revokeAuthSession } from "../lib/security/auth-persistence";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
+
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
 
@@ -28,22 +30,7 @@ async function withUser(run: (tx: DatabaseTransaction, userId: string) => Promis
 }
 
 async function installFailureTrigger(tx: DatabaseTransaction, userId: string, eventType: "LOGIN_SUCCESS" | "LOGOUT") {
-  const suffix = randomUUID().replace(/-/g, "");
-  const fn = "test_login_audit_abort_" + suffix;
-  const trigger = "test_login_audit_abort_trigger_" + suffix;
-  await tx.execute(sql.raw(`
-    CREATE FUNCTION "${fn}"() RETURNS trigger LANGUAGE plpgsql AS $$
-    BEGIN
-      IF NEW."userId" = '${userId}'::uuid AND NEW."eventType" = '${eventType}' THEN
-        RAISE EXCEPTION 'injected login audit persistence failure';
-      END IF;
-      RETURN NEW;
-    END;
-    $$`));
-  await tx.execute(sql.raw(`
-    CREATE TRIGGER "${trigger}" BEFORE INSERT ON "AuthAuditEvent"
-    FOR EACH ROW EXECUTE FUNCTION "${fn}"()
-  `));
+  await installAuditFailureTrigger(tx, { userId, eventType, message: "injected login audit persistence failure" });
 }
 
 async function attachSessionArtifacts(tx: DatabaseTransaction, userId: string, sessionId: string) {

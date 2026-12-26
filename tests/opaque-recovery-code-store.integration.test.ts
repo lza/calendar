@@ -10,6 +10,8 @@ import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
 import { db as drizzleDb } from "../lib/db/client";
 import { replaceOpaqueRecoveryCodeSet } from "../lib/security/opaque-recovery-code-store";
 
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
+
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = {
   skip: !databaseUrl,
@@ -211,27 +213,14 @@ test("concurrent rotations using the same one-time proof allow only one winner",
   });
 });
 
-async function installAuditFailureTrigger(db: DatabaseTransaction, userId: string, eventType: string) {
-  const suffix = randomUUID().replace(/-/g, "");
-  const functionName = "test_recovery_code_audit_abort_" + suffix;
-  const triggerName = "test_recovery_code_audit_abort_trigger_" + suffix;
-  const condition = `NEW."userId" = '${userId}'::uuid AND NEW."eventType" = '${eventType}'`;
-  await db.execute(sql.raw([
-    `CREATE FUNCTION "${functionName}"() RETURNS trigger`,
-    "LANGUAGE plpgsql AS $$",
-    "BEGIN",
-    `  IF ${condition} THEN RAISE EXCEPTION 'injected recovery-code audit persistence failure'; END IF;`,
-    "  RETURN NEW;",
-    "END;",
-    "$$"
-  ].join("\n")));
-  await db.execute(sql.raw(`CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`));
+async function installAuditFailure(db: DatabaseTransaction, userId: string, eventType: string) {
+  await installAuditFailureTrigger(db, { userId, eventType, message: "injected recovery-code audit persistence failure" });
 }
 
 test("recovery code issuance rolls back code digests when audit persistence fails", integrationOptions, async () => {
   await withRollbackTransaction(async (tx) => {
     const ids = await createOpaqueCredentialInTransaction(tx);
-    await installAuditFailureTrigger(tx, ids.userId, "OPAQUE_RECOVERY_CODES_CREATED");
+    await installAuditFailure(tx, ids.userId, "OPAQUE_RECOVERY_CODES_CREATED");
     await assert.rejects(replaceOpaqueRecoveryCodeSet(tx, { ...ids, mode: "INITIAL" }, async () => true));
     const [codes, audits] = await Promise.all([
       tx.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(

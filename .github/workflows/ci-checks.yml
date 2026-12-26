@@ -13,8 +13,9 @@ jobs:
     timeout-minutes: 45
     env:
       DATABASE_ENVIRONMENT: test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_auth_test
-      AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_auth_test
+      DATABASE_URL: postgresql://calendar_runtime:runtime_ci_password@localhost:5432/calendar_auth_test
+      MIGRATION_DATABASE_URL: postgresql://calendar_migrator:migrator_ci_password@localhost:5432/calendar_auth_test
+      AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://calendar_runtime:runtime_ci_password@localhost:5432/calendar_auth_test
       CI: "true"
       OPAQUE_PROTOTYPE_ENABLED: "false"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -50,6 +51,11 @@ jobs:
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Provision separated PostgreSQL migration and runtime roles
+        env:
+          DATABASE_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/calendar_auth_test
+        run: pnpm db:roles:provision
+
       - name: Validate Caddy ingress configuration
         run: >-
           docker run --rm --pull=always
@@ -74,12 +80,17 @@ jobs:
         run: |
           test -f drizzle/migrations/0000_kind_madrox.sql
           test -f drizzle/migrations/meta/0000_snapshot.json
-          test "$(node -e "const j=require('./drizzle/migrations/meta/_journal.json'); process.stdout.write(String(j.entries.length))")" = "1"
-          mkdir -p artifacts
-          cp -R drizzle/migrations artifacts/drizzle-baseline
+          mkdir -p artifacts/drizzle-baseline/meta
+          cp drizzle/migrations/0000_kind_madrox.sql artifacts/drizzle-baseline/
+          cp drizzle/migrations/meta/0000_snapshot.json artifacts/drizzle-baseline/meta/
+          node --input-type=module -e 'import { readFile, writeFile } from "node:fs/promises"; const journal = JSON.parse(await readFile("drizzle/migrations/meta/_journal.json", "utf8")); await writeFile("artifacts/drizzle-baseline/meta/_journal.json", JSON.stringify({ ...journal, entries: journal.entries.slice(0, 1) }, null, 2) + String.fromCharCode(10));'
+          test "$(node -e "const j=require('./artifacts/drizzle-baseline/meta/_journal.json'); process.stdout.write(String(j.entries.length))")" = "1"
           node scripts/verify-drizzle-baseline.mjs artifacts/drizzle-baseline artifacts/drizzle-baseline-catalog.json
       - name: Verify the production Drizzle deploy command is idempotent
         run: pnpm db:deploy
+
+      - name: Enforce AuthAuditEvent PostgreSQL ownership and ACL catalog policy
+        run: pnpm db:assert-audit-privileges
       - name: Generate additive fixture and verify rollback/retry semantics
         run: |
           cat > artifacts/drizzle-forward-schema.ts <<'TS'
@@ -120,6 +131,11 @@ jobs:
 
       - name: Unit and PostgreSQL integration tests
         run: pnpm test
+
+      - name: Verify audit ACL and test-trigger cleanup after integration tests
+        run: |
+          pnpm db:assert-audit-privileges
+          pnpm db:assert-no-physical-fks
 
       - name: Restore Next.js build cache
         uses: actions/cache@v5

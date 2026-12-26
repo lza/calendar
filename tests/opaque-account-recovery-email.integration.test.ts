@@ -48,7 +48,6 @@ async function cleanup(f: Awaited<ReturnType<typeof committedFixture>>) {
       .where(inArray(opaqueAccountRecoveryToken.recoveryId, ids));
     await tx.delete(opaqueAccountRecovery).where(eq(opaqueAccountRecovery.userId, f.userId));
     await tx.delete(authSession).where(eq(authSession.userId, f.userId));
-    await tx.delete(authAuditEvent).where(eq(authAuditEvent.userId, f.userId));
     await tx.delete(userCredential).where(eq(userCredential.userId, f.userId));
     await tx.delete(user).where(eq(user.id, f.userId));
   });

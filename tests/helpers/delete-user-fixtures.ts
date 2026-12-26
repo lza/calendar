@@ -3,7 +3,6 @@ import { inArray } from "drizzle-orm";
 import { db, type Database, type DatabaseTransaction } from "../../lib/db/client";
 import {
   annualHolidaySchedule,
-  authAuditEvent,
   authDevice,
   authSession,
   calendarSettings,
@@ -69,7 +68,6 @@ export async function deleteUserFixtures(
       .where(inArray(opaqueRegistrationChallenge.userId, userIds));
     await tx.delete(passwordResetToken).where(inArray(passwordResetToken.userId, userIds));
     await tx.delete(userCredential).where(inArray(userCredential.userId, userIds));
-    await tx.delete(authAuditEvent).where(inArray(authAuditEvent.userId, userIds));
     await tx.delete(calendarSettings).where(inArray(calendarSettings.userId, userIds));
     await tx.delete(customFestival).where(inArray(customFestival.userId, userIds));
     await tx.delete(statutoryRuleSet).where(inArray(statutoryRuleSet.importedById, userIds));

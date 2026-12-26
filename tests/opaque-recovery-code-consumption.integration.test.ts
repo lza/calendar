@@ -10,6 +10,8 @@ import { replaceOpaqueRecoveryCodeSet } from "../lib/security/opaque-recovery-co
 import { db as drizzleDb } from "../lib/db/client";
 import { consumeOpaqueRecoveryCode, consumeOpaqueRecoveryCodeForTransaction } from "../lib/security/opaque-recovery-code-consumption";
 
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
+
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = {
   skip: !databaseUrl,
@@ -241,35 +243,13 @@ test("recovery code transaction lookup derives its owner and version server-side
   });
 });
 
-async function installAuditFailureTrigger(db: Database | DatabaseTransaction, userId: string, eventType: string) {
-  const suffix = randomUUID().replace(/-/g, "");
-  const functionName = "test_recovery_consume_audit_abort_" + suffix;
-  const triggerName = "test_recovery_consume_audit_abort_trigger_" + suffix;
-  const condition = `NEW."userId" = '${userId}'::uuid AND NEW."eventType" = '${eventType}'`;
-  await db.execute(sql.raw([
-    `CREATE FUNCTION "${functionName}"() RETURNS trigger`,
-    "LANGUAGE plpgsql AS $$",
-    "BEGIN",
-    `  IF ${condition} THEN RAISE EXCEPTION 'injected recovery-code audit persistence failure'; END IF;`,
-    "  RETURN NEW;",
-    "END;",
-    "$$"
-  ].join("\n")));
-  try {
-    await db.execute(sql.raw(`CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`));
-  } catch (error) {
-    await db.execute(sql.raw(`DROP FUNCTION IF EXISTS "${functionName}"()`));
-    throw error;
-  }
-  return async () => {
-    try { await db.execute(sql.raw(`DROP TRIGGER IF EXISTS "${triggerName}" ON "AuthAuditEvent"`)); }
-    finally { await db.execute(sql.raw(`DROP FUNCTION IF EXISTS "${functionName}"()`)); }
-  };
+async function installAuditFailure(db: Database | DatabaseTransaction, userId: string, eventType: string) {
+  await installAuditFailureTrigger(db, { userId, eventType, message: "injected recovery-code audit persistence failure" });
 }
 test("recovery code consumption rolls back code consumption and factor transition when audit persistence fails", integrationOptions, async () => {
   await withRollbackTransaction(async (tx) => {
     const fixture = await createRecoveryFixture(tx);
-    await installAuditFailureTrigger(fixture.db, fixture.userId, "OPAQUE_RECOVERY_CODE_CONSUMED");
+    await installAuditFailure(fixture.db, fixture.userId, "OPAQUE_RECOVERY_CODE_CONSUMED");
     await assert.rejects(consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId, recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion, code: requiredAt(fixture.codes, 0),
