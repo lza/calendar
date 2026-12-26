@@ -1,10 +1,10 @@
-# Prisma 逻辑引用整改清单（初始盘点，当前状态更新至 2026-12-23）
+# 历史 Prisma 逻辑引用整改清单（2026-12-23 快照）
 
-> 基线：`feat/opaque-rfc9807-prototype`，提交 `8062f434c4c54354a01ba98e49603bdaea2fca36`。
+> 状态：HISTORICAL / SUPERSEDED。历史基线：`feat/opaque-rfc9807-prototype`，提交 `8062f434c4c54354a01ba98e49603bdaea2fca36`。当前数据库权威为 Drizzle；本文件仅保留当时 Prisma 逻辑引用整改证据，不得作为当前 schema 或 migration 指令。替代规范：[全局数据库与 API 契约规范](./database-and-api-contract-standard.md)、[当前逻辑引用清单](./LOGICAL-REFERENCE-INVENTORY.md)。
 >
-> 本文第 2–28 节部分记录的是当时的历史审计快照；若旧状态与第 1 节和第 29 节冲突，以第 1 节和第 29 节的当前 Schema/Migration/CI 结果为准。
+> 本文全部 Prisma Schema、Migration、命令和状态均为历史记录，不再描述当前执行状态。
 >
-> 本文是基于当前 `prisma/schema.prisma` 的静态结构盘点，不代表业务写入入口、并发校验或测试已全部审查。不得将“已列入清单”解释为“应用层完整性已实现”。
+> 本文是基于历史 `prisma/schema.prisma` 的静态结构盘点，不代表业务写入入口、并发校验或测试已全部审查。不得将“已列入清单”解释为“应用层完整性已实现”。
 
 ## 1. 当前 Schema 统计
 
@@ -115,7 +115,7 @@ AuthKeyRotation 对 KeyVersion 的 Restrict 语义应由轮换服务显式保证
 
 以上不表示所有 25 条引用均已完成应用层校验。尤其 AuthDevice、RecoveryChallenge、SecureChannel、OpaqueRegistrationChallenge、PasswordResetToken、CalendarSettings、CustomFestival、导入记录等写入入口仍须逐项审查。
 
-本轮只新增此静态整改清单，不修改 Prisma Schema、Migration 或业务代码。
+历史记录：该轮只新增静态整改清单，不修改当时的 Prisma Schema、Migration 或业务代码。
 
 ## 7. P0 写入路径复核补充（2026-12-22）
 

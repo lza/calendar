@@ -23,7 +23,7 @@ PgBouncer 是独立 OCI 容器/服务，不与任一业务应用进程捆绑；�
 每个数据库访问模块必须遵循：
 
 1. 使用 globalThis 保存该 Node.js 进程的 pg.Pool 和 Drizzle database client 单例；开发、测试、生产环境一致，不能只在非生产环境缓存。
-2. 单个容器实例内的并发请求复用同一连接池，不得按请求或业务函数创建新 Pool/PrismaClient。
+2. 单个容器实例内的并发请求复用同一连接池，不得按请求或业务函数创建新 Pool/Drizzle database client。
 3. 单个容器实例、单个数据库模块的连接池上限必须为 3～5，默认 5；通过 DATABASE_POOL_MAX 注入时必须校验为整数且范围为 3 到 5，超出即启动失败。
 4. 不把进程内连接池误认为跨容器共享连接池；跨实例连接复用与数据库连接总量治理由 PgBouncer 完成。
 5. 连接池需要设置连接超时、空闲回收、错误日志和优雅关闭策略；不得输出连接串或认证信息。
@@ -39,7 +39,7 @@ PgBouncer 是独立 OCI 容器/服务，不与任一业务应用进程捆绑；�
 
 ## 2. 数据库 Migration 发布门禁
 
-- 严禁 Web/API/Worker 容器启动脚本执行 prisma migrate deploy 或任何 Schema 变更。
+- 严禁 Web/API/Worker 容器启动脚本执行 任何 Schema 变更命令 或任何 Schema 变更。
 - CI 对空 PostgreSQL 数据库执行 Migration 验证，作为独立 Job；单独 Job 成功后，才允许继续构建验收/发布链。
 - 生产发布时，Migration 是独立的一次性 Job，单实例执行，并使用 PgBouncer 的 Migration session-pooling 端点。
 - 应用滚动部署必须依赖 Migration Job 成功；Migration 失败时立即停止发布，不启动新版本应用实例。
@@ -105,7 +105,7 @@ Monorepo 完成后，每个应用单独构建镜像：
 5. Next.js standalone 再次裁剪 Node.js runtime 文件。
 6. 镜像按应用分别打 Tag、生成 SBOM/provenance，并以 digest 发布。
 
-turbo prune 与 pnpm deploy 是按 Monorepo 实际 workspace 结构选择的替代策略，不要求两者同时使用。选择前必须以 CI 验证 workspace dependency graph、Prisma generated assets、Next.js tracing 和运行时依赖完整性。
+turbo prune 与 pnpm deploy 是按 Monorepo 实际 workspace 结构选择的替代策略，不要求两者同时使用。选择前必须以 CI 验证 workspace dependency graph、Drizzle schema 与 migration assets、Next.js tracing 和运行时依赖完整性。
 
 ## 7. GitHub Actions 最低验收矩阵
 
@@ -145,5 +145,5 @@ turbo prune 与 pnpm deploy 是按 Monorepo 实际 workspace 结构选择的替�
 - GitHub Actions 的 Node.js 任务必须使用 Node.js 24，并通过 `.nvmrc` 读取版本，避免 CI 与本地开发环境漂移。
 - 所有执行 JavaScript 的 GitHub Actions 必须选择其明确声明 `runs.using: node24` 的兼容主版本；不能仅依赖 Runner 强制把旧 Node 20 Action 切换到 Node 24。
 - OCI 构建阶段与运行阶段统一使用 Node.js 24 Debian Bookworm slim 基础镜像；构建产物不得在 Node 20 下生成后再交给 Node 24 运行。
-- Node.js 主版本升级必须同步检查 Prisma、Next.js、原生模块、WASM、pnpm 和镜像基础系统兼容性，并由 PostgreSQL Migration、typecheck、unit/integration、Next build 与 Docker build 的 GitHub Actions 验收。
+- Node.js 主版本升级必须同步检查 Drizzle、Next.js、原生模块、WASM、pnpm 和镜像基础系统兼容性，并由 PostgreSQL Migration、typecheck、unit/integration、Next build 与 Docker build 的 GitHub Actions 验收。
 - Node.js 版本升级不等于自动升级 pnpm 或业务依赖；包管理器仍由 packageManager 与 lockfile 固定，只有兼容性证据要求时才单独升级。

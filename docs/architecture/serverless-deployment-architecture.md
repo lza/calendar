@@ -1,6 +1,6 @@
 # 通用无服务器部署与云厂商中立运行架构
 
-> 状态：平台级部署架构规范（Draft）
+> 状态：用户批准的平台级部署目标架构；尚未部署的基础设施不得标记为已上线。
 >
 > 适用范围：SSO、Calendar 及未来所有业务子应用。
 >
@@ -85,7 +85,7 @@ Calendar API ---- OIDC / PDP API ---- SSO API
 - **Web/BFF**：Next.js 页面、Server Components、浏览器会话 Cookie、页面数据聚合和轻量 BFF。负责浏览器边界，不直接连接其他应用数据库。
 - **API**：独立 HTTP API 进程，承载业务用例、Zod 输入验证、PEP、事务和数据访问；通过版本化 HTTP/OpenAPI 契约提供服务。
 - **领域/应用服务**：业务规则、授权前置检查、状态机和事务逻辑，不依赖 Next.js Request/Response、云厂商 SDK 或具体部署平台。
-- **基础设施适配层**：Prisma/PostgreSQL、SMTP、对象存储、密钥提供器、缓存、队列和遥测等具体实现。
+- **基础设施适配层**：Drizzle/PostgreSQL、SMTP、对象存储、密钥提供器、缓存、队列和遥测等具体实现。
 
 ### 3.2 渐进拆分顺序
 
@@ -119,7 +119,7 @@ PostgreSQL 是身份、授权、业务数据和审计的权威持久化层。
 - Migration 使用向前兼容的 Expand -> Migrate -> Contract 顺序；先部署兼容代码，再迁移数据，最后移除旧字段/旧路径。
 - 生产必须启用自动备份、时间点恢复、加密、监控和恢复演练。
 - Serverless 扩容会放大数据库连接数。每个实例显式限制 PostgreSQL pool size，并为连接总量设置预算；需要时采用 PgBouncer 或兼容 PostgreSQL 的连接池代理。不要直接依赖 RDS Proxy、Cloud SQL Connector 等单一厂商连接代理。
-- 连接池事务模式必须经过 Prisma/pg 驱动兼容性验证；不要假设所有 pooler 模式都兼容 prepared statements 或会话级状态。
+- 连接池事务模式必须经过 Drizzle/pg 驱动兼容性验证；不要假设所有 pooler 模式都兼容 prepared statements 或会话级状态。
 
 ### 4.2 文件与对象存储
 
@@ -212,13 +212,13 @@ PostgreSQL 是身份、授权、业务数据和审计的权威持久化层。
 
 - 修正并稳定 OCI Dockerfile。
 - GitHub Actions 自动运行 typecheck、unit、临时 PostgreSQL Migration、integration、Next build 和 Docker build。
-- 版本 Tag 自动发布 GHCR 镜像及 provenance/SBOM。
+- 版本 Tag 不得自动触发应用 OCI 构建或发布；只有经用户明确批准的真实生产部署验证/发布流程才可构建镜像并生成 provenance/SBOM。
 - 不自动部署到任何云厂商，直到选定目标环境并完成适配器、Secret、网络和数据库保护。
 
 ### 阶段 B：Monorepo 与独立 SSO/Calendar
 
 - 按现有 Monorepo 目标目录拆分应用和 contracts/SDK。
-- SSO、Calendar 独立数据库、独立 Prisma、独立测试 job、独立镜像。
+- SSO、Calendar 独立数据库、独立 Drizzle schema/Migration/client、独立测试 job；OCI 仅在明确批准的生产部署验证中构建。
 - 根级 workflow 通过路径影响分析运行相关项目；认证/授权/租户/审计安全回归不得被错误跳过。
 - 增加契约测试和必要跨应用 E2E。
 

@@ -1,3 +1,5 @@
+> **历史产品/技术分析快照（HISTORICAL / SUPERSEDED）**：本文保留早期 Calendar 产品和权限需求证据。涉及 Prisma 枚举、Prisma Migration、旧身份/授权实现的描述均不再是当前技术实施依据。当前架构、数据库、授权、审计和工程规则以 docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md 及其链接规范为准；Calendar 产品决策以 product-decision-register.md 和 Calendar 专项规范为准。
+
 # 产品与权限设计说明
 
 ## 角色边界
