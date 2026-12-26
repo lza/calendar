@@ -3922,3 +3922,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - `revokeAuthDevice` and `completeRecoveryWithChallenge` accept an existing Drizzle transaction as well as the shared database; nested service transactions become savepoints while preserving the existing device/session/challenge lock order and atomic state transitions.
 - The cross-owner dangling-reference case, device-revocation versus in-flight recovery lock race, and audit-failure rollback case remain independent committed fixtures or dedicated failure-injection transactions; no real concurrency assertion is hidden inside a single outer transaction.
 - This batch is awaiting exact-HEAD Push CI, PR main quality gates, PostgreSQL 16 Catalog Audit, and Drizzle Dependency Probe. No local test/typecheck/build execution is claimed.
+
+
+## 2026-12-26 — Extend rollback fixtures across ordinary recovery and session-revocation cases
+
+- The simulated recovery-completion persistence failure, stale credential-version rejection, and mismatched application session/device guard now run with all fixtures, service operations, and state assertions inside the shared rollback transaction.
+- The password-change session-revocation state-transition case also uses the outer transaction; both the initial revocation and idempotent repeat check operate on the same transaction, and session/channel/recovery/enrollment assertions no longer leave committed fixture rows.
+- Recovery completion continues to use its nested savepoint, so the injected callback failure is still verified to leave the challenge pending within the test transaction. Lock-wait expiry, recovery single-winner, device-revocation/recovery lock race, and concurrent session creation tests remain independent-connection cases.
+- Exact-HEAD Push CI, PR main quality gate, PostgreSQL 16 Catalog Audit, and Drizzle Dependency Probe are required before acceptance; no local test/typecheck/build execution is claimed.
