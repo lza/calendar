@@ -3990,3 +3990,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Direct profile/avatar updates are self-scoped User-row writes rather than logical-reference writes; they remain candidates for later account-domain service consolidation but are not evidence of a bypass of the reviewed Calendar ownership rules.
 - Remaining Stage 4 work: complete the 27-Route-Handler object/field authorization map, audit Server Components and Server Actions, enumerate raw SQL/bulk/script/background write paths, and add any missing negative/concurrency tests. No phase is marked complete from this first pass.
 - Exact code baseline `df1d4ee0b3cb0e27583fc5fcada31a2cde980920` passed PR quality run `51929584209`, PostgreSQL Catalog Audit `51929584140`, Dependency Probe `51929584153`, and Push CI `51929579544`. The ledger-only follow-up `4e1d546246c0b0d1f2effffb4d5d524673a9308b` also passed PR quality run `51930021825`, Catalog Audit `51930021787`, Dependency Probe `51930021777`, and Push CI `51930017432`. PR Agent Review was skipped and is not a quality gate.
+
+## 2026-12-26 — Drizzle migration plan status reconciled
+
+- Updated `docs/DRIZZLE-MIGRATION-PLAN.md` to distinguish the completed ORM code cutover / Prisma runtime removal from the still-open D4 per-test exception inventory, Stage 4 logical-reference and authorization audit, and CI wall-clock optimization.
+- The plan now records exact current HEAD `db9e5d55b1c1c9888b8eeeb60b2778370a5454ef` and its successful PR quality, PostgreSQL 16 Catalog Audit, Dependency Probe and Push CI results.
+- Production database Migration and deployment remain explicitly deferred to Stage 10; no PR was merged or changed from Draft.

@@ -1,6 +1,6 @@
 # Prisma → Drizzle ORM 迁移实施计划
 
-> 状态：已批准启动，分阶段实施；当前仅完成盘点与方案基线，尚未替换生产代码。
+> 状态：Drizzle 业务代码切换与 Prisma runtime/CLI 依赖剥离已完成；当前处于普通集成测试回滚收尾、逻辑引用审计和 CI 验收阶段。此状态不代表生产数据库 Migration 或生产部署已执行。
 
 ## 1. 迁移原则
 
@@ -128,3 +128,62 @@
 - 不在本次 ORM 迁移中同时升级 Next.js、React、PostgreSQL major 或 Zod major。
 - 不降低覆盖率、测试、Migration 或安全门禁。
 - 不合并或修改 PR #72 状态。
+## 8. 当前实施状态更新（2026-12-26；覆盖早期规划状态）
+
+> 本节是当前分支的实施状态快照。第 3–7 节保留迁移启动时的历史规划与基线描述；若其“当前/尚未开始”等文字与本节冲突，以本节及最新 GitHub HEAD / CI 证据为准。
+
+### D0 — 基线与迁移设计
+
+- [x] 独立分支 `feat/drizzle-migration` 与 PR #73 已建立；PR #72 保持独立，不被本迁移分支覆盖。
+- [x] 表/枚举 Schema parity、迁移基线、连接池与数据库目标保护已落实到 Drizzle Schema、迁移脚本和 CI 审计。
+
+### D1 — Drizzle 基础设施与 Schema parity
+
+- [x] Drizzle PostgreSQL Schema、共享 node-postgres Pool、Database / DatabaseTransaction 类型和事务封装已建立。
+- [x] drizzle-zod 已作为表级 schema 工具依赖；HTTP DTO 仍使用独立 Zod 契约。
+- [x] TypeScript 安全检查、静态数据库策略检查和 PostgreSQL catalog 审计已接入 CI。
+
+### D2 — Migration 工具链切换
+
+- [x] 新空库从 Drizzle baseline 初始化；Migration apply / no-op、失败回滚与重试、catalog fingerprint、seed 幂等性均有 CI 验收。
+- [x] `db:init`、`db:reset`、`db:migrate`、`db:deploy`、`db:studio` 均使用 Drizzle Kit / Drizzle 脚本与数据库目标保护。
+- [x] `drizzle/migrations/` 是活动迁移目录；`archive/prisma-migrations/` 仅保留历史 SQL 与哈希审计，不参与初始化或部署。
+
+### D3 — Repository / service / route 查询迁移
+
+- [x] Auth、OPAQUE、Session、Device、Recovery、Password Reset、Key Registry、Calendar Settings、Custom Festival、ChinaFestival、法定规则和年度安排等服务/路由/脚本/Seed 已切换到 Drizzle。
+- [x] 当前仓库树没有活动 `schema.prisma`、顶层 `prisma/` 或 `lib/prisma/`；`package.json` 无 `@prisma/client` / `prisma` 依赖及 Prisma 数据库生命周期命令。
+- [x] 历史 Prisma Migration 只读归档；归档校验脚本只做 checksum 验证，不执行数据库初始化。
+- [ ] 完成剩余所有 API / Server Component / Server Action / SQL / bulk / script / background job 的逻辑引用和字段级授权审计；这属于主线 Stage 4 的关闭条件，不能因为 ORM 切换完成而提前关闭。
+
+### D4 — 测试事务隔离与自动回滚
+
+- [x] 共享 `withRollbackTransaction` 外层事务与嵌套 savepoint 测试工具已建立。
+- [x] Auth persistence、OPAQUE recovery / registration / recovery-code、device enrollment、session revocation、password reset、rate limit、Calendar 普通 CRUD/授权/作用域测试中的普通场景已分批改为事务回滚。
+- [x] 真正的跨连接并发、锁等待、提交可见性和 single-winner 测试继续使用独立连接与已提交 fixture。
+- [ ] 完成剩余集成测试逐用例分类；文件系统密钥 Provider、独立 HTTP 子进程及协议级测试需保留外部副作用隔离，不能强行套用单事务。
+- [ ] 为每个非回滚测试登记明确理由、fixture 清理和连接释放证据。
+
+### D5 — 移除 Prisma 与 CI 优化
+
+- [x] Prisma Client / CLI / adapter / generated runtime import / active schema 已从项目运行时与开发依赖剥离。
+- [x] 历史 Prisma SQL migration 文件原样保留在 `archive/prisma-migrations/`，不得改写或用于新空库初始化。
+- [x] CI 已通过 Node 24、PostgreSQL 16、TypeScript、Unit + Integration、Next.js production build/container、Drizzle baseline/catalog 和依赖解析门禁。
+- [ ] 对 CI workflow 的重复安装、重复 PostgreSQL service 与阶段 wall-clock 进行实际 Actions 数据对比；优化时必须保留独立空库 Migration gate 和主质量门。
+
+### 当前精确验收基线
+
+- 代码 HEAD：`db9e5d55b1c1c9888b8eeeb60b2778370a5454ef`。
+- PR #73：Open / Draft / Unmerged；PR #72：Open / Draft / Unmerged。
+- PR 主质量门 `51930711180`：Typecheck、PostgreSQL integration、Next.js build/container 成功。
+- PostgreSQL 16 Catalog Audit `51930711203`：成功。
+- Drizzle Dependency Probe `51930711184`：成功。
+- Push CI `51930704724`：PR 检测成功；共享质量门和 OCI 发布按 PR 分支策略跳过。
+- 本地没有执行 pnpm 命令；以上验收结论仅依据对应 SHA 的 GitHub Actions 结果。
+
+### 当前下一步
+
+1. 完成 D4 剩余非回滚集成测试分类与隔离清单。
+2. 继续主线 Stage 4 的 27 个 Route Handler、Server Components、Server Actions、raw SQL、bulk writes、scripts 和后台任务授权/逻辑引用审计。
+3. 在 Stage 4 完成后，核对 Stage 5 研发/测试数据库 Migration 与空库/现有测试库 catalog 证据；生产 Migration 统一留到 Stage 10。
+4. 最后再处理 CI wall-clock 优化，不牺牲质量门或真实并发测试。
