@@ -228,6 +228,88 @@ test("recovery finish is single-use under concurrent submissions", integrationOp
   }
 });
 
+test("recovery finish rejects cross-owner recovery references and missing logical parents", integrationOptions, async () => {
+  await withRollbackTransaction(async (tx) => {
+    const f = await fixture(tx);
+    const foreignUserId = randomUUID();
+    const foreignRecoveryId = randomUUID();
+    await createUserWithCredentialInTransaction(f.db, {
+      id: foreignUserId,
+      email: `${foreignUserId}@opaque-recovery-parent-test.invalid`,
+    }, {
+      authScheme: "OPAQUE",
+      opaqueRecord: Buffer.from("foreign-opaque-record"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+      credentialVersion: f.credentialVersion,
+    });
+    await f.db.insert(opaqueAccountRecovery).values({
+      id: foreignRecoveryId,
+      userId: foreignUserId,
+      credentialVersion: f.credentialVersion,
+      status: "FACTOR_VERIFIED",
+      expiresAt: sql<Date>`clock_timestamp() + interval '10 minutes'`,
+      emailVerifiedAt: new Date(),
+      factorVerifiedAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    // A challenge's recoveryId must resolve to a recovery owned by the
+    // challenge's user, even though no physical FK enforces that relationship.
+    await f.db.execute(sql`UPDATE "OpaqueRecoveryRegistrationChallenge"
+      SET "recoveryId" = ${foreignRecoveryId}::uuid
+      WHERE "id" = ${f.challengeId}::uuid`);
+    const crossOwner = await completeOpaqueAccountRecovery(f.db, {
+      challengeId: f.challengeId,
+      registrationRecord: Buffer.from("must-not-be-installed"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+    });
+    assert.deepEqual(crossOwner, { ok: false });
+    const originalCredential = requiredAt(await f.db.select().from(userCredential)
+      .where(eq(userCredential.userId, f.userId)));
+    assert.equal(originalCredential.credentialVersion, f.credentialVersion);
+    assert.deepEqual(Buffer.from(originalCredential.opaqueRecord ?? []), Buffer.from("old-opaque-record"));
+    assert.equal(requiredAt(await f.db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, f.recoveryId))).status, "FACTOR_VERIFIED");
+    assert.equal(requiredAt(await f.db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, foreignRecoveryId))).status, "FACTOR_VERIFIED");
+
+    // A dangling challenge->recovery reference and a missing credential row
+    // must both fail closed without consuming the challenge.
+    await f.db.execute(sql`UPDATE "OpaqueRecoveryRegistrationChallenge"
+      SET "recoveryId" = ${f.recoveryId}::uuid
+      WHERE "id" = ${f.challengeId}::uuid`);
+    await f.db.delete(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, f.recoveryId));
+    const missingRecovery = await completeOpaqueAccountRecovery(f.db, {
+      challengeId: f.challengeId,
+      registrationRecord: Buffer.from("must-not-be-installed"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+    });
+    assert.deepEqual(missingRecovery, { ok: false });
+
+    await f.db.insert(opaqueAccountRecovery).values({
+      id: f.recoveryId,
+      userId: f.userId,
+      credentialVersion: f.credentialVersion,
+      status: "FACTOR_VERIFIED",
+      expiresAt: sql<Date>`clock_timestamp() + interval '10 minutes'`,
+      emailVerifiedAt: new Date(),
+      factorVerifiedAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await f.db.delete(userCredential).where(eq(userCredential.userId, f.userId));
+    const missingCredential = await completeOpaqueAccountRecovery(f.db, {
+      challengeId: f.challengeId,
+      registrationRecord: Buffer.from("must-not-be-installed"),
+      opaqueKeyId: "opaque-ristretto255-v1",
+    });
+    assert.deepEqual(missingCredential, { ok: false });
+    const challenge = requiredAt(await f.db.select().from(opaqueRecoveryRegistrationChallenge)
+      .where(eq(opaqueRecoveryRegistrationChallenge.id, f.challengeId)));
+    assert.equal(challenge.consumedAt, null);
+  });
+});
+
 test("recovery finish rejects expired challenges, stale credentials, and unsupported key identifiers without mutation", integrationOptions, async () => {
   await withRollbackTransaction(async (tx) => {
     const f = await fixture(tx);

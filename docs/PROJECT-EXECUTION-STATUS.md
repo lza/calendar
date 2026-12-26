@@ -6,7 +6,7 @@
 > 最后核对：2026-12-26  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD：`6fc4e78d47520bd3891ed6853383ac713d13d711`；本轮代码与测试提交：`713ce71117a83055ff1187650571c287a49c0bcf`。
+> 当前分支 HEAD：`846cbc6b438a8b85fe08d134ae68041fea182efb`；最近一次代码与测试提交：`713ce71117a83055ff1187650571c287a49c0bcf`。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4146,3 +4146,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Push 到 PR #72 所在分支触发的 run `51939121186` 仅执行 PR 检测并按 Draft PR 去重策略跳过共享质量门；因此采用无 PR 的临时验证分支执行了唯一一套完整质量门，未改变 PR #72 状态。PR #72 仍 Open / Draft / Unmerged。
 - `AuthSession.deviceId` 清单表述已收紧为代码可证明的保证：设备撤销事务会原子撤销其会话及依赖状态；恢复证明另行检查设备 ACTIVE。不要把此服务保证误写成 Session resolver 当前会直接 JOIN 检查 AuthDevice。
 - 本轮修复已通过完整 CI；Stage 4 继续 OPEN，下一批转向 OPAQUE recovery / password-reset 引用生命周期与 orphan cleanup 的交叉核对。
+
+
+## 2026-12-26 — Stage 4 OPAQUE recovery logical-parent negative coverage
+
+- 复核 OPAQUE recovery completion 的挑战候选读取、User / UserCredential / OpaqueAccountRecovery / OpaqueRecoveryRegistrationChallenge 锁定顺序与二次 owner/parent predicate。服务逻辑已有 fail-closed 检查，但此前集成测试主要覆盖过期、stale credential version、unsupported key、并发单次消费和事务回滚，没有直接验证 challenge.recoveryId 指向另一用户恢复记录的异常逻辑引用。
+- 新增 PostgreSQL 集成回归：将某用户的 OpaqueRecoveryRegistrationChallenge.recoveryId 篡改为另一用户的有效 FACTOR_VERIFIED recovery，断言 completion 返回失败且双方 credential/recovery 状态均未改变；随后覆盖 dangling recovery parent 和缺失 UserCredential 两种情况，断言 challenge 未被消费。
+- 修正逻辑引用清单中 OpaqueRecoveryRegistrationChallenge 的不变量和回归证据。没有改变恢复服务的业务逻辑；本轮是对已有服务边界的负向证明。
+- 本轮代码/测试/文档提交后执行完整 GitHub Actions 共享质量门。Stage 4 保持 OPEN；下一步继续检查 recovery token/code cleanup 及 PasswordResetToken 的父记录和凭据版本边界。
