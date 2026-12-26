@@ -144,8 +144,8 @@ test("stale credential versions, revoked sessions and expired challenges fail cl
     await tx.update(authSession).set({ revokedAt: new Date() }).where(eq(authSession.id, ids.sessionId));
     assert.deepEqual(await completeDeviceEnrollment(tx, input), { ok: false });
   });
-  await withFixture(async (ids) => {
-    const { input } = await prepare(ids);
+  await withRollbackFixture(async (tx, ids) => {
+    const { input } = await prepare(tx, ids);
     await tx.update(deviceEnrollmentChallenge).set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(deviceEnrollmentChallenge.id, input.challengeId));
     assert.deepEqual(await completeDeviceEnrollment(tx, input), { ok: false });
