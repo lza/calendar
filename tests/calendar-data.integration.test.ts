@@ -351,12 +351,12 @@ test("holiday version mutation services reject records outside the China scope",
     const [annual] = await tx.insert(annualHolidaySchedule).values({ id: randomUUID(), country: "US", schemaVersion: 1, year, version: `foreign-${suffix}`, title: "境外年度安排", notice: { authority: "Test", documentNo: `FOREIGN-${suffix}`, issuedAt: "2093-01-01", sourceUrl: "https://example.com/foreign-schedule" }, holidayPeriods: [{ name: "Foreign Holiday", startDate: "2093-01-01", endDate: "2093-01-02" }], makeupWorkdays: [], sourceYaml: "foreign fixture", isActive: true, importedById: ids.adminId }).returning();
     const [statutory] = await tx.insert(statutoryRuleSet).values({ id: randomUUID(), country: "US", schemaVersion: 1, version: `foreign-${suffix}`, title: "境外法定规则", legalBasis: { authority: "Test", documentNo: `FOREIGN-${suffix}`, issuedAt: "2093-01-01", effectiveFrom: "2093-01-01", sourceUrl: "https://example.com/foreign-rules" }, effectiveFrom: new Date("2093-01-01T00:00:00.000Z"), effectiveTo: null, rules: [], sourceYaml: "foreign fixture", isActive: true, importedById: ids.adminId }).returning();
     assert.ok(annual); assert.ok(statutory);
-    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, false), null);
-    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, true), null);
-    assert.equal(await deleteAnnualScheduleDrizzle(tx, ids.adminId, annual.id), false);
-    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, false), null);
-    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, true), null);
-    assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, statutory.id), false);
+    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, false, adminAuditActor), null);
+    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, true, adminAuditActor), null);
+    assert.equal(await deleteAnnualScheduleDrizzle(tx, ids.adminId, annual.id, adminAuditActor), false);
+    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, false, adminAuditActor), null);
+    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, true, adminAuditActor), null);
+    assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, statutory.id, adminAuditActor), false);
     const unchangedAnnual = await firstOrThrow(tx.select().from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annual.id)));
     const unchangedStatutory = await firstOrThrow(tx.select().from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutory.id)));
     assert.equal(unchangedAnnual.country, "US"); assert.equal(unchangedAnnual.isActive, true);
@@ -421,12 +421,12 @@ test("calendar and administrator mutations append audit facts in the same transa
     assert.equal(await setChinaFestivalActiveDrizzle(ids.adminId, china.id, true, tx, adminAuditActor), true);
     assert.equal(await deleteChinaFestivalDrizzle(ids.adminId, china.id, tx, adminAuditActor), true);
 
-    const annual = await importAnnualScheduleDrizzle(tx, ids.adminId, annualDocument(2096, "audit-annual"), "test-fixture");
+    const annual = await importAnnualScheduleDrizzle(tx, ids.adminId, annualDocument(2096, "audit-annual"), "test-fixture", adminAuditActor);
     assert.ok(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, false));
     assert.ok(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, true));
     assert.equal(await deleteAnnualScheduleDrizzle(tx, ids.adminId, annual.id), true);
 
-    const statutory = await importStatutoryRulesDrizzle(tx, ids.adminId, statutoryDocument("audit-statutory"), "test-fixture");
+    const statutory = await importStatutoryRulesDrizzle(tx, ids.adminId, statutoryDocument("audit-statutory"), "test-fixture", adminAuditActor);
     assert.ok(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, false));
     assert.ok(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, true));
     assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, statutory.id), true);
@@ -441,7 +441,7 @@ test("calendar and administrator mutations append audit facts in the same transa
       assert.equal(row.sessionId, userAuditActor.sessionId);
       assert.equal(row.deviceId, userAuditActor.deviceId);
     }
-    for (const row of rows.filter((event) => ["CHINA_FESTIVAL_CREATED", "CHINA_FESTIVAL_UPDATED", "CHINA_FESTIVAL_DEACTIVATED", "CHINA_FESTIVAL_ACTIVATED", "CHINA_FESTIVAL_DELETED"].includes(event.eventType))) {
+    for (const row of rows.filter((event) => ["CHINA_FESTIVAL_CREATED", "CHINA_FESTIVAL_UPDATED", "CHINA_FESTIVAL_DEACTIVATED", "CHINA_FESTIVAL_ACTIVATED", "CHINA_FESTIVAL_DELETED", "ANNUAL_SCHEDULE_IMPORTED", "ANNUAL_SCHEDULE_DEACTIVATED", "ANNUAL_SCHEDULE_ACTIVATED", "ANNUAL_SCHEDULE_DELETED", "STATUTORY_RULE_SET_IMPORTED", "STATUTORY_RULE_SET_DEACTIVATED", "STATUTORY_RULE_SET_ACTIVATED", "STATUTORY_RULE_SET_DELETED"].includes(event.eventType))) {
       assert.equal(row.sessionId, adminAuditActor.sessionId);
       assert.equal(row.deviceId, adminAuditActor.deviceId);
     }

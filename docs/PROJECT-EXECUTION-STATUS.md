@@ -4544,3 +4544,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Calendar PostgreSQL 集成测试增加独立 USER/ADMIN 测试 actor，并对 settings、custom festival、ChinaFestival 事件的 session/device 归属进行断言。
 - 领域服务为直接内部测试/维护调用保留可空 actor 参数；生产 Route Handler / Server Component 本批均传递实际上下文。下一批需将同一模式扩展到年度安排和法定规则导入/启停/删除路径，并审查其管理页面读取。
 - 账户资料/头像审计改造 PR CI run `51965830044` 已成功；Calendar actor 改造 commits `5d2a7b0`、`57a253e`、`a801d49`、`3d2e568` 尚未完成最新 HEAD PR CI 验收。
+
+
+### 2026-12-26：年度安排与法定规则审计主体上下文（待 CI 验收）
+
+- 年度安排导入/启停/删除与法定规则导入/启停/删除领域服务现在接受 Calendar audit actor，并将 sessionId/deviceId 与各自状态变更、审计追加保持同一事务。
+- 对应六类管理员 API 路由改用 `getCurrentAuthSessionContext()`，传递真实服务端 session/device 信息。
+- PostgreSQL 集成审计用例为 USER 与 ADMIN 使用各自独立测试 actor，并将年度安排、法定规则事件纳入管理员 actor 归属断言。
+- 本批覆盖 Calendar 管理员的版本写入路径；仍需检查其他 Server Component 敏感读取、所有 Route Handler 的完整 operation catalog 覆盖，以及内部维护脚本的审计主体策略。
+- 最新代码提交 `293a1e4` 后的 PR CI 尚待完成；不要将 Push workflow 或旧 HEAD PR CI 作为本批验收。
