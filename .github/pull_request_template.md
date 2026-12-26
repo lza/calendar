@@ -24,7 +24,7 @@
 
 ## Authorization & audit
 
-<!-- List operationKey values, PEP stages, success/denial/failure/rollback/retry coverage, and Outbox/Receipt behavior. If not applicable, explain why. -->
+<!-- List operationKey values, PEP stages, success/denial/failure/rollback/retry coverage, and Outbox/Receipt behavior. For every changed API route, add config/audit-operation-catalog.json changeReviews with disposition, reason, reviewedOperationKeys, and tests/ evidence. If not applicable, explain why. -->
 
 ## Migration & data retrieval
 

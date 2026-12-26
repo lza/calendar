@@ -36,6 +36,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -89,6 +91,12 @@ jobs:
 
       - name: Enforce audit operation catalog coverage
         run: pnpm audit:check-operation-catalog
+
+      - name: Enforce incremental audit operation review for changed API routes
+        run: node scripts/check-audit-operation-catalog-diff.mjs
+
+      - name: Enforce 100% coverage for governance audit review policy
+        run: pnpm governance:test-coverage
 
       - name: Verify Drizzle database lifecycle command contract
         run: node scripts/check-drizzle-lifecycle-contract.mjs

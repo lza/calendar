@@ -1266,6 +1266,14 @@
       "auditRequired": false,
       "implementationStatus": "read-only",
       "reason": "Validates PR description test-layer and governance evidence mapping from the GitHub event payload; it does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/check-audit-operation-catalog-diff.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Checks changed API route handlers against explicit Operation Catalog audit-impact or justified no-audit-impact reviews in the pull-request diff; it does not access or mutate protected business data."
     }
-  ]
+  ],
+  "changeReviews": []
 }

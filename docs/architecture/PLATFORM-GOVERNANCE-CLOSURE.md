@@ -24,14 +24,16 @@
 - [x] 所有追踪行加入 APPROVED / DOCUMENTED / IMPLEMENTED / CI_VERIFIED / PENDING 等机器可识别状态；无证据项不得冒充验收。
 
 ## G3 — 自动化硬门禁
-- [ ] Unit/Integration/E2E 100% 覆盖目标分层报告和硬阈值。
+- [x] Node 24.24 test runner 已为 `lib/security/audit-operation-change-review.mjs` 建立 line/branch/function 100% 硬门禁，验证覆盖率命令和CI接线；[ ] 全项目 Unit/Integration/E2E 100% 分层报告和硬阈值仍未完成。
 - [ ] 统一 PEP、AuthorizationIntent、Execution Fence 入口覆盖。
-- [x] 生产部署脚本 `scripts/deploy-ubuntu.sh` 已强制 strict Operation Catalog release gate，PR CI 验证其接线；[ ] PR 层 strict 全量 outcome gate 仍被未验证的 Catalog 条目阻塞。
+- [x] 生产部署脚本 `scripts/deploy-ubuntu.sh` 已强制 strict Operation Catalog release gate；[x] PR 层新增变更路由必须同步更新 Catalog `changeReviews`，列明审计影响/无影响理由、operation keys 和测试证据；全量 outcome gate 仍被未验证条目阻塞。
 - [ ] Outbox 可靠投递、幂等、重试、死信和恢复。
 - [x] 事务内直接 HTTP/SMTP/常见网络调用的 TypeScript AST 检查已加入共享 CI；间接调用和运行时动态分派仍需代码审查补充。
 - [ ] E2E 流程与业务结果断言。
 - [x] 文档过时指令、当前权威误述、relationMode 和 Tag/OCI 自动发布基础检查已接入 CI；范围尚不完整。
 - [x] 本地 Markdown 链接、canonical Draft、历史文档登记和替代链接已纳入 CI；跨段落语义冲突仍需人工审查。
+- [x] 非 Draft PR 的测试层映射检查已通过 Run `51991167974`；Draft 阶段明确延后。
+- [x] API 路由增量审计审查门禁与首个治理关键模块的 100% 覆盖率门禁已加入共享 CI；本批首次完整验收待执行。
 - [x] 追踪矩阵完整性检查已通过 PR CI 并作为共享质量门禁持续执行；后续仍需扩充追踪内容与证据核验。
 
 ## G4 — 运行时代码整改
@@ -46,4 +48,4 @@
 记录 Requirement ID、规范章节、改动文件、测试文件/断言、CI workflow/run/job、commit SHA、遗留风险及批准例外。
 
 ## 当前状态
-G0 权威规范首轮冻结、G1 全部 51 份 Markdown 生命周期登记和 11 份历史文档直接替代链接、G2 追踪矩阵结构/ADR/路径/状态检查均已在 PR Run `51990518796` / SHA `d06d990514ea060045547be46487195dd118d232` 通过。G0–G2 的语义冲突人工抽查和逐项证据真实性审查仍需持续维护。G3 已具备文档/矩阵/事务网络调用/审计目录/Drizzle/数据库策略/类型安全等 CI 硬门禁，并新增非 Draft PR 测试层映射检查；但 100% 覆盖率、全量 E2E、全量审计 outcome、PR strict Catalog、统一 PEP/Intent/Fence 和 Outbox 可靠性门禁仍未完成。G4 代码整改暂缓扩展，已提交的首批代码保留。不得宣称 G0–G3 全部完成。
+G0 权威规范首轮冻结、G1 全部 51 份 Markdown 生命周期登记和 11 份历史文档直接替代链接、G2 追踪矩阵结构/ADR/路径/状态检查均已在 PR Run `51990518796` / SHA `d06d990514ea060045547be46487195dd118d232` 通过。G0–G2 的语义冲突人工抽查和逐项证据真实性审查仍需持续维护。G3 已具备文档/矩阵/事务网络调用/审计目录/Drizzle/数据库策略/类型安全等 CI 硬门禁，并新增非 Draft PR 测试层映射检查（Run `51991167974` success）、API 路由增量审计审查门禁和一个治理关键模块的 100% line/branch/function 覆盖率门禁（首次验收待执行）；但全项目 100% 覆盖率、全量 E2E、全量审计 outcome、统一 PEP/Intent/Fence 和 Outbox 可靠性门禁仍未完成。G4 代码整改暂缓扩展，已提交的首批代码保留。不得宣称 G0–G3 全部完成。

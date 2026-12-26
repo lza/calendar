@@ -28,7 +28,7 @@
     "db:audit-policy": "tsx scripts/audit-database-policy.ts",
     "db:check-policy": "tsx scripts/audit-database-policy.ts --strict",
     "db:assert-no-physical-fks": "tsx scripts/assert-no-physical-foreign-keys.ts",
-    "test:unit": "tsx --test tests/atomic-key-file.test.ts tests/auth-response-policy.test.ts tests/calendar.test.ts tests/client-ip.test.ts tests/database-target.test.ts tests/drizzle-zod-schema.test.ts tests/device-enrollment-origin.test.ts tests/file-key-provider.test.ts tests/init-auth-key-file.test.ts tests/key-provider-factory.test.ts tests/key-registry-audit.test.ts tests/opaque-login-routes.test.ts tests/opaque-recovery-code.test.ts tests/password.test.ts tests/read-limited-json.test.ts tests/audit-typescript-safety.test.ts tests/auth-audit-metadata.test.ts tests/audit-operation-catalog.test.mjs tests/maintenance-db-target.test.mjs tests/admin-api-schemas.test.ts tests/avatar-form-data.test.ts tests/holiday-import.test.ts",
+    "test:unit": "tsx --test tests/atomic-key-file.test.ts tests/auth-response-policy.test.ts tests/calendar.test.ts tests/client-ip.test.ts tests/database-target.test.ts tests/drizzle-zod-schema.test.ts tests/device-enrollment-origin.test.ts tests/file-key-provider.test.ts tests/init-auth-key-file.test.ts tests/key-provider-factory.test.ts tests/key-registry-audit.test.ts tests/opaque-login-routes.test.ts tests/opaque-recovery-code.test.ts tests/password.test.ts tests/read-limited-json.test.ts tests/audit-typescript-safety.test.ts tests/auth-audit-metadata.test.ts tests/audit-operation-catalog.test.mjs tests/audit-operation-change-review.test.mjs tests/maintenance-db-target.test.mjs tests/admin-api-schemas.test.ts tests/avatar-form-data.test.ts tests/holiday-import.test.ts",
     "test:integration": "tsx scripts/assert-database-target.ts deploy && node scripts/run-integration-tests.mjs",
     "test:all": "pnpm test:unit && pnpm test:integration",
     "typecheck:policy": "tsx scripts/assert-typescript-config-policy.ts",
@@ -43,7 +43,8 @@
     "docs:check-traceability": "node scripts/check-requirements-traceability.mjs",
     "docs:check-registry": "node scripts/check-document-registry.mjs",
     "db:check-transaction-network": "node scripts/check-transaction-network-boundary.mjs --self-test",
-    "governance:check-pr-test-mapping": "node scripts/check-pr-test-mapping.mjs"
+    "governance:check-pr-test-mapping": "node scripts/check-pr-test-mapping.mjs",
+    "governance:test-coverage": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=lib/security/audit-operation-change-review.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/audit-operation-change-review.test.mjs"
   },
   "dependencies": {
     "@serenity-kit/opaque": "1.1.0",

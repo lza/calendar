@@ -4747,3 +4747,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - G3 新增 TypeScript AST 事务网络调用扫描，覆盖 TypeScript/JavaScript 源文件和直接 HTTP/SMTP 常见调用；该检查在 PR Run `51990518796` 通过。它不能证明间接调用、动态派发或所有第三方 SDK 调用无网络副作用，仍需架构审查。
 - G3 下一批新增 PR 模板和非 Draft PR 测试层映射门禁；当前提交的 CI 待验收。100% Unit/Integration/E2E 覆盖率、PEP/AuthorizationIntent/Execution Fence 运行时、全量审计 outcome 和 Outbox/Receipt 仍未完成，不能标记 G3 完成。
 - 按用户优先级，暂停扩展 G4 业务代码，先继续收敛 G0–G3；PR #72 保持 Open/Draft/Unmerged。
+
+### 2026-12-27：G3 Operation Catalog 增量审查与首个 100% 覆盖率门禁（待 CI）
+
+- 前一批 `c26687f2708eceaddd95982327a6f15e1f641815` 的 PR Run `51991167974` 全量成功：新增 PR 测试层映射门禁、Unit/PostgreSQL integration、审计ACL清理和Next.js生产构建均通过。
+- 新增 `lib/security/audit-operation-change-review.mjs`：对修改的API路由强制要求更新 Operation Catalog，并为每个HTTP method/route记录 `audit-impact` 或 `no-audit-impact`、具体理由、覆盖全部operationKey（如有审计影响）及tests/证据。
+- 新增 `scripts/check-audit-operation-catalog-diff.mjs`：基于PR base/head不可变SHA检查增量API路由；Draft阶段延后，非Draft必须执行。共享CI checkout改为fetch-depth 0以保证三点diff可用。新增脚本登记为repository-validation/read-only。
+- 新增纯函数单元测试覆盖正常审查、无审计影响、缺少Catalog更新、缺失操作、缺失审查/理由/测试、错误operationKey和不完整映射。
+- 使用Node 24.24内置测试覆盖率，为该治理关键模块建立line/branch/function 100%硬门禁；这是首个可执行覆盖率切片，不代表整个Unit suite或Integration/E2E达到100%。
+- 新增PR模板要求为每个变更API route提供Catalog changeReviews证据。当前分支仍为Draft，因此PR增量检查在Draft期间按规则跳过；转为Ready后强制执行。
+- 本批 commit SHA 与 PR CI run 待补充；失败时先修复，不扩大到G4业务代码。
