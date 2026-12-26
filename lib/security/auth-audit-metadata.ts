@@ -34,6 +34,8 @@ const metadataSchemas = {
     challengesRevoked: nonNegativeCount,
   }).strict(),
   OPAQUE_RECOVERY_CODE_CONSUMED: z.object({ credentialVersion, recoveryId }).strict(),
+  OPAQUE_RECOVERY_CODES_CREATED: z.object({ credentialVersion, codeCount: z.literal(10) }).strict(),
+  OPAQUE_RECOVERY_CODES_ROTATED: z.object({ credentialVersion, codeCount: z.literal(10) }).strict(),
   OPAQUE_RECOVERY_REGISTRATION_STARTED: z.object({ recoveryId, credentialVersion }).strict(),
   PASSWORD_CHANGED: z.object({ credentialVersion, sessionsRevoked: nonNegativeCount }).strict(),
   PASSWORD_RESET_COMPLETED: z.object({ credentialVersion, sessionsRevoked: nonNegativeCount }).strict(),

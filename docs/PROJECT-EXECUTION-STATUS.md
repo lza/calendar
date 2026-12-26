@@ -4314,3 +4314,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 审计 metadata 严格 schema、未知字段/敏感字段拒绝、枚举与计数边界、设备撤销 reason 归一化均已通过该 CI。
 - AuthAuditEvent ACL 与 metadata 首批改造已通过代码和 CI 验收；全平台统一事件目录、SDK、子应用 Outbox、操作覆盖门禁、WORM/PITR、签名归档和恢复演练仍是后续工作。
 - PR #72 仍保持 Open / Draft / Unmerged。
+
+
+## 2026-12-26 — CI发现并修复恢复码审计写入绕过metadata allowlist
+
+- 文档基线提交 `305267e6971268fe3d85a2801c86fa25f48f3c39` 的主质量门禁 Run 51950970286 失败；Typecheck 通过，失败点为 `audit:check-metadata-writes`。
+- CI 精确定位 `lib/security/opaque-recovery-code-store.ts`：恢复码创建/轮换路径存在一处 Drizzle AuthAuditEvent INSERT，metadata 使用内联对象，未经过严格 allowlist helper。
+- 修复方式：新增 `OPAQUE_RECOVERY_CODES_CREATED` 与 `OPAQUE_RECOVERY_CODES_ROTATED` 两种事件 schema，只允许 `credentialVersion` 与固定 `codeCount: 10`；恢复码及其 hash 不进入审计 metadata。
+- 恢复码写入现在调用 `buildAuthAuditMetadata`，且仍与fresh OPAQUE proof消费、恢复码替换同一数据库事务。
+- 新增 unit assertions 覆盖两种事件及非10数量拒绝；同步更新审计事件目录文档。
+- 修复代码已准备提交；本记录中的CI失败是实际缺口，不是静态检查误报。修复后的完整CI尚待执行。
+- PR #72 保持 Open / Draft / Unmerged；Stage 4 继续 OPEN。

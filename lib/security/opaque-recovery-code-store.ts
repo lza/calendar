@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, opaqueRecoveryCode, user, userCredential } from "@/lib/db/schema";
+import { buildAuthAuditMetadata } from "./auth-audit-metadata";
 import {
   generateOpaqueRecoveryCodeSet,
   hashOpaqueRecoveryCode,
@@ -112,7 +113,10 @@ export async function replaceOpaqueRecoveryCodeSet(
         userId: input.userId,
         eventType: input.mode === "INITIAL" ? "OPAQUE_RECOVERY_CODES_CREATED" : "OPAQUE_RECOVERY_CODES_ROTATED",
         result: "SUCCESS",
-        metadata: { credentialVersion: input.credentialVersion, codeCount: inserted.length },
+        metadata: buildAuthAuditMetadata(
+          input.mode === "INITIAL" ? "OPAQUE_RECOVERY_CODES_CREATED" : "OPAQUE_RECOVERY_CODES_ROTATED",
+          { credentialVersion: input.credentialVersion, codeCount: inserted.length },
+        ),
       });
 
       return { codes, credentialVersion: input.credentialVersion };

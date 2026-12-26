@@ -5,6 +5,8 @@ import { buildAuthAuditMetadata, normalizeDeviceRevocationReason } from "../lib/
 test("audit metadata accepts only the declared fields for each event type", () => {
   assert.deepEqual(buildAuthAuditMetadata("LOGIN_FAILURE", { method: "OPAQUE", reasonCode: "INVALID_CREDENTIALS" }), { method: "OPAQUE", reasonCode: "INVALID_CREDENTIALS" });
   assert.deepEqual(buildAuthAuditMetadata("PASSWORD_CHANGED", { credentialVersion: 3, sessionsRevoked: 2 }), { credentialVersion: 3, sessionsRevoked: 2 });
+  assert.deepEqual(buildAuthAuditMetadata("OPAQUE_RECOVERY_CODES_CREATED", { credentialVersion: 4, codeCount: 10 }), { credentialVersion: 4, codeCount: 10 });
+  assert.deepEqual(buildAuthAuditMetadata("OPAQUE_RECOVERY_CODES_ROTATED", { credentialVersion: 4, codeCount: 10 }), { credentialVersion: 4, codeCount: 10 });
   assert.equal(buildAuthAuditMetadata("LOGIN_SUCCESS"), null);
 });
 
@@ -21,6 +23,7 @@ test("audit metadata rejects invalid enum values, UUIDs, and counters", () => {
   assert.throws(() => buildAuthAuditMetadata("LOGIN_FAILURE", { method: "OPAQUE", reasonCode: "user-input" }), /AUTH_AUDIT_METADATA_INVALID/);
   assert.throws(() => buildAuthAuditMetadata("OPAQUE_RECOVERY_CODE_CONSUMED", { credentialVersion: -1, recoveryId: "not-a-uuid" }), /AUTH_AUDIT_METADATA_INVALID/);
   assert.throws(() => buildAuthAuditMetadata("LOGOUT", { enrollmentChallengesRevoked: 1, channelsRevoked: 0, challengesRevoked: 0, extra: "unexpected" }), /AUTH_AUDIT_METADATA_INVALID/);
+  assert.throws(() => buildAuthAuditMetadata("OPAQUE_RECOVERY_CODES_CREATED", { credentialVersion: 4, codeCount: 11 }), /AUTH_AUDIT_METADATA_INVALID/);
 });
 
 test("device revocation reasons are reduced to a bounded code set", () => {

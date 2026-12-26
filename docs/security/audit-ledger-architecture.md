@@ -243,3 +243,10 @@ CI 必须阻止以下情况：
 SSO、Calendar 以及每个未来子应用的架构评审、PR 和正式发布都必须引用本节及全局数据增长规范，并提交审计适用性清单与自动化证据。没有事件定义、可信执行入口、可靠写入、不可篡改存储和 CI 覆盖证据的受保护操作，不得发布。普通页面渲染等明确不适用行为必须说明理由。
 
 该要求是持久架构约束；对话上下文、仓库拆分、ORM/数据库替换或团队交接均不能降低它。更改必须通过架构评审并同步更新全局规范、SSO 总纲、子应用规范和执行台账。
+
+
+#### Recovery-code event metadata additions (2026-12-26)
+
+- Recovery-code set creation and rotation are explicit event types: `OPAQUE_RECOVERY_CODES_CREATED` and `OPAQUE_RECOVERY_CODES_ROTATED`.
+- Both allow only `credentialVersion` and the fixed `codeCount: 10`; the actual recovery codes and their hashes are never audit metadata.
+- The writer calls `buildAuthAuditMetadata` before inserting the audit row, preserving the same transaction as recovery-code replacement and fresh-proof consumption.
