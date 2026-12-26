@@ -38,7 +38,8 @@
     "db:assert-audit-privileges": "node scripts/assert-audit-ledger-privileges.mjs",
     "audit:check-metadata-writes": "node scripts/check-audit-metadata-write-policy.mjs",
     "audit:check-operation-catalog": "node scripts/check-audit-operation-catalog.mjs",
-    "audit:check-operation-catalog:release": "node scripts/check-audit-operation-catalog.mjs --strict"
+    "audit:check-operation-catalog:release": "node scripts/check-audit-operation-catalog.mjs --strict",
+    "docs:check-governance": "node scripts/check-document-governance.mjs"
   },
   "dependencies": {
     "@serenity-kit/opaque": "1.1.0",
