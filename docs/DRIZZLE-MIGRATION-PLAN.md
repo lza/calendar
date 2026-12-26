@@ -214,3 +214,12 @@
 - 新增 `lib/db/schema/validators.ts`：24 张表 × select/insert/update = 72 个 validators；服务端拥有字段从 insert/update schema 排除。新增 `tests/drizzle-zod-schema.test.ts` 验证表覆盖数与关键字段边界，并加入 `pn test:unit`。
 - 当前 HEAD 的 Push CI、PR 主质量门、Dependency Probe、PostgreSQL 16 Catalog Audit 均成功；主质量门包含 Typecheck、Unit + PostgreSQL integration、Next.js production build。
 - 以上是研发测试层 D4 验收，不代表生产 Migration / 部署，也不关闭主线 Stage 4 的授权审计。
+
+
+## 2026-12-26 — Drizzle 子任务合并状态（主线快照）
+
+- PR #73 已于 2026-12-26 合并至 feat/opaque-rfc9807-prototype，merge commit e4d2f91ae78c57d5807218fa9dac2c6210503b26。
+- 合并前精确 HEAD ef8fc3ecb34815b6aabf5c643efc21fd0a7e3a52 的 Push CI、PR 主质量门、Drizzle Dependency Probe、PostgreSQL 16 Catalog Audit 全部 success。
+- PR #72 仍 Open / Draft / Unmerged。
+- D0–D5 与 D4 回滚隔离清单已完成；CI wall-clock 的实际耗时比较仍未完成。
+- 本文第 8 节中的历史分支/PR 状态和验收 SHA 是当时快照；以本节的合并记录为准。生产 Migration / 部署仍留到 Stage 10。
