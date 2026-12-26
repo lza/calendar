@@ -4178,3 +4178,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - GitHub Actions run [51940595377](https://github.com/lza/calendar/actions/runs/51940595377) completed successfully。共享质量门完整通过：Typecheck、TypeScript safety policy、Drizzle lifecycle/pool contract、baseline/deploy/migration/seed/archive/DB policy、无物理 FK/trigger、Unit + PostgreSQL integration tests、Next.js production build。OCI validation/publish skipped（研发阶段策略）。
 - 新增 PasswordResetToken 跨账户移植回归：用账户 B 的 userId 搭配账户 A 的有效 tokenId/hash，消费必须返回 INVALID；A 的 token 所有权保持不变，B 的密码哈希与 credentialVersion 不变。
 - PR #72 仍 Open / Draft / Unmerged。Stage 4 继续 OPEN；接下来核对 RecoveryCode 的 consumedByRecoveryId 父记录归属和过期/撤销后的清理语义，以及 AuthAuditEvent 保留策略。
+
+
+## 2026-12-26 — Correct OPAQUE recovery design-document drift
+
+- 复核当前 Drizzle schema 后发现旧版 `docs/security/opaque-account-recovery-plan.md` 仍保留 Prisma 时代的设计描述，称摘要完整性 migration 会添加“同用户触发器”，并称恢复注册挑战通过复合外键绑定 recovery owner。这与当前项目的全局约束冲突：CI 明确禁止物理 FK 和用户触发器；Drizzle schema 中这些字段是标量逻辑引用。
+- 修正文档：单列 CHECK/唯一索引继续承担可表达的数据库内约束；`OpaqueRecoveryCode.consumedByRecoveryId` 与 recovery owner 的跨表一致性由恢复码消费服务在同一事务中锁定并验证；`OpaqueRecoveryRegistrationChallenge.userId/recoveryId` 由 start/finish 服务验证，不使用物理复合 FK。明确旧 Prisma 设计描述不再代表当前实现。
+- 这是安全架构文档纠偏，无运行时代码变更；最新完整 CI 对应代码/测试提交 `ac21b93192021bf153361444d5007e08c0907285`，run [51940595377](https://github.com/lza/calendar/actions/runs/51940595377) 全部共享质量门通过。PR #72 仍 Open / Draft / Unmerged。

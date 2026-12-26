@@ -91,7 +91,7 @@
 
 状态至少区分 `PENDING_EMAIL`、`EMAIL_VERIFIED`、`FACTOR_VERIFIED`、`CREDENTIAL_PREPARED`、`COMPLETED`、`EXPIRED`、`REVOKED`、`FAILED`。状态只能单向推进；失败或过期事务不能复活。完成操作使用条件更新/CAS，确保并发 finish 只有一个成功。
 
-阶段 A 已将上述核心模型落入 Prisma schema 与独立 migration。后续 migration 另行增加 token/code 摘要格式约束，并通过数据库触发器确保恢复码与消费它的恢复事务属于同一用户；触发器是跨表不变量，Prisma schema 本身无法表达。
+当前实现已将上述模型落入 Drizzle schema 与前向 Migration。摘要格式与版本字段通过 CHECK 约束、唯一索引等数据库内单表约束保护；`OpaqueRecoveryCode.consumedByRecoveryId` 与 `OpaqueAccountRecovery.userId` 的跨表同用户不变量由恢复码消费服务在同一事务内锁定并校验 User、credential、recovery 与 code 后建立。项目统一禁止物理外键和用户触发器，因此不得把早期 Prisma 设计稿中的“同用户触发器”描述当作当前实现或验收条件。
 
 ## 6. 并发、锁顺序与失效规则
 
@@ -155,7 +155,7 @@
 - 邮箱 token 使用独立 256 bit CSPRNG 随机值，数据库仅存 SHA-256 摘要；其用途仅限邮箱确认。
 - 首期不实现 TOTP；当前 schema 不代表已有 TOTP 能力。
 - 本阶段不开放任何 API，也不改变认证行为。用户已在隔离 PostgreSQL `calendar_auth_test` 上完成 `prisma validate`、`generate`、`migrate deploy`、`migrate status`、`typecheck` 与普通测试；恢复及完整性加固 migration 均已应用，21 个 migration 均已应用。后续在提交 `6f1516313ed865836b970c2447ad7b18a3e4d41a` 上，`pn typecheck` 通过，`pn test` 共 83 项，82 通过、0 失败、1 项按设计跳过。
-- 完整性加固 migration（摘要格式检查与同用户触发器）也已由用户在隔离数据库成功应用；阶段 A 的数据库验收完成。
+- 完整性加固 Migration（摘要格式检查、版本范围 CHECK 与索引）已在隔离数据库成功应用；当前项目无物理外键和用户触发器，跨表同用户不变量由应用服务事务验证。阶段 A 的数据库验收完成。
 
 **阶段 B — 邮箱确认与恢复因子**
 
@@ -245,7 +245,7 @@
 ### 阶段 C 的实现约束
 
 - 恢复流程不能调用现有需要登录 Session 的 `/api/auth/opaque/registration/start` 与 `finish`；必须建立独立的 recovery registration start/finish API。
-- 不能复用当前 `OpaqueRegistrationChallenge`：它面向已登录用户的普通注册/迁移，只有 userId 与 credentialVersion，没有绑定恢复事务及 `FACTOR_VERIFIED` 状态。阶段 C 应新增专用恢复注册挑战模型，并通过数据库外键/约束绑定同一 userId 与 recoveryId。
+- 不能复用当前 `OpaqueRegistrationChallenge`：它面向已登录用户的普通注册/迁移，只有 userId 与 credentialVersion，没有绑定恢复事务及 `FACTOR_VERIFIED` 状态。阶段 C 应新增专用恢复注册挑战模型，保存标量 userId/recoveryId，并由 start/finish 服务在事务内验证两者指向同一用户的恢复记录；不得新增物理外键或触发器。
 - 新挑战只能在服务端确认恢复事务为 `FACTOR_VERIFIED`、尚未过期、credentialVersion 与当前 OPAQUE 凭据一致后签发；finish 必须重新验证同一组条件及 challenge 单次有效性。
 - finish 事务统一按 `User -> UserCredential -> OpaqueAccountRecovery -> recovery registration challenge -> recovery token/code -> sessions/channels/challenges` 的锁顺序；在同一事务内替换 OPAQUE record、更新 key id、递增 credentialVersion、标记 recovery COMPLETED、撤销旧 Sessions/SecureChannels/未完成登录与注册状态、撤销其他恢复事务与恢复码，并写入审计事件。
 - 不创建或设置应用 Session cookie；成功后客户端清理本地状态并跳转登录页，必须用新 OPAQUE 凭据重新登录。
@@ -258,7 +258,7 @@
 
 已新增恢复注册挑战持久化模型与 migration：
 
-- `OpaqueRecoveryRegistrationChallenge` 独立于普通 `OpaqueRegistrationChallenge`，通过复合外键 `(userId, recoveryId)` 绑定恢复事务及其 owner。
+- `OpaqueRecoveryRegistrationChallenge` 独立于普通 `OpaqueRegistrationChallenge`，保存标量 `(userId, recoveryId)` 逻辑引用；start/finish 服务在锁定 User、UserCredential、Recovery 和 Challenge 后验证同一 owner 与 credentialVersion，不使用物理复合外键。
 - 挑战快照保存 `credentialVersion`，有效期 5 分钟，使用 `consumedAt` 实现单次消费。
 - 每个恢复事务最多一个未消费挑战；重新开始会先消费旧挑战，再创建新挑战。
 - 新服务 `startOpaqueRecoveryRegistration` 按 `User -> UserCredential -> OpaqueAccountRecovery -> recovery challenge` 顺序加锁，必须满足 OPAQUE 凭据存在、版本匹配、恢复状态为 `FACTOR_VERIFIED` 且恢复事务未过期。
