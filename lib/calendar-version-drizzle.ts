@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db, type Database, type DatabaseTransaction } from "@/lib/db/client";
 import { user, annualHolidaySchedule, statutoryRuleSet } from "@/lib/db/schema";
+import { appendCalendarAuditEvent } from "@/lib/security/calendar-audit";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "@/lib/schemas/holiday-import";
 
 async function lockAdmin(tx: DatabaseTransaction, userId: string) {
@@ -9,12 +10,12 @@ async function lockAdmin(tx: DatabaseTransaction, userId: string) {
   if (rows[0]?.role !== "ADMIN") throw new Error("CALENDAR_ADMIN_REQUIRED");
 }
 
-async function lockVersionKey(tx: Parameters<Parameters<Database["transaction"]>[0]>[0], key: string) {
+async function lockVersionKey(tx: DatabaseTransaction, key: string) {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
 }
 
 export async function importAnnualSchedule(
-  database: Database, userId: string, document: AnnualScheduleDocument, sourceYaml: string,
+  database: Database | DatabaseTransaction, userId: string, document: AnnualScheduleDocument, sourceYaml: string,
 ) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
@@ -31,13 +32,14 @@ export async function importAnnualSchedule(
       makeupWorkdays: document.makeupWorkdays, sourceYaml, isActive: true, importedById: userId,
     }).returning({ id: annualHolidaySchedule.id, version: annualHolidaySchedule.version, year: annualHolidaySchedule.year });
     if (!created) throw new Error("ANNUAL_SCHEDULE_INSERT_FAILED");
+    await appendCalendarAuditEvent(tx, userId, "ANNUAL_SCHEDULE_IMPORTED", { resourceId: created.id, year: created.year, version: created.version });
     return { id: created.id, version: created.version, year: created.year,
       holidayCount: document.holidayPeriods.length, makeupCount: document.makeupWorkdays.length };
   });
 }
 
 export async function importStatutoryRules(
-  database: Database, userId: string, document: StatutoryRulesDocument, sourceYaml: string,
+  database: Database | DatabaseTransaction, userId: string, document: StatutoryRulesDocument, sourceYaml: string,
 ) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
@@ -69,6 +71,7 @@ export async function importStatutoryRules(
       effectiveFrom, effectiveTo, rules: document.rules, sourceYaml, isActive: true, importedById: userId,
     }).returning({ id: statutoryRuleSet.id, version: statutoryRuleSet.version });
     if (!created) throw new Error("STATUTORY_RULE_SET_INSERT_FAILED");
+    await appendCalendarAuditEvent(tx, userId, "STATUTORY_RULE_SET_IMPORTED", { resourceId: created.id, version: created.version });
     return { id: created.id, version: created.version, effectiveFrom: document.legalBasis.effectiveFrom, count: document.rules.length };
   });
 }
@@ -92,7 +95,9 @@ export async function setAnnualScheduleActive(database: Database | DatabaseTrans
     const [updated] = await tx.update(annualHolidaySchedule).set({ isActive }).where(and(
       eq(annualHolidaySchedule.id, id), eq(annualHolidaySchedule.country, "CN"),
     )).returning();
-    return updated ?? null;
+    if (!updated) return null;
+    await appendCalendarAuditEvent(tx, userId, isActive ? "ANNUAL_SCHEDULE_ACTIVATED" : "ANNUAL_SCHEDULE_DEACTIVATED", { resourceId: updated.id, year: updated.year });
+    return updated;
   });
 }
 
@@ -121,7 +126,9 @@ export async function setStatutoryRuleActive(database: Database | DatabaseTransa
     const [updated] = await tx.update(statutoryRuleSet).set({ isActive }).where(and(
       eq(statutoryRuleSet.id, id), eq(statutoryRuleSet.country, "CN"),
     )).returning();
-    return updated ?? null;
+    if (!updated) return null;
+    await appendCalendarAuditEvent(tx, userId, isActive ? "STATUTORY_RULE_SET_ACTIVATED" : "STATUTORY_RULE_SET_DEACTIVATED", { resourceId: updated.id });
+    return updated;
   });
 }
 
@@ -136,7 +143,9 @@ export async function deleteAnnualSchedule(database: Database | DatabaseTransact
     const deleted = await tx.delete(annualHolidaySchedule).where(and(
       eq(annualHolidaySchedule.id, id), eq(annualHolidaySchedule.country, "CN"),
     )).returning({ id: annualHolidaySchedule.id });
-    return deleted.length === 1;
+    if (deleted.length !== 1) return false;
+    await appendCalendarAuditEvent(tx, userId, "ANNUAL_SCHEDULE_DELETED", { resourceId: id, year: candidate.year });
+    return true;
   });
 }
 
@@ -151,7 +160,9 @@ export async function deleteStatutoryRuleSet(database: Database | DatabaseTransa
     const deleted = await tx.delete(statutoryRuleSet).where(and(
       eq(statutoryRuleSet.id, id), eq(statutoryRuleSet.country, "CN"),
     )).returning({ id: statutoryRuleSet.id });
-    return deleted.length === 1;
+    if (deleted.length !== 1) return false;
+    await appendCalendarAuditEvent(tx, userId, "STATUTORY_RULE_SET_DELETED", { resourceId: id });
+    return true;
   });
 }
 

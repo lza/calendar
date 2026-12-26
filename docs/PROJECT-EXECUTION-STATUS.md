@@ -4356,3 +4356,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `calendar-data.integration.test.ts`新增覆盖全部17类事件的集成测试，并通过故障注入证明自定义节日写入与审计INSERT原子回滚。
 - operation catalog中再将13个Calendar/管理员写入入口标为verified；目前39项API中预计26项verified、13项仍unverified，CI将校验事件类型与证据路径。
 - 该批代码和测试尚待最新HEAD的CI完整验证；敏感读取、profile/avatar、注册及剩余认证流程继续列为未完成项。
+
+
+## 2026-12-26 — 修复Calendar版本服务审计调用遗漏
+
+- Run 51953238725 的 Typecheck、operation catalog、metadata allowlist、Drizzle迁移与静态数据库门禁均通过；PostgreSQL集成测试发现 `calendar-version-drizzle.ts` 的年度安排/法定规则服务审计调用未进入最终树，`ANNUAL_SCHEDULE_IMPORTED` 事件缺失。
+- 根因：编辑时从分支原文件重新读取，覆盖了先前尚未提交的版本服务改动；并非服务逻辑或数据库事务问题。
+- 已重新在当前分支文件上补齐 annual/statutory import、activate/deactivate、delete 共6处同事务审计写入，并保持Database/DatabaseTransaction兼容。
+- 失败回归继续保留，待重新CI验证全部17种Calendar/管理员事件和原子回滚。
