@@ -4610,3 +4610,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 增加 `PROFILE_UPDATED` 与 `AVATAR_DELETED` 审计 INSERT 故障注入测试，验证资料/头像状态变更回滚且不留下审计行；原有 `AVATAR_UPLOADED` 回滚测试保留。
 - 这批只增加服务层分支证据，不将相关API的 `outcomeCoverageStatus` 标记为 verified；认证/授权拒绝、输入错误、session撤销竞态和适用的重试语义仍需覆盖。
 - 新增测试及文档更新待最新 HEAD PR CI 验收。PR #72 保持 Open / Draft / Unmerged。
+
+### 2026-12-26：Profile 回滚测试断言修正
+
+- PR CI run `51970632092` 在 `profile mutation rolls back if its immutable audit append fails` 中失败，根因是测试误把fixture用户默认昵称假定为 null；实际schema默认值为 `用户`。
+- 修复为在注入审计写入失败前读取原昵称，随后断言失败操作后昵称与原值相同；审计行仍必须为零。未修改业务实现。
+- 同次CI中新增的目标缺失分支、头像删除回滚测试均通过；其余单元/PostgreSQL测试通过。修正提交待重新执行完整PR CI。

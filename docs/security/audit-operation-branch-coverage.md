@@ -69,3 +69,5 @@ The catalog checker and unit test now require every API operation key marked as 
 - Added injected immutable-audit INSERT failure coverage for `PROFILE_UPDATED` and `AVATAR_DELETED`. Each test asserts the underlying user/profile or avatar state remains unchanged and no event row is committed.
 - Existing coverage continues to prove successful profile/avatar mutations, avatar reads with and without stored bytes, exact trusted session/device attribution, bounded metadata, and upload rollback on audit failure.
 - These cases close only the named service-level branches. Route authentication/authorization denial, malformed input, session revocation races, and applicable retry semantics remain separately unverified; no catalog entry is promoted to verified.
+
+- CI run `51970632092` initially exposed a test-fixture assumption: `withUser` receives the schema default nickname `用户`, not null. The profile rollback assertion now captures and compares the pre-mutation value, proving rollback without relying on an incorrect default assumption.

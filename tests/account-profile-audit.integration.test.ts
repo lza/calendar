@@ -112,6 +112,8 @@ test("profile and avatar mutations return not-found without appending success au
 
 test("profile mutation rolls back if its immutable audit append fails", options, async () => {
   await withUser(async (tx, userId, context) => {
+    const [before] = await tx.select({ nickname: user.nickname }).from(user).where(eq(user.id, userId));
+    assert.ok(before);
     await installAuditFailureTrigger(tx, {
       userId,
       eventType: "PROFILE_UPDATED",
@@ -122,7 +124,7 @@ test("profile mutation rolls back if its immutable audit append fails", options,
       (error: unknown) => hasNestedErrorMessage(error, "injected profile audit failure"),
     );
     const [stored] = await tx.select({ nickname: user.nickname }).from(user).where(eq(user.id, userId));
-    assert.equal(stored?.nickname, null);
+    assert.equal(stored?.nickname, before.nickname);
     assert.equal((await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId))).length, 0);
   });
 });
