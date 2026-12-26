@@ -322,3 +322,6 @@ Calendar Server Components are now included in the operation catalog's separate 
 A settings page render is a read, not a save: `CALENDAR_SETTINGS_ACCESSED` with `calendar.settings.read` records the year and whether a persisted settings row existed. `CALENDAR_SETTINGS_SAVED` remains exclusive to the PATCH mutation. When settings do not yet exist, the read returns documented defaults without creating or rewriting a row.
 
 The catalog checker now validates the explicit Server Component sensitive-read inventory and its evidence paths. This is a targeted inventory of sensitive page reads, not a blanket audit of ordinary navigation or global public reference-data reads. Session resolution and non-sensitive static rendering remain documented exclusions.
+
+
+The account settings Server Component is also a sensitive read: it exposes profile fields and the current session's device-binding state. It now appends `ACCOUNT_PAGE_ACCESSED` with the exact session ID and bounded device-status classification before rendering. Audit persistence failure blocks the page response. Global navigation's minimal session-principal resolution remains a non-sensitive authentication prerequisite and is not treated as a separate account-detail read.

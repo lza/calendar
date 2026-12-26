@@ -53,6 +53,7 @@ const metadataSchemas = {
   PASSWORD_CHANGED: z.object({ credentialVersion, sessionsRevoked: nonNegativeCount }).strict(),
   PASSWORD_RESET_COMPLETED: z.object({ credentialVersion, sessionsRevoked: nonNegativeCount }).strict(),
   PROFILE_UPDATED: z.object({ changedFields: z.array(z.enum(["nickname"])).length(1) }).strict(),
+  ACCOUNT_PAGE_ACCESSED: z.object({ currentSessionDeviceStatus: z.enum(["UNBOUND", "BOUND", "INCONSISTENT"]) }).strict(),
   AVATAR_ACCESSED: z.object({ mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]), byteLength: z.number().int().positive().max(2 * 1024 * 1024) }).strict(),
   AVATAR_UPLOADED: z.object({ mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]), byteLength: z.number().int().positive().max(2 * 1024 * 1024) }).strict(),
   AVATAR_DELETED: z.object({}).strict(),

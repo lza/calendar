@@ -4451,3 +4451,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增settings read与admin holiday history PostgreSQL集成测试，验证operationKey、默认值读取不写DB、管理员角色负向检查；ChinaFestival列表服务也补充USER拒绝断言。
 - catalog独立登记8条Server Component敏感读取，checker和unit test校验页面、operationKey、事件类型和证据文件。
 - 39/39 API操作状态不变；新增Server Component覆盖是独立验收维度。当前变更尚未通过CI，不能视为已验收。
+
+
+## 2026-12-26 — account Server Component read audit
+
+- 复核`app/account/page.tsx`发现页面会展示个人资料与当前会话设备绑定状态，属于敏感读取。
+- 新增`lib/security/account-page-audit.ts`，账户页在渲染前写入`ACCOUNT_PAGE_ACCESSED`，绑定当前sessionId与稳定operationKey `calendar.account.page.read`；审计写入失败时页面fail-closed。
+- 新增PostgreSQL集成测试，覆盖session绑定、metadata allowlist和审计INSERT失败。
+- Server Component敏感读取目录增加账户页，当前共9条；全局导航仅用于身份识别的最小session principal读取仍作为非敏感认证前置步骤排除。
+- 本批次尚未CI验收。

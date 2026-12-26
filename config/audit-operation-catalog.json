@@ -855,6 +855,21 @@
         "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
       ]
+    },
+    {
+      "page": "app/account/page.tsx",
+      "operationKey": "calendar.account.page.read",
+      "classification": "account-profile-and-device-context-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ACCOUNT_PAGE_ACCESSED"
+      ],
+      "evidence": [
+        "app/account/page.tsx",
+        "lib/security/account-page-audit.ts",
+        "tests/account-page-audit.integration.test.ts"
+      ]
     }
   ]
 }
