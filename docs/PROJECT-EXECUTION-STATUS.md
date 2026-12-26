@@ -3701,3 +3701,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Disabled automatic peer installation for the workspace; all required peers remain explicit direct dependencies (`pg`, `@types/pg`, React and related framework peers).
 - Removed the unused PGlite optional peer resolution from the Drizzle lock snapshot. Drizzle's upstream optional peer declarations remain intact, but optional drivers are no longer installed merely because Drizzle supports them.
 - Re-run exact-HEAD frozen install, dependency probe, catalog audit and PR quality gate.
+
+
+## 2026-12-26 — Make the static database policy audit Drizzle-native
+
+- The first Prisma runtime-removal CI run exposed that `scripts/audit-database-policy.ts` still read `prisma/schema.prisma` to detect ORM relation declarations.
+- Replaced that dependency with a recursive audit of the Drizzle TypeScript schema directory. The gate now rejects Drizzle `foreignKey()`, `.references()`, `relations()`, and unsafe delete-action declarations.
+- Expanded migration SQL scanning to include both the immutable Prisma SQL archive and the active Drizzle migration chain. Historical SQL is classified separately; the strict gate continues to reject new physical foreign keys and triggers.
+- No Prisma schema or CLI is required by database policy checks.
