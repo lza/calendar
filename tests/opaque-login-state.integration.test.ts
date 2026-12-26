@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { realpath } from "node:fs/promises";
 import { test } from "node:test";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../app/generated/prisma/client";
+import { eq, sql } from "drizzle-orm";
 import { consumeOpaqueLoginState, persistOpaqueLoginState } from "../lib/security/opaque-login-state";
 import { db as drizzleDb } from "../lib/db/client";
+import { opaqueLoginState } from "../lib/db/schema";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const canUseFileKeyProvider =
@@ -22,7 +22,6 @@ const integrationOptions = {
 test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed exactly once", integrationOptions, async () => {
   if (!databaseUrl) return;
 
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const userId = randomUUID();
   const otherUserId = randomUUID();
   const suffix = randomUUID();
@@ -45,7 +44,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     }), { mode: 0o600 });
     process.env.AUTH_KEY_FILE = keyFile;
 
-    await createUserWithCredential(db, {
+    await createUserWithCredential(drizzleDb, {
       id: userId,
       email: `${userId}@opaque-state-test.invalid`,
     }, {
@@ -67,13 +66,13 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // The database must contain only ciphertext and a wrapped DEK, never the
     // serverLoginState plaintext.
     const roundTrip = await persistOpaqueLoginState(drizzleDb, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: marker });
-    const stored = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: roundTrip.id } });
+    const storedRows = await drizzleDb.select().from(opaqueLoginState).where(eq(opaqueLoginState.id, roundTrip.id));
+    const stored = requiredAt(storedRows, 0);
     assert.equal(Buffer.from(stored.ciphertext).toString("utf8").includes(marker), false);
     assert.equal(JSON.stringify(stored.wrappedDek).includes(marker), false);
-    const databaseClockRows = await db.$queryRaw<Array<{ databaseNow: Date }>>`
-      SELECT clock_timestamp() AS "databaseNow"
-    `;
-    const databaseNow = requiredAt(databaseClockRows, 0).databaseNow;
+    const databaseClockResult = await drizzleDb.execute(sql`SELECT clock_timestamp() AS "databaseNow"`);
+    const databaseClockRows = databaseClockResult.rows as Array<{ databaseNow: string | Date }>;
+    const databaseNow = new Date(requiredAt(databaseClockRows, 0).databaseNow);
     assert.ok(roundTrip.expiresAt.getTime() > databaseNow.getTime());
     assert.equal(
       await consumeOpaqueLoginState(drizzleDb, { id: roundTrip.id, userId }),
@@ -105,11 +104,9 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `expired-${suffix}`,
     });
-    await db.$executeRaw`
-      UPDATE "OpaqueLoginState"
-      SET "expiresAt" = clock_timestamp() - interval '1 second'
-      WHERE "id" = ${expired.id}::uuid
-    `;
+    await drizzleDb.update(opaqueLoginState)
+      .set({ expiresAt: sql<Date>`clock_timestamp() - interval '1 second'` })
+      .where(eq(opaqueLoginState.id, expired.id));
     assert.equal(await consumeOpaqueLoginState(drizzleDb, { id: expired.id, userId }), null);
 
     // A new start supersedes the previous pending state so an abandoned
@@ -151,10 +148,8 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     // Expiry must be sampled after the User lock is acquired. Holding that
     // lock for several seconds makes a pre-lock timestamp measurably stale.
     let delayedStart: Promise<{ id: string; expiresAt: Date }> | undefined;
-    await db.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE
-      `;
+    await drizzleDb.transaction(async (tx) => {
+      await tx.execute(sql`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`);
       delayedStart = persistOpaqueLoginState(drizzleDb, {
         userId,
         expectedCredentialVersion: 3,
@@ -166,10 +161,9 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     });
     assert.ok(delayedStart);
     const delayedState = await delayedStart;
-    const delayedClockRows = await db.$queryRaw<Array<{ delayedDatabaseNow: Date }>>`
-      SELECT clock_timestamp() AS "delayedDatabaseNow"
-    `;
-    const delayedDatabaseNow = requiredAt(delayedClockRows, 0).delayedDatabaseNow;
+    const delayedClockResult = await drizzleDb.execute(sql`SELECT clock_timestamp() AS "delayedDatabaseNow"`);
+    const delayedClockRows = delayedClockResult.rows as Array<{ delayedDatabaseNow: string | Date }>;
+    const delayedDatabaseNow = new Date(requiredAt(delayedClockRows, 0).delayedDatabaseNow);
     assert.ok(delayedState.expiresAt.getTime() - delayedDatabaseNow.getTime() > 8_000);
 
     // Competing finish requests can atomically consume the same state only once.
@@ -194,17 +188,15 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `tampered-${suffix}`,
     });
-    const tamperedRow = await db.opaqueLoginState.findUniqueOrThrow({
-      where: { id: tampered.id },
-    });
+    const tamperedRows = await drizzleDb.select().from(opaqueLoginState)
+      .where(eq(opaqueLoginState.id, tampered.id));
+    const tamperedRow = requiredAt(tamperedRows, 0);
     const changedCiphertext = Buffer.from(tamperedRow.ciphertext);
     const ciphertextFirstByte = changedCiphertext.at(0);
     if (ciphertextFirstByte === undefined) throw new Error("Expected encrypted OPAQUE state bytes");
     changedCiphertext[0] = ciphertextFirstByte ^ 0xff;
-    await db.opaqueLoginState.update({
-      where: { id: tampered.id },
-      data: { ciphertext: changedCiphertext },
-    });
+    await drizzleDb.update(opaqueLoginState).set({ ciphertext: changedCiphertext })
+      .where(eq(opaqueLoginState.id, tampered.id));
     changedCiphertext.fill(0);
     await assert.rejects(() => consumeOpaqueLoginState(drizzleDb, { id: tampered.id, userId }));
     assert.equal(await consumeOpaqueLoginState(drizzleDb, { id: tampered.id, userId }), null);
@@ -216,25 +208,24 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `bad-tag-${suffix}`,
     });
-    const badTagRow = await db.opaqueLoginState.findUniqueOrThrow({ where: { id: badTag.id } });
+    const badTagRows = await drizzleDb.select().from(opaqueLoginState)
+      .where(eq(opaqueLoginState.id, badTag.id));
+    const badTagRow = requiredAt(badTagRows, 0);
     const changedTag = Buffer.from(badTagRow.authTag);
     const tagFirstByte = changedTag.at(0);
     if (tagFirstByte === undefined) throw new Error("Expected OPAQUE authentication tag bytes");
     changedTag[0] = tagFirstByte ^ 0xff;
-    await db.opaqueLoginState.update({
-      where: { id: badTag.id },
-      data: { authTag: changedTag },
-    });
+    await drizzleDb.update(opaqueLoginState).set({ authTag: changedTag })
+      .where(eq(opaqueLoginState.id, badTag.id));
     changedTag.fill(0);
     await assert.rejects(() => consumeOpaqueLoginState(drizzleDb, { id: badTag.id, userId }));
     assert.equal(await consumeOpaqueLoginState(drizzleDb, { id: badTag.id, userId }), null);
 
     // Credential rotation between protocol start and persistence must reject
     // the stale snapshot rather than creating a challenge that can never finish.
-    await db.userCredential.update({
-      where: { userId },
-      data: { credentialVersion: { increment: 1 } },
-    });
+    await drizzleDb.update(userCredential)
+      .set({ credentialVersion: sql<number>`"credentialVersion" + 1` })
+      .where(eq(userCredential.userId, userId));
     await assert.rejects(() => persistOpaqueLoginState(drizzleDb, {
       userId,
       expectedCredentialVersion: 3,
@@ -249,10 +240,9 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       expectedOpaqueKeyId: "opaque-ristretto255-v1",
       serverLoginState: `malformed-envelope-${suffix}`,
     });
-    await db.opaqueLoginState.update({
-      where: { id: malformedEnvelope.id },
-      data: { wrappedDek: { version: 1, algorithm: "A256GCM", unexpected: true } },
-    });
+    await drizzleDb.update(opaqueLoginState)
+      .set({ wrappedDek: { version: 1, algorithm: "A256GCM", unexpected: true } })
+      .where(eq(opaqueLoginState.id, malformedEnvelope.id));
     await assert.rejects(() => consumeOpaqueLoginState(drizzleDb, {
       id: malformedEnvelope.id,
       userId,
@@ -262,8 +252,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       userId,
     }), null);
   } finally {
-    await deleteUserFixtures(db, [userId, otherUserId]);
-    await db.$disconnect();
+    await deleteUserFixtures(drizzleDb, [userId, otherUserId]);
     if (previousKeyFile === undefined) delete process.env.AUTH_KEY_FILE;
     else process.env.AUTH_KEY_FILE = previousKeyFile;
     await rm(keyDirectory, { recursive: true, force: true });

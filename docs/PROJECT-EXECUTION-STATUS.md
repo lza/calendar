@@ -3600,3 +3600,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated `tests/password-credential-audit.integration.test.ts` to Drizzle-only fixture creation, active-session setup, audit queries, credential/password/token assertions, and cleanup.
 - Password-change and password-reset audit-failure injection remains real PostgreSQL trigger DDL executed through Drizzle; triggers/functions are removed in finally blocks. Success audit metadata, credential-version increments, session revocation, and rollback-on-audit-failure assertions are retained.
 - Removed Prisma Client/adapter and per-test Prisma connection lifecycle from this suite. The next exact-HEAD CI run must validate the migration.
+
+
+## 2026-12-26 — OPAQUE login-state integration test Drizzle cutover
+
+- Exact HEAD `4e0d2a866c372decce14141f9615ff1c9712dbab` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. The password credential audit suite is now Drizzle-only.
+- Migrated `tests/opaque-login-state.integration.test.ts` away from Prisma Client/PrismaPg. User/credential fixtures and cleanup, encrypted-state reads, expiry updates, tamper mutations, credential-version updates, and assertions now use the shared Drizzle pool.
+- Preserved the delayed-start timing test with a real Drizzle transaction holding the User row lock while the login-state persistence service waits on another pool connection; database clock values are normalized at the test boundary.
+- Ciphertext, wrapped-DEK, GCM tag tampering, one-time consumption, identity binding, concurrent starts, expiry and stale credential-version rejection remain covered. Exact-HEAD CI must validate this migration.
