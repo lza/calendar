@@ -378,3 +378,20 @@ CI 与测试至少覆盖：
 - 管理员开户时由管理员从同一 Tenant 清单选择一个或多个 Tenant；操作必须检查管理员对目标 Tenant 的管理权限并审计。
 - 不提供租户级注册开关或审核政策。全局注册配置统一作用于所有 Tenant；TenantMembership 不等于应用授权，不能据此创建默认 RoleAssignment 或绕过 ApplicationTenant。
 - 邮箱规范化值全局唯一，包括 DELETED Subject；邮箱用于产品逻辑用户标识，但内部授权与跨应用主体引用必须使用不可变 Subject ID。删除账号不得释放邮箱或匿名化个人资料。
+
+
+
+## 全平台审计完整性强制约束（2026-12-26）
+
+SSO、Calendar 及所有未来子应用共同执行 `docs/security/audit-ledger-architecture.md` 的平台级审计完整性要求，并以 `docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md` 第 10 节作为全局架构与发布门槛。
+
+- SSO 是平台身份、认证、Session/Device、OIDC、PDP/PEP 决策、角色权限和平台治理事件的权威审计来源；每个子应用是其本地业务变更、敏感读取、导入导出和后台任务的权威事实来源。
+- 所有应用共用版本化 Audit Event Contract 和 operation/event catalog。任何受保护操作必须定义稳定 operation key、事件类型、可信 actor/subject/application/tenant/resource/action、结果与受控 metadata。
+- SSO 状态变更与审计事件同库事务提交；子应用本地业务变更与 Outbox 事件同库提交，通过认证、幂等的 SSO 审计接收接口可靠投递。不得假设跨数据库原子事务。
+- API、Server Action、服务端敏感操作、后台任务、脚本、管理员操作、敏感读取、导出、运维和跨应用调用均必须纳入覆盖清单。
+- CI 必须验证操作目录覆盖、受控写入入口、事件 schema、敏感字段禁止策略、事务/Outbox 语义、幂等重试、ACL 和故障负向测试。受保护操作未登记或缺少验收证据时禁止发布。
+- 审计不可用时，认证/授权/账户/密钥/管理员治理/敏感读取/高风险操作默认 fail closed；任何低风险降级必须事先登记替代持久化路径和恢复要求。
+- 普通页面渲染和无敏感信息的普通导航可不逐次记录，但敏感读取、管理读取、Audit Explorer 查询/详情/导出必须审计。
+- 审计永久保留、追加写入、运行身份不可 UPDATE/DELETE/TRUNCATE，独立 WORM 归档、签名完整性证明和恢复演练按审计账本文档实施。
+
+该约束是平台级、长期、不可因对话上下文切换而豁免的发布基线。SSO、Calendar 和未来每个子应用的 PR 必须引用并提供逐项适用性与 CI 证据；仅有文档声明不代表代码已实现或验收通过。

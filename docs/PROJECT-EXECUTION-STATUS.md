@@ -4285,3 +4285,32 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 每一条写入都必须在实际 values/SQL block 内调用 `buildAuthAuditMetadata`；仅检查文件中是否导入 helper 不足以通过。
 - CI 与 Drizzle lifecycle contract 同时锁定该脚本入口，防止未来子模块绕过严格 metadata allowlist。
 - 该项是对已通过 CI 的 metadata schema 的持续防漂移保护，等待本轮 CI 验证。
+
+
+
+## 2026-12-26：全系统审计完整性保障成为强制发布门槛
+
+用户明确批准将 **Platform-wide Audit Completeness** 写入全局架构规范，并要求其不会因对话上下文切换而偏移。此项要求同步写入：
+- `docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md` 第 10 节：全项目强制规范和发布检查清单。
+- `docs/security/audit-ledger-architecture.md` 第 9 节：统一事件契约、SSO/子应用事务语义、Outbox、入口覆盖、CI 门禁和故障策略。
+- `docs/security/sso-security-architecture.md`：SSO、Calendar 和未来子应用的共同约束。
+
+### 不可降低的发布要求
+
+每一个受保护操作都必须有稳定 operation key / event definition、可信服务端身份与资源上下文、受控执行入口、可靠审计持久化、不可篡改/永久保留保障，以及 CI 自动化覆盖证据。SSO 同库事务写审计；子应用业务事务与 Outbox 同库提交，再由认证幂等接收端可靠投递。敏感读取、导出、管理员操作、后台任务和维护脚本均在覆盖范围内。未登记或未提供验收证据的受保护操作不得正式发布。普通页面渲染可不逐次记录，但须有明确边界。
+
+### 重要实施边界
+
+- 文档基线已建立，不等于统一 Audit SDK、事件目录、Outbox、覆盖率检查、WORM 或恢复演练已经实现。
+- 后续所有 SSO、Calendar 和新子应用 PR 都必须引用规范，提供审计适用性清单和自动化证据。
+- 此规范与全局数据增长/检索规范同级；仓库拆分、ORM/数据库更换、模块重构、对话切换均不构成豁免。
+- 实施顺序：统一 Contract/catalog → SSO Writer/事务语义 → 子应用 Outbox/接收器 → CI 入口覆盖门禁 → 历史路径盘点和补齐 → WORM/完整性与恢复演练。
+
+### 最新审计 metadata CI 验收事实
+
+- CI Run [51950350534](https://github.com/lza/calendar/actions/runs/51950350534) 已完成并成功。
+- Typecheck、静态策略、Drizzle lifecycle/pool contract、PostgreSQL baseline/ACL migration、数据库策略检查、历史 Prisma Migration archive integrity、Unit/PostgreSQL integration tests 和 Next.js production build 均通过。
+- 测试结果：127 tests，126 pass、0 fail、1 skipped。
+- 审计 metadata 严格 schema、未知字段/敏感字段拒绝、枚举与计数边界、设备撤销 reason 归一化均已通过该 CI。
+- AuthAuditEvent ACL 与 metadata 首批改造已通过代码和 CI 验收；全平台统一事件目录、SDK、子应用 Outbox、操作覆盖门禁、WORM/PITR、签名归档和恢复演练仍是后续工作。
+- PR #72 仍保持 Open / Draft / Unmerged。

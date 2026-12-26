@@ -195,3 +195,51 @@
 | PASSWORD_CHANGED / PASSWORD_RESET_COMPLETED | credential version and revoked session count |
 
 The schema rejects additional properties, free-form strings outside closed enums, malformed UUIDs, negative/non-integer counters, and credential/version values outside the safe integer range. It is a minimization allowlist, not a general-purpose payload sanitizer: callers must never pass request objects, exception objects, headers, credentials, token material, recovery codes, or message bodies.
+
+
+
+## 9. 全系统审计完整性保障（SSO / Calendar / 所有子应用强制）
+
+本节将审计账本从单一 AuthAuditEvent 的安全实现扩展为平台级完整性保障要求。它是全局发布门槛，不因子项目独立数据库、代码仓库拆分、技术栈变化或对话上下文切换而失效。
+
+### 9.1 完整性定义
+
+审计完整同时要求：覆盖完整（每个受保护操作有稳定 operation key 和事件语义）；身份可信（actor、subject、application、tenant、session/device 从服务端认证上下文派生）；执行受控（Route、Server Action、job、script、内部 Service 均不可绕过）；写入可靠（同事务或 Outbox）；存储持久（追加写入、运行身份无修改/删除权限、永久保留和独立可恢复副本）；可验证（CI、集成测试、监控和恢复演练逐项提供证据）。
+
+### 9.2 统一事件契约与事件目录
+
+平台维护版本化 Audit Event Contract 和全局 operation/event catalog。每条事件定义 event schema/version、eventType、operationKey、actorSubjectId、targetSubjectId（适用时）、applicationId、tenantId、session/device/requestId/correlationId、resourceType/resourceId、action、scope、受控 outcome/reasonCode、policy/authorization/manifest version（适用时）、occurredAt、ingestedAt 和 metadata allowlist。
+
+不适用字段明确为空；不得用任意 JSON 承载未定义字段。禁止记录密码、OPAQUE 消息/record、恢复码、token、Cookie、client secret、私钥、原始敏感请求 body 或未脱敏异常对象。未知字段默认拒绝。
+
+### 9.3 各系统写入语义
+
+- **SSO**：身份、认证、会话、设备、恢复、OIDC、PDP、授权治理、平台配置和密钥操作由 SSO 服务写入；状态变更与 AuditEvent 必须同一 SSO 数据库事务提交。审计写入失败则事务回滚。
+- **子应用**：本地业务变更与本地 Outbox 事件同一业务数据库事务提交；Outbox 投递器以服务身份调用 SSO 审计接收 API。接收端校验应用身份、事件 schema/version、operation registration、租户范围和幂等键。
+- **幂等与恢复**：使用稳定 eventId/idempotencyKey；重复请求不产生重复权威事件。失败重试、退避、积压告警、死信/人工重放与投递状态必须可观测。重放保留原 eventId 和 occurredAt，另记投递/恢复事实。
+- **跨库边界**：不声称 SSO 与子应用数据库具备分布式原子提交；Outbox 解决业务提交与待投递事件的原子性，最终投递采用至少一次传输 + 接收端幂等。
+
+### 9.4 入口覆盖与完整性门禁
+
+操作目录至少覆盖 Route Handler、Server Action、服务端敏感操作、后台任务/定时任务/队列消费者、服务间调用、管理员操作、配置/权限/Tenant/应用治理、业务写入/导入/删除/恢复/批量操作、敏感读取/审计查询/详情/导出、数据库维护脚本、备份恢复、密钥操作及归档运维。
+
+CI 必须阻止以下情况：
+- operation catalog 与路由/Service/job/script/resource-action binding 未覆盖；
+- 存在绕过统一 Contract/受控 Writer 的裸审计写入；
+- metadata schema 未严格白名单或包含秘密/敏感字段；
+- 成功/失败/拒绝/取消/事务回滚/Outbox 故障/重复投递/重试缺少测试；
+- SSO 同库事务原子性、子应用 Outbox 原子性或接收端幂等性未验证；
+- runtime 身份能够修改/删除/截断审计记录；
+- 审计查询/导出自身未生成审计事件。
+
+覆盖率以 operation catalog 中所有受保护操作为分母，逐项关联代码入口、事件定义、持久化策略、测试和 CI 证据。不能用“当前发现的 insert 都有 helper”替代“所有需要审计的操作都已发现”。新增入口若未登记或未通过检查，CI 必须失败。
+
+### 9.5 故障策略
+
+认证、授权、凭据、角色权限、账户生命周期、密钥、管理员治理、敏感读取和高风险写入不得在审计不可用时静默继续，默认 fail closed。可降级低风险操作必须在 operation catalog 明确风险、持久化替代路径和恢复时限。监控至少覆盖 Outbox oldest age、pending count、delivery failure、dead-letter count、schema rejection、ingestion latency 和审计存储容量。
+
+### 9.6 发布门槛与长期适用
+
+SSO、Calendar 以及每个未来子应用的架构评审、PR 和正式发布都必须引用本节及全局数据增长规范，并提交审计适用性清单与自动化证据。没有事件定义、可信执行入口、可靠写入、不可篡改存储和 CI 覆盖证据的受保护操作，不得发布。普通页面渲染等明确不适用行为必须说明理由。
+
+该要求是持久架构约束；对话上下文、仓库拆分、ORM/数据库替换或团队交接均不能降低它。更改必须通过架构评审并同步更新全局规范、SSO 总纲、子应用规范和执行台账。
