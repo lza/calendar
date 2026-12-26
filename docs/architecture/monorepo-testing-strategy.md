@@ -1,6 +1,6 @@
 # Monorepo 自动化测试架构与质量门禁
 
-> 状态：平台级测试规范草案（Draft）
+> 状态：全项目强制测试规范；具体实施状态以 CI 证据和项目执行台账为准。
 >
 > 适用范围：SSO、Calendar 和未来所有业务子项目。
 >
@@ -33,8 +33,8 @@
 apps/
   sso/
     package.json
-    prisma/
-      schema.prisma
+    drizzle/
+      schema.ts
       migrations/
     tests/
       unit/
@@ -48,8 +48,8 @@ apps/
     playwright.config.ts
   calendar/
     package.json
-    prisma/
-      schema.prisma
+    drizzle/
+      schema.ts
       migrations/
     tests/
       unit/
@@ -131,7 +131,7 @@ Calendar 单元测试重点：日期计算、农历/节气适配、节日规则�
 要求：
 
 - 连接该项目独立、可销毁、可重建的 PostgreSQL 测试实例/数据库。
-- 使用该项目真实 Prisma Client、Migration 和必要的真实基础设施适配器。
+- 使用该项目真实 Drizzle database client、Migration 和必要的真实基础设施适配器。
 - 验证事务、唯一约束、CHECK、并发竞争、幂等、回滚、索引相关查询行为和应用层逻辑引用校验。
 - 每个测试或测试套件拥有明确数据隔离策略；可使用事务回滚、独立 schema/数据库或唯一测试数据命名空间。
 - 对并发、一次性消费、版本冲突和状态转换编写确定性测试，不依赖任意 sleep。
@@ -189,7 +189,7 @@ Calendar E2E 重点：SSO 登录接入、当前 Tenant 上下文、Calendar 入�
 - Calendar 测试不得连接 SSO 数据库。
 - SSO 测试不得连接 Calendar 数据库。
 - 不得在一个项目的集成测试中直接 import 另一个项目的内部实现。
-- 不得把跨项目数据库表、Prisma Model 或内部 SQL 当作服务契约。
+- 不得把跨项目数据库表、Drizzle table 或内部 SQL 当作服务契约。
 - 不得在根目录执行一个无边界的测试 glob，把所有项目的测试混合运行。
 - 不得使用同一个可写测试数据库供多个项目并行测试。
 
@@ -250,7 +250,7 @@ Calendar E2E 重点：SSO 登录接入、当前 Tenant 上下文、Calendar 入�
 - HTTP/API：使用真实 HTTP 调用的测试客户端或 Playwright APIRequest；Schema 契约可使用 Zod/OpenAPI 校验。
 - 覆盖率：使用项目测试运行器支持的覆盖率工具，生成机器可读报告。
 - 数据库：真实 PostgreSQL 测试实例；禁止用 SQLite 替代 PostgreSQL 来验证 PostgreSQL 专属行为。
-- 静态质量：TypeScript、ESLint/等价 lint、格式检查、Prisma Schema 校验、Migration SQL 静态检查。
+- 静态质量：TypeScript、ESLint/等价 lint、格式检查、Drizzle schema 校验、Migration SQL 静态检查。
 
 工具选择应服从可维护性，不为了追求“测试工具齐全”引入多个重复框架。
 
@@ -309,7 +309,7 @@ Calendar E2E 重点：SSO 登录接入、当前 Tenant 上下文、Calendar 入�
 - 仅修改 `apps/calendar/**`：运行 Calendar 全部适用测试；若改变 SSO 接入行为，运行对应契约和系统 E2E。
 - 修改共享 SDK/package：运行该 package 自身测试、所有受影响消费者的契约测试和必要集成测试。
 - 修改根 workspace、pnpm 配置、公共构建工具或 CI：运行受影响项目的基础质量门禁。
-- 修改数据库 Migration/Prisma Schema：运行所属项目的 Schema 校验、Migration 从空库部署测试、升级路径测试和集成测试。
+- 修改数据库 Migration/Drizzle schema：运行所属项目的 Schema 校验、Migration 从空库部署测试、升级路径测试和集成测试。
 - 影响认证/授权/租户/审计等安全边界的变更，必须运行相关安全回归测试，不得仅凭目录过滤跳过。
 
 ### 10.3 CI 并行与报告
@@ -395,7 +395,21 @@ Calendar E2E 重点：SSO 登录接入、当前 Tenant 上下文、Calendar 入�
 - `pnpm test:all`：先运行 unit，再运行 PostgreSQL integration。
 - `pnpm test`：完整测试入口，等价于 `test:all`；没有专用测试库时会在集成测试启动前失败，不再静默跳过整组集成测试。
 - `pnpm check`：typecheck、完整测试和 production build 的综合门禁。
-- `pnpm db:audit-policy`：静态扫描 Prisma Schema 与 Migration，不连接数据库。
-- `pnpm db:check-policy`：严格静态策略门禁，要求零 Prisma relation、禁止 `relationMode = "prisma"`、禁止新增 FK/REFERENCES/Trigger Migration；已接入 CI。`pnpm db:assert-no-physical-fks` 在隔离 PostgreSQL 中检查物理 FK 与用户定义 Trigger 目录均为零。
+- `pnpm db:audit-policy`：静态扫描 Drizzle schema 与 Migration，不连接数据库。
+- `pnpm db:check-policy`：严格静态策略门禁，要求禁止 Drizzle `relations()`、`foreignKey()`、`.references()`、物理 FK/REFERENCES 和用户自定义 Trigger Migration；已接入 CI。`pnpm db:assert-no-physical-fks` 在隔离 PostgreSQL 中检查物理 FK 与用户定义 Trigger 目录均为零。
 
 本地没有 CI 自动提供的 PostgreSQL 时，只有在需要运行 integration/E2E 时才需要测试库。此时先提示开发者创建独立测试数据库并设置项目专属 URL；不使用 Docker Compose，不自动创建，不回退到开发库或生产库。
+
+
+## 16. 全局工程质量与数据库测试回滚强制规则（2026-12-27）
+
+本节与 [全局工程质量规范](./global-engineering-quality-standard.md)、[全局数据库与 API 契约规范](./database-and-api-contract-standard.md) 一致，适用于所有模块，不因 Monorepo 尚未完成而延期其设计约束。
+
+- Unit：Statements 100%、Branches 100%。
+- Integration：所有 API 路由适用行为/分支和数据库交互分支 100%。
+- E2E：每个定义的业务流程必须有端到端验证，覆盖成功、拒绝、失败、恢复和关键边界。
+- 每个 PR 必须映射变更与 Unit / Integration / Contract / E2E；不适用层级必须说明理由。
+- 每个数据库集成测试默认独立事务并在用例结束自动回滚；真实 COMMIT 可见性、跨连接并发、advisory lock、Migration/DDL、ACL 和 Outbox 投递等场景可例外，但必须登记理由、隔离方式和 teardown。
+- 所有 API 输入使用 Zod；数据库派生基础 schema 使用 drizzle-zod；外部对象默认 strict，DTO 显式 allowlist。
+- 测试必须断言业务结果和数据库状态；不能用 mock 替代需要真实 PostgreSQL 验证的锁、事务、约束和并发语义。
+- 未达 100% 目标、缺少报告或门禁被 skip 均不能被称为达标。硬阈值及全流程覆盖门禁尚在实施中，直到代码与 CI 验收完成前持续标记为待完成。

@@ -1,5 +1,7 @@
 # 雕刻时光｜Next.js 全栈日历项目
 
+> 项目架构、工程质量、数据库/API 契约和研发交付的唯一规范入口：[全局架构规范索引](docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md)。当前 ORM 为 Drizzle + drizzle-zod；历史 Prisma Migration 只读归档，不参与初始化或部署。
+
 基于 Next.js App Router、React、TypeScript、Tailwind CSS 4、Drizzle ORM 0.45、PostgreSQL 和 Zod 的可打印全年日历应用。支持公历/农历、节气、中国法定节日、国务院年度调休、个人自定义节日、SVG/PNG/打印导出，以及注册登录和角色权限。
 
 ## 核心功能
@@ -228,53 +230,13 @@ brew services stop postgresql@16
 sudo systemctl stop postgresql
 ```
 
-## Git 版本控制配置
+## Git 版本控制与交付
 
-项目已提供 `.gitignore`、`.gitattributes` 和 `.editorconfig`：
+仓库已提供 `.gitignore`、`.gitattributes` 和 `.editorconfig`。不要提交真实 `.env`、数据库备份、管理员密码、Session/Token 或密钥文件。
 
-- `.gitignore` 排除 `node_modules`、Next.js 构建产物、`.env`、本地数据库、备份、日志和编辑器临时文件；`.env.example`、Drizzle migrations、YAML 节假日标准文件及 `pnpm-lock.yaml` 应纳入版本控制。
-- `.gitattributes` 将文本文件统一规范为 LF 换行，并将图片、字体、PDF 等标记为二进制文件。
-- `.editorconfig` 统一 UTF-8、两个空格缩进及文件末尾换行。
+本项目使用功能分支 + Pull Request 交付；不得直接修改受保护主分支。CI 只负责验证，不自动提交或推送代码。所有源代码、锁文件和文档由授权开发者/助手通过 Git commit 控制，并通过 PR 审查。不要用 ZIP 作为代码交付方式。
 
-### 初始化本地 Git 仓库
-
-下载 ZIP 解压后，在项目根目录执行：
-
-```bash
-# 初始化仓库并使用 main 作为默认分支
-git init -b main
-
-# 配置当前项目的提交者身份（替换为自己的信息）
-git config user.name "Your Name"
-git config user.email "you@example.com"
-
-# 查看将要提交的文件，确认 .env、node_modules、backups 等未被纳入
-git status --short
-
-# 添加并提交项目
-git add .
-git commit -m "chore: initial calendar project"
-```
-
-如需推送到 GitHub / GitLab 等远程仓库：
-
-```bash
-# 替换为自己的远程仓库地址
-git remote add origin https://github.com/your-org/your-repo.git
-git push -u origin main
-```
-
-日常开发建议使用功能分支：
-
-```bash
-git switch -c feat/calendar-preview
-# 修改代码后
-git add .
-git commit -m "feat: improve calendar preview"
-git push -u origin feat/calendar-preview
-```
-
-首次执行 `pnpm install` 后会生成 `pnpm-lock.yaml`，请将该锁文件提交到 Git，以固定依赖版本。不要提交真实 `.env`、数据库备份、管理员密码或会话令牌。
+具体分支、PR、CI、提交权限和跨对话执行要求见 [全局研发交付规范](docs/architecture/development-and-delivery-governance.md)。
 
 ## 账号与权限设计
 
@@ -427,106 +389,15 @@ scripts/seed-admin.ts        # 管理员初始化命令
 
 项目 CI 对每个提交执行 TypeScript 类型检查、数据库静态策略、PostgreSQL 集成测试和 Next.js 生产构建；测试数据库通过受保护的 `pnpm db:deploy` 应用已提交的 Drizzle migrations，再执行系统数据幂等初始化。历史 Prisma migrations 仅作为只读 SQL 证据保存在 `archive/prisma-migrations/`，不会参与初始化、升级或部署。
 
-## Ubuntu 生产环境一键部署（Docker Compose）
+## 生产部署状态
 
-项目提供 Docker Compose 生产部署方式：Next.js 应用、PostgreSQL 和 Caddy 反向代理分别运行。服务器无需预装 Node.js；部署脚本会检查/安装 Docker Engine 与 Compose 插件，生成随机数据库密码和会话密钥，构建 Next.js 镜像、启动 PostgreSQL、执行 Drizzle migrations、初始化管理员并启动服务。
+项目当前处于研发与技术验证阶段，尚未批准正式生产部署。旧版 Docker Compose 一键部署说明不再作为当前生产部署指令；不得据此在真实生产环境创建数据库、执行 Migration、seed 管理员或发布镜像。
 
-### 环境要求
+当前正式技术方向是云厂商中立的 OCI/Serverless Container 运行架构，但技术验证阶段的普通 PR/Push CI 不构建或发布应用 OCI 镜像。只有用户明确批准真实生产部署验证/发布时，才启用独立的 OCI 构建、制品证明、Migration Job、备份恢复、密钥和部署验收流程。
 
-- Ubuntu LTS 22.04 或更新版本的 x86_64/arm64 服务器。
-- 建议至少 2 vCPU、4 GB RAM、20 GB 可用磁盘空间（构建 Next.js 镜像时需要内存）。
-- 服务器可以访问 Docker 镜像仓库和 pnpm 包仓库。
-- 使用域名时，先将域名 A/AAAA 记录指向服务器公网 IP。
-- 云厂商安全组/防火墙开放 TCP 80、TCP 443、UDP 443；服务器启用 UFW 时脚本也会尝试放行这些端口。
+生产部署前置条件包括：全局审计完整性门槛、授权/Execution Fence、独立 SSO 与 Calendar 数据库、可验证备份恢复、生产迁移审批、运行时 Secret 与网络配置、回滚方案及目标环境验收。当前均不得因旧脚本存在而视为已完成。
 
-### 首次部署
-
-将完整项目 ZIP 上传到 Ubuntu 服务器并解压，进入 `calendar-replica` 项目根目录，然后运行：
-
-```bash
-sudo bash install.sh
-```
-
-也可以直接运行 `sudo bash scripts/deploy-ubuntu.sh`。脚本会交互式询问：
-
-1. 绑定域名。输入 `calendar.example.com` 时，Caddy 会自动申请并续期 HTTPS 证书；没有域名可以直接回车，使用 `http://服务器公网IP` 访问（仅 HTTP，正式生产环境建议使用域名和 HTTPS）。
-2. 首个系统管理员邮箱。
-3. 管理员密码（至少 10 位，且同时包含大小写字母和数字）。
-
-执行过程中会自动安装 Docker（若尚未安装）、生成 `.env`、构建应用镜像、启动 PostgreSQL、执行 `pnpm run db:deploy`、执行一次 `pnpm run db:seed-admin`，然后启动应用和 Caddy。管理员密码在初始化成功后会从 `.env` 中清空；`.env` 文件权限设为 `600`。请妥善保管管理员密码。
-
-部署完成后：
-
-- 普通用户注册：`https://你的域名/register`
-- 普通用户登录：`https://你的域名/login`
-- 日历工作台：`https://你的域名/calendar/2027`
-- 管理员节假日规则：`https://你的域名/admin/holidays`
-- 管理员公共节日：`https://你的域名/admin/festivals`
-
-无域名部署时，将以上地址的主机名替换为服务器公网 IP，并使用 `http://`。
-
-### 日常运维
-
-```bash
-# 查看服务状态
-sudo docker compose ps
-
-# 查看应用实时日志
-sudo docker compose logs -f app
-
-# 查看全部服务日志
-sudo docker compose logs -f
-
-# 重启应用
-sudo docker compose restart app
-
-# 停止服务（不会删除 PostgreSQL 数据卷）
-sudo docker compose down
-
-# 启动服务
-sudo docker compose up -d
-```
-
-### 版本升级
-
-先备份数据库，再把新版项目文件上传并覆盖旧项目（保留服务器原有 `.env`、`backups/` 和 PostgreSQL Docker volume），进入项目根目录执行：
-
-```bash
-sudo bash scripts/backup-db.sh
-sudo bash scripts/deploy-ubuntu.sh
-```
-
-重复执行部署脚本会重新构建镜像、执行未应用的 Drizzle migrations 并重启服务；由于 `ADMIN_INITIALIZED=true`，不会重置管理员密码。不要删除 `.env` 或 `postgres_data` 数据卷，否则会丢失连接配置或数据库数据。
-
-### 数据库备份与恢复
-
-```bash
-# 生成带时间戳的压缩 SQL 备份，保存在 backups/
-sudo bash scripts/backup-db.sh
-
-# 恢复指定备份（会清空当前 public schema，执行前会要求输入 RESTORE 确认）
-sudo bash scripts/restore-db.sh backups/calendar-YYYYMMDD-HHMMSS.sql.gz
-```
-
-建议将 `backups/` 定期复制到另一台服务器或对象存储。数据库 Docker volume 不是备份，服务器磁盘损坏时不能替代异地备份。
-
-### 部署文件说明
-
-- `Dockerfile`：构建 Next.js + Drizzle 生产镜像。
-- `docker-compose.yml`：定义 PostgreSQL、应用和 Caddy 服务及持久化卷。
-- `install.sh`：一键部署入口。
-- `scripts/deploy-ubuntu.sh`：Ubuntu 部署/升级主脚本。
-- `scripts/backup-db.sh`：PostgreSQL 逻辑备份。
-- `scripts/restore-db.sh`：交互式数据库恢复。
-- `deploy/Caddyfile.example`：域名 HTTPS 反向代理配置示例；实际 `deploy/Caddyfile` 由部署脚本生成。
-
-### 安全注意事项
-
-- `.env` 含数据库密码和会话密钥，请勿提交到 Git 或发送给他人。
-- 管理员密码只在首次初始化时用于 seed，初始化后脚本会清空 `.env` 中的 `ADMIN_PASSWORD`。
-- 生产环境优先配置域名 HTTPS；没有域名时 IP HTTP 模式不适合传输真实账号密码。
-- 定期备份数据库并验证恢复流程；升级前先备份。
-- Docker 安装通过 Docker 官方 convenience script 执行，服务器需能够访问 Docker 官方站点和镜像仓库。
+本地开发继续使用本机 PostgreSQL，不依赖 Docker Compose。CI 使用 PostgreSQL 16 Alpine 隔离服务容器。不要通过上传 ZIP 部署；未来部署应使用经审查的 Git commit 和经过批准的制品 digest。
 
 ## CI 验收
 

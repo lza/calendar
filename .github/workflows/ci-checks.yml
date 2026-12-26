@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   ci:
-    name: Typecheck, PostgreSQL tests, build and container
+    name: Typecheck, PostgreSQL tests and build
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

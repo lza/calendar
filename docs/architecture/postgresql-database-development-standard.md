@@ -1,5 +1,8 @@
 # PostgreSQL 数据库设计与开发规范
 
+> **2026-12-27 权威修订：** 本文早期 Prisma、`@relation`、Prisma Client/CLI 章节是历史治理记录，不再是当前可执行技术要求。当前及未来模块统一使用 Drizzle ORM + drizzle-zod；Drizzle schema、Migration、runtime/migrator 权限和 API 派生校验以 [全局数据库与 API 契约规范](./database-and-api-contract-standard.md) 为准。物理 FK、ORM relation navigation、用户自定义 Trigger 仍全局禁止。
+
+
 > 状态：平台级规范草案（Draft）
 >
 > 适用范围：SSO、Calendar 及所有未来业务子应用的 PostgreSQL 数据库、Drizzle Schema、SQL Migration、数据库访问代码和数据库运维流程。

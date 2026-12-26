@@ -1,5 +1,8 @@
 # SSO 安全架构总纲
 
+> 本文的身份、认证和安全控制要求必须与全局授权审计执行管线、多阶段授权框架共同实施；全局入口见 [PLATFORM-ARCHITECTURE-STANDARDS.md](../architecture/PLATFORM-ARCHITECTURE-STANDARDS.md)。不得在 SSO 之外建立平行的子应用鉴权/审计体系。
+
+
 > 状态：架构设计稿，作为 SSO 数据模型、OIDC 接入、授权 SDK/PEP、应用接入和安全验收的约束。本文不代表相关代码、数据库表或安全控制已经实施。
 
 ## 1. 目标与安全原则

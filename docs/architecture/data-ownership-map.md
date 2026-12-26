@@ -1,5 +1,8 @@
 # SSO 与 Calendar 数据所有权及迁移映射
 
+> **历史数据所有权盘点快照：** 本文按早期 Prisma schema 静态分析记录实体归属和初始模型数量。Prisma 已退出活动运行时；当前 Drizzle schema 和独立应用边界尚需随 Monorepo 迁移持续更新。本文只作为历史归属证据，不得作为当前 Prisma 目录/客户端实施指令。
+
+
 > 基线：feat/opaque-rfc9807-prototype @ fde85ffa254bb18f37140ecabfa3676893f39de7。基于 Prisma schema 静态分析；仍需核验 migration SQL、原始 SQL 与实际数据。
 
 ## 1. 数据库边界

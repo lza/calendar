@@ -1,5 +1,8 @@
 # 3A 安全控制、RBAC 授权与操作审计实施方案
 
+> **架构迁移说明（2026-12-27）：** 本文是早期 3A/审计实施计划。统一 PEP、多阶段授权和统一审计执行管线现已成为全局强制规范；本文中逐模块直接调用审计 helper 的旧实施方式仅作为迁移历史，不能作为未来子应用的独立审计架构。当前接入必须遵循 [统一授权审计执行规范](../architecture/unified-authorization-audit-execution.md) 和 [全局规范索引](../architecture/PLATFORM-ARCHITECTURE-STANDARDS.md)。
+
+
 ## 目标与边界
 
 本方案将管理员用户/设备管理纳入统一的 3A（Authentication、Authorization、Accounting）安全控制体系。目标是落实可验证的身份认证、默认拒绝的授权决策和可追溯的操作审计。工程实现对齐 3A 控制原则，不等同于取得任何法规、标准或第三方合规认证；正式合规结论仍需结合部署、运维、组织制度和独立审计。

@@ -1,8 +1,8 @@
 # SSO 数据库 ER 模型设计
 
-> 状态：概念 ER 设计稿，供数据库评审；不是 Prisma Schema，也不代表数据库迁移已经实施。模型仅覆盖独立 SSO PostgreSQL 集群，不包含 Calendar 或未来业务应用的业务表。
+> 状态：概念 ER 设计稿，供数据库评审；不是 Drizzle Schema，也不代表数据库迁移已经实施。模型仅覆盖独立 SSO PostgreSQL 集群，不包含 Calendar 或未来业务应用的业务表。
 
-> 当前实现约束：所有物理外键、Prisma `@relation` 和 model-to-model relation navigation fields 均禁止；`relationMode = "prisma"` 也明确禁止。本文 ER 连线仅表示逻辑引用，以标量 ID 保存，由权威服务在同一事务中验证目标存在、状态、归属、Tenant/Application/Version 一致性及并发变化。旧章节中的“复合外键”等措辞均应按复合逻辑引用理解，不是 DDL 外键。
+> 当前实现约束：所有物理外键、ORM relation navigation 和用户自定义 Trigger 均禁止。本文 ER 连线仅表示逻辑引用，以标量 ID 保存，由权威服务在同一事务中验证目标存在、状态、归属、Tenant/Application/Version 一致性及并发变化。
 
 
 ## 1. 设计目标与边界
@@ -48,7 +48,7 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 - ResourceDefinition 是应用内稳定身份，不隶属于单个 ManifestVersion；ResourceDefinition 1:N ResourceAction、AttributeDefinition。
 - ManifestResourceSnapshot 将某一 ManifestVersion 与当时声明的 ResourceAction/属性契约关联；ResourceBinding 必须引用同一应用、同一版本中的 Snapshot 和 Action。
 - ResourceAction 1:N Permission；Permission 通过 RolePermission 授予 Role。
-- Role 与 Permission 通过 RolePermission 多对多关联；Role 与允许的作用域通过 RoleAllowedScope 关联；Subject 与 Role 通过带 typed scope FK 的 RoleAssignment 关联。
+- Role 与 Permission 通过 RolePermission 多对多关联；Role 与允许的作用域通过 RoleAllowedScope 关联；Subject 与 Role 通过带 typed scope 标量逻辑引用 的 RoleAssignment 关联。
 - Subject 1:N SubjectPermissionOverride；Override 仅表达经审批的显式 DENY，并绑定 Permission、Application 和 typed scope。
 - AuthorizationPolicy 1:N PolicyVersion；PolicyVersion 通过 PolicyActionBinding 关联 ResourceAction。
 - ApprovalRequest 1:N ApprovalDecision；SubjectMfaPolicyOverride/SubjectMfaFactor/StepUpChallenge 关联 Subject 与认证会话。
@@ -78,7 +78,7 @@ SSO 数据划分为六个领域：Subject/组织、Authentication、Application 
 
 **Tenant 加入流程（已确认）：**个人自助注册页面从 SSO 返回的 Tenant 清单中展示 ACTIVE Tenant，申请人可勾选一个或多个；提交时后端重新读取并验证每个 Tenant 的状态，禁止信任客户端任意传入的 tenantId。邮箱验证和全局注册审核流程完成前，所选 TenantMembership 保持 PENDING_ACTIVATION；账号获准启用后才转为 ACTIVE。注册申请需通过 RegistrationApplicationTenant（registrationApplicationId、tenantId、requestedAt）保存用户选择，待审批/验证完成后再创建或激活 TenantMembership，确保待处理申请不会提前形成有效租户成员资格。管理员后台开户由管理员从同一 Tenant 清单中勾选一个或多个 Tenant；开户事务创建对应 PENDING_ACTIVATION TenantMembership，用户完成邮箱验证和 OPAQUE 升级后才转为 ACTIVE。两种入口使用同一成员关系模型和审计规则。不引入租户级注册开关/注册政策；全局注册开关与审核策略对所有 Tenant 一致。用户选择 Tenant 只建立成员关系，不授予任何应用或资源权限。
 
-`Organization` 表示部门/组织树，字段包括 id、tenantId NOT NULL、parentOrganizationId、organizationKey、displayName、status、version；UNIQUE `(tenantId, organizationKey)`。parent 必须属于同一 Tenant。`OrganizationMembership` 通过 subjectId、tenantId、organizationId 关联，复合 FK 确保 Subject 有该 Tenant 的 ACTIVE membership，且 Organization 属于同一 Tenant；组织归属不自动授予角色。
+`Organization` 表示部门/组织树，字段包括 id、tenantId NOT NULL、parentOrganizationId、organizationKey、displayName、status、version；UNIQUE `(tenantId, organizationKey)`。parent 必须属于同一 Tenant。`OrganizationMembership` 通过 subjectId、tenantId、organizationId 关联，复合逻辑引用（非物理外键） 确保 Subject 有该 Tenant 的 ACTIVE membership，且 Organization 属于同一 Tenant；组织归属不自动授予角色。
 
 `ApplicationTenant`（或 `TenantApplication`）显式表示某应用是否对某 Tenant 开放：applicationId、tenantId、status、enabledAt、disabledAt、createdBySubjectId；UNIQUE `(applicationId, tenantId)`。应用注册本身不代表对所有 Tenant 开放。RoleAssignment 的非平台作用域必须关联一个有效 ApplicationTenant。
 
@@ -87,7 +87,7 @@ Tenant 字段：id PK、tenantKey UNIQUE、displayName、status、createdAt、up
 约束：
 - TenantMembership 的 Subject 与 Tenant 使用真实 FK；组织成员关系必须复合约束 subjectId+tenantId 和 organizationId+tenantId。
 - 一个 Subject 可以属于多个 Tenant；不得把 TenantMembership 与 OrganizationMembership 混为一张表。
-- 所有 tenant-owned 唯一键、引用和查询索引包含 tenantId；跨租户关联通过复合 FK 强制一致性。
+- 所有 tenant-owned 唯一键、引用和查询索引包含 tenantId；跨租户关联通过复合逻辑引用（非物理外键） 强制一致性。
 - 防止同一主体、组织和成员类型出现重叠 ACTIVE membership；可采用 exclusion constraint 或事务逻辑加集成测试。
 - 建立 subjectId/organizationId/status/validity 查询索引。
 - 对同一主体、组织和成员类型防止重叠 ACTIVE membership；可采用 PostgreSQL exclusion constraint 或事务逻辑加集成测试。
@@ -95,9 +95,9 @@ Tenant 字段：id PK、tenantKey UNIQUE、displayName、status、createdAt、up
 
 ## 5. Authentication 领域
 
-现有 18 个 SSO Prisma Model 的迁移归属以 data-ownership-map.md 为基线。迁移必须逐表映射，不能只按概念名称推断：
+现有 18 个 SSO Drizzle table 的迁移归属以 data-ownership-map.md 为基线。迁移必须逐表映射，不能只按概念名称推断：
 
-| 当前 Prisma Model | SSO 目标归属/处理 |
+| 当前 Drizzle table | SSO 目标归属/处理 |
 |---|---|
 | User | Subject；保留原 UUID，资料字段和生命周期语义分开 |
 | UserCredential | SubjectCredential；保留 authScheme、credentialVersion、OPAQUE record/key metadata 一致性 |
@@ -106,7 +106,7 @@ Tenant 字段：id PK、tenantKey UNIQUE、displayName、status、createdAt、up
 | AuthSession | AuthSession；保留 tokenHash 唯一、credentialVersion、设备绑定和撤销状态 |
 | AuthDevice | AuthDevice；保留 subjectId+deviceId 复合唯一和设备公钥/撤销状态 |
 | RecoveryChallenge | RecoveryChallenge；保留 subject/session/device 复合归属约束 |
-| SecureChannel | SecureChannel；保留 subject/session/device 复合 FK、密钥封装和生命周期状态 |
+| SecureChannel | SecureChannel；保留 subject/session/device 复合逻辑引用（非物理外键）、密钥封装和生命周期状态 |
 | AuthAuditEvent | 迁移为统一 AuditEvent 的认证事件来源；保留原事件 ID/sourceType 和 actor Subject ID |
 | AuthRateLimit | AuthRateLimit；保留持久化限速状态和清理策略 |
 | PasswordResetToken | PasswordResetToken；只保留 token 摘要、有效期和单次消费状态 |
@@ -129,9 +129,9 @@ Tenant 字段：id PK、tenantKey UNIQUE、displayName、status、createdAt、up
 - 当前 AuthAuditEvent.metadata 为通用 JSON 字段；迁移时必须经过事件 schema 白名单/脱敏转换，不能原样复制未知元数据。
 - AuthKeyRotation 保留 purpose CHECK 和单个进行中轮换的部分唯一约束；old/new KeyVersion 的存在性、purpose 和状态由事务服务验证。
 - 当前 UserCredential 的 OPAQUE record/keyId 一致性检查、OpaqueAccountRecoveryToken/OpaqueRecoveryCode 的摘要格式检查必须保留。
-- 当前 OpaqueRecoveryCode.consumedByRecoveryId 只关联 Recovery ID，尚未以 userId + recoveryId 复合 FK 保证消费恢复事务属于同一 Subject；新 schema 应补足该复合约束，并保留消费恢复事务关联，避免 SET NULL 丢失历史。
+- 当前 OpaqueRecoveryCode.consumedByRecoveryId 只关联 Recovery ID，尚未以 userId + recoveryId 复合逻辑引用（非物理外键） 保证消费恢复事务属于同一 Subject；新 schema 应补足该复合约束，并保留消费恢复事务关联，避免 SET NULL 丢失历史。
 - CalendarSettings/CustomFestival 当前 userId -> User 为 CASCADE；拆库后删除跨库 FK，改为不可变 subjectId scalar，逐行保留原 UUID。StatutoryRuleSet/AnnualHolidaySchedule 的 importedById 同样保留原 UUID，不建立跨库 FK。
-- 以上是对当前 Prisma Schema 与 23 个历史 migration SQL 的静态核对；生产数据、部署数据库约束和运行时 SQL 仍需在迁移演练阶段核验。
+- 以上是对当前 Drizzle Schema 与 23 个历史 migration SQL 的静态核对；生产数据、部署数据库约束和运行时 SQL 仍需在迁移演练阶段核验。
 
 概念层不要求机械合并现有模型：
 
@@ -147,7 +147,7 @@ Tenant 字段：id PK、tenantKey UNIQUE、displayName、status、createdAt、up
 关系约束：
 - Session.subjectId FK -> Subject；撤销更新状态，不删除历史 Session。
 - Device.subjectId FK -> Subject；设备撤销保留记录。
-- SecureChannel 使用 sessionId+subjectId、deviceId+subjectId 等复合 FK/唯一约束，防止跨主体拼接。
+- SecureChannel 使用 sessionId+subjectId、deviceId+subjectId 等复合逻辑引用（非物理外键）/唯一约束，防止跨主体拼接。
 - Recovery 子表保留 recoveryId+subjectId 复合约束，确保 token/code/challenge 属于同一主体和恢复事务。
 - OPAQUE key rotation 保留 old/new key version 与 purpose 的复合完整性约束。
 - 短期 challenge/token 可按明确 TTL 清理，但须保留必要的消费/撤销摘要和审计；不得清理 Subject 或业务引用。
@@ -228,13 +228,13 @@ ManifestVersion 是审核通过的不可变版本：
 
 `ResourceDefinition` 是应用内稳定资源身份，不属于某个 Manifest 版本：`id`、`applicationId`、`resourceKey`、`moduleKey`、`resourceType`、`sensitivity`、`status`。UNIQUE `(applicationId, resourceKey)`，并设 UNIQUE `(id, applicationId)`。
 
-`ResourceAction` 是稳定可授权动作：`id`、`applicationId`、`resourceDefinitionId`、`actionKey`、`riskLevel`、`requiresStepUp`、`auditLevel`、`status`。UNIQUE `(resourceDefinitionId, actionKey)`，并设 UNIQUE `(id, applicationId)`。使用复合 FK `(resourceDefinitionId, applicationId)` 保证资源与动作属于同一应用。
+`ResourceAction` 是稳定可授权动作：`id`、`applicationId`、`resourceDefinitionId`、`actionKey`、`riskLevel`、`requiresStepUp`、`auditLevel`、`status`。UNIQUE `(resourceDefinitionId, actionKey)`，并设 UNIQUE `(id, applicationId)`。使用复合逻辑引用（非物理外键） `(resourceDefinitionId, applicationId)` 保证资源与动作属于同一应用。
 
-`ManifestResourceSnapshot` 表示某个 ManifestVersion 声明的资源/动作及属性契约快照：`id`、`applicationId`、`manifestVersionId`、`resourceActionId`、`metadataHash`、兼容性/状态信息。UNIQUE `(manifestVersionId, resourceActionId)`，并设复合唯一键供 Binding 引用。复合 FK 必须保证 ManifestVersion、ResourceAction、Snapshot 的 applicationId 一致。
+`ManifestResourceSnapshot` 表示某个 ManifestVersion 声明的资源/动作及属性契约快照：`id`、`applicationId`、`manifestVersionId`、`resourceActionId`、`metadataHash`、兼容性/状态信息。UNIQUE `(manifestVersionId, resourceActionId)`，并设复合唯一键供 Binding 引用。复合逻辑引用（非物理外键） 必须保证 ManifestVersion、ResourceAction、Snapshot 的 applicationId 一致。
 
-`ResourceBinding` 版本化保存执行绑定：`id`、`applicationId`、`manifestVersionId`、`manifestResourceSnapshotId`、`resourceActionId`、`bindingKind`、`bindingKey`、`httpMethod`、规范化 `routePattern`、`componentKey`、`status`。必须通过复合 FK 保证 manifest、snapshot、action 属于同一 application 和 manifestVersion。UNIQUE `(manifestVersionId, bindingKind, bindingKey)`；另设 endpoint 唯一/冲突检查，防止同一版本同一 method+route 映射到多个互相冲突的 action。
+`ResourceBinding` 版本化保存执行绑定：`id`、`applicationId`、`manifestVersionId`、`manifestResourceSnapshotId`、`resourceActionId`、`bindingKind`、`bindingKey`、`httpMethod`、规范化 `routePattern`、`componentKey`、`status`。必须通过复合逻辑引用（非物理外键） 保证 manifest、snapshot、action 属于同一 application 和 manifestVersion。UNIQUE `(manifestVersionId, bindingKind, bindingKey)`；另设 endpoint 唯一/冲突检查，防止同一版本同一 method+route 映射到多个互相冲突的 action。
 
-`AttributeDefinition`：`id`、`applicationId`、`resourceDefinitionId`、`attributeKey`、`valueType`、`trustedSource`、`required`、`sensitivity`。UNIQUE `(resourceDefinitionId, attributeKey)`；复合 FK 保证同一 app。
+`AttributeDefinition`：`id`、`applicationId`、`resourceDefinitionId`、`attributeKey`、`valueType`、`trustedSource`、`required`、`sensitivity`。UNIQUE `(resourceDefinitionId, attributeKey)`；复合逻辑引用（非物理外键） 保证同一 app。
 
 关键原则：ManifestVersion 只拥有版本快照和绑定，不拥有稳定 ResourceDefinition/ResourceAction。资源 key/action key 跨版本稳定；路由、组件名和属性契约变化必须产生新版本快照。新 action 只有经审核后才能被 Permission 引用，且不会自动创建 RolePermission。
 
@@ -242,7 +242,7 @@ ManifestVersion 是审核通过的不可变版本：
 
 Permission 是 SSO 对已注册 ResourceAction 的可授权引用，不是自由文本权限。字段：`id` PK、`applicationId` FK、`resourceActionId` FK、`permissionKey`、`status`。
 
-约束：UNIQUE `(applicationId, permissionKey)`、UNIQUE `(applicationId, resourceActionId)`；复合 FK `(resourceActionId, applicationId)` -> ResourceAction，保证 Permission 与 Action 属于同一应用。Permission 必须引用当前已批准且未撤销的资源动作。
+约束：UNIQUE `(applicationId, permissionKey)`、UNIQUE `(applicationId, resourceActionId)`；复合逻辑引用（非物理外键） `(resourceActionId, applicationId)` -> ResourceAction，保证 Permission 与 Action 属于同一应用。Permission 必须引用当前已批准且未撤销的资源动作。
 
 ## 8. Authorization 领域
 
@@ -261,7 +261,7 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 
 ### 8.2 RolePermission
 
-另增加 `RoleAllowedScope`（applicationId、roleId、scopeType），UNIQUE `(roleId, applicationId, scopeType)`，复合 FK `(roleId, applicationId)` -> Role。RoleAssignment 通过 `(roleId, applicationId, scopeType)` 复合 FK 引用该表，确保每个角色只能被分配到明确允许的 scope。
+另增加 `RoleAllowedScope`（applicationId、roleId、scopeType），UNIQUE `(roleId, applicationId, scopeType)`，复合逻辑引用（非物理外键） `(roleId, applicationId)` -> Role。RoleAssignment 通过 `(roleId, applicationId, scopeType)` 复合逻辑引用（非物理外键） 引用该表，确保每个角色只能被分配到明确允许的 scope。
 
 字段：`id`、`applicationId`、`roleId`、`permissionId`、`createdAt`、`status`、`version`。UNIQUE `(roleId, permissionId)`。RolePermission 是 Role 定义的一部分，不应混入某个用户的授予者、有效期或撤销者字段；这些属性属于 RoleAssignment。若需审计 RolePermission 映射变更，记录 AuditEvent 并保留配置版本。
 
@@ -279,7 +279,7 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 字段至少包括：id、subjectId、applicationId、permissionId、tenantId、tenantMembershipId、scopeType、与 scopeType 对应的 typed nullable target FK、status、validFrom、validUntil、reasonCode、sourceRequestId、approvedBySubjectId、createdAt、revokedAt、revokedBySubjectId、authorizationVersion。
 
 约束与语义：
-- Permission 必须属于 applicationId；subjectId 必须引用 Subject。非 PLATFORM scope 必须绑定该 Subject 的 TenantMembership，并以复合 FK (tenantMembershipId, subjectId, tenantId) -> TenantMembership(id, subjectId, tenantId) 保证租户成员关系一致；PDP 仍须检查 membership 当前 ACTIVE。
+- Permission 必须属于 applicationId；subjectId 必须引用 Subject。非 PLATFORM scope 必须绑定该 Subject 的 TenantMembership，并以复合逻辑引用（非物理外键） (tenantMembershipId, subjectId, tenantId) -> TenantMembership(id, subjectId, tenantId) 保证租户成员关系一致；PDP 仍须检查 membership 当前 ACTIVE。
 - scopeType 采用与 RoleAssignment 相同的 typed scope 枚举和 CHECK/FK 约束；PLATFORM scope 不得带 tenant/member/target 字段，其他 scope 必须带 tenantId、tenantMembershipId 和恰好一个与 scopeType 匹配的目标。
 - 记录语义固定为 DENY；不需要可写的 effect 字段，或必须由数据库 CHECK 将 effect 限定为 DENY。禁止通过该表创建 ALLOW。
 - 用户申请撤销单项 Permission 时创建 AuthorizationChangeRequest（REVOKE_PERMISSION），审批前不写入 Override。由一名有权管理员审批，申请人不得自批；审批通过后由唯一 Authorization Service 在事务中创建 DENY Override、推进 AuthorizationVersion 并追加 AuditEvent。
@@ -292,7 +292,7 @@ Role 字段：`id` PK、`namespaceType`（PLATFORM/APPLICATION）、`application
 
 RoleAssignment 字段：`id` PK、`subjectId`、`tenantId`（非 PLATFORM scope 必填）、`tenantMembershipId`（非 PLATFORM scope 必填）、`applicationId`、`roleId`、`scopeType`、`applicationScopeId` nullable、`organizationScopeId` nullable、`tenantScopeId` nullable、`resourceDefinitionScopeId` nullable、`grantedBySubjectId`、`validFrom`、`validUntil`、`status`、`revokedAt`、`revokedBySubjectId`、`reasonCode`、`sourceType`（ADMIN_DIRECT/USER_REQUEST/SYSTEM_POLICY）、`sourceRequestId` nullable、`authorizationVersion`。
 
-scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOURCE_DEFINITION。RoleAssignment 还必须以 `(roleId, applicationId)` 复合 FK 引用 Role，并以 `(roleId, applicationId, scopeType)` 复合 FK 引用 RoleAllowedScope。使用 CHECK 保证：PLATFORM 时 tenantId 和所有目标列为空；其他类型 tenantId 和 tenantMembershipId 必填，并通过复合 FK (tenantMembershipId, subjectId, tenantId) 引用 TenantMembership (id, subjectId, tenantId)；PDP 还必须实时检查该 membership 当前为 ACTIVE；非 PLATFORM 时恰好一个 scope target 非空且与 scopeType 对应；TENANT 时 tenantScopeId=tenantId；ORGANIZATION 时 organization 必须属于 tenantId；APPLICATION 时 applicationScopeId=applicationId 且存在 ApplicationTenant；RESOURCE_DEFINITION 时资源定义必须属于 applicationId，tenantId 表示该授权生效的租户上下文。各目标列使用真实 FK/复合 FK。
+scopeType 首期枚举：PLATFORM、APPLICATION、ORGANIZATION、TENANT、RESOURCE_DEFINITION。RoleAssignment 还必须以 `(roleId, applicationId)` 复合逻辑引用（非物理外键） 引用 Role，并以 `(roleId, applicationId, scopeType)` 复合逻辑引用（非物理外键） 引用 RoleAllowedScope。使用 CHECK 保证：PLATFORM 时 tenantId 和所有目标列为空；其他类型 tenantId 和 tenantMembershipId 必填，并通过复合逻辑引用（非物理外键） (tenantMembershipId, subjectId, tenantId) 引用 TenantMembership (id, subjectId, tenantId)；PDP 还必须实时检查该 membership 当前为 ACTIVE；非 PLATFORM 时恰好一个 scope target 非空且与 scopeType 对应；TENANT 时 tenantScopeId=tenantId；ORGANIZATION 时 organization 必须属于 tenantId；APPLICATION 时 applicationScopeId=applicationId 且存在 ApplicationTenant；RESOURCE_DEFINITION 时资源定义必须属于 applicationId，tenantId 表示该授权生效的租户上下文。各目标列使用真实 FK/复合逻辑引用（非物理外键）。
 
 - `Tenant` 是首期强制启用的隔离实体；`TenantMembership` 是主体加入租户的唯一权威关系；`ApplicationTenant` 控制应用在租户中的可用性。
 - `Organization` 表示部门/组织树；可关联 tenant，但部门归属本身不自动产生角色。
@@ -392,12 +392,12 @@ Audit Explorer 不创建可变审计副本。管理员 list/read/export 操作�
 | ResourceDefinition | applicationId+resourceKey 唯一；(id, applicationId) 复合唯一 |
 | ResourceAction | resourceDefinitionId+actionKey 唯一；(id, applicationId) 复合唯一 |
 | ResourceBinding | manifestVersionId+bindingKind+bindingKey 唯一；同版本 method+route/action 冲突检查 |
-| AttributeDefinition | resourceDefinitionId+attributeKey 唯一；复合 FK 校验 applicationId |
+| AttributeDefinition | resourceDefinitionId+attributeKey 唯一；复合逻辑引用（非物理外键） 校验 applicationId |
 | Permission | applicationId+permissionKey 唯一；applicationId+resourceActionId 唯一；(id, applicationId) 复合唯一 |
 | Role | applicationId+roleKey 唯一；(id, applicationId) 复合唯一 |
-| RoleAllowedScope | roleId+scopeType 唯一；复合 FK 校验应用命名空间 |
-| RolePermission | roleId+permissionId 唯一；复合 FK 强制 Role 与 Permission 同 app |
-| RoleAssignment | subjectId/roleId/scope/status/validity 查询索引；typed scope FK；防重叠有效授权 |
+| RoleAllowedScope | roleId+scopeType 唯一；复合逻辑引用（非物理外键） 校验应用命名空间 |
+| RolePermission | roleId+permissionId 唯一；复合逻辑引用（非物理外键） 强制 Role 与 Permission 同 app |
+| RoleAssignment | subjectId/roleId/scope/status/validity 查询索引；typed scope 标量逻辑引用；防重叠有效授权 |
 | PolicyVersion | policyId+version 唯一；当前 ACTIVE 版本部分唯一 |
 | AuthorizationVersion | scopeType+scopeKey 唯一；单调递增版本 |
 | AuditEvent | eventId 全局幂等；occurredAt、tenant、actor、app、operation/risk、target、requestId 索引；不可变 |
@@ -421,12 +421,12 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 业务库可维护本地业务关系（项目成员、资源 owner、共享关系），但这些关系事实由服务端 PEP 提供给 SSO PDP，不能把本地关系复制为 SSO 的第二套角色/权限真相。跨应用共享关系需先定义受认证、版本化的关系查询契约，再评估独立关系授权引擎。
 
-## 13. Prisma Schema 前的评审门槛
+## 13. Drizzle Schema 与授权领域评审门槛
 
-1. 对照现有全部 18 个 SSO Prisma Model 和 migration SQL，逐项映射，保留复合 FK、purpose 约束、唯一性和恢复状态机。
+1. 对照现有全部 18 个 SSO Drizzle table 和 migration SQL，逐项映射，保留复合逻辑引用（非物理外键）、purpose 约束、唯一性和恢复状态机。
 2. 为新增 OIDC code/grant/refresh token、MFA factor、step-up、approval、manifest snapshot 等实体建立独立迁移设计，不把概念实体误当成现有表。
 3. 对每个表确定 UUID/稳定 key、nullability、状态机、时间字段和版本语义。
-4. 用复合 FK 实际强制 Role/Permission/ResourceAction/Application 的同 app 关系，并对错误跨 app 组合写数据库集成测试。
+4. 用复合逻辑引用（非物理外键） 实际强制 Role/Permission/ResourceAction/Application 的同 app 关系，并对错误跨 app 组合写数据库集成测试。
 5. RoleAssignment scope 采用 typed nullable FK + CHECK；不使用未经数据库约束的自由多态 scopeId。
 6. 明确 Tenant 与 Organization 的语义；单条业务记录授权留在应用本地 ReBAC 关系中。
 7. 明确 Manifest 稳定资源身份、版本快照和 Binding 的复合逻辑引用及同应用/同版本事务校验。
@@ -440,7 +440,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 ## 14. 当前不做
 
-- 本阶段不创建 Prisma Schema 或 migration。
+- 本阶段不创建 Drizzle Schema 或 migration。
 - 不执行任何生产数据库操作。
 - 不改变生产认证方式、OPAQUE 开关或密钥部署。
 - 不引入 Redis、OpenFGA、SpiceDB、OPA、KMS/HSM 作为首期强依赖。
@@ -450,7 +450,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 ## 用户确认的首期领域约束补充（2026-12-22）
 
-以下约束是 ER 模型进入 Prisma Schema 前的正式输入：
+以下约束是 ER 模型进入 Drizzle Schema 前的正式输入：
 
 ### Tenant 首期启用
 
@@ -495,7 +495,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 ## 注册治理、临时凭据与用户授权申请（ER 增量，2026-12-22）
 
-以下为逻辑模型要求；落地时应与现有模型命名和复合约束统一，不代表 Prisma Schema 已实施。
+以下为逻辑模型要求；落地时应与现有模型命名和复合约束统一，不代表 Drizzle Schema 已实施。
 
 ### 注册策略与申请
 
@@ -577,7 +577,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 ## 15. 管理员只读审计查询与 ER 全面复审结论（2026-12-22）
 
-本节是本轮完整复审的规范性补充；若前文仍有与本节或用户已确认决策冲突的旧描述，以本节及对应决策为准。复审是概念模型静态审查，不是 Prisma Schema 实施或数据库运行验证。
+本节是本轮完整复审的规范性补充；若前文仍有与本节或用户已确认决策冲突的旧描述，以本节及对应决策为准。复审是概念模型静态审查，不是 Drizzle Schema 实施或数据库运行验证。
 
 ### 15.1 管理员审计查询中心（只读）
 
@@ -599,7 +599,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 ### 15.2 完整 ER 复审发现与修正项
 
-**P0：必须在 Prisma Schema 前修正**
+**P0：必须在 Drizzle Schema 前修正**
 
 1. **TenantMembership 先前只有增量提及，没有完整实体定义。** 已补充 TenantMembership、单一默认 Tenant 约束、OrganizationMembership 复合租户归属和 ApplicationTenant；Subject 可以属于多个 Tenant。
 2. **RoleAssignment 缺少所有非平台授权的 Tenant 上下文。** 已要求 tenantId + Subject TenantMembership 复合约束；Organization/tenant/resource/application scope 均校验同一 Tenant；PLATFORM scope 单独约束。
@@ -607,7 +607,7 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 4. **旧审批章节仍残留双人审批描述。** 已将模型基线统一为：管理员直接操作单人执行；用户授权/撤权申请由一名管理员审批；不配置第二名管理员审批。
 5. **首期 OIDC Client 仍允许 PUBLIC 类型，Access Token 仍保留 opaque 分支。** 已收敛为仅 CONFIDENTIAL Web BFF、JWT ID Token、短期 JWT Access Token、opaque rotating Refresh Token。
 
-**P1：需要在 Prisma Schema 设计/实施前完成**（已确认的产品语义不再列为待决策）
+**P1：需要在 Drizzle Schema 设计/实施前完成**（已确认的产品语义不再列为待决策）
 
 1. **单项 Permission 撤销语义已确认并纳入模型。** 新增 SubjectPermissionOverride，仅允许 DENY，按 Subject、Permission 和 typed scope 生效；经一名有权管理员审批后写入，PDP 显式 DENY 优先。它不修改共享 RolePermission，也不撤销同一 RoleAssignment 的其他权限。
 2. **注册目标 Tenant 的准入方式已确认。** 自助注册用户从 SSO 返回的 ACTIVE Tenant 清单中勾选一个或多个；管理员开户由管理员从同一清单选择。后端重新验证 Tenant ID 和状态；全局注册审核策略统一适用，不提供租户级注册政策；TenantMembership 不自动授予应用权限。
@@ -633,4 +633,4 @@ Calendar 数据库保留 CalendarSettings、CustomFestival、ChinaFestival、Sta
 
 ### 15.3 当前审查结论
 
-当前 ER 已纳入本轮已确认的单项 Permission DENY Override、注册用户选择 Tenant、管理员开户选择 Tenant，以及邮箱全局唯一标识规则。剩余实施级审查重点为 OIDC nonce 存储、Refresh Token 复合约束、邮件临时秘密交付、审计分区与完整性链等；本轮不代表 Prisma Schema 或数据库迁移已实施。当前审查只基于架构文档与现有 Prisma Schema 的静态检查，不包含生产数据库 introspection、迁移演练、代码实现或运行时测试。
+当前 ER 已纳入本轮已确认的单项 Permission DENY Override、注册用户选择 Tenant、管理员开户选择 Tenant，以及邮箱全局唯一标识规则。剩余实施级审查重点为 OIDC nonce 存储、Refresh Token 复合约束、邮件临时秘密交付、审计分区与完整性链等；本轮不代表 Drizzle Schema 或数据库迁移已实施。当前审查只基于架构文档与现有 Drizzle Schema 的静态检查，不包含生产数据库 introspection、迁移演练、代码实现或运行时测试。

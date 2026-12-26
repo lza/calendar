@@ -22,7 +22,7 @@ PgBouncer 是独立 OCI 容器/服务，不与任一业务应用进程捆绑；�
 
 每个数据库访问模块必须遵循：
 
-1. 使用 globalThis 保存该 Node.js 进程的 pg.Pool 和 Prisma Client 单例；开发、测试、生产环境一致，不能只在非生产环境缓存。
+1. 使用 globalThis 保存该 Node.js 进程的 pg.Pool 和 Drizzle database client 单例；开发、测试、生产环境一致，不能只在非生产环境缓存。
 2. 单个容器实例内的并发请求复用同一连接池，不得按请求或业务函数创建新 Pool/PrismaClient。
 3. 单个容器实例、单个数据库模块的连接池上限必须为 3～5，默认 5；通过 DATABASE_POOL_MAX 注入时必须校验为整数且范围为 3 到 5，超出即启动失败。
 4. 不把进程内连接池误认为跨容器共享连接池；跨实例连接复用与数据库连接总量治理由 PgBouncer 完成。
@@ -33,8 +33,8 @@ PgBouncer 是独立 OCI 容器/服务，不与任一业务应用进程捆绑；�
 ### 1.3 PgBouncer Pool Mode 与 Migration
 
 - 常规 Web/API/Worker 请求优先使用 PgBouncer transaction pooling。
-- 必须对所选 PgBouncer 版本、Prisma 7 PostgreSQL adapter、pg 驱动、prepared statements、事务、临时表、session 参数和 advisory lock 行为执行自动化兼容性测试。
-- Migration Job 仍必须通过 PgBouncer；为 Migration 提供独立、受限的 session-pooling 端点/池，以保留 Prisma Migration 所需的会话级 advisory lock 和连接语义。该池只供单实例 Migration Job 使用，不能被普通请求复用。
+- 必须对所选 PgBouncer 版本、Drizzle ORM/node-postgres adapter、pg 驱动、prepared statements、事务、临时表、session 参数和 advisory lock 行为执行自动化兼容性测试。
+- Migration Job 仍必须通过 PgBouncer；为 Migration 提供独立、受限的 session-pooling 端点/池，以保留 Drizzle Migration 所需的会话级 advisory lock 和连接语义。该池只供单实例 Migration Job 使用，不能被普通请求复用。
 - 事务池与 Migration 池使用不同连接配置/环境变量；生产凭据最小权限化。Migration 连接池不得绕过 PgBouncer 直连数据库。
 
 ## 2. 数据库 Migration 发布门禁
@@ -127,7 +127,7 @@ turbo prune 与 pnpm deploy 是按 Monorepo 实际 workspace 结构选择的替�
 
 ## 8. 当前实施状态与顺序
 
-已完成的代码层改动以 GitHub 当前提交和 Actions 结果为准：Next.js standalone 已开启；当前 Calendar 的 Prisma/pg 连接池已改为 globalThis 单例，默认上限 5 且只允许 3～5；Dockerfile 已改为多阶段构建；CI 已增加独立的空库 Migration 验证 Job。
+已完成的代码层改动以 GitHub 当前提交和 Actions 结果为准：Next.js standalone 已开启；当前 Calendar 的 Drizzle/pg 连接池已改为 globalThis 单例，默认上限 5 且只允许 3～5；Dockerfile 已改为多阶段构建；CI 已增加独立的空库 Migration 验证 Job。
 
 仍待实施：
 - PgBouncer 独立容器部署、连接预算、transaction/session 双池配置和兼容性集成测试；

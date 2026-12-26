@@ -4,7 +4,7 @@
 >
 > 适用范围：SSO、Calendar 及未来所有业务子应用。
 >
-> 本文定义可移植的运行时契约、服务拆分、基础设施适配边界、数据与密钥策略、弹性运行要求和发布模型。本文不是某一家云平台的资源清单，也不代表所有部署组件已经实施。
+> 本文定义可移植的运行时契约、服务拆分、基础设施适配边界、数据与密钥策略、弹性运行要求和发布模型。本文不是某一家云平台的资源清单，也不代表所有部署组件已经实施。当前 ORM 权威为 Drizzle + drizzle-zod；Prisma 仅作为只读历史归档。
 
 ## 1. 目标与约束
 
@@ -19,7 +19,7 @@
 5. 不在业务代码中依赖云函数专有事件格式、云厂商专有数据库语法、专有队列消息或专有身份 SDK。
 6. 不为了“无服务器”而把系统拆成大量函数或微服务；先保持清晰模块边界，再按独立扩缩容和故障隔离需求拆部署单元。
 7. 当前不引入 Redis；只定义未来适配接口和数据一致性规则。
-8. 继续使用 PostgreSQL；SSO 与每个业务应用拥有独立数据库和独立凭据，不共享 Prisma Client、Schema、Migration 或数据库连接。
+8. 继续使用 PostgreSQL；SSO 与每个业务应用拥有独立数据库和独立凭据，不共享 Drizzle database client、Schema、Migration 或数据库连接。
 9. 不使用 Docker Compose 作为开发或部署前提。GitHub Actions 的 PostgreSQL service container 仅用于 CI 的临时测试依赖。
 
 ## 2. 推荐的运行时形态
@@ -93,11 +93,11 @@ Calendar API ---- OIDC / PDP API ---- SSO API
 
 1. 当前阶段：保留根目录 Next.js 应用，先建立统一 CI、容器构建和部署契约。
 2. 完成 Monorepo 迁移后：将现有 Calendar 页面与 BFF 迁入 apps/calendar，保持行为不变。
-3. 抽离 SSO 后：SSO 独立成为 apps/sso，拥有独立 Prisma Schema、Migration、数据库和测试流水线。
+3. 抽离 SSO 后：SSO 独立成为 apps/sso，拥有独立 Drizzle Schema、Migration、数据库和测试流水线。
 4. 再将 Calendar 的业务 API 从 Next.js Route Handler 迁入独立 API 进程；Next.js 只通过内部 HTTP API 调用它。
 5. 需要独立扩缩容时，分别部署 sso-web、sso-api、calendar-web、calendar-api。初期允许同一应用的 Web 与 API 使用同一容器部署，但不得因此合并领域边界或数据库所有权。
 
-不要让 API 服务导入 Next.js 页面/组件，也不要让 Web 服务直接导入 API 的数据库实现。共享内容仅限稳定 contracts/SDK，不共享 Prisma Client。
+不要让 API 服务导入 Next.js 页面/组件，也不要让 Web 服务直接导入 API 的数据库实现。共享内容仅限稳定 contracts/SDK，不共享 Drizzle database client。
 
 ### 3.3 身份与 API 安全
 

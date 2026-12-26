@@ -3,21 +3,21 @@
 > **本文件是“雕刻时光 / Monorepo + 独立 SSO 平台”项目的跨对话恢复基线。**
 > 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。聊天记录不是唯一计划载体。
 >
-> 最后核对：2026-12-26  
+> 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次已通过 CI 的审计代码提交：`98a44f5a6945800e3dd9aa0506039f5b01b24c79`；文档同步持续跟进。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次已知完整 PR CI 通过的审计代码提交：`d6fd39472294856859c8a8a6541a1d7b0e333625`（run `51973532607`）；其后的文档提交仍需按确切 HEAD 核验。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
 
 ### 0.1 每轮必做
 
-1. 读取本文件，确认十阶段路线、当前阶段、未完成子步骤、不可变决策和最近一条会话记录。
+1. 先读取 [全局架构规范索引](./architecture/PLATFORM-ARCHITECTURE-STANDARDS.md) 与 [全局决策登记册](./architecture/PLATFORM-DECISION-REGISTER.md)，再读取本文件，确认十阶段路线、当前阶段、未完成子步骤、不可变决策和最近一条会话记录。
 2. 读取本文件“当前阶段”引用的实施文档；不得只依赖摘要或聊天上下文。
 3. 核对 GitHub 当前分支 HEAD、PR 状态、最新提交、Push/PR 两类 CI run 及 job/step 结果。
 4. 只推进当前阶段最靠前的未完成工作；不得因上下文切换而跳过前置条件或擅自进入后续阶段。
-5. 代码/文档修改优先通过 GitHub PR 工作流；用户偏好 GitHub Actions CI 验收，不要求用户反复执行本地测试。
+5. 代码/文档修改遵循 [全局研发交付规范](./architecture/development-and-delivery-governance.md)，通过功能分支和 GitHub PR 交付；CI 只读，不自动提交；不生成 ZIP。
 6. 每轮完成后更新本文件：决策、具体文件/代码变化、提交 SHA、PR、CI run 与逐 job 结果、未完成项、下一步。
 7. 汇报时区分：设计完成、代码完成、CI 通过、OCI Build 通过、OCI Release、生产 Migration/部署执行。任何一项不得替代另一项。
 
@@ -50,7 +50,7 @@
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **进行中（当前主阶段）** | 逐条落实目标存在性、状态、所有权、作用域、版本、事务并发保护；继续审计 API 读取/写入、原生 SQL、批量写入、脚本与后台任务。 |
-| 5 | Prisma 关系依赖清理及历史外键移除 | **Schema/ORM 解耦子步骤完成；研发/测试 Migration 验收进行中；阶段整体未完成** | 历史 27 条 `@relation`（23 正向、4 反向）已移除；当前 Schema 关系数为 0；前向 Migration 已添加。当前只需在研发/测试数据库完成迁移与 catalog/业务回归验收；生产迁移延后至阶段 10。 |
+| 5 | ORM 权威切换、逻辑引用与历史外键清理 | **Drizzle 替换子任务已完成（PR #73 已合并）；阶段验收与阶段 4 依赖项仍需核对** | Drizzle 是唯一活动 ORM/schema/runtime/migration 权威；drizzle-zod 已覆盖当前 Calendar 24 张表的 select/insert/update 派生校验。历史 Prisma SQL 只读归档，不参与初始化。阶段 5 不再包含 Prisma 运行时代码迁移；仍需结合阶段 4 完成逻辑引用/应用层完整性验收。 |
 | 6 | SSO 独立化 | **未开始（等待前置阶段与迁移门槛）** | 建立独立 SSO app、数据库、身份/凭据/会话所有权和服务边界；不得提前把当前单体描述为已拆分。 |
 | 7 | Calendar 子应用 | **未开始（等待 Monorepo / SSO 边界）** | Calendar 独立 package、数据库、测试与部署；保持既有业务行为。 |
 | 8 | PDP / PEP 多租户授权 | **设计基线已形成；实现未开始** | 资源 Manifest、PDP/PEP、RBAC+ABAC+ReBAC、授权版本与撤权一致性按规范落地。 |
@@ -149,7 +149,7 @@
 ### 3.1 数据库与引用完整性
 
 - 所有数据库禁止物理 Foreign Key Constraint。
-- Prisma Schema 禁止 `@relation`、关系导航字段及 `relationMode = "prisma"`。
+- Drizzle schema 禁止 `relations()`、`foreignKey()`、`.references()` 和任何物理 FK；历史 Prisma Schema 仅作为迁移审计证据。
 - 允许主键、唯一约束、普通标量 ID、非外键 CHECK 约束与索引。
 - 引用存在性、状态、类型、归属和版本由权威应用服务验证。
 - 同库校验与写入必须在同一事务；按风险使用行锁、条件更新、唯一约束或 advisory lock。
@@ -199,6 +199,15 @@
 - 任何生产数据库 Migration、密钥轮换、生产开关启用或 PR 合并，必须有用户明确授权及可审计证据。
 
 ## 4. 关键实施文档索引
+
+| 全局规范入口 | 作用 |
+|---|---|
+| [全局架构规范索引](./architecture/PLATFORM-ARCHITECTURE-STANDARDS.md) | 所有全局强制架构/工程规范的唯一入口 |
+| [全局决策登记册](./architecture/PLATFORM-DECISION-REGISTER.md) | 用户批准决策与 APPROVED/DOCUMENTED/IMPLEMENTED/CI_VERIFIED/RELEASE_ACCEPTED 状态 |
+| [研发交付规范](./architecture/development-and-delivery-governance.md) | Git/PR/CI/助手执行规则及已批准技术交付决定 |
+| [工程质量规范](./architecture/global-engineering-quality-standard.md) | TypeScript、Zod、ESLint/Prettier、测试和发布门禁 |
+| [数据库/API 契约规范](./architecture/database-and-api-contract-standard.md) | Drizzle/drizzle-zod、API契约、逻辑引用和数据库测试回滚 |
+| [文档权威与冲突解决](./architecture/document-authority-and-conflict-resolution.md) | 文档优先级、历史快照和例外治理 |
 
 | 文档 | 作用 |
 |---|---|
@@ -4674,3 +4683,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 核心安全边界：PREPARE 不执行受保护变更；高风险多阶段操作只有最终 COMMIT_GRANTED 才能执行；许可绑定主体、会话/设备、应用、tenant、operationKey、资源摘要、授权/策略/manifest 版本和期限，并防重放、并发双消费和撤权竞态。
 - **状态区分**：本轮完成的是全局设计规范与文档约束，不代表统一 PEP SDK、AuthorizationIntent 运行时、跨库 Receipt/Outbox 协调或新增 CI 状态机门禁已经实现。现有分散审计调用和 Calendar rejected-operation 缺口仍是待迁移/修复事项；全系统审计完整性发布门槛继续未关闭。
 - 后续实施顺序：定义 Contract/状态机和 Catalog 扩展 → 统一 PEP SDK/Adapter → Intent/Fence/Receipt → 统一审计与Outbox → Calendar 首个迁移模块 → SSO 和其他入口迁移 → CI 全矩阵验收。
+
+
+### 2026-12-27：规范索引与文档治理实施批次（提交后状态待补记）
+
+- 本批按用户批准创建全局架构规范唯一索引、全局决策登记册、全局工程质量规范、全局数据库/API契约规范、研发交付规范、产品决策登记册和文档权威/冲突解决规范。
+- 将 TypeScript strict/no-any/Zod、ESLint/Prettier、Unit/Integration/E2E 100%目标、事务内禁止外部网络、数据库测试默认事务回滚及例外登记纳入全局规范。
+- 将 Node.js 24、PostgreSQL 16 Alpine、Push/PR reusable workflow 单次执行、CI只读、助手控制提交、不使用 ZIP、本地不依赖 Docker Compose、技术验证阶段禁用常规 OCI build/release 纳入研发交付规范。
+- 将 Drizzle + drizzle-zod 唯一权威、历史 Prisma 只读归档、API/DB/DTO 分层和数据库测试回滚默认策略纳入全局数据库/API契约规范。
+- 修正 Monorepo、SSO ER、PostgreSQL、测试、CI/CD、Serverless、README、旧盘点和 3A 计划中的过时 Prisma/OCI/侵入式审计说明；历史事实保留并明确标注为快照。
+- 本批规范状态：用户批准并已形成文档内容；待 Git commit、确切 HEAD CI 验收。实现状态仍按决策登记册分别跟踪，不能因文档整理自动升级。

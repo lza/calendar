@@ -1,5 +1,8 @@
 # 存量数据库逻辑引用完整性审计矩阵
 
+> **历史审计工作底稿：** 本文中的 Prisma / `@relation` / 旧 FK 统计仅描述历史基线，不是当前 ORM 或迁移指令。Drizzle 是当前唯一数据库权威；历史 Prisma SQL 只读归档且禁止执行。当前实施规则以 [全局数据库与 API 契约规范](./database-and-api-contract-standard.md) 和 [逻辑引用清单](../LOGICAL-REFERENCE-INVENTORY.md) 为准。
+
+
 > 状态：静态代码审计工作底稿（2026-12-22）。  
 > 适用范围：初始审计基线为 23 个 Model、27 个 `@relation` 声明（23 条正向关系 + 4 条反向导航）；当前关系清理状态见第 14、15 节。  
 > 重要：早期章节保留当时的审计快照。当前仓库已包含前向 FK 清理 Migration，且 GitHub Actions 隔离数据库目录检查通过；生产数据库是否执行该 Migration 仍需通过独立发布流程确认。

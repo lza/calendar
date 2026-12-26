@@ -1,5 +1,7 @@
 # Monorepo 与独立 SSO 平台架构方案
 
+> **2026-12-27 当前技术栈权威说明：** 本文早期阶段盘点和迁移历史中出现的 Prisma Client / Prisma Schema / Prisma Migration 仅为历史事实；不得作为当前目标或可执行指令。当前和未来所有模块统一使用 Drizzle ORM + drizzle-zod，每个独立应用拥有自己的 Drizzle schema、`drizzle/` migrations、`drizzle.config.ts`、seed、连接配置及 runtime/migrator 身份。历史 Prisma SQL 仅只读保存在 `archive/prisma-migrations/`，不得执行或用于初始化。当前技术规范以 [全局数据库与 API 契约规范](./database-and-api-contract-standard.md) 为准。
+
 ## 1. 目标
 
 将当前单体“雕刻时光”应用演进为 pnpm workspace Monorepo。SSO 是独立、可部署的公共身份与访问控制平台；日历是第一个业务子项目。后续业务应用通过标准接入协议和 SDK 接入，不复制用户、认证、RBAC、审计实现。
@@ -11,7 +13,8 @@
 - [SSO 数据库 ER 模型](./sso-database-er-model.md)
 - [PostgreSQL 数据库设计与开发规范](./postgresql-database-development-standard.md)
 - [存量数据库逻辑引用完整性审计矩阵](./database-reference-integrity-migration.md)
-- [Prisma 逻辑引用整改清单（初始盘点）](./database-logical-reference-inventory.md)
+- [历史逻辑引用整改清单（只读盘点快照）](./database-logical-reference-inventory.md)
+- [全局架构规范索引（唯一入口）](./PLATFORM-ARCHITECTURE-STANDARDS.md)
 - [Monorepo 自动化测试架构与质量门禁](./monorepo-testing-strategy.md)
 - [通用无服务器部署与云厂商中立运行架构](./serverless-deployment-architecture.md)
 - [GitHub Actions 自动测试验收与 CI/CD 规范](./github-actions-ci-cd.md)
@@ -38,16 +41,16 @@
 │  │  ├─ app/                      # SSO Next.js 页面与 Route Handlers
 │  │  ├─ components/
 │  │  ├─ lib/                      # SSO 专属领域逻辑与服务
-│  │  ├─ prisma/                   # SSO 专属 schema、migrations、seed
-│  │  ├─ prisma.config.ts
+│  │  ├─ drizzle/                  # SSO 专属 schema、migrations、seed
+│  │  ├─ drizzle.config.ts
 │  │  ├─ package.json
 │  │  └─ .env.example
 │  └─ calendar/                    # 雕刻时光，独立部署的业务应用
 │     ├─ app/
 │     ├─ components/
 │     ├─ lib/                      # Calendar 专属业务逻辑
-│     ├─ prisma/                   # Calendar 专属 schema、migrations、seed
-│     ├─ prisma.config.ts
+│     ├─ drizzle/                  # Calendar 专属 schema、migrations、seed
+│     ├─ drizzle.config.ts
 │     ├─ package.json
 │     └─ .env.example
 ├─ packages/
@@ -87,7 +90,7 @@ apps/calendar ──────────► @carve-time/sso-contracts
 边界要求：
 
 - `apps/sso` 是身份、凭据、会话、授权、资源注册和平台审计数据的唯一权威写入方。
-- `apps/calendar` 不导入 SSO Prisma Client、不读写 SSO 数据库，也不复制 SSO 用户凭据或角色表。
+- `apps/calendar` 不导入 SSO 数据库 client、不读写 SSO 数据库，也不复制 SSO 用户凭据或角色表。
 - SSO 领域实现留在 `apps/sso`；不为了“复用”而把内部服务抽到共享包。
 - `sso-sdk` 只通过稳定的 SSO API/协议工作，不直接访问 SSO 数据库；服务端入口提供 PEP，SSO 服务提供 PDP。
 - `sso-contracts` 不依赖 Next.js、Prisma、React 或具体业务应用。
@@ -287,22 +290,22 @@ SSO 与每个业务应用采用**独立 PostgreSQL server/cluster 级别的物�
 
 - SSO 数据库：用户、凭据、会话、设备、恢复、安全策略、应用注册、资源注册、Role/Permission/Assignment、策略版本和平台审计。
 - Calendar 数据库：日历设置、个人节日、中国节日、法定规则、年度调休安排等 Calendar 业务数据。
-- 每个未来应用拥有自己的独立数据库实例、Prisma schema、migration history、seed、连接配置和数据访问层。
+- 每个未来应用拥有自己的独立数据库实例、Drizzle schema、migration history、seed、连接配置和数据访问层。
 - Calendar 业务表不通过数据库外键引用 SSO User 表；使用不可变 SSO subject ID，并通过 OIDC/受认证 API 验证身份。
-- SSO 不直接运行 Calendar migration；Calendar 不导入 SSO Prisma Client。
+- SSO 不直接运行 Calendar migration；Calendar 不导入 SSO 数据库 client。
 - 禁止跨应用直接读写对方数据库、跨库 SQL、FDW/dblink、共享数据库账号或跨应用外键。
 - 跨应用数据交换只通过认证 HTTPS API、OIDC/OAuth 或明确版本化的异步事件契约。
 - 用户迁移采用双阶段：先迁移身份与安全数据并核对，再切换 Calendar 身份接入；保留可回滚窗口和一致性校验。不得把生产 OPAQUE 原型开关随目录移动而开启。
 
 数据库配置约定：
 
-| 应用 | 唯一连接变量 | Prisma schema / migrations |
+| 应用 | 唯一连接变量 | Drizzle schema / migrations |
 |---|---|---|
-| SSO | `SSO_DATABASE_URL` | `apps/sso/prisma/` |
-| Calendar | `CALENDAR_DATABASE_URL` | `apps/calendar/prisma/` |
-| Future App X | `PROJECT_X_DATABASE_URL` | `apps/project-x/prisma/` |
+| SSO | `SSO_DATABASE_URL` | `apps/sso/drizzle/` |
+| Calendar | `CALENDAR_DATABASE_URL` | `apps/calendar/drizzle/` |
+| Future App X | `PROJECT_X_DATABASE_URL` | `apps/project-x/drizzle/` |
 
-每个 app 的 `prisma.config.ts` 必须显式读取本应用连接变量，不再使用语义模糊的全局 `DATABASE_URL`。连接变量缺失时，生成 Prisma Client 可以使用不连接数据库的配置路径；迁移、seed 和运行时连接必须明确失败，不能静默回退到另一个 app 或默认数据库。
+每个 app 的 `drizzle.config.ts` 与运行时配置必须显式读取本应用连接变量；连接变量缺失或目标身份不匹配时，Migration、seed 和运行时连接必须明确失败，不能静默回退到另一个 app 或默认数据库。
 
 本地开发继续使用用户现有的本地 PostgreSQL 工作流，不引入 Docker Compose。由于物理隔离是架构硬要求，本地验收时 SSO 与 Calendar 应连接不同的 PostgreSQL server/cluster（可由本机独立 PostgreSQL 集群分别管理）；仅使用同一实例中的不同 database/schema 不能作为物理隔离验收通过的证据。所有测试数据库同样必须与生产实例隔离。
 ## 7. pnpm workspace 与工程约束
@@ -312,7 +315,7 @@ SSO 与每个业务应用采用**独立 PostgreSQL server/cluster 级别的物�
 - 每个 app/package 有唯一 package name、显式 exports 和自己的依赖声明；内部依赖使用 `workspace:*`，禁止依赖 hoist 偶然可用。
 - 根脚本只做 workspace 编排：`dev`、`build`、`typecheck`、`test`、`lint`、`check`。根命令不得隐式对所有 app 执行数据库迁移、seed 或 reset。
 - 每个 app 自己定义 `db:generate`、`db:migrate`、`db:deploy`、`db:seed`、`db:studio`；调用时必须显式指定 workspace，例如 `pnpm --filter @carve-time/calendar db:deploy`。
-- Prisma Client 输出到所属 app 的生成目录；SSO 和 Calendar 不共享 Prisma Client、schema 或 migration history。
+- SSO 和 Calendar 不共享数据库 client、schema、migration history 或连接池。
 - 环境变量按 app 划分：SSO 只读取 `SSO_*`，Calendar 只读取 `CALENDAR_*`；各 app 提供自己的 `.env.example`。根目录只放非秘密 workspace 工具配置，不放可被多个 app 误读的数据库连接变量。
 - 密钥文件、SMTP 凭据、OIDC client secret 等按服务身份和用途隔离；浏览器 bundle 不得包含服务端秘密。
 - CI 分别构建/测试 SSO、Calendar 和共享包；检查 workspace 依赖图、Resource Manifest、migration 和 API contract。
@@ -343,7 +346,7 @@ SSO 与每个业务应用采用**独立 PostgreSQL server/cluster 级别的物�
 
 ### Phase 1：pnpm Monorepo 机械迁移
 - 引入 workspace；将当前 Next.js 日历完整移动到 `apps/calendar`。
-- 保持 Calendar 现有行为、路由、Prisma schema、migration、环境变量语义不变。
+- 保持 Calendar 现有行为、路由、Drizzle schema、migration、环境变量语义不变。
 - 修正路径别名、构建上下文、脚本和 CI；确保只做目录结构变化时功能无回归。
 - 此阶段暂不抽取认证代码，避免移动目录与身份模型重构混在一个不可诊断变更中。
 
@@ -383,7 +386,7 @@ SSO 与每个业务应用采用**独立 PostgreSQL server/cluster 级别的物�
 ## 11. 第一阶段验收标准
 
 1. workspace 可从根目录安装依赖、执行过滤构建和全量检查。
-2. Calendar 移入 `apps/calendar` 后路由、静态资源、字体、Prisma migration、seed、认证行为保持一致。
+2. Calendar 移入 `apps/calendar` 后路由、静态资源、字体、Drizzle migration、seed、认证行为保持一致。
 3. SSO contracts 与 resource manifest 可独立构建、测试，不依赖 Next.js/Prisma。
 4. manifest 能表达应用、模块、资源类型、动作、页面/API 绑定和属性约束。
 5. 未注册资源、未批准 manifest、未知动作、无权限主体均默认拒绝。
@@ -612,7 +615,7 @@ Create standard containers and load app-provided overview frontends
 
 ### Phase 1：pnpm Monorepo 机械迁移
 - 引入 workspace，将当前 Next.js 应用整体迁入 `apps/calendar`。
-- 保留 Calendar 页面、API、Prisma schema/migrations、seed、认证行为和环境变量语义。
+- 保留 Calendar 页面、API、Drizzle schema/migrations、seed、认证行为和环境变量语义。
 - 不在本阶段拆分 User/认证数据，不启用 OIDC，不改变生产认证协议。
 - 完成独立 app 脚本、路径配置和 CI 后，通过回归验收。
 
@@ -712,7 +715,7 @@ Create standard containers and load app-provided overview frontends
 
 | 包 | 内容 | 明确禁止 |
 |---|---|---|
-| `@carve-time/sso-contracts` | Zod schema、DTO、错误码、事件、Resource Manifest、Overview Contract、授权决策类型 | Prisma model/client、Next.js、React、数据库访问、业务规则 |
+| `@carve-time/sso-contracts` | Zod schema、DTO、错误码、事件、Resource Manifest、Overview Contract、授权决策类型 | Drizzle schema/table、Next.js、React、数据库访问、业务规则 |
 | `@carve-time/sso-sdk` | SSO API client、服务端 PEP、浏览器权限视图、审计提交适配 | 直接连接 SSO DB、内嵌平台密钥、在业务应用自行决策角色授权 |
 
 SSO 的认证、OPAQUE、OIDC Provider、PDP、RBAC、资源审核、角色分配、审计持久化和 Dashboard 全部留在 `apps/sso`。Calendar 的日历计算、节日、调休、导入导出和概览组件全部留在 `apps/calendar`。
@@ -730,8 +733,8 @@ SSO 的认证、OPAQUE、OIDC Provider、PDP、RBAC、资源审核、角色分�
 
 - `packages/* -> apps/*`
 - `apps/sso -> apps/calendar` 或 `apps/calendar -> apps/sso`
-- Calendar 导入 SSO Prisma Client、内部 service 或源码路径。
-- SSO 导入 Calendar Prisma Client、日历领域模块或业务组件。
+- Calendar 导入 SSO 数据库 client、内部 service 或源码路径。
+- SSO 导入 Calendar 数据库 client、日历领域模块或业务组件。
 - contracts/sdk 通过动态 import 反向依赖业务 app。
 - 共享包暴露可绕过 PDP 的“本地管理员角色判断”接口。
 
@@ -741,15 +744,15 @@ SSO 的认证、OPAQUE、OIDC Provider、PDP、RBAC、资源审核、角色分�
 
 当前根目录 Next.js 项目同时包含 Calendar 与认证基础设施。迁移时按业务所有权拆分：
 
-- Calendar 保留日历页面、节日/节气计算、年度放假规则、个人/全站自定义节日、Calendar API、Calendar Prisma schema/migrations、日历 UI、日历 seed。
+- Calendar 保留日历页面、节日/节气计算、年度放假规则、个人/全站自定义节日、Calendar API、Calendar Drizzle schema/migrations、日历 UI、日历 seed。
 - SSO 接收 User、UserCredential、AuthSession、AuthDevice、RecoveryChallenge、SecureChannel、OPAQUE 登录/注册/恢复、认证密钥元数据、密码恢复、OIDC、应用/资源注册、RBAC、PDP 和平台安全审计。
-- Calendar 用户外键改为不可变 SSO subject ID；Calendar 业务表不再关联 SSO User Prisma relation。
+- Calendar 用户逻辑引用改为不可变 SSO subject ID；Calendar 业务表不再依赖 SSO User ORM relation。
 - 业务操作审计与平台认证/授权审计分清所有权；Calendar 通过受认证 SDK/事件契约提交业务审计，SSO 负责统一检索与平台审计策略。
-- 不在机械搬迁阶段拆分 Prisma User 表或重写认证 route；先保持当前单体可运行，再在身份迁移阶段实施数据所有权切换。
+- 不在机械搬迁阶段拆分 User 表或重写认证 route；先保持当前单体可运行，再在身份迁移阶段实施数据所有权切换。
 
 ### 16.4 数据库配置和脚本验收
 
-每个 app 的 Prisma 配置必须只读取本 app 的连接变量。禁止保留会让 Calendar 误读 `SSO_DATABASE_URL` 或让 SSO 误读 `CALENDAR_DATABASE_URL` 的 fallback。
+每个 app 的 Drizzle 配置必须只读取本 app 的连接变量。禁止保留会让 Calendar 误读 `SSO_DATABASE_URL` 或让 SSO 误读 `CALENDAR_DATABASE_URL` 的 fallback。
 
 根脚本只负责调用：
 
@@ -768,15 +771,15 @@ pnpm --filter @platform/contracts test
 
 **Gate A — 盘点完成**
 
-- 产出当前文件/路由/服务/Prisma model 的 Calendar 与 SSO 归属清单。
+- 产出当前文件/路由/服务/Drizzle table 的 Calendar 与 SSO 归属清单。
 - 产出所有 User 外键、跨领域事务、role 判断、session 读取、审计写入调用点清单。
 - 确认 OPAQUE 风险约束、生产开关和密钥文件路径在搬迁中保持不变。
 - 未完成前不移动目录。
 
 **Gate B — Calendar 机械迁移完成**
 
-- 当前根应用整体移动到 `apps/calendar`，保留页面、API、组件、静态资源、字体、Prisma schema、全部 migration 和 seed 的语义。
-- 仅调整相对路径、Next.js 配置、Prisma 配置和 workspace scripts；不拆 User、不切换 OIDC、不改变认证行为。
+- 当前根应用整体移动到 `apps/calendar`，保留页面、API、组件、静态资源、字体、Drizzle schema、全部 migration 和 seed 的语义。
+- 仅调整相对路径、Next.js 配置、Drizzle 配置和 workspace scripts；不拆 User、不切换 OIDC、不改变认证行为。
 - 本地现有 PostgreSQL 开发流程保留；测试只连接隔离测试数据库。
 - 在独立分支通过 typecheck、tests、build 和关键登录/日历手工回归后，才进入下阶段。
 
@@ -788,7 +791,7 @@ pnpm --filter @platform/contracts test
 
 **Gate D — 独立 SSO 与身份数据迁移**
 
-- SSO 独立部署、独立 PostgreSQL 实例、独立 Prisma schema/migrations。
+- SSO 独立部署、独立 PostgreSQL 实例、独立 Drizzle schema/migrations。
 - 身份/凭据/设备/会话/恢复/密钥元数据迁移有行数、摘要、关联完整性核对。
 - 先在隔离环境完整演练，再单独审批生产迁移、备份、回滚和切换窗口。
 - 生产 OPAQUE 方案和开关不因 Monorepo 搬迁自动变化。
@@ -814,7 +817,7 @@ pnpm --filter @platform/contracts test
 
 1. **工程入口**
    - 根目录 \`package.json\`、pnpm 版本、Node engine、锁文件和全部 scripts。
-   - Next.js、TypeScript、Tailwind、Prisma、测试工具和构建配置。
+   - Next.js、TypeScript、Tailwind、Drizzle、测试工具和构建配置。
    - \`tsconfig\` 路径别名、Next.js 配置、静态资源、字体、public 文件和构建期生成文件。
    - CI workflow、部署脚本、环境变量读取位置及运行时启动入口。
 
@@ -825,7 +828,7 @@ pnpm --filter @platform/contracts test
    - 共享工具函数按“平台身份安全 / Calendar 业务 / 纯通用工具”分类；不因目录相似而提前抽包。
 
 3. **数据库所有权**
-   - 列出全部 Prisma model、enum、migration、seed 和数据库脚本。
+   - 列出全部 Drizzle table、enum、migration、seed 和数据库脚本。
    - 标记每个表归 SSO 还是 Calendar 所有。
    - 标记跨域外键、事务内跨域写入、查询联表、原始 SQL 和后台任务依赖。
    - 明确当前数据库连接变量在代码、脚本、CI 和部署环境中的读取路径。
@@ -844,7 +847,7 @@ pnpm --filter @platform/contracts test
 
 **Work Package 0 交付物：**
 
-- \`docs/architecture/monorepo-inventory.md\`：文件/模块归属、Prisma model 归属、认证授权调用点、环境变量和脚本清单。
+- \`docs/architecture/monorepo-inventory.md\`：文件/模块归属、Drizzle table 归属、认证授权调用点、环境变量和脚本清单。
 - \`docs/architecture/data-ownership-map.md\`：SSO 与 Calendar 数据所有权、跨域关系、迁移映射和回滚约束。
 - Phase 1 的文件移动映射表：旧路径 -> \`apps/calendar\` 新路径。
 - 一份迁移前基线记录：当前分支/提交、typecheck、测试、build 结果及其数据库目标。没有实际运行证据的项目必须标记为“待验证”，不得推定通过。
@@ -856,7 +859,7 @@ pnpm --filter @platform/contracts test
 1. 新增根 \`pnpm-workspace.yaml\` 和最小根 \`package.json\`。
 2. 将现有应用整体移动到 \`apps/calendar\`，保持内部文件相对结构，避免顺手重命名或重写业务模块。
 3. 为 Calendar 建立独立 \`package.json\`，明确声明它实际使用的依赖和脚本。
-4. 调整 Next.js、TypeScript、Tailwind、Prisma、测试和 CI 的路径引用。
+4. 调整 Next.js、TypeScript、Tailwind、Drizzle、测试和 CI 的路径引用。
 5. 先保持 Calendar 现有数据库 schema、migration、seed 和连接变量语义；独立数据库连接变量切换应作为单独、可回滚的后续工作，不与机械搬迁混合。
 6. 根脚本只通过 pnpm workspace filter 编排；数据库迁移、seed、reset 必须明确指定目标 app。
 7. 机械迁移提交不得同时删除旧认证实现、启用 OIDC、改写权限判定或变更生产数据库结构。
@@ -865,7 +868,7 @@ pnpm --filter @platform/contracts test
 
 1. 先抽取无框架依赖的 TypeScript + Zod contracts。
 2. 只包含被 SSO 和 Calendar 同时需要的稳定协议；业务 DTO 和日历领域类型留在 Calendar。
-3. SDK 先提供最小服务端 PEP 与浏览器授权视图入口；不得直接依赖 SSO Prisma Client。
+3. SDK 先提供最小服务端 PEP 与浏览器授权视图入口；不得直接依赖 SSO 数据库 client。
 4. SSO PDP、RBAC、审计和应用注册的领域实现仍留在 \`apps/sso\`，不提前拆成多个小包。
 5. 先通过兼容适配层接入，不立即替换生产身份来源。
 
@@ -1015,8 +1018,8 @@ pnpm --filter @platform/contracts test
 ### 1. 禁止范围
 
 - 所有数据库均不得创建或依赖物理外键约束（Foreign Key Constraint）。
-- 禁止在 Prisma Schema、SQL migration、手写 DDL 或数据库管理脚本中声明 `FOREIGN KEY`、`REFERENCES`、`ON DELETE CASCADE`、`ON DELETE SET NULL` 等物理外键及其级联行为。
-- Prisma Schema 仅允许标量 ID 表达逻辑引用；禁止声明任何 `@relation` 或 model-to-model relation navigation fields；`relationMode = "prisma"` 明确禁止。即使没有物理 FK，Prisma Client 仍可能模拟部分参照动作，因此不能用 ORM relation 模拟替代显式领域服务校验。
+- 禁止在 Drizzle schema、SQL migration、手写 DDL 或数据库管理脚本中声明 `foreignKey()`、`.references()`、`FOREIGN KEY`、`REFERENCES`、`ON DELETE CASCADE`、`ON DELETE SET NULL` 等物理外键及其级联行为。
+- Drizzle schema 仅允许标量 ID 表达逻辑引用；禁止 Drizzle `relations()`、`foreignKey()`、`.references()` 和 ORM relation navigation。逻辑引用必须由显式领域服务在事务中校验，不得依赖 ORM 模拟参照动作。
 - 本规则适用于同一数据库内的表间关系，也适用于 SSO 与子应用之间的跨数据库关系；跨数据库本来就不得建立物理引用。
 - 禁止物理外键不等于禁止逻辑关联。Subject、Tenant、Organization、Application、ResourceDefinition、Role、Permission、Grant、ManifestVersion、AuditEvent 等标识仍可作为普通标量字段保存和引用。
 
@@ -1040,11 +1043,11 @@ pnpm --filter @platform/contracts test
 - 唯一约束、主键、非外键性质的 CHECK 约束和索引仍可使用；本规则只禁止物理外键及其隐式级联，不要求放弃数据库原生唯一性和单行数据约束。
 - 任何无法确认引用完整性的情况必须拒绝写入或返回明确的 INDETERMINATE/冲突结果，不得 fail open。
 
-### 4. ER、Prisma 与迁移表达规则
+### 4. ER、Drizzle 与迁移表达规则
 
 - ER 图中的连线、基数、组合键及“引用”仅描述逻辑关系，不代表数据库物理外键。
-- 文档中旧有的“复合外键”“typed FK”“外键保证”等表述，统一解释为应用层复合引用校验；实施文档、Prisma Schema 和 SQL migration 必须写出对应的服务层校验、事务边界及并发保护。
-- Prisma 模型只保留普通 ID 标量字段，不保留 `@relation` 或反向关系导航字段。ER 关系仅描述逻辑引用，由所属应用服务在同一事务中校验目标存在、状态、归属和版本。
+- 文档中旧有的“复合外键”“typed FK”“外键保证”等表述，统一解释为应用层复合引用校验；实施文档、Drizzle schema 和 SQL migration 必须写出对应的服务层校验、事务边界及并发保护。
+- Drizzle 表只保留普通 ID 标量字段，不声明 ORM relation navigation 或物理外键。ER 关系仅描述逻辑引用，由所属应用服务在同一事务中校验目标存在、状态、归属和版本。
 - 每个逻辑引用都应在设计中标注：引用方、目标方、所属权威服务、存在性/状态校验位置、作用域一致性规则、事务/并发策略及目标停用/删除行为。
 - 验收必须检查生成 migration 和数据库目录，确认没有物理外键；同时用集成测试覆盖目标不存在、目标状态失效、跨作用域引用、并发目标状态变化和历史引用保留。
 

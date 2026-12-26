@@ -1,5 +1,8 @@
 # Drizzle Schema Parity Inventory
 
+> **历史 Schema parity 盘点：** 本文记录 Drizzle 迁移初期对历史 Prisma schema/SQL 的字段和约束对照；其早期 D1 状态和未完成清单不代表当前迁移状态。当前完成情况以 [Drizzle 迁移计划](./DRIZZLE-MIGRATION-PLAN.md)、[Drizzle 生命周期权威记录](./architecture/drizzle-migration-authority-transition.md) 和项目执行台账为准。历史 Prisma 路径只用于审计来源追溯。
+
+
 > Status: D1 in progress. This document records source-level inventory and migration-derived invariants; it is not yet a claim of live PostgreSQL catalog parity.
 
 ## Scope and evidence

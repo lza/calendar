@@ -1,0 +1,56 @@
+# 全局架构规范索引（唯一入口）
+
+> 状态：用户批准的全项目强制规范索引。适用于 SSO、Calendar、所有现有模块、未来新增应用/服务/Worker/脚本/数据域；不得因对话切换、仓库拆分、语言或技术栈变化而失效。
+> 本文件是规范导航和权威性入口，不重复复制所有规则。具体条款以本索引链接的规范正文为准；项目执行台账只记录实施进度，不得覆盖规范。
+
+## 1. 最高层级约束
+
+所有模块必须同时遵守以下全局规范：
+
+| 规范域 | 权威文件 | 强制范围 |
+|---|---|---|
+| 身份、租户、授权和撤权 | [SSO 授权架构](./sso-authorization-architecture-v1.md)、[资源 Manifest/RBAC](./sso-resource-manifest-rbac.md) | 所有身份与授权消费者 |
+| 统一 PEP、多阶段授权和统一审计管线 | [统一授权审计执行规范](./unified-authorization-audit-execution.md) | 所有受保护操作、模块和入口 |
+| 审计不可变、永久保留、完整性 | [审计账本架构](../security/audit-ledger-architecture.md)、[审计覆盖矩阵](../security/audit-operation-branch-coverage.md) | 所有模块、维护操作和数据域 |
+| 数据增长与检索演进 | [数据增长与检索架构](../DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md) | 所有数据域 |
+| 数据库和 API 契约 | [全局数据库与 API 契约规范](./database-and-api-contract-standard.md) | 所有应用、服务和数据库 |
+| 工程质量与自动化测试 | [全局工程质量规范](./global-engineering-quality-standard.md)、[Monorepo 测试策略](./monorepo-testing-strategy.md) | 所有源代码、测试和工具 |
+| Git、PR、CI 和助手执行 | [全局研发交付规范](./development-and-delivery-governance.md)、[GitHub Actions 规范](./github-actions-ci-cd.md) | 所有研发变更和交付 |
+| 容器与运行时 | [Serverless 运行硬约束](./serverless-runtime-hard-requirements.md)、[部署架构](./serverless-deployment-architecture.md) | 所有生产应用、API、Worker 和 Migration Job |
+| 产品与技术决策 | [全局决策登记册](./PLATFORM-DECISION-REGISTER.md)、[产品决策登记册](./product-decision-register.md) | 所有模块和后续架构演进 |
+| 文档权威与冲突处理 | [文档权威与冲突解决规范](./document-authority-and-conflict-resolution.md) | 全仓库所有规范、计划和历史快照 |
+
+## 2. 新模块、新数据域和新入口的强制接入条件
+
+任何新增应用、模块、API、Server Action、Server Component 敏感读取、后台任务、定时任务、维护脚本、数据库表或外部集成，在合并前必须说明：
+
+1. 身份主体、Tenant/Scope、资源和授权策略归属。
+2. operationKey、Operation Catalog 绑定、授权阶段、风险级别和统一 PEP 接入方式。
+3. 成功、拒绝、失败、回滚、重试、幂等和恢复场景的审计覆盖。
+4. Drizzle schema/migration、drizzle-zod 派生校验、API schema、领域 DTO 和逻辑引用完整性。
+5. 数据库事务、锁、并发、测试回滚和允许的真实提交例外。
+6. 查询基线、索引、分页、容量阈值、归档和恢复路径。
+7. Unit / Integration / Contract / E2E 适用测试及 CI 证据。
+8. 运行时资源、Secret、连接池、日志脱敏和部署边界。
+
+确实不适用的项目必须写明原因、风险和替代控制；不能静默跳过。没有所需审计、授权、数据完整性和质量门禁证据的受保护能力不得发布。
+
+## 3. 规范状态与完成状态
+
+每项要求必须分别记录以下状态，不得合并成一个含糊的“完成”：
+
+- `APPROVED`：用户已经批准。
+- `DOCUMENTED`：已经写入权威规范。
+- `IMPLEMENTED`：代码/配置已经实现。
+- `CI_VERIFIED`：确切提交 SHA 的全部适用 CI 门禁通过。
+- `RELEASE_ACCEPTED`：目标发布环境的验收完成。
+
+某项可以已经 APPROVED + DOCUMENTED，但仍未 IMPLEMENTED；CI 通过也不自动意味着生产发布验收完成。
+
+## 4. 文档优先级
+
+发生冲突时，依照 [文档权威与冲突解决规范](./document-authority-and-conflict-resolution.md) 处理。任何旧文档、历史 Prisma 快照、过期进度记录都不能覆盖本索引引用的当前全局规范。
+
+## 5. 项目恢复入口
+
+跨对话恢复时，先阅读本文件，再阅读 [项目执行台账](../PROJECT-EXECUTION-STATUS.md) 中的当前阶段与最新记录，最后阅读当前任务对应的专项规范和实现文档。台账是进度事实入口，不是架构规范的替代品。
