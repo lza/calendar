@@ -4002,3 +4002,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Recorded the current intentional exceptions in `docs/DRIZZLE-MIGRATION-PLAN.md`: OPAQUE login completion's true single-winner/file-key-provider test, real HTTP child-process login route test, pure OPAQUE protocol tests, explicit Drizzle runtime rollback probe, and selected cross-connection lock/concurrency cases.
 - Reconfirmed that `auth-session-version` ordinary version checks, OPAQUE account recovery ordinary paths, and 11 ordinary Calendar data scope/role/settings/CRUD scenarios use rollback transactions; their concurrency/lock-order cases remain independent.
 - This is a first-pass classification only. D4 remains open until every non-rollback case has a documented cleanup/connection-release reason and all ordinary cases have been individually checked.
+
+## 2026-12-26 — Seed / script / raw SQL integrity audit (first pass)
+
+- Audited tracked scripts for Prisma runtime use and database writes. Admin, ChinaFestival, system singleton, test-account seeds and key-metadata registration use Drizzle transactions/upserts; key-metadata registration uses SERIALIZABLE isolation and locks existing key rows.
+- Removed a broad `seed-admin.ts` update that changed every custom festival owned by the seeded administrator to PUBLIC. This was an unnecessary direct scope rewrite outside the Calendar domain service: `createCustomFestival` already derives PUBLIC/PERSONAL from the persisted role at creation. Re-running an administrator seed must not promote historical PERSONAL records implicitly.
+- `seed-opaque-test-account.ts` remains restricted to the exact local `calendar_auth_test` target, requires the test database environment and local key file, rejects existing accounts, and creates User + UserCredential atomically.
+- `reset-drizzle-database.ts` is the only intentional destructive schema reset path; it revalidates the explicit target and connected database identity, rejects production, and executes the schema reset in a transaction. Seed entrypoints also call database-target guards.
+- Raw `pg` SQL in baseline/forward-migration/catalog verification scripts is confined to isolated migration/catalog tests; historical Prisma checksum scripts only read archive manifests and never initialize a database.
+- This is a first-pass scripts/seed audit. Remaining work is to enumerate application raw SQL, Server Components/Actions and all background/bulk write paths before Stage 4 can close.

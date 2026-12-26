@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { db, pool } from "../lib/db/client";
-import { calendarSettings, customFestival, user } from "../lib/db/schema";
+import { calendarSettings, user } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { registerSchema } from "../lib/schemas/auth";
 import { validateDatabaseTarget } from "../lib/database-target";
@@ -28,13 +28,10 @@ async function main() {
     await tx.insert(calendarSettings).values({
       id: randomUUID(), userId: saved.id, updatedAt: now,
     }).onConflictDoNothing({ target: calendarSettings.userId });
-    await tx.update(customFestival).set({ scope: "PUBLIC", updatedAt: now })
-      .where(eq(customFestival.userId, saved.id));
     return saved;
   });
   console.log(`系统管理员已初始化：${account.email} (${account.role})`);
 }
 
-import { eq } from "drizzle-orm";
 main().catch((error) => { console.error(error); process.exitCode = 1; })
   .finally(async () => { await pool.end(); });
