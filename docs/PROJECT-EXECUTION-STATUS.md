@@ -3471,3 +3471,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - PostgreSQL integration tests reached 123 passing / 1 failing / 1 skipped. The sole remaining failure was the cross-user/session transplant test's secondary-user fixture, which had one clock-derived timestamp normalization call site not included in the prior correction.
 - Normalize that secondary user's session expiry to a JavaScript `Date` before the Drizzle insert, matching the primary-user fixture. No production logic or test scenario changes.
 - Next exact-HEAD CI must rerun the complete quality gate and build.
+
+
+## 2026-12-26 — Auth persistence test migration (incremental)
+
+- The two PostgreSQL rate-limit integration tests in `tests/auth-persistence.integration.test.ts` now use the shared Drizzle client for reads and cleanup; removed their per-test Prisma adapter/client instances.
+- Preserved the 40-request atomic bucket contention assertion, window-expiry reset assertion, and guaranteed key-scoped cleanup.
+- The remaining auth-persistence scenarios are still under migration; this is not the completion of the test-file or Prisma removal work.

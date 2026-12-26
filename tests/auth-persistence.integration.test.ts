@@ -2,7 +2,9 @@ import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
+import { eq } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
+import { authRateLimit } from "../lib/db/schema";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
@@ -963,8 +965,6 @@ test("user session revocation serializes with a concurrent session creation", in
 
 
 test("rate limit bucket increments atomically under concurrent PostgreSQL requests", integrationOptions, async () => {
-  if (!databaseUrl) return;
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const identifier = `concurrent-rate-limit-${randomUUID()}`;
   const scope = "integration-test";
   const key = createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
@@ -981,21 +981,16 @@ test("rate limit bucket increments atomically under concurrent PostgreSQL reques
     assert.equal(results.filter((result) => result.allowed).length, limit);
     assert.equal(results.filter((result) => !result.allowed).length, requestCount - limit);
 
-    const rows = await db.$queryRaw<Array<{ count: number }>>`
-      SELECT "count" FROM "AuthRateLimit" WHERE "key" = ${key}
-    `;
+    const rows = await drizzleDb.select({ count: authRateLimit.count })
+      .from(authRateLimit).where(eq(authRateLimit.key, key));
     assert.equal(rows.length, 1);
     assert.equal(requiredAt(rows, 0).count, requestCount);
   } finally {
-    await db.authRateLimit.deleteMany({ where: { key } });
-    await db.$disconnect();
+    await drizzleDb.delete(authRateLimit).where(eq(authRateLimit.key, key));
   }
 });
 
-
 test("rate limit bucket resets atomically after its database window expires", integrationOptions, async () => {
-  if (!databaseUrl) return;
-  const prismaDb = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const identifier = `window-reset-rate-limit-${randomUUID()}`;
   const scope = "integration-test";
   const key = createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
@@ -1011,17 +1006,14 @@ test("rate limit bucket resets atomically after its database window expires", in
     });
     assert.equal(second.allowed, true);
 
-    const rows = await prismaDb.$queryRaw<Array<{ count: number }>>`
-      SELECT "count" FROM "AuthRateLimit" WHERE "key" = ${key}
-    `;
+    const rows = await drizzleDb.select({ count: authRateLimit.count })
+      .from(authRateLimit).where(eq(authRateLimit.key, key));
     assert.equal(rows.length, 1);
     assert.equal(requiredAt(rows, 0).count, 1);
   } finally {
-    await prismaDb.authRateLimit.deleteMany({ where: { key } });
-    await prismaDb.$disconnect();
+    await drizzleDb.delete(authRateLimit).where(eq(authRateLimit.key, key));
   }
 });
-
 
 test("password reset token cleanup is owner-scoped and uses the application service", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
