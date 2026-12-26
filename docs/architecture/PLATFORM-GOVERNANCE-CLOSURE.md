@@ -9,10 +9,10 @@
 - [ ] 确保唯一入口只引用当前权威正文。
 
 ## G1 — 旧文档治理
-- [ ] 标注旧 Prisma、FK/Trigger、独立 Audit Writer、OCI 旧指令的历史范围。
-- [ ] 保留历史证据，不删除历史 Migration/决策事实。
-- [ ] 改写可被复制执行的过时命令。
-- [ ] 每份历史文档注明替代规范、历史范围和当前执行状态。
+- [x] 已修订 PostgreSQL、SSO 授权、Resource Manifest、部署、运行时、ER、Monorepo 盘点、测试迁移快照、历史逻辑引用清单、邮件和 OPAQUE 历史文档中的首批旧指令/状态。\n- [ ] 继续逐一审查剩余安全、产品、README 和数据格式文档，并校准所有历史段落。
+- [x] 历史 Prisma Migration、旧设计快照和历史决策证据均保留，未删除。
+- [x] 已改写发现的 Prisma CLI 命令和过时物理 FK/Audit Writer 说明；全仓扫描仍待 CI 通过。
+- [ ] 完成所有剩余历史文档的统一标记和替代链接。
 
 ## G2 — 规范追踪矩阵
 - [x] 建立唯一 Requirement ID 和基础矩阵。

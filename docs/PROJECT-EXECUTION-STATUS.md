@@ -4706,3 +4706,16 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增 PLATFORM-GOVERNANCE-CLOSURE.md，拆分 G0–G4 治理阶段。
 - PR #72 必须保持 Open / Draft / Unmerged。
 - 不宣称全仓文档冲突已清理、硬门禁已完成或 PEP 运行时已实现。
+
+
+## 2026-12-27 — Platform Governance 文档治理与首次门禁反馈
+
+- 新增 `docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md`，分配 GOV-* Requirement ID，并把主要数据库、审计、PEP、质量、交付要求映射到代码/测试/CI；未核验的路径和证据保持 PENDING。
+- 新增 `docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md`，建立 G0–G4 工作包阶段。
+- 更新全局规范索引、决策登记册（ADR-025/026）和本台账，确定规范唯一入口、追踪矩阵和硬门禁工作包。
+- 修订 PostgreSQL 数据库规范、Monorepo 测试策略、SSO 授权规范、Resource Manifest/RBAC、SSO ER、Monorepo 平台架构、部署/运行时规范，移除旧 Draft 状态或将其改为已批准目标设计但明确实现未完成。
+- 将旧 Prisma 单体盘点、旧逻辑引用清单、旧测试迁移基线、旧架构审查、旧 OPAQUE 原型记录、旧数据所有权快照标记为 HISTORICAL / SUPERSEDED；历史事实保留。
+- 将过时 Prisma CLI 示例替换为 Drizzle 生命周期命令；修正旧复合物理外键措辞为逻辑引用校验；修正子应用私有 Audit Writer 表述为统一 PEP/审计管线 + 本地 Outbox + 中央接收路径。
+- 更新 `AGENTS.md` 和 README 的规范入口指引；修正邮件配置文档为腾讯企业邮箱 SMTP 当前批准方向。
+- 新增 `scripts/check-document-governance.mjs` 和 `pnpm docs:check-governance`，接入 `.github/workflows/ci-checks.yml`。首次 PR CI Run `51983858008` 在文档门禁失败，发现 9 处旧 Prisma 运行指令/关系模式/当前技术栈误述；没有跳过门禁，已修订对应文件。后续确切 SHA 的 CI 结果待确认。
+- 代码尚未开始 Calendar rejected-operation 实现；仍以其为下一代码整改优先项。PR #72 保持 Open / Draft / Unmerged。
