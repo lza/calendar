@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import type { Database } from "@/lib/db/client";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import {
   authAuditEvent,
   opaqueAccountRecovery,
@@ -20,7 +20,7 @@ export type StartOpaqueAccountRecoveryResult = {
   recoveryId: string; email: string; token: string; credentialVersion: number;
 };
 export async function startOpaqueAccountRecovery(
-  db: Database,
+  db: Database | DatabaseTransaction,
   input: { userId: string; lifetimeMs?: number },
 ): Promise<StartOpaqueAccountRecoveryResult | null> {
   const lifetimeMs = input.lifetimeMs ?? 30 * 60_000;
@@ -87,7 +87,7 @@ export type ConfirmOpaqueAccountRecoveryEmailResult = {
   recoveryId: string; userId: string; credentialVersion: number;
 };
 export async function confirmOpaqueAccountRecoveryEmail(
-  db: Database,
+  db: Database | DatabaseTransaction,
   token: string,
 ): Promise<ConfirmOpaqueAccountRecoveryEmailResult | null> {
   if (typeof token !== "string" || !TOKEN_PATTERN.test(token)) return null;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { test } from "node:test";
-import { db } from "../lib/db/client";
+import { db, type DatabaseTransaction } from "../lib/db/client";
 import {
   authAuditEvent, authSession, opaqueAccountRecovery, opaqueAccountRecoveryToken,
   user, userCredential,
@@ -10,6 +10,7 @@ import {
 import {
   confirmOpaqueAccountRecoveryEmail, startOpaqueAccountRecovery,
 } from "../lib/security/opaque-account-recovery-email";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
@@ -19,15 +20,14 @@ function digest(token: string) {
     .update(token, "ascii").digest("hex");
 }
 
-async function fixture() {
-  if (!databaseUrl) throw new Error("AUTH_PERSISTENCE_TEST_DATABASE_URL is required");
+async function fixture(tx: DatabaseTransaction) {
   const userId = randomUUID();
   const credentialVersion = 7;
   const now = new Date();
-  await db.insert(user).values({
+  await tx.insert(user).values({
     id: userId, email: `${userId}@opaque-recovery-email-test.invalid`, updatedAt: now,
   });
-  await db.insert(userCredential).values({
+  await tx.insert(userCredential).values({
     id: randomUUID(), userId, authScheme: "OPAQUE",
     opaqueRecord: Buffer.from("opaque-recovery-email-record"),
     opaqueKeyId: "opaque-test-key-v1", credentialVersion, updatedAt: now,
@@ -35,7 +35,11 @@ async function fixture() {
   return { userId, credentialVersion };
 }
 
-async function cleanup(f: Awaited<ReturnType<typeof fixture>>) {
+async function committedFixture() {
+  return db.transaction((tx) => fixture(tx));
+}
+
+async function cleanup(f: Awaited<ReturnType<typeof committedFixture>>) {
   await db.transaction(async (tx) => {
     const recoveries = await tx.select({ id: opaqueAccountRecovery.id })
       .from(opaqueAccountRecovery).where(eq(opaqueAccountRecovery.userId, f.userId));
@@ -51,93 +55,93 @@ async function cleanup(f: Awaited<ReturnType<typeof fixture>>) {
 }
 
 test("recovery start stores only a token digest and creates a pending email transaction", integrationOptions, async () => {
-  const f = await fixture();
-  try {
-    const started = await startOpaqueAccountRecovery(db, { userId: f.userId });
+  await withRollbackTransaction(async (tx) => {
+    const f = await fixture(tx);
+    const started = await startOpaqueAccountRecovery(tx, { userId: f.userId });
     assert.ok(started);
     assert.equal(started.email, `${f.userId}@opaque-recovery-email-test.invalid`);
     assert.equal(started.credentialVersion, f.credentialVersion);
     assert.match(started.token, /^[0-9a-f]{64}$/);
-    const [recovery] = await db.select().from(opaqueAccountRecovery)
+    const [recovery] = await tx.select().from(opaqueAccountRecovery)
       .where(eq(opaqueAccountRecovery.id, started.recoveryId)).limit(1);
     assert.ok(recovery);
     assert.equal(recovery.status, "PENDING_EMAIL");
     assert.equal(recovery.userId, f.userId);
     assert.equal(recovery.credentialVersion, f.credentialVersion);
-    const [stored] = await db.select().from(opaqueAccountRecoveryToken)
+    const [stored] = await tx.select().from(opaqueAccountRecoveryToken)
       .where(eq(opaqueAccountRecoveryToken.recoveryId, started.recoveryId)).limit(1);
     assert.ok(stored);
     assert.equal(stored.tokenHash, digest(started.token));
     assert.notEqual(stored.tokenHash, started.token);
     assert.equal(stored.consumedAt, null);
-    const [sessions] = await db.select({ total: count() }).from(authSession)
+    const [sessions] = await tx.select({ total: count() }).from(authSession)
       .where(eq(authSession.userId, f.userId));
     assert.equal(sessions?.total, 0);
-  } finally { await cleanup(f); }
+  });
 });
 
 test("email confirmation is single-use and advances only to EMAIL_VERIFIED", integrationOptions, async () => {
-  const f = await fixture();
-  try {
-    const started = await startOpaqueAccountRecovery(db, { userId: f.userId });
+  await withRollbackTransaction(async (tx) => {
+    const f = await fixture(tx);
+    const started = await startOpaqueAccountRecovery(tx, { userId: f.userId });
     assert.ok(started);
-    const confirmed = await confirmOpaqueAccountRecoveryEmail(db, started.token);
+    const confirmed = await confirmOpaqueAccountRecoveryEmail(tx, started.token);
     assert.ok(confirmed);
     assert.equal(confirmed.recoveryId, started.recoveryId);
     assert.equal(confirmed.userId, f.userId);
-    const [recovery] = await db.select().from(opaqueAccountRecovery)
+    const [recovery] = await tx.select().from(opaqueAccountRecovery)
       .where(eq(opaqueAccountRecovery.id, started.recoveryId)).limit(1);
     assert.ok(recovery);
     assert.equal(recovery.status, "EMAIL_VERIFIED");
     assert.ok(recovery.emailVerifiedAt);
     assert.equal(recovery.factorVerifiedAt, null);
-    assert.equal(await confirmOpaqueAccountRecoveryEmail(db, started.token), null);
-    const [sessions] = await db.select({ total: count() }).from(authSession)
+    assert.equal(await confirmOpaqueAccountRecoveryEmail(tx, started.token), null);
+    const [sessions] = await tx.select({ total: count() }).from(authSession)
       .where(eq(authSession.userId, f.userId));
     assert.equal(sessions?.total, 0);
-  } finally { await cleanup(f); }
+  });
 });
 
 test("a new recovery request revokes the previous pending transaction", integrationOptions, async () => {
-  const f = await fixture();
-  try {
-    const first = await startOpaqueAccountRecovery(db, { userId: f.userId });
-    const second = await startOpaqueAccountRecovery(db, { userId: f.userId });
+  await withRollbackTransaction(async (tx) => {
+    const f = await fixture(tx);
+    const first = await startOpaqueAccountRecovery(tx, { userId: f.userId });
+    const second = await startOpaqueAccountRecovery(tx, { userId: f.userId });
     assert.ok(first); assert.ok(second);
     assert.notEqual(first.recoveryId, second.recoveryId);
-    const [previous] = await db.select().from(opaqueAccountRecovery)
+    const [previous] = await tx.select().from(opaqueAccountRecovery)
       .where(eq(opaqueAccountRecovery.id, first.recoveryId)).limit(1);
     assert.ok(previous);
     assert.equal(previous.status, "REVOKED");
-    assert.equal(await confirmOpaqueAccountRecoveryEmail(db, first.token), null);
-    assert.ok(await confirmOpaqueAccountRecoveryEmail(db, second.token));
-  } finally { await cleanup(f); }
+    assert.equal(await confirmOpaqueAccountRecoveryEmail(tx, first.token), null);
+    assert.ok(await confirmOpaqueAccountRecoveryEmail(tx, second.token));
+  });
 });
 
 test("email confirmation rejects expired tokens and stale credential versions", integrationOptions, async () => {
-  const f = await fixture();
-  try {
-    const expired = await startOpaqueAccountRecovery(db, { userId: f.userId });
+  await withRollbackTransaction(async (tx) => {
+    const f = await fixture(tx);
+    const expired = await startOpaqueAccountRecovery(tx, { userId: f.userId });
     assert.ok(expired);
-    await db.execute(sql`UPDATE "OpaqueAccountRecoveryToken"
+    await tx.execute(sql`UPDATE "OpaqueAccountRecoveryToken"
       SET "expiresAt" = clock_timestamp() - INTERVAL '1 minute'
       WHERE "recoveryId" = ${expired.recoveryId}::uuid`);
-    assert.equal(await confirmOpaqueAccountRecoveryEmail(db, expired.token), null);
-    const stale = await startOpaqueAccountRecovery(db, { userId: f.userId });
+    assert.equal(await confirmOpaqueAccountRecoveryEmail(tx, expired.token), null);
+    const stale = await startOpaqueAccountRecovery(tx, { userId: f.userId });
     assert.ok(stale);
-    await db.update(userCredential).set({
+    await tx.update(userCredential).set({
       credentialVersion: f.credentialVersion + 1, updatedAt: new Date(),
     }).where(eq(userCredential.userId, f.userId));
-    assert.equal(await confirmOpaqueAccountRecoveryEmail(db, stale.token), null);
-    const [recovery] = await db.select().from(opaqueAccountRecovery)
+    assert.equal(await confirmOpaqueAccountRecoveryEmail(tx, stale.token), null);
+    const [recovery] = await tx.select().from(opaqueAccountRecovery)
       .where(eq(opaqueAccountRecovery.id, stale.recoveryId)).limit(1);
     assert.ok(recovery);
     assert.equal(recovery.status, "PENDING_EMAIL");
-  } finally { await cleanup(f); }
+  });
 });
 
 test("concurrent email confirmation attempts have one winner", integrationOptions, async () => {
-  const f = await fixture();
+  const f = await committedFixture();
   try {
     const started = await startOpaqueAccountRecovery(db, { userId: f.userId });
     assert.ok(started);
@@ -159,7 +163,7 @@ test("concurrent email confirmation attempts have one winner", integrationOption
 });
 
 test("concurrent recovery start requests serialize per user and leave only one active transaction", integrationOptions, async () => {
-  const f = await fixture();
+  const f = await committedFixture();
   try {
     const [first, second] = await Promise.all([
       startOpaqueAccountRecovery(db, { userId: f.userId }),

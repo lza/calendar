@@ -3839,3 +3839,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - [x] owner-bound / single-use 主流程、密码哈希快照失效、credentialVersion 不匹配、过期挑战拒绝等普通场景改用 `withRollbackTransaction`；用户、凭据、挑战、更新和断言均在同一事务。
 - [x] 并发 start 替换旧挑战、并发 finish single-winner 两个场景继续使用已提交 fixture 与独立连接，不以外层回滚掩盖真实锁竞争。
 - [ ] 本批提交后的精确 HEAD 尚待 Push / PR 主质量门 / Dependency Probe / PostgreSQL 16 Catalog Audit 验收。
+
+
+## 2026-12-26 — Extend automatic rollback to OPAQUE recovery email tests
+
+- Migrated the four ordinary recovery-email integration cases (digest-only token persistence, single-use confirmation, previous-request revocation, and expiry/stale credential rejection) to the shared outer rollback transaction.
+- Widened recovery-email start and confirmation services to accept an existing Drizzle transaction; nested service transactions now use savepoints, keeping all fixture and assertion queries on the same connection.
+- Kept both concurrent confirmation single-winner and concurrent recovery-start serialization tests on committed fixtures and independent pool connections. Their cross-connection locking/atomicity assertions remain real concurrency tests.
+- This batch changes test transaction boundaries only; exact-HEAD PR CI, PostgreSQL Catalog Audit, and Dependency Resolution Probe are required before acceptance.
