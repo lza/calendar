@@ -4099,3 +4099,17 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Restoring migration gates into the single shared CI job: Drizzle runtime/lifecycle contracts, empty baseline + catalog fingerprint, forward migration failure rollback/retry, `pnpm db:deploy` idempotency, historical Prisma SQL SHA-256 archive verification, static database policy and no physical FK/trigger.
 - Independent Catalog Audit and Dependency Probe workflows remain retired to avoid duplicate service startup and package installation; no essential gate is dropped from the shared quality job.
 - The prior `ff2c596` cleanup removed `logger.ts` while it remained imported (restored in `01e7465`) and exposed missing `dbCredentials.url` (fixed in `92f1e8b`). The current recovery batch restores the missing migration regression scripts and adds the deploy CLI no-op check.
+
+
+## 2026-12-26 — Stage 4 角色变更读取竞态修复与最新 CI 验收
+
+- 继续复核 API / Server Component / service 的字段级响应与对象作用域时，发现 Custom Festival 可见性查询原先直接使用请求开始时从 Session 读取的 role。若 USER 在请求期间刚好晋升为 ADMIN，旧 role 可能使该请求仍读取该用户的 PERSONAL 节日，与“管理员仅读取 PUBLIC 节日”的策略不一致。
+- 修复 `listVisibleCustomFestivals`：在数据库事务内锁定当前 User 行，读取持久化 role 后再决定 PERSONAL / PUBLIC 可见范围；返回该次读取所使用的 role，Calendar bootstrap 与 `GET /api/festivals` 使用同一角色快照计算 `canManage`。角色更新与该可见性决策现在通过同一 User 行锁串行化。
+- 新增 PostgreSQL 集成回归：普通用户创建 PERSONAL 节日后晋升为 ADMIN，再读取可见节日时，该 PERSONAL 记录必须立即不可见；原有“创建者降级后 PUBLIC 节日仍可见”和跨用户修改/删除拒绝测试继续保留。
+- 该改动先触发一次 Typecheck 失败：发现 `GET /api/festivals` 仍使用旧的数组返回契约；已同步迁移该 Route Handler 到新的 `{ role, items }` 结果。失败 run 为 `51936704880`，仅 Typecheck 阶段失败，未执行后续质量门。
+- 另发现 `tests/drizzle-zod-schema.test.ts` 虽存在，但未列入 `package.json` 的 `test:unit`；已补入单元测试入口，确保 72 个 Drizzle-Zod schema 的字段边界测试实际参与 `pnpm test`。
+- 最新代码 HEAD：`549d780d7d488d619c699ff7bce0e701a8691cc8`。完整 PR CI run `51936870324` success：Typecheck、TypeScript safety audit、Drizzle lifecycle/runtime contract、空库 baseline + catalog fingerprint、deploy no-op、前向 migration rollback/retry、幂等 seed、历史 Prisma SQL archive checksum、DB policy、无物理 FK/trigger、Unit + PostgreSQL integration tests、Next.js production build 全部成功。
+- 本轮复核覆盖 account/profile/avatar/password/device/recovery、Calendar settings/custom festivals、ChinaFestival、法定规则/年度安排、登录/注册/密码重置、OPAQUE 登录/恢复/注册、设备登记及其相关 Server Components。已审查路径未发现跨用户对象 IDOR；管理员写服务仍在事务中重新锁定并校验 ADMIN，用户数据写入由 session subject 派生 owner ID。
+- 当前仍不能关闭 Stage 4：尚需把全部 Route Handler 的响应 allowlist 与逻辑引用清单逐项最终交叉核对，并对剩余每类外部对象 ID 补齐必要的负向测试；本轮未执行形式化 taint analysis。Server Action / 独立 worker / cron 清单仍按此前源码盘点记录；唯一发现的 Next.js post-response 工作仍是 OPAQUE recovery email 的 `after()`。
+- Drizzle migration acceptance gates 已在 `f1a7768752e289ad6e2aa5e3167b975cdf723d0a` 恢复到共享 CI；其 PR CI run `51935495760` success。CI 精简只移除重复的独立工作流入口，不再以“删除迁移验收门禁”描述当前状态。
+- PR #72 保持 Open / Draft / Unmerged；本轮未修改 PR 状态。Stage 4 继续推进，未提前签署完成。
