@@ -369,7 +369,7 @@ CI 与测试至少覆盖：
 - 查询权限按 Tenant/PLATFORM scope 控制，不因管理员角色自动获得跨租户审计访问权；所有查询条件由服务端做范围校验。
 - 查询支持时间、actor、Tenant、来源应用、operation/event type、风险等级、结果、target 和 request/correlation ID 等过滤；只展示白名单脱敏字段，采用游标分页并限制跨度、条数和导出体积。
 - 查询、详情读取、导出均作为敏感读取操作追加 AuditEvent；记录过滤条件摘要、时间范围、结果数量、操作者/会话/scope 和导出摘要，不复制被查询事件的敏感正文。
-- 查询服务使用 SELECT-only DB 身份；独立 Audit Writer 负责追加写入查询访问事件。应用/管理身份禁止 UPDATE/DELETE/TRUNCATE AuditEvent。
+- 查询服务使用 SELECT-only DB 身份；访问审计通过统一 PEP/审计执行管线写入，子应用业务变更通过本地 Transactional Outbox 可靠投递至中央接收端，不允许子应用各自实现私有 Audit Writer。应用/管理身份禁止 UPDATE/DELETE/TRUNCATE AuditEvent。
 - 永久审计需要独立不可变归档、完整性检查点、备份恢复和归档访问审计。数据库超级用户仍在信任边界内，需用独立归档副本与校验检测绕过应用权限的篡改。
 
 ## Subject Permission Override 与 Tenant 注册选择安全约束（2026-12-22）

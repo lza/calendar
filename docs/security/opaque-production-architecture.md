@@ -1,7 +1,7 @@
 # OPAQUE 与登录后 API 应用层加密：生产架构设计
 
-> 状态：评审稿。关联预研：[Draft PR #69](https://github.com/lza/calendar/pull/69)。
-> 本文仅定义目标架构和实施路线，不启用 OPAQUE，不修改正式认证、Prisma Schema 或业务 API。
+> 状态：用户批准的 OPAQUE/应用层加密目标架构设计；运行时实现和生产验收尚未完成。关联历史预研：[PR #69](https://github.com/lza/calendar/pull/69)。
+> 本文仅定义目标架构和实施路线，不启用生产 OPAQUE，不修改正式认证行为；当前数据库权威为 Drizzle，任何未来 schema 变更必须遵循全局数据库/API 契约。
 
 ## 1. 目标与已确认决策
 
@@ -197,7 +197,7 @@ Challenge 一次性消费、Session/设备绑定、服务端身份 pin、transcr
 | SecureChannel | channelId、sessionId、deviceId、kekKeyId、wrappedTrafficKeys、expiresAt、revokedAt、sequence metadata | 短期通道状态；kekKeyId 精确标识包装流量密钥的 KEK 版本 |
 | AuthAuditEvent | userId、sessionId、deviceId、eventType、result、timestamp | 不记录秘密和业务明文 |
 
-以上是逻辑模型，不是本次直接增加的 Prisma Schema。
+以上是逻辑模型，不是本次直接增加的 Drizzle schema。
 
 ### 一致性要求
 
