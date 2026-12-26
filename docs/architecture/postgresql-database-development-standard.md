@@ -266,7 +266,7 @@ CHECK 不得用于跨表存在性、用户权限、Tenant 成员关系、业务�
 - Migration 必须可审查、可追踪、可在隔离环境重复验证。
 - 不修改已应用的历史 Migration；需要修复时新增前向 Migration。
 - Migration 必须与目标 Drizzle schema 一致；不能只改 Schema 而遗漏 SQL，也不能只改 SQL 而使 Drizzle schema 漂移。
-- 迁移中不得创建物理外键或外键模拟 Trigger。
+- Drizzle Migration 中不得创建物理外键或外键模拟 Trigger。
 - 数据迁移需定义来源、目标、校验方式、批次、失败恢复和重复执行行为。
 
 ### 11.2 安全执行
@@ -327,7 +327,7 @@ CHECK 不得用于跨表存在性、用户权限、Tenant 成员关系、业务�
 - Drizzle schema 必须保持零 `@relation` 和零 model-to-model relation fields；所有逻辑引用使用标量 ID。
 - 对 旧 ORM 自动更新时间字段、默认值、事务隔离和原生 SQL 的行为差异必须有明确约定。
 - 原生 SQL 必须参数化；禁止拼接不可信输入生成 SQL。
-- 原生 SQL 修改记录时必须同步维护 Prisma 约定的更新时间、版本字段和 Outbox。
+- 原生 SQL 修改记录时必须同步维护 Drizzle 写入契约要求的更新时间、版本字段和 Outbox。
 - 使用连接池时，明确连接上限、超时、空闲回收和事务连接占用；不同应用不能共享数据库连接池凭据。
 - 数据库迁移、Drizzle database client 生成和应用构建应有明确顺序；每个应用独立管理自己的 schema、migration 和数据库连接配置。
 - PostgreSQL 特有能力（JSONB、部分索引、表达式索引、RLS 等）可按业务需要使用，但必须有测试和运维说明。

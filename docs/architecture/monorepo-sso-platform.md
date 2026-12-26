@@ -66,7 +66,7 @@
 
 第一阶段刻意保持共享包数量少：
 
-- `@carve-time/sso-contracts`：包含 OIDC/授权 API 类型、Resource Manifest schema、Overview Contract、审计事件 schema、错误码和版本兼容规则。使用 TypeScript + Zod；不依赖 Next.js、Prisma、React 或任何 app。
+- `@carve-time/sso-contracts`：包含 OIDC/授权 API 类型、Resource Manifest schema、Overview Contract、审计事件 schema、错误码和版本兼容规则。使用 TypeScript + Zod；不依赖 Next.js、Drizzle、React 或任何 app。
 - `@carve-time/sso-sdk`：为业务应用提供服务端 PEP（如 `requirePermission`、身份/委托上下文验证、审计提交）及浏览器端授权视图能力。通过明确的 package exports 分离 server/browser 入口，浏览器入口不得打包服务端依赖或秘密。
 - `@platform/config`：只放共享开发工具配置，不放业务运行时代码。
 
@@ -387,7 +387,7 @@ SSO 与每个业务应用采用**独立 PostgreSQL server/cluster 级别的物�
 
 1. workspace 可从根目录安装依赖、执行过滤构建和全量检查。
 2. Calendar 移入 `apps/calendar` 后路由、静态资源、字体、Drizzle migration、seed、认证行为保持一致。
-3. SSO contracts 与 resource manifest 可独立构建、测试，不依赖 Next.js/Prisma。
+3. SSO contracts 与 resource manifest 可独立构建、测试，不依赖 Next.js/Drizzle。
 4. manifest 能表达应用、模块、资源类型、动作、页面/API 绑定和属性约束。
 5. 未注册资源、未批准 manifest、未知动作、无权限主体均默认拒绝。
 6. 页面/组件权限视图和服务端 API 检查使用同一资源动作定义；直接 API 请求无法绕过。
@@ -658,7 +658,7 @@ Create standard containers and load app-provided overview frontends
 
 ### 16.6 当前仓库 Phase 0 初步盘点快照
 
-以下盘点基于本分支当前代码树与根配置文件，作为拆分前基线；它不是完整的调用图或权限矩阵，后续还需要逐个追踪导入关系、Prisma relation、事务和 route handler 的调用链。
+以下内容为早期拆分前静态盘点快照（HISTORICAL，基于当时 Prisma 技术栈），仅解释当时的模型归属和迁移背景，不代表当前代码树或当前待办。当前数据库事实以 Drizzle schema、Migration 和规范追踪矩阵为准。
 
 当前仓库概况：
 
@@ -695,15 +695,15 @@ Create standard containers and load app-provided overview frontends
 
 #### 配置与迁移风险点
 
-1. 当前根 `package.json` 同时承载 Next.js、Calendar、OPAQUE、Prisma 和邮件依赖；拆分后应按 app 归属依赖，根目录只保留 workspace 工具。
-2. 当前 `prisma.config.ts` 使用全局 `DATABASE_URL`，并在缺失时回退到本地 `calendar` 数据库；拆分后必须改为 app 专属变量，且禁止跨 app fallback。
+1. 历史快照：当时根 `package.json` 同时承载 Next.js、Calendar、OPAQUE、Prisma 和邮件依赖；当前技术栈已迁移 Drizzle，未来拆分依赖以各 app 实际 workspace 结构为准。
+2. 历史快照：当时 `prisma.config.ts` 使用全局 `DATABASE_URL` 并存在回退风险；该配置已被 Drizzle 配置体系替代。各 app 必须使用专属数据库变量并禁止跨 app fallback。
 3. 当前根 `.env.example` 混合数据库、SMTP、密钥和 OPAQUE 原型配置；迁移后分别拆为 SSO 与 Calendar 的环境模板，敏感值不进入共享配置。
 4. 当前根 `tsconfig.json` 使用 `@/* -> ./*` 路径别名；搬入 `apps/calendar` 后必须确认别名根、Next 类型生成路径和共享包 exports，避免 alias 指向 workspace 根目录。
 5. 当前 Next.js `next.config.ts`、PostCSS、字体同步脚本、public assets、部署脚本和数据库备份/恢复脚本都假设单体根目录；必须在机械迁移阶段逐项调整路径，不可遗漏静态资源和运维脚本。
 6. 当前认证/OPAQUE 集成测试依赖专用测试数据库和环境开关；迁移后测试配置应归属 SSO，并继续强制隔离数据库，不能因为 workspace filter 而退回生产连接。
 7. 当前仓库存在 Docker 相关文件，但本项目本地开发与数据库验证继续沿用现有本地 PostgreSQL 工作流；本架构迁移不要求使用 Docker Compose。
 
-**Phase 0 尚未完成的工作：** 建立所有 27 个 API 的身份读取、数据访问、授权检查和事务调用图；检查所有 Prisma relation 与 migration 对 User 的依赖；确认哪些共享组件实际含认证语义；形成逐文件搬迁清单。只有这份清单评审通过后，才开始 Phase 1 的目录移动。
+**历史 Phase 0 待办（已被后续全局治理计划替代）：** 当时计划建立 API 身份读取、数据访问、授权和事务调用图。当前实际入口盘点及剩余工作以 PLATFORM-REQUIREMENTS-TRACEABILITY.md 和 PROJECT-EXECUTION-STATUS.md 为准；不得继续执行旧 Prisma relation 盘点指令。
 
 ## 16. Monorepo 依赖边界与落地迁移清单
 

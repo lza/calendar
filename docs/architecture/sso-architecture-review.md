@@ -1,6 +1,6 @@
 # SSO / Monorepo 整体架构审查与待确认事项
 
-> **历史架构审查记录：** 本文早期“进入 Prisma Schema 前”的审查门槛、Prisma Schema 生成计划和旧数据库模型统计属于历史设计阶段。当前 ORM 已统一为 Drizzle + drizzle-zod；多阶段授权与统一审计以 [全局规范索引](./PLATFORM-ARCHITECTURE-STANDARDS.md) 指向的当前规范为准。本文保留历史发现，不作为当前实施命令。
+> **HISTORICAL / SUPERSEDED — 历史架构审查记录：** 本文早期“进入 Prisma Schema 前”的审查门槛、Prisma Schema 生成计划和旧数据库模型统计属于历史设计阶段。当前 ORM 已统一为 Drizzle + drizzle-zod；多阶段授权与统一审计以 [全局规范索引](./PLATFORM-ARCHITECTURE-STANDARDS.md) 指向的当前规范为准。本文保留历史发现，不作为当前实施命令。
 
 
 > 状态：基于当前分支架构文档进行的设计审查记录。本文是文档级架构审查，不代表代码安全审计、渗透测试、数据库迁移或生产控制已完成。
@@ -16,7 +16,7 @@
 - sso-security-architecture.md：威胁模型、OPAQUE、OIDC/JOSE、Session/Device、混合授权、密钥、审计和组件供应链。
 - sso-database-er-model.md：SSO 概念实体、关系、复合约束、OIDC/MFA 状态、审批和审计模型。
 
-**总体结论：方向合理，可以继续推进，但 ER 模型在进入 Prisma Schema 前必须先完成本次修订和若干业务决策。** 不建议现在直接创建 Prisma Schema 或把所有模型一次性落库。
+**历史结论（已被 Drizzle 迁移和全局规范替代）：** 当时不应直接创建 Prisma Schema。当前数据库权威为 Drizzle；本文只保留早期设计审查发现，不构成当前 schema/migration 的待办指令。
 
 架构主线应保持：
 
@@ -87,7 +87,7 @@ SSO 与 Calendar 必须使用不同 PostgreSQL server/cluster、凭据、网络�
 
 ## 3. 本次审查发现并要求修正的设计缺口
 
-### P0 — 进入 Prisma Schema 前必须解决
+### 历史 P0 — 进入早期 Prisma Schema 前的审查事项（已被后续决策替代）
 
 #### 3.1 Manifest 版本与稳定资源身份的关系
 
@@ -504,7 +504,7 @@ SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要
 
 本轮审查前待确认的两项产品语义现已由用户明确：单项 Permission 撤销采用 SubjectPermissionOverride DENY；自助注册和管理员开户均从 ACTIVE Tenant 清单中选择一个或多个 Tenant。对应模型和安全约束已补入架构文档。
 
-本轮只进行概念 ER/文档静态审查，没有修改 Prisma Schema、执行数据库迁移、连接生产数据库或运行测试。
+历史记录：当轮只进行概念 ER/文档静态审查，没有修改当时的 Prisma Schema、执行数据库迁移、连接生产数据库或运行测试。
 
 ## 10. 本轮新增决策关闭项（2026-12-22）
 
@@ -512,4 +512,4 @@ SSO/PDP 故障会同时影响所有受保护子应用。请确认首期是否要
 - **Tenant 加入：已关闭。** 自助注册用户在注册时从 SSO 提供的 ACTIVE Tenant 清单中勾选一个或多个；管理员开户时由管理员在同一清单中选择。后端重新验证所有 Tenant ID，TenantMembership 只表示成员关系，不授予应用访问权。
 - **邮箱唯一性：已关闭。** 规范化邮箱全局唯一，包括逻辑删除账号；产品逻辑层使用邮箱作为用户唯一标识，内部主键、授权关系和跨服务引用仍使用不可变 Subject ID。逻辑删除不释放邮箱。
 
-上述决定仍属于概念 ER/架构层；尚未生成 Prisma Schema、migration 或业务代码。本轮文档审查不构成运行时验证。
+上述决定仍属于概念 ER/架构层；当时尚未生成 Prisma Schema、migration 或业务代码；后续技术栈已迁移至 Drizzle。本轮文档审查不构成运行时验证。
