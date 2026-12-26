@@ -16,11 +16,11 @@ const [client, schemaFiles, packageJson] = await Promise.all([
   readFile(new URL("../package.json", import.meta.url), "utf8"),
 ]);
 
-assert.equal((client.match(/new Pool\\s*\\(/g) ?? []).length, 1,
+assert.equal((client.match(/new Pool\s*\(/g) ?? []).length, 1,
   "the Drizzle runtime must own exactly one PostgreSQL pool");
-assert.match(client, /drizzle\\s*\\(\\s*pool\\s*,\\s*\\{\\s*schema\\s*\\}\\s*\\)/,
+assert.match(client, /drizzle\s*\(\s*pool\s*,\s*\{\s*schema\s*\}\s*\)/,
   "Drizzle must be constructed from the shared pool and typed schema");
-assert.match(client, /globalForDatabase\\.pgPool\\s*=\\s*pool/,
+assert.match(client, /globalForDatabase\.pgPool\s*=\s*pool/,
   "the shared pool must be retained in the process-global runtime");
 assert.doesNotMatch(client, /Prisma|@prisma/,
   "the database runtime must not retain a Prisma compatibility layer");
@@ -28,7 +28,7 @@ assert.doesNotMatch(client, /Prisma|@prisma/,
 for (const source of schemaFiles) {
   assert.doesNotMatch(
     source,
-    /from\\s+["']\\.\\/[^"']+\\.js["']|export\\s+\\*\\s+from\\s+["']\\.\\/[^"']+\\.js["']/,
+    /from\s+["']\.\/[^"']+\.js["']|export\s+\*\s+from\s+["']\.\/[^"']+\.js["']/,
     "schema TypeScript modules must not use .js specifiers that Turbopack cannot resolve",
   );
 }
@@ -62,12 +62,12 @@ async function collectSourceFiles(directory) {
 }
 
 const sourceFiles = (await Promise.all(sourceRoots.map(collectSourceFiles))).flat();
-const legacyRuntimePattern = /@prisma\\/|PrismaClient|\\bprisma\\.(?:\\$|[a-z])/i;
+const legacyRuntimePattern = /@prisma\/|PrismaClient|\bprisma\.(?:\$|[a-z])/i;
 for (const relativePath of sourceFiles) {
   const source = await readFile(new URL("../" + relativePath, import.meta.url), "utf8");
   assert.doesNotMatch(source, legacyRuntimePattern,
     relativePath + " must not depend on Prisma runtime APIs");
-  assert.doesNotMatch(source, /from\\s+["']prisma["']|require\\(["']prisma["']\\)/i,
+  assert.doesNotMatch(source, /from\s+["']prisma["']|require\(["']prisma["']\)/i,
     relativePath + " must not import the Prisma CLI package");
 }
 
