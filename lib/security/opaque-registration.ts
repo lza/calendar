@@ -22,7 +22,7 @@ export type StartOpaqueRegistrationChallengeResult = {
  */
 export async function startOpaqueRegistrationChallenge(
   database: Database | DatabaseTransaction,
-  input: { userId: string; expectedPasswordHash: string; operationKey?: string },
+  input: { userId: string; expectedPasswordHash: string; operationKey?: string; actor?: { sessionId: string; deviceId: string | null } },
 ): Promise<StartOpaqueRegistrationChallengeResult> {
   return database.transaction(async (tx) => {
     const lockedUsers = await tx.execute(sql`
@@ -99,7 +99,7 @@ export async function startOpaqueRegistrationChallenge(
       expiresAt: new Date(nowDate.getTime() + 5 * 60 * 1000),
     });
     await tx.insert(authAuditEvent).values({
-      id: randomUUID(), userId: account.id, eventType: "OPAQUE_REGISTRATION_STARTED", result: "SUCCESS",
+      id: randomUUID(), userId: account.id, sessionId: input.actor?.sessionId ?? null, deviceId: input.actor?.deviceId ?? null, eventType: "OPAQUE_REGISTRATION_STARTED", result: "SUCCESS",
       metadata: buildAuthAuditMetadata("OPAQUE_REGISTRATION_STARTED", {
         credentialVersion: credential.credentialVersion,
         ...(input.operationKey ? { operationKey: input.operationKey } : {}),
@@ -116,7 +116,7 @@ export async function startOpaqueRegistrationChallenge(
  */
 export async function finishOpaqueRegistrationChallenge(
   database: Database | DatabaseTransaction,
-  input: { userId: string; challengeId: string; registrationRecord: Buffer; operationKey?: string },
+  input: { userId: string; challengeId: string; registrationRecord: Buffer; operationKey?: string; actor?: { sessionId: string; deviceId: string | null } },
 ): Promise<void> {
   if (
     !Buffer.isBuffer(input.registrationRecord) ||
@@ -197,7 +197,7 @@ export async function finishOpaqueRegistrationChallenge(
       .returning({ userId: userCredential.userId });
     if (updated.length !== 1) throw new Error("OPAQUE_CREDENTIAL_CHANGED");
     await tx.insert(authAuditEvent).values({
-      id: randomUUID(), userId: input.userId, eventType: "OPAQUE_REGISTRATION_COMPLETED", result: "SUCCESS",
+      id: randomUUID(), userId: input.userId, sessionId: input.actor?.sessionId ?? null, deviceId: input.actor?.deviceId ?? null, eventType: "OPAQUE_REGISTRATION_COMPLETED", result: "SUCCESS",
       metadata: buildAuthAuditMetadata("OPAQUE_REGISTRATION_COMPLETED", {
         credentialVersion: challenge.credentialVersion,
         ...(input.operationKey ? { operationKey: input.operationKey } : {}),

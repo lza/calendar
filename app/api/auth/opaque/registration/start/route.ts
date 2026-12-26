@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
 import { withOpaqueServer } from "@/lib/security/opaque-server";
@@ -31,8 +31,9 @@ export async function POST(request: Request) {
   ]);
   if (ipLimit) return ipLimit;
 
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const user = context.user;
 
   const userLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-register-start:user", identifier: user.id, limit: 5, windowMs: 15 * 60 * 1000 },
@@ -66,6 +67,7 @@ export async function POST(request: Request) {
       userId: user.id,
       expectedPasswordHash: initialAccount.passwordHash,
       operationKey: "calendar.auth.opaque.registration.start.post",
+      actor: { sessionId: context.sessionId, deviceId: context.deviceId },
     });
     const accountId = enrollment.accountId;
 

@@ -4574,3 +4574,6 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 
 - **账户凭据审计主体回归测试**：`password-credential-audit.integration.test.ts` 与 `opaque-recovery-code-store.integration.test.ts` 的成功路径现在显式传递测试 session/device ID，并断言数据库审计行的两个归属列精确匹配；原有 audit-write failure rollback、并发与单次证明测试保留。
+
+
+- **OPAQUE 迁移注册审计主体补齐**：已登录用户的 OPAQUE registration start/finish Route Handler 改用 `getCurrentAuthSessionContext()`；注册挑战服务把 sessionId/deviceId 写入对应的 `OPAQUE_REGISTRATION_STARTED/COMPLETED` 事件，且仍与挑战创建/消费和凭据记录写入同一事务。集成测试现在断言两个事件的 session/device 归属。

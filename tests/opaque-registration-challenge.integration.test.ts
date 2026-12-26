@@ -54,10 +54,13 @@ function registrationRecord(label: string) {
 
 test("OPAQUE registration challenge is owner-bound and can be consumed only once", integrationOptions, async () => {
   await withRollbackUsers(async (tx, userId, otherUserId) => {
+    const sessionId = randomUUID();
+    const deviceId = randomUUID();
     const started = await startOpaqueRegistrationChallenge(tx, {
       userId,
       expectedPasswordHash: "legacy-password-hash-fixture",
       operationKey: "calendar.auth.opaque.registration.start.post",
+      actor: { sessionId, deviceId },
     });
     const challenge = requiredAt(await tx.select().from(opaqueRegistrationChallenge)
       .where(eq(opaqueRegistrationChallenge.id, started.challengeId)), 0);
@@ -67,6 +70,8 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
     const startAudit = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId)))
       .find((event) => event.eventType === "OPAQUE_REGISTRATION_STARTED");
     assert.equal((startAudit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.auth.opaque.registration.start.post");
+    assert.equal(startAudit?.sessionId, sessionId);
+    assert.equal(startAudit?.deviceId, deviceId);
 
     const record = registrationRecord("single-use");
     await assert.rejects(
@@ -85,6 +90,7 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
       challengeId: started.challengeId,
       registrationRecord: record,
       operationKey: "calendar.auth.opaque.registration.finish.post",
+      actor: { sessionId, deviceId },
     });
     record.fill(0);
 
@@ -96,6 +102,8 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
     const finishAudit = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId)))
       .find((event) => event.eventType === "OPAQUE_REGISTRATION_COMPLETED");
     assert.equal((finishAudit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.auth.opaque.registration.finish.post");
+    assert.equal(finishAudit?.sessionId, sessionId);
+    assert.equal(finishAudit?.deviceId, deviceId);
 
     await assert.rejects(
       () => finishOpaqueRegistrationChallenge(tx, {
