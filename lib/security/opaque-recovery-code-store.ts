@@ -27,6 +27,7 @@ export type ReplaceOpaqueRecoveryCodeSetInput = {
   credentialVersion: number;
   mode: "INITIAL" | "ROTATE";
   operationKey?: string;
+  actor?: { sessionId: string; deviceId: string | null };
 };
 
 export type ReplaceOpaqueRecoveryCodeSetResult = {
@@ -112,6 +113,8 @@ export async function replaceOpaqueRecoveryCodeSet(
       await tx.insert(authAuditEvent).values({
         id: randomUUID(),
         userId: input.userId,
+        sessionId: input.actor?.sessionId ?? null,
+        deviceId: input.actor?.deviceId ?? null,
         eventType: input.mode === "INITIAL" ? "OPAQUE_RECOVERY_CODES_CREATED" : "OPAQUE_RECOVERY_CODES_ROTATED",
         result: "SUCCESS",
         metadata: buildAuthAuditMetadata(

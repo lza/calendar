@@ -8,7 +8,7 @@ import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 /** Changes a legacy password and invalidates prior authorization state atomically. */
 export async function changeLegacyPassword(
   database: Database | DatabaseTransaction,
-  input: { userId: string; expectedPasswordHash: string; nextPasswordHash: string; operationKey?: string },
+  input: { userId: string; expectedPasswordHash: string; nextPasswordHash: string; operationKey?: string; actor?: { sessionId: string; deviceId: string | null } },
 ): Promise<number> {
   return database.transaction(async (tx) => {
     const locked = await tx
@@ -65,6 +65,8 @@ export async function changeLegacyPassword(
     await tx.insert(authAuditEvent).values({
       id: randomUUID(),
       userId: input.userId,
+      sessionId: input.actor?.sessionId ?? null,
+      deviceId: input.actor?.deviceId ?? null,
       eventType: "PASSWORD_CHANGED",
       result: "SUCCESS",
       metadata: buildAuthAuditMetadata("PASSWORD_CHANGED", { credentialVersion, sessionsRevoked, ...(input.operationKey ? { operationKey: input.operationKey } : {}) }),

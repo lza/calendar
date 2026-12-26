@@ -3,7 +3,7 @@ import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { eq } from "drizzle-orm";
 import { user, userCredential } from "@/lib/db/schema";
 import { db } from "@/lib/db/client";
-import { getCurrentUser, destroyAuthSession, createAuthSession } from "@/lib/session";
+import { getCurrentAuthSessionContext, destroyAuthSession, createAuthSession } from "@/lib/session";
 import { passwordChangeSchema } from "@/lib/schemas/auth";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
@@ -11,8 +11,9 @@ import { changeLegacyPassword } from "@/lib/security/password-change";
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const current = context.user;
 
   const rateLimit = await enforceAuthRateLimit(request, [
     { scope: "change-password:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
@@ -49,6 +50,7 @@ export async function PATCH(request: Request) {
       expectedPasswordHash: account.passwordHash,
       nextPasswordHash: passwordHash,
       operationKey: "calendar.account.password.patch",
+      actor: { sessionId: context.sessionId, deviceId: context.deviceId },
     });
     // The old cookie now points to a revoked row; clear it before issuing a
     // fresh session for this browser.

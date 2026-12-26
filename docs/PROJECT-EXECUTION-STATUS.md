@@ -4563,3 +4563,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 已将动态路由参数统一命名为 `routeContext`，认证主体命名为 `authContext`，保留 route params 解析与服务端 session/device 归属。
 - `/calendar/[year]/festivals` 改用 `getCurrentAuthSessionContext()`，并向 Calendar bootstrap 传递认证 sessionId/deviceId。
 - 本次修复只针对 CI 明确报告的编译错误；必须以新 HEAD PR CI 的 Typecheck、PostgreSQL integration、build 全部成功作为验收依据。
+
+
+### 2026-12-26：账户凭据敏感操作审计主体补齐（待 CI 验收）
+
+- `/api/account/password` 与 `/api/account/opaque-recovery-codes` 从仅获取 user 改为获取完整 `CurrentAuthSessionContext`；rate limit仍使用服务端用户ID。
+- 传统密码修改与恢复码签发/轮换的审计事件现在写入发起操作的 sessionId/deviceId；仍在对应凭据/恢复码数据库事务中写入，审计失败会回滚业务变更。
+- 未绑定设备的有效 session 允许 deviceId=null；sessionId始终来自已认证服务端上下文。
+- 对应集成测试原有事务、并发与失败回滚断言继续适用；本次新字段的完整回归等待最新 PR CI。
