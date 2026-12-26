@@ -1122,6 +1122,9 @@ test("device revocation rolls back every state change when audit persistence fai
       "THEN RAISE EXCEPTION 'injected device revocation audit failure'; END IF; " +
       "RETURN NEW; END; $$";
     await tx.execute(sql.raw(functionSql));
+    await tx.execute(sql.raw(
+      `CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`,
+    ));
       await assert.rejects(
         revokeAuthDevice(tx, { userId: ids.userId, deviceId: ids.deviceId, reason: "audit-failure-test" }),
         (error: unknown) => hasNestedErrorMessage(error, "injected device revocation audit failure"),
