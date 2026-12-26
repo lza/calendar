@@ -3693,3 +3693,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Replaced the transitional shared Drizzle/Prisma pool assertion with a Drizzle-only single-pool/schema-resolution contract and updated the CI step name.
 - Updated the pnpm importer and resolved Drizzle peer snapshot so no Prisma runtime package is installed. Drizzle ORM's own optional peer metadata may still name Prisma because the upstream package supports optional integrations; it is not a project dependency or runtime import.
 - Exact-HEAD CI, frozen-lockfile installation, all integration tests, Next.js build, catalog audit, and dependency probe remain required before this stage is accepted.
+
+
+## 2026-12-26 — Avoid installing unused Drizzle optional database drivers
+
+- The first Prisma-free Dependency Resolution Probe identified that pnpm's automatic peer installation pulled Drizzle's optional `mysql2` peer into the candidate graph, introducing an audited path unrelated to this PostgreSQL-only application.
+- Disabled automatic peer installation for the workspace; all required peers remain explicit direct dependencies (`pg`, `@types/pg`, React and related framework peers).
+- Removed the unused PGlite optional peer resolution from the Drizzle lock snapshot. Drizzle's upstream optional peer declarations remain intact, but optional drivers are no longer installed merely because Drizzle supports them.
+- Re-run exact-HEAD frozen install, dependency probe, catalog audit and PR quality gate.
