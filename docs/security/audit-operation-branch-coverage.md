@@ -39,3 +39,8 @@ The avatar GET handler returned 404 when no avatar was stored, but the audit ser
 ## Release rule
 
 The current API/page counts are inventory and primary-path evidence only. Production deployment remains blocked until all applicable branch dimensions are verified and the 17 production-capable maintenance operations have durable trusted-actor audit records.
+
+
+## Additional Server Component read-failure evidence
+
+The Calendar integration suite now injects audit INSERT failures independently for the settings read, personal festival read, admin festival read, ChinaFestival catalog read, and statutory/annual holiday-history read services. Each path must reject and leave no corresponding event row. This proves fail-closed behavior for these five read call sites; it does not yet close their full outcome matrices (for example empty-result, authorization, and any applicable replay/retry branches).

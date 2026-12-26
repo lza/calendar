@@ -445,6 +445,57 @@ test("calendar and administrator mutations append audit facts in the same transa
   });
 });
 
+
+test("sensitive Calendar Server Component reads fail closed when their audit append fails", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    const cases = [
+      {
+        userId: ids.userId,
+        eventType: "CALENDAR_SETTINGS_ACCESSED",
+        message: "injected settings read audit failure",
+        run: () => getCalendarSettingsWithAuditDrizzle(ids.userId, 2098, tx),
+      },
+      {
+        userId: ids.userId,
+        eventType: "CUSTOM_FESTIVALS_LISTED",
+        message: "injected personal festival read audit failure",
+        run: () => listVisibleCustomFestivalsDrizzle(ids.userId, tx, "calendar.festivals.get"),
+      },
+      {
+        userId: ids.adminId,
+        eventType: "CUSTOM_FESTIVALS_LISTED",
+        message: "injected admin festival read audit failure",
+        run: () => listPublicCustomFestivalsAdminWithAuditDrizzle(ids.adminId, 2098, 1, 10, "", tx),
+      },
+      {
+        userId: ids.adminId,
+        eventType: "ADMIN_CHINA_FESTIVALS_LISTED",
+        message: "injected ChinaFestival read audit failure",
+        run: () => listChinaFestivalsAdminWithAuditDrizzle(ids.adminId, 1, 10, "", tx),
+      },
+      {
+        userId: ids.adminId,
+        eventType: "ADMIN_HOLIDAY_HISTORY_LISTED",
+        message: "injected holiday history read audit failure",
+        run: () => listAdminHolidayHistoryWithAuditDrizzle(ids.adminId, tx),
+      },
+    ] as const;
+
+    for (const entry of cases) {
+      await installAuditFailureTrigger(tx, {
+        userId: entry.userId,
+        eventType: entry.eventType,
+        message: entry.message,
+      });
+      await assert.rejects(entry.run, (error: unknown) => hasNestedErrorMessage(error, entry.message));
+      assert.equal((await tx.select().from(authAuditEvent).where(and(
+        eq(authAuditEvent.userId, entry.userId),
+        eq(authAuditEvent.eventType, entry.eventType),
+      ))).length, 0, `failed read must not leave an audit event: ${entry.eventType}`);
+    }
+  });
+});
+
 test("calendar mutation rolls back when its audit event cannot be appended", integrationOptions, async () => {
   await withRollbackUsers(async (tx, ids) => {
     await installAuditFailureTrigger(tx, {

@@ -4490,3 +4490,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - 加强Server Component审计目录CI校验：每条敏感读取必须在证据文件中同时找到稳定operationKey、声明的全部eventType以及具体审计写入器（`appendCalendarAuditEvent`或`authAuditEvent`），避免仅凭目录声明/测试夹具字符串将实现标为verified。
 - 账户页审计服务事务边界已复核：Drizzle嵌套事务使用savepoint；页面在数据库事务中写审计，集成测试在外层回滚事务内调用，审计INSERT失败会回滚服务savepoint并向页面传播错误。
+
+
+- 新增Calendar敏感Server Component读取失败注入集成测试：覆盖设置读取、个人节日读取、管理员公共节日读取、ChinaFestival目录读取、法定规则/年度安排历史读取五个服务调用点；逐项断言审计INSERT失败时请求拒绝且不留下对应事件。
+- 这仅补齐上述读取路径的audit-persistence-failure分支证据，不将48条API/页面操作的outcomeCoverageStatus提前标记为verified。
