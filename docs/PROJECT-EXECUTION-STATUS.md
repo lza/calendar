@@ -3507,3 +3507,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - PostgreSQL integration had one failure: Drizzle's node-postgres adapter wraps the underlying PostgreSQL error, placing SQLSTATE `23505` on the nested `cause` rather than the outer error object.
 - Updated the partial-unique-index test assertion to inspect the wrapped PostgreSQL cause and still require SQLSTATE `23505`; this preserves verification of the actual database constraint rather than relying on adapter-specific Prisma codes.
 - The same run's unit/integration summary was 1 failing assertion; all other tests passed and one existing guarded test was skipped. A new exact-HEAD full CI run is required.
+
+
+## 2026-12-26 — Drizzle auth-persistence fixture migration CI acceptance
+
+- Exact HEAD `ebbb64c981b209f71d01a282803fb7eb5f1d84eb` passed the PR shared quality gate: TypeScript typecheck, TypeScript safety policy, Drizzle lifecycle/shared-pool contracts, empty PostgreSQL baseline, migration rollback/retry, idempotent system seed, static database policy, no-physical-FK/no-user-trigger catalog check, unit and PostgreSQL integration tests, and Next.js production build.
+- The same exact HEAD passed the independent PostgreSQL 16 Drizzle Catalog Audit, including applying the committed baseline twice and verifying the catalog fingerprint and additive migration rollback/retry behavior.
+- Drizzle Dependency Resolution Probe also completed successfully. PR Agent Review was skipped; this is not a required code-quality gate.
+- The latest auth-persistence test batch moved the common fixture inserts and PostgreSQL-clock expiry normalization to typed Drizzle operations. Prisma remains temporarily for legacy fixture callback reads/writes and selected transaction/lock-observation assertions; the test file is not yet Prisma-free.
+- PR #73 remains Open / Draft / Unmerged. PR #72 remains Open / Draft / Unmerged. No merge or close action was taken.
+- Next: continue migrating the remaining `tests/auth-persistence.integration.test.ts` fixture operations, CRUD assertions, and explicit PostgreSQL lock/trigger operations to Drizzle; preserve independent connections for concurrency tests. Then remove transitional Prisma test helpers and perform a repository-wide Prisma reference audit before deleting Prisma packages/runtime/configuration.
