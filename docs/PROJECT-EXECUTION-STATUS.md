@@ -6,7 +6,7 @@
 > 最后核对：2026-12-26  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD：`713ce71117a83055ff1187650571c287a49c0bcf`；本轮代码与测试提交：`713ce71117a83055ff1187650571c287a49c0bcf`。
+> 当前分支 HEAD：`6fc4e78d47520bd3891ed6853383ac713d13d711`；本轮代码与测试提交：`713ce71117a83055ff1187650571c287a49c0bcf`。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
