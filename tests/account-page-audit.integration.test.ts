@@ -20,20 +20,22 @@ async function withUser(run: (tx: DatabaseTransaction, userId: string) => Promis
   });
 }
 
-test("account page read appends a session-bound operation audit", options, async () => {
+test("account page read appends session- and device-bound operation audit", options, async () => {
   await withUser(async (tx, userId) => {
     const sessionId = randomUUID();
+    const deviceId = randomUUID();
     await recordAccountPageAccess(tx, {
       user: { id: userId, email: `${userId}@account-page-audit-test.invalid`, nickname: "", hasAvatar: false, role: "USER" },
-      sessionId, credentialVersion: 1, deviceId: null, deviceOwnerId: null,
-    }, "UNBOUND");
+      sessionId, credentialVersion: 1, deviceId, deviceOwnerId: userId,
+    }, "BOUND");
     const [event] = await tx.select().from(authAuditEvent).where(and(
       eq(authAuditEvent.userId, userId), eq(authAuditEvent.eventType, "ACCOUNT_PAGE_ACCESSED"),
     ));
     assert.ok(event);
     assert.equal(event.sessionId, sessionId);
+    assert.equal(event.deviceId, deviceId);
     assert.deepEqual(event.metadata, {
-      currentSessionDeviceStatus: "UNBOUND",
+      currentSessionDeviceStatus: "BOUND",
       operationKey: "calendar.account.page.read",
     });
   });

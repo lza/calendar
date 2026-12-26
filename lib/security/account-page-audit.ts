@@ -20,6 +20,7 @@ export async function recordAccountPageAccess(
       id: randomUUID(),
       userId: context.user.id,
       sessionId: context.sessionId,
+      deviceId: context.deviceId,
       eventType: "ACCOUNT_PAGE_ACCESSED",
       result: "SUCCESS",
       metadata: buildAuthAuditMetadata("ACCOUNT_PAGE_ACCESSED", {

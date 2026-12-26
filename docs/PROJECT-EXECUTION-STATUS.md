@@ -4494,3 +4494,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - 新增Calendar敏感Server Component读取失败注入集成测试：覆盖设置读取、个人节日读取、管理员公共节日读取、ChinaFestival目录读取、法定规则/年度安排历史读取五个服务调用点；逐项断言审计INSERT失败时请求拒绝且不留下对应事件。
 - 这仅补齐上述读取路径的audit-persistence-failure分支证据，不将48条API/页面操作的outcomeCoverageStatus提前标记为verified。
+
+
+## 2026-12-26 — bind account-page audit to the exact authenticated device
+
+- The account settings Server Component already resolved the authoritative `CurrentAuthSessionContext`, including sessionId and deviceId, but its audit writer persisted only sessionId.
+- Updated `recordAccountPageAccess` to persist `context.deviceId` in the dedicated AuthAuditEvent.deviceId column. The value is derived from the server-side session lookup; it is not accepted from request parameters or client state.
+- Strengthened the PostgreSQL integration assertion to use a bound session and verify exact userId/sessionId/deviceId linkage plus the bounded operation metadata. The audit-failure fail-closed test remains.
+- This closes device attribution for this one sensitive page-read operation only. Calendar service audit calls and other account-profile/avatar paths still require explicit trusted session/device propagation; do not infer completion from this targeted change.
+- CI validation is pending for this commit. PR #72 remains Open / Draft / Unmerged; Stage 4 and the platform-wide audit release gate remain open.
