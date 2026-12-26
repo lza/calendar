@@ -1,4 +1,3 @@
-import { and, asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import CalendarStudio from "@/components/calendar-studio";
 import { getCalendarBootstrap } from "@/lib/calendar-bootstrap";
@@ -6,8 +5,7 @@ import { getCurrentUser } from "@/lib/session";
 import { getHolidayDataForYear } from "@/lib/holiday-data";
 import { calendarYearSchema } from "@/lib/schemas/calendar";
 import { parseChinaFestivalDateRule } from "@/lib/schemas/china-festival";
-import { db } from "@/lib/db/client";
-import { chinaFestival } from "@/lib/db/schema";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +22,10 @@ export default async function CalendarPage({ params }: Props) {
   const [bootstrap, holidayData, chinaFestivals] = await Promise.all([
     getCalendarBootstrap(year, user),
     getHolidayDataForYear(year),
-    db.select().from(chinaFestival)
-      .where(and(eq(chinaFestival.country, "CN"), eq(chinaFestival.isActive, true)))
-      .orderBy(asc(chinaFestival.sortOrder), asc(chinaFestival.name)),
+    prisma.chinaFestival.findMany({
+      where: { country: "CN", isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    }),
   ]);
   return (
     <CalendarStudio
