@@ -3857,3 +3857,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The four ordinary recovery-email tests now run inside `withRollbackTransaction`; the two cross-connection concurrency tests remain on committed fixtures.
 - Next bounded rollback candidate: the five ordinary cases in `tests/device-enrollment-issuance.integration.test.ts`. The two concurrent issuance/logout cases must remain independent-connection tests. Before changing the service boundary, confirm nested-transaction support and retain the existing User → UserCredential → Session → Challenge lock order.
 - PR #72 and PR #73 remain Open / Draft / Unmerged.
+
+## 2026-12-26 — Device-enrollment issuance rollback coverage
+
+- `issueDeviceEnrollmentChallenge` now accepts either the shared Drizzle database or an existing `DatabaseTransaction`; its existing internal transaction becomes a savepoint when called from a rollback fixture.
+- The five ordinary issuance scenarios (nonce digest persistence, replacement/revocation, stale credential version, expired/revoked session, and already-bound session) now create fixtures and run assertions inside `withRollbackTransaction`.
+- Both concurrent issuance scenarios remain on committed fixtures and independent pool connections, preserving the actual row-lock and logout/issuance race assertions.
+- Exact HEAD `471d6372ff52f0af0e24fc13c8bdadd9f09f7b7e` is awaiting its own Push/PR CI, PostgreSQL Catalog Audit, and Dependency Resolution Probe; no acceptance is claimed until those checks complete.
