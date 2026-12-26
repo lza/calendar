@@ -66,8 +66,9 @@ export async function PATCH(request: Request, context: Context) {
 }
 
 export async function DELETE(_request: Request, context: Context) {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const current = context.user;
   if (current.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
   const { id: rawId } = await context.params;
   const parsedId = adminRecordIdSchema.safeParse(rawId);

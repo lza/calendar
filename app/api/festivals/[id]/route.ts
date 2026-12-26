@@ -43,8 +43,9 @@ export async function DELETE(_request: Request, context: RouteContext) {
   const idResult = await resolveId(context);
   if (!idResult.success) return NextResponse.json({ message: "节日 ID 格式不合法" }, { status: 400 });
   try {
-    const current = await getCurrentUser();
-    if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+    const context = await getCurrentAuthSessionContext();
+    if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+    const current = context.user;
     const deleted = await deleteCustomFestival(current.id, idResult.data, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
     if (!deleted) return NextResponse.json({ message: "节日不存在或无权删除" }, { status: 404 });
     return NextResponse.json(festivalDeleteResponseSchema.parse({ success: true, id: idResult.data }));

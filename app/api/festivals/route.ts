@@ -48,8 +48,9 @@ export async function POST(request: Request) {
   const parsed = customFestivalInputSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: "节日信息不合法", issues: parsed.error.issues }, { status: 422 });
   try {
-    const current = await getCurrentUser();
-    if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+    const context = await getCurrentAuthSessionContext();
+    if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+    const current = context.user;
     const created = await createCustomFestival(current.id, parsed.data, db, { sessionId: context.sessionId, deviceId: context.deviceId });
     return NextResponse.json(customFestivalSchema.parse(toFestivalDto(created, true)), { status: 201 });
   } catch (error) {
