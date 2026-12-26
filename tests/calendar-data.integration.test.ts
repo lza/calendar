@@ -117,8 +117,24 @@ test("PUBLIC custom festivals remain visible after their creator is no longer an
     }, tx);
     assert.equal(festival.scope, "PUBLIC");
     await tx.update(user).set({ role: "USER" }).where(eq(user.id, ids.adminId));
-    const visible = await listVisibleCustomFestivalsDrizzle(ids.userId, "USER", tx);
-    assert.ok(visible.some((item) => item.id === festival.id));
+    const visible = await listVisibleCustomFestivalsDrizzle(ids.userId, tx);
+    assert.ok(visible.items.some((item) => item.id === festival.id));
+  });
+});
+
+test("promoted administrators cannot read their former personal festivals", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    const personal = await createCustomFestivalDrizzle(ids.userId, {
+      name: "仅个人可见", startDate: "2098-05-10", endDate: "2098-05-10",
+    }, tx);
+    assert.equal(personal.scope, "PERSONAL");
+
+    // Simulate a promotion completed before the visibility query starts.
+    // The query must use the persisted role rather than a stale session snapshot.
+    await tx.update(user).set({ role: "ADMIN" }).where(eq(user.id, ids.userId));
+    const visible = await listVisibleCustomFestivalsDrizzle(ids.userId, tx);
+    assert.equal(visible.role, "ADMIN");
+    assert.equal(visible.items.some((item) => item.id === personal.id), false);
   });
 });
 
