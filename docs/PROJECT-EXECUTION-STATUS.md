@@ -4090,3 +4090,5 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 本次清理尚待 GitHub CI 对新提交执行验证；不能将迁移任务旧 run 的成功结果视为清理后代码的 CI 结果。
 
 - 清理后的首次完整 CI 还验证出 `drizzle.config.ts` 缺少 `dbCredentials.url`：此前基线探针直接使用 `pg`，没有覆盖 `drizzle-kit migrate`。已为 Drizzle Kit 增加显式 `DATABASE_URL` 配置和不可达默认哨兵；正式 `db:init` / `db:deploy` 仍先通过 `assert-database-target.ts` 校验目标，随后才连接数据库。该修复进入本轮复验。
+
+- 清理与 Drizzle CLI 配置修复后的完整 CI 已通过：run `51934925484`（commit `92f1e8b8e3ab23bb9cfa5e2c25ef31de5a269893`）；Typecheck、TypeScript 安全审计、Drizzle migration apply、幂等 seed、DB policy、无物理 FK 检查、全部单元/PG 集成测试及 Next.js production build 均 success。完整质量门通过，PR #72 仍保持 Open / Draft / Unmerged。
