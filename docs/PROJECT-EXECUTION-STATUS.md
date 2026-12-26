@@ -4256,3 +4256,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 发现 Push 与 PR 工作流共享 concurrency group，曾造成 PR 质量门在 PostgreSQL service 初始化期间被取消；现已将 `ci-push` 与 `ci-pr` 分组，后续提交不再互相取消。
 - 本次 CI 使用一次性 PostgreSQL 容器与虚构测试密码；未访问或修改用户本地数据库/生产数据库。生产角色和连接 secret 仍需部署时配置。
 - 审计 ACL 第一阶段可标记为代码与 CI 验收完成；WORM/Object Lock 永久副本、PITR/WAL、签名 manifest、RPO/RTO、恢复演练与增长后检索扩展仍未完成。Stage 4 继续 OPEN。
+
+
+## 2026-12-26 — AuthAuditEvent metadata allowlist implementation
+
+- Added `lib/security/auth-audit-metadata.ts`: strict, event-specific Zod schemas for all currently enumerated AuthAuditEvent event types. Unknown fields are rejected; UUIDs, enums, non-negative counters and credential versions are validated.
+- Routed session issuance, login failure, logout, device enrollment/revocation, OPAQUE recovery start/email verification/code consumption/registration/completion, password change and password reset audit writes through the metadata validator.
+- Device revocation reason strings are normalized to a bounded code set; arbitrary internal reason text is not retained.
+- Added unit tests for allowed fields, unknown/sensitive keys, malformed values and bounded reason normalization; included the suite in `test:unit`.
+- Updated device-revocation integration expectation for arbitrary test reasons to persist only `OTHER`.
+- Commit: `69a0cfb24132b75e98424d3227f90059b000d388` (password metadata integration and revocation test update); preceding commits `032a021`, `cb0e52c`, `71ea9be` contain schema/tests and remaining audit writer integration.
+- CI has not yet run against this metadata implementation. Audit metadata historical-data scan and external backup/WORM/PITR remain open. Stage 4 remains OPEN.

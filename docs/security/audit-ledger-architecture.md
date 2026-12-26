@@ -151,7 +151,7 @@
 - [x] 定义独立 migration owner 与 runtime role 的连接和 secret 生命周期（`MIGRATION_DATABASE_URL` / `DATABASE_URL`）。
 - [x] 实现 AuthAuditEvent ACL forward migration、CI catalog privilege gate 和 runtime-role UPDATE/DELETE/TRUNCATE 负向集成测试（CI Run 51947902671 已通过）。
 - [ ] 审核全部 AuthAuditEvent 写入点，确保只追加并与安全状态变更原子提交。
-- [ ] 为审计 metadata 建立字段 allowlist/secret redaction policy。
+- [x] 为当前全部 AuthAuditEvent 写入点建立按 eventType 区分的严格 metadata schema；未知字段、敏感字段、自由文本枚举和非法计数在写入前拒绝（代码已提交，待最新 CI 验收）。
 - [ ] 建立数据增长、索引和查询基准测试。
 
 ### B. 生产上线前
@@ -178,3 +178,20 @@
 - 不在当前研发阶段提前引入 Kafka、Redis 或专用搜索集群；先建立数据模型、ACL、测试、基准和可替换接口。
 - 不把只读副本、搜索索引或对象归档当成唯一权威数据源。
 - 超级用户/表 owner 仍具有改变数据库结构或权限的能力，需由外部 WORM 副本、签名校验、独立权限域和 break-glass 审批形成纵深防御。
+
+
+#### 当前 metadata event inventory
+
+| Event type | Allowed metadata |
+| --- | --- |
+| LOGIN_SUCCESS | none |
+| LOGIN_FAILURE | method, reasonCode (closed enums) |
+| LOGOUT | revoked enrollment/channel/challenge counts |
+| DEVICE_REVOKED | bounded reason code and revoked counts |
+| DEVICE_ENROLLED | fixed algorithm identifier and credential version |
+| OPAQUE_ACCOUNT_RECOVERY_STARTED / EMAIL_VERIFIED | recovery UUID and credential version |
+| OPAQUE_ACCOUNT_RECOVERY_COMPLETED | recovery UUID, credential version and revoked-state counts |
+| OPAQUE_RECOVERY_CODE_CONSUMED / REGISTRATION_STARTED | recovery UUID and credential version |
+| PASSWORD_CHANGED / PASSWORD_RESET_COMPLETED | credential version and revoked session count |
+
+The schema rejects additional properties, free-form strings outside closed enums, malformed UUIDs, negative/non-integer counters, and credential/version values outside the safe integer range. It is a minimization allowlist, not a general-purpose payload sanitizer: callers must never pass request objects, exception objects, headers, credentials, token material, recovery codes, or message bodies.
