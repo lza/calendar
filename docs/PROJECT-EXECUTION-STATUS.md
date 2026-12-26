@@ -3959,3 +3959,11 @@ CI/source correction (2026-12-26): the first account-write rate-limit rollback c
 - `pnpm-lock.yaml` contains Prisma names only in Drizzle ORM's optional peer-dependency metadata; no Prisma package is a project dependency or resolved package entry.
 - Exact HEAD CI acceptance: Typecheck, PostgreSQL integration tests, Next.js build/container checks, fresh PostgreSQL 16 Drizzle baseline/catalog audit, and Drizzle dependency-resolution probe all succeeded. Push workflow PR detection succeeded; shared quality/OCI jobs were skipped by PR policy.
 - PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged. No merge or status transition was performed.
+
+## 2026-12-26 — Calendar data integration-test rollback coverage
+
+- Ordinary custom-festival visibility/ownership/scope and calendar-settings bootstrap/missing-user scenarios now use an outer rollback transaction; their domain-service calls accept the existing transaction and preserve nested savepoint behavior.
+- Ordinary ChinaFestival CN-scope mutation, create/activate/delete, JSON schema-version validation, and annual/statutory version scope/admin-role scenarios now create fixtures, invoke services, and assert state in the same rollback transaction.
+- `lib/calendar-drizzle.ts` accepts an optional `Database | DatabaseTransaction` for the calendar domain operations and read helpers; production callers retain the shared application database default. Calendar version services continue to receive the database/transaction explicitly.
+- Four true concurrency tests (annual schedule/statutory import and activation serialization) remain on committed fixtures and independent connections. No concurrency/lock assertion was converted to a single outer transaction.
+- Exact-HEAD CI is required before acceptance; no local typecheck, PostgreSQL test, or build execution is claimed.

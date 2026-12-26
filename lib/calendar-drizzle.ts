@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, count, eq, gte, ilike, lte, or } from "drizzle-orm";
-import { db, type DatabaseTransaction } from "@/lib/db/client";
+import { db, type Database, type DatabaseTransaction } from "@/lib/db/client";
+type CalendarDatabase = Database | DatabaseTransaction;
 import { calendarSettings, chinaFestival, customFestival, user } from "@/lib/db/schema";
 import { customFestivalInputSchema, type CalendarSettingsInput, type CustomFestivalInput } from "@/lib/schemas/calendar";
 import type { ChinaFestivalInput } from "@/lib/schemas/china-festival";
@@ -18,8 +19,9 @@ async function lockAdmin(tx: DatabaseTransaction, userId: string) {
 export async function upsertCalendarSettings(
   userId: string,
   input: Pick<CalendarSettingsInput, "year"> & Partial<Omit<CalendarSettingsInput, "year">>,
+  database: CalendarDatabase = db,
 ) {
-  return db.transaction(async (tx) => {
+  return database.transaction(async (tx) => {
     if (!await lockUser(tx, userId)) throw new Error("CALENDAR_USER_UNAVAILABLE");
     const now = new Date();
     const [row] = await tx.insert(calendarSettings).values({
@@ -44,8 +46,8 @@ export async function upsertCalendarSettings(
   });
 }
 
-export async function createCustomFestival(userId: string, input: CustomFestivalInput) {
-  return db.transaction(async (tx) => {
+export async function createCustomFestival(userId: string, input: CustomFestivalInput, database: CalendarDatabase = db) {
+  return database.transaction(async (tx) => {
     const current = await lockUser(tx, userId);
     if (!current) throw new Error("CALENDAR_USER_UNAVAILABLE");
     const now = new Date();
@@ -64,8 +66,8 @@ export async function createCustomFestival(userId: string, input: CustomFestival
   });
 }
 
-export async function listVisibleCustomFestivals(userId: string, role: "USER" | "ADMIN" = "USER") {
-  return db.select().from(customFestival).where(
+export async function listVisibleCustomFestivals(userId: string, role: "USER" | "ADMIN" = "USER", database: CalendarDatabase = db) {
+  return database.select().from(customFestival).where(
     role === "ADMIN"
       ? eq(customFestival.scope, "PUBLIC")
       : or(
@@ -79,8 +81,9 @@ export async function patchCustomFestival(
   userId: string,
   festivalId: string,
   patch: Partial<CustomFestivalInput>,
+  database: CalendarDatabase = db,
 ) {
-  return db.transaction(async (tx) => {
+  return database.transaction(async (tx) => {
     const current = await lockUser(tx, userId);
     if (!current) return { kind: "not-found" as const };
     const [existing] = await tx.select().from(customFestival).where(eq(customFestival.id, festivalId)).for("update");
@@ -105,8 +108,8 @@ export async function patchCustomFestival(
   });
 }
 
-export async function deleteCustomFestival(userId: string, festivalId: string) {
-  return db.transaction(async (tx) => {
+export async function deleteCustomFestival(userId: string, festivalId: string, database: CalendarDatabase = db) {
+  return database.transaction(async (tx) => {
     const current = await lockUser(tx, userId);
     if (!current) return false;
     const [existing] = await tx.select({ id: customFestival.id, userId: customFestival.userId, scope: customFestival.scope })
@@ -119,8 +122,8 @@ export async function deleteCustomFestival(userId: string, festivalId: string) {
   });
 }
 
-export async function createChinaFestival(userId: string, input: ChinaFestivalInput) {
-  return db.transaction(async (tx) => {
+export async function createChinaFestival(userId: string, input: ChinaFestivalInput, database: CalendarDatabase = db) {
+  return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const now = new Date();
     const [row] = await tx.insert(chinaFestival).values({
@@ -134,8 +137,8 @@ export async function createChinaFestival(userId: string, input: ChinaFestivalIn
   });
 }
 
-export async function patchChinaFestival(userId: string, festivalId: string, patch: Partial<ChinaFestivalInput>) {
-  return db.transaction(async (tx) => {
+export async function patchChinaFestival(userId: string, festivalId: string, patch: Partial<ChinaFestivalInput>, database: CalendarDatabase = db) {
+  return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [row] = await tx.update(chinaFestival).set({
       ...(patch.key !== undefined ? { key: patch.key } : {}),
@@ -149,8 +152,8 @@ export async function patchChinaFestival(userId: string, festivalId: string, pat
   });
 }
 
-export async function setChinaFestivalActive(userId: string, festivalId: string, isActive: boolean) {
-  return db.transaction(async (tx) => {
+export async function setChinaFestivalActive(userId: string, festivalId: string, isActive: boolean, database: CalendarDatabase = db) {
+  return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const rows = await tx.update(chinaFestival).set({ isActive, updatedAt: new Date() })
       .where(and(eq(chinaFestival.id, festivalId), eq(chinaFestival.country, "CN")))
@@ -159,8 +162,8 @@ export async function setChinaFestivalActive(userId: string, festivalId: string,
   });
 }
 
-export async function deleteChinaFestival(userId: string, festivalId: string) {
-  return db.transaction(async (tx) => {
+export async function deleteChinaFestival(userId: string, festivalId: string, database: CalendarDatabase = db) {
+  return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const rows = await tx.delete(chinaFestival)
       .where(and(eq(chinaFestival.id, festivalId), eq(chinaFestival.country, "CN")))
@@ -169,16 +172,16 @@ export async function deleteChinaFestival(userId: string, festivalId: string) {
   });
 }
 
-export async function listChinaFestivalsAdmin(page: number, pageSize: number, search: string) {
+export async function listChinaFestivalsAdmin(page: number, pageSize: number, search: string, database: CalendarDatabase = db) {
   const where = and(
     eq(chinaFestival.country, "CN"),
     search ? or(ilike(chinaFestival.name, `%${search}%`), ilike(chinaFestival.key, `%${search}%`)) : undefined,
   );
-  const countRows = await db.select({ total: count() }).from(chinaFestival).where(where);
+  const countRows = await database.select({ total: count() }).from(chinaFestival).where(where);
   const total = countRows[0]?.total ?? 0;
   const totalPages = Math.ceil(total / pageSize);
   const currentPage = totalPages === 0 ? 1 : Math.min(page, totalPages);
-  const items = await db.select().from(chinaFestival).where(where)
+  const items = await database.select().from(chinaFestival).where(where)
     .orderBy(asc(chinaFestival.sortOrder), asc(chinaFestival.name), asc(chinaFestival.id))
     .limit(pageSize).offset((currentPage - 1) * pageSize);
   return { items, total, page: currentPage, pageSize, totalPages };
@@ -189,6 +192,7 @@ export async function listPublicCustomFestivalsAdmin(
   page: number,
   pageSize: number,
   search: string,
+  database: CalendarDatabase = db,
 ) {
   const where = and(
     eq(customFestival.scope, "PUBLIC"),
@@ -198,11 +202,11 @@ export async function listPublicCustomFestivalsAdmin(
     ) : undefined,
     search ? ilike(customFestival.name, `%${search}%`) : undefined,
   );
-  const countRows = await db.select({ total: count() }).from(customFestival).where(where);
+  const countRows = await database.select({ total: count() }).from(customFestival).where(where);
   const total = countRows[0]?.total ?? 0;
   const totalPages = Math.ceil(total / pageSize);
   const currentPage = totalPages === 0 ? 1 : Math.min(page, totalPages);
-  const items = await db.select().from(customFestival).where(where)
+  const items = await database.select().from(customFestival).where(where)
     .orderBy(asc(customFestival.startDate), asc(customFestival.name), asc(customFestival.id))
     .limit(pageSize).offset((currentPage - 1) * pageSize);
   return { items, total, page: currentPage, pageSize, totalPages };
