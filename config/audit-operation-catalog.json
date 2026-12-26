@@ -119,10 +119,16 @@
       "area": "admin",
       "classification": "privileged-state-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ANNUAL_SCHEDULE_ACTIVATED",
+        "ANNUAL_SCHEDULE_DEACTIVATED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.admin.annualschedules.id.delete",
@@ -131,10 +137,15 @@
       "area": "admin",
       "classification": "privileged-state-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ANNUAL_SCHEDULE_DELETED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.admin.annualschedules.import.post",
@@ -143,10 +154,15 @@
       "area": "admin",
       "classification": "privileged-import",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ANNUAL_SCHEDULE_IMPORTED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.admin.chinafestivals.id.patch",
@@ -155,10 +171,17 @@
       "area": "admin",
       "classification": "privileged-state-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CHINA_FESTIVAL_UPDATED",
+        "CHINA_FESTIVAL_ACTIVATED",
+        "CHINA_FESTIVAL_DEACTIVATED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.admin.chinafestivals.id.delete",
@@ -167,10 +190,15 @@
       "area": "admin",
       "classification": "privileged-state-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CHINA_FESTIVAL_DELETED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.admin.chinafestivals.get",
@@ -191,10 +219,15 @@
       "area": "admin",
       "classification": "sensitive-read-or-privileged-state-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CHINA_FESTIVAL_CREATED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.admin.holidayrules.id.patch",
@@ -203,10 +236,16 @@
       "area": "admin",
       "classification": "privileged-state-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "STATUTORY_RULE_SET_ACTIVATED",
+        "STATUTORY_RULE_SET_DEACTIVATED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.admin.holidayrules.id.delete",
@@ -215,10 +254,15 @@
       "area": "admin",
       "classification": "privileged-state-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "STATUTORY_RULE_SET_DELETED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.admin.holidayrules.import.post",
@@ -227,10 +271,15 @@
       "area": "admin",
       "classification": "privileged-import",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "STATUTORY_RULE_SET_IMPORTED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.auth.deviceenrollment.finish.post",
@@ -478,10 +527,15 @@
       "area": "calendar",
       "classification": "user-data-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVAL_UPDATED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.festivals.id.delete",
@@ -490,10 +544,15 @@
       "area": "calendar",
       "classification": "user-data-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVAL_DELETED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.festivals.get",
@@ -514,10 +573,15 @@
       "area": "calendar",
       "classification": "sensitive-read-or-user-data-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVAL_CREATED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     },
     {
       "operationKey": "calendar.settings.patch",
@@ -526,10 +590,15 @@
       "area": "calendar",
       "classification": "personal-data-change",
       "auditRequired": true,
-      "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation."
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CALENDAR_SETTINGS_SAVED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
     }
   ]
 }

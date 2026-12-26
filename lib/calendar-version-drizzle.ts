@@ -73,7 +73,7 @@ export async function importStatutoryRules(
   });
 }
 
-export async function setAnnualScheduleActive(database: Database, userId: string, id: string, isActive: boolean) {
+export async function setAnnualScheduleActive(database: Database | DatabaseTransaction, userId: string, id: string, isActive: boolean) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select().from(annualHolidaySchedule).where(and(
@@ -96,7 +96,7 @@ export async function setAnnualScheduleActive(database: Database, userId: string
   });
 }
 
-export async function setStatutoryRuleActive(database: Database, userId: string, id: string, isActive: boolean) {
+export async function setStatutoryRuleActive(database: Database | DatabaseTransaction, userId: string, id: string, isActive: boolean) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select().from(statutoryRuleSet).where(and(
@@ -125,7 +125,7 @@ export async function setStatutoryRuleActive(database: Database, userId: string,
   });
 }
 
-export async function deleteAnnualSchedule(database: Database, userId: string, id: string) {
+export async function deleteAnnualSchedule(database: Database | DatabaseTransaction, userId: string, id: string) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select({ year: annualHolidaySchedule.year }).from(annualHolidaySchedule).where(and(
@@ -140,7 +140,7 @@ export async function deleteAnnualSchedule(database: Database, userId: string, i
   });
 }
 
-export async function deleteStatutoryRuleSet(database: Database, userId: string, id: string) {
+export async function deleteStatutoryRuleSet(database: Database | DatabaseTransaction, userId: string, id: string) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet).where(and(

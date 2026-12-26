@@ -3,6 +3,9 @@ import { z } from "zod";
 const nonNegativeCount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const credentialVersion = nonNegativeCount;
 const recoveryId = z.string().uuid();
+const resourceId = z.string().uuid();
+const versionLabel = z.string().min(1).max(40);
+const calendarScope = z.enum(["PERSONAL", "PUBLIC"]);
 
 const metadataSchemas = {
   LOGIN_SUCCESS: z.object({}).strict(),
@@ -39,6 +42,23 @@ const metadataSchemas = {
   OPAQUE_RECOVERY_REGISTRATION_STARTED: z.object({ recoveryId, credentialVersion }).strict(),
   PASSWORD_CHANGED: z.object({ credentialVersion, sessionsRevoked: nonNegativeCount }).strict(),
   PASSWORD_RESET_COMPLETED: z.object({ credentialVersion, sessionsRevoked: nonNegativeCount }).strict(),
+  CALENDAR_SETTINGS_SAVED: z.object({ year: z.number().int().min(1900).max(2100) }).strict(),
+  CUSTOM_FESTIVAL_CREATED: z.object({ resourceId, scope: calendarScope }).strict(),
+  CUSTOM_FESTIVAL_UPDATED: z.object({ resourceId, scope: calendarScope }).strict(),
+  CUSTOM_FESTIVAL_DELETED: z.object({ resourceId, scope: calendarScope }).strict(),
+  CHINA_FESTIVAL_CREATED: z.object({ resourceId }).strict(),
+  CHINA_FESTIVAL_UPDATED: z.object({ resourceId }).strict(),
+  CHINA_FESTIVAL_ACTIVATED: z.object({ resourceId }).strict(),
+  CHINA_FESTIVAL_DEACTIVATED: z.object({ resourceId }).strict(),
+  CHINA_FESTIVAL_DELETED: z.object({ resourceId }).strict(),
+  ANNUAL_SCHEDULE_IMPORTED: z.object({ resourceId, year: z.number().int().min(1900).max(2100), version: versionLabel }).strict(),
+  ANNUAL_SCHEDULE_ACTIVATED: z.object({ resourceId, year: z.number().int().min(1900).max(2100) }).strict(),
+  ANNUAL_SCHEDULE_DEACTIVATED: z.object({ resourceId, year: z.number().int().min(1900).max(2100) }).strict(),
+  ANNUAL_SCHEDULE_DELETED: z.object({ resourceId, year: z.number().int().min(1900).max(2100) }).strict(),
+  STATUTORY_RULE_SET_IMPORTED: z.object({ resourceId, version: versionLabel }).strict(),
+  STATUTORY_RULE_SET_ACTIVATED: z.object({ resourceId }).strict(),
+  STATUTORY_RULE_SET_DEACTIVATED: z.object({ resourceId }).strict(),
+  STATUTORY_RULE_SET_DELETED: z.object({ resourceId }).strict(),
 } as const;
 
 export type AuthAuditEventType = keyof typeof metadataSchemas;

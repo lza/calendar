@@ -4346,3 +4346,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 发现OPAQUE recovery start虽在service事务内写入 `OPAQUE_ACCOUNT_RECOVERY_STARTED`，旧测试未断言该事件。新增成功事件/metadata断言与审计写入失败回滚测试，确保recovery、token和audit同事务。
 - 新增回归后，OPAQUE recovery start纳入verified证据集合。该补充尚待CI执行。
 - 当前39项API catalog并不意味着全部完成审计；敏感读取、账户profile/avatar、Calendar写入、管理员读写、注册和部分认证入口仍待逐项补齐。
+
+
+## 2026-12-26 — Calendar业务写入接入同事务审计
+
+- 新增 `lib/security/calendar-audit.ts`，使用严格metadata allowlist追加Calendar审计事件；写入与业务数据变更共用同一Drizzle事务。
+- 覆盖用户日历设置、个人/公共自定义节日创建/修改/删除、中国节日目录CRUD与启停、法定规则版本导入/启停/删除、年度安排版本导入/启停/删除。
+- 新增17种严格事件metadata schema；仅存resourceId、scope、year、version等必要字段，不存sourceYaml、名称描述全文或原始业务payload。
+- `calendar-data.integration.test.ts`新增覆盖全部17类事件的集成测试，并通过故障注入证明自定义节日写入与审计INSERT原子回滚。
+- operation catalog中再将13个Calendar/管理员写入入口标为verified；目前39项API中预计26项verified、13项仍unverified，CI将校验事件类型与证据路径。
+- 该批代码和测试尚待最新HEAD的CI完整验证；敏感读取、profile/avatar、注册及剩余认证流程继续列为未完成项。

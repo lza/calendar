@@ -7,6 +7,8 @@ test("audit metadata accepts only the declared fields for each event type", () =
   assert.deepEqual(buildAuthAuditMetadata("PASSWORD_CHANGED", { credentialVersion: 3, sessionsRevoked: 2 }), { credentialVersion: 3, sessionsRevoked: 2 });
   assert.deepEqual(buildAuthAuditMetadata("OPAQUE_RECOVERY_CODES_CREATED", { credentialVersion: 4, codeCount: 10 }), { credentialVersion: 4, codeCount: 10 });
   assert.deepEqual(buildAuthAuditMetadata("OPAQUE_RECOVERY_CODES_ROTATED", { credentialVersion: 4, codeCount: 10 }), { credentialVersion: 4, codeCount: 10 });
+  assert.deepEqual(buildAuthAuditMetadata("CALENDAR_SETTINGS_SAVED", { year: 2098 }), { year: 2098 });
+  assert.deepEqual(buildAuthAuditMetadata("CUSTOM_FESTIVAL_CREATED", { resourceId: "00000000-0000-4000-8000-000000000001", scope: "PERSONAL" }), { resourceId: "00000000-0000-4000-8000-000000000001", scope: "PERSONAL" });
   assert.equal(buildAuthAuditMetadata("LOGIN_SUCCESS"), null);
 });
 
@@ -24,6 +26,7 @@ test("audit metadata rejects invalid enum values, UUIDs, and counters", () => {
   assert.throws(() => buildAuthAuditMetadata("OPAQUE_RECOVERY_CODE_CONSUMED", { credentialVersion: -1, recoveryId: "not-a-uuid" }), /AUTH_AUDIT_METADATA_INVALID/);
   assert.throws(() => buildAuthAuditMetadata("LOGOUT", { enrollmentChallengesRevoked: 1, channelsRevoked: 0, challengesRevoked: 0, extra: "unexpected" }), /AUTH_AUDIT_METADATA_INVALID/);
   assert.throws(() => buildAuthAuditMetadata("OPAQUE_RECOVERY_CODES_CREATED", { credentialVersion: 4, codeCount: 11 }), /AUTH_AUDIT_METADATA_INVALID/);
+  assert.throws(() => buildAuthAuditMetadata("CUSTOM_FESTIVAL_CREATED", { resourceId: "bad", scope: "PERSONAL", name: "unbounded" }), /AUTH_AUDIT_METADATA_INVALID/);
 });
 
 test("device revocation reasons are reduced to a bounded code set", () => {

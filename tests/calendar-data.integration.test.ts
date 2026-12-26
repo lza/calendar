@@ -18,7 +18,8 @@ import type { AnnualScheduleDocument, StatutoryRulesDocument } from "../lib/sche
 import { parseChinaFestivalDateRule } from "../lib/schemas/china-festival";
 import { db as drizzleDb, type DatabaseTransaction } from "../lib/db/client";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
-import { annualHolidaySchedule, calendarSettings, chinaFestival, customFestival, statutoryRuleSet, user } from "../lib/db/schema";
+import { annualHolidaySchedule, authAuditEvent, calendarSettings, chinaFestival, customFestival, statutoryRuleSet, user } from "../lib/db/schema";
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
 import { importAnnualSchedule as importAnnualScheduleDrizzle, importStatutoryRules as importStatutoryRulesDrizzle, setAnnualScheduleActive as setAnnualScheduleActiveDrizzle, setStatutoryRuleActive as setStatutoryRuleActiveDrizzle, deleteAnnualSchedule as deleteAnnualScheduleDrizzle, deleteStatutoryRuleSet as deleteStatutoryRuleSetDrizzle } from "../lib/calendar-version-drizzle";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
@@ -59,6 +60,15 @@ async function withRollbackUsers(
     ]);
     await run(tx, ids);
   });
+}
+
+function hasNestedErrorMessage(error: unknown, expected: string): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if (current.message.includes(expected)) return true;
+    current = (current as Error & { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 async function firstOrThrow<T>(query: PromiseLike<T[]>): Promise<T> {
@@ -322,5 +332,69 @@ test("all calendar version mutations recheck administrator role inside the domai
     assert.ok((await tx.select().from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutory.id)).limit(1))[0]);
     assert.equal((await tx.select({ id: annualHolidaySchedule.id }).from(annualHolidaySchedule).where(and(eq(annualHolidaySchedule.id, annual.id), eq(annualHolidaySchedule.isActive, true)))).length, 1);
     assert.equal((await tx.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet).where(and(eq(statutoryRuleSet.id, statutory.id), eq(statutoryRuleSet.isActive, true)))).length, 1);
+  });
+});
+
+
+test("calendar and administrator mutations append audit facts in the same transaction", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    await upsertCalendarSettingsDrizzle(ids.userId, { year: 2098 }, tx);
+    const custom = await createCustomFestivalDrizzle(ids.userId, {
+      name: "审计个人节日", startDate: "2098-05-01", endDate: "2098-05-01",
+    }, tx);
+    await patchCustomFestivalDrizzle(ids.userId, custom.id, { name: "审计个人节日更新" }, tx);
+    assert.equal(await deleteCustomFestivalDrizzle(ids.userId, custom.id, tx), true);
+
+    const china = await createChinaFestivalDrizzle(ids.adminId, {
+      key: "audit-test-festival", name: "审计测试节日",
+      dateRule: { type: "solar-fixed", month: 5, day: 1, offsetDays: 0, durationDays: 1 },
+      sortOrder: 999,
+    }, tx);
+    await patchChinaFestivalDrizzle(ids.adminId, china.id, { name: "审计测试节日更新" }, tx);
+    assert.equal(await setChinaFestivalActiveDrizzle(ids.adminId, china.id, false, tx), true);
+    assert.equal(await setChinaFestivalActiveDrizzle(ids.adminId, china.id, true, tx), true);
+    assert.equal(await deleteChinaFestivalDrizzle(ids.adminId, china.id, tx), true);
+
+    const annual = await importAnnualScheduleDrizzle(tx, ids.adminId, annualDocument(2096, "audit-annual"), "test-fixture");
+    assert.ok(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, false));
+    assert.ok(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, true));
+    assert.equal(await deleteAnnualScheduleDrizzle(tx, ids.adminId, annual.id), true);
+
+    const statutory = await importStatutoryRulesDrizzle(tx, ids.adminId, statutoryDocument("audit-statutory"), "test-fixture");
+    assert.ok(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, false));
+    assert.ok(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, true));
+    assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, statutory.id), true);
+
+    const rows = await tx.select({ eventType: authAuditEvent.eventType })
+      .from(authAuditEvent).where(inArray(authAuditEvent.userId, [ids.userId, ids.adminId]));
+    const counts = new Map<string, number>();
+    for (const row of rows) counts.set(row.eventType, (counts.get(row.eventType) ?? 0) + 1);
+    for (const eventType of [
+      "CALENDAR_SETTINGS_SAVED",
+      "CUSTOM_FESTIVAL_CREATED", "CUSTOM_FESTIVAL_UPDATED", "CUSTOM_FESTIVAL_DELETED",
+      "CHINA_FESTIVAL_CREATED", "CHINA_FESTIVAL_UPDATED", "CHINA_FESTIVAL_DEACTIVATED", "CHINA_FESTIVAL_ACTIVATED", "CHINA_FESTIVAL_DELETED",
+      "ANNUAL_SCHEDULE_IMPORTED", "ANNUAL_SCHEDULE_DEACTIVATED", "ANNUAL_SCHEDULE_ACTIVATED", "ANNUAL_SCHEDULE_DELETED",
+      "STATUTORY_RULE_SET_IMPORTED", "STATUTORY_RULE_SET_DEACTIVATED", "STATUTORY_RULE_SET_ACTIVATED", "STATUTORY_RULE_SET_DELETED",
+    ]) assert.equal(counts.get(eventType), 1, `expected exactly one ${eventType} event`);
+  });
+});
+
+test("calendar mutation rolls back when its audit event cannot be appended", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    await installAuditFailureTrigger(tx, {
+      userId: ids.userId,
+      eventType: "CUSTOM_FESTIVAL_CREATED",
+      message: "injected calendar audit persistence failure",
+    });
+    await assert.rejects(
+      createCustomFestivalDrizzle(ids.userId, {
+        name: "不应创建", startDate: "2098-05-01", endDate: "2098-05-01",
+      }, tx),
+      (error: unknown) => hasNestedErrorMessage(error, "injected calendar audit persistence failure"),
+    );
+    assert.equal((await tx.select().from(customFestival).where(eq(customFestival.userId, ids.userId))).length, 0);
+    assert.equal((await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, ids.userId), eq(authAuditEvent.eventType, "CUSTOM_FESTIVAL_CREATED"),
+    ))).length, 0);
   });
 });

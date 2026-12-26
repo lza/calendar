@@ -268,3 +268,10 @@ The first executable catalog baseline is `config/audit-operation-catalog.json`. 
 ### Verified-operation evidence discipline
 
 An operation is marked `verified` only when its catalog entry names one or more event types from the strict metadata schema and references both implementation and regression-test files. The catalog checker validates those references against the repository. An entry with a code write but no assertion of the event/outcome/rollback behavior remains `unverified`; adding an event INSERT alone is insufficient.
+
+
+### Calendar and administrator business-write coverage
+
+Calendar settings, personal/public custom festivals, the global China festival catalog, statutory-rule versions and annual holiday schedules now append allowlisted audit events inside the same Drizzle transaction as their state changes. Events carry only stable resource identifiers, scope/status, year and version identifiers; source YAML, user-provided descriptions and full business payloads are excluded. The Calendar integration suite asserts the full mutation event set and injects an audit-write failure to prove the custom-festival mutation rolls back with the audit insert.
+
+The operation catalog marks these 13 API write operations verified against the shared Calendar service and integration evidence. Sensitive reads and remaining account/authentication endpoints are still tracked separately as unverified.
