@@ -4553,3 +4553,6 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - PostgreSQL 集成审计用例为 USER 与 ADMIN 使用各自独立测试 actor，并将年度安排、法定规则事件纳入管理员 actor 归属断言。
 - 本批覆盖 Calendar 管理员的版本写入路径；仍需检查其他 Server Component 敏感读取、所有 Route Handler 的完整 operation catalog 覆盖，以及内部维护脚本的审计主体策略。
 - 最新代码提交 `293a1e4` 后的 PR CI 尚待完成；不要将 Push workflow 或旧 HEAD PR CI 作为本批验收。
+
+
+- **Calendar 主日历敏感读取补齐**：`getCalendarBootstrap` 现在要求显式 CalendarAuditActor；`/calendar/[year]` 使用 `getCurrentAuthSessionContext()` 并把 sessionId/deviceId 传给设置读取与自定义节日列表读取。避免主日历页面继续通过仅 userId 的旧入口写审计。

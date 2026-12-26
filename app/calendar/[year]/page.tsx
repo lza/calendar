@@ -2,7 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import CalendarStudio from "@/components/calendar-studio";
 import { getCalendarBootstrap } from "@/lib/calendar-bootstrap";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
 import { getHolidayDataForYear } from "@/lib/holiday-data";
 import { calendarYearSchema } from "@/lib/schemas/calendar";
 import { parseChinaFestivalDateRule } from "@/lib/schemas/china-festival";
@@ -19,10 +19,11 @@ export default async function CalendarPage({ params }: Props) {
   const { year: yearParam } = await params;
   const parsed = calendarYearSchema.safeParse(yearParam);
   const year = parsed.success ? parsed.data : 2027;
-  const user = await getCurrentUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(`/calendar/${year}`)}`);
+  const context = await getCurrentAuthSessionContext();
+  if (!context) redirect(`/login?next=${encodeURIComponent(`/calendar/${year}`)}`);
+  const user = context.user;
   const [bootstrap, holidayData, chinaFestivals] = await Promise.all([
-    getCalendarBootstrap(year, user),
+    getCalendarBootstrap(year, user, { sessionId: context.sessionId, deviceId: context.deviceId }),
     getHolidayDataForYear(year),
     db.select().from(chinaFestival)
       .where(and(eq(chinaFestival.country, "CN"), eq(chinaFestival.isActive, true)))
