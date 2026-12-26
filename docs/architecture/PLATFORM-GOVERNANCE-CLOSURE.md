@@ -12,12 +12,13 @@
 - [x] 已修订 PostgreSQL、SSO 授权、Resource Manifest、部署、运行时、ER、Monorepo 盘点、测试迁移快照、历史逻辑引用清单、邮件和 OPAQUE 历史文档中的首批旧指令/状态。
 - [ ] 继续逐一审查剩余安全、产品、README 和数据格式文档，并校准所有历史段落。
 - [x] 历史 Prisma Migration、旧设计快照和历史决策证据均保留，未删除。
-- [x] 已改写发现的 Prisma CLI 命令和过时物理 FK/Audit Writer 说明；全仓扫描仍待 CI 通过。
+- [x] 已改写发现的 Prisma CLI 命令和过时物理 FK/Audit Writer 说明；commit `7202706beffe115424284408ca03598813dd2900` 的 PR CI Run `51985463251` / job `160731389981` 文档治理 step 9 已通过。随后暴露新维护脚本未进入 Audit Operation Catalog，已作为本批下一项修复。
 - [ ] 完成所有剩余历史文档的统一标记和替代链接。
 
 ## G2 — 规范追踪矩阵
 - [x] 建立唯一 Requirement ID 和基础矩阵。
 - [ ] 精确映射代码入口、测试文件和 CI job。
+- [x] 追踪矩阵增加 GOV Requirement ID 到 ADR 决策来源的显式关联列；ADR 关联不代表实施/验收完成。
 - [ ] 回填 SHA、workflow run、job 和测试报告。
 - [ ] 未知项明确标记 PENDING/MISSING。
 

@@ -4719,3 +4719,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 更新 `AGENTS.md` 和 README 的规范入口指引；修正邮件配置文档为腾讯企业邮箱 SMTP 当前批准方向。
 - 新增 `scripts/check-document-governance.mjs` 和 `pnpm docs:check-governance`，接入 `.github/workflows/ci-checks.yml`。首次 PR CI Run `51983858008` 在文档门禁失败，发现 9 处旧 Prisma 运行指令/关系模式/当前技术栈误述；没有跳过门禁，已修订对应文件。后续确切 SHA 的 CI 结果待确认。
 - 代码尚未开始 Calendar rejected-operation 实现；仍以其为下一代码整改优先项。PR #72 保持 Open / Draft / Unmerged。
+
+
+## 2026-12-27 — 文档治理门禁反馈与审计目录联动修复
+
+- 提交 `7202706beffe115424284408ca03598813dd2900`：修正 PostgreSQL 开发规范中对旧 Schema Push 命令的否定性说明，避免被误判为可执行旧命令；从密钥管理操作示例删除旧 ORM 代码生成命令。
+- PR CI Run `51985463251` / job `160731389981` 的文档治理 step 9 已通过，证明上述两处扫描失败已修复；该 run 随后在审计操作目录检查失败，原因是新建只读脚本 `scripts/check-document-governance.mjs` 尚未登记在 `config/audit-operation-catalog.json` 的 maintenanceScripts 清单。
+- 该脚本只读取仓库 Markdown 并执行 CI 规则检查，不访问或修改受保护业务数据；本轮将按 repository-validation / read-only / auditRequired=false 登记，保留维护脚本完整盘点门禁，不降低审计要求。
+- 同步增强追踪矩阵，为每条 GOV Requirement ID 增加 ADR 决策来源映射；ADR 关联只表示决策来源，不将 APPROVED/DOCUMENTED 误记为 IMPLEMENTED 或 CI_VERIFIED。
+- 当前分支基于 `7202706beffe115424284408ca03598813dd2900`；PR #72 仍 Open / Draft / Unmerged。下一步重新执行完整 PR CI，并根据后续失败继续修复。
