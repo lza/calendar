@@ -3416,3 +3416,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - 保留无 UserCredential 历史用户的 version-zero 兼容语义、凭据版本升级后的旧会话拒绝、过期时间校验和无效会话不落库断言。
 - 保留 credential update 与 session persistence 的真实跨连接竞争：测试事务持有 User 行锁，持久化服务通过共享 Pool 的另一连接等待后读取最新 credential version；未用单事务包装该并发路径。
 - 本批尚未移除 Prisma runtime 或依赖。该提交须由精确 HEAD 的 Typecheck、PostgreSQL integration、build、Catalog Audit 与 Dependency Probe 验收。
+
+
+## 2026-12-26 Login/logout audit and OPAQUE session integration tests Drizzle cutover
+
+- Migrated `tests/login-logout-audit.integration.test.ts` and `tests/opaque-auth-session.integration.test.ts` from Prisma Client/PrismaPg to the shared typed Drizzle database.
+- Replaced fixture creation, session/device/channel/challenge writes, audit and state assertions, credential-version updates, and cleanup with Drizzle schema operations.
+- PostgreSQL clock-derived expiry values remain authoritative and are normalized from the node-postgres driver result. Failure-injection triggers remain explicit PostgreSQL DDL and are installed/removed through Drizzle SQL execution.
+- Preserved login/logout audit atomicity, rollback on audit persistence failure, exact OPAQUE credential-version enforcement, expired-session rejection, missing-record rejection, and the existing integration test boundaries.
+- No production service, schema, migration, or workflow behavior changed. Transitional fixture-helper call signatures remain until all Prisma test call sites are migrated.
+- Exact-HEAD Push CI, PR quality gate, PostgreSQL 16 Catalog Audit, and Drizzle Dependency Resolution Probe are required; no local pnpm checks are claimed.
