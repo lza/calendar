@@ -4383,3 +4383,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 密码修改和设备撤销引发的当前会话撤销事件，以及密码修改后的会话重建事件，均保留源操作operationKey；独立logout不受影响。
 - Catalog相应条目增加Route Handler证据和真实事件集合。当前认证/账户六个入口已完成运行时绑定。
 - 尚待CI验证。
+
+
+## 2026-12-26 — OPAQUE恢复流程operationKey绑定（第二批）
+
+- OPAQUE恢复开始、邮件确认、恢复注册开始/完成、恢复码验证、恢复码创建/轮换均由对应Route Handler传入稳定operationKey。
+- 这些操作的审计metadata在原有状态变更事务内持久化operationKey；没有扩大审计payload白名单，也没有写入恢复token、恢复码、OPAQUE Record或密钥。
+- Catalog增加六个入口的Route Handler证据并标记运行时绑定完成；当前39个目录入口中已有26个operationKey运行时绑定。
+- 本批代码与前一批认证/账户operationKey绑定合并提交，等待同一轮CI验证。

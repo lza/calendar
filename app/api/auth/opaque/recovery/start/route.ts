@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       const emailReservation = await reservePasswordResetEmail(db);
       if (!emailReservation.allowed) return;
 
-      const recovery = await startOpaqueAccountRecovery(db, { userId: account.id });
+      const recovery = await startOpaqueAccountRecovery(db, { userId: account.id, operationKey: "calendar.auth.opaque.recovery.start.post" });
       if (!recovery) return;
 
       const link = new URL("/opaque-recovery/confirm", baseUrl);

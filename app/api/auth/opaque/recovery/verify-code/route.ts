@@ -56,7 +56,7 @@ export async function POST(request: Request) {
 
   try {
     const diagnostics: OpaqueRecoveryCodeDiagnostics = {};
-    const accepted = await consumeOpaqueRecoveryCodeForTransaction(db, parsed.data, diagnostics);
+    const accepted = await consumeOpaqueRecoveryCodeForTransaction(db, { ...parsed.data, operationKey: "calendar.auth.opaque.recovery.verifycode.post" }, diagnostics);
     if (!accepted) {
       // Log only a fixed internal reason code. Never log the submitted code,
       // its digest, email address, token, or other recovery secret.

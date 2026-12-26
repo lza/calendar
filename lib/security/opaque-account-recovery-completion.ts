@@ -14,7 +14,7 @@ export type CompleteOpaqueAccountRecoveryResult =
 
 export async function completeOpaqueAccountRecovery(
   db: Database | DatabaseTransaction,
-  input: { challengeId: string; registrationRecord: Uint8Array; opaqueKeyId: string },
+  input: { challengeId: string; registrationRecord: Uint8Array; opaqueKeyId: string; operationKey?: string },
 ): Promise<CompleteOpaqueAccountRecoveryResult> {
   if (
     !CHALLENGE_ID_PATTERN.test(input.challengeId) ||
@@ -224,6 +224,7 @@ export async function completeOpaqueAccountRecovery(
       devicesRevoked: revokedDevices.rows.length,
       enrollmentChallengesRevoked: revokedEnrollmentChallenges.rows.length,
       challengesRevoked: revokedChallenges.rows.length,
+      ...(input.operationKey ? { operationKey: input.operationKey } : {}),
     }));
     await tx.execute(sql`
       INSERT INTO "AuthAuditEvent" ("id", "userId", "eventType", "result", "metadata")

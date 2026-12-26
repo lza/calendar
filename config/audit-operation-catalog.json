@@ -88,9 +88,10 @@
       ],
       "evidence": [
         "lib/security/opaque-recovery-code-store.ts",
-        "tests/opaque-recovery-code-store.integration.test.ts"
+        "tests/opaque-recovery-code-store.integration.test.ts",
+        "app/api/account/opaque-recovery-codes/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.account.password.patch",
@@ -435,9 +436,10 @@
       ],
       "evidence": [
         "lib/security/opaque-account-recovery-email.ts",
-        "tests/opaque-account-recovery-email.integration.test.ts"
+        "tests/opaque-account-recovery-email.integration.test.ts",
+        "app/api/auth/opaque/recovery/confirm-email/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.registration.finish.post",
@@ -452,9 +454,10 @@
       ],
       "evidence": [
         "lib/security/opaque-account-recovery-completion.ts",
-        "tests/opaque-account-recovery-completion.integration.test.ts"
+        "tests/opaque-account-recovery-completion.integration.test.ts",
+        "app/api/auth/opaque/recovery/registration/finish/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.registration.start.post",
@@ -469,9 +472,10 @@
       ],
       "evidence": [
         "lib/security/opaque-recovery-registration.ts",
-        "tests/opaque-recovery-registration.integration.test.ts"
+        "tests/opaque-recovery-registration.integration.test.ts",
+        "app/api/auth/opaque/recovery/registration/start/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.start.post",
@@ -486,9 +490,10 @@
       ],
       "evidence": [
         "lib/security/opaque-account-recovery-email.ts",
-        "tests/opaque-account-recovery-email.integration.test.ts"
+        "tests/opaque-account-recovery-email.integration.test.ts",
+        "app/api/auth/opaque/recovery/start/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.verifycode.post",
@@ -503,9 +508,10 @@
       ],
       "evidence": [
         "lib/security/opaque-recovery-code-consumption.ts",
-        "tests/opaque-recovery-code-consumption.integration.test.ts"
+        "tests/opaque-recovery-code-consumption.integration.test.ts",
+        "app/api/auth/opaque/recovery/verify-code/route.ts"
       ],
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.opaque.registration.finish.post",

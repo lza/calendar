@@ -52,6 +52,7 @@ export async function POST(request: Request) {
       challengeId: parsed.data.challengeId,
       registrationRecord: record,
       opaqueKeyId: RECOVERY_OPAQUE_KEY_ID,
+      operationKey: "calendar.auth.opaque.recovery.registration.finish.post",
     });
     if (!result.ok) {
       return NextResponse.json({ message: "恢复注册挑战已失效，请重新发起恢复。" }, { status: 409 });

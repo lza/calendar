@@ -26,6 +26,7 @@ export type ReplaceOpaqueRecoveryCodeSetInput = {
   userId: string;
   credentialVersion: number;
   mode: "INITIAL" | "ROTATE";
+  operationKey?: string;
 };
 
 export type ReplaceOpaqueRecoveryCodeSetResult = {
@@ -115,7 +116,7 @@ export async function replaceOpaqueRecoveryCodeSet(
         result: "SUCCESS",
         metadata: buildAuthAuditMetadata(
           input.mode === "INITIAL" ? "OPAQUE_RECOVERY_CODES_CREATED" : "OPAQUE_RECOVERY_CODES_ROTATED",
-          { credentialVersion: input.credentialVersion, codeCount: inserted.length },
+          { credentialVersion: input.credentialVersion, codeCount: inserted.length, ...(input.operationKey ? { operationKey: input.operationKey } : {}) },
         ),
       });
 

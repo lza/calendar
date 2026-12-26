@@ -22,7 +22,7 @@ export type StartOpaqueAccountRecoveryResult = {
 };
 export async function startOpaqueAccountRecovery(
   db: Database | DatabaseTransaction,
-  input: { userId: string; lifetimeMs?: number },
+  input: { userId: string; lifetimeMs?: number; operationKey?: string },
 ): Promise<StartOpaqueAccountRecoveryResult | null> {
   const lifetimeMs = input.lifetimeMs ?? 30 * 60_000;
   if (!Number.isSafeInteger(lifetimeMs) || lifetimeMs < 60_000 || lifetimeMs > 60 * 60_000) {
@@ -79,7 +79,7 @@ export async function startOpaqueAccountRecovery(
     await tx.insert(authAuditEvent).values({
       id: randomUUID(), userId: input.userId,
       eventType: "OPAQUE_ACCOUNT_RECOVERY_STARTED", result: "SUCCESS",
-      metadata: buildAuthAuditMetadata("OPAQUE_ACCOUNT_RECOVERY_STARTED", { recoveryId, credentialVersion: credential.credentialVersion }),
+      metadata: buildAuthAuditMetadata("OPAQUE_ACCOUNT_RECOVERY_STARTED", { recoveryId, credentialVersion: credential.credentialVersion, ...(input.operationKey ? { operationKey: input.operationKey } : {}) }),
     });
     return { recoveryId, email: owner.email, token, credentialVersion: credential.credentialVersion };
   });
@@ -90,6 +90,7 @@ export type ConfirmOpaqueAccountRecoveryEmailResult = {
 export async function confirmOpaqueAccountRecoveryEmail(
   db: Database | DatabaseTransaction,
   token: string,
+  operationKey?: string,
 ): Promise<ConfirmOpaqueAccountRecoveryEmailResult | null> {
   if (typeof token !== "string" || !TOKEN_PATTERN.test(token)) return null;
   const tokenHash = hashToken(token);
@@ -174,7 +175,7 @@ export async function confirmOpaqueAccountRecoveryEmail(
     await tx.insert(authAuditEvent).values({
       id: randomUUID(), userId: candidate.userId,
       eventType: "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED", result: "SUCCESS",
-      metadata: buildAuthAuditMetadata("OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED", { recoveryId: candidate.recoveryId, credentialVersion: credential.credentialVersion }),
+      metadata: buildAuthAuditMetadata("OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED", { recoveryId: candidate.recoveryId, credentialVersion: credential.credentialVersion, ...(operationKey ? { operationKey } : {}) }),
     });
     return { recoveryId: candidate.recoveryId, userId: candidate.userId, credentialVersion: credential.credentialVersion };
   });

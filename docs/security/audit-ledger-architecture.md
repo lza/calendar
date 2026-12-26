@@ -285,3 +285,6 @@ Calendar audit writers now persist the catalog's stable `operationKey` in the st
 ### Authentication operation-key binding
 
 Authentication and account lifecycle writers accept the stable catalog operation key from their Route Handler and persist it in the same audit event transaction. This includes legacy/OPAQUE login success and failure, device enrollment/revocation, password change/reset, and the logout/session-renewal side effects initiated by account lifecycle operations. Route Handler evidence is part of each catalog entry so a service's optional test call shape cannot silently imply production coverage.
+
+
+OPAQUE recovery lifecycle and recovery-code operations also pass their catalog operation keys from the Route Handler into the existing transactional writers: recovery start, email confirmation, recovery registration start/completion, recovery-code verification, and recovery-code creation/rotation. The operation key is stored in the same audit metadata envelope as the event-specific allowlisted fields; no recovery secrets are added.

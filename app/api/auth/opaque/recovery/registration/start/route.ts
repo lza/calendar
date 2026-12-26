@@ -44,6 +44,7 @@ export async function POST(request: Request) {
   try {
     const challenge = await startOpaqueRecoveryRegistration(db, {
       recoveryId: parsed.data.recoveryId,
+      operationKey: "calendar.auth.opaque.recovery.registration.start.post",
     });
     if (!challenge.ok) {
       return NextResponse.json({ message: "恢复事务不可用或已过期，请重新发起恢复。" }, { status: 409 });

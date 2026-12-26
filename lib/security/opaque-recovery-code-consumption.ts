@@ -10,6 +10,7 @@ export type ConsumeOpaqueRecoveryCodeInput = {
   recoveryId: string;
   credentialVersion: number;
   code: string;
+  operationKey?: string;
 };
 export type OpaqueRecoveryCodeDiagnostics = { rejectionReason?: string };
 
@@ -108,7 +109,7 @@ export async function consumeOpaqueRecoveryCode(
       userId: input.userId,
       eventType: "OPAQUE_RECOVERY_CODE_CONSUMED",
       result: "SUCCESS",
-      metadata: buildAuthAuditMetadata("OPAQUE_RECOVERY_CODE_CONSUMED", { credentialVersion: input.credentialVersion, recoveryId: input.recoveryId }),
+      metadata: buildAuthAuditMetadata("OPAQUE_RECOVERY_CODE_CONSUMED", { credentialVersion: input.credentialVersion, recoveryId: input.recoveryId, ...(input.operationKey ? { operationKey: input.operationKey } : {}) }),
     });
     return true;
   }, { isolationLevel: "read committed" });
@@ -118,7 +119,7 @@ const RECOVERY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-
 
 export async function consumeOpaqueRecoveryCodeForTransaction(
   database: Database | DatabaseTransaction,
-  input: { recoveryId: string; code: string },
+  input: { recoveryId: string; code: string; operationKey?: string },
   diagnostics?: OpaqueRecoveryCodeDiagnostics,
 ): Promise<boolean> {
   if (typeof input.recoveryId !== "string" || !RECOVERY_ID_PATTERN.test(input.recoveryId)) {
@@ -139,5 +140,6 @@ export async function consumeOpaqueRecoveryCodeForTransaction(
     recoveryId: input.recoveryId,
     credentialVersion: recovery.credentialVersion,
     code: input.code,
+    ...(input.operationKey ? { operationKey: input.operationKey } : {}),
   }, diagnostics);
 }

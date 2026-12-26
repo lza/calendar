@@ -69,6 +69,7 @@ export async function POST(request: Request) {
         userId: user.id,
         credentialVersion: credential.credentialVersion,
         mode: parsed.data.mode,
+        operationKey: "calendar.account.opaquerecoverycodes.post",
       },
       async (tx, authorization) => {
         const encryptedState = await consumeOpaqueLoginState(tx, {

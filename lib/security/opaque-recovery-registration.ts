@@ -17,7 +17,7 @@ export type StartOpaqueRecoveryRegistrationResult =
 
 export async function startOpaqueRecoveryRegistration(
   database: Database | DatabaseTransaction,
-  input: { recoveryId: string },
+  input: { recoveryId: string; operationKey?: string },
 ): Promise<StartOpaqueRecoveryRegistrationResult> {
   if (!RECOVERY_ID_PATTERN.test(input.recoveryId)) return { ok: false };
 
@@ -123,6 +123,7 @@ export async function startOpaqueRecoveryRegistration(
       metadata: buildAuthAuditMetadata("OPAQUE_RECOVERY_REGISTRATION_STARTED", {
         recoveryId: input.recoveryId,
         credentialVersion: credential.credentialVersion,
+        ...(input.operationKey ? { operationKey: input.operationKey } : {}),
       }),
     });
 
