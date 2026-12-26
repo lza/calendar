@@ -196,6 +196,84 @@ test("admin holiday history read rechecks administrator role and appends a bound
   });
 });
 
+
+test("Calendar read operations append audit facts for empty result sets", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    const actor = { sessionId: randomUUID(), deviceId: randomUUID() };
+    const suffix = randomUUID();
+
+    const personal = await listVisibleCustomFestivalsDrizzle(
+      ids.userId, tx, "calendar.festivals.get", actor,
+    );
+    assert.equal(personal.items.length, 0);
+    const [personalEvent] = await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, ids.userId),
+      eq(authAuditEvent.eventType, "CUSTOM_FESTIVALS_LISTED"),
+    ));
+    assert.ok(personalEvent);
+    assert.deepEqual(personalEvent.metadata, {
+      itemCount: 0,
+      audience: "PERSONAL_AND_PUBLIC",
+      operationKey: "calendar.festivals.get",
+    });
+    assert.equal(personalEvent.sessionId, actor.sessionId);
+    assert.equal(personalEvent.deviceId, actor.deviceId);
+
+    const china = await listChinaFestivalsAdminWithAuditDrizzle(
+      ids.adminId, 1, 10, `no-calendar-match-${suffix}`, tx, actor,
+    );
+    assert.equal(china.items.length, 0);
+    assert.equal(china.total, 0);
+    const [chinaEvent] = await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, ids.adminId),
+      eq(authAuditEvent.eventType, "ADMIN_CHINA_FESTIVALS_LISTED"),
+    ));
+    assert.ok(chinaEvent);
+    assert.deepEqual(chinaEvent.metadata, {
+      itemCount: 0,
+      page: 1,
+      pageSize: 10,
+      operationKey: "calendar.admin.chinafestivals.get",
+    });
+    assert.equal(chinaEvent.sessionId, actor.sessionId);
+    assert.equal(chinaEvent.deviceId, actor.deviceId);
+
+    const publicFestivals = await listPublicCustomFestivalsAdminWithAuditDrizzle(
+      ids.adminId, 2199, 1, 10, `no-calendar-match-${suffix}`, tx, actor,
+    );
+    assert.equal(publicFestivals.items.length, 0);
+    assert.equal(publicFestivals.total, 0);
+    const [publicEvent] = await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, ids.adminId),
+      eq(authAuditEvent.eventType, "CUSTOM_FESTIVALS_LISTED"),
+    ));
+    assert.ok(publicEvent);
+    assert.deepEqual(publicEvent.metadata, {
+      itemCount: 0,
+      audience: "PUBLIC_ONLY",
+      operationKey: "calendar.festivals.get",
+    });
+    assert.equal(publicEvent.sessionId, actor.sessionId);
+    assert.equal(publicEvent.deviceId, actor.deviceId);
+
+    const settings = await getCalendarSettingsWithAuditDrizzle(ids.otherUserId, 2199, tx, actor);
+    assert.equal(settings.year, 2199);
+    assert.equal((await tx.select().from(calendarSettings).where(eq(calendarSettings.userId, ids.otherUserId))).length, 0);
+    const [settingsEvent] = await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, ids.otherUserId),
+      eq(authAuditEvent.eventType, "CALENDAR_SETTINGS_ACCESSED"),
+    ));
+    assert.ok(settingsEvent);
+    assert.deepEqual(settingsEvent.metadata, {
+      year: 2199,
+      stored: false,
+      operationKey: "calendar.settings.read",
+    });
+    assert.equal(settingsEvent.sessionId, actor.sessionId);
+    assert.equal(settingsEvent.deviceId, actor.deviceId);
+  });
+});
+
 test("promoted administrators cannot read their former personal festivals", integrationOptions, async () => {
   await withRollbackUsers(async (tx, ids) => {
     const personal = await createCustomFestivalDrizzle(ids.userId, {

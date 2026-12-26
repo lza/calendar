@@ -71,3 +71,10 @@ The catalog checker and unit test now require every API operation key marked as 
 - These cases close only the named service-level branches. Route authentication/authorization denial, malformed input, session revocation races, and applicable retry semantics remain separately unverified; no catalog entry is promoted to verified.
 
 - CI run `51970632092` initially exposed a test-fixture assumption: `withUser` receives the schema default nickname `用户`, not null. The profile rollback assertion now captures and compares the pre-mutation value, proving rollback without relying on an incorrect default assumption.
+
+## Calendar empty-result read branches (2026-12-26)
+
+- Added one PostgreSQL integration regression that exercises an empty personal/public festival list, a no-match ChinaFestival search, and the default settings path where no persisted settings row exists.
+- Each read must append the operation-specific event with zero item count or `stored: false`, and the persisted event must retain the trusted sessionId/deviceId context.
+- The test uses a unique no-match search term and a future calendar year so it does not depend on mutable shared catalog fixtures.
+- This closes only the named empty-result/default-result success branches. The operation catalog remains pending until all applicable route validation, authentication/authorization denial, failure, and retry/replay branches are evidenced.

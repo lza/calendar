@@ -4616,3 +4616,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - PR CI run `51970632092` 在 `profile mutation rolls back if its immutable audit append fails` 中失败，根因是测试误把fixture用户默认昵称假定为 null；实际schema默认值为 `用户`。
 - 修复为在注入审计写入失败前读取原昵称，随后断言失败操作后昵称与原值相同；审计行仍必须为零。未修改业务实现。
 - 同次CI中新增的目标缺失分支、头像删除回滚测试均通过；其余单元/PostgreSQL测试通过。修正提交待重新执行完整PR CI。
+
+
+### 2026-12-26：Calendar 读取空结果分支（待 CI 验收）
+
+- 新增 PostgreSQL 集成回归，批量验证个人节日空列表、管理员 ChinaFestival 无匹配搜索、管理员公共节日未来年份空列表，以及未持久化 CalendarSettings 的默认读取。
+- 每个读取必须追加对应审计事件；空列表写入 `itemCount: 0`，默认设置写入 `stored: false`，并精确记录可信 sessionId/deviceId。
+- 使用唯一无匹配搜索词和未来年份，避免依赖可变的共享节日目录数据。
+- 该提交只补齐所列空结果/默认结果成功分支，不把对应 API 或 Server Component operation 的整体 outcomeCoverageStatus 标记为 verified。认证/授权拒绝、输入验证、审计失败和适用的重试/重放分支仍须分别验收。
+- Drizzle 迁移已由 PR #73 合并；本批仅沿用 Drizzle PostgreSQL 集成测试，不存在待合并的 Drizzle 分支。
+- 本批待 PR #72 最新 HEAD 完整 CI 验收；PR #72 必须保持 Open / Draft / Unmerged。
