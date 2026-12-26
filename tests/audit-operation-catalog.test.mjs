@@ -31,3 +31,11 @@ test("all cataloged Calendar API operations have verified audit evidence", () =>
   assert.ok(catalog.entries.every((entry) => entry.implementationStatus === "verified"));
   assert.ok(catalog.entries.every((entry) => entry.operationKeyPersisted === true));
 });
+
+test("sensitive Server Component reads are cataloged with audit evidence", () => {
+  assert.ok(Array.isArray(catalog.serverComponentReads));
+  assert.ok(catalog.serverComponentReads.length > 0);
+  assert.ok(catalog.serverComponentReads.every((entry) => entry.auditRequired === true));
+  assert.ok(catalog.serverComponentReads.every((entry) => entry.implementationStatus === "verified"));
+  assert.ok(catalog.serverComponentReads.every((entry) => entry.eventTypes.length > 0 && entry.evidence.includes(entry.page)));
+});

@@ -57,6 +57,8 @@ const metadataSchemas = {
   AVATAR_UPLOADED: z.object({ mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]), byteLength: z.number().int().positive().max(2 * 1024 * 1024) }).strict(),
   AVATAR_DELETED: z.object({}).strict(),
   CALENDAR_SETTINGS_SAVED: z.object({ year: z.number().int().min(1900).max(2100) }).strict(),
+  CALENDAR_SETTINGS_ACCESSED: z.object({ year: z.number().int().min(1900).max(2100), stored: z.boolean() }).strict(),
+  ADMIN_HOLIDAY_HISTORY_LISTED: z.object({ ruleSetCount: nonNegativeCount, scheduleCount: nonNegativeCount }).strict(),
   CUSTOM_FESTIVAL_CREATED: z.object({ resourceId, scope: calendarScope }).strict(),
   CUSTOM_FESTIVAL_UPDATED: z.object({ resourceId, scope: calendarScope }).strict(),
   CUSTOM_FESTIVAL_DELETED: z.object({ resourceId, scope: calendarScope }).strict(),

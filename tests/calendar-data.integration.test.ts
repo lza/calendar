@@ -11,6 +11,10 @@ import {
   listVisibleCustomFestivals as listVisibleCustomFestivalsDrizzle,
   listChinaFestivalsAdminWithAudit as listChinaFestivalsAdminWithAuditDrizzle,
   listPublicCustomFestivalsAdminWithAudit as listPublicCustomFestivalsAdminWithAuditDrizzle,
+  getCalendarSettingsWithAudit as getCalendarSettingsWithAuditDrizzle,
+  listAdminHolidayHistoryWithAudit as listAdminHolidayHistoryWithAuditDrizzle,
+  getCalendarSettingsWithAudit as getCalendarSettingsWithAuditDrizzle,
+  listAdminHolidayHistoryWithAudit as listAdminHolidayHistoryWithAuditDrizzle,
   patchChinaFestival as patchChinaFestivalDrizzle,
   patchCustomFestival as patchCustomFestivalDrizzle,
   setChinaFestivalActive as setChinaFestivalActiveDrizzle,
@@ -145,6 +149,7 @@ test("admin ChinaFestival list read appends its bounded operation audit in the s
     const metadata = event.metadata as Record<string, unknown> | null;
     assert.equal(metadata?.["operationKey"], "calendar.admin.chinafestivals.get");
     assert.equal(metadata?.["itemCount"], listed.items.length);
+    await assert.rejects(() => listChinaFestivalsAdminWithAuditDrizzle(ids.userId, 1, 10, "", tx), /CALENDAR_ADMIN_REQUIRED/);
   });
 });
 
@@ -158,6 +163,38 @@ test("admin custom-festival list read rechecks the role under lock and appends i
     const metadata = event.metadata as Record<string, unknown> | null;
     assert.equal(metadata?.["operationKey"], "calendar.festivals.get");
     assert.equal(metadata?.["audience"], "PUBLIC_ONLY");
+  });
+});
+
+test("calendar settings read appends an access event without creating or rewriting settings", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    const settings = await getCalendarSettingsWithAuditDrizzle(ids.userId, 2098, tx);
+    assert.equal(settings.year, 2098);
+    assert.equal(settings.themeColor, "#6486a5");
+    assert.equal((await tx.select().from(calendarSettings).where(eq(calendarSettings.userId, ids.userId))).length, 0);
+    const [event] = await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, ids.userId), eq(authAuditEvent.eventType, "CALENDAR_SETTINGS_ACCESSED"),
+    ));
+    assert.ok(event);
+    assert.deepEqual(event.metadata, { year: 2098, stored: false, operationKey: "calendar.settings.read" });
+  });
+});
+
+test("admin holiday history read rechecks administrator role and appends a bounded audit event", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    const history = await listAdminHolidayHistoryWithAuditDrizzle(ids.adminId, tx);
+    assert.ok(Array.isArray(history.rules));
+    assert.ok(Array.isArray(history.schedules));
+    const [event] = await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, ids.adminId), eq(authAuditEvent.eventType, "ADMIN_HOLIDAY_HISTORY_LISTED"),
+    ));
+    assert.ok(event);
+    assert.deepEqual(event.metadata, {
+      ruleSetCount: history.rules.length,
+      scheduleCount: history.schedules.length,
+      operationKey: "calendar.admin.holidayhistory.get",
+    });
+    await assert.rejects(() => listAdminHolidayHistoryWithAuditDrizzle(ids.userId, tx), /CALENDAR_ADMIN_REQUIRED/);
   });
 });
 

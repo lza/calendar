@@ -730,5 +730,131 @@
       ],
       "operationKeyPersisted": true
     }
+  ],
+  "serverComponentReads": [
+    {
+      "page": "app/calendar/[year]/page.tsx",
+      "operationKey": "calendar.settings.read",
+      "classification": "personal-calendar-settings-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CALENDAR_SETTINGS_ACCESSED"
+      ],
+      "evidence": [
+        "app/calendar/[year]/page.tsx",
+        "lib/calendar-bootstrap.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ]
+    },
+    {
+      "page": "app/calendar/[year]/page.tsx",
+      "operationKey": "calendar.festivals.get",
+      "classification": "personal-calendar-data-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/calendar/[year]/page.tsx",
+        "lib/calendar-bootstrap.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ]
+    },
+    {
+      "page": "app/calendar/[year]/festivals/page.tsx",
+      "operationKey": "calendar.settings.read",
+      "classification": "personal-calendar-settings-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CALENDAR_SETTINGS_ACCESSED"
+      ],
+      "evidence": [
+        "app/calendar/[year]/festivals/page.tsx",
+        "lib/calendar-bootstrap.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ]
+    },
+    {
+      "page": "app/calendar/[year]/festivals/page.tsx",
+      "operationKey": "calendar.festivals.get",
+      "classification": "personal-calendar-data-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/calendar/[year]/festivals/page.tsx",
+        "lib/calendar-bootstrap.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ]
+    },
+    {
+      "page": "app/admin/china-festivals/page.tsx",
+      "operationKey": "calendar.admin.chinafestivals.get",
+      "classification": "admin-catalog-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ADMIN_CHINA_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/admin/china-festivals/page.tsx",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ]
+    },
+    {
+      "page": "app/admin/festivals/page.tsx",
+      "operationKey": "calendar.festivals.get",
+      "classification": "admin-custom-festival-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/admin/festivals/page.tsx",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ]
+    },
+    {
+      "page": "app/admin/festivals/page.tsx",
+      "operationKey": "calendar.settings.read",
+      "classification": "admin-calendar-settings-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CALENDAR_SETTINGS_ACCESSED"
+      ],
+      "evidence": [
+        "app/admin/festivals/page.tsx",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ]
+    },
+    {
+      "page": "app/admin/holidays/page.tsx",
+      "operationKey": "calendar.admin.holidayhistory.get",
+      "classification": "admin-holiday-history-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ADMIN_HOLIDAY_HISTORY_LISTED"
+      ],
+      "evidence": [
+        "app/admin/holidays/page.tsx",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ]
+    }
   ]
 }

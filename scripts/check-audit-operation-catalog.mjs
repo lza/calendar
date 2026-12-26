@@ -70,10 +70,32 @@ for (const file of routeFiles.filter((path) => path.endsWith("route.ts") || path
 for (const operation of discovered) if (!seenRoutes.has(operation)) errors.push(`API operation missing from catalog: ${operation}`);
 for (const operation of seenRoutes) if (!discovered.has(operation)) errors.push(`Stale catalog entry without API handler: ${operation}`);
 
+const pageReads = catalog.serverComponentReads ?? [];
+const seenPageReads = new Set();
+for (const entry of pageReads) {
+  const pageKey = String(entry.page) + " " + String(entry.operationKey);
+  if (seenPageReads.has(pageKey)) errors.push("Duplicate server component read: " + pageKey);
+  seenPageReads.add(pageKey);
+  if (entry.auditRequired !== true) errors.push("Server component sensitive read cannot opt out: " + pageKey);
+  if (entry.implementationStatus !== "verified") errors.push("Server component read is not verified: " + pageKey);
+  if (!metadataEventTypes.has(entry.eventTypes?.[0] ?? "")) errors.push("Unknown server component audit event: " + pageKey);
+  if (!entry.evidence?.length) errors.push("Server component read lacks evidence: " + pageKey);
+  let foundPage = false;
+  let foundOperationKey = false;
+  for (const evidencePath of entry.evidence ?? []) {
+    try {
+      const source = await readFile(resolve(evidencePath), "utf8");
+      if (evidencePath === entry.page) foundPage = true;
+      if (source.includes(entry.operationKey)) foundOperationKey = true;
+    } catch { errors.push("Missing server component evidence file " + evidencePath + ": " + pageKey); }
+  }
+  if (!foundPage) errors.push("Server component read lacks page evidence: " + pageKey);
+  if (!foundOperationKey) errors.push("Server component operation key is not bound by evidence: " + pageKey);
+}
 const unverified = catalog.entries.filter((entry) => entry.implementationStatus !== "verified");
 if (errors.length) {
   for (const error of errors) console.error("- " + error);
   throw new Error("Audit operation catalog contract failed.");
 }
-console.log(`Audit operation catalog passed: ${discovered.size} API operations inventoried; ${unverified.length} implementation(s) still require evidence.`);
+console.log(`Audit operation catalog passed: ${discovered.size} API operations and ${pageReads.length} sensitive Server Component reads inventoried; ${unverified.length} implementation(s) still require evidence.`);
 if (strict && unverified.length) throw new Error("Strict audit release gate blocked by unverified operations.");

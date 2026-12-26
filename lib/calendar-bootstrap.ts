@@ -1,12 +1,12 @@
 import { calendarBootstrapSchema } from "@/lib/schemas/calendar";
 import { toFestivalDto } from "@/lib/festival-dto";
-import { listVisibleCustomFestivals, upsertCalendarSettings } from "@/lib/calendar-drizzle";
+import { getCalendarSettingsWithAudit, listVisibleCustomFestivals } from "@/lib/calendar-drizzle";
 import type { AuthUser } from "@/lib/schemas/auth";
 
 export async function getCalendarBootstrap(routeYear: number, user: Pick<AuthUser, "id" | "role">) {
   const [settings, visibleFestivals] = await Promise.all([
-    upsertCalendarSettings(user.id, { year: routeYear }),
-    listVisibleCustomFestivals(user.id),
+    getCalendarSettingsWithAudit(user.id, routeYear),
+    listVisibleCustomFestivals(user.id, undefined, "calendar.festivals.get"),
   ]);
   const currentRole = visibleFestivals.role ?? user.role;
 

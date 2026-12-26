@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, count, eq, gte, ilike, lte, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, lte, or } from "drizzle-orm";
 import { db, type Database, type DatabaseTransaction } from "@/lib/db/client";
 type CalendarDatabase = Database | DatabaseTransaction;
-import { calendarSettings, chinaFestival, customFestival, user } from "@/lib/db/schema";
+import { annualHolidaySchedule, calendarSettings, chinaFestival, customFestival, statutoryRuleSet, user } from "@/lib/db/schema";
 import { customFestivalInputSchema, type CalendarSettingsInput, type CustomFestivalInput } from "@/lib/schemas/calendar";
 import { appendCalendarAuditEvent } from "@/lib/security/calendar-audit";
 import type { ChinaFestivalInput } from "@/lib/schemas/china-festival";
@@ -15,6 +15,54 @@ async function lockUser(tx: DatabaseTransaction, userId: string) {
 async function lockAdmin(tx: DatabaseTransaction, userId: string) {
   const current = await lockUser(tx, userId);
   if (current?.role !== "ADMIN") throw new Error("CALENDAR_ADMIN_REQUIRED");
+}
+
+export async function getCalendarSettingsWithAudit(
+  userId: string,
+  year: number,
+  database: CalendarDatabase = db,
+) {
+  return database.transaction(async (tx) => {
+    if (!await lockUser(tx, userId)) throw new Error("CALENDAR_USER_UNAVAILABLE");
+    const [stored] = await tx.select().from(calendarSettings)
+      .where(eq(calendarSettings.userId, userId)).limit(1);
+    const settings = stored ?? {
+      id: "",
+      userId,
+      year,
+      paperSize: "A4" as const,
+      orientation: "landscape" as const,
+      weekStart: "monday" as const,
+      lunarFormat: "short" as const,
+      showLunar: true,
+      showSolarTerms: true,
+      showFestivals: true,
+      showChinaHolidays: true,
+      showCustomFestivals: true,
+      themeColor: "#6486a5",
+      updatedAt: new Date(),
+    };
+    await appendCalendarAuditEvent(tx, userId, "calendar.settings.read", "CALENDAR_SETTINGS_ACCESSED", {
+      year, stored: Boolean(stored),
+    });
+    return settings;
+  });
+}
+
+export async function listAdminHolidayHistoryWithAudit(userId: string, database: CalendarDatabase = db) {
+  return database.transaction(async (tx) => {
+    await lockAdmin(tx, userId);
+    const [rules, schedules] = await Promise.all([
+      tx.select().from(statutoryRuleSet).where(eq(statutoryRuleSet.country, "CN"))
+        .orderBy(desc(statutoryRuleSet.createdAt)),
+      tx.select().from(annualHolidaySchedule).where(eq(annualHolidaySchedule.country, "CN"))
+        .orderBy(desc(annualHolidaySchedule.year), desc(annualHolidaySchedule.createdAt)),
+    ]);
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.holidayhistory.get", "ADMIN_HOLIDAY_HISTORY_LISTED", {
+      ruleSetCount: rules.length, scheduleCount: schedules.length,
+    });
+    return { rules, schedules };
+  });
 }
 
 export async function upsertCalendarSettings(

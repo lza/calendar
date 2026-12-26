@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
-import { listChinaFestivalsAdmin } from "@/lib/calendar-drizzle";
+import { listChinaFestivalsAdminWithAudit } from "@/lib/calendar-drizzle";
 import ChinaFestivalManager from "@/components/china-festival-manager";
 import { parseChinaFestivalDateRule } from "@/lib/schemas/china-festival";
 
@@ -13,7 +13,7 @@ export default async function Page() {
   if (!user) redirect("/login?next=%2Fadmin%2Fchina-festivals");
   if (user.role !== "ADMIN") redirect("/calendar/2027");
 
-  const { items, total } = await listChinaFestivalsAdmin(1, PAGE_SIZE, "");
+  const { items, total } = await listChinaFestivalsAdminWithAudit(user.id, 1, PAGE_SIZE, "");
 
   return (
     <ChinaFestivalManager

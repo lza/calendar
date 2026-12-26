@@ -3,7 +3,7 @@ import FestivalManager from "@/components/festival-manager";
 import { toFestivalDto } from "@/lib/festival-dto";
 import { getCurrentUser } from "@/lib/session";
 import { calendarYearSchema, type CustomFestivalDto } from "@/lib/schemas/calendar";
-import { listPublicCustomFestivalsAdmin, upsertCalendarSettings } from "@/lib/calendar-drizzle";
+import { getCalendarSettingsWithAudit, listPublicCustomFestivalsAdminWithAudit } from "@/lib/calendar-drizzle";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +26,8 @@ export default async function AdminFestivalsPage({ searchParams }: Props) {
   const requestedPageSize = positiveInteger(query.pageSize, 10);
   const pageSize = [10, 20, 50].includes(requestedPageSize) ? requestedPageSize : 10;
   const [listing, settings] = await Promise.all([
-    listPublicCustomFestivalsAdmin(year, requestedPage, pageSize, ""),
-    upsertCalendarSettings(user.id, { year }),
+    listPublicCustomFestivalsAdminWithAudit(user.id, year, requestedPage, pageSize, ""),
+    getCalendarSettingsWithAudit(user.id, year),
   ]);
   const festivals: CustomFestivalDto[] = listing.items.map((row) => toFestivalDto(row, true));
 

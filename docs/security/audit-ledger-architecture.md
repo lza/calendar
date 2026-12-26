@@ -313,3 +313,12 @@ Targeted integration suites now assert that device-enrollment challenge issuance
 ### API operation catalog acceptance
 
 All 39 currently cataloged Calendar API operations now have runtime operation-key persistence and targeted implementation evidence. The remaining four entries (device listing, admin ChinaFestival listing, password-reset request, and account registration) have dedicated PostgreSQL integration tests for the audit event contract. This closes the current API catalog gate only; it does not imply that future SSO, Server Component sensitive reads, maintenance scripts, or background/remote consumers are already implemented or accepted.
+
+
+### Server Component sensitive-read coverage
+
+Calendar Server Components are now included in the operation catalog's separate `serverComponentReads` inventory. The calendar bootstrap reads user calendar settings through `getCalendarSettingsWithAudit` and personal/public festival visibility through the audited listing transaction. Admin ChinaFestival, public custom-festival, and statutory/annual holiday-history pages use audited services that recheck the persisted ADMIN role while holding the User row lock.
+
+A settings page render is a read, not a save: `CALENDAR_SETTINGS_ACCESSED` with `calendar.settings.read` records the year and whether a persisted settings row existed. `CALENDAR_SETTINGS_SAVED` remains exclusive to the PATCH mutation. When settings do not yet exist, the read returns documented defaults without creating or rewriting a row.
+
+The catalog checker now validates the explicit Server Component sensitive-read inventory and its evidence paths. This is a targeted inventory of sensitive page reads, not a blanket audit of ordinary navigation or global public reference-data reads. Session resolution and non-sensitive static rendering remain documented exclusions.

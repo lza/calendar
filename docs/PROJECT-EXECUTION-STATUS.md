@@ -4440,3 +4440,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 抽取账号注册事务服务，User、CalendarSettings和USER_REGISTERED事件原子提交，并增加PostgreSQL集成测试。
 - 当前39/39 API catalog entries均已绑定operationKey，39/39 implementationStatus=verified；本次更新尚待CI验收。
 - 该结论仅限当前39个Calendar API catalog operations，不代表SSO尚未实现的operation、未来子应用、Server Component敏感读取、维护脚本/后台任务和远程Outbox消费端已完成审计验收。
+
+
+## 2026-12-26 — Server Component敏感读取审计覆盖
+
+- 复核发现API catalog的39/39验收不覆盖Server Component页面直连的敏感读取；已将页面读取纳入独立`serverComponentReads`清单。
+- Calendar bootstrap的个人设置读取改为`getCalendarSettingsWithAudit`，节日可见性读取调用带operationKey的事务服务。
+- 页面读取不再调用写入型`upsertCalendarSettings`：没有持久化设置时返回默认值，不创建/更新记录；新增`CALENDAR_SETTINGS_ACCESSED`事件和`calendar.settings.read`稳定operationKey。真正的PATCH仍写`CALENDAR_SETTINGS_SAVED`。
+- 管理员ChinaFestival、公共自定义节日、法定规则与年度安排历史页面改为使用事务审计服务；服务在同一事务中重新锁定并确认ADMIN角色，防止页面会话角色快照过期。
+- 新增settings read与admin holiday history PostgreSQL集成测试，验证operationKey、默认值读取不写DB、管理员角色负向检查；ChinaFestival列表服务也补充USER拒绝断言。
+- catalog独立登记8条Server Component敏感读取，checker和unit test校验页面、operationKey、事件类型和证据文件。
+- 39/39 API操作状态不变；新增Server Component覆盖是独立验收维度。当前变更尚未通过CI，不能视为已验收。
