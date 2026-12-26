@@ -457,7 +457,7 @@ test("device revocation waits for an in-flight recovery transaction and then inv
     );
 
     const revocationPromise = revokeAuthDevice(drizzleDb, {
-      userId: ids.userId, deviceId: ids.deviceId, reason: "concurrent-recovery-test",
+      userId: ids.userId, deviceId: ids.deviceId, reason: "OTHER",
     });
     let lockWaitObserved = false;
     try {
