@@ -104,7 +104,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
  * credential transitions. Session and LOGIN_SUCCESS audit are one transaction.
  */
 export async function persistAuthSession(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: { userId: string; expectedCredentialVersion?: number; tokenHash: string; expiresAt: Date },
 ): Promise<number> {
   if (

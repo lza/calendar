@@ -3739,3 +3739,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Wrapped the login-failure audit insert in a Drizzle transaction/savepoint so a deliberately injected PostgreSQL trigger error can be caught without poisoning the enclosing test transaction.
 - Removed explicit fixture deletion from these rollback-managed cases. The OPAQUE recovery-registration tests now also assert that their user fixture is absent after the wrapper returns.
 - Cross-connection concurrency and separate-process HTTP tests remain on the independent-fixture path.
+
+
+## 2026-12-26 — Extend automatic rollback to login/logout session-audit tests
+
+- Migrated all three login/logout audit integration cases to the outer rollback wrapper. User, device, session, channel, recovery, enrollment and audit fixtures are created and asserted inside the same transaction.
+- Widened `persistAuthSession` and `revokeAuthSession` to accept an existing Drizzle transaction; their own transaction scopes become nested savepoints, preserving atomicity while allowing the test wrapper to roll back the complete case.
+- PostgreSQL trigger DDL for injected login/logout audit failures is now transaction-scoped; explicit fixture and trigger cleanup is no longer required in these cases.

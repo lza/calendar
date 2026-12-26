@@ -389,7 +389,7 @@ export async function revokeUserAuthSessions(
  * The session row is locked first so logout serializes with recovery completion.
  */
 export async function revokeAuthSession(
-  database: Database,
+  database: Database | DatabaseTransaction,
   tokenHash: string,
   auditEventType?: "LOGOUT",
 ): Promise<boolean> {
