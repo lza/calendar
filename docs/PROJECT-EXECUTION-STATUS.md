@@ -3996,3 +3996,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Updated `docs/DRIZZLE-MIGRATION-PLAN.md` to distinguish the completed ORM code cutover / Prisma runtime removal from the still-open D4 per-test exception inventory, Stage 4 logical-reference and authorization audit, and CI wall-clock optimization.
 - The plan now records exact current HEAD `db9e5d55b1c1c9888b8eeeb60b2778370a5454ef` and its successful PR quality, PostgreSQL 16 Catalog Audit, Dependency Probe and Push CI results.
 - Production database Migration and deployment remain explicitly deferred to Stage 10; no PR was merged or changed from Draft.
+
+## 2026-12-26 — D4 non-rollback integration-test exceptions classified (first pass)
+
+- Recorded the current intentional exceptions in `docs/DRIZZLE-MIGRATION-PLAN.md`: OPAQUE login completion's true single-winner/file-key-provider test, real HTTP child-process login route test, pure OPAQUE protocol tests, explicit Drizzle runtime rollback probe, and selected cross-connection lock/concurrency cases.
+- Reconfirmed that `auth-session-version` ordinary version checks, OPAQUE account recovery ordinary paths, and 11 ordinary Calendar data scope/role/settings/CRUD scenarios use rollback transactions; their concurrency/lock-order cases remain independent.
+- This is a first-pass classification only. D4 remains open until every non-rollback case has a documented cleanup/connection-release reason and all ordinary cases have been individually checked.

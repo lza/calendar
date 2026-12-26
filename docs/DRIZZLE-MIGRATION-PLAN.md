@@ -187,3 +187,16 @@
 2. 继续主线 Stage 4 的 27 个 Route Handler、Server Components、Server Actions、raw SQL、bulk writes、scripts 和后台任务授权/逻辑引用审计。
 3. 在 Stage 4 完成后，核对 Stage 5 研发/测试数据库 Migration 与空库/现有测试库 catalog 证据；生产 Migration 统一留到 Stage 10。
 4. 最后再处理 CI wall-clock 优化，不牺牲质量门或真实并发测试。
+### D4 非回滚测试例外分类（首轮核实，2026-12-26）
+
+以下测试不应被强行包进一个外层事务；它们分别验证跨连接竞争、真实 HTTP 进程、文件系统密钥 Provider 或纯协议行为。后续仍需逐用例复核 fixture 清理和资源释放，不能仅凭本表关闭 D4。
+
+- `tests/opaque-login-completion.integration.test.ts`：保留独立连接。一个测试覆盖 OPAQUE 成功完成、两次并发完成 single-winner、凭据版本变化、篡改消息和版本竞争；同时创建隔离的 AUTH_KEY_FILE 与临时密钥目录。并发完成不能共享未提交 fixture 或同一 transaction handle。
+- `tests/opaque-login-http.integration.test.ts`：保留独立数据库 fixture 与真实 Next.js child process。测试通过 HTTP 调用实际 Route Handler，验证 Cookie、重放、篡改、旧凭据版本、密码重置拒绝和未知用户 dummy 路径；子进程无法加入调用方外层事务，测试结束必须停止进程并清理用户、临时密钥目录和构建输出。
+- `tests/opaque-protocol.integration.test.ts`：无数据库访问，是 Ristretto255 OPAQUE 客户端/服务端协议互操作与错误密码/篡改消息测试；不需要数据库回滚包装。
+- `tests/drizzle-runtime.integration.test.ts`：直接验证显式测试数据库连接身份，以及 Drizzle transaction callback 失败后的真实 rollback；第二个用例本身就是 rollback 机制探针，不应再嵌套到共享测试包装器。
+- `tests/auth-session-version.integration.test.ts`：旧 Session 普通版本校验用回滚事务；User 行锁与 Session 创建竞争用例保留独立连接，以验证 credential update 与 session persistence 的真实串行化。
+- `tests/opaque-account-recovery-completion.integration.test.ts`：普通成功/过期/失败注入场景用回滚事务；设备锁顺序验证和并发 single-use 提交保留独立连接。
+- `tests/calendar-data.integration.test.ts`：11 个普通 scope/role/CRUD/settings 场景用回滚事务；年度安排与法定规则导入/激活的 4 个并发串行化场景保留独立连接。
+- 设备登记、Session 撤销、Recovery Code、Recovery Email、Password Reset Email 等测试中的并发 single-winner、锁等待、预算争抢和 half-open probe 竞争同样保留独立连接；其普通负向/状态转换/审计失败用例已按文件分批迁入回滚事务。
+
