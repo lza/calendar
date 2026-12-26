@@ -3499,3 +3499,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Preserved KEK endpoint validation, one-in-flight rotation behavior, concurrent start arbitration, and the database partial unique index enforcing one ACTIVE key version per purpose.
 - PostgreSQL unique-constraint assertions now check SQLSTATE `23505` rather than Prisma's adapter-specific `P2002`; test cleanup is scoped by generated rotation/key IDs.
 - Remaining auth-persistence tests still contain Prisma fixture and query usage; Prisma runtime removal is not yet complete.
+
+
+## 2026-12-26 — Drizzle unique-violation assertion correction
+
+- The first exact-HEAD PR quality-gate run after the key-rotation test migration passed Typecheck, lifecycle/shared-pool contracts, empty-database baseline, rollback/retry, seed, static DB policy and catalog checks.
+- PostgreSQL integration had one failure: Drizzle's node-postgres adapter wraps the underlying PostgreSQL error, placing SQLSTATE `23505` on the nested `cause` rather than the outer error object.
+- Updated the partial-unique-index test assertion to inspect the wrapped PostgreSQL cause and still require SQLSTATE `23505`; this preserves verification of the actual database constraint rather than relying on adapter-specific Prisma codes.
+- The same run's unit/integration summary was 1 failing assertion; all other tests passed and one existing guarded test was skipped. A new exact-HEAD full CI run is required.

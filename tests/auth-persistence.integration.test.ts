@@ -775,8 +775,11 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
         () => drizzleDb.insert(opaqueServerKeyVersion).values({
           id: `tkd-${code}-${suffix}`, purpose, status: "ACTIVE", algorithm,
         }),
-        (error: unknown) => typeof error === "object" && error !== null &&
-          "code" in error && error.code === "23505",
+        (error: unknown) => {
+          if (typeof error !== "object" || error === null || !("cause" in error)) return false;
+          const cause = error.cause;
+          return typeof cause === "object" && cause !== null && "code" in cause && cause.code === "23505";
+        },
       );
     }
 
