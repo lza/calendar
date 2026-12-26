@@ -1,6 +1,6 @@
 # OPAQUE RFC 9807 技术预研与迁移历史
 
-> **HISTORICAL / SUPERSEDED — OPAQUE RFC 9807 预研与原型阶段记录。** OPAQUE 依赖风险和恢复条件以 ADR-023 及当前 OPAQUE 专项状态为准；本文件中的旧 Prisma 命令、生成客户端版本和历史测试记录不得作为当前执行指令。
+> **HISTORICAL / SUPERSEDED — OPAQUE RFC 9807 预研与原型阶段记录。** OPAQUE 依赖风险和恢复条件以 ADR-023 及当前 OPAQUE 专项状态为准；本文件中的旧 Prisma 命令、生成客户端版本和历史测试记录不得作为当前执行指令。当前 OPAQUE 目标架构以 [OPAQUE 生产架构规范](./opaque-production-architecture.md) 为准，恢复方案见 [OPAQUE 账号恢复设计](./opaque-account-recovery-plan.md)。
 > 关联基础设施：`feat/auth-key-infrastructure`（PR #71）。
 
 ## 1. 目标与非目标

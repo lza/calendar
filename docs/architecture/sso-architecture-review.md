@@ -1,6 +1,6 @@
 # SSO / Monorepo 整体架构审查与待确认事项
 
-> **HISTORICAL / SUPERSEDED — 历史架构审查记录：** 本文早期“进入 Prisma Schema 前”的审查门槛、Prisma Schema 生成计划和旧数据库模型统计属于历史设计阶段。当前 ORM 已统一为 Drizzle + drizzle-zod；多阶段授权与统一审计以 [全局规范索引](./PLATFORM-ARCHITECTURE-STANDARDS.md) 指向的当前规范为准。本文保留历史发现，不作为当前实施命令。
+> **HISTORICAL / SUPERSEDED — 历史架构审查记录：** 本文早期“进入 Prisma Schema 前”的审查门槛、Prisma Schema 生成计划和旧数据库模型统计属于历史设计阶段。当前 ORM 已统一为 Drizzle + drizzle-zod；多阶段授权与统一审计以 [SSO 授权架构](./sso-authorization-architecture-v1.md)、[统一授权审计执行规范](./unified-authorization-audit-execution.md) 和 [全局规范索引](./PLATFORM-ARCHITECTURE-STANDARDS.md) 为准。本文保留历史发现，不作为当前实施命令。
 
 
 > 状态：基于当前分支架构文档进行的设计审查记录。本文是文档级架构审查，不代表代码安全审计、渗透测试、数据库迁移或生产控制已完成。

@@ -28,8 +28,21 @@ for (const entry of registry.documents ?? []) {
   if (entry.status === "HISTORICAL_SUPERSEDED") {
     if (!entry.supersededBy?.length) errors.push("Historical document lacks replacement authority: " + entry.path);
     const content = await readFile(entry.path, "utf8");
-    if (!/HISTORICAL\s*\/\s*SUPERSEDED|历史快照，不作为当前实施依据/i.test(content.slice(0, 1800))) {
+    const head = content.slice(0, 2200);
+    if (!/HISTORICAL\s*\/\s*SUPERSEDED|历史快照，不作为当前实施依据/i.test(head)) {
       errors.push("Historical document must declare HISTORICAL / SUPERSEDED at the top: " + entry.path);
+    }
+    const linked = new Set();
+    for (const match of head.matchAll(/\]\(([^)]+)\)/g)) {
+      let target = match[1].trim().replace(/^<|>$/g, "");
+      if (!target || /^(?:https?:|mailto:|tel:)/i.test(target)) continue;
+      target = decodeURIComponent(target.split("#")[0].split("?")[0]);
+      if (!target) continue;
+      const resolved = path.resolve(path.dirname(entry.path), target);
+      linked.add(path.relative(".", resolved).replaceAll("\\", "/"));
+    }
+    if (!(entry.supersededBy ?? []).some(replacement => linked.has(replacement))) {
+      errors.push("Historical document must directly link at least one registered replacement authority near the top: " + entry.path);
     }
   }
   for (const replacement of entry.supersededBy ?? []) {
@@ -42,5 +55,5 @@ if (errors.length) {
   for (const error of errors) console.error("ERROR: " + error);
   process.exitCode = 1;
 } else {
-  console.log("Document lifecycle registry passed: " + discovered.size + " Markdown files classified; historical documents retain explicit replacement authority.");
+  console.log("Document lifecycle registry passed: " + discovered.size + " Markdown files classified; every historical document has a direct replacement link.");
 }

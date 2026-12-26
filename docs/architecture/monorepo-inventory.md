@@ -1,6 +1,6 @@
 # Monorepo 迁移盘点（Phase 0）
 
-> **HISTORICAL / SUPERSEDED — 历史盘点快照 / 非当前技术栈说明：** 本文记录的是 2026-12-23 前后的 Prisma 单体基线，包含旧 HEAD、旧目录和旧模型计数；不得据此推断当前 ORM 或当前代码事实。Drizzle 已成为唯一数据库权威，Prisma 仅保留只读历史 SQL。当前结构和状态以 [全局规范索引](./PLATFORM-ARCHITECTURE-STANDARDS.md)、[Drizzle 迁移计划](../DRIZZLE-MIGRATION-PLAN.md) 与项目执行台账为准。
+> **HISTORICAL / SUPERSEDED — 历史盘点快照 / 非当前技术栈说明：** 本文记录的是 2026-12-23 前后的 Prisma 单体基线，包含旧 HEAD、旧目录和旧模型计数；不得据此推断当前 ORM 或当前代码事实。Drizzle 已成为唯一数据库权威，Prisma 仅保留只读历史 SQL。当前结构和状态以 [全局规范索引](./PLATFORM-ARCHITECTURE-STANDARDS.md)、[Monorepo 与独立 SSO 平台架构](./monorepo-sso-platform.md)、[Drizzle 迁移计划](../DRIZZLE-MIGRATION-PLAN.md) 与项目执行台账为准。
 
 
 > 基线：feat/opaque-rfc9807-prototype @ 4dbb807aec19d71514a2b229f6145fbbfbbad2bd。静态代码盘点；CI 结果另在第 12 节记录。
