@@ -644,8 +644,14 @@ test("concurrent key rotation starts have one winner and reject serialization co
 });
 
 test("database permits at most one ACTIVE key version per purpose", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  const suffix = randomUUID();
+  const purposes = [
+    { purpose: "OPAQUE_SERVER_SETUP" as const, code: "opaque", algorithm: "OPAQUE-3DH" },
+    { purpose: "SERVER_SIGNING" as const, code: "sign", algorithm: "ECDSA_P256" },
+    { purpose: "KEK" as const, code: "kek", algorithm: "AES-256-GCM" },
+  ];
 
+  await withRollbackTransaction(async (tx) => {
     for (const { purpose, code, algorithm } of purposes) {
       const existingActive = await tx.select({ id: opaqueServerKeyVersion.id })
         .from(opaqueServerKeyVersion)

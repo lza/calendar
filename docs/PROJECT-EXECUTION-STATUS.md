@@ -3944,3 +3944,5 @@ Drizzle integration-test rollback coverage (2026-12-26): the cross-owner danglin
 CI/source correction (2026-12-26): the cross-owner rollback fixture's two security-service invocations are explicitly bound to its transaction (`completeRecoveryWithChallenge(tx, ...)` and `revokeAuthDevice(tx, ...)`) so both observe the uncommitted second-user fixture and remain within the rollback boundary.
 
 Drizzle integration-test rollback coverage (2026-12-26): the active-key-version uniqueness test now runs in an outer rollback transaction. Each expected partial-unique-index violation uses a nested savepoint, allowing the test to continue across all key purposes without aborting the outer transaction. Temporary ACTIVE anchors and the RETIRING row are automatically discarded by rollback; explicit fixture cleanup is no longer needed.
+
+CI/source correction (2026-12-26): retained the key-purpose test's local unique suffix and purpose/algorithm matrix outside the rollback callback after moving its fixture setup into the transaction.
