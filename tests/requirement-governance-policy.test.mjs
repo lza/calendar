@@ -24,7 +24,7 @@ test("requires a reason when no new requirement is declared", () => assert.ok(va
 test("accepts a justified change without a new requirement", () => assert.deepEqual(validateRequirementGovernance(input({ intake: { newRequirement: "NO", reason: "This is a dependency-only maintenance update." } })), []));
 test("requires global-scope declaration for new requirements", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "YES" } })).some(error => error.includes("approved global scope"))));
 test("requires a reason for a locally scoped requirement", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "YES", globalScope: "NO", reason: "" } })).some(error => error.includes("concrete reason"))));
-test("accepts a justified local requirement without globalizing it", () => assert.deepEqual(validateRequirementGovernance(input({ intake: { newRequirement: "YES", globalScope: "NO", reason: "This applies only to the Calendar holiday editor." })), []));
+test("accepts a justified local requirement without globalizing it", () => assert.deepEqual(validateRequirementGovernance(input({ intake: { newRequirement: "YES", globalScope: "NO", reason: "This applies only to the Calendar holiday editor." } })), []));
 test("validates GOV and ADR identifiers", () => {
   const errors = validateRequirementGovernance(input({ intake: { ...input().intake, govId: "bad", adrId: "bad" } }));
   assert.ok(errors.some(error => error.includes("GOV ID")));

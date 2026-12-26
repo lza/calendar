@@ -4781,3 +4781,26 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - PR 模板新增强制需求受理区；共享 CI 增加需求治理检查和策略模块 line/branch/function 100% 覆盖率门禁。
 - 新增 `tests/requirement-governance-policy.test.mjs` 覆盖正常流程、局部/非新需求、缺少声明、GOV/ADR无效、文档登记缺失、矩阵映射缺失、缺少完整文档基线、实现先于文档、同提交混合、SHA不符和未声明实现提交等负向路径。
 - 本批只实现治理检查器与CI门禁，不提前扩展业务代码；首轮CI及真实非Draft PR路径尚待验收。
+
+
+### 2026-12-27：GOV-GOVERNANCE-001 首轮 CI 修复
+
+**开始时基线**
+- Branch：`feat/opaque-rfc9807-prototype`
+- HEAD：`dbed159e137b71341185d78ab4c5b411f044f848`
+- PR #72：Open / Draft / Unmerged；保持不变。
+- 首轮 CI：run `51994087059`，失败于 `governance:test-requirement-policy`。
+
+**本轮核查**
+- 失败原因已从 GitHub Actions job log 确认：`tests/requirement-governance-policy.test.mjs` 中“accepts a justified local requirement without globalizing it”测试的对象字面量少一个右花括号，Node.js 在加载测试文件时抛出 SyntaxError。
+- 由于测试文件未能解析，覆盖率报告为 0%；这不是实际业务分支覆盖不足，不得通过降低 100% 覆盖率门槛解决。
+- PostgreSQL 服务仍使用 PostgreSQL 16 Alpine；本次失败与数据库无关。
+- 新增的 PR Draft 延迟校验步骤均按预期 defer；PR #72 不会因此被转为 Ready。
+
+**本轮修复**
+- 修复上述测试用例语法，保留全部 100% statements/branches/functions 覆盖率门槛。
+- 下一步提交后以新 HEAD 的 Push/PR CI 结果为准；在 CI 通过前，GOV-GOVERNANCE-001 的 G3 状态仍为待验证。
+
+**尚未完成**
+- 本次修复提交的 SHA 与新 CI run 尚待回填。
+- 非 Draft PR 路径仍需通过独立测试/受控验证确认，不能将 Draft defer 误报为强制门禁已实测通过。
