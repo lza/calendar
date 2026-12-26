@@ -3491,3 +3491,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - scripts/check-drizzle-lifecycle-contract.mjs 同步扩展为检查五个数据库生命周期命令，阻止 Prisma 命令重新进入这些入口。
 - 当前最新已核验代码基线：3ab748ee60a77ffa2cd9a277115d906426ce3323；Push CI、PR CI、Catalog Audit、Dependency Probe 均成功。PR #73 和 PR #72 保持 Open / Draft / Unmerged。
 - 本轮数据库生命周期切换提交及其新 HEAD 的 CI 结果须在后续记录；此处不把基线 SHA 的绿色结果冒充新提交验收。
+
+
+## 2026-12-26 — Drizzle auth-key rotation integration coverage
+
+- Migrated the three key-rotation integration scenarios in `tests/auth-persistence.integration.test.ts` from isolated Prisma clients and Prisma CRUD to the shared Drizzle pool.
+- Preserved KEK endpoint validation, one-in-flight rotation behavior, concurrent start arbitration, and the database partial unique index enforcing one ACTIVE key version per purpose.
+- PostgreSQL unique-constraint assertions now check SQLSTATE `23505` rather than Prisma's adapter-specific `P2002`; test cleanup is scoped by generated rotation/key IDs.
+- Remaining auth-persistence tests still contain Prisma fixture and query usage; Prisma runtime removal is not yet complete.

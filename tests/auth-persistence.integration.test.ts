@@ -2,9 +2,9 @@ import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
-import { authRateLimit } from "../lib/db/schema";
+import { authKeyRotation, authRateLimit, opaqueServerKeyVersion } from "../lib/db/schema";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
@@ -646,7 +646,6 @@ test("application recovery guard rejects mismatched session and device reference
 
 test("key rotation records require KEK endpoints and only one in-flight rotation", integrationOptions, async () => {
   if (!databaseUrl) return;
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const suffix = randomUUID();
   const oldKekId = `rot-old-${suffix}`;
   const newKekId = `rot-new-${suffix}`;
@@ -656,14 +655,12 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
   const keyIds = [oldKekId, newKekId, otherKekId, signingKeyId];
 
   try {
-    await db.opaqueServerKeyVersion.createMany({
-      data: [
-        { id: oldKekId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
-        { id: newKekId, purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
-        { id: otherKekId, purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
-        { id: signingKeyId, purpose: "SERVER_SIGNING", status: "RETIRED", algorithm: "ECDSA_P256" },
-      ],
-    });
+    await drizzleDb.insert(opaqueServerKeyVersion).values([
+      { id: oldKekId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+      { id: newKekId, purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+      { id: otherKekId, purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+      { id: signingKeyId, purpose: "SERVER_SIGNING", status: "RETIRED", algorithm: "ECDSA_P256" },
+    ]);
 
     assert.equal(
       await startAuthKeyRotation(drizzleDb, { oldKekId: signingKeyId, newKekId }),
@@ -675,47 +672,41 @@ test("key rotation records require KEK endpoints and only one in-flight rotation
       null,
       "a missing key version must be rejected by the application service",
     );
-    // Even an explicit non-KEK purpose cannot bypass the database CHECK.
-    await assert.rejects(() => db.authKeyRotation.create({
-      data: {
-        oldKekId: signingKeyId,
-        oldKekPurpose: "SERVER_SIGNING",
-        newKekId,
-      },
+    await assert.rejects(() => drizzleDb.insert(authKeyRotation).values({
+      id: randomUUID(),
+      oldKekId: signingKeyId,
+      oldKekPurpose: "SERVER_SIGNING",
+      newKekId,
+      updatedAt: new Date(),
     }));
 
     const first = await startAuthKeyRotation(drizzleDb, { oldKekId, newKekId });
     assert.ok(first);
     rotationIds.push(first.id);
 
-    // Purpose is immutable in the key metadata registration workflow; the
-    // rotation service never accepts a purpose override from its caller.
     assert.equal(
       await startAuthKeyRotation(drizzleDb, { oldKekId, newKekId: otherKekId }),
       null,
       "a second in-flight rotation must be rejected",
     );
 
-    await db.authKeyRotation.update({
-      where: { id: first.id },
-      data: { status: "ABORTED", completedAt: new Date() },
-    });
+    await drizzleDb.update(authKeyRotation)
+      .set({ status: "ABORTED", completedAt: new Date(), updatedAt: new Date() })
+      .where(eq(authKeyRotation.id, first.id));
 
     const second = await startAuthKeyRotation(drizzleDb, { oldKekId, newKekId: otherKekId });
     assert.ok(second);
     rotationIds.push(second.id);
   } finally {
     if (rotationIds.length > 0) {
-      await db.authKeyRotation.deleteMany({ where: { id: { in: rotationIds } } });
+      await drizzleDb.delete(authKeyRotation).where(inArray(authKeyRotation.id, rotationIds));
     }
-    await db.opaqueServerKeyVersion.deleteMany({ where: { id: { in: keyIds } } });
-    await db.$disconnect();
+    await drizzleDb.delete(opaqueServerKeyVersion).where(inArray(opaqueServerKeyVersion.id, keyIds));
   }
 });
 
 test("concurrent key rotation starts have one winner and reject serialization conflicts", integrationOptions, async () => {
   if (!databaseUrl) return;
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const suffix = randomUUID();
   const keyIds = [
     `rot-race-old-a-${suffix}`,
@@ -726,14 +717,12 @@ test("concurrent key rotation starts have one winner and reject serialization co
   const rotationIds: string[] = [];
 
   try {
-    await db.opaqueServerKeyVersion.createMany({
-      data: [
-        { id: requiredAt(keyIds, 0), purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
-        { id: requiredAt(keyIds, 1), purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
-        { id: requiredAt(keyIds, 2), purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
-        { id: requiredAt(keyIds, 3), purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
-      ],
-    });
+    await drizzleDb.insert(opaqueServerKeyVersion).values([
+      { id: requiredAt(keyIds, 0), purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+      { id: requiredAt(keyIds, 1), purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+      { id: requiredAt(keyIds, 2), purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+      { id: requiredAt(keyIds, 3), purpose: "KEK", status: "PREPARED", algorithm: "AES-256-GCM" },
+    ]);
 
     const results = await Promise.all([
       startAuthKeyRotation(drizzleDb, { oldKekId: requiredAt(keyIds, 0), newKekId: requiredAt(keyIds, 1) }),
@@ -742,24 +731,20 @@ test("concurrent key rotation starts have one winner and reject serialization co
     const winners = results.filter((result): result is { id: string } => result !== null);
     assert.equal(winners.length, 1);
     rotationIds.push(requiredAt(winners, 0).id);
-    assert.equal(
-      await db.authKeyRotation.count({
-        where: { status: { notIn: ["ABORTED", "RETIRED"] } },
-      }),
-      1,
-    );
+    const activeRotations = await drizzleDb.select({ id: authKeyRotation.id })
+      .from(authKeyRotation)
+      .where(notInArray(authKeyRotation.status, ["ABORTED", "RETIRED"]));
+    assert.equal(activeRotations.length, 1);
   } finally {
     if (rotationIds.length > 0) {
-      await db.authKeyRotation.deleteMany({ where: { id: { in: rotationIds } } });
+      await drizzleDb.delete(authKeyRotation).where(inArray(authKeyRotation.id, rotationIds));
     }
-    await db.opaqueServerKeyVersion.deleteMany({ where: { id: { in: keyIds } } });
-    await db.$disconnect();
+    await drizzleDb.delete(opaqueServerKeyVersion).where(inArray(opaqueServerKeyVersion.id, keyIds));
   }
 });
 
 test("database permits at most one ACTIVE key version per purpose", integrationOptions, async () => {
   if (!databaseUrl) return;
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const suffix = randomUUID();
   const createdIds: string[] = [];
   const purposes = [
@@ -770,49 +755,42 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
 
   try {
     for (const { purpose, code, algorithm } of purposes) {
-      // The dedicated persistence-test database may already contain legitimate
-      // ACTIVE metadata registered by auth:keys:register. Reuse that row as
-      // the uniqueness anchor instead of assuming the purpose is empty.
-      const existingActive = await db.opaqueServerKeyVersion.findFirst({
-        where: { purpose, status: "ACTIVE" },
-        select: { id: true },
-      });
+      const existingActive = await drizzleDb.select({ id: opaqueServerKeyVersion.id })
+        .from(opaqueServerKeyVersion)
+        .where(and(
+          eq(opaqueServerKeyVersion.purpose, purpose),
+          eq(opaqueServerKeyVersion.status, "ACTIVE"),
+        ))
+        .limit(1);
 
-      if (!existingActive) {
+      if (existingActive.length === 0) {
         const anchorId = `tka-${code}-${suffix}`;
-        await db.opaqueServerKeyVersion.create({
-          data: { id: anchorId, purpose, status: "ACTIVE", algorithm },
+        await drizzleDb.insert(opaqueServerKeyVersion).values({
+          id: anchorId, purpose, status: "ACTIVE", algorithm,
         });
         createdIds.push(anchorId);
       }
 
       await assert.rejects(
-        () => db.opaqueServerKeyVersion.create({
-          data: {
-            id: `tkd-${code}-${suffix}`,
-            purpose,
-            status: "ACTIVE",
-            algorithm,
-          },
+        () => drizzleDb.insert(opaqueServerKeyVersion).values({
+          id: `tkd-${code}-${suffix}`, purpose, status: "ACTIVE", algorithm,
         }),
         (error: unknown) => typeof error === "object" && error !== null &&
-          "code" in error && error.code === "P2002",
+          "code" in error && error.code === "23505",
       );
     }
 
     const retiringId = `tkr-${suffix}`;
-    await db.opaqueServerKeyVersion.create({
-      data: { id: retiringId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM" },
+    await drizzleDb.insert(opaqueServerKeyVersion).values({
+      id: retiringId, purpose: "KEK", status: "RETIRING", algorithm: "AES-256-GCM",
     });
     createdIds.push(retiringId);
   } finally {
     if (createdIds.length > 0) {
-      await db.opaqueServerKeyVersion.deleteMany({ where: { id: { in: createdIds } } });
+      await drizzleDb.delete(opaqueServerKeyVersion).where(inArray(opaqueServerKeyVersion.id, createdIds));
     }
-    await db.$disconnect();
   }
 });
-
 
 test("password changes revoke active sessions without deleting session records", integrationOptions, async () => {
   await withFixture(async (db, ids) => {
