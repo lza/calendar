@@ -3355,3 +3355,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Exact-HEAD PR CI for `928d29b01a6603581d53c6526328d1385ac81988` passed Push CI, Drizzle Dependency Resolution Probe and PostgreSQL 16 Catalog Audit. The PR quality gate stopped at TypeScript typecheck before integration tests/build.
 - Corrected three type errors in the new calendar Drizzle persistence layer: imported the date-bound operators used by the admin public-festival year filter; handled the aggregate count query as a potentially empty result; and normalized Zod partial-patch fields so absent properties are omitted rather than passed as explicit `undefined` under `exactOptionalPropertyTypes`.
 - No behavior, schema, migration, lock ordering, route contract or authorization policy changed. All prior green gates are tied to the old SHA and must be rerun on the corrective commit.
+
+
+## 2026-12-26 Annual schedule and statutory rule version Drizzle cutover
+
+- Added a dedicated typed Drizzle persistence module for annual holiday schedule and statutory rule version lifecycle operations: import, activate/deactivate, and delete.
+- Migrated the annual-schedule and holiday-rules import/activation/deletion API routes away from the Prisma compatibility client. Admin role is rechecked under a locked User row in the same transaction; advisory transaction locks continue to serialize version mutations.
+- Preserved annual schedule single-active-version-per-country/year behavior and statutory effective-date timeline clipping/deactivation rules. Country CN scope remains enforced for activation and deletion; imports retain the document country and unique-version enforcement.
+- Updated calendar integration coverage to invoke the Drizzle version services while retaining transitional Prisma only for existing fixture creation, non-version calendar domain coverage, and independent read assertions. Concurrent import and activation cases remain real concurrent transactions.
+- No schema or migration changed. Exact-HEAD CI must verify TypeScript, PostgreSQL integration/concurrency tests, Next.js build, Dependency Probe and Catalog Audit; no local checks are claimed.

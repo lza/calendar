@@ -3,8 +3,7 @@ import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentUser } from "@/lib/session";
 import { yamlImportRequestSchema } from "@/lib/schemas/holiday-import";
 import { parseStatutoryRulesYaml } from "@/lib/server/holiday-import";
-import { importStatutoryRules } from "@/lib/calendar-integrity";
-import { prisma } from "@/lib/prisma";
+import { importStatutoryRules, calendarVersionDatabase } from "@/lib/calendar-version-drizzle";
 
 export const runtime = "nodejs";
 
@@ -31,7 +30,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await importStatutoryRules(prisma, user.id, document, requestData.data.yamlText);
+    const result = await importStatutoryRules(calendarVersionDatabase, user.id, document, requestData.data.yamlText);
     return NextResponse.json({ success: true, ...result }, { status: 201 });
   } catch (error) {
     console.error("Statutory rule import failed", error);

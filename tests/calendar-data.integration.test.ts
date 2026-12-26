@@ -23,6 +23,8 @@ import {
 } from "../lib/calendar-integrity";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "../lib/schemas/holiday-import";
 import { parseChinaFestivalDateRule } from "../lib/schemas/china-festival";
+import { db as drizzleDb } from "../lib/db/client";
+import { importAnnualSchedule as importAnnualScheduleDrizzle, importStatutoryRules as importStatutoryRulesDrizzle, setAnnualScheduleActive as setAnnualScheduleActiveDrizzle, setStatutoryRuleActive as setStatutoryRuleActiveDrizzle, deleteAnnualSchedule as deleteAnnualScheduleDrizzle, deleteStatutoryRuleSet as deleteStatutoryRuleSetDrizzle } from "../lib/calendar-version-drizzle";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
@@ -143,8 +145,8 @@ test("concurrent annual schedule imports serialize to one active version per cou
   await withUsers(async (db, ids) => {
     const year = 2097;
     const results = await Promise.all([
-      importAnnualSchedule(db, ids.adminId, annualDocument(year, "parallel-a"), "fixture-a"),
-      importAnnualSchedule(db, ids.secondAdminId, annualDocument(year, "parallel-b"), "fixture-b"),
+      importAnnualScheduleDrizzle(drizzleDb, ids.adminId, annualDocument(year, "parallel-a"), "fixture-a"),
+      importAnnualScheduleDrizzle(drizzleDb, ids.secondAdminId, annualDocument(year, "parallel-b"), "fixture-b"),
     ]);
     assert.equal(results.length, 2);
     const active = await db.annualHolidaySchedule.findMany({
@@ -157,8 +159,8 @@ test("concurrent annual schedule imports serialize to one active version per cou
 test("concurrent statutory rule imports serialize updates to the effective timeline", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
     const results = await Promise.all([
-      importStatutoryRules(db, ids.adminId, statutoryDocument("parallel-a"), "fixture-a"),
-      importStatutoryRules(db, ids.secondAdminId, statutoryDocument("parallel-b"), "fixture-b"),
+      importStatutoryRulesDrizzle(drizzleDb, ids.adminId, statutoryDocument("parallel-a"), "fixture-a"),
+      importStatutoryRulesDrizzle(drizzleDb, ids.secondAdminId, statutoryDocument("parallel-b"), "fixture-b"),
     ]);
     assert.equal(results.length, 2);
     const active = await db.statutoryRuleSet.findMany({
@@ -172,11 +174,11 @@ test("concurrent statutory rule imports serialize updates to the effective timel
 test("concurrent annual schedule activations serialize across different administrators", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
     const year = 2095;
-    const first = await importAnnualSchedule(db, ids.adminId, annualDocument(year, "activate-a"), "fixture-a");
-    const second = await importAnnualSchedule(db, ids.secondAdminId, annualDocument(year, "activate-b"), "fixture-b");
+    const first = await importAnnualScheduleDrizzle(drizzleDb, ids.adminId, annualDocument(year, "activate-a"), "fixture-a");
+    const second = await importAnnualScheduleDrizzle(drizzleDb, ids.secondAdminId, annualDocument(year, "activate-b"), "fixture-b");
     await Promise.all([
-      setAnnualScheduleActive(db, ids.adminId, first.id, true),
-      setAnnualScheduleActive(db, ids.secondAdminId, second.id, true),
+      setAnnualScheduleActiveDrizzle(drizzleDb, ids.adminId, first.id, true),
+      setAnnualScheduleActiveDrizzle(drizzleDb, ids.secondAdminId, second.id, true),
     ]);
     const active = await db.annualHolidaySchedule.findMany({
       where: { country: "CN", year, isActive: true },
@@ -187,11 +189,11 @@ test("concurrent annual schedule activations serialize across different administ
 
 test("concurrent statutory rule activations serialize across different administrators", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
-    const first = await importStatutoryRules(db, ids.adminId, statutoryDocument("activate-a"), "fixture-a");
-    const second = await importStatutoryRules(db, ids.secondAdminId, statutoryDocument("activate-b"), "fixture-b");
+    const first = await importStatutoryRulesDrizzle(drizzleDb, ids.adminId, statutoryDocument("activate-a"), "fixture-a");
+    const second = await importStatutoryRulesDrizzle(drizzleDb, ids.secondAdminId, statutoryDocument("activate-b"), "fixture-b");
     await Promise.all([
-      setStatutoryRuleActive(db, ids.adminId, first.id, true),
-      setStatutoryRuleActive(db, ids.secondAdminId, second.id, true),
+      setStatutoryRuleActiveDrizzle(drizzleDb, ids.adminId, first.id, true),
+      setStatutoryRuleActiveDrizzle(drizzleDb, ids.secondAdminId, second.id, true),
     ]);
     const active = await db.statutoryRuleSet.findMany({
       where: { country: "CN", isActive: true, effectiveFrom: new Date("2098-01-01T00:00:00.000Z") },
@@ -340,13 +342,13 @@ test("holiday version mutation services reject records outside the China scope",
     });
 
     try {
-      assert.equal(await setAnnualScheduleActive(db, ids.adminId, annual.id, false), null);
-      assert.equal(await setAnnualScheduleActive(db, ids.adminId, annual.id, true), null);
-      assert.equal(await deleteAnnualSchedule(db, ids.adminId, annual.id), false);
+      assert.equal(await setAnnualScheduleActiveDrizzle(drizzleDb, ids.adminId, annual.id, false), null);
+      assert.equal(await setAnnualScheduleActiveDrizzle(drizzleDb, ids.adminId, annual.id, true), null);
+      assert.equal(await deleteAnnualScheduleDrizzle(drizzleDb, ids.adminId, annual.id), false);
 
-      assert.equal(await setStatutoryRuleActive(db, ids.adminId, statutory.id, false), null);
-      assert.equal(await setStatutoryRuleActive(db, ids.adminId, statutory.id, true), null);
-      assert.equal(await deleteStatutoryRuleSet(db, ids.adminId, statutory.id), false);
+      assert.equal(await setStatutoryRuleActiveDrizzle(drizzleDb, ids.adminId, statutory.id, false), null);
+      assert.equal(await setStatutoryRuleActiveDrizzle(drizzleDb, ids.adminId, statutory.id, true), null);
+      assert.equal(await deleteStatutoryRuleSetDrizzle(drizzleDb, ids.adminId, statutory.id), false);
 
       const unchangedAnnual = await db.annualHolidaySchedule.findUniqueOrThrow({ where: { id: annual.id } });
       const unchangedStatutory = await db.statutoryRuleSet.findUniqueOrThrow({ where: { id: statutory.id } });
@@ -399,7 +401,7 @@ test("ChinaFestival JSON data fails closed for unknown schema versions and malfo
 test("non-administrators cannot import annual schedules even when invoking the domain service directly", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
     await assert.rejects(
-      () => importAnnualSchedule(db, ids.userId, annualDocument(2096, "unauthorized"), "fixture"),
+      () => importAnnualScheduleDrizzle(drizzleDb, ids.userId, annualDocument(2096, "unauthorized"), "fixture"),
       /CALENDAR_ADMIN_REQUIRED/,
     );
     assert.equal(await db.annualHolidaySchedule.count({ where: { year: 2096, version: "unauthorized" } }), 0);
@@ -433,19 +435,19 @@ test("all calendar version mutations recheck administrator role inside the domai
       /CALENDAR_ADMIN_REQUIRED/,
     );
     await assert.rejects(
-      () => setAnnualScheduleActive(db, ids.userId, annual.id, false),
+      () => setAnnualScheduleActiveDrizzle(drizzleDb, ids.userId, annual.id, false),
       /CALENDAR_ADMIN_REQUIRED/,
     );
     await assert.rejects(
-      () => setStatutoryRuleActive(db, ids.userId, statutory.id, false),
+      () => setStatutoryRuleActiveDrizzle(drizzleDb, ids.userId, statutory.id, false),
       /CALENDAR_ADMIN_REQUIRED/,
     );
     await assert.rejects(
-      () => deleteAnnualSchedule(db, ids.userId, annual.id),
+      () => deleteAnnualScheduleDrizzle(drizzleDb, ids.userId, annual.id),
       /CALENDAR_ADMIN_REQUIRED/,
     );
     await assert.rejects(
-      () => deleteStatutoryRuleSet(db, ids.userId, statutory.id),
+      () => deleteStatutoryRuleSetDrizzle(drizzleDb, ids.userId, statutory.id),
       /CALENDAR_ADMIN_REQUIRED/,
     );
 
