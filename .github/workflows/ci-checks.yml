@@ -66,8 +66,14 @@ jobs:
       - name: Enforce document governance and obsolete instruction policy
         run: pnpm docs:check-governance
 
+      - name: Validate document lifecycle registry
+        run: pnpm docs:check-registry
+
       - name: Validate global requirement traceability matrix
         run: pnpm docs:check-traceability
+
+      - name: Enforce no external network calls inside database transactions
+        run: pnpm db:check-transaction-network
 
       - name: Typecheck
         run: pnpm typecheck

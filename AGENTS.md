@@ -1,6 +1,6 @@
 # 仓库协作与执行规范
 
-> 全局架构、工程质量、数据库/API 契约和研发交付的唯一规范入口：[PLATFORM-ARCHITECTURE-STANDARDS.md](docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md)。开始任务前必须读取该索引和 [项目执行台账](docs/PROJECT-EXECUTION-STATUS.md)。Git/PR/CI 与助手执行遵循 [development-and-delivery-governance.md](docs/architecture/development-and-delivery-governance.md)。
+> 全局架构、工程质量、数据库/API 契约和研发交付的唯一规范入口：[PLATFORM-ARCHITECTURE-STANDARDS.md](docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md)。开始任务前必须读取该索引、[文档生命周期登记册](docs/architecture/DOCUMENT-STATUS-REGISTRY.json)和 [项目执行台账](docs/PROJECT-EXECUTION-STATUS.md)。Git/PR/CI 与助手执行遵循 [development-and-delivery-governance.md](docs/architecture/development-and-delivery-governance.md)。
 
 # 页面文案与标题规范
 

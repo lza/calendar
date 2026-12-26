@@ -8,6 +8,7 @@
 - `docs/architecture/PLATFORM-DECISION-REGISTER.md` 是用户批准的全局决策登记册。
 - `docs/architecture/product-decision-register.md` 是模块级产品决策入口。
 - `docs/PROJECT-EXECUTION-STATUS.md` 是进度、阶段、提交、PR、CI 和遗留任务台账，不是规范正文，也不能推翻已批准规范。
+- `docs/architecture/DOCUMENT-STATUS-REGISTRY.json` 是全仓 Markdown 文档生命周期登记册；每份文档必须且只能登记一次，历史文档必须标注 `HISTORICAL / SUPERSEDED` 并链接当前替代规范。
 - 专项架构/安全/数据库/测试文档是对应领域的权威正文。
 - 代码、Workflow 和 CI 结果用于证明实施事实；它们不能自动改变用户批准的规范。
 - 历史盘点、迁移快照和旧设计稿必须标注日期、历史范围和当前是否仍适用。
@@ -32,6 +33,7 @@
 - 历史 Prisma Schema/Migration 的描述仅作为迁移证据；当前数据库权威是 Drizzle。
 - 历史 ER 的“外键”“复合 FK”等描述必须明确改写为逻辑引用/应用层校验；不得留下可被理解为允许物理 FK 的实现指令。
 - 对过期技术方案，添加指向当前权威规范的链接和纠正说明；不要静默删除其历史事实。
+- 文档登记册必须覆盖所有 `docs/**/*.md` 以及根目录 `README.md`、`AGENTS.md`、`PRODUCT_ANALYSIS.md`；新增、移动、删除文档必须同步更新登记册。
 
 ## 4. 文档更新要求
 

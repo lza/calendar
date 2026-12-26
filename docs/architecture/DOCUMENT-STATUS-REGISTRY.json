@@ -1,0 +1,315 @@
+{
+  "schemaVersion": 1,
+  "policy": "Every tracked Markdown document has one lifecycle classification. Historical documents are retained, must carry an explicit HISTORICAL / SUPERSEDED marker, and must link to current replacement authority. Registry classification never overrides the global architecture index.",
+  "documents": [
+    {
+      "path": "AGENTS.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "PRODUCT_ANALYSIS.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "README.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/DRIZZLE-MIGRATION-PLAN.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/architecture/database-and-api-contract-standard.md",
+        "docs/PROJECT-EXECUTION-STATUS.md"
+      ]
+    },
+    {
+      "path": "docs/DRIZZLE-SCHEMA-PARITY.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/architecture/database-and-api-contract-standard.md",
+        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
+      ]
+    },
+    {
+      "path": "docs/LOGICAL-REFERENCE-INVENTORY.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/architecture/database-and-api-contract-standard.md"
+      ]
+    },
+    {
+      "path": "docs/PROJECT-EXECUTION-STATUS.md",
+      "status": "EXECUTION_LEDGER",
+      "supersededBy": [
+        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/data-ownership-map.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/architecture/monorepo-sso-platform.md",
+        "docs/architecture/database-and-api-contract-standard.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/database-and-api-contract-standard.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/database-logical-reference-inventory.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/LOGICAL-REFERENCE-INVENTORY.md",
+        "docs/architecture/database-and-api-contract-standard.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/database-reference-integrity-migration.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/LOGICAL-REFERENCE-INVENTORY.md",
+        "docs/architecture/database-and-api-contract-standard.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/development-and-delivery-governance.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/document-authority-and-conflict-resolution.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/drizzle-migration-authority-transition.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/architecture/database-and-api-contract-standard.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/github-actions-ci-cd.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/global-engineering-quality-standard.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/monorepo-inventory.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/architecture/monorepo-sso-platform.md",
+        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/monorepo-sso-platform.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/monorepo-testing-migration-baseline.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/architecture/monorepo-testing-strategy.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/monorepo-testing-strategy.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/postgresql-database-development-standard.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": [
+        "docs/architecture/database-and-api-contract-standard.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/product-decision-register.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/serverless-deployment-architecture.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/serverless-runtime-hard-requirements.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/sso-architecture-review.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/architecture/sso-authorization-architecture-v1.md",
+        "docs/architecture/unified-authorization-audit-execution.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/sso-authorization-architecture-v1.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/sso-database-er-model.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/architecture/database-and-api-contract-standard.md"
+      ]
+    },
+    {
+      "path": "docs/architecture/sso-resource-manifest-rbac.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/unified-authorization-audit-execution.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/email-smtp-setup.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/fonts.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/security.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/security/3a-rbac-audit-plan.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/architecture/unified-authorization-audit-execution.md",
+        "docs/security/sso-security-architecture.md"
+      ]
+    },
+    {
+      "path": "docs/security/audit-ledger-architecture.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/security/audit-operation-branch-coverage.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/architecture/unified-authorization-audit-execution.md"
+      ]
+    },
+    {
+      "path": "docs/security/auth-key-management.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/security/auth-rate-limiting.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/security/auth-request-inputs.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/security/credential-migration-plan.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/security/kek-rotation-runbook.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/security/maintenance-operation-inventory.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/security/audit-ledger-architecture.md"
+      ]
+    },
+    {
+      "path": "docs/security/opaque-account-recovery-plan.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/security/opaque-production-architecture.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/security/opaque-rfc9807-prototype.md",
+      "status": "HISTORICAL_SUPERSEDED",
+      "supersededBy": [
+        "docs/security/opaque-production-architecture.md",
+        "docs/PROJECT-EXECUTION-STATUS.md"
+      ]
+    },
+    {
+      "path": "docs/security/password-reset-email-delivery.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/email-smtp-setup.md"
+      ]
+    },
+    {
+      "path": "docs/security/sso-security-architecture.md",
+      "status": "ACTIVE",
+      "supersededBy": [
+        "docs/architecture/unified-authorization-audit-execution.md",
+        "docs/architecture/sso-authorization-architecture-v1.md"
+      ]
+    }
+  ]
+}

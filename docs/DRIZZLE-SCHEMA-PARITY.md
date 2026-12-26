@@ -1,5 +1,7 @@
 # Drizzle Schema Parity Inventory
 
+> **HISTORICAL / SUPERSEDED — Drizzle Schema parity 历史盘点。** 本文仅保留迁移期字段与约束核对证据，不作为当前实施清单；当前数据库/API 契约以 [全局数据库与 API 契约规范](./architecture/database-and-api-contract-standard.md) 为准。
+>
 > **历史 Schema parity 盘点：** 本文记录 Drizzle 迁移初期对历史 Prisma schema/SQL 的字段和约束对照；其早期 D1 状态和未完成清单不代表当前迁移状态。当前完成情况以 [Drizzle 迁移计划](./DRIZZLE-MIGRATION-PLAN.md)、[Drizzle 生命周期权威记录](./architecture/drizzle-migration-authority-transition.md) 和项目执行台账为准。历史 Prisma 路径只用于审计来源追溯。
 
 

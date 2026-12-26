@@ -53,6 +53,7 @@
 
 ## 5. 规范追踪与治理工作包
 
+- [文档生命周期登记册](./DOCUMENT-STATUS-REGISTRY.json)：逐份登记所有 Markdown 的权威/活动/历史/执行台账状态。
 - [全局规范追踪矩阵](./PLATFORM-REQUIREMENTS-TRACEABILITY.md)：逐条关联 Requirement ID、权威规范、代码入口、测试、CI、证据 SHA 和状态。
 - [Platform Governance & Closure 工作包](./PLATFORM-GOVERNANCE-CLOSURE.md)：记录 G0–G4 治理阶段。
 

@@ -1,5 +1,7 @@
 # 3A 安全控制、RBAC 授权与操作审计实施方案
 
+> **HISTORICAL / SUPERSEDED — 早期 3A / RBAC / 分散式审计实施计划。** 本文保留历史实现背景；当前所有受保护操作必须遵循 [统一授权审计执行规范](../architecture/unified-authorization-audit-execution.md)，不得以本文旧 helper 方案建立新的子应用审计管线。
+>
 > **架构迁移说明（2026-12-27）：** 本文是早期 3A/审计实施计划。统一 PEP、多阶段授权和统一审计执行管线现已成为全局强制规范；本文中逐模块直接调用审计 helper 的旧实施方式仅作为迁移历史，不能作为未来子应用的独立审计架构。当前接入必须遵循 [统一授权审计执行规范](../architecture/unified-authorization-audit-execution.md) 和 [全局规范索引](../architecture/PLATFORM-ARCHITECTURE-STANDARDS.md)。
 
 

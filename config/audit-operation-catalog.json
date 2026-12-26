@@ -1245,6 +1245,20 @@
       "auditRequired": false,
       "implementationStatus": "test-only",
       "reason": "Requires DATABASE_ENVIRONMENT=test and exact disposable test database identity."
+    },
+    {
+      "script": "scripts/check-document-registry.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only CI validation of repository document lifecycle metadata / transaction network-call boundaries; it does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/check-transaction-network-boundary.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only CI validation of repository document lifecycle metadata / transaction network-call boundaries; it does not access or mutate protected business data."
     }
   ]
 }

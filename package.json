@@ -40,7 +40,9 @@
     "audit:check-operation-catalog": "node scripts/check-audit-operation-catalog.mjs",
     "audit:check-operation-catalog:release": "node scripts/check-audit-operation-catalog.mjs --strict",
     "docs:check-governance": "node scripts/check-document-governance.mjs",
-    "docs:check-traceability": "node scripts/check-requirements-traceability.mjs"
+    "docs:check-traceability": "node scripts/check-requirements-traceability.mjs",
+    "docs:check-registry": "node scripts/check-document-registry.mjs",
+    "db:check-transaction-network": "node scripts/check-transaction-network-boundary.mjs --self-test"
   },
   "dependencies": {
     "@serenity-kit/opaque": "1.1.0",
