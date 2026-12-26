@@ -4024,3 +4024,26 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 未执行本地 pnpm 命令；本轮验收完全依据 GitHub Actions 对上述精确 HEAD 的结果。
 - PR #73 仍 Open / Draft / Unmerged，尚未执行 merge；PR #72 保持 Open / Draft / Unmerged。用户已明确授权：Drizzle 子任务完成后优先合并 PR #73，再回到 `feat/opaque-rfc9807-prototype` 继续主线。
 - 主线 Stage 4 object-scope / field-level authorization audit 仍未完成；Drizzle D4 完成不代表 Stage 4 完成。生产 Migration / 部署仍留到 Stage 10。
+
+
+## 2026-12-26 — Drizzle 子任务合并并恢复主线
+
+- PR #73 已按用户授权合并至 feat/opaque-rfc9807-prototype；精确合并提交：e4d2f91ae78c57d5807218fa9dac2c6210503b26。
+- 合并前 PR #73 HEAD：ef8fc3ecb34815b6aabf5c643efc21fd0a7e3a52；该 HEAD 的 PR 主质量门 51932571849、Dependency Probe 51932571838、PostgreSQL 16 Catalog Audit 51932571919 均 success；Push CI 51932567901 success（PR 分支策略跳过共享质量门和 OCI 发布）。
+- PR #73 状态已核实为 Closed / Merged；主线分支 feat/opaque-rfc9807-prototype 指向合并提交 e4d2f91ae78c57d5807218fa9dac2c6210503b26。
+- PR #72 状态核实为 Open / Draft / Unmerged；未改变其状态。PR #73 合并前先转为 Ready for review（GitHub 不允许合并 Draft PR），合并后正常关闭。
+- Drizzle 子任务 D0–D5 和 D4 rollback inventory 已完成。Stage 4 逻辑引用/字段级授权审计继续作为主线工作，不因 ORM 替换而关闭。
+
+## 2026-12-26 — Stage 4 API / Server Component 审计（第二轮）
+
+- 从合并后主线树重新枚举到 31 个 Route Handler 文件（此前计划中的 27 是旧盘点数量，已由当前树更新），覆盖 account、admin、auth/OPAQUE、festivals 和 settings。
+- 首轮按路径/方法、session identity、role check、输入 schema、目标 ID 来源、service call 与 DB access 检查全部 31 个 Route Handler 的入口和关键调用；先前 Calendar/API first-pass 结论继续有效。
+- Admin 写路径：Annual Schedule / Statutory Rule 的 import/activate/delete 服务在事务内锁定 User 并重新验证 ADMIN；ChinaFestival 写服务同样在事务内锁定并复核 ADMIN，且所有读写均约束 CN。Route 层 session role 检查只是早期拒绝，领域服务仍执行权威检查。
+- Custom Festival：创建时由服务端 session identity 决定 userId，服务在事务内锁定 User 并从持久化 role 推导 PERSONAL/PUBLIC；PATCH/DELETE 锁定 User 与目标行并检查 owner/scope。请求 DTO 不接收 userId/scope。
+- Calendar Settings：目标 userId 来源于 session，upsert 服务锁 User 后按唯一 userId 更新。
+- Account routes：profile/avatar/password/device/recovery-code routes 均从 session 取主体；device list/revoke 带 userId 条件；profile 只接受 nickname；avatar 使用有界表单解析和 MIME/signature 检查；password change 进入带 password snapshot / credential-version 竞争保护的事务服务。
+- Auth / OPAQUE routes：登录、注册、密码重置、设备登记和恢复流程使用严格 Zod 输入契约、请求体大小限制、速率限制和事务型服务；未知账号的登录/恢复响应使用统一外部响应。OPAQUE 原型 endpoints 仍默认关闭。
+- Server Components：检查 account、admin ChinaFestival/admin festivals/admin holidays、calendar year/festival management、root/layout 等页面；admin 页面做服务端角色门禁，数据查询限定 CN 或 PUBLIC；用户节日页仅 USER 可访问；Calendar 页面要求登录并按 CN/active 过滤 ChinaFestival。
+- 当前 app tree 中未发现独立 Server Action 模块；仍需对全树 TS/TSX 做字面 use server 指令检索，并覆盖非页面组件。
+- 本轮尚未完成所有 service / raw SQL / bulk / scripts / background job 的字段级和逻辑引用审计；没有发现已审查路径中的跨用户对象级绕过，但这是有限范围审查，不是 Stage 4 sign-off。
+- 继续检查 app 内组件与 server-only helpers、全部业务 SQL 写入点、脚本与后台任务；把发现的问题转成最小补丁和负向测试，不在证据不足时关闭 Stage 4。
