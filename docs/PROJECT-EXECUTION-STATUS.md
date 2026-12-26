@@ -6,7 +6,7 @@
 > 最后核对：2026-12-26  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 本轮开始时分支 HEAD：`cabd49ccca750a66e37bf4be39e1b76749c917ad`；最近一次代码变更提交：`549d780d7d488d619c699ff7bce0e701a8691cc8`。
+> 当前分支 HEAD：`713ce71117a83055ff1187650571c287a49c0bcf`；本轮代码与测试提交：`713ce71117a83055ff1187650571c287a49c0bcf`。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4137,3 +4137,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 扩展 PostgreSQL 集成回归：在用户拥有的 enrollment challenge、RecoveryChallenge 和 SecureChannel 中额外插入引用不存在 session 的记录；执行 user-wide revocation 后断言所有这些记录均已撤销。
 - 复核 `UserCredential.userId` 规则时确认历史 legacy 用户允许暂时没有 UserCredential 行，认证兼容路径将其视为 credentialVersion=0；首次凭据变更会创建记录并使旧版本 Session 失效。`auth-session-version.integration.test.ts` 已覆盖这一显式兼容契约，因此修正逻辑引用清单，避免错误要求每个历史用户预先存在 credential row。
 - 本轮修改代码和测试后需以 GitHub Actions 对新 HEAD 的结果作为验收依据；Stage 4 仍 OPEN，后续继续审查其他 owner-bound 引用的 orphan cleanup 和负向路径。
+
+
+## 2026-12-26 — Stage 4 orphan cleanup CI acceptance
+
+- 最新代码与测试提交 `713ce71117a83055ff1187650571c287a49c0bcf` 已在临时无 PR 验证分支 `ci/stage4-orphan-cleanup-20261226` 上触发共享完整 CI；验证提交 `eff96fbfafda2f36be999c124d29e3c72515a7ac` 仅额外增加 CI 说明文档，应用代码和测试与上述提交完全一致。
+- GitHub Actions run `51939233349` success。`Detect an open pull request`、共享质量门（Typecheck、TypeScript safety audit、Drizzle lifecycle/runtime contract、空库 baseline、deploy no-op、forward migration rollback/retry、seed idempotency、历史 Prisma migration archive integrity、DB policy、无物理 FK/trigger、Unit + PostgreSQL integration tests、Next.js production build）全部通过；Manual OCI image validation 与 OCI publish 按当前非发布阶段策略 skipped。
+- Push 到 PR #72 所在分支触发的 run `51939121186` 仅执行 PR 检测并按 Draft PR 去重策略跳过共享质量门；因此采用无 PR 的临时验证分支执行了唯一一套完整质量门，未改变 PR #72 状态。PR #72 仍 Open / Draft / Unmerged。
+- `AuthSession.deviceId` 清单表述已收紧为代码可证明的保证：设备撤销事务会原子撤销其会话及依赖状态；恢复证明另行检查设备 ACTIVE。不要把此服务保证误写成 Session resolver 当前会直接 JOIN 检查 AuthDevice。
+- 本轮修复已通过完整 CI；Stage 4 继续 OPEN，下一批转向 OPAQUE recovery / password-reset 引用生命周期与 orphan cleanup 的交叉核对。
