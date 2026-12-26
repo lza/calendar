@@ -4812,3 +4812,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 失败不是实现回归；报告说明新增测试还未覆盖部分短路/缺失字段分支。
 - 本轮扩充边界用例：无效声明枚举、非字符串理由、缺失 GOV/ADR、无效 authority document 类型/扩展名、registry/decision register/traceability 缺失、无源代码路径、空白/非字符串 implementation commit 声明等。
 - 保留 lines/branches/functions 全部 100% 的 CI 阈值；本轮新增测试仍待 CI 复核。
+
+
+### 2026-12-27：GOV-GOVERNANCE-001 分支覆盖率最后一项补齐
+
+- 第二轮 PR CI run `51994743788` 中 30/30 tests passed，语句覆盖率 100%、函数覆盖率 100%，分支覆盖率提升至 98.70%。
+- 剩余未覆盖分支定位于完整 governance baseline commit 判断的第二个条件：提交包含全部强制治理基线文件、但未包含本次 authoritative document。
+- 已补充该边界测试，验证不能把“治理基线齐全但权威规范文件不在同一提交”的提交误判为合格文档基线。
+- 100% line/branch/function 阈值保持不变；等待下一轮 CI 验收。

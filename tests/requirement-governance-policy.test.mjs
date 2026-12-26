@@ -109,3 +109,9 @@ test("handles an absent registry document list", () => {
   const errors = validateRequirementGovernance(input({ registry: {} }));
   assert.ok(errors.some(error => error.includes("registered as AUTHORITATIVE")));
 });
+
+test("requires the authoritative document in the same baseline commit as all required governance files", () => {
+  const incompleteAuthorityCommit = { sha: "baseline-without-authority", files: [...REQUIRED_GOVERNANCE_BASELINE_FILES] };
+  const errors = validateRequirementGovernance(input({ commits: [incompleteAuthorityCommit, implementationCommit] }));
+  assert.ok(errors.some(error => error.includes("single earlier documentation-baseline commit")));
+});
