@@ -3813,3 +3813,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - [x] 同一恢复码并发单赢家测试继续使用已提交 fixture 和共享池独立连接，避免外层未提交事务导致并发测试失真。
 - [x] `consumeOpaqueRecoveryCodeForTransaction` 扩展为接受 `Database | DatabaseTransaction`，使 owner/version 查询与后续消费可以留在同一事务。
 - [ ] 本提交尚待精确 HEAD 的 Push CI、PR 主质量门、Dependency Probe 和 PostgreSQL Catalog Audit 验收。
+
+
+### Drizzle 集成测试回滚覆盖：OPAQUE 账户恢复完成
+
+- 普通成功完成与过期/不支持 key 场景继续使用 withRollbackTransaction；User、credential、recovery、challenge 和授权状态 fixture 与断言全部处于同一事务。
+- AuthAuditEvent / AuthSession 故障注入用例改为外层回滚事务；临时 PostgreSQL trigger/function 在该事务中创建，服务内部 savepoint 回滚后仍可断言所有业务写入均未发生，外层 rollback 同时清理 fixture 和 DDL。
+- fixture 构造失败时，仅对独立 fixture 执行外部清理；事务 fixture 不再错误地通过共享连接池清理未提交数据。
+- 保留设备锁顺序与并发单赢家用例为独立已提交 fixture，继续验证真实跨连接锁等待和 single-winner 行为。
+- 本批变更待精确 HEAD 的 Push CI、PR 主质量门、Drizzle Dependency Probe 和 PostgreSQL 16 Catalog Audit 验收。

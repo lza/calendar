@@ -108,7 +108,7 @@ async function fixture(transaction?: DatabaseTransaction) {
       deviceId, sessionId, credentialVersion, transactional: Boolean(transaction),
     };
   } catch (error) {
-    await deleteUserFixtures(userId);
+    if (!transaction) await deleteUserFixtures(userId);
     throw error;
   }
 }
@@ -257,7 +257,7 @@ test("recovery finish rejects expired challenges, stale credentials, and unsuppo
 });
 
 async function installRecoveryFinishFailureTrigger(
-  db: typeof drizzleDb,
+  db: typeof drizzleDb | DatabaseTransaction,
   table: "AuthAuditEvent" | "AuthSession",
   userId: string,
 ) {
@@ -281,29 +281,15 @@ async function installRecoveryFinishFailureTrigger(
     END;
     $$`));
 
-  try {
-    await db.execute(sql.raw(`CREATE TRIGGER "${triggerName}" BEFORE ${operation} ON "${table}" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`));
-  } catch (error) {
-    await db.execute(sql.raw(`DROP FUNCTION IF EXISTS "${functionName}"()`));
-    throw error;
-  }
-
-  return async () => {
-    try {
-      await db.execute(sql.raw(`DROP TRIGGER IF EXISTS "${triggerName}" ON "${table}"`));
-    } finally {
-      await db.execute(sql.raw(`DROP FUNCTION IF EXISTS "${functionName}"()`));
-    }
-  };
+  await db.execute(sql.raw(`CREATE TRIGGER "${triggerName}" BEFORE ${operation} ON "${table}" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`));
 }
 
 for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {
   test(`recovery finish rolls back every mutation when ${failureTable} persistence fails`, integrationOptions, async () => {
-    const f = await fixture();
-    let removeFailureTrigger: (() => Promise<void>) | undefined;
-    try {
-      removeFailureTrigger = await installRecoveryFinishFailureTrigger(f.db, failureTable, f.userId);
-      await assert.rejects(completeOpaqueAccountRecovery(drizzleDb, {
+    await withRollbackTransaction(async (tx) => {
+      const f = await fixture(tx);
+      await installRecoveryFinishFailureTrigger(f.db, failureTable, f.userId);
+      await assert.rejects(completeOpaqueAccountRecovery(f.db, {
         challengeId: f.challengeId,
         registrationRecord: Buffer.from("new-opaque-record"),
         opaqueKeyId: "opaque-ristretto255-v1",
@@ -325,13 +311,7 @@ for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {
         eq(authAuditEvent.userId, f.userId),
         eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_COMPLETED"),
       ))).length, 0);
-    } finally {
-      try {
-        await removeFailureTrigger?.();
-      } finally {
-        await close(f);
-      }
-    }
+    });
   });
 }
 
