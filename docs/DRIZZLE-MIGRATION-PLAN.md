@@ -223,3 +223,8 @@
 - PR #72 仍 Open / Draft / Unmerged。
 - D0–D5 与 D4 回滚隔离清单已完成；CI wall-clock 的实际耗时比较仍未完成。
 - 本文第 8 节中的历史分支/PR 状态和验收 SHA 是当时快照；以本节的合并记录为准。生产 Migration / 部署仍留到 Stage 10。
+
+
+## 2026-12-26 — Mainline continuation after Drizzle merge
+
+Drizzle migration has been merged (see merge record above). D0–D5 are closed. The remaining work tracked here is limited to historical CI duration comparison; mainline Stage 4 authorization and logical-reference audit proceeds in PROJECT-EXECUTION-STATUS.md and is not a Drizzle migration blocker.
