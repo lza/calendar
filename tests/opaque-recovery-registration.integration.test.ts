@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import { db as drizzleDb, type Database, type DatabaseTransaction } from "../lib/db/client";
-import { authAuditEvent, opaqueAccountRecovery, opaqueRecoveryRegistrationChallenge } from "../lib/db/schema";
+import { authAuditEvent, opaqueAccountRecovery, opaqueRecoveryRegistrationChallenge, user } from "../lib/db/schema";
 import { replaceOpaqueRecoveryCodeSet } from "../lib/security/opaque-recovery-code-store";
 import { consumeOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code-consumption";
 import { startOpaqueRecoveryRegistration } from "../lib/security/opaque-recovery-registration";
@@ -55,7 +55,7 @@ async function close(f: Awaited<ReturnType<typeof fixture>>) {
 }
 
 test("recovery registration challenge is bound to the factor-verified owner and credential version", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  const userId = await withRollbackTransaction(async (tx) => {
     const f = await fixture(tx);
     const started = await startOpaqueRecoveryRegistration(tx, { recoveryId: f.recoveryId });
     assert.equal(started.ok, true);
@@ -72,7 +72,10 @@ test("recovery registration challenge is bound to the factor-verified owner and 
     assert.ok(row.expiresAt.getTime() > Date.now());
     assert.equal((await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, f.userId)))
       .filter((event) => event.eventType === "OPAQUE_RECOVERY_REGISTRATION_STARTED" && event.result === "SUCCESS").length, 1);
+    return f.userId;
   });
+  assert.equal((await drizzleDb.select({ id: user.id }).from(user).where(eq(user.id, userId))).length, 0,
+    "the test fixture must be absent after the outer transaction rolls back");
 });
 
 test("starting again revokes the prior outstanding recovery registration challenge", integrationOptions, async () => {

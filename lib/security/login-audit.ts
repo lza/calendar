@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Database } from "@/lib/db/client";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent } from "@/lib/db/schema";
 
 export type LoginFailureMethod = "LEGACY_SCRYPT" | "OPAQUE";
@@ -11,7 +11,7 @@ export type LoginFailureReason =
   | "OPAQUE_FINISH_REJECTED";
 
 export async function recordLoginFailure(
-  db: Database,
+  db: Database | DatabaseTransaction,
   input: {
     userId: string | null;
     method: LoginFailureMethod;
@@ -19,20 +19,22 @@ export async function recordLoginFailure(
   },
 ): Promise<string | null> {
   try {
-    const [event] = await db
-      .insert(authAuditEvent)
-      .values({
-        id: randomUUID(),
-        userId: input.userId,
-        eventType: "LOGIN_FAILURE",
-        result: "FAILURE",
-        metadata: {
-          method: input.method,
-          reasonCode: input.reasonCode,
-        },
-      })
-      .returning({ id: authAuditEvent.id });
-    return event?.id ?? null;
+    return await db.transaction(async (tx) => {
+      const [event] = await tx
+        .insert(authAuditEvent)
+        .values({
+          id: randomUUID(),
+          userId: input.userId,
+          eventType: "LOGIN_FAILURE",
+          result: "FAILURE",
+          metadata: {
+            method: input.method,
+            reasonCode: input.reasonCode,
+          },
+        })
+        .returning({ id: authAuditEvent.id });
+      return event?.id ?? null;
+    });
   } catch (error) {
     // Failed-login telemetry must not change the generic authentication
     // response or reveal account existence. Never log identifiers or input.

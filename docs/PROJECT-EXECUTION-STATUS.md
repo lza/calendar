@@ -3731,3 +3731,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Added a fixture helper that inserts users and credentials into an existing test transaction.
 - Migrated the non-concurrency OPAQUE recovery-registration cases to the rollback wrapper. The concurrent single-winner case deliberately remains on independent committed fixtures because it must exercise separate PostgreSQL connections.
 - This is the first bounded D4 batch, not completion of the overall test rollback requirement. Cross-connection lock/concurrency tests and separate-process HTTP tests remain explicitly outside the wrapper.
+
+
+## 2026-12-26 — Extend automatic rollback to login-failure audit tests
+
+- Migrated the ordinary login-failure audit cases to `withRollbackTransaction`; user fixtures, audit rows, and trigger DDL are now contained in one outer transaction.
+- Wrapped the login-failure audit insert in a Drizzle transaction/savepoint so a deliberately injected PostgreSQL trigger error can be caught without poisoning the enclosing test transaction.
+- Removed explicit fixture deletion from these rollback-managed cases. The OPAQUE recovery-registration tests now also assert that their user fixture is absent after the wrapper returns.
+- Cross-connection concurrency and separate-process HTTP tests remain on the independent-fixture path.
