@@ -3969,3 +3969,24 @@ CI/source correction (2026-12-26): the first account-write rate-limit rollback c
 - Exact-HEAD CI is required before acceptance; no local typecheck, PostgreSQL test, or build execution is claimed.
 
 CI/source correction (2026-12-26): post-commit source review found that the final calendar version-role test had been appended rather than replaced, leaving its previous committed-fixture variant duplicated. The duplicate legacy test block is removed; exactly one rollback-backed version-role test remains. The correction is recorded before accepting CI for this batch.
+
+
+## 2026-12-26 — Stage 4 object-scope and Calendar API authorization audit (first pass)
+
+- Re-read the current Drizzle logical-reference inventory and Monorepo/API inventory before continuing the main-line Stage 4 work.
+- Reviewed the Calendar route handlers and their backing Drizzle services:
+  - `GET /api/festivals`: ordinary users receive only their own PERSONAL rows plus PUBLIC rows; administrators receive PUBLIC rows only. Response DTOs are schema-validated.
+  - `POST /api/festivals`: caller identity comes from the authenticated session; the request cannot choose `userId` or `scope`. The service locks the User row and derives PERSONAL/PUBLIC from the persisted role.
+  - `PATCH/DELETE /api/festivals/[id]`: the service locks User and target festival, then checks persisted role, owner and scope; callers cannot mutate scope or owner fields.
+  - `PATCH /api/settings`: the target user is the authenticated Subject; the settings service locks that User and upserts by the unique userId key.
+  - ChinaFestival writes: routes validate ADMIN and the domain service independently locks/rechecks the persisted ADMIN role; mutations are constrained to country CN. Read listing is country-scoped and paginated.
+  - Statutory-rule and annual-schedule imports: strict document schemas pin country to CN; import/activate/delete services lock/recheck ADMIN and serialize timeline mutations with PostgreSQL transaction advisory locks.
+- Also sampled account routes:
+  - Profile and avatar mutations use only the authenticated user's ID; profile accepts only nickname, and avatar handling enforces bounded request/file sizes, image signatures, private/no-store reads and rate limits.
+  - Device listing filters by the authenticated user ID and returns a field allowlist rather than device public-key material.
+  - Legacy password change delegates credential mutation to the transaction service, which rechecks the expected password snapshot and revokes prior authorization state.
+- No cross-user object-scope bypass was found in these reviewed routes. This is a bounded source review, not a full Stage 4 authorization sign-off. There is not yet a shared PDP/PEP decision layer; route-level session checks and domain-service enforcement remain the current architecture.
+- Read-only admin routes authorize from the current session snapshot; their queries are scoped, and writes recheck role under the User row lock. The broader revocation/decision consistency model remains a Stage 8 implementation concern.
+- Direct profile/avatar updates are self-scoped User-row writes rather than logical-reference writes; they remain candidates for later account-domain service consolidation but are not evidence of a bypass of the reviewed Calendar ownership rules.
+- Remaining Stage 4 work: complete the 27-Route-Handler object/field authorization map, audit Server Components and Server Actions, enumerate raw SQL/bulk/script/background write paths, and add any missing negative/concurrency tests. No phase is marked complete from this first pass.
+- Exact code baseline `df1d4ee0b3cb0e27583fc5fcada31a2cde980920` passed PR quality run `51929584209`, PostgreSQL Catalog Audit `51929584140`, Dependency Probe `51929584153`, and Push CI `51929579544`. The ledger-only follow-up `4e1d546246c0b0d1f2effffb4d5d524673a9308b` also passed PR quality run `51930021825`, Catalog Audit `51930021787`, Dependency Probe `51930021777`, and Push CI `51930017432`. PR Agent Review was skipped and is not a quality gate.
