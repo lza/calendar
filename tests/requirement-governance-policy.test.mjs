@@ -129,3 +129,22 @@ test("handles a globally scoped intake when the PR has no commits yet", () => {
   }));
   assert.ok(errors.some(error => error.includes("single earlier documentation-baseline commit")));
 });
+
+test("recognizes every supported implementation root and source extension", () => {
+  const cases = [
+    ["apps/example/route.tsx", "tsx"],
+    ["packages/example/index.js", "js"],
+    ["lib/example/index.jsx", "jsx"],
+    ["src/example/module.mjs", "mjs"],
+    ["components/example/module.cjs", "cjs"],
+    ["drizzle/0001_baseline.sql", "sql"],
+    ["db/example/schema.ts", "ts"],
+  ];
+  const codeCommits = cases.map((entry, index) => ({ sha: "code-" + index, files: [entry[0]] }));
+  const errors = validateRequirementGovernance(input({
+    changedPaths: baseline.concat(cases.map(entry => entry[0])),
+    commits: [docsCommit, ...codeCommits],
+    intake: { ...input().intake, implementationCommitSha: codeCommits.map(commit => commit.sha).join(", ") },
+  }));
+  assert.deepEqual(errors, []);
+});

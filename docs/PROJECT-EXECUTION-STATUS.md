@@ -4835,3 +4835,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - PR CI run `51995145522` 执行 32/32 tests，分支覆盖率仍为 98.70%；此前补充的 registry path mismatch 测试未改变报告百分比。
 - 继续补充 PR 尚无 commits 的空集合场景，覆盖 commit 扫描循环的零次迭代、无文档基线和无业务实现的组合；不放宽门槛。
 - 如果下一轮仍未达到 100%，将改为通过 CI 暴露精确 V8 branch range，而不是继续猜测。
+
+
+### 2026-12-27：GOV-GOVERNANCE-001 实现文件识别矩阵
+
+- PR CI run `51995404426` 执行 33/33 tests，但覆盖率仍为 98.70%；空 commits 场景没有改变分支百分比。
+- 为避免只验证 `app/` 入口，新增所有 implementation roots（apps/packages/lib/src/components/drizzle/db）及 TS/TSX/JS/JSX/MJS/CJS/SQL 扩展名的组合测试。
+- 该测试同时验证多个 implementation commits 必须逐一声明，防止门禁只识别首个实现提交。
+- 下一轮以实际覆盖率为准；不降低 100% 门槛。
