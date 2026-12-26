@@ -288,3 +288,8 @@ Authentication and account lifecycle writers accept the stable catalog operation
 
 
 OPAQUE recovery lifecycle and recovery-code operations also pass their catalog operation keys from the Route Handler into the existing transactional writers: recovery start, email confirmation, recovery registration start/completion, recovery-code verification, and recovery-code creation/rotation. The operation key is stored in the same audit metadata envelope as the event-specific allowlisted fields; no recovery secrets are added.
+
+
+### Account profile and avatar audit coverage
+
+Nickname updates and avatar upload/deletion write their audit facts in the same database transaction as the profile/avatar mutation. Successful avatar reads append a sensitive-read event in the same transaction as the avatar row read. The event metadata is bounded to the changed-field identifier or image MIME type/byte length; image bytes, nickname values, and request bodies are never copied into the audit ledger.

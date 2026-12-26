@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { user } from "@/lib/db/schema";
+import { authAuditEvent, user } from "@/lib/db/schema";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { profilePatchSchema } from "@/lib/schemas/auth";

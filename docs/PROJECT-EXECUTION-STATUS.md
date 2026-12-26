@@ -4391,3 +4391,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 这些操作的审计metadata在原有状态变更事务内持久化operationKey；没有扩大审计payload白名单，也没有写入恢复token、恢复码、OPAQUE Record或密钥。
 - Catalog增加六个入口的Route Handler证据并标记运行时绑定完成；当前39个目录入口中已有26个operationKey运行时绑定。
 - 本批代码与前一批认证/账户operationKey绑定合并提交，等待同一轮CI验证。
+
+
+## 2026-12-26 — 账户资料与头像审计覆盖
+
+- PATCH /api/account/profile：昵称更新与PROFILE_UPDATED事件同事务提交，只记录changedFields，不记录昵称值。
+- GET /api/account/avatar：成功读取头像时，在同一事务追加AVATAR_ACCESSED。
+- POST/DELETE /api/account/avatar：头像变更与AVATAR_UPLOADED/AVATAR_DELETED事件同事务提交。
+- 头像事件只保存MIME类型、字节长度及operationKey，不保存图片字节或原始请求体。
+- Catalog四个入口已完成operationKey运行时绑定；但还需专门的PostgreSQL原子性/失败回滚集成测试，故implementationStatus暂不提前标记verified。
+- 当前已完成运行时operationKey绑定30/39。

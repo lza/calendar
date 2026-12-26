@@ -11,10 +11,15 @@
       "classification": "sensitive-read-or-state-change",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
+      "eventTypes": [
+        "AVATAR_ACCESSED"
+      ],
+      "evidence": [
+        "app/api/account/avatar/route.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
       "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.account.avatar.post",
@@ -24,10 +29,15 @@
       "classification": "sensitive-read-or-state-change",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
+      "eventTypes": [
+        "AVATAR_UPLOADED"
+      ],
+      "evidence": [
+        "app/api/account/avatar/route.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
       "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.account.avatar.delete",
@@ -37,10 +47,15 @@
       "classification": "sensitive-read-or-state-change",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
+      "eventTypes": [
+        "AVATAR_DELETED"
+      ],
+      "evidence": [
+        "app/api/account/avatar/route.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
       "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.account.devices.deviceid.delete",
@@ -121,10 +136,15 @@
       "classification": "personal-data-change",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
+      "eventTypes": [
+        "PROFILE_UPDATED"
+      ],
+      "evidence": [
+        "app/api/account/profile/route.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
       "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.admin.annualschedules.id.patch",
