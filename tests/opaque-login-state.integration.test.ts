@@ -10,7 +10,7 @@ import { eq, sql } from "drizzle-orm";
 import { consumeOpaqueLoginState, persistOpaqueLoginState } from "../lib/security/opaque-login-state";
 import { db as drizzleDb } from "../lib/db/client";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
-import { opaqueLoginState, userCredential } from "../lib/db/schema";
+import { authAuditEvent, opaqueLoginState, userCredential } from "../lib/db/schema";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const canUseFileKeyProvider =
@@ -67,11 +67,14 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     await withRollbackTransaction(async (tx) => {
       // The database must contain only ciphertext and a wrapped DEK, never the
       // serverLoginState plaintext.
-      const roundTrip = await persistOpaqueLoginState(tx, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: marker });
+      const roundTrip = await persistOpaqueLoginState(tx, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: marker, operationKey: "calendar.auth.opaque.login.start.post" });
       const storedRows = await tx.select().from(opaqueLoginState).where(eq(opaqueLoginState.id, roundTrip.id));
       const stored = requiredAt(storedRows, 0);
       assert.equal(Buffer.from(stored.ciphertext).toString("utf8").includes(marker), false);
       assert.equal(JSON.stringify(stored.wrappedDek).includes(marker), false);
+      const audit = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId)))
+        .find((event) => event.eventType === "OPAQUE_LOGIN_CHALLENGE_ISSUED");
+      assert.equal((audit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.auth.opaque.login.start.post");
       const databaseClockResult = await tx.execute(sql`SELECT clock_timestamp() AS "databaseNow"`);
       const databaseClockRows = databaseClockResult.rows as Array<{ databaseNow: string | Date }>;
       const databaseNow = new Date(requiredAt(databaseClockRows, 0).databaseNow);

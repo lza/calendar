@@ -1,9 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { authAuditEvent, user } from "@/lib/db/schema";
-import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
+import { deleteUserAvatarWithAudit, readUserAvatarWithAudit, saveUserAvatarWithAudit } from "@/lib/security/account-profile-audit";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { readLimitedFormData } from "@/lib/security/read-limited-form-data";
@@ -31,19 +28,7 @@ function detectImageMime(bytes: Uint8Array): string | null {
 export async function GET() {
   const current = await getCurrentUser();
   if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-  const avatar = await db.transaction(async (tx) => {
-    const [record] = await tx.select({ avatarData: user.avatarData, avatarMimeType: user.avatarMimeType }).from(user).where(eq(user.id, current.id)).limit(1);
-    if (record?.avatarData && record.avatarMimeType) {
-      await tx.insert(authAuditEvent).values({
-        id: randomUUID(), userId: current.id, eventType: "AVATAR_ACCESSED", result: "SUCCESS",
-        metadata: buildAuthAuditMetadata("AVATAR_ACCESSED", {
-          mimeType: record.avatarMimeType, byteLength: record.avatarData.byteLength,
-          operationKey: "calendar.account.avatar.get",
-        }),
-      });
-    }
-    return record;
-  });
+  const avatar = await readUserAvatarWithAudit(db, current.id);
   if (!avatar?.avatarData || !avatar.avatarMimeType) return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   return new Response(Buffer.from(avatar.avatarData), {
     headers: { "Content-Type": avatar.avatarMimeType, "Content-Length": String(avatar.avatarData.byteLength), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
@@ -76,15 +61,7 @@ export async function POST(request: Request) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mimeType = detectImageMime(bytes);
     if (!mimeType) return NextResponse.json({ message: "仅支持有效的 JPG、PNG 或 WebP 图片" }, { status: 415 });
-    await db.transaction(async (tx) => {
-      await tx.update(user).set({ avatarData: Buffer.from(bytes), avatarMimeType: mimeType, avatarUpdatedAt: new Date() }).where(eq(user.id, current.id));
-      await tx.insert(authAuditEvent).values({
-        id: randomUUID(), userId: current.id, eventType: "AVATAR_UPLOADED", result: "SUCCESS",
-        metadata: buildAuthAuditMetadata("AVATAR_UPLOADED", {
-          mimeType, byteLength: bytes.byteLength, operationKey: "calendar.account.avatar.post",
-        }),
-      });
-    });
+    await saveUserAvatarWithAudit(db, current.id, Buffer.from(bytes), mimeType);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Avatar upload failed", error);
@@ -99,13 +76,7 @@ export async function DELETE(request: Request) {
   if (rateLimit) return rateLimit;
 
   try {
-    await db.transaction(async (tx) => {
-      await tx.update(user).set({ avatarData: null, avatarMimeType: null, avatarUpdatedAt: null }).where(eq(user.id, current.id));
-      await tx.insert(authAuditEvent).values({
-        id: randomUUID(), userId: current.id, eventType: "AVATAR_DELETED", result: "SUCCESS",
-        metadata: buildAuthAuditMetadata("AVATAR_DELETED", { operationKey: "calendar.account.avatar.delete" }),
-      });
-    });
+    await deleteUserAvatarWithAudit(db, current.id);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Avatar deletion failed", error);

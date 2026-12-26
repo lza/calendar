@@ -4421,3 +4421,22 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - GET /api/admin/china-festivals：管理员节日目录查询与ADMIN_CHINA_FESTIVALS_LISTED事件同事务提交，只记录结果数量和分页参数，不记录搜索词或返回记录。
 - 39/39个API目录操作均已在运行时事件metadata中绑定稳定operationKey。
 - 其中13个入口已完成writer和Route Handler绑定，但仍需补齐/核对专门的PostgreSQL集成证据；implementationStatus保持unverified，strict release gate继续阻断。
+
+
+## 2026-12-26 — operationKey集成验收证据补强
+
+- 为device enrollment challenge issuance、OPAQUE login start state、OPAQUE registration start/finish和custom-festival sensitive read增加PostgreSQL集成断言，直接核对数据库内operationKey。
+- 抽取`lib/security/account-profile-audit.ts`作为账户昵称/头像读写的统一事务服务，Route Handler改为调用该服务。
+- 新增`tests/account-profile-audit.integration.test.ts`：验证PROFILE_UPDATED、AVATAR_ACCESSED/UPLOADED/DELETED四类事件的operationKey，并通过注入审计INSERT失败证明头像写入回滚。
+- 上述九个目录入口已有对应的集成测试证据，catalog状态由unverified提升为verified；当前35/39 verified，4项仍待验收。
+- 00d7a8a的完整CI已通过；本次新增集成测试和状态更新尚待下一轮CI。
+
+
+## 2026-12-26 — Calendar API operation catalog验收收口
+
+- 抽取账户设备列表审计服务，并增加PostgreSQL集成测试：验证结果DTO、DEVICES_LISTED operationKey及审计写入失败时fail-closed。
+- 抽取管理员ChinaFestival列表审计服务，在查询与ADMIN_CHINA_FESTIVALS_LISTED同事务提交；Calendar集成测试验证分页和operationKey。
+- 抽取密码重置请求审计writer，覆盖已知账户/匿名账户路径，确保不记录邮箱或token。
+- 抽取账号注册事务服务，User、CalendarSettings和USER_REGISTERED事件原子提交，并增加PostgreSQL集成测试。
+- 当前39/39 API catalog entries均已绑定operationKey，39/39 implementationStatus=verified；本次更新尚待CI验收。
+- 该结论仅限当前39个Calendar API catalog operations，不代表SSO尚未实现的operation、未来子应用、Server Component敏感读取、维护脚本/后台任务和远程Outbox消费端已完成审计验收。

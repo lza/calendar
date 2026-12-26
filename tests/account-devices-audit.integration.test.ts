@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { eq } from "drizzle-orm";
+import type { DatabaseTransaction } from "../lib/db/client";
+import { authAuditEvent, authDevice, user } from "../lib/db/schema";
+import { listAuthDevicesWithAudit } from "../lib/security/account-devices";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
+
+const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+const options = { skip: !databaseUrl, timeout: 30_000 };
+
+async function withUser(run: (tx: DatabaseTransaction, userId: string, deviceId: string) => Promise<void>) {
+  if (!databaseUrl) return;
+  await withRollbackTransaction(async (tx) => {
+    const userId = randomUUID();
+    const deviceId = randomUUID();
+    await tx.insert(user).values({ id: userId, email: `${userId}@account-devices-audit-test.invalid`, updatedAt: new Date() });
+    await tx.insert(authDevice).values({ id: deviceId, userId, publicKeySpki: Buffer.from([1, 2, 3]) });
+    await run(tx, userId, deviceId);
+  });
+}
+
+test("device list read appends its operation key and returns only the bounded device DTO", options, async () => {
+  await withUser(async (tx, userId, deviceId) => {
+    const devices = await listAuthDevicesWithAudit(tx, {
+      user: { id: userId }, sessionId: randomUUID(), deviceId, deviceOwnerId: userId,
+    });
+    assert.equal(devices.length, 1);
+    assert.equal(devices[0]?.id, deviceId);
+    assert.equal(devices[0]?.isCurrentSession, true);
+    const event = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId)))
+      .find((row) => row.eventType === "DEVICES_LISTED");
+    assert.ok(event);
+    assert.equal((event.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.account.devices.get");
+    assert.equal((event.metadata as Record<string, unknown> | null)?.["deviceCount"], 1);
+  });
+});
+
+test("device list fails closed when its audit append fails", options, async () => {
+  await withUser(async (tx, userId) => {
+    await installAuditFailureTrigger(tx, {
+      userId, eventType: "DEVICES_LISTED", message: "injected device-list audit failure",
+    });
+    await assert.rejects(() => listAuthDevicesWithAudit(tx, {
+      user: { id: userId }, sessionId: randomUUID(), deviceId: null, deviceOwnerId: null,
+    }), /injected device-list audit failure/);
+  });
+});

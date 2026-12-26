@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
-import { authAuditEvent, calendarSettings, user } from "@/lib/db/schema";
-import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
+import { createRegisteredAccountWithAudit } from "@/lib/security/account-registration";
+import { user } from "@/lib/db/schema";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { registerSchema } from "@/lib/schemas/auth";
 import { hashPassword } from "@/lib/password";
@@ -44,27 +44,13 @@ export async function POST(request: Request) {
     const existing = await db.select({ id: user.id }).from(user).where(eq(user.email, parsed.data.email)).limit(1);
     if (existing.length) return NextResponse.json(REGISTRATION_RESPONSE, { status: 200 });
 
+    const userId = randomUUID();
     try {
-      await db.transaction(async (tx) => {
-        const now = new Date();
-        const userId = randomUUID();
-        await tx.insert(user).values({
-          id: userId,
-          email: parsed.data.email,
-          passwordHash,
-          nickname: parsed.data.nickname,
-          role: "USER",
-          updatedAt: now,
-        });
-        await tx.insert(calendarSettings).values({
-          id: randomUUID(),
-          userId,
-          updatedAt: now,
-        });
-        await tx.insert(authAuditEvent).values({
-          id: randomUUID(), userId, eventType: "USER_REGISTERED", result: "SUCCESS",
-          metadata: buildAuthAuditMetadata("USER_REGISTERED", { operationKey: "calendar.auth.register.post" }),
-        });
+      await createRegisteredAccountWithAudit(db, {
+        id: userId,
+        email: parsed.data.email,
+        passwordHash,
+        nickname: parsed.data.nickname,
       });
     } catch (error) {
       // A concurrent registration may win after the preflight lookup.

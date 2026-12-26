@@ -303,3 +303,13 @@ Account registration writes USER_REGISTERED in the same transaction as User and 
 ### Sensitive calendar and device reads
 
 The account-device list, user-visible custom-festival list (including its PERSONAL/PUBLIC visibility decision), and admin ChinaFestival list now append bounded read events in the same database transaction as their query. These events contain only result counts and bounded query classification/page metadata; they do not duplicate returned records or search text.
+
+
+### PostgreSQL integration evidence for operation-key binding
+
+Targeted integration suites now assert that device-enrollment challenge issuance, OPAQUE login-state creation, OPAQUE registration start/completion, and custom-festival sensitive reads persist the expected operation key. Account profile/avatar audit logic is extracted into a shared transactional service and covered for all four operations, including a negative test proving an audit insert failure rolls back the avatar mutation.
+
+
+### API operation catalog acceptance
+
+All 39 currently cataloged Calendar API operations now have runtime operation-key persistence and targeted implementation evidence. The remaining four entries (device listing, admin ChinaFestival listing, password-reset request, and account registration) have dedicated PostgreSQL integration tests for the audit event contract. This closes the current API catalog gate only; it does not imply that future SSO, Server Component sensitive reads, maintenance scripts, or background/remote consumers are already implemented or accepted.

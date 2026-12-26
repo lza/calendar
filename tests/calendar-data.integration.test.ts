@@ -9,6 +9,8 @@ import {
   deleteChinaFestival as deleteChinaFestivalDrizzle,
   deleteCustomFestival as deleteCustomFestivalDrizzle,
   listVisibleCustomFestivals as listVisibleCustomFestivalsDrizzle,
+  listChinaFestivalsAdminWithAudit as listChinaFestivalsAdminWithAuditDrizzle,
+  listPublicCustomFestivalsAdminWithAudit as listPublicCustomFestivalsAdminWithAuditDrizzle,
   patchChinaFestival as patchChinaFestivalDrizzle,
   patchCustomFestival as patchCustomFestivalDrizzle,
   setChinaFestivalActive as setChinaFestivalActiveDrizzle,
@@ -129,6 +131,33 @@ test("PUBLIC custom festivals remain visible after their creator is no longer an
     await tx.update(user).set({ role: "USER" }).where(eq(user.id, ids.adminId));
     const visible = await listVisibleCustomFestivalsDrizzle(ids.userId, tx);
     assert.ok(visible.items.some((item) => item.id === festival.id));
+  });
+});
+
+test("admin ChinaFestival list read appends its bounded operation audit in the same transaction", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    const listed = await listChinaFestivalsAdminWithAuditDrizzle(ids.adminId, 1, 10, "", tx);
+    assert.equal(listed.page, 1);
+    assert.equal(listed.pageSize, 10);
+    const event = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, ids.adminId)))
+      .find((row) => row.eventType === "ADMIN_CHINA_FESTIVALS_LISTED");
+    assert.ok(event);
+    const metadata = event.metadata as Record<string, unknown> | null;
+    assert.equal(metadata?.["operationKey"], "calendar.admin.chinafestivals.get");
+    assert.equal(metadata?.["itemCount"], listed.items.length);
+  });
+});
+
+test("admin custom-festival list read rechecks the role under lock and appends its audit event", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    const listed = await listPublicCustomFestivalsAdminWithAuditDrizzle(ids.adminId, undefined, 1, 10, "", tx);
+    assert.equal(listed.page, 1);
+    const event = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, ids.adminId)))
+      .find((row) => row.eventType === "CUSTOM_FESTIVALS_LISTED");
+    assert.ok(event);
+    const metadata = event.metadata as Record<string, unknown> | null;
+    assert.equal(metadata?.["operationKey"], "calendar.festivals.get");
+    assert.equal(metadata?.["audience"], "PUBLIC_ONLY");
   });
 });
 

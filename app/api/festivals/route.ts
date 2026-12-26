@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db/client";
-import { appendCalendarAuditEvent } from "@/lib/security/calendar-audit";
+
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentUser } from "@/lib/session";
 import { toFestivalDto } from "@/lib/festival-dto";
-import { createCustomFestival, listPublicCustomFestivalsAdmin, listVisibleCustomFestivals } from "@/lib/calendar-drizzle";
+import { createCustomFestival, listPublicCustomFestivalsAdminWithAudit, listVisibleCustomFestivals } from "@/lib/calendar-drizzle";
 import { customFestivalInputSchema, customFestivalQuerySchema, customFestivalSchema } from "@/lib/schemas/calendar";
 
 export const runtime = "nodejs";
@@ -16,15 +15,9 @@ export async function GET(request: Request) {
     const current = await getCurrentUser();
     if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
     if (current.role === "ADMIN") {
-      const result = await db.transaction(async (tx) => {
-        const listed = await listPublicCustomFestivalsAdmin(
-          query.data.year, query.data.page ?? 1, query.data.pageSize ?? 10, query.data.search ?? "", tx,
-        );
-        await appendCalendarAuditEvent(tx, current.id, "calendar.festivals.get", "CUSTOM_FESTIVALS_LISTED", {
-          itemCount: listed.items.length, audience: "PUBLIC_ONLY",
-        });
-        return listed;
-      });
+      const result = await listPublicCustomFestivalsAdminWithAudit(
+        current.id, query.data.year, query.data.page ?? 1, query.data.pageSize ?? 10, query.data.search ?? "",
+      );
       const parsed = customFestivalSchema.array().safeParse(result.items.map((row) => toFestivalDto(row, true)));
       if (!parsed.success) throw new Error("Database festival data failed response validation");
       return NextResponse.json({ ...result, items: parsed.data });

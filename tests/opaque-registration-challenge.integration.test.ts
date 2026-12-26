@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db as drizzleDb, type DatabaseTransaction } from "../lib/db/client";
-import { opaqueRegistrationChallenge, user, userCredential } from "../lib/db/schema";
+import { authAuditEvent, opaqueRegistrationChallenge, user, userCredential } from "../lib/db/schema";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import {
@@ -57,12 +57,16 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
     const started = await startOpaqueRegistrationChallenge(tx, {
       userId,
       expectedPasswordHash: "legacy-password-hash-fixture",
+      operationKey: "calendar.auth.opaque.registration.start.post",
     });
     const challenge = requiredAt(await tx.select().from(opaqueRegistrationChallenge)
       .where(eq(opaqueRegistrationChallenge.id, started.challengeId)), 0);
     assert.equal(challenge.userId, userId);
     assert.equal(challenge.consumedAt, null);
     assert.ok(challenge.expiresAt.getTime() > Date.now());
+    const startAudit = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId)))
+      .find((event) => event.eventType === "OPAQUE_REGISTRATION_STARTED");
+    assert.equal((startAudit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.auth.opaque.registration.start.post");
 
     const record = registrationRecord("single-use");
     await assert.rejects(
@@ -80,6 +84,7 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
       userId,
       challengeId: started.challengeId,
       registrationRecord: record,
+      operationKey: "calendar.auth.opaque.registration.finish.post",
     });
     record.fill(0);
 
@@ -88,6 +93,9 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
     assert.equal(credential.authScheme, "LEGACY_SCRYPT");
     assert.equal(credential.opaqueKeyId, "opaque-ristretto255-v1");
     assert.deepEqual(Buffer.from(credential.opaqueRecord ?? []), registrationRecord("single-use"));
+    const finishAudit = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId)))
+      .find((event) => event.eventType === "OPAQUE_REGISTRATION_COMPLETED");
+    assert.equal((finishAudit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.auth.opaque.registration.finish.post");
 
     await assert.rejects(
       () => finishOpaqueRegistrationChallenge(tx, {

@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { eq } from "drizzle-orm";
+import type { DatabaseTransaction } from "../lib/db/client";
+import { authAuditEvent, user } from "../lib/db/schema";
+import {
+  deleteUserAvatarWithAudit,
+  readUserAvatarWithAudit,
+  saveUserAvatarWithAudit,
+  updateUserProfileWithAudit,
+} from "../lib/security/account-profile-audit";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
+import { installAuditFailureTrigger } from "./helpers/install-audit-failure-trigger";
+
+const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+const options = { skip: !databaseUrl, timeout: 30_000 };
+
+async function withUser(run: (tx: DatabaseTransaction, userId: string) => Promise<void>) {
+  if (!databaseUrl) return;
+  await withRollbackTransaction(async (tx) => {
+    const userId = randomUUID();
+    await tx.insert(user).values({
+      id: userId,
+      email: `${userId}@account-audit-test.invalid`,
+      updatedAt: new Date(),
+    });
+    await run(tx, userId);
+  });
+}
+
+test("profile and avatar reads/writes persist bounded audit events in their mutation/read transactions", options, async () => {
+  await withUser(async (tx, userId) => {
+    const updated = await updateUserProfileWithAudit(tx, userId, "测试昵称");
+    assert.equal(updated?.nickname, "测试昵称");
+
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x01, 0x02]);
+    assert.equal(await saveUserAvatarWithAudit(tx, userId, bytes, "image/png"), true);
+    const avatar = await readUserAvatarWithAudit(tx, userId);
+    assert.deepEqual(Buffer.from(avatar?.avatarData ?? []), bytes);
+    assert.equal(avatar?.avatarMimeType, "image/png");
+    assert.equal(await deleteUserAvatarWithAudit(tx, userId), true);
+    const afterDelete = await readUserAvatarWithAudit(tx, userId);
+    assert.equal(afterDelete?.avatarData, null);
+
+    const events = await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId));
+    const expected = new Map([
+      ["PROFILE_UPDATED", "calendar.account.profile.patch"],
+      ["AVATAR_UPLOADED", "calendar.account.avatar.post"],
+      ["AVATAR_ACCESSED", "calendar.account.avatar.get"],
+      ["AVATAR_DELETED", "calendar.account.avatar.delete"],
+    ]);
+    for (const [eventType, operationKey] of expected) {
+      const event = events.find((candidate) => candidate.eventType === eventType);
+      assert.ok(event, `missing ${eventType}`);
+      assert.equal((event.metadata as Record<string, unknown> | null)?.["operationKey"], operationKey);
+    }
+    assert.equal(events.some((event) => JSON.stringify(event.metadata).includes(bytes.toString("base64"))), false);
+  });
+});
+
+test("avatar mutation rolls back if its immutable audit append fails", options, async () => {
+  await withUser(async (tx, userId) => {
+    await installAuditFailureTrigger(tx, {
+      userId,
+      eventType: "AVATAR_UPLOADED",
+      message: "injected avatar audit failure",
+    });
+    await assert.rejects(
+      () => saveUserAvatarWithAudit(tx, userId, Buffer.from([1, 2, 3]), "image/png"),
+      /injected avatar audit failure/,
+    );
+    const [stored] = await tx.select({ avatarData: user.avatarData, avatarMimeType: user.avatarMimeType })
+      .from(user).where(eq(user.id, userId));
+    assert.equal(stored?.avatarData, null);
+    assert.equal(stored?.avatarMimeType, null);
+    assert.equal((await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId))).length, 0);
+  });
+});

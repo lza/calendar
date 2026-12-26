@@ -198,6 +198,42 @@ export async function deleteChinaFestival(userId: string, festivalId: string, da
   });
 }
 
+
+export async function listChinaFestivalsAdminWithAudit(
+  userId: string,
+  page: number,
+  pageSize: number,
+  search: string,
+  database: CalendarDatabase = db,
+) {
+  return database.transaction(async (tx) => {
+    await lockAdmin(tx, userId);
+    const listed = await listChinaFestivalsAdmin(page, pageSize, search, tx);
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.get", "ADMIN_CHINA_FESTIVALS_LISTED", {
+      itemCount: listed.items.length, page: listed.page, pageSize: listed.pageSize,
+    });
+    return listed;
+  });
+}
+
+export async function listPublicCustomFestivalsAdminWithAudit(
+  userId: string,
+  year: number | undefined,
+  page: number,
+  pageSize: number,
+  search: string,
+  database: CalendarDatabase = db,
+) {
+  return database.transaction(async (tx) => {
+    await lockAdmin(tx, userId);
+    const listed = await listPublicCustomFestivalsAdmin(year, page, pageSize, search, tx);
+    await appendCalendarAuditEvent(tx, userId, "calendar.festivals.get", "CUSTOM_FESTIVALS_LISTED", {
+      itemCount: listed.items.length, audience: "PUBLIC_ONLY",
+    });
+    return listed;
+  });
+}
+
 export async function listChinaFestivalsAdmin(page: number, pageSize: number, search: string, database: CalendarDatabase = db) {
   const where = and(
     eq(chinaFestival.country, "CN"),

@@ -57,7 +57,7 @@ async function close(f: Awaited<ReturnType<typeof fixture>>) {
 test("recovery registration challenge is bound to the factor-verified owner and credential version", integrationOptions, async () => {
   const userId = await withRollbackTransaction(async (tx) => {
     const f = await fixture(tx);
-    const started = await startOpaqueRecoveryRegistration(tx, { recoveryId: f.recoveryId });
+    const started = await startOpaqueRecoveryRegistration(tx, { recoveryId: f.recoveryId, operationKey: "calendar.auth.opaque.recovery.registration.start.post" });
     assert.equal(started.ok, true);
     if (!started.ok) throw new Error("Expected a recovery registration challenge");
     assert.equal(started.userId, f.userId);
@@ -70,8 +70,10 @@ test("recovery registration challenge is bound to the factor-verified owner and 
     assert.equal(row.credentialVersion, f.credentialVersion);
     assert.equal(row.consumedAt, null);
     assert.ok(row.expiresAt.getTime() > Date.now());
-    assert.equal((await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, f.userId)))
-      .filter((event) => event.eventType === "OPAQUE_RECOVERY_REGISTRATION_STARTED" && event.result === "SUCCESS").length, 1);
+    const startAudit = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, f.userId)))
+      .find((event) => event.eventType === "OPAQUE_RECOVERY_REGISTRATION_STARTED" && event.result === "SUCCESS");
+    assert.ok(startAudit);
+    assert.equal((startAudit.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.auth.opaque.recovery.registration.start.post");
     return f.userId;
   });
   assert.equal((await drizzleDb.select({ id: user.id }).from(user).where(eq(user.id, userId))).length, 0,

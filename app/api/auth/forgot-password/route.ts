@@ -1,10 +1,10 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
 import { eq } from "drizzle-orm";
-import { authAuditEvent, user, userCredential } from "@/lib/db/schema";
-import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
+import { user, userCredential } from "@/lib/db/schema";
+import { recordPasswordResetRequestAudit } from "@/lib/security/password-reset-request-audit";
 import { sendPasswordResetEmail } from "@/lib/password-reset-email";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { discardPasswordResetToken, reservePasswordResetToken } from "@/lib/security/password-reset";
@@ -74,17 +74,11 @@ export async function POST(request: Request) {
         }
       }
     }
-    await db.insert(authAuditEvent).values({
-      id: randomUUID(), userId: auditUserId, eventType: "PASSWORD_RESET_REQUESTED", result: "SUCCESS",
-      metadata: buildAuthAuditMetadata("PASSWORD_RESET_REQUESTED", { operationKey: "calendar.auth.forgotpassword.post" }),
-    });
+    await recordPasswordResetRequestAudit(db, auditUserId, "SUCCESS");
     return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });
   } catch {
     try {
-      await db.insert(authAuditEvent).values({
-        id: randomUUID(), userId: auditUserId, eventType: "PASSWORD_RESET_REQUESTED", result: "FAILURE",
-        metadata: buildAuthAuditMetadata("PASSWORD_RESET_REQUESTED", { operationKey: "calendar.auth.forgotpassword.post" }),
-      });
+      await recordPasswordResetRequestAudit(db, auditUserId, "FAILURE");
     } catch { console.error("Password reset request audit persistence failed"); }
     console.error("Password recovery request failed");
     return NextResponse.json({ message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。" });

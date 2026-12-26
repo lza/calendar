@@ -1,10 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { authAuditEvent, user } from "@/lib/db/schema";
-import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
+import { updateUserProfileWithAudit } from "@/lib/security/account-profile-audit";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { profilePatchSchema } from "@/lib/schemas/auth";
@@ -30,9 +27,7 @@ export async function PATCH(request: Request) {
   const parsed = profilePatchSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "个人信息不合法" }, { status: 422 });
   try {
-    const [updatedUser] = await db.update(user).set({ nickname: parsed.data.nickname })
-      .where(eq(user.id, current.id))
-      .returning({ id: user.id, email: user.email, nickname: user.nickname, role: user.role });
+    const updatedUser = await updateUserProfileWithAudit(db, current.id, parsed.data.nickname);
     if (!updatedUser) return NextResponse.json({ message: "账号不存在或已不可用" }, { status: 404 });
     return NextResponse.json({ user: updatedUser });
   } catch (error) {

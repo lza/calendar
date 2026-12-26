@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { and, eq, count } from "drizzle-orm";
 import { db } from "../lib/db/client";
-import { authDevice, authSession, deviceEnrollmentChallenge, user, userCredential } from "../lib/db/schema";
+import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, user, userCredential } from "../lib/db/schema";
 import { issueDeviceEnrollmentChallenge } from "../lib/security/device-enrollment";
 import { revokeAuthSession } from "../lib/security/auth-persistence";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
@@ -26,13 +26,16 @@ async function withFixture(run: (ids: { userId: string; sessionId: string; token
 
 test("issuance returns a one-time nonce while persisting only its digest", options, async () => {
   await withRollbackFixture(async (tx, ids) => {
-    const result = await issueDeviceEnrollmentChallenge(tx, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
+    const result = await issueDeviceEnrollmentChallenge(tx, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test", operationKey: "calendar.auth.deviceenrollment.start.post" });
     assert.equal(result.ok, true); if (!result.ok) return;
     assert.match(result.nonce, /^[A-Za-z0-9_-]{43}$/);
     const [stored] = await tx.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, result.challengeId));
     assert.ok(stored); assert.equal(stored.nonceHash, createHash("sha256").update(result.nonce).digest("hex"));
     assert.notEqual(stored.nonceHash, result.nonce); assert.equal(stored.status, "PENDING");
     assert.ok(stored.expiresAt.getTime() > Date.now()); assert.ok(stored.expiresAt.getTime() <= Date.now() + 5 * 60 * 1000 + 5000);
+    const audit = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, ids.userId)))
+      .find((event) => event.eventType === "DEVICE_ENROLLMENT_CHALLENGE_ISSUED");
+    assert.equal((audit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.auth.deviceenrollment.start.post");
   });
 });
 
