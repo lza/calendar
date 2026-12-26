@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
 import { calendarSettingsResponseSchema, calendarSettingsSchema } from "@/lib/schemas/calendar";
 import { upsertCalendarSettings } from "@/lib/calendar-drizzle";
 
@@ -16,9 +16,9 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: "日历设置参数不合法", issues: parsed.error.issues }, { status: 422 });
   }
   try {
-    const current = await getCurrentUser();
-    if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-    const settings = await upsertCalendarSettings(current.id, parsed.data);
+    const context = await getCurrentAuthSessionContext();
+    if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+    const settings = await upsertCalendarSettings(context.user.id, parsed.data, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
     return NextResponse.json(calendarSettingsResponseSchema.parse({
       ...parsed.data,
       updatedAt: settings.updatedAt.toISOString(),

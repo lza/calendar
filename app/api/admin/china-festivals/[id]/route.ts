@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminActivePatchSchema, adminRecordIdSchema } from "@/lib/schemas/admin-api";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
 import { deleteChinaFestival, patchChinaFestival, setChinaFestivalActive } from "@/lib/calendar-drizzle";
 import {
   chinaFestivalInputSchema,
@@ -26,8 +26,9 @@ function toResponse(row: {
 }
 
 export async function PATCH(request: Request, context: Context) {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const current = context.user;
   if (current.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
   const { id: rawId } = await context.params;
   const parsedId = adminRecordIdSchema.safeParse(rawId);
@@ -39,7 +40,7 @@ export async function PATCH(request: Request, context: Context) {
   const activePatch = adminActivePatchSchema.safeParse(body);
   if (activePatch.success) {
     try {
-      const updated = await setChinaFestivalActive(current.id, id, activePatch.data.isActive);
+      const updated = await setChinaFestivalActive(current.id, id, activePatch.data.isActive, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
       return updated ? NextResponse.json({ success: true }) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
     } catch (error) {
       if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
@@ -56,7 +57,7 @@ export async function PATCH(request: Request, context: Context) {
       ...(parsed.data.description !== undefined ? { description: parsed.data.description } : {}),
       ...(parsed.data.sortOrder !== undefined ? { sortOrder: parsed.data.sortOrder } : {}),
     };
-    const row = await patchChinaFestival(current.id, id, patch);
+    const row = await patchChinaFestival(current.id, id, patch, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
     return row ? NextResponse.json(toResponse(row)) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
   } catch (error) {
     if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
@@ -72,7 +73,7 @@ export async function DELETE(_request: Request, context: Context) {
   const parsedId = adminRecordIdSchema.safeParse(rawId);
   if (!parsedId.success) return NextResponse.json({ message: "节日 ID 格式不合法" }, { status: 422 });
   try {
-    const deleted = await deleteChinaFestival(current.id, parsedId.data);
+    const deleted = await deleteChinaFestival(current.id, parsedId.data, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
     return deleted ? NextResponse.json({ success: true }) : NextResponse.json({ message: "节日不存在" }, { status: 404 });
   } catch (error) {
     if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });

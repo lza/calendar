@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
 
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
 import { toFestivalDto } from "@/lib/festival-dto";
 import { createCustomFestival, listPublicCustomFestivalsAdminWithAudit, listVisibleCustomFestivals } from "@/lib/calendar-drizzle";
 import { customFestivalInputSchema, customFestivalQuerySchema, customFestivalSchema } from "@/lib/schemas/calendar";
@@ -13,17 +13,18 @@ export async function GET(request: Request) {
   const query = customFestivalQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams.entries()));
   if (!query.success) return NextResponse.json({ message: "查询参数不合法", issues: query.error.issues }, { status: 422 });
   try {
-    const current = await getCurrentUser();
-    if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+    const context = await getCurrentAuthSessionContext();
+    if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+    const current = context.user;
     if (current.role === "ADMIN") {
       const result = await listPublicCustomFestivalsAdminWithAudit(
-        current.id, query.data.year, query.data.page ?? 1, query.data.pageSize ?? 10, query.data.search ?? "",
+        current.id, query.data.year, query.data.page ?? 1, query.data.pageSize ?? 10, query.data.search ?? "", db, { sessionId: context.sessionId, deviceId: context.deviceId },
       );
       const parsed = customFestivalSchema.array().safeParse(result.items.map((row) => toFestivalDto(row, true)));
       if (!parsed.success) throw new Error("Database festival data failed response validation");
       return NextResponse.json({ ...result, items: parsed.data });
     }
-    const visible = await listVisibleCustomFestivals(current.id, db, "calendar.festivals.get");
+    const visible = await listVisibleCustomFestivals(current.id, db, "calendar.festivals.get", { sessionId: context.sessionId, deviceId: context.deviceId });
     const year = query.data.year;
     const rows = year ? visible.items.filter((row) =>
       row.startDate <= new Date(Date.UTC(year, 11, 31)) && row.endDate >= new Date(Date.UTC(year, 0, 1)),
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
   try {
     const current = await getCurrentUser();
     if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-    const created = await createCustomFestival(current.id, parsed.data);
+    const created = await createCustomFestival(current.id, parsed.data, db, { sessionId: context.sessionId, deviceId: context.deviceId });
     return NextResponse.json(customFestivalSchema.parse(toFestivalDto(created, true)), { status: 201 });
   } catch (error) {
     console.error("Failed to create custom festival", error);

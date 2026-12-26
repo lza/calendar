@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { chinaFestivalAdminQuerySchema } from "@/lib/schemas/admin-api";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
 import { createChinaFestival, listChinaFestivalsAdminWithAudit } from "@/lib/calendar-drizzle";
 import {
   chinaFestivalInputSchema,
@@ -13,8 +13,8 @@ import {
 export const runtime = "nodejs";
 
 async function admin() {
-  const current = await getCurrentUser();
-  return current?.role === "ADMIN" ? current : null;
+  const context = await getCurrentAuthSessionContext();
+  return context?.user.role === "ADMIN" ? context : null;
 }
 
 function toResponse(row: {
@@ -31,8 +31,9 @@ function toResponse(row: {
 }
 
 export async function GET(req: Request) {
-  const current = await admin();
-  if (!current) return NextResponse.json({ message: "无权访问" }, { status: 403 });
+  const context = await admin();
+  if (!context) return NextResponse.json({ message: "无权访问" }, { status: 403 });
+  const current = context.user;
   const params = new URL(req.url).searchParams;
   const entries = [...params.entries()];
   if (new Set(entries.map(([key]) => key)).size !== entries.length) {
@@ -40,20 +41,21 @@ export async function GET(req: Request) {
   }
   const parsed = chinaFestivalAdminQuerySchema.safeParse(Object.fromEntries(entries));
   if (!parsed.success) return NextResponse.json({ message: "分页或搜索参数不合法", issues: parsed.error.issues }, { status: 422 });
-  const result = await listChinaFestivalsAdminWithAudit(current.id, parsed.data.page, parsed.data.pageSize, parsed.data.search);
+  const result = await listChinaFestivalsAdminWithAudit(current.id, parsed.data.page, parsed.data.pageSize, parsed.data.search, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
   return NextResponse.json({ ...result, items: result.items.map(toResponse) });
 }
 
 export async function POST(req: Request) {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const current = context.user;
   if (current.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
   const bodyResult = await readLimitedJson(req);
   if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" }, { status: bodyResult.reason === "too_large" ? 413 : 400 });
   const parsed = chinaFestivalInputSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: "节日数据不合法", issues: parsed.error.issues }, { status: 422 });
   try {
-    const row = await createChinaFestival(current.id, parsed.data);
+    const row = await createChinaFestival(current.id, parsed.data, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
     return NextResponse.json(toResponse(row), { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });
