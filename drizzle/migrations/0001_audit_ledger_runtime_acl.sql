@@ -12,7 +12,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO calendar_
 --> statement-breakpoint
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO calendar_runtime;
 --> statement-breakpoint
-DO $
+DO $$
 DECLARE type_row record;
 BEGIN
   FOR type_row IN
@@ -23,7 +23,7 @@ BEGIN
     EXECUTE format('GRANT USAGE ON TYPE %I.%I TO calendar_runtime', type_row.schema_name, type_row.type_name);
   END LOOP;
 END;
-$;
+$$;
 --> statement-breakpoint
 ALTER DEFAULT PRIVILEGES FOR ROLE calendar_migrator IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO calendar_runtime;
