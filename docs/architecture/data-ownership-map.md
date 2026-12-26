@@ -1,6 +1,6 @@
 # SSO 与 Calendar 数据所有权及迁移映射
 
-> **历史数据所有权盘点快照：** 本文按早期 Prisma schema 静态分析记录实体归属和初始模型数量。Prisma 已退出活动运行时；当前 Drizzle schema 和独立应用边界尚需随 Monorepo 迁移持续更新。本文只作为历史归属证据，不得作为当前 Prisma 目录/客户端实施指令。
+> **HISTORICAL / SUPERSEDED — 历史数据所有权盘点快照：** 本文按早期 Prisma schema 静态分析记录实体归属和初始模型数量。Prisma 已退出活动运行时；当前 Drizzle schema 和独立应用边界尚需随 Monorepo 迁移持续更新。本文只作为历史归属证据，不得作为当前 Prisma 目录/客户端实施指令。
 
 
 > 基线：feat/opaque-rfc9807-prototype @ fde85ffa254bb18f37140ecabfa3676893f39de7。基于 Prisma schema 静态分析；仍需核验 migration SQL、原始 SQL 与实际数据。
@@ -80,8 +80,8 @@
 1. 初始 migration 将 `CalendarSettings.userId` 与 `CustomFestival.userId` 外键指向 `User.id`，删除 User 会级联删除两类 Calendar 数据（`ON DELETE CASCADE`）。
 2. 后续导入数据 migration 将 `StatutoryRuleSet.importedById` 与 `AnnualHolidaySchedule.importedById` 指向 User，并采用 `ON DELETE RESTRICT`。删除用户会被历史导入者引用阻止。
 3. 身份安全 migration 将 `UserCredential`、`AuthSession`、`AuthDevice`、`RecoveryChallenge`、`SecureChannel`、密码重置与 OPAQUE 状态关联到 User；这些关系应完整留在 SSO 同一数据库。
-4. `20261215100000_auth_composite_ownership_constraints` 将 Session/Device/RecoveryChallenge/SecureChannel 绑定关系提升为复合外键，约束 owner、session、device 必须一致。迁移不能退化成只按单列 ID 导入。
-5. KEK rotation migration 使用对旧/新 key version 的复合外键，并在后续 migration 中增加 purpose 约束；必须按引用顺序保留完整性。
+4. `20261215100000_auth_composite_ownership_constraints` 将 Session/Device/RecoveryChallenge/SecureChannel 绑定关系提升为复合逻辑引用校验，约束 owner、session、device 必须一致。迁移不能退化成只按单列 ID 导入。
+5. KEK rotation migration 使用对旧/新 key version 的复合逻辑引用校验，并在后续 migration 中增加 purpose 约束；必须按引用顺序保留完整性。
 6. OPAQUE recovery migrations 建立 Recovery -> Token/RecoveryCode/RegistrationChallenge 的关系，并用额外完整性约束保护 user/recovery 归属。应作为一个完整 SSO 安全域迁移。
 7. 当前 migration SQL 未发现 Calendar 表直接引用认证子表（Session/Credential/Device）的证据；已确认的跨域耦合集中在 User 外键。但原始 SQL、运行时事务和实际数据仍需进一步核验。
 

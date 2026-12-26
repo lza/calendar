@@ -1,6 +1,6 @@
-# Prisma → Drizzle ORM 迁移实施计划
+# Drizzle ORM 迁移实施历史
 
-> 当前状态：Drizzle 替换已通过 PR #73 合并；本文 D1-D5 主要是按时间记录的实施计划/证据。当前活动数据库契约以 [全局数据库与 API 契约规范](./architecture/database-and-api-contract-standard.md) 为准；历史 Prisma SQL 只读归档。
+> **HISTORICAL / SUPERSEDED — Prisma → Drizzle ORM 迁移实施记录。** Drizzle 替换已通过 PR #73 合并；本文 D1-D5 是按时间记录的迁移计划和证据，不是当前待执行步骤。当前活动数据库契约以 [全局数据库与 API 契约规范](./architecture/database-and-api-contract-standard.md) 为准；历史 Prisma SQL 只读归档。
 
 
 > 状态：Drizzle 业务代码切换、Prisma runtime/CLI 剥离、表级 drizzle-zod validators、D4 集成测试回滚分类与 CI 验收已完成。Stage 4 逻辑引用/授权审计及 CI wall-clock 优化仍在主线继续；此状态不代表生产数据库 Migration 或生产部署已执行。
