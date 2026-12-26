@@ -4242,3 +4242,17 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 既有测试通过 migration role 安装短生命周期故障注入 trigger；runtime 只通过事务级 test GUC 激活，不具备 CREATE FUNCTION/TRIGGER 权限。集成测试统一 runner 在所有测试结束后清理测试 trigger；fixture cleanup 不再删除 AuthAuditEvent。
 - `.env.example` 已示例化两条独立连接；本轮没有访问或修改用户本地/生产数据库，也没有设置任何真实凭据。
 - 本次代码变更等待 CI 验证；CI 通过前不把数据库不可变控制标记为验收完成。永久备份/WORM、签名归档、PITR、RPO/RTO 和长期检索仍是未完成工作。Stage 4 继续 OPEN。
+
+
+## 2026-12-26 — AuthAuditEvent ACL 第一阶段 CI 验收通过
+
+- 代码提交：`90d5fab762218536235f6880a7e56938aed59e05`（隔离 Push / PR 工作流并发组）。
+- CI：<https://github.com/lza/calendar/actions/runs/51947902671>，结论 SUCCESS。
+- 运行时与迁移角色 provision 成功；Drizzle 原始基线和新增 ACL forward migration 成功；生产 deploy 命令幂等性检查通过。
+- PostgreSQL ACL catalog gate 通过：AuthAuditEvent owner 为 `calendar_migrator`；`calendar_runtime` 非 owner、非 superuser、无 BYPASSRLS、无角色继承/成员关系、无数据库/角色管理权限；只具备 SELECT/INSERT，不具备 UPDATE/DELETE/TRUNCATE，PUBLIC 也无修改权限。
+- Runtime integration tests 验证 INSERT/SELECT 成功，UPDATE/DELETE/TRUNCATE/ALTER/DROP 被拒绝；集成测试结束后再次通过 ACL gate。
+- 集成测试结果：127 tests，126 pass、0 fail、1 skipped；临时测试 trigger 已由 runner 清理，随后 no-physical-FK/no-trigger 检查通过。
+- Typecheck、TypeScript policy、Drizzle lifecycle/pool contract、baseline/forward migration、历史 Prisma archive integrity、static DB policy、Next.js production build 全部通过。
+- 发现 Push 与 PR 工作流共享 concurrency group，曾造成 PR 质量门在 PostgreSQL service 初始化期间被取消；现已将 `ci-push` 与 `ci-pr` 分组，后续提交不再互相取消。
+- 本次 CI 使用一次性 PostgreSQL 容器与虚构测试密码；未访问或修改用户本地数据库/生产数据库。生产角色和连接 secret 仍需部署时配置。
+- 审计 ACL 第一阶段可标记为代码与 CI 验收完成；WORM/Object Lock 永久副本、PITR/WAL、签名 manifest、RPO/RTO、恢复演练与增长后检索扩展仍未完成。Stage 4 继续 OPEN。

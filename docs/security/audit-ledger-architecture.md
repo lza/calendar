@@ -149,7 +149,7 @@
 - [x] 将数据库不可变、永久保留、长期备份和规模化检索列为强制产品要求。
 - [x] 记录当前 Schema/权限/备份能力差距。
 - [x] 定义独立 migration owner 与 runtime role 的连接和 secret 生命周期（`MIGRATION_DATABASE_URL` / `DATABASE_URL`）。
-- [x] 实现 AuthAuditEvent ACL forward migration、CI catalog privilege gate 和 runtime-role UPDATE/DELETE/TRUNCATE 负向集成测试（首次 CI 验证待执行）。
+- [x] 实现 AuthAuditEvent ACL forward migration、CI catalog privilege gate 和 runtime-role UPDATE/DELETE/TRUNCATE 负向集成测试（CI Run 51947902671 已通过）。
 - [ ] 审核全部 AuthAuditEvent 写入点，确保只追加并与安全状态变更原子提交。
 - [ ] 为审计 metadata 建立字段 allowlist/secret redaction policy。
 - [ ] 建立数据增长、索引和查询基准测试。
