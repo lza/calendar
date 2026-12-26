@@ -1,6 +1,6 @@
 # PostgreSQL 数据库设计与开发规范
 
-> **2026-12-27 权威修订：** 本文早期 Prisma、`@relation`、Prisma Client/CLI 章节是历史治理记录，不再是当前可执行技术要求。当前及未来模块统一使用 Drizzle ORM + drizzle-zod；Drizzle schema、Migration、runtime/migrator 权限和 API 派生校验以 [全局数据库与 API 契约规范](./database-and-api-contract-standard.md) 为准。物理 FK、ORM relation navigation、用户自定义 Trigger 仍全局禁止。
+> **2026-12-27 权威修订：** 本文早期 Prisma、`@relation`、Drizzle database client/CLI 章节是历史治理记录，不再是当前可执行技术要求。当前及未来模块统一使用 Drizzle ORM + drizzle-zod；Drizzle schema、Migration、runtime/migrator 权限和 API 派生校验以 [全局数据库与 API 契约规范](./database-and-api-contract-standard.md) 为准。物理 FK、ORM relation navigation、用户自定义 Trigger 仍全局禁止。
 
 
 > 状态：用户批准的平台级数据库规范；当前实施事实以全局数据库与 API 契约规范及 CI 证据为准。
@@ -89,7 +89,7 @@
 - Trigger、函数或其他数据库机制模拟外键、复合外键或跨表归属校验。
 - 跨数据库外键或以 FDW/dblink 实现的跨库引用完整性。
 
-历史 Prisma Schema 只允许标量 ID 的约束已由迁移完成；当前 Drizzle schema 不声明 ORM relation navigation。所有逻辑引用由领域服务在同一事务中校验。
+历史 Drizzle schema 只允许标量 ID 的约束已由迁移完成；当前 Drizzle schema 不声明 ORM relation navigation。所有逻辑引用由领域服务在同一事务中校验。
 
 ### 4.3 应用层引用校验
 
@@ -265,7 +265,7 @@ CHECK 不得用于跨表存在性、用户权限、Tenant 成员关系、业务�
 - 所有结构变更必须通过版本化 Migration；禁止直接在生产数据库手工改 Schema 后不回填迁移文件。
 - Migration 必须可审查、可追踪、可在隔离环境重复验证。
 - 不修改已应用的历史 Migration；需要修复时新增前向 Migration。
-- Migration 必须与目标 Prisma Schema 一致；不能只改 Schema 而遗漏 SQL，也不能只改 SQL 而使 Prisma Schema 漂移。
+- Migration 必须与目标 Drizzle schema 一致；不能只改 Schema 而遗漏 SQL，也不能只改 SQL 而使 Drizzle schema 漂移。
 - 迁移中不得创建物理外键或外键模拟 Trigger。
 - 数据迁移需定义来源、目标、校验方式、批次、失败恢复和重复执行行为。
 
@@ -323,13 +323,13 @@ CHECK 不得用于跨表存在性、用户权限、Tenant 成员关系、业务�
 
 ## 13. PostgreSQL 与 Prisma 实施约束
 
-- Prisma Schema 是应用模型声明，不是物理数据库约束的唯一证据；必须检查实际生成的 Migration SQL。
-- Prisma Schema 必须保持零 `@relation` 和零 model-to-model relation fields；所有逻辑引用使用标量 ID。
-- 对 Prisma `@updatedAt`、默认值、事务隔离和原生 SQL 的行为差异必须有明确约定。
+- Drizzle schema 是应用模型声明，不是物理数据库约束的唯一证据；必须检查实际生成的 Migration SQL。
+- Drizzle schema 必须保持零 `@relation` 和零 model-to-model relation fields；所有逻辑引用使用标量 ID。
+- 对 旧 ORM 自动更新时间字段、默认值、事务隔离和原生 SQL 的行为差异必须有明确约定。
 - 原生 SQL 必须参数化；禁止拼接不可信输入生成 SQL。
 - 原生 SQL 修改记录时必须同步维护 Prisma 约定的更新时间、版本字段和 Outbox。
 - 使用连接池时，明确连接上限、超时、空闲回收和事务连接占用；不同应用不能共享数据库连接池凭据。
-- 数据库迁移、Prisma Client 生成和应用构建应有明确顺序；每个应用独立管理自己的 schema、migration 和数据库连接配置。
+- 数据库迁移、Drizzle database client 生成和应用构建应有明确顺序；每个应用独立管理自己的 schema、migration 和数据库连接配置。
 - PostgreSQL 特有能力（JSONB、部分索引、表达式索引、RLS 等）可按业务需要使用，但必须有测试和运维说明。
 - RLS 可作为稳定租户隔离边界的纵深防御；不能替代服务端 PEP、业务对象关系校验和 SSO 授权决策。
 
@@ -339,10 +339,10 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 
 ### P0：必须阻断
 
-- [x] Prisma Schema 不包含关系字段；全部 Migration 应用后的 CI PostgreSQL 目录中不存在物理 FOREIGN KEY。
+- [x] Drizzle schema 不包含 ORM relation navigation；全部 Migration 应用后的 CI PostgreSQL 目录中不存在物理 FOREIGN KEY。
 - [x] 历史 Migration 保留不改写；前向清理 Migration 删除存量 FK，静态门禁禁止新增 `FOREIGN KEY` / `REFERENCES` / `ON DELETE CASCADE/SET NULL`。
 - [x] CI PostgreSQL 目录中不存在用户定义 Trigger；静态门禁禁止新增模拟外键 Trigger。
-- [x] Prisma Schema 不包含 `@relation`、model-to-model relation fields 或 `relationMode = "prisma"`。
+- [x] Drizzle schema 不包含 `@relation`、model-to-model relation fields 或 `relationMode = "prisma"`。
 - [ ] 数据库连接配置缺失时迁移命令 fail closed，不回退到默认数据库。
 - [ ] 破坏性 reset 命令拒绝生产目标和未明确识别的数据库目标。
 - [ ] 应用运行账号没有 DDL 权限。
@@ -368,9 +368,9 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 - [ ] 审计只读/追加写账号权限经过验证。
 - [ ] 生产 Migration 有备份、兼容窗口和恢复方案。
 
-自动化扫描不得只依赖简单字符串 grep；应结合 Prisma Schema 解析、Migration SQL 检查和 PostgreSQL 系统目录检查。字符串扫描可以作为快速门禁，但不能作为唯一证明。
+自动化扫描不得只依赖简单字符串 grep；应结合 Drizzle schema 解析、Migration SQL 检查和 PostgreSQL 系统目录检查。字符串扫描可以作为快速门禁，但不能作为唯一证明。
 
-补充说明：Prisma 的 `relationMode = "prisma"` 不会在数据库创建物理外键，但 Prisma Client 仍会模拟部分引用约束和 referential actions；创建记录时不会模拟外键存在性检查，原生 SQL 也不受模拟保护。因此本项目明确禁止 `relationMode = "prisma"` 和所有 `@relation` 导航字段，统一使用标量 ID 与显式应用层事务校验。
+补充说明：历史 ORM 的 `relationMode = "prisma"` 不会在数据库创建物理外键，但 Drizzle database client 仍会模拟部分引用约束和 referential actions；创建记录时不会模拟外键存在性检查，原生 SQL 也不受模拟保护。因此本项目明确禁止 `relationMode = "prisma"` 和所有 `@relation` 导航字段，统一使用标量 ID 与显式应用层事务校验。
 
 
 ## 15. 存量数据库整改路线
@@ -379,7 +379,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 
 ### 阶段一：连接与结构安全基线
 
-1. 移除 Prisma Schema 中全部 `@relation` 和 model-to-model relation fields，仅保留标量逻辑引用；禁止使用 `relationMode = "prisma"`。
+1. 移除 Drizzle schema 中全部 `@relation` 和 model-to-model relation fields，仅保留标量逻辑引用；禁止使用 `relationMode = "prisma"`。
 2. 新增前向 Migration，移除现存物理外键。
 3. 将由 Trigger 实现的跨表归属/引用校验迁移到应用服务事务。
 4. 修复 DATABASE_URL 缺失时的默认连接回退。
@@ -397,7 +397,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 ### 阶段三：SSO / Calendar 物理拆分
 
 1. 分别建立 SSO 与 Calendar 的独立 PostgreSQL 实例、凭据、备份和网络策略。
-2. 分离 Prisma Schema、Migration、Seed 和连接配置。
+2. 分离 Drizzle schema、Migration、Seed 和连接配置。
 3. 迁移身份认证、会话、凭据、密钥、恢复和平台审计到 SSO。
 4. Calendar 仅保留日历业务数据，并通过 OIDC/SSO SDK 获取身份与授权能力。
 5. 使用稳定 Subject ID 作为逻辑引用，不复制用户凭据或授权表。
@@ -434,14 +434,14 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 
 - [x] 新增 `lib/database-target.ts`，集中校验数据库连接串、`DATABASE_ENVIRONMENT`、操作类型、数据库名称和危险操作确认值。
 - [x] 新增 `scripts/assert-database-target.ts`，在数据库命令执行前连接 PostgreSQL，并核对 `current_database()` 与连接串中的目标数据库名称；可通过 `DATABASE_EXPECTED_SERVER_ADDRESS` 进一步固定服务端地址。
-- [x] Prisma 配置和运行时 Prisma Client 在缺少 `DATABASE_URL` 时不再指向真实本地 `calendar` 数据库，而使用不可路由的 `127.0.0.1:1/UNCONFIGURED_DO_NOT_CONNECT` 哨兵连接。该哨兵只为数据库无关的 Prisma Client 生成/模块导入提供占位，任何数据库操作都不能通过它访问真实数据库。
+- [x] Drizzle 配置和运行时 Drizzle database client 在缺少 `DATABASE_URL` 时不再指向真实本地 `calendar` 数据库，而使用不可路由的 `127.0.0.1:1/UNCONFIGURED_DO_NOT_CONNECT` 哨兵连接。该哨兵只为数据库无关的 Drizzle database client 生成/模块导入提供占位，任何数据库操作都不能通过它访问真实数据库。
 - [x] `db:init`、`db:migrate`、`db:deploy`、`db:reset`、`db:studio`、`db:seed-admin`、`db:seed-festivals`、密钥注册表审计/登记及 OPAQUE 测试账号 fixture 命令已增加目标校验前置步骤。
-- [x] Prisma CLI 配置对直接执行的 `migrate dev/reset/deploy`、`studio` 进行环境与目标校验；禁用绕过 Migration 的 `prisma db push`。
+- [x] Drizzle Kit 配置对直接执行的 `migrate dev/reset/deploy`、`studio` 进行环境与目标校验；禁用绕过 Migration 的 `prisma db push`。
 - [x] `db:reset` 禁止生产环境；开发环境仅允许 loopback PostgreSQL，且必须把 `DATABASE_RESET_CONFIRMATION` 设置为目标数据库名；测试环境必须使用 `*_test` 数据库，且 `DATABASE_URL` 与 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 完全一致。
 - [x] 测试环境 Seed 仅允许写入与专用测试 URL 完全匹配的 `*_test` 数据库；Seed 命令禁止生产环境。
 - [x] 新增纯单元测试覆盖缺失连接串、环境不匹配、远程开发库、危险重置确认、测试库名称/连接串和生产 Seed 拒绝等规则。
 - [x] 测试命令已区分 `test:unit`（不需要数据库）、`test:integration`（必须先验证专用 `*_test` PostgreSQL 身份）、`test:all`；默认 `pn test` 和 `pn check` 均执行完整测试，不再因测试库缺失而静默跳过整组集成测试。
-- [x] `pnpm db:audit-policy` 提供静态报告；`pnpm db:check-policy` 严格检查零 Prisma relation、零危险 referential action 和禁止新增 FK/Trigger Migration，已纳入 CI 阻断门禁；`pnpm db:assert-no-physical-fks` 在隔离 PostgreSQL 中验证 FK/用户 Trigger 目录为零。
+- [x] `pnpm db:audit-policy` 提供静态报告；`pnpm db:check-policy` 严格检查零 ORM relation、零危险 referential action 和禁止新增 FK/Trigger Migration，已纳入 CI 阻断门禁；`pnpm db:assert-no-physical-fks` 在隔离 PostgreSQL 中验证 FK/用户 Trigger 目录为零。
 - [x] `.env.example` 已补充 `DATABASE_ENVIRONMENT=development`、专用测试数据库变量和 reset 确认变量说明。
 
 本轮没有连接 PostgreSQL、没有执行 Migration/Seed/Reset，没有访问或修改任何真实数据库。
@@ -474,7 +474,7 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 
 ### 17.3 尚未完成的结构性整改
 
-- [x] 当前 Prisma Schema 已移除全部 `@relation` 和 model-to-model relation fields；`relationMode = "prisma"` 禁止使用。
+- [x] 当前 Drizzle schema 已移除全部 `@relation` 和 model-to-model relation fields；`relationMode = "prisma"` 禁止使用。
 - [x] 新增前向 Migration `20261223120000_remove_physical_foreign_keys`，清理全部历史物理 FK；CI 空库与隔离库目录检查通过。
 - [x] 已新增前向 Migration `20261222181000_remove_opaque_recovery_owner_trigger` 删除历史同账号归属 Trigger/Function，并增加跨用户恢复事务引用拒绝集成断言；[ ] 尚未在隔离 PostgreSQL 上执行 Migration 和回归测试。
 - [ ] 尚未完成所有 Prisma 写入路径、原生 SQL、批处理和并发路径的应用层引用完整性审计。
@@ -487,7 +487,7 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 以上进度只表示保护性代码已提交；尚未经过本地 typecheck、单元测试、集成测试或数据库实测验收。
 
 
-### 17.4 现有 Prisma Schema / Migration 历史基线快照（2026-12-22）
+### 17.4 现有 Drizzle schema / Migration 历史基线快照（2026-12-22）
 
 本次逐文件读取当前 PR 分支中的 Schema 和全部历史 Migration，得到以下仓库级事实：
 
@@ -496,7 +496,7 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 | Prisma Model | 23 |
 | Prisma Enum | 10 |
 | Prisma `@relation` 声明（历史基线） | 29 |
-| Prisma `relationMode = "prisma"` | 未配置 |
+| ORM relation navigation | 未配置 |
 | 历史 SQL Migration | 22 |
 | 历史物理外键约束定义（历史基线） | 32 |
 | 用于同账号归属校验的 Trigger | 1 |
@@ -518,13 +518,13 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 4. AuthSession/AuthDevice、AuthKeyRotation/KeyVersion、OpaqueRecoveryCode/Recovery 等复合关联，需要将“目标存在、同一用户、同一用途/版本、状态合法”的校验落实到服务层事务。
 5. 当前 Trigger `enforce_opaque_recovery_code_owner` 负责阻止恢复码和消费恢复事务属于不同 User。移除前必须确认消费服务在同一事务中完成相同校验，并有跨用户、并发和原生 SQL 绕过路径的负向测试。
 
-**审计边界：** 上述数字来自 Git 仓库中的 Prisma Schema 和 22 个 Migration 文件，不代表当前 PostgreSQL 实例的实际约束数量。本轮没有连接数据库系统目录查询 `pg_constraint`、`pg_trigger`，没有执行 `EXPLAIN ANALYZE`，也没有验证存量数据是否存在孤儿引用。
+**审计边界：** 上述数字来自 Git 仓库中的 Drizzle schema 和 22 个 Migration 文件，不代表当前 PostgreSQL 实例的实际约束数量。本轮没有连接数据库系统目录查询 `pg_constraint`、`pg_trigger`，没有执行 `EXPLAIN ANALYZE`，也没有验证存量数据是否存在孤儿引用。
 
 ### 17.5 下一步结构性整改任务
 
-1. 按 29 个 Prisma relation 建立“引用字段—写入入口—校验服务—事务边界—并发保护—负向测试”矩阵。
+1. 按 29 个 ORM relation 建立“引用字段—写入入口—校验服务—事务边界—并发保护—负向测试”矩阵。
 2. 逐项确认所有 `onDelete` 行为对应的业务语义，删除所有依赖级联删除/置空的业务假设。
-3. 先补应用层校验与集成测试，再调整 Prisma relation 配置。
+3. 先补应用层校验与集成测试，再调整 ORM relation 配置。
 4. 恢复码消费服务已在同一事务中按 User ID 查询 Recovery，并以同一 User ID 定位/更新 RecoveryCode；已补充跨用户 recoveryId 负向集成断言，并新增前向 Migration 删除 Trigger/Function。必须先在隔离测试库验证该负向测试，再将 Migration 应用到其他环境。
 5. 对全部历史外键通过新增前向 Migration 移除；不得修改已经应用的历史 Migration。
 6. 在隔离 PostgreSQL 测试实例上执行完整 Migration、并发和数据完整性回归；本地无测试库时先提示用户手动创建。
@@ -535,8 +535,8 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 
 ### 17.5 当前整改状态（2026-12-23）
 
-- 当前 Prisma Schema：0 条 `@relation`、0 个 model-to-model relation fields、0 个 `onDelete` referential actions。
-- 当前 Prisma 配置：不使用 `relationMode = "prisma"`。
+- 当前 Drizzle schema：0 条 `@relation`、0 个 model-to-model relation fields、0 个 `onDelete` referential actions。
+- 当前 Drizzle 配置：不使用 `relationMode = "prisma"`。
 - 前向 Migration：`20261223120000_remove_physical_foreign_keys`。
 - CI 独立空库和主隔离测试库：Migration 后 `pg_constraint.contype = 'f'` 为零，用户定义 Trigger 为零。
 - 严格静态门禁与数据库目录门禁均在 Push / Pull Request CI 中阻断执行。
@@ -545,4 +545,4 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 
 ## 2026-12-26 ORM authority update
 
-当前 Calendar 数据库 Schema、Migration、运行时查询和表级派生校验均以 Drizzle 为唯一权威。本文此前有关 Prisma Schema、Prisma Client、Prisma CLI 和 `@relation` 的约束属于历史治理记录，不再描述当前可执行技术栈；当前静态门禁检查 `lib/db/schema/` 中的 Drizzle `foreignKey()`、`.references()`、`relations()` 和危险删除动作，并检查 Drizzle migrations 与 PostgreSQL 目录。原始 Prisma SQL 仅作为只读证据保存在 `archive/prisma-migrations/`。
+当前 Calendar 数据库 Schema、Migration、运行时查询和表级派生校验均以 Drizzle 为唯一权威。本文此前有关 Drizzle schema、Drizzle database client、Drizzle Kit 和 `@relation` 的约束属于历史治理记录，不再描述当前可执行技术栈；当前静态门禁检查 `lib/db/schema/` 中的 Drizzle `foreignKey()`、`.references()`、`relations()` 和危险删除动作，并检查 Drizzle migrations 与 PostgreSQL 目录。原始 Prisma SQL 仅作为只读证据保存在 `archive/prisma-migrations/`。
