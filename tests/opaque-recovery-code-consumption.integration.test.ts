@@ -32,7 +32,7 @@ async function createRecoveryFixture() {
   });
 
   try {
-    await db.insert(opaqueAccountRecovery).values({ id: recoveryId, userId, credentialVersion, status: "EMAIL_VERIFIED", expiresAt: sql<Date>`clock_timestamp() + interval '10 minutes'`, emailVerifiedAt: new Date() });
+    await db.insert(opaqueAccountRecovery).values({ id: recoveryId, userId, credentialVersion, status: "EMAIL_VERIFIED", expiresAt: sql<Date>`clock_timestamp() + interval '10 minutes'`, emailVerifiedAt: new Date(), updatedAt: new Date() });
     // Use PostgreSQL's clock for timestamptz fixtures. The adapter's Date
     // parameter serialization can otherwise inherit a local UTC+8 offset.
     const issued = await replaceOpaqueRecoveryCodeSet(

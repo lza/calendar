@@ -3638,3 +3638,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated `tests/opaque-recovery-code-consumption.integration.test.ts` to the shared Drizzle pool for fixture creation/cleanup, credential and recovery state queries, recovery-code digest checks, audit counts, expiry/status mutations, and temporary PostgreSQL trigger/function injection.
 - Preserved single-use consumption, replay rejection, wrong-user and malformed/stale-version rejection, expiry and email-state gates, concurrent single-winner consumption, server-derived owner/version lookup, and transaction rollback on audit failure.
 - Removed Prisma Client/adapter construction and disconnect lifecycle from this suite. Exact-HEAD PR CI, Catalog Audit and Dependency Probe are required.
+
+
+## 2026-12-26 — Recovery-code consumption fixture timestamp correction
+
+- The first exact-HEAD run for `8c5301a92bd8b82971ec1b1585058944f2c9778d` passed Catalog Audit and Dependency Probe but TypeScript identified the required `updatedAt` field on the Drizzle `opaqueAccountRecovery` insert fixture.
+- Added the explicit fixture update timestamp to both primary and cross-user recovery transaction inserts. No service logic or assertions changed.
+- New exact-HEAD PR quality gate required.
