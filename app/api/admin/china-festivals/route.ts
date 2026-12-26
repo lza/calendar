@@ -1,4 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { db } from "@/lib/db/client";
+import { authAuditEvent } from "@/lib/db/schema";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 import { chinaFestivalAdminQuerySchema } from "@/lib/schemas/admin-api";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentUser } from "@/lib/session";
@@ -30,7 +34,8 @@ function toResponse(row: {
 }
 
 export async function GET(req: Request) {
-  if (!await admin()) return NextResponse.json({ message: "无权访问" }, { status: 403 });
+  const current = await admin();
+  if (!current) return NextResponse.json({ message: "无权访问" }, { status: 403 });
   const params = new URL(req.url).searchParams;
   const entries = [...params.entries()];
   if (new Set(entries.map(([key]) => key)).size !== entries.length) {
@@ -38,7 +43,17 @@ export async function GET(req: Request) {
   }
   const parsed = chinaFestivalAdminQuerySchema.safeParse(Object.fromEntries(entries));
   if (!parsed.success) return NextResponse.json({ message: "分页或搜索参数不合法", issues: parsed.error.issues }, { status: 422 });
-  const result = await listChinaFestivalsAdmin(parsed.data.page, parsed.data.pageSize, parsed.data.search);
+  const result = await db.transaction(async (tx) => {
+    const listed = await listChinaFestivalsAdmin(parsed.data.page, parsed.data.pageSize, parsed.data.search, tx);
+    await tx.insert(authAuditEvent).values({
+      id: randomUUID(), userId: current.id, eventType: "ADMIN_CHINA_FESTIVALS_LISTED", result: "SUCCESS",
+      metadata: buildAuthAuditMetadata("ADMIN_CHINA_FESTIVALS_LISTED", {
+        itemCount: listed.items.length, page: listed.page, pageSize: listed.pageSize,
+        operationKey: "calendar.admin.chinafestivals.get",
+      }),
+    });
+    return listed;
+  });
   return NextResponse.json({ ...result, items: result.items.map(toResponse) });
 }
 

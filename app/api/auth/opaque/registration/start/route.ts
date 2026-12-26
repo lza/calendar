@@ -65,6 +65,7 @@ export async function POST(request: Request) {
     const enrollment = await startOpaqueRegistrationChallenge(db, {
       userId: user.id,
       expectedPasswordHash: initialAccount.passwordHash,
+      operationKey: "calendar.auth.opaque.registration.start.post",
     });
     const accountId = enrollment.accountId;
 

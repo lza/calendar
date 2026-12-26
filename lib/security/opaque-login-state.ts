@@ -1,7 +1,8 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import { opaqueLoginState, user, userCredential } from "@/lib/db/schema";
+import { authAuditEvent, opaqueLoginState, user, userCredential } from "@/lib/db/schema";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import type { WrappedKey } from "./key-provider";
 import { getKeyProvider } from "./key-provider-factory";
@@ -28,7 +29,7 @@ function aad(id: string, userId: string) {
  */
 export async function persistOpaqueLoginState(
   db: Database | DatabaseTransaction,
-  input: { userId: string; expectedCredentialVersion: number; expectedOpaqueKeyId: string; serverLoginState: string; ttlMs?: number },
+  input: { userId: string; expectedCredentialVersion: number; expectedOpaqueKeyId: string; serverLoginState: string; ttlMs?: number; operationKey?: string },
 ): Promise<{ id: string; expiresAt: Date }> {
   const stateBytes = Buffer.from(input.serverLoginState, "utf8");
   if (stateBytes.length === 0 || stateBytes.length > MAX_STATE_BYTES ||
@@ -101,6 +102,13 @@ export async function persistOpaqueLoginState(
         ));
         await tx.insert(opaqueLoginState).values({
           id, userId: input.userId, wrappedDek, nonce, ciphertext: encrypted, authTag, expiresAt,
+        });
+        await tx.insert(authAuditEvent).values({
+          id: randomUUID(), userId: input.userId, eventType: "OPAQUE_LOGIN_CHALLENGE_ISSUED", result: "SUCCESS",
+          metadata: buildAuthAuditMetadata("OPAQUE_LOGIN_CHALLENGE_ISSUED", {
+            credentialVersion: input.expectedCredentialVersion,
+            ...(input.operationKey ? { operationKey: input.operationKey } : {}),
+          }),
         });
         return expiresAt;
       });

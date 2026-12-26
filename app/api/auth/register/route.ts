@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
-import { calendarSettings, user } from "@/lib/db/schema";
+import { authAuditEvent, calendarSettings, user } from "@/lib/db/schema";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { registerSchema } from "@/lib/schemas/auth";
 import { hashPassword } from "@/lib/password";
@@ -59,6 +60,10 @@ export async function POST(request: Request) {
           id: randomUUID(),
           userId,
           updatedAt: now,
+        });
+        await tx.insert(authAuditEvent).values({
+          id: randomUUID(), userId, eventType: "USER_REGISTERED", result: "SUCCESS",
+          metadata: buildAuthAuditMetadata("USER_REGISTERED", { operationKey: "calendar.auth.register.post" }),
         });
       });
     } catch (error) {

@@ -13,6 +13,7 @@ import {
   OPAQUE_IDENTIFIERS,
 } from "@/lib/security/opaque-identifiers";
 import { persistOpaqueLoginState } from "@/lib/security/opaque-login-state";
+import { recordLoginFailure } from "@/lib/security/login-audit";
 
 export const runtime = "nodejs";
 
@@ -121,6 +122,11 @@ export async function POST(request: Request) {
         ),
       );
       loginResponse = result.loginResponse;
+      await recordLoginFailure(db, {
+        userId: account?.id ?? null, method: "OPAQUE",
+        reasonCode: "OPAQUE_CREDENTIAL_UNAVAILABLE",
+        operationKey: "calendar.auth.opaque.login.start.post",
+      });
     }
 
     if (
@@ -140,6 +146,7 @@ export async function POST(request: Request) {
         userId: account.id,
         expectedCredentialVersion: credential.credentialVersion,
         expectedOpaqueKeyId: credential.opaqueKeyId ?? "",
+        operationKey: "calendar.auth.opaque.login.start.post",
         serverLoginState: JSON.stringify({
           version: 1,
           credentialVersion: credential.credentialVersion,

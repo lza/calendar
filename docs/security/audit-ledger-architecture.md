@@ -293,3 +293,13 @@ OPAQUE recovery lifecycle and recovery-code operations also pass their catalog o
 ### Account profile and avatar audit coverage
 
 Nickname updates and avatar upload/deletion write their audit facts in the same database transaction as the profile/avatar mutation. Successful avatar reads append a sensitive-read event in the same transaction as the avatar row read. The event metadata is bounded to the changed-field identifier or image MIME type/byte length; image bytes, nickname values, and request bodies are never copied into the audit ledger.
+
+
+### Registration, password recovery and device-enrollment audit coverage
+
+Account registration writes USER_REGISTERED in the same transaction as User and CalendarSettings creation. OPAQUE registration start/completion writes audit facts in the same transaction as challenge creation and credential persistence. Device-enrollment challenge issuance writes its event in the challenge transaction. OPAQUE login challenge persistence writes a challenge-issued event in the same transaction; the dummy/unsupported-credential path records a bounded LOGIN_FAILURE event without disclosing account existence to the caller. Password-reset requests append a generic request event without storing the submitted email or token.
+
+
+### Sensitive calendar and device reads
+
+The account-device list, user-visible custom-festival list (including its PERSONAL/PUBLIC visibility decision), and admin ChinaFestival list now append bounded read events in the same database transaction as their query. These events contain only result counts and bounded query classification/page metadata; they do not duplicate returned records or search text.

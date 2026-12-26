@@ -4,7 +4,7 @@ import { authAuditEvent } from "@/lib/db/schema";
 import { buildAuthAuditMetadata, type AuthAuditEventType } from "@/lib/security/auth-audit-metadata";
 
 export type CalendarAuditEventType = Extract<AuthAuditEventType,
-  | "CALENDAR_SETTINGS_SAVED"
+  | "CALENDAR_SETTINGS_SAVED" | "CUSTOM_FESTIVALS_LISTED" | "ADMIN_CHINA_FESTIVALS_LISTED"
   | "CUSTOM_FESTIVAL_CREATED" | "CUSTOM_FESTIVAL_UPDATED" | "CUSTOM_FESTIVAL_DELETED"
   | "CHINA_FESTIVAL_CREATED" | "CHINA_FESTIVAL_UPDATED" | "CHINA_FESTIVAL_ACTIVATED" | "CHINA_FESTIVAL_DEACTIVATED" | "CHINA_FESTIVAL_DELETED"
   | "ANNUAL_SCHEDULE_IMPORTED" | "ANNUAL_SCHEDULE_ACTIVATED" | "ANNUAL_SCHEDULE_DEACTIVATED" | "ANNUAL_SCHEDULE_DELETED"
@@ -12,7 +12,7 @@ export type CalendarAuditEventType = Extract<AuthAuditEventType,
 >;
 
 export type CalendarOperationKey =
-  | "calendar.settings.patch"
+  | "calendar.settings.patch" | "calendar.festivals.get" | "calendar.admin.chinafestivals.get"
   | "calendar.festivals.post" | "calendar.festivals.id.patch" | "calendar.festivals.id.delete"
   | "calendar.admin.chinafestivals.post" | "calendar.admin.chinafestivals.id.patch" | "calendar.admin.chinafestivals.id.delete"
   | "calendar.admin.annualschedules.import.post" | "calendar.admin.annualschedules.id.patch" | "calendar.admin.annualschedules.id.delete"
@@ -20,6 +20,8 @@ export type CalendarOperationKey =
 
 const operationKeysByEvent: Record<CalendarAuditEventType, readonly CalendarOperationKey[]> = {
   CALENDAR_SETTINGS_SAVED: ["calendar.settings.patch"],
+  CUSTOM_FESTIVALS_LISTED: ["calendar.festivals.get"],
+  ADMIN_CHINA_FESTIVALS_LISTED: ["calendar.admin.chinafestivals.get"],
   CUSTOM_FESTIVAL_CREATED: ["calendar.festivals.post"],
   CUSTOM_FESTIVAL_UPDATED: ["calendar.festivals.id.patch"],
   CUSTOM_FESTIVAL_DELETED: ["calendar.festivals.id.delete"],

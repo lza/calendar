@@ -18,7 +18,7 @@
         "app/api/account/avatar/route.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
       "operationKeyPersisted": true
     },
     {
@@ -36,7 +36,7 @@
         "app/api/account/avatar/route.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
       "operationKeyPersisted": true
     },
     {
@@ -54,7 +54,7 @@
         "app/api/account/avatar/route.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
       "operationKeyPersisted": true
     },
     {
@@ -84,10 +84,15 @@
       "classification": "sensitive-read",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "eventTypes": [
+        "DEVICES_LISTED"
+      ],
+      "evidence": [
+        "app/api/account/devices/route.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.account.opaquerecoverycodes.post",
@@ -143,7 +148,7 @@
         "app/api/account/profile/route.ts",
         "tests/auth-audit-metadata.test.ts"
       ],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
       "operationKeyPersisted": true
     },
     {
@@ -247,10 +252,15 @@
       "classification": "sensitive-read-or-privileged-state-change",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "eventTypes": [
+        "ADMIN_CHINA_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/api/admin/china-festivals/route.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.admin.chinafestivals.post",
@@ -351,10 +361,14 @@
       "classification": "device-enrollment",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "eventTypes": [
+        "DEVICE_ENROLLMENT_CHALLENGE_ISSUED"
+      ],
+      "evidence": [
+        "app/api/auth/device-enrollment/start/route.ts"
+      ],
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.forgotpassword.post",
@@ -364,10 +378,14 @@
       "classification": "credential-recovery",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "eventTypes": [
+        "PASSWORD_RESET_REQUESTED"
+      ],
+      "evidence": [
+        "app/api/auth/forgot-password/route.ts"
+      ],
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.login.post",
@@ -438,10 +456,15 @@
       "classification": "authentication",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "eventTypes": [
+        "OPAQUE_LOGIN_CHALLENGE_ISSUED",
+        "LOGIN_FAILURE"
+      ],
+      "evidence": [
+        "app/api/auth/opaque/login/start/route.ts"
+      ],
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.opaque.recovery.confirmemail.post",
@@ -541,10 +564,14 @@
       "classification": "credential-lifecycle",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "eventTypes": [
+        "OPAQUE_REGISTRATION_COMPLETED"
+      ],
+      "evidence": [
+        "app/api/auth/opaque/registration/finish/route.ts"
+      ],
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.opaque.registration.start.post",
@@ -554,10 +581,14 @@
       "classification": "credential-lifecycle",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "eventTypes": [
+        "OPAQUE_REGISTRATION_STARTED"
+      ],
+      "evidence": [
+        "app/api/auth/opaque/registration/start/route.ts"
+      ],
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.register.post",
@@ -567,10 +598,14 @@
       "classification": "account-lifecycle",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "eventTypes": [
+        "USER_REGISTERED"
+      ],
+      "evidence": [
+        "app/api/auth/register/route.ts"
+      ],
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.auth.resetpassword.post",
@@ -634,10 +669,16 @@
       "classification": "sensitive-read-or-user-data-change",
       "auditRequired": true,
       "implementationStatus": "unverified",
-      "eventTypes": [],
-      "evidence": [],
-      "reviewReason": "Event writes, outcome branches, transaction boundary and integration-test evidence have not yet been fully traced for this operation.",
-      "operationKeyPersisted": false
+      "eventTypes": [
+        "CUSTOM_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/api/festivals/route.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "reviewReason": "Runtime operationKey and event writer are now bound; targeted PostgreSQL transaction, failure-path, and outcome assertions are still required before marking this operation verified.",
+      "operationKeyPersisted": true
     },
     {
       "operationKey": "calendar.festivals.post",

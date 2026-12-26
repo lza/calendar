@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
-import { opaqueRegistrationChallenge, user, userCredential } from "@/lib/db/schema";
+import { authAuditEvent, opaqueRegistrationChallenge, user, userCredential } from "@/lib/db/schema";
+import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 const OPAQUE_KEY_ID = "opaque-ristretto255-v1";
 const MAX_REGISTRATION_RECORD_BYTES = 16 * 1024;
@@ -21,7 +22,7 @@ export type StartOpaqueRegistrationChallengeResult = {
  */
 export async function startOpaqueRegistrationChallenge(
   database: Database | DatabaseTransaction,
-  input: { userId: string; expectedPasswordHash: string },
+  input: { userId: string; expectedPasswordHash: string; operationKey?: string },
 ): Promise<StartOpaqueRegistrationChallengeResult> {
   return database.transaction(async (tx) => {
     const lockedUsers = await tx.execute(sql`
@@ -97,6 +98,13 @@ export async function startOpaqueRegistrationChallenge(
       credentialVersion: credential.credentialVersion,
       expiresAt: new Date(nowDate.getTime() + 5 * 60 * 1000),
     });
+    await tx.insert(authAuditEvent).values({
+      id: randomUUID(), userId: account.id, eventType: "OPAQUE_REGISTRATION_STARTED", result: "SUCCESS",
+      metadata: buildAuthAuditMetadata("OPAQUE_REGISTRATION_STARTED", {
+        credentialVersion: credential.credentialVersion,
+        ...(input.operationKey ? { operationKey: input.operationKey } : {}),
+      }),
+    });
     return { accountId: account.id, challengeId };
   }, { isolationLevel: "read committed" });
 }
@@ -108,7 +116,7 @@ export async function startOpaqueRegistrationChallenge(
  */
 export async function finishOpaqueRegistrationChallenge(
   database: Database | DatabaseTransaction,
-  input: { userId: string; challengeId: string; registrationRecord: Buffer },
+  input: { userId: string; challengeId: string; registrationRecord: Buffer; operationKey?: string },
 ): Promise<void> {
   if (
     !Buffer.isBuffer(input.registrationRecord) ||
@@ -188,5 +196,12 @@ export async function finishOpaqueRegistrationChallenge(
       ))
       .returning({ userId: userCredential.userId });
     if (updated.length !== 1) throw new Error("OPAQUE_CREDENTIAL_CHANGED");
+    await tx.insert(authAuditEvent).values({
+      id: randomUUID(), userId: input.userId, eventType: "OPAQUE_REGISTRATION_COMPLETED", result: "SUCCESS",
+      metadata: buildAuthAuditMetadata("OPAQUE_REGISTRATION_COMPLETED", {
+        credentialVersion: challenge.credentialVersion,
+        ...(input.operationKey ? { operationKey: input.operationKey } : {}),
+      }),
+    });
   }, { isolationLevel: "read committed" });
 }

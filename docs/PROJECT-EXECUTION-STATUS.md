@@ -4401,3 +4401,23 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 头像事件只保存MIME类型、字节长度及operationKey，不保存图片字节或原始请求体。
 - Catalog四个入口已完成operationKey运行时绑定；但还需专门的PostgreSQL原子性/失败回滚集成测试，故implementationStatus暂不提前标记verified。
 - 当前已完成运行时operationKey绑定30/39。
+
+
+## 2026-12-26 — 注册、密码恢复与设备登记审计覆盖
+
+- 用户注册在User和CalendarSettings创建事务内追加USER_REGISTERED。
+- OPAQUE注册开始/完成在challenge创建/credential持久化事务内追加对应事件。
+- 设备登记challenge签发与DEVICE_ENROLLMENT_CHALLENGE_ISSUED同事务提交。
+- OPAQUE login start：真实OPAQUE凭据的login state与OPAQUE_LOGIN_CHALLENGE_ISSUED同事务提交；dummy/legacy/unknown路径写入不泄露账户存在性的LOGIN_FAILURE。
+- forgot-password请求追加PASSWORD_RESET_REQUESTED，不保存邮箱、token或reset URL。
+- Catalog新增六个Route Handler的operationKey运行时绑定；当前36/39。
+- 新增事件路径仍需针对关键事务补充/核对PostgreSQL集成测试证据，implementationStatus暂不提前升级。
+
+
+## 2026-12-26 — 敏感读取审计与全目录operationKey绑定
+
+- GET /api/account/devices：设备列表查询与DEVICES_LISTED事件同事务提交，仅记录数量。
+- GET /api/festivals：普通用户的PERSONAL/PUBLIC可见性读取在持有User锁的同一事务中追加CUSTOM_FESTIVALS_LISTED；管理员公共节日读取也在同一事务追加事件。
+- GET /api/admin/china-festivals：管理员节日目录查询与ADMIN_CHINA_FESTIVALS_LISTED事件同事务提交，只记录结果数量和分页参数，不记录搜索词或返回记录。
+- 39/39个API目录操作均已在运行时事件metadata中绑定稳定operationKey。
+- 其中13个入口已完成writer和Route Handler绑定，但仍需补齐/核对专门的PostgreSQL集成证据；implementationStatus保持unverified，strict release gate继续阻断。

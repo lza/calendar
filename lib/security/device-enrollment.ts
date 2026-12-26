@@ -57,7 +57,7 @@ export type IssueDeviceEnrollmentChallengeResult =
 
 export async function issueDeviceEnrollmentChallenge(
   db: Database | DatabaseTransaction,
-  input: { userId: string; sessionId: string; expectedCredentialVersion: number; origin: string },
+  input: { userId: string; sessionId: string; expectedCredentialVersion: number; origin: string; operationKey?: string },
 ): Promise<IssueDeviceEnrollmentChallengeResult> {
   if (!UUID.test(input.userId) || !UUID.test(input.sessionId) ||
       !Number.isSafeInteger(input.expectedCredentialVersion) || input.expectedCredentialVersion < 0 ||
@@ -95,6 +95,13 @@ export async function issueDeviceEnrollmentChallenge(
     await tx.insert(deviceEnrollmentChallenge).values({
       id: challengeId, userId: input.userId, sessionId: input.sessionId, credentialVersion: version,
       nonceHash, origin: input.origin, expiresAt, status: "PENDING",
+    });
+    await tx.insert(authAuditEvent).values({
+      id: randomUUID(), userId: input.userId, sessionId: input.sessionId,
+      eventType: "DEVICE_ENROLLMENT_CHALLENGE_ISSUED", result: "SUCCESS",
+      metadata: buildAuthAuditMetadata("DEVICE_ENROLLMENT_CHALLENGE_ISSUED", {
+        credentialVersion: version, ...(input.operationKey ? { operationKey: input.operationKey } : {}),
+      }),
     });
     return {
       ok: true, challengeId, nonce, expiresAt,

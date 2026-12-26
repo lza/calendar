@@ -21,6 +21,7 @@ export async function POST(request: Request) {
     const result = await issueDeviceEnrollmentChallenge(db, {
       userId: context.user.id, sessionId: context.sessionId,
       expectedCredentialVersion: context.credentialVersion, origin,
+      operationKey: "calendar.auth.deviceenrollment.start.post",
     });
     if (!result.ok) {
       return NextResponse.json({ message: "当前会话无法开始设备登记，请重新登录后重试。" }, {

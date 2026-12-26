@@ -69,7 +69,7 @@ export async function createCustomFestival(userId: string, input: CustomFestival
   });
 }
 
-export async function listVisibleCustomFestivals(userId: string, database: CalendarDatabase = db) {
+export async function listVisibleCustomFestivals(userId: string, database: CalendarDatabase = db, operationKey?: "calendar.festivals.get") {
   return database.transaction(async (tx) => {
     // Read visibility from the persisted role while holding the same User row
     // lock used by role-changing and user-bound write transactions. A role
@@ -85,6 +85,9 @@ export async function listVisibleCustomFestivals(userId: string, database: Calen
             eq(customFestival.scope, "PUBLIC"),
           ),
     ).orderBy(asc(customFestival.startDate), asc(customFestival.name), asc(customFestival.id));
+    if (operationKey) await appendCalendarAuditEvent(tx, userId, operationKey, "CUSTOM_FESTIVALS_LISTED", {
+      itemCount: items.length, audience: current.role === "ADMIN" ? "PUBLIC_ONLY" : "PERSONAL_AND_PUBLIC",
+    });
     return { role: current.role, items };
   });
 }

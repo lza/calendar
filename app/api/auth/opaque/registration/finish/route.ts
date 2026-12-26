@@ -58,6 +58,7 @@ export async function POST(request: Request) {
       userId: user.id,
       challengeId: parsed.data.challengeId,
       registrationRecord: record,
+      operationKey: "calendar.auth.opaque.registration.finish.post",
     });
 
     return NextResponse.json({
