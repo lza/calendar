@@ -5,8 +5,6 @@ import { test } from "node:test";
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
 import { authAuditEvent, authDevice, authKeyRotation, authRateLimit, authSession, deviceEnrollmentChallenge, opaqueServerKeyVersion, passwordResetToken, recoveryChallenge, secureChannel, user, userCredential } from "../lib/db/schema";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
 import { consumeAuthRateLimitBucket, enforceAuthRateLimit } from "../lib/auth-rate-limit";
 import { discardPasswordResetToken, reservePasswordResetToken } from "../lib/security/password-reset";
@@ -15,67 +13,6 @@ import { startAuthKeyRotation } from "../lib/security/auth-key-rotation";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
-
-async function withFixture(run: (db: PrismaClient, ids: {
-  userId: string; deviceId: string; sessionId: string; challengeId: string; enrollmentChallengeId: string; nonceHash: string; tokenHash: string;
-}) => Promise<void>) {
-  if (!databaseUrl) return;
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
-  const userId = randomUUID();
-  const deviceId = randomUUID();
-  const sessionId = randomUUID();
-  const challengeId = randomUUID();
-  const enrollmentChallengeId = randomUUID();
-  const nonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-  const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-  try {
-    const now = new Date();
-    await drizzleDb.insert(user).values({
-      id: userId,
-      email: `${userId}@auth-persistence-test.invalid`,
-      updatedAt: now,
-    });
-    await drizzleDb.insert(authDevice).values({
-      id: deviceId, userId, publicKeySpki: randomBytes(91), status: "ACTIVE",
-    });
-    await drizzleDb.insert(authSession).values({
-      id: sessionId, userId, deviceId, deviceOwnerId: userId, tokenHash,
-      expiresAt: new Date(Date.now() + 60_000),
-    });
-    await drizzleDb.insert(recoveryChallenge).values({
-      id: challengeId, userId, sessionId, deviceId, nonceHash,
-      expiresAt: new Date(Date.now() + 60_000),
-    });
-    await drizzleDb.insert(deviceEnrollmentChallenge).values({
-      id: enrollmentChallengeId, userId, sessionId, credentialVersion: 0,
-      nonceHash, origin: "https://calendar.example.test", expiresAt: new Date(Date.now() + 60_000),
-    });
-    await drizzleDb.insert(secureChannel).values({
-      id: randomUUID(), userId, sessionId, deviceId, keyVersion: "test-v1",
-      wrappedTrafficKeys: randomBytes(64), noncePrefixClient: randomBytes(4),
-      noncePrefixServer: randomBytes(4), expiresAt: new Date(Date.now() + 60_000),
-    });
-    // The persistence layer deliberately treats PostgreSQL as the authoritative
-    // clock. Generate valid fixture expiries from that same clock rather than
-    // relying on the Node process clock being synchronized with the DB host.
-    await drizzleDb.update(authSession)
-      .set({ expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'` })
-      .where(eq(authSession.id, sessionId));
-    await drizzleDb.update(recoveryChallenge)
-      .set({ expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'` })
-      .where(eq(recoveryChallenge.id, challengeId));
-    await drizzleDb.update(deviceEnrollmentChallenge)
-      .set({ expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'` })
-      .where(eq(deviceEnrollmentChallenge.id, enrollmentChallengeId));
-    await drizzleDb.update(secureChannel)
-      .set({ expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'` })
-      .where(eq(secureChannel.sessionId, sessionId));
-    await run(db, { userId, deviceId, sessionId, challengeId, enrollmentChallengeId, nonceHash, tokenHash });
-  } finally {
-    await deleteUserFixtures(db, userId);
-    await db.$disconnect();
-  }
-}
 
 async function withDrizzleFixture(run: (ids: {
   userId: string; deviceId: string; sessionId: string; challengeId: string;
@@ -1100,64 +1037,56 @@ test("password reset token replacement is atomic and rejects expired caller-supp
 });
 
 test("account write rate limiting rejects before the protected user update", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     const request = new Request("https://example.test/api/account/profile", { method: "PATCH" });
     const scope = "profile-patch:user";
     const identifier = ids.userId;
     const key = createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
     const bucket = { scope, identifier, limit: 1, windowMs: 60_000 };
-
     try {
       const first = await enforceAuthRateLimit(request, [bucket], drizzleDb);
       assert.equal(first, null);
-      await db.user.update({ where: { id: ids.userId }, data: { nickname: "first-write" } });
-
+      await drizzleDb.update(user).set({ nickname: "first-write" }).where(eq(user.id, ids.userId));
       const rejected = await enforceAuthRateLimit(request, [bucket], drizzleDb);
       assert.ok(rejected);
       assert.equal(rejected.status, 429);
       assert.ok(Number(rejected.headers.get("Retry-After")) >= 1);
       assert.equal(rejected.headers.get("Cache-Control"), "no-store");
-
-      // Mirror the Route Handler's guard: a rejected result returns before the write.
-      if (!rejected) await db.user.update({ where: { id: ids.userId }, data: { nickname: "must-not-write" } });
-      const user = await db.user.findUniqueOrThrow({ where: { id: ids.userId }, select: { nickname: true } });
-      assert.equal(user.nickname, "first-write");
+      if (!rejected) await drizzleDb.update(user).set({ nickname: "must-not-write" }).where(eq(user.id, ids.userId));
+      const userRow = await drizzleDb.select({ nickname: user.nickname }).from(user)
+        .where(eq(user.id, ids.userId)).then((rows) => requiredAt(rows, 0));
+      assert.equal(userRow.nickname, "first-write");
     } finally {
-      await db.authRateLimit.deleteMany({ where: { key } });
+      await drizzleDb.delete(authRateLimit).where(eq(authRateLimit.key, key));
     }
   });
 });
 
-
 test("device revocation rolls back every state change when audit persistence fails", integrationOptions, async () => {
-  await withFixture(async (db, ids) => {
+  await withDrizzleFixture(async (ids) => {
     const suffix = randomUUID().replace(/-/g, "");
     const functionName = "test_device_revoke_audit_abort_" + suffix;
     const triggerName = "test_device_revoke_audit_abort_trigger_" + suffix;
     let removeTrigger: (() => Promise<void>) | undefined;
-
-    await db.$executeRawUnsafe(
-      "CREATE FUNCTION \"" + functionName + "\"() RETURNS trigger LANGUAGE plpgsql AS $$ " +
-      "BEGIN IF NEW.\"userId\" = '" + ids.userId + "'::uuid AND NEW.\"eventType\" = 'DEVICE_REVOKED' " +
+    const functionSql =
+      `CREATE FUNCTION "${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$ ` +
+      `BEGIN IF NEW."userId" = '${ids.userId}'::uuid AND NEW."eventType" = 'DEVICE_REVOKED' ` +
       "THEN RAISE EXCEPTION 'injected device revocation audit failure'; END IF; " +
-      "RETURN NEW; END; $$",
-    );
+      "RETURN NEW; END; $$";
+    await drizzleDb.execute(sql.raw(functionSql));
     try {
-      await db.$executeRawUnsafe(
-        "CREATE TRIGGER \"" + triggerName + "\" BEFORE INSERT ON \"AuthAuditEvent\" " +
-        "FOR EACH ROW EXECUTE FUNCTION \"" + functionName + "\"()",
-      );
+      await drizzleDb.execute(sql.raw(
+        `CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`,
+      ));
     } catch (error) {
-      await db.$executeRawUnsafe("DROP FUNCTION IF EXISTS \"" + functionName + "\"()");
+      await drizzleDb.execute(sql.raw(`DROP FUNCTION IF EXISTS "${functionName}"()`));
       throw error;
     }
     removeTrigger = async () => {
       try {
-        await db.$executeRawUnsafe(
-          "DROP TRIGGER IF EXISTS \"" + triggerName + "\" ON \"AuthAuditEvent\"",
-        );
+        await drizzleDb.execute(sql.raw(`DROP TRIGGER IF EXISTS "${triggerName}" ON "AuthAuditEvent"`));
       } finally {
-        await db.$executeRawUnsafe("DROP FUNCTION IF EXISTS \"" + functionName + "\"()");
+        await drizzleDb.execute(sql.raw(`DROP FUNCTION IF EXISTS "${functionName}"()`));
       }
     };
 
@@ -1166,14 +1095,15 @@ test("device revocation rolls back every state change when audit persistence fai
         revokeAuthDevice(drizzleDb, { userId: ids.userId, deviceId: ids.deviceId, reason: "audit-failure-test" }),
         (error: unknown) => hasNestedErrorMessage(error, "injected device revocation audit failure"),
       );
-
-      const [device, session, channel, challenge, enrollmentChallenge, auditCount] = await Promise.all([
-        db.authDevice.findUniqueOrThrow({ where: { id: ids.deviceId } }),
-        db.authSession.findUniqueOrThrow({ where: { id: ids.sessionId } }),
-        db.secureChannel.findFirstOrThrow({ where: { sessionId: ids.sessionId } }),
-        db.recoveryChallenge.findUniqueOrThrow({ where: { id: ids.challengeId } }),
-        db.deviceEnrollmentChallenge.findUniqueOrThrow({ where: { id: ids.enrollmentChallengeId } }),
-        db.authAuditEvent.count({ where: { userId: ids.userId, eventType: "DEVICE_REVOKED" } }),
+      const [device, session, channel, challenge, enrollmentChallenge, audits] = await Promise.all([
+        drizzleDb.select().from(authDevice).where(eq(authDevice.id, ids.deviceId)).then((rows) => requiredAt(rows, 0)),
+        drizzleDb.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+        drizzleDb.select().from(secureChannel).where(eq(secureChannel.sessionId, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+        drizzleDb.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
+        drizzleDb.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, ids.enrollmentChallengeId)).then((rows) => requiredAt(rows, 0)),
+        drizzleDb.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+          eq(authAuditEvent.userId, ids.userId), eq(authAuditEvent.eventType, "DEVICE_REVOKED"),
+        )),
       ]);
       assert.equal(device.status, "ACTIVE");
       assert.equal(device.revokedAt, null);
@@ -1182,14 +1112,12 @@ test("device revocation rolls back every state change when audit persistence fai
       assert.equal(channel.revokedAt, null);
       assert.equal(challenge.status, "PENDING");
       assert.equal(enrollmentChallenge.status, "PENDING");
-      assert.equal(auditCount, 0);
+      assert.equal(audits.length, 0);
     } finally {
       await removeTrigger?.();
     }
   });
 });
-
-
 
 function hasNestedErrorMessage(error: unknown, expected: string): boolean {
   let current: unknown = error;

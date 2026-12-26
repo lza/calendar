@@ -3582,3 +3582,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated concurrent password-reset cooldown reservation, OPAQUE credential cooldown non-consumption, SHA-256 digest/timing-policy rejection, and atomic token-replacement/expiry validation tests to Drizzle-only fixtures and typed queries.
 - Preserved the one-token-per-cooldown concurrency assertion, PostgreSQL-clock lifetime bounds, unchanged cooldown for unsupported OPAQUE credentials, and rollback of the previous token when a caller-supplied successor expiry is invalid.
 - Account-write rate-limit and audit-trigger failure tests remain the final Prisma-backed scenarios in this integration suite; exact-HEAD CI is required for the current batch.
+
+
+## 2026-12-26 — Auth-persistence integration suite fully migrated to Drizzle
+
+- Exact HEAD `dc1018296e285e6ebd0833d47a41ca8466dff023` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Drizzle Dependency Resolution Probe.
+- Migrated the final account-write rate-limit and device-revocation audit-failure scenarios to the Drizzle-only fixture path. User mutations, rate-limit cleanup, state assertions, audit assertions, and temporary PostgreSQL trigger/function DDL now execute through the shared Drizzle pool.
+- Preserved fail-closed 429 behavior, guaranteed rate-limit cleanup, audit-trigger injection, transactional rollback of device/session/channel/challenge changes, and guaranteed trigger/function removal in a finally block.
+- Removed the last `PrismaClient` / `PrismaPg` imports, Prisma per-test client construction, legacy callback fixture helper, and `$disconnect` from `tests/auth-persistence.integration.test.ts`. All scenarios in this integration suite now use Drizzle for fixture creation, reads, writes, concurrency lock observation, and cleanup.
+- The file-level migration is complete; other test files and repository runtime/scripts may still contain Prisma references. Next work is a repository-wide Prisma reference audit and migration of remaining test helpers/call sites before removing Prisma packages and runtime configuration.
+- This combined code + ledger commit requires exact-HEAD PR quality gate, Catalog Audit and Dependency Probe.
