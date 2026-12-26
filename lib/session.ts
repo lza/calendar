@@ -178,7 +178,7 @@ export async function createAuthSession(userId: string, expectedCredentialVersio
 }
 
 export async function persistOpaqueAuthSession(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: { userId: string; expectedCredentialVersion: number; tokenHash: string; expiresAt: Date },
 ): Promise<void> {
   if (

@@ -3753,3 +3753,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated all four password-change/password-reset audit integration cases to the rollback wrapper. User, credential, session, reset-token and trigger fixtures now live entirely inside the test transaction.
 - Widened the password-change and password-reset services to accept an existing Drizzle transaction. Their inner transaction scopes now nest as savepoints; PostgreSQL's default READ COMMITTED isolation is retained without forcing a new top-level isolation setting.
 - Injected audit-trigger failures now roll back only the service savepoint, allowing the test to inspect unchanged credentials, reset tokens and sessions before the outer test transaction is rolled back.
+
+
+## 2026-12-26 — Extend automatic rollback to password and OPAQUE session tests
+
+- Migrated the four password-change/password-reset audit cases and both OPAQUE session persistence cases to the rollback wrapper.
+- The OPAQUE session suite preserves credential-version mismatch, expiry, missing-record, encryption-at-rest, identity binding, replay rejection, and audit-failure rollback assertions inside one transaction.
+- Password change and password reset now accept an existing Drizzle transaction and use nested savepoints. OPAQUE session persistence likewise accepts an existing transaction.
+- The test cases in these suites do not depend on cross-connection lock waits or independent commit visibility, so outer rollback does not weaken their concurrency guarantees. The OPAQUE login-state concurrent-start test remains independent.
