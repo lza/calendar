@@ -9,7 +9,8 @@
 - [ ] 确保唯一入口只引用当前权威正文。
 
 ## G1 — 旧文档治理
-- [x] 已修订 PostgreSQL、SSO 授权、Resource Manifest、部署、运行时、ER、Monorepo 盘点、测试迁移快照、历史逻辑引用清单、邮件和 OPAQUE 历史文档中的首批旧指令/状态。\n- [ ] 继续逐一审查剩余安全、产品、README 和数据格式文档，并校准所有历史段落。
+- [x] 已修订 PostgreSQL、SSO 授权、Resource Manifest、部署、运行时、ER、Monorepo 盘点、测试迁移快照、历史逻辑引用清单、邮件和 OPAQUE 历史文档中的首批旧指令/状态。
+- [ ] 继续逐一审查剩余安全、产品、README 和数据格式文档，并校准所有历史段落。
 - [x] 历史 Prisma Migration、旧设计快照和历史决策证据均保留，未删除。
 - [x] 已改写发现的 Prisma CLI 命令和过时物理 FK/Audit Writer 说明；全仓扫描仍待 CI 通过。
 - [ ] 完成所有剩余历史文档的统一标记和替代链接。
