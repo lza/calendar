@@ -3608,3 +3608,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated `tests/opaque-login-state.integration.test.ts` away from Prisma Client/PrismaPg. User/credential fixtures and cleanup, encrypted-state reads, expiry updates, tamper mutations, credential-version updates, and assertions now use the shared Drizzle pool.
 - Preserved the delayed-start timing test with a real Drizzle transaction holding the User row lock while the login-state persistence service waits on another pool connection; database clock values are normalized at the test boundary.
 - Ciphertext, wrapped-DEK, GCM tag tampering, one-time consumption, identity binding, concurrent starts, expiry and stale credential-version rejection remain covered. Exact-HEAD CI must validate this migration.
+
+
+## 2026-12-26 — OPAQUE login-state Drizzle cutover typecheck correction
+
+- The first exact-HEAD run for `a3d01e74f3078de97e644b084d5cdc2342e25a5b` passed Catalog Audit and Dependency Probe but stopped at TypeScript before integration tests/build.
+- Corrected the second owner fixture to use the Drizzle shared pool rather than the removed Prisma variable, and imported the `userCredential` schema for the credential-version mutation used by the test.
+- No protocol assertions, cryptographic behavior, locking, expiry policy or production code changed. A new exact-HEAD PR quality gate is required.

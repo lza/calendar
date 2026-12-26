@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import { consumeOpaqueLoginState, persistOpaqueLoginState } from "../lib/security/opaque-login-state";
 import { db as drizzleDb } from "../lib/db/client";
-import { opaqueLoginState } from "../lib/db/schema";
+import { opaqueLoginState, userCredential } from "../lib/db/schema";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const canUseFileKeyProvider =
@@ -53,7 +53,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       opaqueKeyId: "opaque-ristretto255-v1",
       credentialVersion: 3,
     });
-    await createUserWithCredential(db, {
+    await createUserWithCredential(drizzleDb, {
       id: otherUserId,
       email: `${otherUserId}@opaque-state-test.invalid`,
     }, {
