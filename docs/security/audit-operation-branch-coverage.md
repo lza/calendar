@@ -56,3 +56,9 @@ The catalog checker and unit test now require every API operation key marked as 
 - The service returns an empty DTO list and still appends exactly one `DEVICES_LISTED` event with `deviceCount: 0`, the stable operation key, the trusted sessionId, and a null deviceId for an unbound session.
 - This closes the empty-result success branch for `calendar.account.devices.get`; the existing non-empty result test covers the populated success branch, and the existing injected INSERT failure test covers fail-closed behavior.
 - The operation remains `pending`: authentication denial, invalid request handling at the route boundary, any applicable retry semantics, and complete branch evidence are not all established by these tests. No catalog entry is promoted to verified.
+
+## Account page missing-principal-row branch (2026-12-26)
+
+- Added a PostgreSQL integration regression for a session context whose user row is no longer present at the point of account-page audit.
+- `recordAccountPageAccess` must reject with `ACCOUNT_PAGE_USER_UNAVAILABLE` after the locked principal lookup and must not append an `ACCOUNT_PAGE_ACCESSED` success event.
+- This documents the missing-principal-row failure branch only. It does not establish route authentication denial, session revocation races, or retry/replay coverage; the operation remains pending.

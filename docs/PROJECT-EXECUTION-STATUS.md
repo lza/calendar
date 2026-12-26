@@ -4596,3 +4596,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 更新 `docs/security/audit-operation-branch-coverage.md`，将该证据明确限定为 `calendar.account.devices.get` 的 empty-result success 分支；现有非空成功与审计INSERT失败用例共同形成该操作的部分证据。
 - **没有**将该操作或其他条目的 `outcomeCoverageStatus` 标为 verified：未完成的认证拒绝、路由输入分支、适用的重试语义等仍须逐项核实。全量48项矩阵和17个维护操作门槛保持未关闭。
 - 本次新增集成测试尚未通过新 HEAD CI 验收；不得声称测试已执行成功。下一步以最新 PR CI 验证，再按同一证据标准扩展到其他读取操作。
+
+### 2026-12-26：账户页审计缺失主体行分支
+
+- 新增 `tests/account-page-audit.integration.test.ts` PostgreSQL 回归：传入已不存在的用户ID时，`recordAccountPageAccess` 必须在锁定主体查询后以 `ACCOUNT_PAGE_USER_UNAVAILABLE` 失败，且数据库中不得出现 `ACCOUNT_PAGE_ACCESSED` 成功事件。
+- 更新审计分支覆盖文档，明确这只证明缺失主体行分支，不代表认证拒绝、session撤销竞态、重试/重放等分支已完成；目录状态仍为 pending。
+- 上一提交 `0b64c22` 的PR CI run `51969604761` 已成功。本次新增测试需等待新HEAD CI验收。

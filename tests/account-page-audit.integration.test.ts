@@ -41,6 +41,23 @@ test("account page read appends session- and device-bound operation audit", opti
   });
 });
 
+
+test("account page rejects a missing user without appending a success audit event", options, async () => {
+  if (!databaseUrl) return;
+  await withRollbackTransaction(async (tx) => {
+    const userId = randomUUID();
+    const sessionId = randomUUID();
+    await assert.rejects(() => recordAccountPageAccess(tx, {
+      user: { id: userId, email: `${userId}@missing-account-page-audit-test.invalid`, nickname: "", hasAvatar: false, role: "USER" },
+      sessionId, credentialVersion: 1, deviceId: null, deviceOwnerId: null,
+    }, "UNBOUND"), (error: unknown) => error instanceof Error && error.message === "ACCOUNT_PAGE_USER_UNAVAILABLE");
+    const events = await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, userId), eq(authAuditEvent.eventType, "ACCOUNT_PAGE_ACCESSED"),
+    ));
+    assert.deepEqual(events, []);
+  });
+});
+
 test("account page fails closed if its audit append fails", options, async () => {
   await withUser(async (tx, userId) => {
     await installAuditFailureTrigger(tx, {
