@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { sql } from "drizzle-orm";
-import type { Database } from "@/lib/db/client";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { opaqueRegistrationChallenge, user, userCredential } from "@/lib/db/schema";
 
 const OPAQUE_KEY_ID = "opaque-ristretto255-v1";
@@ -20,7 +20,7 @@ export type StartOpaqueRegistrationChallengeResult = {
  * writes, so a concurrent password change or credential transition wins.
  */
 export async function startOpaqueRegistrationChallenge(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: { userId: string; expectedPasswordHash: string },
 ): Promise<StartOpaqueRegistrationChallengeResult> {
   return database.transaction(async (tx) => {
@@ -107,7 +107,7 @@ export async function startOpaqueRegistrationChallenge(
  * challenge claim, and a concurrent/replayed finish cannot win twice.
  */
 export async function finishOpaqueRegistrationChallenge(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: { userId: string; challengeId: string; registrationRecord: Buffer },
 ): Promise<void> {
   if (

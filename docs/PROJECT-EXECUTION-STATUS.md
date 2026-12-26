@@ -3831,3 +3831,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - 审计失败注入 trigger/function 在外层事务中创建；服务内部 savepoint 回滚后验证恢复码和审计均未写入，外层 rollback 同时清理 DDL 与 fixture。
 - 保留 concurrent rotations 单赢家测试使用已提交 fixture 和共享池独立连接，继续覆盖真实跨连接锁竞争；没有将并发测试包装为回滚事务。
 - 本批代码提交后待精确 HEAD 的 Push CI、PR 主质量门、Drizzle Dependency Probe 与 PostgreSQL 16 Catalog Audit 验收。
+
+
+### Drizzle 集成测试回滚覆盖：OPAQUE 传统注册挑战
+
+- [x] `startOpaqueRegistrationChallenge` 与 `finishOpaqueRegistrationChallenge` 接受 `Database | DatabaseTransaction`；传入已有事务时，服务内部事务成为 savepoint。
+- [x] owner-bound / single-use 主流程、密码哈希快照失效、credentialVersion 不匹配、过期挑战拒绝等普通场景改用 `withRollbackTransaction`；用户、凭据、挑战、更新和断言均在同一事务。
+- [x] 并发 start 替换旧挑战、并发 finish single-winner 两个场景继续使用已提交 fixture 与独立连接，不以外层回滚掩盖真实锁竞争。
+- [ ] 本批提交后的精确 HEAD 尚待 Push / PR 主质量门 / Dependency Probe / PostgreSQL 16 Catalog Audit 验收。

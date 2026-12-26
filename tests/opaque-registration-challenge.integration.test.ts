@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import { db as drizzleDb } from "../lib/db/client";
+import { db as drizzleDb, type DatabaseTransaction } from "../lib/db/client";
 import { opaqueRegistrationChallenge, user, userCredential } from "../lib/db/schema";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import {
   finishOpaqueRegistrationChallenge,
   startOpaqueRegistrationChallenge,
@@ -26,8 +27,25 @@ async function withUsers(run: (db: typeof drizzleDb, userId: string, otherUserId
     ]);
     await run(db, userId, otherUserId);
   } finally {
-    await deleteUserFixtures( [userId, otherUserId]);
+    await deleteUserFixtures([userId, otherUserId]);
   }
+}
+
+
+async function withRollbackUsers(
+  run: (tx: DatabaseTransaction, userId: string, otherUserId: string) => Promise<void>,
+) {
+  if (!databaseUrl) return;
+  await withRollbackTransaction(async (tx) => {
+    const userId = randomUUID();
+    const otherUserId = randomUUID();
+    const now = new Date();
+    await tx.insert(user).values([
+      { id: userId, email: `${userId}@opaque-registration-test.invalid`, passwordHash: "legacy-password-hash-fixture", updatedAt: now },
+      { id: otherUserId, email: `${otherUserId}@opaque-registration-test.invalid`, passwordHash: "other-legacy-password-hash-fixture", updatedAt: now },
+    ]);
+    await run(tx, userId, otherUserId);
+  });
 }
 
 function registrationRecord(label: string) {
@@ -35,12 +53,12 @@ function registrationRecord(label: string) {
 }
 
 test("OPAQUE registration challenge is owner-bound and can be consumed only once", integrationOptions, async () => {
-  await withUsers(async (db, userId, otherUserId) => {
-    const started = await startOpaqueRegistrationChallenge(drizzleDb, {
+  await withRollbackUsers(async (tx, userId, otherUserId) => {
+    const started = await startOpaqueRegistrationChallenge(tx, {
       userId,
       expectedPasswordHash: "legacy-password-hash-fixture",
     });
-    const challenge = requiredAt(await db.select().from(opaqueRegistrationChallenge)
+    const challenge = requiredAt(await tx.select().from(opaqueRegistrationChallenge)
       .where(eq(opaqueRegistrationChallenge.id, started.challengeId)), 0);
     assert.equal(challenge.userId, userId);
     assert.equal(challenge.consumedAt, null);
@@ -48,31 +66,31 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
 
     const record = registrationRecord("single-use");
     await assert.rejects(
-      () => finishOpaqueRegistrationChallenge(drizzleDb, {
+      () => finishOpaqueRegistrationChallenge(tx, {
         userId: otherUserId,
         challengeId: started.challengeId,
         registrationRecord: record,
       }),
       /OPAQUE_CHALLENGE_INVALID/,
     );
-    assert.equal(requiredAt(await db.select().from(opaqueRegistrationChallenge)
+    assert.equal(requiredAt(await tx.select().from(opaqueRegistrationChallenge)
       .where(eq(opaqueRegistrationChallenge.id, started.challengeId)), 0).consumedAt, null);
 
-    await finishOpaqueRegistrationChallenge(drizzleDb, {
+    await finishOpaqueRegistrationChallenge(tx, {
       userId,
       challengeId: started.challengeId,
       registrationRecord: record,
     });
     record.fill(0);
 
-    const credential = requiredAt(await db.select().from(userCredential)
+    const credential = requiredAt(await tx.select().from(userCredential)
       .where(eq(userCredential.userId, userId)), 0);
     assert.equal(credential.authScheme, "LEGACY_SCRYPT");
     assert.equal(credential.opaqueKeyId, "opaque-ristretto255-v1");
     assert.deepEqual(Buffer.from(credential.opaqueRecord ?? []), registrationRecord("single-use"));
 
     await assert.rejects(
-      () => finishOpaqueRegistrationChallenge(drizzleDb, {
+      () => finishOpaqueRegistrationChallenge(tx, {
         userId,
         challengeId: started.challengeId,
         registrationRecord: registrationRecord("replay"),
@@ -80,7 +98,7 @@ test("OPAQUE registration challenge is owner-bound and can be consumed only once
       /OPAQUE_CHALLENGE_INVALID/,
     );
     await assert.rejects(
-      () => startOpaqueRegistrationChallenge(drizzleDb, {
+      () => startOpaqueRegistrationChallenge(tx, {
         userId,
         expectedPasswordHash: "legacy-password-hash-fixture",
       }),
@@ -112,63 +130,63 @@ test("concurrent OPAQUE registration starts replace the previous pending challen
 });
 
 test("OPAQUE registration start rejects a stale password-hash snapshot", integrationOptions, async () => {
-  await withUsers(async (db, userId) => {
-    await db.update(user).set({ passwordHash: "changed-password-hash" }).where(eq(user.id, userId));
+  await withRollbackUsers(async (tx, userId) => {
+    await tx.update(user).set({ passwordHash: "changed-password-hash" }).where(eq(user.id, userId));
     await assert.rejects(
-      () => startOpaqueRegistrationChallenge(drizzleDb, {
+      () => startOpaqueRegistrationChallenge(tx, {
         userId,
         expectedPasswordHash: "legacy-password-hash-fixture",
       }),
       /OPAQUE_ACCOUNT_UNAVAILABLE/,
     );
-    assert.equal((await db.select().from(opaqueRegistrationChallenge)
+    assert.equal((await tx.select().from(opaqueRegistrationChallenge)
       .where(eq(opaqueRegistrationChallenge.userId, userId))).length, 0);
   });
 });
 
 test("OPAQUE registration finish rolls back challenge consumption on credential-version mismatch", integrationOptions, async () => {
-  await withUsers(async (db, userId) => {
-    const started = await startOpaqueRegistrationChallenge(drizzleDb, {
+  await withRollbackUsers(async (tx, userId) => {
+    const started = await startOpaqueRegistrationChallenge(tx, {
       userId,
       expectedPasswordHash: "legacy-password-hash-fixture",
     });
-    await db.update(userCredential)
+    await tx.update(userCredential)
       .set({ credentialVersion: sql`"credentialVersion" + 1` })
       .where(eq(userCredential.userId, userId));
     await assert.rejects(
-      () => finishOpaqueRegistrationChallenge(drizzleDb, {
+      () => finishOpaqueRegistrationChallenge(tx, {
         userId,
         challengeId: started.challengeId,
         registrationRecord: registrationRecord("stale-version"),
       }),
       /OPAQUE_CREDENTIAL_CHANGED/,
     );
-    const challenge = requiredAt(await db.select().from(opaqueRegistrationChallenge)
+    const challenge = requiredAt(await tx.select().from(opaqueRegistrationChallenge)
       .where(eq(opaqueRegistrationChallenge.id, started.challengeId)), 0);
     assert.equal(challenge.consumedAt, null);
-    assert.equal(requiredAt(await db.select().from(userCredential)
+    assert.equal(requiredAt(await tx.select().from(userCredential)
       .where(eq(userCredential.userId, userId)), 0).opaqueRecord, null);
   });
 });
 
 test("expired OPAQUE registration challenge cannot be consumed", integrationOptions, async () => {
-  await withUsers(async (db, userId) => {
-    const started = await startOpaqueRegistrationChallenge(drizzleDb, {
+  await withRollbackUsers(async (tx, userId) => {
+    const started = await startOpaqueRegistrationChallenge(tx, {
       userId,
       expectedPasswordHash: "legacy-password-hash-fixture",
     });
-    await db.update(opaqueRegistrationChallenge)
+    await tx.update(opaqueRegistrationChallenge)
       .set({ expiresAt: sql`clock_timestamp() - INTERVAL '1 second'` })
       .where(eq(opaqueRegistrationChallenge.id, started.challengeId));
     await assert.rejects(
-      () => finishOpaqueRegistrationChallenge(drizzleDb, {
+      () => finishOpaqueRegistrationChallenge(tx, {
         userId,
         challengeId: started.challengeId,
         registrationRecord: registrationRecord("expired"),
       }),
       /OPAQUE_CHALLENGE_INVALID/,
     );
-    assert.equal(requiredAt(await db.select().from(userCredential)
+    assert.equal(requiredAt(await tx.select().from(userCredential)
       .where(eq(userCredential.userId, userId)), 0).opaqueRecord, null);
   });
 });
