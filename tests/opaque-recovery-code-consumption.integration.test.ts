@@ -131,7 +131,7 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
       opaqueKeyId: "opaque-test-key-v1",
       credentialVersion: fixture.credentialVersion,
     });
-    await fixture.db.insert(opaqueAccountRecovery).values({ id: otherRecoveryId, userId: otherUserId, credentialVersion: fixture.credentialVersion, status: "EMAIL_VERIFIED", expiresAt: sql<Date>`clock_timestamp() + interval '10 minutes'`, emailVerifiedAt: new Date() });
+    await fixture.db.insert(opaqueAccountRecovery).values({ id: otherRecoveryId, userId: otherUserId, credentialVersion: fixture.credentialVersion, status: "EMAIL_VERIFIED", expiresAt: sql<Date>`clock_timestamp() + interval '10 minutes'`, emailVerifiedAt: new Date(), updatedAt: new Date() });
 
     assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, {
       userId: otherUserId,

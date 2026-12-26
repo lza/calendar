@@ -3645,3 +3645,9 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The first exact-HEAD run for `8c5301a92bd8b82971ec1b1585058944f2c9778d` passed Catalog Audit and Dependency Probe but TypeScript identified the required `updatedAt` field on the Drizzle `opaqueAccountRecovery` insert fixture.
 - Added the explicit fixture update timestamp to both primary and cross-user recovery transaction inserts. No service logic or assertions changed.
 - New exact-HEAD PR quality gate required.
+
+
+## 2026-12-26 — Cross-user recovery fixture timestamp correction
+
+- The exact-HEAD retry for `4ef29604806fcd81c2296a5b05f66278da70ea03` passed Catalog Audit and Dependency Probe but TypeScript identified the same required `updatedAt` field on the second, cross-user `opaqueAccountRecovery` fixture insert.
+- Added the missing timestamp to that fixture as well. No runtime behavior or assertions changed; exact-HEAD CI is rerun.
