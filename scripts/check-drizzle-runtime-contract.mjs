@@ -36,8 +36,14 @@ for (const source of schemaFiles) {
 // Keep the runtime cutover enforceable: historical Prisma SQL and its audit
 // utilities are intentionally excluded, but executable application sources
 // must never reintroduce a Prisma import, client, or query call.
-const excludedHistoricalTools = new Set([
+// Repository-only policy and migration-forensics scripts are not application
+// runtime sources. The document-governance checker intentionally contains
+// legacy-token patterns so it can reject obsolete instructions in Markdown;
+// scanning those patterns as executable Prisma dependencies would be a false
+// positive. Keep the actual application/runtime source scan strict.
+const excludedNonRuntimeChecks = new Set([
   "scripts/check-drizzle-runtime-contract.mjs",
+  "scripts/check-document-governance.mjs",
   "scripts/check-legacy-prisma-migrations.mjs",
   "scripts/export-legacy-prisma-migration-sha256.mjs",
 ]);
@@ -53,7 +59,7 @@ async function collectSourceFiles(directory) {
       files.push(...await collectSourceFiles(relativePath));
     } else if (entry.isFile()) {
       const extension = entry.name.slice(entry.name.lastIndexOf("."));
-      if (sourceExtensions.has(extension) && !excludedHistoricalTools.has(relativePath)) {
+      if (sourceExtensions.has(extension) && !excludedNonRuntimeChecks.has(relativePath)) {
         files.push(relativePath);
       }
     }
