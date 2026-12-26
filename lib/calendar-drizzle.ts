@@ -4,7 +4,7 @@ import { db, type Database, type DatabaseTransaction } from "@/lib/db/client";
 type CalendarDatabase = Database | DatabaseTransaction;
 import { annualHolidaySchedule, calendarSettings, chinaFestival, customFestival, statutoryRuleSet, user } from "@/lib/db/schema";
 import { customFestivalInputSchema, type CalendarSettingsInput, type CustomFestivalInput } from "@/lib/schemas/calendar";
-import { appendCalendarAuditEvent } from "@/lib/security/calendar-audit";
+import { appendCalendarAuditEvent, type CalendarAuditActor } from "@/lib/security/calendar-audit";
 import type { ChinaFestivalInput } from "@/lib/schemas/china-festival";
 
 async function lockUser(tx: DatabaseTransaction, userId: string) {
@@ -21,6 +21,7 @@ export async function getCalendarSettingsWithAudit(
   userId: string,
   year: number,
   database: CalendarDatabase = db,
+  auditActor: CalendarAuditActor | null = null,
 ) {
   return database.transaction(async (tx) => {
     if (!await lockUser(tx, userId)) throw new Error("CALENDAR_USER_UNAVAILABLE");
@@ -44,12 +45,12 @@ export async function getCalendarSettingsWithAudit(
     };
     await appendCalendarAuditEvent(tx, userId, "calendar.settings.read", "CALENDAR_SETTINGS_ACCESSED", {
       year, stored: Boolean(stored),
-    });
+    }, auditActor);
     return settings;
   });
 }
 
-export async function listAdminHolidayHistoryWithAudit(userId: string, database: CalendarDatabase = db) {
+export async function listAdminHolidayHistoryWithAudit(userId: string, database: CalendarDatabase = db, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [rules, schedules] = await Promise.all([
@@ -60,7 +61,7 @@ export async function listAdminHolidayHistoryWithAudit(userId: string, database:
     ]);
     await appendCalendarAuditEvent(tx, userId, "calendar.admin.holidayhistory.get", "ADMIN_HOLIDAY_HISTORY_LISTED", {
       ruleSetCount: rules.length, scheduleCount: schedules.length,
-    });
+    }, auditActor);
     return { rules, schedules };
   });
 }
@@ -69,6 +70,7 @@ export async function upsertCalendarSettings(
   userId: string,
   input: Pick<CalendarSettingsInput, "year"> & Partial<Omit<CalendarSettingsInput, "year">>,
   database: CalendarDatabase = db,
+  auditActor: CalendarAuditActor | null = null,
 ) {
   return database.transaction(async (tx) => {
     if (!await lockUser(tx, userId)) throw new Error("CALENDAR_USER_UNAVAILABLE");
@@ -91,12 +93,12 @@ export async function upsertCalendarSettings(
       set: { ...input, updatedAt: now },
     }).returning();
     if (!row) throw new Error("CALENDAR_SETTINGS_UPSERT_FAILED");
-    await appendCalendarAuditEvent(tx, userId, "calendar.settings.patch", "CALENDAR_SETTINGS_SAVED", { year: input.year });
+    await appendCalendarAuditEvent(tx, userId, "calendar.settings.patch", "CALENDAR_SETTINGS_SAVED", { year: input.year }, auditActor);
     return row;
   });
 }
 
-export async function createCustomFestival(userId: string, input: CustomFestivalInput, database: CalendarDatabase = db) {
+export async function createCustomFestival(userId: string, input: CustomFestivalInput, database: CalendarDatabase = db, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     const current = await lockUser(tx, userId);
     if (!current) throw new Error("CALENDAR_USER_UNAVAILABLE");
@@ -112,12 +114,12 @@ export async function createCustomFestival(userId: string, input: CustomFestival
       updatedAt: now,
     }).returning();
     if (!row) throw new Error("CUSTOM_FESTIVAL_CREATE_FAILED");
-    await appendCalendarAuditEvent(tx, userId, "calendar.festivals.post", "CUSTOM_FESTIVAL_CREATED", { resourceId: row.id, scope: row.scope });
+    await appendCalendarAuditEvent(tx, userId, "calendar.festivals.post", "CUSTOM_FESTIVAL_CREATED", { resourceId: row.id, scope: row.scope }, auditActor);
     return row;
   });
 }
 
-export async function listVisibleCustomFestivals(userId: string, database: CalendarDatabase = db, operationKey?: "calendar.festivals.get") {
+export async function listVisibleCustomFestivals(userId: string, database: CalendarDatabase = db, operationKey?: "calendar.festivals.get", auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     // Read visibility from the persisted role while holding the same User row
     // lock used by role-changing and user-bound write transactions. A role
@@ -135,7 +137,7 @@ export async function listVisibleCustomFestivals(userId: string, database: Calen
     ).orderBy(asc(customFestival.startDate), asc(customFestival.name), asc(customFestival.id));
     if (operationKey) await appendCalendarAuditEvent(tx, userId, operationKey, "CUSTOM_FESTIVALS_LISTED", {
       itemCount: items.length, audience: current.role === "ADMIN" ? "PUBLIC_ONLY" : "PERSONAL_AND_PUBLIC",
-    });
+    }, auditActor);
     return { role: current.role, items };
   });
 }
@@ -145,6 +147,7 @@ export async function patchCustomFestival(
   festivalId: string,
   patch: Partial<CustomFestivalInput>,
   database: CalendarDatabase = db,
+  auditActor: CalendarAuditActor | null = null,
 ) {
   return database.transaction(async (tx) => {
     const current = await lockUser(tx, userId);
@@ -168,12 +171,12 @@ export async function patchCustomFestival(
       updatedAt: new Date(),
     }).where(eq(customFestival.id, existing.id)).returning();
     if (!row) return { kind: "not-found" as const };
-    await appendCalendarAuditEvent(tx, userId, "calendar.festivals.id.patch", "CUSTOM_FESTIVAL_UPDATED", { resourceId: row.id, scope: row.scope });
+    await appendCalendarAuditEvent(tx, userId, "calendar.festivals.id.patch", "CUSTOM_FESTIVAL_UPDATED", { resourceId: row.id, scope: row.scope }, auditActor);
     return { kind: "updated" as const, row };
   });
 }
 
-export async function deleteCustomFestival(userId: string, festivalId: string, database: CalendarDatabase = db) {
+export async function deleteCustomFestival(userId: string, festivalId: string, database: CalendarDatabase = db, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     const current = await lockUser(tx, userId);
     if (!current) return false;
@@ -184,12 +187,12 @@ export async function deleteCustomFestival(userId: string, festivalId: string, d
       : existing.userId !== userId || existing.scope !== "PERSONAL")) return false;
     const deleted = await tx.delete(customFestival).where(eq(customFestival.id, festivalId)).returning({ id: customFestival.id });
     if (deleted.length !== 1) return false;
-    await appendCalendarAuditEvent(tx, userId, "calendar.festivals.id.delete", "CUSTOM_FESTIVAL_DELETED", { resourceId: existing.id, scope: existing.scope });
+    await appendCalendarAuditEvent(tx, userId, "calendar.festivals.id.delete", "CUSTOM_FESTIVAL_DELETED", { resourceId: existing.id, scope: existing.scope }, auditActor);
     return true;
   });
 }
 
-export async function createChinaFestival(userId: string, input: ChinaFestivalInput, database: CalendarDatabase = db) {
+export async function createChinaFestival(userId: string, input: ChinaFestivalInput, database: CalendarDatabase = db, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const now = new Date();
@@ -200,12 +203,12 @@ export async function createChinaFestival(userId: string, input: ChinaFestivalIn
       createdAt: now, updatedAt: now,
     }).returning();
     if (!row) throw new Error("CHINA_FESTIVAL_CREATE_FAILED");
-    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.post", "CHINA_FESTIVAL_CREATED", { resourceId: row.id });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.post", "CHINA_FESTIVAL_CREATED", { resourceId: row.id }, auditActor);
     return row;
   });
 }
 
-export async function patchChinaFestival(userId: string, festivalId: string, patch: Partial<ChinaFestivalInput>, database: CalendarDatabase = db) {
+export async function patchChinaFestival(userId: string, festivalId: string, patch: Partial<ChinaFestivalInput>, database: CalendarDatabase = db, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [row] = await tx.update(chinaFestival).set({
@@ -217,31 +220,31 @@ export async function patchChinaFestival(userId: string, festivalId: string, pat
       updatedAt: new Date(),
     }).where(and(eq(chinaFestival.id, festivalId), eq(chinaFestival.country, "CN"))).returning();
     if (!row) return null;
-    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.id.patch", "CHINA_FESTIVAL_UPDATED", { resourceId: row.id });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.id.patch", "CHINA_FESTIVAL_UPDATED", { resourceId: row.id }, auditActor);
     return row;
   });
 }
 
-export async function setChinaFestivalActive(userId: string, festivalId: string, isActive: boolean, database: CalendarDatabase = db) {
+export async function setChinaFestivalActive(userId: string, festivalId: string, isActive: boolean, database: CalendarDatabase = db, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const rows = await tx.update(chinaFestival).set({ isActive, updatedAt: new Date() })
       .where(and(eq(chinaFestival.id, festivalId), eq(chinaFestival.country, "CN")))
       .returning({ id: chinaFestival.id });
     if (rows.length !== 1) return false;
-    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.id.patch", isActive ? "CHINA_FESTIVAL_ACTIVATED" : "CHINA_FESTIVAL_DEACTIVATED", { resourceId: festivalId });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.id.patch", isActive ? "CHINA_FESTIVAL_ACTIVATED" : "CHINA_FESTIVAL_DEACTIVATED", { resourceId: festivalId }, auditActor);
     return true;
   });
 }
 
-export async function deleteChinaFestival(userId: string, festivalId: string, database: CalendarDatabase = db) {
+export async function deleteChinaFestival(userId: string, festivalId: string, database: CalendarDatabase = db, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const rows = await tx.delete(chinaFestival)
       .where(and(eq(chinaFestival.id, festivalId), eq(chinaFestival.country, "CN")))
       .returning({ id: chinaFestival.id });
     if (rows.length !== 1) return false;
-    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.id.delete", "CHINA_FESTIVAL_DELETED", { resourceId: festivalId });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.id.delete", "CHINA_FESTIVAL_DELETED", { resourceId: festivalId }, auditActor);
     return true;
   });
 }
@@ -253,13 +256,14 @@ export async function listChinaFestivalsAdminWithAudit(
   pageSize: number,
   search: string,
   database: CalendarDatabase = db,
+  auditActor: CalendarAuditActor | null = null,
 ) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const listed = await listChinaFestivalsAdmin(page, pageSize, search, tx);
     await appendCalendarAuditEvent(tx, userId, "calendar.admin.chinafestivals.get", "ADMIN_CHINA_FESTIVALS_LISTED", {
       itemCount: listed.items.length, page: listed.page, pageSize: listed.pageSize,
-    });
+    }, auditActor);
     return listed;
   });
 }
@@ -271,13 +275,14 @@ export async function listPublicCustomFestivalsAdminWithAudit(
   pageSize: number,
   search: string,
   database: CalendarDatabase = db,
+  auditActor: CalendarAuditActor | null = null,
 ) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const listed = await listPublicCustomFestivalsAdmin(year, page, pageSize, search, tx);
     await appendCalendarAuditEvent(tx, userId, "calendar.festivals.get", "CUSTOM_FESTIVALS_LISTED", {
       itemCount: listed.items.length, audience: "PUBLIC_ONLY",
-    });
+    }, auditActor);
     return listed;
   });
 }

@@ -3,6 +3,8 @@ import type { DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent } from "@/lib/db/schema";
 import { buildAuthAuditMetadata, type AuthAuditEventType } from "@/lib/security/auth-audit-metadata";
 
+export type CalendarAuditActor = { sessionId: string | null; deviceId: string | null };
+
 export type CalendarAuditEventType = Extract<AuthAuditEventType,
   | "CALENDAR_SETTINGS_SAVED" | "CALENDAR_SETTINGS_ACCESSED" | "ADMIN_HOLIDAY_HISTORY_LISTED" | "CUSTOM_FESTIVALS_LISTED" | "ADMIN_CHINA_FESTIVALS_LISTED"
   | "CUSTOM_FESTIVAL_CREATED" | "CUSTOM_FESTIVAL_UPDATED" | "CUSTOM_FESTIVAL_DELETED"
@@ -48,6 +50,7 @@ export async function appendCalendarAuditEvent(
   operationKey: CalendarOperationKey,
   eventType: CalendarAuditEventType,
   metadata: Record<string, unknown>,
+  actor: CalendarAuditActor | null = null,
 ): Promise<void> {
   if (!operationKeysByEvent[eventType].includes(operationKey)) {
     throw new Error(`CALENDAR_AUDIT_OPERATION_KEY_MISMATCH:${eventType}`);
@@ -55,6 +58,8 @@ export async function appendCalendarAuditEvent(
   await tx.insert(authAuditEvent).values({
     id: randomUUID(),
     userId,
+    sessionId: actor?.sessionId ?? null,
+    deviceId: actor?.deviceId ?? null,
     eventType,
     result: "SUCCESS",
     metadata: buildAuthAuditMetadata(eventType, { ...metadata, operationKey }),
