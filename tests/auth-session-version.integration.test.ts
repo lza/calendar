@@ -26,9 +26,9 @@ async function databaseExpiry(tx: DatabaseTransaction, offsetMs: number): Promis
 test("legacy sessions capture and enforce the current credential version", options, async () => {
   if (!databaseUrl) return;
   await withRollbackTransaction(async (tx) => {
-  const userId = randomUUID();
-  const tokenHash = () => randomBytes(32).toString("hex");
-  const expiresAt = await databaseExpiry(tx, 60_000);
+    const userId = randomUUID();
+    const tokenHash = () => randomBytes(32).toString("hex");
+    const expiresAt = await databaseExpiry(tx, 60_000);
 
     await tx.insert(user).values({
       id: userId,
@@ -60,17 +60,17 @@ test("legacy sessions capture and enforce the current credential version", optio
     assert.notEqual(legacySession.credentialVersion, currentCredential.credentialVersion);
 
     await assert.rejects(
-      () => persistAuthSession(db, {
+      () => persistAuthSession(tx, {
         userId, expectedCredentialVersion: 0, tokenHash: tokenHash(), expiresAt,
       }),
       (error: unknown) => error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED",
     );
 
     const currentToken = tokenHash();
-    assert.equal(await persistAuthSession(db, {
+    assert.equal(await persistAuthSession(tx, {
       userId, expectedCredentialVersion: 1, tokenHash: currentToken, expiresAt,
     }), 1);
-    const [currentSession] = await db.select().from(authSession)
+    const [currentSession] = await tx.select().from(authSession)
       .where(eq(authSession.tokenHash, currentToken)).limit(1);
     assert.ok(currentSession);
     assert.equal(currentSession.credentialVersion, 1);
@@ -78,7 +78,7 @@ test("legacy sessions capture and enforce the current credential version", optio
     const expiredToken = tokenHash();
     const expiredAt = await databaseExpiry(tx, -60_000);
     await assert.rejects(
-      () => persistAuthSession(db, {
+      () => persistAuthSession(tx, {
         userId,
         expectedCredentialVersion: 1,
         tokenHash: expiredToken,
@@ -95,7 +95,7 @@ test("legacy sessions capture and enforce the current credential version", optio
 test("legacy session persistence serializes with credential changes on the User row", options, async () => {
   if (!databaseUrl) return;
   const userId = randomUUID();
-  const expiresAt = await databaseExpiry(60_000);
+  const expiresAt = await databaseExpiry(db, 60_000);
 
   try {
     await createUserWithCredential( {
