@@ -3371,3 +3371,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Exact-HEAD PR CI for `46a91b2` passed Push CI, Drizzle Dependency Resolution Probe, PostgreSQL 16 Catalog Audit and Caddy ingress validation. The PR quality gate stopped at TypeScript typecheck because the missing-user rejection test passed only `year` to `upsertCalendarSettings`, whose production contract correctly requires the complete `CalendarSettingsInput`.
 - Updated that negative test to pass a complete, schema-valid settings object while retaining its randomly generated nonexistent user ID and the expected `CALENDAR_USER_UNAVAILABLE` assertion.
 - This is a test-fixture typing correction only; no production code, schema, migration, workflow, or runtime behavior changed. Exact-HEAD PR CI must rerun before further migration work is stacked.
+
+
+## 2026-12-26 Calendar integration suite Drizzle cutover
+
+- Removed the Prisma client and Prisma PostgreSQL adapter from `tests/calendar-data.integration.test.ts`. The suite now creates its four role-specific User fixtures through the shared Drizzle pool and removes them through the Drizzle fixture cleanup helper.
+- Migrated custom festival, ChinaFestival, annual schedule and statutory-rule fixture writes, reads, counts and cleanup statements to typed Drizzle table operations. Domain service calls remain on their already-migrated Drizzle implementations.
+- Preserved the test scenarios and independent pool-backed concurrency behavior: annual schedule imports/activations and statutory-rule imports/activations still execute concurrent service transactions via `Promise.all`; no encompassing rollback transaction was introduced.
+- No production runtime, schema, migration, or authorization behavior changed. Exact-HEAD TypeScript, PostgreSQL integration tests, Next.js build, Dependency Probe and Catalog Audit must pass before acceptance. No local test execution is claimed.
