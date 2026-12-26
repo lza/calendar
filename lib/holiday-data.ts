@@ -1,4 +1,6 @@
-import { prisma } from "@/lib/prisma";
+import { asc, eq } from "drizzle-orm";
+import { db } from "@/lib/db/client";
+import { annualHolidaySchedule, statutoryRuleSet } from "@/lib/db/schema";
 import { DEFAULT_STATUTORY_RULES } from "@/lib/holiday-defaults";
 import type { ChinaHolidaySchedule, StatutoryRuleSetData } from "@/lib/holiday-types";
 import { annualScheduleDocumentSchema } from "@/lib/schemas/holiday-import";
@@ -10,18 +12,17 @@ export async function getHolidayDataForYear(year: number): Promise<{
 }> {
   const from = new Date(Date.UTC(year, 0, 1));
   const to = new Date(Date.UTC(year, 11, 31));
-  const [activeRuleRows, scheduleRow] = await Promise.all([
-    prisma.statutoryRuleSet.findMany({
-      where: { country: "CN", isActive: true },
-      orderBy: [{ effectiveFrom: "asc" }, { createdAt: "asc" }],
-    }),
-    prisma.annualHolidaySchedule.findFirst({
-      where: { country: "CN", year, isActive: true },
-      orderBy: { createdAt: "desc" },
-    }),
+  const [activeRuleRows, scheduleRows] = await Promise.all([
+    db.select().from(statutoryRuleSet)
+      .where(eq(statutoryRuleSet.country, "CN"))
+      .orderBy(asc(statutoryRuleSet.effectiveFrom), asc(statutoryRuleSet.createdAt)),
+    db.select().from(annualHolidaySchedule)
+      .where(eq(annualHolidaySchedule.country, "CN"))
+      .orderBy(asc(annualHolidaySchedule.createdAt)),
   ]);
 
-  const ruleRows = activeRuleRows.filter((row) =>
+  const activeRows = activeRuleRows.filter((row) => row.isActive);
+  const ruleRows = activeRows.filter((row) =>
     row.effectiveFrom <= to && (!row.effectiveTo || row.effectiveTo >= from),
   );
   const importedRuleSets: StatutoryRuleSetData[] = ruleRows.map((row) => {
@@ -38,8 +39,8 @@ export async function getHolidayDataForYear(year: number): Promise<{
   const firstImportedFrom = importedRuleSets[0]?.effectiveFrom;
   // Use the bundled 2025 baseline only before the first imported law version, and never
   // resurrect it after an imported rule set has explicitly expired.
-  const onlyFutureRuleSets = activeRuleRows.length > 0 && activeRuleRows.every((row) => row.effectiveFrom > to);
-  const noImportedRuleSets = activeRuleRows.length === 0;
+  const onlyFutureRuleSets = activeRows.length > 0 && activeRows.every((row) => row.effectiveFrom > to);
+  const noImportedRuleSets = activeRows.length === 0;
   const needBuiltInFallback = year >= 2025 && (noImportedRuleSets || onlyFutureRuleSets);
   const builtInRuleSet: StatutoryRuleSetData = {
     version: "built-in-2025-01-01",
@@ -56,6 +57,7 @@ export async function getHolidayDataForYear(year: number): Promise<{
     ...importedRuleSets,
   ];
 
+  const scheduleRow = scheduleRows.find((row) => row.isActive && row.year === year) ?? null;
   let schedule: ChinaHolidaySchedule | null = null;
   if (scheduleRow) {
     const validated = annualScheduleDocumentSchema.parse({
