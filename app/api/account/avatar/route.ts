@@ -1,10 +1,22 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+import { db } from "@/lib/db/client";
+import { deleteUserAvatarWithAudit, readUserAvatarWithAudit, saveUserAvatarWithAudit } from "@/lib/security/account-profile-audit";
+import { getCurrentAuthSessionContext } from "@/lib/session";
+import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
+import { readLimitedFormData } from "@/lib/security/read-limited-form-data";
+import { parseAvatarFormData } from "@/lib/security/avatar-form-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const MAX_AVATAR_REQUEST_BYTES = MAX_AVATAR_BYTES + 64 * 1024;
+
+async function enforceAvatarWriteLimit(request: Request, userId: string) {
+  return enforceAuthRateLimit(request, [
+    { scope: "avatar-write:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
+    { scope: "avatar-write:user", identifier: userId, limit: 10, windowMs: 60 * 60 * 1000 },
+  ]);
+}
 
 function detectImageMime(bytes: Uint8Array): string | null {
   if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "image/png";
@@ -14,9 +26,9 @@ function detectImageMime(bytes: Uint8Array): string | null {
 }
 
 export async function GET() {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-  const avatar = await prisma.user.findUnique({ where: { id: current.id }, select: { avatarData: true, avatarMimeType: true } });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const avatar = await readUserAvatarWithAudit(db, context);
   if (!avatar?.avatarData || !avatar.avatarMimeType) return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   return new Response(Buffer.from(avatar.avatarData), {
     headers: { "Content-Type": avatar.avatarMimeType, "Content-Length": String(avatar.avatarData.byteLength), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
@@ -24,17 +36,32 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const rateLimit = await enforceAvatarWriteLimit(request, context.user.id);
+  if (rateLimit) return rateLimit;
+
   try {
-    const form = await request.formData();
-    const file = form.get("avatar");
-    if (!(file instanceof File)) return NextResponse.json({ message: "请选择头像图片" }, { status: 400 });
+    const formResult = await readLimitedFormData(request, MAX_AVATAR_REQUEST_BYTES);
+    if (!formResult.ok) {
+      return NextResponse.json(
+        { message: formResult.reason === "too_large" ? "头像上传请求过大" : "头像上传表单不合法" },
+        { status: formResult.reason === "too_large" ? 413 : 400 },
+      );
+    }
+    const avatarResult = parseAvatarFormData(formResult.value);
+    if (!avatarResult.ok) {
+      return NextResponse.json(
+        { message: avatarResult.reason === "missing_avatar" ? "请选择头像图片" : "头像上传表单字段不合法" },
+        { status: 400 },
+      );
+    }
+    const file = avatarResult.file;
     if (file.size <= 0 || file.size > MAX_AVATAR_BYTES) return NextResponse.json({ message: "头像大小必须在 1 B 至 2 MB 之间" }, { status: 413 });
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mimeType = detectImageMime(bytes);
     if (!mimeType) return NextResponse.json({ message: "仅支持有效的 JPG、PNG 或 WebP 图片" }, { status: 415 });
-    await prisma.user.update({ where: { id: current.id }, data: { avatarData: bytes, avatarMimeType: mimeType, avatarUpdatedAt: new Date() } });
+    await saveUserAvatarWithAudit(db, context, Buffer.from(bytes), mimeType);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Avatar upload failed", error);
@@ -42,11 +69,14 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
-  const current = await getCurrentUser();
-  if (!current) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+export async function DELETE(request: Request) {
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const rateLimit = await enforceAvatarWriteLimit(request, context.user.id);
+  if (rateLimit) return rateLimit;
+
   try {
-    await prisma.user.update({ where: { id: current.id }, data: { avatarData: null, avatarMimeType: null, avatarUpdatedAt: null } });
+    await deleteUserAvatarWithAudit(db, context);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Avatar deletion failed", error);

@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import FestivalManager from "@/components/festival-manager";
-import { prisma } from "@/lib/prisma";
 import { toFestivalDto } from "@/lib/festival-dto";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
+import { db } from "@/lib/db/client";
 import { calendarYearSchema, type CustomFestivalDto } from "@/lib/schemas/calendar";
+import { getCalendarSettingsWithAudit, listPublicCustomFestivalsAdminWithAudit } from "@/lib/calendar-drizzle";
 
 export const dynamic = "force-dynamic";
 
@@ -18,42 +19,28 @@ export default async function AdminFestivalsPage({ searchParams }: Props) {
   const query = await searchParams;
   const parsed = calendarYearSchema.safeParse(query.year ?? "2027");
   const year = parsed.success ? parsed.data : 2027;
-  const user = await getCurrentUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent("/admin/festivals")}`);
+  const context = await getCurrentAuthSessionContext();
+  if (!context) redirect(`/login?next=${encodeURIComponent("/admin/festivals")}`);
+  const user = context.user;
   if (user.role !== "ADMIN") redirect(`/calendar/${year}`);
 
   const requestedPage = positiveInteger(query.page, 1);
   const requestedPageSize = positiveInteger(query.pageSize, 10);
   const pageSize = [10, 20, 50].includes(requestedPageSize) ? requestedPageSize : 10;
-  const where = { scope: "PUBLIC" as const };
-
-  const [total, settings] = await Promise.all([
-    prisma.customFestival.count({ where }),
-    prisma.calendarSettings.upsert({
-      where: { userId: user.id },
-      create: { userId: user.id, year },
-      update: { year },
-      select: { themeColor: true },
-    }),
+  const [listing, settings] = await Promise.all([
+    listPublicCustomFestivalsAdminWithAudit(user.id, year, requestedPage, pageSize, "", db, { sessionId: context.sessionId, deviceId: context.deviceId }),
+    getCalendarSettingsWithAudit(user.id, year, db, { sessionId: context.sessionId, deviceId: context.deviceId }),
   ]);
-  const totalPages = Math.ceil(total / pageSize);
-  const page = totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
-  const rows = await prisma.customFestival.findMany({
-    where,
-    orderBy: [{ startDate: "asc" }, { name: "asc" }, { id: "asc" }],
-    skip: (page - 1) * pageSize,
-    take: pageSize,
-  });
-  const festivals: CustomFestivalDto[] = rows.map((row) => toFestivalDto(row, true));
+  const festivals: CustomFestivalDto[] = listing.items.map((row) => toFestivalDto(row, true));
 
   return (
     <FestivalManager
       year={year}
       initialFestivals={festivals}
-      initialTotal={total}
-      initialPage={page}
+      initialTotal={listing.total}
+      initialPage={listing.page}
       initialPageSize={pageSize}
-      initialTotalPages={totalPages}
+      initialTotalPages={listing.totalPages}
       themeColor={settings.themeColor}
       mode="admin"
     />

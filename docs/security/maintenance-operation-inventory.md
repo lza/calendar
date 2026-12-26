@@ -1,0 +1,66 @@
+# Maintenance Operation Audit Inventory
+
+Status: inventory established; durable audit implementation is still incomplete. This document is a release-control artifact, not a claim that the listed commands already emit audit records.
+
+## Scope and rule
+
+Every script under `scripts/` is inventoried in `config/audit-operation-catalog.json` under `maintenanceScripts`. The CI checker compares that inventory with the actual script tree, so adding or deleting a script requires an explicit classification.
+
+Production-capable maintenance, deployment, backup/restore, key-management, privileged database mutation, and sensitive database/key-registry inspection commands require a stable operation key and a durable operator/run record. Test-only scripts require explicit disposable-target guards. Static repository checks and local asset tooling are explicitly classified as non-business-data operations.
+
+## Production-capable operations requiring durable audit
+
+| Script | Operation key | Current status | Required record |
+|---|---|---|---|
+| `backup-db.sh` | `maintenance.database.backup` | Unverified | Operator, source DB identity, backup manifest/checksum, start/end/result, destination reference |
+| `restore-db.sh` | `maintenance.database.restore` | Unverified | Operator, target DB identity, source backup manifest, explicit approval/change ID, start/end/result and recovery verification |
+| `provision-database-roles.mjs` | `maintenance.database.roles.provision` | Unverified | Operator, target DB, role/grant change summary, outcome; no passwords |
+| `reset-drizzle-database.ts` | `maintenance.database.reset` | Unverified | Operator, exact target DB, explicit confirmation/change ID, pre/post schema fingerprints and outcome |
+| `deploy-ubuntu.sh` | `maintenance.deployment.execute` | Unverified | Trusted CI/SSH actor, deployment/change ID, artifact digest, environment, migration/deployment result |
+| `seed-admin.ts` | `maintenance.admin.seed` | Unverified | Actual operator actor, target environment, created/promoted subject ID, outcome; never treat the seeded admin as the actor |
+| `seed-china-festivals.ts` | `maintenance.reference.chinafestivals.seed` | Unverified | Operator, target environment, inserted/updated counts, seed revision and outcome |
+| `seed-drizzle-system-data.ts` | `maintenance.systemdata.seed` | Unverified | Operator, target environment, initialized control-data keys and outcome |
+| `register-auth-key-metadata.ts` | `maintenance.authkeys.registry.register` | Unverified | Operator, key IDs, metadata revision and outcome; never key material |
+| `audit-auth-key-registry.ts` | `maintenance.authkeys.registry.audit` | Unverified | Operator, registry/file key IDs, finding counts and outcome; never key material |
+| `check-auth-key-file.ts` | `maintenance.authkeys.file.inspect` | Unverified | Operator, key IDs, permission/integrity findings and outcome; never file contents |
+| `init-auth-key-file.ts` | `maintenance.authkeys.file.initialize` | Unverified | Operator, generated key IDs, file permission result and outcome; never secret bytes |
+| `init-opaque-dummy-record.ts` | `maintenance.opaque.dummyrecord.initialize` | Unverified | Operator, algorithm/key version identifiers and outcome; never OPAQUE record or secret material |
+| `init-opaque-server-setup.ts` | `maintenance.opaque.server.setup` | Unverified | Operator, key/configuration identifiers and outcome; never secret material |
+| `assert-audit-ledger-privileges.mjs` | `maintenance.auditledger.privileges.inspect` | Unverified | Operator, target DB identity, ACL/ownership findings and outcome |
+| `assert-no-physical-foreign-keys.ts` | `maintenance.database.foreignkeys.inspect` | Unverified | Operator, target DB identity, catalog finding counts and outcome |
+| `audit-database-policy.ts` | `maintenance.database.policy.audit` | Unverified | Operator, target DB identity, policy finding counts and outcome |
+
+The current inventory deliberately leaves these operations unverified. The Ubuntu deployment script now runs `pnpm audit:check-operation-catalog:release` inside the built app image before database startup or migration; it must fail until every production-capable operation has a verified durable audit implementation.
+
+## Test-only operations
+
+These scripts are explicitly classified as test-only in the machine-readable catalog:
+
+- `cleanup-test-audit-triggers.mjs` — requires `DATABASE_ENVIRONMENT=test`, separated runtime/migration roles, and exact host/port/database identity equality for runtime, migration and disposable-test URLs before any DROP statement.
+- `export-postgres-catalog.mjs`
+- `run-integration-tests.mjs`
+- `seed-opaque-test-account.ts`
+- `stress-opaque-malformed-input.ts`
+- `verify-drizzle-baseline.mjs`
+- `verify-drizzle-forward-migration.mjs`
+
+Their test-only classification is valid only while exact disposable-target guards remain in place. Any widening to development or production targets requires a new operation key, operator audit, and negative target-guard tests.
+
+## Repository validation and local tooling
+
+The remaining scripts are classified in the JSON inventory as read-only repository validation, database policy inspection, or local tooling: database-target guard, TypeScript policy checks, Drizzle lifecycle/runtime checks, legacy migration archive verification, audit source-policy checks, static database-policy checks, the PostgreSQL target-identity helper, and font synchronization.
+
+If one of these scripts gains access to production data, performs a privileged mutation, reads key material, or changes deployed state, its classification must be upgraded before the code is accepted.
+
+## Audit transport and trust requirements
+
+- The operator identity must come from a trusted execution identity (for example, authenticated SSH principal or CI workload identity), not an arbitrary caller-supplied string.
+- Each invocation needs a stable run ID and change/approval reference, with start and terminal success/failure records. Interrupted runs must remain visibly incomplete until reconciled.
+- Backup, restore, schema reset, and role provisioning cannot rely solely on the target database's own audit table: that table may be unavailable, dropped, or being restored. They require an independent append-only control-plane audit sink, followed by a database-side event when safe and applicable.
+- Database-side maintenance events must use a constrained writer identity and the same strict metadata allowlist. Key material, passwords, connection strings, cookies, tokens, OPAQUE records, recovery codes, and raw command environments must never be recorded.
+- Backups must bind to a verifiable manifest/checksum. Restore must reference the exact backup manifest and record post-restore integrity checks. Backup rotation must never delete every durable copy of the audit ledger.
+- Test-only setup/cleanup must remain isolated from production and must never create or remove production audit objects.
+
+## Data growth and retrieval
+
+Maintenance-run audit records follow the global data-growth and retrieval architecture: append-only authoritative records, stable run/operation keys, bounded cursor-based queries, verified backups, and measured indexing/partitioning decisions. External control-plane records must be independently retained and exportable for incident reconstruction. No maintenance log retention policy may shorten the permanent retention of security audit evidence.

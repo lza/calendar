@@ -1,0 +1,54 @@
+# 全局架构与工程决策登记册
+
+> 本登记册记录用户明确批准、跨模块有效且不可因对话上下文切换而漂移的决策。每项决策的 APPROVED、DOCUMENTED、IMPLEMENTED、CI_VERIFIED、RELEASE_ACCEPTED 是独立里程碑；状态必须按证据更新。
+
+## 状态定义
+
+- `APPROVED`：用户明确同意。
+- `DOCUMENTED`：已写入当前权威规范。
+- `IMPLEMENTED`：代码或配置实现。
+- `CI_VERIFIED`：确切提交 SHA 的适用 CI 全部通过。
+- `RELEASE_ACCEPTED`：生产/目标发布环境验收通过。
+
+## 决策
+
+| ID | 决策 | 适用范围 | 当前状态 / 说明 |
+|---|---|---|---|
+| ADR-001 | PostgreSQL 为权威业务数据源；每个独立应用使用独立数据库实例、凭据、Migration 和测试环境 | 全平台 | APPROVED、DOCUMENTED；Monorepo/独立部署仍未完成 |
+| ADR-002 | 全系统禁止物理 FK、ORM relation navigation 和用户自定义 Trigger；逻辑引用由事务内服务验证 | 全平台 | APPROVED、DOCUMENTED、主要 Calendar 代码/CI 已实施；新模块仍需接入 |
+| ADR-003 | Drizzle ORM + drizzle-zod 是数据库 schema、运行时和派生校验权威；Prisma 仅历史只读档案 | 当前项目及未来模块 | APPROVED、DOCUMENTED；Calendar 替换已完成，PR #73 合并；未来模块接入仍需验收 |
+| ADR-004 | 新数据库从 Drizzle 空库初始基线开始，不重放/依赖 Prisma 历史 Migration | 全平台 | APPROVED、DOCUMENTED、当前 Calendar CI 已验证 |
+| ADR-005 | SSO 是身份、认证、授权、资源注册和平台审计控制面；子应用经标准协议和 SDK 接入 | 全平台 | APPROVED、DOCUMENTED；SSO 独立化尚未完成 |
+| ADR-006 | RBAC + ABAC + ReBAC、默认拒绝、多租户隔离、服务端 PEP 强制执行、SSO PDP 决策 | 全平台 | APPROVED、DOCUMENTED；统一运行时和全部租户接入未完成 |
+| ADR-007 | 统一 PEP、Operation Catalog、AuthorizationIntent 和多阶段授权框架 | 全模块 | APPROVED、DOCUMENTED；统一 SDK、Intent/Fence 运行时及 CI 状态机门禁未完成 |
+| ADR-008 | 高风险操作必须以最终 COMMIT_GRANTED 作为唯一执行许可；必须防重放、并发双消费、资源替换和撤权竞态 | 全平台 | APPROVED、DOCUMENTED；运行时实现未完成 |
+| ADR-009 | 全系统审计完整性、append-only、数据库 ACL 不可修改、永久保留、可靠 Outbox/Receipt | 全平台 | APPROVED、DOCUMENTED；Calendar 部分实现/CI 已验证；完整覆盖、WORM/备份恢复未完成 |
+| ADR-010 | 审计字段白名单和脱敏，禁止密码、Token、Cookie、OPAQUE record、恢复码、密钥等进入永久审计 | 全平台 | APPROVED、DOCUMENTED；Calendar metadata schema 与部分 CI 已实施 |
+| ADR-011 | 数据增长与检索采用分阶段演进；权威数据、检索投影、归档和权限边界分离 | 全数据域 | APPROVED、DOCUMENTED；各数据域基线和恢复演练未完成 |
+| ADR-012 | TypeScript strict、安全类型、Zod 边界校验、ESLint/Prettier、100% Unit/Integration/E2E 业务覆盖目标 | 全模块 | APPROVED、DOCUMENTED；多项硬门禁尚待实现 |
+| ADR-013 | 数据库测试默认每用例事务回滚；真实提交/并发/跨连接场景登记例外 | 全模块 | APPROVED、DOCUMENTED；当前 Calendar 已有回滚机制，例外清单持续维护 |
+| ADR-014 | 研发交付采用功能分支 + PR；CI 只读，提交由助手/授权人员控制；不使用 ZIP 交付 | 全仓库 | APPROVED、DOCUMENTED；按分支保护和 workflow 实际配置持续核验 |
+| ADR-015 | Node.js 24、pnpm 锁定版本、PostgreSQL 16 Alpine CI | 全模块/CI | APPROVED、DOCUMENTED、当前 workflow 已实施 |
+| ADR-016 | Push/PR 复用同一 reusable workflow；存在开放 PR 时避免重复执行完整 CI | 全仓库 | APPROVED、DOCUMENTED、当前 workflow 已实施 |
+| ADR-017 | 技术验证阶段普通 PR/Push 不构建/发布 OCI；OCI 仅用于明确批准的生产部署验证 | 全仓库 | APPROVED、DOCUMENTED；普通分支/PR/Tag workflow 已移除应用 OCI 构建/发布；独立生产验证流程尚未建立 |
+| ADR-018 | 本地数据库开发不依赖 Docker Compose，使用本机 PostgreSQL；CI 可使用隔离服务容器 | 全模块 | APPROVED、DOCUMENTED、当前开发/CI 路径已实施 |
+| ADR-019 | 业务事务中不调用外部 HTTP/SMTP/第三方网络；跨系统使用 Outbox/Receipt 和幂等恢复 | 全模块 | APPROVED、DOCUMENTED；全仓静态门禁待完善 |
+| ADR-020 | GitHub Actions 不自动提交/推送/修改仓库文件；PR-Agent 不能代替质量门禁或提交控制 | 全仓库 | APPROVED、DOCUMENTED；需持续检查所有 workflow permissions 和 actions |
+| ADR-024 | PR-Agent 自动审查当前暂停；如恢复使用仓库 Secret `GEMINI_API_KEY`，仅提供受限只读辅助审查，不得提交代码 | 全仓库 | APPROVED、DOCUMENTED；恢复前需重新核验 Gemini 配额、diff 限制和 workflow 权限 |
+| ADR-021 | Calendar 中国节假日产品规则、中文界面和账户展示约束 | Calendar | APPROVED、模块级记录；不是所有子应用共用的 UI 规则 |
+| ADR-022 | 密码恢复邮件采用腾讯企业邮箱 SMTP 方向，不使用 Resend | SSO/邮件服务 | 用户已批准选型方向；生产邮件配置/投递验收未完成 |
+| ADR-023 | OPAQUE 1.1.0 压力测试暂停，待官方 1.1.1 后再恢复专项验证 | SSO | APPROVED；依赖版本与压力测试恢复门槛见 OPAQUE 专项文档 |
+
+## 集中治理工作包决策
+
+| ID | 决策 | 适用范围 | 当前状态 / 说明 |
+|---|---|---|---|
+| ADR-025 | 建立全局规范唯一入口、决策登记册、规范追踪矩阵和文档冲突治理 | 全仓库 | APPROVED、DOCUMENTED；矩阵基础版已创建，逐项映射进行中 |
+| ADR-026 | 全局工程质量和交付要求必须由自动化 CI 硬门禁执行；未实现门禁明确 PENDING | 全仓库 | APPROVED、DOCUMENTED；覆盖率、E2E、PEP、Outbox、网络调用和文档门禁待实施 |
+| ADR-027 | 用户提出任何新项目要求时，助手必须提醒确认是否纳入全局规范；确认纳入后必须先完成 G0–G3 文档/追踪/CI治理，再开始业务代码实现；该流程自身受同样硬约束 | 全仓库、所有项目对话与交付 | APPROVED、DOCUMENTED；G0–G2 本批文档建立；G3 自动检查器与 CI 门禁待实现/验收 |
+
+## 变更规则
+
+- 不得静默改变已批准决策；需要改变时新增决策记录，说明原决策、变更理由、影响和用户批准。
+- 决策登记册不能代替专项规范；若摘要与规范正文有差异，以全局规范索引指向的规范正文为准。
+- 每次实现/CI/发布状态变化后更新相应状态，必须提供 commit SHA、CI run 或发布证据。

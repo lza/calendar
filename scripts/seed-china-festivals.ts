@@ -1,5 +1,8 @@
 import "dotenv/config";
-import { prisma } from "../lib/prisma";
+import { randomUUID } from "node:crypto";
+import { db, pool } from "../lib/db/client";
+import { chinaFestival } from "../lib/db/schema";
+import { validateDatabaseTarget } from "../lib/database-target";
 
 const festivals = [
   ["yuan-dan","元旦",{type:"solar-fixed",month:1,day:1,offsetDays:0,durationDays:1},"公历新年"],
@@ -21,13 +24,20 @@ const festivals = [
 ] as const;
 
 async function main() {
-  for (const [key,name,dateRule,description] of festivals) {
-    await prisma.chinaFestival.upsert({
-      where: { country_key: { country: "CN", key } },
-      create: { country: "CN", key, name, dateRule, description, sortOrder: festivals.findIndex((item) => item[0] === key) },
-      update: { name, dateRule, description, sortOrder: festivals.findIndex((item) => item[0] === key) },
-    });
-  }
+  validateDatabaseTarget(process.env, "seed-reference");
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    for (const [sortOrder, [key, name, dateRule, description]] of festivals.entries()) {
+      await tx.insert(chinaFestival).values({
+        id: randomUUID(), country: "CN", key, name, dateRule, dateRuleSchemaVersion: 1,
+        description, sortOrder, updatedAt: now,
+      }).onConflictDoUpdate({
+        target: [chinaFestival.country, chinaFestival.key],
+        set: { name, dateRule, dateRuleSchemaVersion: 1, description, sortOrder, updatedAt: now },
+      });
+    }
+  });
   console.log(`中国节日初始化完成：${festivals.length} 条`);
 }
-main().catch((error) => { console.error(error); process.exitCode = 1; }).finally(async () => prisma.$disconnect());
+main().catch((error) => { console.error(error); process.exitCode = 1; })
+  .finally(async () => { await pool.end(); });

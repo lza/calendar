@@ -1,0 +1,1279 @@
+{
+  "version": 1,
+  "scope": "calendar-api",
+  "description": "Versioned inventory of API operations requiring audit applicability review. Unverified entries are explicit release debt, not evidence of completed auditing.",
+  "entries": [
+    {
+      "operationKey": "calendar.account.avatar.get",
+      "method": "GET",
+      "route": "/api/account/avatar",
+      "area": "account",
+      "classification": "sensitive-read-or-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "AVATAR_ACCESSED"
+      ],
+      "evidence": [
+        "app/api/account/avatar/route.ts",
+        "tests/auth-audit-metadata.test.ts",
+        "lib/security/account-profile-audit.ts",
+        "tests/account-profile-audit.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.account.avatar.post",
+      "method": "POST",
+      "route": "/api/account/avatar",
+      "area": "account",
+      "classification": "sensitive-read-or-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "AVATAR_UPLOADED"
+      ],
+      "evidence": [
+        "app/api/account/avatar/route.ts",
+        "tests/auth-audit-metadata.test.ts",
+        "lib/security/account-profile-audit.ts",
+        "tests/account-profile-audit.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.account.avatar.delete",
+      "method": "DELETE",
+      "route": "/api/account/avatar",
+      "area": "account",
+      "classification": "sensitive-read-or-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "AVATAR_DELETED"
+      ],
+      "evidence": [
+        "app/api/account/avatar/route.ts",
+        "tests/auth-audit-metadata.test.ts",
+        "lib/security/account-profile-audit.ts",
+        "tests/account-profile-audit.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.account.devices.deviceid.delete",
+      "method": "DELETE",
+      "route": "/api/account/devices/[deviceId]",
+      "area": "account",
+      "classification": "security-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "DEVICE_REVOKED",
+        "LOGOUT"
+      ],
+      "evidence": [
+        "lib/security/auth-persistence.ts",
+        "tests/auth-persistence.integration.test.ts",
+        "app/api/account/devices/[deviceId]/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.account.devices.get",
+      "method": "GET",
+      "route": "/api/account/devices",
+      "area": "account",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "DEVICES_LISTED"
+      ],
+      "evidence": [
+        "app/api/account/devices/route.ts",
+        "tests/auth-audit-metadata.test.ts",
+        "lib/security/account-devices.ts",
+        "tests/account-devices-audit.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.account.opaquerecoverycodes.post",
+      "method": "POST",
+      "route": "/api/account/opaque-recovery-codes",
+      "area": "account",
+      "classification": "credential-lifecycle",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "OPAQUE_RECOVERY_CODES_CREATED",
+        "OPAQUE_RECOVERY_CODES_ROTATED"
+      ],
+      "evidence": [
+        "lib/security/opaque-recovery-code-store.ts",
+        "tests/opaque-recovery-code-store.integration.test.ts",
+        "app/api/account/opaque-recovery-codes/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.account.password.patch",
+      "method": "PATCH",
+      "route": "/api/account/password",
+      "area": "account",
+      "classification": "credential-lifecycle",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "PASSWORD_CHANGED",
+        "LOGOUT",
+        "LOGIN_SUCCESS"
+      ],
+      "evidence": [
+        "lib/security/password-change.ts",
+        "tests/password-credential-audit.integration.test.ts",
+        "app/api/account/password/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.account.profile.patch",
+      "method": "PATCH",
+      "route": "/api/account/profile",
+      "area": "account",
+      "classification": "personal-data-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "PROFILE_UPDATED"
+      ],
+      "evidence": [
+        "app/api/account/profile/route.ts",
+        "tests/auth-audit-metadata.test.ts",
+        "lib/security/account-profile-audit.ts",
+        "tests/account-profile-audit.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.admin.annualschedules.id.patch",
+      "method": "PATCH",
+      "route": "/api/admin/annual-schedules/[id]",
+      "area": "admin",
+      "classification": "privileged-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ANNUAL_SCHEDULE_ACTIVATED",
+        "ANNUAL_SCHEDULE_DEACTIVATED",
+        "CALENDAR_OPERATION_REJECTED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "lib/security/calendar-audit.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Success and bounded target-not-found failure event paths are implemented and tested; concealed-scope outcomes, race-to-zero fault injection, route-level denial and complete retry/replay outcome matrix remain pending."
+    },
+    {
+      "operationKey": "calendar.admin.annualschedules.id.delete",
+      "method": "DELETE",
+      "route": "/api/admin/annual-schedules/[id]",
+      "area": "admin",
+      "classification": "privileged-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ANNUAL_SCHEDULE_DELETED",
+        "CALENDAR_OPERATION_REJECTED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "lib/security/calendar-audit.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Success and bounded target-not-found failure event paths are implemented and tested; concealed-scope outcomes, race-to-zero fault injection, route-level denial and complete retry/replay outcome matrix remain pending."
+    },
+    {
+      "operationKey": "calendar.admin.annualschedules.import.post",
+      "method": "POST",
+      "route": "/api/admin/annual-schedules/import",
+      "area": "admin",
+      "classification": "privileged-import",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ANNUAL_SCHEDULE_IMPORTED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.admin.chinafestivals.id.patch",
+      "method": "PATCH",
+      "route": "/api/admin/china-festivals/[id]",
+      "area": "admin",
+      "classification": "privileged-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CHINA_FESTIVAL_UPDATED",
+        "CHINA_FESTIVAL_ACTIVATED",
+        "CHINA_FESTIVAL_DEACTIVATED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.admin.chinafestivals.id.delete",
+      "method": "DELETE",
+      "route": "/api/admin/china-festivals/[id]",
+      "area": "admin",
+      "classification": "privileged-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CHINA_FESTIVAL_DELETED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.admin.chinafestivals.get",
+      "method": "GET",
+      "route": "/api/admin/china-festivals",
+      "area": "admin",
+      "classification": "sensitive-read-or-privileged-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ADMIN_CHINA_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/api/admin/china-festivals/route.ts",
+        "tests/auth-audit-metadata.test.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.admin.chinafestivals.post",
+      "method": "POST",
+      "route": "/api/admin/china-festivals",
+      "area": "admin",
+      "classification": "sensitive-read-or-privileged-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CHINA_FESTIVAL_CREATED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.admin.holidayrules.id.patch",
+      "method": "PATCH",
+      "route": "/api/admin/holiday-rules/[id]",
+      "area": "admin",
+      "classification": "privileged-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "STATUTORY_RULE_SET_ACTIVATED",
+        "STATUTORY_RULE_SET_DEACTIVATED",
+        "CALENDAR_OPERATION_REJECTED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "lib/security/calendar-audit.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Success and bounded target-not-found failure event paths are implemented and tested; concealed-scope outcomes, race-to-zero fault injection, route-level denial and complete retry/replay outcome matrix remain pending."
+    },
+    {
+      "operationKey": "calendar.admin.holidayrules.id.delete",
+      "method": "DELETE",
+      "route": "/api/admin/holiday-rules/[id]",
+      "area": "admin",
+      "classification": "privileged-state-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "STATUTORY_RULE_SET_DELETED",
+        "CALENDAR_OPERATION_REJECTED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "lib/security/calendar-audit.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Success and bounded target-not-found failure event paths are implemented and tested; concealed-scope outcomes, race-to-zero fault injection, route-level denial and complete retry/replay outcome matrix remain pending."
+    },
+    {
+      "operationKey": "calendar.admin.holidayrules.import.post",
+      "method": "POST",
+      "route": "/api/admin/holiday-rules/import",
+      "area": "admin",
+      "classification": "privileged-import",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "STATUTORY_RULE_SET_IMPORTED"
+      ],
+      "evidence": [
+        "lib/calendar-version-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.deviceenrollment.finish.post",
+      "method": "POST",
+      "route": "/api/auth/device-enrollment/finish",
+      "area": "authentication",
+      "classification": "device-enrollment",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "DEVICE_ENROLLED"
+      ],
+      "evidence": [
+        "lib/security/device-enrollment.ts",
+        "tests/device-enrollment-finish.integration.test.ts",
+        "app/api/auth/device-enrollment/finish/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.deviceenrollment.start.post",
+      "method": "POST",
+      "route": "/api/auth/device-enrollment/start",
+      "area": "authentication",
+      "classification": "device-enrollment",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "DEVICE_ENROLLMENT_CHALLENGE_ISSUED"
+      ],
+      "evidence": [
+        "app/api/auth/device-enrollment/start/route.ts",
+        "lib/security/device-enrollment.ts",
+        "tests/device-enrollment-issuance.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.forgotpassword.post",
+      "method": "POST",
+      "route": "/api/auth/forgot-password",
+      "area": "authentication",
+      "classification": "credential-recovery",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "PASSWORD_RESET_REQUESTED"
+      ],
+      "evidence": [
+        "app/api/auth/forgot-password/route.ts",
+        "lib/security/password-reset-request-audit.ts",
+        "tests/password-reset-request-audit.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.login.post",
+      "method": "POST",
+      "route": "/api/auth/login",
+      "area": "authentication",
+      "classification": "authentication",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "LOGIN_SUCCESS",
+        "LOGIN_FAILURE"
+      ],
+      "evidence": [
+        "lib/session.ts",
+        "lib/security/login-audit.ts",
+        "tests/login-failure-audit.integration.test.ts",
+        "tests/login-logout-audit.integration.test.ts",
+        "app/api/auth/login/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.logout.post",
+      "method": "POST",
+      "route": "/api/auth/logout",
+      "area": "authentication",
+      "classification": "session-lifecycle",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "LOGOUT"
+      ],
+      "evidence": [
+        "lib/session.ts",
+        "lib/security/auth-persistence.ts",
+        "tests/login-logout-audit.integration.test.ts",
+        "app/api/auth/logout/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.opaque.login.finish.post",
+      "method": "POST",
+      "route": "/api/auth/opaque/login/finish",
+      "area": "authentication",
+      "classification": "authentication",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "LOGIN_SUCCESS",
+        "LOGIN_FAILURE"
+      ],
+      "evidence": [
+        "lib/session.ts",
+        "lib/security/login-audit.ts",
+        "tests/opaque-auth-session.integration.test.ts",
+        "tests/login-failure-audit.integration.test.ts",
+        "app/api/auth/opaque/login/finish/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.opaque.login.start.post",
+      "method": "POST",
+      "route": "/api/auth/opaque/login/start",
+      "area": "authentication",
+      "classification": "authentication",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "OPAQUE_LOGIN_CHALLENGE_ISSUED",
+        "LOGIN_FAILURE"
+      ],
+      "evidence": [
+        "app/api/auth/opaque/login/start/route.ts",
+        "lib/security/opaque-login-state.ts",
+        "tests/opaque-login-state.integration.test.ts",
+        "lib/security/login-audit.ts",
+        "tests/login-failure-audit.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.opaque.recovery.confirmemail.post",
+      "method": "POST",
+      "route": "/api/auth/opaque/recovery/confirm-email",
+      "area": "authentication",
+      "classification": "credential-recovery",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED"
+      ],
+      "evidence": [
+        "lib/security/opaque-account-recovery-email.ts",
+        "tests/opaque-account-recovery-email.integration.test.ts",
+        "app/api/auth/opaque/recovery/confirm-email/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.opaque.recovery.registration.finish.post",
+      "method": "POST",
+      "route": "/api/auth/opaque/recovery/registration/finish",
+      "area": "authentication",
+      "classification": "credential-recovery",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "OPAQUE_ACCOUNT_RECOVERY_COMPLETED"
+      ],
+      "evidence": [
+        "lib/security/opaque-account-recovery-completion.ts",
+        "tests/opaque-account-recovery-completion.integration.test.ts",
+        "app/api/auth/opaque/recovery/registration/finish/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.opaque.recovery.registration.start.post",
+      "method": "POST",
+      "route": "/api/auth/opaque/recovery/registration/start",
+      "area": "authentication",
+      "classification": "credential-recovery",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "OPAQUE_RECOVERY_REGISTRATION_STARTED"
+      ],
+      "evidence": [
+        "lib/security/opaque-recovery-registration.ts",
+        "tests/opaque-recovery-registration.integration.test.ts",
+        "app/api/auth/opaque/recovery/registration/start/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.opaque.recovery.start.post",
+      "method": "POST",
+      "route": "/api/auth/opaque/recovery/start",
+      "area": "authentication",
+      "classification": "credential-recovery",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "OPAQUE_ACCOUNT_RECOVERY_STARTED"
+      ],
+      "evidence": [
+        "lib/security/opaque-account-recovery-email.ts",
+        "tests/opaque-account-recovery-email.integration.test.ts",
+        "app/api/auth/opaque/recovery/start/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.opaque.recovery.verifycode.post",
+      "method": "POST",
+      "route": "/api/auth/opaque/recovery/verify-code",
+      "area": "authentication",
+      "classification": "credential-recovery",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "OPAQUE_RECOVERY_CODE_CONSUMED"
+      ],
+      "evidence": [
+        "lib/security/opaque-recovery-code-consumption.ts",
+        "tests/opaque-recovery-code-consumption.integration.test.ts",
+        "app/api/auth/opaque/recovery/verify-code/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.opaque.registration.finish.post",
+      "method": "POST",
+      "route": "/api/auth/opaque/registration/finish",
+      "area": "authentication",
+      "classification": "credential-lifecycle",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "OPAQUE_REGISTRATION_COMPLETED"
+      ],
+      "evidence": [
+        "app/api/auth/opaque/registration/finish/route.ts",
+        "lib/security/opaque-registration.ts",
+        "tests/opaque-registration-challenge.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.opaque.registration.start.post",
+      "method": "POST",
+      "route": "/api/auth/opaque/registration/start",
+      "area": "authentication",
+      "classification": "credential-lifecycle",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "OPAQUE_REGISTRATION_STARTED"
+      ],
+      "evidence": [
+        "app/api/auth/opaque/registration/start/route.ts",
+        "lib/security/opaque-registration.ts",
+        "tests/opaque-registration-challenge.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.register.post",
+      "method": "POST",
+      "route": "/api/auth/register",
+      "area": "authentication",
+      "classification": "account-lifecycle",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "USER_REGISTERED"
+      ],
+      "evidence": [
+        "app/api/auth/register/route.ts",
+        "lib/security/account-registration.ts",
+        "tests/account-registration-audit.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.auth.resetpassword.post",
+      "method": "POST",
+      "route": "/api/auth/reset-password",
+      "area": "authentication",
+      "classification": "credential-recovery",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "PASSWORD_RESET_COMPLETED"
+      ],
+      "evidence": [
+        "lib/security/password-reset-consumption.ts",
+        "tests/password-credential-audit.integration.test.ts",
+        "app/api/auth/reset-password/route.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.festivals.id.patch",
+      "method": "PATCH",
+      "route": "/api/festivals/[id]",
+      "area": "calendar",
+      "classification": "user-data-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVAL_UPDATED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.festivals.id.delete",
+      "method": "DELETE",
+      "route": "/api/festivals/[id]",
+      "area": "calendar",
+      "classification": "user-data-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVAL_DELETED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.festivals.get",
+      "method": "GET",
+      "route": "/api/festivals",
+      "area": "calendar",
+      "classification": "sensitive-read-or-user-data-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/api/festivals/route.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/auth-audit-metadata.test.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.festivals.post",
+      "method": "POST",
+      "route": "/api/festivals",
+      "area": "calendar",
+      "classification": "sensitive-read-or-user-data-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVAL_CREATED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "operationKey": "calendar.settings.patch",
+      "method": "PATCH",
+      "route": "/api/settings",
+      "area": "calendar",
+      "classification": "personal-data-change",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CALENDAR_SETTINGS_SAVED"
+      ],
+      "evidence": [
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ],
+      "operationKeyPersisted": true,
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    }
+  ],
+  "serverComponentReads": [
+    {
+      "page": "app/calendar/[year]/page.tsx",
+      "operationKey": "calendar.settings.read",
+      "classification": "personal-calendar-settings-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CALENDAR_SETTINGS_ACCESSED"
+      ],
+      "evidence": [
+        "app/calendar/[year]/page.tsx",
+        "lib/calendar-bootstrap.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "page": "app/calendar/[year]/page.tsx",
+      "operationKey": "calendar.festivals.get",
+      "classification": "personal-calendar-data-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/calendar/[year]/page.tsx",
+        "lib/calendar-bootstrap.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "page": "app/calendar/[year]/festivals/page.tsx",
+      "operationKey": "calendar.settings.read",
+      "classification": "personal-calendar-settings-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CALENDAR_SETTINGS_ACCESSED"
+      ],
+      "evidence": [
+        "app/calendar/[year]/festivals/page.tsx",
+        "lib/calendar-bootstrap.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "page": "app/calendar/[year]/festivals/page.tsx",
+      "operationKey": "calendar.festivals.get",
+      "classification": "personal-calendar-data-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/calendar/[year]/festivals/page.tsx",
+        "lib/calendar-bootstrap.ts",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "page": "app/admin/china-festivals/page.tsx",
+      "operationKey": "calendar.admin.chinafestivals.get",
+      "classification": "admin-catalog-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ADMIN_CHINA_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/admin/china-festivals/page.tsx",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "page": "app/admin/festivals/page.tsx",
+      "operationKey": "calendar.festivals.get",
+      "classification": "admin-custom-festival-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CUSTOM_FESTIVALS_LISTED"
+      ],
+      "evidence": [
+        "app/admin/festivals/page.tsx",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "page": "app/admin/festivals/page.tsx",
+      "operationKey": "calendar.settings.read",
+      "classification": "admin-calendar-settings-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "CALENDAR_SETTINGS_ACCESSED"
+      ],
+      "evidence": [
+        "app/admin/festivals/page.tsx",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "page": "app/admin/holidays/page.tsx",
+      "operationKey": "calendar.admin.holidayhistory.get",
+      "classification": "admin-holiday-history-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ADMIN_HOLIDAY_HISTORY_LISTED"
+      ],
+      "evidence": [
+        "app/admin/holidays/page.tsx",
+        "lib/calendar-drizzle.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    },
+    {
+      "page": "app/account/page.tsx",
+      "operationKey": "calendar.account.page.read",
+      "classification": "account-profile-and-device-context-sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "verified",
+      "eventTypes": [
+        "ACCOUNT_PAGE_ACCESSED"
+      ],
+      "evidence": [
+        "app/account/page.tsx",
+        "lib/security/account-page-audit.ts",
+        "tests/account-page-audit.integration.test.ts"
+      ],
+      "outcomeCoverageStatus": "pending",
+      "outcomeCoverageReason": "Operation key and primary audit event are implemented; exhaustive success, empty/not-found, failure, authorization-denial, rollback and retry/replay branch evidence is still pending."
+    }
+  ],
+  "maintenanceScripts": [
+    {
+      "script": "scripts/assert-audit-ledger-privileges.mjs",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Privileged inspection of immutable audit-table ownership and ACLs has no durable operator/run record.",
+      "operationKey": "maintenance.auditledger.privileges.inspect"
+    },
+    {
+      "script": "scripts/assert-database-target.ts",
+      "classification": "read-only-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Validates an explicit target before a separate command; does not itself read or mutate protected business data."
+    },
+    {
+      "script": "scripts/assert-no-physical-foreign-keys.ts",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Inspects production database catalog state without a durable maintenance-run record.",
+      "operationKey": "maintenance.database.foreignkeys.inspect"
+    },
+    {
+      "script": "scripts/assert-typescript-config-policy.ts",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static repository policy check; no runtime data access."
+    },
+    {
+      "script": "scripts/audit-auth-key-registry.ts",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Reads key registry and local key identifiers; needs durable operator audit without exposing key material.",
+      "operationKey": "maintenance.authkeys.registry.audit"
+    },
+    {
+      "script": "scripts/audit-database-policy.ts",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Inspects database roles, grants and schema policy; no durable operator audit.",
+      "operationKey": "maintenance.database.policy.audit"
+    },
+    {
+      "script": "scripts/audit-typescript-safety.ts",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static source inspection; no runtime data access."
+    },
+    {
+      "script": "scripts/backup-db.sh",
+      "classification": "backup",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Exports database contents; must emit external start/success/failure audit and verified backup manifest.",
+      "operationKey": "maintenance.database.backup"
+    },
+    {
+      "script": "scripts/check-audit-metadata-write-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static source inspection; no runtime data access."
+    },
+    {
+      "script": "scripts/check-audit-operation-catalog.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static source inspection; no runtime data access."
+    },
+    {
+      "script": "scripts/check-auth-key-file.ts",
+      "classification": "sensitive-read",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Reads security key-file metadata and integrity state; must not log key bytes or secrets.",
+      "operationKey": "maintenance.authkeys.file.inspect"
+    },
+    {
+      "script": "scripts/check-document-governance.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only CI scan of Markdown governance status and obsolete executable instructions; it does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/check-drizzle-lifecycle-contract.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static repository policy check; no runtime data access."
+    },
+    {
+      "script": "scripts/check-drizzle-runtime-contract.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static repository policy check; no runtime data access."
+    },
+    {
+      "script": "scripts/check-legacy-prisma-migrations.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Checks immutable historical migration archive; no runtime data access."
+    },
+    {
+      "script": "scripts/check-requirements-traceability.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only CI validation of the governance traceability matrix structure and ADR references; no runtime business data access."
+    },
+    {
+      "script": "scripts/cleanup-test-audit-triggers.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Requires DATABASE_ENVIRONMENT=test and exact host, port and database identity equality between runtime, migration and disposable-test URLs before dropping test-only objects."
+    },
+    {
+      "script": "scripts/deploy-ubuntu.sh",
+      "classification": "deployment",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Changes deployed runtime state and may apply migrations; needs a trusted actor/change identity and durable external run record.",
+      "operationKey": "maintenance.deployment.execute"
+    },
+    {
+      "script": "scripts/export-postgres-catalog.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Explicit disposable-test-database guard; exports catalog metadata for baseline verification."
+    },
+    {
+      "script": "scripts/init-auth-key-file.ts",
+      "classification": "secret-provisioning",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Creates local key material; record key IDs/digests only, never secret bytes.",
+      "operationKey": "maintenance.authkeys.file.initialize"
+    },
+    {
+      "script": "scripts/init-opaque-dummy-record.ts",
+      "classification": "secret-provisioning",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Creates OPAQUE dummy-record/key configuration; record identifiers and outcome only.",
+      "operationKey": "maintenance.opaque.dummyrecord.initialize"
+    },
+    {
+      "script": "scripts/init-opaque-server-setup.ts",
+      "classification": "secret-provisioning",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Initializes server cryptographic setup; record key IDs and outcome only, never secret material.",
+      "operationKey": "maintenance.opaque.server.setup"
+    },
+    {
+      "script": "scripts/maintenance-db-target.mjs",
+      "classification": "policy-helper",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure PostgreSQL URL identity comparison helper used to enforce disposable-test database boundaries."
+    },
+    {
+      "script": "scripts/provision-database-roles.mjs",
+      "classification": "privileged-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Creates/alters PostgreSQL roles and grants; requires external audit because DB ACL provisioning can precede the application audit ledger.",
+      "operationKey": "maintenance.database.roles.provision"
+    },
+    {
+      "script": "scripts/register-auth-key-metadata.ts",
+      "classification": "privileged-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Registers key-version metadata in PostgreSQL; must record actor, key IDs and result without key material.",
+      "operationKey": "maintenance.authkeys.registry.register"
+    },
+    {
+      "script": "scripts/reset-drizzle-database.ts",
+      "classification": "destructive-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Drops and recreates the public schema; must use a durable external pre/post operation record and exact target identity.",
+      "operationKey": "maintenance.database.reset"
+    },
+    {
+      "script": "scripts/restore-db.sh",
+      "classification": "destructive-restore",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Replaces database contents; must emit external start/success/failure records and link to a verified backup manifest.",
+      "operationKey": "maintenance.database.restore"
+    },
+    {
+      "script": "scripts/run-integration-tests.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Runs isolated disposable-database integration suites; per-test rollback and explicit test target guard apply."
+    },
+    {
+      "script": "scripts/seed-admin.ts",
+      "classification": "privileged-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Creates or promotes an administrator; must record the real operator as actor, not the seeded account.",
+      "operationKey": "maintenance.admin.seed"
+    },
+    {
+      "script": "scripts/seed-china-festivals.ts",
+      "classification": "privileged-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Seeds or updates global reference data; production use needs actor and result audit.",
+      "operationKey": "maintenance.reference.chinafestivals.seed"
+    },
+    {
+      "script": "scripts/seed-drizzle-system-data.ts",
+      "classification": "privileged-database-mutation",
+      "auditRequired": true,
+      "implementationStatus": "unverified",
+      "reason": "Initializes system-level control data; production use needs actor and result audit.",
+      "operationKey": "maintenance.systemdata.seed"
+    },
+    {
+      "script": "scripts/seed-opaque-test-account.ts",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Requires DATABASE_URL to exactly equal AUTH_PERSISTENCE_TEST_DATABASE_URL."
+    },
+    {
+      "script": "scripts/stress-opaque-malformed-input.ts",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Security stress harness; must target a disposable test environment and must not use production credentials."
+    },
+    {
+      "script": "scripts/sync-fonts.mjs",
+      "classification": "local-tooling",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Synchronizes vendored static assets; does not access business data or security key material."
+    },
+    {
+      "script": "scripts/verify-drizzle-baseline.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Requires DATABASE_ENVIRONMENT=test and exact disposable test database identity."
+    },
+    {
+      "script": "scripts/verify-drizzle-forward-migration.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Requires DATABASE_ENVIRONMENT=test and exact disposable test database identity."
+    },
+    {
+      "script": "scripts/check-document-registry.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only CI validation of repository document lifecycle metadata / transaction network-call boundaries; it does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/check-transaction-network-boundary.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only CI validation of repository document lifecycle metadata / transaction network-call boundaries; it does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/check-pr-test-mapping.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Validates PR description test-layer and governance evidence mapping from the GitHub event payload; it does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/check-audit-operation-catalog-diff.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Checks changed API route handlers against explicit Operation Catalog audit-impact or justified no-audit-impact reviews in the pull-request diff; it does not access or mutate protected business data."
+    }
+  ],
+  "changeReviews": []
+}

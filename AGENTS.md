@@ -1,3 +1,7 @@
+# 仓库协作与执行规范
+
+> 全局架构、工程质量、数据库/API 契约和研发交付的唯一规范入口：[PLATFORM-ARCHITECTURE-STANDARDS.md](docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md)。开始任务前必须读取该索引、[文档生命周期登记册](docs/architecture/DOCUMENT-STATUS-REGISTRY.json)和 [项目执行台账](docs/PROJECT-EXECUTION-STATUS.md)。Git/PR/CI 与助手执行遵循 [development-and-delivery-governance.md](docs/architecture/development-and-delivery-governance.md)。
+
 # 页面文案与标题规范
 
 ## 不使用英文小标题
@@ -6,3 +10,26 @@
 - 不要在页面主标题上方添加英文 eyebrow、英文眉题、英文栏目标签或装饰性英文副标题（例如 `ACCOUNT SETTINGS`、`ACCOUNT RECOVERY`）。
 - 新增页面、改造页面或复用页面标题组件时，均遵循此规范；不要重新引入这类英文小标题。
 - 品牌名称、产品名、必要的技术术语、表单占位符及正文中的专有名词不属于这里所说的英文小标题，不受此规则限制。
+
+## 项目计划与跨对话进度恢复
+
+- 开始任何 Monorepo / SSO / Calendar 架构迁移工作前，必须先完整阅读 `docs/PROJECT-EXECUTION-STATUS.md`。
+- 该台账是整体十阶段路线、关键决策、当前阶段任务树、提交/PR/CI 证据和每轮会话记录的权威恢复入口。
+- 每轮有实质进展后，必须先更新台账，再向用户汇报；不得只依赖聊天记录或模型上下文。
+- 若专项文档与台账冲突，先核对当前 GitHub 代码、PR 和 CI 事实，再追加基线纠正记录；不得静默抹除历史证据。
+
+
+# 全局架构与研发交付规范（强制）
+
+- 每轮工作开始前，必须先阅读 [全局架构规范索引](docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md)，再阅读 [全局决策登记册](docs/architecture/PLATFORM-DECISION-REGISTER.md) 与 [项目执行台账](docs/PROJECT-EXECUTION-STATUS.md)。
+- 所有现有及未来模块必须遵守索引引用的全局工程质量、数据库/API 契约、统一授权审计、多阶段授权、数据增长与检索、研发交付和文档权威规范。
+- 每轮实质进展必须先更新项目执行台账；CI 只读，不得由 Bot 自动提交或推送；通过 Git 分支/PR 交付，不生成 ZIP。
+- 若本文件、旧专项文档与全局规范索引冲突，以用户最新批准的决策和全局规范正文为准，并按文档冲突解决规范修正文档。
+
+
+# 新需求受理与规范优先规则（强制）
+
+- 每当用户提出新的项目要求，必须先提醒确认是否纳入全局规范；用户已明确表示全局化时，视为已确认，不重复询问。
+- 用户确认纳入后，必须按 [用户需求受理与全局规范治理生命周期](docs/architecture/requirement-intake-and-governance-lifecycle.md) 自动完成 G0–G3；先提交规范、ADR、文档登记和追踪矩阵，再实现治理 CI 门禁，最后才进入业务代码实现。
+- 任何新要求必须获得唯一 GOV ID；未完成的 G0–G3 项保持 PENDING，不得虚报。该受理流程自身也必须受相同 CI 门禁约束。
+- 跨对话恢复必须读取上述权威规范；不得因聊天上下文切换、执行者变化或仓库拆分而跳过。

@@ -1,7 +1,10 @@
-import { prisma } from "@/lib/prisma";
+import { asc, eq } from "drizzle-orm";
+import { db } from "@/lib/db/client";
+import { annualHolidaySchedule, statutoryRuleSet } from "@/lib/db/schema";
 import { DEFAULT_STATUTORY_RULES } from "@/lib/holiday-defaults";
 import type { ChinaHolidaySchedule, StatutoryRuleSetData } from "@/lib/holiday-types";
-import { statutoryHolidayRuleSchema, annualScheduleDocumentSchema } from "@/lib/schemas/holiday-import";
+import { annualScheduleDocumentSchema } from "@/lib/schemas/holiday-import";
+import { parseStatutoryRuleSetDocument } from "@/lib/holiday-history";
 
 export async function getHolidayDataForYear(year: number): Promise<{
   ruleSets: StatutoryRuleSetData[];
@@ -9,41 +12,43 @@ export async function getHolidayDataForYear(year: number): Promise<{
 }> {
   const from = new Date(Date.UTC(year, 0, 1));
   const to = new Date(Date.UTC(year, 11, 31));
-  const [activeRuleRows, scheduleRow] = await Promise.all([
-    prisma.statutoryRuleSet.findMany({
-      where: { country: "CN", isActive: true },
-      orderBy: [{ effectiveFrom: "asc" }, { createdAt: "asc" }],
-    }),
-    prisma.annualHolidaySchedule.findFirst({
-      where: { country: "CN", year, isActive: true },
-      orderBy: { createdAt: "desc" },
-    }),
+  const [activeRuleRows, scheduleRows] = await Promise.all([
+    db.select().from(statutoryRuleSet)
+      .where(eq(statutoryRuleSet.country, "CN"))
+      .orderBy(asc(statutoryRuleSet.effectiveFrom), asc(statutoryRuleSet.createdAt)),
+    db.select().from(annualHolidaySchedule)
+      .where(eq(annualHolidaySchedule.country, "CN"))
+      .orderBy(asc(annualHolidaySchedule.createdAt)),
   ]);
 
-  const ruleRows = activeRuleRows.filter((row) =>
+  const activeRows = activeRuleRows.filter((row) => row.isActive);
+  const ruleRows = activeRows.filter((row) =>
     row.effectiveFrom <= to && (!row.effectiveTo || row.effectiveTo >= from),
   );
-  const importedRuleSets: StatutoryRuleSetData[] = ruleRows.map((row) => ({
-    version: row.version,
-    title: row.title,
-    effectiveFrom: row.effectiveFrom.toISOString().slice(0, 10),
-    effectiveTo: row.effectiveTo?.toISOString().slice(0, 10),
-    documentNo: typeof row.legalBasis === "object" && row.legalBasis !== null && "documentNo" in row.legalBasis ? String(row.legalBasis.documentNo) : "",
-    rules: statutoryHolidayRuleSchema.array().parse(row.rules),
-  }));
+  const importedRuleSets: StatutoryRuleSetData[] = ruleRows.map((row) => {
+    const document = parseStatutoryRuleSetDocument(row);
+    return {
+      version: document.version,
+      title: document.title,
+      effectiveFrom: row.effectiveFrom.toISOString().slice(0, 10),
+      ...(row.effectiveTo ? { effectiveTo: row.effectiveTo.toISOString().slice(0, 10) } : {}),
+      documentNo: document.legalBasis.documentNo,
+      rules: document.rules,
+    };
+  });
   const firstImportedFrom = importedRuleSets[0]?.effectiveFrom;
   // Use the bundled 2025 baseline only before the first imported law version, and never
   // resurrect it after an imported rule set has explicitly expired.
-  const onlyFutureRuleSets = activeRuleRows.length > 0 && activeRuleRows.every((row) => row.effectiveFrom > to);
-  const noImportedRuleSets = activeRuleRows.length === 0;
+  const onlyFutureRuleSets = activeRows.length > 0 && activeRows.every((row) => row.effectiveFrom > to);
+  const noImportedRuleSets = activeRows.length === 0;
   const needBuiltInFallback = year >= 2025 && (noImportedRuleSets || onlyFutureRuleSets);
   const builtInRuleSet: StatutoryRuleSetData = {
     version: "built-in-2025-01-01",
     title: "全国年节及纪念日放假办法（现行内置规则）",
     effectiveFrom: "2025-01-01",
-    effectiveTo: firstImportedFrom && firstImportedFrom > "2025-01-01"
-      ? new Date(new Date(`${firstImportedFrom}T00:00:00.000Z`).getTime() - 86400000).toISOString().slice(0, 10)
-      : undefined,
+    ...(firstImportedFrom && firstImportedFrom > "2025-01-01"
+      ? { effectiveTo: new Date(new Date(`${firstImportedFrom}T00:00:00.000Z`).getTime() - 86400000).toISOString().slice(0, 10) }
+      : {}),
     documentNo: "国务院令第795号",
     rules: DEFAULT_STATUTORY_RULES,
   };
@@ -52,6 +57,7 @@ export async function getHolidayDataForYear(year: number): Promise<{
     ...importedRuleSets,
   ];
 
+  const scheduleRow = scheduleRows.find((row) => row.isActive && row.year === year) ?? null;
   let schedule: ChinaHolidaySchedule | null = null;
   if (scheduleRow) {
     const validated = annualScheduleDocumentSchema.parse({

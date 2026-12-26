@@ -5,5 +5,5 @@ import { getCurrentUser } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export default async function ForgotPasswordPage() {
   if (await getCurrentUser()) redirect("/calendar/2027");
-  return <ForgotPasswordForm />;
+  return <ForgotPasswordForm opaqueRecoveryEnabled={process.env.OPAQUE_PROTOTYPE_ENABLED === "true"} />;
 }

@@ -1,38 +1,55 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+import { adminActivePatchSchema, adminRecordIdSchema } from "@/lib/schemas/admin-api";
+import { readLimitedJson } from "@/lib/security/read-limited-json";
+import { getCurrentAuthSessionContext } from "@/lib/session";
+import { deleteAnnualSchedule, setAnnualScheduleActive, calendarVersionDatabase } from "@/lib/calendar-version-drizzle";
 
 type Context = { params: Promise<{ id: string }> };
 
-export async function PATCH(request: Request, context: Context) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+export async function PATCH(request: Request, routeContext: Context) {
+  const authContext = await getCurrentAuthSessionContext();
+  if (!authContext) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const user = authContext.user;
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以管理年度调休安排" }, { status: 403 });
-  let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ message: "请求内容必须是合法 JSON" }, { status: 400 }); }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
-  const payload = body as Record<string, unknown>;
-  const isActive = payload.isActive;
-  if (typeof isActive !== "boolean" || Object.keys(payload).length !== 1) return NextResponse.json({ message: "isActive 必须是布尔值" }, { status: 422 });
-  const { id } = await context.params;
-  const current = await prisma.annualHolidaySchedule.findUnique({ where: { id } });
-  if (!current) return NextResponse.json({ message: "年度调休安排版本不存在" }, { status: 404 });
+  const bodyResult = await readLimitedJson(request);
+  if (!bodyResult.ok) {
+    return NextResponse.json(
+      { message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" },
+      { status: bodyResult.reason === "too_large" ? 413 : 400 },
+    );
+  }
+  const parsedBody = adminActivePatchSchema.safeParse(bodyResult.value);
+  if (!parsedBody.success) return NextResponse.json({ message: "isActive 必须是布尔值，且不能包含其他字段" }, { status: 422 });
+  const params = await routeContext.params;
+  const parsedId = adminRecordIdSchema.safeParse(params.id);
+  if (!parsedId.success) return NextResponse.json({ message: "版本 ID 格式不合法" }, { status: 422 });
+  const id = parsedId.data;
   try {
-    const updated = await prisma.$transaction(async (tx) => {
-      if (isActive) await tx.annualHolidaySchedule.updateMany({ where: { country: current.country, year: current.year, isActive: true, id: { not: id } }, data: { isActive: false } });
-      return tx.annualHolidaySchedule.update({ where: { id }, data: { isActive: isActive } });
-    });
+    const updated = await setAnnualScheduleActive(calendarVersionDatabase, user.id, id, parsedBody.data.isActive, { sessionId: authContext.sessionId, deviceId: authContext.deviceId });
+    if (!updated) return NextResponse.json({ message: "年度调休安排版本不存在" }, { status: 404 });
     return NextResponse.json({ id: updated.id, isActive: updated.isActive });
-  } catch { return NextResponse.json({ message: "更新年度调休安排版本状态失败" }, { status: 500 }); }
+  } catch (error) {
+    if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "只有系统管理员可以管理年度调休安排" }, { status: 403 });
+    return NextResponse.json({ message: "更新年度调休安排版本状态失败" }, { status: 500 });
+  }
 }
 
-export async function DELETE(_request: Request, context: Context) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+export async function DELETE(_request: Request, routeContext: Context) {
+  const authContext = await getCurrentAuthSessionContext();
+  if (!authContext) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const user = authContext.user;
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以删除年度调休安排" }, { status: 403 });
-  const { id } = await context.params;
-  const current = await prisma.annualHolidaySchedule.findUnique({ where: { id }, select: { id: true } });
-  if (!current) return NextResponse.json({ message: "年度调休安排版本不存在" }, { status: 404 });
-  await prisma.annualHolidaySchedule.delete({ where: { id } });
-  return NextResponse.json({ success: true, id });
+  const params = await routeContext.params;
+  const parsedId = adminRecordIdSchema.safeParse(params.id);
+  if (!parsedId.success) return NextResponse.json({ message: "版本 ID 格式不合法" }, { status: 422 });
+  const id = parsedId.data;
+  try {
+    const deleted = await deleteAnnualSchedule(calendarVersionDatabase, user.id, id, { sessionId: authContext.sessionId, deviceId: authContext.deviceId });
+    return deleted
+      ? NextResponse.json({ success: true, id })
+      : NextResponse.json({ message: "年度调休安排版本不存在" }, { status: 404 });
+  } catch (error) {
+    if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "只有系统管理员可以删除年度调休安排" }, { status: 403 });
+    return NextResponse.json({ message: "删除年度调休安排失败" }, { status: 500 });
+  }
 }

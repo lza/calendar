@@ -1,9 +1,14 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { db } from "@/lib/db/client";
+import { createRegisteredAccountWithAudit } from "@/lib/security/account-registration";
+import { user } from "@/lib/db/schema";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/schemas/auth";
 import { hashPassword } from "@/lib/password";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
+
 export const runtime = "nodejs";
 
 const REGISTRATION_RESPONSE = {
@@ -24,29 +29,32 @@ export async function POST(request: Request) {
         { status: bodyResult.reason === "too_large" ? 413 : 400 },
       );
     }
-    const body = bodyResult.value;
-    const parsed = registerSchema.safeParse(body);
-    if (!parsed.success) return NextResponse.json({ message: "注册信息不合法", issues: parsed.error.issues }, { status: 422 });
+    const parsed = registerSchema.safeParse(bodyResult.value);
+    if (!parsed.success) {
+      return NextResponse.json({ message: "注册信息不合法", issues: parsed.error.issues }, { status: 422 });
+    }
 
     const emailLimit = await enforceAuthRateLimit(request, [
       { scope: "register:email", identifier: parsed.data.email, limit: 5, windowMs: 60 * 60 * 1000 },
     ]);
     if (emailLimit) return emailLimit;
 
-    // Perform the password KDF before checking account existence so duplicate
-    // addresses do not take the obvious fast path.
+    // Keep duplicate and new-account paths comparable by doing the password KDF first.
     const passwordHash = await hashPassword(parsed.data.password);
-    const existing = await prisma.user.findUnique({ where: { email: parsed.data.email }, select: { id: true } });
-    if (existing) return NextResponse.json(REGISTRATION_RESPONSE, { status: 200 });
+    const existing = await db.select({ id: user.id }).from(user).where(eq(user.email, parsed.data.email)).limit(1);
+    if (existing.length) return NextResponse.json(REGISTRATION_RESPONSE, { status: 200 });
 
+    const userId = randomUUID();
     try {
-      await prisma.user.create({
-        data: { email: parsed.data.email, passwordHash, nickname: parsed.data.nickname, role: "USER", settings: { create: {} } },
-        select: { id: true },
+      await createRegisteredAccountWithAudit(db, {
+        id: userId,
+        email: parsed.data.email,
+        passwordHash,
+        nickname: parsed.data.nickname,
       });
     } catch (error) {
-      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
-        // A concurrent registration may win after the existence check.
+      // A concurrent registration may win after the preflight lookup.
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
         return NextResponse.json(REGISTRATION_RESPONSE, { status: 200 });
       }
       throw error;

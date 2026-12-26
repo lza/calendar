@@ -1,0 +1,184 @@
+name: Shared CI Checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Typecheck, PostgreSQL tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_ENVIRONMENT: test
+      DATABASE_URL: postgresql://calendar_runtime:runtime_ci_password@localhost:5432/calendar_auth_test
+      MIGRATION_DATABASE_URL: postgresql://calendar_migrator:migrator_ci_password@localhost:5432/calendar_auth_test
+      AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://calendar_runtime:runtime_ci_password@localhost:5432/calendar_auth_test
+      CI: "true"
+      OPAQUE_PROTOTYPE_ENABLED: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: calendar_auth_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d calendar_auth_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10.12.1
+          cache: true
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Provision separated PostgreSQL migration and runtime roles
+        env:
+          DATABASE_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/calendar_auth_test
+        run: pnpm db:roles:provision
+
+      - name: Validate Caddy ingress configuration
+        run: >-
+          docker run --rm --pull=always
+          -v "$PWD/deploy/Caddyfile.example:/etc/caddy/Caddyfile:ro"
+          caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+          caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      - name: Enforce document governance and obsolete instruction policy
+        run: pnpm docs:check-governance
+
+      - name: Validate document lifecycle registry
+        run: pnpm docs:check-registry
+
+      - name: Validate global requirement traceability matrix
+        run: pnpm docs:check-traceability
+
+      - name: Enforce no external network calls inside database transactions
+        run: pnpm db:check-transaction-network
+
+      - name: Enforce PR test-layer mapping before review
+        run: pnpm governance:check-pr-test-mapping
+
+      - name: Enforce requirement intake and documentation-first governance
+        run: pnpm governance:check-requirement-intake
+
+      - name: Enforce 100% coverage for requirement governance policy
+        run: pnpm governance:test-requirement-policy
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Enforce TypeScript safety escape-hatch policy
+        run: pnpm audit:types -- --strict
+
+      - name: Enforce audit metadata allowlist write policy
+        run: pnpm audit:check-metadata-writes
+
+      - name: Enforce audit operation catalog coverage
+        run: pnpm audit:check-operation-catalog
+
+      - name: Enforce incremental audit operation review for changed API routes
+        run: node scripts/check-audit-operation-catalog-diff.mjs
+
+      - name: Enforce 100% coverage for governance audit review policy
+        run: pnpm governance:test-coverage
+
+      - name: Verify Drizzle database lifecycle command contract
+        run: node scripts/check-drizzle-lifecycle-contract.mjs
+
+      - name: Verify shared Drizzle PostgreSQL pool contract
+        run: node scripts/check-drizzle-runtime-contract.mjs
+
+
+      - name: Apply the committed Drizzle baseline to the empty test database
+        run: |
+          test -f drizzle/migrations/0000_kind_madrox.sql
+          test -f drizzle/migrations/meta/0000_snapshot.json
+          mkdir -p artifacts/drizzle-baseline/meta
+          cp drizzle/migrations/0000_kind_madrox.sql artifacts/drizzle-baseline/
+          cp drizzle/migrations/meta/0000_snapshot.json artifacts/drizzle-baseline/meta/
+          node --input-type=module -e 'import { readFile, writeFile } from "node:fs/promises"; const journal = JSON.parse(await readFile("drizzle/migrations/meta/_journal.json", "utf8")); await writeFile("artifacts/drizzle-baseline/meta/_journal.json", JSON.stringify({ ...journal, entries: journal.entries.slice(0, 1) }, null, 2) + String.fromCharCode(10));'
+          test "$(node -e "const j=require('./artifacts/drizzle-baseline/meta/_journal.json'); process.stdout.write(String(j.entries.length))")" = "1"
+          node scripts/verify-drizzle-baseline.mjs artifacts/drizzle-baseline artifacts/drizzle-baseline-catalog.json
+      - name: Verify the production Drizzle deploy command is idempotent
+        run: pnpm db:deploy
+
+      - name: Enforce AuthAuditEvent PostgreSQL ownership and ACL catalog policy
+        run: pnpm db:assert-audit-privileges
+      - name: Generate additive fixture and verify rollback/retry semantics
+        run: |
+          cat > artifacts/drizzle-forward-schema.ts <<'TS'
+          export * from '../lib/db/schema/index';
+          import { integer, pgTable, text } from 'drizzle-orm/pg-core';
+
+          export const drizzleMigrationProbe = pgTable('drizzle_migration_probe', {
+            id: integer('id').primaryKey(),
+            label: text('label').notNull(),
+          });
+          TS
+          cat > artifacts/drizzle-forward.config.ts <<'TS'
+          import { defineConfig } from 'drizzle-kit';
+
+          export default defineConfig({
+            dialect: 'postgresql',
+            schema: './artifacts/drizzle-forward-schema.ts',
+            out: './artifacts/drizzle-baseline',
+          });
+          TS
+          pnpm exec drizzle-kit generate --config artifacts/drizzle-forward.config.ts
+          node scripts/verify-drizzle-forward-migration.mjs artifacts/drizzle-baseline
+
+          
+      - name: Seed required Drizzle system data idempotently
+        run: |
+          pnpm db:seed-system-data
+          pnpm db:seed-system-data
+
+      - name: Verify immutable historical Prisma migration archive integrity
+        run: node scripts/check-legacy-prisma-migrations.mjs
+
+      - name: Enforce static database policy
+        run: pnpm db:check-policy
+
+      - name: Verify PostgreSQL contains no physical foreign keys or user triggers
+        run: pnpm db:assert-no-physical-fks
+
+      - name: Unit and PostgreSQL integration tests
+        run: pnpm test
+
+      - name: Verify audit ACL and test-trigger cleanup after integration tests
+        run: |
+          pnpm db:assert-audit-privileges
+          pnpm db:assert-no-physical-fks
+
+      - name: Restore Next.js build cache
+        uses: actions/cache@v5
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'next.config.*', 'postcss.config.*', 'tsconfig.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Next.js production build
+        run: pnpm build

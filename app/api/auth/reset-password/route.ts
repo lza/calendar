@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
+import { and, eq, gt, sql } from "drizzle-orm";
+import { passwordResetToken } from "@/lib/db/schema";
 import { hashPassword } from "@/lib/password";
 import { passwordSchema } from "@/lib/schemas/auth";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
-import { revokeUserAuthSessions } from "@/lib/security/auth-persistence";
+import { consumePasswordResetToken } from "@/lib/security/password-reset-consumption";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -17,7 +19,6 @@ export async function POST(request: Request) {
     { scope: "reset-password:ip", identifier: "$ip", limit: 10, windowMs: 60 * 60 * 1000 },
   ]);
   if (ipLimit) return ipLimit;
-
   const bodyResult = await readLimitedJson(request);
   if (!bodyResult.ok) {
     return NextResponse.json(
@@ -25,48 +26,29 @@ export async function POST(request: Request) {
       { status: bodyResult.reason === "too_large" ? 413 : 400 },
     );
   }
-  const body = bodyResult.value;
-  const parsed = resetSchema.safeParse(body);
+  const parsed = resetSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "重置信息不合法" }, { status: 422 });
 
   try {
     const tokenHash = hashToken(parsed.data.token);
-    // PostgreSQL is the authoritative clock for token validity. This avoids
-    // application-host clock skew changing the effective token lifetime.
-    const records = await prisma.$queryRaw<Array<{ id: string; userId: string }>>`
-      SELECT "id", "userId"
-      FROM "PasswordResetToken"
-      WHERE "tokenHash" = ${tokenHash}
-        AND "expiresAt" > clock_timestamp()
-      LIMIT 1
-    `;
+    const records = await db.select({ id: passwordResetToken.id, userId: passwordResetToken.userId })
+      .from(passwordResetToken).where(and(
+        eq(passwordResetToken.tokenHash, tokenHash),
+        gt(passwordResetToken.expiresAt, sql`clock_timestamp()`),
+      )).limit(1);
     const record = records[0];
-    if (!record) {
-      return NextResponse.json({ message: "重置链接已失效，请重新申请。" }, { status: 400 });
-    }
+    if (!record) return NextResponse.json({ message: "重置链接已失效，请重新申请。" }, { status: 400 });
     const passwordHash = await hashPassword(parsed.data.password);
-    await prisma.$transaction(async (tx) => {
-      // Keep the lock order consistent with password changes: user first,
-      // then reset tokens, then sessions. This avoids a token/user lock cycle.
-      const users = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id" FROM "User" WHERE "id" = ${record.userId}::uuid FOR UPDATE
-      `;
-      if (users.length !== 1) throw new Error("RESET_TOKEN_INVALID");
-      const consumed = await tx.$queryRaw<Array<{ id: string }>>`
-        DELETE FROM "PasswordResetToken"
-        WHERE "id" = ${record.id}::uuid
-          AND "tokenHash" = ${tokenHash}
-          AND "expiresAt" > clock_timestamp()
-        RETURNING "id"
-      `;
-      if (consumed.length !== 1) throw new Error("RESET_TOKEN_INVALID");
-      await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
-      await revokeUserAuthSessions(tx, record.userId);
-      await tx.passwordResetToken.deleteMany({ where: { userId: record.userId } });
+    const resetResult = await consumePasswordResetToken(db, {
+      tokenId: record.id, tokenHash, userId: record.userId, passwordHash,
+      operationKey: "calendar.auth.resetpassword.post",
     });
+    if (resetResult === "INVALID") return NextResponse.json({ message: "重置链接已失效，请重新申请。" }, { status: 400 });
+    if (resetResult === "UNSUPPORTED_SCHEME") {
+      return NextResponse.json({ message: "重置链接已失效或当前账号不支持此重置方式，请联系管理员。" }, { status: 400 });
+    }
     return NextResponse.json({ message: "密码已重置，请使用新密码登录。" });
-  } catch (error) {
-    if (error instanceof Error && error.message === "RESET_TOKEN_INVALID") return NextResponse.json({ message: "重置链接已失效，请重新申请。" }, { status: 400 });
+  } catch {
     console.error("Password reset failed");
     return NextResponse.json({ message: "密码重置失败，请稍后重试" }, { status: 500 });
   }

@@ -137,7 +137,10 @@ export function buildCalendarYear(config: CalendarConfig, customFestivals: reado
         lunarLabel = getLunarLabel(lunar, lunarFormat);
         festival = getDayFestival(date, chinaFestivals);
         solarTerm = lunar.getJieQi?.() ?? "";
-        const chinaHoliday = getChinaHolidayInfo(date, solar, lunar, { ruleSets: holidayRuleSets, schedule: holidaySchedule });
+        const chinaHoliday = getChinaHolidayInfo(date, solar, lunar, {
+          ruleSets: holidayRuleSets,
+          ...(holidaySchedule !== undefined ? { schedule: holidaySchedule } : {}),
+        });
         chinaHolidayStatus = chinaHoliday.status;
         chinaHolidayName = chinaHoliday.name;
         chinaHolidayDetail = chinaHoliday.detail;
@@ -169,7 +172,9 @@ export function buildCalendarYear(config: CalendarConfig, customFestivals: reado
     for (let i = 0; i < cells.length; i += 7) allWeeks.push(cells.slice(i, i + 7));
     // Drop trailing weeks that contain no dates from this month; keep spillover
     // dates in the final visible week so the weekday columns remain aligned.
-    while (allWeeks.length > 1 && !allWeeks[allWeeks.length - 1].some((day) => day.isCurrentMonth)) {
+    while (allWeeks.length > 1) {
+      const lastWeek = allWeeks.at(-1);
+      if (lastWeek?.some((day) => day.isCurrentMonth)) break;
       allWeeks.pop();
     }
     const weeks = allWeeks;
