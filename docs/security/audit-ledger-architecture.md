@@ -1,6 +1,6 @@
 # 审计事件不可变、永久保留与规模化架构
 
-> 状态：数据库身份分离、AuthAuditEvent ACL migration、运行身份负向测试与 CI catalog gate 已进入实现；首次 CI 验证待执行。WORM 永久归档、PITR/WAL 备份流水线、历史检索扩展和恢复演练仍未实施。不得将代码实现等同于生产数据库已完成部署或永久备份已建立。
+> 状态：数据库身份分离、AuthAuditEvent ACL migration、运行身份负向测试与 CI catalog gate 已进入实现；CI 已通过（Run 51947902671）。WORM 永久归档、PITR/WAL 备份流水线、历史检索扩展和恢复演练仍未实施。生产数据库角色部署仍需实际环境配置；WORM 永久备份尚未建立。
 > 全项目通用的数据增长与检索演进要求见 [全项目数据增长与检索架构规范](../DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md)；审计账本必须同时满足两份规范。
 
 ## 1. 目标与强制原则

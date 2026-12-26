@@ -6,7 +6,7 @@
 > 最后核对：2026-12-26  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD：`ac21b93192021bf153361444d5007e08c0907285`；最近一次代码与测试提交：`ac21b93192021bf153361444d5007e08c0907285`。
+> 当前分支 HEAD：`fbfae0a3627f8998d81047094fc22b49c7857596`；最近一次代码提交：`90d5fab762218536235f6880a7e56938aed59e05`；最近一次文档同步：`fbfae0a3627f8998d81047094fc22b49c7857596`。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4241,7 +4241,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增 runtime integration regression，真实尝试 UPDATE / DELETE / TRUNCATE 均须以 PostgreSQL permission denied 失败，同时证明 INSERT / SELECT 成功。
 - 既有测试通过 migration role 安装短生命周期故障注入 trigger；runtime 只通过事务级 test GUC 激活，不具备 CREATE FUNCTION/TRIGGER 权限。集成测试统一 runner 在所有测试结束后清理测试 trigger；fixture cleanup 不再删除 AuthAuditEvent。
 - `.env.example` 已示例化两条独立连接；本轮没有访问或修改用户本地/生产数据库，也没有设置任何真实凭据。
-- 本次代码变更等待 CI 验证；CI 通过前不把数据库不可变控制标记为验收完成。永久备份/WORM、签名归档、PITR、RPO/RTO 和长期检索仍是未完成工作。Stage 4 继续 OPEN。
+- 代码与 CI 验收已通过（Run 51947902671）；生产数据库角色仍需实际环境配置。永久备份/WORM、签名归档、PITR、RPO/RTO 和长期检索仍是未完成工作。Stage 4 继续 OPEN。
 
 
 ## 2026-12-26 — AuthAuditEvent ACL 第一阶段 CI 验收通过
