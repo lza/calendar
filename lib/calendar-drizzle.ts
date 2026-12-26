@@ -66,15 +66,24 @@ export async function createCustomFestival(userId: string, input: CustomFestival
   });
 }
 
-export async function listVisibleCustomFestivals(userId: string, role: "USER" | "ADMIN" = "USER", database: CalendarDatabase = db) {
-  return database.select().from(customFestival).where(
-    role === "ADMIN"
-      ? eq(customFestival.scope, "PUBLIC")
-      : or(
-          and(eq(customFestival.userId, userId), eq(customFestival.scope, "PERSONAL")),
-          eq(customFestival.scope, "PUBLIC"),
-        ),
-  ).orderBy(asc(customFestival.startDate), asc(customFestival.name), asc(customFestival.id));
+export async function listVisibleCustomFestivals(userId: string, database: CalendarDatabase = db) {
+  return database.transaction(async (tx) => {
+    // Read visibility from the persisted role while holding the same User row
+    // lock used by role-changing and user-bound write transactions. A role
+    // promotion/demotion cannot race this policy decision.
+    const current = await lockUser(tx, userId);
+    if (!current) return { role: null, items: [] };
+
+    const items = await tx.select().from(customFestival).where(
+      current.role === "ADMIN"
+        ? eq(customFestival.scope, "PUBLIC")
+        : or(
+            and(eq(customFestival.userId, userId), eq(customFestival.scope, "PERSONAL")),
+            eq(customFestival.scope, "PUBLIC"),
+          ),
+    ).orderBy(asc(customFestival.startDate), asc(customFestival.name), asc(customFestival.id));
+    return { role: current.role, items };
+  });
 }
 
 export async function patchCustomFestival(
