@@ -436,7 +436,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 - [x] 新增 `scripts/assert-database-target.ts`，在数据库命令执行前连接 PostgreSQL，并核对 `current_database()` 与连接串中的目标数据库名称；可通过 `DATABASE_EXPECTED_SERVER_ADDRESS` 进一步固定服务端地址。
 - [x] Drizzle 配置和运行时 Drizzle database client 在缺少 `DATABASE_URL` 时不再指向真实本地 `calendar` 数据库，而使用不可路由的 `127.0.0.1:1/UNCONFIGURED_DO_NOT_CONNECT` 哨兵连接。该哨兵只为数据库无关的 Drizzle database client 生成/模块导入提供占位，任何数据库操作都不能通过它访问真实数据库。
 - [x] `db:init`、`db:migrate`、`db:deploy`、`db:reset`、`db:studio`、`db:seed-admin`、`db:seed-festivals`、密钥注册表审计/登记及 OPAQUE 测试账号 fixture 命令已增加目标校验前置步骤。
-- [x] Drizzle Kit 配置对直接执行的 `migrate dev/reset/deploy`、`studio` 进行环境与目标校验；禁用绕过 Migration 的 `prisma db push`。
+- [x] Drizzle Kit 配置对直接执行的 `migrate dev/reset/deploy`、`studio` 进行环境与目标校验；禁止使用任何绕过已提交 Migration 的 Schema Push 命令。
 - [x] `db:reset` 禁止生产环境；开发环境仅允许 loopback PostgreSQL，且必须把 `DATABASE_RESET_CONFIRMATION` 设置为目标数据库名；测试环境必须使用 `*_test` 数据库，且 `DATABASE_URL` 与 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 完全一致。
 - [x] 测试环境 Seed 仅允许写入与专用测试 URL 完全匹配的 `*_test` 数据库；Seed 命令禁止生产环境。
 - [x] 新增纯单元测试覆盖缺失连接串、环境不匹配、远程开发库、危险重置确认、测试库名称/连接串和生产 Seed 拒绝等规则。

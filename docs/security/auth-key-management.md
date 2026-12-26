@@ -85,7 +85,6 @@ pnpm auth:keys:check
 : "${AUTH_PERSISTENCE_TEST_DATABASE_URL:?请先设置专用 calendar_auth_test 数据库连接}"
 export DATABASE_URL="$AUTH_PERSISTENCE_TEST_DATABASE_URL"
 pnpm db:deploy
-pnpm prisma generate
 pnpm auth:keys:register
 pnpm auth:keys:audit
 ```
