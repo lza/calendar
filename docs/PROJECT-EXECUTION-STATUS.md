@@ -3723,3 +3723,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 
 - Added a dedicated main-CI step that runs `scripts/check-legacy-prisma-migrations.mjs` against `archive/prisma-migrations/`.
 - CI now verifies the exact 28-file archive directory set and SHA-256 digests on every PR/push quality run, in addition to the Drizzle-only static policy and PostgreSQL catalog checks.
+
+
+## 2026-12-26 — Begin automatic rollback for ordinary PostgreSQL integration tests
+
+- Added a reusable `withRollbackTransaction` test wrapper. It runs a test body in one outer Drizzle transaction and forces rollback after successful completion; nested service transactions are expected to use savepoints.
+- Added a fixture helper that inserts users and credentials into an existing test transaction.
+- Migrated the non-concurrency OPAQUE recovery-registration cases to the rollback wrapper. The concurrent single-winner case deliberately remains on independent committed fixtures because it must exercise separate PostgreSQL connections.
+- This is the first bounded D4 batch, not completion of the overall test rollback requirement. Cross-connection lock/concurrency tests and separate-process HTTP tests remain explicitly outside the wrapper.

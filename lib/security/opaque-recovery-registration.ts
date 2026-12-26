@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { sql } from "drizzle-orm";
-import type { Database } from "@/lib/db/client";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import {
   authAuditEvent,
   opaqueAccountRecovery,
@@ -15,7 +15,7 @@ export type StartOpaqueRecoveryRegistrationResult =
   | { ok: false };
 
 export async function startOpaqueRecoveryRegistration(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: { recoveryId: string },
 ): Promise<StartOpaqueRecoveryRegistrationResult> {
   if (!RECOVERY_ID_PATTERN.test(input.recoveryId)) return { ok: false };

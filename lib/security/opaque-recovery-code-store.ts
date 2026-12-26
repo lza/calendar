@@ -37,7 +37,7 @@ export type ReplaceOpaqueRecoveryCodeSetResult = {
  * consumption and code replacement share one Drizzle transaction.
  */
 export async function replaceOpaqueRecoveryCodeSet(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: ReplaceOpaqueRecoveryCodeSetInput,
   consumeFreshAuthorization: ConsumeFreshOpaqueRecoveryAuthorization,
 ): Promise<ReplaceOpaqueRecoveryCodeSetResult | null> {

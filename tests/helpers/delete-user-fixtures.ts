@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
-import { db } from "../../lib/db/client";
+import { db, type Database, type DatabaseTransaction } from "../../lib/db/client";
 import {
   annualHolidaySchedule,
   authAuditEvent,
@@ -88,23 +88,33 @@ export async function createUserWithCredential(
     updatedAt?: Date;
   },
 ): Promise<{ id: string; email: string | null }> {
-  return db.transaction(async (tx) => {
-    const [createdUser] = await tx.insert(user).values({
-      ...userData,
-      id: userData.id ?? randomUUID(),
-      updatedAt: userData.updatedAt ?? new Date(),
-    }).returning({
-      id: user.id,
-      email: user.email,
-    });
-    if (!createdUser) throw new Error("Test user insert did not return a row.");
+  return db.transaction((tx) => createUserWithCredentialInTransaction(tx, userData, credentialData));
+}
 
-    await tx.insert(userCredential).values({
-      ...credentialData,
-      id: credentialData.id ?? randomUUID(),
-      userId: createdUser.id,
-      updatedAt: credentialData.updatedAt ?? new Date(),
-    });
-    return createdUser;
+/** Inserts a user and credential into an existing test transaction. */
+export async function createUserWithCredentialInTransaction(
+  database: Database | DatabaseTransaction,
+  userData: Omit<typeof user.$inferInsert, "id" | "updatedAt"> & { id?: string; updatedAt?: Date },
+  credentialData: Omit<typeof userCredential.$inferInsert, "id" | "userId" | "updatedAt"> & {
+    id?: string;
+    updatedAt?: Date;
+  },
+): Promise<{ id: string; email: string | null }> {
+  const [createdUser] = await database.insert(user).values({
+    ...userData,
+    id: userData.id ?? randomUUID(),
+    updatedAt: userData.updatedAt ?? new Date(),
+  }).returning({
+    id: user.id,
+    email: user.email,
   });
+  if (!createdUser) throw new Error("Test user insert did not return a row.");
+
+  await database.insert(userCredential).values({
+    ...credentialData,
+    id: credentialData.id ?? randomUUID(),
+    userId: createdUser.id,
+    updatedAt: credentialData.updatedAt ?? new Date(),
+  });
+  return createdUser;
 }

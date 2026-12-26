@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import type { Database } from "@/lib/db/client";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, opaqueAccountRecovery, opaqueRecoveryCode, user, userCredential } from "@/lib/db/schema";
 import { hashOpaqueRecoveryCode } from "./opaque-recovery-code";
 
@@ -13,7 +13,7 @@ export type ConsumeOpaqueRecoveryCodeInput = {
 export type OpaqueRecoveryCodeDiagnostics = { rejectionReason?: string };
 
 export async function consumeOpaqueRecoveryCode(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: ConsumeOpaqueRecoveryCodeInput,
   diagnostics?: OpaqueRecoveryCodeDiagnostics,
 ): Promise<boolean> {
