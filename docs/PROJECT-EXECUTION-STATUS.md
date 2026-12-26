@@ -3535,3 +3535,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Replaced Prisma CRUD and assertions in these scenarios with typed Drizzle inserts/selects and explicit Drizzle SQL for PostgreSQL catalog constraint inspection. The cross-owner case still verifies the database CHECK rejects an explicit owner/user mismatch while device revocation clears permitted dangling references without granting recovery.
 - The independent in-flight recovery-versus-device-revocation lock test and expiry-while-waiting tests remain separate transaction/concurrency coverage and are not wrapped in a shared rollback transaction. Other auth-persistence cases still use transitional Prisma and remain to be migrated.
 - The combined code + ledger commit requires exact-HEAD PR quality gate, Catalog Audit and Dependency Probe. PR #72/#73 remain Open / Draft / Unmerged.
+
+
+## 2026-12-26 — Auth-persistence Drizzle migration TypeScript correction
+
+- Exact-HEAD PR CI for `ea2aca437bb253356a8e04831d381ff877c4ac22` stopped at TypeScript typecheck before PostgreSQL integration tests or Next.js build. Catalog Audit and Dependency Resolution Probe both passed.
+- Corrected the new typed Drizzle auth-persistence tests by importing the `userCredential` schema used by the stale-credential recovery case and explicitly narrowing the raw PostgreSQL catalog query result rows before accessing the named columns under `noPropertyAccessFromIndexSignature`.
+- No production code, schema, migration, SQL policy, transaction boundary, or test assertion semantics changed. A new exact-HEAD PR CI run is required.

@@ -4,7 +4,7 @@ import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
-import { authAuditEvent, authDevice, authKeyRotation, authRateLimit, authSession, deviceEnrollmentChallenge, opaqueServerKeyVersion, recoveryChallenge, secureChannel, user } from "../lib/db/schema";
+import { authAuditEvent, authDevice, authKeyRotation, authRateLimit, authSession, deviceEnrollmentChallenge, opaqueServerKeyVersion, recoveryChallenge, secureChannel, user, userCredential } from "../lib/db/schema";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
@@ -343,15 +343,16 @@ test("device revocation clears cross-owner dangling references without granting 
       id: otherUserId, email: `${otherUserId}@auth-persistence-test.invalid`, updatedAt: new Date(),
     });
     try {
-      const constraints = await drizzleDb.execute(sql<{ definition: string; validated: boolean }>`
+      const constraints = await drizzleDb.execute(sql`
         SELECT pg_get_constraintdef(oid) AS "definition", convalidated AS "validated"
         FROM pg_constraint
         WHERE conrelid = '"AuthSession"'::regclass
           AND conname = 'AuthSession_deviceOwner_matches_user_check'
       `);
-      assert.equal(constraints.rows.length, 1);
-      assert.equal(requiredAt(constraints.rows, 0).validated, true);
-      assert.match(requiredAt(constraints.rows, 0).definition, /deviceOwnerId.*userId/);
+      const constraintRows = constraints.rows as Array<{ definition: string; validated: boolean }>;
+      assert.equal(constraintRows.length, 1);
+      assert.equal(requiredAt(constraintRows, 0).validated, true);
+      assert.match(requiredAt(constraintRows, 0).definition, /deviceOwnerId.*userId/);
 
       const rejectedOwnerSessionId = randomUUID();
       await assert.rejects(() => drizzleDb.insert(authSession).values({
