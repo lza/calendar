@@ -15,6 +15,48 @@ import { startAuthKeyRotation } from "../lib/security/auth-key-rotation";
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
 
+async function withRollbackDrizzleFixture(run: (tx: import("../lib/db/client").DatabaseTransaction, ids: {
+  userId: string; deviceId: string; sessionId: string; challengeId: string;
+  enrollmentChallengeId: string; nonceHash: string; tokenHash: string;
+}) => Promise<void>) {
+  if (!databaseUrl) return;
+  const ids = {
+    userId: randomUUID(), deviceId: randomUUID(), sessionId: randomUUID(),
+    challengeId: randomUUID(), enrollmentChallengeId: randomUUID(),
+    nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+    tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+  };
+  await withRollbackTransaction(async (tx) => {
+    await tx.insert(user).values({
+      id: ids.userId, email: `${ids.userId}@auth-persistence-test.invalid`, updatedAt: new Date(),
+    });
+    await tx.insert(authDevice).values({
+      id: ids.deviceId, userId: ids.userId, publicKeySpki: randomBytes(91), status: "ACTIVE",
+    });
+    await tx.insert(authSession).values({
+      id: ids.sessionId, userId: ids.userId, deviceId: ids.deviceId, deviceOwnerId: ids.userId,
+      tokenHash: ids.tokenHash, expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
+    });
+    await tx.insert(recoveryChallenge).values({
+      id: ids.challengeId, userId: ids.userId, sessionId: ids.sessionId, deviceId: ids.deviceId,
+      nonceHash: ids.nonceHash, expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
+    });
+    await tx.insert(deviceEnrollmentChallenge).values({
+      id: ids.enrollmentChallengeId, userId: ids.userId, sessionId: ids.sessionId,
+      credentialVersion: 0, nonceHash: ids.nonceHash, origin: "https://calendar.example.test",
+      expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
+    });
+    await tx.insert(secureChannel).values({
+      id: randomUUID(), userId: ids.userId, sessionId: ids.sessionId, deviceId: ids.deviceId,
+      keyVersion: "test-v1", wrappedTrafficKeys: randomBytes(64), noncePrefixClient: randomBytes(4),
+      noncePrefixServer: randomBytes(4), expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
+    });
+    await run(tx, ids);
+  });
+  assert.equal((await drizzleDb.select({ id: user.id }).from(user).where(eq(user.id, ids.userId))).length, 0,
+    "the user fixture must be absent after the outer transaction rolls back");
+}
+
 async function withDrizzleFixture(run: (ids: {
   userId: string; deviceId: string; sessionId: string; challengeId: string;
   enrollmentChallengeId: string; nonceHash: string; tokenHash: string;
@@ -130,32 +172,32 @@ test("single-session logout revokes only artifacts bound to that session", integ
     const otherChallengeId = randomUUID();
     const otherTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
     const otherNonceHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-    await drizzleDb.insert(authSession).values({
+    await tx.insert(authSession).values({
       id: otherSessionId, userId: ids.userId, deviceId: ids.deviceId,
       deviceOwnerId: ids.userId, tokenHash: otherTokenHash,
       expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
     });
-    await drizzleDb.insert(recoveryChallenge).values({
+    await tx.insert(recoveryChallenge).values({
       id: otherChallengeId, userId: ids.userId, sessionId: otherSessionId,
       deviceId: ids.deviceId, nonceHash: otherNonceHash,
       expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
     });
-    await drizzleDb.insert(secureChannel).values({
+    await tx.insert(secureChannel).values({
       id: randomUUID(), userId: ids.userId, sessionId: otherSessionId,
       deviceId: ids.deviceId, keyVersion: "test-v1", wrappedTrafficKeys: randomBytes(64),
       noncePrefixClient: randomBytes(4), noncePrefixServer: randomBytes(4),
       expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
     });
 
-    assert.equal(await revokeAuthSession(drizzleDb, ids.tokenHash), true);
+    assert.equal(await revokeAuthSession(tx, ids.tokenHash), true);
     const [session, channel, challenge, enrollmentChallenge, otherSession, otherChannel, otherChallenge] = await Promise.all([
-      drizzleDb.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(secureChannel).where(eq(secureChannel.sessionId, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, ids.enrollmentChallengeId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(authSession).where(eq(authSession.id, otherSessionId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(secureChannel).where(eq(secureChannel.sessionId, otherSessionId)).then((rows) => requiredAt(rows, 0)),
-      drizzleDb.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, otherChallengeId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(authSession).where(eq(authSession.id, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(secureChannel).where(eq(secureChannel.sessionId, ids.sessionId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, ids.challengeId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, ids.enrollmentChallengeId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(authSession).where(eq(authSession.id, otherSessionId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(secureChannel).where(eq(secureChannel.sessionId, otherSessionId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(recoveryChallenge).where(eq(recoveryChallenge.id, otherChallengeId)).then((rows) => requiredAt(rows, 0)),
     ]);
     assert.ok(session.revokedAt);
     assert.equal(channel.status, "REVOKED");
@@ -173,15 +215,15 @@ test("single-session logout revokes only artifacts bound to that session", integ
 test("user-wide credential revocation invalidates pending and dangling enrollment challenges", integrationOptions, async () => {
   await withDrizzleFixture(async (ids) => {
     const danglingChallengeId = randomUUID();
-    await drizzleDb.insert(deviceEnrollmentChallenge).values({
+    await tx.insert(deviceEnrollmentChallenge).values({
       id: danglingChallengeId, userId: ids.userId, sessionId: randomUUID(),
       credentialVersion: 0, nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
       origin: "https://calendar.example.test",
       expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
     });
-    const revokedCount = await drizzleDb.transaction((tx) => revokeUserAuthSessions(tx, ids.userId));
+    const revokedCount = await revokeUserAuthSessions(tx, ids.userId));
     assert.equal(revokedCount, 1);
-    const challenges = await drizzleDb.select().from(deviceEnrollmentChallenge)
+    const challenges = await tx.select().from(deviceEnrollmentChallenge)
       .where(eq(deviceEnrollmentChallenge.userId, ids.userId));
     assert.equal(challenges.length, 2);
     assert.ok(challenges.every((challenge) => challenge.status === "REVOKED"));

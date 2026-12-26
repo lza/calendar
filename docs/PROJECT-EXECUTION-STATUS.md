@@ -3900,3 +3900,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - `discardPasswordResetToken` accepts either the shared Drizzle database or an existing `DatabaseTransaction`; nested service transactions use a savepoint and preserve the User-row lock plus owner-scoped deletion predicate.
 - No concurrency assertions were moved into a single transaction; the separate password-reset reservation and consumption race tests remain independent-connection tests.
 - This commit is code-complete and awaiting exact-HEAD CI; no local test/typecheck/build execution is claimed.
+
+
+## 2026-12-26 — Roll back ordinary session-revocation integration cases
+
+- The single-session logout isolation scenario and user-wide session / enrollment-challenge revocation scenario now share an outer rollback fixture. Their fixture records, service operations, and assertions use the same Drizzle transaction; a post-rollback assertion verifies the User row is absent.
+- `revokeAuthSession` already accepts the database or a transaction, so its nested work remains a savepoint. `revokeUserAuthSessions` continues to receive the existing transaction directly, preserving its user-row serialization lock and revocation ordering.
+- Recovery lock-wait/expiry tests, cross-owner integrity cases, and true concurrent session-creation/revocation tests remain on independent connections.
+- Exact-HEAD CI is required before another batch; no local test/typecheck/build execution is claimed.
