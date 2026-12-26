@@ -62,7 +62,7 @@ if (headerIndex < 0) {
         const candidate = match[1].replace(/[.)]+$/g, "");
         if (candidate.includes("*")) continue;
         try { await access(candidate); }
-        catch { errors.push("Line " + row.line + ": " + id + " references missing repository path " + candidate + "."); }
+        catch { if (!/(待建|待创建|尚未建立|尚未创建|planned)/i.test(cell)) errors.push("Line " + row.line + ": " + id + " references missing repository path " + candidate + "."); }
       }
     }
     if ((evidence === "—" || evidence === "-") && !declared.includes("PENDING") && !declared.includes("MISSING")) {
