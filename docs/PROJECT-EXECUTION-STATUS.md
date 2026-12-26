@@ -3557,3 +3557,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Migrated recovery-challenge single-use concurrency, challenge-expiry-while-waiting, session-expiry-while-waiting, and in-flight recovery versus device-revocation tests to the Drizzle-only fixture path.
 - Lock holders now use explicit Drizzle transactions and typed updates; lock-wait observation uses a separate shared-pool query connection. The service under test continues to execute on its own connection, preserving real PostgreSQL row-lock contention and database-clock expiry behavior.
 - The remaining auth-persistence Prisma call sites are concentrated in session/user revocation concurrency, password-reset scenarios, and audit-failure trigger setup/assertions. The next exact-HEAD CI run must validate the new test batch.
+
+
+## 2026-12-26 — Drizzle user-session revocation and password-reset test migration
+
+- Exact HEAD `b5706049fd93a1807be984939f56943026c17aca` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe, including the real recovery/device row-lock contention scenarios.
+- Migrated password-change user-wide session revocation, concurrent session-creation versus user-revocation serialization, owner-scoped password-reset token cleanup, and single-use password-reset consumption to the Drizzle-only fixture path.
+- The concurrent session creator now holds the User row through an explicit Drizzle transaction while the revocation service waits on a separate shared-pool connection; the test still verifies both sessions are revoked after the serialized commit.
+- Password-reset tests now use Drizzle for user/credential/token setup and all postcondition reads. Token single-use, credential version increment, authorization-state revocation and token cleanup assertions are preserved.
+- Other password-reset rollback/OPAQUE/cooldown tests and audit-failure trigger scenarios remain to migrate. The next exact-HEAD CI run is required for this batch.
