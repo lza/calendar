@@ -3435,3 +3435,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Replaced Prisma `P2002` assertions with PostgreSQL unique-violation SQLSTATE `23505`, including nested driver-cause traversal.
 - Preserved one-time nonce digest storage, per-session pending challenge uniqueness, challenge replacement, cross-session isolation, consumed-state constraints, stale credential rejection, session expiry/revocation, device-bound session rejection, concurrent issuance single-pending semantics, and logout-versus-issuance race coverage.
 - No production service, schema, migration, or workflow changed. This commit requires fresh exact-HEAD PR quality gate, PostgreSQL integration tests, build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit. The device-enrollment completion and OPAQUE login completion suites remain for the next batch.
+
+
+## 2026-12-26 Device enrollment completion and OPAQUE login completion tests Drizzle cutover
+
+- Migrated `tests/device-enrollment-finish.integration.test.ts` and `tests/opaque-login-completion.integration.test.ts` from Prisma Client/PrismaPg to the shared Drizzle pool and typed schema.
+- Replaced fixture creation, session/device/challenge/credential assertions, clock-derived expiry reads, credential-version races, and explicit fixture cleanup with Drizzle operations.
+- Kept the P-256 proof verification, replay rejection, invalid-signature/cross-origin rejection, stale credential/session/expiry checks, cross-user/session transplant rejection, concurrent one-winner completion, and audit-trigger rollback assertions.
+- Kept OPAQUE protocol fixture generation and real protocol finish verification; retained single-use challenge consumption, concurrent one-winner session issuance, stale credential version rejection, malformed finish rejection, and password-reset-versus-session-persistence race coverage.
+- Concurrency cases continue to use independent shared-pool connections; no encompassing rollback transaction was introduced. The file-key-provider test skip condition and temporary key-file lifecycle are unchanged.
+- No production service, schema, migration, or workflow changed. Exact-HEAD CI must verify typecheck, PostgreSQL integration/concurrency tests, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit.
