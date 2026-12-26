@@ -43,8 +43,8 @@ if (
   throw new Error("DATABASE_POOL_MAX cannot change during a running process.");
 }
 
-// Prisma's temporary compatibility adapter and Drizzle share this exact pool.
-// Do not create another Pool in either runtime module.
+// Drizzle owns the single shared PostgreSQL pool for the application.
+// Database consumers must reuse this pool rather than constructing another.
 const pool =
   globalForDatabase.pgPool ??
   new Pool({

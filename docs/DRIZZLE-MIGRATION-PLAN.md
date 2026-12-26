@@ -111,8 +111,8 @@
 
 - [ ] 24/24 表、10/10 enum 完成 Schema parity。
 - [ ] 28 个旧 Migration 原样保留并有哈希校验；新空库只走 Drizzle migrations。
-- [ ] 所有 Prisma Client / CLI / adapter / generated import 清零（历史归档和文档明确标注除外）。
-- [ ] 所有 API、Server Actions、scripts、seed、jobs 和 auth/security services 改为 Drizzle。
+- [x] 所有 Prisma Client / CLI / adapter / generated import 清零（历史 Migration 归档及 Drizzle ORM 自身声明的可选 peer metadata 除外）。
+- [x] 所有 API、Server Actions、scripts、seed、jobs 和 auth/security services 改为 Drizzle。
 - [ ] drizzle-zod 用于表级 select/insert/update schema；HTTP DTO 仍是严格、独立、最小权限 Zod schema。
 - [ ] 所有普通 integration test 自动 rollback；例外测试有显式理由、独立连接与清理断言。
 - [ ] OPAQUE recovery、登录、设备登记/撤销、Session 撤销、密码重置、KEK 元数据、审计等事务/并发回归全部通过。

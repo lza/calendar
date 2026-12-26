@@ -3684,3 +3684,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Recovery completion preserves device-before-session lock-order verification, single-winner concurrency, credential/version and authorization-state assertions, and rollback checks for audit/session persistence failures.
 - OPAQUE login HTTP preserves its opt-in isolated Next.js server test, session-cookie assertions, legacy-account behavior, recovery-code issuance/rotation, reset-token behavior, tamper rejection, and stale-credential rejection.
 - With these two suites migrated, the full code scan found no remaining direct Prisma imports or Prisma Client calls in application, library, scripts, or test TypeScript/JavaScript sources. Runtime/configuration/lockfile removal is the next cutover step; the Prisma history archive remains separately classified.
+
+
+## 2026-12-26 — Remove the Prisma runtime and build-toolchain compatibility layer
+
+- All application/library/script/test source queries and fixtures have been moved to Drizzle; this cutover removes `lib/prisma.ts`, `prisma.config.ts`, and the executable Prisma schema. The original `prisma/migrations` SQL, migration lock file, and SHA-256 manifest remain untouched as read-only historical evidence only.
+- Removed Prisma Client, PostgreSQL adapter, and CLI dependencies from `package.json`; removed all Prisma generate hooks from dev/build/typecheck/unit/integration scripts.
+- Replaced the transitional shared Drizzle/Prisma pool assertion with a Drizzle-only single-pool/schema-resolution contract and updated the CI step name.
+- Updated the pnpm importer and resolved Drizzle peer snapshot so no Prisma runtime package is installed. Drizzle ORM's own optional peer metadata may still name Prisma because the upstream package supports optional integrations; it is not a project dependency or runtime import.
+- Exact-HEAD CI, frozen-lockfile installation, all integration tests, Next.js build, catalog audit, and dependency probe remain required before this stage is accepted.
