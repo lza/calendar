@@ -26,7 +26,7 @@ async function withFixture(run: (ids: { userId: string; sessionId: string; token
 
 test("issuance returns a one-time nonce while persisting only its digest", options, async () => {
   await withRollbackFixture(async (tx, ids) => {
-    const result = await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
+    const result = await issueDeviceEnrollmentChallenge(tx, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
     assert.equal(result.ok, true); if (!result.ok) return;
     assert.match(result.nonce, /^[A-Za-z0-9_-]{43}$/);
     const [stored] = await tx.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, result.challengeId));
@@ -52,8 +52,8 @@ async function withRollbackFixture(
 
 test("reissuing revokes the prior pending challenge", options, async () => {
   await withRollbackFixture(async (tx, ids) => {
-    const first = await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
-    const second = await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
+    const first = await issueDeviceEnrollmentChallenge(tx, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
+    const second = await issueDeviceEnrollmentChallenge(tx, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
     assert.equal(first.ok, true); assert.equal(second.ok, true); if (!first.ok || !second.ok) return;
     assert.notEqual(first.challengeId, second.challengeId);
     const [prior] = await tx.select().from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.id, first.challengeId));
@@ -65,7 +65,7 @@ test("reissuing revokes the prior pending challenge", options, async () => {
 test("issuance rejects a stale credential version", options, async () => {
   await withRollbackFixture(async (tx, ids) => {
     await tx.insert(userCredential).values({ id: randomUUID(), userId: ids.userId, credentialVersion: 2, updatedAt: new Date() });
-    const result = await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
+    const result = await issueDeviceEnrollmentChallenge(tx, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" });
     assert.deepEqual(result, { ok: false, reason: "CREDENTIAL_CHANGED" });
     const [rows] = await tx.select({ value: count() }).from(deviceEnrollmentChallenge).where(eq(deviceEnrollmentChallenge.sessionId, ids.sessionId));
     assert.equal(rows?.value, 0);
@@ -75,9 +75,9 @@ test("issuance rejects a stale credential version", options, async () => {
 test("issuance rejects expired and revoked sessions", options, async () => {
   await withRollbackFixture(async (tx, ids) => {
     await tx.update(authSession).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(authSession.id, ids.sessionId));
-    assert.deepEqual(await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_UNAVAILABLE" });
+    assert.deepEqual(await issueDeviceEnrollmentChallenge(tx, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_UNAVAILABLE" });
     await tx.update(authSession).set({ expiresAt: new Date(Date.now() + 60_000), revokedAt: new Date() }).where(eq(authSession.id, ids.sessionId));
-    assert.deepEqual(await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_UNAVAILABLE" });
+    assert.deepEqual(await issueDeviceEnrollmentChallenge(tx, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_UNAVAILABLE" });
   });
 });
 
@@ -86,7 +86,7 @@ test("issuance rejects an already device-bound session", options, async () => {
     const deviceId = randomUUID();
     await tx.insert(authDevice).values({ id: deviceId, userId: ids.userId, publicKeySpki: Buffer.from([1, 2, 3]) });
     await tx.update(authSession).set({ deviceId, deviceOwnerId: ids.userId }).where(eq(authSession.id, ids.sessionId));
-    assert.deepEqual(await issueDeviceEnrollmentChallenge(db, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_ALREADY_BOUND" });
+    assert.deepEqual(await issueDeviceEnrollmentChallenge(tx, { ...ids, expectedCredentialVersion: 0, origin: "https://calendar.example.test" }), { ok: false, reason: "SESSION_ALREADY_BOUND" });
   });
 });
 
