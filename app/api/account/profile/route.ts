@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { prisma } from "@/lib/prisma";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db/client";
+import { user } from "@/lib/db/schema";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { profilePatchSchema } from "@/lib/schemas/auth";
@@ -26,12 +28,11 @@ export async function PATCH(request: Request) {
   const parsed = profilePatchSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: parsed.error.issues[0]?.message ?? "个人信息不合法" }, { status: 422 });
   try {
-    const user = await prisma.user.update({
-      where: { id: current.id },
-      data: { nickname: parsed.data.nickname },
-      select: { id: true, email: true, nickname: true, role: true },
-    });
-    return NextResponse.json({ user });
+    const [updatedUser] = await db.update(user).set({ nickname: parsed.data.nickname })
+      .where(eq(user.id, current.id))
+      .returning({ id: user.id, email: user.email, nickname: user.nickname, role: user.role });
+    if (!updatedUser) return NextResponse.json({ message: "账号不存在或已不可用" }, { status: 404 });
+    return NextResponse.json({ user: updatedUser });
   } catch (error) {
     console.error("Profile update failed", error);
     return NextResponse.json({ message: "个人信息保存失败，请稍后重试" }, { status: 500 });

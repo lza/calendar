@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { getCurrentUser } from "@/lib/session";
 import { finishOpaqueRegistrationChallenge } from "@/lib/security/opaque-registration";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await finishOpaqueRegistrationChallenge(prisma, {
+    await finishOpaqueRegistrationChallenge(db, {
       userId: user.id,
       challengeId: parsed.data.challengeId,
       registrationRecord: record,

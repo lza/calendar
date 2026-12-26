@@ -3,10 +3,10 @@
 > **本文件是“雕刻时光 / Monorepo + 独立 SSO 平台”项目的跨对话恢复基线。**
 > 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。聊天记录不是唯一计划载体。
 >
-> 最后核对：2026-12-24  
-> 当前工作分支：`feat/opaque-rfc9807-prototype`  
-> 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；未经用户明确授权不得合并、关闭或转 Ready）  
-> 最新代码提交 HEAD：`a63a610236d6c2ae66b317460bf12468e23270cf`；本轮台账更新将在该提交之上追加新提交
+> 最后核对：2026-12-26  
+> 当前工作分支：`feat/drizzle-migration`  
+> 当前 PR：[#73](https://github.com/lza/calendar/pull/73)（Open / Draft / 未合并；base 为 `feat/opaque-rfc9807-prototype`）；[#72](https://github.com/lza/calendar/pull/72) 继续保持 Open / Draft / 未合并。未经用户明确授权不得合并、关闭或转 Ready。  
+> 最新代码提交 HEAD：`df1d4ee0b3cb0e27583fc5fcada31a2cde980920`；本轮台账更新将在该提交之上追加新提交
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -114,7 +114,7 @@
 - [x] Seed 与 OPAQUE 注册路径移除关系嵌套依赖。
 - [x] 当前 Prisma Schema 的 `@relation` 数量为 0；没有 Prisma relation navigation fields。
 - [x] 没有启用 `relationMode = "prisma"`；没有保留显式 referential actions。
-- [x] 新增前向 Migration：`prisma/migrations/20261223120000_remove_physical_foreign_keys/migration.sql`。
+- [x] 新增前向 Migration：`archive/prisma-migrations/20261223120000_remove_physical_foreign_keys/migration.sql`。
 - [ ] 在研发/测试数据库执行前向 Migration，确认迁移可重复部署、无意外数据丢失，并通过 PostgreSQL catalog gate。
 - [ ] 在独立测试数据库执行完整集成回归，验证原 FK/Trigger 所承担的业务完整性均由应用层服务接管。
 - [ ] 对研发/测试 Migration 的失败/重试/恢复路径进行验证；不能简单恢复历史 FK 替代应用层完整性。
@@ -2176,3 +2176,1851 @@ AI 不得仅凭配置文件存在就宣称门禁已生效；必须核实依赖�
 2. 审计 token / digest / recovery code / registrationRecord / email 的日志泄露风险及 Next.js after() 异常处理。
 3. 复核 registration start 在 OPAQUE response 生成失败时的 challenge 清理与安全重试策略。
 4. 每个新 HEAD 独立通过 Push / PR CI 后，再继续阶段 4 API 授权矩阵与阶段 5 数据库验收。
+
+
+## 6.21 Prisma → Drizzle ORM 全项目迁移启动（2026-12-24）
+
+**用户决策与当前基线**
+- 用户决定将项目 ORM 从 Prisma 全面迁移至 Drizzle ORM，并采用 drizzle-zod 自动推导数据库表级校验 Schema；普通 PostgreSQL integration tests 希望每个用例结束自动 rollback，以降低测试执行时间。
+- 当前基线 HEAD：5174679402c09a662d1c7a42e2eec2652ac54d46。该 HEAD 的 Push run [51565454945](https://github.com/lza/calendar/actions/runs/51565454945) success；PR run [51565461167](https://github.com/lza/calendar/actions/runs/51565461167) completed / success，两个 required jobs 均成功。
+- PR #72 保持 Open / Draft / Unmerged。本轮创建独立迁移分支 feat/drizzle-migration，不修改 PR #72 的代码或状态。
+
+**仓库盘点**
+- Prisma schema 包含 24 models、10 enums；现有 Prisma SQL migration 共 28 个。
+- app / lib / scripts / tests 下约 152 个 TypeScript / TSX 文件。
+- lib/prisma.ts 已经使用 node-postgres Pool（连接池 max 3–5），因此 Drizzle 迁移可沿用 pg Pool，避免同时更换驱动和连接池。
+- 当前业务事务依赖 interactive transaction、参数化 raw SQL、FOR UPDATE、CTE、条件 UPDATE、数据库时钟、显式锁顺序和原子回滚。
+- 当前集成测试使用独立 PrismaClient、fixture 与 finally cleanup；并发测试依赖真实独立事务，不能全部塞进同一外层事务。
+- 当前 CI 的 Migration validation 与主质量 job 顺序执行，分别安装依赖和启动 PostgreSQL service；主 job 还会再次 apply migrations。这是需要同步优化的重复成本。
+
+**迁移计划**
+- 新增 docs/DRIZZLE-MIGRATION-PLAN.md，定义 D0–D5 阶段、Schema parity、旧 migration 保留、Drizzle baseline、查询迁移顺序、测试 rollback 策略、CI 合并优化及完成验收标准。
+- 技术选型暂定稳定 Drizzle ORM 0.45.x + drizzle-kit + 支持 Zod 4 的稳定 drizzle-zod 版本；不采用 Drizzle 1.0 RC，避免引入 migration engine breaking changes。
+- drizzle-zod 负责表级 select / insert / update schema 推导；HTTP API 继续使用独立严格 Zod DTO，不能把数据库表结构直接暴露给客户端。
+- 28 个旧 Prisma migrations 作为只读历史档案保留，不修改历史文件；新空库将由 Drizzle baseline 初始化，后续只执行 Drizzle 生成并审阅的 SQL migrations。
+- 普通单连接测试通过注入 transaction handle，在每个测试用例结束时 rollback；并发、跨连接可见性、真实 COMMIT 和锁竞争测试必须保留真实独立事务，不得用单事务包装制造假并发。
+
+**阶段状态**
+- 十阶段主路线仍在阶段 4 收尾 / 阶段 5 验收准备；ORM 迁移作为跨阶段工程工作流并行启动，不改变主路线顺序。
+- 当前处于 D0 盘点与迁移设计；尚未添加 Drizzle runtime、尚未生成新 schema/migration、尚未替换任何 Prisma 查询。
+- 本轮不改数据库、不运行 pnpm、不声称已完成性能优化。
+
+**下一步**
+1. 完成 24 表 / 10 enum 的逐列 Schema parity 清单，特别核对 timestamptz(3)、date、bytea、jsonb、bigint、默认值、索引、唯一与 check constraints。
+2. 建立 Drizzle schema / db connection 基础设施和 drizzle-zod schema，先用当前数据库 catalog 验证结构一致，不切换业务查询。
+3. 为普通测试设计并验证 rollback harness，再迁移第一组低风险 Calendar / Festival repository。
+4. 合并顺序 CI jobs 的重复依赖安装和 PostgreSQL service 初始化，保留空库 Migration 与主质量 required checks。
+5. 每个迁移批次独立通过 Push / PR CI；PR #72 不合并、不改变状态。
+
+
+## 6.21 Drizzle D1 Schema Parity 源码盘点（2026-12-24）
+
+**CI 验收**
+- PR #73 文档基线 HEAD：`ee13c43ce801226ead8fbb7afd88cc0ad017b8b1`。
+- Push run [51566891873](https://github.com/lza/calendar/actions/runs/51566891873)：completed / success。
+- PR run [51566908395](https://github.com/lza/calendar/actions/runs/51566908395)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build 主质量 job 均成功。
+- PR #73 仍 Open / Draft / Unmerged；PR #72 未改变。
+
+**D1 源码盘点**
+- [x] 核实 `prisma/schema.prisma` 包含 24 models、10 enums。
+- [x] 逐一检查 28 个历史 `migration.sql` 文件。
+- [x] 新增 `docs/DRIZZLE-SCHEMA-PARITY.md`，列出 24 张表字段、10 个 enum、PostgreSQL 类型映射规则，以及 SQL-only CHECK / partial unique / special defaults。
+- [x] 识别历史 SQL 中的 FK 与 recovery ownership trigger 后续被明确移除；Drizzle 不得重新引入这些对象。
+- [x] 明确 Prisma `@updatedAt` 与数据库 timestamp default 不可混为一谈；PasswordResetEmailControl 的 clock_timestamp() 默认值必须保留。
+- [ ] 尚未生成 Drizzle runtime/schema，不修改 package.json / pnpm-lock.yaml，不迁移任何业务查询。
+- [ ] 尚未完成 live PostgreSQL catalog parity、最终索引矩阵与历史 Migration SHA-256 固化。
+- [ ] 尚未选择 drizzle-kit 版本；0.31.11 的 esbuild 依赖范围存在需审查的上游安全问题，待依赖树与适用性审查后再锁定。
+
+**D1 发现的关键风险**
+- Prisma Schema 未表达全部 SQL 约束：部分唯一索引、CHECK、默认值必须从历史 SQL 恢复。
+- 不能用 Drizzle relation helper 推导并创建物理外键；项目当前政策是应用层事务维护逻辑引用。
+- 28 个旧 Prisma migrations 必须只读保留；后续新库 baseline 与本地测试库转换方案仍需单独验证。
+- 本轮只完成源码级盘点，不能宣称已经达到数据库 catalog parity。
+
+**下一步**
+1. 继续完成 SQL index/constraint/default 的最终状态矩阵，并对照 schema 文件逐项复核。
+2. 核验 drizzle-kit 完整依赖树、esbuild advisory 与安全修复可行性，确定稳定且可审计的版本锁定方案。
+3. 开始模块化 Drizzle Schema，先做静态类型/DDL输出，不触碰业务读写路径。
+4. 在空 PostgreSQL 16 数据库验证 baseline 与 catalog parity；确认后才进入 D2。
+
+
+## 6.22 Drizzle D1.2 依赖安全评估与 CI 复核（2026-12-25）
+
+**CI 验收**
+- 复核 HEAD：`4ba48d2569f1462298c019e27803f25c5aa9ad56`。
+- Push run [51567996629](https://github.com/lza/calendar/actions/runs/51567996629)：completed / success；开放 PR 去重检测成功，Shared CI 与 OCI job 按策略 skipped。
+- PR run [51568006792](https://github.com/lza/calendar/actions/runs/51568006792)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build and container 两个必需 jobs 均成功。
+- PR #73 仍 Open / Draft / Unmerged；PR #72 未改动。
+
+**依赖安全审查**
+- 核实当前 npm stable tag 为 `drizzle-kit@0.31.11`，`1.0.0-rc.6` 仍是预发布版本；继续采用 stable line，不在 ORM 迁移中叠加 RC migration engine 变化。
+- 0.31.11 包含 `@esbuild-kit/esm-loader` 依赖链，可能引入旧 `esbuild@0.18.20`，涉及 GHSA-67mh-4wv8-2f99。该 advisory 影响 esbuild development server 的跨源请求处理；不能据此直接断言 Drizzle Kit CLI 的 schema 加载路径可利用，但也不能忽略传递依赖。
+- 当前项目 lockfile 已有 `esbuild@0.28.2`（由 tsx 使用），尚无 drizzle-kit / @esbuild-kit 依赖。候选方案是在验证兼容性后通过根 package manifest 的 pnpm override 将整棵依赖图统一到 patched esbuild 0.28.2；不使用第三方重打包版本，也不为了规避告警转用 Drizzle 1.0 RC。
+- 仓库不存在 `pnpm-workspace.yaml`；如采用 override，应放在根 package.json 的 pnpm 配置中。不得手工伪造 lockfile；必须使用 pnpm 10.12.1 生成并通过 frozen-lockfile 安装。
+- 已明确后续门槛：检查完整依赖树与 pnpm audit；验证 Drizzle schema generate / migration CLI；在一次性 PostgreSQL 16 数据库执行 baseline / migration smoke test；再运行完整 CI。
+
+**D1 当前状态**
+- [x] 复核 28 个历史 Migration 路径。
+- [x] 复核当前 package.json 与 lockfile：尚未引入 Drizzle runtime / drizzle-kit。
+- [x] 复核 PR #73 本次 Push / PR CI。
+- [ ] 添加依赖并审查完整传递依赖树。
+- [ ] 完成最终 SQL catalog 索引、CHECK、默认值矩阵。
+- [ ] 实现 24 张表 / 10 个 enum 的 Drizzle Schema。
+- [ ] 生成新空库 baseline 并完成 PostgreSQL catalog parity。
+- [ ] 固化 28 个历史 Migration 的 SHA-256，CI 强制只读。
+
+**下一步**
+1. 先建立 Drizzle dependency + patched esbuild override 的可重复 CI 验证，不修改业务查询。
+2. 实现完整 Schema 与 SQL-only 约束，明确禁止 FK / Trigger。
+3. 对新空 PostgreSQL 16 数据库生成 baseline 并做 catalog parity。
+4. D1 通过后再进入 D2；Prisma 查询继续作为唯一业务访问路径。
+
+
+## 6.23 Drizzle D1.3 部分唯一索引与 SQL 约束矩阵（2026-12-25）
+
+**最新 CI 复核**
+- HEAD f6733f13a92213337751f00509ae7f2a336a702b 的 Push run [51704380243](https://github.com/lza/calendar/actions/runs/51704380243)：completed / success。
+- PR run [51704385726](https://github.com/lza/calendar/actions/runs/51704385726)：completed / success；两个 required jobs 均成功。PR Agent Review 按现有策略 skipped，不是 required check。
+- PR #73 Open / Draft / Unmerged；PR #72 未修改。
+
+**本轮 SQL 源码审计**
+- [x] 分批读取并检查 28 个历史 Migration SQL 文件。
+- [x] 识别 7 个关键部分唯一索引：active key per purpose、single in-flight KEK rotation、pending OPAQUE login / registration per user、active recovery per user、pending recovery-registration per recovery、pending device-enrollment challenge per session。
+- [x] 特别确认 KEK rotation 索引使用常量表达式 (1)，不能错误替换成按 status 普通唯一索引。
+- [x] 确认临时 recovery-code ownership trigger/function 在后续 Migration 被显式删除。
+- [x] 确认全局移除物理外键的 Migration 位于后续历史链中；Drizzle baseline 必须零物理 FK / 零用户自定义 trigger。
+- [x] 在 docs/DRIZZLE-SCHEMA-PARITY.md 增加部分唯一索引矩阵、CHECK 约束清单及 trigger/FK 最终状态说明。
+- [ ] 仍需通过 PostgreSQL 16 实际执行完整历史 Migration 并查询 catalog，不能仅凭 CREATE/DROP 文本宣布最终状态。
+- [ ] 仍需补齐所有普通索引、唯一索引、列默认值及 enum 顺序的最终 catalog manifest。
+- [ ] 尚未写入 Drizzle runtime/schema 或更改 package dependencies。
+
+**下一步**
+1. 构建一次性 PostgreSQL 16 catalog audit workflow：完整执行旧历史 Migration，导出最终 catalog JSON。
+2. 用 catalog 导出作为权威基线，生成 24 表 / 10 enum 的 Drizzle Schema 与显式 SQL-only constraints。
+3. 为 28 个历史 Migration 增加 SHA-256 immutability check；由 Node crypto 在 CI 计算，不使用 Git blob SHA 冒充 SHA-256。
+4. 依赖审查通过后再引入 Drizzle packages；业务查询仍保持 Prisma 单一写入路径。
+
+
+## 6.24 Drizzle D1.4 PostgreSQL 16 Catalog Audit 自动化（2026-12-25）
+
+**CI 验收与当前 HEAD**
+- 最新 HEAD `dd40c5c893ae167e421b9396c4cd5a9bb11e4ecd`（`dd40c5c`）。
+- Push run [51704914491](https://github.com/lza/calendar/actions/runs/51704914491)：completed / success；开放 PR 检测 job 成功，Shared CI 因 Push/PR 去重策略 skipped，OCI job 按研发阶段策略 skipped。
+- PR run [51704921251](https://github.com/lza/calendar/actions/runs/51704921251)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build and container 两个必需 job 均成功。
+- PR Agent Review run [51704921248](https://github.com/lza/calendar/actions/runs/51704921248) skipped，不是 required check。
+- PR #73 保持 Open / Draft / Unmerged；PR #72 未修改。
+
+**本轮实现**
+- 新增 `scripts/export-postgres-catalog.mjs`：只允许显式 test 环境、两个数据库 URL 完全一致、数据库名以 `_test` 结尾，并核对实际连接数据库身份。
+- JSON 导出 schema、table、column（类型、nullable、default、identity/generated）、enum 顺序、index（primary/unique/valid/access method/definition/predicate/expressions）、constraint（类型、验证状态、definition）及 user-defined trigger。
+- 导出前强制断言物理 FK=0、用户自定义 Trigger=0。
+- 新增 `.github/workflows/drizzle-catalog-audit.yml`：一次性 PostgreSQL 16 Alpine service，执行全部历史 Prisma migrations、数据库政策检查、Catalog JSON 导出并上传 artifact；支持 PR 路径触发和手动执行。
+- 审计 workflow 非 required check，不改变 Branch Protection / Ruleset；不连接本地或生产数据库。
+- 本轮不添加 Drizzle 依赖、不改 lockfile、不修改历史 Migration、不切换业务 ORM。
+
+**下一步**
+- 等待 Catalog workflow 实际运行并取得 artifact；未取得前不宣称 live catalog parity 完成。
+- 基于真实 catalog 核对 24 tables / 10 enums、索引、约束、默认值和列类型；随后固化 28 个历史 Migration 的 SHA-256 manifest 与 CI immutability check。
+- D1 完成后才进入 D2；Prisma 继续是唯一业务 ORM。
+
+
+## 6.25 D1.4 live Catalog audit result and migration hash export（2026-12-25）
+
+- Catalog workflow [51705425681](https://github.com/lza/calendar/actions/runs/51705425681) succeeded on HEAD `5d85d34`; PostgreSQL 16.16, disposable `postgres:16-alpine`.
+- Retrieved and inspected artifact `postgres-16-catalog-9bcb56053c68ebc098f3dc2006aacd33a0119e8b`.
+- Catalog: 24 application tables plus `_prisma_migrations`; 233 columns total (225 application); 10 enums / 41 labels; 89 indexes (49 unique, 40 non-unique); 48 constraints (25 PK, 22 CHECK, 1 UNIQUE); zero FK; zero user-defined triggers.
+- All seven partial unique indexes match the source audit, including KEK constant expression `(1)`.
+- Live catalog revealed two CHECK constraints omitted from earlier prose: `DeviceEnrollmentChallenge_consumedAt_matches_status` and `OpaqueRecoveryRegistrationChallenge_credentialVersion_check`; both were added to the parity matrix.
+- Added `scripts/export-legacy-prisma-migration-sha256.mjs`, which hashes raw migration file bytes with Node crypto. Catalog workflow now uploads the generated manifest alongside catalog JSON. This first artifact run will provide the exact 28-file baseline; Git blob IDs are not used as SHA-256 substitutes.
+- The hash manifest is not yet enforced. Next: retrieve the artifact, commit the manifest and checker, then rerun Push / PR CI.
+
+
+## 6.26 Drizzle D1.5 历史 Prisma Migration SHA-256 固化与 CI 不可变性门禁（2026-12-25）
+
+**CI 验收基线**
+- 本轮变更前 HEAD：`adb2c89d7b8f609f16769e564f7dbc36a0144637`。
+- Push run [51706158546](https://github.com/lza/calendar/actions/runs/51706158546)：completed / success；开放 PR 检测成功，公共检查按 Push/PR 去重策略不重复执行。
+- PR run [51706165808](https://github.com/lza/calendar/actions/runs/51706165808)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build and container 两个 required jobs 均成功。
+- Catalog audit run [51706165887](https://github.com/lza/calendar/actions/runs/51706165887)：completed / success；28 条历史 Prisma Migration 应用、零物理 FK / 零用户 Trigger 检查及 artifact 上传均成功。
+- Artifact ID `17817171730` 包含 live catalog 与 SHA-256 manifest。清单包含 28 个 migration.sql 文件，哈希由 Node crypto 对原始文件字节计算，不使用 Git blob SHA。
+- PR workflow 的 `GITHUB_SHA` 是合并测试引用；exporter 改为显式记录 PR head SHA（手动运行时回退到 `github.sha`），避免将合并提交误标为分支基线。
+
+**本轮实现**
+- 固化 `archive/prisma-migrations/legacy-sha256.json`，记录 28 个历史 migration.sql 的 SHA-256、格式版本、算法和基线提交。
+- 新增 `scripts/check-legacy-prisma-migrations.mjs`：只使用 Node 内置模块，校验 manifest 格式、完整路径集合、28 个历史迁移目录集合、普通文件属性及每个文件的 SHA-256。
+- Catalog Audit workflow 在 Checkout 后、依赖安装前执行不可变性检查；workflow path filters 覆盖历史 migration 文件、manifest、checker 与 exporter。
+- 该门禁只保护 28 条既有 Prisma 历史 migration；未来 Drizzle migration 应放在独立目录。
+
+**D1 状态**
+- [x] 24 张应用表 / 10 个 enum 源码清点。
+- [x] PostgreSQL 16.16 live catalog 核对：24 应用表、10 enums、7 个部分唯一索引、22 个 CHECK、零 FK、零用户 Trigger。
+- [x] 28 个历史 Prisma migration.sql 文件 SHA-256 基线生成并固化。
+- [ ] 等待本轮新 HEAD 的 Push / PR CI 与 Catalog Audit 复验。
+- [ ] 补齐所有索引名称/列/谓词/默认值的最终矩阵。
+- [ ] 生成 24 表 / 10 enum Drizzle schema，并在全新 PostgreSQL 16 数据库验证 DDL/catalog parity。
+- [ ] 完成 Drizzle Kit 传递依赖安全审查与 CLI smoke test；此前确认不在依赖未审查前添加 Drizzle 包。
+
+**下一步**
+1. 验证 checker 在 CI 实际执行成功，并确认 workflow path filters 覆盖 manifest 与历史 migration 文件。
+2. 继续 D1：按 live catalog 生成 Drizzle schema 与显式 SQL-only constraints/indexes；Prisma 仍保持唯一业务 ORM。
+3. D1 通过后再进入 D2：测试事务 rollback harness；并发与真实提交测试保留独立连接/事务。
+4. PR #73 与 PR #72 继续 Open / Draft / Unmerged；不改变 Branch Protection / Ruleset。
+
+
+## 6.27 Drizzle D1.6 完整 live Catalog 索引 / CHECK 矩阵（2026-12-25）
+
+- 本轮验收：Push run `51706945321`、PR run `51706950816`、Catalog Audit run `51706950812` 全部 completed / success。
+- Catalog Audit 的实际步骤 `Verify historical Prisma migrations are immutable` completed / success；28 条历史 Prisma migrations 部署成功；FK / Trigger 断言成功；Catalog 与 SHA-256 artifact 上传成功。
+- 新 artifact 的 digest manifest 为 28 个原始 SQL 文件生成 SHA-256，导出基线为 PR head `a335b43f7d950e40634d3f31e1eb1ff9269124b1`。仓库固定 manifest 仍以先前固定时的 `adb2c89d7b8f609f16769e564f7dbc36a0144637` 为 baseline；两者文件路径集合和摘要由同一不可变历史文件集生成。
+- 完成 live catalog 的全部 88 个应用索引、22 个 CHECK 约束矩阵；确认 24 个应用表、225 列、10 enums / 41 labels、47 应用约束、零 FK / 零用户 Trigger。
+- [x] 历史 Prisma migration SHA-256 固化与 CI 不可变性门禁。
+- [x] 从 live PostgreSQL catalog 完成全部应用索引与 CHECK 清单。
+- [ ] Drizzle schema 声明与 SQL-only constraints/indexes。
+- [ ] 新建 PostgreSQL 16 数据库的 DDL / catalog parity。
+- [ ] Drizzle Kit 依赖树审查及 CLI smoke test。
+
+**下一步：** 先基于该矩阵生成完整 Drizzle schema 源码，再在独立提交中审查 Drizzle Kit 版本与 pnpm lockfile 变更；应用查询继续使用 Prisma，直至 parity gate 完成。
+
+
+## 6.28 Drizzle D1.7 依赖安全审查与稳定版本决策（2026-12-25）
+
+**当前验收基线**
+- HEAD：05ab83730bfc0998d8514f1d90f1fdcb8d442641。
+- Push run [51707529042](https://github.com/lza/calendar/actions/runs/51707529042)：completed / success。
+- PR run [51707536571](https://github.com/lza/calendar/actions/runs/51707536571)：completed / success；两个 required jobs 全部成功。
+- Catalog Audit run [51707536580](https://github.com/lza/calendar/actions/runs/51707536580)：completed / success；28 条历史 Prisma Migration 不可变性检查、PostgreSQL 16.16 catalog 导出与 artifact 上传全部成功。
+- PR #73 与 PR #72 均保持 Open / Draft / Unmerged。
+
+**依赖安全审查**
+- 官方 Drizzle 文档当前将 drizzle-orm@0.45.4 标为 stable，并明确 1.0 RC 涉及 breaking API / migration engine 变化；继续采用 0.45.x stable，不为绕过依赖告警贸然升级 RC。
+- drizzle-kit@0.31.11 是 stable CLI 候选，但其依赖包含已弃用的 @esbuild-kit/esm-loader；该链可能引入 esbuild@0.18.20。GHSA-67mh-4wv8-2f99 影响 esbuild <=0.24.2，涉及开发服务器跨源请求/响应处理；这是工具链依赖风险，不等于证明 Drizzle CLI 暴露该服务路径。
+- drizzle-zod@0.8.3 是 Zod 4 兼容候选版本；stable 0.45.x 使用独立 drizzle-zod 包，不能使用仅适用于 v1 RC 的 drizzle-orm/zod 导入路径。添加前仍须以实际 peer resolution 和类型检查确认。
+- 候选修复为仅对 @esbuild-kit/core-utils 的 esbuild 子依赖设置 pnpm scoped override 到 0.28.2，不做全局 esbuild override，不使用第三方 repackaging。
+- 该 override 尚未视为通过：必须由 pnpm 10.12.1 重新生成 lockfile，确认解析树不再包含 0.18.20、pnpm audit 无对应 advisory，并验证 Node 24 下 drizzle-kit schema load/generate 和 PostgreSQL 16 baseline smoke test。
+
+**当前状态与边界**
+- [x] 完成 stable ORM / Kit / drizzle-zod 候选版本及 esbuild advisory 链路审查。
+- [x] 明确稳定版优先、拒绝未经审查 RC、拒绝全局 override 的原则。
+- [ ] 尚未添加 Drizzle 依赖或 override；尚未修改 pnpm-lock.yaml。
+- [ ] 尚未完成 drizzle-kit CLI smoke test 与 Drizzle schema DDL parity。
+- 当前工作环境没有项目 clone，不能声称已运行 pnpm、重建 lockfile 或完成本地测试；依赖安装步骤必须在仓库正常 pnpm 环境中完成。
+
+**下一步**
+1. 在项目 pnpm 10.12.1 环境添加 drizzle-orm@0.45.4、经 peer 校验的 drizzle-zod@0.8.3、drizzle-kit@0.31.11，使用 scoped esbuild override 并重新生成 lockfile。
+2. 审查完整依赖树与 pnpm audit，验证 Node 24 下 CLI schema loading/generate。
+3. 建立模块化 Drizzle declarations，覆盖 24 表 / 10 enum / 88 索引 / 22 CHECK，SQL-only 部分索引与 CHECK 不得丢失。
+4. 在全新 PostgreSQL 16 数据库执行 Drizzle baseline，并与已归档 live catalog 做结构化 parity 比较；未通过前 Prisma 继续是唯一业务 ORM。
+
+
+## 6.29 Drizzle 依赖审查纠正（2026-12-25）
+
+复核官方 drizzle-kit@0.31.11 当前 package manifest 后，发现上一节 D1.7 对 esbuild 传递依赖的推断基于过期信息，现明确纠正：
+- 官方 drizzle-kit@0.31.11 manifest 声明 `@esbuild-kit/esm-loader@^2.5.5`、`esbuild@^0.25.4`、`tsx@^4.21.0`。没有证据表明此版本必然解析到 esbuild 0.18.20；撤销“必须设置 scoped override”的建议，禁止按推测添加 override。
+- 当前仓库 pnpm-lock.yaml 已有 esbuild@0.28.2、zod@4.6.7；当前 lockfile 尚无 drizzle 包。此项是静态 lockfile 检查，不代表已安装或测试 Drizzle。
+- npm 元数据确认 drizzle-zod@0.8.3 peerDependencies 为 `drizzle-orm >=0.36.0` 和 `zod ^3.25.0 || ^4.0.0`，与项目 Zod 4 兼容，无需降级或使用 zod/v4 workaround。
+- 后续只添加精确版本并通过 pnpm 10.12.1 重新生成 lockfile；审查真实解析树并执行 pnpm audit。只有实际解析结果证明存在受影响版本，才讨论最小化 override。
+- D1.7 中关于 Drizzle stable 0.45.x、避免未经审查的 1.0 RC、使用独立 drizzle-zod 包的方向保留；仅 esbuild 漏洞链路与 override 建议被本节取代。
+
+
+
+## 6.30 Drizzle D1.9 CI 复验与依赖安装执行边界（2026-12-25）
+
+**最新 HEAD 验收**
+- HEAD：`1ded7e7760eb603aa1f996c47ef26cd5974423fc`。
+- Push run [51708823196](https://github.com/lza/calendar/actions/runs/51708823196)：completed / success；检测到 PR #73 后按去重策略跳过 Shared CI，不能单独视为 Push 质量门禁执行。
+- PR run [51708827895](https://github.com/lza/calendar/actions/runs/51708827895)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build and container 两个 required jobs 均成功。
+- Catalog Audit run [51708827979](https://github.com/lza/calendar/actions/runs/51708827979)：completed / success；PostgreSQL 16.16 历史迁移、SHA-256 不可变性、零物理 FK / 零用户 Trigger、Catalog 与 hash artifacts 均成功。
+- PR #73 仍 Open / Draft / Unmerged；PR #72 未修改。
+
+**D1.9 依赖安装边界**
+- 已确认依赖候选：`drizzle-orm@0.45.4`、`drizzle-kit@0.31.11`、`drizzle-zod@0.8.3`；drizzle-zod 的 peer range 接受项目当前 Zod 4。
+- 当前 package.json 与 pnpm-lock.yaml 仍未加入 Drizzle 依赖；不得把候选版本或静态 metadata 审查描述为已安装、已解析或已测试。
+- 当前执行环境仅具备 GitHub 文件/提交/Actions 连接器，没有仓库工作区或 pnpm shell，不能在这里诚实地运行 pnpm 10.12.1、生成 lockfile、检查真实依赖树或执行 pnpm audit。不能手工拼接 pnpm-lock.yaml，也不能降低 frozen-lockfile CI 门禁。
+- 因此本轮不提交不完整的 package.json 变更，也不使用未经实际解析验证的 esbuild override。待有可执行的仓库 pnpm 工作区后，先精确添加上述版本并由 pnpm 10.12.1 生成锁文件，再核对解析树、pnpm audit、Drizzle Kit CLI smoke test；之后才进入 schema 声明实现。
+
+**下一步**
+1. 在真实 pnpm 工作区完成 D1.9：安装三个精确版本、生成并审查 lockfile、运行依赖树与安全审计。
+2. 以 live PostgreSQL catalog 为准，生成 24 表 / 10 enum 的模块化 Drizzle Schema，保留全部 88 应用索引、22 CHECK、特殊默认值及 SQL-only 部分索引；禁止物理 FK / 用户 Trigger。
+3. 在全新 PostgreSQL 16 数据库执行 Drizzle baseline 并逐项比较 catalog；通过前 Prisma 仍是唯一业务 ORM。
+4. D1 parity 完成后才进入 D2 测试事务 rollback harness；并发、跨事务和真实提交可见性测试继续使用独立事务策略。
+
+
+
+## 6.31 Drizzle D1.9 可复现依赖解析探针（2026-12-25）
+
+**上一提交验收**
+- HEAD `7f95f78a8a9b55e3b46e66cec528e0523552c6f8` 的 PR CI run [51709312101](https://github.com/lza/calendar/actions/runs/51709312101)：completed / success；两个 required jobs 均通过。
+- Catalog Audit run [51709312133](https://github.com/lza/calendar/actions/runs/51709312133)：completed / success。
+- Push run [51709307059](https://github.com/lza/calendar/actions/runs/51709307059)：completed / success；共享质量检查因 PR 去重而 skipped。
+- PR #73 仍 Open / Draft / Unmerged；PR #72 未修改。
+
+**本轮工作**
+- 新增非 required workflow `.github/workflows/drizzle-dependency-probe.yml`，原始版本误将源分支写入 pull_request.branches，未匹配本 PR 的目标分支，因此未触发；后续 6.32 已修正。修正后使用 Node 24 + pnpm 10.12.1，解析精确版本 `drizzle-orm@0.45.4`、`drizzle-zod@0.8.3`、`drizzle-kit@0.31.11`。
+- 探针在 runner 临时工作区通过 pnpm 命令生成候选 package.json / pnpm-lock.yaml，不手工编辑锁文件；随后必须以 `pnpm install --frozen-lockfile` 验证候选锁文件可重现安装。
+- 收集 `pnpm why esbuild`、深层依赖树、`pnpm audit --json)，并运行 Drizzle Kit CLI version smoke test。
+- 上传候选 package.json、lockfile 和审计证据为 14 天 artifact。该 workflow 不自动提交文件、不更改仓库依赖、不接触数据库，也不属于 Branch Protection required checks。
+- audit 发现任何 advisory 时探针失败并保留 artifact；先审查具体包、版本、advisory 与可达路径，再决定是否接受或最小化修复。不会预设 esbuild override。
+- 本轮仅建立可重复的 CI 解析环境；Drizzle 依赖尚未正式写入仓库，Prisma 仍是唯一业务 ORM。
+
+**下一步**
+1. 等待依赖探针完成，下载并审查候选 lockfile、完整依赖树和 audit JSON。
+2. 若 CLI / frozen install / audit 全部通过，将候选 package.json 与 pnpm-lock.yaml 正式纳入 PR；若 audit 有问题，先修复再纳入。
+3. 建立 24 表 / 10 enum Drizzle schema，保持物理 FK / 用户 Trigger 为零，完整保留 88 个应用索引与 22 个 CHECK。
+4. 在全新 PostgreSQL 16 数据库验证生成 DDL 的 catalog parity；通过前不迁移业务查询。
+
+
+## 6.32 Drizzle dependency probe trigger correction and CI verification (2026-12-25)
+
+- HEAD `eb67187c34c4e2bd2017caeaeb312cc4868cf148` 的 Push run [51709709529](https://github.com/lza/calendar/actions/runs/51709709529)：completed / success；开放 PR 检测成功，Shared CI / OCI 按去重及研发期策略 skipped。
+- PR run [51709717146](https://github.com/lza/calendar/actions/runs/51709717146)：completed / success；Independent PostgreSQL migration validation 与 Typecheck / PostgreSQL tests / build and container 两个 required jobs 均成功。
+- Catalog Audit run [51709717229](https://github.com/lza/calendar/actions/runs/51709717229)：completed / success；PostgreSQL 16 历史 migration、不可变性与 catalog 检查成功。
+- 复核 GitHub Actions 事件规则后，确认 `pull_request.branches` 匹配 PR 的 base / target branch，而非 head / source branch。原探针使用 `feat/drizzle-migration`，与 PR #73 的 base `feat/opaque-rfc9807-prototype` 不匹配，因此该提交中探针没有运行。
+- 已修正探针为匹配 `feat/opaque-rfc9807-prototype`，并移除当前不可依赖的 workflow_dispatch 入口；探针只在 PR 目标分支与路径过滤同时满足时运行。探针仍是非 required workflow，不影响 Branch Protection。
+- PR #73 保持 Open / Draft / Unmerged；PR #72 未修改。
+
+**下一步**
+1. 运行修正后的探针，检查候选 package.json / pnpm-lock.yaml artifact、pnpm why/list、audit JSON 和 Drizzle Kit CLI smoke test。
+2. 只有候选锁文件通过 frozen install、依赖审计与 CLI 检查后，才正式提交 package.json / pnpm-lock.yaml。
+3. 之后生成完整 Drizzle Schema 并执行 PostgreSQL 16 fresh-database catalog parity；业务查询仍保持 Prisma。
+
+
+## 6.33 Drizzle D1.9 dependency graph findings and scoped remediation plan (2026-12-25)
+
+**CI evidence**
+- HEAD `db53b86eb9b7731a56770b0da0fccbdb0a774466` Push run [51710113055](https://github.com/lza/calendar/actions/runs/51710113055)：completed / success；Shared CI skipped by PR de-duplication.
+- PR run [51710118331](https://github.com/lza/calendar/actions/runs/51710118331)：completed / success；两个 required jobs 均成功。
+- Catalog Audit run [51710118344](https://github.com/lza/calendar/actions/runs/51710118344)：completed / success。
+- Dependency probe run [51710118459](https://github.com/lza/calendar/actions/runs/51710118459)：依赖安装、frozen-lockfile install、CLI version smoke test 和 artifact 上传成功；安全审计 gate 按设计失败。
+- Artifact [17817599571](https://github.com/lza/calendar/actions/runs/51710118459) 已下载并检查。候选 lockfile 在 runner 内真实生成，不是手工编辑。
+
+**Resolved graph and audit**
+- `drizzle-kit@0.31.11` 实际解析到 `@esbuild-kit/esm-loader@2.6.5 -> @esbuild-kit/core-utils@3.3.2 -> esbuild@0.18.20`。同一依赖图还含 drizzle-kit 的 `esbuild@0.25.12` 和现有 tsx 的 `esbuild@0.28.2`。
+- `esbuild@0.18.20` 命中 GHSA-67mh-4wv8-2f99（受影响范围 <=0.24.2；修复版本 >=0.25.0）。这是 Drizzle Kit 新增的实际嵌套依赖路径；不能只看 drizzle-kit 顶层 manifest。
+- Audit 还报告 `effect@3.20.0` / GHSA-7589-6fvf-x4pw（CVE-2026-121707）及 `mysql2@3.24.4` / GHSA-f763-mv98-7rv9（CVE-2026-139877）。这两个确切版本均已存在于未加入 Drizzle 的基线 lockfile，且审计路径来自既有 Prisma 依赖链；作为既有依赖风险单独记录，不把它们误算为 Drizzle 引入。
+- 已下载并检查候选 artifact：包含 package.json、pnpm-lock.yaml、完整 audit JSON、pnpm why/list 输出。依赖树与 advisory 版本和路径已核对。
+- pnpm 官方文档支持父依赖限定的 override selector，例如 `parent>dependency`。因此下一次探针仅尝试 `@esbuild-kit/core-utils>esbuild: 0.28.2`，不设置全局 esbuild override；必须以重新生成的 lockfile、无 0.18.x 解析节点、Drizzle Kit config/schema SQL generation smoke test 验证兼容性。
+- 安全门禁改为对比 PR base branch 的 pnpm audit 结果，阻止本次依赖新增 advisory / 新增受影响路径；不因既有 Prisma 告警误判为 Drizzle 回归。既有 Prisma advisories 不会被静默忽略，仍保留 artifact 与明确基线证据。
+- 候选依赖尚未合入 package.json / pnpm-lock.yaml；Drizzle 尚未进入业务运行时。Prisma 仍是唯一业务 ORM。
+
+**下一步**
+1. 使用上述单一 scoped override 重建候选 lockfile，并对比 PR base 的 audit findings。
+2. 验证没有 esbuild 0.18.x，运行 Drizzle Kit 配置加载 / SQL generation 和 drizzle-zod + Zod 4 smoke tests。
+3. 下载并审查通过后的候选 artifact，再正式提交 package.json 与 pnpm-lock.yaml。
+4. 继续完成 24 表 / 10 enum Schema、88 索引 / 22 CHECK、零 FK / 零用户 Trigger 的 PostgreSQL 16 fresh-catalog parity。
+
+
+## 6.34 Drizzle dependency artifact commit guard (2026-12-25)
+
+- The dependency probe now generates a candidate lockfile in a clean Node 24 / pnpm 10.12.1 runner, applies only the tested `@esbuild-kit/core-utils>esbuild: 0.28.2` override, compares candidate audit findings against the PR base branch, and tests Drizzle Kit SQL generation plus drizzle-zod / Zod 4 runtime compatibility.
+- The candidate artifact is not committed until the workflow confirms that the PR CI and PostgreSQL Catalog Audit for the exact same PR HEAD have both completed successfully.
+- The commit job is restricted to same-repository pull requests, downloads only the validated artifact, performs a second `pnpm install --frozen-lockfile`, appends the exact evidence to this status log, and pushes package.json + pnpm-lock.yaml + status documentation together.
+- This sequencing preserves the rule against advancing HEAD while its required CI / catalog checks are still running. Pushes made by GITHUB_TOKEN do not substitute for the next connector-triggered PR validation; after the candidate commit, a follow-up status-log commit will trigger the full checks on the new HEAD.
+
+
+## 6.35 Dependency candidate commit job shell quoting correction (2026-12-25)
+
+- On HEAD `2d6ccd9d0363d4c5e7f4c44e85d4cb0e6550d0b1`, the dependency probe succeeded: scoped esbuild override, frozen install, no new audit findings, Drizzle Kit SQL generation and drizzle-zod / Zod 4 smoke tests all passed.
+- The follow-up commit job correctly waited for exact-HEAD PR CI run [51710885175](https://github.com/lza/calendar/actions/runs/51710885175) and Catalog Audit run [51710885188](https://github.com/lza/calendar/actions/runs/51710885188), both of which succeeded.
+- The job's documentation-recording step then failed because Markdown inline-code backticks were unescaped inside a JavaScript template literal. No dependency files were committed and no branch update was made by that job.
+- Corrected the step to avoid nested backticks and use explicit environment variables. The candidate artifact remains reproducible; this is a workflow scripting correction, not a dependency or application-code failure.
+- Next: rerun probe; it must again wait for exact-HEAD PR CI and Catalog success before committing the generated manifest, lockfile and status record.
+
+## 6.34 Drizzle D1.9 stable dependency candidate committed from CI artifact (2026-12-25)
+
+- Dependency probe run [51711367001](https://github.com/lza/calendar/actions/runs/51711367001) succeeded. Its candidate package.json and pnpm-lock.yaml were generated by pnpm 10.12.1 in CI and inspected before commit.
+- Exact dependencies: drizzle-orm 0.45.4 and drizzle-zod 0.8.3; dev dependency drizzle-kit 0.31.11.
+- Root pnpm scoped override: @esbuild-kit/core-utils>esbuild set to 0.28.2. Resolved graph now has core-utils using esbuild 0.28.2; drizzle-kit direct esbuild remains 0.25.12; no esbuild 0.18.x node remains.
+- Frozen lockfile installation succeeded. Drizzle Kit config loading and PostgreSQL SQL generation succeeded; drizzle-zod runtime schema smoke test against project Zod 4 succeeded.
+- Audit comparison: baseline and candidate each report the same two pre-existing Prisma-chain advisories (effect 3.20.0 and mysql2 3.24.4); no new advisory IDs, vulnerable versions, or affected paths were introduced.
+- Before this candidate commit, exact HEAD 4bece0fda0ef1d8a7e83a238e3a958f8a4bf1140 passed PR CI [51711367079](https://github.com/lza/calendar/actions/runs/51711367079) and Catalog Audit [51711367096](https://github.com/lza/calendar/actions/runs/51711367096).
+- The dependency probe commit job waited for both exact-HEAD workflows to complete successfully before pushing. Prisma remains the only business ORM; no application query was migrated.
+
+**Next:** run the full PR CI and PostgreSQL 16 catalog audit against the committed dependency manifest/lockfile, then begin the modular Drizzle schema implementation.
+
+
+## 6.36 Drizzle D1.9 dependency manifest and lockfile committed (2026-12-25)
+
+**Generated dependency commit**
+- CI dependency probe commit job created HEAD `da8ef8af18e0a7ea66c151f743764a31947b4e86` after waiting for parent HEAD `4bece0fda0ef1d8a7e83a238e3a958f8a4bf1140` PR CI [51711367079](https://github.com/lza/calendar/actions/runs/51711367079) and Catalog Audit [51711367096](https://github.com/lza/calendar/actions/runs/51711367096) to both complete successfully.
+- The commit contains the candidate package.json and pnpm-lock.yaml generated by pnpm 10.12.1, plus this status record. No hand-edited lockfile was used.
+- Added exact dependencies: drizzle-orm 0.45.4, drizzle-zod 0.8.3; dev dependency drizzle-kit 0.31.11.
+- Added only the scoped pnpm override `@esbuild-kit/core-utils>esbuild: 0.28.2`. The resolved graph retains drizzle-kit direct esbuild 0.25.12 and core-utils resolves esbuild 0.28.2; no esbuild 0.18.x remains.
+- Candidate lockfile passed `pnpm install --frozen-lockfile` in the probe and again in the commit job.
+- Drizzle Kit loaded a TypeScript config and generated PostgreSQL SQL from a disposable schema; drizzle-zod runtime schema generation and parsing succeeded with the project's Zod 4.
+- Candidate audit was compared against the exact PR base branch. Both baseline and candidate have the same two existing Prisma-chain advisories (effect 3.20.0 and mysql2 3.24.4); the Drizzle dependency change introduced no new advisory ID, vulnerable version or affected path.
+- The dependency probe workflow's artifact and audit evidence are retained in run [51711367001](https://github.com/lza/calendar/actions/runs/51711367001).
+
+**Validation still required**
+- This generated commit was pushed by GITHUB_TOKEN, so it did not itself trigger the required PR checks. A follow-up status-document commit is being used to trigger PR CI and Catalog Audit against this exact dependency commit.
+- Until those exact-HEAD checks pass, the dependencies are present in the PR branch but are not considered fully accepted.
+- Prisma remains the sole business ORM; no business query, runtime connection, schema baseline or production database path has been switched to Drizzle.
+
+## 6.34 Drizzle D1.9 stable dependency candidate committed from CI artifact (2026-12-25)
+
+- Dependency probe run [51711707760](https://github.com/lza/calendar/actions/runs/51711707760) succeeded. Its candidate package.json and pnpm-lock.yaml were generated by pnpm 10.12.1 in CI and inspected before commit.
+- Exact dependencies: drizzle-orm 0.45.4 and drizzle-zod 0.8.3; dev dependency drizzle-kit 0.31.11.
+- Root pnpm scoped override: @esbuild-kit/core-utils>esbuild set to 0.28.2. Resolved graph now has core-utils using esbuild 0.28.2; drizzle-kit direct esbuild remains 0.25.12; no esbuild 0.18.x node remains.
+- Frozen lockfile installation succeeded. Drizzle Kit config loading and PostgreSQL SQL generation succeeded; drizzle-zod runtime schema smoke test against project Zod 4 succeeded.
+- Audit comparison: baseline and candidate each report the same two pre-existing Prisma-chain advisories (effect 3.20.0 and mysql2 3.24.4); no new advisory IDs, vulnerable versions, or affected paths were introduced.
+- Before this candidate commit, exact HEAD da8ef8af18e0a7ea66c151f743764a31947b4e86 passed PR CI [51711707873](https://github.com/lza/calendar/actions/runs/51711707873) and Catalog Audit [51711707753](https://github.com/lza/calendar/actions/runs/51711707753).
+- The dependency probe commit job waited for both exact-HEAD workflows to complete successfully before pushing. Prisma remains the only business ORM; no application query was migrated.
+
+**Next:** run the full PR CI and PostgreSQL 16 catalog audit against the committed dependency manifest/lockfile, then begin the modular Drizzle schema implementation.
+
+## 6.34 Drizzle D1.9 stable dependency candidate committed from CI artifact (2026-12-25)
+
+- Dependency probe run [51712126097](https://github.com/lza/calendar/actions/runs/51712126097) succeeded. Its candidate package.json and pnpm-lock.yaml were generated by pnpm 10.12.1 in CI and inspected before commit.
+- Exact dependencies: drizzle-orm 0.45.4 and drizzle-zod 0.8.3; dev dependency drizzle-kit 0.31.11.
+- Root pnpm scoped override: @esbuild-kit/core-utils>esbuild set to 0.28.2. Resolved graph now has core-utils using esbuild 0.28.2; drizzle-kit direct esbuild remains 0.25.12; no esbuild 0.18.x node remains.
+- Frozen lockfile installation succeeded. Drizzle Kit config loading and PostgreSQL SQL generation succeeded; drizzle-zod runtime schema smoke test against project Zod 4 succeeded.
+- Audit comparison: baseline and candidate each report the same two pre-existing Prisma-chain advisories (effect 3.20.0 and mysql2 3.24.4); no new advisory IDs, vulnerable versions, or affected paths were introduced.
+- Before this candidate commit, exact HEAD b94e7b74d941e3c72918d2909811cc503f1a70c6 passed PR CI [51712126266](https://github.com/lza/calendar/actions/runs/51712126266) and Catalog Audit [51712126163](https://github.com/lza/calendar/actions/runs/51712126163).
+- The dependency probe commit job waited for both exact-HEAD workflows to complete successfully before pushing. Prisma remains the only business ORM; no application query was migrated.
+
+**Next:** run the full PR CI and PostgreSQL 16 catalog audit against the committed dependency manifest/lockfile, then begin the modular Drizzle schema implementation.
+
+## 6.35 GitHub Actions submission authority corrected (2026-12-25)
+
+- User decision: GitHub Actions may execute validation, generate candidate artifacts, and report results; it must not independently commit or push repository changes. All source, dependency-manifest, lockfile, and progress-ledger commits are explicitly controlled by the assistant according to the approved work plan.
+- Removed the `commit-candidate` job from `.github/workflows/drizzle-dependency-probe.yml`. The workflow now has read-only repository permissions and only resolves/audits dependencies, runs smoke tests, and uploads its candidate artifact for review.
+- Root cause of repeated approval-required runs: the former job pushed a commit with repository `GITHUB_TOKEN`, updating the PR head and creating a `pull_request synchronize` event. GitHub places such workflow runs in an approval-required state to prevent recursive workflow execution.
+- The dependency probe's resolver/audit job passed on HEAD `2a6b96b3e9134e7037f8e8c7b53813d55204bb9a`; its former auto-commit job failed only in its exact-HEAD check polling logic. PR CI run [51712888066](https://github.com/lza/calendar/actions/runs/51712888066) and Catalog Audit run [51712888075](https://github.com/lza/calendar/actions/runs/51712888075) both completed successfully on that exact HEAD.
+- No GitHub Actions job is authorized to commit, push, create commits, or update branch refs. Future workflow changes must preserve this boundary unless the user explicitly approves a narrowly scoped exception.
+
+**Next:** validate this workflow-only change on the new PR HEAD, then continue D1.10 schema work with all Git operations manually orchestrated.
+
+## 6.36 D1.10 modular Drizzle schema foundation — PostgreSQL enums (2026-12-25)
+
+- User confirmed GitHub Actions must validate only; commits and pushes remain explicitly controlled by the assistant. This batch was committed manually after the preceding read-only workflow set passed.
+- Added `lib/db/schema/enums.ts` with all 10 PostgreSQL enum declarations and exact catalog type names, label values, and order from the reviewed Prisma schema / live PostgreSQL catalog.
+- Added `lib/db/schema/index.ts` as the single schema export root and `drizzle.config.ts` pointing Drizzle Kit to that root. No database URL is needed for schema loading or SQL generation; no runtime DB client was introduced.
+- This is only the enum foundation. No tables, indexes, CHECK constraints, migrations, application queries, Prisma runtime wiring, or physical relations were changed.
+- The existing Prisma ORM remains the sole business/runtime ORM. No `references()`, relation helpers, foreign keys, or triggers were introduced.
+- D1.10 next slice: add table modules by bounded domains, starting with the low-dependency calendar/reference-data tables; after each batch, run Drizzle Kit schema loading and compare generated SQL/catalog output against PostgreSQL 16 baseline.
+
+**Acceptance boundary:** enum declarations are source-authored but not yet proven by a fresh PostgreSQL 16 apply/catalog comparison. Do not mark D1 schema parity complete until all 24 tables, 10 enums, 88 indexes, 22 CHECK constraints, exact defaults, and zero FK / zero user-defined trigger invariants are verified.
+
+
+## 6.37 D1.10 actual project-schema generation gate (2026-12-25)
+
+- The exact HEAD `5a34db046198722b399a290893b4a66bc837ff12` passed Push CI [51714194370](https://github.com/lza/calendar/actions/runs/51714194370), PR CI [51714200786](https://github.com/lza/calendar/actions/runs/51714200786), Drizzle Dependency Probe [51714200713](https://github.com/lza/calendar/actions/runs/51714200713), and PostgreSQL 16 Catalog Audit [51714200653](https://github.com/lza/calendar/actions/runs/51714200653). Push CI correctly skipped the shared quality job because an open PR exists; PR CI executed both independent PostgreSQL migration validation and the typecheck/test/build/container job. PR Agent Review [51714200656](https://github.com/lza/calendar/actions/runs/51714200656) was skipped and is non-blocking.
+- Added a read-only dependency-probe step that invokes Drizzle Kit against the actual project schema export root `lib/db/schema/index.ts`, using the same PostgreSQL dialect and an isolated temporary output directory. It asserts that all 10 catalog enums are present in generated SQL and that the enum-only foundation emits no table DDL.
+- The disposable-tooling smoke test remains separate; it does not substitute for this actual-project-schema gate. Generated probe files remain under the workflow artifact directory and are not committed to `drizzle/migrations`.
+- The workflow retains `contents: read`; it has no commit/push/ref-update job. All repository changes remain manually controlled.
+- PR #73 remains Open / Draft / Unmerged. This commit does not merge or change PR state.
+
+**Next:** validate this new generation gate on its exact HEAD. If it passes, begin the first bounded table-schema batch (calendar/reference data), preserving exact PostgreSQL catalog names, types, nullability, defaults, indexes, and checks. Do not switch runtime Prisma queries or create production migrations in this batch.
+
+
+## 6.38 D1.10 generated-enum SQL assertion correction (2026-12-25)
+
+- The first real-schema generation run [51714699382](https://github.com/lza/calendar/actions/runs/51714699382) successfully loaded the project schema and generated an SQL file containing all 10 enum declarations, with zero tables. The check failed because its dynamically constructed regular expression incorrectly escaped the SQL identifier separator and whitespace tokens; this was a probe assertion defect, not a Drizzle schema-loading or generation failure.
+- Inspected the exact generated artifact `drizzle-dependency-probe/project-migrations/0000_zippy_micromax.sql`. Drizzle emits declarations in the form `CREATE TYPE "public"."UserRole" AS ENUM(...)`, followed by statement-breakpoint markers. Replaced the fragile dynamic regular expression with a direct assertion against this exact qualified declaration format.
+- The corrected check still requires all 10 named enums, rejects unexpected table DDL, and checks that source schema/config/migration directories are not modified by the probe. Generated SQL remains in the temporary probe directory only.
+- The dependency probe is not considered accepted until this correction passes on a new exact HEAD. No table modules or runtime ORM changes are being advanced before that gate is green.
+
+
+## 6.39 D1.10 calendar/reference-data schema batch 1 (2026-12-25)
+
+- Exact-HEAD validation for parent `31af57450719a554dd705c7fb4babc155d9cf0b9` is green: Push CI [51714971019](https://github.com/lza/calendar/actions/runs/51714971019), PR CI [51714976654](https://github.com/lza/calendar/actions/runs/51714976654), Drizzle Dependency Probe [51714976646](https://github.com/lza/calendar/actions/runs/51714976646), and PostgreSQL 16 Catalog Audit [51714976648](https://github.com/lza/calendar/actions/runs/51714976648). PR CI completed independent migration validation, typecheck, database tests, production build, and container validation. The real project-schema SQL generation step now passed.
+- Added `lib/db/schema/calendar.ts` with the first five catalog-backed table declarations: `CalendarSettings`, `CustomFestival`, `ChinaFestival`, `StatutoryRuleSet`, and `AnnualHolidaySchedule`; exported them from `lib/db/schema/index.ts`.
+- Definitions follow the PostgreSQL 16 catalog's exact physical table/column names, column order, PostgreSQL types, nullability, defaults, timestamp precision/time-zone behavior, unique/index names and column order. The four existing CHECK constraints are represented explicitly with their catalog names and predicates.
+- This batch represents 5 of the 24 application tables, 16 of the 88 indexes (including primary-key indexes), and 4 of the 22 CHECK constraints. The catalog artifact also contains the Prisma migration bookkeeping table, which is not an application model.
+- No physical FK, relation helper, trigger, runtime database client, repository/service query, or Drizzle migration was introduced. Prisma remains the only business ORM. No historical migration file was modified.
+- `id` columns intentionally have no database default: Prisma's `@default(uuid())` is client-generated in the current schema/catalog. `updatedAt` columns intentionally have no default, matching the catalog.
+- Validation boundary: the source schema batch is now authored but has not yet passed a fresh PostgreSQL 16 Drizzle-generated-DDL apply and full catalog parity comparison. Do not mark D1.10 complete or switch runtime code until that comparison passes.
+
+**Next:** run the read-only project-schema generation probe on this exact HEAD, inspect the generated SQL for these five tables, then build a dedicated parity gate that compares generated declarations against the authoritative PostgreSQL 16 catalog before adding the next domain batch.
+
+
+## 6.40 D1.10 project-schema probe expanded for table batch 1 (2026-12-25)
+
+- Exact HEAD `40beacafd85a88180ec23572fe3a529bc68f95b0`: Push CI [51715562974](https://github.com/lza/calendar/actions/runs/51715562974) and PR CI [51715567515](https://github.com/lza/calendar/actions/runs/51715567515) passed; PostgreSQL 16 Catalog Audit [51715567579](https://github.com/lza/calendar/actions/runs/51715567579) passed. The Drizzle Dependency Probe [51715567510](https://github.com/lza/calendar/actions/runs/51715567510) failed only at the project-schema assertion step.
+- Inspected the uploaded generated SQL artifact `drizzle-dependency-probe/project-migrations/0000_cool_sprite.sql`. Drizzle Kit successfully loaded the real project schema and generated all 10 enums, the five intended application tables, 11 explicitly named secondary/unique indexes, primary-key constraints, and all four declared CHECK constraints. It generated no foreign keys.
+- Root cause: the probe still contained the prior enum-only-stage assertion that rejected any `CREATE TABLE` or `ALTER TABLE`. That assertion became stale when the first five table declarations were added. This is a gate-maintenance defect, not a TypeScript, schema-loading, or SQL-generation failure.
+- Updated the probe to assert the five expected table names and exact count, all 10 enums, all 11 named non-primary indexes, all four named CHECK constraints, and absence of physical foreign-key DDL. Added `drizzle.config.ts` and `lib/db/schema/**` to the workflow path filters so future schema-only edits trigger this gate.
+- The separate PostgreSQL 16 historical migration/catalog audit remains green and unchanged. This probe validates generated DDL shape only; it does not yet prove full parity with the authoritative catalog or apply the Drizzle-generated SQL to a fresh PostgreSQL 16 database.
+- No automatic commit/push job was introduced. Repository writes remain manually controlled. PR #73 remains Open / Draft / Unmerged.
+
+**Next:** validate the updated gate on a new exact HEAD. If it passes, inspect and compare generated table/index/check definitions against the PostgreSQL 16 catalog artifact before adding another table batch. No runtime ORM switch or Drizzle migration until full catalog parity is demonstrated.
+
+
+## 6.41 D1.10 PostgreSQL 16 catalog comparison — enum order correction (2026-12-25)
+
+- Exact HEAD `d15070ac66b954b0889d485de96ce23ffcbd5582` passed Push CI [51716233228](https://github.com/lza/calendar/actions/runs/51716233228), PR CI [51716238756](https://github.com/lza/calendar/actions/runs/51716238756), Drizzle Dependency Probe [51716238752](https://github.com/lza/calendar/actions/runs/51716238752), and PostgreSQL 16 Catalog Audit [51716238802](https://github.com/lza/calendar/actions/runs/51716238802). PR Agent Review was skipped and is non-blocking.
+- Inspected both exact-HEAD artifacts: generated project DDL and PostgreSQL 16.16 catalog export. The first five application tables contain 60 columns; generated SQL includes all five tables, 11 named secondary/unique indexes, five primary keys, and four CHECK constraints. PostgreSQL catalog confirms the corresponding five tables, 16 indexes including primary keys, and nine constraints including primary keys. The project schema declares all 10 enums / 41 labels; catalog-wide totals remain 25 tables including Prisma migration bookkeeping, 233 columns, 89 indexes, 48 constraints, and zero user-defined triggers.
+- The comparison found one real parity defect: PostgreSQL enum label order for `AuthKeyStatus` is `ACTIVE, RETIRING, RETIRED, PREPARED`, not the Prisma source's declaration order. Historical migration evidence explains this: the initial migration created `ACTIVE, RETIRING, RETIRED`, and the later forward migration appended `PREPARED` using `ALTER TYPE ... ADD VALUE`. PostgreSQL enum order is observable and must follow the live catalog, not the current Prisma declaration order.
+- Corrected `lib/db/schema/enums.ts` to the catalog order. Expanded the read-only dependency probe to assert the exact label sequence for all 10 enums, rather than merely checking that enum names exist. This prevents future schema declarations from silently changing PostgreSQL enum sort semantics.
+- The remaining first-batch table/column types, nullability, named indexes, and CHECK constraint names/predicates matched the catalog review. The enum order mismatch means the first batch is **not yet accepted** until the correction passes the new exact-HEAD probe and catalog audit.
+- No historical Prisma migration was modified. No Drizzle migration, runtime client, repository/query, physical FK, or trigger was introduced. Prisma remains the only business ORM. GitHub Actions remains read-only; repository commits and pushes are manually controlled.
+
+**Next:** validate the enum-order correction on its exact HEAD. If the probe and catalog audit pass, record D1.10 batch 1 as catalog-parity accepted and then proceed to the next bounded table group. PR #73 remains Open / Draft / Unmerged.
+
+
+## 6.42 D1.10 clean PostgreSQL 16 Drizzle catalog parity gate (2026-12-25)
+
+- The exact HEAD `4f8b0d90fd066a3c8b651409db780f53f046c206` passed Push CI [51716805080](https://github.com/lza/calendar/actions/runs/51716805080), PR CI [51716810293](https://github.com/lza/calendar/actions/runs/51716810293), Drizzle Dependency Probe [51716810300](https://github.com/lza/calendar/actions/runs/51716810300), and PostgreSQL 16 historical Catalog Audit [51716810298](https://github.com/lza/calendar/actions/runs/51716810298). PR #73 remains Open / Draft / Unmerged.
+- Inspected exact-HEAD artifacts. Correction to the prior progress note: the first five tables contain **60 columns** (not 63). Their DDL has 5 primary keys, 11 named secondary/unique indexes (16 indexes total), and 4 CHECK constraints (9 constraints including primary keys). The 10 enums contain 41 labels, including corrected `AuthKeyStatus` catalog order.
+- The historical catalog audit applies unchanged Prisma migrations to a disposable PostgreSQL 16 database and exports the live catalog. The dependency probe generates Drizzle DDL and checks its structure, but does not apply that DDL to PostgreSQL. A fresh-database apply-and-compare gate is therefore required before accepting this batch.
+- Added `scripts/validate-drizzle-schema-catalog.mjs` and extended the PostgreSQL 16 Catalog Audit workflow. It generates DDL from the actual `lib/db/schema/index.ts`, creates a separate disposable `calendar_drizzle_candidate_test` database, applies every generated statement, exports its real PostgreSQL catalog, and compares the five tables, all columns, ten enums / 41 labels, indexes, constraints, and triggers against the historical Prisma-migration catalog.
+- The new gate expects 5 tables, 60 columns, 41 enum labels, 16 indexes, 9 constraints, and zero triggers. It compares actual catalog definitions (column types/defaults/nullability, index definitions, constraint definitions, and enum sort order), not only object names.
+- No historical Prisma migration is modified. This remains schema validation only: no Drizzle migration is committed, no business runtime ORM/query is switched, no physical FK or trigger is introduced, and Prisma remains the only business ORM. All DB state is disposable test data.
+- **Acceptance status:** first-batch Schema parity is pending the new exact-HEAD clean PostgreSQL 16 apply-and-compare workflow. Do not start the next table batch until this gate passes.
+
+**Next:** verify the new clean-database catalog gate and all other required CI checks on the exact new HEAD. If exact parity passes, mark D1.10 batch 1 accepted and proceed to the next bounded schema group. Keep PR #73 Open / Draft / Unmerged; GitHub Actions remains read-only and all commits/pushes remain manually controlled.
+
+
+## 6.43 D1.10 fresh-catalog comparator diagnostics (2026-12-25)
+
+- Exact HEAD `ec9a4a6506096e4213c089a5d90fcf90d80f47c2`: Push CI and PR CI passed; Drizzle Dependency Probe passed; the fresh PostgreSQL 16 apply-and-compare step failed after successfully applying generated DDL and exporting the candidate catalog.
+- The initial comparator compared raw `JSON.stringify` output for whole arrays. This produced an unhelpful category-level failure and did not expose row/field-level differences. The candidate counts were 5 tables, 60 columns, 41 enum labels, 16 indexes, 9 constraints, and 0 triggers.
+- Replaced whole-array string comparison with identity-keyed catalog comparison and canonical object serialization. It now reports missing/unexpected rows and exact differing fields, while preserving enum order through PostgreSQL `sort_order`, column order through `ordinal_position`, and strict checks for all catalog attributes.
+- The candidate catalog artifact is now uploaded even when parity validation fails, so future CI failures retain the complete expected/actual evidence for diagnosis. No mismatch is ignored or normalized away.
+- This is a diagnostic-quality improvement only. It does not mark batch 1 accepted, relax parity requirements, change application schema, modify historical migrations, switch runtime ORM, or introduce automatic commits/pushes.
+- PR #73 remains Open / Draft / Unmerged.
+
+**Next:** run the improved comparator on a new exact HEAD. Fix any reported schema-level mismatches, then require a zero-difference fresh PostgreSQL 16 comparison and all required CI checks before accepting batch 1.
+
+
+## 6.44 D1.10 timestamp default parity correction (2026-12-25)
+
+- Exact HEAD `6ae169474789d589d53317e20b287dbb99f51465` passed PR CI [51724151491](https://github.com/lza/calendar/actions/runs/51724151491) and Drizzle Dependency Probe [51724151465](https://github.com/lza/calendar/actions/runs/51724151465); PostgreSQL 16 Catalog Audit [51724151489](https://github.com/lza/calendar/actions/runs/51724151489) failed only at fresh-catalog parity. Push CI entry checks completed successfully; PR CI covers the shared quality gates for this HEAD.
+- The improved row-level comparator isolated the exact remaining mismatch: all five `createdAt` timestamp columns used Drizzle `.defaultNow()`, which generated PostgreSQL default `now()`, while the historical catalog stores `CURRENT_TIMESTAMP`. Counts, object identities, other fields, enum order, indexes and constraints were otherwise consistent in the reported diff.
+- Corrected the five `createdAt` declarations in `lib/db/schema/calendar.ts` to explicit SQL defaults `sql\x60CURRENT_TIMESTAMP\x60`. This preserves the historical catalog expression rather than weakening comparator semantics. No other schema attributes or validation thresholds are changed.
+- No historical Prisma migration is modified; no runtime ORM switch, repository/query, or Drizzle migration is introduced. Prisma remains the runtime ORM. Actions remain read-only; repository writes remain manually controlled.
+- **Acceptance remains pending** until a new exact HEAD passes fresh PostgreSQL 16 apply-and-compare with zero differences and all required CI checks. PR #73 remains Open / Draft / Unmerged.
+
+**Next:** validate the timestamp-default correction on its exact HEAD. Only after a zero-difference catalog comparison may D1.10 batch 1 be accepted and batch 2 begin.
+
+
+## 6.45 D1.10 first-batch acceptance and second-batch auth-core schema (2026-12-25)
+
+- Exact HEAD `eb6bc34e7257b53128c9ee6016d87e4d526eaa63` passed Push CI [51725020788](https://github.com/lza/calendar/actions/runs/51725020788), PR CI [51725025000](https://github.com/lza/calendar/actions/runs/51725025000), Drizzle Dependency Probe [51725024950](https://github.com/lza/calendar/actions/runs/51725024950), and PostgreSQL 16 Catalog Audit [51725024931](https://github.com/lza/calendar/actions/runs/51725024931). The fresh PostgreSQL 16 candidate database successfully applied generated Drizzle DDL and matched the historical catalog with zero row/field differences. D1.10 batch 1 is accepted: 5 tables, 60 columns, 41 enum labels, 16 indexes, 9 constraints, 0 triggers.
+- Started bounded batch 2 for core identity/authentication tables: `User`, `UserCredential`, `AuthDevice`, `AuthSession`, and `DeviceEnrollmentChallenge`. Declarations follow catalog column order and exact nullability, defaults, enum use, named indexes, partial unique index, and CHECK predicates. No physical foreign keys or relation helpers are added.
+- Expanded the fresh-catalog validator to compare both batches as one cumulative schema: 10 tables, 109 columns, 41 enum labels, 35 indexes, 20 constraints, and zero triggers. Expanded the dependency probe to assert the new table/index/check declarations. Added schema and Drizzle config path filters to the Catalog Audit workflow so schema-only changes cannot bypass the full PostgreSQL parity gate.
+- This is schema-only work. No Drizzle migration is committed, Prisma remains the only runtime ORM, and no historical migration is changed. GitHub Actions remain read-only; no bot commit/push behavior is introduced.
+- **Batch 2 acceptance is pending** a new exact-HEAD dependency probe, PR CI, and fresh PostgreSQL 16 apply-and-compare with zero differences. PR #73 remains Open / Draft / Unmerged.
+
+**Next:** inspect exact-HEAD CI results. Resolve any SQL/catalog differences without weakening parity checks; only then accept batch 2 and select the next domain group.
+
+
+## 6.46 D1.10 auth-core PostgreSQL bytea declaration correction (2026-12-25)
+
+- Exact parent HEAD `a95317ae3cc853714e9d67e4ea7c44ab2c6bdd9a` had Push CI success [51725606452](https://github.com/lza/calendar/actions/runs/51725606452), but PR CI [51725612551](https://github.com/lza/calendar/actions/runs/51725612551), Drizzle Dependency Probe [51725612511](https://github.com/lza/calendar/actions/runs/51725612511), and PostgreSQL 16 Catalog Audit [51725612531](https://github.com/lza/calendar/actions/runs/51725612531) failed.
+- All three failures had one root cause: the installed `drizzle-orm/pg-core` version 0.45.4 does not export `bytea`. Typecheck reported TS2305 and Drizzle Kit runtime reported `bytea is not a function`; the catalog job's missing generated SQL was a downstream symptom, not a separate parity mismatch.
+- Replaced the unsupported import with Drizzle `customType<{ data: Buffer; driverData: Buffer }>` whose PostgreSQL data type is exactly `bytea`. This keeps the physical PostgreSQL type unchanged and uses the driver's Buffer representation; no catalog comparison was weakened.
+- Manual source commits: `4789c210bf95c7f2e0d02496e41f8d0121cec9cf` (custom bytea declaration) and `7afbddbb5d638b2c61fc89726a4b9a7fa85421c6` (imports-before-declarations formatting). Current branch HEAD at this record is `7afbddbb5d638b2c61fc89726a4b9a7fa85421c6`.
+- The first correction commit's Push run [51725919492](https://github.com/lza/calendar/actions/runs/51725919492) was cancelled after a subsequent manual formatting commit superseded its HEAD. PR checks observed for the intermediate commit `4789c210...` were queued/in progress at the time of inspection and do not validate the final `7afbddbb...` HEAD.
+- No local pnpm command was run in this environment. No automatic Actions commit/push job was reintroduced; repository changes were committed manually. No Drizzle runtime query, business repository, migration, or historical Prisma migration changed.
+- PR #73 remains Open / Draft / Unmerged. PR #72 remains Open / Draft / Unmerged.
+
+**Acceptance status:** batch 2 remains pending. The final `7afbddbb...` HEAD must pass its own PR CI, Drizzle Dependency Probe, and fresh PostgreSQL 16 apply-and-compare Catalog Audit with zero differences before it is accepted.
+
+**Next:** inspect the exact-HEAD workflow runs after the status-record commit. If checks expose a Buffer typing/driver mapping issue or catalog mismatch, correct the declaration to preserve bytea exactly; do not substitute text/JSON or relax the comparator. Only after all exact-HEAD gates pass should batch 2 be accepted and the next bounded schema group begin.
+
+
+## 6.47 D1.10 PostgreSQL catalog visible-column ordinal normalization (2026-12-25)
+
+- Exact HEAD `e32084feee45219caa6e99aaa3eada5aea73158d` passed Push CI [51725968051](https://github.com/lza/calendar/actions/runs/51725968051), PR CI [51725973629](https://github.com/lza/calendar/actions/runs/51725973629), and Drizzle Dependency Probe [51725973626](https://github.com/lza/calendar/actions/runs/51725973626). Fresh PostgreSQL 16 Catalog Audit [51725973684](https://github.com/lza/calendar/actions/runs/51725973684) failed with five column-identity mismatches, all confined to the `User` table.
+- Inspected the exact expected and candidate catalog artifacts. All 109 columns and all other categories had matching counts; the actual `User` table's visible columns were in the correct logical order and had matching names/types/nullability/defaults. The historical table has a dropped-column slot at physical `pg_attribute.attnum=8`, so its visible columns have attnum values 9–12 where a freshly created candidate table naturally has dense attnum values 8–11. This historical storage gap caused the comparator's identity key to misalign four columns and report one missing plus one unexpected row.
+- Corrected `scripts/export-postgres-catalog.mjs` to report `row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum)` as visible `ordinal_position`, rather than exposing raw `attnum`. This preserves and verifies the relative order of all non-dropped columns while excluding a non-semantic physical storage gap that cannot be recreated by a normal CREATE TABLE statement.
+- No schema field, column type, nullability, default, index, constraint, enum, or parity threshold was changed. The validator remains strict for the order of all visible columns and all other catalog attributes. No historical migration was modified.
+- Manual commit: `4238e83079eeb43e7797a09fe99c1c4a6b6f922e` — `fix(db): normalize visible catalog column ordinals`.
+- Batch 2 remains pending until a new exact-HEAD PR CI, dependency probe, and fresh PostgreSQL 16 apply-and-compare audit all pass. PR #73 remains Open / Draft / Unmerged; GitHub Actions remains read-only.
+
+**Next:** validate the visible-column ordinal correction on its exact HEAD. If the catalog audit reports any remaining mismatch, inspect the actual fields and correct the schema/export logic without relaxing semantic parity. Do not start the next schema batch until exact-HEAD gates are green.
+
+
+## 6.48 D1.10 second-batch acceptance and third-batch key-management schema (2026-12-25)
+
+- Exact HEAD `144eedde45ab9adfcc10e6aca07c136088496eb8` passed Push CI [51726624014](https://github.com/lza/calendar/actions/runs/51726624014), PR CI [51726630408](https://github.com/lza/calendar/actions/runs/51726630408), Drizzle Dependency Probe [51726630328](https://github.com/lza/calendar/actions/runs/51726630328), and PostgreSQL 16 Catalog Audit [51726630370](https://github.com/lza/calendar/actions/runs/51726630370). The fresh candidate database applied the generated Drizzle DDL and matched the historical catalog with zero differences. D1.10 batch 2 is accepted: 10 tables, 109 columns, 41 enum labels, 35 indexes, 20 constraints, and zero triggers.
+- Began bounded batch 3 for key-management metadata: `OpaqueServerKeyVersion` and `AuthKeyRotation`. The schema preserves historical column order, PostgreSQL enum types/defaults, partial unique indexes (one active key per purpose and one in-flight rotation), the constant-expression uniqueness guard, and all three CHECK constraints. No key material or secret values are stored in these metadata tables.
+- Added `lib/db/schema/auth-keys.ts`, exported it from the single Drizzle schema entry point, and expanded the fresh PostgreSQL 16 parity validator and dependency probe to require 12 tables, 126 columns, 41 enum labels, 44 indexes, 26 constraints, and zero triggers.
+- This remains schema-only. No key rotation workflow is enabled or executed, no KEK rotation is performed, no Drizzle migration/runtime query is introduced, Prisma remains the only business ORM, and no historical migration is modified. GitHub Actions remain read-only; all repository commits and pushes remain manually controlled.
+- **Batch 3 acceptance is pending** exact-HEAD PR CI, dependency probe, and fresh PostgreSQL 16 apply-and-compare Catalog Audit with zero differences. PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged.
+
+**Next:** validate the key-management schema against the historical PostgreSQL 16 catalog. If the partial-index or expression-index DDL differs, correct the Drizzle declaration to reproduce the catalog exactly; do not relax the comparator or execute key rotation.
+
+
+## 6.49 D1.10 third-batch Catalog mismatch and correction (2026-12-25)
+
+- Exact HEAD `3399a2024a2e0ecca34948ff4ed45a999311b34c`: Push CI [51727558731](https://github.com/lza/calendar/actions/runs/51727558731), PR CI [51727563286](https://github.com/lza/calendar/actions/runs/51727563286), and Drizzle Dependency Probe [51727563346](https://github.com/lza/calendar/actions/runs/51727563346) passed. PostgreSQL 16 Catalog Audit [51727563248](https://github.com/lza/calendar/actions/runs/51727563248) failed on one real catalog difference.
+- Root cause: historical `OpaqueServerKeyVersion_id_purpose_key` is a PostgreSQL UNIQUE constraint, while the first Drizzle declaration emitted only a unique index. Although both enforce uniqueness, they are not catalog-equivalent: the candidate lacked the named constraint row.
+- Corrected the declaration from `uniqueIndex(...)` to Drizzle's table-level `unique(...).on(id, purpose)`, preserving the exact constraint name and column order. The corresponding unique index remains generated by PostgreSQL as part of the constraint.
+- No comparator relaxation, migration history edits, key operations, or key rotation. Batch 3 remains pending a fresh exact-HEAD PostgreSQL 16 catalog audit and all other required checks.
+
+
+## 6.50 D1.10 third-batch UNIQUE-constraint probe correction (2026-12-25)
+
+- Exact HEAD `07f979a32101fa8bcd007f8e12cf36ef236a50ef`: Push CI [51728273878](https://github.com/lza/calendar/actions/runs/51728273878), PR CI [51728281335](https://github.com/lza/calendar/actions/runs/51728281335), and PostgreSQL 16 Catalog Audit [51728281306](https://github.com/lza/calendar/actions/runs/51728281306) succeeded. Drizzle Dependency Probe [51728281300](https://github.com/lza/calendar/actions/runs/51728281300) failed in its generated-SQL assertion, not in dependency resolution, SQL generation, or catalog parity.
+- The failure was caused by the probe treating `OpaqueServerKeyVersion_id_purpose_key` as an `INDEX` declaration after the schema was correctly changed to Drizzle's table-level `unique(...).on(id, purpose)`. Drizzle emits this object as a named table UNIQUE constraint; PostgreSQL creates its backing unique index as part of that constraint. The clean PostgreSQL 16 catalog audit already confirmed exact historical catalog parity.
+- Updated the read-only dependency probe to assert this object separately as `CONSTRAINT "<name>" UNIQUE`, and removed it from the standalone index assertion list. The probe's expected shape now distinguishes 31 standalone secondary indexes, 12 primary keys, and one named UNIQUE constraint (whose backing index remains part of the 44-index PostgreSQL catalog total).
+- No schema semantics, comparator strictness, migration history, or dependency policy were relaxed. No Actions auto-commit/push behavior is present or authorized.
+- **Batch 3 remains pending** until the corrected probe and all required gates pass on the new exact HEAD. PR #73 and PR #72 remain Open / Draft / Unmerged.
+
+**Next:** validate the probe correction on the new exact HEAD. Accept batch 3 only after PR CI, dependency probe, and fresh PostgreSQL 16 catalog audit pass; retain the current PR states.
+
+
+## 6.51 D1.10 third-batch key-management schema acceptance (2026-12-25)
+
+- Exact branch HEAD `1f438185079f019edec503c777edf2533f6ecb0a` passed all required checks: Push CI [51729690112](https://github.com/lza/calendar/actions/runs/51729690112); PR CI [51729697316](https://github.com/lza/calendar/actions/runs/51729697316), including independent PostgreSQL migration validation and typecheck/tests/build/container; Drizzle Dependency Probe [51729697302](https://github.com/lza/calendar/actions/runs/51729697302); and fresh PostgreSQL 16 historical Catalog Audit [51729697325](https://github.com/lza/calendar/actions/runs/51729697325).
+- The corrected dependency probe separately asserts `OpaqueServerKeyVersion_id_purpose_key` as a named table UNIQUE constraint, rather than incorrectly requiring it to appear in the standalone index declaration list. The catalog audit passed with exact historical parity.
+- D1.10 batch 3 is **accepted**: 12 tables, 126 columns, 41 enum labels, 44 indexes, 26 constraints, and zero triggers.
+- The third batch remains schema-only: no Drizzle runtime query/client, no Drizzle migration applied to the application database, no key material stored, and no key rotation workflow enabled or executed. Prisma remains the runtime business ORM. Historical migrations and the strict catalog comparator remain unchanged.
+- PR #73 remains Open / Draft / Unmerged and stacked on PR #72; PR #72 remains Open / Draft / Unmerged. GitHub Actions remain read-only; repository edits, commits, and pushes are manually controlled.
+
+**Next:** inventory the remaining historical tables against the Prisma schema and catalog baseline, then define the next bounded schema batch. Do not begin runtime ORM cutover, create/apply Drizzle migrations, or execute KEK rotation as part of schema parity work.
+
+## 6.52 D1.10 fourth-batch security schema implementation (2026-12-25)
+
+- After exact HEAD `ad357dc39e37d09011affdc3038f4f79e2fbfd74` passed Push CI, PR CI, Drizzle Dependency Probe, and PostgreSQL 16 Catalog Audit, started the bounded fourth schema-parity batch.
+- Added `lib/db/schema/auth-security.ts` for `RecoveryChallenge`, `SecureChannel`, `AuthAuditEvent`, and `AuthRateLimit`; exported it from the single Drizzle schema entry point.
+- Column order, types, nullability, defaults, enum usage, named indexes, and primary keys were taken from the historical PostgreSQL 16 catalog artifact. `CURRENT_TIMESTAMP` defaults are explicit. `bytea`, `jsonb`, and `bigint` use matching Drizzle types.
+- Extended the catalog comparator and dependency probe to cover 16 tables, 165 columns, 41 enum labels, 58 indexes, 30 constraints, and zero triggers. Strict field-by-field comparison remains enabled; no foreign keys are introduced.
+- Schema-only: no runtime ORM cutover, new/applied migration, SecureChannel lifecycle change, KEK rotation, or historical migration modification.
+- Fourth batch passed all exact-HEAD gates on `7cb674c9056e60266f3f06c109a77716cf8e4ef3`: Push CI [51731586064](https://github.com/lza/calendar/actions/runs/51731586064), PR CI [51731592729](https://github.com/lza/calendar/actions/runs/51731592729), Drizzle Dependency Probe [51731592605](https://github.com/lza/calendar/actions/runs/51731592605), and PostgreSQL 16 Catalog Audit [51731592596](https://github.com/lza/calendar/actions/runs/51731592596). The audit applied the generated DDL to a clean PostgreSQL 16.16 database and confirmed exact parity with zero differences: 16 tables, 165 columns, 41 enum labels, 58 indexes, 30 constraints, and zero triggers. D1.10 batch 4 is **accepted**.
+- The Drizzle Kit BigInt serialization correction maps the three PostgreSQL `bigint` counters to JavaScript `number`; the physical type/default and catalog shape remain identical. Dependency probe, typecheck, PostgreSQL tests, build, Caddy validation, migration immutability, and zero-FK/trigger gates all passed.
+- No runtime ORM cutover, application migration, business repository/query, SecureChannel lifecycle change, KEK rotation, or historical migration modification occurred. GitHub Actions remain read-only; no bot commit/push behavior was introduced.
+
+
+## 6.53 D1.10 fourth-batch Drizzle Kit bigint serialization correction (2026-12-25)
+
+- Exact HEAD `b768e7c1cc9d14d06f389dacf046c7664e3bc166` passed PR CI [51731117205](https://github.com/lza/calendar/actions/runs/51731117205) and Push CI [51731108949](https://github.com/lza/calendar/actions/runs/51731108949), but the Drizzle Dependency Probe [51731117174](https://github.com/lza/calendar/actions/runs/51731117174) and PostgreSQL 16 Catalog Audit [51731116994](https://github.com/lza/calendar/actions/runs/51731116994) failed while generating DDL from the actual project schema.
+- Both failures share one cause: Drizzle Kit 0.31.11 attempted to JSON-serialize JavaScript `BigInt` values from the three `SecureChannel` counters, throwing `Do not know how to serialize a BigInt`. The catalog validator's subsequent missing-SQL error was downstream of the same generation failure; no PostgreSQL catalog mismatch was reached.
+- Changed only the JavaScript mapping for the three PostgreSQL `bigint` counter columns from Drizzle `mode: "bigint"` / `0n` defaults to `mode: "number"` / `0` defaults. The physical PostgreSQL type remains `bigint`, the SQL default remains zero, and the historical catalog comparator remains strict. This treats these bounded operational counters as safe-integer application values; if future requirements need values beyond JavaScript's safe-integer range, use an exact string-backed mapping that Drizzle Kit can serialize.
+- No migration, runtime query, business behavior, historical migration, or automated Actions commit/push behavior changed. Fourth-batch acceptance remains pending all exact-HEAD gates.
+
+**Next:** validate this serialization-only correction on its exact HEAD with Push CI, PR CI, dependency probe, and a fresh PostgreSQL 16 apply-and-compare audit. Do not accept batch 4 or begin batch 5 until all checks pass.
+
+
+## 6.54 D1.10 fourth-batch security schema acceptance (2026-12-25)
+
+- Exact HEAD `7cb674c9056e60266f3f06c109a77716cf8e4ef3` passed Push CI [51731586064](https://github.com/lza/calendar/actions/runs/51731586064), PR CI [51731592729](https://github.com/lza/calendar/actions/runs/51731592729), Drizzle Dependency Probe [51731592605](https://github.com/lza/calendar/actions/runs/51731592605), and PostgreSQL 16 Catalog Audit [51731592596](https://github.com/lza/calendar/actions/runs/51731592596).
+- PR CI passed independent historical migration validation, TypeScript typecheck, PostgreSQL tests, production build, Caddy ingress validation, static DB policy, and zero physical FK/user-trigger checks. Push CI correctly detected the open PR and skipped duplicate shared quality gates; it passed its branch-routing job. The separate PR CI run executed those shared gates successfully.
+- The dependency probe successfully generated SQL from the actual project schema entry point, checked all ten enum label sequences and all sixteen tables, all named secondary indexes/primary keys, the named UNIQUE constraint and CHECK constraints, zero FKs, and drizzle-zod with Zod 4.
+- The fresh PostgreSQL 16.16 candidate database applied the generated Drizzle DDL and matched the historical catalog exactly with **zero differences**: 16 tables, 165 columns, 41 enum labels, 58 indexes, 30 constraints, and zero triggers. Artifact `postgres-catalog.zip` (run 51731592596, artifact 17827298206) records the candidate comparison summary and an immutable historical migration SHA-256 manifest.
+- D1.10 batch 4 is **accepted**. The fourth batch remains schema-only: no Drizzle runtime query/client, no application migration generated/applied, no business behavior change, no SecureChannel lifecycle change, no KEK rotation, and no historical migration modification. GitHub Actions remain read-only; repository commits/pushes remain manually controlled.
+- PR #73 remains Open / Draft / Unmerged and stacked on PR #72; PR #72 remains Open / Draft / Unmerged.
+
+**Next:** inventory the remaining historical tables and Prisma models, group the next bounded schema parity batch, and continue exact PostgreSQL catalog comparison. Do not start runtime ORM cutover or migration generation/application until the full schema parity and subsequent migration-toolchain gates are accepted.
+
+
+## 6.55 D1.10 remaining-table inventory and fifth-batch OPAQUE account recovery schema (2026-12-25)
+
+- Exact HEAD `b207b4ec0e22c1701c1274d95b85724fabaac4fc` passed its own Push CI [51735845096](https://github.com/lza/calendar/actions/runs/51735845096), PR CI [51735849954](https://github.com/lza/calendar/actions/runs/51735849954), Drizzle Dependency Probe [51735849940](https://github.com/lza/calendar/actions/runs/51735849940), and PostgreSQL 16 Catalog Audit [51735849874](https://github.com/lza/calendar/actions/runs/51735849874). PR Agent Review was skipped and is non-blocking. PR #73 remains Open / Draft / Unmerged.
+- Inspected the exact historical PostgreSQL 16.16 catalog artifact and the full Prisma schema. The historical catalog contains 25 tables: 24 application models plus the Prisma migration metadata table `_prisma_migrations`. Sixteen application tables are already represented by accepted Drizzle schema batches 1–4; eight application tables remain. `_prisma_migrations` is migration-tool metadata and is intentionally excluded from the Drizzle application schema.
+- Remaining application tables: `OpaqueAccountRecovery`, `OpaqueAccountRecoveryToken`, `OpaqueLoginState`, `OpaqueRecoveryCode`, `OpaqueRecoveryRegistrationChallenge`, `OpaqueRegistrationChallenge`, `PasswordResetEmailControl`, and `PasswordResetToken`.
+- Fifth batch is bounded to the four-table OPAQUE account-recovery group: `OpaqueAccountRecovery`, `OpaqueAccountRecoveryToken`, `OpaqueRecoveryCode`, and `OpaqueRecoveryRegistrationChallenge`. This group adds 32 columns, 18 indexes including four primary keys, and nine CHECK/PK constraints; no new enum labels are required.
+- Added `lib/db/schema/auth-recovery.ts` and exported it from the single schema entry point. The declarations preserve historical column order, PostgreSQL types, enum defaults, unique/partial indexes, index names, and CHECK constraints. No physical foreign keys are introduced.
+- Updated the fresh PostgreSQL 16 catalog comparator and read-only dependency probe to require 20 application tables, 197 columns, 41 enum labels, 76 indexes, 39 constraints, and zero triggers. The comparator remains strict and continues to compare exact catalog definitions.
+- This batch remains schema-only: no Drizzle runtime ORM cutover, application migration generation/application, OPAQUE recovery behavior change, credential issuance/revocation change, or historical Prisma migration modification. GitHub Actions remain read-only; commits and pushes remain manually controlled.
+- **Fifth-batch acceptance is pending** exact-HEAD Push CI, PR CI, Drizzle Dependency Probe, and fresh PostgreSQL 16 apply-and-compare Catalog Audit with zero differences. PR #73 and PR #72 remain Open / Draft / Unmerged.
+
+**Next:** inspect the exact fifth-batch HEAD's four required workflows. Correct any generated DDL or catalog mismatch without weakening the comparator; only after all exact-HEAD gates pass accept batch 5 and plan the remaining four application tables in bounded groups.
+
+
+## 6.56 D1.10 fifth-batch acceptance and final four-table inventory (2026-12-25)
+
+- Exact fifth-batch HEAD `607bb8442f6588b191cba49929836b25e29f1e17` passed its own Push CI [51736778514](https://github.com/lza/calendar/actions/runs/51736778514), PR CI [51736784748](https://github.com/lza/calendar/actions/runs/51736784748), Drizzle Dependency Probe [51736784736](https://github.com/lza/calendar/actions/runs/51736784736), and PostgreSQL 16 Catalog Audit [51736784735](https://github.com/lza/calendar/actions/runs/51736784735). PR Agent Review [51736784723](https://github.com/lza/calendar/actions/runs/51736784723) was skipped and is non-blocking. Both PR CI jobs passed: independent PostgreSQL migration validation, and TypeScript typecheck / PostgreSQL tests / Next.js build / container validation.
+- Downloaded and inspected the Catalog Audit artifact `postgres-16-catalog-and-legacy-hashes-56449fe533621da885c6cb2a612833d94b1e3d9d` (artifact ID `17829845302`). Candidate PostgreSQL 16.16 catalog reports exactly 20 tables, 197 columns, 41 enum labels, 76 indexes, 39 constraints, zero physical foreign keys, zero triggers, and `comparison.differences = []`. The historical baseline remains 25 tables / 233 columns / 89 indexes / 48 constraints (including `_prisma_migrations` metadata); candidate schema contains the expected 20 application tables.
+- **D1.10 fifth batch formally accepted.** The four OPAQUE account recovery tables now have exact catalog parity.
+- Inspected all four remaining application tables in both Prisma schema and historical catalog. Remaining tables are `OpaqueLoginState` (9 columns; 3 secondary indexes, including one partial unique index), `OpaqueRegistrationChallenge` (6 columns; 3 secondary indexes, including one partial unique index), `PasswordResetEmailControl` (8 columns; four CHECK constraints, singleton ID default/check and clock_timestamp defaults), and `PasswordResetToken` (5 columns; unique tokenHash plus user/expiry index).
+- Next bounded batch (sixth): only `OpaqueLoginState` and `OpaqueRegistrationChallenge`, because they are the same OPAQUE login/registration challenge lifecycle domain. Preserve exact PostgreSQL bytea/jsonb/timestamptz types, partial unique indexes, index order/names, and historical column order.
+- Following batch (seventh): `PasswordResetEmailControl` and `PasswordResetToken`, kept together as one password-reset email delivery / token domain. Preserve clock_timestamp() defaults and all singleton/counter CHECK constraints exactly.
+- No runtime ORM cutover, business Migration generation/application, application behavior change, or historical migration edit is part of these schema parity batches. Actions remain read-only; no workflow commits or pushes.
+- PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged.
+
+**Next:** implement the sixth batch for the two OPAQUE login/registration challenge tables, update the strict catalog comparator and dependency probe, then require exact-HEAD Push CI, PR CI, Dependency Probe, and PostgreSQL 16 Catalog Audit before acceptance.
+
+
+
+## 6.57 D1.10 sixth-batch OPAQUE login-state schema implementation (2026-12-25)
+
+- The documentation-only acceptance commit `732a26950321d34b3bb39064cb14a3ea30a11526` passed its own exact-HEAD Push CI [51737962611](https://github.com/lza/calendar/actions/runs/51737962611), PR CI [51737971094](https://github.com/lza/calendar/actions/runs/51737971094), Drizzle Dependency Probe [51737970863](https://github.com/lza/calendar/actions/runs/51737970863), and PostgreSQL 16 Catalog Audit [51737970879](https://github.com/lza/calendar/actions/runs/51737970879). PR Agent Review [51737970861](https://github.com/lza/calendar/actions/runs/51737970861) was skipped and is non-blocking. PR #73 remains Open / Draft / Unmerged.
+- Implemented the sixth schema-parity batch in `lib/db/schema/opaque-login-state.ts`: `OpaqueLoginState` and `OpaqueRegistrationChallenge`. Preserved historical column order, UUID/integer/JSONB/BYTEA/timestamptz(3) types, nullability, CURRENT_TIMESTAMP defaults, primary-key names, all six secondary-index names and column orders, and both per-user pending partial unique indexes.
+- Exported the module from `lib/db/schema/index.ts`. Extended the strict PostgreSQL catalog comparator and read-only Drizzle dependency probe to expect 22 application tables, 212 columns, 41 enum labels, 84 indexes, 41 constraints, and zero triggers. The probe now explicitly checks all six new secondary indexes and both table declarations.
+- This is schema-only. No Drizzle runtime ORM cutover, migration generation/application to the application database, OPAQUE login/registration behavior change, challenge lifecycle change, or historical Prisma migration modification. Catalog comparison remains field-by-field and strict; no FK or trigger is introduced. GitHub Actions remain read-only; commits and pushes remain manually controlled.
+- **Sixth-batch acceptance is pending** exact-HEAD Push CI, PR CI, Drizzle Dependency Probe, and fresh PostgreSQL 16 apply-and-compare Catalog Audit with zero differences. PR #73 and PR #72 remain Open / Draft / Unmerged.
+
+**Next:** validate the sixth batch on its exact HEAD. Correct any generated DDL/catalog mismatch without weakening the comparator; only after all four exact-HEAD gates pass accept batch 6, then implement the final password-reset schema batch for `PasswordResetEmailControl` and `PasswordResetToken`.
+
+
+### Sixth-batch acceptance — OPAQUE login-state schema parity (2026-12-25)
+
+- Accepted implementation HEAD: `14e50ea661be04f07c0d638f451ad168cde7507d`.
+- Exact-HEAD PR CI [51738718372](https://github.com/lza/calendar/actions/runs/51738718372), Drizzle Dependency Probe [51738718344](https://github.com/lza/calendar/actions/runs/51738718344), and PostgreSQL 16 Catalog Audit [51738718334](https://github.com/lza/calendar/actions/runs/51738718334) all succeeded. Push CI [51738712052](https://github.com/lza/calendar/actions/runs/51738712052) completed its branch/PR routing check successfully and correctly skipped shared gates because an open PR delegates those gates to PR CI.
+- Inspected Catalog Audit artifact `17830181780`: PostgreSQL 16.16; 22 application tables, 212 columns, 41 enum labels, 84 indexes, 41 constraints, zero triggers, and zero physical foreign keys. The strict comparator reports `comparison.differences = []`. Historical Prisma migrations were verified immutable, replayed into the baseline database, and their SHA-256 manifest exported.
+- The new `OpaqueLoginState` and `OpaqueRegistrationChallenge` tables preserve the historical PostgreSQL catalog exactly, including column order, types, nullability, defaults, primary keys, index definitions, and pending-per-user partial unique indexes.
+- **Batch 6 accepted.** No runtime ORM cutover or application database migration has occurred. No business behavior, OPAQUE protocol flow, challenge lifecycle, or historical migration was changed. PR #73 and PR #72 remain Open / Draft / Unmerged.
+
+**Next:** validate this acceptance-document commit on its own exact HEAD, then implement batch 7 for `PasswordResetEmailControl` and `PasswordResetToken`, preserving `clock_timestamp()` defaults, singleton/counter CHECK constraints, and unique token-hash semantics.
+
+## 6.58 D1.10 seventh-batch password-reset schema parity acceptance (2026-12-25)
+
+- Corrected the seventh-batch application-catalog count assertion: the historical baseline contains 25 tables, 233 columns, 89 indexes, and 48 constraints because it includes the Prisma migration metadata table `_prisma_migrations`; the Drizzle candidate intentionally contains only the 24 application tables. The correct application candidate totals are 24 tables, 225 columns, 41 enum labels, 88 indexes, 47 constraints, and zero triggers.
+- Exact implementation HEAD `022ff2edf590b8d281fbb391bc88cd0d1f5f79ff` passed Push CI [51741089688](https://github.com/lza/calendar/actions/runs/51741089688), PR CI [51741095687](https://github.com/lza/calendar/actions/runs/51741095687), Drizzle Dependency Probe [51741095695](https://github.com/lza/calendar/actions/runs/51741095695), and PostgreSQL 16 Catalog Audit [51741095694](https://github.com/lza/calendar/actions/runs/51741095694). All four runs completed successfully on this exact HEAD.
+- Downloaded and inspected Catalog Audit artifact `postgres-16-catalog-and-legacy-hashes-1e4eb49f48f5a12f1a56354fbffc6bb7208a96bc` (artifact ID `17831481501`). Candidate database `calendar_drizzle_candidate_test`, PostgreSQL 16.16, reports exactly 24 tables, 225 columns, 41 enum labels, 88 indexes, 47 constraints, zero physical foreign keys, and zero user-defined triggers. The strict field-by-field comparator reports `comparison.differences = []`; the historical migration SHA-256 manifest is also included in the artifact.
+- **D1.10 batch 7 formally accepted.** All 24 application tables now have Drizzle schema declarations with exact PostgreSQL catalog parity. The `_prisma_migrations` metadata table remains intentionally excluded from the application schema.
+- This acceptance covers schema parity only. No Drizzle runtime ORM cutover, Drizzle migration generation/application to the application database, business repository/query replacement, or historical Prisma migration modification has occurred. The strict comparator and zero-FK/trigger policy remain intact.
+- GitHub Actions remain read-only: no workflow commit/push permission or automatic commit job has been reintroduced. Repository file edits, commits, pushes, and PR updates remain manually controlled. PR #73 and PR #72 remain Open / Draft / Unmerged; neither is authorized to merge or change state.
+
+**Next:** validate this documentation-only acceptance commit on its own exact HEAD. After its required CI gates pass, proceed to the next planned Drizzle migration-toolchain/runtime-cutover readiness step; do not generate or apply application migrations until the toolchain and migration plan are explicitly validated.
+
+## 6.59 D1.11 Drizzle migration authority transition plan (2026-12-25)
+
+- D1.10 schema parity is fully accepted: all seven batches passed exact-HEAD Push CI, PR CI, Drizzle Dependency Probe, and PostgreSQL 16 Catalog Audit. The implementation HEAD `022ff2edf590b8d281fbb391bc88cd0d1f5f79ff` and its acceptance-document HEAD `699604bfb919ebf602b07c1cda618e3b92f89219` both passed all four gates; the latter is the current validated branch HEAD before this plan update.
+- Added `docs/architecture/drizzle-migration-authority-transition.md` to define the safe migration authority handoff. It records the current pinned versions (Drizzle ORM 0.45.4 / Drizzle Kit 0.31.11 / drizzle-zod 0.8.3), immutable Prisma migration history, separate migration ledger, and the prohibition on applying a generated full-schema baseline to an already initialized application database.
+- Identified a version-sensitive baseline risk: current Drizzle documentation describes `pull --init`, but the repository's pinned Drizzle Kit is 0.31.11. The CLI capability and exact migrator ledger contract must be verified from the frozen package and disposable PostgreSQL 16 tests; newer online documentation is not proof of support in the pinned version.
+- No migration was generated or applied; no database was modified; no Prisma runtime or migration authority was changed; no historical migration was edited. No `drizzle-kit push` is authorized. GitHub Actions remain read-only and all commits/pushes remain manually controlled.
+- PR #73 remains Open / Draft / Unmerged and stacked on PR #72. PR #72 remains Open / Draft / Unmerged.
+
+**Next:** implement the D1.11 CI-only migration-adoption capability probe against disposable PostgreSQL 16, record the exact pinned CLI/migrator behavior, and prove baseline adoption plus one additive fixture migration and repeat-run no-op before authorizing any application migration workflow.
+
+
+## 6.60 用户确认 Drizzle 全新基线与 Prisma 完全退役路线（2026-12-25）
+
+- 用户明确调整数据库迁移目标：历史 Prisma Migration 只作为历史存档；不再研究或实现 Prisma 现存数据库的 Drizzle adoption / ledger stamping，也不允许依赖 Prisma 完成历史数据库初始化。
+- 新的唯一迁移权威为 Drizzle：以已通过 D1.10 PostgreSQL 16 catalog parity 的完整 Drizzle Schema 生成第一版全量 baseline migration；从真正空的 PostgreSQL 16 数据库通过 Drizzle migration runner 初始化；之后所有结构变更均为有版本、有快照、可审查的前向 Drizzle Migration。
+- 项目数据库目前全部为研发测试数据，因此已有开发/测试库在切换时应按显式 target guard 重建为空库，再由 Drizzle baseline + 后续 migrations 初始化。不做 Prisma migration history adoption，不手工写 Drizzle ledger，不运行 Prisma 初始化，也不对非空旧库执行全量 baseline。
+- 历史 Prisma SQL、migration lock metadata 与 SHA-256 manifest 将在最终 Prisma 退役时移入只读归档（拟为 `archive/prisma-migrations/`）；完整性检查改为读取归档文件，不依赖 Prisma CLI/Client/schema。归档 SQL 永不进入应用初始化、CI migration chain 或部署执行路径。
+- Drizzle 替换完成的最终定义扩大为：所有 repository/service、raw query、seed、脚本、测试 fixture、build/typecheck/dev/test/db scripts 与 CI 均迁移；删除 Prisma runtime imports、generated client、adapter、依赖、配置和可执行逻辑。历史 Prisma migration 仅保留归档与校验。
+- 保留既定约束：24 张应用表、225 列、41 个 enum labels、88 个 indexes、47 个 constraints、0 物理 FK、0 user triggers；基线必须从空库重建并与该 catalog 精确一致。后续增量 Migration 必须通过同一 Drizzle runner 验证。
+- D1.11 原“已有 Prisma DB adoption / ledger stamping”路线被用户决策取代并取消；新的下一步编号为 D1.12：验证锁定版本 Drizzle Kit 的 baseline 生成能力，以及 PostgreSQL 16 空库初始化、重复执行 no-op、增量 migration 和失败重试语义。
+- 当前代码状态不变：Drizzle ORM 0.45.4 / Drizzle Kit 0.31.11 / drizzle-zod 0.8.3 已安装；Prisma 仍被当前 dev/build/typecheck/test/db scripts 与业务代码使用，尚未切换。没有生成/应用应用数据库 migration，没有修改任何数据库。
+- 本轮开始前提交 `e38c103de622543fca831ea6c395b2e6e65f1c32` 的 Push CI、PR CI、Drizzle Dependency Probe、PostgreSQL 16 Catalog Audit 四项均在该精确 HEAD 成功：runs `51744399914`、`51744405677`、`51744405720`、`51744405652`。
+- PR #73 仍 Open / Draft / Unmerged，head 为 `e38c103de622543fca831ea6c395b2e6e65f1c32`；PR #72 仍 Open / Draft / Unmerged。未改变任何 PR 状态。
+- Actions 保持只读；禁止自动 commit/push。所有代码、依赖、lockfile、归档和状态文档更新由助手按计划手动控制。
+
+**下一步：** 实施 D1.12 的 CI-only 空库 baseline 生成/初始化能力探针。先在临时工作目录生成全量 Drizzle baseline，并在 disposable PostgreSQL 16 上执行；验证 exact catalog parity、第二次 migrate no-op、后续增量 migration 与失败重试。通过前不修改应用数据库初始化脚本、不删除 Prisma、不迁移 runtime。
+
+
+## 6.61 D1.12a Drizzle full-baseline empty-database proof (2026-12-25)
+
+- Replaced the PostgreSQL Catalog Audit workflow's Prisma-based catalog source. It no longer runs `pnpm db:deploy`, replays `archive/prisma-migrations`, creates `_prisma_migrations`, or reads the historical Prisma archive. It now generates a complete candidate baseline from `lib/db/schema/index.ts` using pinned Drizzle Kit 0.31.11.
+- Added `scripts/verify-drizzle-baseline.mjs`: it requires `DATABASE_ENVIRONMENT=test`, identical explicit `DATABASE_URL` / `AUTH_PERSISTENCE_TEST_DATABASE_URL`, a `*_test` database, PostgreSQL 16, and a genuinely empty database. It requires exactly one generated SQL migration, one journal entry and one snapshot; applies with `drizzle-orm/node-postgres/migrator`; verifies one Drizzle ledger row; runs migrate a second time; verifies unchanged ledger and application catalog; and rejects a Prisma migration ledger.
+- Exact candidate HEAD `faccfb122f68425e9a151476d6c5d3088b809f37` passed Push CI [51746795553](https://github.com/lza/calendar/actions/runs/51746795553), Dependency Probe [51746801179](https://github.com/lza/calendar/actions/runs/51746801179), and PostgreSQL 16 Catalog Audit [51746801190](https://github.com/lza/calendar/actions/runs/51746801190). Catalog Audit and Dependency Probe succeeded; the PR CI typecheck/test/build job was still running at the time of this update.
+- Downloaded and inspected baseline artifact [17833167261](https://github.com/lza/calendar/actions/runs/51746801190/artifacts/17833167261). Pinned Drizzle Kit generated `0000_long_lady_vermin.sql`, one snapshot and one journal entry. Fresh PostgreSQL 16.16 catalog fingerprint matched D1.10 exactly: `57a4fb31d0e73d71e13f5feee245d652f7e800d3e0a2555aec4f164f5530206b`; 24 tables, 225 columns, 41 enum labels, 88 indexes, 47 constraints, zero triggers. The second migrate invocation was a no-op; exactly one Drizzle ledger row existed; no `_prisma_migrations` table existed.
+- The baseline SQL and snapshot remain CI candidate artifacts, not yet committed as the authoritative `drizzle/migrations` initial baseline. No persistent application database was changed.
+- The shared `ci-checks.yml` still contained `pnpm db:deploy` at the start of this step. The next commit removes the separate duplicate migration-validation job, initializes the single CI PostgreSQL service through the Drizzle baseline + exact catalog probe, and retains static policy and zero-FK/trigger assertions. This also avoids starting two PostgreSQL containers serially.
+- PR #73 description has been updated to reflect the Drizzle-only migration authority target and full Prisma retirement. PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged. GitHub Actions remain read-only; no automated commits or pushes.
+
+**Next:** validate the shared CI workflow on its exact HEAD; then commit the reviewed baseline SQL and snapshot under `drizzle/migrations`, add an additive forward-migration + failure/retry proof, and only then switch the normal `db:init` / `db:reset` / `db:deploy` scripts to Drizzle. Runtime repository migration and final Prisma removal remain later bounded steps.
+
+
+## 6.62 Drizzle system seed for password-reset control singleton (2026-12-25)
+
+- The first shared-CI run on HEAD `51580f4a3a6b8a3ea83e703885c395136ab1315d` proved the Drizzle baseline and catalog checks passed, but three password-reset email-control integration cases failed because `PasswordResetEmailControl` had no singleton row. The historical migration `20261216130000_password_reset_email_control/migration.sql` explicitly inserted `(id=1)`; the old Prisma migration is used only as read-only evidence for this required initial-data contract, never executed.
+- Added `scripts/seed-drizzle-system-data.ts`, using Drizzle ORM to insert `PasswordResetEmailControl(id=1)` with schema defaults and `ON CONFLICT DO NOTHING`. It validates the explicit `seed-reference` database target, verifies exactly one singleton row, and preserves existing breaker/budget state on repeat runs.
+- Added `db:seed-system-data` package script. Shared CI now runs it twice after the Drizzle baseline to prove idempotency before executing Prisma-backed application integration tests. This keeps the current runtime usable while database creation and initial system data are Drizzle-owned.
+- The failed PR CI run was `51747147441`; its failure was limited to the missing singleton row. Typecheck, Caddy validation, baseline generation/application, exact catalog probe, static DB policy, and zero-FK/trigger assertions all passed. Push CI `51747141890`, Catalog Audit `51747147440`, and Dependency Probe `51747147429` passed on the same HEAD.
+- No historical Prisma SQL was modified or executed. No persistent database was modified. The next exact-HEAD CI run must pass the new seed step twice and all password-reset integration tests before this fix is accepted.
+
+**Next:** validate this seed and shared CI change on its exact HEAD. After the full suite passes, commit the reviewed Drizzle baseline and snapshot, then add an additive forward-migration and failure/retry proof.
+
+
+## 6.63 D1.12a full-baseline + system-seed CI acceptance (2026-12-25)
+
+- Corrected the first Drizzle-only shared-CI failure by adding the required `PasswordResetEmailControl(id=1)` system row through an idempotent Drizzle seed. Historical SQL inspection across all 28 Prisma migration files found exactly one DML seed statement: the password-reset control singleton. No other historical migration contains INSERT/UPDATE/DELETE data initialization.
+- Exact accepted HEAD: `bc99b71ece269092894160e275ced5e169d47d8b`.
+- Exact-HEAD Push CI [51747575140](https://github.com/lza/calendar/actions/runs/51747575140), PR CI [51747580357](https://github.com/lza/calendar/actions/runs/51747580357), Drizzle Dependency Probe [51747580334](https://github.com/lza/calendar/actions/runs/51747580334), and PostgreSQL 16 Catalog Audit [51747580335](https://github.com/lza/calendar/actions/runs/51747580335) all succeeded.
+- The shared CI now uses one PostgreSQL 16 Alpine service and one CI job. It no longer has a separate duplicate migration-validation job or calls `pnpm db:deploy`. It creates the complete candidate baseline from `lib/db/schema/index.ts`, applies through Drizzle, verifies exact catalog parity and second-run no-op, runs `db:seed-system-data` twice, then runs static database policy and zero-FK/trigger assertions before tests.
+- Test results on exact HEAD: unit suite 92/92 passed; PostgreSQL integration suite 120 passed, 0 failed, 1 skipped; Next.js production build succeeded. The integration tests continue using Prisma Client for now, but their database was created exclusively by Drizzle and seeded exclusively by Drizzle.
+- The Catalog Audit independently started from an empty PostgreSQL 16.16 database, generated `0000_long_lady_vermin.sql` and one snapshot, applied the migration twice through the Drizzle migrator, matched accepted D1.10 catalog fingerprint `57a4fb31d0e73d71e13f5feee245d652f7e800d3e0a2555aec4f164f5530206b`, and verified one Drizzle ledger row with no `_prisma_migrations`.
+- All six current workflow files were scanned: none contains Prisma migration commands, Git push commands, or `contents: write`. Actions remain read-only.
+- D1.12a is accepted. The generated baseline remains a CI artifact and has not yet been committed to `drizzle/migrations`; no persistent application database was modified.
+- PR #73 remains Open / Draft / Unmerged at this acceptance HEAD; PR #72 remains Open / Draft / Unmerged.
+
+**Next:** materialize and review the successful baseline SQL + snapshot into the committed `drizzle/migrations` history. Then prove one additive forward migration, second-run no-op, and failure/rollback/retry semantics against disposable PostgreSQL 16. Only after those gates pass should the normal local `db:init` / `db:reset` / `db:deploy` scripts be switched to Drizzle. Repository/runtime Prisma removal remains later.
+
+
+## 6.64 D1.12b additive migration failure/retry probe implementation (2026-12-25)
+
+- Added `scripts/verify-drizzle-forward-migration.mjs`. It requires an explicit disposable PostgreSQL 16 test database, expects the already-applied one-step baseline, then verifies a second generated migration.
+- The probe injects a deliberate SQL error after the additive DDL, requires the migration to fail atomically, verifies the sentinel table is absent and ledger remains at one row, restores the valid generated SQL, retries successfully, and verifies a second migrate call is a no-op with two ledger rows. It also confirms all 24 original application tables remain present.
+- Both shared CI and PostgreSQL Catalog Audit now generate a temporary fixture schema with one additive table, generate a second migration into the same candidate folder, and execute the rollback/retry probe. The fixture never changes the production Drizzle schema.
+- The exact D1.12a acceptance commit `343a37550ed9bab9bbc14f0bdfb92bac775577a7` passed Push CI [51747888029](https://github.com/lza/calendar/actions/runs/51747888029), PR CI [51747895728](https://github.com/lza/calendar/actions/runs/51747895728), Dependency Probe [51747895652](https://github.com/lza/calendar/actions/runs/51747895652), and Catalog Audit [51747895659](https://github.com/lza/calendar/actions/runs/51747895659).
+- D1.12b implementation is a candidate pending exact-HEAD CI. The committed baseline SQL/snapshot step is still pending; no persistent application database was modified. PR #73 and #72 remain Open / Draft / Unmerged.
+
+**Next:** run the D1.12b exact-HEAD gates. If rollback/retry semantics pass, commit the generated baseline SQL and snapshot, then make all local database lifecycle scripts use Drizzle migrations and the Drizzle system seed.
+
+
+## 6.65 D1.12b additive migration rollback/retry acceptance (2026-12-25)
+
+- Exact candidate HEAD `84fbc95ffcc7f3782d3f5c5f1bd35845da48f093` passed Push CI [51748555034](https://github.com/lza/calendar/actions/runs/51748555034), PR CI [51748560099](https://github.com/lza/calendar/actions/runs/51748560099), Drizzle Dependency Probe [51748560223](https://github.com/lza/calendar/actions/runs/51748560223), and PostgreSQL 16 Catalog Audit [51748560063](https://github.com/lza/calendar/actions/runs/51748560063).
+- Both the shared CI and Catalog Audit generated a temporary second migration that adds `drizzle_migration_probe`. The verifier injected `SELECT 1 / 0` after the generated DDL and observed the expected failure. PostgreSQL rolled back the DDL; the sentinel table was absent and the Drizzle ledger remained at one baseline row.
+- The verifier restored the generated SQL, retried successfully, confirmed the sentinel table exists and the ledger advanced to two rows, then called migrate again and confirmed the ledger remained at two. All 24 original application tables remained present.
+- Shared CI exact-HEAD test results: unit tests 92/92 passed; PostgreSQL integration tests 120 passed, 0 failed, 1 skipped; Next.js production build succeeded. Caddy validation, TypeScript strictness, static DB policy, zero-FK/trigger assertions, Drizzle baseline, forward-migration failure/retry and seed idempotency all passed.
+- Catalog Audit artifact [17834485792](https://github.com/lza/calendar/actions/runs/51748560063/artifacts/17834485792) contains the generated baseline SQL, first snapshot, additive fixture SQL, second snapshot, two-entry journal and catalog evidence. The additive fixture remains CI-only and is not part of the application schema.
+- D1.12b is accepted. The full baseline is still an ephemeral artifact and is not yet committed to `drizzle/migrations`; no persistent application database was modified.
+- PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged. No GitHub Action created a commit or pushed a ref.
+
+**Next:** D1.12c commits the reviewed baseline SQL and snapshot to `drizzle/migrations`. Then CI will stop generating a temporary baseline and instead apply the committed migration chain from an empty PostgreSQL 16 database. After that, switch local `db:init` / `db:reset` / `db:migrate` / `db:deploy` to Drizzle and remove Prisma migration execution paths.
+
+
+## 6.66 D1.12c committed baseline exact-HEAD acceptance (2026-12-25)
+
+- The reviewed first Drizzle baseline is committed in `drizzle/migrations` at exact HEAD `155027c611dded5c8a0eb0db02db16a9593ae820`: `0000_kind_madrox.sql`, `meta/0000_snapshot.json`, and a one-entry `meta/_journal.json`. The CI-only additive fixture migration and its snapshot were deliberately excluded.
+- The committed SQL and snapshot Git blob IDs were independently compared with the extracted CI artifact's local Git object hashes and matched byte-for-byte. The curated one-entry journal was separately verified. The baseline represents 24 application tables and 10 enums; its SQL contains 24 CREATE TABLE, 10 CREATE TYPE and 63 CREATE INDEX statements, with no DML, physical foreign keys or user triggers.
+- Exact-HEAD Push CI [51753099086](https://github.com/lza/calendar/actions/runs/51753099086), PR CI [51753104599](https://github.com/lza/calendar/actions/runs/51753104599), Drizzle Dependency Probe [51753104613](https://github.com/lza/calendar/actions/runs/51753104613), and PostgreSQL 16 Catalog Audit [51753104595](https://github.com/lza/calendar/actions/runs/51753104595) all completed successfully. PR Agent Review [51753104604](https://github.com/lza/calendar/actions/runs/51753104604) was skipped and is not an acceptance gate.
+- The baseline commit is `155027c611dded5c8a0eb0db02db16a9593ae820`. PR #73 remains Open / Draft / Unmerged, stacked on `feat/opaque-rfc9807-prototype`; PR #72 remains Open / Draft / Unmerged. Actions remain read-only; no automated commit or push was performed.
+- No application database was changed. Historical Prisma migrations remain untouched and are not part of the new initialization chain.
+
+**Next:** D1.13 changes the shared CI and PostgreSQL 16 Catalog Audit to copy the committed `drizzle/migrations` chain into an isolated temporary workspace and apply that exact chain from an empty database. The additive rollback/retry fixture is generated only in that temporary copy, never in the committed application migration directory. Re-run Push CI, PR CI, Dependency Probe and Catalog Audit on the new exact HEAD before switching any normal database lifecycle scripts.
+
+
+## 6.67 D1.13 committed baseline workflow acceptance and partial lifecycle cutover (2026-12-25)
+
+- Exact HEAD `46674d1bc69b76d0c3e810f54e4d0ac48f681848` passed Push CI [51754749180](https://github.com/lza/calendar/actions/runs/51754749180), PR CI [51754754305](https://github.com/lza/calendar/actions/runs/51754754305), Drizzle Dependency Probe [51754754309](https://github.com/lza/calendar/actions/runs/51754754309), and PostgreSQL 16 Catalog Audit [51754754342](https://github.com/lza/calendar/actions/runs/51754754342).
+- Shared CI and Catalog Audit now copy the committed one-entry `drizzle/migrations` baseline to an isolated artifact workspace and apply that exact SQL chain to an empty PostgreSQL 16 database. They no longer generate a new baseline from the schema during acceptance. The forward-migration failure/retry fixture is generated only in the temporary copy, not in the committed migration directory.
+- D1.13 accepted: the committed baseline itself is the tested initialization source. No Prisma migration, Prisma migration ledger, or existing-database adoption participates in this path.
+- First bounded lifecycle cutover: `db:migrate` now runs `drizzle-kit generate` to generate a reviewed forward migration without implicitly applying it; `db:deploy` now retains the explicit deploy database-target guard and applies committed migrations using `drizzle-kit migrate`. A static lifecycle-contract check is added to shared CI.
+- Not yet cut over: `db:init`, `db:reset`, `db:studio`, dev/build/typecheck generation, seeds, runtime repositories, auth persistence, integration tests, and Prisma dependencies. These must remain explicitly tracked as Prisma consumers until migrated; do not describe the project as Prisma-free.
+- New lifecycle changes are a partial transition only. The current Prisma runtime must remain until all application queries and transactional semantics have been migrated to Drizzle. No production data migration or production deployment is in scope.
+- PR #73 and PR #72 remain Open / Draft / Unmerged. GitHub Actions are read-only; no automated commit/push is enabled.
+
+**Next:** D1.14 introduces the Drizzle PostgreSQL runtime client/pool and a typed transaction boundary, then migrates a bounded repository domain while preserving query semantics. Continue to keep Prisma available for untouched consumers; remove Prisma only after the full repository, scripts, tests and workflows have been migrated and verified.
+
+
+## 6.68 D1.14 shared Drizzle runtime and transaction boundary (2026-12-25)
+
+- Exact prior HEAD `c25ce09df09233bbe375d2e43f6b555f3a19d2ff` passed Push CI [51755435268](https://github.com/lza/calendar/actions/runs/51755435268), PR CI [51755440486](https://github.com/lza/calendar/actions/runs/51755440486), Drizzle Dependency Probe [51755440518](https://github.com/lza/calendar/actions/runs/51755440518), and PostgreSQL 16 Catalog Audit [51755440564](https://github.com/lza/calendar/actions/runs/51755440564). PR Agent Review was skipped and is not an acceptance gate.
+- Added the application Drizzle runtime in `lib/db/client.ts`: it creates the single shared `pg.Pool`, applies the existing DATABASE_URL sentinel and immutable runtime configuration guards, preserves DATABASE_POOL_MAX bounds (3–5), and exports schema-typed `db`, `Database`, `DatabaseTransaction`, and `withDatabaseTransaction`.
+- Refactored `lib/prisma.ts` into a transitional Prisma adapter over the exact same exported pool. Prisma and Drizzle therefore do not create independent pools or double the configured pool maximum. Existing Prisma callers remain supported during bounded repository migration.
+- This is the D1.14 runtime foundation, not a full runtime cutover: application services, session persistence, auth repositories, seeds, scripts, integration tests and lifecycle scripts still contain Prisma consumers. No application database was modified and no Prisma migration was run.
+- The new HEAD must pass exact-HEAD Push CI, PR CI, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit before D1.14 runtime initialization is accepted. Typecheck/build must verify the Node PostgreSQL Drizzle API and typed transaction wrapper.
+- PR #73 and PR #72 remain Open / Draft / Unmerged. Actions remain read-only and do not commit or push.
+
+**Next:** accept the shared runtime on exact-HEAD CI, then migrate one bounded repository domain using Drizzle while retaining the existing security-sensitive transaction semantics. Continue the repository-wide Prisma consumer inventory before choosing subsequent domains.
+
+
+## 6.69 D1.14 runtime build compatibility and transactional smoke coverage (2026-12-25)
+
+- The first D1.14 exact-HEAD CI run confirmed TypeScript typecheck, unit tests, PostgreSQL integration tests, the Drizzle dependency probe, and the PostgreSQL 16 baseline/catalog/forward-migration audit all passed. The Next.js production build exposed a Turbopack module-resolution issue: schema barrel exports used explicit `.js` suffixes for TypeScript source files. This was not a database/schema parity failure.
+- Normalized all Drizzle schema-local TypeScript imports/exports to extensionless relative specifiers so Next.js/Turbopack, TypeScript bundler resolution, and Drizzle Kit resolve the same source modules.
+- Added PostgreSQL integration coverage proving the Drizzle runtime connects only to the explicit test target and that a thrown transaction callback rolls back its inserted row. A CI static contract check verifies Drizzle and the transitional Prisma adapter receive the same `pg.Pool`, and Prisma does not create a second pool. The test is enabled only when `DATABASE_URL` exactly matches the explicit `AUTH_PERSISTENCE_TEST_DATABASE_URL` and the database name has the required `_test` suffix.
+- Previous exact HEAD `a2bde09c154f0a088df8e1c50bdaa08b6cd3d281`: Push entry succeeded and skipped duplicate shared gates because the branch already had an open PR; PR CI failed only at Next.js build; Dependency Probe and PostgreSQL Catalog Audit passed. Typecheck and the complete pre-build test step passed.
+- The corrected schema source and new transaction tests are submitted together for one exact-HEAD CI cycle. D1.14 remains pending until Typecheck, the complete PostgreSQL suite, Next.js production build, Dependency Probe and Catalog Audit all pass on the corrected HEAD.
+- No application database was modified, no Prisma migration was executed, and the Prisma compatibility adapter remains temporary.
+
+**Next:** after exact-HEAD acceptance, migrate a bounded authentication persistence slice to Drizzle and update its PostgreSQL tests in the same batch, preserving conditional writes, row-lock order, single-use semantics, and credential-version checks.
+
+
+## 6.70 D1.15 authentication rate-limit repository migration (2026-12-25)
+
+- Migrated `lib/auth-rate-limit.ts` from Prisma Client to the typed Drizzle database. The bucket reset/increment remains one PostgreSQL `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` statement, preserving atomic increments under concurrent requests and the existing database-clock window semantics.
+- The 48-hour stale-bucket cleanup now uses the Drizzle schema table. All public login, registration, password-reset, OPAQUE, and account mutation routes continue using the same service API; they now resolve to the shared Drizzle database by default.
+- Updated the PostgreSQL concurrency integration test to execute the rate-limit service through Drizzle while retaining Prisma only for unrelated fixture setup/cleanup. The account write guard test also exercises the Drizzle path.
+- Added a static runtime contract gate proving the Drizzle and transitional Prisma adapters use the same `pg.Pool`; added a guarded PostgreSQL integration test for runtime connectivity and transaction rollback. Removed an invalid test assumption about a non-public Drizzle `$client` property.
+- This batch does not change the rate-limit table schema or migration history. No Prisma migration ran and no application database was modified.
+- D1.15 is pending exact-HEAD Typecheck, PostgreSQL integration suite, production build, Dependency Probe and Catalog Audit.
+
+**Next:** migrate session persistence and the session lookup path as one security-sensitive batch, then migrate the dependent revocation transaction APIs while preserving User-first lock order, credentialVersion checks, audit atomicity and session/channel/challenge invalidation.
+
+
+## 6.71 D1.16 Drizzle session lifecycle migration (2026-12-25)
+
+- Migrated session lookup, legacy and OPAQUE session issuance, expiry calculation, and single-session revocation from Prisma Client to the shared Drizzle runtime.
+- Session issuance preserves the User-row serialization point, current credentialVersion recheck, PostgreSQL-clock expiry validation, and atomic AuthSession + LOGIN_SUCCESS audit insertion. OPAQUE issuance additionally verifies authScheme, exact credentialVersion, pinned opaqueKeyId and non-empty record under the same User lock.
+- Single-session revocation preserves the session-row lock, PostgreSQL timestamp, deterministic dependent-row lock order (DeviceEnrollmentChallenge -> SecureChannel -> RecoveryChallenge), conditional updates, and optional atomic LOGOUT audit event.
+- Updated legacy-session version/race tests, OPAQUE session credential/audit rollback tests, and auth-persistence revocation tests to invoke these services through Drizzle. Prisma remains in the fixture helpers and in not-yet-migrated persistence domains only.
+- This batch does not alter schema or migrations. D1.16 is pending exact-HEAD Typecheck, all PostgreSQL tests, production build, Dependency Probe and Catalog Audit. No local test execution is claimed.
+- No application database was modified and no Prisma migration was executed.
+
+**Next:** migrate the remaining auth-persistence operations (device revocation, user-wide session revocation, recovery challenge completion) as one security-domain batch; preserve the User -> credential -> device -> session -> challenge lock order and the SSO authorization linearization guarantees.
+
+
+### D1.16 test call-site audit correction
+
+The first D1.16 Typecheck found three additional integration-test files still passing Prisma fixtures to the newly Drizzle-typed session/revocation services. Updated those call sites to use the shared Drizzle runtime while retaining Prisma only for fixture creation, trigger setup and cleanup. The failure was limited to test argument types; the new runtime service implementation had no TypeScript diagnostics in that run. The corrected exact HEAD must pass the full CI suite before D1.16 is accepted.
+
+
+## 6.72 D1.17 password-reset and user-wide session revocation migration (2026-12-25)
+
+- Migrated password-reset token reservation, SMTP-failure discard, single-use consumption, and legacy password change to Drizzle. The reservation remains a conditional PostgreSQL User-row UPDATE using `clock_timestamp()`; token replacement, cooldown claim and insertion are atomic.
+- Password-reset consumption now locks User then UserCredential, conditionally deletes the exact unexpired token, rejects OPAQUE credentials without changing their retained password hash, updates the legacy password, atomically increments/upserts credentialVersion, revokes all user sessions and dependent authorization artifacts, deletes sibling reset tokens, and inserts the success audit event in one Drizzle transaction.
+- Migrated user-wide session revocation to Drizzle with the same lock order: User -> AuthSession (ordered) -> DeviceEnrollmentChallenge -> SecureChannel -> RecoveryChallenge. It uses one PostgreSQL timestamp and updates dangling user-owned enrollment challenges as before.
+- Updated forgot-password, reset-password, and account password-change routes to call the Drizzle services. Prisma remains only for account lookup and unrelated password-reset email-control state until those modules are migrated.
+- Updated concurrency, one-time consumption, OPAQUE rejection, cooldown, token replacement, password-change, audit rollback, dangling challenge and user-lock serialization integration tests to invoke the new Drizzle paths. Test fixtures and assertions still use Prisma temporarily.
+- No schema or migration changes were needed. D1.17 is pending exact-HEAD Typecheck, PostgreSQL integration, build, Dependency Probe and Catalog Audit. No local tests are claimed.
+- No application database was modified and no Prisma migration was executed.
+
+**Next:** migrate the remaining device-revocation and recovery-completion transaction services, then migrate the remaining OPAQUE challenge/state persistence modules in a grouped auth-domain batch.
+
+
+### D1.17 TypeScript return-value narrowing correction
+
+The first D1.17 typecheck after the password-change cutover found that `Number.isSafeInteger` does not narrow an optional Drizzle `returning()` field from `number | undefined` to `number`. Both password-change and password-reset consumption now explicitly check the returned value's runtime type before returning or persisting it. No query or transaction semantics changed; the corrected exact HEAD is submitted for a fresh CI cycle.
+
+
+### D1.17 lock-observation test correction
+
+The first D1.17 PostgreSQL run passed 122 tests and skipped one; one concurrency assertion failed because its `pg_stat_activity.query` probe used case-sensitive `LIKE '%FROM "User"%'`, while Drizzle emits lowercase `from`. The lock-observation predicate now uses case-insensitive `ILIKE`, preserving the assertion that user-wide revocation must wait behind an in-flight User-row lock. This corrects the test probe only; production locking code is unchanged. The exact corrected HEAD must rerun the full PostgreSQL suite and all CI gates.
+
+
+## 6.73 D1.18 device revocation migration (2026-12-25)
+
+- Migrated device revocation to the shared Drizzle runtime. It locks the owner-bound AuthDevice row, checks active/not-revoked state, samples one PostgreSQL timestamp, and conditionally revokes the device.
+- Dependent AuthSession rows are locked in primary-key order, followed by DeviceEnrollmentChallenge, SecureChannel and RecoveryChallenge. The service then updates each dependent set and writes DEVICE_REVOKED audit metadata atomically.
+- The account device-revocation route now invokes the Drizzle service; integration tests use Drizzle for the mutation while retaining Prisma fixture setup and assertions.
+- The service remains idempotent for missing/already-revoked devices and preserves the existing incomplete legacy device-owner metadata behavior. No schema or migration changes were required.
+- D1.18 exact-HEAD acceptance completed on `854d0dd508bd06f8145f479cccd1ad16533544de`: Push CI `51760905144` success (shared CI correctly skipped because an open PR exists); PR CI `51760913052` success (Typecheck, PostgreSQL integration tests and Next.js production build); Dependency Probe `51760912885` success; PostgreSQL 16 Catalog Audit `51760912881` success. The initial test-harness failures were corrected in this exact HEAD; all acceptance gates now pass. No local test execution is claimed.
+
+**Next:** migrate recovery challenge completion and the OPAQUE recovery transaction callback to typed Drizzle transactions, then migrate the remaining OPAQUE registration/login challenge state repositories.
+
+
+### D1.18 device-revocation test probe correction
+
+The first D1.18 PostgreSQL run passed Typecheck and all database migration gates; the integration suite passed 121 tests and skipped one, with two test-harness assertions failing. The concurrent-recovery probe matched uppercase Prisma SQL with case-sensitive LIKE, while the Drizzle query is lowercase; it now uses ILIKE. The audit-failure test now inspects nested Drizzle query causes, as the database exception is wrapped by the driver. Device revocation production behavior is unchanged; the corrected exact HEAD must rerun all tests.
+
+
+## 6.74 D1.19 recovery-registration service Drizzle cutover (2026-12-25)
+
+- Migrated `startOpaqueRecoveryRegistration` from Prisma Client to the shared typed Drizzle runtime. The service resolves the recovery owner, then locks User -> UserCredential -> OpaqueAccountRecovery -> pending registration challenges, revalidates factor verification and credentialVersion, consumes the previous pending challenge, creates the replacement five-minute challenge, and writes its audit event in one PostgreSQL transaction.
+- The recovery-registration start API and its integration-test service calls now use the shared Drizzle `db`; Prisma remains temporarily in test fixture setup/cleanup only.
+- Preserved PostgreSQL clock authority, one-pending-challenge uniqueness, concurrent-start serialization via the User lock, and audit/challenge atomicity. No schema or migration change was required.
+- Commit `0f927f66c1bbe61384f011a81a9d927690e393a8` submitted the code. A follow-up cleanup removes an unused schema import and records this checkpoint.
+- This is the first D1.19 service slice only. Email-token persistence, recovery-code consumption/store and rotation callback, OPAQUE login-state persistence, and atomic recovery completion remain Prisma consumers and are not claimed migrated.
+- No local pnpm tests/typecheck/build are claimed; exact-HEAD GitHub Actions acceptance is required. No application database or Prisma migration was run.
+- PR #73 and PR #72 remain Open / Draft / Unmerged.
+
+**Next:** accept the Drizzle recovery-registration slice on exact-HEAD CI, then migrate email-token and recovery-code services together with the OpaqueLoginState transaction callback so code rotation retains single-transaction proof consumption.
+
+
+## 6.75 D1.19 recovery-registration CI correction (2026-12-25)
+
+- Exact-HEAD CI for `7367ead7919c53b1cdd2cb4b4115b2b360ce856d` exposed a test-call-site migration omission: seven recovery-registration test invocations still passed the Prisma fixture client to the now-Drizzle service. The production service and API route typechecked at their call sites; TypeScript failed only at those stale test arguments.
+- Corrected all remaining test invocations to use the shared Drizzle `db` connection (the Prisma fixture client remains limited to fixture setup, inspection, and cleanup in this transitional test file), and removed an unused schema import.
+- The Push workflow completed successfully; the PR quality workflow failed at Typecheck before tests/build. Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit passed on the failed SHA. This follow-up SHA requires a fresh complete CI run; no previous green result is being reused.
+
+
+### D1.19 recovery-registration PostgreSQL timestamp adapter correction
+
+- Exact-HEAD PR CI for `00f69a2487a7873547d39961f01241c2df71ce9d` passed Typecheck and all baseline/catalog gates, but three recovery-registration integration cases failed before assertions. The Drizzle timestamp column encoder received a string from the raw PostgreSQL clock query and raised `value.toISOString is not a function`.
+- Normalize both PostgreSQL clock and calculated expiry values to validated JavaScript `Date` instances before passing them through Drizzle timestamp column encoders. This preserves PostgreSQL clock authority and the five-minute expiry calculation; it does not change challenge semantics.
+- This corrective commit requires a fresh exact-HEAD Push/PR CI, Dependency Probe and Catalog Audit. The D1.19 recovery-registration slice remains pending acceptance until those checks pass.
+
+
+### D1.19 Drizzle recovery-code persistence cutover
+
+- The recovery-code issuance/rotation and consumption services now accept the shared Drizzle database/transaction types. User → UserCredential → Recovery/Code lock ordering is retained; fresh OPAQUE proof consumption remains inside the same transaction as recovery-code revocation/insertion.
+- Recovery-code consumption, FACTOR_VERIFIED transition, and success audit are one transaction. PostgreSQL remains the clock authority; raw clock results are normalized to Date before timestamp writes.
+- The recovery-code HTTP route now reads the credential and calls the services through Drizzle. Integration fixtures continue to use the transition Prisma client only for setup/assertion/cleanup; service execution uses the shared Drizzle client.
+- This batch requires fresh exact-HEAD typecheck, PostgreSQL integration, build, Dependency Probe and Catalog Audit before acceptance.
+
+
+### D1.19 Drizzle OPAQUE login-state single-use consumption
+
+- OPAQUE login-state consumption now claims and reads the encrypted state through the shared Drizzle executor. The transaction parameter accepts the caller's Drizzle transaction, preserving atomicity with recovery-code proof consumption and replacement.
+- The atomic claim still uses PostgreSQL clock time and a conditional update; decryption occurs only after the single-use claim, and ciphertext/key material cleanup remains in finally blocks.
+- The integration test now exercises login-state consumption through Drizzle. Login-state persistence remains on the temporary Prisma path and is a separate follow-up slice.
+
+
+### D1.19 Typecheck call-site correction after OPAQUE login-state consumption cutover
+
+- Exact-HEAD CI for `e370f98f8fb5808e393490d34f936ff2b6a9b471` passed Push CI, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit; PR CI failed at Typecheck.
+- Corrected the remaining OPAQUE login-finish route and login-completion integration-test call sites to pass the shared Drizzle database to `consumeOpaqueLoginState`. Prisma remains only for the route's still-unmigrated account lookup/audit path and the test's fixture setup/assertions/persistence until the next persistence slice.
+- Corrected two stale integration-test references: recovery-code rotation now uses Drizzle rather than the Prisma fixture, and recovery-registration tests now call the Drizzle service through the imported `drizzleDb` (the local Prisma fixture remains for setup/assertion/cleanup).
+- These are call-site/type-boundary corrections; no service contract was weakened and no schema or migration history changed. The corrected HEAD requires a fresh exact-HEAD Push/PR CI, Dependency Probe and Catalog Audit. No local pnpm checks are claimed.
+
+**Next:** finish the OPAQUE login-state persistence cutover and recovery-email token services, then complete the atomic recovery credential replacement/revocation transaction.
+
+
+### D1.19 recovery-code authorization test fixture correction
+
+- Exact-HEAD CI for `aad3f85edcf91d350de13aa4192d989dcfa5dd32` passed Push CI, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit; PR CI failed at Typecheck on one remaining recovery-code-store test call that passed its Prisma fixture to the Drizzle service.
+- Updated that authorization-rejection test to use the shared Drizzle database, consistent with the other service calls in the same test file. Prisma remains only for fixture setup, direct assertions and cleanup.
+- No production behavior or schema changed. The new exact HEAD requires all four CI acceptance gates to pass again.
+
+
+### D1.19 OPAQUE login-state GCM authentication-tag correction
+
+- Exact-HEAD PR CI for `de2f77fc3002f5fcd8dbed76c8a32e7674ddc8d7` passed TypeScript typecheck and all Drizzle baseline, dependency and PostgreSQL catalog gates, but two PostgreSQL integration tests failed when decrypting OPAQUE login state with `Unsupported state or unable to authenticate data`.
+- Root cause: persistence correctly stored the AES-256-GCM authentication tag, but the Drizzle consumption path created the decipher and set AAD without calling `decipher.setAuthTag(row.authTag)`. GCM finalization therefore rejected every otherwise valid ciphertext.
+- The correction supplies the stored tag to the decipher before decryption. This preserves authentication failure for modified ciphertext/tag, identity-bound AAD, single-use claim-before-decrypt semantics, and fail-closed behavior.
+- This is a security correctness fix, not a relaxation of validation. No schema or migration changed. Exact-HEAD PostgreSQL integration and full PR CI must pass before continuing the persistence cutover.
+- PR #72 and PR #73 remain Open / Draft / Unmerged; no local test execution is claimed.
+
+
+## 6.77 D1.19 OPAQUE login-state persistence and recovery-email token Drizzle cutover (2026-12-25)
+
+- Migrated OPAQUE login-state persistence to the shared Drizzle runtime. User -> UserCredential row locking, exact authScheme/credentialVersion/opaqueKeyId/record checks, PostgreSQL-clock TTL sampling after locks, pending-state replacement, partial unique-index invariant, AES-256-GCM ciphertext/tag and wrapped-DEK persistence are preserved. The consumer already used Drizzle; both persistence and consumption now share the same runtime.
+- Migrated OPAQUE account-recovery email start and confirmation services to Drizzle. Both flows preserve User -> UserCredential -> OpaqueAccountRecovery -> OpaqueAccountRecoveryToken lock order, digest-only 256-bit bearer tokens, PostgreSQL clock expiry, pending recovery revocation, one-time conditional token consumption, EMAIL_VERIFIED transition, and atomic audit insertion.
+- Switched the recovery start and confirmation routes to invoke the Drizzle services. Account lookup and password-reset email-budget control remain transitional Prisma consumers and are not claimed migrated.
+- Updated integration tests so Prisma is retained only for fixture setup, direct inspection and cleanup; the migrated services execute through the shared Drizzle runtime. Tests continue covering ciphertext-at-rest, identity binding, credential rotation, tamper rejection, TTL, replay, concurrent starts and one-winner email confirmation.
+- No schema or migration changed. No local pnpm checks are claimed. This batch requires exact-HEAD typecheck, complete PostgreSQL integration suite, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit.
+- PR #72 and PR #73 remain Open / Draft / Unmerged. No application database or Prisma migration was run.
+
+**Next:** migrate remaining OPAQUE recovery completion/credential replacement and its routes/tests as one atomic domain slice; then continue registration/login challenge persistence and fixtures/scripts/lifecycle migration.
+
+
+### D1.19 Drizzle cutover import normalization
+
+- During post-commit source review of `c7168d60e9bc85c03c7d1dc9f7880eddb824cf18`, found a duplicate type-only import of the shared database types in `opaque-login-state.ts`. Consolidated it before accepting the CI result. No runtime behavior changed; the new exact HEAD must pass a fresh full CI cycle.
+
+
+### D1.19 OPAQUE login-state persistence call-site correction
+
+- Exact-HEAD PR CI for `b9a33fff31b37387903694523bb201f2fda0e388` passed the Drizzle Dependency Probe and PostgreSQL 16 baseline/catalog audit, but stopped at TypeScript typecheck before database tests/build.
+- The login-start route still passed the transitional Prisma client to `persistOpaqueLoginState`, and the login-completion integration test did the same when creating challenges. Both now pass the shared Drizzle database. Prisma remains in the route only for the still-unmigrated account lookup; in the test it remains for fixture setup, inspection and cleanup.
+- This corrects the adapter boundary only; no query semantics, schema or migration history changed. The new exact HEAD must pass typecheck, the complete PostgreSQL integration suite, build, Dependency Probe and Catalog Audit before D1.19 can be accepted.
+
+
+## 6.78 D1.19 atomic OPAQUE recovery completion Drizzle cutover
+
+- Migrated the final OPAQUE recovery completion transaction from Prisma Client to the shared typed Drizzle runtime. The recovery finish route and all completion-service integration calls now use Drizzle; Prisma remains in the integration file only for fixture creation, assertions, trigger injection and cleanup.
+- Preserved the transaction's User -> UserCredential -> PasswordResetToken -> OpaqueAccountRecovery -> recovery registration challenge lock sequence, followed by deterministic locks for recovery tokens/codes and device -> session -> enrollment challenge -> channel -> recovery challenge -> OPAQUE login/registration challenges.
+- Credential replacement, credentialVersion increment, recovery completion, stale recovery/token/code invalidation, legacy password-reset token deletion, session/channel/device/challenge revocation, and success audit insertion remain in one PostgreSQL transaction. The update uses exact credential-version and state predicates and fails the transaction on an unexpected row count.
+- PostgreSQL remains the time authority; one validated clock_timestamp value is used for all completion timestamps. The audit metadata records affected-row counts from RETURNING results. No schema or migration change was made.
+- This is a Drizzle adapter cutover, not yet an accepted completion until exact-HEAD TypeScript, PostgreSQL integration/concurrency/rollback tests, build, Dependency Probe and Catalog Audit pass. No local test execution or database migration is claimed.
+- PR #72 and PR #73 remain Open / Draft / Unmerged.
+
+**Next:** verify this exact recovery-completion cutover on CI. After acceptance, migrate remaining OPAQUE registration/login challenge persistence and remaining auth/key scripts, fixtures and database lifecycle commands before removing Prisma packages and generated runtime code.
+
+
+## 6.79 D1.19 OPAQUE legacy registration challenge Drizzle cutover (2026-12-25)
+
+- Migrated the authenticated legacy-account OPAQUE registration challenge start/finish service from Prisma Client to the shared typed Drizzle runtime.
+- The start flow retains the User row lock, password-hash snapshot revalidation, LEGACY_SCRYPT scheme and empty-record checks, replacement of the previous pending challenge, five-minute PostgreSQL-clock expiry, credential-version snapshot, and one-pending-challenge uniqueness.
+- The finish flow retains the User lock, owner-bound and unexpired conditional single-use challenge claim, credential-version validation, no-overwrite checks, and atomic credential-record update. A failed validation rolls back challenge consumption.
+- Both registration API routes now call the shared Drizzle database. The integration tests execute the migrated services through Drizzle; Prisma remains only for fixture creation, direct inspection and cleanup.
+- No schema or migration changed. The OPAQUE login-state persistence/consumption path is already on Drizzle; login-start account/credential lookup and login-finish account/audit lookups remain transitional Prisma consumers and are not claimed migrated.
+- No local pnpm tests/typecheck/build are claimed. This exact commit requires full PR CI, PostgreSQL integration, build, Dependency Probe and PostgreSQL 16 Catalog Audit.
+- PR #72 and PR #73 remain Open / Draft / Unmerged. No application database or Prisma migration was run.
+
+**Next:** migrate the remaining OPAQUE login account/credential lookup and audit paths together with any associated fixture/script call sites, then continue the remaining auth/key and database lifecycle cutover.
+
+
+### D1.19 OPAQUE registration cutover type-safety cleanup
+
+- Removed an unused local binding around the explicit UserCredential row-lock query. The SQL lock itself remains unchanged; this is a TypeScript no-unused-locals cleanup discovered during post-commit review.
+- The follow-up commit supersedes the just-pushed registration cutover SHA for acceptance; only the newest exact HEAD's full CI will be treated as authoritative.
+
+
+### D1.19 OPAQUE registration Drizzle call-site correction
+
+- Exact-HEAD PR CI for `6e9ee3b5f27d018cbc2cc322fe2aeb94dc56545a` passed the Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit, but failed TypeScript typecheck before integration tests/build.
+- Corrected the registration-start route's remaining Prisma account lookup to the shared Drizzle query API. The password-hash snapshot is still read before password verification and is revalidated under the User row lock inside the registration challenge transaction.
+- Corrected all remaining registration integration service calls to pass `drizzleDb`; the separate Prisma fixture client is retained only for fixture setup, direct assertions and cleanup.
+- This is a call-site adapter correction only. No schema, migration, lock ordering, password verification or challenge semantics changed. The corrected exact HEAD requires a fresh complete PR CI and all database gates; previous green checks are not reused.
+
+
+### D1.19 OPAQUE registration challenge timestamp adapter correction
+
+- Exact-HEAD PR CI for `496af66e6fc16faad27e36f414ba1d19da8e9c74` passed TypeScript typecheck and the Drizzle baseline/catalog gates, but five OPAQUE registration challenge integration tests failed before their assertions with Drizzle `PgTimestamp.mapToDriverValue` reporting `value.toISOString is not a function`.
+- Root cause: when a legacy account had no `UserCredential` row yet, the registration-start service inserted the initial credential using the raw `clock_timestamp()` result without normalizing it. The later challenge-expiry clock path already normalized its result; the initial credential timestamp path did not.
+- Normalize and validate the initial PostgreSQL clock result as a JavaScript `Date` before writing `UserCredential.updatedAt`. PostgreSQL remains the time authority; lock order, password-hash snapshot revalidation, credential-version snapshot, challenge expiry, single-use claim and transaction semantics are unchanged.
+- The corrected exact HEAD requires a fresh full PR CI, including PostgreSQL integration and Next.js production build, plus Dependency Probe and PostgreSQL 16 Catalog Audit. No local checks are claimed.
+
+
+### D1.19 OPAQUE registration challenge acceptance and login Drizzle cutover (2026-12-25)
+
+- Exact HEAD `56d0d392d5961e0770c3486c9348b6b54cce6846` passed the full PR CI: TypeScript typecheck, all PostgreSQL integration tests, Next.js production build, Drizzle dependency probe, and PostgreSQL 16 catalog audit. The preceding timestamp adapter defect is resolved; registration challenge D1.19 cutover is accepted.
+- Migrated OPAQUE login-start and login-finish account/credential lookup from Prisma raw SQL to typed Drizzle LEFT JOIN queries over User and UserCredential. The selected fields and nullable credential semantics remain equivalent.
+- Migrated login failure audit persistence to the shared Drizzle database. The audit service retains best-effort behavior: database errors are logged only by coarse error class and return null, without changing generic authentication responses or exposing account existence.
+- Both OPAQUE login routes no longer import or call Prisma. The legacy password login route also now passes the shared Drizzle database to the common login-failure audit service; its account/credential lookup remains a separate transitional Prisma query. The login failure audit integration test invokes the Drizzle service while retaining Prisma only for fixture setup, direct assertions, trigger injection, and cleanup.
+- Existing protocol dummy-record behavior, rate limits, credential-version checks, one-time challenge consumption, generic 401 response, and session issuance flow are unchanged. No schema or migration changed.
+- This login batch is pending exact-HEAD CI acceptance. No local pnpm checks are claimed; PR #72 and PR #73 remain Open / Draft / Unmerged.
+
+
+### D1.19 Legacy password login Drizzle cutover (2026-12-25)
+
+- Migrated the remaining legacy Scrypt login account/credential lookup from Prisma raw SQL to a typed Drizzle LEFT JOIN over User and UserCredential.
+- The common login failure audit was already migrated to Drizzle in the preceding batch; this change removes the last Prisma dependency from the password login route.
+- Legacy accounts without a UserCredential row still default to LEGACY_SCRYPT and credential version zero. OPAQUE accounts remain prohibited from falling back to a retained legacy password hash. Password verification, rate limits, generic 401 response, credential-version enforcement, session issuance and user response fields are unchanged.
+- This exact-HEAD change is pending full PR CI and PostgreSQL integration acceptance. No schema or migration changed; no local pnpm checks are claimed.
+
+
+### D1.19 Password-reset email control and reset-route Drizzle cutover (2026-12-25)
+
+- Migrated the global SMTP budget / circuit-breaker service to typed Drizzle transactions over the singleton PasswordResetEmailControl row. PostgreSQL row-lock serialization, hourly budget, half-open probe lease, generation fencing, and database-clock semantics are retained.
+- Migrated the forgot-password account/credential lookup to a Drizzle LEFT JOIN and moved SMTP reservation/outcome persistence to the shared Drizzle database. Generic public responses, OPAQUE-account exclusion, token discard on budget denial, and ambiguous SMTP-delivery handling are unchanged.
+- Migrated reset-password token lookup to the typed Drizzle PasswordResetToken table; token consumption and credential/session mutation were already performed by the Drizzle domain service.
+- Migrated SMTP breaker integration tests to the shared Drizzle database and typed schema queries. The suite retains explicit cleanup because it mutates the global singleton control row and exercises genuine concurrent transactions.
+- This batch is committed as one exact-HEAD change and awaits full PR CI. No local pnpm checks are claimed. Device-enrollment and registration cutovers remain outstanding.
+
+
+### D1.19 Exact-HEAD CI correction: OPAQUE recovery-start route adapter (2026-12-25)
+
+- Exact-HEAD PR CI for `c95d5f48fc1fdc66117a82483f3a5afd65da866d` passed the Drizzle Dependency Resolution Probe and PostgreSQL 16 Catalog Audit; Push CI passed. PR CI failed at TypeScript typecheck because the OPAQUE recovery-start route still passed the transitional Prisma client to the already-Drizzle password-reset email budget and outcome services.
+- Removed the route's remaining Prisma dependency. Account/credential lookup now uses a typed Drizzle LEFT JOIN, and SMTP reservation/outcome persistence uses the shared Drizzle database. OPAQUE record/key presence checks, generic public response, deferred work, token handling, and delivery-ambiguity behavior are retained.
+- This is a missed call-site adapter migration discovered by exact-HEAD CI. No schema or migration changed. The corrective exact HEAD requires a fresh full PR CI, Dependency Probe and PostgreSQL 16 Catalog Audit; no prior green gate is reused.
+
+
+## 2026-12-25 Drizzle 认证入口继续迁移
+
+- `55ea20d` 的最新 HEAD 专属 Push CI、PR CI、Drizzle Dependency Probe 与 PostgreSQL Catalog Audit 全部通过；PR CI 的 PostgreSQL 集成测试和 Next.js production build 均已完成成功。
+- 本轮将 `app/api/auth/register/route.ts` 从 Prisma 查询/事务切换到共享 Drizzle `db`：邮箱预查、User 创建和 CalendarSettings 初始化均由 Drizzle 完成；用户与设置仍处于同一数据库事务，账号创建仍不自动登录。
+- 保留 IP / 邮箱限流、先执行密码 KDF 的重复邮箱路径、统一公开响应，以及并发唯一键冲突的幂等响应。PostgreSQL 唯一约束冲突按 SQLSTATE `23505` 处理。
+- 当前提交只覆盖注册入口；设备登记服务及 start/finish 路由仍待迁移，相关 PostgreSQL 测试仍使用 Prisma fixture。不得把本次提交视为设备登记子任务完成。
+- Drizzle 子任务：D1.19 OPAQUE 恢复/注册挑战与登录链路迁移已完成；密码重置邮件控制与 OPAQUE recovery start 调用方已迁移；本轮完成普通账号注册入口。设备登记、脚本/seeds/fixtures、数据库生命周期命令、Prisma 历史归档与运行时完全移除仍未完成。
+- 本轮提交后必须以新 SHA 的 Push / PR CI 重新验收；不沿用 `55ea20d` 的绿灯。
+
+
+## 2026-12-25 Device enrollment Drizzle cutover
+
+- Migrated the device-enrollment challenge issuance and proof-completion services to the shared typed Drizzle database. User -> UserCredential -> Session -> EnrollmentChallenge lock order, PostgreSQL clock authority, pending-challenge replacement, single-use challenge consumption, P-256 SPKI/signature verification, atomic device creation/session binding/audit, and rollback on audit or binding failure are retained.
+- Migrated both device-enrollment start/finish API routes to the shared Drizzle runtime. They no longer import the Prisma compatibility client.
+- Updated issuance and completion integration tests to invoke the Drizzle services. Prisma remains in these tests only for transitional fixture creation, direct assertions, trigger setup, and cleanup; the dedicated schema-constraint challenge suite remains on the transitional fixture client.
+- No schema or migration changed. No local pnpm checks are claimed. This batch requires exact-HEAD TypeScript, PostgreSQL integration/concurrency/rollback tests, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit.
+- Device enrollment service/routes are no longer outstanding Prisma runtime consumers. Remaining Drizzle work includes remaining fixture/setup helpers, scripts/seeds/database lifecycle commands, and final Prisma archive/runtime/package removal.
+
+
+## 2026-12-26 Drizzle key lifecycle and reference seed cutover
+
+- Migrated KEK rotation creation to typed Drizzle with deterministic key-row locks, serializable isolation, and PostgreSQL unique/serialization conflict handling. Integration tests now exercise the Drizzle service while retaining transitional Prisma fixture setup/assertions.
+- Migrated China festival reference seeding, administrator seeding, authentication key registry audit, and authentication key metadata registration to the shared Drizzle runtime.
+- These scripts no longer import the Prisma compatibility client. Seed writes retain their prior idempotency and lifecycle consistency checks.
+- No schema changes. The OPAQUE test-account fixture and recovery challenge completion are still Prisma consumers; remaining fixture helpers and database lifecycle commands remain outstanding.
+- Exact-HEAD CI is required before the next batch.
+
+
+## 2026-12-26 OPAQUE test-account fixture Drizzle cutover
+
+- Migrated `scripts/seed-opaque-test-account.ts` from the Prisma compatibility client to the shared Drizzle runtime and typed User/UserCredential schema.
+- Preserved strict local `calendar_auth_test` target checks, explicit external-email opt-in, unique new-account-only behavior, OPAQUE client/server registration, credential format validation, atomic User + UserCredential creation, and secret-buffer cleanup.
+- The fixture now closes the shared PostgreSQL pool instead of disconnecting Prisma. No schema or migration changed.
+- Exact-HEAD TypeScript, full PostgreSQL integration suite, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit are required before acceptance.
+
+
+## 2026-12-26 Device recovery challenge Drizzle cutover
+
+- Migrated `completeRecoveryWithChallenge` from Prisma Client transactions/raw queries to the shared typed Drizzle transaction runtime; all device-recovery persistence integration calls now invoke it through `drizzleDb`.
+- Preserved the User -> UserCredential -> device -> session -> recovery challenge lock order, credential-version match, owner/device/session binding, pending-state checks, PostgreSQL-clock expiry enforcement, conditional single-use challenge consumption, and callback-in-transaction rollback semantics.
+- The concurrent recovery-versus-device-revocation test remains a real multi-connection lock test; it was not converted to a rollback-only fixture transaction.
+- No schema or migration changed. Exact-HEAD CI must verify TypeScript, all PostgreSQL integration/concurrency/rollback tests, Next.js build, Dependency Probe and Catalog Audit.
+
+
+## 2026-12-26 recovery service migration syntax repair
+
+- The first Drizzle cutover commit contained a malformed duplicated function declaration caused by an offset-based source replacement; exact-HEAD CI caught it at TypeScript parsing before integration tests ran.
+- Replaced the complete function region using stable source boundaries. The function now has one Drizzle signature and retains the transaction/lock/expiry/single-use semantics documented above.
+- No schema, migration, or workflow changes. Re-run the complete PR quality gates before further migration batches.
+
+
+## 6.3 Drizzle 测试持久化迁移（2026-12-26）
+
+- 基线分支：`feat/drizzle-migration`；本轮修改前 HEAD：`a87375eec245c1971887e73a5fe6c5fd7dee1f30`；PR #73 保持 Open / Draft / 未合并。
+- 修改前 HEAD `a87375e` 的 Push CI、PR CI、Drizzle Dependency Resolution Probe、PostgreSQL Catalog Audit 均已通过。
+- 将 `tests/opaque-account-recovery-email.integration.test.ts` 的 fixture 创建、数据断言、过期 token 更新、并发状态读取和清理全部切换到共享 Drizzle API；该文件不再依赖 Prisma Client 或 PrismaPg。
+- 保留六项原有测试语义：token digest-only、邮件确认单次消费、重复请求撤销旧恢复事务、过期与 credentialVersion 失效、并发确认单一赢家、并发恢复请求串行化。
+- 只改测试持久化层，不改变生产服务行为或数据库 Schema；清理通过 Drizzle transaction 按逻辑引用顺序显式执行。
+- 下一步继续分批迁移其他 integration test 的 Prisma fixture/setup/assertion；真实并发用例保留独立连接/事务，不改造成单事务回滚测试。
+
+
+## 2026-12-26 recovery email integration assertion correction
+
+- Exact-HEAD PR CI for `f9d9498` passed TypeScript, Drizzle lifecycle contract, shared-pool contract, empty PostgreSQL 16 baseline, fixture rollback/retry, system seed, static database policy and PostgreSQL catalog checks. Push CI, Dependency Probe and Catalog Audit also passed.
+- PostgreSQL integration tests exposed one incorrect assertion in the newly Drizzle-migrated recovery-email test: it counted every audit event for the fixture user, including the expected recovery-start event, while asserting that only the email-verification event existed.
+- Narrowed the assertion to `OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED` with result `SUCCESS`. The concurrent confirmation result assertion itself was already passing; this is a test assertion correction, not a production-service concurrency change.
+- No schema, migration, production service, or workflow change. The corrective commit requires fresh exact-HEAD Push/PR CI and the Drizzle-specific gates.
+
+
+## 2026-12-26 Drizzle fixture helper compatibility correction
+
+- Exact-HEAD PR CI for `945b8c3` passed the Drizzle Dependency Resolution Probe and PostgreSQL 16 Catalog Audit, while Push CI's PR-detection path succeeded. The PR quality-gate job failed at TypeScript typecheck because existing tests still passed transitional Prisma clients to the newly transaction-typed fixture helper.
+- Kept existing call sites source-compatible temporarily, but made the first legacy client argument intentionally unused. Both `deleteUserFixtures` and `createUserWithCredential` now execute all persistence through the shared Drizzle pool and their own Drizzle transactions.
+- This avoids retaining a Prisma dependency inside the helper and avoids a broad unrelated test-call-site rewrite in the same fix. The compatibility argument is transitional and can be removed as each remaining integration test is migrated.
+- No schema, migration, production runtime, or test assertion behavior changed. Exact-HEAD PR CI must rerun typecheck, PostgreSQL integration suite, build, Dependency Probe and Catalog Audit.
+
+
+## 2026-12-26 Drizzle fixture generated-field compatibility correction
+
+- Exact-HEAD PR CI for `f767d6134064ad2c4a785782bfec725b115b31eb` passed the Drizzle Dependency Resolution Probe, PostgreSQL 16 Catalog Audit and Caddy ingress validation, but stopped at TypeScript typecheck. The migrated shared fixture helper's Drizzle insert types incorrectly required `User.id`, `User.updatedAt`, `UserCredential.id` and `UserCredential.updatedAt` at existing call sites that previously relied on Prisma-generated fixture defaults.
+- Updated `createUserWithCredential` to make those four fields optional at the helper boundary and explicitly generate UUIDs plus timestamps when callers omit them. Explicit caller-supplied IDs/timestamps remain honored. Both inserts still execute in one Drizzle transaction through the shared pool.
+- The first legacy Prisma-client parameter remains temporarily accepted but unused for call-site compatibility; it is not used for persistence.
+- This correction changes test fixture construction only; no production service, schema, migration, workflow, or assertion semantics changed. The next exact-HEAD PR run must pass TypeScript before PostgreSQL integration and build can be considered.
+
+
+## 2026-12-26 Account API Drizzle cutover
+
+- Migrated `app/api/account/avatar/route.ts` GET/POST/DELETE persistence to typed Drizzle queries on the shared database pool. Binary image validation, size limits, response headers, rate limits and generic error handling are unchanged.
+- Migrated `app/api/account/devices/route.ts` device listing to the typed Drizzle AuthDevice table, retaining the user scope, deterministic createdAt-desc/id-asc ordering, 100-row limit and current-session marker.
+- Migrated `app/api/account/profile/route.ts` nickname update to Drizzle UPDATE ... RETURNING, preserving response fields and validation; a missing row now receives an explicit not-found response rather than assuming an update succeeded.
+- Migrated `app/api/account/password/route.ts` account/password-hash and credential-scheme reads to Drizzle. The existing atomic password-change service was already Drizzle-backed; password verification, OPAQUE exclusion, credential-version mutation, session revocation/reissue and audit semantics are unchanged.
+- No schema, migration or authorization policy changed. The adjacent device-revocation and OPAQUE recovery-code routes were already Drizzle-backed and were reviewed; neither needed a persistence change in this batch.
+- This exact HEAD requires fresh Push/PR CI, TypeScript, PostgreSQL integration, Next.js production build, Dependency Probe and PostgreSQL 16 Catalog Audit. No local checks are claimed.
+
+
+## 2026-12-26 Calendar and festival API Drizzle cutover
+
+- Migrated the Calendar Settings PATCH endpoint to the shared Drizzle database. The settings upsert locks the logical User row, rejects unavailable users, and preserves the single-row-per-user upsert behavior.
+- Migrated custom festival list/create/update/delete endpoints and their transaction-backed domain operations to Drizzle. User ownership and role are read under a User row lock; administrators create PUBLIC festivals, ordinary users create PERSONAL festivals, and mutation scope checks remain inside the transaction. Date-range validation and response schemas remain enforced.
+- Migrated China Festival admin list/create/update/activation/delete endpoints to Drizzle. List pagination/search is typed, writes recheck ADMIN role under a row lock, and every mutation is constrained to country CN. JSON date-rule schema-version validation remains at the response boundary.
+- Added a dedicated Drizzle calendar persistence module. Existing Prisma-backed calendar domain functions remain temporarily for the holiday-version import/history routes and their integration tests; this commit does not claim the entire calendar domain is Prisma-free.
+- No schema or migration changed. Exact-HEAD TypeScript, PostgreSQL integration tests, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit are required before acceptance. No local pnpm checks are claimed.
+
+
+## 2026-12-26 Calendar API exact-HEAD TypeScript correction
+
+- Exact-HEAD PR CI for `928d29b01a6603581d53c6526328d1385ac81988` passed Push CI, Drizzle Dependency Resolution Probe and PostgreSQL 16 Catalog Audit. The PR quality gate stopped at TypeScript typecheck before integration tests/build.
+- Corrected three type errors in the new calendar Drizzle persistence layer: imported the date-bound operators used by the admin public-festival year filter; handled the aggregate count query as a potentially empty result; and normalized Zod partial-patch fields so absent properties are omitted rather than passed as explicit `undefined` under `exactOptionalPropertyTypes`.
+- No behavior, schema, migration, lock ordering, route contract or authorization policy changed. All prior green gates are tied to the old SHA and must be rerun on the corrective commit.
+
+
+## 2026-12-26 Annual schedule and statutory rule version Drizzle cutover
+
+- Added a dedicated typed Drizzle persistence module for annual holiday schedule and statutory rule version lifecycle operations: import, activate/deactivate, and delete.
+- Migrated the annual-schedule and holiday-rules import/activation/deletion API routes away from the Prisma compatibility client. Admin role is rechecked under a locked User row in the same transaction; advisory transaction locks continue to serialize version mutations.
+- Preserved annual schedule single-active-version-per-country/year behavior and statutory effective-date timeline clipping/deactivation rules. Country CN scope remains enforced for activation and deletion; imports retain the document country and unique-version enforcement.
+- Updated calendar integration coverage to invoke the Drizzle version services while retaining transitional Prisma only for existing fixture creation, non-version calendar domain coverage, and independent read assertions. Concurrent import and activation cases remain real concurrent transactions.
+- No schema or migration changed. Exact-HEAD CI must verify TypeScript, PostgreSQL integration/concurrency tests, Next.js build, Dependency Probe and Catalog Audit; no local checks are claimed.
+
+
+## 2026-12-26 Calendar integration settings fixture type correction
+
+- Exact-HEAD PR CI for `46a91b2` passed Push CI, Drizzle Dependency Resolution Probe, PostgreSQL 16 Catalog Audit and Caddy ingress validation. The PR quality gate stopped at TypeScript typecheck because the missing-user rejection test passed only `year` to `upsertCalendarSettings`, whose production contract correctly requires the complete `CalendarSettingsInput`.
+- Updated that negative test to pass a complete, schema-valid settings object while retaining its randomly generated nonexistent user ID and the expected `CALENDAR_USER_UNAVAILABLE` assertion.
+- This is a test-fixture typing correction only; no production code, schema, migration, workflow, or runtime behavior changed. Exact-HEAD PR CI must rerun before further migration work is stacked.
+
+
+## 2026-12-26 Calendar integration suite Drizzle cutover
+
+- Removed the Prisma client and Prisma PostgreSQL adapter from `tests/calendar-data.integration.test.ts`. The suite now creates its four role-specific User fixtures through the shared Drizzle pool and removes them through the Drizzle fixture cleanup helper.
+- Migrated custom festival, ChinaFestival, annual schedule and statutory-rule fixture writes, reads, counts and cleanup statements to typed Drizzle table operations. Domain service calls remain on their already-migrated Drizzle implementations.
+- Preserved the test scenarios and independent pool-backed concurrency behavior: annual schedule imports/activations and statutory-rule imports/activations still execute concurrent service transactions via `Promise.all`; no encompassing rollback transaction was introduced.
+- No production runtime, schema, migration, or authorization behavior changed. Exact-HEAD TypeScript, PostgreSQL integration tests, Next.js build, Dependency Probe and Catalog Audit must pass before acceptance. No local test execution is claimed.
+
+
+## 2026-12-26：Calendar Prisma 领域服务遗留模块清理
+
+- 上一批代码 HEAD：`65387c68ec868f29d9fb2a1ac2886a8de6d68a59`；对应 Push CI、PR 主质量门、Drizzle Catalog Audit、Dependency Resolution Probe 均通过。
+- Calendar 领域写服务已分别由 `lib/calendar-drizzle.ts` 与 `lib/calendar-version-drizzle.ts` 承接；日历集成测试已迁移到 Drizzle。
+- 删除已被 Drizzle 领域服务替代的旧 `lib/calendar-integrity.ts`，避免保留一份仍依赖 Prisma Client 的重复实现。
+- 本次删除以 CI Typecheck、测试和构建作为引用完整性验证；如发现残留导入，将在下一批优先修复，不会移除 Prisma 运行时兼容层或依赖，直到全仓库引用审计完成。
+- 尚未修改 `lib/prisma.ts`、Prisma schema/client、历史 Prisma migrations、依赖或 package scripts。历史 Prisma migrations 继续仅作档案；Drizzle baseline 是空 PostgreSQL 初始化基线。
+- 未运行本地测试；由新 HEAD 的 GitHub Actions 进行验收。未触碰 PR #72/#73 状态。
+
+
+- CI 修复跟进：删除旧 Calendar integrity 模块后，Typecheck 揭示管理节日页面与日历 bootstrap 仍引用旧服务。已将管理页分页/计数改为 `listPublicCustomFestivalsAdmin`，设置写入和可见节日读取改为 Drizzle `calendar-drizzle`；同时移除这两个调用方对 Prisma 的读取依赖。该修复随新提交重新触发全套 CI。
+
+
+### Drizzle calendar-settings bootstrap correction
+
+- The `66c6897` PR quality gate exposed that calendar bootstrap and the admin festival page need a year-only settings upsert, not a replacement of the user's full preference record.
+- Drizzle `upsertCalendarSettings` now accepts a required year plus optional preference fields. New rows receive the database-schema defaults; conflict updates modify only supplied fields, preserving existing user preferences.
+- Added PostgreSQL integration coverage for default creation and partial preference updates. The new commit requires fresh CI acceptance.
+
+
+## 2026-12-26 Drizzle Prisma 引用清理批次
+
+- 精确 HEAD `fca4fc4ea3afcebbb197fd441d769e62006a8de3` 的 Push 工作流、PR 主质量门、Drizzle PostgreSQL Catalog Audit、Dependency Resolution Probe 均 completed / success；PR Agent Review 为 skipped。该提交的 CI 验收完成。
+- 继续审计运行时代码后，定位到两个残留 Prisma 引用：`app/admin/holidays/page.tsx` 的法定规则/年度安排读取，以及设备撤销 Route Handler 中未使用的 Prisma import。
+- 本批将管理员假期页的 CN 规则集和年度安排查询改为共享 Drizzle 数据库与 schema 表；保留原有管理员身份检查、CN 范围、排序和 DTO 映射。设备撤销路由移除无用 Prisma import，撤销仍由已迁移的 Drizzle 持久化服务执行。
+- 本批不删除 Prisma 兼容层、依赖、配置或历史 Migration。待全仓库运行时/测试/脚本引用审计完成后，再统一切换 package scripts 和移除 Prisma runtime/CLI。
+- 本提交尚待新的 Push / PR CI 验收；未声称本地执行测试。
+
+
+## 2026-12-26：认证会话版本集成测试迁移到 Drizzle
+
+- 将 `tests/auth-session-version.integration.test.ts` 从 Prisma Client / PrismaPg 改为共享 Drizzle DB 与 schema 查询；测试 fixture 创建和清理均通过 Drizzle helper。
+- 保留无 UserCredential 历史用户的 version-zero 兼容语义、凭据版本升级后的旧会话拒绝、过期时间校验和无效会话不落库断言。
+- 保留 credential update 与 session persistence 的真实跨连接竞争：测试事务持有 User 行锁，持久化服务通过共享 Pool 的另一连接等待后读取最新 credential version；未用单事务包装该并发路径。
+- 本批尚未移除 Prisma runtime 或依赖。该提交须由精确 HEAD 的 Typecheck、PostgreSQL integration、build、Catalog Audit 与 Dependency Probe 验收。
+
+
+## 2026-12-26 Login/logout audit and OPAQUE session integration tests Drizzle cutover
+
+- Migrated `tests/login-logout-audit.integration.test.ts` and `tests/opaque-auth-session.integration.test.ts` from Prisma Client/PrismaPg to the shared typed Drizzle database.
+- Replaced fixture creation, session/device/channel/challenge writes, audit and state assertions, credential-version updates, and cleanup with Drizzle schema operations.
+- PostgreSQL clock-derived expiry values remain authoritative and are normalized from the node-postgres driver result. Failure-injection triggers remain explicit PostgreSQL DDL and are installed/removed through Drizzle SQL execution.
+- Preserved login/logout audit atomicity, rollback on audit persistence failure, exact OPAQUE credential-version enforcement, expired-session rejection, missing-record rejection, and the existing integration test boundaries.
+- No production service, schema, migration, or workflow behavior changed. Transitional fixture-helper call signatures remain until all Prisma test call sites are migrated.
+- Exact-HEAD Push CI, PR quality gate, PostgreSQL 16 Catalog Audit, and Drizzle Dependency Resolution Probe are required; no local pnpm checks are claimed.
+
+
+## 2026-12-26 Device enrollment challenge and issuance tests Drizzle cutover
+
+- Migrated `tests/device-enrollment-challenge.integration.test.ts` and `tests/device-enrollment-issuance.integration.test.ts` to the shared Drizzle client and typed schema; removed per-test Prisma clients and adapter usage.
+- Converted fixture setup, challenge/session/device/credential reads and writes, aggregate assertions, and fixture cleanup to Drizzle operations.
+- Replaced Prisma `P2002` assertions with PostgreSQL unique-violation SQLSTATE `23505`, including nested driver-cause traversal.
+- Preserved one-time nonce digest storage, per-session pending challenge uniqueness, challenge replacement, cross-session isolation, consumed-state constraints, stale credential rejection, session expiry/revocation, device-bound session rejection, concurrent issuance single-pending semantics, and logout-versus-issuance race coverage.
+- No production service, schema, migration, or workflow changed. This commit requires fresh exact-HEAD PR quality gate, PostgreSQL integration tests, build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit. The device-enrollment completion and OPAQUE login completion suites remain for the next batch.
+
+
+## 2026-12-26 Device enrollment completion and OPAQUE login completion tests Drizzle cutover
+
+- Migrated `tests/device-enrollment-finish.integration.test.ts` and `tests/opaque-login-completion.integration.test.ts` from Prisma Client/PrismaPg to the shared Drizzle pool and typed schema.
+- Replaced fixture creation, session/device/challenge/credential assertions, clock-derived expiry reads, credential-version races, and explicit fixture cleanup with Drizzle operations.
+- Kept the P-256 proof verification, replay rejection, invalid-signature/cross-origin rejection, stale credential/session/expiry checks, cross-user/session transplant rejection, concurrent one-winner completion, and audit-trigger rollback assertions.
+- Kept OPAQUE protocol fixture generation and real protocol finish verification; retained single-use challenge consumption, concurrent one-winner session issuance, stale credential version rejection, malformed finish rejection, and password-reset-versus-session-persistence race coverage.
+- Concurrency cases continue to use independent shared-pool connections; no encompassing rollback transaction was introduced. The file-key-provider test skip condition and temporary key-file lifecycle are unchanged.
+- No production service, schema, migration, or workflow changed. Exact-HEAD CI must verify typecheck, PostgreSQL integration/concurrency tests, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit.
+
+
+## 2026-12-26 Drizzle test migration typecheck correction
+
+- The first CI pass for the device-enrollment-finish and OPAQUE-login-completion test cutover caught three Drizzle query-builder typing errors: timestamp fixture reads used select builders without a FROM clause, so the builder was not awaited as a query.
+- Added a one-row SQL FROM source to each clock-derived fixture query, making the Drizzle query execute and return the typed result rows before destructuring.
+- The initial failed run stopped at Typecheck; PostgreSQL integration tests and Next.js build did not run. A new exact-HEAD CI run is required.
+
+
+- Follow-up static review tightened the clock fixture SELECTs to read from the already-inserted fixture User row rather than a raw SQL FROM fragment, keeping all fixture reads on typed Drizzle tables.
+
+
+## 2026-12-26 Drizzle clock fixture runtime normalization
+
+- Exact-HEAD CI for `d6dabb60` passed Typecheck, TypeScript safety policy, Drizzle lifecycle/shared-pool contracts, empty-database baseline and migration checks, seed idempotency, static DB policy, and PostgreSQL no-FK/no-trigger audit.
+- PostgreSQL integration execution exposed a node-postgres runtime detail not represented by the `sql<Date>` TypeScript annotation: clock-derived timestamp expressions returned strings. Passing those values directly into Drizzle timestamp columns caused `value.toISOString is not a function` in the device-enrollment fixture; the OPAQUE session fixture similarly failed the strict Date input validation.
+- Normalize both clock-derived fixture timestamps to JavaScript `Date` values at the test boundary before inserting/persisting sessions. This changes only integration-test fixture adaptation, not production expiry validation or database clock authority.
+- The run reported 116 passing, 8 failing and 1 skipped tests; all 8 failures are accounted for by the shared device-enrollment fixture timestamp issue (7 cases) and OPAQUE session fixture timestamp issue (1 case). Next exact-HEAD CI must rerun the full quality gate, PostgreSQL integration suite, build, Catalog Audit and Dependency Probe.
+
+
+## 2026-12-26 Device enrollment secondary-user fixture timestamp correction
+
+- The exact-HEAD `2c2ad9c` run passed Typecheck, TypeScript safety policy, Drizzle lifecycle/runtime contracts, empty-database baseline, migration rollback/retry, idempotent seed, static database policy, PostgreSQL catalog audit and Dependency Probe.
+- PostgreSQL integration tests reached 123 passing / 1 failing / 1 skipped. The sole remaining failure was the cross-user/session transplant test's secondary-user fixture, which had one clock-derived timestamp normalization call site not included in the prior correction.
+- Normalize that secondary user's session expiry to a JavaScript `Date` before the Drizzle insert, matching the primary-user fixture. No production logic or test scenario changes.
+- Next exact-HEAD CI must rerun the complete quality gate and build.
+
+
+## 2026-12-26 — Auth persistence test migration (incremental)
+
+- The two PostgreSQL rate-limit integration tests in `tests/auth-persistence.integration.test.ts` now use the shared Drizzle client for reads and cleanup; removed their per-test Prisma adapter/client instances.
+- Preserved the 40-request atomic bucket contention assertion, window-expiry reset assertion, and guaranteed key-scoped cleanup.
+- The remaining auth-persistence scenarios are still under migration; this is not the completion of the test-file or Prisma removal work.
+
+
+## Drizzle ORM 替换执行补充（2026-12-26）
+
+> 本节记录横向 ORM 替换子任务；它不改变上文十阶段主路线，也不表示阶段 4/5 已关闭。
+
+- Drizzle 首版完整 baseline 已由空 PostgreSQL 16 数据库验证；重复迁移 no-op、失败回滚/重试、catalog fingerprint 与幂等 system seed 均已有 CI 门禁。
+- 认证、设备、恢复、密码重置、Calendar API/页面及多组集成测试已迁移至 Drizzle。普通数据库 CRUD 测试逐步改为 Drizzle；真实并发、跨连接锁竞争和提交可见性测试继续使用独立连接。
+- 当前横向子任务剩余重点：tests/auth-persistence.integration.test.ts 的 Prisma fixture/query/assertion 迁移；随后全仓 Prisma 引用盘点、移除 Prisma runtime/CLI/generated client/adapter 与配置。
+- 本轮将 db:init、db:reset、db:studio 的命令入口切换为 Drizzle-only：初始化执行 Drizzle migration + system/reference seeds；reset 先经显式目标确认，在单一事务内重建 public schema，再执行完整 Drizzle migration 和 seeds；Studio 使用 drizzle-kit studio。
+- scripts/check-drizzle-lifecycle-contract.mjs 同步扩展为检查五个数据库生命周期命令，阻止 Prisma 命令重新进入这些入口。
+- 当前最新已核验代码基线：3ab748ee60a77ffa2cd9a277115d906426ce3323；Push CI、PR CI、Catalog Audit、Dependency Probe 均成功。PR #73 和 PR #72 保持 Open / Draft / Unmerged。
+- 本轮数据库生命周期切换提交及其新 HEAD 的 CI 结果须在后续记录；此处不把基线 SHA 的绿色结果冒充新提交验收。
+
+
+## 2026-12-26 — Drizzle auth-key rotation integration coverage
+
+- Migrated the three key-rotation integration scenarios in `tests/auth-persistence.integration.test.ts` from isolated Prisma clients and Prisma CRUD to the shared Drizzle pool.
+- Preserved KEK endpoint validation, one-in-flight rotation behavior, concurrent start arbitration, and the database partial unique index enforcing one ACTIVE key version per purpose.
+- PostgreSQL unique-constraint assertions now check SQLSTATE `23505` rather than Prisma's adapter-specific `P2002`; test cleanup is scoped by generated rotation/key IDs.
+- Remaining auth-persistence tests still contain Prisma fixture and query usage; Prisma runtime removal is not yet complete.
+
+
+## 2026-12-26 — Drizzle unique-violation assertion correction
+
+- The first exact-HEAD PR quality-gate run after the key-rotation test migration passed Typecheck, lifecycle/shared-pool contracts, empty-database baseline, rollback/retry, seed, static DB policy and catalog checks.
+- PostgreSQL integration had one failure: Drizzle's node-postgres adapter wraps the underlying PostgreSQL error, placing SQLSTATE `23505` on the nested `cause` rather than the outer error object.
+- Updated the partial-unique-index test assertion to inspect the wrapped PostgreSQL cause and still require SQLSTATE `23505`; this preserves verification of the actual database constraint rather than relying on adapter-specific Prisma codes.
+- The same run's unit/integration summary was 1 failing assertion; all other tests passed and one existing guarded test was skipped. A new exact-HEAD full CI run is required.
+
+
+## 2026-12-26 — Drizzle auth-persistence fixture migration CI acceptance
+
+- Exact HEAD `ebbb64c981b209f71d01a282803fb7eb5f1d84eb` passed the PR shared quality gate: TypeScript typecheck, TypeScript safety policy, Drizzle lifecycle/shared-pool contracts, empty PostgreSQL baseline, migration rollback/retry, idempotent system seed, static database policy, no-physical-FK/no-user-trigger catalog check, unit and PostgreSQL integration tests, and Next.js production build.
+- The same exact HEAD passed the independent PostgreSQL 16 Drizzle Catalog Audit, including applying the committed baseline twice and verifying the catalog fingerprint and additive migration rollback/retry behavior.
+- Drizzle Dependency Resolution Probe also completed successfully. PR Agent Review was skipped; this is not a required code-quality gate.
+- The latest auth-persistence test batch moved the common fixture inserts and PostgreSQL-clock expiry normalization to typed Drizzle operations. Prisma remains temporarily for legacy fixture callback reads/writes and selected transaction/lock-observation assertions; the test file is not yet Prisma-free.
+- PR #73 remains Open / Draft / Unmerged. PR #72 remains Open / Draft / Unmerged. No merge or close action was taken.
+- Next: continue migrating the remaining `tests/auth-persistence.integration.test.ts` fixture operations, CRUD assertions, and explicit PostgreSQL lock/trigger operations to Drizzle; preserve independent connections for concurrency tests. Then remove transitional Prisma test helpers and perform a repository-wide Prisma reference audit before deleting Prisma packages/runtime/configuration.
+
+
+## 2026-12-26 — Drizzle auth-persistence session/device revocation test migration
+
+- Exact HEAD `7aa13e4b73b5faf0c048b76ab7a740f893f22826` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Drizzle Dependency Resolution Probe. The shared quality gate included typecheck, PostgreSQL integration tests and Next.js production build.
+- Migrated the single-session logout integration scenario to a Drizzle-only fixture path. Its second session, recovery challenge and SecureChannel are inserted and asserted through typed Drizzle queries; the test confirms logout revokes only the selected session's artifacts.
+- The next batch also migrates user-wide credential revocation and device revocation with incomplete legacy owner metadata to Drizzle-only fixture setup, inserts, reads and audit assertions. Repeated device revocation remains idempotent, and recovery remains denied after revocation.
+- The test suite still contains Prisma-backed fixture/query usage in other scenarios; no claim of complete Prisma removal is made. The shared test fixture helper retains a temporary ignored legacy parameter until all remaining call sites have migrated.
+- The new combined code + ledger commit requires exact-HEAD PR CI, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. PR #72 and #73 remain Open / Draft / Unmerged.
+
+
+## 2026-12-26 — Drizzle recovery and cross-owner device-reference test migration
+
+- Exact HEAD `3f34e865e9285f1ef83fdff0ec73a0ea9d601582` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. The shared quality gate included TypeScript checks, PostgreSQL integration tests and the Next.js production build.
+- Migrated user-wide session/challenge revocation, device revocation with incomplete legacy owner metadata, cross-owner dangling device references, failed recovery rollback, stale credential-version recovery rejection, and mismatched session/device recovery guards to the Drizzle-only fixture path.
+- Replaced Prisma CRUD and assertions in these scenarios with typed Drizzle inserts/selects and explicit Drizzle SQL for PostgreSQL catalog constraint inspection. The cross-owner case still verifies the database CHECK rejects an explicit owner/user mismatch while device revocation clears permitted dangling references without granting recovery.
+- The independent in-flight recovery-versus-device-revocation lock test and expiry-while-waiting tests remain separate transaction/concurrency coverage and are not wrapped in a shared rollback transaction. Other auth-persistence cases still use transitional Prisma and remain to be migrated.
+- The combined code + ledger commit requires exact-HEAD PR quality gate, Catalog Audit and Dependency Probe. PR #72/#73 remain Open / Draft / Unmerged.
+
+
+## 2026-12-26 — Auth-persistence Drizzle migration TypeScript correction
+
+- Exact-HEAD PR CI for `ea2aca437bb253356a8e04831d381ff877c4ac22` stopped at TypeScript typecheck before PostgreSQL integration tests or Next.js build. Catalog Audit and Dependency Resolution Probe both passed.
+- Corrected the new typed Drizzle auth-persistence tests by importing the `userCredential` schema used by the stale-credential recovery case and explicitly narrowing the raw PostgreSQL catalog query result rows before accessing the named columns under `noPropertyAccessFromIndexSignature`.
+- No production code, schema, migration, SQL policy, transaction boundary, or test assertion semantics changed. A new exact-HEAD PR CI run is required.
+
+
+## 2026-12-26 — Drizzle auth-persistence credential fixture typing correction
+
+- The first corrective exact-HEAD run for `6915ab7` advanced past the raw catalog result typing but still stopped at TypeScript: the Drizzle `userCredential` insert schema requires explicit `id` and `updatedAt` values in this repository's current schema declaration.
+- Added a generated UUID and explicit timestamp to the legacy-credential test fixture. This is test fixture data only; credential-version and recovery rejection assertions are unchanged.
+- Catalog Audit and Dependency Probe passed on the prior candidate; the next exact-HEAD PR quality gate must rerun before acceptance.
+
+
+## 2026-12-26 — Drizzle recovery expiry and lock-contention test migration
+
+- Exact HEAD `05860d1b8bbbb989580781b6d3fc6132c9df230e` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. Typecheck, PostgreSQL integration tests and Next.js production build all succeeded.
+- Migrated recovery-challenge single-use concurrency, challenge-expiry-while-waiting, session-expiry-while-waiting, and in-flight recovery versus device-revocation tests to the Drizzle-only fixture path.
+- Lock holders now use explicit Drizzle transactions and typed updates; lock-wait observation uses a separate shared-pool query connection. The service under test continues to execute on its own connection, preserving real PostgreSQL row-lock contention and database-clock expiry behavior.
+- The remaining auth-persistence Prisma call sites are concentrated in session/user revocation concurrency, password-reset scenarios, and audit-failure trigger setup/assertions. The next exact-HEAD CI run must validate the new test batch.
+
+
+## 2026-12-26 — Drizzle user-session revocation and password-reset test migration
+
+- Exact HEAD `b5706049fd93a1807be984939f56943026c17aca` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe, including the real recovery/device row-lock contention scenarios.
+- Migrated password-change user-wide session revocation, concurrent session-creation versus user-revocation serialization, owner-scoped password-reset token cleanup, and single-use password-reset consumption to the Drizzle-only fixture path.
+- The concurrent session creator now holds the User row through an explicit Drizzle transaction while the revocation service waits on a separate shared-pool connection; the test still verifies both sessions are revoked after the serialized commit.
+- Password-reset tests now use Drizzle for user/credential/token setup and all postcondition reads. Token single-use, credential version increment, authorization-state revocation and token cleanup assertions are preserved.
+- Other password-reset rollback/OPAQUE/cooldown tests and audit-failure trigger scenarios remain to migrate. The next exact-HEAD CI run is required for this batch.
+
+
+## 2026-12-26 — Drizzle password-reset rollback coverage
+
+- Exact HEAD `cece192775671e08af61151f2365f183800f3b01` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe.
+- Migrated password-reset rollback-on-session-revocation-failure and OPAQUE credential-protection tests to the Drizzle-only fixture path. User password, credential and token fixtures plus all postcondition reads now use typed Drizzle operations.
+- Preserved the atomic rollback assertions for legacy credential reset and the unsupported-OPAQUE behavior, including token cleanup without mutating the OPAQUE credential or revoking sessions.
+- Other password-reset cooldown/validation tests and audit-failure trigger coverage remain in migration scope. This batch requires exact-HEAD CI.
+
+
+## 2026-12-26 — Drizzle password-reset cooldown and token-policy coverage
+
+- Exact HEAD `e061b431c5134b7ec60aea85779da882b902178d` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe.
+- Migrated concurrent password-reset cooldown reservation, OPAQUE credential cooldown non-consumption, SHA-256 digest/timing-policy rejection, and atomic token-replacement/expiry validation tests to Drizzle-only fixtures and typed queries.
+- Preserved the one-token-per-cooldown concurrency assertion, PostgreSQL-clock lifetime bounds, unchanged cooldown for unsupported OPAQUE credentials, and rollback of the previous token when a caller-supplied successor expiry is invalid.
+- Account-write rate-limit and audit-trigger failure tests remain the final Prisma-backed scenarios in this integration suite; exact-HEAD CI is required for the current batch.
+
+
+## 2026-12-26 — Auth-persistence integration suite fully migrated to Drizzle
+
+- Exact HEAD `dc1018296e285e6ebd0833d47a41ca8466dff023` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Drizzle Dependency Resolution Probe.
+- Migrated the final account-write rate-limit and device-revocation audit-failure scenarios to the Drizzle-only fixture path. User mutations, rate-limit cleanup, state assertions, audit assertions, and temporary PostgreSQL trigger/function DDL now execute through the shared Drizzle pool.
+- Preserved fail-closed 429 behavior, guaranteed rate-limit cleanup, audit-trigger injection, transactional rollback of device/session/channel/challenge changes, and guaranteed trigger/function removal in a finally block.
+- Removed the last `PrismaClient` / `PrismaPg` imports, Prisma per-test client construction, legacy callback fixture helper, and `$disconnect` from `tests/auth-persistence.integration.test.ts`. All scenarios in this integration suite now use Drizzle for fixture creation, reads, writes, concurrency lock observation, and cleanup.
+- The file-level migration is complete; other test files and repository runtime/scripts may still contain Prisma references. Next work is a repository-wide Prisma reference audit and migration of remaining test helpers/call sites before removing Prisma packages and runtime configuration.
+- This combined code + ledger commit requires exact-HEAD PR quality gate, Catalog Audit and Dependency Probe.
+
+
+## 2026-12-26 — Password credential and audit integration suite Drizzle cutover
+
+- Exact HEAD `20abef39d4d0042941ffce8c6202b12b04c32500` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. The complete `auth-persistence.integration.test.ts` suite is now Prisma-free.
+- Migrated `tests/password-credential-audit.integration.test.ts` to Drizzle-only fixture creation, active-session setup, audit queries, credential/password/token assertions, and cleanup.
+- Password-change and password-reset audit-failure injection remains real PostgreSQL trigger DDL executed through Drizzle; triggers/functions are removed in finally blocks. Success audit metadata, credential-version increments, session revocation, and rollback-on-audit-failure assertions are retained.
+- Removed Prisma Client/adapter and per-test Prisma connection lifecycle from this suite. The next exact-HEAD CI run must validate the migration.
+
+
+## 2026-12-26 — OPAQUE login-state integration test Drizzle cutover
+
+- Exact HEAD `4e0d2a866c372decce14141f9615ff1c9712dbab` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. The password credential audit suite is now Drizzle-only.
+- Migrated `tests/opaque-login-state.integration.test.ts` away from Prisma Client/PrismaPg. User/credential fixtures and cleanup, encrypted-state reads, expiry updates, tamper mutations, credential-version updates, and assertions now use the shared Drizzle pool.
+- Preserved the delayed-start timing test with a real Drizzle transaction holding the User row lock while the login-state persistence service waits on another pool connection; database clock values are normalized at the test boundary.
+- Ciphertext, wrapped-DEK, GCM tag tampering, one-time consumption, identity binding, concurrent starts, expiry and stale credential-version rejection remain covered. Exact-HEAD CI must validate this migration.
+
+
+## 2026-12-26 — OPAQUE login-state Drizzle cutover typecheck correction
+
+- The first exact-HEAD run for `a3d01e74f3078de97e644b084d5cdc2342e25a5b` passed Catalog Audit and Dependency Probe but stopped at TypeScript before integration tests/build.
+- Corrected the second owner fixture to use the Drizzle shared pool rather than the removed Prisma variable, and imported the `userCredential` schema for the credential-version mutation used by the test.
+- No protocol assertions, cryptographic behavior, locking, expiry policy or production code changed. A new exact-HEAD PR quality gate is required.
+
+
+## 2026-12-26 — OPAQUE recovery-code store integration suite Drizzle cutover
+
+- Exact HEAD `e446b9e21d2ee6ebf8541ba4f58dea45c39e7826` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe. The OPAQUE login-state suite now uses Drizzle exclusively.
+- Migrated `tests/opaque-recovery-code-store.integration.test.ts` to Drizzle-only fixture creation/cleanup, recovery-code reads/counts, audit assertions, and temporary PostgreSQL trigger/function DDL.
+- Preserved ten-digest-only storage, initial issuance idempotency, atomic rotation/revocation, stale credential-version rejection, one-time proof arbitration, and rollback when audit persistence fails. Trigger/function cleanup remains in finally blocks.
+- Removed Prisma Client/adapter usage and per-test connection lifecycle from this suite. Exact-HEAD CI must validate the migration.
+
+
+## 2026-12-26 — Recovery-code store test migration typecheck correction
+
+- The first exact-HEAD run for `6f630d81710112274e62e531a6ecceffdd0f06d9` passed the PostgreSQL 16 Catalog Audit and Dependency Probe but stopped at TypeScript due duplicate Drizzle imports and a missing local `requiredAt` helper.
+- Removed duplicate imports and added the bounded array accessor used by the Drizzle audit lookup. No application logic, test scenarios or assertions were changed.
+- A new exact-HEAD PR quality gate is required.
+
+
+## 2026-12-26 — OPAQUE recovery-code consumption integration suite Drizzle cutover
+
+- Exact HEAD `fdb89126c924834b5f82c2b347e1bcfad1b1bda4` passed the PR shared quality gate, PostgreSQL 16 Catalog Audit and Dependency Resolution Probe after the recovery-code store suite was migrated.
+- Migrated `tests/opaque-recovery-code-consumption.integration.test.ts` to the shared Drizzle pool for fixture creation/cleanup, credential and recovery state queries, recovery-code digest checks, audit counts, expiry/status mutations, and temporary PostgreSQL trigger/function injection.
+- Preserved single-use consumption, replay rejection, wrong-user and malformed/stale-version rejection, expiry and email-state gates, concurrent single-winner consumption, server-derived owner/version lookup, and transaction rollback on audit failure.
+- Removed Prisma Client/adapter construction and disconnect lifecycle from this suite. Exact-HEAD PR CI, Catalog Audit and Dependency Probe are required.
+
+
+## 2026-12-26 — Recovery-code consumption fixture timestamp correction
+
+- The first exact-HEAD run for `8c5301a92bd8b82971ec1b1585058944f2c9778d` passed Catalog Audit and Dependency Probe but TypeScript identified the required `updatedAt` field on the Drizzle `opaqueAccountRecovery` insert fixture.
+- Added the explicit fixture update timestamp to both primary and cross-user recovery transaction inserts. No service logic or assertions changed.
+- New exact-HEAD PR quality gate required.
+
+
+## 2026-12-26 — Cross-user recovery fixture timestamp correction
+
+- The exact-HEAD retry for `4ef29604806fcd81c2296a5b05f66278da70ea03` passed Catalog Audit and Dependency Probe but TypeScript identified the same required `updatedAt` field on the second, cross-user `opaqueAccountRecovery` fixture insert.
+- Added the missing timestamp to that fixture as well. No runtime behavior or assertions changed; exact-HEAD CI is rerun.
+
+
+## 2026-12-26 — OPAQUE account-recovery completion integration suite Drizzle cutover
+
+- Migrated `tests/opaque-account-recovery-completion.integration.test.ts` to the shared Drizzle pool for user/credential and recovery fixtures, authorization-state setup, reads, counts, expiry updates, lock observation, and PostgreSQL failure-trigger injection.
+- Preserved atomic OPAQUE credential replacement, credential-version advancement, revocation of sessions/devices/channels/enrollment and recovery challenges, login/registration state invalidation, recovery-code revocation, audit metadata, and the guarantee that recovery completion does not create a new session.
+- Kept the device-before-session lock-order test as a real independent-connection PostgreSQL contention test; concurrent completion remains a two-submission single-winner test.
+- Retained failure injection for both audit insertion and session revocation, verifying the full credential/recovery/authorization-state transaction rolls back and ensuring trigger/function cleanup in finally blocks.
+- This is a test-suite-only Drizzle cutover. Exact-HEAD PR quality gate, PostgreSQL 16 Catalog Audit, and Dependency Resolution Probe are required before acceptance.
+
+
+## 2026-12-26 — Remove legacy ORM arguments from Drizzle test fixtures
+
+- Removed the ignored legacy-client parameter from `createUserWithCredential` and `deleteUserFixtures`; both helpers now expose Drizzle-only signatures.
+- Updated all integration-test call sites to pass only the fixture data or user IDs. No test helper accepts a Prisma client for compatibility.
+- This is a fixture API cleanup only. Four remaining integration suites still need their direct Prisma setup/query paths migrated before Prisma packages can be removed.
+
+
+## 2026-12-26 — OPAQUE recovery-completion and HTTP integration fixtures moved off Prisma
+
+- Reworked the recovery-completion integration suite to create, query, mutate, lock, and clean up all fixtures through the shared Drizzle pool. The independent-connection device-before-session lock-order assertion and concurrent single-winner behavior remain covered.
+- The recovery-completion suite retains rollback assertions for both audit insertion failure and session-revocation failure, using PostgreSQL trigger/function injection through Drizzle.
+- Migrated the OPAQUE login HTTP integration suite's fixture setup and all persistence assertions to Drizzle, including legacy accounts, credentials, sessions, password-reset tokens, recovery-code sets, audit events, and stale-version mutations.
+- Removed the Prisma adapter/client from these suites; the HTTP test continues to exercise the isolated Next.js process and browser-facing OPAQUE flow. The OPAQUE HTTP test remains opt-in via its existing environment flag.
+
+
+## 2026-12-26 — Complete the last Prisma-backed integration test cutovers
+
+- The repository audit identified two additional direct Prisma integration suites that had not actually been migrated despite earlier progress notes: OPAQUE recovery completion and OPAQUE login HTTP.
+- Both suites now use the shared Drizzle pool for fixture creation, reads, writes, counts, PostgreSQL clock queries, lock observation, trigger injection, and cleanup.
+- Recovery completion preserves device-before-session lock-order verification, single-winner concurrency, credential/version and authorization-state assertions, and rollback checks for audit/session persistence failures.
+- OPAQUE login HTTP preserves its opt-in isolated Next.js server test, session-cookie assertions, legacy-account behavior, recovery-code issuance/rotation, reset-token behavior, tamper rejection, and stale-credential rejection.
+- With these two suites migrated, the full code scan found no remaining direct Prisma imports or Prisma Client calls in application, library, scripts, or test TypeScript/JavaScript sources. Runtime/configuration/lockfile removal is the next cutover step; the Prisma history archive remains separately classified.
+
+
+## 2026-12-26 — Remove the Prisma runtime and build-toolchain compatibility layer
+
+- All application/library/script/test source queries and fixtures have been moved to Drizzle; this cutover removes `lib/prisma.ts`, `prisma.config.ts`, and the executable Prisma schema. The original `archive/prisma-migrations` SQL, migration lock file, and SHA-256 manifest remain untouched as read-only historical evidence only.
+- Removed Prisma Client, PostgreSQL adapter, and CLI dependencies from `package.json`; removed all Prisma generate hooks from dev/build/typecheck/unit/integration scripts.
+- Replaced the transitional shared Drizzle/Prisma pool assertion with a Drizzle-only single-pool/schema-resolution contract and updated the CI step name.
+- Updated the pnpm importer and resolved Drizzle peer snapshot so no Prisma runtime package is installed. Drizzle ORM's own optional peer metadata may still name Prisma because the upstream package supports optional integrations; it is not a project dependency or runtime import.
+- Exact-HEAD CI, frozen-lockfile installation, all integration tests, Next.js build, catalog audit, and dependency probe remain required before this stage is accepted.
+
+
+## 2026-12-26 — Avoid installing unused Drizzle optional database drivers
+
+- The first Prisma-free Dependency Resolution Probe identified that pnpm's automatic peer installation pulled Drizzle's optional `mysql2` peer into the candidate graph, introducing an audited path unrelated to this PostgreSQL-only application.
+- Disabled automatic peer installation for the workspace; all required peers remain explicit direct dependencies (`pg`, `@types/pg`, React and related framework peers).
+- Removed the unused PGlite optional peer resolution from the Drizzle lock snapshot. Drizzle's upstream optional peer declarations remain intact, but optional drivers are no longer installed merely because Drizzle supports them.
+- Re-run exact-HEAD frozen install, dependency probe, catalog audit and PR quality gate.
+
+
+## 2026-12-26 — Make the static database policy audit Drizzle-native
+
+- The first Prisma runtime-removal CI run exposed that `scripts/audit-database-policy.ts` still read `prisma/schema.prisma` to detect ORM relation declarations.
+- Replaced that dependency with a recursive audit of the Drizzle TypeScript schema directory. The gate now rejects Drizzle `foreignKey()`, `.references()`, `relations()`, and unsafe delete-action declarations.
+- Expanded migration SQL scanning to include both the immutable Prisma SQL archive and the active Drizzle migration chain. Historical SQL is classified separately; the strict gate continues to reject new physical foreign keys and triggers.
+- No Prisma schema or CLI is required by database policy checks.
+
+
+## 2026-12-26 — Move immutable Prisma migration history into the explicit archive
+
+- Moved all 28 original Prisma migration SQL files, `migration_lock.toml`, and the SHA-256 manifest from `prisma/migrations/` to `archive/prisma-migrations/`.
+- The 28 SQL blob contents are unchanged. The manifest's path keys were updated to the archive location; all digest values and the original baseline commit remain unchanged.
+- Updated the historical integrity checker, manifest exporter, and static database policy audit to read the archive path. None invokes Prisma CLI, Client, schema, or migration ledger.
+- Deleted the live Prisma schema earlier; the historical archive intentionally retains only the SQL migration evidence, lock metadata, and integrity manifest.
+
+
+## 2026-12-26 — Gate the immutable archive integrity in CI
+
+- Added a dedicated main-CI step that runs `scripts/check-legacy-prisma-migrations.mjs` against `archive/prisma-migrations/`.
+- CI now verifies the exact 28-file archive directory set and SHA-256 digests on every PR/push quality run, in addition to the Drizzle-only static policy and PostgreSQL catalog checks.
+
+
+## 2026-12-26 — Begin automatic rollback for ordinary PostgreSQL integration tests
+
+- Added a reusable `withRollbackTransaction` test wrapper. It runs a test body in one outer Drizzle transaction and forces rollback after successful completion; nested service transactions are expected to use savepoints.
+- Added a fixture helper that inserts users and credentials into an existing test transaction.
+- Migrated the non-concurrency OPAQUE recovery-registration cases to the rollback wrapper. The concurrent single-winner case deliberately remains on independent committed fixtures because it must exercise separate PostgreSQL connections.
+- This is the first bounded D4 batch, not completion of the overall test rollback requirement. Cross-connection lock/concurrency tests and separate-process HTTP tests remain explicitly outside the wrapper.
+
+
+## 2026-12-26 — Extend automatic rollback to login-failure audit tests
+
+- Migrated the ordinary login-failure audit cases to `withRollbackTransaction`; user fixtures, audit rows, and trigger DDL are now contained in one outer transaction.
+- Wrapped the login-failure audit insert in a Drizzle transaction/savepoint so a deliberately injected PostgreSQL trigger error can be caught without poisoning the enclosing test transaction.
+- Removed explicit fixture deletion from these rollback-managed cases. The OPAQUE recovery-registration tests now also assert that their user fixture is absent after the wrapper returns.
+- Cross-connection concurrency and separate-process HTTP tests remain on the independent-fixture path.
+
+
+## 2026-12-26 — Extend automatic rollback to login/logout session-audit tests
+
+- Migrated all three login/logout audit integration cases to the outer rollback wrapper. User, device, session, channel, recovery, enrollment and audit fixtures are created and asserted inside the same transaction.
+- Widened `persistAuthSession` and `revokeAuthSession` to accept an existing Drizzle transaction; their own transaction scopes become nested savepoints, preserving atomicity while allowing the test wrapper to roll back the complete case.
+- PostgreSQL trigger DDL for injected login/logout audit failures is now transaction-scoped; explicit fixture and trigger cleanup is no longer required in these cases.
+
+
+## 2026-12-26 — Extend automatic rollback to password and reset audit tests
+
+- Migrated all four password-change/password-reset audit integration cases to the rollback wrapper. User, credential, session, reset-token and trigger fixtures now live entirely inside the test transaction.
+- Widened the password-change and password-reset services to accept an existing Drizzle transaction. Their inner transaction scopes now nest as savepoints; PostgreSQL's default READ COMMITTED isolation is retained without forcing a new top-level isolation setting.
+- Injected audit-trigger failures now roll back only the service savepoint, allowing the test to inspect unchanged credentials, reset tokens and sessions before the outer test transaction is rolled back.
+
+
+## 2026-12-26 — Extend automatic rollback to password and OPAQUE session tests
+
+- Migrated the four password-change/password-reset audit cases and both OPAQUE session persistence cases to the rollback wrapper.
+- The OPAQUE session suite preserves credential-version mismatch, expiry, missing-record, encryption-at-rest, identity binding, replay rejection, and audit-failure rollback assertions inside one transaction.
+- Password change and password reset now accept an existing Drizzle transaction and use nested savepoints. OPAQUE session persistence likewise accepts an existing transaction.
+- The test cases in these suites do not depend on cross-connection lock waits or independent commit visibility, so outer rollback does not weaken their concurrency guarantees. The OPAQUE login-state concurrent-start test remains independent.
+
+
+## 2026-12-26 — Roll back device-enrollment challenge constraint tests
+
+- Migrated all seven device-enrollment challenge schema/constraint integration cases to the shared outer rollback transaction.
+- User, session and challenge fixtures are now transaction-scoped; successful cases leave no rows behind and no fixture cleanup transaction is required.
+- Expected PostgreSQL constraint failures run inside nested Drizzle savepoints, so a rejected insert does not poison the enclosing test transaction and later assertions remain meaningful.
+- These cases test row shape, uniqueness and check constraints only; no cross-connection lock contention or commit-visibility behavior is hidden by rollback.
+
+
+## 2026-12-26 Drizzle PostgreSQL 测试事务回滚覆盖
+
+- 将 `tests/auth-session-version.integration.test.ts` 中普通凭据版本/会话生命周期测试改为共享 `withRollbackTransaction`：User、UserCredential、会话写入与断言全部在同一测试事务内完成，测试结束统一回滚，不再逐项清理测试数据。
+- 保留同文件中的 `legacy session persistence serializes with credential changes on the User row` 为独立连接测试：它必须验证 User 行锁等待与跨连接提交可见性，不能放进外层回滚事务。
+- `auth-persistence`、OPAQUE 单次消费/竞争、设备签发/完成竞争、密码重置预算原子性及 HTTP 独立进程测试继续保留独立事务；后续仅将其中可明确隔离的非竞争用例逐项迁移。
+- 本轮代码提交后，以该新 HEAD 的 Push CI、PR 主质量门、Drizzle Dependency Probe、PostgreSQL 16 Catalog Audit 重新验收；PR #72/#73 维持 Open / Draft / Unmerged。
+
+
+## 2026-12-26：Drizzle PostgreSQL 集成测试事务回滚覆盖与 CI 验收
+
+### 本轮开始时精确 HEAD 验收
+- Branch：`feat/drizzle-migration`。
+- HEAD：`cc63f19cad90642a78c02be15bee1737ca0cfbe8`（`fix: type legacy session expiry fixture`）。
+- Push run `51909800651`：completed / success；Push 质量门按工作流设计 skipped，Detect open PR 成功。
+- PR run `51909806347`：主质量门 completed / success；Typecheck、TS safety、Drizzle lifecycle/shared-pool contract、空库 baseline、rollback/retry、seed、历史 Prisma archive integrity、静态 DB policy、无物理 FK/用户 Trigger、Unit + PostgreSQL integration tests、Next.js production build 全部成功。
+- PostgreSQL 16 Catalog Audit `51909806334`：success。
+- Drizzle Dependency Resolution Probe `51909806373`：success。
+- PR #73 与 PR #72 均保持 Open / Draft / Unmerged；未经用户明确授权不改变状态。
+
+### 测试事务边界复核
+- `tests/auth-session-version.integration.test.ts`：普通凭据版本/过期 Session 场景使用 `withRollbackTransaction`；User 行锁与 credentialVersion 竞争场景继续使用独立事务和共享连接池，验证真实锁等待及提交可见性，不纳入回滚包装。
+- `tests/login-failure-audit.integration.test.ts`：两个审计场景均使用 `withRollbackTransaction`；注入 Trigger 的预期数据库异常通过服务层 savepoint 语义处理，测试结束回滚外层事务。
+- `tests/login-logout-audit.integration.test.ts`：成功登录/登出、登录审计失败回滚、登出审计失败回滚均经 `withRollbackTransaction` 执行。
+- `tests/opaque-auth-session.integration.test.ts`：OPAQUE Session 凭据版本、过期拒绝和登录成功审计失败回滚场景均经 `withRollbackTransaction` 执行。
+- `withRollbackTransaction` 使用外层事务 + sentinel rollback；嵌套服务事务使用 savepoint。不得用于跨连接并发、锁等待、提交可见性或独立 HTTP 进程测试。
+- `tests/opaque-account-recovery-completion.integration.test.ts` 仍包含真实设备锁顺序和并发单赢家场景，当前整体采用已提交 fixture / cleanup；后续若拆分普通用例回滚包装，必须保持这两类测试使用独立事务，不得让未提交 fixture 被其他连接访问。
+- `tests/opaque-recovery-code-consumption.integration.test.ts` 包含普通消费、重放/负向验证、审计失败回滚及并发单赢家场景；尚未整体改为外层回滚，需按用例拆分，保留并发用例真实独立连接。
+
+### 本轮结果与下一步
+- 本轮完成精确 SHA 的 Push / PR / Catalog / Dependency 四类 CI 结果核对；没有把旧 SHA 的绿灯用于替代当前 HEAD 验收。
+- 本轮文档记录的是对现有事务边界的核实，不宣称上述未拆分测试已完成回滚迁移。
+- 下一批优先拆分 OPAQUE recovery completion 与 recovery-code consumption 中的普通用例 fixture；并发、锁顺序、single-winner 测试继续保持已提交 fixture 和独立事务。每次提交后只按新 SHA 的完整 CI 结果验收，再推进下一批。
+
+
+### Drizzle 集成测试回滚覆盖：OPAQUE 恢复码消费（本轮新增）
+
+- [x] `tests/opaque-recovery-code-consumption.integration.test.ts` 的普通成功消费、重放拒绝、跨用户/畸形/旧版本拒绝、过期/未完成邮箱验证拒绝、服务端派生 owner/version、审计写入失败回滚场景改为 `withRollbackTransaction` 外层事务。
+- [x] 恢复码 fixture 的 User、UserCredential、恢复事务和恢复码集合均在同一个 Drizzle transaction 中建立；恢复码服务调用同一事务，内部事务使用 savepoint。
+- [x] 审计失败测试在外层事务中安装临时 PostgreSQL trigger；服务失败由内部 savepoint 回滚，最终外层 rollback 同时清理 fixture 与 trigger/function DDL。
+- [x] 同一恢复码并发单赢家测试继续使用已提交 fixture 和共享池独立连接，避免外层未提交事务导致并发测试失真。
+- [x] `consumeOpaqueRecoveryCodeForTransaction` 扩展为接受 `Database | DatabaseTransaction`，使 owner/version 查询与后续消费可以留在同一事务。
+- [ ] 本提交尚待精确 HEAD 的 Push CI、PR 主质量门、Dependency Probe 和 PostgreSQL Catalog Audit 验收。
+
+
+### Drizzle 集成测试回滚覆盖：OPAQUE 账户恢复完成
+
+- 普通成功完成与过期/不支持 key 场景继续使用 withRollbackTransaction；User、credential、recovery、challenge 和授权状态 fixture 与断言全部处于同一事务。
+- AuthAuditEvent / AuthSession 故障注入用例改为外层回滚事务；临时 PostgreSQL trigger/function 在该事务中创建，服务内部 savepoint 回滚后仍可断言所有业务写入均未发生，外层 rollback 同时清理 fixture 和 DDL。
+- fixture 构造失败时，仅对独立 fixture 执行外部清理；事务 fixture 不再错误地通过共享连接池清理未提交数据。
+- 保留设备锁顺序与并发单赢家用例为独立已提交 fixture，继续验证真实跨连接锁等待和 single-winner 行为。
+- 本批变更待精确 HEAD 的 Push CI、PR 主质量门、Drizzle Dependency Probe 和 PostgreSQL 16 Catalog Audit 验收。
+
+
+### Drizzle 集成测试回滚覆盖：OPAQUE 恢复码存储
+
+- 普通初始签发、重复 INITIAL 拒绝、ROTATE 原子替换、旧 credentialVersion 与新鲜证明失败场景统一使用 withRollbackTransaction。
+- User / UserCredential fixture 通过 createUserWithCredentialInTransaction 写入外层事务；恢复码服务、授权回调、审计和数据断言均复用同一事务，服务内部事务通过 savepoint 执行。
+- 审计失败注入 trigger/function 在外层事务中创建；服务内部 savepoint 回滚后验证恢复码和审计均未写入，外层 rollback 同时清理 DDL 与 fixture。
+- 保留 concurrent rotations 单赢家测试使用已提交 fixture 和共享池独立连接，继续覆盖真实跨连接锁竞争；没有将并发测试包装为回滚事务。
+- 本批代码提交后待精确 HEAD 的 Push CI、PR 主质量门、Drizzle Dependency Probe 与 PostgreSQL 16 Catalog Audit 验收。
+
+
+### Drizzle 集成测试回滚覆盖：OPAQUE 传统注册挑战
+
+- [x] `startOpaqueRegistrationChallenge` 与 `finishOpaqueRegistrationChallenge` 接受 `Database | DatabaseTransaction`；传入已有事务时，服务内部事务成为 savepoint。
+- [x] owner-bound / single-use 主流程、密码哈希快照失效、credentialVersion 不匹配、过期挑战拒绝等普通场景改用 `withRollbackTransaction`；用户、凭据、挑战、更新和断言均在同一事务。
+- [x] 并发 start 替换旧挑战、并发 finish single-winner 两个场景继续使用已提交 fixture 与独立连接，不以外层回滚掩盖真实锁竞争。
+- [ ] 本批提交后的精确 HEAD 尚待 Push / PR 主质量门 / Dependency Probe / PostgreSQL 16 Catalog Audit 验收。
+
+
+## 2026-12-26 — Extend automatic rollback to OPAQUE recovery email tests
+
+- Migrated the four ordinary recovery-email integration cases (digest-only token persistence, single-use confirmation, previous-request revocation, and expiry/stale credential rejection) to the shared outer rollback transaction.
+- Widened recovery-email start and confirmation services to accept an existing Drizzle transaction; nested service transactions now use savepoints, keeping all fixture and assertion queries on the same connection.
+- Kept both concurrent confirmation single-winner and concurrent recovery-start serialization tests on committed fixtures and independent pool connections. Their cross-connection locking/atomicity assertions remain real concurrency tests.
+- This batch changes test transaction boundaries only; exact-HEAD PR CI, PostgreSQL Catalog Audit, and Dependency Resolution Probe are required before acceptance.
+
+
+## 2026-12-26 — OPAQUE recovery-email rollback batch accepted
+
+- Exact HEAD `892ebdece51894d51de50be89a41b26f00a5ff10` passed the Push CI quality workflow and the PR #73 main quality gate.
+- Typecheck, unit and PostgreSQL integration tests, Next.js production build, Drizzle empty-database baseline and migration lifecycle checks all completed successfully.
+- PostgreSQL 16 Catalog Audit and Drizzle Dependency Resolution Probe both completed successfully on the same SHA.
+- The four ordinary recovery-email tests now run inside `withRollbackTransaction`; the two cross-connection concurrency tests remain on committed fixtures.
+- Next bounded rollback candidate: the five ordinary cases in `tests/device-enrollment-issuance.integration.test.ts`. The two concurrent issuance/logout cases must remain independent-connection tests. Before changing the service boundary, confirm nested-transaction support and retain the existing User → UserCredential → Session → Challenge lock order.
+- PR #72 and PR #73 remain Open / Draft / Unmerged.
+
+## 2026-12-26 — Device-enrollment issuance rollback coverage
+
+- `issueDeviceEnrollmentChallenge` now accepts either the shared Drizzle database or an existing `DatabaseTransaction`; its existing internal transaction becomes a savepoint when called from a rollback fixture.
+- The five ordinary issuance scenarios (nonce digest persistence, replacement/revocation, stale credential version, expired/revoked session, and already-bound session) now create fixtures and run assertions inside `withRollbackTransaction`.
+- Both concurrent issuance scenarios remain on committed fixtures and independent pool connections, preserving the actual row-lock and logout/issuance race assertions.
+- Exact HEAD `471d6372ff52f0af0e24fc13c8bdadd9f09f7b7e` is awaiting its own Push/PR CI, PostgreSQL Catalog Audit, and Dependency Resolution Probe; no acceptance is claimed until those checks complete.
+
+
+## 2026-12-26 — Roll back stale-generation SMTP breaker integration case
+
+- The sequential stale-generation scenario in `tests/password-reset-email-control.integration.test.ts` now runs inside the shared outer rollback transaction; its singleton control-row reset, reservation/outcome transitions, and assertions all use the same transaction.
+- The reservation service and outcome recorder accept an existing Drizzle transaction, so nested service transactions become savepoints and the test leaves the global control row unchanged.
+- The 40-request budget contention test and the half-open probe single-winner test remain on independent committed connections; the unavailable-database fail-closed test remains a unit-style isolated fake.
+- This batch intentionally does not wrap tests that assert actual concurrent PostgreSQL serialization.
+
+
+## 2026-12-26 — OPAQUE login-state ordinary scenarios use rollback transactions
+
+- `persistOpaqueLoginState` now accepts either the shared Drizzle database or an existing transaction, reusing the caller transaction through a nested savepoint.
+- The ordinary OPAQUE login-state encryption, identity binding, expiry, pending-state replacement, tamper/tag rejection, stale-credential, and malformed-envelope scenarios now run in outer rollback transactions; fixture users/credentials remain committed test fixtures and are explicitly cleaned after the test.
+- Real concurrency semantics remain on independent connections: concurrent start replacement, expiry sampled after a held User row lock, and competing single-use consume requests are intentionally outside rollback wrappers.
+- This keeps the lock-wait and single-winner assertions meaningful while avoiding persistent login-state rows from ordinary scenarios.
+
+
+## 2026-12-26 — Roll back ordinary device-enrollment completion integration cases
+
+- `completeDeviceEnrollment` now accepts either the shared Drizzle database or an existing `DatabaseTransaction`; its atomic completion scope nests as a savepoint when called by the test wrapper.
+- Six ordinary proof-validation, replay, stale-version/session/expiry, audit-failure rollback, and cross-owner/session-transplant cases now create their User/Session fixtures, execute the service, and assert results inside `withRollbackTransaction`.
+- The injected audit trigger/function is created inside the outer transaction, allowing the test to inspect the service savepoint rollback; the outer rollback removes both DDL and fixtures.
+- The concurrent same-challenge completion test deliberately remains on committed fixtures and independent pool connections, preserving its true single-winner guarantee.
+- Exact HEAD CI acceptance is pending; no local test/typecheck/build execution is claimed.
+
+
+- Follow-up CI correction: the expiry assertion is a separate ordinary scenario inside the stale/revoked/expired test and now also uses its own rollback fixture; the initial batch left that block on a removed legacy fixture helper. The initial exact-SHA typecheck exposed it before test execution.
+
+
+## 2026-12-26 — Roll back owner-scoped password-reset token cleanup test
+
+- The ordinary owner-scope / missing-owner / repeated-cleanup integration scenario now creates its User and token inside `withRollbackTransaction`, performs service calls and assertions on that same transaction, and verifies the User fixture is absent after rollback.
+- `discardPasswordResetToken` accepts either the shared Drizzle database or an existing `DatabaseTransaction`; nested service transactions use a savepoint and preserve the User-row lock plus owner-scoped deletion predicate.
+- No concurrency assertions were moved into a single transaction; the separate password-reset reservation and consumption race tests remain independent-connection tests.
+- This commit is code-complete and awaiting exact-HEAD CI; no local test/typecheck/build execution is claimed.
+
+
+## 2026-12-26 — Roll back ordinary session-revocation integration cases
+
+- The single-session logout isolation scenario and user-wide session / enrollment-challenge revocation scenario now share an outer rollback fixture. Their fixture records, service operations, and assertions use the same Drizzle transaction; a post-rollback assertion verifies the User row is absent.
+- `revokeAuthSession` already accepts the database or a transaction, so its nested work remains a savepoint. `revokeUserAuthSessions` continues to receive the existing transaction directly, preserving its user-row serialization lock and revocation ordering.
+- Recovery lock-wait/expiry tests, cross-owner integrity cases, and true concurrent session-creation/revocation tests remain on independent connections.
+- Exact-HEAD CI is required before another batch; no local test/typecheck/build execution is claimed.
+
+
+## 2026-12-26 — Correct transaction binding in session-revocation rollback tests
+
+- Follow-up source review caught two missed fixture-wrapper substitutions in the ordinary session-revocation cases before CI acceptance. Both tests now explicitly enter `withRollbackDrizzleFixture((tx, ids) => ...)`; all inserts, service calls, and reads use that transaction.
+- The user-wide revocation call retains its direct transaction argument; the single-session logout repeat check also uses the transaction. The prior commit is superseded for acceptance by this correction.
+
+
+## 2026-12-26 — Roll back ordinary device-revocation integration scenario
+
+- The device-revocation case covering incomplete legacy owner metadata now runs inside the shared outer rollback fixture. The ownerless session, device/session/channel/recovery/enrollment records, service calls, audit assertions, idempotent second attempt, and recovery-denial check all use the same transaction.
+- `revokeAuthDevice` and `completeRecoveryWithChallenge` accept an existing Drizzle transaction as well as the shared database; nested service transactions become savepoints while preserving the existing device/session/challenge lock order and atomic state transitions.
+- The cross-owner dangling-reference case, device-revocation versus in-flight recovery lock race, and audit-failure rollback case remain independent committed fixtures or dedicated failure-injection transactions; no real concurrency assertion is hidden inside a single outer transaction.
+- This batch is awaiting exact-HEAD Push CI, PR main quality gates, PostgreSQL 16 Catalog Audit, and Drizzle Dependency Probe. No local test/typecheck/build execution is claimed.
+
+
+## 2026-12-26 — Extend rollback fixtures across ordinary recovery and session-revocation cases
+
+- The simulated recovery-completion persistence failure, stale credential-version rejection, and mismatched application session/device guard now run with all fixtures, service operations, and state assertions inside the shared rollback transaction.
+- The password-change session-revocation state-transition case also uses the outer transaction; both the initial revocation and idempotent repeat check operate on the same transaction, and session/channel/recovery/enrollment assertions no longer leave committed fixture rows.
+- Recovery completion continues to use its nested savepoint, so the injected callback failure is still verified to leave the challenge pending within the test transaction. Lock-wait expiry, recovery single-winner, device-revocation/recovery lock race, and concurrent session creation tests remain independent-connection cases.
+- Exact-HEAD Push CI, PR main quality gate, PostgreSQL 16 Catalog Audit, and Drizzle Dependency Probe are required before acceptance; no local test/typecheck/build execution is claimed.
+
+Drizzle integration-test rollback coverage (2026-12-26): the ordinary password-reset revocation-failure and OPAQUE-credential reset-consumption scenarios in `tests/auth-persistence.integration.test.ts` now run inside the shared outer rollback fixture. Service calls and assertions use the fixture transaction; the concurrent single-use password-reset consumption scenario remains on independent committed connections so its race semantics are still exercised. No production service behavior or schema was changed in this batch.
+
+Drizzle integration-test rollback coverage (2026-12-26): password-reset reservation scenarios for OPAQUE-account rejection, digest/timing-policy validation, and atomic token replacement now use the shared outer rollback fixture. `reservePasswordResetToken` and `discardPasswordResetToken` accept an existing Drizzle transaction as well as the shared database, preserving nested savepoint behavior and the existing User-row serialization point. True concurrent reservation tests remain on independent connections.
+
+Drizzle integration-test rollback coverage (2026-12-26): device-revocation audit-failure injection now creates its PostgreSQL trigger/function inside the outer rollback fixture, invokes `revokeAuthDevice(tx, ...)`, and verifies all authorization state remains unchanged after the nested service transaction rolls back. Transactional DDL removes the test trigger/function automatically with the outer rollback, avoiding persistent test objects and explicit cleanup races.
+
+CI correction (2026-12-26): the first transactional device-revocation audit-failure rewrite omitted the `CREATE TRIGGER` statement while moving trigger cleanup into the outer rollback fixture. The trigger is now created inside that transaction before invoking the service; the outer rollback still removes both trigger and function. The failed CI run was caused by the missing trigger, not by a production-code regression.
+
+Drizzle integration-test rollback coverage (2026-12-26): the cross-owner dangling-reference device-revocation scenario now creates both user fixtures inside the outer rollback transaction and uses its transaction for recovery and revocation assertions. The intentionally rejected owner-mismatch insert runs in a nested savepoint so PostgreSQL's statement error does not abort the outer test transaction. This preserves the database CHECK assertion and cross-owner revocation behavior without committed fixture cleanup.
+
+CI/source correction (2026-12-26): the cross-owner rollback fixture's two security-service invocations are explicitly bound to its transaction (`completeRecoveryWithChallenge(tx, ...)` and `revokeAuthDevice(tx, ...)`) so both observe the uncommitted second-user fixture and remain within the rollback boundary.
+
+Drizzle integration-test rollback coverage (2026-12-26): the active-key-version uniqueness test now runs in an outer rollback transaction. Each expected partial-unique-index violation uses a nested savepoint, allowing the test to continue across all key purposes without aborting the outer transaction. Temporary ACTIVE anchors and the RETIRING row are automatically discarded by rollback; explicit fixture cleanup is no longer needed.
+
+CI/source correction (2026-12-26): retained the key-purpose test's local unique suffix and purpose/algorithm matrix outside the rollback callback after moving its fixture setup into the transaction.
+
+Drizzle integration-test rollback coverage (2026-12-26): the ordinary account-write rate-limit scenario now runs with its User fixture, rate-limit UPSERT, protected update, and assertions inside the shared outer rollback transaction. The rate-limit functions accept an existing Drizzle transaction. Periodic stale-bucket cleanup remains restricted to the shared application pool, so an injected transaction is never used by detached background cleanup; concurrent bucket-increment and expiry-window tests remain on independent connections.
+
+CI/source correction (2026-12-26): the first account-write rate-limit rollback commit updated the test's operations to use `tx` but left the legacy `withDrizzleFixture` callback wrapper, which does not define that variable. The wrapper now uses `withRollbackDrizzleFixture(async (tx, ids) => ...)`; the source was re-read to verify the transaction binding before CI acceptance.
+
+## 2026-12-26 — Drizzle cutover / Prisma residue audit
+
+- Exact branch HEAD `df1d4ee0b3cb0e27583fc5fcada31a2cde980920` has no active `schema.prisma`, top-level `prisma/` directory, `lib/prisma/` directory, `@prisma/client` dependency, `prisma` devDependency, or Prisma-backed `db:init` / `db:deploy` scripts.
+- `package.json` database lifecycle commands now use Drizzle Kit and the Drizzle-backed seed/reset scripts; runtime schema entrypoint is `lib/db/schema/index.ts`, and the active migration journal is under `drizzle/migrations/`.
+- Remaining `archive/prisma-migrations/` content is intentionally retained as historical SQL migration evidence only. The two `scripts/*legacy-prisma-migrations*` utilities verify/export archival checksums; they are not runtime migration or database-initialization paths.
+- `pnpm-lock.yaml` contains Prisma names only in Drizzle ORM's optional peer-dependency metadata; no Prisma package is a project dependency or resolved package entry.
+- Exact HEAD CI acceptance: Typecheck, PostgreSQL integration tests, Next.js build/container checks, fresh PostgreSQL 16 Drizzle baseline/catalog audit, and Drizzle dependency-resolution probe all succeeded. Push workflow PR detection succeeded; shared quality/OCI jobs were skipped by PR policy.
+- PR #73 remains Open / Draft / Unmerged; PR #72 remains Open / Draft / Unmerged. No merge or status transition was performed.
+
+## 2026-12-26 — Calendar data integration-test rollback coverage
+
+- Ordinary custom-festival visibility/ownership/scope and calendar-settings bootstrap/missing-user scenarios now use an outer rollback transaction; their domain-service calls accept the existing transaction and preserve nested savepoint behavior.
+- Ordinary ChinaFestival CN-scope mutation, create/activate/delete, JSON schema-version validation, and annual/statutory version scope/admin-role scenarios now create fixtures, invoke services, and assert state in the same rollback transaction.
+- `lib/calendar-drizzle.ts` accepts an optional `Database | DatabaseTransaction` for the calendar domain operations and read helpers; production callers retain the shared application database default. Calendar version services continue to receive the database/transaction explicitly.
+- Four true concurrency tests (annual schedule/statutory import and activation serialization) remain on committed fixtures and independent connections. No concurrency/lock assertion was converted to a single outer transaction.
+- Exact-HEAD CI is required before acceptance; no local typecheck, PostgreSQL test, or build execution is claimed.
+
+CI/source correction (2026-12-26): post-commit source review found that the final calendar version-role test had been appended rather than replaced, leaving its previous committed-fixture variant duplicated. The duplicate legacy test block is removed; exactly one rollback-backed version-role test remains. The correction is recorded before accepting CI for this batch.
+
+
+## 2026-12-26 — Stage 4 object-scope and Calendar API authorization audit (first pass)
+
+- Re-read the current Drizzle logical-reference inventory and Monorepo/API inventory before continuing the main-line Stage 4 work.
+- Reviewed the Calendar route handlers and their backing Drizzle services:
+  - `GET /api/festivals`: ordinary users receive only their own PERSONAL rows plus PUBLIC rows; administrators receive PUBLIC rows only. Response DTOs are schema-validated.
+  - `POST /api/festivals`: caller identity comes from the authenticated session; the request cannot choose `userId` or `scope`. The service locks the User row and derives PERSONAL/PUBLIC from the persisted role.
+  - `PATCH/DELETE /api/festivals/[id]`: the service locks User and target festival, then checks persisted role, owner and scope; callers cannot mutate scope or owner fields.
+  - `PATCH /api/settings`: the target user is the authenticated Subject; the settings service locks that User and upserts by the unique userId key.
+  - ChinaFestival writes: routes validate ADMIN and the domain service independently locks/rechecks the persisted ADMIN role; mutations are constrained to country CN. Read listing is country-scoped and paginated.
+  - Statutory-rule and annual-schedule imports: strict document schemas pin country to CN; import/activate/delete services lock/recheck ADMIN and serialize timeline mutations with PostgreSQL transaction advisory locks.
+- Also sampled account routes:
+  - Profile and avatar mutations use only the authenticated user's ID; profile accepts only nickname, and avatar handling enforces bounded request/file sizes, image signatures, private/no-store reads and rate limits.
+  - Device listing filters by the authenticated user ID and returns a field allowlist rather than device public-key material.
+  - Legacy password change delegates credential mutation to the transaction service, which rechecks the expected password snapshot and revokes prior authorization state.
+- No cross-user object-scope bypass was found in these reviewed routes. This is a bounded source review, not a full Stage 4 authorization sign-off. There is not yet a shared PDP/PEP decision layer; route-level session checks and domain-service enforcement remain the current architecture.
+- Read-only admin routes authorize from the current session snapshot; their queries are scoped, and writes recheck role under the User row lock. The broader revocation/decision consistency model remains a Stage 8 implementation concern.
+- Direct profile/avatar updates are self-scoped User-row writes rather than logical-reference writes; they remain candidates for later account-domain service consolidation but are not evidence of a bypass of the reviewed Calendar ownership rules.
+- Remaining Stage 4 work: complete the 27-Route-Handler object/field authorization map, audit Server Components and Server Actions, enumerate raw SQL/bulk/script/background write paths, and add any missing negative/concurrency tests. No phase is marked complete from this first pass.
+- Exact code baseline `df1d4ee0b3cb0e27583fc5fcada31a2cde980920` passed PR quality run `51929584209`, PostgreSQL Catalog Audit `51929584140`, Dependency Probe `51929584153`, and Push CI `51929579544`. The ledger-only follow-up `4e1d546246c0b0d1f2effffb4d5d524673a9308b` also passed PR quality run `51930021825`, Catalog Audit `51930021787`, Dependency Probe `51930021777`, and Push CI `51930017432`. PR Agent Review was skipped and is not a quality gate.
+
+## 2026-12-26 — Drizzle migration plan status reconciled
+
+- Updated `docs/DRIZZLE-MIGRATION-PLAN.md` to distinguish the completed ORM code cutover / Prisma runtime removal from the still-open D4 per-test exception inventory, Stage 4 logical-reference and authorization audit, and CI wall-clock optimization.
+- The plan now records exact current HEAD `db9e5d55b1c1c9888b8eeeb60b2778370a5454ef` and its successful PR quality, PostgreSQL 16 Catalog Audit, Dependency Probe and Push CI results.
+- Production database Migration and deployment remain explicitly deferred to Stage 10; no PR was merged or changed from Draft.
+
+## 2026-12-26 — D4 non-rollback integration-test exceptions classified (first pass)
+
+- Recorded the current intentional exceptions in `docs/DRIZZLE-MIGRATION-PLAN.md`: OPAQUE login completion's true single-winner/file-key-provider test, real HTTP child-process login route test, pure OPAQUE protocol tests, explicit Drizzle runtime rollback probe, and selected cross-connection lock/concurrency cases.
+- Reconfirmed that `auth-session-version` ordinary version checks, OPAQUE account recovery ordinary paths, and 11 ordinary Calendar data scope/role/settings/CRUD scenarios use rollback transactions; their concurrency/lock-order cases remain independent.
+- This is a first-pass classification only. D4 remains open until every non-rollback case has a documented cleanup/connection-release reason and all ordinary cases have been individually checked.
+
+## 2026-12-26 — Seed / script / raw SQL integrity audit (first pass)
+
+- Audited tracked scripts for Prisma runtime use and database writes. Admin, ChinaFestival, system singleton, test-account seeds and key-metadata registration use Drizzle transactions/upserts; key-metadata registration uses SERIALIZABLE isolation and locks existing key rows.
+- Removed a broad `seed-admin.ts` update that changed every custom festival owned by the seeded administrator to PUBLIC. This was an unnecessary direct scope rewrite outside the Calendar domain service: `createCustomFestival` already derives PUBLIC/PERSONAL from the persisted role at creation. Re-running an administrator seed must not promote historical PERSONAL records implicitly.
+- `seed-opaque-test-account.ts` remains restricted to the exact local `calendar_auth_test` target, requires the test database environment and local key file, rejects existing accounts, and creates User + UserCredential atomically.
+- `reset-drizzle-database.ts` is the only intentional destructive schema reset path; it revalidates the explicit target and connected database identity, rejects production, and executes the schema reset in a transaction. Seed entrypoints also call database-target guards.
+- Raw `pg` SQL in baseline/forward-migration/catalog verification scripts is confined to isolated migration/catalog tests; historical Prisma checksum scripts only read archive manifests and never initialize a database.
+- This is a first-pass scripts/seed audit. Remaining work is to enumerate application raw SQL, Server Components/Actions and all background/bulk write paths before Stage 4 can close.
+
+
+## 2026-12-26 — Drizzle D4 收尾、validators 与 CI 验收
+
+- 分支：`feat/drizzle-migration`；PR #73 base：`feat/opaque-rfc9807-prototype`。
+- 当前验收代码 HEAD：`84f315f7d6c9391b0e406facc9ea1fe0430f32aa`。
+- 新增表级 drizzle-zod validators：24 张表各导出 select / insert / update schema，共 72 个；insert/update 对服务端管理字段采用 omit 边界。新增 `tests/drizzle-zod-schema.test.ts`，并纳入 `pn test:unit`。
+- D4 核对覆盖仓库全部 22 个 PostgreSQL integration test 文件。普通单事务路径使用 `withRollbackTransaction` 或其 fixture wrapper；真实并发、行锁、single-winner、独立 HTTP 子进程、文件密钥 Provider、纯协议测试保留独立连接/进程或不使用数据库。确认 `withUser`、`withOpaqueUser`、`withLegacyCredential` 内部均包装 rollback；独立 fixture 与 HTTP child process 均有 finally 清理；Password Reset Email 全局控制状态在 finally 重置。
+- CI：PR 主质量门 `51932084286` success（Typecheck、Unit + PostgreSQL integration、Next.js production build）；Dependency Probe `51932084113` success；PostgreSQL 16 Catalog Audit `51932084152` success；Push CI `51932080652` success。PR Agent Review `51932084131` skipped，非质量门。
+- GitHub Actions job steps 全部完成且成功，包括空库 Drizzle baseline、增量迁移失败回滚/重试、seed 幂等、历史 Prisma archive checksum、静态 DB policy、无物理 FK/trigger、单元与 PostgreSQL 集成测试及 production build。
+- 未执行本地 pnpm 命令；本轮验收完全依据 GitHub Actions 对上述精确 HEAD 的结果。
+- PR #73 仍 Open / Draft / Unmerged，尚未执行 merge；PR #72 保持 Open / Draft / Unmerged。用户已明确授权：Drizzle 子任务完成后优先合并 PR #73，再回到 `feat/opaque-rfc9807-prototype` 继续主线。
+- 主线 Stage 4 object-scope / field-level authorization audit 仍未完成；Drizzle D4 完成不代表 Stage 4 完成。生产 Migration / 部署仍留到 Stage 10。

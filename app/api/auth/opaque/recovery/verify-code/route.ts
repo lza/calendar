@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import {
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
 
   try {
     const diagnostics: OpaqueRecoveryCodeDiagnostics = {};
-    const accepted = await consumeOpaqueRecoveryCodeForTransaction(prisma, parsed.data, diagnostics);
+    const accepted = await consumeOpaqueRecoveryCodeForTransaction(db, parsed.data, diagnostics);
     if (!accepted) {
       // Log only a fixed internal reason code. Never log the submitted code,
       // its digest, email address, token, or other recovery secret.

@@ -1,0 +1,105 @@
+name: Drizzle PostgreSQL Catalog Audit
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "scripts/export-postgres-catalog.mjs"
+      - "scripts/verify-drizzle-baseline.mjs"
+      - "scripts/verify-drizzle-forward-migration.mjs"
+      - "lib/db/schema/**"
+      - "drizzle.config.ts"
+      - "drizzle/migrations/**"
+      - ".github/workflows/drizzle-catalog-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drizzle-catalog-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  baseline-audit:
+    name: Fresh PostgreSQL 16 Drizzle baseline and catalog audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DATABASE_ENVIRONMENT: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_drizzle_baseline_test
+      AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/calendar_drizzle_baseline_test
+      CI: "true"
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: calendar_drizzle_baseline_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d calendar_drizzle_baseline_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10.12.1
+          cache: true
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Stage the committed Drizzle baseline without regenerating it
+        run: |
+          test -f drizzle/migrations/0000_kind_madrox.sql
+          test -f drizzle/migrations/meta/0000_snapshot.json
+          test "$(node -e "const j=require('./drizzle/migrations/meta/_journal.json'); process.stdout.write(String(j.entries.length))")" = "1"
+          mkdir -p artifacts
+          cp -R drizzle/migrations artifacts/drizzle-baseline
+      - name: Apply baseline twice to empty PostgreSQL 16 and verify exact catalog
+        run: node scripts/verify-drizzle-baseline.mjs artifacts/drizzle-baseline artifacts/drizzle-baseline-catalog.json
+
+      - name: Generate additive fixture and verify rollback/retry semantics
+        run: |
+          cat > artifacts/drizzle-forward-schema.ts <<'TS'
+          export * from '../lib/db/schema/index';
+          import { integer, pgTable, text } from 'drizzle-orm/pg-core';
+
+          export const drizzleMigrationProbe = pgTable('drizzle_migration_probe', {
+            id: integer('id').primaryKey(),
+            label: text('label').notNull(),
+          });
+          TS
+          cat > artifacts/drizzle-forward.config.ts <<'TS'
+          import { defineConfig } from 'drizzle-kit';
+
+          export default defineConfig({
+            dialect: 'postgresql',
+            schema: './artifacts/drizzle-forward-schema.ts',
+            out: './artifacts/drizzle-baseline',
+          });
+          TS
+          pnpm exec drizzle-kit generate --config artifacts/drizzle-forward.config.ts
+          node scripts/verify-drizzle-forward-migration.mjs artifacts/drizzle-baseline
+      - name: Upload baseline SQL, snapshots and catalog evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: drizzle-empty-baseline-${{ github.sha }}
+          path: |
+            artifacts/drizzle-baseline/
+            artifacts/drizzle-baseline.config.ts
+            artifacts/drizzle-baseline-catalog.json
+          if-no-files-found: error
+          retention-days: 30

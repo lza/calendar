@@ -6,7 +6,7 @@
 
 ## 1. 当前仓库状态
 
-当前代码仍位于仓库根目录，使用 Next.js、Prisma 7、PostgreSQL、pnpm。Monorepo workspace、独立 apps/sso 与 apps/calendar、各自独立 Prisma/测试 job 尚未完成。
+当前代码仍位于仓库根目录，使用 Next.js、Drizzle ORM、PostgreSQL、pnpm。Monorepo workspace、独立 apps/sso 与 apps/calendar、各自独立 Prisma/测试 job 尚未完成。
 
 首期 CI 必须直接验证当前真实根目录项目，不提前假设 Monorepo 已完成，也不把两个项目的测试混合伪装成项目级隔离。Monorepo 完成后，再拆分为 SSO、Calendar、shared contracts/SDK 的独立 job。
 
@@ -42,7 +42,7 @@ CI 使用一次性数据库 calendar_auth_test，DATABASE_ENVIRONMENT=test，DAT
 
 Migration 测试必须使用临时 PostgreSQL，不使用 SQLite，不连接生产数据库。后续增加 Migration 升级测试时，使用独立的历史版本测试库/fixture。
 
-`db:check-policy` 严格静态门禁与 `db:assert-no-physical-fks` PostgreSQL catalog 门禁已加入独立 Migration validation 和主 CI job；必须阻断任何 Prisma relation、物理 FK、REFERENCES 或用户定义 Trigger。不能为了 CI 绿灯降低或绕过数据库完整性政策。
+`db:check-policy` 严格静态门禁与 `db:assert-no-physical-fks` PostgreSQL catalog 门禁已加入独立 Migration validation 和主 CI job；必须阻断任何 Drizzle ORM relation、物理 FK、REFERENCES 或用户定义 Trigger。不能为了 CI 绿灯降低或绕过数据库完整性政策。
 
 ## 4. 镜像发布
 
@@ -98,9 +98,9 @@ GHCR 是首期制品仓库，不是运行平台绑定。后续可将同一 OCI �
 
 详细约束以 [serverless-runtime-hard-requirements.md](./serverless-runtime-hard-requirements.md) 为准，尤其是：
 
-- 所有应用、Worker 和 Migration Job 均通过独立 PgBouncer；应用进程内 pg.Pool/Prisma Client 使用 globalThis 单例，pool max 只能为 3～5。
+- 所有应用、Worker 和 Migration Job 均通过独立 PgBouncer；应用进程内 pg.Pool/Drizzle DB 使用 globalThis 单例，pool max 只能为 3～5。
 - 常规业务流量使用经过兼容性验证的 transaction pool；Migration 使用 PgBouncer 独立 session-pooling 端点。
-- 容器启动脚本严禁执行 Prisma Migration；CI 空库 Migration 验证是独立 Job，生产 Migration 也必须是独立的一次性前置 Job。
+- 容器启动脚本严禁执行 Drizzle Migration；CI 空库 Migration 验证是独立 Job，生产 Migration 也必须是独立的一次性前置 Job。
 - Next.js standalone、多阶段 Docker、PORT/HOSTNAME、跨实例共享缓存、stdout/stderr JSON 日志和 OTLP 均为硬性要求。
 - Monorepo 完成后按应用执行 turbo prune --docker 或 pnpm deploy；当前根目录项目不提前运行 prune。
 - Unit、PostgreSQL/PgBouncer integration、Playwright E2E 和 standalone/Docker build 均属于最终发布验收矩阵。

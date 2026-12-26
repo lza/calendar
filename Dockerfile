@@ -16,8 +16,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm run build
 
-# Minimal OCI runtime: only the standalone server, static assets and runtime
-# generated Prisma client are copied from the build stage.
+# Minimal OCI runtime: only the standalone server and static assets are copied from the build stage.
 FROM node:24-bookworm-slim AS runner
 WORKDIR /app
 
@@ -33,7 +32,6 @@ RUN apt-get update \
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
-COPY --from=builder --chown=node:node /app/app/generated/prisma ./app/generated/prisma
 
 USER node
 EXPOSE 3000

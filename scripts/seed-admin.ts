@@ -1,5 +1,7 @@
 import "dotenv/config";
-import { prisma } from "../lib/prisma";
+import { randomUUID } from "node:crypto";
+import { db, pool } from "../lib/db/client";
+import { calendarSettings, user } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { registerSchema } from "../lib/schemas/auth";
 import { validateDatabaseTarget } from "../lib/database-target";
@@ -13,36 +15,23 @@ async function main() {
     throw new Error(`请设置有效的 ADMIN_EMAIL 和 ADMIN_PASSWORD：${input.error.issues.map((issue) => issue.message).join("；")}`);
   }
   const passwordHash = await hashPassword(input.data.password);
-  const user = await prisma.$transaction(async (tx) => {
-    const account = await tx.user.upsert({
-      where: { email: input.data.email },
-      create: {
-        email: input.data.email,
-        passwordHash,
-        role: "ADMIN",
-      },
-      update: { passwordHash, role: "ADMIN" },
-      select: { id: true, email: true, role: true },
-    });
-    await tx.calendarSettings.upsert({
-      where: { userId: account.id },
-      create: { userId: account.id },
-      update: {},
-    });
-    // Once an account is promoted to ADMIN, its existing custom festivals
-    // become public records managed in the administrator area.
-    await tx.customFestival.updateMany({
-      where: { userId: account.id },
-      data: { scope: "PUBLIC" },
-    });
-    return account;
+  const now = new Date();
+  const account = await db.transaction(async (tx) => {
+    const inserted = await tx.insert(user).values({
+      id: randomUUID(), email: input.data.email, passwordHash, role: "ADMIN", updatedAt: now,
+    }).onConflictDoUpdate({
+      target: user.email,
+      set: { passwordHash, role: "ADMIN", updatedAt: now },
+    }).returning({ id: user.id, email: user.email, role: user.role });
+    const saved = inserted[0];
+    if (!saved) throw new Error("Administrator upsert did not return an account.");
+    await tx.insert(calendarSettings).values({
+      id: randomUUID(), userId: saved.id, updatedAt: now,
+    }).onConflictDoNothing({ target: calendarSettings.userId });
+    return saved;
   });
-  console.log(`系统管理员已初始化：${user.email} (${user.role})`);
+  console.log(`系统管理员已初始化：${account.email} (${account.role})`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-}).finally(async () => {
-  await prisma.$disconnect();
-});
+main().catch((error) => { console.error(error); process.exitCode = 1; })
+  .finally(async () => { await pool.end(); });

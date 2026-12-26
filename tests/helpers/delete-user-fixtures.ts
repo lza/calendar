@@ -1,14 +1,36 @@
-import type { Prisma, PrismaClient } from "../../app/generated/prisma/client";
+import { randomUUID } from "node:crypto";
+import { inArray } from "drizzle-orm";
+import { db, type Database, type DatabaseTransaction } from "../../lib/db/client";
+import {
+  annualHolidaySchedule,
+  authAuditEvent,
+  authDevice,
+  authSession,
+  calendarSettings,
+  customFestival,
+  deviceEnrollmentChallenge,
+  opaqueAccountRecovery,
+  opaqueAccountRecoveryToken,
+  opaqueLoginState,
+  opaqueRecoveryCode,
+  opaqueRecoveryRegistrationChallenge,
+  opaqueRegistrationChallenge,
+  passwordResetToken,
+  recoveryChallenge,
+  secureChannel,
+  statutoryRuleSet,
+  user,
+  userCredential,
+} from "../../lib/db/schema";
 
 /**
  * Explicitly removes rows owned by isolated integration-test users.
  *
- * This helper intentionally does not rely on PostgreSQL foreign keys or
- * Prisma referential-action emulation. Keep the deletion order aligned with
- * the logical references in schema.prisma.
+ * All SQL runs through the shared Drizzle pool; no legacy ORM client is accepted.
+ * This helper does not rely on PostgreSQL foreign keys. Keep deletion order
+ * aligned with logical references in the Drizzle schema.
  */
 export async function deleteUserFixtures(
-  db: PrismaClient,
   userIdsInput: string | readonly string[],
 ): Promise<void> {
   const userIds = [...new Set(
@@ -17,70 +39,82 @@ export async function deleteUserFixtures(
   )];
   if (userIds.length === 0) return;
 
-  await db.$transaction(async (tx) => {
-    const recoveries = await tx.opaqueAccountRecovery.findMany({
-      where: { userId: { in: userIds } },
-      select: { id: true },
-    });
+  await db.transaction(async (tx) => {
+    const recoveries = await tx
+      .select({ id: opaqueAccountRecovery.id })
+      .from(opaqueAccountRecovery)
+      .where(inArray(opaqueAccountRecovery.userId, userIds));
     const recoveryIds = recoveries.map((recovery) => recovery.id);
 
-    // Remove rows that reference recovery transactions before the transactions.
-    await tx.opaqueRecoveryRegistrationChallenge.deleteMany({
-      where: { userId: { in: userIds } },
-    });
-    await tx.opaqueRecoveryCode.deleteMany({
-      where: { userId: { in: userIds } },
-    });
+    await tx.delete(opaqueRecoveryRegistrationChallenge)
+      .where(inArray(opaqueRecoveryRegistrationChallenge.userId, userIds));
+    await tx.delete(opaqueRecoveryCode)
+      .where(inArray(opaqueRecoveryCode.userId, userIds));
     if (recoveryIds.length > 0) {
-      await tx.opaqueAccountRecoveryToken.deleteMany({
-        where: { recoveryId: { in: recoveryIds } },
-      });
+      await tx.delete(opaqueAccountRecoveryToken)
+        .where(inArray(opaqueAccountRecoveryToken.recoveryId, recoveryIds));
     }
-    await tx.opaqueAccountRecovery.deleteMany({
-      where: { userId: { in: userIds } },
-    });
+    await tx.delete(opaqueAccountRecovery)
+      .where(inArray(opaqueAccountRecovery.userId, userIds));
 
-    // Enrollment challenges are session-scoped logical references.
-    await tx.deviceEnrollmentChallenge.deleteMany({ where: { userId: { in: userIds } } });
+    await tx.delete(deviceEnrollmentChallenge)
+      .where(inArray(deviceEnrollmentChallenge.userId, userIds));
+    await tx.delete(secureChannel).where(inArray(secureChannel.userId, userIds));
+    await tx.delete(recoveryChallenge).where(inArray(recoveryChallenge.userId, userIds));
+    await tx.delete(authSession).where(inArray(authSession.userId, userIds));
+    await tx.delete(authDevice).where(inArray(authDevice.userId, userIds));
 
-    // Session-bound artifacts must be removed before sessions and devices.
-    await tx.secureChannel.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.recoveryChallenge.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.authSession.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.authDevice.deleteMany({ where: { userId: { in: userIds } } });
-
-    await tx.opaqueLoginState.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.opaqueRegistrationChallenge.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.passwordResetToken.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.userCredential.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.authAuditEvent.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.calendarSettings.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.customFestival.deleteMany({ where: { userId: { in: userIds } } });
-    await tx.statutoryRuleSet.deleteMany({ where: { importedById: { in: userIds } } });
-    await tx.annualHolidaySchedule.deleteMany({ where: { importedById: { in: userIds } } });
-
-    await tx.user.deleteMany({ where: { id: { in: userIds } } });
+    await tx.delete(opaqueLoginState).where(inArray(opaqueLoginState.userId, userIds));
+    await tx.delete(opaqueRegistrationChallenge)
+      .where(inArray(opaqueRegistrationChallenge.userId, userIds));
+    await tx.delete(passwordResetToken).where(inArray(passwordResetToken.userId, userIds));
+    await tx.delete(userCredential).where(inArray(userCredential.userId, userIds));
+    await tx.delete(authAuditEvent).where(inArray(authAuditEvent.userId, userIds));
+    await tx.delete(calendarSettings).where(inArray(calendarSettings.userId, userIds));
+    await tx.delete(customFestival).where(inArray(customFestival.userId, userIds));
+    await tx.delete(statutoryRuleSet).where(inArray(statutoryRuleSet.importedById, userIds));
+    await tx.delete(annualHolidaySchedule).where(inArray(annualHolidaySchedule.importedById, userIds));
+    await tx.delete(user).where(inArray(user.id, userIds));
   });
 }
 
-
 /**
- * Creates an isolated test user and credential without relying on Prisma
- * relation writes or database foreign-key enforcement.
+ * Creates an isolated test user and credential through Drizzle.
  */
 export async function createUserWithCredential(
-  db: PrismaClient,
-  userData: Prisma.UserUncheckedCreateInput,
-  credentialData: Omit<Prisma.UserCredentialUncheckedCreateInput, "userId">,
+  userData: Omit<typeof user.$inferInsert, "id" | "updatedAt"> & { id?: string; updatedAt?: Date },
+  credentialData: Omit<typeof userCredential.$inferInsert, "id" | "userId" | "updatedAt"> & {
+    id?: string;
+    updatedAt?: Date;
+  },
 ): Promise<{ id: string; email: string | null }> {
-  return db.$transaction(async (tx) => {
-    const user = await tx.user.create({
-      data: userData,
-      select: { id: true, email: true },
-    });
-    await tx.userCredential.create({
-      data: { ...credentialData, userId: user.id },
-    });
-    return user;
+  return db.transaction((tx) => createUserWithCredentialInTransaction(tx, userData, credentialData));
+}
+
+/** Inserts a user and credential into an existing test transaction. */
+export async function createUserWithCredentialInTransaction(
+  database: Database | DatabaseTransaction,
+  userData: Omit<typeof user.$inferInsert, "id" | "updatedAt"> & { id?: string; updatedAt?: Date },
+  credentialData: Omit<typeof userCredential.$inferInsert, "id" | "userId" | "updatedAt"> & {
+    id?: string;
+    updatedAt?: Date;
+  },
+): Promise<{ id: string; email: string | null }> {
+  const [createdUser] = await database.insert(user).values({
+    ...userData,
+    id: userData.id ?? randomUUID(),
+    updatedAt: userData.updatedAt ?? new Date(),
+  }).returning({
+    id: user.id,
+    email: user.email,
   });
+  if (!createdUser) throw new Error("Test user insert did not return a row.");
+
+  await database.insert(userCredential).values({
+    ...credentialData,
+    id: credentialData.id ?? randomUUID(),
+    userId: createdUser.id,
+    updatedAt: credentialData.updatedAt ?? new Date(),
+  });
+  return createdUser;
 }

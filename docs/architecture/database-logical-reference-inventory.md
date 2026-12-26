@@ -838,3 +838,13 @@ PostgreSQL CHECK 对 UNKNOWN 结果同样放行。因此 deviceId 非空、devic
 新增 PostgreSQL 集成测试覆盖此边界：错属引用不能通过 recovery completion；由设备真实所有者撤销设备时，按全局唯一 deviceId 清理其关联 Session、SecureChannel、RecoveryChallenge。此 fail-closed 策略防止异常引用保留可用状态，但可能撤销错属记录所属用户的会话状态，属于可用性代价，不是授权扩张。
 
 未修改历史 Migration、Schema 或生产服务。新增测试提交 `38a705619f60c198a6148041209a76d07928685e`，待 CI 验收。
+
+## 2026-12-26 — Script and seed write-path audit
+
+- `seed-admin.ts` now limits its transaction to administrator upsert and CalendarSettings bootstrap. It no longer bulk-promotes that account's existing PERSONAL custom festivals to PUBLIC; custom-festival scope is derived by the Calendar domain service at creation, and historical PERSONAL rows are preserved.
+- `seed-china-festivals.ts` performs idempotent CN/key upserts inside one Drizzle transaction and does not overwrite the existing active flag.
+- `seed-drizzle-system-data.ts` idempotently creates and verifies the password-reset email-control singleton using a dedicated one-connection pool after target validation.
+- `register-auth-key-metadata.ts` validates key-file/DB metadata consistency and inserts missing rows in a SERIALIZABLE transaction with deterministic row locking.
+- `seed-opaque-test-account.ts` is constrained to local `calendar_auth_test`, requires explicit test environment and key file, rejects existing email reuse, and atomically inserts User + UserCredential.
+- `reset-drizzle-database.ts` is an intentional destructive reset, guarded by database environment/identity checks and an explicit production refusal; raw PostgreSQL catalog/baseline verification scripts do not write application data.
+- The first pass found no Prisma runtime calls in tracked scripts; remaining `archive/prisma-migrations` utilities are read-only historical checksum verification/export.

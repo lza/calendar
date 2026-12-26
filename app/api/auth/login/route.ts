@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { prisma } from "@/lib/prisma";
+import { eq } from "drizzle-orm";
+import { user, userCredential } from "@/lib/db/schema";
+import { db as drizzleDb } from "@/lib/db/client";
 import { loginSchema } from "@/lib/schemas/auth";
 import { verifyPassword } from "@/lib/password";
 import { createAuthSession } from "@/lib/session";
@@ -32,48 +34,43 @@ export async function POST(request: Request) {
     ]);
     if (emailLimit) return emailLimit;
 
-    type LoginAccountRow = {
-      id: string;
-      email: string | null;
-      passwordHash: string | null;
-      nickname: string;
-      avatarMimeType: string | null;
-      role: "USER" | "ADMIN";
-      authScheme: string | null;
-      credentialVersion: number | null;
-    };
-    const rows = await prisma.$queryRaw<LoginAccountRow[]>`
-      SELECT
-        u."id", u."email", u."passwordHash", u."nickname",
-        u."avatarMimeType", u."role",
-        c."authScheme", c."credentialVersion"
-      FROM "User" u
-      LEFT JOIN "UserCredential" c ON c."userId" = u."id"
-      WHERE u."email" = ${parsed.data.email}
-      LIMIT 1
-    `;
-    const user = rows[0];
-    auditUserId = user?.id ?? null;
+    const rows = await drizzleDb
+      .select({
+        id: user.id,
+        email: user.email,
+        passwordHash: user.passwordHash,
+        nickname: user.nickname,
+        avatarMimeType: user.avatarMimeType,
+        role: user.role,
+        authScheme: userCredential.authScheme,
+        credentialVersion: userCredential.credentialVersion,
+      })
+      .from(user)
+      .leftJoin(userCredential, eq(userCredential.userId, user.id))
+      .where(eq(user.email, parsed.data.email))
+      .limit(1);
+    const account = rows[0];
+    auditUserId = account?.id ?? null;
     // Accounts without a credential row predate the auth-scheme table and
     // remain legacy-compatible. Once a row exists, only LEGACY_SCRYPT may
     // use this endpoint; never fall back from OPAQUE to a retained old hash.
-    const authScheme = user?.authScheme ?? "LEGACY_SCRYPT";
-    const legacyPasswordHash = authScheme === "LEGACY_SCRYPT" ? user?.passwordHash ?? null : null;
+    const authScheme = account?.authScheme ?? "LEGACY_SCRYPT";
+    const legacyPasswordHash = authScheme === "LEGACY_SCRYPT" ? account?.passwordHash ?? null : null;
     const valid = await verifyPassword(parsed.data.password, legacyPasswordHash);
-    if (!user || !valid || !user.email) {
-      await recordLoginFailure(prisma, {
+    if (!account || !valid || !account.email) {
+      await recordLoginFailure(drizzleDb, {
         userId: auditUserId,
         method: "LEGACY_SCRYPT",
-        reasonCode: user ? "INVALID_CREDENTIALS" : "ACCOUNT_NOT_FOUND",
+        reasonCode: account ? "INVALID_CREDENTIALS" : "ACCOUNT_NOT_FOUND",
       });
       return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     }
 
-    await createAuthSession(user.id, user.credentialVersion ?? 0);
-    return NextResponse.json({ user: { id: user.id, email: user.email, nickname: user.nickname, hasAvatar: Boolean(user.avatarMimeType), role: user.role } });
+    await createAuthSession(account.id, account.credentialVersion ?? 0);
+    return NextResponse.json({ user: { id: account.id, email: account.email, nickname: account.nickname, hasAvatar: Boolean(account.avatarMimeType), role: account.role } });
   } catch (error) {
     if (error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED") {
-      await recordLoginFailure(prisma, {
+      await recordLoginFailure(drizzleDb, {
         userId: auditUserId,
         method: "LEGACY_SCRYPT",
         reasonCode: "CREDENTIAL_VERSION_CHANGED",

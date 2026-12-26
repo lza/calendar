@@ -1,205 +1,150 @@
-import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredentialInTransaction } from "./helpers/delete-user-fixtures";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
 import { test } from "node:test";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../app/generated/prisma/client";
+import { type DatabaseTransaction } from "../lib/db/client";
+import { authAuditEvent, authSession, userCredential } from "../lib/db/schema";
 import { persistOpaqueAuthSession } from "../lib/session";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+
+async function databaseExpiry(tx: DatabaseTransaction, offsetMs: number): Promise<Date> {
+  const result = await tx.execute(sql`
+    SELECT clock_timestamp() + (${offsetMs} * INTERVAL '1 millisecond') AS "expiresAt"
+  `);
+  const row = result.rows[0] as { expiresAt: Date | string } | undefined;
+  assert.ok(row);
+  const expiresAt = row.expiresAt instanceof Date ? row.expiresAt : new Date(row.expiresAt);
+  assert.ok(Number.isFinite(expiresAt.getTime()));
+  return expiresAt;
+}
+
+async function withOpaqueUser(run: (tx: DatabaseTransaction, userId: string) => Promise<void>) {
+  if (!databaseUrl) return;
+  await withRollbackTransaction(async (tx) => {
+    const userId = randomUUID();
+    await createUserWithCredentialInTransaction(tx, {
+      id: userId, email: `${userId}@opaque-session-test.invalid`,
+    }, {
+      authScheme: "OPAQUE", opaqueRecord: Buffer.from("opaque-integration-test-record"),
+      opaqueKeyId: "opaque-ristretto255-v1", credentialVersion: 7,
+    });
+    await run(tx, userId);
+  });
+}
 
 test("OPAQUE session persistence requires the exact current credential version", {
   skip: !databaseUrl,
   timeout: 30_000,
 }, async () => {
-  if (!databaseUrl) return;
-
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
-  const userId = randomUUID();
-  const email = `${userId}@opaque-session-test.invalid`;
-  const databaseExpiry = async (offsetMs: number) => {
-    const rows = await db.$queryRaw<Array<{ expiresAt: Date }>>`
-      SELECT clock_timestamp() + (${offsetMs} * INTERVAL '1 millisecond') AS "expiresAt"
-    `;
-    return requiredAt(rows, 0).expiresAt;
-  };
-  const expiresAt = await databaseExpiry(60_000);
-
-  try {
-    await createUserWithCredential(db, { id: userId, email }, {
-      authScheme: "OPAQUE",
-      opaqueRecord: Buffer.from("opaque-integration-test-record"),
-      opaqueKeyId: "opaque-ristretto255-v1",
-      credentialVersion: 7,
-    });
-
+  await withOpaqueUser(async (tx, userId) => {
     const validTokenHash = randomBytes(32).toString("hex");
-    await persistOpaqueAuthSession(db, {
-      userId,
-      expectedCredentialVersion: 7,
-      tokenHash: validTokenHash,
-      expiresAt,
-    });
+    const expiresAt = await databaseExpiry(tx, 60_000);
+    await persistOpaqueAuthSession(tx, { userId, expectedCredentialVersion: 7, tokenHash: validTokenHash, expiresAt });
 
-    const persisted = await db.authSession.findUniqueOrThrow({
-      where: { tokenHash: validTokenHash },
-      select: { userId: true, credentialVersion: true, revokedAt: true },
-    });
+    const [persisted] = await tx.select({
+      userId: authSession.userId, credentialVersion: authSession.credentialVersion, revokedAt: authSession.revokedAt,
+    }).from(authSession).where(eq(authSession.tokenHash, validTokenHash)).limit(1);
+    assert.ok(persisted);
     assert.equal(persisted.userId, userId);
     assert.equal(persisted.credentialVersion, 7);
     assert.equal(persisted.revokedAt, null);
-    const successAudit = await db.authAuditEvent.findFirstOrThrow({
-      where: { userId, eventType: "LOGIN_SUCCESS", result: "SUCCESS" },
-    });
-    assert.ok(successAudit.sessionId);
-    assert.equal(
-      await db.authSession.count({ where: { id: successAudit.sessionId, tokenHash: validTokenHash } }),
-      1,
-    );
+    const [successAudit] = await tx.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, userId), eq(authAuditEvent.eventType, "LOGIN_SUCCESS"), eq(authAuditEvent.result, "SUCCESS"),
+    )).limit(1);
+    assert.ok(successAudit?.sessionId);
+    assert.equal((await tx.select({ id: authSession.id }).from(authSession).where(and(
+      eq(authSession.id, successAudit.sessionId), eq(authSession.tokenHash, validTokenHash),
+    ))).length, 1);
 
     const staleTokenHash = randomBytes(32).toString("hex");
     await assert.rejects(
-      () => persistOpaqueAuthSession(db, {
-        userId,
-        expectedCredentialVersion: 6,
-        tokenHash: staleTokenHash,
-        expiresAt,
-      }),
+      () => persistOpaqueAuthSession(tx, { userId, expectedCredentialVersion: 6, tokenHash: staleTokenHash, expiresAt }),
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED",
     );
-    assert.equal(await db.authSession.count({ where: { tokenHash: staleTokenHash } }), 0);
+    assert.equal((await tx.select({ id: authSession.id }).from(authSession).where(eq(authSession.tokenHash, staleTokenHash))).length, 0);
 
-    await db.userCredential.update({
-      where: { userId },
-      data: { credentialVersion: { increment: 1 } },
-    });
+    await tx.update(userCredential).set({
+      credentialVersion: sql`${userCredential.credentialVersion} + 1`,
+      updatedAt: new Date(),
+    }).where(eq(userCredential.userId, userId));
     const outdatedTokenHash = randomBytes(32).toString("hex");
     await assert.rejects(
-      () => persistOpaqueAuthSession(db, {
-        userId,
-        expectedCredentialVersion: 7,
-        tokenHash: outdatedTokenHash,
-        expiresAt,
-      }),
+      () => persistOpaqueAuthSession(tx, { userId, expectedCredentialVersion: 7, tokenHash: outdatedTokenHash, expiresAt }),
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED",
     );
-    assert.equal(await db.authSession.count({ where: { tokenHash: outdatedTokenHash } }), 0);
+    assert.equal((await tx.select({ id: authSession.id }).from(authSession).where(eq(authSession.tokenHash, outdatedTokenHash))).length, 0);
 
     const expiredTokenHash = randomBytes(32).toString("hex");
-    const expiredAt = await databaseExpiry(-60_000);
+    const expiredAt = await databaseExpiry(tx, -60_000);
     await assert.rejects(
-      () => persistOpaqueAuthSession(db, {
-        userId,
-        expectedCredentialVersion: 8,
-        tokenHash: expiredTokenHash,
-        expiresAt: expiredAt,
+      () => persistOpaqueAuthSession(tx, {
+        userId, expectedCredentialVersion: 8, tokenHash: expiredTokenHash, expiresAt: expiredAt,
       }),
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_SESSION_EXPIRY_INVALID",
     );
-    assert.equal(await db.authSession.count({ where: { tokenHash: expiredTokenHash } }), 0);
+    assert.equal((await tx.select({ id: authSession.id }).from(authSession).where(eq(authSession.tokenHash, expiredTokenHash))).length, 0);
 
-    await db.userCredential.update({
-      where: { userId },
-      data: { opaqueRecord: null, opaqueKeyId: null },
-    });
+    await tx.update(userCredential).set({ opaqueRecord: null, opaqueKeyId: null })
+      .where(eq(userCredential.userId, userId));
     const missingRecordTokenHash = randomBytes(32).toString("hex");
-    const missingRecordExpiresAt = await databaseExpiry(60_000);
+    const missingRecordExpiresAt = await databaseExpiry(tx, 60_000);
     await assert.rejects(
-      () => persistOpaqueAuthSession(db, {
-        userId,
-        expectedCredentialVersion: 8,
-        tokenHash: missingRecordTokenHash,
-        expiresAt: missingRecordExpiresAt,
+      () => persistOpaqueAuthSession(tx, {
+        userId, expectedCredentialVersion: 8, tokenHash: missingRecordTokenHash, expiresAt: missingRecordExpiresAt,
       }),
       (error: unknown) => error instanceof Error && error.message === "OPAQUE_CREDENTIAL_CHANGED",
     );
-    assert.equal(await db.authSession.count({ where: { tokenHash: missingRecordTokenHash } }), 0);
-  } finally {
-    await deleteUserFixtures(db, userId);
-    await db.$disconnect();
-  }
+    assert.equal((await tx.select({ id: authSession.id }).from(authSession).where(eq(authSession.tokenHash, missingRecordTokenHash))).length, 0);
+  });
 });
-
 
 test("OPAQUE session creation rolls back when LOGIN_SUCCESS audit persistence fails", {
   skip: !databaseUrl,
   timeout: 30_000,
 }, async () => {
-  if (!databaseUrl) return;
-
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
-  const userId = randomUUID();
-  const email = `${userId}@opaque-session-audit-test.invalid`;
-  const tokenHash = randomBytes(32).toString("hex");
-  let removeTrigger: (() => Promise<void>) | undefined;
-
-  try {
-    await createUserWithCredential(db, { id: userId, email }, {
-      authScheme: "OPAQUE",
-      opaqueRecord: Buffer.from("opaque-audit-failure-test-record"),
-      opaqueKeyId: "opaque-ristretto255-v1",
-      credentialVersion: 3,
-    });
-
+  await withOpaqueUser(async (tx, userId) => {
+    const tokenHash = randomBytes(32).toString("hex");
     const suffix = randomUUID().replace(/-/g, "");
     const functionName = "test_opaque_login_audit_abort_" + suffix;
     const triggerName = "test_opaque_login_audit_abort_trigger_" + suffix;
-    await db.$executeRawUnsafe(
-      "CREATE FUNCTION \"" + functionName + "\"() RETURNS trigger LANGUAGE plpgsql AS $$ " +
-      "BEGIN IF NEW.\"userId\" = '" + userId + "'::uuid AND NEW.\"eventType\" = 'LOGIN_SUCCESS' " +
-      "THEN RAISE EXCEPTION 'injected OPAQUE login audit persistence failure'; END IF; " +
-      "RETURN NEW; END; $$",
-    );
-    try {
-      await db.$executeRawUnsafe(
-        "CREATE TRIGGER \"" + triggerName + "\" BEFORE INSERT ON \"AuthAuditEvent\" " +
-        "FOR EACH ROW EXECUTE FUNCTION \"" + functionName + "\"()",
-      );
-    } catch (error) {
-      await db.$executeRawUnsafe("DROP FUNCTION IF EXISTS \"" + functionName + "\"()");
-      throw error;
-    }
-    removeTrigger = async () => {
-      try {
-        await db.$executeRawUnsafe(
-          "DROP TRIGGER IF EXISTS \"" + triggerName + "\" ON \"AuthAuditEvent\"",
-        );
-      } finally {
-        await db.$executeRawUnsafe("DROP FUNCTION IF EXISTS \"" + functionName + "\"()");
-      }
-    };
+    await tx.execute(sql.raw(`
+      CREATE FUNCTION "${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW."userId" = '${userId}'::uuid AND NEW."eventType" = 'LOGIN_SUCCESS' THEN
+          RAISE EXCEPTION 'injected OPAQUE login audit persistence failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $$`));
+    await tx.execute(sql.raw(`
+      CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "AuthAuditEvent"
+      FOR EACH ROW EXECUTE FUNCTION "${functionName}"()
+    `));
 
-    const expiry = await db.$queryRaw<Array<{ expiresAt: Date }>>`
-      SELECT clock_timestamp() + interval '60 seconds' AS "expiresAt"
-    `;
     await assert.rejects(
-      persistOpaqueAuthSession(db, {
-        userId,
-        expectedCredentialVersion: 3,
-        tokenHash,
-        expiresAt: requiredAt(expiry, 0).expiresAt,
+      persistOpaqueAuthSession(tx, {
+        userId, expectedCredentialVersion: 7, tokenHash, expiresAt: await databaseExpiry(tx, 60_000),
       }),
-      /injected OPAQUE login audit persistence failure/,
+      (error: unknown) => hasNestedErrorMessage(error, "injected OPAQUE login audit persistence failure"),
     );
 
-    assert.equal(await db.authSession.count({ where: { userId, tokenHash } }), 0);
-    assert.equal(await db.authAuditEvent.count({ where: { userId, eventType: "LOGIN_SUCCESS" } }), 0);
-  } finally {
-    try {
-      await removeTrigger?.();
-    } finally {
-      try {
-        await deleteUserFixtures(db, userId);
-      } finally {
-        await db.$disconnect();
-      }
-    }
-  }
+    assert.equal((await tx.select({ id: authSession.id }).from(authSession).where(and(
+      eq(authSession.userId, userId), eq(authSession.tokenHash, tokenHash),
+    ))).length, 0);
+    assert.equal((await tx.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, userId), eq(authAuditEvent.eventType, "LOGIN_SUCCESS"),
+    ))).length, 0);
+  });
 });
 
-
-function requiredAt<T>(values: readonly T[], index: number): T {
-  const value = values[index];
-  assert.ok(value, `Expected a value at index ${index}`);
-  return value;
+function hasNestedErrorMessage(error: unknown, expected: string): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if (current.message.includes(expected)) return true;
+    current = (current as Error & { cause?: unknown }).cause;
+  }
+  return false;
 }

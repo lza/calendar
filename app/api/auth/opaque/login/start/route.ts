@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { eq } from "drizzle-orm";
+import { user, userCredential } from "@/lib/db/schema";
+import { db } from "@/lib/db/client";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
 import { withOpaqueServer } from "@/lib/security/opaque-server";
@@ -56,19 +58,18 @@ export async function POST(request: Request) {
 
   let failureStage = "account_lookup";
   try {
-    const accounts = await prisma.$queryRaw<Array<{
-      id: string;
-      authScheme: string | null;
-      opaqueRecord: Uint8Array | null;
-      opaqueKeyId: string | null;
-      credentialVersion: number | null;
-    }>>`
-      SELECT u."id", c."authScheme", c."opaqueRecord", c."opaqueKeyId", c."credentialVersion"
-      FROM "User" u
-      LEFT JOIN "UserCredential" c ON c."userId" = u."id"
-      WHERE u."email" = ${parsed.data.email}
-      LIMIT 1
-    `;
+    const accounts = await db
+      .select({
+        id: user.id,
+        authScheme: userCredential.authScheme,
+        opaqueRecord: userCredential.opaqueRecord,
+        opaqueKeyId: userCredential.opaqueKeyId,
+        credentialVersion: userCredential.credentialVersion,
+      })
+      .from(user)
+      .leftJoin(userCredential, eq(userCredential.userId, user.id))
+      .where(eq(user.email, parsed.data.email))
+      .limit(1);
     const account = accounts[0];
     const credential = account?.authScheme ? {
       authScheme: account.authScheme,
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
     let challengeId: string = randomUUID();
     if (serverLoginState && account && credential) {
       failureStage = "persist_login_state";
-      const persisted = await persistOpaqueLoginState(prisma, {
+      const persisted = await persistOpaqueLoginState(db, {
         userId: account.id,
         expectedCredentialVersion: credential.credentialVersion,
         expectedOpaqueKeyId: credential.opaqueKeyId ?? "",

@@ -1,4 +1,7 @@
-import type { PrismaClient } from "../../app/generated/prisma/client";
+import { randomUUID } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
+import { passwordResetToken, user, userCredential } from "@/lib/db/schema";
 
 type ReservePasswordResetInput = {
   userId: string;
@@ -11,6 +14,12 @@ type ReservePasswordResetInput = {
 const MAX_RESET_LIFETIME_MS = 24 * 60 * 60_000;
 const MAX_COOLDOWN_MS = 24 * 60 * 60_000;
 
+function asDatabaseDate(value: Date | string | undefined): Date | null {
+  if (value === undefined) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
 /**
  * Atomically reserves the per-account password-reset cooldown and creates
  * the token. PostgreSQL arbitrates concurrent reservations through a
@@ -20,7 +29,7 @@ const MAX_COOLDOWN_MS = 24 * 60 * 60_000;
  * arithmetic use PostgreSQL's clock, not an application host clock.
  */
 export async function reservePasswordResetToken(
-  db: PrismaClient,
+  database: Database | DatabaseTransaction,
   input: ReservePasswordResetInput,
 ): Promise<boolean> {
   if (!/^[a-f0-9]{64}$/.test(input.tokenHash)) {
@@ -32,8 +41,12 @@ export async function reservePasswordResetToken(
     throw new Error("Invalid password reset cooldown");
   }
 
-  if (input.expiresInMs !== undefined &&
-      (!Number.isSafeInteger(input.expiresInMs) || input.expiresInMs < 1 || input.expiresInMs > MAX_RESET_LIFETIME_MS)) {
+  if (
+    input.expiresInMs !== undefined &&
+    (!Number.isSafeInteger(input.expiresInMs) ||
+      input.expiresInMs < 1 ||
+      input.expiresInMs > MAX_RESET_LIFETIME_MS)
+  ) {
     throw new Error("Invalid password reset token lifetime");
   }
   if (input.expiresInMs === undefined) {
@@ -43,11 +56,10 @@ export async function reservePasswordResetToken(
   }
 
   try {
-    return await db.$transaction(async (tx) => {
+    return await database.transaction(async (tx) => {
       // A concurrent UPDATE to this user row waits, then PostgreSQL rechecks
       // this WHERE predicate against the latest committed row version.
-      // Therefore only one transaction can claim a given cooldown window.
-      const reserved = await tx.$queryRaw<Array<{ id: string }>>`
+      const reserved = await tx.execute<{ id: string }>(sql`
         UPDATE "User"
         SET "passwordResetRequestedAt" = clock_timestamp()
         WHERE "id" = ${input.userId}::uuid
@@ -57,54 +69,53 @@ export async function reservePasswordResetToken(
               clock_timestamp() - (${cooldownMs} * INTERVAL '1 millisecond')
           )
         RETURNING "id"
-      `;
-      if (reserved.length !== 1) return false;
+      `);
+      if (reserved.rows.length !== 1) return false;
 
-      // The User UPDATE above owns the same row lock as credential transitions.
-      // Recheck the scheme after acquiring it so a stale forgot-password read
-      // cannot issue a legacy token after OPAQUE enrollment/recovery commits.
-      const credential = await tx.userCredential.findUnique({
-        where: { userId: input.userId },
-        select: { authScheme: true },
-      });
+      // The User UPDATE owns the serialization lock shared with credential
+      // transitions. Recheck the scheme after acquiring it.
+      const credentials = await tx
+        .select({ authScheme: userCredential.authScheme })
+        .from(userCredential)
+        .where(eq(userCredential.userId, input.userId))
+        .limit(1);
+      const credential = credentials[0];
       if (credential && credential.authScheme !== "LEGACY_SCRYPT") {
         throw new Error("PASSWORD_RESET_UNSUPPORTED_SCHEME");
       }
 
-      // Replacing a token and creating its successor are one transaction:
-      // a failed insert rolls back both the cooldown claim and prior-token deletion.
-      await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
-      const clockRows = await tx.$queryRaw<Array<{ now: Date }>>`
+      await tx.delete(passwordResetToken).where(eq(passwordResetToken.userId, input.userId));
+
+      const clock = await tx.execute<{ now: Date | string }>(sql`
         SELECT clock_timestamp() AS "now"
-      `;
-      const databaseNow = clockRows[0]?.now;
+      `);
+      const databaseNow = asDatabaseDate(clock.rows[0]?.now);
       if (!databaseNow) throw new Error("Unable to read PostgreSQL clock");
-      const expiresAt = input.expiresInMs === undefined
-        ? input.expiresAt!
-        : (await tx.$queryRaw<Array<{ expiresAt: Date }>>`
-            SELECT clock_timestamp() + (${input.expiresInMs} * INTERVAL '1 millisecond') AS "expiresAt"
-          `)[0]?.expiresAt;
+
+      let expiresAt = input.expiresAt ?? null;
+      if (input.expiresInMs !== undefined) {
+        const expiry = await tx.execute<{ expiresAt: Date | string }>(sql`
+          SELECT clock_timestamp() + (${input.expiresInMs} * INTERVAL '1 millisecond') AS "expiresAt"
+        `);
+        expiresAt = asDatabaseDate(expiry.rows[0]?.expiresAt);
+      }
       if (!expiresAt || expiresAt.getTime() <= databaseNow.getTime()) {
         throw new Error("Password reset token expiry must be in the future");
       }
 
-      await tx.passwordResetToken.create({
-        data: {
-          userId: input.userId,
-          tokenHash: input.tokenHash,
-          expiresAt,
-        },
+      await tx.insert(passwordResetToken).values({
+        id: randomUUID(),
+        userId: input.userId,
+        tokenHash: input.tokenHash,
+        expiresAt,
       });
       return true;
-    }, {
-      isolationLevel: "ReadCommitted",
-    });
+    }, { isolationLevel: "read committed" });
   } catch (error) {
     if (error instanceof Error && error.message === "PASSWORD_RESET_UNSUPPORTED_SCHEME") return false;
     throw error;
   }
 }
-
 
 /**
  * Discard a newly reserved token when the SMTP budget refuses delivery.
@@ -112,25 +123,28 @@ export async function reservePasswordResetToken(
  * User -> PasswordResetToken order as reservation and consumption.
  */
 export async function discardPasswordResetToken(
-  db: PrismaClient,
+  database: Database | DatabaseTransaction,
   input: { userId: string; tokenHash: string },
 ): Promise<boolean> {
   if (!/^[a-f0-9]{64}$/.test(input.tokenHash)) {
     throw new Error("Invalid password reset token digest");
   }
 
-  return db.$transaction(async (tx) => {
-    const users = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "User" WHERE "id" = ${input.userId}::uuid FOR UPDATE
-    `;
+  return database.transaction(async (tx) => {
+    const users = await tx
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.id, input.userId))
+      .for("update");
     if (users.length !== 1) return false;
 
-    const deleted = await tx.$queryRaw<Array<{ id: string }>>`
-      DELETE FROM "PasswordResetToken"
-      WHERE "userId" = ${input.userId}::uuid
-        AND "tokenHash" = ${input.tokenHash}
-      RETURNING "id"
-    `;
+    const deleted = await tx
+      .delete(passwordResetToken)
+      .where(and(
+        eq(passwordResetToken.userId, input.userId),
+        eq(passwordResetToken.tokenHash, input.tokenHash),
+      ))
+      .returning({ id: passwordResetToken.id });
     return deleted.length === 1;
-  }, { isolationLevel: "ReadCommitted" });
+  }, { isolationLevel: "read committed" });
 }

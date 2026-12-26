@@ -2,7 +2,9 @@ import { randomBytes, randomUUID } from "node:crypto";
 import "dotenv/config";
 import * as opaque from "@serenity-kit/opaque";
 import { z } from "zod";
-import { prisma } from "../lib/prisma";
+import { db, pool } from "../lib/db/client";
+import { user, userCredential } from "../lib/db/schema";
+import { eq } from "drizzle-orm";
 import { withOpaqueServer } from "../lib/security/opaque-server";
 import { validateDatabaseTarget } from "../lib/database-target";
 import {
@@ -69,11 +71,12 @@ async function main() {
   }
 
   try {
-    const existing = await prisma.user.findUnique({
-      where: { email },
-      select: { id: true },
-    });
-    if (existing) {
+    const existing = await db
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, email))
+      .limit(1);
+    if (existing.length > 0) {
       throw new Error("The requested OPAQUE test email already exists; refusing to modify or reuse it.");
     }
 
@@ -109,22 +112,21 @@ async function main() {
       throw new Error("OPAQUE returned an invalid registration record.");
     }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.user.create({
-        data: {
-          id: userId,
-          email,
-          nickname: "OPAQUE 隔离测试账号",
-        },
+    await db.transaction(async (tx) => {
+      await tx.insert(user).values({
+        id: userId,
+        email,
+        nickname: "OPAQUE 隔离测试账号",
+        updatedAt: new Date(),
       });
-      await tx.userCredential.create({
-        data: {
-          userId,
-          authScheme: "OPAQUE",
-          opaqueRecord: Buffer.from(registrationRecord, "utf8"),
-          opaqueKeyId: "opaque-ristretto255-v1",
-          credentialVersion: 1,
-        },
+      await tx.insert(userCredential).values({
+        id: randomUUID(),
+        userId,
+        authScheme: "OPAQUE",
+        opaqueRecord: Buffer.from(registrationRecord, "utf8"),
+        opaqueKeyId: "opaque-ristretto255-v1",
+        credentialVersion: 1,
+        updatedAt: new Date(),
       });
     });
 
@@ -135,7 +137,7 @@ async function main() {
     console.log("Store this password securely. The script does not save it to disk.");
   } finally {
     passwordBytes.fill(0);
-    await prisma.$disconnect();
+    await pool.end();
   }
 }
 

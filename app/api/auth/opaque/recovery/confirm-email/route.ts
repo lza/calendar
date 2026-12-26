@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { confirmOpaqueAccountRecoveryEmail } from "@/lib/security/opaque-account-recovery-email";
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ message: "恢复链接无效或已过期" }, { status: 400 });
 
   try {
-    const confirmed = await confirmOpaqueAccountRecoveryEmail(prisma, parsed.data.token);
+    const confirmed = await confirmOpaqueAccountRecoveryEmail(db, parsed.data.token);
     if (!confirmed) return NextResponse.json({ message: "恢复链接无效、已过期或已使用" }, { status: 400 });
     return NextResponse.json({
       message: "邮箱确认成功。下一步仍需验证你此前保存的一次性恢复码。",
@@ -42,11 +42,8 @@ export async function POST(request: Request) {
     const knownNames = new Set([
       "Error",
       "TypeError",
-      "PrismaClientKnownRequestError",
-      "PrismaClientUnknownRequestError",
-      "PrismaClientRustPanicError",
-      "PrismaClientInitializationError",
-      "PrismaClientValidationError",
+      "PostgresError",
+      "DrizzleQueryError",
     ]);
     const errorName =
       error instanceof Error && knownNames.has(error.name) ? error.name : "UnknownError";

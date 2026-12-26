@@ -1,4 +1,7 @@
-import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
+import { randomUUID } from "node:crypto";
+import { and, eq, gt, sql } from "drizzle-orm";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
+import { authAuditEvent, passwordResetToken, user, userCredential } from "@/lib/db/schema";
 import { revokeUserAuthSessions } from "@/lib/security/auth-persistence";
 
 export type ConsumePasswordResetTokenResult =
@@ -14,7 +17,7 @@ type ConsumePasswordResetTokenInput = {
 };
 
 type ConsumePasswordResetTokenDependencies = {
-  revokeSessions?: (tx: Prisma.TransactionClient, userId: string) => Promise<number>;
+  revokeSessions?: (tx: DatabaseTransaction, userId: string) => Promise<number>;
 };
 
 /**
@@ -26,7 +29,7 @@ type ConsumePasswordResetTokenDependencies = {
  * that a failure after credential mutation rolls the whole transaction back.
  */
 export async function consumePasswordResetToken(
-  db: PrismaClient,
+  database: Database | DatabaseTransaction,
   input: ConsumePasswordResetTokenInput,
   dependencies: ConsumePasswordResetTokenDependencies = {},
 ): Promise<ConsumePasswordResetTokenResult> {
@@ -36,57 +39,75 @@ export async function consumePasswordResetToken(
 
   const revokeSessions = dependencies.revokeSessions ?? revokeUserAuthSessions;
 
-  return db.$transaction(async (tx) => {
+  return database.transaction(async (tx) => {
     // Global credential mutation lock order: User -> UserCredential ->
     // PasswordResetToken -> AuthSession / dependent authorization state.
-    const users = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "User" WHERE "id" = ${input.userId}::uuid FOR UPDATE
-    `;
+    const users = await tx
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.id, input.userId))
+      .for("update");
     if (users.length !== 1) return "INVALID";
 
-    const credential = await tx.userCredential.findUnique({
-      where: { userId: input.userId },
-      select: { authScheme: true },
-    });
+    const credentials = await tx
+      .select({ authScheme: userCredential.authScheme })
+      .from(userCredential)
+      .where(eq(userCredential.userId, input.userId))
+      .for("update")
+      .limit(1);
+    const credential = credentials[0];
 
-    const consumed = await tx.$queryRaw<Array<{ id: string }>>`
-      DELETE FROM "PasswordResetToken"
-      WHERE "id" = ${input.tokenId}::uuid
-        AND "userId" = ${input.userId}::uuid
-        AND "tokenHash" = ${input.tokenHash}
-        AND "expiresAt" > clock_timestamp()
-      RETURNING "id"
-    `;
+    const consumed = await tx
+      .delete(passwordResetToken)
+      .where(and(
+        eq(passwordResetToken.id, input.tokenId),
+        eq(passwordResetToken.userId, input.userId),
+        eq(passwordResetToken.tokenHash, input.tokenHash),
+        gt(passwordResetToken.expiresAt, sql`clock_timestamp()`),
+      ))
+      .returning({ id: passwordResetToken.id });
     if (consumed.length !== 1) return "INVALID";
 
     // A pre-cutover reset token may still exist for an OPAQUE account.
     // Consume every legacy reset token, but never mutate its retained password hash.
     if (credential && credential.authScheme !== "LEGACY_SCRYPT") {
-      await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
+      await tx.delete(passwordResetToken).where(eq(passwordResetToken.userId, input.userId));
       return "UNSUPPORTED_SCHEME";
     }
 
-    await tx.user.update({
-      where: { id: input.userId },
-      data: { passwordHash: input.passwordHash },
-    });
-    const credentialState = await tx.userCredential.upsert({
-      where: { userId: input.userId },
-      update: { credentialVersion: { increment: 1 } },
-      create: { userId: input.userId, authScheme: "LEGACY_SCRYPT", credentialVersion: 1 },
-      select: { credentialVersion: true },
-    });
+    await tx.update(user).set({ passwordHash: input.passwordHash }).where(eq(user.id, input.userId));
+
+    const credentialRows = await tx
+      .insert(userCredential)
+      .values({
+        id: randomUUID(),
+        userId: input.userId,
+        authScheme: "LEGACY_SCRYPT",
+        credentialVersion: 1,
+        updatedAt: sql<Date>`CURRENT_TIMESTAMP`,
+      })
+      .onConflictDoUpdate({
+        target: userCredential.userId,
+        set: {
+          credentialVersion: sql<number>`${userCredential.credentialVersion} + 1`,
+          updatedAt: sql<Date>`CURRENT_TIMESTAMP`,
+        },
+      })
+      .returning({ credentialVersion: userCredential.credentialVersion });
+    const credentialVersion = credentialRows[0]?.credentialVersion;
+    if (typeof credentialVersion !== "number" || !Number.isSafeInteger(credentialVersion)) {
+      throw new Error("PASSWORD_RESET_CREDENTIAL_VERSION_UNAVAILABLE");
+    }
 
     const sessionsRevoked = await revokeSessions(tx, input.userId);
-    await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
-    await tx.authAuditEvent.create({
-      data: {
-        userId: input.userId,
-        eventType: "PASSWORD_RESET_COMPLETED",
-        result: "SUCCESS",
-        metadata: { credentialVersion: credentialState.credentialVersion, sessionsRevoked },
-      },
+    await tx.delete(passwordResetToken).where(eq(passwordResetToken.userId, input.userId));
+    await tx.insert(authAuditEvent).values({
+      id: randomUUID(),
+      userId: input.userId,
+      eventType: "PASSWORD_RESET_COMPLETED",
+      result: "SUCCESS",
+      metadata: { credentialVersion, sessionsRevoked },
     });
     return "APPLIED";
-  }, { isolationLevel: "ReadCommitted" });
+  });
 }

@@ -1,48 +1,70 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../app/generated/prisma/client";
+import { and, eq, inArray } from "drizzle-orm";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import {
-  createChinaFestival,
-  createCustomFestival,
-  deleteAnnualSchedule,
-  deleteChinaFestival,
-  deleteCustomFestival,
-  deleteStatutoryRuleSet,
-  importAnnualSchedule,
-  importStatutoryRules,
-  listVisibleCustomFestivals,
-  patchChinaFestival,
-  patchCustomFestival,
-  setAnnualScheduleActive,
-  setChinaFestivalActive,
-  setStatutoryRuleActive,
-  upsertCalendarSettings,
-} from "../lib/calendar-integrity";
+  createChinaFestival as createChinaFestivalDrizzle,
+  createCustomFestival as createCustomFestivalDrizzle,
+  deleteChinaFestival as deleteChinaFestivalDrizzle,
+  deleteCustomFestival as deleteCustomFestivalDrizzle,
+  listVisibleCustomFestivals as listVisibleCustomFestivalsDrizzle,
+  patchChinaFestival as patchChinaFestivalDrizzle,
+  patchCustomFestival as patchCustomFestivalDrizzle,
+  setChinaFestivalActive as setChinaFestivalActiveDrizzle,
+  upsertCalendarSettings as upsertCalendarSettingsDrizzle,
+} from "../lib/calendar-drizzle";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "../lib/schemas/holiday-import";
 import { parseChinaFestivalDateRule } from "../lib/schemas/china-festival";
+import { db as drizzleDb, type DatabaseTransaction } from "../lib/db/client";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
+import { annualHolidaySchedule, calendarSettings, chinaFestival, customFestival, statutoryRuleSet, user } from "../lib/db/schema";
+import { importAnnualSchedule as importAnnualScheduleDrizzle, importStatutoryRules as importStatutoryRulesDrizzle, setAnnualScheduleActive as setAnnualScheduleActiveDrizzle, setStatutoryRuleActive as setStatutoryRuleActiveDrizzle, deleteAnnualSchedule as deleteAnnualScheduleDrizzle, deleteStatutoryRuleSet as deleteStatutoryRuleSetDrizzle } from "../lib/calendar-version-drizzle";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
 
 async function withUsers(
-  run: (db: PrismaClient, ids: { adminId: string; secondAdminId: string; userId: string; otherUserId: string }) => Promise<void>,
+  run: (db: typeof drizzleDb, ids: { adminId: string; secondAdminId: string; userId: string; otherUserId: string }) => Promise<void>,
 ) {
   if (!databaseUrl) return;
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+  const db = drizzleDb;
   const ids = { adminId: randomUUID(), secondAdminId: randomUUID(), userId: randomUUID(), otherUserId: randomUUID() };
   try {
-    await db.user.create({ data: { id: ids.adminId, email: `${ids.adminId}@calendar-test.invalid`, role: "ADMIN" } });
-    await db.user.create({ data: { id: ids.secondAdminId, email: `${ids.secondAdminId}@calendar-test.invalid`, role: "ADMIN" } });
-    await db.user.create({ data: { id: ids.userId, email: `${ids.userId}@calendar-test.invalid`, role: "USER" } });
-    await db.user.create({ data: { id: ids.otherUserId, email: `${ids.otherUserId}@calendar-test.invalid`, role: "USER" } });
+    const now = new Date();
+    await db.insert(user).values([
+      { id: ids.adminId, email: `${ids.adminId}@calendar-test.invalid`, role: "ADMIN", createdAt: now, updatedAt: now },
+      { id: ids.secondAdminId, email: `${ids.secondAdminId}@calendar-test.invalid`, role: "ADMIN", createdAt: now, updatedAt: now },
+      { id: ids.userId, email: `${ids.userId}@calendar-test.invalid`, role: "USER", createdAt: now, updatedAt: now },
+      { id: ids.otherUserId, email: `${ids.otherUserId}@calendar-test.invalid`, role: "USER", createdAt: now, updatedAt: now },
+    ]);
     await run(db, ids);
   } finally {
-    await deleteUserFixtures(db, [ids.adminId, ids.secondAdminId, ids.userId, ids.otherUserId]);
-    await db.$disconnect();
+    await deleteUserFixtures( [ids.adminId, ids.secondAdminId, ids.userId, ids.otherUserId]);
   }
+}
+
+async function withRollbackUsers(
+  run: (tx: DatabaseTransaction, ids: { adminId: string; secondAdminId: string; userId: string; otherUserId: string }) => Promise<void>,
+) {
+  if (!databaseUrl) return;
+  const ids = { adminId: randomUUID(), secondAdminId: randomUUID(), userId: randomUUID(), otherUserId: randomUUID() };
+  await withRollbackTransaction(async (tx) => {
+    const now = new Date();
+    await tx.insert(user).values([
+      { id: ids.adminId, email: `${ids.adminId}@calendar-test.invalid`, role: "ADMIN", createdAt: now, updatedAt: now },
+      { id: ids.secondAdminId, email: `${ids.secondAdminId}@calendar-test.invalid`, role: "ADMIN", createdAt: now, updatedAt: now },
+      { id: ids.userId, email: `${ids.userId}@calendar-test.invalid`, role: "USER", createdAt: now, updatedAt: now },
+      { id: ids.otherUserId, email: `${ids.otherUserId}@calendar-test.invalid`, role: "USER", createdAt: now, updatedAt: now },
+    ]);
+    await run(tx, ids);
+  });
+}
+
+async function firstOrThrow<T>(query: PromiseLike<T[]>): Promise<T> {
+  const [row] = await query;
+  if (!row) throw new Error("Expected fixture row was not found.");
+  return row;
 }
 
 function annualDocument(year: number, version: string): AnnualScheduleDocument {
@@ -89,53 +111,61 @@ function statutoryDocument(version: string): StatutoryRulesDocument {
 }
 
 test("PUBLIC custom festivals remain visible after their creator is no longer an administrator", integrationOptions, async () => {
-  await withUsers(async (db, ids) => {
-    const festival = await createCustomFestival(db, ids.adminId, {
-      name: "全站节日",
-      startDate: "2098-05-01",
-      endDate: "2098-05-01",
-    });
+  await withRollbackUsers(async (tx, ids) => {
+    const festival = await createCustomFestivalDrizzle(ids.adminId, {
+      name: "全站节日", startDate: "2098-05-01", endDate: "2098-05-01",
+    }, tx);
     assert.equal(festival.scope, "PUBLIC");
-
-    await db.user.update({ where: { id: ids.adminId }, data: { role: "USER" } });
-    const visible = await listVisibleCustomFestivals(db, ids.userId);
+    await tx.update(user).set({ role: "USER" }).where(eq(user.id, ids.adminId));
+    const visible = await listVisibleCustomFestivalsDrizzle(ids.userId, "USER", tx);
     assert.ok(visible.some((item) => item.id === festival.id));
   });
 });
 
 test("custom festival ownership is enforced inside the mutation transaction", integrationOptions, async () => {
-  await withUsers(async (db, ids) => {
-    const festival = await createCustomFestival(db, ids.userId, {
-      name: "个人节日",
-      startDate: "2098-06-01",
-      endDate: "2098-06-01",
-    });
-    const result = await patchCustomFestival(db, ids.otherUserId, festival.id, { name: "越权修改" });
+  await withRollbackUsers(async (tx, ids) => {
+    const festival = await createCustomFestivalDrizzle(ids.userId, {
+      name: "个人节日", startDate: "2098-06-01", endDate: "2098-06-01",
+    }, tx);
+    const result = await patchCustomFestivalDrizzle(ids.otherUserId, festival.id, { name: "越权修改" }, tx);
     assert.equal(result.kind, "not-found");
-    assert.equal(await deleteCustomFestival(db, ids.otherUserId, festival.id), false);
-    const unchanged = await db.customFestival.findUniqueOrThrow({ where: { id: festival.id } });
+    assert.equal(await deleteCustomFestivalDrizzle(ids.otherUserId, festival.id, tx), false);
+    const unchanged = await firstOrThrow(tx.select().from(customFestival).where(eq(customFestival.id, festival.id)));
     assert.equal(unchanged.name, "个人节日");
   });
 });
 
 test("custom festival scope is derived from the locked current database role", integrationOptions, async () => {
-  await withUsers(async (db, ids) => {
-    await db.user.update({ where: { id: ids.adminId }, data: { role: "USER" } });
-    const festival = await createCustomFestival(db, ids.adminId, {
-      name: "角色降级后的节日",
-      startDate: "2098-07-01",
-      endDate: "2098-07-01",
-    });
+  await withRollbackUsers(async (tx, ids) => {
+    await tx.update(user).set({ role: "USER" }).where(eq(user.id, ids.adminId));
+    const festival = await createCustomFestivalDrizzle(ids.adminId, {
+      name: "角色降级后的节日", startDate: "2098-07-01", endDate: "2098-07-01",
+    }, tx);
     assert.equal(festival.scope, "PERSONAL");
   });
 });
 
 test("calendar settings writes reject a missing logical user reference", integrationOptions, async () => {
-  await withUsers(async (db) => {
-    await assert.rejects(
-      () => upsertCalendarSettings(db, randomUUID(), { year: 2098 }),
-      /CALENDAR_USER_UNAVAILABLE/,
-    );
+  await withRollbackUsers(async (tx) => {
+    await assert.rejects(() => upsertCalendarSettingsDrizzle(randomUUID(), {
+      year: 2098, paperSize: "A4", orientation: "landscape", weekStart: "monday", lunarFormat: "short",
+      showLunar: true, showSolarTerms: true, showFestivals: true, showChinaHolidays: true,
+      showCustomFestivals: true, themeColor: "#6486a5",
+    }, tx), /CALENDAR_USER_UNAVAILABLE/);
+  });
+});
+
+test("calendar settings bootstrap applies defaults and preserves saved preferences on year change", integrationOptions, async () => {
+  await withRollbackUsers(async (tx, ids) => {
+    const created = await upsertCalendarSettingsDrizzle(ids.userId, { year: 2098 }, tx);
+    assert.equal(created.paperSize, "A4"); assert.equal(created.orientation, "landscape");
+    assert.equal(created.weekStart, "monday"); assert.equal(created.lunarFormat, "short");
+    assert.equal(created.showLunar, true); assert.equal(created.themeColor, "#6486a5");
+    const changed = await upsertCalendarSettingsDrizzle(ids.userId, { year: 2099, themeColor: "#123456", weekStart: "sunday" }, tx);
+    assert.equal(changed.year, 2099); assert.equal(changed.themeColor, "#123456");
+    assert.equal(changed.weekStart, "sunday"); assert.equal(changed.paperSize, "A4"); assert.equal(changed.showLunar, true);
+    const stored = await tx.select().from(calendarSettings).where(eq(calendarSettings.userId, ids.userId));
+    assert.equal(stored.length, 1); assert.equal(stored[0]?.year, 2099); assert.equal(stored[0]?.themeColor, "#123456");
   });
 });
 
@@ -143,13 +173,11 @@ test("concurrent annual schedule imports serialize to one active version per cou
   await withUsers(async (db, ids) => {
     const year = 2097;
     const results = await Promise.all([
-      importAnnualSchedule(db, ids.adminId, annualDocument(year, "parallel-a"), "fixture-a"),
-      importAnnualSchedule(db, ids.secondAdminId, annualDocument(year, "parallel-b"), "fixture-b"),
+      importAnnualScheduleDrizzle(drizzleDb, ids.adminId, annualDocument(year, "parallel-a"), "fixture-a"),
+      importAnnualScheduleDrizzle(drizzleDb, ids.secondAdminId, annualDocument(year, "parallel-b"), "fixture-b"),
     ]);
     assert.equal(results.length, 2);
-    const active = await db.annualHolidaySchedule.findMany({
-      where: { country: "CN", year, isActive: true },
-    });
+    const active = await db.select().from(annualHolidaySchedule).where(and(eq(annualHolidaySchedule.country, "CN"), eq(annualHolidaySchedule.year, year), eq(annualHolidaySchedule.isActive, true)));
     assert.equal(active.length, 1);
   });
 });
@@ -157,13 +185,11 @@ test("concurrent annual schedule imports serialize to one active version per cou
 test("concurrent statutory rule imports serialize updates to the effective timeline", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
     const results = await Promise.all([
-      importStatutoryRules(db, ids.adminId, statutoryDocument("parallel-a"), "fixture-a"),
-      importStatutoryRules(db, ids.secondAdminId, statutoryDocument("parallel-b"), "fixture-b"),
+      importStatutoryRulesDrizzle(drizzleDb, ids.adminId, statutoryDocument("parallel-a"), "fixture-a"),
+      importStatutoryRulesDrizzle(drizzleDb, ids.secondAdminId, statutoryDocument("parallel-b"), "fixture-b"),
     ]);
     assert.equal(results.length, 2);
-    const active = await db.statutoryRuleSet.findMany({
-      where: { country: "CN", isActive: true, effectiveFrom: new Date("2098-01-01T00:00:00.000Z") },
-    });
+    const active = await db.select().from(statutoryRuleSet).where(and(eq(statutoryRuleSet.country, "CN"), eq(statutoryRuleSet.isActive, true), eq(statutoryRuleSet.effectiveFrom, new Date("2098-01-01T00:00:00.000Z"))));
     assert.equal(active.length, 1);
   });
 });
@@ -172,292 +198,113 @@ test("concurrent statutory rule imports serialize updates to the effective timel
 test("concurrent annual schedule activations serialize across different administrators", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
     const year = 2095;
-    const first = await importAnnualSchedule(db, ids.adminId, annualDocument(year, "activate-a"), "fixture-a");
-    const second = await importAnnualSchedule(db, ids.secondAdminId, annualDocument(year, "activate-b"), "fixture-b");
+    const first = await importAnnualScheduleDrizzle(drizzleDb, ids.adminId, annualDocument(year, "activate-a"), "fixture-a");
+    const second = await importAnnualScheduleDrizzle(drizzleDb, ids.secondAdminId, annualDocument(year, "activate-b"), "fixture-b");
     await Promise.all([
-      setAnnualScheduleActive(db, ids.adminId, first.id, true),
-      setAnnualScheduleActive(db, ids.secondAdminId, second.id, true),
+      setAnnualScheduleActiveDrizzle(drizzleDb, ids.adminId, first.id, true),
+      setAnnualScheduleActiveDrizzle(drizzleDb, ids.secondAdminId, second.id, true),
     ]);
-    const active = await db.annualHolidaySchedule.findMany({
-      where: { country: "CN", year, isActive: true },
-    });
+    const active = await db.select().from(annualHolidaySchedule).where(and(eq(annualHolidaySchedule.country, "CN"), eq(annualHolidaySchedule.year, year), eq(annualHolidaySchedule.isActive, true)));
     assert.equal(active.length, 1);
   });
 });
 
 test("concurrent statutory rule activations serialize across different administrators", integrationOptions, async () => {
   await withUsers(async (db, ids) => {
-    const first = await importStatutoryRules(db, ids.adminId, statutoryDocument("activate-a"), "fixture-a");
-    const second = await importStatutoryRules(db, ids.secondAdminId, statutoryDocument("activate-b"), "fixture-b");
+    const first = await importStatutoryRulesDrizzle(drizzleDb, ids.adminId, statutoryDocument("activate-a"), "fixture-a");
+    const second = await importStatutoryRulesDrizzle(drizzleDb, ids.secondAdminId, statutoryDocument("activate-b"), "fixture-b");
     await Promise.all([
-      setStatutoryRuleActive(db, ids.adminId, first.id, true),
-      setStatutoryRuleActive(db, ids.secondAdminId, second.id, true),
+      setStatutoryRuleActiveDrizzle(drizzleDb, ids.adminId, first.id, true),
+      setStatutoryRuleActiveDrizzle(drizzleDb, ids.secondAdminId, second.id, true),
     ]);
-    const active = await db.statutoryRuleSet.findMany({
-      where: { country: "CN", isActive: true, effectiveFrom: new Date("2098-01-01T00:00:00.000Z") },
-    });
+    const active = await db.select().from(statutoryRuleSet).where(and(eq(statutoryRuleSet.country, "CN"), eq(statutoryRuleSet.isActive, true), eq(statutoryRuleSet.effectiveFrom, new Date("2098-01-01T00:00:00.000Z"))));
     assert.equal(active.length, 1);
   });
 });
 
 test("ChinaFestival updates are restricted to CN records", integrationOptions, async () => {
-  await withUsers(async (db, ids) => {
+  await withRollbackUsers(async (tx, ids) => {
     const suffix = randomUUID();
-    const dateRule = {
-      type: "solar-fixed",
-      month: 1,
-      day: 1,
-      offsetDays: 0,
-      durationDays: 1,
-    };
-    const china = await db.chinaFestival.create({
-      data: {
-        country: "CN",
-        key: `cn-${suffix}`,
-        name: "中国记录",
-        dateRule,
-        dateRuleSchemaVersion: 1,
-      },
-    });
-    const foreign = await db.chinaFestival.create({
-      data: {
-        country: "US",
-        key: `us-${suffix}`,
-        name: "境外记录",
-        dateRule,
-        dateRuleSchemaVersion: 1,
-      },
-    });
-    try {
-      const rejected = await patchChinaFestival(db, ids.adminId, foreign.id, { name: "越权修改" });
-      assert.equal(rejected, null);
-      assert.equal(
-        (await db.chinaFestival.findUniqueOrThrow({ where: { id: foreign.id } })).name,
-        "境外记录",
-      );
-
-      const updated = await patchChinaFestival(db, ids.adminId, china.id, { name: "中国记录已更新" });
-      assert.equal(updated?.name, "中国记录已更新");
-    } finally {
-      await db.chinaFestival.deleteMany({ where: { id: { in: [china.id, foreign.id] } } });
-    }
+    const dateRule = { type: "solar-fixed", month: 1, day: 1, offsetDays: 0, durationDays: 1 };
+    const [china] = await tx.insert(chinaFestival).values({ id: randomUUID(), country: "CN", key: `cn-${suffix}`, name: "中国记录", dateRule, dateRuleSchemaVersion: 1, updatedAt: new Date() }).returning();
+    const [foreign] = await tx.insert(chinaFestival).values({ id: randomUUID(), country: "US", key: `us-${suffix}`, name: "境外记录", dateRule, dateRuleSchemaVersion: 1, updatedAt: new Date() }).returning();
+    assert.ok(china); assert.ok(foreign);
+    assert.equal(await patchChinaFestivalDrizzle(ids.adminId, foreign.id, { name: "越权修改" }, tx), null);
+    assert.equal((await firstOrThrow(tx.select().from(chinaFestival).where(eq(chinaFestival.id, foreign.id)))).name, "境外记录");
+    const updated = await patchChinaFestivalDrizzle(ids.adminId, china.id, { name: "中国记录已更新" }, tx);
+    assert.equal(updated?.name, "中国记录已更新");
   });
 });
 
 test("ChinaFestival create, activation and deletion stay inside the domain service boundary", integrationOptions, async () => {
-  await withUsers(async (db, ids) => {
+  await withRollbackUsers(async (tx, ids) => {
     const suffix = randomUUID();
     const dateRule = { type: "solar-fixed" as const, month: 1, day: 1, offsetDays: 0, durationDays: 1 };
-    const created = await createChinaFestival(db, ids.adminId, {
-      key: `service-${suffix.slice(0, 12)}`,
-      name: "领域服务创建",
-      dateRule,
-      sortOrder: 10,
-    });
-    const foreign = await db.chinaFestival.create({
-      data: {
-        country: "US",
-        key: `foreign-${suffix.slice(0, 12)}`,
-        name: "境外节日",
-        dateRule,
-        dateRuleSchemaVersion: 1,
-      },
-    });
-
-    try {
-      assert.equal(created.country, "CN");
-      assert.equal(created.dateRuleSchemaVersion, 1);
-      await assert.rejects(
-        () => createChinaFestival(db, ids.userId, {
-          key: `denied-${suffix.slice(0, 12)}`,
-          name: "普通用户不得创建",
-          dateRule,
-          sortOrder: 0,
-        }),
-        /CALENDAR_ADMIN_REQUIRED/,
-      );
-
-      assert.equal(await setChinaFestivalActive(db, ids.adminId, foreign.id, false), false);
-      assert.equal(await deleteChinaFestival(db, ids.adminId, foreign.id), false);
-      const unchanged = await db.chinaFestival.findUniqueOrThrow({ where: { id: foreign.id } });
-      assert.equal(unchanged.country, "US");
-      assert.equal(unchanged.isActive, true);
-
-      assert.equal(await setChinaFestivalActive(db, ids.adminId, created.id, false), true);
-      assert.equal((await db.chinaFestival.findUniqueOrThrow({ where: { id: created.id } })).isActive, false);
-      assert.equal(await deleteChinaFestival(db, ids.adminId, created.id), true);
-      assert.equal(await db.chinaFestival.findUnique({ where: { id: created.id } }), null);
-    } finally {
-      await db.chinaFestival.deleteMany({ where: { id: { in: [created.id, foreign.id] } } });
-    }
+    const created = await createChinaFestivalDrizzle(ids.adminId, { key: `service-${suffix.slice(0, 12)}`, name: "领域服务创建", dateRule, sortOrder: 10 }, tx);
+    const [foreign] = await tx.insert(chinaFestival).values({ id: randomUUID(), country: "US", key: `foreign-${suffix.slice(0, 12)}`, name: "境外节日", dateRule, dateRuleSchemaVersion: 1, updatedAt: new Date() }).returning();
+    assert.ok(foreign); assert.equal(created.country, "CN"); assert.equal(created.dateRuleSchemaVersion, 1);
+    await assert.rejects(() => createChinaFestivalDrizzle(ids.userId, { key: `denied-${suffix.slice(0, 12)}`, name: "普通用户不得创建", dateRule, sortOrder: 0 }, tx), /CALENDAR_ADMIN_REQUIRED/);
+    assert.equal(await setChinaFestivalActiveDrizzle(ids.adminId, foreign.id, false, tx), false);
+    assert.equal(await deleteChinaFestivalDrizzle(ids.adminId, foreign.id, tx), false);
+    const unchanged = await firstOrThrow(tx.select().from(chinaFestival).where(eq(chinaFestival.id, foreign.id)));
+    assert.equal(unchanged.country, "US"); assert.equal(unchanged.isActive, true);
+    assert.equal(await setChinaFestivalActiveDrizzle(ids.adminId, created.id, false, tx), true);
+    assert.equal((await firstOrThrow(tx.select().from(chinaFestival).where(eq(chinaFestival.id, created.id)))).isActive, false);
+    assert.equal(await deleteChinaFestivalDrizzle(ids.adminId, created.id, tx), true);
+    assert.equal((await tx.select().from(chinaFestival).where(eq(chinaFestival.id, created.id)).limit(1))[0] ?? null, null);
   });
 });
 
 test("holiday version mutation services reject records outside the China scope", integrationOptions, async () => {
-  await withUsers(async (db, ids) => {
-    const suffix = randomUUID().slice(0, 8);
-    const year = 2093;
-    const annual = await db.annualHolidaySchedule.create({
-      data: {
-        country: "US",
-        schemaVersion: 1,
-        year,
-        version: `foreign-${suffix}`,
-        title: "境外年度安排",
-        notice: {
-          authority: "Test",
-          documentNo: `FOREIGN-${suffix}`,
-          issuedAt: "2093-01-01",
-          sourceUrl: "https://example.com/foreign-schedule",
-        },
-        holidayPeriods: [{ name: "Foreign Holiday", startDate: "2093-01-01", endDate: "2093-01-02" }],
-        makeupWorkdays: [],
-        sourceYaml: "foreign fixture",
-        isActive: true,
-        importedById: ids.adminId,
-      },
-    });
-    const statutory = await db.statutoryRuleSet.create({
-      data: {
-        country: "US",
-        schemaVersion: 1,
-        version: `foreign-${suffix}`,
-        title: "境外法定规则",
-        legalBasis: {
-          authority: "Test",
-          documentNo: `FOREIGN-${suffix}`,
-          issuedAt: "2093-01-01",
-          effectiveFrom: "2093-01-01",
-          sourceUrl: "https://example.com/foreign-rules",
-        },
-        effectiveFrom: new Date("2093-01-01T00:00:00.000Z"),
-        effectiveTo: null,
-        rules: [],
-        sourceYaml: "foreign fixture",
-        isActive: true,
-        importedById: ids.adminId,
-      },
-    });
-
-    try {
-      assert.equal(await setAnnualScheduleActive(db, ids.adminId, annual.id, false), null);
-      assert.equal(await setAnnualScheduleActive(db, ids.adminId, annual.id, true), null);
-      assert.equal(await deleteAnnualSchedule(db, ids.adminId, annual.id), false);
-
-      assert.equal(await setStatutoryRuleActive(db, ids.adminId, statutory.id, false), null);
-      assert.equal(await setStatutoryRuleActive(db, ids.adminId, statutory.id, true), null);
-      assert.equal(await deleteStatutoryRuleSet(db, ids.adminId, statutory.id), false);
-
-      const unchangedAnnual = await db.annualHolidaySchedule.findUniqueOrThrow({ where: { id: annual.id } });
-      const unchangedStatutory = await db.statutoryRuleSet.findUniqueOrThrow({ where: { id: statutory.id } });
-      assert.equal(unchangedAnnual.country, "US");
-      assert.equal(unchangedAnnual.isActive, true);
-      assert.equal(unchangedStatutory.country, "US");
-      assert.equal(unchangedStatutory.isActive, true);
-    } finally {
-      await db.annualHolidaySchedule.deleteMany({ where: { id: annual.id } });
-      await db.statutoryRuleSet.deleteMany({ where: { id: statutory.id } });
-    }
+  await withRollbackUsers(async (tx, ids) => {
+    const suffix = randomUUID().slice(0, 8); const year = 2093;
+    const [annual] = await tx.insert(annualHolidaySchedule).values({ id: randomUUID(), country: "US", schemaVersion: 1, year, version: `foreign-${suffix}`, title: "境外年度安排", notice: { authority: "Test", documentNo: `FOREIGN-${suffix}`, issuedAt: "2093-01-01", sourceUrl: "https://example.com/foreign-schedule" }, holidayPeriods: [{ name: "Foreign Holiday", startDate: "2093-01-01", endDate: "2093-01-02" }], makeupWorkdays: [], sourceYaml: "foreign fixture", isActive: true, importedById: ids.adminId }).returning();
+    const [statutory] = await tx.insert(statutoryRuleSet).values({ id: randomUUID(), country: "US", schemaVersion: 1, version: `foreign-${suffix}`, title: "境外法定规则", legalBasis: { authority: "Test", documentNo: `FOREIGN-${suffix}`, issuedAt: "2093-01-01", effectiveFrom: "2093-01-01", sourceUrl: "https://example.com/foreign-rules" }, effectiveFrom: new Date("2093-01-01T00:00:00.000Z"), effectiveTo: null, rules: [], sourceYaml: "foreign fixture", isActive: true, importedById: ids.adminId }).returning();
+    assert.ok(annual); assert.ok(statutory);
+    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, false), null);
+    assert.equal(await setAnnualScheduleActiveDrizzle(tx, ids.adminId, annual.id, true), null);
+    assert.equal(await deleteAnnualScheduleDrizzle(tx, ids.adminId, annual.id), false);
+    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, false), null);
+    assert.equal(await setStatutoryRuleActiveDrizzle(tx, ids.adminId, statutory.id, true), null);
+    assert.equal(await deleteStatutoryRuleSetDrizzle(tx, ids.adminId, statutory.id), false);
+    const unchangedAnnual = await firstOrThrow(tx.select().from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annual.id)));
+    const unchangedStatutory = await firstOrThrow(tx.select().from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutory.id)));
+    assert.equal(unchangedAnnual.country, "US"); assert.equal(unchangedAnnual.isActive, true);
+    assert.equal(unchangedStatutory.country, "US"); assert.equal(unchangedStatutory.isActive, true);
   });
 });
 
 test("ChinaFestival JSON data fails closed for unknown schema versions and malformed version 1 values", integrationOptions, async () => {
-  await withUsers(async (db) => {
-    const unknownKey = `schema-unknown-${randomUUID()}`;
-    const malformedKey = `schema-malformed-${randomUUID()}`;
-    try {
-      const unknown = await db.chinaFestival.create({
-        data: {
-          country: "CN",
-          key: unknownKey,
-          name: "未知版本",
-          dateRule: { type: "solar-fixed", month: 1, day: 1, offsetDays: 0, durationDays: 1 },
-          dateRuleSchemaVersion: 99,
-        },
-      });
-      assert.throws(
-        () => parseChinaFestivalDateRule(unknown.dateRule, unknown.dateRuleSchemaVersion),
-        /UNSUPPORTED_CHINA_FESTIVAL_DATE_RULE_SCHEMA/,
-      );
-
-      const malformed = await db.chinaFestival.create({
-        data: {
-          country: "CN",
-          key: malformedKey,
-          name: "无效规则",
-          dateRule: { type: "solar-fixed", month: 13, day: 1, offsetDays: 0, durationDays: 1 },
-          dateRuleSchemaVersion: 1,
-        },
-      });
-      assert.throws(() => parseChinaFestivalDateRule(malformed.dateRule, malformed.dateRuleSchemaVersion));
-    } finally {
-      await db.chinaFestival.deleteMany({ where: { country: "CN", key: { in: [unknownKey, malformedKey] } } });
-    }
+  await withRollbackTransaction(async (tx) => {
+    const unknownKey = `schema-unknown-${randomUUID()}`; const malformedKey = `schema-malformed-${randomUUID()}`;
+    const [unknown] = await tx.insert(chinaFestival).values({ id: randomUUID(), country: "CN", key: unknownKey, name: "未知版本", dateRule: { type: "solar-fixed", month: 1, day: 1, offsetDays: 0, durationDays: 1 }, dateRuleSchemaVersion: 99, updatedAt: new Date() }).returning();
+    assert.ok(unknown);
+    assert.throws(() => parseChinaFestivalDateRule(unknown.dateRule, unknown.dateRuleSchemaVersion), /UNSUPPORTED_CHINA_FESTIVAL_DATE_RULE_SCHEMA/);
+    const [malformed] = await tx.insert(chinaFestival).values({ id: randomUUID(), country: "CN", key: malformedKey, name: "无效规则", dateRule: { type: "solar-fixed", month: 13, day: 1, offsetDays: 0, durationDays: 1 }, dateRuleSchemaVersion: 1, updatedAt: new Date() }).returning();
+    assert.ok(malformed); assert.throws(() => parseChinaFestivalDateRule(malformed.dateRule, malformed.dateRuleSchemaVersion));
   });
 });
 
 test("non-administrators cannot import annual schedules even when invoking the domain service directly", integrationOptions, async () => {
-  await withUsers(async (db, ids) => {
-    await assert.rejects(
-      () => importAnnualSchedule(db, ids.userId, annualDocument(2096, "unauthorized"), "fixture"),
-      /CALENDAR_ADMIN_REQUIRED/,
-    );
-    assert.equal(await db.annualHolidaySchedule.count({ where: { year: 2096, version: "unauthorized" } }), 0);
+  await withRollbackUsers(async (tx, ids) => {
+    await assert.rejects(() => importAnnualScheduleDrizzle(tx, ids.userId, annualDocument(2096, "unauthorized"), "fixture"), /CALENDAR_ADMIN_REQUIRED/);
+    assert.equal((await tx.select({ id: annualHolidaySchedule.id }).from(annualHolidaySchedule).where(and(eq(annualHolidaySchedule.year, 2096), eq(annualHolidaySchedule.version, "unauthorized")))).length, 0);
   });
 });
 
-
 test("all calendar version mutations recheck administrator role inside the domain service", integrationOptions, async () => {
-  await withUsers(async (db, ids) => {
+  await withRollbackUsers(async (tx, ids) => {
     const suffix = randomUUID().slice(0, 8);
-    const annual = await importAnnualSchedule(
-      db,
-      ids.adminId,
-      annualDocument(2094, `admin-boundary-${suffix}`),
-      "admin-boundary-annual",
-    );
-    const statutory = await importStatutoryRules(
-      db,
-      ids.adminId,
-      statutoryDocument(`admin-boundary-${suffix}`),
-      "admin-boundary-statutory",
-    );
-
-    await assert.rejects(
-      () => importStatutoryRules(
-        db,
-        ids.userId,
-        statutoryDocument(`unauthorized-${suffix}`),
-        "unauthorized",
-      ),
-      /CALENDAR_ADMIN_REQUIRED/,
-    );
-    await assert.rejects(
-      () => setAnnualScheduleActive(db, ids.userId, annual.id, false),
-      /CALENDAR_ADMIN_REQUIRED/,
-    );
-    await assert.rejects(
-      () => setStatutoryRuleActive(db, ids.userId, statutory.id, false),
-      /CALENDAR_ADMIN_REQUIRED/,
-    );
-    await assert.rejects(
-      () => deleteAnnualSchedule(db, ids.userId, annual.id),
-      /CALENDAR_ADMIN_REQUIRED/,
-    );
-    await assert.rejects(
-      () => deleteStatutoryRuleSet(db, ids.userId, statutory.id),
-      /CALENDAR_ADMIN_REQUIRED/,
-    );
-
-    assert.ok(await db.annualHolidaySchedule.findUnique({ where: { id: annual.id } }));
-    assert.ok(await db.statutoryRuleSet.findUnique({ where: { id: statutory.id } }));
-    assert.equal(
-      await db.annualHolidaySchedule.count({ where: { id: annual.id, isActive: true } }),
-      1,
-    );
-    assert.equal(
-      await db.statutoryRuleSet.count({ where: { id: statutory.id, isActive: true } }),
-      1,
-    );
+    const annual = await importAnnualScheduleDrizzle(tx, ids.adminId, annualDocument(2094, `admin-boundary-${suffix}`), "admin-boundary-annual");
+    const statutory = await importStatutoryRulesDrizzle(tx, ids.adminId, statutoryDocument(`admin-boundary-${suffix}`), "admin-boundary-statutory");
+    await assert.rejects(() => importStatutoryRulesDrizzle(tx, ids.userId, statutoryDocument(`unauthorized-${suffix}`), "unauthorized"), /CALENDAR_ADMIN_REQUIRED/);
+    await assert.rejects(() => setAnnualScheduleActiveDrizzle(tx, ids.userId, annual.id, false), /CALENDAR_ADMIN_REQUIRED/);
+    await assert.rejects(() => setStatutoryRuleActiveDrizzle(tx, ids.userId, statutory.id, false), /CALENDAR_ADMIN_REQUIRED/);
+    await assert.rejects(() => deleteAnnualScheduleDrizzle(tx, ids.userId, annual.id), /CALENDAR_ADMIN_REQUIRED/);
+    await assert.rejects(() => deleteStatutoryRuleSetDrizzle(tx, ids.userId, statutory.id), /CALENDAR_ADMIN_REQUIRED/);
+    assert.ok((await tx.select().from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annual.id)).limit(1))[0]);
+    assert.ok((await tx.select().from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutory.id)).limit(1))[0]);
+    assert.equal((await tx.select({ id: annualHolidaySchedule.id }).from(annualHolidaySchedule).where(and(eq(annualHolidaySchedule.id, annual.id), eq(annualHolidaySchedule.isActive, true)))).length, 1);
+    assert.equal((await tx.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet).where(and(eq(statutoryRuleSet.id, statutory.id), eq(statutoryRuleSet.isActive, true)))).length, 1);
   });
 });

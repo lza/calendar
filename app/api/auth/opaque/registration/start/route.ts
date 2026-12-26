@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db/client";
 import { getCurrentUser } from "@/lib/session";
 import { enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { isCanonicalBase64, readLimitedJson } from "@/lib/security/read-limited-json";
@@ -50,9 +50,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ message: "OPAQUE 注册请求不合法" }, { status: 422 });
 
   try {
-    const initialAccount = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { email: true, passwordHash: true },
+    const initialAccount = await db.query.user.findFirst({
+      where: (users, { eq }) => eq(users.id, user.id),
+      columns: { email: true, passwordHash: true },
     });
     if (
       !initialAccount?.email ||
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "当前密码不正确" }, { status: 401 });
     }
 
-    const enrollment = await startOpaqueRegistrationChallenge(prisma, {
+    const enrollment = await startOpaqueRegistrationChallenge(db, {
       userId: user.id,
       expectedPasswordHash: initialAccount.passwordHash,
     });

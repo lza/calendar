@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { adminActivePatchSchema, adminRecordIdSchema } from "@/lib/schemas/admin-api";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentUser } from "@/lib/session";
-import { deleteAnnualSchedule, setAnnualScheduleActive } from "@/lib/calendar-integrity";
-import { prisma } from "@/lib/prisma";
+import { deleteAnnualSchedule, setAnnualScheduleActive, calendarVersionDatabase } from "@/lib/calendar-version-drizzle";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -25,7 +24,7 @@ export async function PATCH(request: Request, context: Context) {
   if (!parsedId.success) return NextResponse.json({ message: "版本 ID 格式不合法" }, { status: 422 });
   const id = parsedId.data;
   try {
-    const updated = await setAnnualScheduleActive(prisma, user.id, id, parsedBody.data.isActive);
+    const updated = await setAnnualScheduleActive(calendarVersionDatabase, user.id, id, parsedBody.data.isActive);
     if (!updated) return NextResponse.json({ message: "年度调休安排版本不存在" }, { status: 404 });
     return NextResponse.json({ id: updated.id, isActive: updated.isActive });
   } catch (error) {
@@ -43,7 +42,7 @@ export async function DELETE(_request: Request, context: Context) {
   if (!parsedId.success) return NextResponse.json({ message: "版本 ID 格式不合法" }, { status: 422 });
   const id = parsedId.data;
   try {
-    const deleted = await deleteAnnualSchedule(prisma, user.id, id);
+    const deleted = await deleteAnnualSchedule(calendarVersionDatabase, user.id, id);
     return deleted
       ? NextResponse.json({ success: true, id })
       : NextResponse.json({ message: "年度调休安排版本不存在" }, { status: 404 });
