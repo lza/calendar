@@ -3,7 +3,7 @@
 > **2026-12-27 权威修订：** 本文早期 Prisma、`@relation`、Prisma Client/CLI 章节是历史治理记录，不再是当前可执行技术要求。当前及未来模块统一使用 Drizzle ORM + drizzle-zod；Drizzle schema、Migration、runtime/migrator 权限和 API 派生校验以 [全局数据库与 API 契约规范](./database-and-api-contract-standard.md) 为准。物理 FK、ORM relation navigation、用户自定义 Trigger 仍全局禁止。
 
 
-> 状态：平台级规范草案（Draft）
+> 状态：用户批准的平台级数据库规范；当前实施事实以全局数据库与 API 契约规范及 CI 证据为准。
 >
 > 适用范围：SSO、Calendar 及所有未来业务子应用的 PostgreSQL 数据库、Drizzle Schema、SQL Migration、数据库访问代码和数据库运维流程。
 >
@@ -59,14 +59,14 @@
 - 时间列明确表达时间含义，例如 `created_at`、`updated_at`、`expires_at`、`occurred_at`。
 - 索引和约束命名应能识别表、字段和用途，例如 `uq_subject_email_normalized`、`idx_session_subject_expires_at`、`ck_schedule_year_range`。
 
-Prisma/TypeScript 层可继续使用 camelCase，通过 `@map` 和 `@@map` 映射到数据库 snake_case。数据库命名与应用语言命名不必强制相同。
+历史 Prisma 命名映射说明仅供迁移追溯。当前 Drizzle TypeScript schema 使用项目统一命名映射规则，具体以全局数据库与 API 契约规范为准。数据库命名与应用语言命名不必强制相同。
 
 ### 3.2 存量兼容
 
 - 不为追求命名统一而一次性重命名所有现有表和列。
 - 存量 PascalCase/camelCase 对象在新功能开发中可以暂时保留。
 - 新表、新列和新索引必须遵守本规范。
-- 存量对象重命名必须有独立迁移计划，评估 SQL、Prisma Client、报表、运维脚本、备份恢复和部署兼容性。
+- 存量对象重命名必须有独立 Drizzle Migration 计划，评估 SQL、Drizzle schema/queries、报表、运维脚本、备份恢复和部署兼容性。
 - 不允许在同一表中无理由混用多套命名风格。
 
 ## 4. 主键、逻辑引用与完整性
@@ -85,11 +85,11 @@ Prisma/TypeScript 层可继续使用 camelCase，通过 `@map` 和 `@@map` 映�
 
 - SQL `FOREIGN KEY`、`REFERENCES`。
 - `ON DELETE CASCADE`、`ON DELETE SET NULL`、`ON UPDATE CASCADE` 等外键动作。
-- Prisma 或其他 ORM 隐式生成的物理外键。
+- 任何 ORM 隐式生成的物理外键。
 - Trigger、函数或其他数据库机制模拟外键、复合外键或跨表归属校验。
 - 跨数据库外键或以 FDW/dblink 实现的跨库引用完整性。
 
-本项目 Prisma Schema 只允许标量 ID；禁止 `@relation`、model-to-model relation navigation fields 和 `relationMode = "prisma"`。所有逻辑引用由领域服务在同一事务中校验。
+历史 Prisma Schema 只允许标量 ID 的约束已由迁移完成；当前 Drizzle schema 不声明 ORM relation navigation。所有逻辑引用由领域服务在同一事务中校验。
 
 ### 4.3 应用层引用校验
 
@@ -151,7 +151,7 @@ Prisma/TypeScript 层可继续使用 camelCase，通过 `@map` 和 `@@map` 映�
 - 统一时间精度；新表建议使用 `TIMESTAMPTZ(3)`，避免不必要的精度差异。
 - 业务事件发生时间与数据库写入时间需要区分时，分别保存 `occurred_at` 和 `recorded_at`。
 - 可变记录按需使用 `created_at`、`updated_at`；不可变事件表不应为了字段形式统一而虚设可更新的 `updated_at`。
-- Prisma `@updatedAt` 由 Prisma Client 管理，不等同于数据库自动更新时间；原生 SQL、批处理和其他写入路径必须显式维护更新时间，或采用统一数据库写入服务。
+- 更新时间由 Drizzle 写入服务显式维护；原生 SQL、批处理和其他写入路径必须遵守相同更新时间契约。
 
 ### 5.3 NULL 与默认值
 

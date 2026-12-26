@@ -1,8 +1,8 @@
 # SSO Authorization Architecture v1.0
 
-> 状态：架构规范草案（Draft）
+> 状态：用户批准的全局授权架构规范；运行时实现状态以追踪矩阵和确切 CI 证据为准。
 >
-> 本文收敛已确认的 SSO 身份、资源、授权、数据范围、PDP/PEP、版本一致性、执行栅栏与审计原则。本文是设计基线，不代表 Prisma Schema、API、SDK 或运行时代码已经实施。
+> 本文收敛已确认的 SSO 身份、资源、授权、数据范围、PDP/PEP、版本一致性、执行栅栏与审计原则。本文是已批准的架构基线，不代表 Drizzle schema、API、SDK 或运行时代码已经实施。
 >
 > **P0 决策（已确认）：** 采用语义 A，以 SSO 的 `COMMIT_GRANTED` 作为敏感操作的授权线性化点。`COMMIT_GRANTED` 与 `REVOKE_COMMITTED` 必须在 SSO 同一协调序列中串行仲裁：提交许可先赢则该操作允许随后完成；撤权先赢则禁止新的提交许可，并取消尚未取得许可的在途操作。该语义不等同于以子应用数据库实际 commit 时间为准，也不承诺跨数据库原子提交。设计必须优先采用满足安全不变量的最简单、可维护方案。详见第 10.2 节。
 
@@ -61,7 +61,7 @@ SSO 是以下平台事实的权威管理方：
 - 本应用业务数据库中的资源实例真实存在与否、生命周期和业务状态。
 - 资源的业务字段、所有者、项目组成员、业务负责人、共享关系等应用内事实。
 - 应用内部关系的创建、变更和状态。
-- PEP 将 SSO 返回的结构化范围约束转换为本地 Prisma/SQL 查询条件。
+- PEP 将 SSO 返回的结构化范围约束转换为本地 Drizzle/SQL 查询条件。
 - API、Server Action、后台任务和数据写入的最终执行与本地事务。
 
 SSO 不连接子应用数据库，不直接查询或修改业务表，也不将应用上报的业务属性无条件视为可信事实。
@@ -666,7 +666,7 @@ SSO SDK 的服务端入口负责：
 
 - 从本地数据库加载资源可信属性和业务关系。
 - 验证资源存在、状态、Tenant、Owner 和应用关系。
-- 将 SSO DSL 转换为本地 Prisma/SQL 条件。
+- 将 SSO DSL 转换为本地 Drizzle/SQL 条件。
 - 将来源内部 AND、来源之间 OR 组合为单个最终查询。
 - 对分页、统计、搜索、导出和写操作使用相同范围约束。
 - 不接受浏览器提供的可信属性或最终查询条件。
@@ -787,7 +787,7 @@ SSO AuditEvent 追加式、永久保留。记录：
 
 - SSO 管理后台提供只读 Audit Explorer。
 - 查询、详情读取和导出分别授权并分别追加访问审计。
-- 查询身份使用 SELECT-only DB 权限；独立 Audit Writer 负责追加访问事件。
+- 查询身份使用 SELECT-only DB 权限；访问审计通过统一 PEP/审计执行管线及子应用本地事务 Outbox 保障，不允许子应用各自实现私有 Audit Writer。
 - 不提供修改、删除、覆盖或手工补写历史审计的 API。
 - 永久保留通过独立 WORM/不可变归档、签名完整性检查点、独立备份和恢复演练强化。
 - 哈希链按 stream 分片，包含 streamSequence、previousHash、eventHash；避免单一全局链并发热点。
@@ -824,7 +824,7 @@ SSO AuditEvent 追加式、永久保留。记录：
 
 ## 13. 核心 ER 实体清单（概念级）
 
-下表是领域模型清单，不是最终 Prisma Schema。Resource Manifest 的详细 ER 关系、应用层复合引用校验、唯一约束、发布指针和不可变性要求以同目录《sso-resource-manifest-rbac.md》第 3.6 节为准；ResourceManifestVersion 是授权版本向量中的版本维度，不等同于 Manifest 快照表。
+下表是领域模型清单，不是最终 Drizzle Schema。Resource Manifest 的详细 ER 关系、应用层复合引用校验、唯一约束、发布指针和不可变性要求以同目录《sso-resource-manifest-rbac.md》第 3.6 节为准；ResourceManifestVersion 是授权版本向量中的版本维度，不等同于 Manifest 快照表。
 
 | 领域 | 核心实体 |
 |---|---|
@@ -869,7 +869,7 @@ SSO AuditEvent 追加式、永久保留。记录：
 
 ## 15. 验收门槛
 
-- 两个应用不能共享数据库实例、连接凭据或 Prisma Client。
+- 两个应用不能共享数据库实例、连接凭据或 Drizzle database client。
 - 子应用不能自行批准 Manifest、创建生效角色或授予用户/Tenant 权限。
 - ResourceInstance 登记必须引用同一个已审核 ResourceDefinition。
 - 不支持 ResourceSet 的资源类型不能进行实例集合授权。
@@ -895,8 +895,8 @@ SSO AuditEvent 追加式、永久保留。记录：
 ### 1. 禁止范围
 
 - 所有数据库均不得创建或依赖物理外键约束（Foreign Key Constraint）。
-- 禁止在 Prisma Schema、SQL migration、手写 DDL 或数据库管理脚本中声明 `FOREIGN KEY`、`REFERENCES`、`ON DELETE CASCADE`、`ON DELETE SET NULL` 等物理外键及其级联行为。
-- Prisma Schema 仅允许标量 ID 表达逻辑引用；禁止声明任何 `@relation` 或 model-to-model relation navigation fields；`relationMode = "prisma"` 明确禁止。即使没有物理 FK，Prisma Client 仍可能模拟部分参照动作，因此不能用 ORM relation 模拟替代显式领域服务校验。
+- 禁止在 Drizzle schema、SQL migration、手写 DDL 或数据库管理脚本中声明 `FOREIGN KEY`、`REFERENCES`、`ON DELETE CASCADE`、`ON DELETE SET NULL` 等物理外键及其级联行为。
+- 当前 Drizzle schema 仅使用标量 ID 表达逻辑引用；禁止 ORM relation navigation。不得通过 ORM 层模拟参照动作替代显式领域服务校验。
 - 本规则适用于同一数据库内的表间关系，也适用于 SSO 与子应用之间的跨数据库关系；跨数据库本来就不得建立物理引用。
 - 禁止物理外键不等于禁止逻辑关联。Subject、Tenant、Organization、Application、ResourceDefinition、Role、Permission、Grant、ManifestVersion、AuditEvent 等标识仍可作为普通标量字段保存和引用。
 
@@ -920,7 +920,7 @@ SSO AuditEvent 追加式、永久保留。记录：
 - 唯一约束、主键、非外键性质的 CHECK 约束和索引仍可使用；本规则只禁止物理外键及其隐式级联，不要求放弃数据库原生唯一性和单行数据约束。
 - 任何无法确认引用完整性的情况必须拒绝写入或返回明确的 INDETERMINATE/冲突结果，不得 fail open。
 
-### 4. ER、Prisma 与迁移表达规则
+### 4. ER、Drizzle 与迁移表达规则
 
 - ER 图中的连线、基数、组合键及“引用”仅描述逻辑关系，不代表数据库物理外键。
 - 文档中旧有的“复合外键”“typed FK”“外键保证”等表述，统一解释为应用层复合引用校验；实施文档、Prisma Schema 和 SQL migration 必须写出对应的服务层校验、事务边界及并发保护。

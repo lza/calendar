@@ -1,6 +1,6 @@
 # SSO Application、Resource Manifest 与 RBAC 注册模型
 
-> 状态：架构设计稿，供 Phase 2/3 实施前评审。本文不代表相关数据库表、API 或控制台已经实现。
+> 状态：用户批准的全局资源注册与 RBAC 架构规范。本文定义目标契约，不代表相关 Drizzle 表、API、SDK 或控制台已经实现；实施状态以追踪矩阵为准。
 
 ## 1. 设计目标与不可突破的边界
 
@@ -611,7 +611,7 @@ ResourceDefinition 或 ResourceAction 的停用/废弃必须通过新的、审�
 
 ### 3.6 Resource Manifest ER 模型与数据库完整性约束（概念设计）
 
-本节将 3.1—3.5 的契约和生命周期映射为 SSO PostgreSQL 概念模型。它是 Prisma Schema 实施前的数据库设计，不代表相关表、迁移或 API 已经创建。
+本节将 3.1—3.5 的契约和生命周期映射为 SSO PostgreSQL 概念模型。它是 Drizzle schema 实施前的数据库设计，不代表相关表、迁移或 API 已经创建。
 
 设计原则：
 
@@ -1102,7 +1102,7 @@ SSO 提供统一的个人授权中心，至少包含：
 - 动作至少包括 `list`、`read`、`export`；查询/详情读取与导出分别授权。管理员身份本身不自动授予全局审计可见权。
 - Tenant-scoped audit role 只能查询其授权 Tenant；PLATFORM 审计角色须显式授予跨租户读取权限。服务端 PDP/PEP 必须强制 tenant/scope 过滤。
 - Audit Explorer 仅允许读取、筛选和查看，不提供修改、删除、覆盖或补写历史事件的 API。导出属于单独的只读数据输出动作，必须独立授权、限量并审计。
-- 每次查询、详情读取和导出都追加 AuditEvent，记录查询者、Session、scope、过滤条件摘要、时间范围、结果数和导出摘要。访问日志不可修改，写入通过独立 Audit Writer 完成。
+- 每次查询、详情读取和导出都追加 AuditEvent，记录查询者、Session、scope、过滤条件摘要、时间范围、结果数和导出摘要。访问日志不可修改，写入通过统一 PEP/审计管线与本地 Transactional Outbox 完成。
 - 查询接口使用 SELECT-only 数据库身份；普通管理 API 身份没有 AuditEvent UPDATE/DELETE/TRUNCATE 权限。
 
 ## Subject 级 Permission DENY Override 与 Tenant 加入流程（已确认，2026-12-22）
@@ -1132,7 +1132,7 @@ SSO 提供统一的个人授权中心，至少包含：
 
 - 所有数据库均不得创建或依赖物理外键约束（Foreign Key Constraint）。
 - 禁止在 Prisma Schema、SQL migration、手写 DDL 或数据库管理脚本中声明 `FOREIGN KEY`、`REFERENCES`、`ON DELETE CASCADE`、`ON DELETE SET NULL` 等物理外键及其级联行为。
-- Prisma Schema 仅允许标量 ID 表达逻辑引用；禁止声明任何 `@relation` 或 model-to-model relation navigation fields；`relationMode = "prisma"` 明确禁止。即使没有物理 FK，Prisma Client 仍可能模拟部分参照动作，因此不能用 ORM relation 模拟替代显式领域服务校验。
+- Prisma Schema 仅允许标量 ID 表达逻辑引用；禁止声明任何 `@relation` 或 model-to-model relation navigation fields；`relationMode = "prisma"` 明确禁止。即使没有物理 FK，Drizzle database client 仍可能模拟部分参照动作，因此不能用 ORM relation 模拟替代显式领域服务校验。
 - 本规则适用于同一数据库内的表间关系，也适用于 SSO 与子应用之间的跨数据库关系；跨数据库本来就不得建立物理引用。
 - 禁止物理外键不等于禁止逻辑关联。Subject、Tenant、Organization、Application、ResourceDefinition、Role、Permission、Grant、ManifestVersion、AuditEvent 等标识仍可作为普通标量字段保存和引用。
 
