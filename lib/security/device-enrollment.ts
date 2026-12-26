@@ -129,7 +129,7 @@ function verifyProof(input: CompleteDeviceEnrollmentInput, challenge: {
 
 /** Atomically consumes a proved challenge, creates the device, binds the Session and writes audit. */
 export async function completeDeviceEnrollment(
-  db: Database, input: CompleteDeviceEnrollmentInput,
+  db: Database | DatabaseTransaction, input: CompleteDeviceEnrollmentInput,
 ): Promise<CompleteDeviceEnrollmentResult> {
   if (!UUID.test(input.userId) || !UUID.test(input.sessionId) || !UUID.test(input.challengeId) ||
       !Number.isSafeInteger(input.expectedCredentialVersion) || input.expectedCredentialVersion < 0 ||

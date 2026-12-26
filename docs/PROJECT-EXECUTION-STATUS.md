@@ -3880,3 +3880,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The ordinary OPAQUE login-state encryption, identity binding, expiry, pending-state replacement, tamper/tag rejection, stale-credential, and malformed-envelope scenarios now run in outer rollback transactions; fixture users/credentials remain committed test fixtures and are explicitly cleaned after the test.
 - Real concurrency semantics remain on independent connections: concurrent start replacement, expiry sampled after a held User row lock, and competing single-use consume requests are intentionally outside rollback wrappers.
 - This keeps the lock-wait and single-winner assertions meaningful while avoiding persistent login-state rows from ordinary scenarios.
+
+
+## 2026-12-26 — Roll back ordinary device-enrollment completion integration cases
+
+- `completeDeviceEnrollment` now accepts either the shared Drizzle database or an existing `DatabaseTransaction`; its atomic completion scope nests as a savepoint when called by the test wrapper.
+- Six ordinary proof-validation, replay, stale-version/session/expiry, audit-failure rollback, and cross-owner/session-transplant cases now create their User/Session fixtures, execute the service, and assert results inside `withRollbackTransaction`.
+- The injected audit trigger/function is created inside the outer transaction, allowing the test to inspect the service savepoint rollback; the outer rollback removes both DDL and fixtures.
+- The concurrent same-challenge completion test deliberately remains on committed fixtures and independent pool connections, preserving its true single-winner guarantee.
+- Exact HEAD CI acceptance is pending; no local test/typecheck/build execution is claimed.
