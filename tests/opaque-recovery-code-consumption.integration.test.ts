@@ -124,7 +124,6 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
     const fixture = await createRecoveryFixture(tx);
   const otherUserId = randomUUID();
   const otherRecoveryId = randomUUID();
-  try {
     await createUserWithCredentialInTransaction(fixture.db, {
       id: otherUserId,
       email: `${otherUserId}@opaque-recovery-consumption-test.invalid`,
@@ -270,9 +269,7 @@ async function installAuditFailureTrigger(db: Database | DatabaseTransaction, us
 test("recovery code consumption rolls back code consumption and factor transition when audit persistence fails", integrationOptions, async () => {
   await withRollbackTransaction(async (tx) => {
     const fixture = await createRecoveryFixture(tx);
-  let removeTrigger: (() => Promise<void>) | undefined;
-  try {
-    removeTrigger = await installAuditFailureTrigger(fixture.db, fixture.userId, "OPAQUE_RECOVERY_CODE_CONSUMED");
+    await installAuditFailureTrigger(fixture.db, fixture.userId, "OPAQUE_RECOVERY_CODE_CONSUMED");
     await assert.rejects(consumeOpaqueRecoveryCode(fixture.db, {
       userId: fixture.userId, recoveryId: fixture.recoveryId,
       credentialVersion: fixture.credentialVersion, code: requiredAt(fixture.codes, 0),
@@ -285,7 +282,6 @@ test("recovery code consumption rolls back code consumption and factor transitio
     assert.equal(recovery.status, "EMAIL_VERIFIED");
     assert.equal(recovery.factorVerifiedAt, null);
     assert.equal(await (await fixture.db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, fixture.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODE_CONSUMED")))).length, 0);
-    await removeTrigger?.();
   });
 });
 
