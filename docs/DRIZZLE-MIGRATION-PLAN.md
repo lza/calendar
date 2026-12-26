@@ -1,6 +1,6 @@
 # Prisma → Drizzle ORM 迁移实施计划
 
-> 状态：Drizzle 业务代码切换与 Prisma runtime/CLI 依赖剥离已完成；当前处于普通集成测试回滚收尾、逻辑引用审计和 CI 验收阶段。此状态不代表生产数据库 Migration 或生产部署已执行。
+> 状态：Drizzle 业务代码切换、Prisma runtime/CLI 剥离、表级 drizzle-zod validators、D4 集成测试回滚分类与 CI 验收已完成。Stage 4 逻辑引用/授权审计及 CI wall-clock 优化仍在主线继续；此状态不代表生产数据库 Migration 或生产部署已执行。
 
 ## 1. 迁移原则
 
@@ -113,11 +113,11 @@
 - [ ] 28 个旧 Migration 原样保留并有哈希校验；新空库只走 Drizzle migrations。
 - [x] 所有 Prisma Client / CLI / adapter / generated import 清零；静态数据库策略检查已改为审计 Drizzle Schema（历史 Migration 归档及 Drizzle ORM 自身声明的可选 peer metadata 除外）。
 - [x] 所有 API、Server Actions、scripts、seed、jobs 和 auth/security services 改为 Drizzle。
-- [ ] drizzle-zod 用于表级 select/insert/update schema；HTTP DTO 仍是严格、独立、最小权限 Zod schema。
-- [ ] 所有普通 integration test 自动 rollback；例外测试有显式理由、独立连接与清理断言。
-- [ ] OPAQUE recovery、登录、设备登记/撤销、Session 撤销、密码重置、KEK 元数据、审计等事务/并发回归全部通过。
-- [ ] 空库 Migration、DB policy、无物理 FK/Trigger、TypeScript safety、Unit、PostgreSQL integration、build 全部通过。
-- [ ] 新 HEAD 的 Push / PR CI 均独立通过；PR #72 保持 Open / Draft / Unmerged。
+- [x] 24 张表均导出 select/insert/update drizzle-zod validators（共 72 个）；insert/update 排除服务端管理字段，HTTP DTO 仍是严格、独立、最小权限 Zod schema。
+- [x] 22 个 PostgreSQL integration test 文件已完成普通回滚场景与独立连接例外分类；外部进程、文件密钥、全局 breaker 状态和纯协议测试保留各自隔离/清理方式。
+- [x] OPAQUE recovery、登录、设备登记/撤销、Session 撤销、密码重置、KEK 元数据、审计等事务/并发回归在当前 CI HEAD 全部通过。
+- [x] 空库 Migration、DB policy、无物理 FK/Trigger、TypeScript safety、Unit、PostgreSQL integration、Next.js production build 全部通过。
+- [x] 当前 HEAD 的 Push / PR CI、Dependency Probe、PostgreSQL 16 Catalog Audit 均通过；PR #72 保持 Open / Draft / Unmerged。
 - [ ] 对比迁移前后 CI wall-clock 与 PostgreSQL integration test 时长，使用实际 Actions 时间数据。
 
 ## 7. 当前明确不做
@@ -161,8 +161,8 @@
 - [x] 共享 `withRollbackTransaction` 外层事务与嵌套 savepoint 测试工具已建立。
 - [x] Auth persistence、OPAQUE recovery / registration / recovery-code、device enrollment、session revocation、password reset、rate limit、Calendar 普通 CRUD/授权/作用域测试中的普通场景已分批改为事务回滚。
 - [x] 真正的跨连接并发、锁等待、提交可见性和 single-winner 测试继续使用独立连接与已提交 fixture。
-- [ ] 完成剩余集成测试逐用例分类；文件系统密钥 Provider、独立 HTTP 子进程及协议级测试需保留外部副作用隔离，不能强行套用单事务。
-- [ ] 为每个非回滚测试登记明确理由、fixture 清理和连接释放证据。
+- [x] 22 个 integration test 文件已逐类核对：普通单事务路径使用 rollback helper；并发、跨连接、HTTP 子进程、文件密钥与协议路径保留独立执行边界。
+- [x] 非回滚例外按测试文件/场景登记理由和清理方式；独立 fixture 在 finally 删除，HTTP 子进程停止并清理 dist/key directory，全局 email breaker 测试 finally 重置控制行，纯协议测试不触碰 DB。
 
 ### D5 — 移除 Prisma 与 CI 优化
 
@@ -173,17 +173,18 @@
 
 ### 当前精确验收基线
 
-- 代码 HEAD：`db9e5d55b1c1c9888b8eeeb60b2778370a5454ef`。
-- PR #73：Open / Draft / Unmerged；PR #72：Open / Draft / Unmerged。
-- PR 主质量门 `51930711180`：Typecheck、PostgreSQL integration、Next.js build/container 成功。
-- PostgreSQL 16 Catalog Audit `51930711203`：成功。
-- Drizzle Dependency Probe `51930711184`：成功。
-- Push CI `51930704724`：PR 检测成功；共享质量门和 OCI 发布按 PR 分支策略跳过。
-- 本地没有执行 pnpm 命令；以上验收结论仅依据对应 SHA 的 GitHub Actions 结果。
+- 代码 HEAD：`84f315f7d6c9391b0e406facc9ea1fe0430f32aa`。
+- PR #73：Open / Draft / Unmerged，base `feat/opaque-rfc9807-prototype`；PR #72：Open / Draft / Unmerged。
+- PR 主质量门 `51932084286`：Typecheck、Unit + PostgreSQL integration、Next.js production build 全部成功。
+- PostgreSQL 16 Catalog Audit `51932084152`：成功。
+- Drizzle Dependency Probe `51932084113`：成功。
+- Push CI `51932080652`：成功。
+- PR Agent Review `51932084131`：skipped，非质量门。
+- 未执行本地 pnpm 命令；以上验收结论仅依据对应 SHA 的 GitHub Actions 结果。
 
 ### 当前下一步
 
-1. 完成 D4 剩余非回滚集成测试分类与隔离清单。
+1. Drizzle 子任务 D0–D5 的代码与 CI 验收完成；按用户授权合并 PR #73 至 `feat/opaque-rfc9807-prototype`，然后回到该主线分支。
 2. 继续主线 Stage 4 的 27 个 Route Handler、Server Components、Server Actions、raw SQL、bulk writes、scripts 和后台任务授权/逻辑引用审计。
 3. 在 Stage 4 完成后，核对 Stage 5 研发/测试数据库 Migration 与空库/现有测试库 catalog 证据；生产 Migration 统一留到 Stage 10。
 4. 最后再处理 CI wall-clock 优化，不牺牲质量门或真实并发测试。
@@ -200,3 +201,16 @@
 - `tests/calendar-data.integration.test.ts`：11 个普通 scope/role/CRUD/settings 场景用回滚事务；年度安排与法定规则导入/激活的 4 个并发串行化场景保留独立连接。
 - 设备登记、Session 撤销、Recovery Code、Recovery Email、Password Reset Email 等测试中的并发 single-winner、锁等待、预算争抢和 half-open probe 竞争同样保留独立连接；其普通负向/状态转换/审计失败用例已按文件分批迁入回滚事务。
 
+
+
+## 2026-12-26 — D4 完整测试矩阵验收与 Drizzle 分支合并门槛
+
+- 当前测试目录共 22 个 `*.integration.test.ts` 文件。逐文件分类结果：
+  - **普通回滚事务路径**：`auth-persistence`、`auth-session-version`（普通版本校验）、`calendar-data`（11 个普通场景）、`device-enrollment-challenge`、`device-enrollment-finish`、`device-enrollment-issuance`、`login-failure-audit`、`login-logout-audit`、`opaque-account-recovery-completion`（普通场景）、`opaque-account-recovery-email`（普通场景）、`opaque-auth-session`、`opaque-login-state`（普通场景）、`opaque-recovery-code-consumption`（普通场景）、`opaque-recovery-code-store`（普通场景）、`opaque-recovery-registration`（普通场景）、`opaque-registration-challenge`（普通场景）、`password-credential-audit`、`password-reset-email-control`（普通 generation/state 场景）。
+  - **真实独立连接/已提交 fixture**：上述文件中的并发 single-winner、User/Device 行锁等待、Session 创建/撤销竞态、并发 key rotation、rate-limit UPSERT、reset-token cooldown 竞争、recovery/registration challenge 并发、email budget 与 SMTP half-open probe 等测试。它们不能由共享外层事务替代；fixture 通过 finally 清理或在测试结束重置全局控制行。
+  - **独立运行的专项例外**：`opaque-login-completion` 使用独立 User/credential、临时 AUTH_KEY_FILE 与 key directory，测试并发 challenge 消费，finally 删除用户和临时密钥目录；`opaque-login-http` 启动独立 Next.js 子进程，finally 停止进程、删除用户、密钥目录和临时 build 输出；`opaque-protocol` 纯密码学协议互操作，不访问数据库；`drizzle-runtime` 验证测试库身份与 rollback 本身，不再嵌套 rollback helper。
+- 辅助 fixture 已核实：`withUser`、`withOpaqueUser`、`withLegacyCredential` 内部均调用 `withRollbackTransaction`；`withRollbackDrizzleFixture` 通过事务注入 DB handle；`withDrizzleFixture` 为需要独立连接的场景创建已提交 fixture 并在 finally 删除。
+- `password-reset-email-control` 的并发测试在 finally 调用 `resetControl()`；数据库不可用 fail-closed 测试不创建 fixture。
+- 新增 `lib/db/schema/validators.ts`：24 张表 × select/insert/update = 72 个 validators；服务端拥有字段从 insert/update schema 排除。新增 `tests/drizzle-zod-schema.test.ts` 验证表覆盖数与关键字段边界，并加入 `pn test:unit`。
+- 当前 HEAD 的 Push CI、PR 主质量门、Dependency Probe、PostgreSQL 16 Catalog Audit 均成功；主质量门包含 Typecheck、Unit + PostgreSQL integration、Next.js production build。
+- 以上是研发测试层 D4 验收，不代表生产 Migration / 部署，也不关闭主线 Stage 4 的授权审计。
