@@ -3847,3 +3847,13 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Widened recovery-email start and confirmation services to accept an existing Drizzle transaction; nested service transactions now use savepoints, keeping all fixture and assertion queries on the same connection.
 - Kept both concurrent confirmation single-winner and concurrent recovery-start serialization tests on committed fixtures and independent pool connections. Their cross-connection locking/atomicity assertions remain real concurrency tests.
 - This batch changes test transaction boundaries only; exact-HEAD PR CI, PostgreSQL Catalog Audit, and Dependency Resolution Probe are required before acceptance.
+
+
+## 2026-12-26 — OPAQUE recovery-email rollback batch accepted
+
+- Exact HEAD `892ebdece51894d51de50be89a41b26f00a5ff10` passed the Push CI quality workflow and the PR #73 main quality gate.
+- Typecheck, unit and PostgreSQL integration tests, Next.js production build, Drizzle empty-database baseline and migration lifecycle checks all completed successfully.
+- PostgreSQL 16 Catalog Audit and Drizzle Dependency Resolution Probe both completed successfully on the same SHA.
+- The four ordinary recovery-email tests now run inside `withRollbackTransaction`; the two cross-connection concurrency tests remain on committed fixtures.
+- Next bounded rollback candidate: the five ordinary cases in `tests/device-enrollment-issuance.integration.test.ts`. The two concurrent issuance/logout cases must remain independent-connection tests. Before changing the service boundary, confirm nested-transaction support and retain the existing User → UserCredential → Session → Challenge lock order.
+- PR #72 and PR #73 remain Open / Draft / Unmerged.
