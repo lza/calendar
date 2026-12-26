@@ -50,7 +50,11 @@ try {
   const sequences = await client.query("SELECT sequence_schema, sequence_name FROM information_schema.sequences WHERE sequence_schema = 'public' ORDER BY sequence_name");
   for (const row of sequences.rows) await runDdl("ALTER SEQUENCE \"" + row.sequence_schema.replace(/"/g, '""') + "\".\"" + row.sequence_name.replace(/"/g, '""') + "\" OWNER TO calendar_migrator");
   const types = await client.query("SELECT n.nspname AS schema_name, t.typname AS type_name FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typtype IN ('e','d') ORDER BY t.typname");
-  for (const row of types.rows) await runDdl("ALTER TYPE \"" + row.schema_name.replace(/"/g, '""') + "\".\"" + row.type_name.replace(/"/g, '""') + "\" OWNER TO calendar_migrator");
+  for (const row of types.rows) {
+    const name = "\"" + row.schema_name.replace(/"/g, '""') + "\".\"" + row.type_name.replace(/"/g, '""') + "\"";
+    await runDdl("ALTER TYPE " + name + " OWNER TO calendar_migrator");
+    await runDdl("GRANT USAGE ON TYPE " + name + " TO calendar_runtime");
+  }
   await runDdl("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO calendar_runtime");
   await runDdl("GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO calendar_runtime");
   await runDdl("ALTER DEFAULT PRIVILEGES FOR ROLE calendar_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO calendar_runtime");
