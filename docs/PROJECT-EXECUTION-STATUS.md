@@ -3717,3 +3717,9 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The 28 SQL blob contents are unchanged. The manifest's path keys were updated to the archive location; all digest values and the original baseline commit remain unchanged.
 - Updated the historical integrity checker, manifest exporter, and static database policy audit to read the archive path. None invokes Prisma CLI, Client, schema, or migration ledger.
 - Deleted the live Prisma schema earlier; the historical archive intentionally retains only the SQL migration evidence, lock metadata, and integrity manifest.
+
+
+## 2026-12-26 — Gate the immutable archive integrity in CI
+
+- Added a dedicated main-CI step that runs `scripts/check-legacy-prisma-migrations.mjs` against `archive/prisma-migrations/`.
+- CI now verifies the exact 28-file archive directory set and SHA-256 digests on every PR/push quality run, in addition to the Drizzle-only static policy and PostgreSQL catalog checks.

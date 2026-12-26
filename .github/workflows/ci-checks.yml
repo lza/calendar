@@ -107,6 +107,9 @@ jobs:
           pnpm db:seed-system-data
           pnpm db:seed-system-data
 
+      - name: Verify immutable historical Prisma migration archive integrity
+        run: node scripts/check-legacy-prisma-migrations.mjs
+
       - name: Enforce static database policy
         run: pnpm db:check-policy
 
