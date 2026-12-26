@@ -12,7 +12,7 @@ const [client, schemaFiles] = await Promise.all([
     "auth-recovery.ts",
     "opaque-login-state.ts",
     "password-reset.ts",
-  ].map((file) => readFile(new URL(\`../lib/db/schema/\${file}\`, import.meta.url), "utf8"))),
+  ].map((file) => readFile(new URL("../lib/db/schema/" + file, import.meta.url), "utf8"))),
 ]);
 
 assert.equal((client.match(/new Pool\s*\(/g) ?? []).length, 1,
