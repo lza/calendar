@@ -41,7 +41,7 @@ test("device list read appends its operation key and returns only the bounded de
     assert.equal(devices[0]?.isCurrentSession, true);
     const event = (await tx.select().from(authAuditEvent).where(eq(authAuditEvent.userId, userId)))
       .find((row) => row.eventType === "DEVICES_LISTED");
-    assert.ok(event);
+    assert.ok(event);\n    assert.equal(event.sessionId, sessionId);\n    assert.equal(event.deviceId, deviceId);
     assert.equal((event.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.account.devices.get");
     assert.equal((event.metadata as Record<string, unknown> | null)?.["deviceCount"], 1);
   });
