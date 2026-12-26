@@ -75,3 +75,37 @@ test("requires N/A when no business implementation is present", () => {
   assert.ok(errors.some(error => error.includes("must be N/A")));
 });
 test("accepts documentation-only governance updates with N/A implementation", () => assert.deepEqual(validateRequirementGovernance(input({ changedPaths: baseline, commits: [docsCommit], intake: { ...input().intake, implementationCommitSha: "N/A" } })), []));
+
+test("rejects an unsupported new-requirement declaration", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "MAYBE" } })).some(error => error.includes("must declare"))));
+test("requires a concrete reason when the reason is not a string", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "NO", reason: 42 } })).some(error => error.includes("concrete reason"))));
+test("requires a concrete local-scope reason when the reason is not a string", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "YES", globalScope: "NO", reason: null } })).some(error => error.includes("concrete reason"))));
+test("requires explicit GOV and ADR identifiers when omitted", () => {
+  const errors = validateRequirementGovernance(input({ intake: { ...input().intake, govId: undefined, adrId: undefined } }));
+  assert.ok(errors.some(error => error.includes("GOV ID")));
+  assert.ok(errors.some(error => error.includes("ADR ID")));
+});
+test("rejects a non-string authority document", () => assert.ok(validateRequirementGovernance(input({ intake: { ...input().intake, authorityDocument: null } })).some(error => error.includes("authoritative architecture document"))));
+test("rejects an authority document outside markdown format", () => assert.ok(validateRequirementGovernance(input({ intake: { ...input().intake, authorityDocument: "docs/architecture/policy.txt" } })).some(error => error.includes("authoritative architecture document"))));
+test("handles missing registry documents, decision register, and traceability safely", () => {
+  const errors = validateRequirementGovernance(input({ registry: null, decisionRegister: null, traceability: null }));
+  assert.ok(errors.some(error => error.includes("registered as AUTHORITATIVE")));
+  assert.ok(errors.some(error => error.includes("must exist in PLATFORM-DECISION-REGISTER")));
+  assert.ok(errors.some(error => error.includes("traceability matrix")));
+});
+test("does not classify non-source paths under implementation roots as implementation commits", () => {
+  const paths = baseline.concat(["app/README.md", "docs/example.ts"]);
+  const commits = [docsCommit, { sha: "docs-only", files: ["app/README.md", "docs/example.ts"] }];
+  assert.deepEqual(validateRequirementGovernance(input({ changedPaths: paths, commits, intake: { ...input().intake, implementationCommitSha: "N/A", documentationCommitSha: "" } })), []);
+});
+test("requires a nonblank implementation commit declaration", () => {
+  const errors = validateRequirementGovernance(input({ intake: { ...input().intake, implementationCommitSha: "   " } }));
+  assert.ok(errors.some(error => error.includes("must be declared")));
+});
+test("rejects a non-string implementation commit declaration", () => {
+  const errors = validateRequirementGovernance(input({ intake: { ...input().intake, implementationCommitSha: 123 } }));
+  assert.ok(errors.some(error => error.includes("must be declared")));
+});
+test("handles an absent registry document list", () => {
+  const errors = validateRequirementGovernance(input({ registry: {} }));
+  assert.ok(errors.some(error => error.includes("registered as AUTHORITATIVE")));
+});

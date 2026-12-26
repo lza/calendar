@@ -4804,3 +4804,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 **尚未完成**
 - 本次修复提交的 SHA 与新 CI run 尚待回填。
 - 非 Draft PR 路径仍需通过独立测试/受控验证确认，不能将 Draft defer 误报为强制门禁已实测通过。
+
+
+### 2026-12-27：GOV-GOVERNANCE-001 分支覆盖率补齐
+
+- 修复后的首轮 PR CI run `51994507906` 已执行完整测试文件：19/19 tests passed；语句覆盖率 100%、函数覆盖率 100%，但分支覆盖率仅 89.71%，未满足强制 100% 门槛。
+- 失败不是实现回归；报告说明新增测试还未覆盖部分短路/缺失字段分支。
+- 本轮扩充边界用例：无效声明枚举、非字符串理由、缺失 GOV/ADR、无效 authority document 类型/扩展名、registry/decision register/traceability 缺失、无源代码路径、空白/非字符串 implementation commit 声明等。
+- 保留 lines/branches/functions 全部 100% 的 CI 阈值；本轮新增测试仍待 CI 复核。
