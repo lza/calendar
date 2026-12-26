@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db, type Database, type DatabaseTransaction } from "@/lib/db/client";
 import { user, annualHolidaySchedule, statutoryRuleSet } from "@/lib/db/schema";
-import { appendCalendarAuditEvent } from "@/lib/security/calendar-audit";
+import { appendCalendarAuditEvent, type CalendarAuditActor } from "@/lib/security/calendar-audit";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "@/lib/schemas/holiday-import";
 
 async function lockAdmin(tx: DatabaseTransaction, userId: string) {
@@ -16,6 +16,7 @@ async function lockVersionKey(tx: DatabaseTransaction, key: string) {
 
 export async function importAnnualSchedule(
   database: Database | DatabaseTransaction, userId: string, document: AnnualScheduleDocument, sourceYaml: string,
+  auditActor: CalendarAuditActor | null = null,
 ) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
@@ -32,7 +33,7 @@ export async function importAnnualSchedule(
       makeupWorkdays: document.makeupWorkdays, sourceYaml, isActive: true, importedById: userId,
     }).returning({ id: annualHolidaySchedule.id, version: annualHolidaySchedule.version, year: annualHolidaySchedule.year });
     if (!created) throw new Error("ANNUAL_SCHEDULE_INSERT_FAILED");
-    await appendCalendarAuditEvent(tx, userId, "calendar.admin.annualschedules.import.post", "ANNUAL_SCHEDULE_IMPORTED", { resourceId: created.id, year: created.year, version: created.version });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.annualschedules.import.post", "ANNUAL_SCHEDULE_IMPORTED", { resourceId: created.id, year: created.year, version: created.version }, auditActor);
     return { id: created.id, version: created.version, year: created.year,
       holidayCount: document.holidayPeriods.length, makeupCount: document.makeupWorkdays.length };
   });
@@ -71,12 +72,12 @@ export async function importStatutoryRules(
       effectiveFrom, effectiveTo, rules: document.rules, sourceYaml, isActive: true, importedById: userId,
     }).returning({ id: statutoryRuleSet.id, version: statutoryRuleSet.version });
     if (!created) throw new Error("STATUTORY_RULE_SET_INSERT_FAILED");
-    await appendCalendarAuditEvent(tx, userId, "calendar.admin.holidayrules.import.post", "STATUTORY_RULE_SET_IMPORTED", { resourceId: created.id, version: created.version });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.holidayrules.import.post", "STATUTORY_RULE_SET_IMPORTED", { resourceId: created.id, version: created.version }, auditActor);
     return { id: created.id, version: created.version, effectiveFrom: document.legalBasis.effectiveFrom, count: document.rules.length };
   });
 }
 
-export async function setAnnualScheduleActive(database: Database | DatabaseTransaction, userId: string, id: string, isActive: boolean) {
+export async function setAnnualScheduleActive(database: Database | DatabaseTransaction, userId: string, id: string, isActive: boolean, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select().from(annualHolidaySchedule).where(and(
@@ -96,7 +97,7 @@ export async function setAnnualScheduleActive(database: Database | DatabaseTrans
       eq(annualHolidaySchedule.id, id), eq(annualHolidaySchedule.country, "CN"),
     )).returning();
     if (!updated) return null;
-    await appendCalendarAuditEvent(tx, userId, "calendar.admin.annualschedules.id.patch", isActive ? "ANNUAL_SCHEDULE_ACTIVATED" : "ANNUAL_SCHEDULE_DEACTIVATED", { resourceId: updated.id, year: updated.year });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.annualschedules.id.patch", isActive ? "ANNUAL_SCHEDULE_ACTIVATED" : "ANNUAL_SCHEDULE_DEACTIVATED", { resourceId: updated.id, year: updated.year }, auditActor);
     return updated;
   });
 }
@@ -127,12 +128,12 @@ export async function setStatutoryRuleActive(database: Database | DatabaseTransa
       eq(statutoryRuleSet.id, id), eq(statutoryRuleSet.country, "CN"),
     )).returning();
     if (!updated) return null;
-    await appendCalendarAuditEvent(tx, userId, "calendar.admin.holidayrules.id.patch", isActive ? "STATUTORY_RULE_SET_ACTIVATED" : "STATUTORY_RULE_SET_DEACTIVATED", { resourceId: updated.id });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.holidayrules.id.patch", isActive ? "STATUTORY_RULE_SET_ACTIVATED" : "STATUTORY_RULE_SET_DEACTIVATED", { resourceId: updated.id }, auditActor);
     return updated;
   });
 }
 
-export async function deleteAnnualSchedule(database: Database | DatabaseTransaction, userId: string, id: string) {
+export async function deleteAnnualSchedule(database: Database | DatabaseTransaction, userId: string, id: string, auditActor: CalendarAuditActor | null = null) {
   return database.transaction(async (tx) => {
     await lockAdmin(tx, userId);
     const [candidate] = await tx.select({ year: annualHolidaySchedule.year }).from(annualHolidaySchedule).where(and(
@@ -144,7 +145,7 @@ export async function deleteAnnualSchedule(database: Database | DatabaseTransact
       eq(annualHolidaySchedule.id, id), eq(annualHolidaySchedule.country, "CN"),
     )).returning({ id: annualHolidaySchedule.id });
     if (deleted.length !== 1) return false;
-    await appendCalendarAuditEvent(tx, userId, "calendar.admin.annualschedules.id.delete", "ANNUAL_SCHEDULE_DELETED", { resourceId: id, year: candidate.year });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.annualschedules.id.delete", "ANNUAL_SCHEDULE_DELETED", { resourceId: id, year: candidate.year }, auditActor);
     return true;
   });
 }
@@ -161,7 +162,7 @@ export async function deleteStatutoryRuleSet(database: Database | DatabaseTransa
       eq(statutoryRuleSet.id, id), eq(statutoryRuleSet.country, "CN"),
     )).returning({ id: statutoryRuleSet.id });
     if (deleted.length !== 1) return false;
-    await appendCalendarAuditEvent(tx, userId, "calendar.admin.holidayrules.id.delete", "STATUTORY_RULE_SET_DELETED", { resourceId: id });
+    await appendCalendarAuditEvent(tx, userId, "calendar.admin.holidayrules.id.delete", "STATUTORY_RULE_SET_DELETED", { resourceId: id }, auditActor);
     return true;
   });
 }
