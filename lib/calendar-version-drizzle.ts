@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { db, type Database } from "@/lib/db/client";
+import { db, type Database, type DatabaseTransaction } from "@/lib/db/client";
 import { user, annualHolidaySchedule, statutoryRuleSet } from "@/lib/db/schema";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "@/lib/schemas/holiday-import";
 
-async function lockAdmin(tx: Parameters<Parameters<Database["transaction"]>[0]>[0], userId: string) {
+async function lockAdmin(tx: DatabaseTransaction, userId: string) {
   const rows = await tx.select({ id: user.id, role: user.role }).from(user).where(eq(user.id, userId)).for("update");
   if (rows[0]?.role !== "ADMIN") throw new Error("CALENDAR_ADMIN_REQUIRED");
 }

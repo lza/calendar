@@ -7,18 +7,12 @@ import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import {
   createChinaFestival,
   createCustomFestival,
-  deleteAnnualSchedule,
   deleteChinaFestival,
   deleteCustomFestival,
-  deleteStatutoryRuleSet,
-  importAnnualSchedule,
-  importStatutoryRules,
   listVisibleCustomFestivals,
   patchChinaFestival,
   patchCustomFestival,
-  setAnnualScheduleActive,
   setChinaFestivalActive,
-  setStatutoryRuleActive,
   upsertCalendarSettings,
 } from "../lib/calendar-integrity";
 import type { AnnualScheduleDocument, StatutoryRulesDocument } from "../lib/schemas/holiday-import";
