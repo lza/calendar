@@ -75,6 +75,9 @@ jobs:
       - name: Enforce no external network calls inside database transactions
         run: pnpm db:check-transaction-network
 
+      - name: Enforce PR test-layer mapping before review
+        run: pnpm governance:check-pr-test-mapping
+
       - name: Typecheck
         run: pnpm typecheck
 

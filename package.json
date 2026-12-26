@@ -42,7 +42,8 @@
     "docs:check-governance": "node scripts/check-document-governance.mjs",
     "docs:check-traceability": "node scripts/check-requirements-traceability.mjs",
     "docs:check-registry": "node scripts/check-document-registry.mjs",
-    "db:check-transaction-network": "node scripts/check-transaction-network-boundary.mjs --self-test"
+    "db:check-transaction-network": "node scripts/check-transaction-network-boundary.mjs --self-test",
+    "governance:check-pr-test-mapping": "node scripts/check-pr-test-mapping.mjs"
   },
   "dependencies": {
     "@serenity-kit/opaque": "1.1.0",

@@ -26,7 +26,7 @@
 ## G3 — 自动化硬门禁
 - [ ] Unit/Integration/E2E 100% 覆盖目标分层报告和硬阈值。
 - [ ] 统一 PEP、AuthorizationIntent、Execution Fence 入口覆盖。
-- [ ] strict Operation Catalog release gate 成为 PR 必需检查。
+- [x] 生产部署脚本 `scripts/deploy-ubuntu.sh` 已强制 strict Operation Catalog release gate，PR CI 验证其接线；[ ] PR 层 strict 全量 outcome gate 仍被未验证的 Catalog 条目阻塞。
 - [ ] Outbox 可靠投递、幂等、重试、死信和恢复。
 - [x] 事务内直接 HTTP/SMTP/常见网络调用的 TypeScript AST 检查已加入共享 CI；间接调用和运行时动态分派仍需代码审查补充。
 - [ ] E2E 流程与业务结果断言。
@@ -46,4 +46,4 @@
 记录 Requirement ID、规范章节、改动文件、测试文件/断言、CI workflow/run/job、commit SHA、遗留风险及批准例外。
 
 ## 当前状态
-G0 权威规范首轮冻结、G1 文档生命周期登记、G2 追踪矩阵结构/路径/状态门禁已实现并等待本批 CI；G3 已增加事务网络调用静态门禁，但 100% 覆盖率、全量 E2E、统一 PEP/Intent/Fence 和 Outbox 可靠性门禁仍未达到可验收状态。G0–G2 的逐项语义审查与证据真实性抽查仍需完成。G4 代码整改暂缓扩展，已提交的首批代码保留。不得宣称 G0–G3 全部完成。
+G0 权威规范首轮冻结、G1 全部 51 份 Markdown 生命周期登记和 11 份历史文档直接替代链接、G2 追踪矩阵结构/ADR/路径/状态检查均已在 PR Run `51990518796` / SHA `d06d990514ea060045547be46487195dd118d232` 通过。G0–G2 的语义冲突人工抽查和逐项证据真实性审查仍需持续维护。G3 已具备文档/矩阵/事务网络调用/审计目录/Drizzle/数据库策略/类型安全等 CI 硬门禁，并新增非 Draft PR 测试层映射检查；但 100% 覆盖率、全量 E2E、全量审计 outcome、PR strict Catalog、统一 PEP/Intent/Fence 和 Outbox 可靠性门禁仍未完成。G4 代码整改暂缓扩展，已提交的首批代码保留。不得宣称 G0–G3 全部完成。

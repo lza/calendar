@@ -4738,3 +4738,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增四个操作的PostgreSQL集成测试，断言operation key、reason、actor/session/device、无资源ID，以及审计写入失败时fail-closed。
 - 本批代码和测试提交后，必须以PR CI为准；尚未验收前不标记G4子任务完成，不把这些操作的outcome coverage提升为verified。
 - 后续仍需覆盖Calendar CustomFestival/ChinaFestival拒绝分支、隐藏scope/owner场景、竞态与重试矩阵，再推进统一PEP运行时。
+
+### 2026-12-27：G0–G2 文档治理收敛与 G3 CI 基础门禁
+
+- G0/G1/G2 治理批次提交：`513c9ca34941e5e8269425f43a0337978fe1a619`；修复失效相对链接与矩阵待建路径判定后，`f45a7f2c4cde0a03c813c81ab1441d958a244a85` 的 PR Run `51990008432` 全量成功（文档治理、生命周期登记、追踪矩阵、事务网络边界、TypeScript、安全策略、Drizzle 空库/部署、PostgreSQL ACL/静态策略、Unit/Integration、Next.js build）。
+- 历史文档直接替代链接强化：提交 `d06d990514ea060045547be46487195dd118d232`；PR Run `51990518796` 成功。文档登记册覆盖 51 份 Markdown：17 AUTHORITATIVE、22 ACTIVE、11 HISTORICAL_SUPERSEDED、1 EXECUTION_LEDGER；所有历史文档要求顶部标记和至少一条直接替代规范链接。
+- G0/G1/G2 的机器门禁已接入 CI：canonical Draft/过时 Prisma/本地 Markdown 链接、文档登记册全覆盖/历史链接、GOV ID/ADR/路径/状态/证据声明。
+- G3 新增 TypeScript AST 事务网络调用扫描，覆盖 TypeScript/JavaScript 源文件和直接 HTTP/SMTP 常见调用；该检查在 PR Run `51990518796` 通过。它不能证明间接调用、动态派发或所有第三方 SDK 调用无网络副作用，仍需架构审查。
+- G3 下一批新增 PR 模板和非 Draft PR 测试层映射门禁；当前提交的 CI 待验收。100% Unit/Integration/E2E 覆盖率、PEP/AuthorizationIntent/Execution Fence 运行时、全量审计 outcome 和 Outbox/Receipt 仍未完成，不能标记 G3 完成。
+- 按用户优先级，暂停扩展 G4 业务代码，先继续收敛 G0–G3；PR #72 保持 Open/Draft/Unmerged。

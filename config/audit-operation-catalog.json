@@ -1259,6 +1259,13 @@
       "auditRequired": false,
       "implementationStatus": "read-only",
       "reason": "Read-only CI validation of repository document lifecycle metadata / transaction network-call boundaries; it does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/check-pr-test-mapping.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Validates PR description test-layer and governance evidence mapping from the GitHub event payload; it does not access or mutate protected business data."
     }
   ]
 }

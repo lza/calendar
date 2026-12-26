@@ -1,0 +1,35 @@
+## Summary
+
+<!-- Describe the user-visible or platform-level change. -->
+
+## Governance requirements (GOV IDs)
+
+<!-- List affected GOV-xxx-yyy IDs. If none, explain why this change has no governance impact. -->
+
+## Unit tests
+
+<!-- List exact test files and business-result assertions, or state N/A with a reason. -->
+
+## PostgreSQL integration tests
+
+<!-- List exact test files, database outcome assertions, and rollback behavior. If a real COMMIT/concurrency test is required, cite its registered exception. -->
+
+## Contract tests
+
+<!-- List API/schema/SDK contract tests, or state N/A with a reason. -->
+
+## E2E tests
+
+<!-- List user/business flows and success/denial/failure/recovery assertions, or state N/A with a reason. -->
+
+## Authorization & audit
+
+<!-- List operationKey values, PEP stages, success/denial/failure/rollback/retry coverage, and Outbox/Receipt behavior. If not applicable, explain why. -->
+
+## Migration & data retrieval
+
+<!-- Describe Drizzle migration/baseline impact, logical-reference integrity, query/index/pagination/retention impact, or state N/A with a reason. -->
+
+## CI evidence
+
+<!-- List required workflow run, jobs, conclusions, and any skipped jobs with justification. -->
