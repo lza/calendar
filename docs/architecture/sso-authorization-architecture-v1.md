@@ -928,3 +928,19 @@ SSO AuditEvent 追加式、永久保留。记录：
 - 每个逻辑引用都应在设计中标注：引用方、目标方、所属权威服务、存在性/状态校验位置、作用域一致性规则、事务/并发策略及目标停用/删除行为。
 - 验收必须检查生成 migration 和数据库目录，确认没有物理外键；同时用集成测试覆盖目标不存在、目标状态失效、跨作用域引用、并发目标状态变化和历史引用保留。
 
+
+
+## 16. 全局统一授权审计执行管线与多阶段授权（强制规范）
+
+全平台统一采用 `docs/architecture/unified-authorization-audit-execution.md` 定义的 Authorization & Audit Execution Pipeline 与 Policy-driven Multi-stage Authorization Execution Framework。该规范适用于 SSO、Calendar、所有现有模块和未来模块，跨仓库/技术栈/对话上下文持续有效。
+
+- 子应用通过统一 PEP SDK 和入口 Adapter 接入；不得自行实现 PDP/PEP 或审计 writer。子应用声明 operationKey、资源语义、业务执行器和领域完整性规则。
+- 支持 PREPARE、RECHECK、STEP_UP、DUAL_APPROVAL、CONTEXT_RECHECK、TIME_DELAYED_COMMIT、COMMIT、EXECUTE 等可组合阶段。
+- 多阶段高风险操作只有最终 `COMMIT_GRANTED` 才能获得一次性执行许可；许可绑定主体、会话/设备、应用、tenant、operationKey、资源摘要、策略/授权/manifest 版本和期限，并受 Authorization Execution Fence 约束。
+- PREPARE 不得执行敏感业务变更；必须防止撤权竞态、重放、并发双消费、资源替换、过期使用和跨主体/租户使用。
+- 业务 Service 仍负责资源所有权、状态和业务数据完整性，不能由通用 PEP 取代。
+- DUAL_APPROVAL 是框架能力，不自动改变已确认的治理规则：管理员直接管理操作仍为单人执行；用户角色/权限申请仍由一名有权管理员审批且申请人不得自批。只有明确批准的 operation policy 才可启用独立双人审批。
+- 授权阶段和业务结果由统一审计管线关联记录；SSO 状态变化与审计同库事务，子应用业务变化与本地 Outbox/Receipt 同事务，跨库采用幂等投递与恢复，不宣称分布式原子。
+- CI 必须覆盖阶段状态机、最终许可、撤权线性化、step-up、审批主体分离、资源上下文变化、重放/幂等、事务一致性、审计故障和恢复。未通过不得发布。
+
+本文原有的 PDP、PEP、AuthorizationExecutionFence、Outbox/Receipt 和审计模型继续有效；多阶段框架是其统一执行层扩展，不允许绕过既有撤权仲裁协议。

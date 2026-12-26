@@ -4664,3 +4664,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 这些服务目前只在成功分支追加成功事件。对于故意隐藏的跨owner/scope资源，必须继续保持外部404/统一响应，不能通过审计修复引入资源枚举；内部事件使用有限reason code和最小化资源信息。
 - 已扩展 `docs/security/audit-operation-branch-coverage.md` 记录上述范围与实现顺序：统一严格的rejected-operation事件合同、typed内部结果、成功事务原子审计、拒绝结果独立事务追加、审计写入失败fail closed，以及逐操作PostgreSQL负向/竞态测试。
 - 目前只完成缺口发现和文档化，尚未实现失败事件类型/metadata schema/写入器，也没有把任何outcome coverage标为verified。后续优先设计并实现统一事件合同，避免每个服务各自发明失败日志。
+
+
+### 2026-12-27：全局统一授权审计执行管线与多阶段授权规范确认
+
+- 用户明确同意将“统一授权审计执行管线（Authorization & Audit Execution Pipeline）”与“策略驱动的多阶段授权执行框架（Policy-driven Multi-stage Authorization Execution Framework）”纳入全局强制架构规范，适用于 SSO、Calendar、所有现有模块和未来模块；不得因对话上下文切换、仓库拆分或技术栈替换而偏移。
+- 新增 `docs/architecture/unified-authorization-audit-execution.md`，定义统一 PEP、Operation Catalog、AuthorizationIntent、PREPARE/RECHECK/STEP_UP/DUAL_APPROVAL/CONTEXT_RECHECK/TIME_DELAYED_COMMIT/COMMIT/EXECUTE 阶段、COMMIT_GRANTED 最终执行许可、Execution Fence、跨库 Outbox/Receipt、审计和 CI 发布门槛。
+- 同步更新 SSO 授权架构与审计账本规范。框架支持 DUAL_APPROVAL，但明确不擅自改变既有产品决定：管理员直接管理操作仍为单人执行；用户角色/权限申请由一名有权管理员审批，申请人不得自批。未来只有显式批准的操作策略才可启用独立双人审批。
+- 核心安全边界：PREPARE 不执行受保护变更；高风险多阶段操作只有最终 COMMIT_GRANTED 才能执行；许可绑定主体、会话/设备、应用、tenant、operationKey、资源摘要、授权/策略/manifest 版本和期限，并防重放、并发双消费和撤权竞态。
+- **状态区分**：本轮完成的是全局设计规范与文档约束，不代表统一 PEP SDK、AuthorizationIntent 运行时、跨库 Receipt/Outbox 协调或新增 CI 状态机门禁已经实现。现有分散审计调用和 Calendar rejected-operation 缺口仍是待迁移/修复事项；全系统审计完整性发布门槛继续未关闭。
+- 后续实施顺序：定义 Contract/状态机和 Catalog 扩展 → 统一 PEP SDK/Adapter → Intent/Fence/Receipt → 统一审计与Outbox → Calendar 首个迁移模块 → SSO 和其他入口迁移 → CI 全矩阵验收。

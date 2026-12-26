@@ -343,3 +343,18 @@ The API and Server Component catalogs now distinguish primary operation-key/even
 
 
 The Server Component inventory gate validates more than a page/evidence-file association: at least one evidence source must contain the stable operation key, every declared event type, and a concrete audit writer reference (`appendCalendarAuditEvent` or `authAuditEvent`). This prevents an inventory row from being marked verified merely because its operation key appears in a page or test fixture.
+
+
+## 11. 统一授权审计执行管线与多阶段授权的审计要求（全模块强制）
+
+本节与 `docs/architecture/unified-authorization-audit-execution.md` 配套，适用于所有模块和未来子应用。
+
+审计不再由各子应用分别拼接鉴权调用和审计 writer；所有受保护入口通过统一 PEP SDK/Adapter，统一执行 Operation Catalog、授权阶段策略、审计事件契约和可靠写入。业务模块仍须提供 operationKey、资源语义及业务结果，不得省略领域完整性校验。
+
+多阶段操作至少要能关联 PREPARE/Intent、RECHECK、STEP_UP、审批决定（适用时）、最终 COMMIT_GRANTED/拒绝、执行结果、过期/取消/重放拒绝和恢复事实。使用 intentId、decisionId、executionFenceId、eventId、operationKey、request/correlation ID 建立审计关联。每个阶段事件只记录严格 allowlist 字段；不得记录认证秘密、原始请求体、token 或敏感凭据。
+
+PREPARE 不代表执行许可。多阶段高风险操作只有最终 COMMIT_GRANTED 能授权进入执行围栏。审计事件必须区分“授权通过”与“业务成功”：授权通过后业务失败仍需保留两个不同事实；拒绝不得被伪装为业务失败，业务回滚不得留下虚假的成功结果。
+
+事务与存储沿用本文件既有规则：SSO 同库事务；子应用业务状态与本地 Outbox/Receipt 同事务；接收端幂等、重试、告警和恢复；审计数据库 runtime 身份不可修改/删除，永久保留并具备独立可恢复副本。不得因为引入 PEP 或 Intent 而弱化既有不可修改与覆盖完整性要求。
+
+CI 必须证明多阶段状态机、COMMIT_GRANTED 唯一执行许可、撤权竞态、主体/tenant/resource 绑定、step-up、适用的审批主体分离、重放与幂等、业务事务/Outbox 原子性、事件完整性和审计故障 fail-closed 行为。该门禁是 SSO、Calendar 和未来每个模块的发布门槛。
