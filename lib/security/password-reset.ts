@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import type { Database } from "@/lib/db/client";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { passwordResetToken, user, userCredential } from "@/lib/db/schema";
 
 type ReservePasswordResetInput = {
@@ -29,7 +29,7 @@ function asDatabaseDate(value: Date | string | undefined): Date | null {
  * arithmetic use PostgreSQL's clock, not an application host clock.
  */
 export async function reservePasswordResetToken(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: ReservePasswordResetInput,
 ): Promise<boolean> {
   if (!/^[a-f0-9]{64}$/.test(input.tokenHash)) {
@@ -123,7 +123,7 @@ export async function reservePasswordResetToken(
  * User -> PasswordResetToken order as reservation and consumption.
  */
 export async function discardPasswordResetToken(
-  database: Database,
+  database: Database | DatabaseTransaction,
   input: { userId: string; tokenHash: string },
 ): Promise<boolean> {
   if (!/^[a-f0-9]{64}$/.test(input.tokenHash)) {
