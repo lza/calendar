@@ -1,9 +1,10 @@
-import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { createUserWithCredential, createUserWithCredentialInTransaction, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
-import { db as drizzleDb } from "../lib/db/client";
+import { db as drizzleDb, type DatabaseTransaction } from "../lib/db/client";
 import {
   authAuditEvent,
   authDevice,
@@ -24,9 +25,9 @@ import { completeOpaqueAccountRecovery } from "../lib/security/opaque-account-re
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
 
-async function fixture() {
+async function fixture(transaction?: DatabaseTransaction) {
   if (!databaseUrl) throw new Error("AUTH_PERSISTENCE_TEST_DATABASE_URL is required");
-  const db = drizzleDb;
+  const db = transaction ?? drizzleDb;
   const userId = randomUUID();
   const recoveryId = randomUUID();
   const challengeId = randomUUID();
@@ -40,7 +41,7 @@ async function fixture() {
     const clockValue = (clockRows.rows[0] as { now?: Date | string } | undefined)?.now;
     if (!clockValue) throw new Error("Unable to read PostgreSQL clock");
     const now = new Date((clockValue instanceof Date ? clockValue : new Date(clockValue)).getTime() + 10 * 60_000);
-    await createUserWithCredential({
+    await createUserWithCredentialInTransaction(db, {
       id: userId,
       email: `${userId}@opaque-recovery-finish-test.invalid`,
     }, {
@@ -104,7 +105,7 @@ async function fixture() {
     });
     return {
       db, userId, recoveryId, challengeId, legacyChallengeId, enrollmentChallengeId,
-      deviceId, sessionId, credentialVersion,
+      deviceId, sessionId, credentialVersion, transactional: Boolean(transaction),
     };
   } catch (error) {
     await deleteUserFixtures(userId);
@@ -113,12 +114,13 @@ async function fixture() {
 }
 
 async function close(f: Awaited<ReturnType<typeof fixture>>) {
-  await deleteUserFixtures(f.userId);
+  if (!f.transactional) await deleteUserFixtures(f.userId);
 }
 
 test("recovery finish atomically replaces the credential and revokes prior authorization state without creating a session", integrationOptions, async () => {
-  const f = await fixture();
-  try {
+  await withRollbackTransaction(async (tx) => {
+    const f = await fixture(tx);
+    {
     const nextRecord = Buffer.from("new-opaque-registration-record");
     const legacyResetTokenHash = createHash("sha256").update(randomUUID()).digest("hex");
     await f.db.insert(passwordResetToken).values({
@@ -127,7 +129,7 @@ test("recovery finish atomically replaces the credential and revokes prior autho
       tokenHash: legacyResetTokenHash,
       expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'`,
     });
-    const result = await completeOpaqueAccountRecovery(drizzleDb, {
+    const result = await completeOpaqueAccountRecovery(f.db, {
       challengeId: f.challengeId,
       registrationRecord: nextRecord,
       opaqueKeyId: "opaque-ristretto255-v1",
@@ -167,9 +169,8 @@ test("recovery finish atomically replaces the credential and revokes prior autho
       enrollmentChallengesRevoked: 1,
       challengesRevoked: 1,
     });
-  } finally {
-    await close(f);
-  }
+    }
+  });
 });
 
 test("OPAQUE recovery completion locks devices before sessions to match device revocation order", integrationOptions, async () => {
@@ -178,7 +179,7 @@ test("OPAQUE recovery completion locks devices before sessions to match device r
   try {
     await f.db.transaction(async (tx) => {
       await tx.execute(sql`SELECT "id" FROM "AuthDevice" WHERE "id" = ${f.deviceId}::uuid FOR UPDATE`);
-      completion = completeOpaqueAccountRecovery(drizzleDb, {
+      completion = completeOpaqueAccountRecovery(f.db, {
         challengeId: f.challengeId,
         registrationRecord: Buffer.from("new-opaque-record"),
         opaqueKeyId: "opaque-ristretto255-v1",
@@ -228,8 +229,9 @@ test("recovery finish is single-use under concurrent submissions", integrationOp
 });
 
 test("recovery finish rejects expired challenges, stale credentials, and unsupported key identifiers without mutation", integrationOptions, async () => {
-  const f = await fixture();
-  try {
+  await withRollbackTransaction(async (tx) => {
+    const f = await fixture(tx);
+    {
     await f.db.execute(sql`UPDATE "OpaqueRecoveryRegistrationChallenge" SET "expiresAt" = clock_timestamp() - INTERVAL '1 second' WHERE "id" = ${f.challengeId}::uuid`);
     const expired = await completeOpaqueAccountRecovery(drizzleDb, {
       challengeId: f.challengeId,
@@ -250,9 +252,8 @@ test("recovery finish rejects expired challenges, stale credentials, and unsuppo
     assert.equal(credential.credentialVersion, f.credentialVersion);
     assert.deepEqual(Buffer.from(credential.opaqueRecord ?? []), Buffer.from("old-opaque-record"));
     assert.equal((await f.db.select().from(authSession).where(and(eq(authSession.userId, f.userId), sql`"revokedAt" IS NULL`))).length, 1);
-  } finally {
-    await close(f);
-  }
+    }
+  });
 });
 
 async function installRecoveryFinishFailureTrigger(
