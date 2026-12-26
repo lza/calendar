@@ -1,6 +1,6 @@
 # 测试拆分实施基线与迁移清单
 
-> **历史迁移盘点快照：** 本文中的 Prisma 路径、旧 HEAD、旧测试数量和旧 workflow 名称仅反映 2026-12-23 的盘点事实，不能用于描述当前代码或指导当前迁移。当前 ORM 为 Drizzle，当前状态以 [全局规范索引](./PLATFORM-ARCHITECTURE-STANDARDS.md)、[Drizzle 生命周期权威迁移记录](./drizzle-migration-authority-transition.md) 和项目执行台账为准。
+> **HISTORICAL / SUPERSEDED — 历史迁移盘点快照：** 本文中的 Prisma 路径、旧 HEAD、旧测试数量和旧 workflow 名称仅反映 2026-12-23 的盘点事实，不能用于描述当前代码或指导当前迁移。当前 ORM 为 Drizzle，当前状态以 [全局规范索引](./PLATFORM-ARCHITECTURE-STANDARDS.md)、[Drizzle 生命周期权威迁移记录](./drizzle-migration-authority-transition.md) 和项目执行台账为准。
 
 
 > 盘点日期：2026-12-23  

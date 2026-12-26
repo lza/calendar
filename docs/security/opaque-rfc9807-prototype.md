@@ -1,6 +1,6 @@
-# OPAQUE RFC 9807 技术预研与迁移方案
+# OPAQUE RFC 9807 技术预研与迁移历史
 
-> 状态：预研阶段；本文不代表 OPAQUE 已接入生产登录流程。
+> **HISTORICAL / SUPERSEDED — OPAQUE RFC 9807 预研与原型阶段记录。** OPAQUE 依赖风险和恢复条件以 ADR-023 及当前 OPAQUE 专项状态为准；本文件中的旧 Prisma 命令、生成客户端版本和历史测试记录不得作为当前执行指令。
 > 关联基础设施：`feat/auth-key-infrastructure`（PR #71）。
 
 ## 1. 目标与非目标
