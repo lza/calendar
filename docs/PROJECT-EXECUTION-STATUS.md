@@ -4325,3 +4325,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增 unit assertions 覆盖两种事件及非10数量拒绝；同步更新审计事件目录文档。
 - 修复代码已准备提交；本记录中的CI失败是实际缺口，不是静态检查误报。修复后的完整CI尚待执行。
 - PR #72 保持 Open / Draft / Unmerged；Stage 4 继续 OPEN。
+
+
+## 2026-12-26 — 建立可执行的 API 审计 operation catalog 基线
+
+- 最新完整 CI Run `51951385952` 已成功：Typecheck、audit metadata allowlist、Drizzle baseline/deploy、AuthAuditEvent ACL、静态数据库策略、集成测试、测试后ACL清理和Next.js生产构建全部通过。
+- 新增 `config/audit-operation-catalog.json`，为当前 `app/api` 的每个 HTTP method 建立稳定 operationKey、area、classification、auditRequired 和实现证据状态。
+- 新增 `scripts/check-audit-operation-catalog.mjs`：动态发现 Route Handler 导出方法，校验 catalog 与源码一一对应，缺项、过期项、重复key/路由、未分类或静默豁免均使CI失败。
+- 新增 `tests/audit-operation-catalog.test.mjs` 并纳入 `test:unit`；CI新增 `audit:check-operation-catalog` 门禁。
+- 当前目录仅是第一阶段API入口盘点：条目实现状态明确标为 `unverified`，不把“已登记”伪装成“已审计”。普通CI强制入口登记；`--strict` 是正式发布门禁，当前因尚未逐项追踪所有入口的事件/事务/测试证据而保持阻断。
+- 后续工作：逐项从Route追踪到Service、事务与AuthAuditEvent写入，补齐成功/失败/拒绝/回滚测试；随后扩展至敏感Server Component读取、维护脚本和未来异步任务。跨应用场景须使用Transactional Outbox。
+- 数据增长与检索章节继续适用于审计账本及全部数据域；本次不引入专用搜索或分区设施。
+- PR #72 仍保持 Open / Draft / Unmerged；Stage 4 未关闭。

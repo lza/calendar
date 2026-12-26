@@ -250,3 +250,16 @@ SSO、Calendar 以及每个未来子应用的架构评审、PR 和正式发布�
 - Recovery-code set creation and rotation are explicit event types: `OPAQUE_RECOVERY_CODES_CREATED` and `OPAQUE_RECOVERY_CODES_ROTATED`.
 - Both allow only `credentialVersion` and the fixed `codeCount: 10`; the actual recovery codes and their hashes are never audit metadata.
 - The writer calls `buildAuthAuditMetadata` before inserting the audit row, preserving the same transaction as recovery-code replacement and fresh-proof consumption.
+
+
+## 10. Versioned operation catalog and API entrypoint inventory
+
+The first executable catalog baseline is `config/audit-operation-catalog.json`. It inventories every current `app/api/**/route.ts` HTTP method as a stable `operationKey`, including sensitive reads, authentication, account lifecycle, calendar writes and privileged administration.
+
+- `scripts/check-audit-operation-catalog.mjs` discovers route handlers from source and requires a one-to-one method/route mapping with the catalog. Missing, stale, duplicated or malformed entries fail CI.
+- Each entry explicitly requires audit applicability and declares an area, classification and implementation status. New routes cannot silently escape inventory.
+- `implementationStatus: "unverified"` is an explicit audit-coverage debt marker, not an assertion that the endpoint is already audited. The normal CI gate validates inventory completeness; `--strict` is the release gate and rejects any unverified entry.
+- Current first pass deliberately leaves the implementation status unverified until each endpoint is traced through route, service, transaction and event evidence. It does not convert the inventory into a false claim of complete audit coverage.
+- Initial scope is the HTTP API surface. The next catalog expansion must include sensitive Server Component reads, service entrypoints, scripts, maintenance commands and any future jobs/consumers. The repository was previously inspected for current Server Actions and background worker/cron modules; any new entrypoint type must be added to the discovery gate before use.
+- Each verified catalog item must carry event type(s) and test/evidence references; cross-database child apps must declare local transactional outbox semantics rather than pretending to share the SSO transaction.
+- Run `pnpm audit:check-operation-catalog -- --strict` as the release readiness check. CI currently enforces complete inventory, while full strict release readiness remains blocked until all items have verified implementation evidence.

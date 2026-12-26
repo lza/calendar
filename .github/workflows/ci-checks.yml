@@ -72,7 +72,7 @@ jobs:
       - name: Enforce audit metadata allowlist write policy
         run: pnpm audit:check-metadata-writes
 
-      - name: Verify Drizzle database lifecycle command contract
+      - name: Enforce audit operation catalog coverage\n        run: pnpm audit:check-operation-catalog\n\n      - name: Verify Drizzle database lifecycle command contract
         run: node scripts/check-drizzle-lifecycle-contract.mjs
 
       - name: Verify shared Drizzle PostgreSQL pool contract

@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+
+const catalog = JSON.parse(await readFile(new URL("../config/audit-operation-catalog.json", import.meta.url), "utf8"));
+
+test("audit operation catalog has stable unique keys and route-method pairs", () => {
+  assert.equal(catalog.version, 1);
+  assert.ok(catalog.entries.length > 0);
+  assert.equal(new Set(catalog.entries.map((entry) => entry.operationKey)).size, catalog.entries.length);
+  assert.equal(new Set(catalog.entries.map((entry) => `${entry.method} ${entry.route}`)).size, catalog.entries.length);
+  for (const entry of catalog.entries) {
+    assert.match(entry.operationKey, /^calendar\.[a-z0-9.]+$/);
+    assert.equal(entry.auditRequired, true);
+    assert.ok(entry.area);
+    assert.ok(entry.classification);
+    assert.ok(["verified", "unverified"].includes(entry.implementationStatus));
+    assert.ok(Array.isArray(entry.eventTypes));
+    assert.ok(Array.isArray(entry.evidence));
+  }
+});
+
+test("unverified operations remain visible as explicit release debt", () => {
+  assert.ok(catalog.entries.some((entry) => entry.implementationStatus === "unverified"));
+});
