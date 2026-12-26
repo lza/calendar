@@ -29,9 +29,18 @@ test("audit operation catalog has stable unique keys and route-method pairs", ()
   }
 });
 
-test("all cataloged Calendar API operations have verified audit evidence", () => {
+test("all cataloged Calendar API operations bind their operation key in production implementation evidence", async () => {
   assert.ok(catalog.entries.every((entry) => entry.implementationStatus === "verified"));
   assert.ok(catalog.entries.every((entry) => entry.operationKeyPersisted === true));
+  for (const entry of catalog.entries) {
+    const implementationEvidence = entry.evidence.filter((path) => !path.startsWith("tests/"));
+    let found = false;
+    for (const path of implementationEvidence) {
+      const source = await readFile(new URL(`../${path}`, import.meta.url), "utf8");
+      if (source.includes(entry.operationKey)) found = true;
+    }
+    assert.equal(found, true, `${entry.operationKey} must appear in production evidence, not only tests`);
+  }
 });
 
 test("sensitive Server Component reads are cataloged with audit evidence", () => {

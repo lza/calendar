@@ -45,13 +45,14 @@ for (const entry of catalog.entries ?? []) {
   } else if (!entry.reviewReason) errors.push(`Unverified operation must state its audit review gap: ${routeKey}`);
   if (entry.operationKeyPersisted === true) {
     let foundOperationKey = false;
-    for (const evidencePath of entry.evidence ?? []) {
+    const implementationEvidence = (entry.evidence ?? []).filter((evidencePath) => !evidencePath.startsWith("tests/"));
+    for (const evidencePath of implementationEvidence) {
       try {
         const source = await readFile(resolve(evidencePath), "utf8");
         if (source.includes(entry.operationKey)) foundOperationKey = true;
       } catch { /* evidence-path errors are reported above */ }
     }
-    if (!foundOperationKey) errors.push(`Operation key is not bound by implementation evidence: ${routeKey}`);
+    if (!foundOperationKey) errors.push(`Operation key is not bound by production implementation evidence: ${routeKey}`);
   }
   if (strict && (entry.implementationStatus !== "verified" || entry.operationKeyPersisted !== true)) {
     errors.push(`Strict audit release gate blocked: ${routeKey}`);
@@ -91,7 +92,7 @@ for (const entry of pageReads) {
   let foundAuditedService = false;
   const requiredEvents = entry.eventTypes ?? [];
   if (requiredEvents.length === 0) errors.push("Server component read lacks an audit event: " + pageKey);
-  for (const evidencePath of entry.evidence ?? []) {
+  for (const evidencePath of (entry.evidence ?? []).filter((path) => !path.startsWith("tests/"))) {
     try {
       const source = await readFile(resolve(evidencePath), "utf8");
       if (evidencePath === entry.page) foundPage = true;

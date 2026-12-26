@@ -4579,3 +4579,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - **OPAQUE 迁移注册审计主体补齐**：已登录用户的 OPAQUE registration start/finish Route Handler 改用 `getCurrentAuthSessionContext()`；注册挑战服务把 sessionId/deviceId 写入对应的 `OPAQUE_REGISTRATION_STARTED/COMPLETED` 事件，且仍与挑战创建/消费和凭据记录写入同一事务。集成测试现在断言两个事件的 session/device 归属。
 
 - **设备撤销审计主体**：用户撤销设备 API 将当前认证 sessionId 传入 `revokeAuthDevice`；`DEVICE_REVOKED` 事件保留 `deviceId` 作为被撤销设备资源标识，同时在 `sessionId` 记录执行撤销的当前会话。集成测试验证两个维度不混淆。
+
+
+### 2026-12-26：审计目录生产实现证据门禁加固
+
+- 复核发现原 operation-catalog checker 在确认 `operationKeyPersisted` 时会扫描全部 evidence，其中包含测试文件；因此单靠测试fixture出现某个key，理论上可能掩盖生产实现遗漏。
+- 已收紧检查：API operation key 必须出现在至少一个非 `tests/` 的生产实现证据文件；Server Component page/key/event/audit-writer绑定也只接受生产页面与服务代码，不接受测试文件代替。
+- 对应unit test逐条读取每个API条目的生产证据并断言稳定operation key真实存在；文档明确静态存在检查不替代数据库持久化断言。
+- 现有39个API条目、9个Server Component读取和34个维护脚本的既有分类不作虚假升级；48个API/页面结果分支矩阵仍pending，17个生产级维护操作仍未具备持久审计实现。
+- 当前基线 `a7cc251` 的PR CI已通过；本次门禁加固需以新HEAD完整PR CI复验。

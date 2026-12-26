@@ -44,3 +44,8 @@ The current API/page counts are inventory and primary-path evidence only. Produc
 ## Additional Server Component read-failure evidence
 
 The Calendar integration suite now injects audit INSERT failures independently for the settings read, personal festival read, admin festival read, ChinaFestival catalog read, and statutory/annual holiday-history read services. Each path must reject and leave no corresponding event row. This proves fail-closed behavior for these five read call sites; it does not yet close their full outcome matrices (for example empty-result, authorization, and any applicable replay/retry branches).
+
+
+## Production-source binding gate
+
+The catalog checker and unit test now require every API operation key marked as persisted to appear in at least one non-test implementation evidence file. Test fixtures can no longer make a missing production operation-key binding appear verified. Sensitive Server Component operation-key matching is likewise restricted to production page/service evidence. This is a static source-presence check; runtime persistence and event durability still require PostgreSQL integration assertions.
