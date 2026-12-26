@@ -3445,3 +3445,10 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Kept OPAQUE protocol fixture generation and real protocol finish verification; retained single-use challenge consumption, concurrent one-winner session issuance, stale credential version rejection, malformed finish rejection, and password-reset-versus-session-persistence race coverage.
 - Concurrency cases continue to use independent shared-pool connections; no encompassing rollback transaction was introduced. The file-key-provider test skip condition and temporary key-file lifecycle are unchanged.
 - No production service, schema, migration, or workflow changed. Exact-HEAD CI must verify typecheck, PostgreSQL integration/concurrency tests, Next.js build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit.
+
+
+## 2026-12-26 Drizzle test migration typecheck correction
+
+- The first CI pass for the device-enrollment-finish and OPAQUE-login-completion test cutover caught three Drizzle query-builder typing errors: timestamp fixture reads used select builders without a FROM clause, so the builder was not awaited as a query.
+- Added a one-row SQL FROM source to each clock-derived fixture query, making the Drizzle query execute and return the typed result rows before destructuring.
+- The initial failed run stopped at Typecheck; PostgreSQL integration tests and Next.js build did not run. A new exact-HEAD CI run is required.

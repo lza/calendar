@@ -79,7 +79,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
   const sessionWriter = (userId: string, expectedCredentialVersion: number) => async () => {
     const [expiry] = await db.select({
       expiresAt: sql<Date>`clock_timestamp() + INTERVAL '60 seconds'`,
-    });
+    }).from(sql`(SELECT 1) AS fixture_clock`);
     if (!expiry) throw new Error("Unable to calculate test session expiry");
     await persistOpaqueAuthSession(db, {
       userId, expectedCredentialVersion, tokenHash: randomBytes(32).toString("hex"), expiresAt: expiry.expiresAt,
