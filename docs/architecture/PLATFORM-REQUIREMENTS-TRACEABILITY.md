@@ -1,0 +1,42 @@
+# 全局规范追踪矩阵（Governance Traceability Matrix）
+
+> 用户批准的集中治理工作包基线。此矩阵追踪逐条要求，不取代规范正文。基线 SHA：1cd43abf86221c1d04d4120f767471ece85d26a3（2026-12-27）。未核验的代码、测试、CI 和 SHA 一律 PENDING。
+
+## 状态定义
+APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/配置已实现；CI_VERIFIED=确切 SHA 的适用 CI 通过；RELEASE_ACCEPTED=目标环境验收完成。状态独立，不得合并。
+
+## 追踪矩阵
+
+| Requirement ID | 全局要求 | 权威规范 | 主要代码入口 | 自动化测试/检查 | CI 门禁 | 证据 SHA | 状态/缺口 |
+|---|---|---|---|---|---|---|---|
+| GOV-ARCH-001 | 唯一规范入口与文档冲突治理 | PLATFORM-ARCHITECTURE-STANDARDS；document-authority-and-conflict-resolution | docs/**；AGENTS.md | 待建文档链接/过时指令扫描 | 待建 governance-docs | 1cd43ab | APPROVED、DOCUMENTED；全仓扫描待完成 |
+| GOV-DB-001 | 禁止物理 FK、ORM relations、用户自定义 Trigger | database-and-api-contract-standard；postgresql-database-development-standard | drizzle/**；scripts/** | PostgreSQL catalog + 静态检查 | ci-checks 数据库策略门禁 | 历史 SHA 待回填 | 主要已实现；持续验证 |
+| GOV-DB-002 | Drizzle 是 schema/migration 权威；Prisma 仅历史档案 | database-and-api-contract-standard | drizzle/**；drizzle.config.*；package.json | 空库基线、依赖/源码扫描 | Drizzle lifecycle jobs | PR #73 | Calendar 已实施；旧文档治理中 |
+| GOV-DB-003 | drizzle-zod 派生校验与 API/领域 schema 分层 | database-and-api-contract-standard | drizzle schema；lib schemas | schema 边界单测、API 输入测试 | typecheck + unit + integration | 待定位 | Calendar 主要 schema 已有；新模块门禁待建 |
+| GOV-DB-004 | DB integration 默认事务回滚，真实提交场景登记例外 | database-and-api-contract-standard | tests/helpers；integration tests | 回滚与例外清单检查 | PostgreSQL integration | 历史 SHA 待回填 | 主要 Calendar 测试已改；例外持续维护 |
+| GOV-DB-005 | 业务事务禁止外部 HTTP/SMTP/第三方网络 | database-and-api-contract-standard | lib/**；app/**；scripts/** | 待建事务边界静态分析 | 待建 static-policy | — | DOCUMENTED；硬门禁未完成 |
+| GOV-API-001 | API 输入严格 Zod 校验，不信任客户端身份/权限字段 | database-and-api-contract-standard；global-engineering-quality-standard | app/api/**；lib schemas | route/schema contract tests | typecheck + unit + integration | — | 逐路由映射待完成 |
+| GOV-QUALITY-001 | 禁止 any，TypeScript strict 与附加严格选项 | global-engineering-quality-standard | tsconfig；TS/TSX | compiler + lint | typecheck/lint | — | 规则已纳入；附加选项待核 |
+| GOV-QUALITY-002 | 全仓 ESLint + Prettier 阻断门禁 | global-engineering-quality-standard | eslint/prettier config；package scripts | lint + format check | CI job 待核/补齐 | — | DOCUMENTED；硬门禁未验收 |
+| GOV-TEST-001 | Unit statements/branches 100% | global-engineering-quality-standard | tests/unit；Vitest config | coverage threshold | 待建/核实 coverage job | — | DOCUMENTED；未证明达标 |
+| GOV-TEST-002 | Integration API/DB 分支覆盖 100% | global-engineering-quality-standard | integration tests | route/DB branch coverage | PostgreSQL + coverage | — | 分支矩阵待完成 |
+| GOV-TEST-003 | E2E 业务流程覆盖与结果断言 | global-engineering-quality-standard；monorepo-testing-strategy | tests/e2e；Playwright config | Playwright E2E | E2E job 待建 | — | DOCUMENTED；流程覆盖未完成 |
+| GOV-TEST-004 | 每 PR 变更映射 Unit/Integration/E2E | global-engineering-quality-standard | PR template；scripts | 变更测试映射检查待建 | governance PR job | — | DOCUMENTED；自动验证未完成 |
+| GOV-AUTH-001 | 所有受保护入口统一 PEP | unified-authorization-audit-execution | app/api；app pages；lib/security | Catalog + PEP bypass tests | strict release gate | — | SDK/Adapter 未完成 |
+| GOV-AUTH-002 | AuthorizationIntent 多阶段授权状态机 | unified-authorization-audit-execution | 待建 lib/authorization；Drizzle schema | 状态转换/过期/重放/并发测试 | 状态机 job 待建 | — | 运行时未实现 |
+| GOV-AUTH-003 | COMMIT_GRANTED + Execution Fence 唯一执行许可 | unified-authorization-audit-execution | 待建 PEP/Fence/transaction | 撤权竞态/双消费/资源替换测试 | security integration job 待建 | — | 运行时未实现 |
+| GOV-AUDIT-001 | 所有受保护操作覆盖成功/拒绝/失败/回滚 | audit-ledger-architecture；audit-operation-branch-coverage | operation catalog；lib/security；app | outcome matrix + PostgreSQL assertions | strict catalog release + integration | — | Calendar rejected-operation 缺口未关闭 |
+| GOV-AUDIT-002 | 子应用业务变更与 Outbox 同事务，跨库幂等投递 | audit-ledger-architecture；unified-authorization-audit-execution | 待建 audit-outbox；Drizzle schema | retry/idempotency/dead-letter/recovery | outbox job 待建 | — | 可靠 Outbox runtime 未完成 |
+| GOV-AUDIT-003 | 审计 append-only、DB ACL、永久保留、WORM/恢复 | audit-ledger-architecture | migrations；DB roles；backup/archive | ACL negative tests + restore drills | audit ACL + restore verification | 历史 ACL SHA 待回填 | ACL 已实现；WORM/PITR/演练待完成 |
+| GOV-RETRIEVAL-001 | 所有数据域查询基线、分页、索引、容量/归档演进 | DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE | Drizzle schema/services/queries | query plan/performance/restore benchmarks | data-domain gate 待建 | — | 数据域量化基线未完成 |
+| GOV-DELIVERY-001 | Feature branch + PR；CI 只读；助手控制提交；不 ZIP | development-and-delivery-governance | .github/workflows；AGENTS | workflow permission scan | workflow policy check | 1cd43ab | 已文档化；持续核验 |
+| GOV-DELIVERY-002 | Push/PR reusable workflow 去重，CI 失败先修复 | development-and-delivery-governance | .github/workflows/ci-*.yml | workflow structure/run checks | PR/Push CI | 1cd43ab | 已实施；每 SHA 核验 |
+| GOV-DELIVERY-003 | 技术验证阶段禁用常规 OCI 构建/发布 | development-and-delivery-governance | .github/workflows；Dockerfile | workflow trigger/publish scan | workflow policy check | f15fcf6 | 普通 PR/Push/Tag 已调整；生产验证流程待建 |
+| GOV-DOC-001 | 旧文档标记历史状态、替代规范和适用边界 | document-authority-and-conflict-resolution | docs；README；PRODUCT_ANALYSIS | obsolete instruction scanner 待建 | governance-docs job 待建 | — | 本轮治理中 |
+| GOV-PLATFORM-001 | SSO/子应用独立数据库、配置、测试和 CI | monorepo-sso-platform；database-and-api-contract-standard | 待拆分 apps/packages | DB/CI isolation tests | per-app CI | — | 架构已批准；独立化未完成 |
+
+## 证据规则
+1. 证据 SHA 必须对应实际实现/配置；CI 另记录 workflow run、必需 jobs 和结论。
+2. 没有自动化测试写 MISSING，不得用人工审查冒充自动化证据。
+3. 宽松 Catalog 检查不能证明 strict release gate 已验证。
+4. 新要求分配唯一 ID；替代/撤销保留决策链。

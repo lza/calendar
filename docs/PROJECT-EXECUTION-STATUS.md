@@ -4696,3 +4696,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Push run `51981376551` success：检测到 PR #72 已开放，因此共享质量门禁按设计 skip；PR run `51981382996` 对精确 HEAD `f15fcf6...` 全部通过，包括 Typecheck、TS安全策略、审计metadata/catalog、Drizzle生命周期/空库baseline/迁移回滚、ACL、无物理FK/Trigger、Unit/PostgreSQL integration、Next.js production build。
 - PR Agent Review run `51981382964` skipped，符合当前 PR-Agent 暂停决策。PR #72 仍为 Open / Draft / Unmerged。
 - **规范状态**：APPROVED + DOCUMENTED；实现状态仍按决策登记册分别跟踪，不能因文档整理自动升级。100%覆盖硬阈值、全局ESLint/Prettier、全量E2E、统一PEP运行时和审计完整性仍未完成。
+
+
+## 2026-12-27 — Platform Governance & Closure 工作包启动
+
+- 用户批准集中治理：冻结权威规范、旧文档治理、建立规范—代码—测试—CI—SHA 追踪矩阵、补齐硬门禁、分批代码整改。
+- 基线分支：feat/opaque-rfc9807-prototype；基线 SHA：1cd43abf86221c1d04d4120f767471ece85d26a3。
+- 新增 PLATFORM-REQUIREMENTS-TRACEABILITY.md，分配 GOV-* Requirement ID；未核验的实现/测试/CI/SHA 明确保持 PENDING。
+- 新增 PLATFORM-GOVERNANCE-CLOSURE.md，拆分 G0–G4 治理阶段。
+- PR #72 必须保持 Open / Draft / Unmerged。
+- 不宣称全仓文档冲突已清理、硬门禁已完成或 PEP 运行时已实现。

@@ -1,0 +1,44 @@
+# Platform Governance & Closure 工作包
+
+> 用户已批准。独立于业务 Stage 4；代码整改按全局架构依赖推进。基线：1cd43abf86221c1d04d4120f767471ece85d26a3。
+
+## G0 — 冻结权威规范
+- [x] 全局索引和决策登记册已存在。
+- [ ] 校准被引用规范的状态、适用范围、技术栈和链接。
+- [ ] 解决 Draft 与 APPROVED 决策不一致。
+- [ ] 确保唯一入口只引用当前权威正文。
+
+## G1 — 旧文档治理
+- [ ] 标注旧 Prisma、FK/Trigger、独立 Audit Writer、OCI 旧指令的历史范围。
+- [ ] 保留历史证据，不删除历史 Migration/决策事实。
+- [ ] 改写可被复制执行的过时命令。
+- [ ] 每份历史文档注明替代规范、历史范围和当前执行状态。
+
+## G2 — 规范追踪矩阵
+- [x] 建立唯一 Requirement ID 和基础矩阵。
+- [ ] 精确映射代码入口、测试文件和 CI job。
+- [ ] 回填 SHA、workflow run、job 和测试报告。
+- [ ] 未知项明确标记 PENDING/MISSING。
+
+## G3 — 自动化硬门禁
+- [ ] Unit/Integration/E2E 100% 覆盖目标分层报告和硬阈值。
+- [ ] 统一 PEP、AuthorizationIntent、Execution Fence 入口覆盖。
+- [ ] strict Operation Catalog release gate 成为 PR 必需检查。
+- [ ] Outbox 可靠投递、幂等、重试、死信和恢复。
+- [ ] 事务内外部网络调用静态/架构检查。
+- [ ] E2E 流程与业务结果断言。
+- [ ] 文档过时指令、失效链接和权威状态冲突检查。
+
+## G4 — 运行时代码整改
+1. Calendar rejected-operation 合同、服务接入、失败/拒绝/竞态 PostgreSQL 测试。
+2. 统一 PEP SDK/Adapter、Catalog 自动绑定和入口覆盖。
+3. AuthorizationIntent 状态机、STEP_UP/审批/上下文复核和 COMMIT_GRANTED。
+4. Execution Fence、撤权线性化、重放与并发双消费保护。
+5. Audit Outbox/Receipt 统一运行时及恢复。
+6. SSO 独立化、独立数据库/配置/测试/CI 和发布验收。
+
+## 每批交付要求
+记录 Requirement ID、规范章节、改动文件、测试文件/断言、CI workflow/run/job、commit SHA、遗留风险及批准例外。
+
+## 当前状态
+治理工作包已启动；G0/G1 未完成。不得宣称全仓文档冲突清理、硬门禁或 PEP 运行时已完成。Stage 4 审计缺口仍为代码整改优先项。

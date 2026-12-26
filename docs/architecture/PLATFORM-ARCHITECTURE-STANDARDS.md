@@ -51,6 +51,13 @@
 
 发生冲突时，依照 [文档权威与冲突解决规范](./document-authority-and-conflict-resolution.md) 处理。任何旧文档、历史 Prisma 快照、过期进度记录都不能覆盖本索引引用的当前全局规范。
 
-## 5. 项目恢复入口
+## 5. 规范追踪与治理工作包
+
+- [全局规范追踪矩阵](./PLATFORM-REQUIREMENTS-TRACEABILITY.md)：逐条关联 Requirement ID、权威规范、代码入口、测试、CI、证据 SHA 和状态。
+- [Platform Governance & Closure 工作包](./PLATFORM-GOVERNANCE-CLOSURE.md)：记录 G0–G4 治理阶段。
+
+矩阵中 PENDING/MISSING 项不得视为已验收；每次实现或 CI 变化必须更新矩阵和执行台账。
+
+## 6. 项目恢复入口
 
 跨对话恢复时，先阅读本文件，再阅读 [项目执行台账](../PROJECT-EXECUTION-STATUS.md) 中的当前阶段与最新记录，最后阅读当前任务对应的专项规范和实现文档。台账是进度事实入口，不是架构规范的替代品。
