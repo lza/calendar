@@ -3908,3 +3908,9 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - `revokeAuthSession` already accepts the database or a transaction, so its nested work remains a savepoint. `revokeUserAuthSessions` continues to receive the existing transaction directly, preserving its user-row serialization lock and revocation ordering.
 - Recovery lock-wait/expiry tests, cross-owner integrity cases, and true concurrent session-creation/revocation tests remain on independent connections.
 - Exact-HEAD CI is required before another batch; no local test/typecheck/build execution is claimed.
+
+
+## 2026-12-26 — Correct transaction binding in session-revocation rollback tests
+
+- Follow-up source review caught two missed fixture-wrapper substitutions in the ordinary session-revocation cases before CI acceptance. Both tests now explicitly enter `withRollbackDrizzleFixture((tx, ids) => ...)`; all inserts, service calls, and reads use that transaction.
+- The user-wide revocation call retains its direct transaction argument; the single-session logout repeat check also uses the transaction. The prior commit is superseded for acceptance by this correction.

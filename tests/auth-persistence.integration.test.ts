@@ -167,7 +167,7 @@ test("recovery rejects a session that expires while waiting for the session lock
 });
 
 test("single-session logout revokes only artifacts bound to that session", integrationOptions, async () => {
-  await withDrizzleFixture(async (ids) => {
+  await withRollbackDrizzleFixture(async (tx, ids) => {
     const otherSessionId = randomUUID();
     const otherChallengeId = randomUUID();
     const otherTokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
@@ -208,12 +208,12 @@ test("single-session logout revokes only artifacts bound to that session", integ
     assert.equal(otherChannel.status, "ACTIVE");
     assert.equal(otherChannel.revokedAt, null);
     assert.equal(otherChallenge.status, "PENDING");
-    assert.equal(await revokeAuthSession(drizzleDb, ids.tokenHash), false);
+    assert.equal(await revokeAuthSession(tx, ids.tokenHash), false);
   });
 });
 
 test("user-wide credential revocation invalidates pending and dangling enrollment challenges", integrationOptions, async () => {
-  await withDrizzleFixture(async (ids) => {
+  await withRollbackDrizzleFixture(async (tx, ids) => {
     const danglingChallengeId = randomUUID();
     await tx.insert(deviceEnrollmentChallenge).values({
       id: danglingChallengeId, userId: ids.userId, sessionId: randomUUID(),
@@ -221,7 +221,7 @@ test("user-wide credential revocation invalidates pending and dangling enrollmen
       origin: "https://calendar.example.test",
       expiresAt: sql<Date>`clock_timestamp() + interval '60 seconds'`,
     });
-    const revokedCount = await revokeUserAuthSessions(tx, ids.userId));
+    const revokedCount = await revokeUserAuthSessions(tx, ids.userId);
     assert.equal(revokedCount, 1);
     const challenges = await tx.select().from(deviceEnrollmentChallenge)
       .where(eq(deviceEnrollmentChallenge.userId, ids.userId));
