@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { eq, sql } from "drizzle-orm";
-import { db, type Database } from "@/lib/db/client";
+import { db, type Database, type DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, authSession, userCredential } from "@/lib/db/schema";
 import type { AuthUser } from "@/lib/schemas/auth";
 import { revokeAuthSession } from "@/lib/security/auth-persistence";
