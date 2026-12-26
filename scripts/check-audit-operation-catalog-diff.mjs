@@ -22,7 +22,7 @@ if (pullRequest.draft === true) {
 const baseSha = pullRequest.base?.sha;
 const headSha = pullRequest.head?.sha;
 if (!baseSha || !headSha) throw new Error("PR event is missing immutable base/head SHAs.");
-const changedPaths = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACMR", \`\${baseSha}...\${headSha}\`], { encoding: "utf8" })
+const changedPaths = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACMR", baseSha + "..." + headSha], { encoding: "utf8" })
   .split(/\r?\n/).filter(Boolean);
 const routePaths = changedPaths.filter(path => /^app\/api\/.+\/route\.tsx?$/.test(path));
 if (routePaths.length === 0) {
