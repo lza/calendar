@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次已知完整 PR CI 通过的审计代码提交：`d6fd39472294856859c8a8a6541a1d7b0e333625`（run `51973532607`）；其后的文档提交仍需按确切 HEAD 核验。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次已知完整 PR CI 通过的提交：`f15fcf6eb33b6f5f0b50ba02cd8adedbd643c7e5`（PR CI run `51981382996` success；本批规范文档与 OCI workflow 修正均包含在该 SHA）。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4685,11 +4685,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 后续实施顺序：定义 Contract/状态机和 Catalog 扩展 → 统一 PEP SDK/Adapter → Intent/Fence/Receipt → 统一审计与Outbox → Calendar 首个迁移模块 → SSO 和其他入口迁移 → CI 全矩阵验收。
 
 
-### 2026-12-27：规范索引与文档治理实施批次（提交后状态待补记）
+### 2026-12-27：规范索引与文档治理实施批次（已提交，PR CI 通过）
 
 - 本批按用户批准创建全局架构规范唯一索引、全局决策登记册、全局工程质量规范、全局数据库/API契约规范、研发交付规范、产品决策登记册和文档权威/冲突解决规范。
 - 将 TypeScript strict/no-any/Zod、ESLint/Prettier、Unit/Integration/E2E 100%目标、事务内禁止外部网络、数据库测试默认事务回滚及例外登记纳入全局规范。
 - 将 Node.js 24、PostgreSQL 16 Alpine、Push/PR reusable workflow 单次执行、CI只读、助手控制提交、不使用 ZIP、本地不依赖 Docker Compose、技术验证阶段禁用常规 OCI build/release 纳入研发交付规范。
 - 将 Drizzle + drizzle-zod 唯一权威、历史 Prisma 只读归档、API/DB/DTO 分层和数据库测试回滚默认策略纳入全局数据库/API契约规范。
 - 修正 Monorepo、SSO ER、PostgreSQL、测试、CI/CD、Serverless、README、旧盘点和 3A 计划中的过时 Prisma/OCI/侵入式审计说明；历史事实保留并明确标注为快照。
-- 本批规范状态：用户批准并已形成文档内容；待 Git commit、确切 HEAD CI 验收。实现状态仍按决策登记册分别跟踪，不能因文档整理自动升级。
+- 本批规范与文档修正已提交：`a13f2bf8761ee1d8e27fc2518e307d5c38e6be44`（规范文件、README、AGENTS 与主工作流整理）；随后发现 Push workflow 原文件仍残留 tag/OCI jobs，已由 `f15fcf6eb33b6f5f0b50ba02cd8adedbd643c7e5` 移除所有常规 Push/Tag OCI 构建/发布路径。
+- Push run `51981376551` success：检测到 PR #72 已开放，因此共享质量门禁按设计 skip；PR run `51981382996` 对精确 HEAD `f15fcf6...` 全部通过，包括 Typecheck、TS安全策略、审计metadata/catalog、Drizzle生命周期/空库baseline/迁移回滚、ACL、无物理FK/Trigger、Unit/PostgreSQL integration、Next.js production build。
+- PR Agent Review run `51981382964` skipped，符合当前 PR-Agent 暂停决策。PR #72 仍为 Open / Draft / Unmerged。
+- **规范状态**：APPROVED + DOCUMENTED；实现状态仍按决策登记册分别跟踪，不能因文档整理自动升级。100%覆盖硬阈值、全局ESLint/Prettier、全量E2E、统一PEP运行时和审计完整性仍未完成。
