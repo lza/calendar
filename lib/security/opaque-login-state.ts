@@ -27,7 +27,7 @@ function aad(id: string, userId: string) {
  * active KEK. The row is short-lived and bound to one user and one random ID.
  */
 export async function persistOpaqueLoginState(
-  db: Database,
+  db: Database | DatabaseTransaction,
   input: { userId: string; expectedCredentialVersion: number; expectedOpaqueKeyId: string; serverLoginState: string; ttlMs?: number },
 ): Promise<{ id: string; expiresAt: Date }> {
   const stateBytes = Buffer.from(input.serverLoginState, "utf8");

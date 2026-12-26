@@ -3872,3 +3872,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The reservation service and outcome recorder accept an existing Drizzle transaction, so nested service transactions become savepoints and the test leaves the global control row unchanged.
 - The 40-request budget contention test and the half-open probe single-winner test remain on independent committed connections; the unavailable-database fail-closed test remains a unit-style isolated fake.
 - This batch intentionally does not wrap tests that assert actual concurrent PostgreSQL serialization.
+
+
+## 2026-12-26 — OPAQUE login-state ordinary scenarios use rollback transactions
+
+- `persistOpaqueLoginState` now accepts either the shared Drizzle database or an existing transaction, reusing the caller transaction through a nested savepoint.
+- The ordinary OPAQUE login-state encryption, identity binding, expiry, pending-state replacement, tamper/tag rejection, stale-credential, and malformed-envelope scenarios now run in outer rollback transactions; fixture users/credentials remain committed test fixtures and are explicitly cleaned after the test.
+- Real concurrency semantics remain on independent connections: concurrent start replacement, expiry sampled after a held User row lock, and competing single-use consume requests are intentionally outside rollback wrappers.
+- This keeps the lock-wait and single-winner assertions meaningful while avoiding persistent login-state rows from ordinary scenarios.
