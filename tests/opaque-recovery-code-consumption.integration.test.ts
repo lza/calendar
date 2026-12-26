@@ -1,6 +1,6 @@
 import { createUserWithCredentialInTransaction, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
-import type { DatabaseTransaction } from "../lib/db/client";
+import type { Database, DatabaseTransaction } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -112,7 +112,7 @@ test("a consumed recovery code cannot be replayed", integrationOptions, async ()
       credentialVersion: fixture.credentialVersion,
       code: requiredAt(fixture.codes, 0),
     };
-    assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, input), true);
+    assert.equal(await consumeOpaqueRecoveryCode(fixture.db, input), true);
     assert.equal(await consumeOpaqueRecoveryCode(drizzleDb, input), false);
     assert.equal(await (await fixture.db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, fixture.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODE_CONSUMED")))).length, 1);
 
@@ -229,7 +229,7 @@ test("recovery code transaction lookup derives its owner and version server-side
     assert.equal(recovery.credentialVersion, fixture.credentialVersion);
     assert.equal(recovery.status, "FACTOR_VERIFIED");
 
-    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(drizzleDb, {
+    assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
       recoveryId: randomUUID(),
       code: requiredAt(fixture.codes, 1),
     }), false);
@@ -242,7 +242,7 @@ test("recovery code transaction lookup derives its owner and version server-side
   });
 });
 
-async function installAuditFailureTrigger(db: typeof drizzleDb, userId: string, eventType: string) {
+async function installAuditFailureTrigger(db: Database | DatabaseTransaction, userId: string, eventType: string) {
   const suffix = randomUUID().replace(/-/g, "");
   const functionName = "test_recovery_consume_audit_abort_" + suffix;
   const triggerName = "test_recovery_consume_audit_abort_trigger_" + suffix;
