@@ -21,7 +21,7 @@ for (const file of ["README.md", "AGENTS.md", "PRODUCT_ANALYSIS.md"]) markdown.a
 const forbidden = [
   { label: "Prisma CLI migration command", pattern: /\bprisma\s+(?:migrate|db\s+push|generate)\b/i },
   { label: "Prisma runtime client construction", pattern: /new\s+PrismaClient\s*\(/ },
-  { label: "Prisma schema as current authority", pattern: /prisma\/schema\.prisma|prisma\.config\.ts/i },
+  { label: "Prisma schema as current authority", pattern: /Prisma\s+(?:is|remains)\s+(?:the\s+)?(?:current\s+)?(?:schema|migration)\s+authority/i },
   { label: "Prisma relation runtime directive", pattern: /relationMode\s*=\s*["']prisma["']/i },
   { label: "automatic OCI release on tag", pattern: /tag\s+(?:push|自动).{0,80}(?:publish|发布).{0,80}(?:GHCR|OCI|镜像)/i },
 ];

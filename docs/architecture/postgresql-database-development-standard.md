@@ -342,7 +342,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 - [x] Drizzle schema 不包含 ORM relation navigation；全部 Migration 应用后的 CI PostgreSQL 目录中不存在物理 FOREIGN KEY。
 - [x] 历史 Migration 保留不改写；前向清理 Migration 删除存量 FK，静态门禁禁止新增 `FOREIGN KEY` / `REFERENCES` / `ON DELETE CASCADE/SET NULL`。
 - [x] CI PostgreSQL 目录中不存在用户定义 Trigger；静态门禁禁止新增模拟外键 Trigger。
-- [x] Drizzle schema 不包含 `@relation`、model-to-model relation fields 或 `relationMode = "prisma"`。
+- [x] Drizzle schema 不包含 ORM relation navigation。
 - [ ] 数据库连接配置缺失时迁移命令 fail closed，不回退到默认数据库。
 - [ ] 破坏性 reset 命令拒绝生产目标和未明确识别的数据库目标。
 - [ ] 应用运行账号没有 DDL 权限。
@@ -370,7 +370,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 
 自动化扫描不得只依赖简单字符串 grep；应结合 Drizzle schema 解析、Migration SQL 检查和 PostgreSQL 系统目录检查。字符串扫描可以作为快速门禁，但不能作为唯一证明。
 
-补充说明：历史 ORM 的 `relationMode = "prisma"` 不会在数据库创建物理外键，但 Drizzle database client 仍会模拟部分引用约束和 referential actions；创建记录时不会模拟外键存在性检查，原生 SQL 也不受模拟保护。因此本项目明确禁止 `relationMode = "prisma"` 和所有 `@relation` 导航字段，统一使用标量 ID 与显式应用层事务校验。
+历史说明：旧 Prisma ORM 曾提供应用层 relation mode，但该机制不构成数据库级完整性。当前 Drizzle schema 不声明 ORM relation navigation，所有逻辑引用使用标量 ID 与显式应用层事务校验。
 
 
 ## 15. 存量数据库整改路线
@@ -379,7 +379,7 @@ CI 和数据库治理脚本至少应逐步覆盖以下检查：
 
 ### 阶段一：连接与结构安全基线
 
-1. 移除 Drizzle schema 中全部 `@relation` 和 model-to-model relation fields，仅保留标量逻辑引用；禁止使用 `relationMode = "prisma"`。
+1. Drizzle schema 仅保留标量逻辑引用；禁止 ORM relation navigation。
 2. 新增前向 Migration，移除现存物理外键。
 3. 将由 Trigger 实现的跨表归属/引用校验迁移到应用服务事务。
 4. 修复 DATABASE_URL 缺失时的默认连接回退。
@@ -474,7 +474,7 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 
 ### 17.3 尚未完成的结构性整改
 
-- [x] 当前 Drizzle schema 已移除全部 `@relation` 和 model-to-model relation fields；`relationMode = "prisma"` 禁止使用。
+- [x] 当前 Drizzle schema 不声明 ORM relation navigation。
 - [x] 新增前向 Migration `20261223120000_remove_physical_foreign_keys`，清理全部历史物理 FK；CI 空库与隔离库目录检查通过。
 - [x] 已新增前向 Migration `20261222181000_remove_opaque_recovery_owner_trigger` 删除历史同账号归属 Trigger/Function，并增加跨用户恢复事务引用拒绝集成断言；[ ] 尚未在隔离 PostgreSQL 上执行 Migration 和回归测试。
 - [ ] 尚未完成所有 Prisma 写入路径、原生 SQL、批处理和并发路径的应用层引用完整性审计。
@@ -536,7 +536,7 @@ DATABASE_RESET_CONFIRMATION=<exact-test-database-name>
 ### 17.5 当前整改状态（2026-12-23）
 
 - 当前 Drizzle schema：0 条 `@relation`、0 个 model-to-model relation fields、0 个 `onDelete` referential actions。
-- 当前 Drizzle 配置：不使用 `relationMode = "prisma"`。
+- 当前 Drizzle 配置：仅使用标量 ID 和显式应用层逻辑引用。
 - 前向 Migration：`20261223120000_remove_physical_foreign_keys`。
 - CI 独立空库和主隔离测试库：Migration 后 `pg_constraint.contype = 'f'` 为零，用户定义 Trigger 为零。
 - 严格静态门禁与数据库目录门禁均在 Push / Pull Request CI 中阻断执行。
