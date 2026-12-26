@@ -120,7 +120,8 @@ test("a consumed recovery code cannot be replayed", integrationOptions, async ()
 });
 
 test("wrong-user, malformed, and stale-version recovery codes are rejected", integrationOptions, async () => {
-  const fixture = await createRecoveryFixture();
+  await withRollbackTransaction(async (tx) => {
+    const fixture = await createRecoveryFixture(tx);
   const otherUserId = randomUUID();
   const otherRecoveryId = randomUUID();
   try {
@@ -166,12 +167,8 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
     }), false);
 
     assert.equal(await (await fixture.db.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(eq(opaqueRecoveryCode.userId, fixture.userId), sql`"consumedAt" IS NOT NULL`))).length, 0);
-  } finally {
-    await deleteUserFixtures( otherUserId);
-    await closeFixture(fixture);
-  }
+  });
 });
-
 test("expired or non-email-verified recovery transactions cannot consume a code", integrationOptions, async () => {
   await withRollbackTransaction(async (tx) => {
     const fixture = await createRecoveryFixture(tx);
@@ -197,9 +194,9 @@ test("expired or non-email-verified recovery transactions cannot consume a code"
 });
 
 test("concurrent attempts to consume the same recovery code have one winner", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
-    const fixture = await createRecoveryFixture(tx);
+  const fixture = await createRecoveryFixture();
 
+  try {
     const input = {
       userId: fixture.userId,
       recoveryId: fixture.recoveryId,
@@ -214,10 +211,10 @@ test("concurrent attempts to consume the same recovery code have one winner", in
     assert.equal(await (await fixture.db.select({ id: opaqueRecoveryCode.id }).from(opaqueRecoveryCode).where(and(eq(opaqueRecoveryCode.userId, fixture.userId), sql`"consumedAt" IS NOT NULL`))).length, 1);
     assert.equal(await (await fixture.db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, fixture.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODE_CONSUMED")))).length, 1);
 
-  });
+  } finally {
+    await closeFixture(fixture);
+  }
 });
-
-
 test("recovery code transaction lookup derives its owner and version server-side", integrationOptions, async () => {
   await withRollbackTransaction(async (tx) => {
     const fixture = await createRecoveryFixture(tx);
@@ -271,7 +268,8 @@ async function installAuditFailureTrigger(db: typeof drizzleDb, userId: string, 
   };
 }
 test("recovery code consumption rolls back code consumption and factor transition when audit persistence fails", integrationOptions, async () => {
-  const fixture = await createRecoveryFixture();
+  await withRollbackTransaction(async (tx) => {
+    const fixture = await createRecoveryFixture(tx);
   let removeTrigger: (() => Promise<void>) | undefined;
   try {
     removeTrigger = await installAuditFailureTrigger(fixture.db, fixture.userId, "OPAQUE_RECOVERY_CODE_CONSUMED");
@@ -287,10 +285,8 @@ test("recovery code consumption rolls back code consumption and factor transitio
     assert.equal(recovery.status, "EMAIL_VERIFIED");
     assert.equal(recovery.factorVerifiedAt, null);
     assert.equal(await (await fixture.db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, fixture.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODE_CONSUMED")))).length, 0);
-  } finally {
-    try { await removeTrigger?.(); }
-    finally { await closeFixture(fixture); }
-  }
+    await removeTrigger?.();
+  });
 });
 
 
