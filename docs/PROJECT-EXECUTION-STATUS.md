@@ -3761,3 +3761,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - The OPAQUE session suite preserves credential-version mismatch, expiry, missing-record, encryption-at-rest, identity binding, replay rejection, and audit-failure rollback assertions inside one transaction.
 - Password change and password reset now accept an existing Drizzle transaction and use nested savepoints. OPAQUE session persistence likewise accepts an existing transaction.
 - The test cases in these suites do not depend on cross-connection lock waits or independent commit visibility, so outer rollback does not weaken their concurrency guarantees. The OPAQUE login-state concurrent-start test remains independent.
+
+
+## 2026-12-26 — Roll back device-enrollment challenge constraint tests
+
+- Migrated all seven device-enrollment challenge schema/constraint integration cases to the shared outer rollback transaction.
+- User, session and challenge fixtures are now transaction-scoped; successful cases leave no rows behind and no fixture cleanup transaction is required.
+- Expected PostgreSQL constraint failures run inside nested Drizzle savepoints, so a rejected insert does not poison the enclosing test transaction and later assertions remain meaningful.
+- These cases test row shape, uniqueness and check constraints only; no cross-connection lock contention or commit-visibility behavior is hidden by rollback.
