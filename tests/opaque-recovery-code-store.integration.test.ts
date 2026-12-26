@@ -87,7 +87,7 @@ test("initial recovery code issuance persists only ten digests", integrationOpti
     }
     assert.ok(stored.every((row) => row.consumedAt === null && row.revokedAt === null));
 
-    const auditRows = await drizzleDb.select().from(authAuditEvent).where(and(
+    const auditRows = await tx.select().from(authAuditEvent).where(and(
       eq(authAuditEvent.userId, ids.userId), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_CREATED"),
     ));
     const audit = requiredAt(auditRows, 0);
