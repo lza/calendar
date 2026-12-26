@@ -4,6 +4,7 @@ import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import { authAuditEvent, authDevice, authKeyRotation, authRateLimit, authSession, deviceEnrollmentChallenge, opaqueServerKeyVersion, passwordResetToken, recoveryChallenge, secureChannel, user, userCredential } from "../lib/db/schema";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
 import { consumeAuthRateLimitBucket, enforceAuthRateLimit } from "../lib/auth-rate-limit";
@@ -812,23 +813,29 @@ test("rate limit bucket resets atomically after its database window expires", in
 });
 
 test("password reset token cleanup is owner-scoped and uses the application service", integrationOptions, async () => {
-  await withDrizzleFixture(async (ids) => {
-    const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-    await drizzleDb.insert(passwordResetToken).values({
-      id: randomUUID(), userId: ids.userId, tokenHash,
+  const userId = randomUUID();
+  const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+  await withRollbackTransaction(async (tx) => {
+    await tx.insert(user).values({
+      id: userId, email: `${userId}@password-reset-cleanup-test.invalid`, updatedAt: new Date(),
+    });
+    await tx.insert(passwordResetToken).values({
+      id: randomUUID(), userId, tokenHash,
       expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'`,
     });
-    const countForOwner = async (userId: string) => (await drizzleDb.select({ id: passwordResetToken.id })
+    const countForOwner = async (ownerId: string) => (await tx.select({ id: passwordResetToken.id })
       .from(passwordResetToken).where(and(
-        eq(passwordResetToken.userId, userId), eq(passwordResetToken.tokenHash, tokenHash),
+        eq(passwordResetToken.userId, ownerId), eq(passwordResetToken.tokenHash, tokenHash),
       ))).length;
 
-    assert.equal(await discardPasswordResetToken(drizzleDb, { userId: randomUUID(), tokenHash }), false);
-    assert.equal(await countForOwner(ids.userId), 1);
-    assert.equal(await discardPasswordResetToken(drizzleDb, { userId: ids.userId, tokenHash }), true);
-    assert.equal(await countForOwner(ids.userId), 0);
-    assert.equal(await discardPasswordResetToken(drizzleDb, { userId: ids.userId, tokenHash }), false);
+    assert.equal(await discardPasswordResetToken(tx, { userId: randomUUID(), tokenHash }), false);
+    assert.equal(await countForOwner(userId), 1);
+    assert.equal(await discardPasswordResetToken(tx, { userId, tokenHash }), true);
+    assert.equal(await countForOwner(userId), 0);
+    assert.equal(await discardPasswordResetToken(tx, { userId, tokenHash }), false);
   });
+  assert.equal((await drizzleDb.select({ id: user.id }).from(user).where(eq(user.id, userId))).length, 0,
+    "the user fixture must be absent after the outer transaction rolls back");
 });
 
 test("password reset consumption is single-use and atomically revokes authorization state", integrationOptions, async () => {

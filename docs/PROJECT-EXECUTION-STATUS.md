@@ -3892,3 +3892,11 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 
 
 - Follow-up CI correction: the expiry assertion is a separate ordinary scenario inside the stale/revoked/expired test and now also uses its own rollback fixture; the initial batch left that block on a removed legacy fixture helper. The initial exact-SHA typecheck exposed it before test execution.
+
+
+## 2026-12-26 — Roll back owner-scoped password-reset token cleanup test
+
+- The ordinary owner-scope / missing-owner / repeated-cleanup integration scenario now creates its User and token inside `withRollbackTransaction`, performs service calls and assertions on that same transaction, and verifies the User fixture is absent after rollback.
+- `discardPasswordResetToken` accepts either the shared Drizzle database or an existing `DatabaseTransaction`; nested service transactions use a savepoint and preserve the User-row lock plus owner-scoped deletion predicate.
+- No concurrency assertions were moved into a single transaction; the separate password-reset reservation and consumption race tests remain independent-connection tests.
+- This commit is code-complete and awaiting exact-HEAD CI; no local test/typecheck/build execution is claimed.
