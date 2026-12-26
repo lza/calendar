@@ -43,3 +43,14 @@ test("no-audit-impact cannot list reviewed operation keys", () => assert.ok(vali
 test("missing reviewedOperationKeys defaults to an empty set and fails audit-impact completeness", () => {
   assert.ok(validate({ catalog: { entries: [entry], changeReviews: [{ ...review, reviewedOperationKeys: undefined }] } }).some(error => error.includes("enumerate every operation key")));
 });
+
+test("ignores unrelated route entries and review records before matching the changed operation", () => {
+  const unrelatedEntry = { method: "GET", route: "/api/other", operationKey: "calendar.other.get" };
+  const unrelatedReview = { method: "GET", route: "/api/other", disposition: "no-audit-impact", reason: "This is unrelated to the changed route.", reviewedOperationKeys: [], evidence };
+  assert.deepEqual(validate({ catalog: { entries: [unrelatedEntry, entry], changeReviews: [unrelatedReview, review] } }), []);
+});
+
+test("allows no-audit-impact reviews when reviewedOperationKeys is omitted", () => {
+  const omittedKeysReview = { ...review, disposition: "no-audit-impact", reviewedOperationKeys: undefined, reason: "The route changes presentation only, not protected operations." };
+  assert.deepEqual(validate({ catalog: { entries: [entry], changeReviews: [omittedKeysReview] } }), []);
+});
