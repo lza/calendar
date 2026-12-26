@@ -357,7 +357,7 @@ test("device revocation clears cross-owner dangling references without granting 
       });
 
       let callbackCalled = false;
-      const recovery = await completeRecoveryWithChallenge(drizzleDb, {
+      const recovery = await completeRecoveryWithChallenge(tx, {
         userId: otherUserId, deviceId: ids.deviceId, sessionId: otherSessionId,
         challengeId: otherChallengeId, nonceHash: otherNonceHash,
       }, async () => {
@@ -372,7 +372,7 @@ test("device revocation clears cross-owner dangling references without granting 
       assert.equal(beforeRevoke.status, "PENDING");
       assert.equal(beforeRevoke.consumedAt, null);
 
-      const result = await revokeAuthDevice(drizzleDb, {
+      const result = await revokeAuthDevice(tx, {
         userId: ids.userId, deviceId: ids.deviceId, reason: "cross-owner-dangling-reference-test",
       });
       assert.deepEqual(result, {
