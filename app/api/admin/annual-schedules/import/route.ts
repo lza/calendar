@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
 import { yamlImportRequestSchema } from "@/lib/schemas/holiday-import";
 import { parseAnnualScheduleYaml } from "@/lib/server/holiday-import";
 import { importAnnualSchedule, calendarVersionDatabase } from "@/lib/calendar-version-drizzle";
@@ -8,8 +8,9 @@ import { importAnnualSchedule, calendarVersionDatabase } from "@/lib/calendar-ve
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const user = context.user;
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以导入国务院年度安排" }, { status: 403 });
 
   const bodyResult = await readLimitedJson(request, 1024 * 1024);
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await importAnnualSchedule(calendarVersionDatabase, user.id, document, requestData.data.yamlText);
+    const result = await importAnnualSchedule(calendarVersionDatabase, user.id, document, requestData.data.yamlText, { sessionId: context.sessionId, deviceId: context.deviceId });
     return NextResponse.json({ success: true, ...result }, { status: 201 });
   } catch (error) {
     console.error("Annual schedule import failed", error);

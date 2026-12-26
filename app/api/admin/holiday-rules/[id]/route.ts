@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { adminActivePatchSchema, adminRecordIdSchema } from "@/lib/schemas/admin-api";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentAuthSessionContext } from "@/lib/session";
 import { deleteStatutoryRuleSet, setStatutoryRuleActive, calendarVersionDatabase } from "@/lib/calendar-version-drizzle";
 
 type Context = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, context: Context) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const user = context.user;
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以管理法定节日规则" }, { status: 403 });
   const bodyResult = await readLimitedJson(request);
   if (!bodyResult.ok) {
@@ -24,7 +25,7 @@ export async function PATCH(request: Request, context: Context) {
   if (!parsedId.success) return NextResponse.json({ message: "版本 ID 格式不合法" }, { status: 422 });
   const id = parsedId.data;
   try {
-    const updated = await setStatutoryRuleActive(calendarVersionDatabase, user.id, id, parsedBody.data.isActive);
+    const updated = await setStatutoryRuleActive(calendarVersionDatabase, user.id, id, parsedBody.data.isActive, { sessionId: context.sessionId, deviceId: context.deviceId });
     if (!updated) return NextResponse.json({ message: "法定节日规则版本不存在" }, { status: 404 });
     return NextResponse.json({ id: updated.id, isActive: updated.isActive });
   } catch (error) {
@@ -34,15 +35,16 @@ export async function PATCH(request: Request, context: Context) {
 }
 
 export async function DELETE(_request: Request, context: Context) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const context = await getCurrentAuthSessionContext();
+  if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
+  const user = context.user;
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以删除法定节日规则" }, { status: 403 });
   const params = await context.params;
   const parsedId = adminRecordIdSchema.safeParse(params.id);
   if (!parsedId.success) return NextResponse.json({ message: "版本 ID 格式不合法" }, { status: 422 });
   const id = parsedId.data;
   try {
-    const deleted = await deleteStatutoryRuleSet(calendarVersionDatabase, user.id, id);
+    const deleted = await deleteStatutoryRuleSet(calendarVersionDatabase, user.id, id, { sessionId: context.sessionId, deviceId: context.deviceId });
     return deleted
       ? NextResponse.json({ success: true, id })
       : NextResponse.json({ message: "法定节日规则版本不存在" }, { status: 404 });
