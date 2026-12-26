@@ -72,7 +72,7 @@ export function buildAuthAuditMetadata(eventType: AuthAuditEventType, metadata?:
   let operationKey: string | undefined;
   if (source !== null && typeof source === "object" && !Array.isArray(source) && Object.hasOwn(source, "operationKey")) {
     const record = source as Record<string, unknown>;
-    const parsedOperationKey = operationKeySchema.safeParse(record.operationKey);
+    const parsedOperationKey = operationKeySchema.safeParse(record["operationKey"]);
     if (!parsedOperationKey.success) throw new Error(`AUTH_AUDIT_METADATA_INVALID:${eventType}`);
     operationKey = parsedOperationKey.data;
     const { operationKey: _operationKey, ...rest } = record;

@@ -370,7 +370,7 @@ test("calendar and administrator mutations append audit facts in the same transa
     const counts = new Map<string, number>();
     for (const row of rows) counts.set(row.eventType, (counts.get(row.eventType) ?? 0) + 1);
     const settingsAudit = rows.find((row) => row.eventType === "CALENDAR_SETTINGS_SAVED");
-    assert.equal((settingsAudit?.metadata as Record<string, unknown> | null)?.operationKey, "calendar.settings.patch");
+    assert.equal((settingsAudit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.settings.patch");
     for (const eventType of [
       "CALENDAR_SETTINGS_SAVED",
       "CUSTOM_FESTIVAL_CREATED", "CUSTOM_FESTIVAL_UPDATED", "CUSTOM_FESTIVAL_DELETED",
