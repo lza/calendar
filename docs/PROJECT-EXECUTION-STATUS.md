@@ -3426,3 +3426,12 @@ The first D1.18 PostgreSQL run passed Typecheck and all database migration gates
 - Preserved login/logout audit atomicity, rollback on audit persistence failure, exact OPAQUE credential-version enforcement, expired-session rejection, missing-record rejection, and the existing integration test boundaries.
 - No production service, schema, migration, or workflow behavior changed. Transitional fixture-helper call signatures remain until all Prisma test call sites are migrated.
 - Exact-HEAD Push CI, PR quality gate, PostgreSQL 16 Catalog Audit, and Drizzle Dependency Resolution Probe are required; no local pnpm checks are claimed.
+
+
+## 2026-12-26 Device enrollment challenge and issuance tests Drizzle cutover
+
+- Migrated `tests/device-enrollment-challenge.integration.test.ts` and `tests/device-enrollment-issuance.integration.test.ts` to the shared Drizzle client and typed schema; removed per-test Prisma clients and adapter usage.
+- Converted fixture setup, challenge/session/device/credential reads and writes, aggregate assertions, and fixture cleanup to Drizzle operations.
+- Replaced Prisma `P2002` assertions with PostgreSQL unique-violation SQLSTATE `23505`, including nested driver-cause traversal.
+- Preserved one-time nonce digest storage, per-session pending challenge uniqueness, challenge replacement, cross-session isolation, consumed-state constraints, stale credential rejection, session expiry/revocation, device-bound session rejection, concurrent issuance single-pending semantics, and logout-versus-issuance race coverage.
+- No production service, schema, migration, or workflow changed. This commit requires fresh exact-HEAD PR quality gate, PostgreSQL integration tests, build, Drizzle Dependency Probe and PostgreSQL 16 Catalog Audit. The device-enrollment completion and OPAQUE login completion suites remain for the next batch.
