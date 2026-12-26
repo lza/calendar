@@ -4162,3 +4162,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - GitHub Actions run [51940101664](https://github.com/lza/calendar/actions/runs/51940101664) completed successfully. Shared CI quality gates 全部成功：Typecheck、TypeScript safety policy、Drizzle lifecycle/pool contract、empty baseline、deploy idempotency、forward migration rollback/retry、seed idempotency、historical Prisma archive integrity、static DB policy、no physical FK/trigger、Unit + PostgreSQL integration tests、Next.js production build。OCI validation/publish 按研发阶段策略 skipped。
 - 新增负向测试覆盖挑战指向跨用户 recovery、缺失 recovery parent、缺失 UserCredential；三种情况均不应更换凭据或消费挑战。Stage 4 保持 OPEN。
 - PR #72 状态核验：Open / Draft / Unmerged；未改变 PR 状态。下一项继续核对 PasswordResetToken 跨用户 tokenId 移植、credential 缺失/版本变化，以及恢复token/code的孤儿清理语义。
+
+
+## 2026-12-26 — Stage 4 password-reset cross-owner token binding
+
+- 对照 `PasswordResetToken.userId` 的实际消费 SQL 与既有回归，确认服务在锁定目标 User / UserCredential 后，使用 tokenId + userId + tokenHash + expiry 条件删除；但既有测试未直接构造“攻击者提交自己的 userId、却携带另一账户 tokenId/hash”的移植场景。
+- 新增 PostgreSQL 集成回归：为账户 A 建立有效重置 token，为账户 B 建立独立 LEGACY_SCRYPT credential，然后使用 B 的 userId 搭配 A 的 tokenId/hash 调用消费服务。断言返回 INVALID、A 的 token 仍存在且归属不变、B 的密码哈希和 credentialVersion 不变。
+- 更新逻辑引用清单，明确 PasswordResetToken.userId 的跨账户移植约束。此轮仅补充负向证明，不改变服务实现。
+- 完整 CI 需在本批提交后重新执行；PR #72 继续保持 Open / Draft / Unmerged。

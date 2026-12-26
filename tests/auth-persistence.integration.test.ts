@@ -934,6 +934,54 @@ test("password reset consumption is single-use and atomically revokes authorizat
   });
 });
 
+test("password reset token ID cannot be transplanted across account owners", integrationOptions, async () => {
+  await withRollbackDrizzleFixture(async (tx, ids) => {
+    const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
+    const originalPasswordHash = "other-account-password-before-cross-owner-reset";
+    const attackerPasswordHash = "must-not-be-applied";
+    const otherUserId = randomUUID();
+    const tokenId = randomUUID();
+
+    await tx.update(user).set({ passwordHash: originalPasswordHash }).where(eq(user.id, ids.userId));
+    await tx.insert(passwordResetToken).values({
+      id: tokenId,
+      userId: ids.userId,
+      tokenHash,
+      expiresAt: sql<Date>`clock_timestamp() + interval '30 minutes'`,
+    });
+    await tx.insert(user).values({
+      id: otherUserId,
+      email: `${otherUserId}@password-reset-owner-test.invalid`,
+      passwordHash: originalPasswordHash,
+      updatedAt: new Date(),
+    });
+    await tx.insert(userCredential).values({
+      id: randomUUID(),
+      userId: otherUserId,
+      authScheme: "LEGACY_SCRYPT",
+      credentialVersion: 4,
+      updatedAt: new Date(),
+    });
+
+    const result = await consumePasswordResetToken(tx, {
+      tokenId,
+      tokenHash,
+      userId: otherUserId,
+      passwordHash: attackerPasswordHash,
+    });
+    assert.equal(result, "INVALID");
+
+    const [token, targetUser, targetCredential] = await Promise.all([
+      tx.select().from(passwordResetToken).where(eq(passwordResetToken.id, tokenId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(user).where(eq(user.id, otherUserId)).then((rows) => requiredAt(rows, 0)),
+      tx.select().from(userCredential).where(eq(userCredential.userId, otherUserId)).then((rows) => requiredAt(rows, 0)),
+    ]);
+    assert.equal(token.userId, ids.userId, "original token owner must remain unchanged");
+    assert.equal(targetUser.passwordHash, originalPasswordHash);
+    assert.equal(targetCredential.credentialVersion, 4);
+  });
+});
+
 test("password reset consumption rolls back token, credential, and session changes when revocation fails", integrationOptions, async () => {
   await withRollbackDrizzleFixture(async (tx, ids) => {
     const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
