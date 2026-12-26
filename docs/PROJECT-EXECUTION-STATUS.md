@@ -4058,3 +4058,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Seed/script second pass: seed-admin validates the explicit seed database target and upserts only the configured administrator account plus its settings; it no longer broadly changes custom-festival scopes. ChinaFestival seed writes only CN rows and uses unique conflict keys. OPAQUE test-account seed requires DATABASE_URL to exactly match AUTH_PERSISTENCE_TEST_DATABASE_URL, test environment, local DB and explicit key file. Auth-key metadata registration validates target and serializes key registry writes. Drizzle reset validates the target and refuses production; baseline/forward migration probes require the explicit disposable test DB.
 - Raw SQL in security/domain services is operational SQL for row locks, clock reads, conditional state transitions and audit writes; no string-concatenated user-controlled SQL was found in the inspected files. Catalog/baseline verifier SQL remains isolated to test/migration verification scripts.
 - Scope limitation: this pass is source inspection, not a formal taint analysis. Remaining work includes complete literal search for all use-server directives and all DB write primitives, background/maintenance task enumeration, field-level response allowlist review for every API, and targeted negative tests for any uncovered owner/scope edges. Stage 4 remains open.
+
+
+## 2026-12-26 — Stage 4 字段级响应与 Session 主体复核
+
+- Custom Festival DTO 只输出 id/name/date/scope/canManage/timestamps，不输出数据库 userId；输入 schema strict 且不允许 client 指定 userId/scope。Calendar bootstrap 根据当前主体与持久化 festival owner/scope 计算 canManage。
+- Account device list 使用显式 select allowlist，按当前 session userId 过滤；不返回设备公钥、凭据或挑战密文。Avatar GET 只查当前主体并设置 private/no-store 与 nosniff；上传 MIME 由文件签名识别并限制 2 MiB。
+- Profile response 仅返回 id/email/nickname/role；profile patch 只允许 nickname。Password change body strict，密码验证后交由事务服务处理 snapshot/version 并发保护。
+- Admin holiday history mapper 返回 sourceYaml 等管理审计材料，但页面在服务端先检查 ADMIN；规则/年度安排查询仅 CN。此为管理端受限数据，不进入普通用户 Calendar DTO。
+- Session 主体查询每次通过 tokenHash 联结当前 User 与 UserCredential，role 从当前 User 行读取而非长期缓存于客户端；credentialVersion 不匹配/Session revoked 或 expired 时拒绝并撤销。Session 签发在事务中锁 User、复核 credentialVersion，并原子写 Session + LOGIN_SUCCESS audit。
+- 以上检查未发现已审查 DTO 的跨用户字段泄露或对象 IDOR；但 admin read route 依赖当前 session snapshot/当前 User join 的时效性模型仍应在 Stage 8 PDP/PEP 统一决策时做全局复核。
