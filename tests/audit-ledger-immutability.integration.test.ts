@@ -29,11 +29,11 @@ test("calendar_runtime can append/read audit events but cannot mutate or truncat
     `);
     const role = identity.rows[0] as Record<string, unknown> | undefined;
     assert.ok(role);
-    assert.equal(role.runtime_role, "calendar_runtime"); assert.equal(role.table_owner, "calendar_migrator");
-    assert.equal(role.runtime_superuser, false); assert.equal(role.runtime_bypassrls, false); assert.equal(role.runtime_inherit, false);
-    assert.equal(role.can_select, true); assert.equal(role.can_insert, true);
-    assert.equal(role.can_update, false); assert.equal(role.can_delete, false); assert.equal(role.can_truncate, false);
-    assert.equal(role.can_create_objects, false); assert.equal(role.is_migration_member, false);
+    assert.equal(role["runtime_role"], "calendar_runtime"); assert.equal(role["table_owner"], "calendar_migrator");
+    assert.equal(role["runtime_superuser"], false); assert.equal(role["runtime_bypassrls"], false); assert.equal(role["runtime_inherit"], false);
+    assert.equal(role["can_select"], true); assert.equal(role["can_insert"], true);
+    assert.equal(role["can_update"], false); assert.equal(role["can_delete"], false); assert.equal(role["can_truncate"], false);
+    assert.equal(role["can_create_objects"], false); assert.equal(role["is_migration_member"], false);
     const id = randomUUID();
     await tx.insert(authAuditEvent).values({ id, eventType: "AUDIT_IMMUTABILITY_TEST", result: "SUCCESS", metadata: { purpose: "runtime-acl-regression" } });
     const [persisted] = await tx.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.id, id), eq(authAuditEvent.eventType, "AUDIT_IMMUTABILITY_TEST")));

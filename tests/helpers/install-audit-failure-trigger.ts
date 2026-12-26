@@ -11,7 +11,7 @@ const lockKey1 = 20261226, lockKey2 = 4107;
 
 before(async () => {
   if (!process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL) return;
-  const url = process.env.MIGRATION_DATABASE_URL?.trim();
+  const url = process.env["MIGRATION_DATABASE_URL"]?.trim();
   if (!url || decodeURIComponent(new URL(url).username) !== "calendar_migrator") throw new Error("Test-only failure triggers require calendar_migrator.");
   const client = new Client({ connectionString: url, connectionTimeoutMillis: 5000, application_name: "carve-time-test-trigger-bootstrap" });
   try {
