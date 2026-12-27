@@ -74,6 +74,11 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/media-platform-frontend-architecture.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/module-onboarding-and-governance-standard.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []

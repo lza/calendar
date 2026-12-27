@@ -56,3 +56,5 @@
 - 不得静默改变已批准决策；需要改变时新增决策记录，说明原决策、变更理由、影响和用户批准。
 - 决策登记册不能代替专项规范；若摘要与规范正文有差异，以全局规范索引指向的规范正文为准。
 - 每次实现/CI/发布状态变化后更新相应状态，必须提供 commit SHA、CI run 或发布证据。
+
+| ADR-032 | 全平台基础 UI 采用 shadcn/ui 组件源码与设计体系，Radix UI Primitives 作为其底层交互原语；Tailwind CSS 4 与 Lucide React 保留；媒体专业编辑器/工作区独立模块化 | 全平台现有及未来应用 | APPROVED、DOCUMENTED；尚未安装/实施统一 packages/ui、design tokens 或专业媒体模块；库级候选需专项验证 |

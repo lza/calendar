@@ -5202,3 +5202,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 不引入 Kafka、Redis、Service Mesh、独立搜索引擎或额外 ORM；只有量化需求与批准 ADR 才重新评估。
 - 当前阶段仍为阶段 1 G1 IN_PROGRESS；G1 只继续处理文档权威、目标/现状标注、契约边界与规范一致性。阶段 1 G2–G4、阶段 2–10 均未开始。
 - 当前提交之前 PR #72 仍 Open / Draft / Unmerged；必须保持。文档提交后的 Push/PR CI 结果待新 SHA 验收。
+
+
+## 2026-12-27 — ADR-032 / GOV-ARCH-006：媒体行业前端 UI 体系纳入全局规范
+
+- 用户明确批准将基础 UI 选型纳入全局强制架构规范：shadcn/ui 作为基础组件源码与设计体系；Radix UI Primitives 作为其底层无障碍交互原语，不建设重复/平行的第二套成品组件库；Tailwind CSS 4 与 Lucide React 保留。
+- 产品背景已确认：ToB 媒体行业多模态内容编、审、发平台；前端规范必须覆盖高密度工作台、结构化稿件、媒体资产、大文件上传、音视频预览/审阅、协作与审批分离、权限审计、资源释放和容量验收。
+- 新增权威规范 `docs/architecture/media-platform-frontend-architecture.md`；新增 ADR-032 / GOV-ARCH-006；更新全局规范索引、中央追踪矩阵、文档生命周期登记册。
+- 专业媒体能力（Tiptap/ProseMirror、Uppy/Tus、HLS.js、WaveSurfer.js、Yjs 等）仅列为候选技术方向，不是批准安装的依赖；须在所属阶段按业务范围、许可、供应链、兼容性、性能和安全证据专项验证。
+- 目标 `packages/ui` / `packages/design-tokens` 与专业编辑器模块尚未创建；当前仓库实现状态不变。此项只完成决策和文档登记，未实施代码、依赖或 workspace 改造。
+- 阶段 1 G1 仍 IN_PROGRESS；本次文档修改纳入 G1 权威规范一致性工作，不改变十阶段 × G0–G4 任何单元状态。阶段 2–10 不提前启动。
+- 本次开始时 PR #72 Open / Draft / Unmerged；开始 HEAD `eb3c35ad6cce498de4ebbbef007ddc6f36778c9d`。PR CI Run 52061991051 success、Push CI Run 52061987878 success（仅作为开始 HEAD 的基线，不覆盖本次新文档提交）。
+- 本次新提交 SHA、Push/PR CI 结果待补录；PR #72 必须继续 Open / Draft / Unmerged。

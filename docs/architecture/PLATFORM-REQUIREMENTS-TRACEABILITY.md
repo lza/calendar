@@ -42,6 +42,8 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | GOV-DOC-002 | ADR-025 / ADR-026 | 每份 Markdown 文档必须唯一登记生命周期状态；历史文档保留且显式标注替代规范 | document-authority-and-conflict-resolution；PLATFORM-ARCHITECTURE-STANDARDS | docs/architecture/DOCUMENT-STATUS-REGISTRY.json；scripts/check-document-registry.mjs | pnpm docs:check-registry | Shared CI Checks: Validate document lifecycle registry | d06d990514ea060045547be46487195dd118d232；PR Run 51990518796（success） | APPROVED; DOCUMENTED; IMPLEMENTED; CI_VERIFIED; DOCUMENTED; IMPLEMENTED; PENDING：首次CI验证待执行 |
 | GOV-PLATFORM-001 | ADR-001 / ADR-005 / ADR-018 | SSO/子应用独立数据库、配置、测试和 CI | monorepo-sso-platform；database-and-api-contract-standard | 待拆分 apps/packages | DB/CI isolation tests | per-app CI | — | APPROVED; DOCUMENTED; PENDING; 架构已批准；独立化未完成 |
 
+| GOV-ARCH-006 | ADR-032 | 全平台统一基础 UI 采用 shadcn/ui + Radix UI Primitives（非平行组件库）；Tailwind CSS 4/Lucide React；媒体专业编辑器与工作区模块化并按需评估 | media-platform-frontend-architecture；PLATFORM-ARCHITECTURE-STANDARDS；PLATFORM-DECISION-REGISTER | 目标 packages/ui、packages/design-tokens；现有 Next.js/React 页面；未来 editor/media modules | 组件无障碍/视觉回归；编辑器 schema/version/XSS/协作；上传恢复/越权；媒体兼容与资源释放；工作台性能和授权审计测试 | 复用现有 Shared CI；G2/G3 阶段确定文档/依赖/组件/媒体模块检查器，不创建平行 workflow | 用户批准 2026-12-27；文档提交 SHA 与 CI 待验收 | APPROVED; DOCUMENTED（本次文档提交）；IMPLEMENTED/PENDING；CI_VERIFIED/PENDING；RELEASE_ACCEPTED/PENDING。候选媒体库未获准直接安装；当前仓库尚无目标 workspace/package |
+
 ## 十阶段 × G0–G4 逐项追踪矩阵（现有中央矩阵的阶段视图）
 
 > 本表是本文件既有全局追踪矩阵的阶段级视图，不是独立矩阵或状态库。每次项目继续推进时必须完整汇报并更新 50 个单元；每个单元均需记录状态、证据/阻塞及下一步。状态只有在对应证据核验后才能前进。
