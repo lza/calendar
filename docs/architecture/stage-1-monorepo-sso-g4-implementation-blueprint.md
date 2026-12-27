@@ -1230,3 +1230,29 @@ Audited source baseline: 20af115439377fa5514d720d3a03e354b7ac91e2. A literal ide
 | ChinaFestival | calendar-drizzle.ts list/create/patch/activate/delete; seed-china-festivals.ts reference-data seed | ChinaFestival admin GET/POST/PATCH/DELETE routes and response schema; Calendar year Server Component; admin API schema and Calendar data integration tests |
 
 **Disposition:** within the enumerated literal source scope, no additional production persistence owner was found beyond the existing Calendar services, Calendar year reader and seed script. This does not prove there are no indirect aliases, generated queries, dynamic imports or SQL assembled without these literal identifiers. All 31 Route Handler HTTP acceptance gaps remain governed by §§26–28; direct service/test references do not close them.
+
+## 37. Root shell consumer, identity DTO and logout contract evidence (2026-12-27)
+
+**Audited source baseline:** `89fa40cbb2c19b78f8fba55645b359567110f6d5`. This pass closes the root-layout file inventory for the current tree and sharpens the shell contract findings; it does not authorize source movement or runtime changes.
+
+### 37.1 Root layout consumers
+
+- The recursive Git tree contains 46 `app/**` blobs and exactly one layout file: `app/layout.tsx`. No nested `layout`, `loading`, `error`, `not-found` or `template` files were present in this audited tree.
+- The root layout wraps the 12 page entrypoints: account, three admin pages, Calendar year/festivals, forgot-password, login, opaque-recovery confirmation, root page, register and reset-password. Therefore SiteHeader is a universal shell dependency, not a Calendar-only page component.
+- The Server Component calls `getCurrentUser()` and passes `AuthUser | null` to the client component. Session resolution must remain server-side; the browser component must not import session, cookie or DB implementation.
+
+### 37.2 Identity DTO and browser responsibilities
+
+- `authUserSchema` declares `id`, `email`, `nickname`, `hasAvatar` and `role`; SiteHeader consumes `nickname`, `hasAvatar` and `role`. Email is not rendered by the header.
+- SiteHeader combines Calendar route navigation/year derivation with SSO login/register/account menu, avatar retrieval and logout. It is coupled to Next Link/usePathname and React document pointer/keyboard listeners; it cannot be moved wholesale into a framework-neutral SDK.
+- The existing brand subtitle is the English text `PRINTABLE CALENDAR`. This conflicts with the previously recorded Calendar UI requirement to avoid English subtitles and must be handled as a Calendar UI acceptance item, not promoted to a global architecture rule.
+- The current DTO schema is in a root `lib` module. Its eventual cross-app contract location and browser-safe exports remain unresolved; no package ownership is inferred from current importability.
+
+### 37.3 Logout result semantics
+
+- The POST handler awaits `destroyAuthSession("calendar.auth.logout.post")` and returns JSON `{ success: true }` only after it resolves; a thrown failure propagates as an HTTP failure.
+- The client awaits `fetch` but does not inspect `response.ok`, the JSON body or a typed result. It redirects to `/login` after any resolved HTTP response, including a non-2xx response. A rejected network request has no explicit user-visible failure state.
+- `tests/login-logout-audit.integration.test.ts` verifies session revocation, same-session LOGOUT audit, idempotent second revoke and audit-write rollback. It invokes persistence functions, not the Route Handler or browser redirect. `tests/auth-session-version.integration.test.ts` is likewise service/database evidence, not shell UI acceptance.
+- Required follow-up: define a browser-safe typed logout result/error contract; distinguish successful revocation from HTTP/network failure; test the actual handler and client behavior, including audit failure. Do not claim logout UI acceptance from the existing DB tests.
+
+**Disposition:** root layout consumer inventory is complete for the audited tree; shell contract remains PARTIAL_BLOCKED. The two shell assets remain `REVIEW_REQUIRED`. No runtime, test behavior, schema, migration, workspace or CI workflow changed.

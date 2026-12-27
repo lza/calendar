@@ -5997,3 +5997,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 测试直接引用集中在admin-api-schemas.test.ts、calendar-data.integration.test.ts和delete-user-fixtures.ts。它们提供schema/service/DB证据，不替代31个Route Handler HTTP验收。
 - 蓝图新增§36、manifest扩展calendarWholeRowCallerFieldAudit.referenceScan。该扫描是字面标识符核验，不证明别名、生成查询、动态导入或字符串拼接SQL不存在。
 - 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-27 — 阶段 1 G4：Root shell consumers、AuthUser DTO 与 logout failure contract 审查
+
+- 审计基线 HEAD `89fa40cbb2c19b78f8fba55645b359567110f6d5`；Push CI Run `52112420562` success；PR Shared CI Run `52112424363` success，Job `161138281970` success。PR #72 继续 Open / Draft / Unmerged。
+- 递归Git tree核验46个app blobs：只有一个 `app/layout.tsx`，没有nested layout/loading/error/not-found/template；root layout覆盖12个page entrypoints。审阅SiteHeader、AuthUser Zod schema、logout Route Handler及现有logout/session integration tests。
+- AuthUser DTO字段为id/email/nickname/hasAvatar/role；SiteHeader组合Calendar导航与SSO账户展示，仍受Next Link/usePathname/React client hooks耦合，不能整体放入framework-neutral SDK。
+- Logout handler仅在destroyAuthSession成功后返回{success:true}；client未检查response.ok/body，任何已resolve HTTP response都会跳转，network rejection没有明确UI失败状态。现有logout integration覆盖DB revoke/audit/idempotency/rollback，不覆盖HTTP handler或浏览器redirect。
+- 发现SiteHeader仍展示英文副标题PRINTABLE CALENDAR；按既有Calendar UI要求列为领域UI验收项，不提升为全局架构规范。
+- §37与manifest shellContractAudit已更新；shell仍PARTIAL_BLOCKED，两项shell资产保持REVIEW_REQUIRED。无runtime/schema/migration/test behavior/workspace/CI workflow变化；WP0 CLOSED，阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。

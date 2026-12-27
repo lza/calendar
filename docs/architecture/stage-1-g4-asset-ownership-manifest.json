@@ -6991,16 +6991,38 @@
       }
     },
     "shellContractAudit": {
-      "auditedHead": "59e8405722b510a52158134c60f94cf3e1f650c0",
+      "auditedHead": "89fa40cbb2c19b78f8fba55645b359567110f6d5",
       "status": "PARTIAL_BLOCKED",
       "sources": [
-        "app/layout.tsx",
-        "components/site-header.tsx",
-        "lib/schemas/auth.ts",
-        "app/api/auth/logout/route.ts"
+        {
+          "path": "app/layout.tsx",
+          "sha": "94570603be0751c8d78a416b6d59c2d7c8d8f3af"
+        },
+        {
+          "path": "components/site-header.tsx",
+          "sha": "f6b06dbac5158ac58bebceda442c443c66d2ee96"
+        },
+        {
+          "path": "lib/schemas/auth.ts",
+          "sha": "1f98118e516276d3d13e8a7fd52f0c41a27f948d"
+        },
+        {
+          "path": "app/api/auth/logout/route.ts",
+          "sha": "c6a439398fc1186941e0621b3fda4424de65adda"
+        },
+        {
+          "path": "tests/login-logout-audit.integration.test.ts",
+          "sha": "311f6a45011e2741e01b42f3bacb3399311a8944"
+        },
+        {
+          "path": "tests/auth-session-version.integration.test.ts",
+          "sha": "1f98118e516276d3d13e8a7fd52f0c41a27f948d"
+        }
       ],
       "serverComposition": "Root Server Component calls getCurrentUser() and passes AuthUser|null to the client SiteHeader; session resolution remains server-only.",
       "dtoFieldsObserved": [
+        "id",
+        "email",
         "nickname",
         "hasAvatar",
         "role"
@@ -7020,8 +7042,9 @@
       "logout": {
         "route": "POST /api/auth/logout",
         "successResponse": "{ success: true } after destroyAuthSession resolves",
-        "clientBehavior": "Does not inspect response.ok, response body, or typed result; redirects to /login after any resolved fetch response.",
-        "failureBehavior": "No typed HTTP failure presentation; network rejection prevents redirect without a defined user-visible failure state."
+        "clientBehavior": "Client awaits fetch but ignores response.ok and JSON {success:true}; every resolved HTTP response redirects to /login. A network rejection leaves the handler rejected and has no user-visible failure state.",
+        "failureBehavior": "No typed HTTP failure presentation; network rejection prevents redirect without a defined user-visible failure state.",
+        "serverBehavior": "POST route awaits destroyAuthSession('calendar.auth.logout.post') then returns JSON {success:true}; rejection propagates as an HTTP failure. Source review does not yet prove a stable typed error contract or client handling."
       },
       "requiredTests": [
         "anonymous shell",
@@ -7035,15 +7058,39 @@
         "avatar unavailable",
         "Escape and outside-pointer menu close",
         "keyboard accessibility",
-        "Calendar route transitions"
+        "Calendar route transitions",
+        "logout audit failure produces no false success UI"
       ],
       "limitations": [
-        "Direct source composition is verified; exhaustive layout consumers and transitive browser/server dependency graph remain incomplete.",
-        "No evidence in this pass establishes exhaustive dedicated header/session/logout UI tests.",
-        "Service-level logout/audit integration tests are not browser redirect or HTTP failure tests.",
-        "Exact serialized DTO contract, typed error discriminants, and UI error presentation remain unresolved."
+        "Tree scan proves one root layout and no nested layout/loading/error/not-found/template files at the audited tree, but does not replace a full Next.js route/runtime consumer test.",
+        "Exact AuthUser fields are known from Zod schema; the approved cross-app browser contract and package owner remain unresolved.",
+        "Service-level logout/audit integration tests assert persistence, revocation and rollback, not HTTP handler/client redirect behavior.",
+        "No dedicated SiteHeader component or logout HTTP/client integration tests were identified in the reviewed test files.",
+        "Logout client currently redirects after any resolved HTTP response and has no typed failure presentation; runtime correction is deferred until the required contract is documented and approved."
       ],
-      "disposition": "Keep app/layout.tsx and components/site-header.tsx REVIEW_REQUIRED; no workspace creation or source movement authorized."
+      "disposition": "Root layout consumer inventory and source DTO/logout behavior reviewed; both shell assets remain REVIEW_REQUIRED pending browser-safe SSO contract, logout result/error semantics and HTTP/client acceptance tests. No workspace creation or source movement authorized.",
+      "layoutConsumerScan": {
+        "auditedTree": "32f855a6eb1b992b0458629521a6ffa3f9ee2a8b",
+        "appBlobCount": 46,
+        "rootLayout": "app/layout.tsx",
+        "nestedLayoutOrLoadingErrorTemplateFiles": [],
+        "pageConsumers": [
+          "app/account/page.tsx",
+          "app/admin/china-festivals/page.tsx",
+          "app/admin/festivals/page.tsx",
+          "app/admin/holidays/page.tsx",
+          "app/calendar/[year]/festivals/page.tsx",
+          "app/calendar/[year]/page.tsx",
+          "app/forgot-password/page.tsx",
+          "app/login/page.tsx",
+          "app/opaque-recovery/confirm/page.tsx",
+          "app/page.tsx",
+          "app/register/page.tsx",
+          "app/reset-password/page.tsx"
+        ],
+        "result": "Only one root layout exists in the audited app tree; no nested layout/loading/error/not-found/template files were present. Root shell therefore wraps all 12 page entrypoints."
+      },
+      "dtoBoundaryFinding": "AuthUser Zod schema includes id/email/nickname/hasAvatar/role; SiteHeader consumes nickname/hasAvatar/role and does not render email. Server layout resolves session and passes AuthUser|null. The DTO is imported from a root lib schema module today; package ownership is not yet assigned."
     },
     "opaqueRecoveryCompletionAudit": {
       "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
