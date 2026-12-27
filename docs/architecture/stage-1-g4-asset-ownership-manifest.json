@@ -5745,7 +5745,7 @@
       "scope": "All 31 Route Handler source files individually inspected for exported HTTP methods and direct @/lib imports. This is direct-entry evidence only; it does not establish transitive call graph or route behavioral acceptance."
     },
     "tableServiceAccessAudit": {
-      "auditedHead": "87382ab95c29abe034abcbe37a7544991e59cb46",
+      "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
       "schemaModules": 7,
       "tableCount": 24,
       "tables": [
@@ -5859,7 +5859,182 @@
         "Direct Drizzle symbol and selected raw SQL/template inspection only; not a statement-level read/write/column map.",
         "Transaction call sites were identified but helper-invoked callback bodies were not fully traced.",
         "No claim of complete transitive dependency or transaction call graph."
-      ]
+      ],
+      "opaqueRecoveryCompletion": {
+        "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
+        "source": "lib/security/opaque-account-recovery-completion.ts",
+        "testSource": "tests/opaque-account-recovery-completion.integration.test.ts",
+        "status": "PARTIAL_COMPLETE",
+        "transaction": "One read-committed transaction; locks User then UserCredential, reset/recovery/challenge rows, then dependent authorization artifacts in deterministic order; performs all credential/recovery/revocation/audit mutations atomically.",
+        "tableOperations": [
+          {
+            "table": "OpaqueRecoveryRegistrationChallenge",
+            "domain": "sso-recovery",
+            "operations": [
+              "SELECT candidate",
+              "SELECT FOR UPDATE",
+              "UPDATE consumedAt"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "User",
+            "domain": "sso-identity-session",
+            "operations": [
+              "SELECT FOR UPDATE"
+            ],
+            "mutation": "LOCK_ONLY"
+          },
+          {
+            "table": "UserCredential",
+            "domain": "sso-identity-session",
+            "operations": [
+              "SELECT FOR UPDATE",
+              "UPDATE opaqueRecord",
+              "UPDATE opaqueKeyId",
+              "INCREMENT credentialVersion"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "PasswordResetToken",
+            "domain": "sso-password-reset",
+            "operations": [
+              "SELECT FOR UPDATE",
+              "DELETE all user tokens"
+            ],
+            "mutation": "DELETE"
+          },
+          {
+            "table": "OpaqueAccountRecovery",
+            "domain": "sso-recovery",
+            "operations": [
+              "SELECT FOR UPDATE",
+              "UPDATE selected recovery to COMPLETED",
+              "UPDATE other eligible recoveries to REVOKED"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "OpaqueAccountRecoveryToken",
+            "domain": "sso-recovery",
+            "operations": [
+              "SELECT JOIN/ORDER BY/FOR UPDATE",
+              "UPDATE consumedAt"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "OpaqueRecoveryCode",
+            "domain": "sso-recovery",
+            "operations": [
+              "SELECT FOR UPDATE",
+              "UPDATE revokedAt"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "AuthDevice",
+            "domain": "sso-identity-session",
+            "operations": [
+              "SELECT FOR UPDATE",
+              "UPDATE active devices to REVOKED"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "AuthSession",
+            "domain": "sso-identity-session",
+            "operations": [
+              "SELECT FOR UPDATE",
+              "UPDATE revokedAt"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "DeviceEnrollmentChallenge",
+            "domain": "sso-identity-session",
+            "operations": [
+              "SELECT pending rows FOR UPDATE",
+              "UPDATE pending rows to REVOKED"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "SecureChannel",
+            "domain": "sso-security-audit",
+            "operations": [
+              "SELECT FOR UPDATE",
+              "UPDATE status/revokedAt"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "RecoveryChallenge",
+            "domain": "sso-recovery",
+            "operations": [
+              "SELECT FOR UPDATE",
+              "UPDATE pending challenges to REVOKED"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "OpaqueLoginState",
+            "domain": "sso-identity-session",
+            "operations": [
+              "SELECT FOR UPDATE",
+              "UPDATE consumedAt"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "OpaqueRegistrationChallenge",
+            "domain": "sso-identity-session",
+            "operations": [
+              "SELECT FOR UPDATE",
+              "UPDATE consumedAt"
+            ],
+            "mutation": "UPDATE"
+          },
+          {
+            "table": "AuthAuditEvent",
+            "domain": "sso-security-audit",
+            "operations": [
+              "INSERT success audit event"
+            ],
+            "mutation": "INSERT"
+          }
+        ],
+        "readWriteNotes": [
+          "The source contains 15 distinct quoted SQL table identifiers; no Calendar-owned table is touched.",
+          "The User row is the serialization/ownership anchor and is locked but not mutated.",
+          "PasswordResetToken is locked before validation and deleted only after credential/recovery state mutation has passed its guards.",
+          "AuthAuditEvent is the final durable success record; failure must roll back all preceding mutations.",
+          "This is a per-service statement/table operation map, not a complete platform-wide column-level map or helper call graph."
+        ],
+        "existingIntegrationTests": [
+          "atomic credential replacement, credentialVersion increment, recovery completion, representative session/device/channel/challenge/token/code revocation, reset-token deletion, audit metadata, and absence of active sessions",
+          "device-before-session lock ordering under a competing device lock",
+          "single-use completion under concurrent submissions and exactly one success audit event",
+          "cross-owner recovery reference rejection and missing logical user/credential parent rejection without credential mutation",
+          "expired challenge, unsupported key identifier, stale credential guards",
+          "transaction rollback on AuthAuditEvent insert failure",
+          "transaction rollback on AuthSession revocation failure"
+        ],
+        "assertionGaps": [
+          "Successful path does not explicitly assert every other eligible OpaqueAccountRecovery row is REVOKED.",
+          "Successful path does not explicitly assert all OpaqueAccountRecoveryToken rows are consumed.",
+          "Successful path does not explicitly assert all pending OpaqueRecoveryRegistrationChallenge rows for the user are consumed.",
+          "Successful path checks representative session/device/channel/challenge/code rows and no active session, but does not assert exact counts and final state for every dependent row class.",
+          "No explicit assertions were found for invalid challenge UUID, empty/oversized registration record, missing OpaqueAccountRecovery row, or missing/invalid stored OPAQUE key/record guards.",
+          "The fixture inserts a PasswordResetToken and checks deletion, but no multi-token cardinality assertion exists."
+        ],
+        "limitations": [
+          "Audit is limited to this one service and its current integration suite; not a platform-wide 24-table audit.",
+          "No runtime changes or new tests were made in this evidence-only pass.",
+          "The test file uses withRollbackTransaction for most isolation cases, but concurrency/lock-order scenarios intentionally use independent committed fixtures/connections and explicit cleanup."
+        ]
+      }
     },
     "testLayerAudit": {
       "auditedHead": "87382ab95c29abe034abcbe37a7544991e59cb46",
@@ -5873,7 +6048,30 @@
       "limits": [
         "Service/DB integration evidence is not counted as HTTP Route Handler coverage.",
         "The opt-in HTTP scenario is source-level evidence only for the current Shared CI configuration."
-      ]
+      ],
+      "opaqueRecoveryCompletion": {
+        "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
+        "testFile": "tests/opaque-account-recovery-completion.integration.test.ts",
+        "testCount": 7,
+        "existingCoverage": [
+          "atomic credential replacement, credentialVersion increment, recovery completion, representative session/device/channel/challenge/token/code revocation, reset-token deletion, audit metadata, and absence of active sessions",
+          "device-before-session lock ordering under a competing device lock",
+          "single-use completion under concurrent submissions and exactly one success audit event",
+          "cross-owner recovery reference rejection and missing logical user/credential parent rejection without credential mutation",
+          "expired challenge, unsupported key identifier, stale credential guards",
+          "transaction rollback on AuthAuditEvent insert failure",
+          "transaction rollback on AuthSession revocation failure"
+        ],
+        "assertionGaps": [
+          "Successful path does not explicitly assert every other eligible OpaqueAccountRecovery row is REVOKED.",
+          "Successful path does not explicitly assert all OpaqueAccountRecoveryToken rows are consumed.",
+          "Successful path does not explicitly assert all pending OpaqueRecoveryRegistrationChallenge rows for the user are consumed.",
+          "Successful path checks representative session/device/channel/challenge/code rows and no active session, but does not assert exact counts and final state for every dependent row class.",
+          "No explicit assertions were found for invalid challenge UUID, empty/oversized registration record, missing OpaqueAccountRecovery row, or missing/invalid stored OPAQUE key/record guards.",
+          "The fixture inserts a PasswordResetToken and checks deletion, but no multi-token cardinality assertion exists."
+        ],
+        "note": "Service-level PostgreSQL integration evidence only; it does not count as HTTP Route Handler coverage."
+      }
     },
     "shellContractAudit": {
       "auditedHead": "59e8405722b510a52158134c60f94cf3e1f650c0",
@@ -5929,6 +6127,181 @@
         "Exact serialized DTO contract, typed error discriminants, and UI error presentation remain unresolved."
       ],
       "disposition": "Keep app/layout.tsx and components/site-header.tsx REVIEW_REQUIRED; no workspace creation or source movement authorized."
+    },
+    "opaqueRecoveryCompletionAudit": {
+      "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
+      "source": "lib/security/opaque-account-recovery-completion.ts",
+      "testSource": "tests/opaque-account-recovery-completion.integration.test.ts",
+      "status": "PARTIAL_COMPLETE",
+      "transaction": "One read-committed transaction; locks User then UserCredential, reset/recovery/challenge rows, then dependent authorization artifacts in deterministic order; performs all credential/recovery/revocation/audit mutations atomically.",
+      "tableOperations": [
+        {
+          "table": "OpaqueRecoveryRegistrationChallenge",
+          "domain": "sso-recovery",
+          "operations": [
+            "SELECT candidate",
+            "SELECT FOR UPDATE",
+            "UPDATE consumedAt"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "User",
+          "domain": "sso-identity-session",
+          "operations": [
+            "SELECT FOR UPDATE"
+          ],
+          "mutation": "LOCK_ONLY"
+        },
+        {
+          "table": "UserCredential",
+          "domain": "sso-identity-session",
+          "operations": [
+            "SELECT FOR UPDATE",
+            "UPDATE opaqueRecord",
+            "UPDATE opaqueKeyId",
+            "INCREMENT credentialVersion"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "PasswordResetToken",
+          "domain": "sso-password-reset",
+          "operations": [
+            "SELECT FOR UPDATE",
+            "DELETE all user tokens"
+          ],
+          "mutation": "DELETE"
+        },
+        {
+          "table": "OpaqueAccountRecovery",
+          "domain": "sso-recovery",
+          "operations": [
+            "SELECT FOR UPDATE",
+            "UPDATE selected recovery to COMPLETED",
+            "UPDATE other eligible recoveries to REVOKED"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "OpaqueAccountRecoveryToken",
+          "domain": "sso-recovery",
+          "operations": [
+            "SELECT JOIN/ORDER BY/FOR UPDATE",
+            "UPDATE consumedAt"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "OpaqueRecoveryCode",
+          "domain": "sso-recovery",
+          "operations": [
+            "SELECT FOR UPDATE",
+            "UPDATE revokedAt"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "AuthDevice",
+          "domain": "sso-identity-session",
+          "operations": [
+            "SELECT FOR UPDATE",
+            "UPDATE active devices to REVOKED"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "AuthSession",
+          "domain": "sso-identity-session",
+          "operations": [
+            "SELECT FOR UPDATE",
+            "UPDATE revokedAt"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "DeviceEnrollmentChallenge",
+          "domain": "sso-identity-session",
+          "operations": [
+            "SELECT pending rows FOR UPDATE",
+            "UPDATE pending rows to REVOKED"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "SecureChannel",
+          "domain": "sso-security-audit",
+          "operations": [
+            "SELECT FOR UPDATE",
+            "UPDATE status/revokedAt"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "RecoveryChallenge",
+          "domain": "sso-recovery",
+          "operations": [
+            "SELECT FOR UPDATE",
+            "UPDATE pending challenges to REVOKED"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "OpaqueLoginState",
+          "domain": "sso-identity-session",
+          "operations": [
+            "SELECT FOR UPDATE",
+            "UPDATE consumedAt"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "OpaqueRegistrationChallenge",
+          "domain": "sso-identity-session",
+          "operations": [
+            "SELECT FOR UPDATE",
+            "UPDATE consumedAt"
+          ],
+          "mutation": "UPDATE"
+        },
+        {
+          "table": "AuthAuditEvent",
+          "domain": "sso-security-audit",
+          "operations": [
+            "INSERT success audit event"
+          ],
+          "mutation": "INSERT"
+        }
+      ],
+      "readWriteNotes": [
+        "The source contains 15 distinct quoted SQL table identifiers; no Calendar-owned table is touched.",
+        "The User row is the serialization/ownership anchor and is locked but not mutated.",
+        "PasswordResetToken is locked before validation and deleted only after credential/recovery state mutation has passed its guards.",
+        "AuthAuditEvent is the final durable success record; failure must roll back all preceding mutations.",
+        "This is a per-service statement/table operation map, not a complete platform-wide column-level map or helper call graph."
+      ],
+      "existingIntegrationTests": [
+        "atomic credential replacement, credentialVersion increment, recovery completion, representative session/device/channel/challenge/token/code revocation, reset-token deletion, audit metadata, and absence of active sessions",
+        "device-before-session lock ordering under a competing device lock",
+        "single-use completion under concurrent submissions and exactly one success audit event",
+        "cross-owner recovery reference rejection and missing logical user/credential parent rejection without credential mutation",
+        "expired challenge, unsupported key identifier, stale credential guards",
+        "transaction rollback on AuthAuditEvent insert failure",
+        "transaction rollback on AuthSession revocation failure"
+      ],
+      "assertionGaps": [
+        "Successful path does not explicitly assert every other eligible OpaqueAccountRecovery row is REVOKED.",
+        "Successful path does not explicitly assert all OpaqueAccountRecoveryToken rows are consumed.",
+        "Successful path does not explicitly assert all pending OpaqueRecoveryRegistrationChallenge rows for the user are consumed.",
+        "Successful path checks representative session/device/channel/challenge/code rows and no active session, but does not assert exact counts and final state for every dependent row class.",
+        "No explicit assertions were found for invalid challenge UUID, empty/oversized registration record, missing OpaqueAccountRecovery row, or missing/invalid stored OPAQUE key/record guards.",
+        "The fixture inserts a PasswordResetToken and checks deletion, but no multi-token cardinality assertion exists."
+      ],
+      "limitations": [
+        "Audit is limited to this one service and its current integration suite; not a platform-wide 24-table audit.",
+        "No runtime changes or new tests were made in this evidence-only pass.",
+        "The test file uses withRollbackTransaction for most isolation cases, but concurrency/lock-order scenarios intentionally use independent committed fixtures/connections and explicit cleanup."
+      ]
     }
   }
 }

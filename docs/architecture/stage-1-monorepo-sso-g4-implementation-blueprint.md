@@ -503,3 +503,46 @@ All 13 `REVIEW_REQUIRED` assets remain unchanged. The shell pair requires a docu
 ### 16.5 Disposition
 
 The shell audit is more specific but remains partial: direct root composition and current logout behavior are verified; exhaustive layout consumers, full browser/server graph, and all required UI/HTTP assertions remain open. Keep the five-package target unchanged and do not create the workspace skeleton.
+
+
+## 17. OPAQUE account-recovery completion: statement-level table and transaction audit (2026-12-27)
+
+**Audited baseline:** `cf946902fa790d58183d4d929024414f586ad2fe`; sources `lib/security/opaque-account-recovery-completion.ts` and `tests/opaque-account-recovery-completion.integration.test.ts`.
+
+### 17.1 Transaction and lock sequence
+
+- The service executes a single PostgreSQL `READ COMMITTED` transaction. It locks the candidate recovery-registration challenge, `User`, `UserCredential`, password-reset tokens, selected recovery and challenge rows, then dependent recovery tokens/codes, devices, sessions, enrollment challenges, secure channels, recovery challenges, OPAQUE login state, registration challenges.
+- The explicit dependent lock sequence is deterministic by primary key where applicable. Device rows are locked before sessions to match the device-revocation ordering contract. No external HTTP, SMTP, or other network call appears in this service body.
+- The User row is a logical ownership/serialization anchor and is locked but not mutated. The service has no Calendar-owned table dependency.
+
+### 17.2 Fifteen-table operation map
+
+| Table | Domain | Reads / locks | Writes |
+|---|---|---|---|
+| `OpaqueRecoveryRegistrationChallenge` | SSO recovery | Candidate lookup; ownership/version/expiry/single-use row lock | Set `consumedAt` for user's unconsumed challenges |
+| `User` | SSO identity | Lock owner row | None |
+| `UserCredential` | SSO identity | Lock and validate OPAQUE scheme/key/record/version | Replace OPAQUE record/key; increment credentialVersion |
+| `PasswordResetToken` | SSO password reset | Lock all user reset tokens | Delete all user reset tokens |
+| `OpaqueAccountRecovery` | SSO recovery | Lock and validate selected recovery | Selected row COMPLETED; other eligible rows REVOKED |
+| `OpaqueAccountRecoveryToken` | SSO recovery | Join recovery by owner; lock in ID order | Consume all unconsumed user recovery tokens |
+| `OpaqueRecoveryCode` | SSO recovery | Lock user's codes | Set revokedAt |
+| `AuthDevice` | SSO identity/session | Lock user's devices in ID order | Revoke ACTIVE devices |
+| `AuthSession` | SSO identity/session | Lock user's sessions in ID order | Set revokedAt on active sessions |
+| `DeviceEnrollmentChallenge` | SSO identity/session | Lock pending challenges in ID order | Set pending challenges REVOKED |
+| `SecureChannel` | SSO security | Lock user's channels in ID order | Set status REVOKED and revokedAt |
+| `RecoveryChallenge` | SSO recovery | Lock user's challenges in ID order | Set pending challenges REVOKED |
+| `OpaqueLoginState` | SSO identity/session | Lock user's login states in ID order | Set consumedAt |
+| `OpaqueRegistrationChallenge` | SSO identity/session | Lock user's registration challenges in ID order | Set consumedAt |
+| `AuthAuditEvent` | SSO security/audit | None | Insert OPAQUE_ACCOUNT_RECOVERY_COMPLETED SUCCESS event |
+
+### 17.3 Existing integration evidence and assertion gaps
+
+The current suite contains seven PostgreSQL integration cases covering atomic credential replacement/revocation, device-before-session lock ordering, concurrent single-use completion, cross-owner and missing-parent rejection, expiry/stale-version/unsupported-key guards, and rollback after injected audit-insert or session-revocation failures.
+
+Remaining assertion gaps are explicit: successful completion does not assert every other eligible recovery becomes REVOKED, every recovery token becomes consumed, every pending recovery-registration challenge becomes consumed, or exact final counts for every dependent row class. Invalid challenge UUID and empty/oversized registration-record boundaries, missing recovery row, invalid stored OPAQUE record/key guards, and multi-token reset deletion cardinality also lack dedicated assertions in this suite.
+
+These are service-level DB integration tests, not HTTP Route Handler tests. Most cases use per-test rollback; lock-order and concurrent-submission cases intentionally use independent transactions/connections and explicit fixture cleanup rather than a single outer rollback.
+
+### 17.4 Disposition
+
+This closes the statement/table operation map for this one high-impact SSO service only. It does not close the 24-table platform-wide query map, transaction helper graph, or 31-route HTTP acceptance matrix. No implementation or test behavior changed in this audit pass.

@@ -5783,3 +5783,19 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Commit `4712369654c6a5b12316a37bef612721760bee05` 的 Push CI Run `52097269347` completed / success；PR Shared CI Run `52097276261` 唯一失败步骤为 `Validate global requirement traceability matrix`。
 - 日志明确报告矩阵第65行必须恰好六列、并因此无法识别 `1:G4`。原因是新增单元格中的 `AuthUser|null` 含未转义的 Markdown 表格分隔符 `|`，被解析成额外列。
 - 已将矩阵文本改为 `AuthUser / null`；不修改门禁脚本、不放宽列数/状态规则。修复提交后重新执行 Push / PR CI。
+
+## 2026-12-27 — G4 Batch 0：OPAQUE recovery completion 15 表 SQL / transaction 审查
+
+- 精确源码基线：cf946902fa790d58183d4d929024414f586ad2fe；PR Shared CI Run `52097436347` / Job `161090267093` completed / success，45/45 steps。该 CI 对应上一提交 `cf946902fa790d58183d4d929024414f586ad2fe`。
+- 对 `lib/security/opaque-account-recovery-completion.ts` 逐条SQL语句核验，确认15个不同表名及其SELECT/锁/UPDATE/DELETE/INSERT用途。该服务在单一READ COMMITTED事务内完成凭证替换、credentialVersion递增、恢复状态更新、旧授权状态撤销和最终审计写入；User仅锁定，不修改；不触及Calendar表；服务函数体无外部网络调用。
+- 记录依赖锁顺序：challenge → User → UserCredential → PasswordResetToken → selected recovery/challenge → recovery tokens/codes → devices → sessions → enrollment challenges → secure channels → recovery challenges → OPAQUE login state/registration challenges。设备先于session，与设备撤销路径对齐。
+- 逐项读取 `tests/opaque-account-recovery-completion.integration.test.ts`，确认7个集成用例：原子凭证替换和撤销、device-before-session锁顺序、并发single-use、跨owner与缺失logical parent、过期/旧credential/unsupported key拒绝、AuthAuditEvent插入失败回滚、AuthSession撤销失败回滚。
+- 识别成功路径断言缺口：未逐项断言其他恢复记录全部REVOKED、所有恢复token全部consumed、所有pending recovery-registration challenge全部consumed、各依赖行精确数量；无效challenge UUID、空/超大registration record、missing recovery、invalid stored OPAQUE key/record、多reset token基数也缺少专门断言。
+- 大多数用例采用 `withRollbackTransaction`；锁顺序和并发用例使用独立事务/连接并显式清理，不能要求强制塞进单一外层rollback。
+- 蓝图新增§17，manifest新增 `opaqueRecoveryCompletionAudit` 与对应测试断言缺口；中央矩阵同步记录。仅文档/manifest更新，未修改runtime/schema/migration/test behavior/CI workflow。该专项映射已完成，但平台其余23张表、transitive transaction helper graph和31路由HTTP验收仍未完成。
+
+**下一步**
+1. 以相同方法优先完成跨函数事务调用图：枚举 transaction callback 内部调用的本地 helper，沿 helper 实现递归检查HTTP/SMTP/network/filesystem等外部I/O；区分静态证据与未解析动态调用。
+2. 对剩余23张表按服务/statement补齐读写与字段影响映射，避免仅以schema符号出现作为访问证据。
+3. 对31条Route Handler建立逐路由HTTP status/body/auth denial/session-cookie/DB before-after/audit/rollback crosswalk。
+4. 继续逐项处置13项REVIEW_REQUIRED；logger owner与五包目标边界保持阻塞，不擅自引入第六包。
