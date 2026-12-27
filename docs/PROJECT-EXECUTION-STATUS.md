@@ -4892,3 +4892,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - SQL 初审：2 个 Drizzle SQL migrations；首个 baseline 建立 24 张表，未包含 FK/REFERENCES/trigger；第二个 ACL migration 以 `calendar_migrator` 执行并单独限制 AuthAuditEvent runtime 权限。28 个历史 Prisma SQL migrations 包含历史 FK；归档中存在曾创建、后续删除的 recovery owner trigger，均不得重放。逐文件字段级/跨域依赖复核仍待完成。
 - 中央矩阵 50 个单元保持 NOT_STARTED；本轮为每个单元补充独立“下一步”字段，满足每次继续逐项报告状态、证据/阻塞和下一步的要求。
 - WP0 仍未关闭；当前仅完成静态盘点和初步分类，不开始 Monorepo workspace 迁移或阶段 1 G0。
+
+
+### 2026-12-27：矩阵逐项下一步门禁完成与 WP0 深化盘点
+
+- 最新 SHA `52610677b00e9fe3b9e717656d1eaa7364f046e5`；PR CI Run `52041974198` success，Push CI Run `52041968502` success；PR #72 仍 Open / Draft / Unmerged。
+- 现有中央矩阵 50 个阶段治理单元均包含状态、当前证据/阻塞/待办和独立下一步字段；`stage-progress-matrix-policy.mjs` 的 14 项测试通过，lines/branches/functions 覆盖率均 100%，并纳入现有 Shared CI 与 test:unit。
+- WP0 当前快照：31 个 API Route Handler、39 个 HTTP 方法、52 个 test/spec（27 integration）、3 个 helper、13 个 page/layout、2 个 Drizzle SQL migrations、28 个历史 Prisma SQL migrations、43 个脚本、4 个 workflow、23 个 .env.example 变量；pnpm workspace 尚不存在。
+- Audit Operation Catalog 已覆盖 31 个 API route path / 39 个 operation entries；另有 9 个 Server Component read entries 和 43 个 maintenance script entries。39 个 API operation 与 9 个 Server Component read 的 outcomeCoverageStatus 当前均为 pending；主要操作键和基础事件已登记不代表成功/拒绝/失败/回滚/重试全分支验收完成。
+- 测试生命周期初审：默认外层事务回滚 helper 已识别；真实 HTTP/跨连接、提交式 fixture 和显式 cleanup 需逐项登记为测试例外。当前仍未完成所有 52 个文件的完整语义审查。
+- 生产部署盘点识别到 Stage 10 待修复项：Ubuntu deploy/Compose 仍按单一 `calendar_user` / `DATABASE_URL` 配置；缺少 `MIGRATION_DATABASE_URL`、`DATABASE_ENVIRONMENT`、`DATABASE_ADMIN_URL` 和 calendar_runtime/calendar_migrator role provisioning；而当前 Drizzle deploy guard 要求显式双身份与环境。Compose 也未传递 SMTP、AUTH_KEY_FILE、APP_URL、可信代理头等变量。该问题已归入阶段 10 候选验收，不在 WP0 阶段提前实施部署改造。
+- WP0 仍未关闭：测试语义审查、API 方法/对象/字段授权与 PEP 映射、Server Component 依赖图、Migration/原生 SQL 跨域映射、环境变量/package/部署资产所有权表仍待完成。阶段 1–10 的 50 个治理单元保持 NOT_STARTED。

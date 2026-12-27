@@ -21,6 +21,7 @@
 | scripts 文件 | 43 |
 | GitHub Actions workflow | 4 |
 | pnpm workspace | 不存在 |
+| `.env.example` 环境变量声明 | 23 |
 
 当前仍以根应用包为主；本轮没有创建 workspace、移动代码或变更运行时行为。
 
@@ -60,7 +61,7 @@
 
 **待审查：** 每个 route 的 HTTP 方法、公开/认证边界、主体来源、对象级与字段级范围、租户/资源范围、step-up/授权版本、审计 operationKey、事务边界、失败/拒绝语义和对应测试。仅路由级分类不算完成。
 
-## 3. 测试资产（52 test/spec + 3 helpers）
+## 3. 测试资产（52 test/spec + 3 helpers；其中 27 个 integration）
 
 ### Test/spec
 
@@ -125,7 +126,7 @@
 
 **逐文件审查状态：** 尚未完成。必须逐项核对 setup/teardown、共享数据库连接、事务 rollback helper、显式 COMMIT、跨连接可见性、并发测试、触发器/DDL、测试数据清理、密钥/临时文件、HTTP/SMTP/mock 和测试隔离。默认每用例回滚；真实提交/跨事务场景必须登记例外，不得为了回滚而掩盖真实行为。
 
-## 4. 页面与 Server Component 入口（11）
+## 4. 页面与 Server Component 入口（13）
 
 - `app/account/page.tsx`
 - `app/admin/china-festivals/page.tsx`
@@ -134,8 +135,10 @@
 - `app/calendar/[year]/festivals/page.tsx`
 - `app/calendar/[year]/page.tsx`
 - `app/forgot-password/page.tsx`
+- `app/layout.tsx`
 - `app/login/page.tsx`
 - `app/opaque-recovery/confirm/page.tsx`
+- `app/page.tsx`
 - `app/register/page.tsx`
 - `app/reset-password/page.tsx`
 
@@ -254,3 +257,62 @@
 ## 8. 当前结论
 
 WP0 **尚未关闭**。本快照仅完成仓库树静态盘点，不代表 API 安全审计、测试生命周期审计、SQL 语义审计或迁移准备已完成。下一项工作是逐项审查测试生命周期和 API 授权映射，不能开始 workspace 迁移或阶段 1 G0。
+
+
+## 13. Operation Catalog / 审计覆盖映射
+
+| 对象 | 当前数量 | 当前状态 |
+|---|---:|---|
+| API Route Handler | 31 | 全部存在于 operation catalog route path 集合 |
+| API HTTP operation entries | 39 | 基础 operationKey/event 已登记；39 项 outcomeCoverageStatus 均 pending |
+| Server Component read entries | 9 | 9 项 outcomeCoverageStatus 均 pending |
+| Maintenance script entries | 43 | 与当前 scripts 数量一致，均已登记 |
+
+当前目录可证明主要操作键和基础事件已登记，但不能证明成功、拒绝、失败、回滚、重试、幂等和并发分支均完成。此处必须逐项追踪到服务层、审计事务和对应测试；不能将 Catalog 的 `implementationStatus=verified` 误读为 `outcomeCoverageStatus=verified`。
+
+## 14. 环境变量、package 与部署资产归属初审
+
+### .env.example（23 个变量名；不记录任何值）
+
+- `DATABASE_URL`
+- `MIGRATION_DATABASE_URL`
+- `DATABASE_ENVIRONMENT`
+- `DATABASE_POOL_MAX`
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD`
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_SECURE`
+- `SMTP_USER`
+- `SMTP_PASS`
+- `SMTP_FROM`
+- `APP_URL`
+- `AUTH_KEY_FILE`
+- `AUTH_TRUSTED_CLIENT_IP_HEADER`
+- `PASSWORD_RESET_EMAIL_HOURLY_BUDGET`
+- `PASSWORD_RESET_EMAIL_FAILURE_THRESHOLD`
+- `PASSWORD_RESET_EMAIL_CIRCUIT_OPEN_MS`
+- `PASSWORD_RESET_EMAIL_PROBE_LEASE_MS`
+- `OPAQUE_PROTOTYPE_ENABLED`
+- `OPAQUE_TEST_ALLOW_EXTERNAL_EMAIL`
+- `NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY`
+- `DEVICE_ENROLLMENT_PROTOTYPE_ENABLED`
+
+### 当前包边界
+
+- 根包：`carve-time-calendar@1.0.0`。
+- 当前不存在 `pnpm-workspace.yaml`；SSO 与 Calendar 仍在单一应用包和当前单一 PostgreSQL 运行边界内。
+- 本地开发数据库按用户既定规则直接使用本机 PostgreSQL；不把 Docker Compose 当成本地测试数据库前置条件。
+- CI 使用 PostgreSQL 16 Alpine 服务；生产部署资产使用 Docker Compose、PostgreSQL 16 Alpine 和固定 digest 的 Caddy。
+
+### 已识别的生产部署不一致（转交阶段 10，WP0 只盘点）
+
+- `scripts/deploy-ubuntu.sh` 生成的 `DATABASE_URL` 使用 `POSTGRES_USER`（默认 `calendar_user`），未建立 `calendar_runtime` 与 `calendar_migrator` 双角色，也未调用 `scripts/provision-database-roles.mjs`。
+- `docker-compose.yml` 的 app 容器只注入 `NODE_ENV`、`PORT`、`DATABASE_URL`、`ADMIN_EMAIL`、`ADMIN_PASSWORD`；未注入 `MIGRATION_DATABASE_URL`、`DATABASE_ENVIRONMENT`、`DATABASE_ADMIN_URL`、SMTP、`AUTH_KEY_FILE`、`APP_URL` 和 `AUTH_TRUSTED_CLIENT_IP_HEADER` 等配置。
+- `drizzle.config.ts` 在缺少 `MIGRATION_DATABASE_URL` 时使用不可连接 sentinel；`db:deploy` 的 target guard 明确要求 migration/runtime 两个 URL 指向同一 DB、使用 `calendar_migrator` / `calendar_runtime`，且必须显式设置 `DATABASE_ENVIRONMENT`。因此现有 Ubuntu Compose 部署路径与当前 Drizzle 运行/迁移契约不兼容，生产迁移会在连接目标校验或 Drizzle CLI 阶段失败。
+- `backup-db.sh` 通过 pg_dump + gzip 生成本地备份；`restore-db.sh` 会删除并重建 public schema 后导入。加密、异地副本、保留策略、完整性校验和恢复演练仍需阶段 10 验收。
+- 上述内容是已识别并明确归属阶段 10 的候选整改项；当前阶段不修改部署代码，不提前启动阶段 10。
+
+## 15. WP0 当前结论补充
+
+WP0 已完成静态资产计数、API route/operation 数量对齐、测试资产初步分类、Server Component 入口枚举、Drizzle/历史 Prisma Migration 初步分类、Operation Catalog 规模核对和部署配置不一致发现。仍未完成逐项语义审计与跨域归属矩阵，因此 WP0 继续保持 **IN_PROGRESS**，阶段 1 G0 不得启动。
