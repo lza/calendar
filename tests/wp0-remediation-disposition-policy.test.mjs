@@ -66,7 +66,9 @@ test("requires the WP0 remediation backlog heading", () => {
 test("accepts alternate target-stage admission wording", () => {
   const source = inventory().replace("目标阶段尚未准入时", "目标阶段未准入前");
   assert.deepEqual(validateWp0RemediationDisposition({ ...valid(), inventoryMarkdown: source }), []);
-});\n\ntest("accepts the alternate explicit no-pull-forward wording", () => {
+});
+
+test("accepts the alternate explicit no-pull-forward wording", () => {
   const source = inventory().replace("不得为了满足 WP0 completion pull forward later implementation.", "不得为了清空 WP0而提前实施后续阶段任务。");
   assert.deepEqual(validateWp0RemediationDisposition({ ...valid(), inventoryMarkdown: source }), []);
 });
