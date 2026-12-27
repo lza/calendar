@@ -1564,3 +1564,56 @@ The named tests assert database postconditions and selected concurrency/rollback
 - No schema, migration, runtime behavior, tests, workspace or CI workflow changed. No column is declared globally unused.
 - Next: map `device-enrollment.ts` and `session.ts` statement sites, caller ownership, shared lock ordering and named DB assertions; then continue the remaining production persistence owners and maintenance scripts.
 
+## 45. SSO device-enrollment and Session statement, lock-order and test crosswalk (2026-12-28)
+
+**Audited baseline:** `be273cb60fb6119a43abe4794d537b5a74223dfe`. This section covers two persistence modules, five caller routes and 30 database query/statement sites: 18 in `lib/security/device-enrollment.ts`, 12 in `lib/session.ts`. Delegated `revokeAuthSession` is cross-referenced to §44 and is not counted twice.
+
+### 45.1 Device enrollment
+
+| Function | Tables | Operation / column evidence |
+|---|---|---|
+| `issueDeviceEnrollmentChallenge` | `User`, `UserCredential`, `AuthSession`, `DeviceEnrollmentChallenge`, `AuthAuditEvent` | Locks User.id → UserCredential.userId → AuthSession.id; checks credential version, session liveness and unbound device state. Locks pending challenges ordered by id, revokes prior pending rows, samples PostgreSQL `clock_timestamp()`, inserts challenge with nonce digest/origin/version/expiry and writes `DEVICE_ENROLLMENT_CHALLENGE_ISSUED` audit in the same transaction. |
+| `completeDeviceEnrollment` | `DeviceEnrollmentChallenge`, `User`, `UserCredential`, `AuthSession`, `AuthDevice`, `AuthAuditEvent` | Reads candidate challenge before transaction and verifies canonical P-256 SPKI/ECDSA proof outside transaction. Then locks User → UserCredential → AuthSession → challenge, rechecks all state and expiry, consumes exactly one challenge, inserts ACTIVE AuthDevice, conditionally binds Session and inserts `DEVICE_ENROLLED` audit in the same transaction. |
+
+Column-level details are recorded in manifest `reviewAudit.deviceEnrollmentAndSessionStatementMap.deviceEnrollment.tableAccess`. Candidate lookup and cryptographic proof verification occur before the write transaction; security-relevant state and expiry are rechecked after locks. Nonce generation/hash and P-256 verification are local computation, not external I/O in the transaction.
+
+### 45.2 Session persistence and resolution
+
+| Function | Tables | Operation / column evidence |
+|---|---|---|
+| `getDatabaseSessionExpiry` | none | Reads PostgreSQL clock plus configured 30-day lifetime. |
+| `getCurrentAuthSessionContext` | `AuthSession`, `User`, `UserCredential` | One raw SQL join filtered by tokenHash; reads session identity/version/revocation/expiry/device binding, user identity/email/nickname/avatar MIME/role and current credentialVersion; expiry uses PostgreSQL clock. Stale/expired cleanup delegates to §44 `revokeAuthSession`. |
+| `persistAuthSession` | `User`, `UserCredential`, `AuthSession`, `AuthAuditEvent` | Locks User.id as serialization row, reads credentialVersion, checks expiry against PostgreSQL clock, inserts AuthSession then `LOGIN_SUCCESS` audit in the same transaction. |
+| `persistOpaqueAuthSession` | `User`, `UserCredential`, `AuthSession`, `AuthAuditEvent` | Same User-first serialization; requires exact OPAQUE scheme, expected credentialVersion, supported opaqueKeyId and nonempty opaqueRecord; then atomically inserts Session + `LOGIN_SUCCESS` audit. |
+
+Legacy/OPAQUE token generation and database expiry lookup occur before persistence transaction; HttpOnly/SameSite cookie write occurs after commit. Logout delegates to §44 Session-first revocation, then deletes the cookie.
+
+### 45.3 Named PostgreSQL test evidence
+
+- Challenge constraints: unique nonce digest, one pending challenge per session, consumedAt/status consistency, nonnegative credential version and digest format.
+- Issuance: only digest persisted; replacement revokes prior pending challenge; stale credential, expired/revoked or bound session rejected; concurrent issuance leaves one pending challenge; concurrent logout and issuance leave no pending challenge after logout.
+- Completion: atomic challenge consumption/device creation/session binding/audit; replay, invalid signature, cross-origin, stale version, revoked/expired session and proof transplant fail closed; concurrent completion creates exactly one device; audit failure rolls back all writes.
+- Session: legacy version capture/stale rejection/expiry and concurrent credential mutation serialization; OPAQUE exact credential version/scheme/key/record/expiry checks; LOGIN_SUCCESS audit failure rollback; logout dependent-state revocation, idempotence and audit-failure rollback.
+- Origin helper tests canonical HTTPS/loopback origins and exact same-origin browser Origin.
+
+These are service/DB and helper tests; they do not invoke the device-enrollment Route Handler exports.
+
+### 45.4 Caller and HTTP acceptance crosswalk
+
+| Route | Persistence caller | HTTP acceptance |
+|---|---|---|
+| `POST /api/auth/login` | `createAuthSession` | Existing §43 crosswalk; no route acceptance claimed here. |
+| `POST /api/auth/opaque/login/finish` | `createOpaqueAuthSession` | Existing §43 crosswalk; no route acceptance claimed here. |
+| `POST /api/auth/logout` | `destroyAuthSession → revokeAuthSession` | Existing §37/§43 logout gaps remain. |
+| `POST /api/auth/device-enrollment/start` | `getCurrentAuthSessionContext → issueDeviceEnrollmentChallenge` | OPEN: 401/403/rate-limit/409/503 branches and 200 challenge JSON + no-store/Pragma headers need direct assertions. |
+| `POST /api/auth/device-enrollment/finish` | `getCurrentAuthSessionContext → completeDeviceEnrollment` | OPEN: 401/403/415/rate-limit/400/413/422/409/503 branches and 200 ACTIVE result + no-store/Pragma headers need direct assertions. |
+
+No dedicated HTTP tests invoking the two device-enrollment Route Handler exports were identified in the reviewed test tree. The §43 route inventory remains authoritative; this section adds caller/persistence evidence only.
+
+### 45.5 Audit disposition and remaining work
+
+- `LOGIN_SUCCESS`, `DEVICE_ENROLLMENT_CHALLENGE_ISSUED` and `DEVICE_ENROLLED` are written atomically with their persistence transitions.
+- `getCurrentAuthSessionContext` calls `revokeAuthSession` without explicit `LOGOUT` event type when cleaning up stale-version or expired sessions. This is an observed behavior, not silently classified as defect or accepted exception; reconcile it with the platform audit operation catalog and completeness requirement.
+- Continue the shared HTTP acceptance harness for both device-enrollment handlers and the remaining SSO/Calendar persistence statement maps.
+- No runtime, schema, migration, test behavior, workspace or CI workflow changed. This does not close the full 24-table/225-column map, 31-route HTTP acceptance, KEK lifecycle, rate-limit concurrency suite or G4 asset ownership blockers.
+

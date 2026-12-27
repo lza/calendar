@@ -6073,3 +6073,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 设备撤销的 DEVICE_REVOKED 审计与状态变更同事务；LOGOUT审计为可选同事务写入；审计插入失败的设备撤销整体回滚已有专门测试。服务/DB测试仍不等于Route Handler HTTP验收。
 - 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0/G1/G2/G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。
 - 下一步：继续映射 `device-enrollment.ts` 与 `session.ts`，比较共享身份/会话/设备表的锁顺序和测试后置断言；不创建workspace、不迁移源码、不拆分数据库。
+
+## 2026-12-28 — 阶段 1 G4：Device Enrollment 与 Session 30 个数据库语句点交叉映射
+
+- 首先核验上一提交 `be273cb60fb6119a43abe4794d537b5a74223dfe`：PR Shared CI Run `52134882961` / Job `161210005539` completed / success，全部步骤通过；Push Run `52134876223` success。PR #72 head与分支一致，仍 Open / Draft / Unmerged。
+- 新增蓝图 §45 与manifest `reviewAudit.deviceEnrollmentAndSessionStatementMap`。读取 `device-enrollment.ts`、`session.ts`、auth-core/auth-security schema、设备登记挑战/签发/完成、Session版本、OPAQUE Session、login/logout和Origin测试；同时复核 legacy login、OPAQUE login finish、logout、device enrollment start/finish五个调用路由。
+- 定向映射30个数据库查询/语句点：设备登记18、Session 12。设备登记锁顺序 User→UserCredential→AuthSession→DeviceEnrollmentChallenge；证明验证在事务外，挑战/凭据/session状态在锁内重新验证；挑战消费、AuthDevice创建、AuthSession绑定和DEVICE_ENROLLED审计原子提交。Session创建以User行锁串行化，LOGIN_SUCCESS与AuthSession同事务；cookie在提交后写入。
+- 既有命名测试提供一次性nonce摘要存储、挑战替换、并发签发/登出、proof重放/移植拒绝、并发完成单设备、审计失败整体回滚、凭据版本串行化、OPAQUE credential约束和logout审计回滚等数据库证据。服务测试不等于HTTP验收。
+- 明确记录审计待决项：过期或credential-version失效的Session清理调用`revokeAuthSession`时未指定LOGOUT事件；需与平台审计事件目录核对是否要求专用自动撤销事件。两个设备登记handler仍缺直接HTTP测试。
+- 本批只更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10全部G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。
+- 下一步：先解决审计事件语义的文档处置，再继续剩余SSO/Calendar语句映射；不提前创建workspace、不迁移源码、不拆分数据库。

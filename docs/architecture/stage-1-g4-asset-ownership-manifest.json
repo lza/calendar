@@ -12309,8 +12309,440 @@
         "Continue SSO and Calendar raw SQL/Drizzle statement maps until every production persistence owner and maintenance script is accounted for.",
         "Join this table map to the 31 Route Handler source/service/test crosswalk and eventual real HTTP assertions."
       ]
+    },
+    "deviceEnrollmentAndSessionStatementMap": {
+      "auditedHead": "be273cb60fb6119a43abe4794d537b5a74223dfe",
+      "auditedAt": "2026-12-28",
+      "status": "TARGETED_DEVICE_ENROLLMENT_AND_SESSION_STATEMENT_MAP_PARTIAL",
+      "scope": "Two persistence modules, five caller routes and named PostgreSQL suites; 30 database query/statement sites (18 device enrollment, 12 session). Delegated revokeAuthSession is cross-referenced to authPersistenceStatementMap and not recounted.",
+      "sourceFiles": [
+        {
+          "path": "lib/security/device-enrollment.ts",
+          "sha": "5cc1f560208ee7320f5bf414e3b910b906c541c7"
+        },
+        {
+          "path": "lib/session.ts",
+          "sha": "916b01ab17c0718277a2cd35166649bf477d6a4c"
+        },
+        {
+          "path": "lib/db/schema/auth-core.ts",
+          "sha": "623fc5dc58202c87c7dc18468c0a7765c3bee4ce"
+        },
+        {
+          "path": "lib/db/schema/auth-security.ts",
+          "sha": "2459624d3769b4dbf888100ac9012f14cf8169f2"
+        },
+        {
+          "path": "tests/device-enrollment-challenge.integration.test.ts",
+          "sha": "c24e96059dbdbf6e17d7ebf69519a08e02b71545"
+        },
+        {
+          "path": "tests/device-enrollment-issuance.integration.test.ts",
+          "sha": "1de037b081d694421e6a4f39930aa7779069a72f"
+        },
+        {
+          "path": "tests/device-enrollment-finish.integration.test.ts",
+          "sha": "7d1edb6c8da7f8035f22b61788aa631fb954cdeb"
+        },
+        {
+          "path": "tests/device-enrollment-origin.test.ts",
+          "sha": "99c0434ce22f64daa18e695f2a2311f3909f4ef2"
+        },
+        {
+          "path": "tests/auth-session-version.integration.test.ts",
+          "sha": "1f98118e516276d3d13e8a7fd52f0c41a27f948d"
+        },
+        {
+          "path": "tests/opaque-auth-session.integration.test.ts",
+          "sha": "1d84cb1d7c2a637737d534becc2ea6dec96bda1c"
+        },
+        {
+          "path": "tests/login-logout-audit.integration.test.ts",
+          "sha": "311f6a45011e2741e01b42f3bacb3399311a8944"
+        },
+        {
+          "path": "app/api/auth/login/route.ts",
+          "sha": "b4cbc735d77ae7bde9a71375d72d463b5e777d7f"
+        },
+        {
+          "path": "app/api/auth/opaque/login/finish/route.ts",
+          "sha": "0aa99e2678f7c6b897cb881fd2c781e8990a7bbe"
+        },
+        {
+          "path": "app/api/auth/logout/route.ts",
+          "sha": "c6a439398fc1186941e0621b3fda4424de65adda"
+        },
+        {
+          "path": "app/api/auth/device-enrollment/start/route.ts",
+          "sha": "1a8b4c755fbbe89bcb342bb50e21bfc7eeebaabb"
+        },
+        {
+          "path": "app/api/auth/device-enrollment/finish/route.ts",
+          "sha": "82f0d0ee17614b4b00ec37f573c21aef80e40059"
+        }
+      ],
+      "operationSites": {
+        "deviceEnrollment": 18,
+        "session": 12,
+        "total": 30,
+        "delegatedRevokeAuthSessionCounted": false
+      },
+      "deviceEnrollment": {
+        "functions": [
+          {
+            "name": "issueDeviceEnrollmentChallenge",
+            "sites": 8,
+            "tables": [
+              "User",
+              "UserCredential",
+              "AuthSession",
+              "DeviceEnrollmentChallenge",
+              "AuthAuditEvent"
+            ],
+            "summary": "Locks User → UserCredential → AuthSession; validates credential version, live/unrevoked session and unbound device; locks pending challenges ordered by id and revokes prior pending rows; reads PostgreSQL clock; inserts new challenge with nonce digest/origin/version/expiry and DEVICE_ENROLLMENT_CHALLENGE_ISSUED audit in same transaction."
+          },
+          {
+            "name": "completeDeviceEnrollment",
+            "sites": 10,
+            "tables": [
+              "DeviceEnrollmentChallenge",
+              "User",
+              "UserCredential",
+              "AuthSession",
+              "AuthDevice",
+              "AuthAuditEvent"
+            ],
+            "summary": "Reads candidate challenge before transaction and verifies canonical P-256 SPKI/ECDSA proof outside transaction; then locks User → UserCredential → AuthSession → challenge, rechecks all state/expiry, consumes one challenge, inserts ACTIVE AuthDevice, conditionally binds Session, and inserts DEVICE_ENROLLED audit in same transaction."
+          }
+        ],
+        "tableAccess": [
+          {
+            "table": "User",
+            "read": [
+              "id"
+            ],
+            "filter": [
+              "id"
+            ],
+            "lock": [
+              "id"
+            ],
+            "write": []
+          },
+          {
+            "table": "UserCredential",
+            "read": [
+              "credentialVersion"
+            ],
+            "filter": [
+              "userId"
+            ],
+            "lock": [
+              "userId"
+            ],
+            "write": []
+          },
+          {
+            "table": "AuthSession",
+            "read": [
+              "id",
+              "userId",
+              "credentialVersion",
+              "deviceId",
+              "deviceOwnerId",
+              "revokedAt",
+              "expiresAt"
+            ],
+            "filter": [
+              "id",
+              "userId",
+              "credentialVersion",
+              "deviceId",
+              "deviceOwnerId",
+              "revokedAt",
+              "expiresAt"
+            ],
+            "lock": [
+              "id"
+            ],
+            "write": [
+              "deviceId",
+              "deviceOwnerId"
+            ]
+          },
+          {
+            "table": "DeviceEnrollmentChallenge",
+            "read": [
+              "id",
+              "userId",
+              "sessionId",
+              "credentialVersion",
+              "nonceHash",
+              "origin",
+              "status",
+              "expiresAt"
+            ],
+            "filter": [
+              "id",
+              "userId",
+              "sessionId",
+              "credentialVersion",
+              "nonceHash",
+              "origin",
+              "status",
+              "expiresAt"
+            ],
+            "lock": [
+              "id"
+            ],
+            "write": [
+              "id",
+              "userId",
+              "sessionId",
+              "credentialVersion",
+              "nonceHash",
+              "origin",
+              "status",
+              "expiresAt",
+              "consumedAt"
+            ]
+          },
+          {
+            "table": "AuthDevice",
+            "read": [],
+            "filter": [],
+            "lock": [],
+            "write": [
+              "id",
+              "userId",
+              "publicKeySpki",
+              "algorithm",
+              "status",
+              "credentialVersion",
+              "label"
+            ]
+          },
+          {
+            "table": "AuthAuditEvent",
+            "read": [],
+            "filter": [],
+            "lock": [],
+            "write": [
+              "id",
+              "userId",
+              "sessionId",
+              "deviceId",
+              "eventType",
+              "result",
+              "metadata"
+            ]
+          }
+        ],
+        "lockOrder": "User → UserCredential → AuthSession → DeviceEnrollmentChallenge. Candidate read and cryptographic proof verification occur before the write transaction; all security-relevant state is rechecked under locks.",
+        "externalIo": "Nonce generation/hash and P-256 key parsing/signature verification are local computation outside the transaction. No HTTP/SMTP/filesystem/key-provider operation appears inside reviewed callbacks.",
+        "tests": [
+          "Challenge constraints: unique nonce digest, one pending challenge per session, consumedAt/status consistency, nonnegative credential version and digest format.",
+          "Issuance: only digest persisted; replacement revokes prior pending challenge; stale credential, expired/revoked or bound session rejected; concurrent issuance leaves one pending challenge; concurrent logout and issuance leave no pending challenge after logout.",
+          "Completion: atomic challenge consumption/device creation/session binding/audit; replay, invalid signature, cross-origin, stale version, revoked/expired session and proof transplant fail closed; concurrent completion creates exactly one device; audit failure rolls back all writes.",
+          "Origin helper accepts canonical HTTPS/loopback only and requires exact same-origin browser Origin."
+        ]
+      },
+      "session": {
+        "functions": [
+          {
+            "name": "getDatabaseSessionExpiry",
+            "sites": 1,
+            "tables": [],
+            "summary": "Reads PostgreSQL clock_timestamp() plus configured 30-day lifetime."
+          },
+          {
+            "name": "getCurrentAuthSessionContext",
+            "sites": 1,
+            "tables": [
+              "AuthSession",
+              "User",
+              "UserCredential"
+            ],
+            "summary": "One raw SQL join filtered by tokenHash; reads session id/version/revocation/expiry/device binding, user id/email/nickname/avatar MIME/role and current credentialVersion; expiry uses PostgreSQL clock. Stale/expired cleanup delegates to §44 revokeAuthSession."
+          },
+          {
+            "name": "persistAuthSession",
+            "sites": 5,
+            "tables": [
+              "User",
+              "UserCredential",
+              "AuthSession",
+              "AuthAuditEvent"
+            ],
+            "summary": "Locks User.id as serialization point, reads credentialVersion, checks supplied expiry against PostgreSQL clock, inserts AuthSession and LOGIN_SUCCESS audit in same transaction."
+          },
+          {
+            "name": "persistOpaqueAuthSession",
+            "sites": 5,
+            "tables": [
+              "User",
+              "UserCredential",
+              "AuthSession",
+              "AuthAuditEvent"
+            ],
+            "summary": "Locks User.id, reads authScheme/version/opaqueKeyId/opaqueRecord and requires exact supported OPAQUE credential; checks expiry, then inserts AuthSession and LOGIN_SUCCESS audit atomically."
+          }
+        ],
+        "tableAccess": [
+          {
+            "table": "User",
+            "read": [
+              "id",
+              "email",
+              "nickname",
+              "avatarMimeType",
+              "role"
+            ],
+            "filter": [
+              "id"
+            ],
+            "lock": [
+              "id"
+            ],
+            "write": []
+          },
+          {
+            "table": "UserCredential",
+            "read": [
+              "userId",
+              "authScheme",
+              "credentialVersion",
+              "opaqueKeyId",
+              "opaqueRecord"
+            ],
+            "filter": [
+              "userId"
+            ],
+            "lock": [],
+            "write": []
+          },
+          {
+            "table": "AuthSession",
+            "read": [
+              "id",
+              "tokenHash",
+              "userId",
+              "credentialVersion",
+              "revokedAt",
+              "expiresAt",
+              "deviceId",
+              "deviceOwnerId"
+            ],
+            "filter": [
+              "tokenHash"
+            ],
+            "lock": [],
+            "write": [
+              "id",
+              "tokenHash",
+              "userId",
+              "credentialVersion",
+              "expiresAt"
+            ]
+          },
+          {
+            "table": "AuthAuditEvent",
+            "read": [],
+            "filter": [],
+            "lock": [],
+            "write": [
+              "id",
+              "userId",
+              "sessionId",
+              "eventType",
+              "result",
+              "metadata"
+            ]
+          }
+        ],
+        "lockOrder": "Session creation uses User row lock → UserCredential read → AuthSession insert → AuthAuditEvent insert. Credential transitions serialize on the same User row. Current-session resolution is a non-locking read; stale/expired cleanup delegates to the §44 Session-first revokeAuthSession path.",
+        "cookieBoundary": "Legacy/OPAQUE token generation and DB expiry lookup occur before persistence transaction; HttpOnly/SameSite cookie write occurs after commit. Logout deletes cookie after delegated revocation.",
+        "audit": "LOGIN_SUCCESS and AuthSession insertion are atomic in both flows; dedicated tests inject audit failure and assert no session/audit remains. Automatic stale-version/expiry cleanup invokes revokeAuthSession without explicit LOGOUT event type; reconcile whether a distinct catalogued audit event is required.",
+        "tests": [
+          "Legacy session version capture, stale expected-version rejection, expiry rejection and serialization against concurrent credential mutation on User row.",
+          "OPAQUE exact version/scheme/key-id/nonempty-record/expiry checks and LOGIN_SUCCESS audit-failure rollback.",
+          "Login/logout same-session audit, dependent enrollment/channel/recovery revocation, idempotent second logout, login audit rollback and logout audit rollback."
+        ]
+      },
+      "routeCallers": [
+        {
+          "route": "POST /api/auth/login",
+          "caller": "createAuthSession",
+          "sourceSha": "b4cbc735d77ae7bde9a71375d72d463b5e777d7f"
+        },
+        {
+          "route": "POST /api/auth/opaque/login/finish",
+          "caller": "createOpaqueAuthSession",
+          "sourceSha": "0aa99e2678f7c6b897cb881fd2c781e8990a7bbe"
+        },
+        {
+          "route": "POST /api/auth/logout",
+          "caller": "destroyAuthSession → revokeAuthSession",
+          "sourceSha": "c6a439398fc1186941e0621b3fda4424de65adda"
+        },
+        {
+          "route": "POST /api/auth/device-enrollment/start",
+          "caller": "getCurrentAuthSessionContext → issueDeviceEnrollmentChallenge",
+          "sourceSha": "1a8b4c755fbbe89bcb342bb50e21bfc7eeebaabb"
+        },
+        {
+          "route": "POST /api/auth/device-enrollment/finish",
+          "caller": "getCurrentAuthSessionContext → completeDeviceEnrollment",
+          "sourceSha": "82f0d0ee17614b4b00ec37f573c21aef80e40059"
+        }
+      ],
+      "httpAcceptance": {
+        "status": "OPEN",
+        "note": "Reviewed tree contains service/DB integration and origin helper tests, but no dedicated tests invoking the two device-enrollment Route Handler exports. §43 route inventory remains authoritative; this section adds caller/persistence evidence only.",
+        "startBranches": [
+          "401 no session",
+          "403 invalid origin/no-store",
+          "rate-limit response",
+          "409 already-bound",
+          "401 unavailable/stale session",
+          "200 challenge JSON with no-store and Pragma no-cache",
+          "503 persistence failure/no-store"
+        ],
+        "finishBranches": [
+          "401 no session",
+          "403 invalid origin/no-store",
+          "415 non-JSON",
+          "rate-limit response",
+          "400 invalid JSON",
+          "413 oversized body",
+          "422 invalid schema or noncanonical key/signature",
+          "409 invalid/expired/replayed proof with no-store and Pragma",
+          "200 ACTIVE device with no-store and Pragma",
+          "503 persistence failure/no-store"
+        ]
+      },
+      "findings": [
+        "Device enrollment lock order is compatible with User-first credential/session serialization; concurrent logout/issuance test proves no pending challenge remains after logout wins.",
+        "Proof verification occurs before write transaction; challenge, credential, session and expiry are revalidated under locks.",
+        "Challenge consumption, AuthDevice insert, AuthSession binding and DEVICE_ENROLLED audit are atomic and audit-failure rollback is tested.",
+        "Legacy and OPAQUE Session creation serialize on User and atomically persist LOGIN_SUCCESS with AuthSession; cookie writes occur after DB commit.",
+        "Current-session resolution uses narrow raw SQL projections across three logical tables and delegates stale/expired cleanup to §44 revocation helper."
+      ],
+      "limitations": [
+        "Targeted map only; not all callers of getCurrentAuthSessionContext or all 31 HTTP route acceptance cases.",
+        "Column map is limited to reviewed statements and does not establish globally unused columns or replace 24-table/225-column inventory.",
+        "No direct HTTP tests for the two device-enrollment handler exports; service tests are not HTTP acceptance.",
+        "Automatic stale/expired cleanup audit semantics require reconciliation; this review neither marks it a defect nor accepts an exception.",
+        "Whole-program transaction/helper graph, remaining persistence owners, maintenance scripts, KEK lifecycle, rate-limit concurrency suite and G4 asset decisions remain open."
+      ],
+      "nextSteps": [
+        "Reconcile stale/expired Session cleanup with the platform audit operation catalog and record an explicit disposition.",
+        "Add device-enrollment HTTP handler assertions for status/body/cache headers and DB/audit before-after behavior, including success, denial, replay, expiry, rate-limit and audit failure.",
+        "Continue remaining SSO and Calendar production persistence statement maps and whole-program transaction/helper review.",
+        "Compare remaining Session/AuthDevice/AuthSession lock-taking callers with canonical User-first serialization; retain documented Session-first revokeAuthSession as a deliberate exception."
+      ]
     }
   },
-  "auditedHead": "945d27be5e08dad06ec4617d79af8f6b2c5874b2",
+  "auditedHead": "be273cb60fb6119a43abe4794d537b5a74223dfe",
   "auditedAt": "2026-12-28"
 }
