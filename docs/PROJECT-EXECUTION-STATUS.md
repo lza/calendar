@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0 COMPLETE、G1 IN_PROGRESS。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
+> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0 COMPLETE、G1 COMPLETE、G2 IN_PROGRESS。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -47,7 +47,7 @@
 
 | 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
 |---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | **G0 COMPLETE；G1 IN_PROGRESS；实现未开始** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
+| 1 | Monorepo / SSO 总体架构 | **G0 COMPLETE；G1 COMPLETE；G2 IN_PROGRESS；G3/G4 未开始** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0 COMPLETE；阶段 1 G1 IN_PROGRESS（架构文档/ADR 一致性核验与权威基线）；阶段 1 G2–G4 与阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0 COMPLETE、G1 COMPLETE、G2 IN_PROGRESS（G0→G1→现状实现→测试→CI 首轮双向映射）；阶段 1 G3/G4 与阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -5350,3 +5350,26 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 结论：阶段 1 G1 标记 COMPLETE，文档基线 SHA 为 `9b3b8868198ae3d3cdb00c264df4c50234b39a28`。G0 继续 COMPLETE；G2 准入但尚未开始；G3/G4 与阶段 2–10 保持 NOT_STARTED。GOV-ARCH-007 的专项规范误标全局自动语义检查仍按 G2/G3 分流，不能因人工 G1 复核而标记完成。
 - PR #72 保持 Open / Draft / Unmerged；未合并、未转 Ready、未改写历史。本次仅更新中央矩阵与执行台账，不修改应用代码、数据库、Migration、测试逻辑或 CI workflow。
 - 下一步：启动阶段 1 G2，在现有中央矩阵中建立 G0 验收条款、G1 权威规范/ADR、实现入口、测试断言和 CI 门禁的双向追踪；先完成映射和缺口分流，不提前开展 G4 实现。
+
+
+## 2026-12-27 — 阶段 1 G2 首轮双向追踪
+
+**阶段与准入**
+- WP0 保持 CLOSED；阶段 1 G0 COMPLETE；阶段 1 G1 COMPLETE；阶段 1 G2 进入 IN_PROGRESS。阶段 1 G3/G4 与阶段 2–10 的 45 个单元仍 NOT_STARTED。
+- G1 文档基线：`9b3b8868198ae3d3cdb00c264df4c50234b39a28`。
+- 当前现状快照 / 本轮开始 HEAD：`2195deae02b89cc36e99eeb6bfbd398ce0433fe2`。
+- 收口提交 CI：PR Run `52072178318` / Shared CI Job `161009321672` completed / success；Typecheck、Drizzle baseline/deploy/ACL/rollback、历史 Prisma archive、无物理 FK/Trigger、Unit/PostgreSQL Integration Tests、测试后 ACL/Trigger 清理、Next.js Production Build 均通过。
+- PR #72 继续 Open / Draft / Unmerged；本轮未改变 PR 生命周期。
+
+**G2 首轮工作**
+- 复用 `PLATFORM-REQUIREMENTS-TRACEABILITY.md` 原有 50 单元矩阵和现有 GOV ID，未创建新 ID、平行矩阵或状态系统。
+- 将阶段 1 G0 的七项冻结要求逐项映射到 G1 权威规范、相关 GOV ID、当前实现入口、现有测试/断言、CI job 和缺口。
+- 增加实现入口反向索引，明确当前单根 Next.js 应用、单数据库、共享 schema/Pool、缺少 workspace/contracts/SDK/per-app CI/跨 app security boundary 的事实。
+- 将候选现有实现与目标架构验收分开：现有 Drizzle/认证/审计/测试门禁只能证明当前单体能力，不证明 SSO/Calendar 独立化。
+- 没有修改应用代码、数据库、Migration、测试逻辑或 CI workflow；没有启动 G3/G4。
+
+**当前缺口与下一步**
+- G2 首轮映射已建立，但尚需完成缺口责任阶段/依赖复核、测试断言清单与逐项状态校准；G2 保持 IN_PROGRESS。
+- 目标 package/workspace 与依赖边界归阶段 1 G4；跨应用 contracts/SDK 的首期结构归阶段 1 G4，授权/审计运行语义分别归阶段 2/6/8；物理无 FK 规则归阶段 3，Drizzle 权威/历史 Prisma 归阶段 5；SSO 独立 DB/deploy 归阶段 6，Calendar app/DB/test/deploy 归阶段 7，跨应用 E2E/生产恢复部署归阶段 10。
+- G3 自动门禁需在 G2 完成后复核；不得提前修改 workflow 或用当前 Shared CI success 冒充 G3。
+- PR #72 保持 Open / Draft / Unmerged，不合并、不转 Ready、不改写历史。

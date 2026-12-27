@@ -58,11 +58,11 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | 阶段 | 阶段名称 | 治理环节 | 当前状态 | 当前证据 / 阻塞 / 待办 | 下一步 |
 |---:|---|---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | G0 | COMPLETE | WP0 CLOSED；G0 冻结文档覆盖目标/范围/非目标、SSO/Calendar 所有权、package/依赖方向、数据库/测试/CI/deploy 边界、跨应用契约、风险与验收条件。2026-12-27 按 ADR-030–ADR-033 / GOV-ARCH-007 完成增量影响复核：平台共同能力与统一技术路线按适用范围继承；Next.js 仅 Web、Drizzle 仅关系型数据访问、PgBouncer 仅生产 PostgreSQL；Calendar 领域和媒体专项未被错误全局化；未改变 G0 冻结条件 | G0 保持 COMPLETE，不重开；影响复核记录已写入 G0 文件。阶段 1 G1 继续完成决策登记册适用范围澄清及剩余权威文档交叉核验；不进入 G2 |
-| 1 | Monorepo / SSO 总体架构 | G1 | COMPLETE | 权威文档与 ADR 基线完成并提交于 `9b3b8868198ae3d3cdb00c264df4c50234b39a28`；最终交叉核验覆盖全局规范索引、决策登记册、文档权威/生命周期、ADR-001–ADR-033、数据库/API/安全契约、运行时、检索、审计、测试、模块准入、Web/UI、媒体专项与 Calendar 领域边界。修正决策登记册混合范围定义、ADR-032/GOV-ARCH-006 Web-only UI 边界、全局索引表格结构、G0 权威输入引用及治理生命周期章节。确认无未解决的权威文档冲突；历史 Prisma 仅只读档案；未将模块专项要求提升为全局约束。仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地，差距已按责任阶段分流。精确 SHA PR CI Run `52071652888` / Job `161007648337` 全部通过。 | G1 CLOSED；进入阶段 1 G2，复用中央矩阵建立 G0→G1→实现入口→测试→CI 的双向要求追踪；不得提前开始 G3/G4 实现。 |
-| 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | 阶段 1 G1 已于基线 SHA `9b3b8868198ae3d3cdb00c264df4c50234b39a28` 完成；G2 尚未启动，尚无本阶段双向追踪验收证据 | 启动 G2：在现有中央矩阵中逐项映射 G0 验收条款、G1 权威规范/ADR、实现入口/配置/数据契约、测试断言与 CI 门禁；明确缺口和阶段责任，不提前实施 G4 |
-| 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，按 G0–G4 顺序推进 |
-| 1 | Monorepo / SSO 总体架构 | G4 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，按 G0–G4 顺序推进 |
+| 1 | Monorepo / SSO 总体架构 | G0 | COMPLETE | WP0 CLOSED；G0 冻结文档覆盖目标/范围/非目标、SSO/Calendar 所有权、package/依赖方向、数据库/测试/CI/deploy 边界、跨应用契约、风险与验收条件。2026-12-27 按 ADR-030–ADR-033 / GOV-ARCH-007 完成增量影响复核：平台共同能力与统一技术路线按适用范围继承；Next.js 仅 Web、Drizzle 仅关系型数据访问、PgBouncer 仅生产 PostgreSQL；Calendar 领域和媒体专项未被错误全局化；未改变 G0 冻结条件 | G0 保持 COMPLETE，不重开；G1 已完成，当前按既定 G0 冻结范围推进 G2 双向追踪 |
+| 1 | Monorepo / SSO 总体架构 | G1 | COMPLETE | 权威文档与 ADR 基线完成并提交于 `9b3b8868198ae3d3cdb00c264df4c50234b39a28`；最终交叉核验覆盖全局规范索引、决策登记册、文档权威/生命周期、ADR-001–ADR-033、数据库/API/安全契约、运行时、检索、审计、测试、模块准入、Web/UI、媒体专项与 Calendar 领域边界。修正决策登记册混合范围定义、ADR-032/GOV-ARCH-006 Web-only UI 边界、全局索引表格结构、G0 权威输入引用及治理生命周期章节。确认无未解决的权威文档冲突；历史 Prisma 仅只读档案；未将模块专项要求提升为全局约束。仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地，差距已按责任阶段分流。精确 SHA PR CI Run `52071652888` / Job `161007648337` 全部通过；收口提交 `2195deae02b89cc36e99eeb6bfbd398ce0433fe2` 的 PR CI Run `52072178318` / Job `161009321672` success。 | G1 COMPLETE；本轮进入阶段 1 G2，逐项映射 G0 验收条款、G1 权威规范、现有实现入口、测试断言与 CI；不进入 G3/G4 |
+| 1 | Monorepo / SSO 总体架构 | G2 | IN_PROGRESS | 已建立首轮 G0→G1→现状实现→测试→CI 映射（详见下方“阶段 1 G2 要求拆分与双向追踪”）；证据快照 SHA `2195deae02b89cc36e99eeb6bfbd398ce0433fe2`，PR CI Run `52072178318` / Job `161009321672` success。当前仍有多个目标边界缺失或仅有候选实现，反向入口映射和逐项失败/拒绝断言尚需补齐 | 继续完成反向入口清单、缺口/风险/失败语义与责任阶段复核；G2 未完成前不得进入 G3 或 G4 |
+| 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | G2 尚未完成；未建立并验证本阶段自动化边界门禁，不能以通用 Shared CI 通过替代 G3 | G2 完成后，扩展现有 CI 硬门禁并验证正向/负向路径 |
+| 1 | Monorepo / SSO 总体架构 | G4 | NOT_STARTED | G0–G3 尚未全部完成；目标 Monorepo、独立应用/数据库/SDK 与 PEP 尚未实施，现有单体代码仅为候选证据 | G3 精确 SHA 的硬门禁通过后，才进入阶段 1 G4 运行实现与验收 |
 | 2 | 身份认证、授权、审计与多租户模型 | G0 | NOT_STARTED | 阶段 1 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 2 复核 | 阶段 1 完成 G0–G4 并 CLOSED 后，启动阶段 2 G0 |
 | 2 | 身份认证、授权、审计与多租户模型 | G1 | NOT_STARTED | 阶段 1 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 2 复核 | 阶段 2 G0 完成后，建立本阶段权威文档/ADR 基线 |
 | 2 | 身份认证、授权、审计与多租户模型 | G2 | NOT_STARTED | 阶段 1 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 2 复核 | 阶段 2 G1 完成后，映射本阶段 GOV 要求、实现、测试、CI 与证据 |
@@ -108,6 +108,40 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | 10 | 集成、安全验收与部署 | G2 | NOT_STARTED | 阶段 9 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 10 复核 | 阶段 10 G1 完成后，映射本阶段 GOV 要求、实现、测试、CI 与证据 |
 | 10 | 集成、安全验收与部署 | G3 | NOT_STARTED | 阶段 9 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 10 复核 | 阶段 10 G2 完成后，扩展现有 CI 并验证本阶段正/负向门禁 |
 | 10 | 集成、安全验收与部署 | G4 | NOT_STARTED | 阶段 9 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 10 复核 | 阶段 10 G3 完成且 CI 通过后，开展本阶段运行实现与验收 |
+
+
+## 阶段 1 G2 要求拆分与双向追踪（进行中）
+
+> 追踪范围仅限阶段 1 G0 冻结的 Monorepo / SSO 总体架构边界。G1 权威基线为 `9b3b8868198ae3d3cdb00c264df4c50234b39a28`；当前只读现状快照为 `2195deae02b89cc36e99eeb6bfbd398ce0433fe2`。现有代码和 CI 仅作为实现候选证据，不把后续阶段产物倒签为阶段 1 已完成。沿用现有 GOV ID，不新增平行 ID 或状态系统。
+
+| G0 冻结要求 | G1 权威规范 / 决策 | GOV ID（沿用） | 当前实现入口与现状 | 测试 / 明确断言 | CI / 当前证据 | 缺口、失败语义与责任分流 |
+|---|---|---|---|---|---|---|
+| 1. Monorepo/package 边界：目标 `apps/sso`、`apps/calendar`，共享 `sso-contracts`、`sso-sdk`、`config`；根目录只做 workspace 编排 | `stage-1-monorepo-sso-g0-scope.md` §2；`monorepo-sso-platform.md` §1–2；ADR-001、ADR-005、ADR-030、ADR-033 | GOV-PLATFORM-001；GOV-ARCH-003；GOV-ARCH-007 | 当前 `package.json` 仍为 `carve-time-calendar` 单根 Next.js 应用；当前树未发现 `pnpm-workspace.yaml`、`apps/*`、`packages/*`。目标路径仅为文档目标，非现状。 | MISSING：无 workspace package 唯一性/exports/依赖边界测试；现有 `tests/database-target.test.ts` 不验证 package 拆分 | `.github/workflows/ci-checks.yml` 只有单一 Shared CI job；PR Run `52072178318` / Job `161009321672` success 仅验证当前项目质量门禁，不证明 workspace 边界 | 当前边界未实现；错误/未知 workspace 依赖应在未来 G3 负向测试中阻断。目录/package 迁移归阶段 1 G4，应用各自独立构建/发布再由阶段 6/7/10 验收。 |
+| 2. 领域所有权：SSO 唯一拥有 Subject/User、Credential、Session、Device、Tenant Membership、PDP/策略和平台审计；Calendar 只拥有日历业务数据/行为 | `stage-1-monorepo-sso-g0-scope.md` §2；`monorepo-sso-platform.md` §3；`data-ownership-map.md`；SSO/审计权威规范 | GOV-PLATFORM-001；GOV-AUTH-001–003；GOV-AUDIT-001–003 | 当前身份与 Calendar schema 同处 `lib/db/schema/*`；`lib/calendar-drizzle.ts` 同时读取 Calendar 数据和共享 `user` 表/角色；认证服务入口在 `lib/security/*`、`lib/session.ts` 与 `app/api/auth/**`。单体尚未形成物理所有权隔离。 | 候选：`tests/auth-persistence.integration.test.ts`、`tests/calendar-data.integration.test.ts`、`tests/account-devices-audit.integration.test.ts`；MISSING：无跨应用禁止写入/所有权隔离断言 | Shared CI Run `52072178318` 通过现有 PostgreSQL tests 与审计目录门禁；不证明 SSO/Calendar 独立所有权 | 需阻止 Calendar 直接写入 SSO-owned identity/credential/session/policy/audit；跨服务审计事件失败不得静默丢失。领域所有权的实际拆分归阶段 1 G4，完整身份/审计语义归阶段 2/6。 |
+| 3. 依赖方向：apps 只依赖稳定 contracts/SDK；SDK 依赖 contracts；contracts 仅纯类型/schema；禁止跨应用源码导入、反向依赖、循环依赖及浏览器入口携带 server secrets/DB deps | `stage-1-monorepo-sso-g0-scope.md` §2；`monorepo-sso-platform.md` §2；`module-onboarding-and-governance-standard.md` | GOV-PLATFORM-001；GOV-ARCH-003；GOV-ARCH-007 | 当前不存在独立 app/package 图；业务代码通过根路径别名 `@/` 访问同一源码树。尚无 contracts/SDK exports 或 server/browser 子路径。 | MISSING：无 workspace dependency graph、循环依赖、跨 app import、browser bundle server-only import 的正/负向测试 | 当前 Shared CI 有 Typecheck 与 TS safety 检查，但没有 package graph / import-boundary 专项 step | 目标依赖图未落地；违规 import、循环依赖、browser 引入 DB/secret 必须 fail closed。边界检查器归阶段 1 G3；package 拆分归阶段 1 G4。 |
+| 4. 数据库边界：SSO 与 Calendar 使用物理隔离 PostgreSQL、独立连接凭据/schema/migrations/config/seed/runtime/migrator；禁止物理 FK/ORM relation/用户 Trigger；跨库不假设事务原子性 | `stage-1-monorepo-sso-g0-scope.md` §2–3；`monorepo-sso-platform.md` §5–7；`database-and-api-contract-standard.md`；ADR-002–004 | GOV-PLATFORM-001；GOV-DB-001–004 | 当前 `lib/db/client.ts` 创建单个共享 `pg.Pool`，读取单一 `DATABASE_URL`；`lib/db/schema/index.ts` 汇总 Auth 与 Calendar schema；只有根 `drizzle/` migration 目录。当前 CI 只 provision 一个 `calendar_auth_test` 数据库。 | 候选：`tests/database-target.test.ts`、`tests/auth-persistence.integration.test.ts`、`tests/calendar-data.integration.test.ts`；MISSING：SSO/Calendar 不同 PostgreSQL server/cluster、凭据错配 fail-closed、独立 migration/seed/runtime 身份测试 | Shared CI Run `52072178318` 验证 Drizzle 空库基线、部署幂等、ACL、无物理 FK/Trigger；这些是候选 DB 策略证据，不是双数据库隔离验收 | 连接缺失/身份错配必须明确失败，禁止回退到另一 app DB；跨库操作不得宣称原子事务。物理 FK/ORM 及 Drizzle 权威正式验收分别归阶段 3/5；独立 DB 拆分归阶段 1 G4、6、7。 |
+| 5. 跨应用契约：身份/登录/授权/资源注册/审计通过受控服务协议、contracts 与 SDK；可靠跨服务事件使用获批 Outbox/Inbox/Receipt、幂等与版本校验 | `stage-1-monorepo-sso-g0-scope.md` §2；`monorepo-sso-platform.md` §2、§8；`unified-authorization-audit-execution.md` | GOV-PLATFORM-001；GOV-AUTH-001–003；GOV-AUDIT-002 | 当前没有 `packages/sso-contracts`、`packages/sso-sdk` 或独立 SSO API contract package；Calendar 业务服务与 User 数据同处共享 DB/代码树；未发现跨应用 Outbox/Inbox/Receipt runtime。 | MISSING：无 contract version/compatibility、consumer idempotency、outbox retry/dead-letter/replay 或跨服务授权拒绝测试 | Shared CI 的现有 API/DB tests 和 audit catalog 不覆盖跨服务契约；没有独立 contract job | 网络/SSO 不可用、版本不兼容、重复投递、审计接收失败均需有明确拒绝/重试/幂等语义。contracts/SDK 属阶段 1 G4；授权与审计运行时分别归阶段 8/2/6，跨库可靠投递归阶段 6/10。 |
+| 6. 工程隔离：每个 app 独立 build/typecheck/unit/integration/contract/e2e/config/DB/CI/deploy；根命令仅作编排 | `stage-1-monorepo-sso-g0-scope.md` §2；`monorepo-sso-platform.md` §2、§7；`monorepo-testing-strategy.md` | GOV-PLATFORM-001；GOV-TEST-001–004；GOV-DELIVERY-002 | 当前只有根 `package.json`、单套 Next.js 配置/测试目录/数据库环境变量和共享 CI；没有 workspace app filter 或 per-app CI。 | 候选：现有 Unit/PostgreSQL integration suites；MISSING：每 app 独立测试命令、DB isolation、contract/E2E ownership 和变更影响矩阵 | `ci-pr.yml` / `ci-push.yml` 调用同一 `ci-checks.yml`；Shared CI Run `52072178318` success，但没有每 app 独立 job 或变更选择矩阵 | 单个 app 测试失败必须阻断其 PR；无关 app 不应被隐式迁移/共享 DB。根脚本不得隐式 reset/migrate 所有 app。workflow 拆分/隔离归阶段 1 G3/G4 与阶段 6/7/10。 |
+| 7. 安全边界：服务端 PEP 与浏览器授权视图分离；SSO PDP 为决策权威；默认拒绝、最小权限、审计完整性和 server-only import boundary | `stage-1-monorepo-sso-g0-scope.md` §2；`monorepo-sso-platform.md` §1–3；`unified-authorization-audit-execution.md`；`sso-authorization-architecture-v1.md` | GOV-AUTH-001–003；GOV-AUDIT-001–003；GOV-ARCH-003 | 当前已有 `lib/session.ts`、`lib/security/*`、`app/api/auth/**`、`app/api/admin/**` 和审计 Catalog；但仍由单体应用本地会话/角色逻辑执行，未形成独立 SSO PDP、共享 PEP SDK 或 browser/server package exports。 | 候选：`tests/opaque-login-http.integration.test.ts`、认证/设备/审计 integration tests；MISSING：跨 app PEP bypass、PDP unavailable default-deny、browser import server secret、SSO revocation fence 的阶段 1 边界测试 | Shared CI 有 Typecheck、TS safety、audit catalog/metadata、DB ACL 门禁；没有 server/browser package import boundary 或跨 app PEP 门禁 | SSO PDP 不可用、未知资源/动作或身份不一致必须拒绝；审计写入失败不得把受保护操作报告为成功。PDP/PEP 完整运行语义归阶段 8，身份/审计模型归阶段 2，SSO 拆分归阶段 6。 |
+
+### 反向入口索引（实现入口 → 要求）
+
+| 现有入口 / 资产 | 对应 G0 要求 | 证据解释与边界 |
+|---|---|---|
+| `package.json`、根 `app/**`、根 `lib/**` | 1、2、3、6、7 | 单根 Next.js 应用的现状证据；不能证明目标 workspace/package 已实现。 |
+| `lib/db/client.ts`、`lib/db/schema/index.ts`、`drizzle/**`、`lib/calendar-drizzle.ts` | 2、4、5 | 共享 Pool/schema/数据访问现状；候选 Drizzle 实现不等于独立 SSO/Calendar DB 或跨服务契约。 |
+| `app/api/auth/**`、`app/api/admin/**`、`lib/session.ts`、`lib/security/**` | 2、5、7 | 当前认证/管理/安全实现入口；完整身份/授权/审计语义按阶段 2、6、8复核。 |
+| `tests/**`、`scripts/run-integration-tests.mjs`、`tests/helpers/with-rollback-transaction.ts` | 2、4、6、7 | 现有测试覆盖当前单体行为；没有 per-app/contract/E2E boundary 的测试不能被视为目标边界验收。 |
+| `.github/workflows/ci-pr.yml`、`ci-push.yml`、`ci-checks.yml` | 1、3、4、5、6、7 | 共享质量门禁现状；当前没有 workspace graph、per-app matrix、跨 app DB/contract/security gate。 |
+
+### G2 当前结论与待完成项
+
+- **已完成首轮映射：** 七项 G0 冻结要求均已关联 G1 规范、现状实现入口、现有测试/断言、CI 门禁和 GOV ID；反向入口索引已建立。
+- **现状状态：** 目标 workspace/package、物理独立 DB、contracts/SDK、依赖图、per-app 测试/CI 和 SSO PDP/PEP 边界均未落地；现有单体实现只作为候选证据。不存在可以标记为目标架构 IMPLEMENTED 的入口。
+- **证据基线：** G1 文档 SHA `9b3b8868198ae3d3cdb00c264df4c50234b39a28`；现状快照 `2195deae02b89cc36e99eeb6bfbd398ce0433fe2`；PR CI Run `52072178318` / Job `161009321672` success。该 CI 证明当前 Shared CI 检查通过，不证明目标 Monorepo 边界已实现。
+- **失败/拒绝语义：** DB 连接缺失/错配 fail-closed；未知或不可用的 PDP/资源/动作默认拒绝；跨库无事务原子性承诺；Outbox 消费必须幂等、可重试并保留失败状态；browser/server 导入越界必须由门禁阻断。上述均为 G0/G1 目标约束，运行时验收仍待对应阶段。
+- **未决风险：** 现有共享 User/Auth/Calendar schema 与单一数据库使领域所有权和部署隔离尚未成立；当前 CI 仅有一个 Shared CI job；无 contract/E2E/per-app isolation 测试。不得将现有 Drizzle 空库、ACL 或无 FK 检查外推为 SSO/Calendar 物理隔离证据。
+- **下一步唯一工作：** 完成 G2 缺口的逐项责任阶段/依赖复核与测试断言清单，再复核 G2 是否无未解释的 MISSING/PENDING；在 G2 完成前不修改 G3 门禁、不实施 G4 运行代码。
 
 ## 证据规则
 1. 证据 SHA 必须对应实际实现/配置；CI 另记录 workflow run、必需 jobs 和结论。
