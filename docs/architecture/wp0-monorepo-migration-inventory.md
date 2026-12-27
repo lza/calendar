@@ -763,3 +763,38 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - G3 gate 已通过：PR Run `52054406375` / Job `160952724189` 43/43 steps success；Push Run `52054401492` success。
 - 100% policy coverage、WP0 十阶段 backlog completeness、证据/依赖/验收字段、WP0 未关闭时禁止业务实现、WP0 关闭后要求某阶段 G4 IN_PROGRESS 等检查均已接入现有 Shared CI。
 - WP0 仍只记录证据和整改分流；不得为完成 WP0 提前实施阶段 1–10 的任务。十阶段 50 个 G0–G4 单元仍全部 NOT_STARTED。
+
+
+## 31. Environment-variable consumer / validation / deployment cross-check（2026-12-27）
+
+本节为第一轮源码交叉核验，仅记录已直接检查的消费者和部署注入差异；不把 TypeScript ambient declaration 当作运行时校验，也不在 WP0 修复部署配置。
+
+### 31.1 已确认的消费者与保护语义
+
+| 变量/变量组 | 已检查消费者 | 源码证据与约束 |
+|---|---|---|
+| `DATABASE_URL` / `DATABASE_POOL_MAX` | `lib/db/client.ts` | 缺少 URL 时使用不可连接 sentinel，避免隐式连到真实数据库；pool max 必须为 3–5，进程内不可变。 |
+| `MIGRATION_DATABASE_URL` | `drizzle.config.ts`、`lib/database-target.ts` | Drizzle CLI 缺失时使用不可连接 sentinel；reset/deploy 必须使用 `calendar_migrator`，与 `calendar_runtime` URL 指向同一 server/database。 |
+| `DATABASE_ENVIRONMENT`、`AUTH_PERSISTENCE_TEST_DATABASE_URL`、reset/seed confirmation、expected server address | `lib/database-target.ts`、`scripts/assert-database-target.ts`、角色 provisioning / test fixture | 数据库操作要求显式环境；development 限 loopback；test seed 要求 `*_test` 且 URL 精确匹配；可选 server address 核验；production destructive/role 操作有精确名称确认。 |
+| `DATABASE_ADMIN_URL`、`DATABASE_ROLE_PROVISION_CONFIRMATION` | `scripts/provision-database-roles.mjs` | 仅 role provisioning 使用；要求 runtime/migrator/admin 连接身份分离、同一目标库和管理员角色能力；production 需要数据库名确认。 |
+| `AUTH_KEY_FILE` | `lib/security/key-provider-factory.ts`、key init/check/test-account scripts | 认证 key 操作必需；不允许运行时回退到开发密钥；初始化要求非 root 专用服务账号、目录/文件权限和拒绝覆盖。 |
+| `APP_URL`、`SMTP_*` | forgot-password / OPAQUE recovery routes、`lib/password-reset-email.ts` | APP_URL 缺失时拒绝构造邮件链接；SMTP host/port/user/pass/from 必须完整且端口合法；secure 按显式配置或 465 默认推导。 |
+| password-reset budget / failure / circuit / probe lease | `lib/security/password-reset-email-control.ts` | 运行时逐项验证正整数、安全整数和上限；默认值分别 100、5、300000ms、60000ms。 |
+| `AUTH_TRUSTED_CLIENT_IP_HEADER` | `lib/security/client-ip.ts` | 只有精确配置 `x-real-ip` 才读取该 header；其他值均返回 unknown，不信任任意 forwarding header。 |
+| `OPAQUE_PROTOTYPE_ENABLED`、`NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY` | OPAQUE API route、`components/opaque-registration-prototype.tsx` | API 仅在开关精确为 true 时开放；浏览器组件要求构建时公钥 pin 且验证服务端返回公钥一致。 |
+| `NEXT_DIST_DIR` | `next.config.ts` | 仅用于隔离 HTTP integration test 的 Next.js build directory；默认 `.next`。 |
+| `POSTGRES_*`、`ADMIN_*`、`APP_DOMAIN`、`ADMIN_INITIALIZED` | `docker-compose.yml`、`scripts/deploy-ubuntu.sh` | Compose DB 服务使用 POSTGRES_*；app 当前仅注入 DATABASE_URL / ADMIN_EMAIL / ADMIN_PASSWORD；deploy 脚本负责生成 .env 与首次管理员状态。 |
+
+### 31.2 已由源码复核的部署注入缺口（分流阶段 10）
+
+- `docker-compose.yml` 的 app 环境未传入 `MIGRATION_DATABASE_URL` 和 `DATABASE_ENVIRONMENT`，但 `scripts/deploy-ubuntu.sh` 在容器中调用 `pnpm run db:deploy`；该命令通过 target guard 要求两者均显式存在，并使用 migrator 身份。当前部署链路存在配置契约不一致风险。
+- Compose app 未注入 SMTP、`APP_URL`、`AUTH_KEY_FILE`、`AUTH_TRUSTED_CLIENT_IP_HEADER`、password-reset policy 和 OPAQUE/device prototype flags；deploy 脚本虽写入 `AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip`，但 Compose 未透传。
+- Compose 未挂载 `AUTH_KEY_FILE` 所指向的宿主机 key file；Dockerfile 未声明 `NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY` build arg。若生产/预生产启用相关能力，当前配置无法证明密钥文件可用或浏览器公钥 pin 已按预期进入 build。
+- 以上属于部署契约、secret mount、build-time public configuration 和运行时变量注入问题；不在 WP0 修改。阶段 10 验收需覆盖最小权限、环境变量完整性、密钥挂载权限、build-time/public key 一致性、SMTP 连通与 trusted proxy 行为。
+
+### 31.3 尚未完成的 WP0 证据项
+
+- 对全部 `.env.example` 声明、operator/test-only variables、Compose/deploy-only variables 和 ambient variables 建立逐项 consumer/default/validation/secret-scope/CI injection 表。
+- 继续核验 `DEVICE_ENROLLMENT_PROTOTYPE_ENABLED`、test-only OPAQUE variables、CI-only flags、`DEPLOYMENT_ENVIRONMENT`、observability/runtime metadata 等变量的真实消费者；不能仅凭 ambient typing 认定变量被使用。
+- 核对所有 script、workflow、Docker build args 与 Compose environment 的注入关系，记录未使用、重复、默认值不一致和 secret exposure 风险。
+- 对每个差距登记目标阶段、依赖/风险和可执行验收条件；WP0 仅完成证据分流，不修改部署和应用实现。

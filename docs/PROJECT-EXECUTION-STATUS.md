@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`d147059607910d2a62e7d34f254cfd74dc3bad4d`（PR CI run `52051765487` success；42 个步骤全部通过；Push CI run `52051761823` success）。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`c3d1d92a1ed7cae8f6e611501d342c363b472fc1`（PR CI run `52054849623` success；42/42 主步骤及 post/cleanup 步骤全部通过；Push CI run `52054846089` success；PR Agent Review run `52054849622` skipped，不属于必需质量门禁）。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -5099,3 +5099,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `scripts/lib/wp0-remediation-disposition-policy.mjs` 及测试已纳入 maintenance catalog（45/45）；策略模块 100% lines/branches/functions coverage 通过。
 - PR Run `52054406375` / Job `160952724189`：43/43 steps success；Push Run `52054401492` success。覆盖新增 G3 gate、Typecheck、Drizzle lifecycle、空库 baseline、ACL、rollback/retry、Unit + PostgreSQL integration、post-test cleanup 和 Next.js production build。
 - G3 状态现为 CI_VERIFIED；G4 对该流程治理决策不涉及业务功能实现，仍标记 NOT_APPLICABLE。WP0 仍 IN_PROGRESS；十阶段 50 个 G0–G4 单元均 NOT_STARTED。
+
+
+### 2026-12-27：WP0 环境变量消费者第一轮交叉核验
+
+- 当前分支提交 `c3d1d92a1ed7cae8f6e611501d342c363b472fc1` 的 PR CI Run `52054849623` success；Shared CI 主 job 全部 42 个步骤（含 Unit + PostgreSQL integration、cleanup、Next.js production build）通过。Push Run `52054846089` success；PR Agent Review Run `52054849622` skipped，不影响必需 CI 结论。
+- 只读核对 `.env.example`、`types/environment.d.ts`、`lib/db/client.ts`、`lib/database-target.ts`、`drizzle.config.ts`、`lib/security/key-provider-factory.ts`、密码重置邮件/策略、OPAQUE 路由/浏览器组件、`docker-compose.yml`、`Dockerfile`、数据库角色 provisioning、admin seed、OPAQUE test-account 与 Ubuntu deploy 脚本。未执行部署、数据库管理、密钥或测试账号脚本。
+- 确认运行时 DB pool 对缺失 `DATABASE_URL` 使用不可连接 sentinel，`DATABASE_POOL_MAX` 限定 3–5；Drizzle CLI 对缺失 `MIGRATION_DATABASE_URL` 同样使用不可连接 sentinel。Schema-changing 命令要求独立 `calendar_migrator`，应用连接要求 `calendar_runtime`，且两者必须指向同一数据库。
+- `AUTH_KEY_FILE` 是 key provider 的强制入口；`APP_URL` 被密码重置与 OPAQUE 恢复邮件使用；SMTP 变量由邮件发送器逐项检查；密码重置 budget/circuit-breaker 变量在策略加载时进行正整数与上限校验；`AUTH_TRUSTED_CLIENT_IP_HEADER` 仅允许配置为可信代理覆盖的 `x-real-ip`。
+- 部署差异再次得到源码确认：Compose app 仅注入 `DATABASE_URL`、`ADMIN_EMAIL`、`ADMIN_PASSWORD`，未注入 `MIGRATION_DATABASE_URL`、`DATABASE_ENVIRONMENT`、SMTP、`APP_URL`、`AUTH_KEY_FILE`、trusted proxy header、password-reset policy 与 prototype flags；deploy 脚本却在 app 容器内调用 Drizzle deploy。Dockerfile 未提供 `NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY` build arg，Compose 未挂载 `AUTH_KEY_FILE`；deploy 生成的 `AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip` 也未透传 app 容器。
+- 上述均为当前部署配置的证据差距，分流阶段 10；不在 WP0 修改 Compose、Dockerfile、部署脚本或生产配置。其余变量（含 test-only、CI-only、ambient/runtime metadata）仍需完成逐变量 consumer/default/validation/secret-scope 对照。
+- WP0 仍 IN_PROGRESS；本轮只增加证据，不改变阶段准入。十阶段 × G0–G4 的 50 个单元仍全部 NOT_STARTED。
