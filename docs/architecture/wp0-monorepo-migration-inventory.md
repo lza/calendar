@@ -756,3 +756,10 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 
 - `scripts/lib/wp0-remediation-disposition-policy.mjs` 已登记为 `repository-validation / read-only / auditRequired=false`；CI 不允许 scripts tree 与 machine catalog 不一致。
 - 当前 scripts / maintenance catalog 为 45/45（17 unverified、21 read-only、7 test-only）。该 helper 不访问数据库、不产生外部副作用、不接触受保护业务数据。
+
+
+### 2026-12-27：ADR-029 / GOV-GOVERNANCE-003 G3 门禁验收
+
+- G3 gate 已通过：PR Run `52054406375` / Job `160952724189` 43/43 steps success；Push Run `52054401492` success。
+- 100% policy coverage、WP0 十阶段 backlog completeness、证据/依赖/验收字段、WP0 未关闭时禁止业务实现、WP0 关闭后要求某阶段 G4 IN_PROGRESS 等检查均已接入现有 Shared CI。
+- WP0 仍只记录证据和整改分流；不得为完成 WP0 提前实施阶段 1–10 的任务。十阶段 50 个 G0–G4 单元仍全部 NOT_STARTED。

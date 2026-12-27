@@ -5091,3 +5091,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - PR CI Run 52054120860：WP0 disposition policy 正负向测试及 100% lines/branches/functions coverage 步骤（step 17）success；Typecheck success；随后在 audit operation catalog coverage（step 21）失败。
 - 失败原因：新增纯只读治理 helper `scripts/lib/wp0-remediation-disposition-policy.mjs` 未登记到现有 `config/audit-operation-catalog.json` 的 maintenanceScripts 清单。该 helper 无数据库、外部网络或受保护业务数据副作用，应分类为 `repository-validation` / `read-only` / `auditRequired=false`；现已补齐 catalog 记录，不创建新 catalog。
 - 全量 PR CI 仍为 failure，不能标记 GOV-GOVERNANCE-003 CI_VERIFIED；修复后重跑完整 PR CI。
+
+
+### 2026-12-27：GOV-GOVERNANCE-003 G3 CI_VERIFIED
+
+- WP0 evidence-only / stage remediation disposition gate 已接入现有 traceability check 与 Shared CI；检查十阶段待办清单、处置证据/依赖/验收条件、WP0 状态及 G4 实施时机。
+- `scripts/lib/wp0-remediation-disposition-policy.mjs` 及测试已纳入 maintenance catalog（45/45）；策略模块 100% lines/branches/functions coverage 通过。
+- PR Run `52054406375` / Job `160952724189`：43/43 steps success；Push Run `52054401492` success。覆盖新增 G3 gate、Typecheck、Drizzle lifecycle、空库 baseline、ACL、rollback/retry、Unit + PostgreSQL integration、post-test cleanup 和 Next.js production build。
+- G3 状态现为 CI_VERIFIED；G4 对该流程治理决策不涉及业务功能实现，仍标记 NOT_APPLICABLE。WP0 仍 IN_PROGRESS；十阶段 50 个 G0–G4 单元均 NOT_STARTED。

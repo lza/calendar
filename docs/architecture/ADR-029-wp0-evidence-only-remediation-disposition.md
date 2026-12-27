@@ -1,6 +1,6 @@
 # ADR-029：WP0 证据盘点边界与后续阶段整改分流
 
-- 状态：用户已批准；G0/G1/G2 文档基线完成；G3 自动门禁待实施与验收。
+- 状态：用户已批准；G0/G1/G2 文档基线完成；G3 自动门禁已实现并在 SHA `baa2ef41d856bfea3afe7960b72830a88c39e739` / PR Run `52054406375` 验证通过。
 - 适用范围：所有项目、仓库、应用、服务、数据域、维护脚本及跨对话项目恢复。
 - 关联决策：ADR-027（需求全局化受理）、ADR-028（十阶段顺序治理）。
 - 追踪要求：GOV-GOVERNANCE-003。
@@ -23,7 +23,7 @@ WP0 是阶段 1 的先决证据工作包。若把 WP0 理解为必须修复所�
 - G0 — 完成：用户确认全局适用范围；冻结 WP0 仅证据、整改按目标阶段分流、禁止提前实施及 WP0 关闭条件。
 - G1 — 完成：本 ADR、全局索引、十阶段规范、需求治理规范、AGENTS、决策登记册、追踪矩阵、治理闭环、文档登记册和执行台账形成同一文档基线提交。
 - G2 — 完成：分配 GOV-GOVERNANCE-003，关联 ADR-029、权威规范、现有矩阵、执行台账和待实现的检查入口。
-- G3 — IMPLEMENTED / CI PENDING：现有 traceability gate 已接入 WP0 十阶段整改清单校验和实施时机检查；独立 coverage gate 验证 100% lines/branches/functions。需在本次确切 SHA 上通过正向/负向 CI 后才能标记 CI_VERIFIED。
+- G3 — CI_VERIFIED：现有 traceability gate 已接入 WP0 十阶段整改清单校验和实施时机检查；独立 coverage gate 验证 100% lines/branches/functions；maintenance catalog 已登记 validator helper。PR Run `52054406375` / SHA `baa2ef41d856bfea3afe7960b72830a88c39e739` 的 43/43 步骤通过，Push Run `52054401492` success。
 - G4 — 不适用为业务功能实现：本 ADR 是流程约束，不授权任何阶段业务整改；后续阶段只在准入后按该阶段目标实施。
 
 ## 验收
