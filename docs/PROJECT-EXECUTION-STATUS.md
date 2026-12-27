@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0 COMPLETE、G1 COMPLETE、G2 COMPLETE（本轮 G2 收口提交 CI 待确认）。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
+> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2 COMPLETE（G2 收口 SHA 1854c61539a98e8eb757070a200ca0caf8af892e 的 PR CI Run 52073511071 success）；阶段 1 G3 IN_PROGRESS（设计基线已提交，门禁实现待完成）。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -58,11 +58,31 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2 COMPLETE（G2 收口提交 CI 待确认）；阶段 1 G3 NOT_STARTED，G4 与阶段 2–10 未准入。下一步启动阶段 1 G3，复用现有 Shared CI 建立并验证 package/import/server-browser/变更影响硬门禁。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2 COMPLETE（G2 收口 SHA 1854c61539a98e8eb757070a200ca0caf8af892e 的 PR CI Run 52073511071 success）；阶段 1 G3 IN_PROGRESS（设计基线已完成，正在实现 package/import/server-browser/change-impact 硬门禁）；G4 与阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
+### 阶段 1：Monorepo / SSO 总体架构 — G3 边界门禁
+
+**设计基线**
+- [x] G2 精确 SHA 的 Shared CI 已通过；G3 设计范围和非目标已写入 docs/architecture/stage-1-monorepo-sso-g3-boundary-gates.md。
+- [x] 明确当前 root-only 模式必须兼容通过；不得在 G3 创建 workspace、移动业务代码或实现独立 app。
+- [ ] Package manifest/依赖图解析与重复/未知 package、循环依赖、跨 app dependency 正负向 fixtures。
+- [ ] TypeScript AST 静态/动态/导出/CommonJS import 扫描与跨 app / contracts / SDK 依赖方向 fixtures。
+- [ ] Browser/client 传递依赖扫描，阻断 server-only、DB、Node-only 和 secret/config imports。
+- [ ] Changed-path impact 计算与 required-job coverage；未知路径、漏选 app/job 必须 fail closed。
+- [ ] 接入现有 .github/workflows/ci-checks.yml；不创建平行 workflow。
+- [ ] 真实 root-only 仓库扫描、全套正负测试和精确 SHA Shared CI 通过。
+
+**G3 关闭条件**
+1. 各门禁纯策略模块具备 100% 目标分支覆盖或明确的覆盖率验收证据，并有正/负 fixtures。
+2. 真实仓库 root-only 模式通过，未来 workspace fixtures 的允许/禁止依赖断言通过。
+3. AST 传递依赖检查和 change-impact / required-job contract 均 fail closed。
+4. 现有 Shared CI 强制执行全部 G3 checks，精确 SHA 的 PR Shared CI 全部成功。
+5. 更新中央矩阵和本台账的实现、测试、CI 证据后，才准入 G4。
+
 ### 阶段 4：逻辑引用与应用层完整性（历史候选证据；阶段状态 NOT_STARTED）
+
 
 #### 4.1 历史关系与约束清点
 
@@ -5392,3 +5412,30 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 **下一步**
 - 本收口提交 PR CI 通过后，启动阶段 1 G3：复用现有 Shared CI，实施 package/import/server-browser/变更影响等可自动验证硬门禁，并为门禁本身建立正向/负向测试。
 - G3 未通过前不得进入 G4 运行实现；阶段 2–10 仍按严格顺序等待阶段 1 CLOSED。
+
+
+## 2026-12-27 — 阶段 1 G2 CI 验收与 G3 设计基线启动
+
+**开始时基线**
+- Branch / HEAD：feat/opaque-rfc9807-prototype / 1854c61539a98e8eb757070a200ca0caf8af892e。
+- PR #72：Open / Draft / Unmerged；PR HEAD 与分支 HEAD 一致。
+- G2 收口提交 PR Shared CI Run 52073511071 / Job 161013491253 completed / success；Typecheck、Drizzle baseline/deploy/ACL/rollback/archive/catalog、Unit + PostgreSQL Integration Tests、测试后 ACL/Trigger cleanup、Next.js production build 均通过。
+
+**本轮文档工作**
+- G2 从“CI 待确认”更新为 COMPLETE；没有把通用 Shared CI 成功误作 G3 验收。
+- 依据 G2 七项 G0 要求与责任分流，建立 G3 设计基线：package graph、TS AST import、browser/server 传递依赖、change-impact / required-job coverage 和既有 Shared CI 接入。
+- 明确 root-only 当前仓库兼容模式；真实 workspace/app/package 创建、源码移动、独立 DB、per-app build/deploy 和 PEP/PDP runtime 仍严格留在 G4 或阶段 2/6/7/8/10。
+- 新增权威实施文档 docs/architecture/stage-1-monorepo-sso-g3-boundary-gates.md，登记到现有 Document Lifecycle Registry；未新增 GOV ID、未建立平行矩阵或状态系统。
+- 本轮只更新治理文档；未修改业务代码、数据库、Migration、测试逻辑或 CI workflow。
+
+**文件与状态**
+- 中央矩阵：阶段 1 G0/G1/G2 COMPLETE；G3 IN_PROGRESS；G4 NOT_STARTED；阶段 2–10 全部 NOT_STARTED。
+- 执行台账：当前工作树与 G3 任务树已更新；Drizzle 候选证据继续归阶段 5，不单独建立进度章节。
+- 新增文件：docs/architecture/stage-1-monorepo-sso-g3-boundary-gates.md。
+- 本轮提交及新 SHA 的 Push/PR CI 待执行；CI 通过前 G3 仅为设计完成，不得标记代码/门禁验收完成。
+- PR #72 保持 Open / Draft / Unmerged，不合并、不关闭、不转 Ready、不改写历史。
+
+**下一步**
+1. 先提交本 G3 设计基线并由 Shared CI 验证文档治理与矩阵。
+2. 设计基线 CI 通过后，实施纯策略模块、AST scanner、fixture tests 和 Shared CI step；尽量合并为一个实现提交。
+3. G3 精确 SHA 的完整 PR Shared CI 通过后才进入阶段 1 G4。

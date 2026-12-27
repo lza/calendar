@@ -61,7 +61,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | 1 | Monorepo / SSO 总体架构 | G0 | COMPLETE | WP0 CLOSED；G0 冻结文档覆盖目标/范围/非目标、SSO/Calendar 所有权、package/依赖方向、数据库/测试/CI/deploy 边界、跨应用契约、风险与验收条件。2026-12-27 按 ADR-030–ADR-033 / GOV-ARCH-007 完成增量影响复核：平台共同能力与统一技术路线按适用范围继承；Next.js 仅 Web、Drizzle 仅关系型数据访问、PgBouncer 仅生产 PostgreSQL；Calendar 领域和媒体专项未被错误全局化；未改变 G0 冻结条件 | G0 保持 COMPLETE，不重开；G1 已完成，当前按既定 G0 冻结范围推进 G2 双向追踪 |
 | 1 | Monorepo / SSO 总体架构 | G1 | COMPLETE | 权威文档与 ADR 基线完成并提交于 `9b3b8868198ae3d3cdb00c264df4c50234b39a28`；最终交叉核验覆盖全局规范索引、决策登记册、文档权威/生命周期、ADR-001–ADR-033、数据库/API/安全契约、运行时、检索、审计、测试、模块准入、Web/UI、媒体专项与 Calendar 领域边界。修正决策登记册混合范围定义、ADR-032/GOV-ARCH-006 Web-only UI 边界、全局索引表格结构、G0 权威输入引用及治理生命周期章节。确认无未解决的权威文档冲突；历史 Prisma 仅只读档案；未将模块专项要求提升为全局约束。仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地，差距已按责任阶段分流。精确 SHA PR CI Run `52071652888` / Job `161007648337` 全部通过；收口提交 `2195deae02b89cc36e99eeb6bfbd398ce0433fe2` 的 PR CI Run `52072822575` / Job `161011316793` success。 | G1 COMPLETE；本轮进入阶段 1 G2，逐项映射 G0 验收条款、G1 权威规范、现有实现入口、测试断言与 CI；不进入 G3/G4 |
 | 1 | Monorepo / SSO 总体架构 | G2 | COMPLETE | G0 七项要求已逐项关联 G1 权威规范/ADR、现有入口、候选测试、当前 CI、失败语义、缺口和责任阶段；反向入口索引及逐项目标正/负向测试断言、阶段依赖分流均已补齐。现有目标实现缺口均明确标记 MISSING/PENDING，并有后续 G3/G4 或阶段 2/6/7/8/10 责任，不存在未分配缺口。文档快照 SHA `139e0792d43544b2d3df28169c720bdcb7d9e7cf`；该 SHA 的 PR CI Run `52072822575` / Job `161011316793` success。 | G2 CLOSED；下一步仅启动阶段 1 G3：将可自动验证的 package/import/server-browser/CI 边界要求接入现有 Shared CI，并验证正向与负向路径；不得进入 G4 运行实现 |
-| 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | G2 已完成首轮双向追踪；本阶段尚无 package graph、跨应用 import、browser/server import boundary、per-app CI 等专属硬门禁。通用 Shared CI 成功不等于 G3 通过 | G2 收口提交精确 SHA 的 PR CI 成功后，启动 G3：先复核可自动化要求与门禁自测，再扩展现有 Shared CI |
+| 1 | Monorepo / SSO 总体架构 | G3 | IN_PROGRESS | G2 收口提交 1854c61539a98e8eb757070a200ca0caf8af892e 的 PR Shared CI Run 52073511071 / Job 161013491253 success；G3 设计基线 stage-1-monorepo-sso-g3-boundary-gates.md 已建立，代码/fixture/CI gate 尚待实现 | 按 G3 设计基线实现 package graph、AST import、browser/server 传递依赖、change-impact/required-job coverage 的纯策略、正负 fixture 与现有 Shared CI step；G3 精确 SHA CI 通过后才准入 G4 |
 | 1 | Monorepo / SSO 总体架构 | G4 | NOT_STARTED | G0–G3 尚未全部完成；目标 Monorepo、独立应用/数据库/SDK 与 PEP 尚未实施，现有单体代码仅为候选证据 | G3 精确 SHA 的硬门禁通过后，才进入阶段 1 G4 运行实现与验收 |
 | 2 | 身份认证、授权、审计与多租户模型 | G0 | NOT_STARTED | 阶段 1 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 2 复核 | 阶段 1 完成 G0–G4 并 CLOSED 后，启动阶段 2 G0 |
 | 2 | 身份认证、授权、审计与多租户模型 | G1 | NOT_STARTED | 阶段 1 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 2 复核 | 阶段 2 G0 完成后，建立本阶段权威文档/ADR 基线 |
@@ -112,7 +112,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 ## 阶段 1 G2 要求拆分与双向追踪（完成）
 
-> 追踪范围仅限阶段 1 G0 冻结的 Monorepo / SSO 总体架构边界。G1 权威基线为 `9b3b8868198ae3d3cdb00c264df4c50234b39a28`；当前现状快照为 `139e0792d43544b2d3df28169c720bdcb7d9e7cf`（本次及首轮追踪提交均为治理文档变更，应用代码快照与 `2195deae02b89cc36e99eeb6bfbd398ce0433fe2` 相同）。PR CI Run `52072822575` / Job `161011316793` success。现有代码和 CI 仅作为实现候选证据，不把后续阶段产物倒签为阶段 1 已完成。沿用现有 GOV ID，不新增平行 ID 或状态系统。
+> 追踪范围仅限阶段 1 G0 冻结的 Monorepo / SSO 总体架构边界。G1 权威基线为 `9b3b8868198ae3d3cdb00c264df4c50234b39a28`；当前现状快照为 `1854c61539a98e8eb757070a200ca0caf8af892e`（本次及首轮追踪提交均为治理文档变更，应用代码快照与 `2195deae02b89cc36e99eeb6bfbd398ce0433fe2` 相同）。PR CI Run `52073511071` / Job `161013491253` success。现有代码和 CI 仅作为实现候选证据，不把后续阶段产物倒签为阶段 1 已完成。沿用现有 GOV ID，不新增平行 ID 或状态系统。
 
 | G0 冻结要求 | G1 权威规范 / 决策 | GOV ID（沿用） | 当前实现入口与现状 | 测试 / 明确断言 | CI / 当前证据 | 缺口、失败语义与责任分流 |
 |---|---|---|---|---|---|---|
@@ -210,3 +210,15 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 权威文档交叉核验完成：索引、ADR/决策登记册、文档权威与生命周期、数据库/API/安全契约、运行时、检索、审计、测试、模块准入及业务专项适用范围均已复核；未发现未解决的权威规范冲突。
 - G1 文档基线：`9b3b8868198ae3d3cdb00c264df4c50234b39a28`；PR #72 Shared CI Run `52071652888`、Job `161007648337` success，覆盖文档/矩阵门禁、TypeScript、PostgreSQL tests 与 Next.js production build。
 - 结论：阶段 1 G1 COMPLETE。G2 准入；G2 双向追踪尚未开始。G3/G4 与阶段 2–10 保持 NOT_STARTED。GOV-ARCH-007 的后续自动语义检查仍归 G2/G3，不因人工 G1 复核而标记完成。
+
+
+## 阶段 1 G3 边界静态门禁设计基线（进行中）
+
+> 设计文档：stage-1-monorepo-sso-g3-boundary-gates.md。本节只定义 G3 自动门禁，不创建 workspace/package 或提前实施 G4。
+
+- 前置确认：G0/G1/G2 已完成；G2 收口提交 1854c61539a98e8eb757070a200ca0caf8af892e 的 PR CI Run 52073511071 / Job 161013491253 success。
+- G3 范围：package manifest/依赖图、TS AST import 与跨 app 依赖、browser/server 传递依赖、change-impact 与 required-job coverage、既有 Shared CI 接入。
+- 实施边界：当前 root-only 单体必须作为兼容扫描模式通过；真实 apps/* / packages/* 结构、源码迁移、实际 per-app build/test/deploy 留在 G4/阶段 6/7/10。
+- 测试要求：每条门禁具备合法与违规 fixtures；覆盖重复/未知 package、循环依赖、跨 app import、contracts/SDK 反向依赖、client 间接引入 server-only/DB/secret、未知 changed path 与漏选 required job。
+- 失败语义：无法解析或无法归属的目标不得静默跳过；所有边界违规和 required-job 缺失 fail closed。
+- 当前状态：设计基线已文档化；实现、fixture、真实仓库扫描和 CI 验证仍 PENDING。G3 未通过前 G4 保持 NOT_STARTED。

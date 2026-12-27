@@ -18,6 +18,11 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/ADR-033-global-architecture-boundary-and-platform-technology-stack.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/data-ownership-map.md",
       "status": "HISTORICAL_SUPERSEDED",
       "supersededBy": [
@@ -200,6 +205,11 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/stage-1-monorepo-sso-g3-boundary-gates.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/ten-stage-g0-g4-governance.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []
@@ -357,11 +367,6 @@
     {
       "path": "README.md",
       "status": "ACTIVE",
-      "supersededBy": []
-    },
-    {
-      "path": "docs/architecture/ADR-033-global-architecture-boundary-and-platform-technology-stack.md",
-      "status": "AUTHORITATIVE",
       "supersededBy": []
     }
   ]
