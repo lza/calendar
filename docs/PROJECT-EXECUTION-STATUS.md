@@ -5021,3 +5021,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Corrected GOV-DB-001 and GOV-TEST-002 evidence cells to use full commit SHA `e838279d23d56edaab65a0da73f97421bd02eb2c` and plain-text workflow run identifiers. The CI gate itself was not weakened or changed.
 - No code/test execution occurred in failed run `52049042277`, because the traceability step failed before Typecheck and all later gates were skipped.
 - Re-run the full PR CI on the documentation correction; do not claim success until all steps complete.
+
+
+### 2026-12-27：WP0 证据边界与十阶段整改分流规则补充
+
+- 用户明确补充：无法在 WP0 合理完成的工作，应登记到十个阶段对应阶段的待办整改清单；WP0 只记录证据，不得为了强制完成 WP0 而提前实施后续阶段任务。
+- 已在既有 WP0 inventory 第 27 节记录该规则，并建立阶段 1–10 的整改分流清单。清单沿用既有十阶段和中央矩阵，不建立平行状态系统；逐项保留当前证据、依赖/风险和目标阶段验收条件。
+- WP0 关闭定义相应调整为：盘点范围证据充分、差距已归属目标阶段或获批例外、整改有验收条件；不要求后续阶段的整改在 WP0 内完成。目标阶段未准入时仅允许证据核验，不得提前实施。
+- API / Server Component 第二轮入口复核已归档：31 Route Handler / 39 API operations；9 个 Server Component reads 分布于 6 个页面；avatar multipart 仍使用自定义 parseAvatarFormData；admin routes 仍有直接 ADMIN role snapshot 检查。39 API 与 9 Server read 的 outcome coverage 均保持 pending，分别将统一 PEP/outcome 工作分流至阶段 8、管理授权治理分流至阶段 9。
+- 最新 HEAD 8e05e7c6b59337752cfd8577eb464b8cc44f78f3 的 PR CI run 52049319040 completed/success，Shared CI job 160936333580 全部步骤 success；Push CI run 52049313443 success。CI 覆盖 traceability、typecheck、Drizzle lifecycle、空库 baseline、deploy idempotency、ACL、rollback/retry、历史 Prisma archive、无物理 FK/trigger、Unit + PostgreSQL integration、post-test cleanup 与 Next.js production build。
+- 本轮仅更新盘点/执行台账，不实施阶段 1–10 的架构或代码整改。WP0 仍 IN_PROGRESS；阶段 1 G0 与十阶段全部 50 个 G0–G4 单元均 NOT_STARTED。
