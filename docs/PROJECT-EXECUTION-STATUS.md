@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE（G3 实现 SHA 5268d3451c079be6dad751656121feff88166554 的 PR CI Run 52079389564 success）；阶段 1 G4 NOT_STARTED，待本轮诊断清理/文档收口提交 CI 后准入。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
+> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE（G3 实现 SHA 5268d3451c079be6dad751656121feff88166554 的 PR CI Run 52079389564 success）；阶段 1 G4 NOT_STARTED；G3 实现与收口提交均已通过精确 SHA 的 PR/Push CI，现编制 G4 实施蓝图，待蓝图文档 CI 验收后准入。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -47,7 +47,7 @@
 
 | 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
 |---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | **G0 COMPLETE；G1 COMPLETE；G2 IN_PROGRESS；G3/G4 未开始** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
+| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 设计蓝图编制中，实施 NOT_STARTED** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
@@ -5504,3 +5504,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 更新中央矩阵和本台账，将阶段 1 G3 标记 COMPLETE；本次清理/文档收口提交仍需新的精确 SHA PR Shared CI 验收。
 - G4 保持 NOT_STARTED；最终提交 CI 通过后启动阶段 1 G4 实际 workspace/package 结构与源码迁移。仍不得提前拆分 SSO/Calendar 数据库、部署或实现 PDP/PEP runtime。
 - PR #72 保持 Open / Draft / Unmerged。
+
+
+## 2026-12-27 — 阶段 1 G4 文档先行准入准备
+
+- G3 实现验收：SHA `5268d3451c079be6dad751656121feff88166554`；PR Shared CI Run `52079389564` / Job `161032280199` success；Push CI Run `52079383560` success。
+- G3 收口清理与文档提交：SHA `b0d3b912fb895270a5e3588775bc192720c3d424`；PR Shared CI Run `52079817287` success；Push CI Run `52079812837` success。PR #72 仍 Open / Draft / Unmerged。
+- 现进入阶段 1 G4 文档先行：新增实施蓝图，明确目标 workspace 为 `apps/sso`、`apps/calendar`、`packages/sso-contracts`、`packages/sso-sdk`、`packages/config`；先做源码/路由/API/Server Component/数据库 schema 与 query/认证会话/审计/测试/脚本的所有权冻结，再分批迁移。
+- G4 仅实施 workspace 结构、package manifests、依赖方向、显式 exports、app 独立命令与根级编排；不提前拆分 SSO/Calendar 数据库（阶段 6/7）、不重写授权审计语义（阶段 2/8/9）、不执行部署分离（阶段 10），不改变 PostgreSQL/Drizzle/drizzle-zod 与无物理 FK 规范（阶段 3/5）。
+- 本提交仅为文档与注册表/矩阵/台账更新，不创建 workspace、不移动源码、不改变运行时。当前 G4 仍 NOT_STARTED；待本提交完整 Shared CI 通过后，才将 G4 更新为 IN_PROGRESS 并开始实施。

@@ -1,0 +1,140 @@
+# 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
+
+> 状态：**设计蓝图 / 待文档 CI 验收；G4 实施 NOT_STARTED**
+> 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
+> 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
+
+## 1. G4 目标与非目标
+
+将当前根目录 Next.js 单体按既定所有权拆成 pnpm workspace Monorepo。迁移必须保留既有业务行为、API 语义、数据库 schema/migration 权威、认证会话与审计完整性；以 G3 已通过的静态边界门禁作为持续硬约束。
+
+目标 workspace 集合（首期仅以下五个）：
+
+- `apps/sso`：身份、凭据、认证会话、设备、租户成员关系、授权策略/资源注册、平台审计及其 SSO 管理界面。
+- `apps/calendar`：Calendar 页面、API、领域服务、Calendar 数据访问与 Calendar 专属管理界面。
+- `packages/sso-contracts`：跨应用稳定类型、Zod schema、API/事件/资源 manifest/授权结果契约；仅纯类型与 schema，不含数据库/Next.js/React/app runtime。
+- `packages/sso-sdk`：SSO 服务端接入与 PEP、浏览器端授权视图；通过 exports 分离 browser/server 入口，只依赖 contracts。
+- `packages/config`：共享 TypeScript/ESLint 等开发配置；不放业务运行时代码。
+
+根目录仅保留 workspace 编排、锁文件、统一工具配置和 CI 入口；不得保留隐式的第三个业务应用。
+
+**G4 允许：** 建立 pnpm workspace、package manifests、共享 contracts/config 最小包、迁移应用源码与静态资源、显式 package exports、根/应用脚本编排、边界门禁适配与迁移回归测试。
+
+**G4 禁止：**
+- 不拆分 SSO 与 Calendar 的物理 PostgreSQL 数据库、credentials、migrator/runtime 身份；数据库独立化属于阶段 6/7。
+- 不改变 Drizzle + drizzle-zod 的关系型数据访问权威，不恢复 Prisma runtime，不执行历史 Prisma migration；Drizzle baseline/迁移权威属于阶段 5验收。
+- 不改变无物理 FK、逻辑引用和应用层完整性规则（阶段 3/4/5）。
+- 不重写认证/授权/撤权/审计业务语义，不提前实现新的 PDP/PEP runtime 或管理治理流程（阶段 2/8/9）。
+- 不拆分生产部署、域名、密钥/环境管理、OCI 发布和生产数据迁移（阶段 10）。
+- 不增加未批准的共享包、UI 包、业务抽象层或平行 CI workflow。
+
+## 2. 实施前冻结：源码与资源所有权清单
+
+在移动任何源码前，必须基于当前 HEAD 生成并审阅一份迁移清单，至少覆盖以下资产；不能仅凭目录名称推断所有权：
+
+1. 页面与布局：所有 Next.js page/layout/loading/error/not-found/template、Server Components、Client Components、静态资源、字体和样式。
+2. API 与服务端入口：全部 Route Handlers、Server Actions、middleware/proxy、headers/cookies/session 边界、cron/maintenance/CLI/seed 脚本。
+3. 领域源码：认证、凭据、OPAQUE、账户、设备、恢复、租户/角色/资源/审计，以及 Calendar 日期/节假日/节气/节日/个人设置等领域服务。
+4. 数据访问：Drizzle schema、migrations、drizzle config、query/repository、连接池、事务 helper、DB test helpers、数据库 target 与 ACL/catalog 检查。
+5. 安全与平台基础设施：密钥 provider、session、rate limit、audit catalog/ledger、审计写入、授权检查、错误策略、输入 schema、加密/上传下载。
+6. 契约与共享配置：可跨应用共享的纯类型、Zod schema、错误码、资源 manifest、API/event contract；区分 SDK 实现与 contracts。
+7. 测试与 fixtures：每个测试文件、helper、fixture、临时文件/密钥、数据库事务与连接归属；保留 unit/integration/contract/e2e 的现有语义与断言。
+8. 工具与交付：scripts、package scripts、GitHub Actions、Dockerfile/部署模板、文档链接、环境变量样例、生成代码与 lockfile。
+
+每个资产条目必须包含：当前路径、目标 package/路径、领域 owner（SSO / Calendar / platform shared / root tooling）、运行环境（browser/server/build/test/maintenance）、导入者/消费者、数据库归属、是否共享及理由、迁移批次、依赖/风险、测试与验收证据。存在双领域混合的文件必须先拆分职责或明确唯一 owner，不能复制实现。
+
+清单应覆盖仓库实际文件并可机器校验：无遗漏、无重复 owner、无未分配运行时入口；仅允许经明确登记的 root tooling/config 留在根目录。此盘点属于 G4 实施前置，不重开已关闭 WP0。
+
+## 3. 迁移批次与顺序
+
+### Batch 0 — workspace 骨架与工具链
+
+- 新建 `pnpm-workspace.yaml`，仅声明 `apps/*`、`packages/*`。
+- 根 `package.json` 改为 private workspace orchestrator；保留锁文件一致性和根级质量门禁命令。
+- 创建五个目标目录和最小 package manifests；所有内部依赖使用 `workspace:` 协议。
+- 先完成 packages/config 与 contracts 的最小边界，不在此批迁移业务 runtime。
+- CI 安装、变更影响、文档路径和工具命令适配必须 fail closed。
+
+### Batch 1 — contracts 与配置
+
+- 从现有代码中抽取真正跨 app 的纯类型/Zod schema；不复制 DB schema、query、服务端实现或业务逻辑。
+- contracts 仅依赖必要的纯类型/schema 库；禁止 Next.js、React、Drizzle、数据库驱动和 Node-only runtime。
+- config 仅承载开发配置，不携带 app runtime。
+- 为 contracts 明确 exports（如根入口及必要的显式 subpath），不使用 wildcard exports。
+
+### Batch 2 — SSO 应用所有权迁移
+
+- 迁移身份认证、凭据、OPAQUE、session、device、recovery、tenant membership、资源注册、授权策略与平台审计的页面/API/服务端实现到 `apps/sso`。
+- 保持现有 endpoint、cookie/session、密钥、审计 operationKey 和失败语义；除迁移必需的 import/path 修复外不顺带改业务逻辑。
+- SSO 的 Drizzle schema/migrations/runtime 仍按阶段 5现状保留其既有权威，物理 DB 隔离不在本阶段。
+
+### Batch 3 — Calendar 应用所有权迁移
+
+- 迁移 Calendar 页面/API/日期节假日节气节日模型/服务/查询/静态资产到 `apps/calendar`。
+- Calendar 不导入 SSO 数据库或 SSO 私有源码；用户/Subject 引用通过稳定 contracts/SDK 边界。
+- 不在此批更改 Calendar 业务规则、农历/法定节假日口径或产品 UI 行为。
+
+### Batch 4 — SDK 与跨应用边界
+
+- 将实际需要的 SSO API client、服务端 PEP 接入和浏览器授权视图放入 `packages/sso-sdk`；稳定输入输出类型只从 contracts 引用。
+- exports 显式区分 `./server` 与 `./browser`（及必要的根入口）；server 入口标注 server-only 并隔离 DB/Node 依赖；browser 入口的传递图不得含 server-only/DB/secrets。
+- apps 仅依赖 SDK/contracts/config；SDK 仅依赖 contracts；contracts 不依赖 app；禁止 app-to-app 源码或 package 依赖。
+- 不借 G4 实施新的跨库授权 Fence/PDP 语义；保留当前行为并为阶段 8留出契约边界。
+
+### Batch 5 — 根目录收敛与独立命令
+
+- 根目录只负责 workspace 编排；应用专属 Next config、环境变量、Drizzle config、测试配置、静态资源和构建入口归对应 app。
+- 每个 app 至少提供独立 `typecheck`、`build`、`test` 命令；按适用性提供 lint、integration、migration contract 命令。
+- 根级命令编排目标 package，任一目标失败必须 fail closed；禁止“无匹配 package 时成功”。
+- 保留一套共享 CI reusable workflow；可按受影响 package 选择工作，但必须验证 required-job coverage，不能复制平行 workflow。
+
+## 4. 依赖与导出硬约束
+
+- apps → contracts / SDK / config；SDK → contracts；contracts → 纯类型/schema依赖；config 不依赖 apps。
+- 禁止跨 app import、共享包反向依赖 app、循环依赖和通过 alias/相对路径绕过 package exports。
+- 所有 workspace package 的 exports 显式列出 subpath 与 browser/server condition；禁止 wildcard、混合层级、无效 target。
+- browser/client exports 及其传递依赖不得引入 Node built-ins、数据库驱动/ORM、server-only、密钥/私有配置。
+- server exports 可以依赖 server-only 能力，但不能被 browser graph 选中。
+- TypeScript path aliases 只用于包内源码；跨 package 引用必须使用 package name + 已声明 workspace dependency + exports。
+- 每次迁移批次都必须通过 G3 静态边界检查与 100% 行/分支/函数策略覆盖；若新策略逻辑加入，必须补齐分支测试，不能降低阈值。
+
+## 5. 测试与 CI 验收
+
+每批至少执行并记录：
+- G3 package graph、AST import/export、browser/server transitive graph、change-impact 与 required-job coverage。
+- 相关 package typecheck、unit tests、integration tests；测试数据库由 CI 隔离 PostgreSQL 提供，本地不自动创建数据库。
+- 既有 API contract / HTTP route / audit outcome / database outcome 断言必须保持；测试层不得因迁移被删除、降级或只做 snapshot。
+- app build 必须分别运行，根级 orchestrator 需验证两个 app 均被选中并执行。
+- 运行完整 Shared CI；Push 与 PR workflow 的结果分别记录；CI 通过不等于生产部署或生产 Migration。
+- 数据库测试默认每 test transaction rollback；真实提交、跨连接、并发与 DDL 例外必须登记理由与清理证明。
+
+## 6. G4 验收条件
+
+全部满足方可关闭 G4：
+
+1. `pnpm-workspace.yaml` 与 package graph 恰好包含目标五个 workspace package；无未批准额外 package。
+2. 源码/路由/API/Server Component/DB/query/auth/session/audit/tests/scripts/CI 的所有权清单覆盖完整、无重复与无未分配入口。
+3. 根目录仅保留 workspace orchestration/tooling；SSO 与 Calendar 业务源码归属清晰且无重复实现。
+4. 所有内部依赖使用 workspace 协议；依赖方向与 exports 符合本蓝图和 G0/G3。
+5. browser/server exports 及其传递依赖通过 G3 检查；策略测试行/分支/函数覆盖均为 100%。
+6. SSO 与 Calendar 分别可独立 typecheck/build/test；根级命令完整编排并 fail closed。
+7. 现有业务 API、认证会话、审计、Calendar 行为、DB schema/migration 与安全语义回归通过。
+8. 适用 unit/integration/contract/E2E 测试层均有明确映射；不以测试减少或跳过换取通过。
+9. 最新精确 HEAD 的 PR Shared CI 与 Push CI 全部成功，所有 required jobs 均已执行；PR #72 仍保持 Open / Draft / Unmerged。
+10. 中央十阶段 × G0–G4 矩阵、执行台账、文档注册表和本蓝图证据一致。
+
+## 7. 依赖、风险与停止条件
+
+- **所有权误判风险：** 未完成资产清单前不得移动代码；遇到 SSO/Calendar 混合文件先拆职责或形成可审计的唯一 owner 决议。
+- **运行时行为漂移：** 迁移批次只允许 import/path/config 适配；任何 API、认证、审计、业务行为变化单独登记到对应阶段，不混入 G4。
+- **DB 归属提前固化风险：** G4 可迁移 schema/query 文件的目录所有权，但不得建立独立物理数据库、独立 production credentials 或跨库同步。
+- **共享包膨胀风险：** 只有真实跨应用稳定契约进入 contracts/SDK；不将业务领域逻辑或媒体专项技术栈推广为平台共享包。
+- **CI 选择遗漏风险：** package change impact 与 required-job coverage 必须 fail closed；不能只运行根 job 或将未知路径忽略。
+- **停止条件：** 文件归属不明、测试层断裂、依赖图违规、browser/server 泄漏、API/审计行为回归失败、Drizzle migration 权威不清或完整 CI 未通过时，停止后续批次并修复。
+
+## 8. 文档与阶段边界
+
+- 本蓝图不修改 G0 冻结架构，不重开 WP0，不提前实施阶段 2–10。
+- 阶段 1 G4 结束后，阶段 2–10 仍按既有十阶段顺序分别完成 G0–G4；不得因 workspace 已创建而跳过阶段门槛。
+- 阶段 5负责 Drizzle 权威切换与历史 Prisma 档案最终验收；阶段 6/7负责 SSO/Calendar 独立数据库与运行环境；阶段 8/9负责 PDP/PEP 与管理治理；阶段 10负责集成、安全、生产部署和恢复验收。
+- G4 蓝图的设计文档 CI 通过后，更新中央矩阵/台账为 G4 IN_PROGRESS，再开始 Batch 0；未通过前不创建 workspace、不移动业务源码。

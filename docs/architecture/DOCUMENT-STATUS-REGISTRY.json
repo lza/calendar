@@ -368,6 +368,11 @@
       "path": "README.md",
       "status": "ACTIVE",
       "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/stage-1-monorepo-sso-g4-implementation-blueprint.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
     }
   ]
 }
