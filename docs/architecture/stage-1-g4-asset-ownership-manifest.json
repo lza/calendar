@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "dc0a3e45fcdded3992b1c56b9fcff9b5795dca70",
+    "auditedHead": "cd970c776f5114fc23a651388e198b741c5652f2",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -13533,6 +13533,202 @@
         "Continue remaining Calendar raw-SQL/query callers and SSO maintenance scripts.",
         "Add direct HTTP tests for Calendar route status/body/header/authentication and DB/audit before-after outcomes.",
         "Keep bootstrap transaction semantics unchanged unless a separately approved consistency requirement is introduced."
+      ]
+    },
+    "ssoMaintenanceAndCalendarQueryCrosswalk": {
+      "auditedHead": "cd970c776f5114fc23a651388e198b741c5652f2",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_OPEN",
+      "sourceBlobs": {
+        "auditAuthKeyRegistry": "d79d6a119a7c23f5b77a99788fe04a5bf5ed6b0c",
+        "auditDatabasePolicy": "5132c4ab49288d0ee3a6670d8380e5a67a42a176",
+        "registerAuthKeyMetadata": "b65b03e3b298f0da591d0804c555395de2e388ff",
+        "seedAdmin": "bde04221e532171c05c493311294e3c827e6bdf6",
+        "seedChinaFestivals": "c9b892379a4c2a690967f51b3d090f570340d15c",
+        "seedDrizzleSystemData": "61467720b177c1ccc8e30cca7cb6252add73a25f",
+        "cleanupTestAuditTriggers": "ee358cb27410bb0408536d3b10c592ca527d32cb",
+        "maintenanceDbTarget": "473c94a4800d8fedd0f368ad97cc2364fd7a4b23",
+        "assertAuditLedgerPrivileges": "073966a5b5d95b6eca25a1e583b0da15b8bfb1a5",
+        "checkAuditMetadataWritePolicy": "a4294ecee8d8853d6b93b4c9eeced91f660bcf5d",
+        "exportPostgresCatalog": "22c9089195b18bfcca51a489e9486700783fd593",
+        "backupDb": "a7e07e089d189a08d7b102a439e89d10da8c3a22",
+        "restoreDb": "9a4c0ffa62aa99b53831819003bcf4ecfcc820a6",
+        "holidayData": "609039c024fe9b7a54bf9bb1f20de5ffa4d375bd",
+        "holidayHistory": "27de7f762bea55056f03cebbe522ae4c1946c981",
+        "festivalDto": "7a43e5374c18aecafae59de2220839b452d870bf",
+        "calendarDomain": "da1236d912195a2c664bb8cfbe679ce63ae86a65",
+        "chinaHolidays": "174ac86f594885c967fec0e68124084fcc222db8"
+      },
+      "persistenceAndOwnership": [
+        {
+          "script": "audit-auth-key-registry.ts",
+          "owner": "SSO operations",
+          "mode": "read-only",
+          "tables": [
+            "OpaqueServerKeyVersion"
+          ],
+          "externalDependencies": [
+            "configured key provider"
+          ],
+          "evidence": "Pure registry consistency comparison; nonzero exit on mismatch."
+        },
+        {
+          "script": "register-auth-key-metadata.ts",
+          "owner": "SSO operations",
+          "mode": "mutating metadata registration",
+          "tables": [
+            "OpaqueServerKeyVersion"
+          ],
+          "transaction": "SERIALIZABLE; locks existing rows; inserts missing metadata only; does not rewrite existing lifecycle state.",
+          "risk": "No direct process-level/database integration test identified in named test inventory; not a key rotation executor."
+        },
+        {
+          "script": "seed-admin.ts",
+          "owner": "cross-domain bootstrap (disposition required)",
+          "mode": "mutating seed",
+          "tables": [
+            "User (SSO)",
+            "CalendarSettings (Calendar)"
+          ],
+          "transaction": "Password hash computed before transaction; User admin upsert and Calendar settings insert in one transaction.",
+          "risk": "Second confirmed SSO→Calendar write coupling after account registration §46; resolve in Stage 6/7."
+        },
+        {
+          "script": "seed-china-festivals.ts",
+          "owner": "Calendar",
+          "mode": "idempotent reference seed",
+          "tables": [
+            "ChinaFestival"
+          ],
+          "transaction": "CN catalog upsert by (country,key) in one transaction."
+        },
+        {
+          "script": "seed-drizzle-system-data.ts",
+          "owner": "SSO",
+          "mode": "idempotent singleton seed",
+          "tables": [
+            "PasswordResetEmailControl"
+          ],
+          "transaction": "Single-connection pool; ON CONFLICT DO NOTHING followed by cardinality verification; no explicit encompassing transaction."
+        },
+        {
+          "script": "cleanup-test-audit-triggers.mjs",
+          "owner": "test tooling",
+          "mode": "test-only destructive DDL",
+          "tables": [
+            "AuthAuditEvent",
+            "AuthSession"
+          ],
+          "guards": [
+            "DATABASE_ENVIRONMENT=test",
+            "expected test URL",
+            "separate runtime/migrator roles",
+            "matching target identity"
+          ],
+          "transaction": "Independent DDL statements via migration connection."
+        },
+        {
+          "script": "export-postgres-catalog.mjs",
+          "owner": "test tooling",
+          "mode": "read-only catalog export",
+          "guards": [
+            "test environment",
+            "DATABASE_URL exactly equals AUTH_PERSISTENCE_TEST_DATABASE_URL"
+          ]
+        },
+        {
+          "script": "assert-audit-ledger-privileges.mjs",
+          "owner": "CI/database governance",
+          "mode": "read-only catalog assertion",
+          "role": "calendar_runtime",
+          "checks": [
+            "least privilege",
+            "owner and role membership",
+            "SELECT/INSERT only",
+            "no update/delete/truncate"
+          ]
+        },
+        {
+          "script": "check-audit-metadata-write-policy.mjs",
+          "owner": "repository governance",
+          "mode": "static regex scan",
+          "scope": [
+            "lib",
+            "app",
+            "scripts"
+          ],
+          "limitation": "Pattern-based scanner, not whole-program semantic proof."
+        },
+        {
+          "script": "audit-database-policy.ts",
+          "owner": "repository governance",
+          "mode": "static schema/migration scan",
+          "scope": [
+            "Drizzle schema declarations",
+            "historical and forward SQL migrations"
+          ],
+          "limitation": "Pattern-based policy evidence; not runtime referential integrity proof."
+        }
+      ],
+      "legacyOperationalScripts": [
+        {
+          "script": "backup-db.sh",
+          "uses": "Docker Compose single db service; pg_dump gzip; chmod 600 output",
+          "status": "NOT_APPROVED_FOR_CURRENT_WORKFLOW"
+        },
+        {
+          "script": "restore-db.sh",
+          "uses": "Docker Compose; interactive RESTORE confirmation; DROP SCHEMA public CASCADE then psql restore",
+          "status": "NOT_APPROVED_FOR_CURRENT_WORKFLOW",
+          "risk": "Destructive schema replacement; Stage 10 backup encryption/retention/restore rehearsal and target topology review required."
+        }
+      ],
+      "calendarReadHelpers": [
+        {
+          "path": "lib/holiday-data.ts",
+          "mode": "database reads",
+          "tables": [
+            "StatutoryRuleSet",
+            "AnnualHolidaySchedule"
+          ],
+          "transaction": "Two concurrent independent SELECTs; no shared snapshot; application filters active/effective records and validates stored documents."
+        },
+        {
+          "path": "lib/holiday-history.ts",
+          "mode": "pure parse/DTO projection",
+          "databaseIO": false
+        },
+        {
+          "path": "lib/festival-dto.ts",
+          "mode": "pure DTO projection",
+          "databaseIO": false
+        },
+        {
+          "path": "lib/calendar.ts",
+          "mode": "pure calendar domain calculations and SVG generation",
+          "databaseIO": false
+        },
+        {
+          "path": "lib/china-holidays.ts",
+          "mode": "pure China statutory holiday calculations",
+          "databaseIO": false
+        }
+      ],
+      "namedTestEvidence": {
+        "existing": [
+          "tests/key-registry-audit.test.ts covers pure registry comparator",
+          "tests/file-key-provider.test.ts covers file key provider primitives and simulated old/new KEK compatibility",
+          "tests/atomic-key-file.test.ts covers atomic key file replacement primitives"
+        ],
+        "missing": [
+          "No direct process-level/database integration test identified for scripts/register-auth-key-metadata.ts."
+        ]
+      },
+      "requiredFollowup": [
+        "Add process-level integration tests for key metadata registration including duplicate/ambiguous inventory, file/database mismatch, retired key, missing metadata insert and SERIALIZABLE conflict/failure.",
+        "Resolve seed-admin and account-registration SSO→CalendarSettings coupling in Stage 6/7; do not mutate in Stage 1 G4.",
+        "Stage 10 review or retire Docker Compose backup/restore scripts; define backup encryption/retention, independent runtime/migrator topology and restore rehearsal.",
+        "Continue remaining Calendar query/raw SQL and complete transaction helper graph."
       ]
     }
   },

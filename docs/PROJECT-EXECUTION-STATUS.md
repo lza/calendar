@@ -6130,3 +6130,16 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `calendar-data.integration.test.ts`提供服务/DB层默认值、逻辑User引用、角色复核、可见性、空结果审计、审计失败关闭和mutation rollback证据；`calendar.test.ts`验证日期/节日计算及历史DTO重验证。它们不等于直接Route Handler HTTP验收；§41/§42既有15个Calendar HTTP方法继续OPEN。
 - 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
 - 下一步继续剩余Calendar raw-SQL/query caller和SSO维护脚本映射，再整合真实HTTP验收清单；不创建workspace、不迁移源码、不拆分数据库。
+
+
+## 2026-12-28 — 阶段 1 G4：SSO维护脚本、Seed数据所有权与Calendar查询辅助模块审查
+
+- 先核验上一提交 `cd970c776f5114fc23a651388e198b741c5652f2`：PR Shared CI Run `52138870345` / Job `161222829877` success，45/45步骤完成；Push workflow检测到开放PR后按规则跳过重复Shared CI。PR #72仍Open / Draft / Unmerged。
+- 新增G4蓝图§51及manifest `reviewAudit.ssoMaintenanceAndCalendarQueryCrosswalk`，复核key registry audit/metadata registration、admin/festival/system seeds、test-only DDL、audit ACL/catalog gates、legacy backup/restore脚本和Calendar holiday query/pure helper。
+- 确认 `audit-auth-key-registry.ts`只读；`register-auth-key-metadata.ts`在SERIALIZABLE事务中锁定现有key metadata并仅插入缺失记录，不是rewrap/rotation executor。现有命名测试覆盖纯registry comparator和key-file primitives，但未识别到该脚本的进程级数据库集成测试。
+- 确认 `seed-admin.ts`在同一事务内upsert SSO User并写CalendarSettings，与§46 account-registration一样存在跨域写入；须在阶段6/7解决，不在G4提前改写。Calendar festival seed和SSO system singleton seed按各自数据域记录。
+- Test-only audit trigger cleanup要求test环境、显式测试目标、分离runtime/migrator角色和相同数据库身份；catalog export也被限制在test目标。Audit ACL脚本以calendar_runtime只读检查最小权限。
+- 发现旧backup/restore脚本依赖Docker Compose单一db服务；restore会DROP public schema CASCADE。它们不符合当前本地无Docker Compose、数据库由用户管理的工作流；本轮未执行。备份加密/保留、恢复演练与目标拓扑归Stage10审查。
+- Calendar `holiday-data.ts`并发执行两个独立SELECT，无共同快照；holiday-history/festival DTO/domain helpers为纯函数，不执行数据库IO。
+- 本批仅更新G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。
+- 下一步继续Calendar剩余query/raw SQL调用和SSO维护脚本；补齐key metadata registration测试证据；不创建workspace、不迁移源码、不拆分数据库。

@@ -1796,3 +1796,44 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - Preserve the current split transaction behavior of bootstrap unless a separately approved product/consistency requirement changes it.
 - Add direct HTTP tests for the existing Calendar routes through the shared handler harness; assert status/body, auth denial, audit success/failure and persisted before/after state.
 - No runtime, schema, migration, test behavior, workspace or CI workflow changed in this evidence-only batch. No source ownership disposition is silently changed.
+
+
+## 51. SSO maintenance scripts, seed ownership and operational database boundary crosswalk (2026-12-28)
+
+**Audited baseline:** `cd970c776f5114fc23a651388e198b741c5652f2`. This is a bounded read-only source review of selected `scripts/**` and remaining Calendar query/DTO helpers. It supplements §§46–50; it is not a full script inventory or a claim that all operational workflows are ready for production.
+
+### 51.1 SSO key metadata maintenance
+
+- `scripts/audit-auth-key-registry.ts` validates the deployment database target, obtains file-key inventory/active KEK from the configured provider, reads `OpaqueServerKeyVersion`, and calls the pure `auditKeyRegistry` comparator. It is read-only with respect to both key file and database; inconsistency returns a nonzero process exit.
+- `scripts/register-auth-key-metadata.ts` validates the deployment target and key-file inventory, rejects duplicate IDs and ambiguous non-KEK purpose versions, then opens a SERIALIZABLE transaction and locks all existing `OpaqueServerKeyVersion` rows. It verifies file/database purpose, algorithm and lifecycle consistency, refuses missing non-retired file material or retired keys still present in the file, and inserts only missing metadata rows. Existing lifecycle state is not rewritten. Non-active KEK file versions are registered as `RETIRING`; this is metadata registration, not a rewrap or rotation executor.
+- `tests/key-registry-audit.test.ts` covers the pure inventory consistency comparator. The inspected named test inventory contains no direct process-level/database integration test for `register-auth-key-metadata.ts`; the script's transaction and failure branches therefore remain a G4 evidence/test follow-up. Do not run the script as a substitute for an approved key lifecycle operation.
+
+### 51.2 Seed scripts and cross-domain ownership
+
+- `scripts/seed-admin.ts` validates the seed target and registration input, computes the password hash before opening a transaction, then upserts the SSO-owned `User` administrator and inserts Calendar-owned `CalendarSettings` in the same transaction. This is a second confirmed SSO-to-Calendar persistence coupling, alongside account registration in §46. It must be resolved during Stage 6/7 provisioning design; do not move or rewrite it in Stage 1 G4.
+- `scripts/seed-china-festivals.ts` is Calendar-owned reference-data seeding: it validates a seed-reference target and upserts the CN festival catalog by (country,key) in one transaction.
+- `scripts/seed-drizzle-system-data.ts` initializes and verifies the singleton `PasswordResetEmailControl` row using a dedicated one-connection pool and a seed-reference target. The inspected implementation does not wrap insert and verification in one explicit transaction; idempotent `ON CONFLICT DO NOTHING` plus post-write cardinality check is the observed contract.
+- These scripts use distinct database-target purposes. Their future workspace/package ownership must follow data-domain ownership, not merely the current root `scripts/` location.
+
+### 51.3 Test-only maintenance and audit/catalog gates
+
+- `scripts/cleanup-test-audit-triggers.mjs` is explicitly test-only: it requires `DATABASE_ENVIRONMENT=test`, the expected test URL, both separated runtime/migrator URLs and roles, and matching PostgreSQL target identity before dropping named temporary failure triggers/functions. It uses the migration connection for DDL and does not belong in a production runtime package.
+- `scripts/export-postgres-catalog.mjs` is restricted to test mode and exact equality between `DATABASE_URL` and `AUTH_PERSISTENCE_TEST_DATABASE_URL`; it reads PostgreSQL catalog state for evidence export.
+- `scripts/assert-audit-ledger-privileges.mjs` is a read-only PostgreSQL catalog gate connected as `calendar_runtime`; it checks least privilege, ownership, role membership, and SELECT/INSERT-only audit ledger access.
+- `scripts/check-audit-metadata-write-policy.mjs` and `scripts/audit-database-policy.ts` are static repository scanners, not application services. The former regex-scans `lib/app/scripts` audit INSERT patterns; the latter scans Drizzle schema and SQL migrations for physical relation/FK/trigger policy violations. Their pattern-based nature should not be represented as whole-program semantic proofs.
+- `scripts/maintenance-db-target.mjs` compares protocol, host, port and database name, intentionally not credentials; it is a guard helper, not authorization by itself.
+
+### 51.4 Legacy backup/restore scripts and Calendar pure/query helpers
+
+- `scripts/backup-db.sh` and `scripts/restore-db.sh` invoke Docker Compose and a single `db` service. Restore drops and recreates the entire `public` schema after an interactive confirmation. These scripts are not compatible with the current user-directed local workflow (no Docker Compose; local DB is user-managed) and are not used or executed in this evidence pass. Their deployment ownership, target topology, backup encryption/retention and destructive restore safeguards require a later Stage 10 review; do not treat them as approved operational procedures.
+- `lib/holiday-data.ts` reads statutory rule and annual schedule rows concurrently, filters active/effective rule sets in application code, validates stored documents with Zod, and selects the active schedule for the requested year. The two reads are separate queries and do not establish a shared transaction snapshot.
+- `lib/holiday-history.ts` and `lib/festival-dto.ts` are pure parsing/DTO projection helpers; they perform no database I/O. `lib/calendar.ts` and `lib/china-holidays.ts` are domain calculation helpers, not persistence services.
+- This review does not close the full Calendar SQL/query inventory, direct HTTP acceptance, or transitive transaction/helper graph.
+
+### 51.5 Required disposition
+
+- Stage 6/7: design SSO administrator provisioning separately from Calendar settings initialization; decide how Calendar settings defaults are provisioned without cross-database writes and preserve current product semantics.
+- Stage 6/7: assign key registry read/register tools to the SSO operational boundary; require explicit operator approval and lifecycle preconditions for any mutating registration/rotation command.
+- Stage 10: review and replace or formally retire Docker Compose backup/restore scripts; define independent migration/runtime connection targets, backup encryption, restore rehearsal and recovery acceptance before deployment.
+- G4: add a process-level test for key metadata registration (duplicate/ambiguous inventory, mismatch, retired key, missing metadata insertion, SERIALIZABLE conflict/failure); keep all test-only DDL isolated to the disposable test database.
+- No runtime, schema, migration, test behavior, workspace or CI workflow changed in this evidence-only batch.
