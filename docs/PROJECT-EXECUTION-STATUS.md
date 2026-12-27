@@ -5971,3 +5971,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Route Handler源码未发现无投影select()/returning()；reset-password保留窄投影与clock_timestamp()过期谓词。26个测试/辅助文件存在全行读取或SQL模式命中，作为测试读集单独归类。未发现字面量SELECT *，但正则行扫描不能证明动态/拆分SQL不存在，也未闭合computed access、object spread、helper/caller图。
 - 同步更正密码重置审计记录：专用password-credential-audit.integration.test.ts已覆盖成功事件metadata与审计失败回滚；剩余是HTTP operationKey关联及失败/过期/重放/OPAQUE不支持结果矩阵，而不是缺少服务层成功/回滚测试。
 - 本批只更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-27 — 阶段 1 G4：Calendar 三个全行读取点的调用者字段闭合
+
+- 先核验文档提交 75eb644233e5d8289baeeef264e4b102fd0d119c：Push CI Run 52110172894 success；PR Shared CI Run 52110180389 success，Job 161131122925 45/45 steps，head SHA 精确匹配。
+- 沿schema declaration、lib/holiday-data.ts、holiday-history parser、holiday import schema、Calendar年视图Server Component与CalendarStudio props追踪三处整表读取：StatutoryRuleSet、AnnualHolidaySchedule、ChinaFestival。
+- 记录每张表全部声明列、SQL过滤/排序列、调用者实际消费列、页面DTO序列化列，以及仅在该调用者未消费但不能据此判定全局unused的字段。未收窄任何SELECT投影，没有修改业务行为。
+- 蓝图新增§35，manifest新增 reviewAudit.calendarWholeRowCallerFieldAudit；阶段1 G4继续保持IN_PROGRESS，其他阶段状态不变。
+- 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

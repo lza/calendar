@@ -1172,3 +1172,21 @@ Audited source baseline: 07d80baf11514464bda434998d278d842fa633a3. A line-patter
 - This scan is line-pattern evidence, not a TypeScript AST dependency analysis or SQL parser. It does not prove absence of computed property access, object spreads, SQL assembled across lines/helpers, reflective calls, or dynamic identifiers; nor does it close transaction/helper reachability or per-column CRUD.
 
 Disposition: the expanded scan improves repository-wide source coverage and identifies two additional Calendar production read paths (StatutoryRuleSet / AnnualHolidaySchedule and ChinaFestival). No runtime, schema, migration, test behavior, workspace or CI workflow changed.
+## 35. Calendar whole-row read caller-field closure (2026-12-27)
+
+Audited source baseline: 75eb644233e5d8289baeeef264e4b102fd0d119c. This follows §34's two newly discovered Calendar production read sites through schema declarations, helper parsing and Server Component DTO construction. It records full database read sets separately from fields consumed by this specific caller; no field is declared globally unused.
+
+| Read site / table | All declared columns read | Query predicates / ordering | Fields consumed by this caller | Caller-local fields not otherwise consumed |
+| --- | --- | --- | --- | --- |
+| lib/holiday-data.ts — StatutoryRuleSet | id, country, schemaVersion, version, title, legalBasis, effectiveFrom, effectiveTo, rules, sourceYaml, isActive, importedById, createdAt | country=CN; order by effectiveFrom, createdAt; then filter isActive and effectiveFrom/effectiveTo against requested year | country, schemaVersion, version, title, legalBasis, effectiveFrom, effectiveTo, rules, isActive, createdAt | id, sourceYaml, importedById |
+| lib/holiday-data.ts — AnnualHolidaySchedule | id, country, schemaVersion, year, version, title, notice, holidayPeriods, makeupWorkdays, sourceYaml, isActive, importedById, createdAt | country=CN; order by createdAt; then choose isActive row matching year | country, schemaVersion, year, version, title, notice, holidayPeriods, makeupWorkdays, isActive, createdAt | id, sourceYaml, importedById |
+| app/calendar/[year]/page.tsx — ChinaFestival | id, country, key, name, dateRule, description, isActive, sortOrder, createdAt, updatedAt, dateRuleSchemaVersion | country=CN and isActive=true; order by sortOrder, name | country, isActive, sortOrder, key, name, dateRule, dateRuleSchemaVersion | id, description, createdAt, updatedAt |
+
+### 35.1 Consumer and serialization boundary
+
+- StatutoryRuleSet rows are passed to parseStatutoryRuleSetDocument, which consumes country/schemaVersion/version/title/legalBasis/rules; the caller separately uses isActive/effectiveFrom/effectiveTo for filtering and effectiveFrom/effectiveTo/createdAt for selection/order. The resulting StatutoryRuleSetData DTO exposes version/title/effective date/document number/rules, not the raw source YAML or importer identity.
+- AnnualHolidaySchedule rows are validated from schemaVersion/country/year/version/title/notice/holidayPeriods/makeupWorkdays. The page-facing ChinaHolidaySchedule contains year/version/publishedAt/documentNo/sourceUrl/holidayPeriods/makeupWorkdays; sourceYaml and importedById are not forwarded.
+- ChinaFestival rows are transformed into the CalendarStudio initialChinaFestivals prop using key/name and the parsed dateRule derived from dateRule + dateRuleSchemaVersion. id/description/timestamps are not serialized to that prop; country/isActive/sortOrder are used only by query filtering/order.
+- The columns described as caller-local non-consumption are not declared unused. Other services, admin history, mutation, audit, maintenance or future callers may legitimately consume them.
+
+**Disposition:** caller-field closure is now recorded for these three specific full-row read sites and their direct DTO/parser paths. The full table read remains the actual database read set until a separately reviewed projection change is implemented and tested. No runtime, schema, migration, test behavior, workspace or CI workflow changed.

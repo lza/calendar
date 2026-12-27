@@ -10919,7 +10919,8 @@
         "The existing Calendar persistence/version whole-row selects and returning(), plus OpaqueServerKeyVersion maintenance read, remain confirmed.",
         "No unprojected select() or returning() pattern was found in the 31 Route Handler source files; reset-password retains a tagged PostgreSQL clock expiry predicate and other direct route queries use explicit projections.",
         "The tests scan found whole-row read or SQL pattern matches in 26 test/helper files; these are test read sets and not production query evidence.",
-        "No literal SELECT * pattern matched in the scanned lines; this is not a proof of absence for dynamically assembled, split or helper-generated SQL."
+        "No literal SELECT * pattern matched in the scanned lines; this is not a proof of absence for dynamically assembled, split or helper-generated SQL.",
+        "The §35 follow-up maps all declared columns versus caller-consumed/serialized fields for the two newly discovered holiday-data reads and the Calendar year page ChinaFestival read; no projection narrowing was made."
       ],
       "limitations": [
         "This is a line-pattern scan, not TypeScript AST analysis or a SQL parser; multiline/computed/dynamic query assembly and reflective dispatch may be missed.",
@@ -10932,8 +10933,219 @@
         "Continue per-table SQL/projection maps for remaining production services and maintenance scripts; keep test-side whole-row reads separate.",
         "Extend AST-based object-spread/computed access and helper/caller analysis; do not infer unused columns from a line-pattern scan."
       ]
+    },
+    "calendarWholeRowCallerFieldAudit": {
+      "auditedHead": "75eb644233e5d8289baeeef264e4b102fd0d119c",
+      "auditedAt": "2026-12-27",
+      "status": "PARTIAL_CALLER_FIELD_CLOSURE_FOR_THREE_READS",
+      "sourceFiles": [
+        {
+          "path": "lib/db/schema/calendar.ts",
+          "sha": "265a74c174d80f53e2e0f1833abb035991380800"
+        },
+        {
+          "path": "lib/holiday-data.ts",
+          "sha": "609039c024fe9b7a54bf9bb1f20de5ffa4d375bd"
+        },
+        {
+          "path": "lib/holiday-history.ts",
+          "sha": "27de7f762bea55056f03cebbe522ae4c1946c981"
+        },
+        {
+          "path": "lib/schemas/holiday-import.ts",
+          "sha": "9c9dd5cb9c0232daf9903de361176f72dcacf4cf"
+        },
+        {
+          "path": "lib/schemas/china-festival.ts",
+          "sha": "10170765b8f6f0ee178d0723385da9dfe28cab89"
+        },
+        {
+          "path": "app/calendar/[year]/page.tsx",
+          "sha": "19a269b5061d8358146bd3b597fcbb83ba4fbbd6"
+        },
+        {
+          "path": "components/calendar-studio.tsx",
+          "sha": "81846938214bc4b6e224a63342c6d5694ff05bb1"
+        }
+      ],
+      "tableAudits": [
+        {
+          "readSite": "lib/holiday-data.ts:getHolidayDataForYear",
+          "table": "StatutoryRuleSet",
+          "allDeclaredColumns": [
+            "id",
+            "country",
+            "schemaVersion",
+            "version",
+            "title",
+            "legalBasis",
+            "effectiveFrom",
+            "effectiveTo",
+            "rules",
+            "sourceYaml",
+            "isActive",
+            "importedById",
+            "createdAt"
+          ],
+          "queryFiltersAndOrdering": [
+            "country=CN",
+            "ORDER BY effectiveFrom",
+            "ORDER BY createdAt"
+          ],
+          "callerPredicates": [
+            "isActive",
+            "effectiveFrom <= requested year end",
+            "effectiveTo IS NULL OR effectiveTo >= requested year start"
+          ],
+          "callerConsumedColumns": [
+            "country",
+            "schemaVersion",
+            "version",
+            "title",
+            "legalBasis",
+            "effectiveFrom",
+            "effectiveTo",
+            "rules",
+            "isActive",
+            "createdAt"
+          ],
+          "callerLocalNotConsumed": [
+            "id",
+            "sourceYaml",
+            "importedById"
+          ],
+          "parser": "parseStatutoryRuleSetDocument",
+          "serializedFields": [
+            "version",
+            "title",
+            "effectiveFrom",
+            "effectiveTo",
+            "documentNo",
+            "rules"
+          ],
+          "disposition": "Caller-local field map only; full-row SELECT remains the database read set."
+        },
+        {
+          "readSite": "lib/holiday-data.ts:getHolidayDataForYear",
+          "table": "AnnualHolidaySchedule",
+          "allDeclaredColumns": [
+            "id",
+            "country",
+            "schemaVersion",
+            "year",
+            "version",
+            "title",
+            "notice",
+            "holidayPeriods",
+            "makeupWorkdays",
+            "sourceYaml",
+            "isActive",
+            "importedById",
+            "createdAt"
+          ],
+          "queryFiltersAndOrdering": [
+            "country=CN",
+            "ORDER BY createdAt"
+          ],
+          "callerPredicates": [
+            "isActive",
+            "year=requested year"
+          ],
+          "callerConsumedColumns": [
+            "country",
+            "schemaVersion",
+            "year",
+            "version",
+            "title",
+            "notice",
+            "holidayPeriods",
+            "makeupWorkdays",
+            "isActive",
+            "createdAt"
+          ],
+          "callerLocalNotConsumed": [
+            "id",
+            "sourceYaml",
+            "importedById"
+          ],
+          "parser": "annualScheduleDocumentSchema",
+          "serializedFields": [
+            "year",
+            "version",
+            "publishedAt",
+            "documentNo",
+            "sourceUrl",
+            "holidayPeriods",
+            "makeupWorkdays"
+          ],
+          "disposition": "Caller-local field map only; full-row SELECT remains the database read set."
+        },
+        {
+          "readSite": "app/calendar/[year]/page.tsx",
+          "table": "ChinaFestival",
+          "allDeclaredColumns": [
+            "id",
+            "country",
+            "key",
+            "name",
+            "dateRule",
+            "description",
+            "isActive",
+            "sortOrder",
+            "createdAt",
+            "updatedAt",
+            "dateRuleSchemaVersion"
+          ],
+          "queryFiltersAndOrdering": [
+            "country=CN",
+            "isActive=true",
+            "ORDER BY sortOrder",
+            "ORDER BY name"
+          ],
+          "callerPredicates": [
+            "country",
+            "isActive",
+            "sortOrder",
+            "name"
+          ],
+          "callerConsumedColumns": [
+            "key",
+            "name",
+            "dateRule",
+            "dateRuleSchemaVersion"
+          ],
+          "callerLocalNotConsumed": [
+            "id",
+            "description",
+            "createdAt",
+            "updatedAt"
+          ],
+          "parser": "parseChinaFestivalDateRule",
+          "serializedFields": [
+            "key",
+            "name",
+            "parsed dateRule"
+          ],
+          "disposition": "Caller-local field map only; full-row SELECT remains the database read set."
+        }
+      ],
+      "findings": [
+        "The StatutoryRuleSet and AnnualHolidaySchedule full-row reads in getHolidayDataForYear have been traced through filtering, parser validation and the Calendar page-facing DTO.",
+        "The ChinaFestival full-row Server Component read has been traced to initialChinaFestivals; the database reads 11 columns while the page serializes key/name/parsed dateRule and uses dateRuleSchemaVersion as parser input.",
+        "The sourceYaml/importedById/id fields not consumed by these specific callers are not globally unused and remain available to other operations."
+      ],
+      "limitations": [
+        "This closes only three direct caller paths; it does not establish whole-repository column CRUD closure for these tables.",
+        "Other admin/history/mutation/audit/maintenance consumers may read additional fields and must be joined before any projection or unused-column change.",
+        "No projection narrowing was implemented; current database read sets remain full-row."
+      ],
+      "nextSteps": [
+        "Map all other callers of StatutoryRuleSet, AnnualHolidaySchedule and ChinaFestival, including admin history and mutation paths.",
+        "Join full-row Calendar persistence/version reads to caller DTOs and tests.",
+        "Only after complete caller closure, consider narrow explicit projections with tests proving equivalent behavior and no hidden consumer dependency."
+      ]
     }
   },
-  "auditedHead": "07d80baf11514464bda434998d278d842fa633a3",
+  "auditedHead": "75eb644233e5d8289baeeef264e4b102fd0d119c",
   "auditedAt": "2026-12-27"
 }
