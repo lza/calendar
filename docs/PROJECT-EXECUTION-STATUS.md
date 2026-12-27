@@ -5821,3 +5821,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 事务helper全图仍PARTIAL_OPEN；未修改运行时代码/数据库/migration/test behavior/CI workflow。23表statement/column map、31路由HTTP crosswalk和13项REVIEW_REQUIRED继续OPEN。
 
 **下一步**：继续核验剩余事务调用点/provider实现边界；按域完成表级SQL/Drizzle读写列映射，并开始逐路由HTTP结果断言证据。
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：Calendar 五表 statement/column 与路由测试缺口核验
+
+- 审计基线：`9946e1c3af90868a7d031a62bf767b75464f015f`。本轮只读核验 `lib/calendar-drizzle.ts`、`lib/calendar-version-drizzle.ts`、`lib/db/schema/calendar.ts`、`tests/calendar-data.integration.test.ts` 与五个 Calendar HTTP 方法对应的三个 Route Handler 文件。
+- 完成 Calendar 五张领域表 `CalendarSettings`、`CustomFestival`、`ChinaFestival`、`AnnualHolidaySchedule`、`StatutoryRuleSet` 的逐语句读写列、过滤谓词、锁、写入列、事务与测试证据映射；明确 `User` 仅作为 SSO-owned identity row 被锁定、`AuthAuditEvent` 由 Calendar service 写入但仍属 SSO 平台审计。
+- Calendar 年度安排与法定规则版本变更使用事务级 advisory lock；成功审计与业务写入同事务，拒绝审计在主事务结束后使用独立事务。未发现本轮审阅的事务回调包含 HTTP/SMTP/filesystem/provider I/O。
+- `tests/calendar-data.integration.test.ts` 提供 service/DB integration、并发版本序列化、审计失败回滚等证据；它不调用 Route Handler。tracked tests 中未发现 Calendar 专用 Route Handler HTTP integration suite，故 `GET/POST /api/festivals`、`PATCH/DELETE /api/festivals/[id]`、`PATCH /api/settings` 的HTTP断言仍缺失。
+- 蓝图新增 §20；manifest 增加 Calendar statement audit、事务与测试层证据；中央矩阵与执行台账同步。仅文档/manifest更新，无 runtime/schema/migration/test behavior/CI workflow变更。13 项 REVIEW_REQUIRED 不变，workspace仍不准入。
+- 下一批：继续 SSO 表逐语句列映射和事务/provider边界；随后按31路由逐项补齐 HTTP status/body/auth/session/DB-before-after/audit/rollback 证据。
+

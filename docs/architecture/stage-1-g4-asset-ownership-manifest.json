@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "59e8405722b510a52158134c60f94cf3e1f650c0",
+    "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
     "auditedAt": "2026-12-27",
     "status": "PARTIAL_BLOCKED",
     "method": [
@@ -5747,7 +5747,7 @@
       "scope": "All 31 Route Handler source files individually inspected for exported HTTP methods and direct @/lib imports. This is direct-entry evidence only; it does not establish transitive call graph or route behavioral acceptance."
     },
     "tableServiceAccessAudit": {
-      "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
+      "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
       "schemaModules": 7,
       "tableCount": 24,
       "tables": [
@@ -6049,20 +6049,166 @@
           "This is not the remaining 23-table statement-level query/write/column map.",
           "It does not replace a complete transaction callback/helper graph or per-route HTTP behavior audit."
         ]
+      },
+      "calendarStatementAudit": {
+        "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
+        "status": "PARTIAL_COMPLETE",
+        "sources": [
+          "lib/calendar-drizzle.ts",
+          "lib/calendar-version-drizzle.ts",
+          "lib/db/schema/calendar.ts",
+          "tests/calendar-data.integration.test.ts",
+          "app/api/festivals/route.ts",
+          "app/api/festivals/[id]/route.ts",
+          "app/api/settings/route.ts"
+        ],
+        "tables": [
+          {
+            "table": "User",
+            "owner": "SSO",
+            "read": [
+              "SELECT id, role WHERE id = userId FOR UPDATE"
+            ],
+            "write": [],
+            "purpose": "Logical identity existence and role lock only; no Calendar mutation."
+          },
+          {
+            "table": "CalendarSettings",
+            "owner": "Calendar",
+            "read": [
+              "SELECT full row WHERE userId = ? LIMIT 1"
+            ],
+            "write": [
+              "INSERT all settings columns",
+              "ON CONFLICT userId UPDATE provided settings and updatedAt"
+            ],
+            "testEvidence": [
+              "defaults without implicit insert",
+              "upsert persists one row",
+              "year change preserves preferences",
+              "missing logical user rejected"
+            ]
+          },
+          {
+            "table": "CustomFestival",
+            "owner": "Calendar",
+            "read": [
+              "count/list by scope and optional year overlap/name search",
+              "SELECT row by id FOR UPDATE",
+              "selected ownership fields for delete"
+            ],
+            "write": [
+              "INSERT userId/name/startDate/endDate/scope/timestamps",
+              "UPDATE name/startDate/endDate/updatedAt",
+              "DELETE by id"
+            ],
+            "testEvidence": [
+              "personal/public visibility",
+              "role promotion/demotion behavior",
+              "ownership rejection",
+              "mutation/audit rollback"
+            ]
+          },
+          {
+            "table": "ChinaFestival",
+            "owner": "Calendar",
+            "read": [
+              "count/list country CN with optional name/key search",
+              "SELECT mutation targets by id and country"
+            ],
+            "write": [
+              "INSERT festival rule and metadata",
+              "PATCH selected key/name/dateRule/schemaVersion/description/sortOrder",
+              "UPDATE isActive",
+              "DELETE id and country"
+            ],
+            "testEvidence": [
+              "country scoping",
+              "admin boundary",
+              "date-rule schema version parsing",
+              "audit event assertions"
+            ]
+          },
+          {
+            "table": "AnnualHolidaySchedule",
+            "owner": "Calendar",
+            "read": [
+              "history by country",
+              "candidate/current by id and country",
+              "active rows by country/year/isActive"
+            ],
+            "write": [
+              "deactivate previous active rows",
+              "INSERT annual schedule document and importer",
+              "UPDATE isActive",
+              "DELETE by id/country"
+            ],
+            "testEvidence": [
+              "serialized concurrent imports",
+              "serialized activations",
+              "admin-only mutations",
+              "audit rollback"
+            ]
+          },
+          {
+            "table": "StatutoryRuleSet",
+            "owner": "Calendar",
+            "read": [
+              "history by country",
+              "active timeline by country/isActive",
+              "overlap by country/effectiveFrom/effectiveTo/id"
+            ],
+            "write": [
+              "UPDATE previous isActive/effectiveTo",
+              "INSERT statutory document and importer",
+              "UPDATE isActive",
+              "DELETE by id/country"
+            ],
+            "testEvidence": [
+              "serialized concurrent imports",
+              "serialized activations",
+              "admin-only mutations",
+              "audit rollback"
+            ]
+          },
+          {
+            "table": "AuthAuditEvent",
+            "owner": "SSO",
+            "read": [
+              "Queried by integration tests for userId/eventType and metadata/session/device assertions"
+            ],
+            "write": [
+              "INSERT Calendar operation/event audit facts within protected operation transaction"
+            ],
+            "testEvidence": [
+              "bounded metadata and actor fields",
+              "exact event-type counts",
+              "audit failure rolls back protected operation"
+            ]
+          }
+        ],
+        "limitations": [
+          "Bounded to Calendar services and the three Calendar Route Handler files; does not close remaining SSO-owned table statements.",
+          "The inspected integration suite invokes service functions and database transactions, not Next.js Route Handlers.",
+          "No Calendar-specific Route Handler HTTP integration suite was found in tracked tests at this audited head.",
+          "Does not establish a repository-wide transaction/helper graph or exhaustive dynamic/computed call resolution."
+        ]
       }
     },
     "testLayerAudit": {
-      "auditedHead": "87382ab95c29abe034abcbe37a7544991e59cb46",
+      "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
       "inspectedIntegrationSuites": 20,
       "findings": [
         "Most inspected auth/security/device/recovery/audit integration suites invoke service functions and verify DB/audit/rollback behavior rather than calling Route Handlers.",
         "opaque-login-routes.test.ts covers only feature-disabled OPAQUE login start/finish 404 behavior.",
         "opaque-login-http.integration.test.ts contains one opt-in multi-route HTTP scenario covering nine endpoint paths, but is skipped in current Shared CI because OPAQUE_HTTP_TEST_ENABLED is not set (and it also requires a test DB and file key provider).",
-        "No evidence establishes independent HTTP business-result assertions for all 31 handlers."
+        "No evidence establishes independent HTTP business-result assertions for all 31 handlers.",
+        "Calendar data integration suite is PostgreSQL service/DB evidence for five Calendar-owned tables and related User/AuthAuditEvent references; it does not call the five Calendar Route Handler methods audited in §20. No dedicated Calendar Route Handler HTTP integration suite was found in tracked tests at this head."
       ],
       "limits": [
         "Service/DB integration evidence is not counted as HTTP Route Handler coverage.",
-        "The opt-in HTTP scenario is source-level evidence only for the current Shared CI configuration."
+        "The opt-in HTTP scenario is source-level evidence only for the current Shared CI configuration.",
+        "Calendar Route Handler status/body/auth/DB-before-after/audit/rollback assertions remain missing; do not count service-level DB tests as HTTP coverage."
       ],
       "opaqueRecoveryCompletion": {
         "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
@@ -6319,7 +6465,7 @@
       ]
     },
     "transactionHelperAudit": {
-      "auditedHead": "cd22301659ab4cba6313f0fdf782e7ab95124a98",
+      "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
       "auditedAt": "2026-12-27",
       "status": "PARTIAL_OPEN",
       "scope": [
@@ -6416,6 +6562,21 @@
           "unresolved": [
             "Trace injected revokeSessions implementations and all callers."
           ]
+        },
+        {
+          "source": "lib/calendar-drizzle.ts and lib/calendar-version-drizzle.ts",
+          "helpers": [
+            "lockUser",
+            "lockAdmin",
+            "listChinaFestivalsAdmin",
+            "listPublicCustomFestivalsAdmin",
+            "lockVersionKey",
+            "recordRejectedVersionMutation"
+          ],
+          "result": "Calendar transaction callbacks were traced across the five Calendar-owned tables and User/AuthAuditEvent references. Business reads/writes and success audit appends use tx; annual/statutory version changes use transaction-scoped advisory locks; rejection audit opens a separate transaction after the main transaction outcome.",
+          "unresolved": [
+            "This closes only the reviewed Calendar transaction paths; continue remaining SSO transaction owners and provider/filesystem/computed call edges."
+          ]
         }
       ],
       "explicitLimitations": [
@@ -6426,7 +6587,7 @@
       ]
     },
     "transactionHelperAuditFollowup": {
-      "auditedHead": "a4d445adc0be018e7e4368e9b712ebfe573dd19d",
+      "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
       "auditedAt": "2026-12-27",
       "status": "PARTIAL_OPEN",
       "callbackEdges": [
@@ -6509,6 +6670,14 @@
         {
           "source": "lib/security/device-enrollment.ts",
           "result": "Proof verification before transaction; DB state/audit in callback."
+        },
+        {
+          "source": "lib/calendar-drizzle.ts",
+          "result": "CalendarSettings, CustomFestival and ChinaFestival read/write callbacks use tx; User role/existence lock and AuthAuditEvent append share the transaction. Lower-level festival list helpers receive tx explicitly."
+        },
+        {
+          "source": "lib/calendar-version-drizzle.ts",
+          "result": "AnnualHolidaySchedule and StatutoryRuleSet mutations use tx plus transaction-scoped advisory locks; rejected-operation audit is appended in a separate transaction after the mutation transaction outcome."
         }
       ],
       "emailBoundary": {

@@ -629,3 +629,52 @@ This pass advances the transaction-helper audit but does not close it. No runtim
 - The two §18 injected dependency questions are closed for current production call paths: recovery completion callback use is test-only in the reviewed source inventory; password-reset production uses the default DB-only revocation helper, while the injected throwing callback is a rollback test.
 - The wider transaction/helper audit remains **PARTIAL_OPEN**. Dynamic/computed imports, all callsites outside the reviewed inventory, full filesystem/provider implementation traversal, and remaining service/table statement maps are not certified complete.
 - No runtime code, schema, migration, test behavior, or CI workflow changed in this documentation batch. The 23-table statement/column map and 31-route HTTP assertion crosswalk remain open; G4 workspace creation and source movement remain unauthorized.
+
+
+
+## 20. Calendar domain statement-level table and route evidence (2026-12-27)
+
+**Audited source baseline:** `9946e1c3af90868a7d031a62bf767b75464f015f`. Sources: `lib/calendar-drizzle.ts`, `lib/calendar-version-drizzle.ts`, `lib/db/schema/calendar.ts`, `tests/calendar-data.integration.test.ts`, and the three Calendar Route Handler files listed below. This is a bounded Calendar-domain statement/column review, not completion of the remaining SSO table inventory or the 31-route HTTP acceptance matrix.
+
+### 20.1 Calendar table operations and column impact
+
+| Table | Read / lock predicates and projections | Writes / affected columns | Transaction and evidence |
+|---|---|---|---|
+| `User` (SSO-owned logical identity) | Calendar services select `id, role` by `id` with `FOR UPDATE`; used to verify existence, admin role and current scope | No Calendar service mutation | Lock is performed inside the Calendar transaction; User remains SSO-owned and is not transferred to Calendar. |
+| `CalendarSettings` | Read full row by `userId` with limit 1; absent row yields in-memory defaults | Insert/upsert: `id, userId, year, paperSize, orientation, weekStart, lunarFormat, showLunar, showSolarTerms, showFestivals, showChinaHolidays, showCustomFestivals, themeColor, updatedAt`; conflict target `userId` | Read and write each append the corresponding `AuthAuditEvent` in the same transaction. |
+| `CustomFestival` | Personal/public list: `scope, userId`; optional year overlap: `startDate, endDate`; search: `name`; count and page projection; mutation lookup/lock by `id`, then owner/scope checks | Insert `id, userId, name, startDate, endDate, scope, createdAt, updatedAt`; update `name, startDate, endDate, updatedAt`; delete by `id` | Create/update/delete and audited reads use the supplied transaction and append audit events through it. |
+| `ChinaFestival` | Country-scoped list/count by `country`; optional search on `name, key`; ordered by `sortOrder, name, id`; mutation predicates use `id, country` | Insert `id, country, key, name, dateRule, dateRuleSchemaVersion, description, sortOrder, createdAt, updatedAt`; patch selected `key, name, dateRule, dateRuleSchemaVersion, description, sortOrder, updatedAt`; activation updates `isActive, updatedAt`; delete by `id, country` | Admin role lock and audit append are inside each transaction. |
+| `AnnualHolidaySchedule` | History by `country`; activation candidate/current by `id, country`; active-version selection by `country, year, isActive`; deletion candidate by `id, country` | Import deactivates prior active row(s) then inserts `id, country, schemaVersion, year, version, title, notice, holidayPeriods, makeupWorkdays, sourceYaml, isActive, importedById`; activation updates `isActive`; delete by `id, country` | Import/activation/deletion use transaction-scoped advisory lock keyed by country/year; success audit is in the mutation transaction. Rejection audit is deliberately written in a separate transaction after the mutation transaction outcome. |
+| `StatutoryRuleSet` | History by `country`; active timeline by `country, isActive`; activation overlap by `country, isActive, effectiveFrom, effectiveTo, id`; delete candidate by `id, country` | Import may update prior `isActive` and `effectiveTo`, then inserts `id, country, schemaVersion, version, title, legalBasis, effectiveFrom, effectiveTo, rules, sourceYaml, isActive, importedById`; activation updates `isActive`; delete by `id, country` | Country-scoped advisory transaction lock serializes timeline changes; success audit is in-transaction, rejection audit is a separate post-outcome transaction. |
+| `AuthAuditEvent` (SSO-owned platform audit) | Calendar services do not read it for business decisions; tests query by `userId, eventType` and inspect metadata/session/device | Calendar service inserts operation/event facts, including bounded metadata and actor session/device identifiers | Audit append shares the business transaction for normal reads/mutations; an append failure rejects and rolls back the protected Calendar operation. |
+
+The schema-level constraints remain distinct from application behavior: `CalendarSettings.userId` has a unique index; `CustomFestival` has date-range check and user/scope date indexes; `ChinaFestival` has country/key uniqueness and positive date-rule schema version; annual schedules have country/year/version uniqueness and year bounds; statutory rules have country/version uniqueness and effective-date range check. None of these creates a physical foreign key.
+
+### 20.2 Calendar service and integration-test evidence
+
+- `tests/calendar-data.integration.test.ts` exercises the service/domain transaction layer with rollback fixtures for settings defaults/upsert, logical User existence, persisted-role/scope checks, festival ownership and country scoping, annual/statutory version serialization, audit metadata, empty-result audit events, and rollback when audit append fails.
+- The same suite includes independent-connection concurrency cases for annual schedule import/activation and statutory rule import/activation. Those cases intentionally cannot be represented as ordinary single-transaction rollback-only tests; fixture cleanup and resulting active-version cardinality are asserted.
+- The suite is PostgreSQL service/DB integration evidence. It does not invoke the Next.js Route Handlers and therefore does not establish HTTP status/body/cookie behavior.
+
+### 20.3 Route-to-service crosswalk and missing HTTP assertions
+
+| Route | Handler behavior verified from source | Existing test evidence | HTTP acceptance status |
+|---|---|---|---|
+| `GET /api/festivals` | Query schema 422; unauthenticated 401; ADMIN and USER service branches; response DTO schema validation; catch path 500 | Service-level visibility, role, query and audit behavior in Calendar DB integration suite | No dedicated Route Handler HTTP assertions identified |
+| `POST /api/festivals` | Bounded JSON 400/413; input schema 422; unauthenticated 401; create response 201; catch path 500 | Service-level create, scope and audit rollback tests | No dedicated Route Handler HTTP assertions identified |
+| `PATCH /api/festivals/[id]` | Invalid ID 400; bounded JSON 400/413; patch schema 422; unauthenticated 401; not-found/ownership 404; invalid merged date range 422; success response | Service-level ownership, mutation and audit tests | No dedicated Route Handler HTTP assertions identified |
+| `DELETE /api/festivals/[id]` | Invalid ID 400; unauthenticated 401; not-found/ownership 404; success response schema | Service-level ownership/delete and audit tests | No dedicated Route Handler HTTP assertions identified |
+| `PATCH /api/settings` | Bounded JSON 400/413; schema 422; unauthenticated 401; success response validation; catch path 500 | Service-level settings defaults/upsert and audit tests | No dedicated Route Handler HTTP assertions identified |
+
+No Calendar-specific Route Handler HTTP integration suite was found in the tracked `tests/**` inventory at this baseline. This is a verified test-gap classification, not a claim that the handlers have no unit-level schema coverage. The next route audit must add independent status/body/auth/DB-before-after/audit/rollback assertions without counting service tests as HTTP coverage.
+
+### 20.4 Transaction boundary findings and limits
+
+- `calendar-drizzle.ts` uses the provided `Database | DatabaseTransaction` executor; user/admin locks, business reads/writes and success audit appends execute within the transaction callback. The two audited list wrappers explicitly pass `tx` to lower-level list functions.
+- `calendar-version-drizzle.ts` uses transaction-scoped PostgreSQL advisory locks for annual-schedule and statutory-rule serialization. `recordRejectedVersionMutation` is called only after the main transaction has returned or thrown in the reviewed call paths and opens a separate audit transaction.
+- The reviewed Calendar persistence callbacks contain database operations and synchronous local mapping/metadata work; no HTTP, SMTP, filesystem, or external provider call was found in these reviewed bodies.
+- This does not close the repository-wide transaction/helper graph, computed/dynamic call edges, provider implementation audit, or all SSO-owned table statements.
+
+### 20.5 Disposition
+
+This batch closes a bounded statement/column map for the five Calendar-owned tables plus the two explicitly referenced platform tables (`User` and `AuthAuditEvent`) in the reviewed Calendar services. It also converts five Calendar HTTP method entries into an evidence-backed route crosswalk with explicit missing HTTP test status. It does not reduce the 13 `REVIEW_REQUIRED` asset blockers, authorize workspace creation, or close G4. No runtime, schema, migration, test behavior, or CI workflow changed in this evidence-only batch.
