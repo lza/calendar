@@ -495,3 +495,18 @@ test("covers empty source scans, AST files, and required-job sets", () => {
     observedJobs: [],
   }), { requiredJobs: [], errors: [] });
 });
+
+
+test("covers implicit root package paths and default alias map", () => {
+  const implicitRoot = [{ manifest: manifest("root") }];
+  assert.deepEqual(validatePackageGraph(implicitRoot), []);
+  assert.deepEqual(validateSourceBoundaries({
+    files: [{ path: "app/page.tsx", content: "export default 1;" }],
+    packages: implicitRoot,
+  }), []);
+  assert.deepEqual(calculateChangeImpact({ changedPaths: ["app/page.tsx"], packages: implicitRoot }), {
+    requiredPackages: ["root"],
+    errors: [],
+  });
+  assert.equal(resolveAlias("@missing/path"), null);
+});

@@ -83,7 +83,7 @@ export function validatePackageGraph(manifests) {
     }
     if (visited.has(node)) return;
     visiting.add(node);
-    for (const target of edges.get(node) ?? []) visit(target, [...chain, node]);
+    for (const target of edges.get(node)) visit(target, [...chain, node]);
     visiting.delete(node);
     visited.add(node);
   }
@@ -112,8 +112,8 @@ export function extractModuleSpecifiers(sourceText, fileName = "source.ts") {
   return [...new Set(specifiers)];
 }
 
-function resolveAlias(specifier, aliases) {
-  for (const [pattern, targets] of Object.entries(aliases ?? {})) {
+function resolveAlias(specifier, aliases = {}) {
+  for (const [pattern, targets] of Object.entries(aliases)) {
     const star = pattern.indexOf("*");
     const prefix = star < 0 ? pattern : pattern.slice(0, star);
     const suffix = star < 0 ? "" : pattern.slice(star + 1);
@@ -240,7 +240,7 @@ export function calculateChangeImpact({ changedPaths, packages, globalPaths = GL
   const queue = [...required];
   while (queue.length) {
     const current = queue.shift();
-    for (const consumer of reverse.get(current) ?? []) {
+    for (const consumer of reverse.get(current)) {
       if (!required.has(consumer)) {
         required.add(consumer);
         queue.push(consumer);
