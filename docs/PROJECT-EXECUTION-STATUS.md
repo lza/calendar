@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`32b48f8d8661166a898dcca0a3a042c4bf693647`（PR CI run `52044146206` success；Push CI run `52044141259` success）。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`a7e9f72be48ac9fddaf88d62ceb8c7570d47ba32`（PR CI run `52044591124` success；Push CI run `52044584807` success）。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4941,3 +4941,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 输入验证复核：JSON body/query 普遍有 Zod request schema；avatar multipart 通过 parseAvatarFormData 手写字段和 File 类型检查，不是 Zod schema。drizzle-zod 已为 24 张表生成 72 个 Insert/Select/Update schema，但不能推导所有 API request DTO 都已使用表级 schema。
 - 数据库归属初步分类：24 张表中 5 张属于 Calendar 业务域，19 张属于身份/认证/密钥/恢复/审计候选 SSO 域。Calendar 的 userId/importedById 为 User 主体逻辑引用；所有 Drizzle schema 未声明 .references() / relations()。AuthAuditEvent 仍在同库被 Calendar 业务读写；拆库后须走已批准的 Outbox/Receipt/恢复契约，不能依赖跨库事务。
 - WP0 继续 IN_PROGRESS；剩余工作包括全部 52 test/spec 的副作用/业务断言审计、39 API operation 和 9 server read outcome 的成功/拒绝/失败/回滚/重试验证、PEP 入口映射、表/列/逻辑引用 ownership matrix、全量服务端依赖图、三层测试 coverage 计划与 Stage10 部署修复范围。阶段 1 G0 仍 NOT_STARTED，50 个治理单元均 NOT_STARTED。
+
+
+### 2026-12-27：WP0 RSC / Client Component 边界与阶段发现分派
+
+- 审查基线代码 SHA f51da07；最近两批 WP0 文档提交分别为 32b48f8d8661166a898dcca0a3a042c4bf693647 与 a7e9f72be48ac9fddaf88d62ceb8c7570d47ba32。后者 PR CI run 52044591124 success，Push CI run 52044584807 success。
+- RSC/Client 边界静态复核：13 page/layout 中 12 Server + 1 Client；10 个 Client Components 没有直接导入 Drizzle client/session/PG server service；27 个 client fetch call sites 通过 API 路由与服务端交互。未发现 Server Action 文件、use server 指令或页面运行时动态 import；未发现显式 server-only import 标记。4 个 Server Components 直接导入 Drizzle client/schema；其余主要依赖 session 与 service/bootstrap。
+- Client 侧共享模块初审：OPAQUE identifiers 为公开常量；device-enrollment-client 使用 WebCrypto + IndexedDB 保存不可导出的 P-256 设备私钥；calendar-studio 对 lib/calendar 的 import() 仅用于类型位置，不构成运行时动态导入。
+- 新增 WP0 阶段发现归属表，把 workspace/Server-Client boundary、SSO identity/audit data ownership、无 FK、logical references、Drizzle/Prisma、SSO separation、Calendar、PEP、Admin、E2E/deploy/backup 分派至对应目标阶段。该分派只做依赖登记，不代表启动阶段 2–10；十阶段状态不变。
+- WP0 仍 IN_PROGRESS。剩余重点为 52 test/spec 的完整副作用/业务断言审计、API operation outcome/PEP 和字段/对象范围、表/列/索引/逻辑引用矩阵、环境变量 secret owner/runtime injection、server-only 边界 CI 方案及所有未决项的阶段分派闭环。阶段 1 G0 仍 NOT_STARTED。

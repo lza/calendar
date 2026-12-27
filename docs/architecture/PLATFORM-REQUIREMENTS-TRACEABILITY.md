@@ -47,13 +47,13 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | 项目 | 状态 | 证据/待办 |
 |---|---|---|
-| Monorepo 迁移前盘点 | IN_PROGRESS | 代码快照 f51da07：575 tree entries；31 routes / 39 API operations；25 unit + 27 integration / 0 E2E；3 helpers；13 page/layout；24 Drizzle tables（5 Calendar / 19 SSO 候选）；72 drizzle-zod schemas；43 scripts / 4 workflows / 23 env vars。39 API operations 与 9 Server Component reads 的 outcome 均 pending；统一 PEP 和三层整体 100% coverage gate 尚未验收；AuthAuditEvent 跨域写入、逻辑引用、RSC 依赖和 Stage10 部署阻断仍待关闭。代码 SHA 的 CI（PR 52043238000、Push 52043233622）通过；文档批次 CI（PR 52044146206、Push 52044141259）通过。 |
+| Monorepo 迁移前盘点 | IN_PROGRESS | 代码快照 f51da07：575 tree entries；31 routes / 39 API operations；25 unit + 27 integration / 0 E2E；3 helpers；13 page/layout（12 Server / 1 Client）、10 Client Components / 27 API fetch call sites；24 Drizzle tables（5 Calendar / 19 SSO 候选）；72 drizzle-zod schemas；43 scripts / 4 workflows / 23 env vars。39 API operations 与 9 Server Component reads 的 outcome 均 pending；统一 PEP 和三层整体 100% coverage gate 尚未验收；server-only boundary、AuthAuditEvent 跨域写入、逻辑引用、Stage10 部署阻断仍待关闭。CI：PR 52043238000 / Push 52043233622、PR 52044146206 / Push 52044141259、PR 52044591124 / Push 52044584807 均 success。 |
 
 ### 50 个阶段治理单元
 
 | 阶段 | 阶段名称 | 治理环节 | 当前状态 | 当前证据 / 阻塞 / 待办 | 下一步 |
 |---:|---|---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | WP0 仍 IN_PROGRESS；已核验 25 unit / 27 integration / 0 E2E，整体三层 coverage gate 未达证据要求；39 API operations / 9 Server Component reads outcome pending，统一 PEP 未确认；24 张表候选归属 5 Calendar / 19 SSO，AuthAuditEvent 跨域契约待核验；部署双角色与管理员 seed 阻断已登记 | WP0 完成全量测试/接口/表级语义映射、未决项清零或获批例外后，启动阶段 1 G0 范围/目标/边界冻结 |
+| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | WP0 仍 IN_PROGRESS；25 unit / 27 integration / 0 E2E，整体三层 coverage gate 未达证据要求；39 API operations / 9 Server Component reads outcome pending，统一 PEP 未确认；24 张表候选归属 5 Calendar / 19 SSO；12 Server Components / 10 Client Components 已初步映射但 server-only boundary 未建立；部署双角色与管理员 seed 阻断已登记 | WP0 完成全量测试/接口/表级语义映射、未决项清零或获批例外后，启动阶段 1 G0 范围/目标/边界冻结 |
 | 1 | Monorepo / SSO 总体架构 | G1 | NOT_STARTED | 阶段 1 G0 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G0 完成后，形成阶段 1 权威文档与决策基线 |
 | 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | 阶段 1 G0 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，复用中央矩阵建立双向追踪 |
 | 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | 阶段 1 G0 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 前一治理环节完成后，按 G0–G4 顺序推进 |

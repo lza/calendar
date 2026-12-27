@@ -349,7 +349,7 @@ WP0 已完成静态资产计数、API route/operation 数量对齐、测试资�
 | 仓库静态资产 | COMPLETE | 575 tree entries；31 routes、52 tests/spec、3 helpers、13 page/layout、2 Drizzle migrations、28 Prisma archive migrations、43 scripts、4 workflows、23 env declarations；root package / no workspace | 仅需在结构变化时刷新 |
 | 测试生命周期 | PARTIAL | 52 test/spec、27 integration、24 rollback wrapper / 3 non-wrapper、9 direct global DB use、helper/cleanup 规则已初步映射 | 逐文件核实事务归属、fixture、finally、audit residue、并发/跨连接例外 |
 | API / Operation Catalog | PARTIAL | 31 routes、39 methods、39 operation entries 对齐 | 主体/对象/字段/租户范围、统一 PEP、服务层 audit outcome 和负向分支逐项映射 |
-| Server Components | PARTIAL | 13 page/layout 入口、9 read entries 已枚举；抽查 account/admin/calendar/auth 页面服务端 session 与 Drizzle 依赖 | 身份/角色/权限快照、全仓 RSC/Server Action/动态导入依赖图 |
+| Server Components | PARTIAL | 13 page/layout：12 Server + 1 Client；10 个 Client Components、27 个 API fetch call sites；4 个 Server page 直接依赖 Drizzle；无 Server Action 文件/运行时动态 import | server-only 边界保护、模块依赖与 API DTO 序列化/跨包导入约束仍需登记 |
 | Migration / SQL | PARTIAL | 2 Drizzle migrations、28 历史 Prisma SQL、24 baseline tables、无物理 FK/trigger CI 证据 | 每表/列/索引/ACL、逻辑引用、跨 SSO/Calendar 域所有权与迁移语义 |
 | Environment / package / deploy | PARTIAL | 23 env vars；43 scripts/4 workflows 全量目录已分类；根 package 无 Prisma 依赖；Compose/Ubuntu/Caddy/backup/restore 不兼容项已核验 | 变量来源/secret owner、SSO/Calendar package ownership、部署身份与 role provisioning 方案映射；备份恢复安全验收 |
 | WP0 closure | BLOCKED | 静态与初步审计证据已记录 | 所有语义映射完成，未决项清零或取得明确批准例外 |
@@ -439,3 +439,31 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 - 测试事务边界已经能区分普通 rollback 用例与必须真实提交/跨连接的例外；仍需逐项审查剩余 52 个 test/spec 的完整副作用、失败清理和业务断言。
 - 数据库 schema 已形成 5 Calendar / 19 SSO 候选归属，但 AuthAuditEvent 跨域写入、User 逻辑引用及跨库 Outbox/Receipt 仍需形成表级 ownership/reference matrix。
 - API/PEP/outcome 和全局三层测试覆盖率门禁仍是明确未决项。WP0 继续 IN_PROGRESS；不启动阶段 1 G0。
+
+
+## 21. RSC、Client Component 与服务端依赖边界复核
+
+- 13 个 page/layout 入口中，12 个是 Server Components，1 个（opaque-recovery/confirm/page.tsx）是 Client Component。
+- 当前 10 个 components 均声明 use client；静态扫描未发现它们直接导入 lib/db/client、lib/session、pg、calendar-drizzle 或 auth-persistence。10 个 Client Components 合计有 27 个 fetch call sites，全部通过 app/api 路由与服务端交互。
+- Client Components 的共享依赖以浏览器安全模块为主：opaque-identifiers 是公开协议常量；device-enrollment-client 使用 WebCrypto 与 IndexedDB 保存不可导出的 P-256 设备私钥；calendar-studio 的 import("@/lib/calendar").ChinaFestivalRule 只出现在类型位置，不形成运行时动态导入。
+- 12 个 Server Components 中，account/page、admin/festivals/page、admin/holidays/page、calendar/[year]/page 直接导入 Drizzle client/schema；其余页面主要通过 session 与 Calendar service/bootstrap 读取数据。root layout 获取当前用户并把 AuthUser DTO 传给 Client SiteHeader。
+- 管理页面仍有基于当前角色快照的页面跳转/显示控制；这不是 API 授权，也不能替代 PEP。页面权限与每个 API/service 的可信授权必须分开验收。
+- 当前未发现 Server Action 文件或 use server 指令；未发现显式 server-only import 标记；页面文件未发现运行时动态 import。虽然当前 Client Components 没有直接导入数据库模块，但缺少显式 server-only 边界保护，后续 workspace/package 拆分时必须建立可执行的 server/client import boundary，避免服务端数据库、密钥和 session 模块进入客户端依赖图。
+- 本节为静态 import/路径审查，不代表完整 bundle analyzer、Next.js RSC payload、序列化字段和依赖图 CI 已验收。
+
+## 22. WP0 发现项的阶段归属（只登记，不启动后续阶段）
+
+| WP0 发现域 | 目标阶段归属 | 当前 disposition |
+|---|---|---|
+| Monorepo / workspace、SSO 与 Calendar package ownership、Server/Client import boundary | 阶段 1 | 作为阶段 1 G0/G1 范围与依赖输入；WP0 关闭前不创建 workspace |
+| User / Credential / Session / Device / Key / Audit 数据域和身份主体权威 | 阶段 2 | 当前 19 张身份/认证/审计候选表；需要 SSO ownership 与授权契约 |
+| Drizzle baseline 无物理 FK/trigger | 阶段 3 | CI 已验证当前 baseline；后续按正式阶段复核全库约束 |
+| Calendar.userId/importedById、AuthSession/AuthDevice 等逻辑引用与 fixture cleanup | 阶段 4 | 需要表/列级 logical-reference matrix、存在性/所有权/生命周期校验 |
+| Drizzle 权威、24 表 baseline、72 drizzle-zod schema、Prisma archive-only | 阶段 5 | 当前技术实现存在但正式阶段尚未启动；需按顺序重新验收 |
+| SSO 独立 package、独立 datasource/DB/CI，AuthAuditEvent 跨库 Outbox/Receipt | 阶段 6 | 作为 SSO 独立化依赖；当前仍单根 package/单数据库 |
+| Calendar 5 张业务表、Calendar Server/Client 入口与 API | 阶段 7 | 作为 Calendar 子应用边界输入 |
+| 39 API operations、9 Server Component reads、统一 PEP、Operation Catalog outcome coverage | 阶段 8 | 39 + 9 outcomes 仍 pending；当前未确认统一运行时 PEP |
+| 6 个 admin API route 与管理页面直接 ADMIN 快照检查 | 阶段 9 | 需要统一 admin governance 与授权/审计策略 |
+| 25 unit / 27 integration / 0 E2E、全量 coverage gates、生产部署/backup/restore | 阶段 10 | 当前整体三层 coverage 不达证据要求；生产 Compose/Ubuntu 部署契约不兼容已登记 |
+
+上述“目标阶段归属”只是 WP0 的依赖/发现分派，不代表启动对应阶段。十阶段仍严格按 1→10，G0→G4 顺序推进；WP0 关闭前阶段 1 G0 不得开始。
