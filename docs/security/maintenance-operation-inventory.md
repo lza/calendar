@@ -48,7 +48,7 @@ Their test-only classification is valid only while exact disposable-target guard
 
 ## Repository validation and local tooling
 
-The remaining scripts are classified in the JSON inventory as read-only repository validation, database policy inspection, or local tooling: database-target guard, TypeScript policy checks, Drizzle lifecycle/runtime checks, legacy migration archive verification, audit source-policy checks, static database-policy checks, the PostgreSQL target-identity helper, and font synchronization.
+The remaining scripts are classified in the JSON inventory as read-only repository validation, database policy inspection, or local tooling: database-target guard, TypeScript policy checks, Drizzle lifecycle/runtime checks, legacy migration archive verification, audit source-policy checks, static database-policy checks, the PostgreSQL target-identity helper, the WP0 remediation-disposition policy helper (`scripts/lib/wp0-remediation-disposition-policy.mjs`), and font synchronization.
 
 If one of these scripts gains access to production data, performs a privileged mutation, reads key material, or changes deployed state, its classification must be upgraded before the code is accepted.
 

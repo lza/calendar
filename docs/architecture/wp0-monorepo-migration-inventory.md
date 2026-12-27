@@ -367,12 +367,12 @@ WP0 已完成静态资产计数、API route/operation 数量对齐、测试资�
 
 | 盘点域 | 当前状态 | 已完成证据 | 剩余工作 |
 |---|---|---|---|
-| 仓库静态资产 | COMPLETE | 575 tree entries；31 routes、52 tests/spec、3 helpers、13 page/layout、2 Drizzle migrations、28 Prisma archive migrations、44 scripts、4 workflows、23 env declarations；root package / no workspace | 仅需在结构变化时刷新 |
+| 仓库静态资产 | COMPLETE | 575 tree entries；31 routes、52 tests/spec、3 helpers、13 page/layout、2 Drizzle migrations、28 Prisma archive migrations、45 scripts、4 workflows、23 env declarations；root package / no workspace | 仅需在结构变化时刷新 |
 | 测试生命周期 | PARTIAL | 52 test/spec 已完成文件级静态扫描；27 integration（24 使用 rollback wrapper、3 不使用），15 个 runtime shared-pool imports、10 个 type-only DB imports；真实提交/HTTP/并发例外已归类 | 逐用例核验全局 pool 写入是否逃出 wrapper、所有失败清理分支；修复 runner 双失败退出码；业务 API/E2E 覆盖仍待建立 |
 | API / Operation Catalog | PARTIAL | 31 routes、39 methods、39 operation entries 对齐 | 主体/对象/字段/租户范围、统一 PEP、服务层 audit outcome 和负向分支逐项映射 |
 | Server Components | PARTIAL | 13 page/layout：12 Server + 1 Client；10 个 Client Components、27 个 API fetch call sites；4 个 Server page 直接依赖 Drizzle；无 Server Action 文件/运行时动态 import | server-only 边界保护、模块依赖与 API DTO 序列化/跨包导入约束仍需登记 |
 | Migration / SQL | PARTIAL | 2 Drizzle migrations、28 历史 Prisma SQL、24 baseline tables、无物理 FK/trigger CI 证据 | 每表/列/索引/ACL、逻辑引用、跨 SSO/Calendar 域所有权与迁移语义 |
-| Environment / package / deploy | PARTIAL | 23 env vars；44 scripts/4 workflows 全量目录已分类；根 package 无 Prisma 依赖；Compose/Ubuntu/Caddy/backup/restore 不兼容项已核验 | 变量来源/secret owner、SSO/Calendar package ownership、部署身份与 role provisioning 方案映射；备份恢复安全验收 |
+| Environment / package / deploy | PARTIAL | 23 env vars；45 scripts/4 workflows 全量目录已分类；根 package 无 Prisma 依赖；Compose/Ubuntu/Caddy/backup/restore 不兼容项已核验 | 变量来源/secret owner、SSO/Calendar package ownership、部署身份与 role provisioning 方案映射；备份恢复安全验收 |
 | WP0 closure | BLOCKED | 静态与初步审计证据已记录 | 所有语义映射完成，未决项清零或取得明确批准例外 |
 
 WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP0 完成。
@@ -405,7 +405,7 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 
 ### 19.4 当前审查结论
 
-- Scripts / environment / package / CI / deployment 已完成第一轮集中语义审查：44 scripts / 44 Catalog entries，维护脚本 17 unverified、20 read-only、7 test-only；外部网络使用集中在部署/字体同步等工具脚本，DB/seed/key/backup/restore 高权限操作仍缺执行者与结果审计闭环。跨应用归属、变量 secret owner、各脚本授权主体/审计 outcome、备份恢复和部署初始化方案仍未关闭。
+- Scripts / environment / package / CI / deployment 已完成第一轮集中语义审查：45 scripts / 45 Catalog entries，维护脚本 17 unverified、21 read-only、7 test-only；外部网络使用集中在部署/字体同步等工具脚本，DB/seed/key/backup/restore 高权限操作仍缺执行者与结果审计闭环。跨应用归属、变量 secret owner、各脚本授权主体/审计 outcome、备份恢复和部署初始化方案仍未关闭。
 - 本节不改变任何运行时代码，不改变十阶段 × G0–G4 的状态；WP0 继续为 IN_PROGRESS。
 
 
@@ -750,3 +750,9 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 ### 30.4 证据完成范围
 
 本轮新增核验覆盖 catalog 中的静态审计门禁、数据库 catalog export/cleanup、OPAQUE key/fixture 工具、Drizzle migration harness 与文档治理脚本。此为源码层观察，不等于运行时执行验证。维护 catalog 的生产操作状态保持原值；未将任何 `unverified` 条目升级为 `verified`。
+
+
+### 2026-12-27：WP0 governance validator maintenance inventory 对齐
+
+- `scripts/lib/wp0-remediation-disposition-policy.mjs` 已登记为 `repository-validation / read-only / auditRequired=false`；CI 不允许 scripts tree 与 machine catalog 不一致。
+- 当前 scripts / maintenance catalog 为 45/45（17 unverified、21 read-only、7 test-only）。该 helper 不访问数据库、不产生外部副作用、不接触受保护业务数据。
