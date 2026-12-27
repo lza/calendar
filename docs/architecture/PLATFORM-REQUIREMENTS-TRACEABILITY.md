@@ -59,7 +59,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | 阶段 | 阶段名称 | 治理环节 | 当前状态 | 当前证据 / 阻塞 / 待办 | 下一步 |
 |---:|---|---|---|---|---|
 | 1 | Monorepo / SSO 总体架构 | G0 | COMPLETE | WP0 CLOSED；阶段 1 G0 范围冻结文档 `stage-1-monorepo-sso-g0-scope.md` 已建立并登记；覆盖目标/范围/非目标、SSO/Calendar 所有权、package/依赖方向、数据库/测试/CI/deploy 边界、跨应用契约、风险与验收条件；无代码变更 | G0 已完成；进入 G1，统一 Monorepo/SSO 架构文档、ADR、决策登记册与全局索引；PR Run 52058802579（SHA 6172363）success。新增全平台架构宪章与模块准入规范，状态 APPROVED/DOCUMENTED；自动化仍 PENDING |
-| 1 | Monorepo / SSO 总体架构 | G1 | IN_PROGRESS | 阶段 1 G0 COMPLETE；全平台架构宪章与模块准入规范已登记。只读复审基线 `ed7a0443cdd3c89ab50416772afa395832bcfe2e`：确认仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地；复审发现按 GOV-ARCH-004 / ADR-031 分流至阶段 1/2/4/6/8/9/10。当前 G1 仅处理权威文档一致性、目标/现状标注和跨规范冲突，不实施后续阶段代码。WP0 按 ADR-033 / GOV-ARCH-007 的增量复核已完成；原代码资产快照未变化，新规范适用边界与原差距分流一致，证据见 WP0 清单第 35 节。部署文档中 PgBouncer 的表面冲突已由 `serverless-runtime-hard-requirements.md` 明确的“冲突时以本文为准”条款解决；真实差距是 PgBouncer 尚未部署/兼容性未验收。 | 完成架构复审证据文档、ADR-031、GOV-ARCH-004、各阶段整改分流与 G1 文档冲突修正；修正 GOV-ARCH-003 状态机表达；以本次新 SHA 重跑完整 PR CI。G1 完成前不进入 G2；不实施阶段 2–10 整改 |
+| 1 | Monorepo / SSO 总体架构 | G1 | IN_PROGRESS | 阶段 1 G0 COMPLETE；全平台架构宪章、模块准入规范、ADR-033 与 WP0 增量复核已登记。只读复核确认仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地；目标差距按 GOV-ARCH-004 / ADR-031 分流至阶段 1/2/4/6/8/9/10。G1 已复核运行时、检索、审计、测试、模块准入和媒体专项适用边界；修正全局规范索引表格归属、补齐 G0 对 ADR-030–033 的引用、区分需求受理/WP0 验收章节。没有发现媒体专用模型/工具越界为全局强制；没有提前实施后续阶段。 | 完成剩余权威文档/ADR 交叉引用核验；精确 SHA CI 通过后评估 G1 收口，不进入 G2。 |
 | 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，复用中央矩阵建立双向追踪 |
 | 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，按 G0–G4 顺序推进 |
 | 1 | Monorepo / SSO 总体架构 | G4 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，按 G0–G4 顺序推进 |
@@ -146,7 +146,9 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 本次补充复核仅校正适用范围、现状/目标标注和历史状态解释；不改变十阶段 × G0–G4 的任何状态。
 
 
-| G1 一致性复核：规范索引与阶段 1 G0 输入引用 | 发现 | 处置 | 状态 |
+### G1 一致性复核：规范索引与阶段 1 G0 输入引用
+
+| 复核项 | 发现 | 处置 | 状态 |
 |---|---|---|---|
 | 全局规范索引表格结构 | 平台 Web/UI 技术路线与媒体业务专项两行被追加在第 8 节之后，脱离原规范域表格，容易被误读为未分类附注 | 将两行移入第 1 节规范域表格；明确 Web/UI 仅约束 Web 应用，媒体规范仅约束媒体业务模块 | DOCUMENTED；待本次 SHA CI |
 | 阶段 1 G0 决策引用 | G0 范围文件仍只引用 ADR-001–ADR-029，未显式引用 G1 期间新增的 ADR-030–ADR-033 | 更新权威输入引用为 ADR-001–ADR-033，并说明仅补齐引用、不改变已冻结 G0 范围和验收结论 | DOCUMENTED；待本次 SHA CI |
