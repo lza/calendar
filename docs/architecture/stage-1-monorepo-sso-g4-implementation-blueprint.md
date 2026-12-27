@@ -207,3 +207,37 @@ The correction at commit `1a0058f780477c166831530442dd9a6a1e0d2efb` removes the 
 - PR Shared CI Run `52089165059`: completed / success; job `161063583492` completed successfully.
 - PR #72 remains Open / Draft / Unmerged.
 - This CI result validates the documentation correction and current root-only repository state; it does not clear any of the 13 `REVIEW_REQUIRED` asset dispositions or authorize workspace creation/source movement.
+
+
+## 12.3. Route/service/transaction/test evidence refinement (2026-12-27)
+
+**Exact CI baseline:** commit `ce52f2cda8924bd1da3a1a427514684b8b7f3913`; Push Run `52089846490` success; PR Shared Run `52089849533` success; job `161065820146` completed all 45/45 steps successfully. PR #72 remains Open / Draft / Unmerged.
+
+### Representative route-to-service edges
+
+| Route family / verified entry examples | Direct service / persistence boundary | Candidate tests and evidence status |
+|---|---|---|
+| OPAQUE login start/finish | `opaque-login-state`, `opaque-login`, `login-audit`, shared Drizzle user/credential schema, session creation | `opaque-login-http.integration.test.ts`, `opaque-login-routes.test.ts`; route-level and HTTP coverage is partial, not a per-route certification |
+| OPAQUE registration start/finish | `opaque-registration`, shared session context, shared Drizzle client | `opaque-registration.integration.test.ts` and `opaque-registration-challenge.integration.test.ts` are persistence/service candidates; independent HTTP assertions still need mapping |
+| Logout | `destroyAuthSession` in `lib/session.ts` | `login-logout-audit.integration.test.ts` is the persistence/audit candidate; verify direct HTTP cookie/session assertions separately |
+| Account profile PATCH | `updateUserProfileWithAudit` in `lib/security/account-profile-audit.ts` | `account-profile-audit.integration.test.ts` covers read/write audit atomicity; route HTTP contract mapping remains partial |
+| Account device list | `listAuthDevicesWithAudit` in `lib/security/account-devices.ts` | `account-devices-audit.integration.test.ts` is the persistence/audit candidate |
+| Password reset request/consume | `password-reset`, `password-reset-email-control`, `password-reset-consumption`, audit and mail delivery modules | `password-reset-request-audit.integration.test.ts`, `auth-persistence.integration.test.ts`; mail delivery boundary and HTTP outcome assertions need explicit mapping |
+| Calendar festival collection/item | `calendar-drizzle` create/list/patch/delete services; shared session context | `calendar-data.integration.test.ts` covers DB/service ownership and audit behavior; direct route HTTP schema/response assertions require separate mapping |
+| Calendar settings PATCH | `upsertCalendarSettings` in `calendar-drizzle` | `calendar-data.integration.test.ts` candidate; per-route HTTP mapping remains partial |
+| ChinaFestival administration | `calendar-drizzle` CRUD/list-with-audit | `calendar-data.integration.test.ts` candidate; per-route HTTP mapping remains partial |
+| Annual schedule / statutory rules import | `calendar-version-drizzle` plus `server/holiday-import` parsing | `calendar-data.integration.test.ts` covers import concurrency and domain rejection/rollback; import HTTP/YAML validation mapping remains partial |
+
+The 31-handler direct-import inventory remains the exhaustive route-entry baseline; the examples above are a focused service/test trace, not a claim that all handlers or all 24 tables have complete end-to-end coverage.
+
+### Existing scanner capability and limitations
+
+- `validateSourceBoundaries` uses the TypeScript AST to collect static import/export, string-literal dynamic import and `require` specifiers; it resolves relative/alias paths into a source dependency graph and traverses browser entry dependencies for server-only imports. It validates boundaries but does not persist a full edge inventory or report a complete cross-domain dependency graph as an artifact. Computed import expressions and unresolved runtime loading are not proof of absence.
+- `check-transaction-network-boundary.mjs` detects configured direct HTTP/SMTP call names inside syntactically recognized transaction callbacks. It does not follow helper-function call edges from the callback, so it is not a complete transaction call graph.
+- `check-pr-test-mapping.mjs` deliberately exits early for Draft PRs. The current PR #72 Draft state therefore defers the PR-body test-layer gate; it is not evidence that route-by-route test mapping is complete.
+
+### Shell / SDK boundary still unresolved
+
+`app/layout.tsx` resolves the session server-side and passes `AuthUser | null` into `SiteHeader`. The client header currently combines Calendar navigation and SSO account/login/register/avatar/logout behavior and reads Next pathname state. The target contract must keep Calendar route navigation in `apps/calendar` and expose only the necessary browser-facing identity/account view and logout operation through the approved SSO SDK/contracts. Anonymous, authenticated, expired-session, session-read failure, logout outcome, keyboard and accessibility behavior require explicit test ownership before the shell assets can leave `REVIEW_REQUIRED`.
+
+No runtime, database, migration, test behavior, or CI workflow was changed in this evidence-only pass. All 13 `REVIEW_REQUIRED` entries remain open; workspace creation and source moves remain blocked.

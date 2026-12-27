@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（当前已验收文档修复 SHA `1a0058f780477c166831530442dd9a6a1e0d2efb`：Push CI Run `52089160677` success；PR Shared CI Run `52089165059` success，唯一 job `161063583492` success）。当前继续 Batch 0 资产所有权与跨域依赖证据审查；13 项 REVIEW_REQUIRED 尚未解除，workspace skeleton 和源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新台账 SHA `ce52f2cda8924bd1da3a1a427514684b8b7f3913`：Push CI Run `52089846490` success；PR Shared CI Run `52089849533` success，唯一 job `161065820146` success，45/45 steps）。当前继续 Batch 0 路由/service/transaction/test 追踪与依赖图缺口审查；13 项 REVIEW_REQUIRED 尚未解除，workspace skeleton 和源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。当前修复 SHA `1a0058f780477c166831530442dd9a6a1e0d2efb` 的 Push CI `52089160677` 与 PR Shared CI `52089165059` 均 success；Batch 0 仍有 13 项 REVIEW_REQUIRED，未授权创建 workspace 或迁移源码。阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。当前台账基线 SHA `ce52f2cda8924bd1da3a1a427514684b8b7f3913` 的 Push CI `52089846490` 与 PR Shared CI `52089849533` 均 success；Batch 0 仍有 13 项 REVIEW_REQUIRED，未授权创建 workspace 或迁移源码。阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -5678,3 +5678,22 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 2. 将现有 G3 AST 边界能力用于持久化 relative/dynamic/re-export/transitive dependency graph，并审阅遗漏入口。
 3. 完成 Calendar shell 与 SSO SDK 的 browser/server contract、loading/error 与 UI/session test mapping。
 4. 明确 logger canonical runtime owner；不得复制 logger、塞入 config/SDK 或擅自新增第六个 package。
+
+
+## 2026-12-27 — G4 Batch 0：路由、服务、事务与测试映射深化
+
+- 本轮基线 `ce52f2cda8924bd1da3a1a427514684b8b7f3913` 的 Push CI Run `52089846490` success；PR Shared CI Run `52089849533` success，Job `161065820146` 的 45/45 steps 全部完成。PR #72 仍 Open / Draft / Unmerged。
+- 代表性 SSO route→service 直接入口已核验：OPAQUE login start/finish → `opaque-login-state` / `opaque-login` / `login-audit` / session service；OPAQUE registration start/finish → `opaque-registration` + session context；logout → session destroy；profile PATCH → `account-profile-audit`；device list → `account-devices`；forgot/reset password → password reset token/email-control/consumption services。
+- 代表性 Calendar route→service 直接入口已核验：festivals collection/item → `calendar-drizzle`；settings PATCH → `calendar-drizzle`；ChinaFestival administration → `calendar-drizzle`；annual schedule / statutory rules import → `calendar-version-drizzle` + `server/holiday-import`。
+- 候选测试证据已确认：`opaque-login-http.integration.test.ts` 覆盖 OPAQUE login HTTP 单次 challenge/cookie 行为并触及多条 auth/account HTTP 路由；`opaque-login-routes.test.ts` 覆盖 feature disabled 的 route fail-closed；`calendar-data.integration.test.ts` 覆盖 Calendar DB/service ownership、审计同事务、并发版本更新和失败回滚；`account-profile-audit.integration.test.ts` 覆盖 profile/avatar 读写与审计原子性；`auth-persistence.integration.test.ts` 覆盖 session/device/recovery/password reset 并发与事务回滚。以上为候选映射，不等同于 31 条路由均有独立 HTTP 断言或 24 张表均达到逐表覆盖。
+- G3 `validateSourceBoundaries` 已用 TypeScript AST 提取静态 import/export、字符串字面量 dynamic import 和 require，并构造相对路径/alias 源码依赖边；另对 browser entry 执行传递 server-only 检查。但该 gate 只校验边界违规，不输出持久化完整依赖图；computed import specifier、运行时动态装载和部分外部包解析仍不能被视为完整图证据。
+- `check-transaction-network-boundary.mjs` 只识别数据库 transaction callback 内的已知直接 HTTP/SMTP 调用名称；它不追踪 callback 调用的 helper 函数体，不能替代跨函数 transaction call graph。`check-pr-test-mapping.mjs` 对 Draft PR 明确 defer，故 PR #72 当前 Draft 状态不构成其测试分层内容已通过的证据。
+- `app/layout.tsx` 服务端读取 session 并向 `SiteHeader` 传递 `AuthUser|null`；`SiteHeader` 同时包含 Calendar navigation、登录/注册、account/avatar、logout，并直接消费 Next pathname。后续 contract 应拆成 Calendar navigation contract 与 SSO browser account-view/logout contract；匿名/已登录/过期 session、错误边界、键盘可访问性和 logout 结果需明确测试责任。当前尚未拆分。
+- 24 表按 schema module 已确认，但 table→query/service→route→transaction→test 的逐表映射仍未完整。logger 仍只有 DB client 直接消费，五包目标没有可承载 server runtime 的既定包，继续作为 G4 阻塞项。
+- 本轮仅文档/证据审查，无业务 runtime、DB、migration、测试行为或 CI workflow 变更；13 项 REVIEW_REQUIRED 保持不变，不创建 workspace。
+
+**下一步**
+1. 生成可持久化的完整源码依赖图，并对无法静态解析的 computed/dynamic edge 显式报告 unresolved，而非静默忽略。
+2. 按 24 张表补齐 query/service/transaction helper 与路由/测试引用映射，标注缺失的逐表/HTTP assertions。
+3. 形成 Calendar shell 与 SSO SDK 的 browser/server contract 及测试矩阵。
+4. 解决 logger 唯一规范化承载边界；13 项全部有证据处置且现有 fail-closed gate 通过后，才可创建 workspace skeleton。
