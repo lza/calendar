@@ -466,3 +466,40 @@ The seven schema modules declare 24 tables; the current single schema barrel and
 ### 15.4 G4 disposition remains blocked
 
 All 13 `REVIEW_REQUIRED` assets remain unchanged. The shell pair requires a documented composition contract and tests; the eight DB/schema/migration authority assets remain one transitional root authority until Stage 5/6/7; logger remains unresolved because the approved five-package target has no generic server-runtime package. No workspace skeleton, source move, schema split, migration rewrite or DB split is authorized by this evidence batch.
+
+
+## 16. Calendar shell / SSO account-control source contract audit (2026-12-27)
+
+**Audited source baseline:** `59e8405722b510a52158134c60f94cf3e1f650c0`. This pass is source-contract evidence only; no runtime or UI behavior is changed.
+
+### 16.1 Server composition and identity DTO
+
+- `app/layout.tsx` is an async Server Component. It calls `getCurrentUser()` from `lib/session` for every root layout render and passes the returned `AuthUser | null` to the client `SiteHeader`. The layout also owns document metadata, global CSS, and the `zh-CN` document shell.
+- The current `AuthUser` schema includes the account-facing identity fields consumed by the header, including `nickname`, `hasAvatar`, and `role`. The header uses the role for Calendar-specific navigation visibility; this does not make role policy a Calendar-owned identity source.
+- The server session resolver and its DB/session dependencies must remain server-only. No browser component or browser SDK export may import `lib/session`, DB client/schema, cookies, or secret-bearing modules.
+
+### 16.2 Client header mixed responsibilities
+
+- `components/site-header.tsx` is a client component and imports Next.js `Link` and `usePathname`; it cannot be moved wholesale into framework-neutral `packages/sso-sdk`.
+- Calendar-owned behavior currently includes calendar-year route derivation, active route state, personal festival navigation, and administrator links to Calendar management pages.
+- SSO-owned behavior currently includes anonymous login/register links, account nickname/avatar presentation, account-profile navigation, and logout command initiation.
+- The avatar is loaded through the same-origin `/api/account/avatar` endpoint when `hasAvatar` is true. The component currently renders the English subtitle `PRINTABLE CALENDAR`; retain this as a product/UI issue for the Calendar application stage, not as a new global architecture requirement.
+- The account menu closes on outside pointer interaction and Escape. Those behaviors belong in the eventual shell/account component test plan.
+
+### 16.3 Logout request/result gap
+
+- `POST /api/auth/logout` awaits `destroyAuthSession("calendar.auth.logout.post")` and returns JSON `{ success: true }` on the normal completion path.
+- The client calls `fetch("/api/auth/logout", { method: "POST" })` but does not inspect `response.ok`, response JSON, or a typed error result; it redirects to `/login` after any resolved fetch response. A network rejection prevents the redirect but is not represented as a user-visible typed failure state.
+- Therefore the current UI does not implement a reliable logout-success contract. The handler's thrown-error path is not mapped to a stable discriminated response by the current source. Do not treat the current `success: true` happy-path payload as a complete success/failure protocol.
+
+### 16.4 Required ownership and test boundary before disposition
+
+- Calendar composition owns pathname, route selection, navigation labels/visibility, and the document shell. SSO owns the serializable account-view DTO, login/register/account destinations, avatar/nickname presentation, and a typed browser logout command/result.
+- The SSO server boundary owns session resolution and logout endpoint semantics. The browser SDK may expose only safe DTOs and same-origin command results; it must not expose raw session tokens or server persistence.
+- Required test cases: anonymous shell; authenticated USER; authenticated ADMIN; expired/revoked session; session resolver failure/SSO unavailable; logout success; HTTP logout failure; network failure; logout result/cookie state; avatar unavailable; Escape/outside-pointer menu close; keyboard accessibility; and Calendar route transitions.
+- No evidence was found in this pass that establishes a dedicated exhaustive header/session/logout UI test suite. Existing service-level logout/audit integration tests do not prove the client redirect/error behavior.
+- The two shell assets remain `REVIEW_REQUIRED`. DTO serialization details, exact error discriminants, error presentation, and named component/HTTP test owners must be frozen before final target-path disposition. This pass does not authorize an app-to-app import, a new internal HTTP endpoint, or a sixth package.
+
+### 16.5 Disposition
+
+The shell audit is more specific but remains partial: direct root composition and current logout behavior are verified; exhaustive layout consumers, full browser/server graph, and all required UI/HTTP assertions remain open. Keep the five-package target unchanged and do not create the workspace skeleton.

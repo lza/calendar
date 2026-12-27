@@ -5761,3 +5761,18 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 确认当前CI未启用 `OPAQUE_HTTP_TEST_ENABLED`，因此多路由OPAQUE HTTP场景在CI跳过；CI执行的OPAQUE disabled Route Handler测试仅覆盖login start/finish的404路径。不得把opt-in源码测试算作当前CI覆盖。
 - 首轮表→服务引用图已记录；raw SQL statement-level read/write map和跨函数transaction/helper graph仍不完整。13项 REVIEW_REQUIRED 不变，shell契约与logger owner未解决。
 - 本批仅更新治理文档与manifest证据，不改runtime/schema/migration/test behavior/CI workflow；不创建workspace、不移动源码、不拆数据库。
+
+## 2026-12-27 — G4 Batch 0：Calendar shell / SSO account-control 契约审查
+
+- 精确基线：59e8405722b510a52158134c60f94cf3e1f650c0；该基线 PR Shared CI Run `52096602506` / Job `161087581779` completed / success，所有步骤通过。PR #72 保持 Open / Draft / Unmerged。
+- 逐文件核验 `app/layout.tsx`、`components/site-header.tsx`、`lib/schemas/auth.ts` 与 `app/api/auth/logout/route.ts`。root Server Component 调用 `getCurrentUser()` 并将 `AuthUser|null` 传入 client header；AuthUser 提供 nickname/hasAvatar/role。Header 混合 Calendar pathname/navigation/admin links 与 SSO login/register/account/avatar/logout；因使用 Next Link/usePathname，不可整体迁入 framework-neutral SDK。
+- Logout handler 正常路径返回 `{success:true}`；client 不检查 response.ok/body/typed error，任何已解析的 fetch response 都触发 /login redirect；网络 reject 不具备显式失败 UI。现有服务层 logout/audit integration 不证明浏览器端成功/失败行为。
+- 形成 Calendar shell / SSO account-view / server session resolver / browser logout command-result 的职责划分和测试场景清单。anonymous、USER、ADMIN、expired/revoked、SSO unavailable、logout success/HTTP failure/network failure、avatar unavailable、Escape/outside-pointer、keyboard、route transitions 均列为待验收场景。
+- `PRINTABLE CALENDAR` 英文副标题属于既有 Calendar 产品UI要求，记录为后续 Calendar 应用阶段事项，不提升为全局架构约束。DTO字段/error discriminants和完整消费者审计未冻结，app/layout.tsx 与 site-header.tsx 仍 REVIEW_REQUIRED。
+- 本批只追加蓝图、中央矩阵、执行台账和manifest证据；未修改runtime/schema/migration/test behavior/CI workflow，不创建workspace、不移动源码、不拆DB。
+
+**下一步**
+1. 对24张表继续逐语句登记Drizzle/raw SQL读写表、字段、事务边界及helper调用；对跨多表恢复完成路径逐条核对SQL statement与断言。
+2. 补齐31条Route Handler的HTTP status/body/auth-denial/session-cookie/DB-before-after/audit/rollback证据，不能将service integration视作HTTP覆盖。
+3. 对shell DTO序列化字段、logout错误discriminants和客户端失败呈现确定唯一责任，并查找/补齐实际组件测试证据。
+4. 逐项处置13项REVIEW_REQUIRED；logger owner仍需明确架构决策，不能擅自增加第六包。

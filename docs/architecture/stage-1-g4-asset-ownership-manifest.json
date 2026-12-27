@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "02474b5cb8ffc83977e90041f78d1a74ec2b6eef",
+    "auditedHead": "59e8405722b510a52158134c60f94cf3e1f650c0",
     "auditedAt": "2026-12-27",
     "status": "PARTIAL_BLOCKED",
     "method": [
@@ -5346,15 +5346,15 @@
     "findings": [
       {
         "path": "app/layout.tsx",
-        "evidence": "Server root layout imports getCurrentUser from lib/session and passes the AuthUser result into the client SiteHeader; this couples the Calendar document shell to SSO session resolution.",
+        "evidence": "Server root layout imports getCurrentUser from lib/session and passes the AuthUser result into the client SiteHeader; this couples the Calendar document shell to SSO session resolution. Current source baseline 59e8405 confirms root Server Component calls getCurrentUser() and passes AuthUser|null to the client header; the server session boundary must remain server-only.",
         "decision": "Keep REVIEW_REQUIRED. Calendar owns the calendar document shell; SSO owns session/account identity UI. Split the composition boundary before assigning final target paths.",
-        "remaining": "Trace all root-layout consumers, loading/error/template boundaries, metadata/assets, and test coverage; specify the SSO-to-Calendar shell contract."
+        "remaining": "Freeze the serializable account-view contract, inspect all layout consumers/loading/error boundaries, and assign session resolver plus shell tests."
       },
       {
         "path": "components/site-header.tsx",
-        "evidence": "Client component combines Calendar route navigation with login/register links, account profile/avatar menu, and POST /api/auth/logout; it consumes AuthUser and Next pathname state.",
+        "evidence": "Client component combines Calendar route navigation with login/register links, account profile/avatar menu, and POST /api/auth/logout; it consumes AuthUser and Next pathname state. Current source baseline 59e8405 confirms Next Link/usePathname coupling, Calendar navigation mixed with SSO account controls, and logout fetch without response.ok/body/result inspection.",
         "decision": "Keep REVIEW_REQUIRED. Split Calendar navigation from SSO account/session controls without duplicating auth UI or creating app-to-app imports.",
-        "remaining": "Trace all route consumers, role-specific navigation, CSS ownership, accessibility tests, and logout/session behavior tests."
+        "remaining": "Freeze typed logout success/failure semantics and UI error handling; assign keyboard/outside-click/avatar/route/logout HTTP and component tests."
       },
       {
         "path": "drizzle.config.ts",
@@ -5430,7 +5430,8 @@
       "Canonical observability runtime ownership remains unresolved.",
       "All 31 Route Handler methods/direct service imports are inventoried, but per-route HTTP behavior assertions remain incomplete.",
       "The 24-table first-pass table→service map is not a statement-level SQL read/write map or transitive transaction/helper graph.",
-      "Current Shared CI skips the opt-in OPAQUE HTTP integration scenario; only feature-disabled OPAQUE login handler tests execute in the unit suite."
+      "Current Shared CI skips the opt-in OPAQUE HTTP integration scenario; only feature-disabled OPAQUE login handler tests execute in the unit suite.",
+      "Root shell source contract is now partially verified at exact baseline 59e8405722b510a52158134c60f94cf3e1f650c0; DTO/error semantics and exhaustive UI/HTTP assertions remain unresolved."
     ],
     "directImportScan": {
       "scannedSourceFiles": 228,
@@ -5873,6 +5874,61 @@
         "Service/DB integration evidence is not counted as HTTP Route Handler coverage.",
         "The opt-in HTTP scenario is source-level evidence only for the current Shared CI configuration."
       ]
+    },
+    "shellContractAudit": {
+      "auditedHead": "59e8405722b510a52158134c60f94cf3e1f650c0",
+      "status": "PARTIAL_BLOCKED",
+      "sources": [
+        "app/layout.tsx",
+        "components/site-header.tsx",
+        "lib/schemas/auth.ts",
+        "app/api/auth/logout/route.ts"
+      ],
+      "serverComposition": "Root Server Component calls getCurrentUser() and passes AuthUser|null to the client SiteHeader; session resolution remains server-only.",
+      "dtoFieldsObserved": [
+        "nickname",
+        "hasAvatar",
+        "role"
+      ],
+      "clientResponsibilities": [
+        "Calendar pathname/year/active-route navigation",
+        "Calendar personal/admin navigation visibility",
+        "SSO login/register/account navigation",
+        "SSO nickname/avatar presentation",
+        "SSO logout command initiation"
+      ],
+      "frameworkCoupling": [
+        "next/link",
+        "next/navigation usePathname",
+        "React client hooks and document pointer/keyboard listeners"
+      ],
+      "logout": {
+        "route": "POST /api/auth/logout",
+        "successResponse": "{ success: true } after destroyAuthSession resolves",
+        "clientBehavior": "Does not inspect response.ok, response body, or typed result; redirects to /login after any resolved fetch response.",
+        "failureBehavior": "No typed HTTP failure presentation; network rejection prevents redirect without a defined user-visible failure state."
+      },
+      "requiredTests": [
+        "anonymous shell",
+        "authenticated USER shell",
+        "authenticated ADMIN shell",
+        "expired or revoked session",
+        "session resolver failure / SSO unavailable",
+        "logout success and cookie/session outcome",
+        "logout HTTP failure",
+        "logout network failure",
+        "avatar unavailable",
+        "Escape and outside-pointer menu close",
+        "keyboard accessibility",
+        "Calendar route transitions"
+      ],
+      "limitations": [
+        "Direct source composition is verified; exhaustive layout consumers and transitive browser/server dependency graph remain incomplete.",
+        "No evidence in this pass establishes exhaustive dedicated header/session/logout UI tests.",
+        "Service-level logout/audit integration tests are not browser redirect or HTTP failure tests.",
+        "Exact serialized DTO contract, typed error discriminants, and UI error presentation remain unresolved."
+      ],
+      "disposition": "Keep app/layout.tsx and components/site-header.tsx REVIEW_REQUIRED; no workspace creation or source movement authorized."
     }
   }
 }
