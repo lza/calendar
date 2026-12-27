@@ -29,7 +29,7 @@ export function validateStageProgressMatrix(markdown) {
     errors.push("WP0 has an invalid state: " + wp0Status + ".");
   }
 
-  const header = "| 阶段 | 阶段名称 | 治理环节 | 当前状态 | 前置条件 / 当前证据 / 阻塞 |";
+  const header = "| 阶段 | 阶段名称 | 治理环节 | 当前状态 | 当前证据 / 阻塞 / 待办 | 下一步 |";
   const headerIndex = lines.indexOf(header);
   if (headerIndex < 0) return errors.concat(["The ten-stage G0-G4 matrix header is missing."]);
 
@@ -43,12 +43,14 @@ export function validateStageProgressMatrix(markdown) {
     }
     sawRows = true;
     const cells = line.split("|").slice(1, -1).map(cell => cell.trim());
-    if (cells.length !== 5) {
-      errors.push("Matrix line " + (index + 1) + " must contain exactly five cells.");
+    if (cells.length !== 6) {
+      errors.push("Matrix line " + (index + 1) + " must contain exactly six cells.");
       continue;
     }
     const stage = Number(cells[0]);
-    const [, stageName, gate, state] = cells;
+    const [, stageName, gate, state, evidence, nextStep] = cells;
+    if (!evidence) errors.push("Matrix line " + (index + 1) + " must include evidence and blocker details.");
+    if (!nextStep) errors.push("Matrix line " + (index + 1) + " must include a next step.");
     if (!Number.isInteger(stage) || stage < 1 || stage > STAGES.length) {
       errors.push("Matrix line " + (index + 1) + " has an invalid stage number.");
       continue;

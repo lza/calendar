@@ -86,6 +86,9 @@ jobs:
       - name: Enforce 100% coverage for requirement governance policy
         run: pnpm governance:test-requirement-policy
 
+      - name: Enforce 100% coverage for stage progress matrix policy
+        run: pnpm governance:test-stage-matrix
+
       - name: Typecheck
         run: pnpm typecheck
 

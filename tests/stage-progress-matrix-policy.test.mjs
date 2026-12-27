@@ -20,7 +20,7 @@ const matrix = (overrides = {}) => {
   const cells = new Map(overrides.cells ?? []);
   const body = names.flatMap((name, index) => gates.map(gate => {
     const key = `${index + 1}:${gate}`;
-    return `| ${index + 1} | ${name} | ${gate} | ${cells.get(key) ?? "NOT_STARTED"} | evidence |`;
+    return `| ${index + 1} | ${name} | ${gate} | ${cells.get(key) ?? "NOT_STARTED"} | evidence / blocker | next step |`;
   }));
   if (overrides.duplicate) body.push(body[0]);
   if (overrides.omitLast) body.pop();
@@ -28,14 +28,28 @@ const matrix = (overrides = {}) => {
   return [
     "| Monorepo 迁移前盘点 | " + wp0 + " | pending |",
     "",
-    "| 阶段 | 阶段名称 | 治理环节 | 当前状态 | 前置条件 / 当前证据 / 阻塞 |",
-    "|---:|---|---|---|---|",
+    "| 阶段 | 阶段名称 | 治理环节 | 当前状态 | 当前证据 / 阻塞 / 待办 | 下一步 |",
+    "|---:|---|---|---|---|---|",
     ...body,
   ].join("\n");
 };
 
 test("accepts all 50 not-started cells while WP0 remains in progress", () => {
   assert.deepEqual(validateStageProgressMatrix(matrix()), []);
+});
+
+
+test("requires evidence, blocker details, and a next step for every cell", () => {
+  const missingNext = matrix().replace(
+    "| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | evidence / blocker | next step |",
+    "| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | evidence / blocker |  |",
+  );
+  assert.ok(validateStageProgressMatrix(missingNext).some(error => error.includes("must include a next step")));
+  const missingEvidence = matrix().replace(
+    "| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | evidence / blocker | next step |",
+    "| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED |  | next step |",
+  );
+  assert.ok(validateStageProgressMatrix(missingEvidence).some(error => error.includes("must include evidence and blocker details")));
 });
 
 test("requires a string matrix", () => {
@@ -53,15 +67,15 @@ test("requires the canonical stage matrix header", () => {
 
 test("rejects malformed rows and missing cells", () => {
   const errors = validateStageProgressMatrix(matrix({ badRow: true, omitLast: true }));
-  assert.ok(errors.some(error => error.includes("exactly five cells")));
+  assert.ok(errors.some(error => error.includes("exactly six cells")));
   assert.ok(errors.some(error => error.includes("Missing matrix cell 10:G4")));
 });
 
 test("rejects invalid stage, gate, name, and state values", () => {
   let source = matrix();
-  source = source.replace("| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | evidence |", "| 11 | Wrong | G0 | NOT_STARTED | evidence |");
-  source = source.replace("| 1 | Monorepo / SSO 总体架构 | G1 | NOT_STARTED | evidence |", "| 1 | Wrong | G9 | NOT_STARTED | evidence |");
-  source = source.replace("| 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | evidence |", "| 1 | Wrong | G2 | UNKNOWN | evidence |");
+  source = source.replace("| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | evidence / blocker | next step |", "| 11 | Wrong | G0 | NOT_STARTED | evidence / blocker | next step |");
+  source = source.replace("| 1 | Monorepo / SSO 总体架构 | G1 | NOT_STARTED | evidence / blocker | next step |", "| 1 | Wrong | G9 | NOT_STARTED | evidence / blocker | next step |");
+  source = source.replace("| 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | evidence / blocker | next step |", "| 1 | Wrong | G2 | UNKNOWN | evidence / blocker | next step |");
   const errors = validateStageProgressMatrix(source);
   assert.ok(errors.some(error => error.includes("invalid stage number")));
   assert.ok(errors.some(error => error.includes("invalid governance gate")));
