@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；阶段 1 G0 COMPLETE、G1 IN_PROGRESS。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
+> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0 COMPLETE、G1 IN_PROGRESS。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -5232,3 +5232,32 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 修正 PostgreSQL 数据库开发规范中残留的“PostgreSQL 与 Prisma”章节标题及旧 ORM 表述；当前规则以 Drizzle 为准，Prisma 仅为历史迁移档案。
 - 明确 PostgreSQL + Drizzle + drizzle-zod 的全局适用范围是关系型数据库与 TypeScript 数据访问，不把对象存储、文件存储等非关系型资源强制套入关系数据库模型。
 - 本轮仍处阶段 1 G1；不改变十阶段 × G0–G4 单元状态，不提前实施阶段 2–10。
+
+
+## 2026-12-27 — WP0 按 ADR-033 / GOV-ARCH-007 增量复核完成
+
+**本轮范围**
+- 用户批准：保留原 WP0，按新全局治理规范做增量复核；不从零重做资产盘点，不把后续阶段整改提前拉入 WP0。
+- 复核基线：原 WP0 快照 184d285ba33a969be4469d1c95272294e1767aef；当前复核基线 30a45a6dbf1870c509e4135b5004895fe1c86fdd。
+- GitHub compare 显示当前基线相对原快照 ahead 20 / behind 0；19 个变更文件均为 docs 文档。原代码资产快照 580 tree entries / 463 blobs 仍有效；当前 tree 为 586 / 469，差异来自治理文档与登记资料。
+- 直接复核当前 package：Next.js 16.4.6 / React 19.2 / TypeScript 5.8 / Tailwind CSS 4.3 / lucide-react / PostgreSQL pg / Drizzle ORM 0.45.4 / drizzle-zod 0.8.3；未发现 shadcn/ui、Radix UI 或 pnpm workspace 已落地的依赖/目录证据。
+
+**复核结论**
+- ADR-033 全局边界与原 WP0 的资产事实、差距分流无实质冲突；Next.js 仅约束 Web 应用，PostgreSQL + Drizzle + drizzle-zod 仅约束关系型数据库，生产 PgBouncer 为强制路线但实际部署留在阶段 10。
+- 媒体稿件/资产/编审发布模型与专业编辑器、上传、音视频、协作工具仅适用于媒体模块；SSO、Calendar 不继承这些媒体专项要求。Calendar 节假日与日期规则保持 Calendar 领域自治。
+- 新模块准入的适用性矩阵是未来模块登记/拆分时的要求；当前 SSO/Calendar 尚未形成独立 package，不能描述为已注册或已自动门禁。
+- UI 统一标准为目标规范；当前仅确认 Tailwind CSS 4 和 lucide-react，未确认 shadcn/ui、Radix UI 或共享 UI package 已实现。此差距留在阶段 1/7 既有计划，不阻断 WP0。
+- 原 WP0 文件中第 15、19.4、20.4、22、23、27.5 节的 IN_PROGRESS / G0 NOT_STARTED 属关闭前历史中间状态；现已明确以第 34 节正式关闭记录和第 35 节复核结论为准。
+- 没有新增未分配发现；沿用 GOV-GOVERNANCE-003 与 GOV-ARCH-007，不新建 GOV ID；WP0 原始关闭状态保持 CLOSED，增量复核 COMPLETE。
+
+**文件更新**
+- docs/architecture/wp0-monorepo-migration-inventory.md：增加补充复核状态、历史状态解释和第 35 节证据。
+- docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md：更新 WP0 前置工作包记录，增加 GOV-ARCH-007 复核证据；不改变 50 单元矩阵状态。
+- docs/PROJECT-EXECUTION-STATUS.md：追加本轮复核结论与文件变更记录。
+- 不修改代码、数据库、Migration、测试逻辑、CI workflow、部署配置；不创建平行矩阵或状态库。
+
+**状态与下一步**
+- WP0：原始关闭 CLOSED；增量复核 COMPLETE。
+- 阶段 1 G0：COMPLETE；阶段 1 G1：IN_PROGRESS；其余 48 个治理单元 NOT_STARTED。
+- 当前分支 PR #72 必须保持 Open / Draft / Unmerged。
+- 本次文档提交后的 Push CI / PR CI 尚待该新 SHA 的结果；不得沿用基线 SHA 的 CI 作为本次提交验收。

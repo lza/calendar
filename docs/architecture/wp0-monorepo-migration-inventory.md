@@ -1,11 +1,12 @@
 # WP0：Monorepo 迁移前现状盘点与证据清单
 
-- 状态：**CLOSED**（2026-12-27；关闭验收见第 34 节）
+- 状态：**CLOSED**（2026-12-27；原始关闭验收见第 34 节）
+- ADR-033 / GOV-ARCH-007 补充复核：**COMPLETE**（2026-12-27；不重开原 WP0，不重做未变化的代码资产盘点；复核证据见第 35 节）
 - 性质：阶段 1 的强制先决工作包，不是第十一阶段。
 - 当前核验快照提交：`184d285ba33a969be4469d1c95272294e1767aef`（Git tree 580 entries / 463 blobs）
 - 核验日期：2026-12-27
 - PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / Unmerged）
-- 规则：本文件记录当前代码事实和待核验清单；旧 `monorepo-inventory.md` 与 `monorepo-testing-migration-baseline.md` 是历史快照，不能用其中的旧数量替代本文件。
+- 规则：本文件记录当前代码事实和待核验清单；旧 `monorepo-inventory.md` 与 `monorepo-testing-migration-baseline.md` 是历史快照，不能用其中的旧数量替代本文件。第 15、19.4、20.4、22、23、27.5 节中早于第 34 节的 WP0 IN_PROGRESS / G0 NOT_STARTED 结论均为形成当时的历史中间状态，以第 34 节原始关闭记录及第 35 节补充复核为准。
 
 ## 1. 仓库结构快照
 
@@ -320,7 +321,7 @@ WP0 已按第 27.1 节和 ADR-029 的关闭规则完成证据盘点与整改分�
 
 ## 15. WP0 当前结论补充
 
-WP0 已完成静态资产计数、API route/operation 数量对齐、测试资产初步分类、Server Component 入口枚举、Drizzle/历史 Prisma Migration 初步分类、Operation Catalog 规模核对和部署配置不一致发现。仍未完成逐项语义审计与跨域归属矩阵，因此 WP0 继续保持 **IN_PROGRESS**，阶段 1 G0 不得启动。
+WP0 已完成静态资产计数、API route/operation 数量对齐、测试资产初步分类、Server Component 入口枚举、Drizzle/历史 Prisma Migration 初步分类、Operation Catalog 规模核对和部署配置不一致发现。仍未完成逐项语义审计与跨域归属矩阵，因此 WP0 继续保持 **IN_PROGRESS**（本节形成时的历史中间状态；正式关闭见第 34 节），阶段 1 G0 不得启动。
 
 
 ## 16. 测试生命周期语义复核（静态盘点已完成；行为验收仍未关闭）
@@ -407,7 +408,7 @@ WP0 的完成标准是证据充分、差距有阶段归属、验收条件明确�
 ### 19.4 当前审查结论
 
 - Scripts / environment / package / CI / deployment 已完成第一轮集中语义审查：45 scripts / 45 Catalog entries，维护脚本 17 unverified、21 read-only、7 test-only；外部网络使用集中在部署/字体同步等工具脚本，DB/seed/key/backup/restore 高权限操作仍缺执行者与结果审计闭环。跨应用归属、变量 secret owner、各脚本授权主体/审计 outcome、备份恢复和部署初始化方案仍未关闭。
-- 本节不改变任何运行时代码，不改变十阶段 × G0–G4 的状态；WP0 继续为 IN_PROGRESS。
+- 本节不改变任何运行时代码，不改变十阶段 × G0–G4 的状态；WP0 继续为 IN_PROGRESS（本节形成时的历史中间状态；正式关闭见第 34 节）。
 
 
 ## 20. 测试覆盖、API 契约与数据库域归属复核
@@ -442,7 +443,7 @@ WP0 的完成标准是证据充分、差距有阶段归属、验收条件明确�
 
 - 测试事务边界已区分普通 rollback 用例与必须真实提交/跨连接的例外；52 个 test/spec 已完成文件级静态扫描，但整体业务覆盖率和每个失败清理分支仍未验收。
 - 数据库 schema 已形成 5 Calendar / 19 SSO 候选归属，但 AuthAuditEvent 跨域写入、User 逻辑引用及跨库 Outbox/Receipt 仍需形成表级 ownership/reference matrix。
-- API 主操作键与事件登记存在 39 项 verified 证据，但 39 API operation 与 9 Server Component read outcome 仍 pending；PEP 和全局三层测试覆盖率门禁仍是明确未决项。WP0 继续 IN_PROGRESS；不启动阶段 1 G0。
+- API 主操作键与事件登记存在 39 项 verified 证据，但 39 API operation 与 9 Server Component read outcome 仍 pending；PEP 和全局三层测试覆盖率门禁仍是明确未决项。WP0 继续 IN_PROGRESS（本节形成时的历史中间状态；正式关闭见第 34 节）；不启动阶段 1 G0。
 
 ## 21. RSC、Client Component 与服务端依赖边界复核
 
@@ -479,7 +480,7 @@ WP0 的完成标准是证据充分、差距有阶段归属、验收条件明确�
 - `tests/integration-test-runner.test.mjs` 已纳入 `test:unit`；覆盖双成功、test-only failure、cleanup-only failure、双失败、test spawn error、cleanup spawn error、双 spawn error、signal termination。
 - PR CI run `52047661012` 与 Push workflow run `52047657173` 均 success。PR CI 中 typecheck、TypeScript safety、audit catalog、Drizzle lifecycle、empty baseline、deploy idempotency、ACL、rollback/retry、历史 Prisma archive、no physical FK/trigger、unit + PostgreSQL integration、post-test cleanup、Next.js production build 全部通过。
 - 首次 CI 失败根因（run `52047151240`）是新 helper 未登记在 maintenanceScripts；已登记为 `policy-helper / read-only / auditRequired=false`，并把 scripts / maintenance catalog 计数从 43 更新到 44（17 unverified、20 read-only、7 test-only）。没有豁免门禁。
-- WP0 测试生命周期域仍 PARTIAL：runner 的特定退出语义已实现并 CI 验证；剩余逐用例 transaction propagation、真实提交/并发/HTTP 例外 cleanup、业务 outcome 断言和全局 coverage 仍需核验。WP0 继续 IN_PROGRESS。
+- WP0 测试生命周期域仍 PARTIAL：runner 的特定退出语义已实现并 CI 验证；剩余逐用例 transaction propagation、真实提交/并发/HTTP 例外 cleanup、业务 outcome 断言和全局 coverage 仍需核验。WP0 继续 IN_PROGRESS（本节形成时的历史中间状态；正式关闭见第 34 节）。
 
 ## 24. Drizzle 表所有权与逻辑引用初始矩阵（静态 schema 证据）
 
@@ -631,7 +632,7 @@ WP0 是**证据盘点、只读盘点与事实核验、差距识别与整改分�
 
 ### 27.5 当前边界结论
 
-WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目标阶段待办”固化为本项目执行规则，并把已发现事项分流到十个阶段。下一步只继续 WP0 证据缺口（逐用例 callsite/cleanup ledger、逐 operation/read outcome 证据、维护脚本与环境变量 consumer map、表/列/逻辑引用语义）；不得为了清空 WP0 而提前实施上述阶段整改。阶段 1 G0 与全部十阶段 50 个 G0–G4 单元继续 NOT_STARTED。
+WP0 继续 IN_PROGRESS（本节形成时的历史中间状态；正式关闭见第 34 节）。本节把“WP0 只记录证据、后续整改回到目标阶段待办”固化为本项目执行规则，并把已发现事项分流到十个阶段。下一步只继续 WP0 证据缺口（逐用例 callsite/cleanup ledger、逐 operation/read outcome 证据、维护脚本与环境变量 consumer map、表/列/逻辑引用语义）；不得为了清空 WP0 而提前实施上述阶段整改。阶段 1 G0 与全部十阶段 50 个 G0–G4 单元继续 NOT_STARTED。
 
 
 ### 2026-12-27：ADR-029 / GOV-GOVERNANCE-003 文档基线 CI 验证
@@ -912,3 +913,45 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - 阶段 1 G0：**IN_PROGRESS**；范围仅限 Monorepo / SSO 总体架构的目标、边界、约束、依赖和验收范围冻结，先形成文档与决策基线。
 - 阶段 1 G1–G4：NOT_STARTED；阶段 2–10 的 45 个 G0–G4 单元：NOT_STARTED。
 - 本记录不授权创建 workspace、移动代码、拆库、修改 API/PEP、改变生产部署、合并 PR #72 或将 PR #72 转 Ready。
+
+
+## 35. ADR-033 / GOV-ARCH-007 全局治理规范修订后的 WP0 增量复核（2026-12-27）
+
+### 35.1 复核目的、基线与方法
+
+本节是对原 WP0 关闭结果的增量复核，不是重新开启 WP0，也不是重建资产清单。复核只确认新治理规范是否改变原证据的解释、适用范围或整改分流。
+
+- 原始 WP0 关闭快照：184d285ba33a969be4469d1c95272294e1767aef（580 tree entries / 463 blobs）。
+- 本次复核基线：30a45a6dbf1870c509e4135b5004895fe1c86fdd；相对原快照 ahead 20 commits、behind 0。比较结果中的 19 个变更文件全部属于 docs 文档；未发现 package、应用源码、测试、Migration、脚本、workflow、Docker/Compose、Caddy 或部署代码变更。
+- 当前 Git tree：586 entries / 469 blobs。相对原快照增加的 6 个 tree entries / blobs 来自治理文档与文档登记变更，不改变原代码资产数量和路径事实。
+- 已复核 ADR-033、ADR-032、平台治理宪章、模块准入规范、全局架构索引、媒体业务专项规范、数据库/API 契约规范、工程质量规范、数据增长与检索规范、中央追踪矩阵、决策登记册、文档登记册及执行台账。
+- 已直接核对当前 package.json：根包仍为 carve-time-calendar@1.0.0；使用 Next.js 16.4.6、React 19.2、TypeScript 5.8、Tailwind CSS 4.3、lucide-react、PostgreSQL pg、Drizzle ORM 0.45.4 与 drizzle-zod 0.8.3；未声明 shadcn/ui 或 Radix UI 运行依赖。未发现 pnpm workspace 的证据，仍不得将目标 Monorepo 描述为当前实现。
+
+### 35.2 新全局治理规范的适用边界核验
+
+| 标准/要求 | 复核后的适用范围 | 当前资产事实与处置 |
+|---|---|---|
+| 平台 3A、跨模块身份/授权/审计契约 | 所有适用模块、服务、受保护操作与数据域 | 属于平台共同能力；原 WP0 中 API、审计、维护操作和数据域证据继续有效，尚未完成的 PEP/outcome/跨库审计整改仍按原阶段分流。 |
+| TypeScript + Next.js + React | TypeScript 全栈；Next.js 仅约束具有 Web 应用形态的模块 | 当前根包是 Next.js Web 应用；纯共享库、SDK、CLI、脚本工具不因该路线被要求依赖 Next.js。 |
+| shadcn/ui + Radix UI + Tailwind CSS 4 + Lucide React | 平台 Web 应用基础 UI | 当前 package 已有 Tailwind CSS 4 与 lucide-react；未发现 shadcn/ui 或 Radix UI 依赖/统一 UI package。该项是已批准的目标基础 UI 规范，不得写成当前已安装或已落地；共享 UI package 的设计/实现按阶段 1/7 既有待办处理，不阻断原 WP0 关闭。 |
+| PostgreSQL + Drizzle + drizzle-zod | 关系型数据库及 TypeScript 关系型数据访问 | 当前 24 张 Drizzle 表、72 个派生 schema 与 2 条 Drizzle migrations 的原始证据继续有效；阶段 5 正式权威切换验收仍未启动，不能倒签完成。对象存储、文件存储等非关系型资源不被强制套入关系数据库模型。 |
+| PgBouncer | 生产 PostgreSQL 连接池；适用于生产应用、Worker、Job 与 Migration Job 的连接路径 | 生产强制要求已由 ADR-033 与运行时硬约束统一；当前部署兼容性和实际部署仍无验收证据，保持阶段 10 待办，不在 WP0 修改部署。 |
+| 数据增长与检索治理 | 所有数据域共同遵守的容量、权限、投影权威性、归档/恢复和分阶段演进原则 | 该规范没有要求所有模块采用同一搜索引擎或业务检索模型；具体查询模式、索引和专业检索方案由数据域按证据选择。原 WP0 的数据域/检索差距分流继续有效。 |
+| 媒体业务模型、工作流与专业工具 | 仅媒体内容、媒体资产、编审发布及相关媒体模块 | 媒体稿件/内容块/版本/批注、媒体资产/上传、编审/发布流程，以及 ProseMirror/Tiptap、Uppy/Tus、WaveSurfer、Yjs 等不得成为 SSO、Calendar 或其他非媒体模块的强制继承项。 |
+| Calendar 领域模型 | Calendar 模块自身 | 中国节假日、日期规则、年度安排等仍是 Calendar 业务专属模型；不得推广为 SSO 或其他模块的全局数据模型。 |
+| 新模块准入与适用性矩阵 | 新增或拆分出的应用、服务、Worker、Job、数据域、维护工具和外部集成 | 该规范要求逐域标记 APPLICABLE / NOT_APPLICABLE_WITH_EVIDENCE / PENDING。当前 SSO 与 Calendar 仍是单根应用内的候选业务边界，尚非已拆分并登记的独立 package；不得声称模块注册/自动门禁已经实现。待阶段 1/6/7 建立真实模块边界时，按其适用范围继承标准。 |
+
+### 35.3 原 WP0 资产与整改分流是否需要重算
+
+- 原 31 Route Handler、39 API operations、52 test/spec、150 integration test declarations、13 page/layout、10 Client Components、24 Drizzle tables、31 logical-reference candidates、72 drizzle-zod schemas、2 Drizzle migrations、28 历史 Prisma archive migrations、45 scripts/maintenance entries、4 workflows 和环境变量清单均可继承原快照；本次比较未发现实现资产变化。
+- 原始 WP0 中的目标阶段分派与 ADR-033 没有冲突：阶段 1 负责 Monorepo/模块边界；阶段 2 负责身份与授权模型；阶段 3/4 负责数据库约束和逻辑引用；阶段 5 负责 Drizzle 权威切换正式验收；阶段 6/7 负责 SSO/Calendar 独立化；阶段 8/9 负责 PEP 与管理治理；阶段 10 负责 PgBouncer、部署、备份恢复和运行验收。
+- 新增的全局职责边界不要求重做 39 API / 9 Server Component outcome 验收，不要求在 WP0 实现 PEP、UI package、PgBouncer、模块注册表或媒体业务能力；这些仍按各自目标阶段的 G0–G4 门槛处理。
+- 需要纠正的文档表达仅为：旧章节中形成于 WP0 关闭前的 IN_PROGRESS / G0 NOT_STARTED 中间状态，已由第 34 节正式关闭记录取代；本节进一步确认原关闭结论在 ADR-033 下仍成立。旧记录作为历史过程保留，不再作为当前状态引用。
+
+### 35.4 复核结论与当前状态
+
+- 原 WP0：**CLOSED，保持关闭**。
+- ADR-033 / GOV-ARCH-007 增量复核：**COMPLETE**。新全局边界已映射到当前资产事实、模块适用范围和既有十阶段整改分流；没有新增未分配发现，不需要创建新的 GOV ID，沿用 GOV-GOVERNANCE-003 与 GOV-ARCH-007。
+- 阶段 1 G0：COMPLETE；阶段 1 G1：IN_PROGRESS。G1 继续进行全局架构文档与权威规范一致性审查；本次复核不授权 workspace 移动、数据库拆分、PEP 实施、UI package 实现或生产部署。
+- 阶段 1 G1–G4 及阶段 2–10 的 48 个治理单元保持 NOT_STARTED；矩阵总状态仍为 1 COMPLETE、1 IN_PROGRESS、48 NOT_STARTED。
+- 本节仅为只读证据和文档状态校正，不修改运行时代码、数据库、Migration、测试逻辑、CI workflow 或部署配置。

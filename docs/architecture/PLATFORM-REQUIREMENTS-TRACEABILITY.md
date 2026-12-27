@@ -52,7 +52,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | 项目 | 状态 | 证据/待办 |
 |---|---|---|
-| Monorepo 迁移前盘点 | CLOSED | 代码快照 184d285：580 tree entries；31 routes / 39 API operations；25 unit + 27 integration / 0 E2E；3 helpers；52 test/spec 已完成静态扫描，27 integration 中 24 有 rollback-wrapped 路径、3 non-wrapper（2 commit/HTTP DB、1 pure protocol），15 runtime shared-pool imports / 10 type-only DB imports；13 page/layout（12 Server / 1 Client）、10 Client Components / 27 API fetch call sites；24 Drizzle tables（5 Calendar / 19 SSO 候选）；72 drizzle-zod schemas；45 scripts / 45 maintenance entries（17 unverified / 21 read-only / 7 test-only）；23 env vars + 8 operational-only/runtime variables。39 API entries 均 verified/key persisted/audit required，但 39 API + 9 Server read outcomes 全部 pending；统一 PEP、三层整体 100% coverage、server-only boundary、AuthAuditEvent 跨域写入、逻辑引用、Stage10 部署等差距已按 ADR-029 / GOV-GOVERNANCE-003 分派到目标阶段；WP0 证据与分流已验收关闭，不代表后续整改完成。 |
+| Monorepo 迁移前盘点 | CLOSED；ADR-033 补充复核 COMPLETE | 原始代码快照 184d285：580 tree entries / 463 blobs；当前 30a45a6 相对原快照 20 commits ahead，变更文件均为治理文档；当前 tree 586 / 469，未发现实现资产变更，原代码资产盘点可继承。已按 GOV-ARCH-007 复核 TypeScript/Next.js Web 范围、PostgreSQL/Drizzle 关系型范围、生产 PgBouncer、UI 标准实际落地状态、媒体专项与 Calendar 领域自治、新模块适用性矩阵；旧 IN_PROGRESS 文字明确为历史中间状态。原 31 routes / 39 API operations、52 tests / 150 integration declarations、13 page/layout、24 tables / 72 schemas、45 scripts、4 workflows 等资产证据不重算。未决 PEP/outcome、coverage、逻辑引用、正式 Drizzle 验收、PgBouncer/部署等仍按原阶段分流；WP0 保持 CLOSED，不代表后续整改完成。 |
 
 ### 50 个阶段治理单元
 
@@ -130,3 +130,17 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | PgBouncer 规范一致性 | `serverless-deployment-architecture.md` 曾将 PgBouncer 写为“需要时采用”，与 `serverless-runtime-hard-requirements.md` 的生产强制要求不一致 | 已将部署架构改为生产所有应用/API/Worker/定时任务/Migration Job 必须经 PgBouncer，并指向 transaction/session pooling 硬约束 | DOCUMENTED；等待精确 SHA CI |
 | PostgreSQL 数据库规范历史措辞 | `postgresql-database-development-standard.md` 第 13 节标题仍称“与 Prisma”，正文已是 Drizzle 规则 | 标题和迁移措辞已更新为 Drizzle；历史 Prisma 仅保留在明确标记的迁移证据中 | DOCUMENTED；等待精确 SHA CI |
 | 关系型数据库规范范围 | 数据库与 API 契约规范适用范围可能被误读为所有存储类型 | 明确 PostgreSQL + Drizzle + drizzle-zod 约束关系型数据，非关系型资源不被强制建模为关系数据库 | DOCUMENTED；等待精确 SHA CI |
+
+
+### WP0 对 GOV-ARCH-007 的增量复核（2026-12-27）
+
+| 复核项 | 结论 | 证据/处置 |
+|---|---|---|
+| 原资产快照是否失效 | 未失效 | 184d285 至 30a45a6 的比较仅含文档文件变更；原 580/463 代码资产快照可继续作为盘点基线，当前 586/469 的差异来自治理文档。 |
+| 平台统一技术路线适用范围 | 已澄清 | Next.js 仅 Web 应用；PostgreSQL/Drizzle/drizzle-zod 仅关系型数据；PgBouncer 生产强制；共享库/SDK/CLI 与非关系型存储不被错误纳入。 |
+| 基础 UI 标准的现状 | 差距已正确分流 | 当前 package 已有 Tailwind CSS 4 与 lucide-react；未见 shadcn/ui、Radix UI 或统一 UI package 的实现证据。保留目标规范，不把目标写成现状。 |
+| 媒体业务专项与模块自治 | 一致 | 媒体专业模型、工作流和工具仅约束媒体模块；Calendar 领域模型保持 Calendar 自治；SSO/Calendar 不继承媒体专业栈。 |
+| 新模块准入适用性矩阵 | 目标要求已识别 | 当前 SSO/Calendar 仍未拆成独立 package/module registration；在对应阶段建立真实模块边界时执行，不在 WP0 提前实现注册表或自动门禁。 |
+| 整改分流 | 完整 | 原有后续整改继续归属阶段 1–10；无新增未分配发现，不新增 GOV ID。 |
+
+本次补充复核仅校正适用范围、现状/目标标注和历史状态解释；不改变十阶段 × G0–G4 的任何状态。
