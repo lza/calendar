@@ -1209,3 +1209,24 @@ The initial three-row map is not the complete set of callers. Follow-up tracing 
 - ChinaFestival admin GET/POST/PATCH currently serialize the complete row through the strict response schema. Narrowing those projections would require an explicit response-contract review, not an automatic optimization.
 - The version mutation paths have the clearest caller-local projection opportunities: prior StatutoryRuleSet rows need id/effectiveFrom/effectiveTo; AnnualHolidaySchedule candidate/current rows need year; StatutoryRuleSet candidate/current rows need existence plus effectiveFrom/effectiveTo; their UPDATE RETURNING rows need only the fields consumed by audit/Route Handler. This is evidence for a future reviewed projection change, not authorization to change it during G4.
 - These are caller-local observations only. No field is classified globally unused, and no SQL projection was changed.
+## 36. Direct table-reference scan across production, scripts, routes and tests (2026-12-27)
+
+Audited source baseline: 20af115439377fa5514d720d3a03e354b7ac91e2. A literal identifier scan was run across the same 72 lib, 31 app/api, 44 scripts and 58 tests source files, plus 13 non-API app pages. It supplements §34's query-pattern scan and §35's caller-field audit; it does not replace import/call-graph or AST analysis.
+
+### 36.1 Direct-reference findings
+
+- In lib, table identifiers occur in calendar-drizzle.ts and calendar-version-drizzle.ts (production persistence), holiday-data.ts (Calendar year reads), calendar.ts (domain/type mapping), db/schema/calendar.ts and db/schema/validators.ts (schema/validator definitions), and the ChinaFestival/admin schema validators. No additional lib persistence module was found by this literal identifier scan.
+- In scripts, seed-china-festivals.ts is the only direct table-name match; it is a Calendar reference-data seed/write path. The previously recorded register-auth-key-metadata.ts whole-row OpaqueServerKeyVersion read is unrelated to these three Calendar tables.
+- In app/api, the two ChinaFestival Route Handler files reference the response/input schemas and delegate persistence to calendar-drizzle.ts. The holiday-rules and annual-schedules handlers delegate to calendar-version-drizzle.ts. No other direct table-name matches were found in the 31 Route Handler files.
+- In non-API app pages, app/calendar/[year]/page.tsx is the only direct table-name match. The admin holidays page imports the history service and row-to-DTO transformers rather than the table declarations directly.
+- In tests, direct identifier references are limited to admin-api-schemas.test.ts, calendar-data.integration.test.ts and tests/helpers/delete-user-fixtures.ts. The Calendar integration suite covers service/database behavior; it is not HTTP Route Handler acceptance.
+
+### 36.2 Consolidated ownership and caller map
+
+| Table | Production read/write owners found | Route / page / test consumers |
+| --- | --- | --- |
+| StatutoryRuleSet | calendar-drizzle.ts history read; calendar-version-drizzle.ts import/activate mutation; holiday-data.ts year read | admin holidays Server Component/history DTO; holiday-rules import/patch/delete routes; Calendar year Server Component; calendar-data integration and generic delete-user fixture |
+| AnnualHolidaySchedule | calendar-drizzle.ts history read; calendar-version-drizzle.ts import/activate mutation; holiday-data.ts year read | admin holidays Server Component/history DTO; annual-schedules import/patch/delete routes; Calendar year Server Component; calendar-data integration and generic delete-user fixture |
+| ChinaFestival | calendar-drizzle.ts list/create/patch/activate/delete; seed-china-festivals.ts reference-data seed | ChinaFestival admin GET/POST/PATCH/DELETE routes and response schema; Calendar year Server Component; admin API schema and Calendar data integration tests |
+
+**Disposition:** within the enumerated literal source scope, no additional production persistence owner was found beyond the existing Calendar services, Calendar year reader and seed script. This does not prove there are no indirect aliases, generated queries, dynamic imports or SQL assembled without these literal identifiers. All 31 Route Handler HTTP acceptance gaps remain governed by §§26–28; direct service/test references do not close them.

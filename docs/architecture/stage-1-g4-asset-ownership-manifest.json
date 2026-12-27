@@ -10938,7 +10938,7 @@
     "calendarWholeRowCallerFieldAudit": {
       "auditedHead": "75eb644233e5d8289baeeef264e4b102fd0d119c",
       "auditedAt": "2026-12-27",
-      "status": "PARTIAL_CALLER_FIELD_CLOSURE_FOR_THREE_READS",
+      "status": "PARTIAL_CALLER_FIELD_CLOSURE_FOR_THREE_TABLES_AND_REFERENCE_SCAN",
       "sourceFiles": [
         {
           "path": "lib/db/schema/calendar.ts",
@@ -11003,6 +11003,34 @@
         {
           "path": "app/api/admin/annual-schedules/import/route.ts",
           "sha": "cce03abdffe19f7c82220b38800f6e530f645d1e"
+        },
+        {
+          "path": "lib/calendar.ts",
+          "sha": "da1236d912195a2c664bb8cfbe679ce63ae86a65"
+        },
+        {
+          "path": "lib/db/schema/validators.ts",
+          "sha": "cf1d3cfb971f8691b5fb6aedd2b95eb14b8d9e70"
+        },
+        {
+          "path": "lib/schemas/admin-api.ts",
+          "sha": "c260fbd8dad73656c25a4ff97feb50dba6cb9b19"
+        },
+        {
+          "path": "scripts/seed-china-festivals.ts",
+          "sha": "c9b892379a4c2a690967f51b3d090f570340d15c"
+        },
+        {
+          "path": "tests/admin-api-schemas.test.ts",
+          "sha": "5253fe9b0714031ed7ff4d5c38285a9cd728e683"
+        },
+        {
+          "path": "tests/calendar-data.integration.test.ts",
+          "sha": "3650948ead3cdc8be11d67d7d1b4a2771afc4fb7"
+        },
+        {
+          "path": "tests/helpers/delete-user-fixtures.ts",
+          "sha": "1a62126b3fce3fe91dfdfda2749b3d261b498fdb"
         }
       ],
       "tableAudits": [
@@ -11455,7 +11483,9 @@
         "The sourceYaml/importedById/id fields not consumed by these specific callers are not globally unused and remain available to other operations.",
         "Admin history uses full StatutoryRuleSet and AnnualHolidaySchedule rows and intentionally serializes sourceYaml into the admin detail DTO; importedById is not consumed by those history DTOs.",
         "ChinaFestival admin GET/POST/PATCH full-row results are all consumed by the strict toResponse mapping; the Calendar year page remains a narrower consumer of the same table.",
-        "Version mutation code has caller-local opportunities for explicit projections, but this evidence pass makes no code change."
+        "Version mutation code has caller-local opportunities for explicit projections, but this evidence pass makes no code change.",
+        "The literal table-reference scan across lib/app/api/scripts/tests plus 13 non-API app pages found no additional production persistence owner beyond calendar-drizzle.ts, calendar-version-drizzle.ts, holiday-data.ts and seed-china-festivals.ts.",
+        "Direct test references are limited to admin-api-schemas.test.ts, calendar-data.integration.test.ts and the generic delete-user-fixtures helper; service/database integration evidence is not Route Handler HTTP acceptance."
       ],
       "limitations": [
         "This closes only three direct caller paths; it does not establish whole-repository column CRUD closure for these tables.",
@@ -11463,12 +11493,60 @@
         "No projection narrowing was implemented; current database read sets remain full-row."
       ],
       "nextSteps": [
-        "Map remaining callers of StatutoryRuleSet, AnnualHolidaySchedule and ChinaFestival across all scripts, services, routes and tests.",
-        "After complete caller and test closure, propose explicit projections for version mutation reads/returning and Calendar year page reads; retain full-row reads where the admin response contract needs all fields.",
-        "Keep sourceYaml exposure in admin history separate from public Calendar DTOs and do not infer global unused columns."
-      ]
+        "Close remaining indirect/import/call graph and table caller analysis; verify dynamic imports and aliases rather than treating literal identifier scan as proof of absence.",
+        "Map all tests and admin route HTTP outcomes to the exact table/service mutations and before/after database assertions.",
+        "After caller closure, propose explicit projections for version mutation reads/returning and Calendar year reads, while preserving admin history and ChinaFestival response contracts."
+      ],
+      "referenceScan": {
+        "auditedHead": "20af115439377fa5514d720d3a03e354b7ac91e2",
+        "scope": {
+          "lib": 72,
+          "appApi": 31,
+          "scripts": 44,
+          "tests": 58,
+          "nonApiAppPages": 13
+        },
+        "directReferenceFiles": {
+          "lib": [
+            "lib/calendar-drizzle.ts",
+            "lib/calendar-version-drizzle.ts",
+            "lib/holiday-data.ts",
+            "lib/calendar.ts",
+            "lib/db/schema/calendar.ts",
+            "lib/db/schema/validators.ts",
+            "lib/schemas/admin-api.ts",
+            "lib/schemas/china-festival.ts"
+          ],
+          "appApi": [
+            "app/api/admin/china-festivals/route.ts",
+            "app/api/admin/china-festivals/[id]/route.ts"
+          ],
+          "scripts": [
+            "scripts/seed-china-festivals.ts"
+          ],
+          "nonApiAppPages": [
+            "app/calendar/[year]/page.tsx"
+          ],
+          "tests": [
+            "tests/admin-api-schemas.test.ts",
+            "tests/calendar-data.integration.test.ts",
+            "tests/helpers/delete-user-fixtures.ts"
+          ]
+        },
+        "productionPersistenceOwners": [
+          "lib/calendar-drizzle.ts",
+          "lib/calendar-version-drizzle.ts",
+          "lib/holiday-data.ts",
+          "scripts/seed-china-festivals.ts"
+        ],
+        "limitations": [
+          "Literal identifier scan only; does not prove absence of aliases, generated query builders, dynamic imports or string-built SQL.",
+          "Does not replace TypeScript AST dependency analysis, transitive caller graph, or full HTTP acceptance.",
+          "Tests and route schema names are recorded separately from production database owners."
+        ]
+      }
     }
   },
-  "auditedHead": "8cfab9a0ae11fef6b602e3926a949d4171aa4f0e",
+  "auditedHead": "20af115439377fa5514d720d3a03e354b7ac91e2",
   "auditedAt": "2026-12-27"
 }
