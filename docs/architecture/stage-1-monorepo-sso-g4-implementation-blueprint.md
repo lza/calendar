@@ -1762,3 +1762,37 @@ Continue the remaining SSO maintenance/persistence statement maps and Calendar v
 ### 49.4 Next work
 
 Continue remaining SSO maintenance/operational persistence entrypoints and any unmapped Calendar query services. Consolidate already discovered route-level gaps into the existing G4 acceptance inventory. Keep all implementation and test-behavior changes separately gated; do not create workspace manifests, move source or split databases in Stage 1 G4.
+
+
+## 50. Calendar settings, festival query and Server Component read-path statement/test crosswalk (2026-12-28)
+
+**Audited baseline:** `dc0a3e45fcdded3992b1c56b9fcff9b5795dca70`. Scope: `lib/calendar-drizzle.ts` read/query and settings mutation functions, `lib/calendar-bootstrap.ts`, Calendar audit helper, the user festival/settings Route Handlers, and named Calendar PostgreSQL/unit suites. This section supplements §§41–42 and §49; it does not claim direct HTTP acceptance or complete Calendar SQL closure.
+
+### 50.1 User-bound settings and read paths
+
+- `getCalendarSettingsWithAudit` starts a transaction, locks the SSO-owned `User` row, then reads the Calendar-owned `CalendarSettings` row. If no row exists it returns the documented in-memory defaults without inserting or rewriting settings. It appends `CALENDAR_SETTINGS_ACCESSED` in the same transaction, including requested year and whether a stored row existed.
+- `upsertCalendarSettings` locks the same `User` row, inserts settings with explicit defaults, and uses the unique logical user key for conflict update. It appends `CALENDAR_SETTINGS_SAVED` in the same transaction. The missing-user path fails closed; the database has no physical FK.
+- `listVisibleCustomFestivals` locks `User` and derives visibility from the persisted current role rather than a session snapshot. ADMIN sees PUBLIC rows; ordinary users see their own PERSONAL rows plus PUBLIC rows. Results are ordered by start date, name and ID. When an operation key is supplied, the list audit is appended in the same transaction, including empty result sets.
+- `listAdminHolidayHistoryWithAudit` rechecks ADMIN under the User row lock, reads CN statutory-rule and annual-schedule history, then appends a bounded `ADMIN_HOLIDAY_HISTORY_LISTED` audit in the same transaction.
+- `listChinaFestivalsAdminWithAudit` and `listPublicCustomFestivalsAdminWithAudit` recheck ADMIN under lock, execute count and page queries through the same transaction executor, and append list audit facts with bounded counts/page/audience metadata. Their lower-level pagination helpers do not independently establish an authorization or audit boundary; the audited wrappers are the protected entry points.
+
+### 50.2 Query and transaction boundary observations
+
+- The audited functions touch Calendar-owned `CalendarSettings`, `CustomFestival`, `ChinaFestival`, `StatutoryRuleSet`, and `AnnualHolidaySchedule`, plus SSO-owned `User` and `AuthAuditEvent`. This is a bounded service map, not the full 24-table/225-column inventory.
+- `getCalendarBootstrap` invokes settings and visible-festival reads concurrently with `Promise.all`. Each call owns a separate transaction and its own audit append; the combined bootstrap is therefore not one cross-query database snapshot. If either audited read fails, the bootstrap promise rejects rather than silently returning an unaudited partial result. This is an observed transaction boundary, not a proposed behavior change.
+- The user festival GET route selects the admin public-list wrapper or the role-aware visible-list path after session resolution; the settings PATCH route validates bounded JSON and Zod input before session resolution, then invokes the audited upsert. These route mappings supplement the existing §42 five-method crosswalk and do not close their HTTP acceptance.
+- No external HTTP/SMTP, filesystem, or key-provider work was identified in the reviewed Calendar query transaction callbacks. This statement is limited to the listed functions and does not close the transitive transaction/helper graph.
+
+### 50.3 Named test evidence and limitations
+
+- `tests/calendar-data.integration.test.ts` directly exercises the domain services with PostgreSQL. Named cases verify settings read does not create/rewrite a missing row; settings bootstrap defaults and year-change preference preservation; missing logical User rejection; role recheck for admin lists; current-role visibility; empty-result audit facts; audit failure on sensitive Server Component reads; and mutation rollback when audit append fails.
+- The same suite uses `withRollbackTransaction` for ordinary integration cases. Those tests prove service/DB behavior inside the test transaction, not a separately committed HTTP request or cross-connection visibility unless a case explicitly uses independent connections.
+- `tests/calendar.test.ts` covers pure Calendar date/festival calculations and persisted history DTO revalidation; it is not a database query or Route Handler suite.
+- Existing §41/§42 crosswalks remain authoritative for the fifteen Calendar HTTP methods. Direct Route Handler status/body/header/authentication and database before/after assertions remain OPEN; no catalog outcome is promoted by this section.
+
+### 50.4 Follow-up
+
+- Continue remaining Calendar raw-SQL/query callers and SSO maintenance scripts; reconcile whole-row projections with DTO/response field usage without assuming unused columns.
+- Preserve the current split transaction behavior of bootstrap unless a separately approved product/consistency requirement changes it.
+- Add direct HTTP tests for the existing Calendar routes through the shared handler harness; assert status/body, auth denial, audit success/failure and persisted before/after state.
+- No runtime, schema, migration, test behavior, workspace or CI workflow changed in this evidence-only batch. No source ownership disposition is silently changed.

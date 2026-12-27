@@ -6119,3 +6119,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `calendar-data.integration.test.ts`具备独立连接并发导入/激活、单活动版本断言、非管理员拒绝、CN范围约束、not-found审计、拒绝审计失败关闭、成功审计原子性和mutation审计失败回滚证据。它们是服务/数据库测试；六个admin handler直接HTTP验收仍由§41保持OPEN。
 - 本批只更新既有G4蓝图、manifest、中央矩阵、执行台账和KEK runbook；无runtime/schema/migration/test behavior/workspace/CI workflow改动。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10全部G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
 - 下一步继续剩余SSO维护/操作脚本及Calendar query service语句映射，再整合真实HTTP验收清单；不创建workspace、不迁移源码、不拆分数据库。
+
+
+## 2026-12-28 — 阶段 1 G4：Calendar Settings / Festival 查询与 Server Component 读取路径交叉映射
+
+- 首先核验上一提交 `dc0a3e45fcdded3992b1c56b9fcff9b5795dca70`：Push CI Run `52138095944` success；PR Shared CI Run `52138101931` / Job `161220370600` success，79/79步骤完成。分支HEAD与PR #72 head一致，PR仍Open / Draft / Unmerged。
+- 新增G4蓝图§50及manifest `reviewAudit.calendarReadQueryStatementMap`，复核 `lib/calendar-drizzle.ts`、`lib/calendar-bootstrap.ts`、`lib/security/calendar-audit.ts`、Calendar用户Route Handler和命名测试。
+- 映射CalendarSettings读取/UPSERT、CustomFestival按数据库当前角色过滤、ChinaFestival分页count/page、管理员节日历史读取及其User行锁和AuthAuditEvent同事务写入。确认缺失设置读取返回内存默认值而不创建行；空结果列表仍写入审计；敏感Server Component读取的审计写入失败会fail closed。
+- 发现 `getCalendarBootstrap` 使用 `Promise.all` 并发调用settings与visible-festival服务，各自开启独立事务并分别写审计；不能声称两个结果来自同一数据库快照。该行为只记录为当前边界，不擅自修改。
+- `calendar-data.integration.test.ts`提供服务/DB层默认值、逻辑User引用、角色复核、可见性、空结果审计、审计失败关闭和mutation rollback证据；`calendar.test.ts`验证日期/节日计算及历史DTO重验证。它们不等于直接Route Handler HTTP验收；§41/§42既有15个Calendar HTTP方法继续OPEN。
+- 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+- 下一步继续剩余Calendar raw-SQL/query caller和SSO维护脚本映射，再整合真实HTTP验收清单；不创建workspace、不迁移源码、不拆分数据库。

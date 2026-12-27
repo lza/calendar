@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "f11cce79bda427ef089a3ec5ee70e38deabea7b1",
+    "auditedHead": "dc0a3e45fcdded3992b1c56b9fcff9b5795dca70",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -13426,6 +13426,113 @@
         "Continue remaining Calendar query and SSO maintenance persistence statement maps.",
         "Add direct HTTP assertions for all six Calendar admin handler methods before route acceptance closure.",
         "Retain independent-connection concurrency tests and assert committed database postconditions."
+      ]
+    },
+    "calendarReadQueryStatementMap": {
+      "auditedHead": "dc0a3e45fcdded3992b1c56b9fcff9b5795dca70",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_OPEN",
+      "scope": "Calendar settings reads/upserts, custom-festival visibility, China Festival/admin history pagination wrappers, Server Component bootstrap transaction composition and named service/unit tests; supplements §§41–42 and §49.",
+      "sourceBlobs": {
+        "calendarDrizzle": "830343ad1ac9ce10d98217be22e6b1d34062e71e",
+        "calendarBootstrap": "54a4409e45683b0051b17be72ad6eb08a3a9ac23",
+        "calendarAudit": "f28c739ea4e6375af9c2cc46ec2a2d2c38133064",
+        "calendarDataIntegrationTest": "3650948ead3cdc8be11d67d7d1b4a2771afc4fb7",
+        "calendarUnitTest": "223993126827add06b3f495cadb5065a21fb6b5d",
+        "festivalsRoute": "ccd0f9007c912627ea7f83f731c399a5fc052447",
+        "settingsRoute": "81c702d80b652d6dd32e91ff9e9681654683ae32"
+      },
+      "tableAccess": [
+        {
+          "table": "User",
+          "owner": "SSO",
+          "operations": [
+            "SELECT id/role FOR UPDATE"
+          ],
+          "purpose": "Serialize user-bound Calendar settings and derive current persisted role for visibility/admin authorization."
+        },
+        {
+          "table": "CalendarSettings",
+          "owner": "Calendar",
+          "operations": [
+            "SELECT settings by userId",
+            "INSERT defaults",
+            "ON CONFLICT(userId) UPDATE"
+          ],
+          "purpose": "Read saved preferences or return non-persisted defaults; save settings atomically with audit."
+        },
+        {
+          "table": "CustomFestival",
+          "owner": "Calendar",
+          "operations": [
+            "SELECT visible rows by current role/scope",
+            "SELECT count and paginated rows for public admin listing"
+          ],
+          "purpose": "Enforce personal/public visibility and deterministic pagination."
+        },
+        {
+          "table": "ChinaFestival",
+          "owner": "Calendar",
+          "operations": [
+            "SELECT count and paginated rows by CN/search"
+          ],
+          "purpose": "Admin festival listing with deterministic order and bounded page metadata."
+        },
+        {
+          "table": "StatutoryRuleSet",
+          "owner": "Calendar",
+          "operations": [
+            "SELECT CN history rows ordered by createdAt"
+          ],
+          "purpose": "Admin holiday history."
+        },
+        {
+          "table": "AnnualHolidaySchedule",
+          "owner": "Calendar",
+          "operations": [
+            "SELECT CN history rows ordered by year/createdAt"
+          ],
+          "purpose": "Admin holiday history."
+        },
+        {
+          "table": "AuthAuditEvent",
+          "owner": "SSO",
+          "operations": [
+            "INSERT settings read/save and list-read audit in same transaction"
+          ],
+          "purpose": "Fail-closed read/write audit with operation key, bounded result metadata and actor attribution."
+        }
+      ],
+      "transactionSemantics": {
+        "settingsRead": "User row lock → CalendarSettings read → CALENDAR_SETTINGS_ACCESSED audit; missing settings returns defaults without persistence.",
+        "settingsWrite": "User row lock → CalendarSettings insert/upsert → CALENDAR_SETTINGS_SAVED audit in one transaction.",
+        "visibilityRead": "User row lock → role-derived CustomFestival query → optional CUSTOM_FESTIVALS_LISTED audit in one transaction.",
+        "adminListReads": "User row lock and ADMIN recheck → count/page or history queries → bounded list audit in one transaction.",
+        "bootstrap": "getCalendarBootstrap invokes settings and visible-festival reads concurrently; each service call owns a separate transaction and audit. No single cross-query snapshot is established.",
+        "externalIo": "No external HTTP/SMTP, filesystem or key-provider I/O identified in the reviewed transaction callbacks; conclusion is scoped to these functions."
+      },
+      "namedTests": [
+        "settings read returns defaults without creating or rewriting a missing CalendarSettings row and writes access audit",
+        "settings bootstrap applies defaults and preserves saved preferences on year change",
+        "settings writes reject missing logical User references",
+        "admin ChinaFestival and custom-festival list wrappers recheck current ADMIN role and append bounded audit",
+        "current persisted role controls personal/public festival visibility, including promotion/demotion cases",
+        "empty result sets for festival/settings/history reads still append audit facts with session/device attribution",
+        "sensitive Calendar Server Component reads fail closed when audit append fails",
+        "Calendar mutations roll back when audit append fails",
+        "pure calendar.test.ts cases validate solar/lunar/solar-term festival rules and history DTO revalidation"
+      ],
+      "limitations": [
+        "Service-level PostgreSQL tests are not direct Route Handler HTTP acceptance.",
+        "Ordinary rollback-transaction tests do not prove cross-connection commit visibility or separate-process HTTP behavior.",
+        "getCalendarBootstrap performs two independent transactions; no shared snapshot is claimed.",
+        "This map is limited to the listed Calendar service/query paths and does not close all 24 tables/225 columns or the transitive transaction/helper graph.",
+        "Existing §41/§42 HTTP methods remain OPEN; no audit catalog outcome is promoted."
+      ],
+      "nextSteps": [
+        "Continue remaining Calendar raw-SQL/query callers and SSO maintenance scripts.",
+        "Add direct HTTP tests for Calendar route status/body/header/authentication and DB/audit before-after outcomes.",
+        "Keep bootstrap transaction semantics unchanged unless a separately approved consistency requirement is introduced."
       ]
     }
   },
