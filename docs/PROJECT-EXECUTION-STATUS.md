@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`8f81cb697dbda445e6016ee4bb808d68a61e5b40`（PR CI run `52045814888` success；Push CI run `52045810165` success）。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`14570a6e7bcaaa3f0c06a9c83cf5a244906fe511`（PR CI run `52050359153` success；40 个步骤全部通过）。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -50,8 +50,8 @@
 | 1 | Monorepo / SSO 总体架构 | **设计基线已形成；实施按阶段推进** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
-| 4 | 逻辑引用与应用层完整性 | **进行中（当前主阶段）** | 逐条落实目标存在性、状态、所有权、作用域、版本、事务并发保护；继续审计 API 读取/写入、原生 SQL、批量写入、脚本与后台任务。 |
-| 5 | ORM 权威切换、逻辑引用与历史外键清理 | **Drizzle 替换子任务已完成（PR #73 已合并）；阶段验收与阶段 4 依赖项仍需核对** | Drizzle 是唯一活动 ORM/schema/runtime/migration 权威；drizzle-zod 已覆盖当前 Calendar 24 张表的 select/insert/update 派生校验。历史 Prisma SQL 只读归档，不参与初始化。阶段 5 不再包含 Prisma 运行时代码迁移；仍需结合阶段 4 完成逻辑引用/应用层完整性验收。 |
+| 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
+| 5 | ORM 权威切换、逻辑引用与历史外键清理 | **NOT_STARTED（Drizzle 现有成果为候选证据）** | 当前已有 24 表、72 drizzle-zod schemas、2 Drizzle migrations 与 Prisma 历史归档证据；正式阶段 5 未准入，届时重新核验，不把已有产物倒签为阶段完成。 |
 | 6 | SSO 独立化 | **未开始（等待前置阶段与迁移门槛）** | 建立独立 SSO app、数据库、身份/凭据/会话所有权和服务边界；不得提前把当前单体描述为已拆分。 |
 | 7 | Calendar 子应用 | **未开始（等待 Monorepo / SSO 边界）** | Calendar 独立 package、数据库、测试与部署；保持既有业务行为。 |
 | 8 | PDP / PEP 多租户授权 | **设计基线已形成；实现未开始** | 资源 Manifest、PDP/PEP、RBAC+ABAC+ReBAC、授权版本与撤权一致性按规范落地。 |
@@ -62,7 +62,7 @@
 
 ## 2. 当前阶段详细任务树
 
-### 阶段 4：逻辑引用与应用层完整性（进行中）
+### 阶段 4：逻辑引用与应用层完整性（历史候选证据；阶段状态 NOT_STARTED）
 
 #### 4.1 历史关系与约束清点
 
@@ -104,7 +104,7 @@
 5. 关键负向、并发、回滚和历史保留测试通过。
 6. 证据已写入逻辑引用清单及本台账。
 
-### 阶段 5：Prisma 关系依赖清理及历史外键移除（进行中，但当前先完成阶段 4）
+### 阶段 5：Drizzle 权威切换、逻辑引用与历史外键清理（历史候选证据；阶段状态 NOT_STARTED）
 
 #### 5.1 关系依赖清理
 
@@ -133,17 +133,17 @@
 
 ### 阶段 0 / WP0：Monorepo 迁移前盘点（阶段 1 的先决工作包）
 
-> WP0 不是额外的第十一阶段；它是阶段 1 实施前置条件。当前测试资产盘点有初步结论，但 WP0 整体未关闭。
+> WP0 不是额外的第十一阶段；它是阶段 1 实施前置条件。WP0 只负责证据盘点、只读核验、差距识别与整改分流，不负责修复后续阶段的问题。不能在 WP0 合理完成的工作已登记到对应阶段待办清单；不得为清空 WP0 而提前实施。
 
 - [x] 现有单体目录、Prisma Model、API、页面、测试文件和脚本初步盘点。
 - [x] 测试文件归属初步确认：27 个测试文件 = 24 SSO + 2 Calendar + 1 根级工程工具。
 - [x] 更正文档口径：`client-ip.test.ts` 与 `read-limited-json.test.ts` 归 SSO；根级工程工具只保留 `database-target.test.ts`。
-- [ ] 完成 27 个测试文件的完整 setup/teardown、fixture、数据库访问和副作用审查。
-- [ ] 完成 27 个 API 的字段级/对象级授权映射。
+- [ ] 完成 27 个 integration 文件逐用例 setup/teardown、fixture、事务传播、共享 pool、失败清理和真实提交例外的证据审查；只登记整改，不批量改造测试。
+- [ ] 完成 API 入口、当前身份/角色检查和测试断言的只读映射；将统一 PEP、对象/字段授权与 outcome 补齐分派阶段 8/9，不在 WP0 实施。
 - [ ] 完成 Server Component 身份与数据访问依赖盘点。
 - [ ] 完成所有 Migration / 原生 SQL 的跨域依赖逐文件复核。
 - [ ] 完成应用文件、Prisma Model、环境变量、脚本和部署资产的最终归属表。
-- [ ] WP0 全部通过后才开始 Calendar workspace 机械迁移；不得把 SSO 数据迁移或 OIDC 切换混入该工作包。
+- [ ] WP0 关闭后，仍须先启动阶段 1 G0 并按 G0→G4 完成；不得将 Calendar workspace 机械迁移提前放入 WP0。SSO 数据迁移或 OIDC 切换不属于 WP0。
 
 ## 3. 关键架构决策登记（不可因对话切换而重议）
 
@@ -5031,3 +5031,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - API / Server Component 第二轮入口复核已归档：31 Route Handler / 39 API operations；9 个 Server Component reads 分布于 6 个页面；avatar multipart 仍使用自定义 parseAvatarFormData；admin routes 仍有直接 ADMIN role snapshot 检查。39 API 与 9 Server read 的 outcome coverage 均保持 pending，分别将统一 PEP/outcome 工作分流至阶段 8、管理授权治理分流至阶段 9。
 - 最新 HEAD 8e05e7c6b59337752cfd8577eb464b8cc44f78f3 的 PR CI run 52049319040 completed/success，Shared CI job 160936333580 全部步骤 success；Push CI run 52049313443 success。CI 覆盖 traceability、typecheck、Drizzle lifecycle、空库 baseline、deploy idempotency、ACL、rollback/retry、历史 Prisma archive、无物理 FK/trigger、Unit + PostgreSQL integration、post-test cleanup 与 Next.js production build。
 - 本轮仅更新盘点/执行台账，不实施阶段 1–10 的架构或代码整改。WP0 仍 IN_PROGRESS；阶段 1 G0 与十阶段全部 50 个 G0–G4 单元均 NOT_STARTED。
+
+
+### 2026-12-27：ADR-029 / GOV-GOVERNANCE-003 全局批准与 G0–G2 文档基线
+
+- 用户明确确认将“WP0 只负责证据盘点、只读核验、差距识别与整改分流；无法或不应在 WP0 完成的整改登记到十个既定阶段对应待办；不得为清空 WP0 而提前实施；WP0 关闭以证据充分、差距分流完整、验收条件明确为准”纳入跨项目全局规范。
+- 新增 ADR-029 与 GOV-GOVERNANCE-003；更新全局架构规范索引、需求治理生命周期、十阶段规范、决策登记册、AGENTS、中央追踪矩阵、治理闭环、文档生命周期登记册和本执行台账。
+- G0：完成。G1：完成。G2：完成。G3：PENDING，需在现有 traceability / requirement-governance CI 中增加分类、阶段归属、证据/验收条件与禁止提前实施的正负向检查；不得创建平行 workflow。G4：本流程决策不涉及业务功能实现，不授权阶段提前实施。
+- WP0 只继续证据工作；后续整改已在既有 WP0 inventory 第 27 节分派至阶段 1–10。阶段 4/5 既有成果在正式准入时重新核验，不再作为当前阶段状态。
+- 最新基线 HEAD `14570a6e7bcaaa3f0c06a9c83cf5a244906fe511` 的 PR CI Run `52050359153` 已通过（40/40 步骤）；本次 G0–G2 文档提交需单独运行 CI 验证。
