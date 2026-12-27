@@ -611,7 +611,7 @@ WP0 是**证据盘点、只读盘点与事实核验、差距识别与整改分�
 | 5 Drizzle 权威切换、逻辑引用与历史外键清理 | 完成 Prisma runtime/config/test/migration 逻辑彻底剥离；Drizzle 空库 baseline → final schema；API DTO 验证统一使用 Zod/drizzle-zod 方案；逐用例事务回滚策略 | 根包未发现 Prisma runtime dependency；24 表、72 drizzle-zod schema、2 Drizzle migrations；28 Prisma migrations 只读归档；avatar multipart 使用自定义 parser；27 integration files 的 rollback 仅为 file-level/部分路径证据 | 依赖阶段 4 逻辑引用契约；不得在 WP0 扩大 ORM 替换或批量改测试 | 从空库可重建最终 schema；迁移幂等；无 Prisma runtime；API DTO 验证有明确 schema；普通 DB 测试回滚，真实提交/并发/HTTP 例外有证明 |
 | 6 SSO 独立化 | 拆分 SSO package、独立数据库/连接/配置/测试/CI；将 Calendar 对 AuthAuditEvent 的跨域访问改为批准的 Outbox/Receipt 管线 | 当前单 package/单 PostgreSQL；Calendar 仍读写 AuthAuditEvent；4 个 Calendar 身份引用跨域指向 User | 依赖阶段 1/2/4/5 的边界、主体 ID 与逻辑引用契约；不得在 WP0 拆库 | 独立 DB 无跨库事务；Outbox/Receipt 幂等、重试、恢复、审计完整性通过集成测试 |
 | 7 Calendar 子应用 | 将 Calendar 业务表、服务、页面/API、配置和测试迁入独立应用边界 | 5 张 Calendar 候选表；Calendar 页面/API 与 SSO 身份/审计有当前耦合 | 依赖阶段 1 package 边界及阶段 6 SSO 契约；WP0 不移动业务代码 | Calendar 可独立构建、测试、部署；仅通过稳定 SSO/授权/审计契约交互 |
-| 8 PDP / PEP 多租户授权 | 建立统一 PEP/PDP、AuthorizationIntent 多阶段状态机、Execution Fence、租户/对象/字段范围与撤权竞态控制 | 39 API operations、9 Server Component reads outcome 均 pending；其中 9 个 operation 有真实 Next.js HTTP integration evidence（opaque-login-http 单测试覆盖 9 routes 的部分成功/拒绝/413/重放/并发结果），其余 30 个无直接 HTTP integration evidence；未确认统一运行时 PEP adapter；部分 admin route 直接检查 ADMIN role snapshot | 依赖阶段 2 身份/租户模型、阶段 6/7 应用边界；WP0 只追踪入口与调用链，不实施 PEP | 所有受保护入口走统一 PEP；拒绝/撤权/并发/重放/对象替换/字段范围有完整测试与审计，且逐 operation/read 结果证据闭环 |
+| 8 PDP / PEP 多租户授权 | 建立统一 PEP/PDP、AuthorizationIntent 多阶段状态机、Execution Fence、租户/对象/字段范围与撤权竞态控制 | 39 API operations、9 Server Component reads outcome 均 pending；9 个 operations 有真实 Next.js HTTP integration evidence，其余 30 个无直接 HTTP integration evidence；9 个 Server Component reads 分布于 6 个页面，仅由 calendar-data / account-page-audit 两个 service-level integration files 提供证据，尚无直接 Server Component render/serialized DTO test；未确认统一运行时 PEP adapter；部分 admin route 直接检查 ADMIN role snapshot | 依赖阶段 2 身份/租户模型、阶段 6/7 应用边界；WP0 只追踪入口与调用链，不实施 PEP | 所有受保护入口走统一 PEP；拒绝/撤权/并发/重放/对象替换/字段范围有完整测试与审计，所有 API/read outcomes 逐项闭环 |
 | 9 管理后台治理 | 统一管理操作的授权、审批策略、审计事件、只读审计查询和高风险操作控制 | 6 个 admin route files 的 10 个 operations 直接检查 ADMIN snapshot；管理页面有角色快照控制 | 依赖阶段 2 授权模型与阶段 8 PEP；不得在 WP0 改管理 API | 管理操作目录、权限策略、审计与高风险控制完整；无直接绕过 PEP 的入口 |
 | 10 集成、安全验收与部署 | 建立完整 E2E/三层 coverage gates；修复生产双角色、环境变量、SMTP/key mount、管理员初始化；加固备份/恢复与演练 | 25 unit / 27 integration / 0 E2E；全局 100% coverage 未证明；Ubuntu/Compose 与 Drizzle 双角色契约不兼容；Compose app 仅注入 NODE_ENV/PORT/DATABASE_URL/ADMIN_EMAIL/ADMIN_PASSWORD，缺 MIGRATION_DATABASE_URL、DATABASE_ENVIRONMENT、SMTP_*/APP_URL/AUTH_KEY_FILE mount/AUTH_TRUSTED_CLIENT_IP_HEADER/密码重置策略；Dockerfile 无 NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY build ARG；deploy 默认 calendar_user 与 runtime/migrator 双角色契约不一致；备份仅本地 gzip，缺加密/异地/演练 | 依赖阶段 1–9 的稳定架构和应用；WP0 只记录部署/coverage/backup 证据，不改生产部署链路 | 业务流程 E2E 与覆盖门禁达到批准目标；Compose/Ubuntu 注入与 Drizzle 双角色、SMTP/APP_URL/key mount/public build key、最小权限初始化及备份恢复演练全部通过 |
 
@@ -820,3 +820,19 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - 已把该 HTTP test path 追加到上述 9 个 operation 的 config/audit-operation-catalog.json evidence 数组；没有改变任何 outcomeCoverageStatus，全部保持 pending。其余 30 operations 没有直接 HTTP integration evidence，当前 unit/service/DB tests 不能自动证明 route response contract。
 - 9 个 Server Component reads 仍全部 pending；account page 有独立 access-audit integration test，其余页面的 audit-aware read/service tests 仍需逐 read 证明 actor/tenant/resource scope、missing/error、DTO minimization、audit failure 和 serialized output。
 - 后续逐 operation/read 的全面 outcome proof 分流阶段 8；admin role snapshot 直接检查归阶段 9。WP0 只登记真实 HTTP 证据及其覆盖边界，不扩建 E2E、不改 API routes、不提前实施 PEP。
+
+
+### 32.1 Server Component read evidence map
+
+| 页面 | Catalog read entries | 当前 evidence | 结果状态 |
+|---|---|---|---|
+| app/calendar/[year]/page.tsx | calendar.settings.read；calendar.festivals.get | lib/calendar-bootstrap.ts；lib/calendar-drizzle.ts；tests/calendar-data.integration.test.ts | 两项均 pending；当前测试覆盖 service/DB/audit，不直接渲染 Server Component |
+| app/calendar/[year]/festivals/page.tsx | calendar.settings.read；calendar.festivals.get | lib/calendar-bootstrap.ts；lib/calendar-drizzle.ts；tests/calendar-data.integration.test.ts | 两项均 pending；无直接 page-render assertion |
+| app/admin/china-festivals/page.tsx | calendar.admin.chinafestivals.get | lib/calendar-drizzle.ts；tests/calendar-data.integration.test.ts | pending；页面级拒绝/序列化结果未形成独立证据 |
+| app/admin/festivals/page.tsx | calendar.festivals.get；calendar.settings.read | lib/calendar-drizzle.ts；tests/calendar-data.integration.test.ts | 两项均 pending；页面级权限与 DTO 输出未完整覆盖 |
+| app/admin/holidays/page.tsx | calendar.admin.holidayhistory.get | lib/calendar-drizzle.ts；tests/calendar-data.integration.test.ts | pending；页面级权限/审计失败/序列化结果未形成独立证据 |
+| app/account/page.tsx | calendar.account.page.read | lib/security/account-page-audit.ts；tests/account-page-audit.integration.test.ts | pending；已有独立 access-audit service integration，但仍需页面输出与拒绝路径证明 |
+
+- 合计 9 read entries / 6 unique pages / 2 distinct integration evidence files；9/9 outcomeCoverageStatus 保持 pending。
+- 当前证据不能推导 Server Component render 成功、HTTP/HTML/DTO 序列化、tenant/resource scope、missing/error/audit-failure 分支已全覆盖。Admin pages 的直接 ADMIN role snapshot 检查另分流阶段 9；统一 PEP/read outcome 归阶段 8。
+- WP0 仅完成页面、read key、service/test evidence 和缺口登记；不新增 render harness、不改页面、不提前实施 PEP。

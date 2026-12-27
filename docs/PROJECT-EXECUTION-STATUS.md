@@ -5126,3 +5126,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 其余 30 operations 没有直接 HTTP integration evidence；9 个 Server Component reads 仍 pending。service-level tests 不自动等同于 route response/serialized DTO 证明。
 - 全面逐 operation/read 的 outcome 证据归阶段 8，admin role snapshot 治理归阶段 9；WP0 只做入口、证据和覆盖边界记录。
 - 当前 HEAD 6742641e735eb2fe9b012e6f96082697ecb4cb20 PR Run 52055851533 43/43 success；Push Run 52055845681 success。
+
+
+### 2026-12-27：Server Component read evidence 第二轮复核
+
+- 9 个 Server Component read entries 分布于 6 个页面，只有 2 个 integration evidence files（calendar-data、account-page-audit）；当前是 service/DB/audit 证据，不等同于页面 render、序列化 DTO 或所有拒绝/失败路径证明。
+- 9/9 outcomeCoverageStatus 保持 pending；逐 read outcome 与统一 PEP 归阶段 8，admin page 的直接 role snapshot 治理归阶段 9。WP0 只记录 read/page/test 映射，不新增 render harness、不改页面。
+- 最新 HEAD 8799502b9d6d2ef41b0c5a15d6bfe77b7c304505 的 PR Run 52056390611 42/42 success；Push Run 52056386804 success。
