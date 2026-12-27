@@ -178,3 +178,17 @@ The first PR Shared CI execution of the manifest gate exposed a checker input bu
 ### 11.2. Coverage correction
 
 After the NUL delimiter correction, the manifest path gate passed. The next CI step correctly enforced the existing 100% coverage requirement and identified two uncovered branches in the new summary validator: a non-array `reviewRequired` value and a mismatched review-path count. Negative tests now exercise both branches and preserve the 100% line/branch/function threshold.
+
+
+## 12. Batch 0 cross-domain persistence and shell ownership review (2026-12-27)
+
+The review was refreshed against HEAD `8609f2200734ddda39071016f42c894aaea066e3` after both Push CI Run `52087954891` and PR Shared CI Run `52087960489` completed successfully.
+
+- The tracked-asset manifest covers 475 blobs (root-tooling 181, SSO 126, Calendar 157, platform-shared 11) and is registered as AUTHORITATIVE in the existing document registry.
+- All 31 `app/api/**/route.ts` handlers were reviewed for direct imports. Authentication/account/device/OPAQUE recovery/password-reset handlers use the current shared DB/session/security services; Calendar festival/settings/holiday handlers use Calendar query services while crossing the same session boundary. This is direct route-entry evidence only, not a completed transitive or transaction call graph.
+- Seven schema modules declare 24 PostgreSQL tables: auth-core (5), auth-keys (2), auth-recovery (4), auth-security (4), calendar (5), opaque-login-state (2), and password-reset (2). Ten PostgreSQL enums span authentication/security, Calendar `CustomFestivalScope`, and `UserRole`.
+- `lib/db/client.ts` remains one `pg.Pool` plus one Drizzle instance over the aggregate schema; the manifest records 26 direct `lib` importers and 26 direct `app` importers. `drizzle.config.ts`, the combined 0000 baseline, 0001 runtime/audit ACL migration, both snapshots and the journal remain one cross-domain migration authority. G4 must not split or duplicate it.
+- `app/layout.tsx` resolves the current user and passes it to `SiteHeader`, which mixes Calendar navigation with SSO account/session UI. The intended boundary is Calendar-owned shell/navigation plus SSO SDK-provided identity/account presentation; route layout consumers, browser/server contract and UI/session test ownership remain to be mapped.
+- `lib/observability/logger.ts` has one confirmed direct importer (`lib/db/client.ts`) and database-pool initialization/error call sites. The approved five-package target has no generic server-runtime package. Do not duplicate the logger, put it in a domain app or development config, or create an unapproved sixth package; this remains an explicit G4 architecture blocker.
+
+All 13 items remain `REVIEW_REQUIRED`. Next: produce the persistent transitive and route-to-service/transaction graph, map all 24 tables to query/service/routes and unit/integration/HTTP acceptance, define the shell SDK contract/tests, and resolve the platform logger owner. Workspace skeleton creation and source moves remain blocked until every review item has an evidence-backed disposition and the existing fail-closed gate passes.

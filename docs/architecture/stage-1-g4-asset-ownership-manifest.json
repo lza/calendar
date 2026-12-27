@@ -744,7 +744,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "全局壳主要承载Calendar导航但混合SSO会话/账户入口；迁移时保留Calendar壳并拆出SSO专属壳。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Server root layout imports getCurrentUser from lib/session and passes the AuthUser result into the client SiteHeader; this couples the Calendar document shell to SSO session resolution. Disposition: Keep REVIEW_REQUIRED. Calendar owns the calendar document shell; SSO owns session/account identity UI. Split the composition boundary before assigning final target paths. Remaining: Trace all root-layout consumers, loading/error/template boundaries, metadata/assets, and test coverage; specify the SSO-to-Calendar shell contract."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the root Server Component layout resolves the current user through lib/session and passes the AuthUser result to the client SiteHeader rendered around every route child. This is the Calendar document/root shell, but its composition currently crosses the SSO session boundary. Provisional ownership: Calendar owns document metadata, fonts, global styles and route shell; SSO owns session resolution and account identity presentation, exposed through the approved SSO SDK/contracts boundary (no app-to-app import). Keep REVIEW_REQUIRED until the root shell's loading/error/not-found/template and asset consumers are mapped and anonymous/authenticated rendering plus session-failure tests are assigned."
     },
     {
       "path": "app/login/page.tsx",
@@ -1239,7 +1239,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "全局壳主要承载Calendar导航但混合SSO会话/账户入口；迁移时保留Calendar壳并拆出SSO专属壳。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Client component combines Calendar route navigation with login/register links, account profile/avatar menu, and POST /api/auth/logout; it consumes AuthUser and Next pathname state. Disposition: Keep REVIEW_REQUIRED. Split Calendar navigation from SSO account/session controls without duplicating auth UI or creating app-to-app imports. Remaining: Trace all route consumers, role-specific navigation, CSS ownership, accessibility tests, and logout/session behavior tests."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the client header combines Calendar route navigation with SSO login/register entry points, authenticated profile/avatar controls and logout behavior; it consumes AuthUser and pathname state. Provisional ownership: Calendar navigation remains in apps/calendar; identity/account controls must be provided through the SSO browser-facing SDK/contract, not copied into Calendar or imported from apps/sso. Keep REVIEW_REQUIRED until the component is split at that boundary and route-role visibility, keyboard/accessibility, logout, session-expiry and anonymous/authenticated UI tests are mapped."
     },
     {
       "path": "config/audit-operation-catalog.json",
@@ -2009,7 +2009,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Drizzle Kit points to the single aggregate ./lib/db/schema/index.ts and ./drizzle/migrations directory; migration URL is MIGRATION_DATABASE_URL. Disposition: Keep REVIEW_REQUIRED and root maintenance ownership temporarily. Do not create per-app migration authorities in Stage 1 G4. Remaining: Map Stage 5 Drizzle authority acceptance and Stage 6/7 database split dependencies to a single future owner/migrator per app."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the single Drizzle Kit config targets ./lib/db/schema/index.ts and ./drizzle/migrations, with MIGRATION_DATABASE_URL as the migration connection. This is one maintenance-time authority over a mixed SSO + Calendar schema, not an application runtime package. Keep REVIEW_REQUIRED and retain one root maintenance authority during Stage 1 G4; do not create per-app configs or migration streams here. Stage 5 verifies Drizzle authority/baseline; Stage 6 and Stage 7 establish independent SSO and Calendar database/migrator histories."
     },
     {
       "path": "drizzle/migrations/0000_kind_madrox.sql",
@@ -2020,7 +2020,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Initial baseline contains both Calendar objects (including AnnualHolidaySchedule, CalendarSettings, ChinaFestival) and SSO/auth enums and tables. Disposition: Keep REVIEW_REQUIRED as one historical combined baseline artifact; do not split or regenerate it during G4. Remaining: Stage 5 must verify the Drizzle-first empty-database baseline and schema parity; Stage 6/7 own independent database migration histories."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the initial SQL baseline creates both Calendar domain objects (CalendarSettings, CustomFestival, ChinaFestival, StatutoryRuleSet, AnnualHolidaySchedule) and SSO/authentication objects and enums. It is one combined historical baseline for the current single database. Keep REVIEW_REQUIRED as an indivisible migration artifact in Stage 1; do not split, regenerate or replay a second authority here. Stage 5 verifies the Drizzle-first empty-database baseline and parity; Stage 6/7 own separate app database histories."
     },
     {
       "path": "drizzle/migrations/0001_audit_ledger_runtime_acl.sql",
@@ -2031,7 +2031,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): ACL migration checks calendar_migrator, grants calendar_runtime privileges, and applies restricted AuthAuditEvent privileges in the same database. Disposition: Keep REVIEW_REQUIRED as one combined migration/maintenance artifact; no G4 migration rewrite. Remaining: Verify audit ownership/ACL semantics in Stage 2/5 and assign app-specific runtime/migrator roles only in Stage 6/7."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this migration applies runtime/migrator role and AuthAuditEvent privileges within the same PostgreSQL database, including calendar_migrator/calendar_runtime grants and restricted audit-table access. The ACL boundary therefore spans current combined SSO and Calendar persistence. Keep REVIEW_REQUIRED and immutable during G4; Stage 2/5 verify audit ownership and grants, while Stage 6/7 define independent app runtime/migrator identities and ACLs."
     },
     {
       "path": "drizzle/migrations/meta/0000_snapshot.json",
@@ -2042,7 +2042,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Drizzle Kit snapshot metadata for the combined schema migration stream. Disposition: Keep REVIEW_REQUIRED with the combined migration authority; do not relocate independently. Remaining: Verify exact snapshot/schema parity and immutable migration metadata in Stage 5."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): Drizzle Kit snapshot metadata for 0000_kind_madrox.sql represents the combined Calendar and SSO/auth schema stream. It is coupled to the single root migration journal and baseline. Keep REVIEW_REQUIRED with that stream; no independent relocation or regeneration in G4. Stage 5 validates snapshot/schema parity and archive integrity before Stage 6/7 split migration histories."
     },
     {
       "path": "drizzle/migrations/meta/0001_snapshot.json",
@@ -2053,7 +2053,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Drizzle Kit snapshot metadata for the follow-up combined migration stream. Disposition: Keep REVIEW_REQUIRED with the combined migration authority; do not relocate independently. Remaining: Verify exact snapshot/schema parity and immutable migration metadata in Stage 5."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): Drizzle Kit snapshot metadata for 0001_audit_ledger_runtime_acl.sql belongs to the same combined schema/ACL migration stream. Keep REVIEW_REQUIRED with its migration and journal; do not move or regenerate independently during G4. Stage 5 verifies snapshot and ACL migration integrity; Stage 6/7 establish separate app-specific histories."
     },
     {
       "path": "drizzle/migrations/meta/_journal.json",
@@ -2064,7 +2064,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Journal for the single root Drizzle migration sequence containing 0000 and 0001. Disposition: Keep REVIEW_REQUIRED with the combined migration authority; do not split the journal during G4. Remaining: Preserve sequence/integrity in Stage 5; establish separate histories only with the Stage 6/7 DB split."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the root Drizzle journal orders the combined 0000 schema baseline and 0001 audit/runtime ACL migration. Its ordering and snapshots form one migration authority. Keep REVIEW_REQUIRED and preserve the journal unchanged in G4; Stage 5 owns baseline integrity and Stage 6/7 own the future SSO/Calendar migration-history split."
     },
     {
       "path": "install.sh",
@@ -2163,7 +2163,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 915ddefdb7c9f2285f2a607008ebed98ddc21517): one shared pg.Pool and Drizzle instance over the aggregate schema; direct path-alias importers were found in all scanned lib/app source files. lib consumers: lib/auth-rate-limit.ts, lib/calendar-drizzle.ts, lib/calendar-version-drizzle.ts, lib/holiday-data.ts, lib/security/account-devices.ts, lib/security/account-page-audit.ts, lib/security/account-profile-audit.ts, lib/security/account-registration.ts, lib/security/auth-key-rotation.ts, lib/security/auth-persistence.ts, lib/security/calendar-audit.ts, lib/security/device-enrollment.ts, lib/security/login-audit.ts, lib/security/opaque-account-recovery-completion.ts, lib/security/opaque-account-recovery-email.ts, lib/security/opaque-login-state.ts, lib/security/opaque-recovery-code-consumption.ts, lib/security/opaque-recovery-code-store.ts, lib/security/opaque-recovery-registration.ts, lib/security/opaque-registration.ts, lib/security/password-change.ts, lib/security/password-reset-consumption.ts, lib/security/password-reset-email-control.ts, lib/security/password-reset-request-audit.ts, lib/security/password-reset.ts, lib/session.ts. app consumers: app/account/page.tsx, app/admin/festivals/page.tsx, app/admin/holidays/page.tsx, app/api/account/avatar/route.ts, app/api/account/devices/[deviceId]/route.ts, app/api/account/devices/route.ts, app/api/account/opaque-recovery-codes/route.ts, app/api/account/password/route.ts, app/api/account/profile/route.ts, app/api/auth/device-enrollment/finish/route.ts, app/api/auth/device-enrollment/start/route.ts, app/api/auth/forgot-password/route.ts, app/api/auth/login/route.ts, app/api/auth/opaque/login/finish/route.ts, app/api/auth/opaque/login/start/route.ts, app/api/auth/opaque/recovery/confirm-email/route.ts, app/api/auth/opaque/recovery/registration/finish/route.ts, app/api/auth/opaque/recovery/registration/start/route.ts, app/api/auth/opaque/recovery/start/route.ts, app/api/auth/opaque/recovery/verify-code/route.ts, app/api/auth/opaque/registration/finish/route.ts, app/api/auth/opaque/registration/start/route.ts, app/api/auth/register/route.ts, app/api/auth/reset-password/route.ts, app/api/festivals/route.ts, app/calendar/[year]/page.tsx. These direct imports span Calendar and SSO; selected call graph/transaction ownership remains to be completed. Disposition: REVIEW_REQUIRED; do not move unchanged into either app or a generic shared package. Stage 6/7 own final app-specific clients."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this module creates one node-postgres Pool and one Drizzle instance using the aggregate schema barrel. The manifest's direct-import inventory records 26 lib consumers and 26 app consumers, spanning SSO identity/credential/session/recovery/audit services and Calendar holiday/festival/settings/page/API services; this pass additionally reviewed imports across all 31 app/api Route Handler files. Direct import evidence is not a transaction or transitive call graph. Keep REVIEW_REQUIRED; do not move the mixed client unchanged into either app or a generic shared package. Complete table/query/transaction ownership and test mapping before assigning Stage 6/7 app-specific clients."
     },
     {
       "path": "lib/db/schema/auth-core.ts",
@@ -2229,7 +2229,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Exports authentication/device/key/recovery enums together with Calendar CustomFestivalScope and shared UserRole. Disposition: Keep REVIEW_REQUIRED; do not classify the mixed enum module as a reusable pure contracts package. Remaining: Map each enum to owning table/domain and split only with Stage 5/6/7 schema authority work, preserving SQL enum identity."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this module exports 10 PostgreSQL enums: eight authentication/device/key/recovery/security enums, Calendar's CustomFestivalScope, and UserRole consumed as an identity/role concept across the application boundary. The mixed module is neither a pure contracts package nor a single-domain schema. Keep REVIEW_REQUIRED; map each enum to its owning table and authorization contract, preserve SQL enum identity, and split persistence definitions only with Stage 5/6/7 schema-authority work."
     },
     {
       "path": "lib/db/schema/index.ts",
@@ -2240,7 +2240,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Aggregates Calendar schema plus auth-core, auth-keys, auth-security, auth-recovery, opaque-login-state, password-reset, and validators exports. Disposition: Keep REVIEW_REQUIRED as the current single Drizzle Kit schema entry point; no duplicate app schemas in G4. Remaining: Complete table-level ownership and query consumer mapping; Stage 5 validates authoritative schema, Stage 6/7 split physical DB/schema ownership."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this is the sole Drizzle Kit schema entry point and aggregates seven persistence modules: calendar, auth-core, auth-keys, auth-security, auth-recovery, opaque-login-state and password-reset, plus enums and validators. Those modules declare 24 tables across Calendar and SSO/auth domains. Keep REVIEW_REQUIRED as the single authoritative schema barrel during G4; do not create duplicate app schema roots. Stage 5 verifies the authoritative Drizz­le schema/baseline; Stage 6/7 split the app-owned schemas with physical database ownership."
     },
     {
       "path": "lib/db/schema/opaque-login-state.ts",
@@ -2273,7 +2273,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Uses drizzle-zod to derive persistence schemas for SSO/auth tables and Calendar settings/festival/holiday tables; its header explicitly distinguishes persistence validators from HTTP DTOs. Disposition: Keep REVIEW_REQUIRED; the mixed validator barrel must not be mistaken for cross-app HTTP contracts. Remaining: Map every generated schema to its owning table/service and split app-local persistence validators with the Stage 5/6/7 schema transition."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this module uses drizzle-zod createSelectSchema/createInsertSchema/createUpdateSchema for the mixed set of 24 Calendar and SSO/auth persistence tables. These are database persistence validators, not the cross-app HTTP DTO/contract layer. Keep REVIEW_REQUIRED; assign generated validators to their owning table/service and split persistence validation with Stage 5/6/7 schema authority work, while only stable public DTOs belong in sso-contracts."
     },
     {
       "path": "lib/festival-dto.ts",
@@ -2339,7 +2339,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 915ddefdb7c9f2285f2a607008ebed98ddc21517): scans across 72 lib source files and 156 app/components/scripts/tests source files found logEvent definition/calls only in this module and lib/db/client.ts; lib/db/client.ts is the only confirmed direct importer. It is a Node server stdout/stderr logger. Disposition remains REVIEW_REQUIRED because canonical platform observability runtime ownership/contract is unresolved; do not duplicate or place in sso-sdk/config."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this is a Node server stdout/stderr logEvent implementation. The recorded 228-source scan found lib/db/client.ts as its only direct importer and the database pool initialization/error paths as its only call sites. The logger is therefore not a browser SDK, app UI component or development config. Keep REVIEW_REQUIRED because the approved five-package G4 target has no generic server-runtime package and placing this platform observability primitive in apps/sso, apps/calendar, sso-sdk or config would violate ownership/dependency semantics or force app coupling. Do not duplicate it or create an unapproved sixth package; record the platform runtime ownership decision as a G4 blocker."
     },
     {
       "path": "lib/opaque-account-recovery-email.ts",

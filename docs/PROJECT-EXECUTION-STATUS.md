@@ -5638,3 +5638,21 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 修正后的 NUL 路径读取使 G3 boundary gate 本身通过；PR Shared CI `52087723692` 随后在既有 `monorepo-boundary-policy` 100% coverage 子门禁失败，未覆盖两条 summary 分支：`reviewRequired` 非数组拒绝分支，以及 review path 数量不一致分支。
 - 已补充对应负向测试，并增强 stale summary fixture 同时覆盖长度不匹配与重复路径；不降低100% line/branch/function门槛。
 - 当前修复提交的 Push/PR Shared CI 待验收。
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：混合数据库与应用壳边界复核
+
+- 精确基线 `8609f2200734ddda39071016f42c894aaea066e3` 的 Push CI Run `52087954891` 与 PR Shared CI Run `52087960489` 均 completed / success；PR #72 仍 Open / Draft / Unmerged。
+- 递归 Git tree 未截断；资产清单覆盖 475 tracked blobs，owner counts root-tooling=181、SSO=126、Calendar=157、platform-shared=11。资产清单新增为 AUTHORITATIVE 并登记到现有 DOCUMENT-STATUS-REGISTRY。
+- 审阅全部 31 个 `app/api/**/route.ts` Route Handler 的直接 import 边界：认证、账户、设备、凭据、OPAQUE recovery、password reset 入口使用当前共享 DB client/session/security services；Calendar festivals/settings/holiday administration 使用 Calendar 专属 Drizzle service/query modules，同时共享 session boundary。该结果是直接入口审阅，不声称完成 transitive/transaction graph。
+- 从七个 schema 模块确认 24 张 PostgreSQL 表：auth-core 5、auth-keys 2、auth-recovery 4、auth-security 4、calendar 5、opaque-login-state 2、password-reset 2。另有 10 个 PG enums，分别涉及 SSO/auth、Calendar CustomFestivalScope 和 UserRole。
+- `lib/db/client.ts` 仍是单一 pg.Pool + aggregate Drizzle schema runtime；manifest记录的直接 importer 为26个 lib 文件和26个 app 文件。`drizzle.config.ts`、0000 combined baseline、0001 audit/runtime ACL、两个 snapshots 和 journal共同构成一个跨域迁移权威，不能在G4拆分。
+- `app/layout.tsx` 将 `getCurrentUser()` 结果传入混合 Calendar navigation / SSO account controls 的 `SiteHeader`。边界方向已明确为 Calendar shell/navigation + SSO SDK提供身份/账户视图；仍需 contract、loading/error/layout consumer 和UI/会话验收映射。
+- `lib/observability/logger.ts` 只有 `lib/db/client.ts` 一个直接 importer和数据库池初始化/错误调用点。当前获批五包集合没有通用 server runtime package；不能把平台logger塞入 app、SDK或开发config，也不能复制或擅自新增第六包，故保留为显式架构阻塞。
+- 13项 `REVIEW_REQUIRED` 全部保留；本轮仅更新资产证据、中央矩阵、执行台账、蓝图和文档注册表，不改业务runtime、DB、migrations、测试行为或CI workflow，不创建workspace。
+
+**下一步**
+1. 在现有 AST/import boundary gate 的基础上生成持久化 relative/dynamic/re-export/transitive graph，并把31个API入口映射到service/query/transaction helper。
+2. 按24张表建立 table→query/service→route→unit/integration/HTTP test 的所有权与验收映射，明确审计表特殊ACL边界。
+3. 补齐 root layout 与 SiteHeader 拆分后的 SSO SDK browser/server contract 和UI/session测试清单。
+4. 解决平台 server logger 的唯一承载边界；13项未完成有证据处置且门禁通过前，不创建workspace骨架或移动业务源码。

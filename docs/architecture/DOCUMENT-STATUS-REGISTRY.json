@@ -200,12 +200,22 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/stage-1-g4-asset-ownership-manifest.json",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/stage-1-monorepo-sso-g0-scope.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []
     },
     {
       "path": "docs/architecture/stage-1-monorepo-sso-g3-boundary-gates.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/stage-1-monorepo-sso-g4-implementation-blueprint.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []
     },
@@ -367,11 +377,6 @@
     {
       "path": "README.md",
       "status": "ACTIVE",
-      "supersededBy": []
-    },
-    {
-      "path": "docs/architecture/stage-1-monorepo-sso-g4-implementation-blueprint.md",
-      "status": "AUTHORITATIVE",
       "supersededBy": []
     }
   ]
