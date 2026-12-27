@@ -91,6 +91,15 @@ test("ignores empty tokens in a comma-separated implementation commit declaratio
 test("rejects an unsupported new-requirement declaration", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "MAYBE" } })).some(error => error.includes("must declare"))));
 test("requires a concrete reason when the reason is not a string", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "NO", reason: 42 } })).some(error => error.includes("concrete reason"))));
 test("requires a concrete local-scope reason when the reason is not a string", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "YES", globalScope: "NO", reason: null } })).some(error => error.includes("concrete reason"))));
+test("evaluates traceability ADR matching when the declared ADR identifier is missing", () => {
+  const errors = validateRequirementGovernance(input({
+    intake: { ...input().intake, adrId: undefined },
+    traceability: "| GOV-GOVERNANCE-001 | ADR-027 |",
+  }));
+  assert.ok(errors.some(error => error.includes("ADR ID")));
+  assert.ok(!errors.some(error => error.includes("traceability matrix")));
+});
+
 test("requires explicit GOV and ADR identifiers when omitted", () => {
   const errors = validateRequirementGovernance(input({ intake: { ...input().intake, govId: undefined, adrId: undefined } }));
   assert.ok(errors.some(error => error.includes("GOV ID")));
