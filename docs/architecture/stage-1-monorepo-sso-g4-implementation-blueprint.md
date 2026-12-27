@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 状态：**G4 IN_PROGRESS；蓝图准入 CI 已通过，当前执行 Batch 0（所有权清单与 workspace 骨架）**
+> 当前阶段：G4 IN_PROGRESS；当前执行 Batch 0 资产所有权审查。Workspace skeleton 仍被 13 项 REVIEW_REQUIRED 和 logger runtime ownership 阻塞，尚未授权创建。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -241,3 +241,45 @@ The 31-handler direct-import inventory remains the exhaustive route-entry baseli
 `app/layout.tsx` resolves the session server-side and passes `AuthUser | null` into `SiteHeader`. The client header currently combines Calendar navigation and SSO account/login/register/avatar/logout behavior and reads Next pathname state. The target contract must keep Calendar route navigation in `apps/calendar` and expose only the necessary browser-facing identity/account view and logout operation through the approved SSO SDK/contracts. Anonymous, authenticated, expired-session, session-read failure, logout outcome, keyboard and accessibility behavior require explicit test ownership before the shell assets can leave `REVIEW_REQUIRED`.
 
 No runtime, database, migration, test behavior, or CI workflow was changed in this evidence-only pass. All 13 `REVIEW_REQUIRED` entries remain open; workspace creation and source moves remain blocked.
+
+
+
+## 12.4. Table ownership and acceptance mapping (2026-12-27)
+
+**Exact CI baseline:** commit `d87837b93f32d16dddd8c3cb5c653191402541ae`; Push CI Run `52092015131` success; PR Shared CI Run `52092021651` success; job `161072780280` completed all 79 steps successfully. PR #72 remains Open / Draft / Unmerged.
+
+The seven Drizzle schema modules declare the following 24 tables. This is a schema-owner inventory, not yet proof that every table has a complete runtime call graph or independent HTTP coverage.
+
+| Schema module / domain owner | PostgreSQL tables | Current service/query candidates | Test evidence and remaining gap |
+|---|---|---|---|
+| `auth-core.ts` / SSO | `User`, `UserCredential`, `AuthDevice`, `AuthSession`, `DeviceEnrollmentChallenge` | `lib/session.ts`; `lib/security/auth-persistence.ts`; `account-devices.ts`; OPAQUE login/registration services; device-enrollment services | `auth-persistence.integration.test.ts`, `opaque-login-http.integration.test.ts`, `account-devices-audit.integration.test.ts` are candidate evidence. Per-table query sites and independent HTTP assertions remain to be recorded. |
+| `auth-keys.ts` / SSO | `OpaqueServerKeyVersion`, `AuthKeyRotation` | `lib/security/auth-key-rotation.ts`; key-provider and key-registry maintenance paths | Key rotation unit/integration coverage and maintenance entry mapping remain unverified in this pass. |
+| `auth-security.ts` / SSO | `RecoveryChallenge`, `SecureChannel`, `AuthAuditEvent`, `AuthRateLimit` | `lib/security/auth-persistence.ts`; `lib/security/login-audit.ts`; session/security services; audit ACL boundary | `auth-persistence.integration.test.ts` and audit integration suites are candidates. `AuthAuditEvent` additionally requires the existing owner/ACL/append-only controls; a successful CI catalog check is not full operation-outcome coverage. |
+| `auth-recovery.ts` / SSO | `OpaqueAccountRecovery`, `OpaqueAccountRecoveryToken`, `OpaqueRecoveryCode`, `OpaqueRecoveryRegistrationChallenge` | `opaque-account-recovery-email.ts`; `opaque-recovery-code-store.ts`; `opaque-recovery-code-consumption.ts`; `opaque-recovery-registration.ts` | Recovery email/code/registration integration suites are candidates. Exact table-by-table service edges, HTTP error/replay assertions and concurrency coverage still need explicit evidence. |
+| `opaque-login-state.ts` / SSO | `OpaqueLoginState`, `OpaqueRegistrationChallenge` | `opaque-login-state.ts`; OPAQUE login/registration service modules | `opaque-login-http.integration.test.ts`, `opaque-registration-challenge.integration.test.ts` are candidates. Login and registration routes are known; exact per-table read/write and expiry/replay assertions remain to be mapped. |
+| `password-reset.ts` / SSO | `PasswordResetEmailControl`, `PasswordResetToken` | `password-reset.ts`; `password-reset-email-control.ts`; `password-reset-consumption.ts`; request/audit and email delivery paths | `password-reset-request-audit.integration.test.ts` and `auth-persistence.integration.test.ts` are candidates. Token issuance/consumption and email circuit-control table-specific assertions, plus HTTP outcomes, remain to be mapped. |
+| `calendar.ts` / Calendar | `CalendarSettings`, `CustomFestival`, `ChinaFestival`, `StatutoryRuleSet`, `AnnualHolidaySchedule` | `lib/calendar-drizzle.ts`; `lib/calendar-version-drizzle.ts`; `server/holiday-import` | `calendar-data.integration.test.ts` covers service ownership, audit atomicity, concurrent version changes and rollback as a suite. Each table's CRUD/query/route and HTTP validation assertions still need a row-level trace. |
+
+### Required evidence columns before any disposition can leave REVIEW_REQUIRED
+
+For each table, the final inventory must identify: (1) schema declaration and owning domain; (2) every direct query/service consumer; (3) every API, page, job, CLI or maintenance entry; (4) transaction boundary and helper calls reachable from it; (5) Unit, PostgreSQL Integration and HTTP/E2E tests with concrete business-result assertions; (6) audit/ACL/retention requirements; (7) target package and migration batch; and (8) unresolved static/dynamic edges. A suite-level candidate is not a substitute for per-table evidence. Unverified fields remain explicitly PENDING.
+
+### Proposed Calendar shell / SSO SDK contract (design candidate only)
+
+The ownership split is now constrained as follows; this is a proposal for G4 review, not an implemented API:
+
+- Calendar owns the document shell, route navigation, active-route state, and Calendar-specific navigation items. It must not resolve or query SSO persistence directly from client components.
+- SSO owns the safe account-view DTO and same-origin logout operation. A server-only adapter resolves the current session and returns a serializable `AccountView | null`; browser-facing SDK exports must not expose DB clients, server secrets, raw session tokens, or Node-only modules.
+- The Calendar header composition passes a single viewer input (authenticated account view or `null`) to an SSO account-control component. The SSO control owns account presentation and login/register/account destinations; Calendar retains pathname and navigation ownership.
+- Browser command surface is limited to a typed `logout()` operation returning an explicit success/failure result. No cross-app source import or implicit global event bus is proposed; if state notification is needed, it must be an explicit typed callback owned by the composition boundary.
+- Required states: anonymous, authenticated, expired/revoked session, server session-read failure, logout success, logout failure, loading/hydration, keyboard navigation and accessibility. The server adapter, browser SDK, Calendar composition and HTTP route tests must each have a named owner before source movement.
+
+The exact DTO fields, error discriminants, route destinations and callback shape remain unresolved until checked against existing UI consumers and current logout response semantics. Do not infer them from the component name or invent a new auth endpoint.
+
+### Dependency graph artifact design (no gate change in this pass)
+
+Reuse the existing TypeScript AST parser and boundary policy implementation; do not introduce a second dependency scanner. The future report should be deterministic and machine-readable, keyed by repository-relative normalized paths, with typed edges for static import, re-export, literal dynamic import and literal require. It should include resolved internal target, package/export condition where applicable, source location, browser/server entry reachability, and resolution status. Computed specifiers, nonliteral loaders, unresolved aliases and external packages outside the resolver's supported model must be emitted as explicit `UNRESOLVED` records with reason and source location; never silently treat them as absent. A separate transaction-call report must trace callback→local helper→nested helper edges and mark external/indirect calls unresolved. The current gate remains unchanged until the report format, deterministic fixtures, negative cases and 100% policy coverage are designed and approved through the existing G0–G3 workflow.
+
+### Blocking disposition
+
+All 13 asset entries remain `REVIEW_REQUIRED`. The logger is still only confirmed as directly imported by `lib/db/client.ts`, but that does not establish a canonical owner. The approved five-package target has no generic server-runtime package. Do not copy the logger, place a Node server runtime in `packages/config` or `packages/sso-sdk`, put it arbitrarily in one app, or create a sixth package without an explicit architecture decision. No workspace skeleton, source move, migration split or runtime behavior change is authorized by this evidence update.

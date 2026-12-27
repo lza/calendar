@@ -5697,3 +5697,20 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 2. 按 24 张表补齐 query/service/transaction helper 与路由/测试引用映射，标注缺失的逐表/HTTP assertions。
 3. 形成 Calendar shell 与 SSO SDK 的 browser/server contract 及测试矩阵。
 4. 解决 logger 唯一规范化承载边界；13 项全部有证据处置且现有 fail-closed gate 通过后，才可创建 workspace skeleton。
+
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：24 表所有权与验收映射深化
+
+- 精确基线 commit `d87837b93f32d16dddd8c3cb5c653191402541ae`：Push CI Run `52092015131` success；PR Shared CI Run `52092021651` success；Job `161072780280` 全部 79 steps success。包含 Drizzle lifecycle、空库 baseline、deploy 幂等、Prisma 历史归档完整性、静态 DB policy、无物理 FK/Trigger、Unit/PostgreSQL Integration、审计 ACL/trigger cleanup 与 Next.js production build。
+- 按七个 schema 模块登记全部 24 张表及领域 owner：auth-core 5、auth-keys 2、auth-security 4、auth-recovery 4、opaque-login-state 2、password-reset 2、Calendar 5。新增逐模块的 service/query 候选、测试候选与未验证缺口；候选集成测试不再被表述为逐表验收，所有未证实的 table→route→transaction→HTTP test 边继续 PENDING。
+- 更新 G4 蓝图，明确 Calendar shell 与 SSO account control 的目标责任边界及候选 browser/server contract；DTO字段、错误类型、logout结果语义与消费者完整性仍待源代码审阅，不虚构 API。
+- 记录未来持久化 AST 依赖图与 transaction helper call graph 的设计要求：静态/重导出/literal dynamic/require 边需带来源位置和解析状态；computed/unresolved runtime load 必须显式列为 UNRESOLVED。当前 G3 gate 不变，不提前修改 checker。
+- logger 唯一直接 importer 仍为 `lib/db/client.ts`；现有五包没有通用 server-runtime package。未作出未经批准的 owner 决策；不复制 logger、不塞入 config/SDK、不新增第六包。
+- 13 项 `REVIEW_REQUIRED` 全部保留；本批仅文档/证据更新，无 runtime、DB、migration、测试行为或 CI workflow 变更；不创建 workspace、不移动源码。PR #72 保持 Open / Draft / Unmerged。
+
+**下一步**
+1. 审阅 24 表对应 query/service 的完整静态引用和写入点，补齐遗漏的表级证据与实际测试断言。
+2. 对 31 个 API handlers 逐项补齐 route→service→transaction/helper→HTTP test mapping，并区分没有独立HTTP断言的入口。
+3. 追踪 root layout / SiteHeader 的所有消费者、状态和 CSS/可访问性测试，冻结 SDK DTO 与 logout 语义。
+4. 对 logger 唯一 owner 形成可审计决策；完成全部 13 项处置后再运行现有 fail-closed gate。
