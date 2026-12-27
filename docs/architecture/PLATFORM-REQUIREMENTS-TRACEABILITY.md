@@ -10,7 +10,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | Requirement ID | 关联决策 ID | 全局要求 | 权威规范 | 主要代码入口 | 自动化测试/检查 | CI 门禁 | 证据 SHA | 状态/缺口 |
 |---|---|---|---|---|---|---|---|---|
 | GOV-GOVERNANCE-001 | ADR-027 | 新项目要求必须提醒是否纳入全局规范；确认纳入后先完成 G0–G3，再进行业务代码实现；流程自身受同一治理 | requirement-intake-and-governance-lifecycle；PLATFORM-ARCHITECTURE-STANDARDS；AGENTS.md | scripts/check-requirement-governance-order.mjs；scripts/lib/requirement-governance-policy.mjs；PR 模板 | tests/requirement-governance-policy.test.mjs；GOV/ADR/文档登记和提交顺序负向测试 | Shared CI Checks: Enforce requirement intake and documentation-first governance + 100% policy coverage | — | APPROVED; DOCUMENTED; IMPLEMENTED; PENDING；G0–G3 文档/检查器/CI接线已提交，首轮 CI 和非Draft分支验收待完成 |
-| GOV-GOVERNANCE-002 | ADR-028 | 每次继续项目时必须汇报并更新十阶段 × G0–G4 的 50 个逐项状态，包含证据、阻塞/待办和下一步；复用现有中央矩阵与执行台账，不建立平行体系 | ten-stage-g0-g4-governance；PLATFORM-ARCHITECTURE-STANDARDS；AGENTS.md | docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md；docs/PROJECT-EXECUTION-STATUS.md | 现有矩阵结构检查；逐项状态/证据真实性核验；自动门禁扩展待完成 | 现有 Shared CI 的 Validate global requirement traceability matrix；阶段状态语义门禁待扩展 | 本次文档基线提交待 CI | APPROVED; DOCUMENTED; G2_MAPPING_PENDING_VALIDATION; G3_PENDING; 每次继续汇报为强制执行要求；WP0 未关闭，50 个阶段单元均 NOT_STARTED |
+| GOV-GOVERNANCE-002 | ADR-028 | 每次继续项目时必须汇报并更新十阶段 × G0–G4 的 50 个逐项状态，包含证据、阻塞/待办和下一步；复用现有中央矩阵与执行台账，不建立平行体系 | ten-stage-g0-g4-governance；PLATFORM-ARCHITECTURE-STANDARDS；AGENTS.md | docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md；docs/PROJECT-EXECUTION-STATUS.md；scripts/check-requirements-traceability.mjs；scripts/lib/stage-progress-matrix-policy.mjs | tests/stage-progress-matrix-policy.test.mjs；50 单元完整性、唯一性、状态合法性、顺序约束测试 | 现有 Shared CI 的 Validate global requirement traceability matrix | 56cb5e2（矩阵治理代码；CI 待验证） | APPROVED; DOCUMENTED; IMPLEMENTED; PENDING; 每次继续汇报为强制执行要求；WP0 未关闭，50 个阶段单元均 NOT_STARTED |
 | GOV-ARCH-001 | ADR-025 | 唯一规范入口与文档冲突治理 | PLATFORM-ARCHITECTURE-STANDARDS；document-authority-and-conflict-resolution | docs/**；AGENTS.md；scripts/check-document-governance.mjs | pnpm docs:check-governance（当前范围：过时 Prisma 指令、权威误述、relationMode、Tag/OCI 自动发布） | Shared CI Checks: Enforce document governance and obsolete instruction policy | d06d990514ea060045547be46487195dd118d232；PR Run 51990518796（success） | APPROVED; DOCUMENTED; IMPLEMENTED; CI_VERIFIED; DOCUMENTED; CI_VERIFIED; PENDING; APPROVED、DOCUMENTED、基础扫描 CI_VERIFIED；失效链接/完整状态冲突扫描待完成 |
 | GOV-ARCH-002 | ADR-025 / ADR-026 | 追踪矩阵结构完整性、唯一 Requirement ID、有效 ADR 引用及状态声明可机器验证 | PLATFORM-ARCHITECTURE-STANDARDS；PLATFORM-GOVERNANCE-CLOSURE | scripts/check-requirements-traceability.mjs | pnpm docs:check-traceability | Shared CI Checks: Validate global requirement traceability matrix | d06d990514ea060045547be46487195dd118d232；PR Run 51990518796（success） | APPROVED; DOCUMENTED; IMPLEMENTED; CI_VERIFIED; DOCUMENTED; CI_VERIFIED; APPROVED、DOCUMENTED、IMPLEMENTED、CI_VERIFIED；检查验证矩阵结构与 ADR 引用，不替代证据真实性审查 |
 | GOV-DB-001 | ADR-002 | 禁止物理 FK、ORM relations、用户自定义 Trigger | database-and-api-contract-standard；postgresql-database-development-standard | drizzle/migrations/**；scripts/audit-database-policy.ts；scripts/assert-no-physical-foreign-keys.ts | PostgreSQL catalog + 静态策略检查 | Shared CI Checks: Enforce static database policy + no physical FK/trigger | d06d990514ea060045547be46487195dd118d232；PR Run 51990518796（success） | APPROVED; DOCUMENTED; IMPLEMENTED; CI_VERIFIED; DOCUMENTED; IMPLEMENTED; PENDING; 主要已实现；持续验证 |
@@ -38,6 +38,71 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | GOV-DOC-001 | ADR-025 / ADR-026 | 旧文档标记历史状态、替代规范和适用边界 | document-authority-and-conflict-resolution | docs/**；README.md；AGENTS.md；PRODUCT_ANALYSIS.md；scripts/check-document-governance.mjs | pnpm docs:check-governance（过时指令、canonical Draft、断裂本地链接） | Shared CI Checks: Enforce document governance and obsolete instruction policy | d06d990514ea060045547be46487195dd118d232；PR Run 51990518796（success） | APPROVED; DOCUMENTED; IMPLEMENTED; CI_VERIFIED; DOCUMENTED; IMPLEMENTED; PENDING：此前基础扫描已通过，扩展后的完整链接与历史登记检查待验收 |
 | GOV-DOC-002 | ADR-025 / ADR-026 | 每份 Markdown 文档必须唯一登记生命周期状态；历史文档保留且显式标注替代规范 | document-authority-and-conflict-resolution；PLATFORM-ARCHITECTURE-STANDARDS | docs/architecture/DOCUMENT-STATUS-REGISTRY.json；scripts/check-document-registry.mjs | pnpm docs:check-registry | Shared CI Checks: Validate document lifecycle registry | d06d990514ea060045547be46487195dd118d232；PR Run 51990518796（success） | APPROVED; DOCUMENTED; IMPLEMENTED; CI_VERIFIED; DOCUMENTED; IMPLEMENTED; PENDING：首次CI验证待执行 |
 | GOV-PLATFORM-001 | ADR-001 / ADR-005 / ADR-018 | SSO/子应用独立数据库、配置、测试和 CI | monorepo-sso-platform；database-and-api-contract-standard | 待拆分 apps/packages | DB/CI isolation tests | per-app CI | — | APPROVED; DOCUMENTED; PENDING; 架构已批准；独立化未完成 |
+
+## 十阶段 × G0–G4 逐项追踪矩阵（现有中央矩阵的阶段视图）
+
+> 本表是本文件既有全局追踪矩阵的阶段级视图，不是独立矩阵或状态库。每次项目继续推进时必须完整汇报并更新 50 个单元；每个单元均需记录状态、证据/阻塞及下一步。状态只有在对应证据核验后才能前进。
+
+### 前置工作包 WP0
+
+| 项目 | 状态 | 证据/待办 |
+|---|---|---|
+| Monorepo 迁移前盘点 | IN_PROGRESS | 测试资产、API 字段/对象授权映射、Server Component 依赖、Migration/原生 SQL、环境变量、脚本、部署资产和 package 归属尚未全部逐项关闭；未决项须为零或有用户批准例外。 |
+
+### 50 个阶段治理单元
+
+| 阶段 | 阶段名称 | 治理环节 | 当前状态 | 前置条件 / 当前证据 / 阻塞 |
+|---:|---|---|---|---|
+| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | WP0 未关闭，阶段 1 尚未准入 |
+| 1 | Monorepo / SSO 总体架构 | G1 | NOT_STARTED | WP0 未关闭，阶段 1 尚未准入 |
+| 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | WP0 未关闭，阶段 1 尚未准入 |
+| 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | WP0 未关闭，阶段 1 尚未准入 |
+| 1 | Monorepo / SSO 总体架构 | G4 | NOT_STARTED | WP0 未关闭，阶段 1 尚未准入 |
+| 2 | 身份认证、授权、审计与多租户模型 | G0 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 2 | 身份认证、授权、审计与多租户模型 | G1 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 2 | 身份认证、授权、审计与多租户模型 | G2 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 2 | 身份认证、授权、审计与多租户模型 | G3 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 2 | 身份认证、授权、审计与多租户模型 | G4 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 3 | PostgreSQL 无物理外键规范 | G0 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 3 | PostgreSQL 无物理外键规范 | G1 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 3 | PostgreSQL 无物理外键规范 | G2 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 3 | PostgreSQL 无物理外键规范 | G3 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 3 | PostgreSQL 无物理外键规范 | G4 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 4 | 逻辑引用与应用层完整性 | G0 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 4 | 逻辑引用与应用层完整性 | G1 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 4 | 逻辑引用与应用层完整性 | G2 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 4 | 逻辑引用与应用层完整性 | G3 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 4 | 逻辑引用与应用层完整性 | G4 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 5 | ORM 权威切换、逻辑引用与历史外键清理 | G0 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 5 | ORM 权威切换、逻辑引用与历史外键清理 | G1 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 5 | ORM 权威切换、逻辑引用与历史外键清理 | G2 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 5 | ORM 权威切换、逻辑引用与历史外键清理 | G3 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 5 | ORM 权威切换、逻辑引用与历史外键清理 | G4 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 6 | SSO 独立化 | G0 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 6 | SSO 独立化 | G1 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 6 | SSO 独立化 | G2 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 6 | SSO 独立化 | G3 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 6 | SSO 独立化 | G4 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 7 | Calendar 子应用 | G0 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 7 | Calendar 子应用 | G1 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 7 | Calendar 子应用 | G2 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 7 | Calendar 子应用 | G3 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 7 | Calendar 子应用 | G4 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 8 | PDP / PEP 多租户授权 | G0 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 8 | PDP / PEP 多租户授权 | G1 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 8 | PDP / PEP 多租户授权 | G2 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 8 | PDP / PEP 多租户授权 | G3 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 8 | PDP / PEP 多租户授权 | G4 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 9 | 管理后台治理 | G0 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 9 | 管理后台治理 | G1 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 9 | 管理后台治理 | G2 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 9 | 管理后台治理 | G3 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 9 | 管理后台治理 | G4 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 10 | 集成、安全验收与部署 | G0 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 10 | 集成、安全验收与部署 | G1 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 10 | 集成、安全验收与部署 | G2 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 10 | 集成、安全验收与部署 | G3 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
+| 10 | 集成、安全验收与部署 | G4 | NOT_STARTED | 前序阶段尚未按 G0–G4 完成并 CLOSED |
 
 ## 证据规则
 1. 证据 SHA 必须对应实际实现/配置；CI 另记录 workflow run、必需 jobs 和结论。
