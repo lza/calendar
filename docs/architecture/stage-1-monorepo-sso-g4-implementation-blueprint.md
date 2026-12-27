@@ -1256,3 +1256,40 @@ Audited source baseline: 20af115439377fa5514d720d3a03e354b7ac91e2. A literal ide
 - Required follow-up: define a browser-safe typed logout result/error contract; distinguish successful revocation from HTTP/network failure; test the actual handler and client behavior, including audit failure. Do not claim logout UI acceptance from the existing DB tests.
 
 **Disposition:** root layout consumer inventory is complete for the audited tree; shell contract remains PARTIAL_BLOCKED. The two shell assets remain `REVIEW_REQUIRED`. No runtime, test behavior, schema, migration, workspace or CI workflow changed.
+
+
+## 38. SSO persistence statement and caller follow-up (2026-12-27)
+
+**Audited source baseline:** `d0c75d819d5e829c87009dfd7f80d94f2fd63a24`. The eight source blobs below were fetched from that exact branch HEAD. This is a targeted continuation of the 24-table / 225-column inventory and prior service-field scan; it does not close repository-wide SQL/CRUD, transaction reachability, or route acceptance.
+
+### 38.1 Source and ownership observations
+
+| Source | Confirmed behavior / persistence boundary | Remaining evidence needed |
+| --- | --- | --- |
+| `lib/security/account-devices.ts` | Device list uses an explicit field projection; the list operation and its `DEVICES_LISTED` audit write share a transaction. Device revoke path writes audit with the mutation. | Join each route's response/authentication branches to DB before/after assertions, including missing/already-revoked device and audit failure. |
+| `lib/security/account-profile-audit.ts` | Nickname update uses explicit `RETURNING` fields and inserts `PROFILE_UPDATED` audit in the same transaction; avatar read/write/delete paths use explicit data/result boundaries. | Join profile/avatar HTTP response schemas, binary limits, failure handling and audit rollback to route-level tests. |
+| `lib/security/opaque-account-recovery-email.ts` | Recovery/token operations use explicit User/Credential/Recovery/Token persistence, row locking and conditional state transitions; audit writes are part of the reviewed persistence flow. | Map every state transition to its owning route, expiry/replay/concurrency branches and persisted audit assertions. |
+| `lib/security/opaque-login-state.ts` | Login-state payload is encrypted before persistence; DEK wrap/unwrap through the key provider occurs outside the DB transaction; state persistence/consumption and related DB audit remain transactional. | Trace every provider implementation, key-unavailable/decrypt failure cleanup and caller-visible HTTP outcomes; this review does not prove all provider paths. |
+| `lib/security/password-reset.ts` | Reset reservation combines a conditional PostgreSQL cooldown update with token persistence; token digests, not raw reset tokens, enter persistence. | Join reservation/replay/cooldown branches to route outcomes, email-control decisions and DB assertions. |
+| `lib/security/password-reset-email-control.ts` | Email budget, probe lease, failure counter and circuit state are coordinated through PostgreSQL state transitions. | Complete branch-by-branch tests for budget exhausted, open circuit, probe lease contention, success, failure and stale generation. |
+| `lib/auth-rate-limit.ts` | Rate-limit bucket increments/resets use an atomic PostgreSQL UPSERT; expired-row cleanup is best-effort maintenance behavior. | Verify concurrent boundary behavior and document/ test cleanup failure semantics without turning cleanup into an authorization bypass. |
+| `lib/security/auth-key-rotation.ts` | Rotation initiation serializes competing starts and validates key-version state under database locks; a partial unique index provides a concurrent-writer guard. | Do not infer a complete rewrap/reconcile/retire executor from start-state creation; trace the full lifecycle, provider calls, failure recovery and tests separately. |
+
+### 38.2 Source identity
+
+- `lib/security/account-devices.ts` — blob `71647ea92fd22bd3a27ab559a977019f40b67955`.
+- `lib/security/account-profile-audit.ts` — blob `c94b45b3fa70e26eef2b63200f31234c95d6aeee`.
+- `lib/security/opaque-account-recovery-email.ts` — blob `c25c1d7fed58aee4f1a8e9e98b73ca457cb26c4f`.
+- `lib/security/opaque-login-state.ts` — blob `0d376d540ccae92f1a653ebd1eef8b1c7d457c60`.
+- `lib/security/password-reset.ts` — blob `58165b320f13d3f93741ed1e907c9e15efc98c74`.
+- `lib/security/password-reset-email-control.ts` — blob `ad8e432998d37417ac141b37043cfa4e8cac0967`.
+- `lib/auth-rate-limit.ts` — blob `411c1fb03fe15f3fd687ae57919124d8f662b9f7`.
+- `lib/security/auth-key-rotation.ts` — blob `1a9347ed8a95a2857cc4efe405cac558f4e11549`.
+
+### 38.3 Disposition and limits
+
+- These observations are positive source evidence for the named functions only. They are not a complete per-table/per-column CRUD map, a whole-program call graph, or proof that every error/concurrency branch has an integration test.
+- Explicit projections and transaction-local audit writes are recorded as observed; no global unused-column conclusion is drawn.
+- Key-provider work, email delivery and other external operations must remain outside DB transaction callbacks; the targeted review does not replace the still-open transitive transaction/helper audit.
+- The 31 Route Handler HTTP acceptance crosswalk remains open. Existing service/database tests are not counted as HTTP status/body/cookie/client-result acceptance.
+- The 13 `REVIEW_REQUIRED` assets and logger owner blocker remain unchanged. No workspace manifest, source move, runtime, schema, migration, test behavior or CI workflow changed.

@@ -6007,3 +6007,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Logout handler仅在destroyAuthSession成功后返回{success:true}；client未检查response.ok/body，任何已resolve HTTP response都会跳转，network rejection没有明确UI失败状态。现有logout integration覆盖DB revoke/audit/idempotency/rollback，不覆盖HTTP handler或浏览器redirect。
 - 发现SiteHeader仍展示英文副标题PRINTABLE CALENDAR；按既有Calendar UI要求列为领域UI验收项，不提升为全局架构规范。
 - §37与manifest shellContractAudit已更新；shell仍PARTIAL_BLOCKED，两项shell资产保持REVIEW_REQUIRED。无runtime/schema/migration/test behavior/workspace/CI workflow变化；WP0 CLOSED，阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。
+
+
+## 2026-12-27 — 阶段 1 G4：SSO 持久化服务调用者与事务边界补充审查
+
+- 先核验前一提交 `d0c75d819d5e829c87009dfd7f80d94f2fd63a24`：Push CI Run `52113951528` success；PR Shared CI Run `52113956068` success，Job `161143167309` 的全部79个步骤完成。PR #72 继续 Open / Draft / Unmerged。
+- 以该精确 HEAD 复核 account-devices、account-profile-audit、opaque-account-recovery-email、opaque-login-state、password-reset、password-reset-email-control、auth-rate-limit、auth-key-rotation 八个服务文件；精确 blob SHA、已证实的持久化边界和未完成调用者/测试证据记录在 G4 蓝图 §38 与 manifest `reviewAudit.ssoPersistenceFollowup`。
+- 观察到设备/账户资料路径的显式投影与事务内审计；OPAQUE恢复的User/Credential/Recovery/Token锁定及条件状态转换；OPAQUE login state的key-provider wrap/unwrap位于DB事务外；密码重置cooldown/token预留与邮件预算/熔断状态使用PostgreSQL条件更新；rate-limit使用原子UPSERT；key rotation启动具备锁定/串行化，但尚不能据此证明完整rewrap/reconcile/retire生命周期执行器。
+- 该批为八个命名服务的定向源审查，不等于24表/225列完整CRUD、全仓SQL AST、全程序事务调用图或所有分支测试闭合。31个Route Handler HTTP验收仍OPEN；13项REVIEW_REQUIRED和logger owner blocker不变。
+- 仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无运行时代码、schema、migration、测试行为、workspace或CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。
