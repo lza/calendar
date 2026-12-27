@@ -184,7 +184,7 @@ After the NUL delimiter correction, the manifest path gate passed. The next CI s
 
 The review was refreshed against HEAD `8609f2200734ddda39071016f42c894aaea066e3` after both Push CI Run `52087954891` and PR Shared CI Run `52087960489` completed successfully.
 
-- The tracked-asset manifest covers 475 blobs (root-tooling 181, SSO 126, Calendar 157, platform-shared 11) and is registered as AUTHORITATIVE in the existing document registry.
+- The tracked-asset manifest covers 475 blobs (root-tooling 181, SSO 126, Calendar 157, platform-shared 11) and is referenced by this AUTHORITATIVE G4 blueprint. The existing document lifecycle registry intentionally covers Markdown documents only; the JSON manifest is validated by the existing asset-manifest gate and is not a lifecycle-registry entry.
 - All 31 `app/api/**/route.ts` handlers were reviewed for direct imports. Authentication/account/device/OPAQUE recovery/password-reset handlers use the current shared DB/session/security services; Calendar festival/settings/holiday handlers use Calendar query services while crossing the same session boundary. This is direct route-entry evidence only, not a completed transitive or transaction call graph.
 - Seven schema modules declare 24 PostgreSQL tables: auth-core (5), auth-keys (2), auth-recovery (4), auth-security (4), calendar (5), opaque-login-state (2), and password-reset (2). Ten PostgreSQL enums span authentication/security, Calendar `CustomFestivalScope`, and `UserRole`.
 - `lib/db/client.ts` remains one `pg.Pool` plus one Drizzle instance over the aggregate schema; the manifest records 26 direct `lib` importers and 26 direct `app` importers. `drizzle.config.ts`, the combined 0000 baseline, 0001 runtime/audit ACL migration, both snapshots and the journal remain one cross-domain migration authority. G4 must not split or duplicate it.
@@ -192,3 +192,8 @@ The review was refreshed against HEAD `8609f2200734ddda39071016f42c894aaea066e3`
 - `lib/observability/logger.ts` has one confirmed direct importer (`lib/db/client.ts`) and database-pool initialization/error call sites. The approved five-package target has no generic server-runtime package. Do not duplicate the logger, put it in a domain app or development config, or create an unapproved sixth package; this remains an explicit G4 architecture blocker.
 
 All 13 items remain `REVIEW_REQUIRED`. Next: produce the persistent transitive and route-to-service/transaction graph, map all 24 tables to query/service/routes and unit/integration/HTTP acceptance, define the shell SDK contract/tests, and resolve the platform logger owner. Workspace skeleton creation and source moves remain blocked until every review item has an evidence-backed disposition and the existing fail-closed gate passes.
+
+
+### 12.1. Document-registry scope correction
+
+The first CI run after the inventory update passed on push but failed the Markdown document lifecycle registry because the JSON asset manifest had been added to a registry that intentionally discovers Markdown files only. The registry policy is correct. The JSON entry was removed; no registry script or scope was broadened. The machine-readable manifest remains tracked and is referenced by this authoritative blueprint, while its completeness is enforced by the existing asset-manifest validator.

@@ -200,11 +200,6 @@
       "supersededBy": []
     },
     {
-      "path": "docs/architecture/stage-1-g4-asset-ownership-manifest.json",
-      "status": "AUTHORITATIVE",
-      "supersededBy": []
-    },
-    {
       "path": "docs/architecture/stage-1-monorepo-sso-g0-scope.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []

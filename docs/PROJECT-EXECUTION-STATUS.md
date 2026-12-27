@@ -5643,7 +5643,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 ## 2026-12-27 — 阶段 1 G4 Batch 0：混合数据库与应用壳边界复核
 
 - 精确基线 `8609f2200734ddda39071016f42c894aaea066e3` 的 Push CI Run `52087954891` 与 PR Shared CI Run `52087960489` 均 completed / success；PR #72 仍 Open / Draft / Unmerged。
-- 递归 Git tree 未截断；资产清单覆盖 475 tracked blobs，owner counts root-tooling=181、SSO=126、Calendar=157、platform-shared=11。资产清单新增为 AUTHORITATIVE 并登记到现有 DOCUMENT-STATUS-REGISTRY。
+- 递归 Git tree 未截断；资产清单覆盖 475 tracked blobs，owner counts root-tooling=181、SSO=126、Calendar=157、platform-shared=11。机器可读 JSON 资产清单由本 G4 权威实施蓝图引用；现有 DOCUMENT-STATUS-REGISTRY 只覆盖 Markdown 文档，因此不登记 JSON 资产清单。
 - 审阅全部 31 个 `app/api/**/route.ts` Route Handler 的直接 import 边界：认证、账户、设备、凭据、OPAQUE recovery、password reset 入口使用当前共享 DB client/session/security services；Calendar festivals/settings/holiday administration 使用 Calendar 专属 Drizzle service/query modules，同时共享 session boundary。该结果是直接入口审阅，不声称完成 transitive/transaction graph。
 - 从七个 schema 模块确认 24 张 PostgreSQL 表：auth-core 5、auth-keys 2、auth-recovery 4、auth-security 4、calendar 5、opaque-login-state 2、password-reset 2。另有 10 个 PG enums，分别涉及 SSO/auth、Calendar CustomFestivalScope 和 UserRole。
 - `lib/db/client.ts` 仍是单一 pg.Pool + aggregate Drizzle schema runtime；manifest记录的直接 importer 为26个 lib 文件和26个 app 文件。`drizzle.config.ts`、0000 combined baseline、0001 audit/runtime ACL、两个 snapshots 和 journal共同构成一个跨域迁移权威，不能在G4拆分。
@@ -5656,3 +5656,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 2. 按24张表建立 table→query/service→route→unit/integration/HTTP test 的所有权与验收映射，明确审计表特殊ACL边界。
 3. 补齐 root layout 与 SiteHeader 拆分后的 SSO SDK browser/server contract 和UI/session测试清单。
 4. 解决平台 server logger 的唯一承载边界；13项未完成有证据处置且门禁通过前，不创建workspace骨架或移动业务源码。
+
+
+## 2026-12-27 — G4 资产清单注册范围校正
+
+- `822a9ae8feee014bbb4d585ba1325919e65fa028` Push CI Run `52088992914` success；PR Shared CI Run `52088997762` 在 `docs:check-registry` 失败，错误为 `Stale document registry entry: docs/architecture/stage-1-g4-asset-ownership-manifest.json`。
+- 根因：现有 `scripts/check-document-registry.mjs` 明确只发现和登记 Markdown 文档；把 JSON 资产清单加入该 registry 属于超出注册表既定范围。该门禁行为正确，不修改脚本、不扩大注册表范围、不降低门禁。
+- 已撤销 JSON manifest 的错误 registry entry；JSON 清单继续作为 tracked machine-readable G4 inventory，由 AUTHORITATIVE G4 Markdown blueprint 引用，并由现有资产清单校验器验证 tracked-path 覆盖与一致性。
+- 本轮只修正文档登记和台账，不改运行时代码、数据库、测试行为或 CI workflow；修复提交的 Push/PR Shared CI 待验收。

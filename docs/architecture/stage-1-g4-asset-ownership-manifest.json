@@ -2240,7 +2240,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this is the sole Drizzle Kit schema entry point and aggregates seven persistence modules: calendar, auth-core, auth-keys, auth-security, auth-recovery, opaque-login-state and password-reset, plus enums and validators. Those modules declare 24 tables across Calendar and SSO/auth domains. Keep REVIEW_REQUIRED as the single authoritative schema barrel during G4; do not create duplicate app schema roots. Stage 5 verifies the authoritative Drizz­le schema/baseline; Stage 6/7 split the app-owned schemas with physical database ownership."
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this is the sole Drizzle Kit schema entry point and aggregates seven persistence modules: calendar, auth-core, auth-keys, auth-security, auth-recovery, opaque-login-state and password-reset, plus enums and validators. Those modules declare 24 tables across Calendar and SSO/auth domains. Keep REVIEW_REQUIRED as the single authoritative schema barrel during G4; do not create duplicate app schema roots. Stage 5 verifies the authoritative Drizzle schema/baseline; Stage 6/7 split the app-owned schemas with physical database ownership."
     },
     {
       "path": "lib/db/schema/opaque-login-state.ts",
