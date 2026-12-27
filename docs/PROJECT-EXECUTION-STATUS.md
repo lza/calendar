@@ -5799,3 +5799,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 2. 对剩余23张表按服务/statement补齐读写与字段影响映射，避免仅以schema符号出现作为访问证据。
 3. 对31条Route Handler建立逐路由HTTP status/body/auth denial/session-cookie/DB before-after/audit/rollback crosswalk。
 4. 继续逐项处置13项REVIEW_REQUIRED；logger owner与五包目标边界保持阻塞，不擅自引入第六包。
+
+
+## 2026-12-27 — G4 Batch 0：Transaction helper 递归审查首轮
+
+- 精确源码基线 `cd22301659ab4cba6313f0fdf782e7ab95124a98`；前序 PR Shared CI Run `52098123585` completed / success（Job `161092473795` 全部步骤通过）。
+- 已完成选定Calendar与SSO事务callback/helper首轮递归审查；确认Calendar两个审计列表包装器显式传递tx，Calendar版本审计拒绝分支在主事务外单独写入，selected SSO helper使用传入事务，OPAQUE key-provider操作在事务外。
+- 未关闭注入式 `complete(tx)`、可注入 `revokeSessions` 和剩余事务服务边；不宣称全仓事务helper图完成。
+- 本批仅更新蓝图、中央矩阵和manifest证据；无运行时代码、数据库、migration、测试行为或CI workflow变更。24表其余逐语句映射与31路由HTTP crosswalk仍OPEN；13项 REVIEW_REQUIRED未减少。
+
+**下一步**：追踪所有注入回调的具体实现和调用点；完成剩余事务服务helper递归；并行推进剩余23表statement/column map与31路由HTTP断言矩阵。

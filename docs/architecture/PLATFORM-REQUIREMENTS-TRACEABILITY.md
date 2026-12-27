@@ -283,3 +283,14 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 直接核验七个schema模块中的24个pgTable声明及其symbol/table名称；对选定SSO/Calendar持久化服务读取Drizzle表引用、raw SQL template使用和transaction调用点，形成首轮 table→service 关系图。它仍不是逐语句读写/列级影响图，也不是transitive transaction/helper graph。
 - 测试复核：20个认证/安全/领域集成套件中的绝大多数为service/DB测试；当前CI没有启用OPAQUE opt-in HTTP场景；disabled route test只覆盖OPAQUE login start/finish。31路由逐条HTTP验收仍OPEN。
 - 13项 REVIEW_REQUIRED 不变；workspace/source move/DB split仍禁止。当前只更新证据和文档。
+
+
+### 阶段 1 G4 — Transaction callback helper 递归审查首轮（2026-12-27）
+
+- 精确源码基线：`cd22301659ab4cba6313f0fdf782e7ab95124a98`。对Calendar列表/审计事务包装器、Calendar版本变更事务、SSO auth persistence、device enrollment、OPAQUE login state、recovery email/registration、password-reset consumption进行首轮callback/helper递归核验。
+- Calendar `listChinaFestivalsAdminWithAudit` 与 `listPublicCustomFestivalsAdminWithAudit` 明确把事务内的 `tx` 传给下层list helper；`lockUser`、`lockAdmin`、`appendCalendarAuditEvent`、advisory transaction lock均为数据库操作。版本拒绝审计在主事务结束后通过独立事务写入。
+- SSO已确认 `revokeUserAuthSessions(tx)`、device enrollment callback和相关审计metadata路径使用事务连接；OPAQUE key-provider wrap/unwrap在事务外执行；recovery email token hash在进入事务前计算。
+- 保留未解析边：`completeRecoveryWithChallenge` 的注入式 `complete(tx)` 回调、password-reset可注入的revoke dependency，以及尚未遍历的transaction services。未将局部无网络调用扩大解释为全仓事务边界通过。
+- 本批只追加蓝图、manifest、中央矩阵和执行台账证据；未修改runtime/schema/migration/test behavior/CI workflow。24表其余statement/column map和31路由HTTP验收继续OPEN；13项REVIEW_REQUIRED不变，workspace仍不得创建。
+
+**下一步**：关闭注入回调的具体调用目标；继续遍历剩余事务服务及外部I/O边界；并行补齐23张表逐语句读写映射和31条Route Handler的HTTP结果断言映射。

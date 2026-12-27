@@ -546,3 +546,43 @@ These are service-level DB integration tests, not HTTP Route Handler tests. Most
 ### 17.4 Disposition
 
 This closes the statement/table operation map for this one high-impact SSO service only. It does not close the 24-table platform-wide query map, transaction helper graph, or 31-route HTTP acceptance matrix. No implementation or test behavior changed in this audit pass.
+
+
+## 18. Transaction callback helper audit — first recursive pass (2026-12-27)
+
+**Audited source baseline:** `cd22301659ab4cba6313f0fdf782e7ab95124a98`. This is a bounded source review of selected transaction-owning services and their directly invoked helpers; it is not a complete platform transaction call graph.
+
+### 18.1 Calendar transaction helpers
+
+- In `lib/calendar-drizzle.ts`, `lockUser` and `lockAdmin` use only the supplied `DatabaseTransaction` for row reads/locks. `appendCalendarAuditEvent` receives the same transaction and inserts `AuthAuditEvent`; its metadata builder is synchronous.
+- `listChinaFestivalsAdminWithAudit` passes its callback transaction explicitly to `listChinaFestivalsAdmin`; the lower-level helper performs count/select queries through the supplied database executor. `listPublicCustomFestivalsAdminWithAudit` does the same for `listPublicCustomFestivalsAdmin`. The wrapper path therefore reuses the active transaction rather than falling back to the module-level `db`.
+- `listAdminHolidayHistoryWithAudit` and `listVisibleCustomFestivals` perform their reads inline through the callback transaction. The reviewed helper paths contain no HTTP, SMTP, filesystem, or external provider calls.
+- In `lib/calendar-version-drizzle.ts`, `lockAdmin`, `lockVersionKey` (PostgreSQL transaction advisory lock), and audit append operations are database-only. `recordRejectedVersionMutation` starts its own transaction, but its current call sites are after the mutation transaction has returned/thrown or after its outcome is evaluated; the reviewed call sites do not invoke it from inside the active callback. It writes a rejection audit in a separate transaction by design.
+
+### 18.2 SSO transaction helpers
+
+- `lib/security/auth-persistence.ts`: `revokeUserAuthSessions(tx, userId)` uses the supplied transaction for database reads/locks/writes. `completeRecoveryWithChallenge` accepts an injected `complete(tx)` callback; the callback's concrete call-site/implementation must be resolved before this edge can be marked closed. The generic callback contract alone is not proof that all implementations are database-only.
+- `lib/security/device-enrollment.ts`: both challenge issuance and completion callbacks use the supplied transaction for PostgreSQL operations and audit insertion. Proof verification and input validation occur outside the transaction callback; the reviewed callback bodies contain no HTTP/SMTP/filesystem/provider I/O.
+- `lib/security/opaque-login-state.ts`: `getKeyProvider()` and `wrapDek()` execute before the persistence transaction. `consumeOpaqueLoginState` operates on the supplied database/transaction executor. During state decryption, provider lookup and `unwrapDek()` occur outside a transaction. These key-provider operations must remain outside DB transactions.
+- `lib/security/opaque-account-recovery-email.ts`: token hashing and random-token generation occur before entering the transaction; audit metadata construction is synchronous; callback database work is performed through `tx`.
+- `lib/security/opaque-recovery-registration.ts`: the reviewed transaction callback uses database operations and the synchronous audit metadata builder; no external I/O was found in that callback.
+- `lib/security/password-reset-consumption.ts`: the transaction passes `tx` to `revokeUserAuthSessions`; that helper is database-only. Its injectable dependency boundary remains subject to call-site verification before the full graph can be closed.
+
+### 18.3 Current classification and unresolved edges
+
+| Area | Evidence classification | Result |
+|---|---|---|
+| Calendar list/audit wrappers | Direct callback + helper body reviewed | Supplied transaction is propagated; reviewed helpers are DB-only |
+| Calendar version rejection audit | Call sites reviewed | Separate audit transaction occurs after the mutation transaction; no nested call in reviewed paths |
+| Device enrollment | Callback bodies reviewed | DB-only callback; proof validation is outside transaction |
+| OPAQUE login-state persistence | Before/inside/after transaction boundary reviewed | Key-provider wrap/unwrap is outside DB transaction |
+| OPAQUE recovery email and registration | Callback bodies reviewed | Token hash / metadata helpers are local computation; DB work uses tx |
+| Auth persistence generic completion callback | Injected callback edge | Concrete callback target/call-site remains unresolved |
+| Password-reset injectable revocation dependency | Dependency boundary identified | Default helper is DB-only; all injected implementations/call sites still require closure |
+| Remaining transaction-owning services | Not fully traversed | OPEN |
+
+A source-level absence of direct network calls in a callback is not sufficient when a callback/helper is injected, dynamically selected, or can fall back to the root database client. The remaining graph must record unresolved edges explicitly and fail closed; do not infer complete transaction isolation from this partial pass.
+
+### 18.4 Disposition
+
+This pass advances the transaction-helper audit but does not close it. No runtime code, schema, migration, test behavior, or CI workflow changed. Continue with the unresolved callback edges and remaining transaction-owning services, then complete the remaining 23-table statement/column map and 31-route HTTP assertion crosswalk. G4 workspace creation and source movement remain unauthorized.

@@ -5431,7 +5431,8 @@
       "All 31 Route Handler methods/direct service imports are inventoried, but per-route HTTP behavior assertions remain incomplete.",
       "The 24-table first-pass table→service map is not a statement-level SQL read/write map or transitive transaction/helper graph.",
       "Current Shared CI skips the opt-in OPAQUE HTTP integration scenario; only feature-disabled OPAQUE login handler tests execute in the unit suite.",
-      "Root shell source contract is now partially verified at exact baseline 59e8405722b510a52158134c60f94cf3e1f650c0; DTO/error semantics and exhaustive UI/HTTP assertions remain unresolved."
+      "Root shell source contract is now partially verified at exact baseline 59e8405722b510a52158134c60f94cf3e1f650c0; DTO/error semantics and exhaustive UI/HTTP assertions remain unresolved.",
+      "A first recursive transaction-helper pass is recorded at cd22301659ab4cba6313f0fdf782e7ab95124a98; injected callback edges and remaining transaction services are still open."
     ],
     "directImportScan": {
       "scannedSourceFiles": 228,
@@ -6034,6 +6035,19 @@
           "No runtime changes or new tests were made in this evidence-only pass.",
           "The test file uses withRollbackTransaction for most isolation cases, but concurrency/lock-order scenarios intentionally use independent committed fixtures/connections and explicit cleanup."
         ]
+      },
+      "transactionHelperAudit": {
+        "auditedHead": "cd22301659ab4cba6313f0fdf782e7ab95124a98",
+        "status": "PARTIAL_OPEN",
+        "evidence": [
+          "CalendarSettings, CustomFestival, ChinaFestival, StatutoryRuleSet, AnnualHolidaySchedule and User access paths were reviewed in Calendar transaction wrappers; helper transaction propagation is explicit in the two audited list wrappers.",
+          "AuthSession, AuthDevice, DeviceEnrollmentChallenge, SecureChannel, RecoveryChallenge and AuthAuditEvent helper usage was reviewed in selected SSO transaction paths.",
+          "OpaqueLoginState and OPAQUE recovery helper boundaries were reviewed for key-provider operations outside transaction callbacks."
+        ],
+        "limitations": [
+          "This is not the remaining 23-table statement-level query/write/column map.",
+          "It does not replace a complete transaction callback/helper graph or per-route HTTP behavior audit."
+        ]
       }
     },
     "testLayerAudit": {
@@ -6301,6 +6315,113 @@
         "Audit is limited to this one service and its current integration suite; not a platform-wide 24-table audit.",
         "No runtime changes or new tests were made in this evidence-only pass.",
         "The test file uses withRollbackTransaction for most isolation cases, but concurrency/lock-order scenarios intentionally use independent committed fixtures/connections and explicit cleanup."
+      ]
+    },
+    "transactionHelperAudit": {
+      "auditedHead": "cd22301659ab4cba6313f0fdf782e7ab95124a98",
+      "auditedAt": "2026-12-27",
+      "status": "PARTIAL_OPEN",
+      "scope": [
+        "Selected transaction-owning Calendar and SSO services and directly invoked helper bodies.",
+        "Explicit transaction propagation, helper database executor use, and visible external I/O boundaries.",
+        "Injected callback/dependency edges remain unresolved until their concrete targets and call sites are proven."
+      ],
+      "findings": [
+        {
+          "source": "lib/calendar-drizzle.ts",
+          "helpers": [
+            "lockUser",
+            "lockAdmin",
+            "appendCalendarAuditEvent",
+            "listChinaFestivalsAdmin",
+            "listPublicCustomFestivalsAdmin"
+          ],
+          "result": "Reviewed helpers use the supplied transaction; audit append inserts through tx; both audited list wrappers pass tx explicitly to lower-level list helpers.",
+          "unresolved": []
+        },
+        {
+          "source": "lib/calendar-version-drizzle.ts",
+          "helpers": [
+            "lockAdmin",
+            "lockVersionKey",
+            "recordRejectedVersionMutation"
+          ],
+          "result": "Admin lock, advisory transaction lock, and audit append are database-only. Rejection audit transaction is called after mutation transaction completion in reviewed call sites.",
+          "unresolved": [
+            "Expand review to every caller and all remaining transaction callbacks."
+          ]
+        },
+        {
+          "source": "lib/security/auth-persistence.ts",
+          "helpers": [
+            "revokeUserAuthSessions",
+            "completeRecoveryWithChallenge"
+          ],
+          "result": "revokeUserAuthSessions uses the supplied transaction for DB operations.",
+          "unresolved": [
+            "completeRecoveryWithChallenge accepts injected complete(tx); concrete callback target and call sites must be traced."
+          ]
+        },
+        {
+          "source": "lib/security/device-enrollment.ts",
+          "helpers": [
+            "issueDeviceEnrollmentChallenge",
+            "completeDeviceEnrollment"
+          ],
+          "result": "Reviewed callback bodies perform PostgreSQL operations and audit insertion; proof verification/input validation occur outside the callback; no external I/O found in callback bodies.",
+          "unresolved": [
+            "Continue graph traversal into all callers and injected dependencies."
+          ]
+        },
+        {
+          "source": "lib/security/opaque-login-state.ts",
+          "helpers": [
+            "persistOpaqueLoginState",
+            "consumeOpaqueLoginState"
+          ],
+          "result": "Key-provider lookup/wrap and unwrap execute outside database transactions; consume helper uses the supplied database executor.",
+          "unresolved": [
+            "Verify all callers and provider implementations remain outside transaction callbacks."
+          ]
+        },
+        {
+          "source": "lib/security/opaque-account-recovery-email.ts",
+          "helpers": [
+            "hashToken",
+            "startOpaqueAccountRecovery",
+            "confirmOpaqueAccountRecoveryEmail"
+          ],
+          "result": "Token hashing/random generation occur outside transaction callbacks; metadata builder is synchronous; callback persistence uses tx.",
+          "unresolved": [
+            "Continue transitive caller and provider-boundary review."
+          ]
+        },
+        {
+          "source": "lib/security/opaque-recovery-registration.ts",
+          "helpers": [
+            "startOpaqueRecoveryRegistration"
+          ],
+          "result": "Reviewed callback performs database work and synchronous audit metadata construction only.",
+          "unresolved": [
+            "Continue all transaction paths and callers."
+          ]
+        },
+        {
+          "source": "lib/security/password-reset-consumption.ts",
+          "helpers": [
+            "revokeUserAuthSessions"
+          ],
+          "result": "Default revocation helper receives and uses tx; no external I/O found in that helper.",
+          "unresolved": [
+            "Trace injected revokeSessions implementations and all callers."
+          ]
+        }
+      ],
+      "explicitLimitations": [
+        "Not a complete repository-wide transaction/helper call graph.",
+        "Injected callbacks and dependencies remain open until concrete call sites and implementations are resolved.",
+        "No exhaustive scan of computed/dynamic calls, filesystem APIs, or all external provider adapters has been completed.",
+        "No runtime or test behavior was changed."
       ]
     }
   }
