@@ -391,3 +391,78 @@ Required test states before shell/header asset disposition: anonymous, authentic
 - The shared CI workflow sets `OPAQUE_PROTOTYPE_ENABLED=false` but does **not** set `OPAQUE_HTTP_TEST_ENABLED=true`. The integration runner discovers all `*.integration.test.ts` files, but `opaque-login-http.integration.test.ts` declares `skip: !explicitlyEnabled || !databaseUrl || !canUseFileKeyProvider`; therefore the shared CI run does not execute that real HTTP scenario. It must be described as source-level/opt-in HTTP test evidence, not as HTTP coverage supplied by the current Shared CI run.
 - `tests/opaque-login-routes.test.ts` is in the unit-test command and does run in Shared CI; it verifies the feature-disabled 404 path for OPAQUE login start/finish. It does not validate enabled HTTP login.
 - Any future CI enablement of the opt-in HTTP scenario must be a separately reviewed change with explicit test DB/key-provider constraints and safe cleanup; do not silently change the current workflow as part of this documentation correction.
+
+
+## 15. Batch 0 route ownership and database access evidence (2026-12-27)
+
+### 15.1 Complete Route Handler direct-entry inventory
+
+The 31 `app/api/**/route.ts` files were re-enumerated from the non-truncated recursive Git tree and individually inspected for exported HTTP methods and direct `@/lib/*` imports. This is a complete direct-entry/method/service-import inventory, not a transitive call graph or per-route behavioral acceptance matrix.
+
+| Route Handler | Methods | Direct domain/service boundary evidence |
+|---|---|---|
+| `/api/account/avatar` | GET · POST · DELETE | account-profile-audit; session; rate-limit; bounded form/avatar parsing |
+| `/api/account/devices/[deviceId]` | DELETE | session; rate-limit; auth-persistence |
+| `/api/account/devices` | GET | session; rate-limit; account-devices |
+| `/api/account/opaque-recovery-codes` | POST | session; rate-limit; opaque-recovery-code-store; opaque-login-state; opaque-server |
+| `/api/account/password` | PATCH | session; rate-limit; password-change; auth schemas |
+| `/api/account/profile` | PATCH | session; rate-limit; account-profile-audit; auth schemas |
+| `/api/admin/annual-schedules/[id]` | PATCH · DELETE | admin schemas; session; calendar-version-drizzle |
+| `/api/admin/annual-schedules/import` | POST | session; holiday-import parser/service; calendar-version-drizzle |
+| `/api/admin/china-festivals/[id]` | PATCH · DELETE | admin schemas; session; calendar-drizzle; China festival schemas |
+| `/api/admin/china-festivals` | GET · POST | admin schemas; session; calendar-drizzle; China festival schemas |
+| `/api/admin/holiday-rules/[id]` | PATCH · DELETE | admin schemas; session; calendar-version-drizzle |
+| `/api/admin/holiday-rules/import` | POST | session; holiday-import parser/service; calendar-version-drizzle |
+| `/api/auth/device-enrollment/finish` | POST | session; rate-limit; device-enrollment |
+| `/api/auth/device-enrollment/start` | POST | session; rate-limit; device-enrollment |
+| `/api/auth/forgot-password` | POST | password-reset; password-reset-request-audit; email-control; rate-limit |
+| `/api/auth/login` | POST | password verification; session; login-audit; rate-limit |
+| `/api/auth/logout` | POST | session |
+| `/api/auth/opaque/login/finish` | POST | opaque-login-state; opaque-server; opaque-login; session; login-audit; rate-limit |
+| `/api/auth/opaque/login/start` | POST | opaque-server; opaque-dummy-record; opaque-identifiers; opaque-login-state; login-audit; rate-limit |
+| `/api/auth/opaque/recovery/confirm-email` | POST | opaque-account-recovery-email; rate-limit |
+| `/api/auth/opaque/recovery/registration/finish` | POST | opaque-account-recovery-completion; rate-limit |
+| `/api/auth/opaque/recovery/registration/start` | POST | opaque-recovery-registration; opaque-server; opaque-identifiers; rate-limit |
+| `/api/auth/opaque/recovery/start` | POST | opaque-account-recovery-email; password-reset-email-control; rate-limit |
+| `/api/auth/opaque/recovery/verify-code` | POST | opaque-recovery-code-consumption; rate-limit |
+| `/api/auth/opaque/registration/finish` | POST | opaque-registration; session; rate-limit |
+| `/api/auth/opaque/registration/start` | POST | opaque-registration; opaque-server; session; rate-limit |
+| `/api/auth/register` | POST | account-registration; password; auth schemas; rate-limit |
+| `/api/auth/reset-password` | POST | password-reset-consumption; password; auth schemas; rate-limit |
+| `/api/festivals/[id]` | PATCH · DELETE | session; festival DTO; calendar-drizzle; calendar schemas |
+| `/api/festivals` | GET · POST | session; festival DTO; calendar-drizzle; calendar schemas |
+| `/api/settings` | PATCH | session; calendar schemas; calendar-drizzle |
+
+Ownership interpretation:
+- `/api/admin/**`, `/api/festivals/**`, and `/api/settings` are Calendar business API surfaces; their current server handlers consume Calendar persistence modules but also resolve the current SSO session. Future app split must replace direct shared-session imports with an explicit SSO server-side contract without app-to-app source imports.
+- `/api/account/**` and `/api/auth/**` are SSO identity, credential, session, device, recovery, and account surfaces. Their route ownership is SSO even when they update profile/avatar data.
+- Calendar API routes currently share one root DB client/schema with SSO; direct handler ownership does not imply physical database independence.
+- The inventory records exported methods and direct service imports only. Each handler still needs status/body/schema/auth-denial/session-cookie/DB-before-after/audit/rollback assertions mapped individually before route acceptance.
+
+### 15.2 Test-layer evidence and limits
+
+- Directly inspected 20 auth/security/domain integration suites plus the named HTTP and route tests. Most auth/recovery/device/audit integration suites call service functions and assert database/audit/rollback semantics; they do not import Route Handler modules or issue HTTP requests. This evidence belongs to service/database integration, not route coverage.
+- `tests/opaque-login-routes.test.ts` exercises the OPAQUE login start/finish handlers only in the feature-disabled configuration and checks 404 behavior.
+- `tests/opaque-login-http.integration.test.ts` exercises nine endpoint paths in one opt-in HTTP scenario: OPAQUE login start/finish, legacy login/register/forgot/reset password, account password, recovery-code issuance, and profile. The test is skipped unless `OPAQUE_HTTP_TEST_ENABLED=true`, a test DB URL exists, and the file key provider can be used. Shared CI currently does not set the opt-in flag, so this scenario is source-level/opt-in evidence, not executed Shared CI coverage.
+- No evidence currently supports claiming all 31 handlers have independent HTTP-level business-result assertions. Route-by-route crosswalk remains OPEN.
+
+### 15.3 Table ownership and service access inventory
+
+The seven schema modules declare 24 tables; the current single schema barrel and single DB client remain cross-domain. The following is a first-pass symbol-to-service access map based on direct Drizzle table references and raw SQL occurrences in inspected DB service modules; it is not yet a complete SQL read/write/column map or a transaction-helper call graph.
+
+| Domain/table group | Tables | Directly inspected service modules |
+|---|---|---|
+| SSO identity and sessions | `User`, `UserCredential`, `AuthDevice`, `AuthSession`, `DeviceEnrollmentChallenge` | `session`, `auth-persistence`, `account-devices`, `account-page-audit`, `account-profile-audit`, `account-registration`, `device-enrollment`, `password-change`, `password-reset`, OPAQUE login/recovery/registration modules |
+| SSO key management | `OpaqueServerKeyVersion`, `AuthKeyRotation` | `auth-key-rotation` |
+| SSO recovery | `OpaqueAccountRecovery`, `OpaqueAccountRecoveryToken`, `OpaqueRecoveryCode`, `OpaqueRecoveryRegistrationChallenge`, `RecoveryChallenge` | `opaque-account-recovery-email`, `opaque-account-recovery-completion`, `opaque-recovery-code-consumption`, `opaque-recovery-code-store`, `opaque-recovery-registration`, `auth-persistence` |
+| SSO security and audit | `SecureChannel`, `AuthAuditEvent`, `AuthRateLimit` | `auth-persistence`, `auth-rate-limit`, `calendar-audit`, `login-audit`, account audit modules, password-reset audit modules, OPAQUE modules, device-enrollment |
+| SSO password reset | `PasswordResetEmailControl`, `PasswordResetToken` | `password-reset-email-control`, `password-reset`, `password-reset-consumption`, `password-change` |
+| Calendar domain | `CalendarSettings`, `CustomFestival`, `ChinaFestival`, `StatutoryRuleSet`, `AnnualHolidaySchedule` | `calendar-drizzle`, `calendar-version-drizzle`; registration also initializes `CalendarSettings` |
+| Cross-domain identity reference | `User` referenced by Calendar persistence | `calendar-drizzle`, `calendar-version-drizzle` read identity data alongside Calendar-owned data; this is an SSO-owned identity dependency, not Calendar ownership of User |
+
+- Raw SQL template use exists in selected persistence services, including auth persistence, device enrollment, OPAQUE recovery/registration, session, password reset, and Calendar versioning. A reliable statement-by-statement read/write inventory still requires tracing SQL fragments, helper indirection and callback call sites; simple Drizzle symbol regexes are insufficient.
+- Transaction call sites exist in Calendar services and SSO persistence/audit services. Existing direct transaction-boundary lint does not trace callback-invoked helper bodies. The transitive transaction/helper graph therefore remains an explicit G4 blocker; no claim of complete transaction isolation or external-I/O exclusion is made from this static pass.
+
+### 15.4 G4 disposition remains blocked
+
+All 13 `REVIEW_REQUIRED` assets remain unchanged. The shell pair requires a documented composition contract and tests; the eight DB/schema/migration authority assets remain one transitional root authority until Stage 5/6/7; logger remains unresolved because the approved five-package target has no generic server-runtime package. No workspace skeleton, source move, schema split, migration rewrite or DB split is authorized by this evidence batch.

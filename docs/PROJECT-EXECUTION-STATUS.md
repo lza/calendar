@@ -5751,3 +5751,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Commit `6e69d4511d05d93d150144f33bf2f20d57b54e06` 的 PR Shared CI Run `52095296200` 唯一失败步骤为 `Validate global requirement traceability matrix`；错误定位为阶段1 G4矩阵行少了末尾单元格分隔符，导致列数不符并将1:G4误判为缺失。当前只修复文档行格式，不修改策略代码或放宽检查。
 - 追加核对 Shared CI workflow 与 integration runner：CI 运行 integration runner，但未设置 `OPAQUE_HTTP_TEST_ENABLED=true`；`opaque-login-http.integration.test.ts` 因显式 opt-in 条件而跳过。unit suite 执行 `opaque-login-routes.test.ts`，覆盖的是原型关闭时 login start/finish 返回404，不是启用状态下的HTTP登录场景。
 - 此修正收紧证据表述：HTTP opt-in 测试源码存在且可显式执行，但不把它计入当前 Shared CI 已执行覆盖；service/DB integration 与HTTP route coverage严格分开。
+
+
+## 2026-12-27 — G4 Batch 0：Route Handler / 表访问映射深化
+
+- PR Shared CI Run `52095464947` 对精确 SHA `87382ab95c29abe034abcbe37a7544991e59cb46` completed / success，Job `161083904515` 45/45 steps success。PR #72 保持 Open / Draft / Unmerged。
+- 重新从完整 Git tree 枚举31个 Route Handler，逐文件读取其导出HTTP methods和直接 `@/lib/*` service imports；形成逐路由入口清单并明确Calendar业务API与SSO账户/认证API的暂定owner。该清单不等于逐路由行为验收。
+- 逐文件核验7个schema模块的24个pgTable符号与SQL表名；对20个认证/安全/领域集成套件进行HTTP vs service/DB分层检查，并补充Route Handler直接入口与服务模块的关系证据。
+- 确认当前CI未启用 `OPAQUE_HTTP_TEST_ENABLED`，因此多路由OPAQUE HTTP场景在CI跳过；CI执行的OPAQUE disabled Route Handler测试仅覆盖login start/finish的404路径。不得把opt-in源码测试算作当前CI覆盖。
+- 首轮表→服务引用图已记录；raw SQL statement-level read/write map和跨函数transaction/helper graph仍不完整。13项 REVIEW_REQUIRED 不变，shell契约与logger owner未解决。
+- 本批仅更新治理文档与manifest证据，不改runtime/schema/migration/test behavior/CI workflow；不创建workspace、不移动源码、不拆数据库。

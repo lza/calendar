@@ -5427,7 +5427,10 @@
     "limitations": [
       "The 228-file scan establishes direct path-alias importer evidence but is not a transitive import graph or database transaction call graph.",
       "All 13 REVIEW_REQUIRED dispositions remain blocking; no workspace/package creation or source movement is authorized.",
-      "Canonical observability runtime ownership remains unresolved."
+      "Canonical observability runtime ownership remains unresolved.",
+      "All 31 Route Handler methods/direct service imports are inventoried, but per-route HTTP behavior assertions remain incomplete.",
+      "The 24-table first-pass table→service map is not a statement-level SQL read/write map or transitive transaction/helper graph.",
+      "Current Shared CI skips the opt-in OPAQUE HTTP integration scenario; only feature-disabled OPAQUE login handler tests execute in the unit suite."
     ],
     "directImportScan": {
       "scannedSourceFiles": 228,
@@ -5506,6 +5509,369 @@
       "caveats": [
         "This was a full text-level scan of the listed source files, not a persisted TypeScript AST import graph or transitive dependency/call graph.",
         "Relative/dynamic imports and runtime behavior still require the existing G3 AST boundary gate and targeted route/transaction review."
+      ]
+    },
+    "routeHandlerAudit": {
+      "auditedHead": "87382ab95c29abe034abcbe37a7544991e59cb46",
+      "trackedRouteHandlerCount": 31,
+      "methodAndDirectServiceInventory": [
+        {
+          "route": "/api/account/avatar",
+          "methods": [
+            "GET",
+            "POST",
+            "DELETE"
+          ],
+          "directServiceBoundary": "account-profile-audit; session; rate-limit; bounded form/avatar parsing"
+        },
+        {
+          "route": "/api/account/devices/[deviceId]",
+          "methods": [
+            "DELETE"
+          ],
+          "directServiceBoundary": "session; rate-limit; auth-persistence"
+        },
+        {
+          "route": "/api/account/devices",
+          "methods": [
+            "GET"
+          ],
+          "directServiceBoundary": "session; rate-limit; account-devices"
+        },
+        {
+          "route": "/api/account/opaque-recovery-codes",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "session; rate-limit; opaque-recovery-code-store; opaque-login-state; opaque-server"
+        },
+        {
+          "route": "/api/account/password",
+          "methods": [
+            "PATCH"
+          ],
+          "directServiceBoundary": "session; rate-limit; password-change; auth schemas"
+        },
+        {
+          "route": "/api/account/profile",
+          "methods": [
+            "PATCH"
+          ],
+          "directServiceBoundary": "session; rate-limit; account-profile-audit; auth schemas"
+        },
+        {
+          "route": "/api/admin/annual-schedules/[id]",
+          "methods": [
+            "PATCH",
+            "DELETE"
+          ],
+          "directServiceBoundary": "admin schemas; session; calendar-version-drizzle"
+        },
+        {
+          "route": "/api/admin/annual-schedules/import",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "session; holiday-import parser/service; calendar-version-drizzle"
+        },
+        {
+          "route": "/api/admin/china-festivals/[id]",
+          "methods": [
+            "PATCH",
+            "DELETE"
+          ],
+          "directServiceBoundary": "admin schemas; session; calendar-drizzle; China festival schemas"
+        },
+        {
+          "route": "/api/admin/china-festivals",
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "directServiceBoundary": "admin schemas; session; calendar-drizzle; China festival schemas"
+        },
+        {
+          "route": "/api/admin/holiday-rules/[id]",
+          "methods": [
+            "PATCH",
+            "DELETE"
+          ],
+          "directServiceBoundary": "admin schemas; session; calendar-version-drizzle"
+        },
+        {
+          "route": "/api/admin/holiday-rules/import",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "session; holiday-import parser/service; calendar-version-drizzle"
+        },
+        {
+          "route": "/api/auth/device-enrollment/finish",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "session; rate-limit; device-enrollment"
+        },
+        {
+          "route": "/api/auth/device-enrollment/start",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "session; rate-limit; device-enrollment"
+        },
+        {
+          "route": "/api/auth/forgot-password",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "password-reset; password-reset-request-audit; email-control; rate-limit"
+        },
+        {
+          "route": "/api/auth/login",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "password verification; session; login-audit; rate-limit"
+        },
+        {
+          "route": "/api/auth/logout",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "session"
+        },
+        {
+          "route": "/api/auth/opaque/login/finish",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "opaque-login-state; opaque-server; opaque-login; session; login-audit; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/login/start",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "opaque-server; opaque-dummy-record; opaque-identifiers; opaque-login-state; login-audit; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/recovery/confirm-email",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "opaque-account-recovery-email; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/recovery/registration/finish",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "opaque-account-recovery-completion; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/recovery/registration/start",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "opaque-recovery-registration; opaque-server; opaque-identifiers; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/recovery/start",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "opaque-account-recovery-email; password-reset-email-control; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/recovery/verify-code",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "opaque-recovery-code-consumption; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/registration/finish",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "opaque-registration; session; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/registration/start",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "opaque-registration; opaque-server; session; rate-limit"
+        },
+        {
+          "route": "/api/auth/register",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "account-registration; password; auth schemas; rate-limit"
+        },
+        {
+          "route": "/api/auth/reset-password",
+          "methods": [
+            "POST"
+          ],
+          "directServiceBoundary": "password-reset-consumption; password; auth schemas; rate-limit"
+        },
+        {
+          "route": "/api/festivals/[id]",
+          "methods": [
+            "PATCH",
+            "DELETE"
+          ],
+          "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas"
+        },
+        {
+          "route": "/api/festivals",
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas"
+        },
+        {
+          "route": "/api/settings",
+          "methods": [
+            "PATCH"
+          ],
+          "directServiceBoundary": "session; calendar schemas; calendar-drizzle"
+        }
+      ],
+      "scope": "All 31 Route Handler source files individually inspected for exported HTTP methods and direct @/lib imports. This is direct-entry evidence only; it does not establish transitive call graph or route behavioral acceptance."
+    },
+    "tableServiceAccessAudit": {
+      "auditedHead": "87382ab95c29abe034abcbe37a7544991e59cb46",
+      "schemaModules": 7,
+      "tableCount": 24,
+      "tables": [
+        {
+          "domain": "sso-identity-session",
+          "tables": [
+            "User",
+            "UserCredential",
+            "AuthDevice",
+            "AuthSession",
+            "DeviceEnrollmentChallenge"
+          ],
+          "services": [
+            "session",
+            "auth-persistence",
+            "account-devices",
+            "account-page-audit",
+            "account-profile-audit",
+            "account-registration",
+            "device-enrollment",
+            "password-change",
+            "password-reset",
+            "opaque-login/recovery/registration services"
+          ]
+        },
+        {
+          "domain": "sso-key-management",
+          "tables": [
+            "OpaqueServerKeyVersion",
+            "AuthKeyRotation"
+          ],
+          "services": [
+            "auth-key-rotation"
+          ]
+        },
+        {
+          "domain": "sso-recovery",
+          "tables": [
+            "OpaqueAccountRecovery",
+            "OpaqueAccountRecoveryToken",
+            "OpaqueRecoveryCode",
+            "OpaqueRecoveryRegistrationChallenge",
+            "RecoveryChallenge"
+          ],
+          "services": [
+            "opaque-account-recovery-email",
+            "opaque-account-recovery-completion",
+            "opaque-recovery-code-consumption",
+            "opaque-recovery-code-store",
+            "opaque-recovery-registration",
+            "auth-persistence"
+          ]
+        },
+        {
+          "domain": "sso-security-audit",
+          "tables": [
+            "SecureChannel",
+            "AuthAuditEvent",
+            "AuthRateLimit"
+          ],
+          "services": [
+            "auth-persistence",
+            "auth-rate-limit",
+            "calendar-audit",
+            "login-audit",
+            "account audit services",
+            "password-reset audit services",
+            "OPAQUE and device-enrollment services"
+          ]
+        },
+        {
+          "domain": "sso-password-reset",
+          "tables": [
+            "PasswordResetEmailControl",
+            "PasswordResetToken"
+          ],
+          "services": [
+            "password-reset-email-control",
+            "password-reset",
+            "password-reset-consumption",
+            "password-change"
+          ]
+        },
+        {
+          "domain": "calendar",
+          "tables": [
+            "CalendarSettings",
+            "CustomFestival",
+            "ChinaFestival",
+            "StatutoryRuleSet",
+            "AnnualHolidaySchedule"
+          ],
+          "services": [
+            "calendar-drizzle",
+            "calendar-version-drizzle",
+            "account-registration (CalendarSettings initialization)"
+          ]
+        },
+        {
+          "domain": "cross-domain-identity-reference",
+          "tables": [
+            "User"
+          ],
+          "services": [
+            "calendar-drizzle",
+            "calendar-version-drizzle (identity reference only; User remains SSO-owned)"
+          ]
+        }
+      ],
+      "limits": [
+        "Direct Drizzle symbol and selected raw SQL/template inspection only; not a statement-level read/write/column map.",
+        "Transaction call sites were identified but helper-invoked callback bodies were not fully traced.",
+        "No claim of complete transitive dependency or transaction call graph."
+      ]
+    },
+    "testLayerAudit": {
+      "auditedHead": "87382ab95c29abe034abcbe37a7544991e59cb46",
+      "inspectedIntegrationSuites": 20,
+      "findings": [
+        "Most inspected auth/security/device/recovery/audit integration suites invoke service functions and verify DB/audit/rollback behavior rather than calling Route Handlers.",
+        "opaque-login-routes.test.ts covers only feature-disabled OPAQUE login start/finish 404 behavior.",
+        "opaque-login-http.integration.test.ts contains one opt-in multi-route HTTP scenario covering nine endpoint paths, but is skipped in current Shared CI because OPAQUE_HTTP_TEST_ENABLED is not set (and it also requires a test DB and file key provider).",
+        "No evidence establishes independent HTTP business-result assertions for all 31 handlers."
+      ],
+      "limits": [
+        "Service/DB integration evidence is not counted as HTTP Route Handler coverage.",
+        "The opt-in HTTP scenario is source-level evidence only for the current Shared CI configuration."
       ]
     }
   }
