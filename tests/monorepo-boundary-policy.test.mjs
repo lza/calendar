@@ -360,3 +360,22 @@ test("covers unmatched alias prefixes and missing reverse dependency targets", (
   });
   assert.deepEqual(impact.requiredPackages, ["@pkg/contracts"]);
 });
+
+
+test("covers alternate contracts, SDK, and config package directory conventions", () => {
+  const graph = [
+    { path: ".", manifest: manifest("root", { dependencies: {
+      "@contracts/a": "workspace:*",
+      "@contracts/b": "workspace:*",
+      "@sdk/a": "workspace:*",
+      "@sdk/b": "workspace:*",
+      "@config": "workspace:*",
+    } }) },
+    { path: "modules/sso-contracts", manifest: manifest("@contracts/a") },
+    { path: "modules/contracts", manifest: manifest("@contracts/b") },
+    { path: "modules/sso-sdk", manifest: manifest("@sdk/a", { dependencies: { "@contracts/a": "workspace:*" } }) },
+    { path: "modules/sdk", manifest: manifest("@sdk/b", { dependencies: { "@contracts/b": "workspace:*" } }) },
+    { path: "modules/config", manifest: manifest("@config") },
+  ];
+  assert.deepEqual(validatePackageGraph(graph), []);
+});
