@@ -341,3 +341,22 @@ test("covers non-workspace dependency values during reverse impact traversal", (
   });
   assert.deepEqual(result.requiredPackages, ["@pkg/contracts"]);
 });
+
+
+test("covers unmatched alias prefixes and missing reverse dependency targets", () => {
+  const sourceErrors = validateSourceBoundaries({
+    files: [{ path: "apps/sso/src/a.ts", content: "import x from '@not-mapped/value';" }],
+    packages,
+    aliases: { "@mapped/*": ["apps/calendar/src/*"] },
+  });
+  assert.deepEqual(sourceErrors, []);
+  const impact = calculateChangeImpact({
+    changedPaths: ["packages/sso-contracts/types.ts"],
+    packages: [
+      { path: ".", manifest: manifest("root") },
+      { path: "packages/sso-contracts", manifest: manifest("@pkg/contracts") },
+      { path: "apps/sso", manifest: manifest("@app/sso", { dependencies: { "@missing/consumer": "workspace:*" } }) },
+    ],
+  });
+  assert.deepEqual(impact.requiredPackages, ["@pkg/contracts"]);
+});
