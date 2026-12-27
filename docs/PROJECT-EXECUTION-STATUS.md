@@ -5867,3 +5867,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Commit `461f42541a1726deaeca793dfae671afef7a298b`：Push CI Run `52101178985` success；PR Shared CI Run `52101182859` / Job `161102229247` 45/45 steps success。PR #72 保持 Open / Draft / Unmerged。
 - 本批仅文档/manifest更新，无runtime/schema/migration/test behavior/CI workflow变更。下一批继续动态/间接调用递归图及剩余review dispositions；logger owner仍是需用户决策的阻塞项。
 
+
+
+### 2026-12-27：阶段 1 G4 定向事务 helper 递归审查更新
+
+- 最新已核验基线：4bb79f89b4aaf917e6dbf43323ba5de68681c97d；Push CI Run 52101669506、PR Shared CI Run 52101674550 均成功，PR Shared Job 161103862746 全部步骤成功。
+- 本轮只读复核 Calendar 事务 helper、版本锁与拒绝审计、设备注册 proof/nonce 边界、密码重置 session-revocation dependency、OPAQUE recovery/registration、session cookie 与 persistence 边界，以及 login-failure / forgot-password best-effort audit 例外。
+- 受保护成功写入的审计 helper在审查路径中复用调用方 tx；SMTP、密钥文件、OPAQUE key/provider、签名验证、密码/token hash 均位于 DB transaction 外；设备 enrollment 的 databaseNow(tx) 仅为事务内 PostgreSQL clock query。
+- 密码重置的 revokeSessions(tx,userId) 生产路径使用默认 DB-only helper；可注入 throw 的覆盖仅在已审查测试回滚场景中发现。
+- 事务 helper 全图仍 PARTIAL_OPEN；动态/计算导入、未枚举 provider 与全仓间接调用边尚不能宣称完整证明。
+- 31条 Route Handler 的逐方法 HTTP status/body/schema/auth/session-cookie/DB/audit/rollback 验收仍未完成；不得用 service/DB integration 替代。
+- 13项 REVIEW_REQUIRED 与 logger owner blocker 未减少；未创建 workspace、未移动源码、未改变 runtime/schema/migration/test/CI。
+- WP0 保持 CLOSED；阶段 1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段 2–10 的 G0–G4 保持 NOT_STARTED。

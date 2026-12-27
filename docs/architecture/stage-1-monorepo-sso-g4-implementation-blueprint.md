@@ -856,3 +856,41 @@ This is a lexical source inventory, not a proof of every runtime/dynamic call ed
 ### 23.5 Disposition
 
 This batch advances transaction-owner coverage and makes the logger ownership blocker explicit. It does not close G4, reduce the 13 `REVIEW_REQUIRED` assets, authorize a sixth package, create workspaces, or move source. No runtime, schema, migration, test behavior or CI workflow changed.
+
+
+## 24. Transaction callback helper and runtime-edge follow-up (2026-12-27)
+
+**Audited source baseline:** 4bb79f89b4aaf917e6dbf43323ba5de68681c97d. This follow-up re-read the current transaction-owning implementations for Calendar persistence/versioning, SSO persistence, device enrollment, OPAQUE recovery/registration, password-reset consumption, session handling and audit helpers. It is a targeted recursive review of named production paths, not a whole-program proof for computed imports or runtime-generated dispatch.
+
+### 24.1 Reviewed helper propagation
+
+- Calendar mutation callbacks pass the same Drizzle transaction executor into lockUser, lockAdmin, version advisory-lock helpers and appendCalendarAuditEvent. The two admin list wrappers pass the executor into the lower-level list helper; no hidden second transaction is opened by the reviewed audit helper.
+- Calendar version rejection audit is deliberately opened after the main mutation transaction has returned/rolled back; it is not nested external work inside the business transaction.
+- Device-enrollment challenge issuance/finish performs random nonce generation and nonce hashing before transaction entry. Signature/public-key proof verification is performed before the completion transaction. Inside callbacks, databaseNow(tx) issues only a PostgreSQL clock query; state transitions and audit inserts use the same tx.
+- Password-reset consumption accepts an injectable revokeSessions dependency and invokes it with the transaction executor. The production caller reviewed at POST /api/auth/reset-password uses the default revokeUserAuthSessions DB-only helper; the explicit throwing override found in the reviewed test path is a rollback test seam, not a production provider.
+- OPAQUE recovery/registration and session persistence callbacks reviewed here perform database reads/writes and synchronous local transformations. Session cookie access/write operations occur outside the database persistence transaction boundary; session expiry is resolved before the persistence helper is called.
+- Login-failure audit remains best-effort by explicit catch-and-sanitize behavior. Password-reset request audit remains a direct best-effort insert under the generic forgot-password response. These are failed/anonymous request telemetry exceptions, not exceptions for protected successful state changes.
+
+### 24.2 External work boundary classification
+
+| Operation | Reviewed placement | Disposition |
+|---|---|---|
+| SMTP password-reset/recovery email | Between independent DB reservation and delivery-outcome persistence operations | Outside DB transactions |
+| Device proof cryptographic verification | Before completion transaction | Outside DB transaction |
+| OPAQUE protocol processing and key wrap/unwrap | Before/after persistence callbacks; key-file provider work is separate | Outside DB transactions |
+| Password/token hashing and nonce generation | Caller/service preparation before persistence callback | Outside DB transactions |
+| Key-file lock/temp-file/fsync/rename | Dedicated filesystem workflow | Outside DB transactions |
+| Database clock lookup | SELECT clock_timestamp() using supplied tx | DB-only transaction operation |
+| Audit append helpers | Receive and reuse caller tx where atomicity is required | Same transaction as protected mutation |
+
+### 24.3 Remaining proof boundary
+
+- This review closes the named helper edges above for the reviewed production paths only. It does not establish a complete whole-repository call graph for computed/dynamic imports, reflective dispatch, unenumerated provider implementations or future callbacks.
+- The global transaction/helper graph therefore remains PARTIAL_OPEN; no assertion is made that every possible runtime path has been proven.
+- All 31 Route Handler HTTP behavior acceptance gaps remain open. The current Shared CI passing service/DB integration suites does not turn service tests into per-route HTTP assertions.
+- The 13 REVIEW_REQUIRED assets remain unchanged. The logger still has no owner in the approved five-package target; this follow-up does not approve a sixth package.
+- No runtime, schema, migration, test behavior, package manifest or CI workflow changed.
+
+### 24.4 Disposition
+
+The evidence narrows the unresolved transaction graph to unproven repository-wide dynamic/indirect edges rather than the reviewed named production callback paths. G4 remains IN_PROGRESS; workspace creation and source movement remain unauthorized.

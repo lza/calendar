@@ -7548,6 +7548,40 @@
         "status": "USER_ARCHITECTURE_DECISION_REQUIRED",
         "restriction": "Do not create a sixth package or duplicate logger implementation without explicit approval."
       }
+    },
+    "transactionHelperRecursiveFollowup": {
+      "auditedHead": "4bb79f89b4aaf917e6dbf43323ba5de68681c97d",
+      "status": "PARTIAL_OPEN",
+      "reviewedPaths": [
+        "lib/calendar-drizzle.ts",
+        "lib/calendar-version-drizzle.ts",
+        "lib/security/auth-persistence.ts",
+        "lib/security/device-enrollment.ts",
+        "lib/security/opaque-account-recovery-completion.ts",
+        "lib/security/opaque-account-recovery-email.ts",
+        "lib/security/opaque-recovery-registration.ts",
+        "lib/security/opaque-registration.ts",
+        "lib/security/password-reset-consumption.ts",
+        "lib/security/password-reset.ts",
+        "lib/session.ts",
+        "lib/security/password-reset-request-audit.ts",
+        "lib/security/login-audit.ts"
+      ],
+      "findings": [
+        "Calendar transaction callbacks reuse the supplied tx for row locks, advisory locks, lower-level list helpers and audit append; reviewed helpers do not open hidden transactions.",
+        "Calendar rejected-version audit is opened after the main mutation transaction returns.",
+        "Device-enrollment nonce generation/hash and signature/public-key proof verification occur outside completion transactions; databaseNow(tx) is a DB-only clock query.",
+        "Password-reset consumption invokes revokeSessions(tx,userId); the reviewed production route uses the default DB-only revokeUserAuthSessions helper. The throwing override is confined to the reviewed rollback test.",
+        "Session cookie operations occur outside the persistence transaction; session expiry is resolved before the persistence callback.",
+        "SMTP, OPAQUE key/provider work, cryptographic verification, password/token hashing and key-file filesystem operations remain outside reviewed database callbacks.",
+        "Login-failure and forgot-password request audit are explicit best-effort failed/anonymous request telemetry exceptions; protected successful mutations retain transactional audit behavior in reviewed paths."
+      ],
+      "limitations": [
+        "This is targeted helper-edge evidence for named production paths, not a whole-program proof of computed/dynamic imports, reflective dispatch, all provider implementations or future callbacks.",
+        "Global transaction/helper graph remains PARTIAL_OPEN.",
+        "31 Route Handler HTTP acceptance gaps remain open.",
+        "13 REVIEW_REQUIRED assets and logger ownership blocker remain unchanged."
+      ]
     }
   }
 }
