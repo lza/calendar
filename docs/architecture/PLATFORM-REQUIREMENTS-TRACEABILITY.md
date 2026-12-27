@@ -47,7 +47,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | 项目 | 状态 | 证据/待办 |
 |---|---|---|
-| Monorepo 迁移前盘点 | IN_PROGRESS | 代码快照 f51da07：575 tree entries；31 routes / 39 API operations；25 unit + 27 integration / 0 E2E；3 helpers；52 test/spec 已完成静态扫描，27 integration 中 24 有 rollback-wrapped 路径、3 non-wrapper（2 commit/HTTP DB、1 pure protocol），15 runtime shared-pool imports / 10 type-only DB imports；13 page/layout（12 Server / 1 Client）、10 Client Components / 27 API fetch call sites；24 Drizzle tables（5 Calendar / 19 SSO 候选）；72 drizzle-zod schemas；43 scripts / 4 workflows / 23 env vars。39 API operations 与 9 Server Component reads 的 outcome 均 pending；统一 PEP、三层整体 100% coverage、server-only boundary、AuthAuditEvent 跨域写入、逻辑引用、Stage10 部署仍待关闭。最新文档 HEAD 43b03b9 的 PR CI 52045101414 / Push CI 52045097338 success。 |
+| Monorepo 迁移前盘点 | IN_PROGRESS | 代码快照 f51da07：575 tree entries；31 routes / 39 API operations；25 unit + 27 integration / 0 E2E；3 helpers；52 test/spec 已完成静态扫描，27 integration 中 24 有 rollback-wrapped 路径、3 non-wrapper（2 commit/HTTP DB、1 pure protocol），15 runtime shared-pool imports / 10 type-only DB imports；13 page/layout（12 Server / 1 Client）、10 Client Components / 27 API fetch call sites；24 Drizzle tables（5 Calendar / 19 SSO 候选）；72 drizzle-zod schemas；43 scripts / 43 maintenance entries（17 unverified / 19 read-only / 7 test-only）；23 env vars + 8 operational-only/runtime variables。39 API entries 均 verified/key persisted/audit required，但 39 API + 9 Server read outcomes 全部 pending；统一 PEP、三层整体 100% coverage、server-only boundary、AuthAuditEvent 跨域写入、逻辑引用、Stage10 部署仍待关闭。 |
 
 ### 50 个阶段治理单元
 

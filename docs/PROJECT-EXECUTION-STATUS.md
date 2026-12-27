@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`43b03b916f15f788a8d3a684d256e0da6b564bca`（PR CI run `52045101414` success；Push CI run `52045097338` success）。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`8f81cb697dbda445e6016ee4bb808d68a61e5b40`（PR CI run `52045814888` success；Push CI run `52045810165` success）。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4961,3 +4961,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 识别 runner 双失败状态覆盖问题：测试和 audit-trigger cleanup 同时失败时，cleanup 退出码覆盖 test 退出码。已记录为明确修复项，不降低测试门禁。
 - 代表性集成断言已覆盖 API/领域结果、数据库状态、审计 metadata/operationKey、失败回滚和状态不变；仍不能证明 39 API operations、9 server reads 或全局三层 100% coverage 达标。
 - WP0 仍 IN_PROGRESS；阶段 1 G0 与其余 49 个治理单元保持 NOT_STARTED。
+
+
+### 2026-12-27：WP0 API Operation Catalog / 维护脚本 / 环境变量映射深化
+
+- 精确 HEAD `8f81cb697dbda445e6016ee4bb808d68a61e5b40` 的 PR CI run `52045814888` success；Push CI run `52045810165` success。PR #72 保持 Open / Draft / Unmerged。
+- 复核 39 个 API Catalog entries：account 8、admin 10、authentication 16、calendar 5；全部 implementationStatus=verified、operationKeyPersisted=true、auditRequired=true，但 outcomeCoverageStatus 仍全部 pending。9 个 Server Component reads 也全部 pending。
+- 沿服务层确认 account avatar/devices、Calendar admin annual/statutory/ChinaFestival、CustomFestival、logout 和 device enrollment 等路径存在主审计写入；route 文件未直接出现审计字符串不等于 service 未审计。6 个 admin route files 的 10 个 operations 仍直接依赖 ADMIN role snapshot；未发现统一运行时 PEP adapter。
+- 43 个 scripts 与 43 个 maintenance catalog entries 对齐；状态为 17 unverified、19 read-only、7 test-only。17 个未验证操作涵盖 backup/restore/deploy、role provisioning/reset、admin/reference/system seed、audit/database policy inspection、key/OPAQUE initialization与registry，必须补 operator identity 和可靠执行记录。
+- 环境变量映射第一轮确认：.env.example 23 个变量；另有 8 个 operational-only/runtime variables；CI 双数据库角色注入已配置，但 Ubuntu deploy/Compose 仍是单角色 calendar_user / 单 DATABASE_URL，缺 migration URL、environment 和 SMTP/key runtime injection。该不兼容归阶段 10。
+- WP0 仍 IN_PROGRESS；API outcome、PEP、维护脚本执行审计、变量 owner/secret classification、表列逻辑引用矩阵、全局测试覆盖率和部署闭环均未关闭。

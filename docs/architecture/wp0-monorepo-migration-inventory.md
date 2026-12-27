@@ -382,16 +382,16 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 
 ### 19.1 脚本与数据库操作边界
 
-- 43 个 scripts 文件均能在当前 Operation Catalog 的 43 个 maintenance entries 中找到登记；目录登记不代表每条脚本的运行权限、失败清理和发布验收已完成。
+- 已对 43 个 scripts 文件完成第一轮逐文件静态扫描，均能在 Operation Catalog 的 43 个 maintenance entries 中找到登记。Catalog 状态分布为 17 unverified、19 read-only、7 test-only；17 个 unverified 包含数据库 ACL/约束检查、备份/恢复、部署、角色 provisioning、数据库 reset、管理员/系统/节日 seed、密钥文件与 OPAQUE setup/registry 等高权限操作，仍需可靠 operator identity 与外部/持久化执行记录。
 - lib/database-target.ts 要求显式 DATABASE_ENVIRONMENT；运行时身份必须是 calendar_runtime，schema-changing deploy/reset 必须同时提供同库的 DATABASE_URL 与 MIGRATION_DATABASE_URL，分别使用 calendar_runtime / calendar_migrator。
 - db:reset 还要求 DATABASE_RESET_CONFIRMATION 精确匹配目标库名，并拒绝 production；测试库必须以 _test 结尾且与 AUTH_PERSISTENCE_TEST_DATABASE_URL 完全一致。重置脚本在事务中执行 public schema drop/create。
 - seed-admin 使用普通 seed 操作目标守卫，明确拒绝 DATABASE_ENVIRONMENT=production；但当前 deploy-ubuntu.sh 首次部署流程会调用 pnpm db:seed-admin。这是独立于双角色配置缺失的第二个生产部署阻断项，必须在阶段 10 统一设计受控的一次性管理员初始化流程，不得通过放宽通用 seed 守卫绕过。
-- run-integration-tests.mjs 运行根目录 integration tests 后执行 audit-trigger cleanup。若测试和 cleanup 同时失败，最终退出码由 cleanup 状态覆盖；两种错误的日志仍会输出，但机器可见的退出码不能同时表达两个失败。需要在测试 runner 专项整改时保留两者结果。
+- run-integration-tests.mjs 运行根目录 integration tests 后执行 audit-trigger cleanup。若测试和 cleanup 同时失败，最终退出码由 cleanup 状态覆盖；两种错误的日志仍会输出，但机器可见的退出码不能同时表达两个失败。已作为本轮测试基础设施整改项，修复时必须保证任一失败均使 CI 失败，并保留两项诊断。
 - backup-db.sh 生成本地 gzip SQL 备份；restore-db.sh 会先 drop/recreate public schema 再导入。备份加密、异地副本、保留策略、备份完整性、恢复前校验及定期恢复演练尚无验收证据。
 
 ### 19.2 环境变量与 package
 
-- .env.example 有 23 个非注释变量声明；变量来源还分散在 Node 类型声明、脚本运行时校验、GitHub Actions、Docker Compose 与 Ubuntu 部署脚本。当前未形成完整的“变量 → owner（SSO/Calendar/platform/tooling）→ secret/public → runtime consumer → CI/deploy injection”映射。
+- .env.example 有 23 个非注释变量声明：DB runtime/migration/environment/pool、admin bootstrap、SMTP 与 APP_URL、AUTH_KEY_FILE/可信代理头、密码重置预算、OPAQUE 开关/公钥、设备登记开关。额外运行变量还包括 DATABASE_ADMIN_URL、AUTH_PERSISTENCE_TEST_DATABASE_URL、DATABASE_RESET_CONFIRMATION、DATABASE_SEED_CONFIRMATION、DATABASE_ROLE_PROVISION_CONFIRMATION、DATABASE_EXPECTED_SERVER_ADDRESS、OPAQUE_TEST_EMAIL/OPAQUE_TEST_PASSWORD，以及 Compose/deploy 专用 POSTGRES_DB/POSTGRES_USER/POSTGRES_PASSWORD/APP_DOMAIN/ADMIN_INITIALIZED。CI 另注入测试库双角色、DATABASE_ENVIRONMENT、CI、NEXT_TELEMETRY_DISABLED 和 OPAQUE disabled；GitHub runner/event/token 环境变量由平台提供。当前仍未形成完整的“变量 → owner（SSO/Calendar/platform/tooling）→ secret/public → runtime consumer → CI/deploy injection”映射。
 - 根 package 为 carve-time-calendar@1.0.0，使用 pnpm 10.12.1；当前没有 pnpm-workspace.yaml，SSO 与 Calendar 尚未形成独立 package / datasource / CI 边界。
 - 根 package.json 无 Prisma runtime/dev dependency，Drizzle ORM、drizzle-kit、drizzle-zod 为当前数据库技术栈。pnpm lockfile 中的 prisma / @prisma/client 字符串仅出现在 Drizzle ORM 的可选 peerDependencies / peerDependenciesMeta 元数据，不是安装的 Prisma Client 运行时包；历史 28 个 Prisma SQL migration 仍只读归档，并由 CI 校验归档完整性。
 - 当前 Drizzle baseline 建立 24 张表；静态 SQL 有 24 个 primary key、22 个 CHECK constraint，未发现 FOREIGN KEY / REFERENCES 或用户 trigger 定义。运行时数据库无物理 FK / user trigger 的 CI catalog gate 已通过；ACL migration 独立执行并限制 AuthAuditEvent runtime 权限。
@@ -401,9 +401,71 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 - 当前 4 个 workflow：PR / Push workflow 复用 Shared CI；同一 SHA 的完整质量门禁不会因 PR + Push 事件重复执行两次。PR Agent workflow 独立存在。
 - Shared CI PostgreSQL service 使用 postgres:16-alpine；生产 Compose 数据库也使用 postgres:16-alpine。应用 Dockerfile 当前为 node:24-bookworm-slim 构建/运行基础，不应与 PostgreSQL 服务镜像混淆。
 - Shared CI 包含文档治理、中央追踪矩阵、transaction/network boundary、TypeScript、Audit Catalog、Drizzle baseline/forward migration、ACL、静态数据库策略、PostgreSQL integration tests 和 Next.js build。普通 PR/Push CI 不构建 OCI 镜像。
-- 现有 Ubuntu Compose 部署不兼容项：缺少双数据库角色及 DATABASE_ENVIRONMENT；Compose 未向 app 注入迁移 URL、SMTP、密钥路径等必要运行变量；首次管理员 seed 与 production guard 冲突。上述全部转交阶段 10，不在 WP0 修改生产部署行为。
+- 现有 Ubuntu Compose 部署不兼容项：deploy-ubuntu.sh 仍创建 calendar_user 单角色并只生成 DATABASE_URL；Compose app 只传 DATABASE_URL、ADMIN_EMAIL、ADMIN_PASSWORD，缺少 MIGRATION_DATABASE_URL、DATABASE_ENVIRONMENT、SMTP、APP_URL、AUTH_KEY_FILE 和重置预算等必要变量；首次管理员 seed 与 production guard 冲突。当前 Drizzle deploy guard 要求 calendar_runtime/calendar_migrator 双角色，必须在阶段 10 统一修复，不在 WP0 修改生产部署行为。
 
 ### 19.4 当前审查结论
 
-- Scripts / environment / package / CI / deployment 已完成第一轮集中语义审查，但跨应用归属、变量 secret owner、各脚本授权主体/审计 outcome、备份恢复和部署初始化方案仍未关闭。
+- Scripts / environment / package / CI / deployment 已完成第一轮集中语义审查：43 scripts / 43 Catalog entries，维护脚本 17 unverified、19 read-only、7 test-only；外部网络使用集中在部署/字体同步等工具脚本，DB/seed/key/backup/restore 高权限操作仍缺执行者与结果审计闭环。跨应用归属、变量 secret owner、各脚本授权主体/审计 outcome、备份恢复和部署初始化方案仍未关闭。
 - 本节不改变任何运行时代码，不改变十阶段 × G0–G4 的状态；WP0 继续为 IN_PROGRESS。
+
+
+## 20. 测试覆盖、API 契约与数据库域归属复核
+
+### 20.1 三层测试资产与覆盖率门禁
+
+- 当前 test/spec 共 52 个：25 个 unit、27 个 PostgreSQL integration；仓库没有 e2e / Playwright / Cypress / WebDriver 测试资产，也没有对应 package script。
+- package 的 test:unit 与 test:integration 未设置全套业务代码 100% line/statement/branch coverage 阈值。Shared CI 当前的 100% coverage gates 只针对三个治理策略模块（requirement governance、stage progress matrix、audit operation change review），不能证明整个 Unit suite 达到 100%。
+- Integration CI 执行全部 27 个 integration 文件，但没有 API route 全覆盖 / 数据库业务分支 100% 的全局覆盖率门禁；Operation Catalog 39 API entries 和 9 Server Component read entries 的 outcomeCoverageStatus 均 pending。
+- check-pr-test-mapping.mjs 对非 Draft PR 要求 Unit、PostgreSQL Integration、Contract、E2E 等章节有测试证据或有理由的 N/A；它是 PR 证据映射门禁，不是实际 E2E 执行或覆盖率门禁。PR #72 仍为 Draft，当前该检查按既定规则 defer。
+- 这是项目已批准质量目标与当前执行门禁之间的差距：Unit 全量 100% statements/branches、Integration 全 API + DB branches、E2E 全业务流程 100% 均未被当前整体 CI 证明。WP0 关闭前必须完成差距与分阶段补齐计划；不得把三个治理策略模块的 100% 覆盖率外推为业务代码覆盖率。
+
+### 20.2 Drizzle schema 与跨应用数据域候选归属
+
+- 当前 Drizzle schema 共 24 张表：Calendar 业务域 5 张（CalendarSettings、CustomFestival、ChinaFestival、StatutoryRuleSet、AnnualHolidaySchedule）；身份/认证/密钥/恢复/审计域 19 张（User、UserCredential、AuthDevice、AuthSession、DeviceEnrollmentChallenge、OpaqueServerKeyVersion、AuthKeyRotation、OpaqueAccountRecovery、OpaqueAccountRecoveryToken、OpaqueRecoveryCode、OpaqueRecoveryRegistrationChallenge、RecoveryChallenge、SecureChannel、AuthAuditEvent、AuthRateLimit、OpaqueLoginState、OpaqueRegistrationChallenge、PasswordResetEmailControl、PasswordResetToken）。
+- 当前所有 schema 文件均未声明 Drizzle .references() 或 relations()；这与无物理 FK 决策一致。Calendar 的 CalendarSettings.userId、CustomFestival.userId、StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById 是指向身份主体的逻辑引用候选；拆库后必须通过 SSO/PEP 契约和本地业务完整性校验维持引用语义。
+- AuthAuditEvent 当前与 Calendar/SSO 表共处单一 PostgreSQL 数据库；Calendar 业务读取/写入也使用该审计表。拆库后必须按已批准的 Authorization & Audit Execution Pipeline、Outbox/Receipt 和跨库恢复契约处理，不能让 Calendar 直接依赖 SSO 数据库事务。
+- lib/db/schema/validators.ts 为 24 张表生成 72 个 drizzle-zod schema（每表 Insert/Select/Update 各一）；这证明 Drizzle-Zod schema generation 已存在，不等于所有 API request DTO 都直接使用这些表级 schema。
+- API JSON body/query 输入普遍使用 Zod request schema；但 account/avatar multipart 入口使用 parseAvatarFormData 手写字段/类型解析，不是 Zod schema。GET、logout 和 device-enrollment/start 等无 body 操作不适用 body schema；avatar 是当前明确的输入验证一致性待办。
+
+### 20.3 API 授权与审计入口映射
+
+- 31 个 Route Handler 共 39 个 HTTP operations，按 Catalog area 分布：account 8、admin 10、authentication 16、calendar 5。
+- Audit Operation Catalog 的 39 个 API entries 均标记 implementationStatus=verified、operationKeyPersisted=true、auditRequired=true；但 39 项 outcomeCoverageStatus 全部 pending。9 个 Server Component read entries 也全部 pending。**这代表主操作键/主审计事件已实现登记，不代表成功、拒绝、失败、回滚、重试、幂等和并发结果已经全分支验收。**
+- 服务层追踪已确认多个 route 文件未直接出现 audit 字符串但会沿调用链写审计：account/avatar 的 read/save/deleteUserAvatarWithAudit；account/devices 的 listAuthDevicesWithAudit；annual schedule / statutory rule 的 import、activate、delete service；ChinaFestival 与 CustomFestival 的 create/list/patch/activate/delete service；logout 的 destroyAuthSession(operationKey)；device-enrollment/start 将 operationKey 传入 challenge service。后续必须逐 operation 验证审计是否与业务状态变更处于同一事务、失败是否 fail-closed，以及拒绝分支是否留下所需记录。
+- 6 个 app/api/admin route files 的 10 个 HTTP operations 直接检查 authContext.user.role === ADMIN；app/api/festivals/route.ts 另有 ADMIN 与普通用户分支。管理 API 目前依赖 session role snapshot + service 层 CALENDAR_ADMIN_REQUIRED 检查；未发现可确认的统一运行时 PEP adapter / AuthorizationIntent 执行入口。页面隐藏和角色快照不能替代可信 PEP。
+- proxy.ts 只执行 CSRF/origin 检查、HTTPS redirect 和安全响应头，不是 PEP。Route Handler 的 session context 与 service 层授权检查仍需按主体、资源、字段、租户和操作范围逐项映射。
+- account/avatar 的 multipart body 使用 parseAvatarFormData，而不是 Zod；其他 JSON body/query 大多使用 Zod schema。无 body 的 GET/logout/device-enrollment/start 不应被误报为缺少 body schema。
+- 当前 Catalog 中部分 operationKey/audit 不在 route 文件直接出现，而由领域 service 写入；必须沿调用链和数据库事务核验。不得只靠 route 文件字符串扫描得出审计缺失结论。
+
+### 20.4 WP0 对本轮复核的结论
+
+- 测试事务边界已区分普通 rollback 用例与必须真实提交/跨连接的例外；52 个 test/spec 已完成文件级静态扫描，但整体业务覆盖率和每个失败清理分支仍未验收。
+- 数据库 schema 已形成 5 Calendar / 19 SSO 候选归属，但 AuthAuditEvent 跨域写入、User 逻辑引用及跨库 Outbox/Receipt 仍需形成表级 ownership/reference matrix。
+- API 主操作键与事件登记存在 39 项 verified 证据，但 39 API operation 与 9 Server Component read outcome 仍 pending；PEP 和全局三层测试覆盖率门禁仍是明确未决项。WP0 继续 IN_PROGRESS；不启动阶段 1 G0。
+
+## 21. RSC、Client Component 与服务端依赖边界复核
+
+- 13 个 page/layout 入口中，12 个是 Server Components，1 个（opaque-recovery/confirm/page.tsx）是 Client Component。
+- 当前 10 个 components 均声明 use client；静态扫描未发现它们直接导入 lib/db/client、lib/session、pg、calendar-drizzle 或 auth-persistence。10 个 Client Components 合计有 27 个 fetch call sites，全部通过 app/api 路由与服务端交互。
+- Client Components 的共享依赖以浏览器安全模块为主：opaque-identifiers 是公开协议常量；device-enrollment-client 使用 WebCrypto 与 IndexedDB 保存不可导出的 P-256 设备私钥；calendar-studio 的 import("@/lib/calendar").ChinaFestivalRule 只出现在类型位置，不形成运行时动态导入。
+- 12 个 Server Components 中，account/page、admin/festivals/page、admin/holidays/page、calendar/[year]/page 直接导入 Drizzle client/schema；其余页面主要通过 session 与 Calendar service/bootstrap 读取数据。root layout 获取当前用户并把 AuthUser DTO 传给 Client SiteHeader。
+- 管理页面仍有基于当前角色快照的页面跳转/显示控制；这不是 API 授权，也不能替代 PEP。页面权限与每个 API/service 的可信授权必须分开验收。
+- 当前未发现 Server Action 文件或 use server 指令；未发现显式 server-only import 标记；页面文件未发现运行时动态 import。虽然当前 Client Components 没有直接导入数据库模块，但缺少显式 server-only 边界保护，后续 workspace/package 拆分时必须建立可执行的 server/client import boundary，避免服务端数据库、密钥和 session 模块进入客户端依赖图。
+- 本节为静态 import/路径审查，不代表完整 bundle analyzer、Next.js RSC payload、序列化字段和依赖图 CI 已验收。
+
+## 22. WP0 发现项的阶段归属（只登记，不启动后续阶段）
+
+| WP0 发现域 | 目标阶段归属 | 当前 disposition |
+|---|---|---|
+| Monorepo / workspace、SSO 与 Calendar package ownership、Server/Client import boundary | 阶段 1 | 作为阶段 1 G0/G1 范围与依赖输入；WP0 关闭前不创建 workspace |
+| User / Credential / Session / Device / Key / Audit 数据域和身份主体权威 | 阶段 2 | 当前 19 张身份/认证/审计候选表；需要 SSO ownership 与授权契约 |
+| Drizzle baseline 无物理 FK/trigger | 阶段 3 | CI 已验证当前 baseline；后续按正式阶段复核全库约束 |
+| Calendar.userId/importedById、AuthSession/AuthDevice 等逻辑引用与 fixture cleanup | 阶段 4 | 需要表/列级 logical-reference matrix、存在性/所有权/生命周期校验 |
+| Drizzle 权威、24 表 baseline、72 drizzle-zod schema、Prisma archive-only | 阶段 5 | 当前技术实现存在但正式阶段尚未启动；需按顺序重新验收 |
+| SSO 独立 package、独立 datasource/DB/CI，AuthAuditEvent 跨库 Outbox/Receipt | 阶段 6 | 作为 SSO 独立化依赖；当前仍单根 package/单数据库 |
+| Calendar 5 张业务表、Calendar Server/Client 入口与 API | 阶段 7 | 作为 Calendar 子应用边界输入 |
+| 39 API operations、9 Server Component reads、统一 PEP、Operation Catalog outcome coverage | 阶段 8 | 39 + 9 outcomes 仍 pending；当前未确认统一运行时 PEP |
+| 6 个 admin API route 与管理页面直接 ADMIN 快照检查 | 阶段 9 | 需要统一 admin governance 与授权/审计策略 |
+| 25 unit / 27 integration / 0 E2E、全量 coverage gates、生产部署/backup/restore | 阶段 10 | 当前整体三层 coverage 不达证据要求；生产 Compose/Ubuntu 部署契约不兼容已登记 |
+
+上述“目标阶段归属”只是 WP0 的依赖/发现分派，不代表启动阶段 2–10。十阶段仍严格按 1→10，G0→G4 顺序推进；WP0 关闭前阶段 1 G0 不得开始。
