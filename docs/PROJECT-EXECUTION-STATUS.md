@@ -4862,3 +4862,6 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 当前状态：G0 COMPLETE；G1 文档基线已提交，文档治理 CI 验证待完成；G2 尚未开始；G3 尚未开始；G4 不得提前开始。
 - 新顺序下，现有 WP0 尚有未完成盘点项，因此它是当前唯一允许推进的前置工作包；阶段 1–10 现有状态需在后续阶段逐一重新映射，不能凭历史台账直接关闭。
 - 既有 PR #72 仍 Open / Draft / Unmerged；不改变其状态。当前 HEAD 的 PR CI run `52036602500` 失败于 `governance:test-requirement-policy`：line/function 100%，branch 98.75%，低于100%门槛；该失败属于既有 GOV-GOVERNANCE-001 G3 检查器覆盖率，不是 ADR-028 的 G1 文档验证。未降低门槛。
+
+
+- 用户补充澄清：ADR-028 是对现有治理规范的明确补充，不是平行治理体系。现有 G0–G4 生命周期、GOV ID、中央追踪矩阵、CI workflow、审批机制和执行台账保持唯一权威；十阶段只增加阶段级范围与证据映射。该澄清纳入 G1 文档基线修订，G2 尚未开始。
