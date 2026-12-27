@@ -90,8 +90,8 @@ test("requires explicit WP0 evidence-only boundary and closure conditions", () =
 });
 
 test("accepts blank lines before the first backlog and matrix rows", () => {
-  const source = inventory().replace("|---|---|---|---|---|\\n| 1", "|---|---|---|---|---|\\n\\n| 1");
-  const trace = matrix().replace("|---:|---|---|---|---|---|\\n| 1", "|---:|---|---|---|---|---|\\n\\n| 1");
+  const source = inventory().replace("|---|---|---|---|---|\n| 1", "|---|---|---|---|---|\n\n| 1");
+  const trace = matrix().replace("|---:|---|---|---|---|---|\n| 1", "|---:|---|---|---|---|---|\n\n| 1");
   assert.deepEqual(validateWp0RemediationDisposition({ ...valid(), inventoryMarkdown: source, traceabilityMarkdown: trace }), []);
 });
 
