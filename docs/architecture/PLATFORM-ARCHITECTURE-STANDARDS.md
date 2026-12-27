@@ -19,13 +19,18 @@
 | 容器与运行时 | [Serverless 运行硬约束](./serverless-runtime-hard-requirements.md)、[部署架构](./serverless-deployment-architecture.md) | 所有生产应用、API、Worker 和 Migration Job |
 | 产品与技术决策 | [全局决策登记册](./PLATFORM-DECISION-REGISTER.md)、[产品决策登记册](./product-decision-register.md) | 所有模块和后续架构演进 |
 | 用户需求受理与 G0–G3 治理生命周期 | [用户需求受理与全局规范治理生命周期](./requirement-intake-and-governance-lifecycle.md) | 所有新项目要求、架构决策、代码变更和跨对话恢复 |
+| 十阶段路线与逐阶段 G0–G4 顺序门禁 | [十阶段路线与 G0–G4 顺序治理规范](./ten-stage-g0-g4-governance.md) | 十阶段路线的阶段顺序、每阶段治理生命周期、关闭与下一阶段准入 |
 | 文档权威与冲突处理 | [文档权威与冲突解决规范](./document-authority-and-conflict-resolution.md) | 全仓库所有规范、计划和历史快照 |
 
 ## 2. 新要求的全局化受理与文档优先原则
 
 任何新的项目要求必须先提醒用户确认是否纳入全局规范。用户确认后，必须按 [用户需求受理与全局规范治理生命周期](./requirement-intake-and-governance-lifecycle.md) 完成 G0–G3；先提交规范/决策/追踪文档，再实现治理 CI 门禁，最后才开展业务代码实现。用户已明确要求全局化时不重复询问。该顺序是全项目强制规则。
 
-## 3. 新模块、新数据域和新入口的强制接入条件
+## 3. 十阶段顺序与阶段关闭
+
+十阶段必须严格按 1→10 顺序逐一推进；每个阶段必须独立经过 G0→G1→G2→G3→G4，阶段 N 未关闭不得开始阶段 N+1。WP0 是阶段 1 的先决工作包，不是第十一阶段。具体准入/退出条件以[十阶段路线与 G0–G4 顺序治理规范](./ten-stage-g0-g4-governance.md)为准；既有后续阶段成果只能作为候选证据重新核验，不构成跳阶段依据。
+
+## 4. 新模块、新数据域和新入口的强制接入条件
 
 任何新增应用、模块、API、Server Action、Server Component 敏感读取、后台任务、定时任务、维护脚本、数据库表或外部集成，在合并前必须说明：
 
@@ -40,7 +45,7 @@
 
 确实不适用的项目必须写明原因、风险和替代控制；不能静默跳过。没有所需审计、授权、数据完整性和质量门禁证据的受保护能力不得发布。
 
-## 4. 规范状态与完成状态
+## 5. 规范状态与完成状态
 
 每项要求必须分别记录以下状态，不得合并成一个含糊的“完成”：
 
@@ -52,11 +57,11 @@
 
 某项可以已经 APPROVED + DOCUMENTED，但仍未 IMPLEMENTED；CI 通过也不自动意味着生产发布验收完成。
 
-## 5. 文档优先级
+## 6. 文档优先级
 
 发生冲突时，依照 [文档权威与冲突解决规范](./document-authority-and-conflict-resolution.md) 处理。任何旧文档、历史 Prisma 快照、过期进度记录都不能覆盖本索引引用的当前全局规范。
 
-## 6. 规范追踪与治理工作包
+## 7. 规范追踪与治理工作包
 
 - [文档生命周期登记册](./DOCUMENT-STATUS-REGISTRY.json)：逐份登记所有 Markdown 的权威/活动/历史/执行台账状态。
 - [全局规范追踪矩阵](./PLATFORM-REQUIREMENTS-TRACEABILITY.md)：逐条关联 Requirement ID、权威规范、代码入口、测试、CI、证据 SHA 和状态。
@@ -64,6 +69,6 @@
 
 矩阵中 PENDING/MISSING 项不得视为已验收；每次实现或 CI 变化必须更新矩阵和执行台账。
 
-## 7. 项目恢复入口
+## 8. 项目恢复入口
 
 跨对话恢复时，先阅读本文件，再阅读 [项目执行台账](../PROJECT-EXECUTION-STATUS.md) 中的当前阶段与最新记录，最后阅读当前任务对应的专项规范和实现文档。台账是进度事实入口，不是架构规范的替代品。

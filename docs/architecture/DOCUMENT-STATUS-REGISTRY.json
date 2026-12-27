@@ -167,6 +167,11 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/ten-stage-g0-g4-governance.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/unified-authorization-audit-execution.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []

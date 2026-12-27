@@ -23,6 +23,7 @@
 
 - 每轮工作开始前，必须先阅读 [全局架构规范索引](docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md)，再阅读 [全局决策登记册](docs/architecture/PLATFORM-DECISION-REGISTER.md) 与 [项目执行台账](docs/PROJECT-EXECUTION-STATUS.md)。
 - 所有现有及未来模块必须遵守索引引用的全局工程质量、数据库/API 契约、统一授权审计、多阶段授权、数据增长与检索、研发交付和文档权威规范。
+- 十阶段路线必须按 1→10 顺序逐阶段推进；每阶段必须独立完成 G0→G1→G2→G3→G4，前一阶段未关闭不得启动下一阶段；WP0 是阶段 1 的先决工作包。执行时必须遵循 [十阶段路线与 G0–G4 顺序治理规范](docs/architecture/ten-stage-g0-g4-governance.md)。
 - 每轮实质进展必须先更新项目执行台账；CI 只读，不得由 Bot 自动提交或推送；通过 Git 分支/PR 交付，不生成 ZIP。
 - 若本文件、旧专项文档与全局规范索引冲突，以用户最新批准的决策和全局规范正文为准，并按文档冲突解决规范修正文档。
 

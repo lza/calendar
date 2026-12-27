@@ -17,6 +17,7 @@
 2. 读取本文件“当前阶段”引用的实施文档；不得只依赖摘要或聊天上下文。
 3. 核对 GitHub 当前分支 HEAD、PR 状态、最新提交、Push/PR 两类 CI run 及 job/step 结果。
 4. 只推进当前阶段最靠前的未完成工作；不得因上下文切换而跳过前置条件或擅自进入后续阶段。
+5. 十阶段必须严格按 1→10 顺序逐项完成；每阶段必须独立通过 G0→G1→G2→G3→G4 并关闭后才可进入下一阶段。WP0 是阶段 1 的先决工作包。具体门槛见 [十阶段路线与 G0–G4 顺序治理规范](./architecture/ten-stage-g0-g4-governance.md)。
 5. 代码/文档修改遵循 [全局研发交付规范](./architecture/development-and-delivery-governance.md)，通过功能分支和 GitHub PR 交付；CI 只读，不自动提交；不生成 ZIP。
 6. 每轮完成后更新本文件：决策、具体文件/代码变化、提交 SHA、PR、CI run 与逐 job 结果、未完成项、下一步。
 7. 汇报时区分：设计完成、代码完成、CI 通过、OCI Build 通过、OCI Release、生产 Migration/部署执行。任何一项不得替代另一项。
@@ -4851,3 +4852,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 对照策略源码定位到文档基线 SHA 条件的短路分支：空字符串会跳过一致性检查，且 PR 模板要求提供 SHA，但检查器没有明确拒绝空值。
 - 修复为强制要求非空文档基线 SHA，并增加负向测试；保持 GOV/ADR、文档先行和 100% 覆盖率规则。
 - 本修复提交及 CI 结果待回填；PR #72 保持 Open / Draft / Unmerged。
+
+
+### 2026-12-27：ADR-028 十阶段逐阶段 G0–G4 严格顺序治理（G0/G1 文档基线）
+
+- 用户明确批准：十阶段按 1→10 顺序逐项完成；每阶段必须按 G0→G1→G2→G3→G4 依次闭环，不得跳跃执行。
+- G0 已冻结：阶段 1–10 严格顺序；前一阶段 CLOSED 前不得开始下一阶段 G0；每阶段独立治理；WP0 是阶段 1 先决工作包而非第十一阶段；既有后续实现保留但必须在轮到时重新核验证据，不构成跳阶段依据。
+- G1 文档基线本批更新：新增 `docs/architecture/ten-stage-g0-g4-governance.md`；新增 ADR-028；更新全局规范索引、决策登记册、文档生命周期登记册、AGENTS.md、研发交付规范、治理闭环和本执行台账。
+- 当前状态：G0 COMPLETE；G1 文档内容已准备并提交后方可标记 COMPLETE；G2 尚未开始；G3 尚未开始；G4 不得提前开始。
+- 新顺序下，现有 WP0 尚有未完成盘点项，因此它是当前唯一允许推进的前置工作包；阶段 1–10 现有状态需在后续阶段逐一重新映射，不能凭历史台账直接关闭。
+- 既有 PR #72 仍 Open / Draft / Unmerged；不改变其状态。当前 HEAD 的 PR CI run `52036602500` 失败于 `governance:test-requirement-policy`：line/function 100%，branch 98.75%，低于100%门槛；该失败属于既有 GOV-GOVERNANCE-001 G3 检查器覆盖率，不是 ADR-028 的 G1 文档验证。未降低门槛。
