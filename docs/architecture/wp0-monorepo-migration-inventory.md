@@ -585,3 +585,52 @@ A potential transaction-propagation concern raised during the first regex pass i
 - [ ] Overall integration API/DB branch coverage remains pending; current CI validates tests and runner behavior, not the global 100% coverage target.
 
 No test code was changed in this review batch. WP0 remains **IN_PROGRESS**; this is a partial lifecycle audit, not a WP0 closure signal.
+
+## 27. WP0 证据边界、阶段整改分流与第二轮入口复核（2026-12-27）
+
+### 27.1 WP0 的职责边界（本轮补充规则）
+
+WP0 是**证据盘点、事实核验、差距识别与整改分流**工作包，不是提前完成十个阶段整改的实施阶段。WP0 不得为了满足“WP0 任务清零”而提前实施后续阶段的架构设计、代码改造、数据库拆分、权限模型、应用迁移、部署修复或阶段性测试建设。
+
+每项发现必须按以下方式处置：
+
+1. WP0 范围内可完成的只读盘点、源码/配置核验、证据整理、风险说明和目标阶段归属，应在 WP0 留下可复核证据。
+2. 需要目标阶段设计、决策、依赖或实施的工作，不作为 WP0 的未完成实施任务；应登记到本节的对应阶段待办整改清单，并保留证据、现状、依赖、风险和验收条件。
+3. 目标阶段尚未准入时，只允许记录和必要的只读核验，不得实施该阶段整改。不得因 WP0 发现问题就提前启动阶段 2–10。
+4. 归属暂不确定的发现保留为“待分流”，不得猜测归属或提前修改代码。
+5. WP0 的关闭标准是：盘点范围有证据、已发现差距有明确阶段归属或获批例外、每项整改都有可执行验收条件；不要求后续阶段整改在 WP0 内完成。
+
+### 27.2 逐阶段待办整改清单（只登记，不提前实施）
+
+| 目标阶段 | 待办整改项 | WP0 证据 / 现状 | 依赖与风险 | 后续验收条件 |
+|---:|---|---|---|---|
+| 1 Monorepo / SSO 总体架构 | 冻结 workspace / package 边界、SSO 与 Calendar 依赖方向、Server/Client 与 server-only 边界 | 当前无 pnpm workspace；根包仍为单应用；12 Server / 1 Client page-layout 入口，10 Client Components；未发现 Server Action，但缺少显式 server-only import 防护 | WP0 先完成资产/依赖证据；不得在 WP0 创建 workspace 或移动代码 | ADR/依赖图批准；包边界可执行；server-only/client import boundary 有 CI 正反向测试 |
+| 2 身份认证、授权、审计与多租户模型 | 冻结 User/credential/session/device/key/audit 的权威归属、主体/租户/角色/权限数据契约与生命周期 | 19 张身份/认证/密钥/恢复/审计候选表；现状仍为单数据库；已有身份与角色快照检查 | 依赖阶段 1 架构边界；不能在 WP0 重构身份模型 | 权威数据模型、租户关系、身份生命周期、角色/权限语义及审计契约获批，并有模型/迁移/负向测试 |
+| 3 PostgreSQL 无物理外键规范 | 对所有新旧表、索引、约束、trigger、ACL 建立持续无物理 FK / 禁止用户 trigger 门禁 | 当前 24 表 Drizzle baseline；CI 已验证无物理 FK / user trigger；历史 Prisma SQL 仅归档 | 当前证据是当前 baseline 与 CI 状态，不替代未来 schema 演进门禁 | 空库与升级路径均通过 catalog 检查；禁止项的负向测试可证明门禁会失败 |
+| 4 逻辑引用与应用层完整性 | 完成逐字段逻辑引用契约、跨表所有权、租户范围、生命周期、删除/撤销与并发一致性校验 | 24 表 owner/reference 第一轮矩阵；Calendar 4 个字段引用 SSO User；Session/Device/Recovery 等引用仍需服务层逐项证明 | 依赖阶段 2/3 的权威身份和数据库约束；WP0 只补齐引用证据，不实现业务校验 | 每个引用字段均有 owner、目标类型、scope、写入/读取校验、失败语义、并发/回滚测试 |
+| 5 Drizzle 权威切换、逻辑引用与历史外键清理 | 完成 Prisma runtime/config/test/migration 逻辑彻底剥离；Drizzle 空库 baseline → final schema；API DTO 验证统一使用 Zod/drizzle-zod 方案；逐用例事务回滚策略 | 根包未发现 Prisma runtime dependency；24 表、72 drizzle-zod schema、2 Drizzle migrations；28 Prisma migrations 只读归档；avatar multipart 使用自定义 parser；27 integration files 的 rollback 仅为 file-level/部分路径证据 | 依赖阶段 4 逻辑引用契约；不得在 WP0 扩大 ORM 替换或批量改测试 | 从空库可重建最终 schema；迁移幂等；无 Prisma runtime；API DTO 验证有明确 schema；普通 DB 测试回滚，真实提交/并发/HTTP 例外有证明 |
+| 6 SSO 独立化 | 拆分 SSO package、独立数据库/连接/配置/测试/CI；将 Calendar 对 AuthAuditEvent 的跨域访问改为批准的 Outbox/Receipt 管线 | 当前单 package/单 PostgreSQL；Calendar 仍读写 AuthAuditEvent；4 个 Calendar 身份引用跨域指向 User | 依赖阶段 1/2/4/5 的边界、主体 ID 与逻辑引用契约；不得在 WP0 拆库 | 独立 DB 无跨库事务；Outbox/Receipt 幂等、重试、恢复、审计完整性通过集成测试 |
+| 7 Calendar 子应用 | 将 Calendar 业务表、服务、页面/API、配置和测试迁入独立应用边界 | 5 张 Calendar 候选表；Calendar 页面/API 与 SSO 身份/审计有当前耦合 | 依赖阶段 1 package 边界及阶段 6 SSO 契约；WP0 不移动业务代码 | Calendar 可独立构建、测试、部署；仅通过稳定 SSO/授权/审计契约交互 |
+| 8 PDP / PEP 多租户授权 | 建立统一 PEP/PDP、AuthorizationIntent 多阶段状态机、Execution Fence、租户/对象/字段范围与撤权竞态控制 | 39 API operations、9 Server Component reads outcome 均 pending；未确认统一运行时 PEP adapter；部分 admin route 直接检查 ADMIN role snapshot | 依赖阶段 2 身份/租户模型、阶段 6/7 应用边界；WP0 只追踪入口与调用链 | 所有受保护入口走统一 PEP；拒绝/撤权/并发/重放/对象替换/字段范围有完整测试与审计 |
+| 9 管理后台治理 | 统一管理操作的授权、审批策略、审计事件、只读审计查询和高风险操作控制 | 6 个 admin route files 的 10 个 operations 直接检查 ADMIN snapshot；管理页面有角色快照控制 | 依赖阶段 2 授权模型与阶段 8 PEP；不得在 WP0 改管理 API | 管理操作目录、权限策略、审计与高风险控制完整；无直接绕过 PEP 的入口 |
+| 10 集成、安全验收与部署 | 建立完整 E2E/三层 coverage gates；修复生产双角色、环境变量、SMTP/key mount、管理员初始化；加固备份/恢复与演练 | 25 unit / 27 integration / 0 E2E；全局 100% coverage 未证明；Ubuntu/Compose 与 Drizzle 双角色契约不兼容；备份仅本地 gzip，缺加密/异地/演练 | 依赖阶段 1–9 的稳定架构和应用；WP0 只记录部署/coverage/backup 证据，不改生产部署链路 | 业务流程 E2E 与覆盖门禁达到批准目标；部署可重复；最小权限初始化；备份加密/保留/完整性/恢复演练通过 |
+
+上述清单是十阶段既有计划的阶段待办分流视图，不是新的阶段矩阵或平行状态系统。后续每项整改仍须回填既有中央矩阵与 GOV ID；没有适用 GOV ID 的项目先标注“待关联既有要求/待审批新增要求”，不得伪造 ID。
+
+### 27.3 API / Server Component 第二轮只读复核
+
+- API 资产仍为 31 个 Route Handler / 39 个 HTTP operations；绝大多数有请求体/查询参数的 JSON 输入采用 Zod safeParse。/api/account/avatar 的 multipart 输入由自定义 parseAvatarFormData 解析，不是 Zod schema；无 body 操作不构成缺陷。
+- account/auth 路由主要使用 session context；admin 路由仍有直接 user.role === ADMIN 检查，尚不能视为统一 PEP。当前 integration tests 的 service/DB/audit 断言不能自动证明全部 39 个 HTTP route response 分支。
+- 9 个 Server Component read entries 分布于 6 个页面：app/calendar/[year]/page.tsx、app/calendar/[year]/festivals/page.tsx、app/admin/china-festivals/page.tsx、app/admin/festivals/page.tsx、app/admin/holidays/page.tsx、app/account/page.tsx。页面已有身份/角色检查与 audit-aware service/read path；account page 有独立 access audit integration test。
+- 39 API operations 与 9 Server Component reads 的 outcomeCoverageStatus 均保持 pending，直到逐项具备成功、拒绝、失败、审计失败、回滚/重试/幂等/并发及 HTTP/DTO 结果证据。此项后续整改归阶段 8（PEP/outcome），管理 API 直接角色快照治理归阶段 9；WP0 只完成入口与证据映射。
+
+### 27.4 本轮 CI 证据
+
+- 最新 HEAD：8e05e7c6b59337752cfd8577eb464b8cc44f78f3。
+- PR #72 CI run 52049319040：completed / success；Shared CI job 160936333580 全部步骤 success，包括 traceability、typecheck、Drizzle lifecycle、空库 baseline、deploy idempotency、ACL、rollback/retry、历史 Prisma archive integrity、无物理 FK/trigger、Unit + PostgreSQL integration、post-test cleanup、Next.js production build。
+- Push CI run 52049313443：success。
+- PR #72 保持 Open / Draft / Unmerged；未合并、未改变 Draft 状态、未重写历史。
+
+### 27.5 当前边界结论
+
+WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目标阶段待办”固化为本项目执行规则，并把已发现事项分流到十个阶段。下一步只继续 WP0 证据缺口（逐用例 callsite/cleanup ledger、逐 operation/read outcome 证据、维护脚本与环境变量 consumer map、表/列/逻辑引用语义）；不得为了清空 WP0 而提前实施上述阶段整改。阶段 1 G0 与全部十阶段 50 个 G0–G4 单元继续 NOT_STARTED。
