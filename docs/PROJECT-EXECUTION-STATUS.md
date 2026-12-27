@@ -5776,3 +5776,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 2. 补齐31条Route Handler的HTTP status/body/auth-denial/session-cookie/DB-before-after/audit/rollback证据，不能将service integration视作HTTP覆盖。
 3. 对shell DTO序列化字段、logout错误discriminants和客户端失败呈现确定唯一责任，并查找/补齐实际组件测试证据。
 4. 逐项处置13项REVIEW_REQUIRED；logger owner仍需明确架构决策，不能擅自增加第六包。
+
+
+## 2026-12-27 — G4 shell audit CI matrix-format correction
+
+- Commit `4712369654c6a5b12316a37bef612721760bee05` 的 Push CI Run `52097269347` completed / success；PR Shared CI Run `52097276261` 唯一失败步骤为 `Validate global requirement traceability matrix`。
+- 日志明确报告矩阵第65行必须恰好六列、并因此无法识别 `1:G4`。原因是新增单元格中的 `AuthUser|null` 含未转义的 Markdown 表格分隔符 `|`，被解析成额外列。
+- 已将矩阵文本改为 `AuthUser / null`；不修改门禁脚本、不放宽列数/状态规则。修复提交后重新执行 Push / PR CI。
