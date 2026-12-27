@@ -5855,3 +5855,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Commit `d697328a3171ad9bec15ce13a429bee8f6241aef`：Push CI Run `52100707942` success；PR Shared CI Run `52100712989` / Job `161100758512` 45/45 steps success。PR #72 继续 Open / Draft / Unmerged。
 - 本批仅文档/manifest更新，无runtime/schema/migration/test behavior/CI workflow变更；13项REVIEW_REQUIRED不变。下一批应把逐路由HTTP验收设计与实际测试实现纳入后续适当阶段，不提前创建workspace或移动源码。
 
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：transaction owner lexical inventory 与 logger owner证据
+
+- 审计基线：`461f42541a1726deaeca793dfae671afef7a298b`。扫描全部72个 tracked `lib/**` TS/JS源码文件及31个Route Handler文件；识别23个lib模块中的50处字面量 `.transaction(` 调用/入口。31个Route Handler均无直接 `.transaction(` 调用。
+- 识别SMTP调用仅来自 `POST /api/auth/forgot-password` 与 `POST /api/auth/opaque/recovery/start`；两者的数据库reservation/recovery/outcome均分离事务，SMTP在事务外。Key file filesystem、OPAQUE wrap/unwrap、protocol/proof验证和hash计算均在已审查的事务回调之外。
+- 新增账户页审计、Calendar audit helper、login failure telemetry与password-reset request audit的失败语义分类；明确LOGIN_FAILURE和密码重置请求审计的best-effort异常，不能扩展到受保护成功写入。
+- logger证据：`lib/observability/logger.ts`当前唯一直接importer为`lib/db/client.ts`，只支持Node stdout/stderr，不具browser-safe contract。五个workspace无合适通用server-runtime owner；新增第六package或其他shared runtime owner需要用户明确决策，未获批准不创建。
+- 蓝图新增 §23，manifest记录lexical inventory、I/O分离、audit例外和logger owner decision；中央矩阵/执行台账同步。事务helper全图仍PARTIAL_OPEN；13项REVIEW_REQUIRED不变。
+- Commit `461f42541a1726deaeca793dfae671afef7a298b`：Push CI Run `52101178985` success；PR Shared CI Run `52101182859` / Job `161102229247` 45/45 steps success。PR #72 保持 Open / Draft / Unmerged。
+- 本批仅文档/manifest更新，无runtime/schema/migration/test behavior/CI workflow变更。下一批继续动态/间接调用递归图及剩余review dispositions；logger owner仍是需用户决策的阻塞项。
+

@@ -791,3 +791,68 @@ The above maps the 19 SSO-owned tables; the five Calendar-owned tables are mappe
 The 31-file source inventory is complete, and all methods/direct service imports are recorded. The source behavior crosswalk now records explicit status literals, but no claim is made that each route has an executed HTTP test. The remaining route acceptance work is to build isolated HTTP tests with status/body/schema/auth-denial/session-cookie assertions and before/after DB, audit and rollback outcomes for each method. Shared rate-limit responses and implicit success statuses must be asserted where applicable. Tests must execute in Shared CI rather than remain opt-in and skipped; coverage must not be achieved by weakening gates or counting service-level tests as HTTP coverage.
 
 This section is evidence-only. No Route Handler behavior, runtime, schema, migration, test implementation or CI workflow changed.
+
+
+
+## 23. Transaction owner lexical inventory and remaining audit/logger edges (2026-12-27)
+
+**Audited source baseline:** `461f42541a1726deaeca793dfae671afef7a298b`. A bounded lexical scan covered all 72 tracked `lib/**` TypeScript/JavaScript source files and all 31 Route Handler files. It identified 23 library modules containing 50 literal `.transaction(` call sites/entrypoints (including the shared transaction wrapper). All 31 Route Handler files contain zero direct `.transaction(` calls.
+
+### 23.1 Transaction-owning module inventory
+
+| Module | Literal transaction call sites | Primary responsibility |
+|---|---:|---|
+| `lib/calendar-drizzle.ts` | 13 | Calendar settings, custom festivals, China festivals, User locks and Calendar audit |
+| `lib/calendar-version-drizzle.ts` | 7 | Annual schedule/statutory-rule version locking, mutation and audit |
+| `lib/db/client.ts` | 1 | Shared typed transaction wrapper entrypoint |
+| `lib/security/account-devices.ts` | 1 | Device listing plus audit |
+| `lib/security/account-page-audit.ts` | 1 | Account-page User lock plus audit |
+| `lib/security/account-profile-audit.ts` | 4 | Profile/avatar read and mutation audit |
+| `lib/security/account-registration.ts` | 1 | User, default CalendarSettings and registration audit |
+| `lib/security/auth-key-rotation.ts` | 1 | Serializable key-rotation start guard/insert |
+| `lib/security/auth-persistence.ts` | 3 | Device/session/challenge/channel revocation and recovery guard |
+| `lib/security/device-enrollment.ts` | 2 | Enrollment issue/finish state transitions |
+| `lib/security/login-audit.ts` | 1 | Login failure audit append |
+| `lib/security/opaque-account-recovery-completion.ts` | 1 | OPAQUE recovery completion raw SQL transaction |
+| `lib/security/opaque-account-recovery-email.ts` | 2 | Recovery start/email confirmation persistence |
+| `lib/security/opaque-login-state.ts` | 1 | Encrypted OPAQUE login state persistence |
+| `lib/security/opaque-recovery-code-consumption.ts` | 1 | Recovery-code consume and factor transition |
+| `lib/security/opaque-recovery-code-store.ts` | 1 | Ten-code issue/rotation |
+| `lib/security/opaque-recovery-registration.ts` | 1 | Recovery registration challenge issue |
+| `lib/security/opaque-registration.ts` | 2 | OPAQUE registration challenge and credential update |
+| `lib/security/password-change.ts` | 1 | Credential update and session revocation |
+| `lib/security/password-reset-consumption.ts` | 1 | Password-reset token consume and credential/session update |
+| `lib/security/password-reset-email-control.ts` | 2 | Email budget/circuit reservation and outcome |
+| `lib/security/password-reset.ts` | 2 | Reset-token reservation/consumption |
+| `lib/session.ts` | 2 | Session creation and revocation |
+| **Total** | **50** | **23 library modules** |
+
+This is a lexical source inventory, not a proof of every runtime/dynamic call edge. Modules such as `calendar-audit.ts` append through an already supplied transaction rather than opening their own; `password-reset-request-audit.ts` performs a direct audit insert; `auth-rate-limit.ts` uses an atomic UPSERT and an out-of-transaction best-effort cleanup.
+
+### 23.2 External I/O separation
+
+- The 31 Route Handlers contain no direct transaction callback. Two routes invoke mail delivery: `POST /api/auth/forgot-password` and `POST /api/auth/opaque/recovery/start`.
+- Legacy password-reset flow reserves token/email budget in database transactions, sends SMTP outside those transactions, and records delivery outcome in a separate transaction.
+- OPAQUE recovery start schedules account lookup and mail work through Next.js `after()`; its recovery state, email budget and delivery outcome use separate DB operations/transactions. SMTP is not called from a database transaction callback.
+- File-key provider reads and validates the protected key file outside DB transactions. Atomic key-file updates use filesystem lock/temp-file/fsync/rename operations in their own filesystem workflow; no DB transaction is held around them.
+- OPAQUE DEK wrap/unwrap, OPAQUE protocol work, device proof verification, password/token hashing and local metadata mapping remain outside the reviewed DB transaction callbacks.
+- `AuthRateLimit` cleanup is an asynchronous database delete outside the request's atomic UPSERT; it is not an external network/provider call.
+
+### 23.3 Audit helper behavior requiring explicit classification
+
+- `account-page-audit.ts` locks the User row and appends `ACCOUNT_PAGE_ACCESSED` in the same transaction.
+- `calendar-audit.ts` accepts the caller's transaction and appends the allowlisted Calendar event through that transaction; it does not create a hidden second transaction.
+- `password-reset-request-audit.ts` performs a direct `AuthAuditEvent` insert. The forgot-password route preserves a generic public response if that insert fails.
+- `login-audit.ts` opens a transaction to append `LOGIN_FAILURE`, but catches persistence failure, emits a sanitized stderr record and returns null so the generic login response is preserved. This is best-effort failed-login telemetry, not a successful protected mutation. Its exception classification must remain explicit under the platform audit completeness policy; do not silently generalize it to protected writes.
+- Protected success operations reviewed in this inventory append audit within their business transaction; injected audit-failure tests verify rollback for account profile/avatar, device enrollment/revocation, recovery code consumption/issuance and other covered persistence operations.
+
+### 23.4 Logger ownership evidence and G4 boundary
+
+- `lib/observability/logger.ts` is imported directly only by `lib/db/client.ts` in the current source inventory.
+- The implementation is Node-only: it serializes a bounded structured record and writes to `process.stdout` / `process.stderr`. It has no browser-safe contract and no generic runtime abstraction.
+- Moving it into `sso-sdk`, `sso-contracts` or `config` would violate those packages' responsibilities; copying it into both apps is not accepted. The five approved target workspaces still contain no generic server-runtime owner. A sixth package or another shared-runtime owner remains a user-level architecture decision; do not create one unilaterally.
+- The global transaction/helper graph remains `PARTIAL_OPEN`: this pass closes the lexical inventory of library transaction owners and direct Route Handler transaction absence, but computed/dynamic imports, all indirect helper dispatch, and exhaustive provider/filesystem caller edges are not proven complete.
+
+### 23.5 Disposition
+
+This batch advances transaction-owner coverage and makes the logger ownership blocker explicit. It does not close G4, reduce the 13 `REVIEW_REQUIRED` assets, authorize a sixth package, create workspaces, or move source. No runtime, schema, migration, test behavior or CI workflow changed.

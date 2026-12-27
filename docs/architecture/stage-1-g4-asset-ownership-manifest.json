@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "d697328a3171ad9bec15ce13a429bee8f6241aef",
+    "auditedHead": "461f42541a1726deaeca793dfae671afef7a298b",
     "auditedAt": "2026-12-27",
     "status": "PARTIAL_BLOCKED",
     "method": [
@@ -7221,7 +7221,7 @@
       ]
     },
     "transactionHelperAudit": {
-      "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
+      "auditedHead": "461f42541a1726deaeca793dfae671afef7a298b",
       "auditedAt": "2026-12-27",
       "status": "PARTIAL_OPEN",
       "scope": [
@@ -7368,7 +7368,7 @@
       ]
     },
     "transactionHelperAuditFollowup": {
-      "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
+      "auditedHead": "461f42541a1726deaeca793dfae671afef7a298b",
       "auditedAt": "2026-12-27",
       "status": "PARTIAL_OPEN",
       "callbackEdges": [
@@ -7487,7 +7487,67 @@
         "Provider implementations and filesystem/key-file internals were not exhaustively traversed.",
         "Remaining table statement/column mapping and route-level HTTP assertions are separate open work."
       ],
-      "runtimeChanges": false
+      "runtimeChanges": false,
+      "lexicalInventory": {
+        "auditedHead": "461f42541a1726deaeca793dfae671afef7a298b",
+        "librarySourceFiles": 72,
+        "routeHandlerFiles": 31,
+        "routeHandlersWithDirectTransactionCall": 0,
+        "transactionOwningLibraryModules": 23,
+        "literalTransactionCallSites": 50,
+        "limitations": [
+          "Lexical .transaction( inventory does not prove all dynamic/computed callback edges.",
+          "Indirect helper dispatch and all provider/filesystem caller edges remain partial.",
+          "Modules that accept an existing DatabaseTransaction or perform direct atomic SQL/UPSERT operations are separately classified."
+        ]
+      },
+      "externalIoSeparation": [
+        {
+          "source": "app/api/auth/forgot-password/route.ts",
+          "result": "Token and email-budget DB reservations precede SMTP; delivery outcome is persisted afterward in a separate DB transaction."
+        },
+        {
+          "source": "app/api/auth/opaque/recovery/start/route.ts",
+          "result": "Next.js after() schedules account lookup/recovery persistence and SMTP outside any DB transaction; budget/recovery/outcome DB operations are separate."
+        },
+        {
+          "source": "lib/security/file-key-provider.ts and lib/security/atomic-key-file.ts",
+          "result": "Protected key-file reads and atomic filesystem writes occur outside DB transactions."
+        },
+        {
+          "source": "lib/security/opaque-login-state.ts",
+          "result": "DEK wrap/unwrap is outside the DB transaction that persists/consumes encrypted login state."
+        },
+        {
+          "source": "31 app/api/**/route.ts files",
+          "result": "No direct .transaction( calls found; two routes call SMTP helpers outside any route-owned transaction."
+        }
+      ],
+      "auditHelperExceptions": [
+        {
+          "source": "lib/security/login-audit.ts",
+          "result": "LOGIN_FAILURE audit insert is transactional but persistence failure is caught and returns null to preserve generic login response; classify as best-effort failed-login telemetry, not a protected successful mutation."
+        },
+        {
+          "source": "lib/security/password-reset-request-audit.ts and app/api/auth/forgot-password/route.ts",
+          "result": "Password-reset request audit is a direct insert; on failure the public response remains generic and the failure is sanitized to stderr."
+        },
+        {
+          "source": "lib/security/account-page-audit.ts and lib/security/calendar-audit.ts",
+          "result": "Account-page audit locks User and writes in the same transaction; Calendar audit appends through the caller-provided transaction."
+        }
+      ],
+      "loggerOwnership": {
+        "source": "lib/observability/logger.ts",
+        "directImporters": [
+          "lib/db/client.ts"
+        ],
+        "runtime": "Node stdout/stderr only",
+        "browserSafe": false,
+        "approvedOwner": null,
+        "status": "USER_ARCHITECTURE_DECISION_REQUIRED",
+        "restriction": "Do not create a sixth package or duplicate logger implementation without explicit approval."
+      }
     }
   }
 }
