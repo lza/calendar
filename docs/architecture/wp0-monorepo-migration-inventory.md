@@ -473,10 +473,73 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 
 ## 23. Integration runner 双失败退出语义修复与验收
 
-- 文档契约基线父 SHA：`75ae6d9fdf119362500433c615a0d4a286e3e495`；实现提交：`9355f1163a9a0fb90629e406df78b9e011b5089d`。
-- 已实现 `scripts/lib/integration-test-runner.mjs` 的纯结果汇总函数；`scripts/run-integration-tests.mjs` 在执行集成测试后仍会尽最大努力执行 audit-trigger cleanup，并分别保留 test 与 cleanup 的退出/启动错误诊断。
-- 已增加 `tests/integration-test-runner.test.mjs`，纳入 `test:unit`；当前覆盖两项成功、单项失败、双失败、spawn error 和 signal termination。
-- 本次 CI 首次验证在 `check-audit-operation-catalog.mjs` 失败，根因是新增 helper 未登记到 `maintenanceScripts`；不是 runner 测试失败。已将 helper 登记为无副作用的 read-only policy-helper，并把仓库 scripts / maintenance catalog 统计从 43 更新为 44。
-- 该 helper 只聚合子进程结果，不访问数据库、不执行外部网络、不触碰业务数据；因此 `auditRequired=false`、`implementationStatus=read-only`。
-- 约束：不改数据库事务语义、不把真实并发/HTTP 测试改成 rollback、不吞掉 cleanup 错误、不降低 CI 门禁。
-- WP0 测试生命周期域仍 PARTIAL：runner 缺陷已修复，等待 CI 重新验收；其余逐用例副作用/事务参数/失败清理和业务 outcome 证据继续盘点。WP0 仍 IN_PROGRESS。
+- 文档契约基线父 SHA：`75ae6d9fdf119362500433c615a0d4a286e3e495`；实现提交：`9355f1163a9a0fb90629e406df78b9e011b5089d`；maintenance catalog / WP0 对齐提交：`42fe5d0980f39a3e7ec5e3397ec650aa8dc5965b`；独立 spawn-error 测试提交：`a74cb989988fbe8695faabe44c2056a2b638b682`。
+- `scripts/lib/integration-test-runner.mjs` 提供纯结果汇总；`scripts/run-integration-tests.mjs` 执行测试后仍执行 cleanup，并保留 test 与 cleanup 各自的退出/启动错误诊断。
+- `tests/integration-test-runner.test.mjs` 已纳入 `test:unit`；覆盖双成功、test-only failure、cleanup-only failure、双失败、test spawn error、cleanup spawn error、双 spawn error、signal termination。
+- PR CI run `52047661012` 与 Push workflow run `52047657173` 均 success。PR CI 中 typecheck、TypeScript safety、audit catalog、Drizzle lifecycle、empty baseline、deploy idempotency、ACL、rollback/retry、历史 Prisma archive、no physical FK/trigger、unit + PostgreSQL integration、post-test cleanup、Next.js production build 全部通过。
+- 首次 CI 失败根因（run `52047151240`）是新 helper 未登记在 maintenanceScripts；已登记为 `policy-helper / read-only / auditRequired=false`，并把 scripts / maintenance catalog 计数从 43 更新到 44（17 unverified、20 read-only、7 test-only）。没有豁免门禁。
+- WP0 测试生命周期域仍 PARTIAL：runner 的特定退出语义已实现并 CI 验证；剩余逐用例 transaction propagation、真实提交/并发/HTTP 例外 cleanup、业务 outcome 断言和全局 coverage 仍需核验。WP0 继续 IN_PROGRESS。
+
+## 24. Drizzle 表所有权与逻辑引用初始矩阵（静态 schema 证据）
+
+审查基线：`a74cb989988fbe8695faabe44c2056a2b638b682`。从 7 个 Drizzle schema 文件枚举 24 张表：19 张 SSO/Auth 候选表、5 张 Calendar 业务表。所有 7 个 schema 文件均未声明 `.references()`；本矩阵记录的是应用层逻辑引用候选，不是物理约束或已验收的完整性证明。
+
+| 表 | 候选所有者 | 逻辑引用字段 → 目标 |
+|---|---|---|
+| User | SSO/Auth | 身份根实体，无表内逻辑引用 |
+| UserCredential | SSO/Auth | userId → User.id |
+| AuthDevice | SSO/Auth | userId → User.id |
+| AuthSession | SSO/Auth | userId/deviceOwnerId → User.id；deviceId → AuthDevice.id |
+| DeviceEnrollmentChallenge | SSO/Auth | userId → User.id；sessionId → AuthSession.id |
+| OpaqueServerKeyVersion | SSO/Auth | 无表间逻辑引用 |
+| AuthKeyRotation | SSO/Auth | oldKekId/newKekId → OpaqueServerKeyVersion.id |
+| OpaqueAccountRecovery | SSO/Auth | userId → User.id |
+| OpaqueAccountRecoveryToken | SSO/Auth | recoveryId → OpaqueAccountRecovery.id |
+| OpaqueRecoveryCode | SSO/Auth | userId → User.id；consumedByRecoveryId → OpaqueAccountRecovery.id |
+| OpaqueRecoveryRegistrationChallenge | SSO/Auth | userId → User.id；recoveryId → OpaqueAccountRecovery.id |
+| RecoveryChallenge | SSO/Auth | userId → User.id；sessionId → AuthSession.id；deviceId → AuthDevice.id |
+| SecureChannel | SSO/Auth | userId → User.id；sessionId → AuthSession.id；deviceId → AuthDevice.id |
+| AuthAuditEvent | SSO/Auth | userId → User.id；sessionId → AuthSession.id；deviceId → AuthDevice.id |
+| AuthRateLimit | SSO/Auth | 无表间逻辑引用 |
+| OpaqueLoginState | SSO/Auth | userId → User.id |
+| OpaqueRegistrationChallenge | SSO/Auth | userId → User.id |
+| PasswordResetEmailControl | SSO/Auth | 无表间逻辑引用 |
+| PasswordResetToken | SSO/Auth | userId → User.id |
+| CalendarSettings | Calendar | userId → SSO User.id（跨域） |
+| CustomFestival | Calendar | userId → SSO User.id（跨域） |
+| ChinaFestival | Calendar | 无表间逻辑引用 |
+| StatutoryRuleSet | Calendar | importedById → SSO User.id（跨域） |
+| AnnualHolidaySchedule | Calendar | importedById → SSO User.id（跨域） |
+
+### 24.1 跨域边界与未决验收
+
+- Calendar 的 4 个身份主体引用字段（CalendarSettings.userId、CustomFestival.userId、StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById）必须在 SSO 独立化后通过稳定 subject ID 与应用层 reference validation 维护；禁止恢复物理 FK。
+- AuthAuditEvent 的表所有权候选为 SSO/Auth，但当前 Calendar 路径也读写该表。拆库后不得继续跨库事务或由 Calendar 直接访问 SSO 数据库；必须按已批准的 Authorization & Audit Execution Pipeline、Outbox/Receipt 与恢复契约迁移。
+- AuthSession / AuthDevice / challenge / secure-channel / recovery / token 之间的引用还需逐字段核验：创建时目标存在、所有权匹配、状态与生命周期一致、删除/撤销后的处理、并发竞争和失败回滚。
+- 本矩阵完成了表名、候选 owner 与明显引用列的第一轮静态映射；尚未覆盖全部业务 service 写入点、raw SQL、历史 migration 语义、租户维度和数据保留策略。此项为 WP0 的 PARTIAL 证据，不代表阶段 3/4/6 已启动或完成。
+
+## 25. Environment variable / runtime / CI / deployment 注入矩阵（第一轮）
+
+本节只登记变量名、候选 owner、敏感性与注入事实，不记录值。审查基线 `a74cb989988fbe8695faabe44c2056a2b638b682`。
+
+| Owner（候选） | 变量 | 敏感性 / 用途 | 当前注入与差异 |
+|---|---|---|---|
+| Platform / DB | DATABASE_URL、MIGRATION_DATABASE_URL | 数据库凭据，secret；runtime 与 schema migration 分离 | Shared CI 两者均注入；Compose app 仅注入 DATABASE_URL，缺 MIGRATION_DATABASE_URL |
+| Platform / DB | DATABASE_ENVIRONMENT、DATABASE_POOL_MAX | 非 secret；target guard / pool sizing | CI 显式注入 DATABASE_ENVIRONMENT，pool max 使用默认值；Compose 缺 DATABASE_ENVIRONMENT，pool max 使用默认值 |
+| SSO / admin bootstrap | ADMIN_EMAIL、ADMIN_PASSWORD | 管理员身份信息；密码为 secret | Compose 传入 app；CI 不注入；seed-admin 受 production target guard 阻断，部署初始化另有待设计流程 |
+| SSO / email | SMTP_HOST、SMTP_PORT、SMTP_SECURE、SMTP_USER、SMTP_PASS、SMTP_FROM | SMTP_PASS 为 secret；SMTP_USER 属凭据标识 | .env.example 有声明；CI 与 Compose app 未注入，当前部署脚本不能完成邮件运行时配置 |
+| Platform / app origin | APP_URL | 公共 origin 配置，非 secret | .env.example 有声明；Compose app 未注入 |
+| SSO / key management | AUTH_KEY_FILE | 指向外部密钥文件的路径；文件内容属于 secret，不能进入 repo/image | .env.example 有声明；Compose app 未注入，部署必须先建立受控 secret mount |
+| Platform / proxy trust | AUTH_TRUSTED_CLIENT_IP_HEADER | 代理信任配置，非 secret 但安全敏感 | deploy 脚本写入 .env；Compose app 未透传该变量，配置实际未进入应用进程 |
+| SSO / password recovery | PASSWORD_RESET_EMAIL_HOURLY_BUDGET、PASSWORD_RESET_EMAIL_FAILURE_THRESHOLD、PASSWORD_RESET_EMAIL_CIRCUIT_OPEN_MS、PASSWORD_RESET_EMAIL_PROBE_LEASE_MS | 非 secret；限额与 circuit-breaker 策略 | .env.example 有声明；CI / Compose 未显式注入，依赖应用默认值 |
+| SSO / OPAQUE prototype | OPAQUE_PROTOTYPE_ENABLED、OPAQUE_TEST_ALLOW_EXTERNAL_EMAIL | feature/test policy flags，非 secret | CI 显式关闭 OPAQUE_PROTOTYPE_ENABLED；Compose 未注入；生产必须保持关闭直至独立安全验收 |
+| SSO / OPAQUE browser | NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY | 公开协议公钥，不是 secret；Next.js build-time public config | Dockerfile 无对应 ARG/build env；CI 未注入；如启用原型构建，必须在 build 阶段明确传入 |
+| SSO / device enrollment | DEVICE_ENROLLMENT_PROTOTYPE_ENABLED | prototype flag，非 secret | .env.example 有声明；CI / Compose 未显式注入，依赖默认关闭 |
+
+### 25.1 其他非 .env.example 操作变量与平台变量
+
+- DB/operator/test-only（8 项）：DATABASE_ADMIN_URL、AUTH_PERSISTENCE_TEST_DATABASE_URL、DATABASE_RESET_CONFIRMATION、DATABASE_SEED_CONFIRMATION、DATABASE_ROLE_PROVISION_CONFIRMATION、DATABASE_EXPECTED_SERVER_ADDRESS、OPAQUE_TEST_EMAIL、OPAQUE_TEST_PASSWORD。前者是高权限 secret connection；test URL 与确认变量只能由受控命令/CI 注入，不应进入 web runtime。
+- Compose/deploy 专用变量：POSTGRES_DB、POSTGRES_USER、POSTGRES_PASSWORD、APP_DOMAIN、ADMIN_INITIALIZED；其中 POSTGRES_PASSWORD 为 secret。它们由 deploy 脚本生成或由 Compose 读取，不属于应用 .env.example 的 23 个 active declarations。
+- Process / test / platform typed names 另包括 OPAQUE_HTTP_TEST_ENABLED、NEXT_DIST_DIR、DEPLOYMENT_ENVIRONMENT、OTEL_SERVICE_NAME、npm_package_version、PATH、CI、NEXT_TELEMETRY_DISABLED。它们应按测试、部署元数据或平台注入归属，不应误认为用户必须配置的业务 secrets。
+- `types/environment.d.ts` 是 ambient typing，不是 runtime validation；声明可选变量不代表变量必需或已注入。每个 entrypoint 的实际消费、默认值、验证器和 fail-closed 行为仍需逐项对照源代码。
+- 第一轮 owner/sensitivity/injection 归类已完成；变量到具体 consumer/validator/default 的逐项 source map，以及 Compose/Ubuntu 双角色、secret mount、SMTP、public build-time key 注入整改，作为 WP0 未决项登记，实施归属阶段 10，不在 WP0 提前修改部署实现。

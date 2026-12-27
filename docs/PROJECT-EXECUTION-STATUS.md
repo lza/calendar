@@ -4988,3 +4988,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 根因是新增纯 helper 后未同步维护脚本 inventory。现已将该文件登记为 `policy-helper / read-only / auditRequired=false`，并同步将 scripts 与 maintenance catalog 统计从 43 更新为 44，read-only 数量从 19 更新为 20。
 - 当前处理是补齐目录，不豁免检查、不降低门禁；下一步重跑完整 PR CI，并将 helper 的独立 spawn-error 组合测试纳入同一实现验收。
 - WP0 仍 IN_PROGRESS；阶段 1 G0 和十阶段 50 个单元均 NOT_STARTED。
+
+
+### 2026-12-27：WP0 runner CI 关闭、表所有权与环境变量矩阵第一轮批量完成
+
+- PR #72 head `a74cb989988fbe8695faabe44c2056a2b638b682`；PR CI run `52047661012` success，Push workflow run `52047657173` success；PR 保持 Open / Draft / Unmerged。
+- runner 修复验收：Unit + PostgreSQL integration tests success；post-test audit ACL / trigger cleanup success；Next.js production build success。此前 catalog inventory 缺项已补齐，44 scripts / 44 maintenance entries 全部对齐。
+- 从 7 个 Drizzle schema 文件批量抽取 24 张表的候选所有者和逻辑引用字段：19 SSO/Auth、5 Calendar；明确列出 User / Session / Device / Recovery / Token / KeyVersion / Calendar identity references。所有 schema 文件未声明 .references()；当前 CI 无物理 FK/trigger gate 通过。
+- 明确跨域风险：Calendar 4 个列引用 SSO User；AuthAuditEvent 候选归 SSO，但当前 Calendar 仍读写该表；拆库后必须走已批准的 Outbox/Receipt 和授权审计执行管线。
+- 对 .env.example 23 个 active declarations、8 个 DB/operator/test-only variables、Compose/deploy variables、ambient process variables 做第一轮 owner/sensitivity/injection 对照。确认 Compose app 缺 MIGRATION_DATABASE_URL、DATABASE_ENVIRONMENT、SMTP、AUTH_KEY_FILE、APP_URL、AUTH_TRUSTED_CLIENT_IP_HEADER 等；Dockerfile 未声明 NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY build ARG；这些问题均归阶段 10，不提前改部署。
+- 本批把表 ownership/reference matrix 与 environment injection matrix 写入既有 WP0 inventory；两项仅完成静态第一轮映射，服务层实际引用/变量 consumer 与 validator 仍待逐项闭环。
+- WP0 继续 IN_PROGRESS；阶段 1 G0 和十阶段 50 个 G0–G4 单元均 NOT_STARTED。
