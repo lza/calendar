@@ -44,7 +44,8 @@ export function validateRequirementGovernance(input) {
   }
   if (documentationCommitIndex >= 0 && implementationCommitIndexes.some(index => index <= documentationCommitIndex)) errors.push("Documentation baseline must be committed strictly before every business implementation commit; same-commit documentation and implementation is forbidden.");
   const documentationCommit = documentationCommitIndex >= 0 ? commits[documentationCommitIndex] : undefined;
-  if (intake.documentationCommitSha && documentationCommit?.sha !== intake.documentationCommitSha) errors.push("Documentation baseline commit SHA does not match the verified governance documentation commit.");
+  if (typeof intake.documentationCommitSha !== "string" || !intake.documentationCommitSha.trim()) errors.push("A globally approved requirement must identify the verified documentation baseline commit SHA.");
+  else if (documentationCommit?.sha !== intake.documentationCommitSha) errors.push("Documentation baseline commit SHA does not match the verified governance documentation commit.");
   if (implementationCommitIndexes.length > 0) {
     if (typeof intake.implementationCommitSha !== "string" || !intake.implementationCommitSha.trim()) errors.push("Business implementation commits must be declared in the PR intake section.");
     else {

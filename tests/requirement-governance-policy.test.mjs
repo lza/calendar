@@ -148,3 +148,9 @@ test("recognizes every supported implementation root and source extension", () =
   }));
   assert.deepEqual(errors, []);
 });
+
+
+test("requires an explicit documentation baseline commit SHA", () => {
+  const errors = validateRequirementGovernance(input({ intake: { ...input().intake, documentationCommitSha: "" } }));
+  assert.ok(errors.some(error => error.includes("must identify the verified documentation baseline commit SHA")));
+});

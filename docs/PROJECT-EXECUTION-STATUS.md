@@ -4843,3 +4843,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 为避免只验证 `app/` 入口，新增所有 implementation roots（apps/packages/lib/src/components/drizzle/db）及 TS/TSX/JS/JSX/MJS/CJS/SQL 扩展名的组合测试。
 - 该测试同时验证多个 implementation commits 必须逐一声明，防止门禁只识别首个实现提交。
 - 下一轮以实际覆盖率为准；不降低 100% 门槛。
+
+
+### 2026-12-27：GOV-GOVERNANCE-001 文档基线 SHA 声明强化（CI 待复验）
+
+- PR CI run `51995645563` 的 34/34 策略测试通过，line/function 为 100%，branch 为 98.72%；门禁仍失败，未降低阈值。
+- 对照策略源码定位到文档基线 SHA 条件的短路分支：空字符串会跳过一致性检查，且 PR 模板要求提供 SHA，但检查器没有明确拒绝空值。
+- 修复为强制要求非空文档基线 SHA，并增加负向测试；保持 GOV/ADR、文档先行和 100% 覆盖率规则。
+- 本修复提交及 CI 结果待回填；PR #72 保持 Open / Draft / Unmerged。
