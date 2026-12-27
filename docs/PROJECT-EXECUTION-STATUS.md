@@ -5084,3 +5084,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - PR CI Run 52053931038：traceability gate、需求治理 policy coverage、阶段矩阵 policy coverage 均 success；WP0 disposition policy 专项测试 17/18 通过，100% 覆盖率门禁如实阻断（line 98.20%、branch 98.80%）。
 - 唯一失败来自负向测试只替换了首个“验收条件”，未删除 closure boundary 中所有该词，导致预期的缺失验收条件错误没有触发；已将测试输入改为 replaceAll，确保覆盖真实缺失分支。门禁不降级，不改动业务实现。
 - 当前分支 HEAD：528a81a024babdb8ceaa396dc98b4fc748e2d8f4。待本次测试修正提交触发的新 PR CI 验证；WP0 仍 IN_PROGRESS，50 个阶段矩阵单元仍全部 NOT_STARTED。
+
+
+### 2026-12-27：GOV-GOVERNANCE-003 G3 门禁接入 catalog
+
+- PR CI Run 52054120860：WP0 disposition policy 正负向测试及 100% lines/branches/functions coverage 步骤（step 17）success；Typecheck success；随后在 audit operation catalog coverage（step 21）失败。
+- 失败原因：新增纯只读治理 helper `scripts/lib/wp0-remediation-disposition-policy.mjs` 未登记到现有 `config/audit-operation-catalog.json` 的 maintenanceScripts 清单。该 helper 无数据库、外部网络或受保护业务数据副作用，应分类为 `repository-validation` / `read-only` / `auditRequired=false`；现已补齐 catalog 记录，不创建新 catalog。
+- 全量 PR CI 仍为 failure，不能标记 GOV-GOVERNANCE-003 CI_VERIFIED；修复后重跑完整 PR CI。

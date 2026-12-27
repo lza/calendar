@@ -1198,6 +1198,13 @@
       "reason": "Pure validation of the existing ten-stage progress matrix structure and sequential G0-G4 state transitions; no external side effects or protected business-data access."
     },
     {
+      "script": "scripts/lib/wp0-remediation-disposition-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure validation of the WP0 evidence-only boundary, ten-stage remediation backlog completeness, WP0 prerequisite state, and G4 implementation admission; no database access, external side effects or protected business-data access."
+    },
+    {
       "script": "scripts/maintenance-db-target.mjs",
       "classification": "policy-helper",
       "auditRequired": false,
