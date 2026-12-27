@@ -12741,8 +12741,371 @@
         "Continue remaining SSO and Calendar production persistence statement maps and whole-program transaction/helper review.",
         "Compare remaining Session/AuthDevice/AuthSession lock-taking callers with canonical User-first serialization; retain documented Session-first revokeAuthSession as a deliberate exception."
       ]
+    },
+    "registrationPasswordOpaqueRegistrationMap": {
+      "auditedHead": "cd0a909d080aac87e509f25611a4d5be8ed42b31",
+      "auditedAt": "2026-12-28",
+      "status": "TARGETED_REGISTRATION_PASSWORD_AND_OPAQUE_REGISTRATION_MAP_PARTIAL",
+      "scope": "Three SSO persistence services (account registration, legacy password change, OPAQUE prototype registration) and their route/test crosswalks. Delegated revokeUserAuthSessions and session persistence are referenced to §44/§45 and not recounted.",
+      "sourceFiles": [
+        {
+          "path": "lib/security/account-registration.ts",
+          "sha": "63a27e1a0180035cd5cf6948a0e16c8f66b07966"
+        },
+        {
+          "path": "lib/security/password-change.ts",
+          "sha": "d41d6fbf13570ce9ccb26d44e0c944513b7fbcfc"
+        },
+        {
+          "path": "lib/security/opaque-registration.ts",
+          "sha": "9ec2604db8eec72d7de2edaae0a6604878972863"
+        },
+        {
+          "path": "lib/db/schema/auth-core.ts",
+          "sha": "623fc5dc58202c87c7dc18468c0a7765c3bee4ce"
+        },
+        {
+          "path": "lib/db/schema/calendar.ts",
+          "sha": "265a74c174d80f53e2e0f1833abb035991380800"
+        },
+        {
+          "path": "lib/db/schema/password-reset.ts",
+          "sha": "2357a4261a98e6412617f5495b63feecc756c2b5"
+        },
+        {
+          "path": "tests/account-registration-audit.integration.test.ts",
+          "sha": "f8a09c1a9c9baf69ac77bf6110d3de378803914c"
+        },
+        {
+          "path": "tests/password-credential-audit.integration.test.ts",
+          "sha": "b2774b343656905f027f17c78f9e1c5ca7766e12"
+        },
+        {
+          "path": "tests/opaque-registration-challenge.integration.test.ts",
+          "sha": "a8c14e6fd0f64a02dda44656545ebf85ca8a9934"
+        },
+        {
+          "path": "app/api/auth/register/route.ts",
+          "sha": "6b6d052286720da7f32b835998bdc3a645c50cc4"
+        },
+        {
+          "path": "app/api/account/password/route.ts",
+          "sha": "34a1a4c4fb19c86f1698279cb71c1cdcc1672f43"
+        },
+        {
+          "path": "app/api/auth/opaque/registration/start/route.ts",
+          "sha": "7d95d872ace8ea465df9104e73f73202b3034fc6"
+        },
+        {
+          "path": "app/api/auth/opaque/registration/finish/route.ts",
+          "sha": "1150685b6da863b13b94b85beecad86cdf050e9b"
+        }
+      ],
+      "services": [
+        {
+          "name": "createRegisteredAccountWithAudit",
+          "tables": [
+            "User",
+            "CalendarSettings",
+            "AuthAuditEvent"
+          ],
+          "operations": [
+            {
+              "table": "User",
+              "write": [
+                "id",
+                "email",
+                "passwordHash",
+                "nickname",
+                "role",
+                "updatedAt"
+              ]
+            },
+            {
+              "table": "CalendarSettings",
+              "write": [
+                "id",
+                "userId",
+                "updatedAt"
+              ]
+            },
+            {
+              "table": "AuthAuditEvent",
+              "write": [
+                "id",
+                "userId",
+                "eventType",
+                "result",
+                "metadata"
+              ]
+            }
+          ],
+          "transaction": "One transaction inserts User, default CalendarSettings and USER_REGISTERED audit. The registration route performs password KDF and duplicate-email preflight before this transaction; unique-conflict race is mapped to the same generic response.",
+          "tests": [
+            "account registration, default calendar settings and audit event commit together"
+          ],
+          "limitations": [
+            "Only success atomicity is tested; no named injected audit-INSERT failure rollback test or direct HTTP handler test was identified."
+          ]
+        },
+        {
+          "name": "changeLegacyPassword",
+          "tables": [
+            "User",
+            "UserCredential",
+            "PasswordResetToken",
+            "AuthSession",
+            "DeviceEnrollmentChallenge",
+            "SecureChannel",
+            "RecoveryChallenge",
+            "AuthAuditEvent"
+          ],
+          "operations": [
+            {
+              "table": "User",
+              "read": [
+                "id"
+              ],
+              "filter": [
+                "id",
+                "passwordHash"
+              ],
+              "lock": [
+                "id"
+              ],
+              "write": [
+                "passwordHash"
+              ]
+            },
+            {
+              "table": "UserCredential",
+              "read": [
+                "authScheme",
+                "credentialVersion"
+              ],
+              "filter": [
+                "userId"
+              ],
+              "lock": [
+                "userId"
+              ],
+              "write": [
+                "id",
+                "userId",
+                "authScheme",
+                "credentialVersion",
+                "updatedAt"
+              ]
+            },
+            {
+              "table": "PasswordResetToken",
+              "filter": [
+                "userId"
+              ],
+              "write": [
+                "delete rows for userId"
+              ]
+            },
+            {
+              "table": "AuthSession",
+              "note": "Revoked through delegated revokeUserAuthSessions; see §44 table/column map."
+            },
+            {
+              "table": "DeviceEnrollmentChallenge",
+              "note": "Revoked through delegated revokeUserAuthSessions; see §44 table/column map."
+            },
+            {
+              "table": "SecureChannel",
+              "note": "Revoked through delegated revokeUserAuthSessions; see §44 table/column map."
+            },
+            {
+              "table": "RecoveryChallenge",
+              "note": "Revoked through delegated revokeUserAuthSessions; see §44 table/column map."
+            },
+            {
+              "table": "AuthAuditEvent",
+              "write": [
+                "id",
+                "userId",
+                "sessionId",
+                "deviceId",
+                "eventType",
+                "result",
+                "metadata"
+              ]
+            }
+          ],
+          "transaction": "Locks User then UserCredential; compare-and-swaps User.passwordHash against expected snapshot; upserts/increments UserCredential.credentialVersion; deletes password-reset tokens; delegates user-wide session/artifact revocation; inserts PASSWORD_CHANGED audit in same transaction. Password KDF occurs in the route before service transaction.",
+          "tests": [
+            "password change writes a success audit event in the credential transaction",
+            "password change rolls back credential mutation when audit persistence fails"
+          ],
+          "route": "PATCH /api/account/password verifies current password and hashes replacement before transaction; after password transaction commits, it destroys old cookie/session and issues a new session through §45 persistAuthSession. Those renewal steps are not in the password-change transaction.",
+          "limitations": [
+            "Service tests prove successful credential/session mutation and audit-failure rollback, but do not invoke PATCH handler or assert the post-commit cookie/session renewal failure branches."
+          ]
+        },
+        {
+          "name": "startOpaqueRegistrationChallenge / finishOpaqueRegistrationChallenge",
+          "tables": [
+            "User",
+            "UserCredential",
+            "OpaqueRegistrationChallenge",
+            "AuthAuditEvent"
+          ],
+          "operations": [
+            {
+              "table": "User",
+              "read": [
+                "id",
+                "email",
+                "passwordHash"
+              ],
+              "filter": [
+                "id"
+              ],
+              "lock": [
+                "id"
+              ],
+              "write": []
+            },
+            {
+              "table": "UserCredential",
+              "read": [
+                "authScheme",
+                "credentialVersion",
+                "opaqueRecord",
+                "opaqueKeyId"
+              ],
+              "filter": [
+                "userId"
+              ],
+              "lock": [
+                "userId"
+              ],
+              "write": [
+                "id",
+                "userId",
+                "authScheme",
+                "credentialVersion",
+                "opaqueRecord",
+                "opaqueKeyId",
+                "updatedAt"
+              ]
+            },
+            {
+              "table": "OpaqueRegistrationChallenge",
+              "read": [
+                "id",
+                "userId",
+                "credentialVersion",
+                "consumedAt",
+                "expiresAt"
+              ],
+              "filter": [
+                "userId",
+                "id",
+                "consumedAt",
+                "expiresAt"
+              ],
+              "lock": [
+                "id"
+              ],
+              "write": [
+                "id",
+                "userId",
+                "credentialVersion",
+                "expiresAt",
+                "consumedAt"
+              ]
+            },
+            {
+              "table": "AuthAuditEvent",
+              "write": [
+                "id",
+                "userId",
+                "sessionId",
+                "deviceId",
+                "eventType",
+                "result",
+                "metadata"
+              ]
+            }
+          ],
+          "transaction": "Start locks User and UserCredential, revalidates the pre-transaction password-hash snapshot, initializes a legacy credential row only if absent, revokes prior unconsumed challenges, inserts a new five-minute challenge and OPAQUE_REGISTRATION_STARTED audit. OPAQUE server response generation occurs after this transaction. Finish locks User, conditionally consumes the owner-bound unexpired challenge, locks/rechecks UserCredential/version/scheme, conditionally stores opaqueRecord+opaqueKeyId, and inserts OPAQUE_REGISTRATION_COMPLETED audit in the same transaction. Prototype finish deliberately leaves authScheme LEGACY_SCRYPT so existing login remains active.",
+          "lockOrder": "Both start and finish acquire User first. Start then locks UserCredential before replacing challenge rows; finish claims the challenge before locking UserCredential. Same-user operations serialize on User row, preventing their secondary lock-order difference from overlapping.",
+          "tests": [
+            "OPAQUE registration challenge is owner-bound and can be consumed only once",
+            "concurrent OPAQUE registration starts replace the previous pending challenge",
+            "OPAQUE registration start rejects a stale password-hash snapshot",
+            "OPAQUE registration finish rolls back challenge consumption on credential-version mismatch",
+            "expired OPAQUE registration challenge cannot be consumed",
+            "concurrent OPAQUE registration finish attempts have exactly one winner"
+          ],
+          "limitations": [
+            "Tests cover challenge ownership, single use, stale snapshots, expiry, concurrency and credential-version rollback; no named injected audit-failure rollback case or direct HTTP handler suite was identified."
+          ]
+        }
+      ],
+      "ownershipFinding": {
+        "status": "CROSS_DOMAIN_OWNERSHIP_DEPENDENCY_OPEN",
+        "finding": "The manifest assigns lib/security/account-registration.ts to SSO, but the transaction also inserts CalendarSettings. Target architecture assigns identity/credentials to SSO and Calendar settings to the Calendar domain; Stage 6/7 separate the databases. This is current cross-domain transaction coupling and must not be carried into an SSO-owned database service unchanged.",
+        "requiredDisposition": "At Stage 6/7 decide how Calendar-owned default settings are provisioned across the database boundary (for example Calendar-owned idempotent provisioning/orchestration or relying on documented implicit defaults where product semantics permit). Preserve current behavior until that stage; no early cross-database or service rewrite in Stage 1 G4."
+      },
+      "auditCatalog": {
+        "entries": [
+          {
+            "operationKey": "calendar.auth.register.post",
+            "route": "POST /api/auth/register",
+            "events": [
+              "USER_REGISTERED"
+            ],
+            "outcomeCoverageStatus": "pending"
+          },
+          {
+            "operationKey": "calendar.account.password.patch",
+            "route": "PATCH /api/account/password",
+            "events": [
+              "PASSWORD_CHANGED",
+              "LOGOUT",
+              "LOGIN_SUCCESS"
+            ],
+            "outcomeCoverageStatus": "pending"
+          },
+          {
+            "operationKey": "calendar.auth.opaque.registration.start.post",
+            "route": "POST /api/auth/opaque/registration/start",
+            "events": [
+              "OPAQUE_REGISTRATION_STARTED"
+            ],
+            "outcomeCoverageStatus": "pending"
+          },
+          {
+            "operationKey": "calendar.auth.opaque.registration.finish.post",
+            "route": "POST /api/auth/opaque/registration/finish",
+            "events": [
+              "OPAQUE_REGISTRATION_COMPLETED"
+            ],
+            "outcomeCoverageStatus": "pending"
+          }
+        ],
+        "findings": [
+          "All four catalog entries have implementationStatus verified and operationKeyPersisted true, but outcomeCoverageStatus remains pending.",
+          "Password-change route commits credential change and user-wide session revocation first, then clears the current cookie and issues a replacement session; route-level failure and audit-event ordering require direct HTTP assertions.",
+          "The catalog lists LOGOUT among possible password-change events. The service's user-wide revocation occurs before destroyAuthSession is called, so the latter may be an idempotent no-op for the already-revoked current session; confirm whether PASSWORD_CHANGED plus LOGIN_SUCCESS is the intended event sequence or whether a distinct logout event is required.",
+          "Registration service writes USER_REGISTERED in the same transaction as both User and CalendarSettings. Its only named DB test proves success commit; audit-failure rollback is not directly tested.",
+          "OPAQUE registration challenge tests do not directly test audit-INSERT failure rollback; Route Handler HTTP status/body/cache headers and post-transaction OPAQUE-server failure branches remain open."
+        ]
+      },
+      "nextSteps": [
+        "Resolve SSO account-registration versus CalendarSettings ownership at the Stage 6/7 database boundary; do not split the current transaction early.",
+        "Add registration audit-failure rollback test and direct HTTP route coverage in the planned acceptance harness.",
+        "Add OPAQUE registration audit-failure rollback assertions and direct HTTP coverage for disabled, rate-limited, invalid, stale, duplicate and success branches.",
+        "Clarify password-change catalog event sequence and test post-commit cookie/session renewal outcomes.",
+        "Continue remaining SSO persistence services and maintenance scripts; retain all catalog outcomeCoverageStatus pending until each applicable branch is evidenced."
+      ]
     }
   },
-  "auditedHead": "be273cb60fb6119a43abe4794d537b5a74223dfe",
+  "auditedHead": "cd0a909d080aac87e509f25611a4d5be8ed42b31",
   "auditedAt": "2026-12-28"
 }

@@ -1617,3 +1617,51 @@ No dedicated HTTP tests invoking the two device-enrollment Route Handler exports
 - Continue the shared HTTP acceptance harness for both device-enrollment handlers and the remaining SSO/Calendar persistence statement maps.
 - No runtime, schema, migration, test behavior, workspace or CI workflow changed. This does not close the full 24-table/225-column map, 31-route HTTP acceptance, KEK lifecycle, rate-limit concurrency suite or G4 asset ownership blockers.
 
+## 46. SSO registration, password-change and OPAQUE registration statement/test crosswalk (2026-12-28)
+
+**Audited baseline:** `cd0a909d080aac87e509f25611a4d5be8ed42b31`. Scope: `account-registration.ts`, `password-change.ts`, `opaque-registration.ts`, their named PostgreSQL suites and four direct Route Handler callers. Delegated session/artifact revocation and session persistence remain cross-referenced to §§44–45.
+
+### 46.1 Account registration
+
+`createRegisteredAccountWithAudit` inserts `User`, `CalendarSettings` and `USER_REGISTERED` `AuthAuditEvent` in one transaction. The route hashes the password and performs duplicate-email preflight before the transaction; a concurrent unique-email conflict is returned through the same generic response.
+
+**Cross-domain ownership finding:** the manifest currently assigns `lib/security/account-registration.ts` to SSO, but the same transaction creates Calendar-owned `CalendarSettings`. The target architecture assigns identity/credentials to SSO and settings to Calendar; Stage 6/7 will separate their databases. This is a real ownership/provisioning dependency, not permission to move or rewrite code in G4. Stage 6/7 must decide Calendar-owned idempotent provisioning/orchestration or whether documented implicit defaults can replace row creation without changing product semantics. Preserve current behavior until that stage.
+
+Named DB evidence proves the three rows commit together. Only the success path is named; no dedicated audit-INSERT failure rollback or direct registration HTTP test was identified.
+
+### 46.2 Legacy password change
+
+`changeLegacyPassword` locks `User` then `UserCredential`; compare-and-swaps the expected `User.passwordHash`; inserts/updates `UserCredential` and increments credentialVersion; deletes the user's password-reset tokens; delegates user-wide Session/device-enrollment/channel/recovery revocation to the §44 helper; then writes `PASSWORD_CHANGED` audit in the same transaction.
+
+The route verifies the current password and computes the new password hash before the transaction. After the credential transaction commits, it clears the old cookie/session and creates a replacement Session through the §45 persistence path. Thus the credential mutation, old-session revocation and audit are atomic, while cookie clearing and replacement-session issuance are subsequent operations and need route-level failure assertions.
+
+Named PostgreSQL tests prove successful credential-version increment, session revocation, trusted session/device audit attribution and full rollback when the audit insert fails. They do not invoke the PATCH Route Handler.
+
+The operation catalog lists `PASSWORD_CHANGED`, `LOGOUT` and `LOGIN_SUCCESS` for this route. Since user-wide revocation happens before `destroyAuthSession`, the latter may encounter an already-revoked Session and be idempotent; confirm whether `PASSWORD_CHANGED + LOGIN_SUCCESS` is the intended event sequence or whether a separate logout event is required. Do not alter event behavior in this evidence-only pass.
+
+### 46.3 OPAQUE prototype registration
+
+- Start locks User and UserCredential, revalidates the password-hash snapshot supplied by the route, creates a legacy credential row only if absent, revokes prior unconsumed owner challenges, inserts a five-minute `OpaqueRegistrationChallenge` and `OPAQUE_REGISTRATION_STARTED` audit in one transaction. OPAQUE server response generation happens after the transaction.
+- Finish locks User, conditionally consumes the owner-bound/unexpired challenge, locks and rechecks UserCredential scheme/version, conditionally stores `opaqueRecord` and `opaqueKeyId`, and writes `OPAQUE_REGISTRATION_COMPLETED` audit in the same transaction. This prototype intentionally leaves `authScheme = LEGACY_SCRYPT`, preserving the existing legacy login path.
+- Both operations acquire the User row first. Their secondary lock order differs (start locks UserCredential before replacing challenge rows; finish claims challenge before UserCredential), but same-user operations serialize on the User row before reaching those locks.
+- Existing tests cover owner binding, one-time consumption, concurrent start replacement, stale password-hash snapshot, credential-version rollback, expiry and concurrent finish single-winner. No named audit-insert failure rollback or direct HTTP handler suite was identified.
+
+### 46.4 Operation catalog and acceptance gaps
+
+| Operation | Catalog event(s) | Current outcome coverage |
+|---|---|---|
+| `POST /api/auth/register` | `USER_REGISTERED` | pending |
+| `PATCH /api/account/password` | `PASSWORD_CHANGED`, `LOGOUT`, `LOGIN_SUCCESS` | pending |
+| `POST /api/auth/opaque/registration/start` | `OPAQUE_REGISTRATION_STARTED` | pending |
+| `POST /api/auth/opaque/registration/finish` | `OPAQUE_REGISTRATION_COMPLETED` | pending |
+
+All four entries currently have production operation-key bindings, but their catalog `outcomeCoverageStatus` remains pending. Service/DB tests do not substitute for Route Handler HTTP status/body/header/cookie and database before/after assertions.
+
+### 46.5 Follow-up
+
+- Resolve SSO registration versus CalendarSettings ownership at the Stage 6/7 database boundary; no early cross-domain rewrite.
+- Add registration audit-failure rollback evidence.
+- Add OPAQUE registration audit-failure rollback and direct HTTP assertions for disabled, rate-limited, invalid, stale, duplicate and success branches.
+- Clarify password-change event ordering and test post-commit cookie/session renewal outcomes.
+- No runtime, schema, migration, test behavior, workspace or CI workflow changed. No catalog outcome is promoted and no G4 asset disposition is silently changed.
+

@@ -6083,3 +6083,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 明确记录审计待决项：过期或credential-version失效的Session清理调用`revokeAuthSession`时未指定LOGOUT事件；需与平台审计事件目录核对是否要求专用自动撤销事件。两个设备登记handler仍缺直接HTTP测试。
 - 本批只更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10全部G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。
 - 下一步：先解决审计事件语义的文档处置，再继续剩余SSO/Calendar语句映射；不提前创建workspace、不迁移源码、不拆分数据库。
+
+## 2026-12-28 — 阶段 1 G4：Account Registration / Password Change / OPAQUE Registration 交叉审查
+
+- 首先核验上一提交 `cd0a909d080aac87e509f25611a4d5be8ed42b31`：PR Shared CI Run `52135771238` / Job `161212882943` completed / success，45/45 steps；Push Run `52135765517` success。PR #72 head与分支一致，仍 Open / Draft / Unmerged。
+- 新增蓝图 §46 和manifest `reviewAudit.registrationPasswordOpaqueRegistrationMap`。审查 `account-registration.ts`、`password-change.ts`、`opaque-registration.ts`、对应auth/calendar/password-reset schema、account registration/password credential/OPAQUE registration集成测试，以及register/password/OPAQUE registration start/finish路由和审计目录。
+- 记录account registration在一个事务内写User、CalendarSettings、USER_REGISTERED审计；发现其资产owner为SSO但写入Calendar-owned settings，属于阶段6/7分库时必须处理的跨域初始化依赖。阶段1 G4不提前拆分或改写。
+- Password change事务执行User→UserCredential锁定、密码hash compare-and-swap、credentialVersion递增、reset token清理、委托user-wide Session/安全状态撤销及PASSWORD_CHANGED同事务审计。审计失败回滚有专门PostgreSQL测试；路由提交后cookie清理与新Session签发尚缺HTTP故障分支验收。
+- OPAQUE registration start/finish使用User作为串行化锁；现有测试覆盖挑战owner/单次消费、并发start替换、密码快照过期、credential version rollback、挑战过期及finish并发单胜者。缺专门audit INSERT失败回滚与真实Route Handler HTTP测试。
+- Catalog四个operation均已有生产operationKey绑定，但outcomeCoverageStatus均pending。密码修改的事件目录包含PASSWORD_CHANGED/LOGOUT/LOGIN_SUCCESS；需核实user-wide revoke后destroyAuthSession幂等调用是否按设计不产生额外LOGOUT。本轮只记录待核实，不改语义。
+- 只更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10全部G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。
+- 下一步继续剩余SSO与Calendar persistence statement maps，并扩展统一HTTP验收清单；跨数据库所有权问题按阶段6/7处理。
