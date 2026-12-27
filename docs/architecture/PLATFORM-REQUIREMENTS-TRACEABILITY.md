@@ -437,3 +437,13 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 已有PostgreSQL锁顺序回归测试：人为持有AuthDevice行锁，恢复完成等待该锁时验证AuthSession尚未被锁定，证明该场景下device→session顺序；不夸大为全系统无死锁证明。
 - 恢复码消费测试覆盖wrong owner、replay、并发single-winner、过期/状态拒绝及审计失败时code消费和factor transition同时回滚。
 - 该批是逻辑引用和锁序列的局部证据，不关闭全24表逻辑引用/225列CRUD图，也不替代Recovery routes直接HTTP验收。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+### 阶段 1 G4 — SSO 认证持久化与 OPAQUE 登录执行边界补充审查（2026-12-28）
+
+- 精确审查基线 `8ecf3dd0c22fee5d61f2c7ead0776f056f31a965`；上一提交 PR Shared CI Run `52142477770` / Job `161234406795` success，45/45步骤全部成功；PR #72保持Open / Draft / Unmerged，branch HEAD与PR head一致。
+- 新增G4蓝图§56和manifest `reviewAudit.ssoAuthPersistenceAndOpaqueLoginExecutionBoundary`，复核 `auth-persistence.ts`、`login-audit.ts`、`opaque-login.ts`、`opaque-login-state.ts`、`auth-key-rotation.ts` 五个文件及源blob SHA。
+- 设备撤销锁Device后按ID顺序锁Session、EnrollmentChallenge、SecureChannel、RecoveryChallenge，并同事务写DEVICE_REVOKED；用户级撤销以User为串行化点并撤销所有相关artifact；单Session撤销只有调用方显式指定LOGOUT才写LOGOUT审计。自动过期/credential-version撤销的审计事件语义留待Stage2/8分类。
+- OPAQUE登录先消费一次性状态，再完成协议验证和credential-version检查，最后创建应用Session；协议sessionKey不是应用Session token。状态签发的DEK wrap/encryption发生在事务外，DB事务内重验User/Credential并写入密文状态及审计。状态消费在传入executor上claim后执行key unwrap/decrypt；若executor为外层事务，密码学处理也处于该事务作用域，真实生产调用路径和持续时间仍待核实。
+- KEK rotation入口只创建受锁保护的PREPARING意图，不具备完整quiescence/reference scan/rewrap/reconcile/retirement执行器；继续禁止执行轮换或手工删除旧KEK。
+- 本批只更新既有G4蓝图、资产清单、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化，未运行本地数据库或密钥操作。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker仍OPEN。31路由HTTP验收、24表/225列完整CRUD图和事务helper传递图继续OPEN。

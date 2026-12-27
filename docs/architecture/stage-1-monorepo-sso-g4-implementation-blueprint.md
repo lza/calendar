@@ -1960,3 +1960,29 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - Stage 2/8: retain deterministic dependent-row lock ordering and single-use revocation semantics; preserve the lock-order regression test and evaluate lock duration only with representative measurement.
 - Stage 1 G4: this service/DB evidence does not substitute for the direct HTTP acceptance of the recovery-finish and recovery-code routes. Their route-level status/body/header/session behavior remains open.
 - Evidence-only; no runtime/schema/migration/test/CI/workspace/DB/key-file/deployment changes or execution.
+
+
+## 56. SSO authentication persistence and OPAQUE login execution-boundary follow-up (2026-12-28)
+
+### 56.1 Revocation statements and lock boundaries
+
+- Reviewed `lib/security/auth-persistence.ts` at blob `17ba2e6b0cb064f8a77ad8eed224719b8f578148`.
+- Device-scoped revocation locks the device first, then locks its sessions in primary-key order, pending enrollment challenges, active secure channels and pending recovery challenges. It revokes the dependent state and appends `DEVICE_REVOKED` in the same transaction.
+- User-wide revocation uses the User row as the serialization point, then locks sessions, enrollment challenges, secure channels and recovery challenges in deterministic ID order. It revokes these artifacts inside the caller transaction but does not append an independent audit event; the enclosing credential-change/recovery operation owns the overall audit outcome.
+- Single-session revocation locks the session first, then dependent enrollment challenges, secure channels and recovery challenges. A `LOGOUT` event is appended only when the caller explicitly passes the `LOGOUT` event type. Automatic expiry/credential-version cleanup must not be silently equated with user-initiated logout; its audit semantics remain a Stage 2/8 catalog decision.
+- `completeRecoveryWithChallenge` locks User → UserCredential → AuthDevice → AuthSession → RecoveryChallenge, conditionally consumes the challenge using PostgreSQL `clock_timestamp()` and an expiry/session predicate, and then invokes its injected callback. The previously bounded 31-route review found its callback use in integration tests and no production Route Handler caller in that reviewed scope; this is not a claim about every possible repository reference.
+
+### 56.2 OPAQUE login and encrypted state
+
+- Reviewed `login-audit.ts`, `opaque-login.ts`, and `opaque-login-state.ts` at the source blob SHAs recorded in `reviewAudit.ssoAuthPersistenceAndOpaqueLoginExecutionBoundary`.
+- `recordLoginFailure` catches persistence errors and returns `null` to preserve generic authentication behavior. §55 already corrected the evidence: the PostgreSQL integration suite explicitly tests both metadata privacy and injected audit-insert failure. The remaining question is policy classification/monitoring, not missing test coverage.
+- `completeOpaqueLogin` consumes the one-time state before protocol verification, checks the credential-version snapshot, validates the bounded protocol session key, and only then creates the application session. The OPAQUE protocol session key is not the application session token.
+- `persistOpaqueLoginState` performs DEK generation/wrapping and encryption before the database transaction; the transaction then locks User → UserCredential, revalidates OPAQUE scheme/version/key binding, computes expiry from PostgreSQL time, prunes eligible rows, inserts the encrypted envelope and appends the challenge-issued audit atomically.
+- `consumeOpaqueLoginState` claims the row using a conditional update and PostgreSQL time, then unwraps/decrypts through the supplied executor. If invoked with an already-open `DatabaseTransaction`, unwrap/decryption execute while that outer transaction remains open. The production caller and transaction scope must be reconstructed before classifying this as a runtime lock-duration issue; no timing measurement was performed.
+
+### 56.3 KEK rotation boundary and disposition
+
+- `startAuthKeyRotation` is only a guarded intent-creation operation: it locks old/new KEK metadata in sorted ID order, checks purposes/statuses and existing active rotations, then inserts a `PREPARING` intent under SERIALIZABLE isolation.
+- This does not implement global write quiescence, crash recovery, persistent envelope reference scanning, online rewrap, reconciliation or retirement approval/execution. The existing KEK runbook limitation remains authoritative; do not run rotation or manually remove old KEKs.
+- Stage 2/8 receives the automatic-session-revocation audit classification, LOGIN_FAILURE telemetry policy classification and any measured OPAQUE transaction-duration work. Stage 3/4 receives the ownership/version predicates and no-FK logical-reference mapping. Stage 1 G4 retains direct HTTP acceptance and full transaction/helper graph as open work.
+- Evidence-only. No runtime/schema/migration/test behavior/workspace/CI workflow/database/key-file/deployment changes or execution. This five-file review does not close the full 24-table/225-column map, all 31 Route Handler HTTP acceptance items, the transitive transaction/helper graph, the 13 `REVIEW_REQUIRED` assets or the logger-owner blocker.

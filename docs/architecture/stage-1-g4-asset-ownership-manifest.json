@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "51fab542ab5b679512dd965a2279411db9700247",
+    "auditedHead": "8ecf3dd0c22fee5d61f2c7ead0776f056f31a965",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -14091,8 +14091,71 @@
         "Lock-order test proves one targeted AuthDevice→AuthSession ordering scenario, not absence of every possible deadlock across the entire application.",
         "No runtime test was executed in this documentation-only audit; cited tests are source evidence and CI execution status is tracked separately."
       ]
+    },
+    "ssoAuthPersistenceAndOpaqueLoginExecutionBoundary": {
+      "auditedHead": "8ecf3dd0c22fee5d61f2c7ead0776f056f31a965",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_SSO_AUTH_PERSISTENCE_AND_OPAQUE_LOGIN_EXECUTION_BOUNDARY",
+      "sourceBlobs": [
+        {
+          "path": "lib/security/auth-persistence.ts",
+          "sha": "17ba2e6b0cb064f8a77ad8eed224719b8f578148"
+        },
+        {
+          "path": "lib/security/login-audit.ts",
+          "sha": "1e43583d11a756dd319542f2b760245630d59a46"
+        },
+        {
+          "path": "lib/security/opaque-login.ts",
+          "sha": "08ef2db4d0887d25bc32ef0f3584f388785a8f67"
+        },
+        {
+          "path": "lib/security/opaque-login-state.ts",
+          "sha": "0d376d540ccae92f1a653ebd1eef8b1c7d457c60"
+        },
+        {
+          "path": "lib/security/auth-key-rotation.ts",
+          "sha": "1a9347ed8a95a2857cc4efe405cac558f4e11549"
+        }
+      ],
+      "findings": [
+        "auth-persistence.ts provides distinct device-scoped, user-scoped and single-session revocation paths. Device revocation locks the device first, then snapshots/locks sessions in primary-key order, then pending enrollment challenges, active secure channels and pending recovery challenges before revoking dependent state and appending DEVICE_REVOKED in the same transaction.",
+        "User-wide revocation uses User as the serialization point, then locks sessions, enrollment challenges, secure channels and recovery challenges in deterministic ID order; it revokes dependent artifacts in the same caller transaction but does not itself append a separate audit event. Callers must be reviewed for the enclosing credential-change/recovery audit contract.",
+        "Single-session revocation locks the session first, revokes its dependent enrollment challenges, secure channels and recovery challenges, and writes LOGOUT only when the caller explicitly supplies the LOGOUT event type. Automatic expiry/credential-version cleanup call sites therefore remain an audit-catalog crosswalk item rather than being assumed equivalent to user-initiated logout.",
+        "completeRecoveryWithChallenge uses raw SQL to lock User, UserCredential, AuthDevice, AuthSession and RecoveryChallenge, then conditionally consumes the challenge using PostgreSQL clock_timestamp() and an expiry/session predicate before invoking the injected callback. Existing bounded review found its callback use in integration tests; no production Route Handler caller was identified in the previously reviewed 31-route scope.",
+        "recordLoginFailure wraps insertion in a transaction, catches persistence errors, emits only a generic error name and returns null. The failure-injection test evidence from §55 confirms this is an intentional best-effort telemetry path; its policy classification remains Stage 2/8.",
+        "completeOpaqueLogin consumes the one-time state before protocol finish, validates the persisted credential-version snapshot, bounds the returned protocol sessionKey and only then invokes application-session creation. The protocol sessionKey is not itself used as the application session token.",
+        "persistOpaqueLoginState generates and wraps the DEK and encrypts state before opening the database transaction; inside the transaction it locks User then UserCredential, revalidates OPAQUE scheme/version/key ID/material, computes expiry from PostgreSQL clock, prunes eligible state, inserts the encrypted envelope and appends challenge-issued audit atomically.",
+        "consumeOpaqueLoginState claims the row with a conditional UPDATE using PostgreSQL clock, then reads and decrypts it and unwraps the DEK through the key provider using the supplied executor. If a caller supplies an already-open DatabaseTransaction, key-provider unwrap and decryption occur while that outer transaction remains open; production caller/transaction duration must be verified before treating this as a measured runtime issue.",
+        "startAuthKeyRotation is an intent-creation gate only: it locks old/new KEK metadata in sorted ID order, validates purposes and lifecycle statuses, checks for an active rotation and inserts PREPARING under SERIALIZABLE isolation. The runbook and prior review still establish that the global rotation executor, reference scan, rewrap, reconcile and retirement lifecycle are not implemented."
+      ],
+      "stageAssignments": {
+        "stage2": [
+          "Classify best-effort LOGIN_FAILURE telemetry under platform audit completeness and define monitoring/operational handling.",
+          "Resolve whether automatic expiry or credential-version session revocation needs a distinct audit event; preserve the distinction from user-initiated LOGOUT.",
+          "Measure OPAQUE state unwrap/proof processing transaction duration only after confirming production callers and executor scope."
+        ],
+        "stage3": [
+          "Include device/session/challenge ownership predicates and OPAQUE state owner/version bindings in the complete no-physical-FK logical-reference inventory."
+        ],
+        "stage4": [
+          "Complete the cross-table CRUD and logical-reference map for AuthDevice, AuthSession, RecoveryChallenge, DeviceEnrollmentChallenge, SecureChannel, OpaqueLoginState and UserCredential."
+        ],
+        "stage8": [
+          "Preserve user/device/session serialization points, deterministic dependent-row lock order, one-time challenge consumption and same-transaction revocation/audit semantics."
+        ],
+        "stage1G4": [
+          "Trace direct Route Handler callers and test-layer evidence for login start/finish, automatic session cleanup and all remaining SSO mutations; do not infer HTTP acceptance from service tests."
+        ]
+      },
+      "limitations": [
+        "Bounded source review of five files; not a complete 24-table/225-column statement map or whole-program transaction/helper graph.",
+        "The review did not re-run or directly inspect all named PostgreSQL tests in this batch; previously documented test evidence remains separately scoped.",
+        "The actual production caller paths for consumeOpaqueLoginState and completeOpaqueLogin were not fully reconstructed in this batch; transaction-duration observations are conditional, not measured defects.",
+        "No runtime, schema, migration, test behavior, workspace, CI workflow, database, key file or deployment target was changed or executed."
+      ]
     }
   },
-  "auditedHead": "15be84cbcf1dcf91a55ff0361f7df9e6a7e3058a",
+  "auditedHead": "8ecf3dd0c22fee5d61f2c7ead0776f056f31a965",
   "auditedAt": "2026-12-28"
 }

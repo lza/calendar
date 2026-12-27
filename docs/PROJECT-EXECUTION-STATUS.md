@@ -6187,3 +6187,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 直接测试证据：跨用户challenge→recovery引用、dangling recovery、missing credential拒绝；AuthDevice锁等待期间AuthSession未提前锁定；并发finish single-winner；AuthSession更新或审计插入失败时全事务回滚。Recovery-code consumption测试覆盖wrong owner、replay、并发竞争和审计失败回滚。
 - 仅更新现有G4蓝图、manifest、中央矩阵、执行台账；无代码/测试行为/schema/migration/CI workflow/workspace/数据库/密钥/部署变更或执行。
 - 下一步继续完整SSO statement/column map和跨函数transaction/helper graph；把challenge→recovery等逻辑引用证据纳入阶段3/4统一清单。31路由HTTP验收仍开放。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。
+
+
+## 2026-12-28 — 阶段 1 G4：SSO 认证持久化与 OPAQUE 登录执行边界补充审查
+
+- 核验精确基线 `8ecf3dd0c22fee5d61f2c7ead0776f056f31a965`：PR Shared CI Run `52142477770` / Job `161234406795` completed / success，45/45步骤全部成功；Branch HEAD与PR #72 head一致。PR #72保持Open / Draft / Unmerged。
+- 新增G4蓝图§56与manifest `reviewAudit.ssoAuthPersistenceAndOpaqueLoginExecutionBoundary`，审查认证持久化、设备/用户/Session撤销、OPAQUE登录状态签发与消费、LOGIN_FAILURE best-effort telemetry及KEK rotation入口。
+- 确认设备撤销按device→sessions→enrollment challenges→secure channels→recovery challenges的依赖顺序锁定并同事务写DEVICE_REVOKED；用户级撤销以User行锁作为串行化点；单Session只有显式LOGOUT调用才产生LOGOUT事件。自动Session过期/凭据版本失效的审计分类留待Stage2/8，不擅自增加事件。
+- OPAQUE login先claim一次性状态，再执行协议finish和credential-version复核，之后才创建应用Session；opaque protocol sessionKey不作为应用Session token。状态签发先在事务外wrap DEK/encrypt，再在事务内复核User/Credential、保存密文状态和审计。状态消费通过传入executor解密；若调用方传入外层事务，unwrap/decrypt也会占用该事务作用域，必须先核实生产调用链再决定是否属于实际锁时长问题。
+- KEK rotation仅创建PREPARING意图，不具备完整rewrap/reconcile/retire执行能力；未执行任何密钥操作。五文件审查为局部证据，不关闭全表CRUD图、事务helper传递图或HTTP验收。
+- 本批仅更新既有G4蓝图、资产清单、中央矩阵、执行台账；无代码/测试行为/schema/migration/CI workflow/workspace/数据库/密钥/部署变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker仍OPEN。
+- 下一步：核实 `consumeOpaqueLoginState` 的生产调用executor边界；继续剩余SSO/Calendar SQL statement-to-column映射和事务helper递归图；合并统一31 Route Handler HTTP验收追踪。G4准入阻塞未解除前不创建workspace、不迁移源码、不拆分数据库。
