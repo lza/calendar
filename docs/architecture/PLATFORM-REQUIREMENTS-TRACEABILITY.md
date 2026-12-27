@@ -427,3 +427,13 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 发现直接Route Handler在签发事务回调内执行OPAQUE finishLogin，意味着User/Credential锁覆盖密码学证明处理；未发现外部HTTP调用证据，但需阶段2/8测量事务锁持有时间，不能在未证明等价重放防护前拆开one-time proof与签发原子性。
 - `POST /api/account/opaque-recovery-codes`仅出现在opt-in多路由HTTP suite；Shared CI未启用该suite，因此真实HTTP验收仍OPEN。未提升审计目录outcome coverage，也未关闭31路由HTTP矩阵。
 - 本批只更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。
+
+
+### 阶段 1 G4 — 审计证据纠正与 OPAQUE 恢复完成逻辑引用/锁顺序复核（2026-12-28）
+
+- 对§54.1进行证据纠正：上一轮文件名扫描遗漏 `tests/login-failure-audit.integration.test.ts`。直接读取确认其包含两个PostgreSQL集成测试：正常LOGIN_FAILURE metadata隐私断言，以及注入AuthAuditEvent INSERT失败后helper返回null且无事件行。故“缺少失败路径测试”结论撤销；best-effort策略是否符合平台审计完整性规范仍需阶段2/8治理分类。
+- 新增G4蓝图§55与manifest `reviewAudit.opaqueRecoveryCompletionLogicalReferenceFollowup`。恢复完成流程在应用层验证challenge→recovery的owner一致性，无物理FK；测试显式构造跨用户引用、dangling recovery和missing credential并验证拒绝且不改变凭据/恢复状态。
+- 恢复完成在同一事务中执行credential version CAS、恢复状态完成、其他恢复artifact撤销、密码重置token删除、session/device/channel/challenge撤销及审计写入。测试覆盖并发single-use、session revoke/audit故障时全事务回滚。
+- 已有PostgreSQL锁顺序回归测试：人为持有AuthDevice行锁，恢复完成等待该锁时验证AuthSession尚未被锁定，证明该场景下device→session顺序；不夸大为全系统无死锁证明。
+- 恢复码消费测试覆盖wrong owner、replay、并发single-winner、过期/状态拒绝及审计失败时code消费和factor transition同时回滚。
+- 该批是逻辑引用和锁序列的局部证据，不关闭全24表逻辑引用/225列CRUD图，也不替代Recovery routes直接HTTP验收。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

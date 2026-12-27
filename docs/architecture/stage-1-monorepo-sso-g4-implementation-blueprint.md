@@ -1938,3 +1938,25 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - Stage 2/8: classify best-effort `LOGIN_FAILURE` telemetry under platform audit completeness; add a fault-injected login-audit test; measure OPAQUE proof callback transaction/lock duration; retain the same-transaction one-time proof and code issuance semantics unless a separately tested design proves equivalent replay resistance.
 - G4: retain the direct `POST /api/account/opaque-recovery-codes` HTTP gap in the unified 31-route acceptance inventory. Do not mark its opt-in suite as executed by Shared CI.
 - This is evidence-only. No runtime, schema, migration, test behavior, workspace, CI workflow, database, key file or deployment target was changed or executed. It does not close any of the 13 `REVIEW_REQUIRED` assets, the logger-owner blocker, full 24-table/225-column statement mapping, transitive transaction/helper graph or route-level HTTP acceptance.
+
+
+## 55. Audit evidence correction and OPAQUE recovery completion logical-reference/lock-order acceptance (2026-12-28)
+
+**Correction to §54.1:** The initial bounded test-name scan missed `tests/login-failure-audit.integration.test.ts`. Direct inspection confirms two PostgreSQL integration cases: (1) legacy and OPAQUE failure events are persisted with method/reason metadata and without account identifiers; (2) an injected `AuthAuditEvent` insert failure is swallowed by `recordLoginFailure`, returns `null`, and leaves no event row. Therefore the best-effort telemetry behavior is explicitly fault-injection tested. §54's statement that no dedicated named failure-path test was identified is superseded by this correction. The policy classification/monitoring question remains open; the missing-test gap is closed by existing evidence, not by a new test.
+
+### 55.1 Recovery completion statement and logical-reference safeguards
+
+- `completeOpaqueAccountRecovery` first reads the challenge's candidate owner/recovery IDs, then locks `User → UserCredential → PasswordResetToken rows → OpaqueAccountRecovery → OpaqueRecoveryRegistrationChallenge`; it validates OPAQUE scheme/material, current credential version, factor-verified/unexpired recovery, and an unconsumed, unexpired challenge bound to the same owner and recovery.
+- It then locks dependent rows in a deterministic sequence before mutation: recovery tokens, recovery codes, devices, sessions, pending device-enrollment challenges, secure channels, recovery challenges, OPAQUE login states, OPAQUE registration challenges and OPAQUE recovery-registration challenges. It updates the credential with a version-guarded CAS, completes the selected recovery, consumes/revokes sibling recovery artifacts, deletes legacy password-reset tokens, revokes sessions/devices/channels/challenges and consumes pending OPAQUE state, then writes `OPAQUE_ACCOUNT_RECOVERY_COMPLETED` in the same transaction.
+- The service intentionally enforces challenge→recovery owner equality in application SQL rather than a physical FK. Tests explicitly mutate a challenge to reference another user's recovery and verify rejection without credential/recovery mutation; they also test dangling recovery and missing credential references. This is concrete Stage 3/4 evidence for logical-reference enforcement, but does not close the full schema-wide reference inventory.
+- The completion suite includes a lock-order regression test: it holds an `AuthDevice` row lock, starts recovery completion, observes it waiting for the device lock, and verifies the corresponding `AuthSession` remains unlocked. This tests the documented device→session ordering and avoids claiming lock order solely from source inspection.
+- The same suite tests concurrent finish single-use, credential-version advancement, audit cardinality, stale/expired/unsupported challenge rejection, and rollback of all mutations when either session revocation or audit persistence is fault-injected.
+- Recovery-code consumption suite separately verifies owner mismatch, malformed/stale code, replay rejection, concurrent one-winner consumption, and rollback of both code consumption and recovery factor transition when audit insertion fails.
+
+### 55.2 Disposition
+
+- Correct the §54.1 evidence interpretation: LOGIN_FAILURE best-effort audit failure is tested; its policy status still requires Stage 2/8 classification under platform audit completeness.
+- Stage 3/4: add the challenge→recovery owner invariant and its no-physical-FK test to the unified logical-reference inventory; do not infer that every logical reference is covered.
+- Stage 2/8: retain deterministic dependent-row lock ordering and single-use revocation semantics; preserve the lock-order regression test and evaluate lock duration only with representative measurement.
+- Stage 1 G4: this service/DB evidence does not substitute for the direct HTTP acceptance of the recovery-finish and recovery-code routes. Their route-level status/body/header/session behavior remains open.
+- Evidence-only; no runtime/schema/migration/test/CI/workspace/DB/key-file/deployment changes or execution.

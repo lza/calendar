@@ -6177,3 +6177,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Route Handler在签发事务callback中执行OPAQUE finishLogin，User/Credential锁覆盖密码学证明处理；未发现外部HTTP调用证据，但需测量锁持有时间。该路由只在opt-in HTTP suite中出现，当前Shared CI未启用，不能视为HTTP验收完成。
 - 仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化，无本地数据库/密钥/部署操作。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
 - 下一步：继续剩余SSO service/raw-SQL statement map和transitive transaction/helper graph；统一31个Route Handler HTTP验收矩阵；阶段2/8明确LOGIN_FAILURE遥测失败策略及OPAQUE proof事务锁时长验收。不得提前创建workspace、迁移源码或拆分数据库。
+
+
+## 2026-12-28 — 阶段 1 G4：审计证据纠正与 OPAQUE 恢复完成逻辑引用/锁顺序复核
+
+- 上一提交 `51fab542ab5b679512dd965a2279411db9700247` 的 PR Shared CI Run `52141868068` / Job `161232466920` 成功，45/45步骤完成。
+- 对§54.1作证据纠正：直接读取 `tests/login-failure-audit.integration.test.ts`，确认它已经测试LOGIN_FAILURE正常记录的metadata隐私和审计INSERT失败时返回null/不落库。撤销此前“未找到专门失败测试”的判断；策略例外的治理分类仍开放，但不再列为缺失测试。
+- 新增G4蓝图§55和manifest `reviewAudit.opaqueRecoveryCompletionLogicalReferenceFollowup`：核对OPAQUE recovery finish的User/Credential/Recovery/Challenge及依赖artifact锁顺序、credential CAS、批量撤销、审计原子性和测试。
+- 直接测试证据：跨用户challenge→recovery引用、dangling recovery、missing credential拒绝；AuthDevice锁等待期间AuthSession未提前锁定；并发finish single-winner；AuthSession更新或审计插入失败时全事务回滚。Recovery-code consumption测试覆盖wrong owner、replay、并发竞争和审计失败回滚。
+- 仅更新现有G4蓝图、manifest、中央矩阵、执行台账；无代码/测试行为/schema/migration/CI workflow/workspace/数据库/密钥/部署变更或执行。
+- 下一步继续完整SSO statement/column map和跨函数transaction/helper graph；把challenge→recovery等逻辑引用证据纳入阶段3/4统一清单。31路由HTTP验收仍开放。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。

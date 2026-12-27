@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "15be84cbcf1dcf91a55ff0361f7df9e6a7e3058a",
+    "auditedHead": "51fab542ab5b679512dd965a2279411db9700247",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -14012,7 +14012,8 @@
         "Recovery-code consumption hashes before transaction, then locks User → UserCredential → Recovery → Code and conditionally consumes one digest while advancing recovery and appending audit.",
         "Recovery-code issuance locks User → UserCredential, enforces INITIAL/ROTATE semantics, consumes fresh proof through a same-transaction callback, stores ten hashes only, and atomically appends audit.",
         "The direct route performs OPAQUE finishLogin inside the issuance transaction callback while User/Credential locks are held; this is a lock-duration concern, not evidence of external HTTP inside a transaction.",
-        "Named integration tests cover challenge replacement/concurrency, code digest-only storage, rotation, proof rejection, one-winner concurrency and audit rollback. The route is present only in an opt-in HTTP suite not enabled by always-on Shared CI."
+        "Named integration tests cover challenge replacement/concurrency, code digest-only storage, rotation, proof rejection, one-winner concurrency and audit rollback. The route is present only in an opt-in HTTP suite not enabled by always-on Shared CI.",
+        "Correction from follow-up direct test inspection: tests/login-failure-audit.integration.test.ts contains two PostgreSQL cases, including injected AuthAuditEvent insert failure; §54's initial missing-test statement is superseded."
       ],
       "stageAssignments": {
         "stage2": [
@@ -14028,10 +14029,67 @@
       },
       "limitations": [
         "Bounded service and named-test review; not a complete 24-table/225-column CRUD map or transitive transaction/helper call graph.",
-        "No dedicated login-audit persistence-failure test was identified in the reviewed named test inventory.",
         "Service/DB integration tests do not establish direct Route Handler HTTP acceptance.",
         "The OPAQUE recovery-code HTTP suite is opt-in and was not enabled by the current Shared CI workflow.",
         "No benchmark or lock-wait measurement was run; transaction-duration concern is source-derived only."
+      ]
+    },
+    "opaqueRecoveryCompletionLogicalReferenceFollowup": {
+      "auditedHead": "51fab542ab5b679512dd965a2279411db9700247",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_RECOVERY_COMPLETION_AND_LOGICAL_REFERENCE_FOLLOWUP",
+      "sourceBlobs": [
+        {
+          "path": "lib/security/opaque-account-recovery-completion.ts",
+          "sha": "11142292b9d800aea021b7254ed35178d99c8289"
+        },
+        {
+          "path": "tests/opaque-account-recovery-completion.integration.test.ts",
+          "sha": "1d56a8bce9986fa5c4ede8860b0550617418c0d2"
+        },
+        {
+          "path": "lib/security/opaque-recovery-code-consumption.ts",
+          "sha": "97502eb3e06c300ee1d1f60b93400a8a2b5f290c"
+        },
+        {
+          "path": "tests/opaque-recovery-code-consumption.integration.test.ts",
+          "sha": "dc128af1b4dc02f47dd613599ddaf5855955d3e6"
+        },
+        {
+          "path": "tests/login-failure-audit.integration.test.ts",
+          "sha": "bc11d2ca4178aab7ee12a90fa4575cc6788a577b"
+        }
+      ],
+      "findings": [
+        "LOGIN_FAILURE best-effort audit failure is explicitly covered by a PostgreSQL failure-trigger integration test; success metadata privacy is also asserted. The missing-test gap noted in §54 is corrected.",
+        "OPAQUE recovery completion checks challenge/recovery owner equality in application SQL, validates logical references, uses version-guarded credential update, and atomically revokes sessions/devices/channels/challenges and writes audit.",
+        "Tests reject cross-owner challenge→recovery references, dangling recovery, missing credential, stale/expired challenges and unsupported key IDs without mutation.",
+        "A PostgreSQL lock-order regression test proves recovery completion waits on AuthDevice before taking AuthSession, matching device-revocation lock order.",
+        "Concurrent recovery finish is single-use; injected AuthSession update or audit insert failure rolls back credential, recovery, challenge, revocation and audit mutations.",
+        "Recovery-code consumption tests cover wrong owner, replay, concurrent single winner, expiry/status rejection, and audit-failure rollback of both code and factor transition."
+      ],
+      "stageAssignments": {
+        "stage2": [
+          "Classify the already-tested LOGIN_FAILURE best-effort telemetry exception under platform audit completeness; define monitoring/operational handling, not another duplicate failure test.",
+          "Preserve and measure recovery completion lock duration under representative concurrency."
+        ],
+        "stage3": [
+          "Include challenge→recovery owner consistency and no-physical-FK rejection tests in the complete logical-reference inventory."
+        ],
+        "stage4": [
+          "Trace all logical owner/version references and mutation guards; this recovery path is evidence, not schema-wide closure."
+        ],
+        "stage8": [
+          "Preserve deterministic lock order, version-guarded credential CAS, single-use revocation and same-transaction audit semantics."
+        ],
+        "stage1G4": [
+          "Direct HTTP acceptance of recovery-finish and recovery-code routes remains open despite service/DB coverage."
+        ]
+      },
+      "limitations": [
+        "The review covers these recovery services and tests only; it is not a complete 24-table logical-reference or 225-column CRUD inventory.",
+        "Lock-order test proves one targeted AuthDevice→AuthSession ordering scenario, not absence of every possible deadlock across the entire application.",
+        "No runtime test was executed in this documentation-only audit; cited tests are source evidence and CI execution status is tracked separately."
       ]
     }
   },
