@@ -1504,3 +1504,63 @@ The three Calendar user Route Handler files / five methods now have a source →
 ### 43.3 G4 disposition
 
 SSO account/device/authentication/recovery source → service → test mapping is recorded for 18 methods. All remain HTTP_ACCEPTANCE_OPEN. Combined Calendar and SSO source crosswalks do not close the overall 31 Route Handler inventory; remaining work includes actual HTTP harness coverage, full table/column CRUD and transaction/helper closure, rate-limit concurrency/cleanup, KEK lifecycle, 13 REVIEW_REQUIRED dispositions and logger runtime ownership.
+
+## 44. SSO auth-persistence statement, column, transaction and test crosswalk (2026-12-28)
+
+**Audited baseline:** `945d27be5e08dad06ec4617d79af8f6b2c5874b2`. Source blobs: `lib/security/auth-persistence.ts` `17ba2e6b0cb064f8a77ad8eed224719b8f578148`; `tests/auth-persistence.integration.test.ts` `1679b1ed51b4c3149ead0f156610daba5ac3ffa6`; schema sources `lib/db/schema/auth-core.ts` `623fc5dc58202c87c7dc18468c0a7765c3bee4ce` and `lib/db/schema/auth-security.ts` `2459624d3769b4dbf888100ac9012f14cf8169f2`.
+
+### 44.1 Scope and table/column operations
+
+This is a targeted map of four functions in one SSO persistence service: **38 operation sites** (including PostgreSQL clock reads and the conditional LOGOUT audit insert) across eight tables. It is not whole-repository CRUD closure.
+
+| Function | Table | Read / predicate / lock columns | Written columns |
+|---|---|---|---|
+| `completeRecoveryWithChallenge` | `User` | `id` (row lock) | — |
+|  | `UserCredential` | `userId` predicate; `credentialVersion` read/lock | — |
+|  | `AuthDevice` | `id,userId` predicate; `id,status,revokedAt` read/lock | — |
+|  | `AuthSession` | `id,userId,deviceId,deviceOwnerId,revokedAt` predicates; `id,credentialVersion` read/lock; `expiresAt` rechecked | — |
+|  | `RecoveryChallenge` | `id,userId,sessionId,deviceId,nonceHash,purpose,status,expiresAt` predicates; `id` read/lock | `status,consumedAt` |
+| `revokeAuthDevice` | `AuthDevice` | `id,userId` predicate; `id,status,revokedAt` read/lock | `status,revokedAt` |
+|  | `AuthSession` | `deviceId,revokedAt` predicate; `id` read/lock; dependent sessions ordered by `id` | `revokedAt` |
+|  | `DeviceEnrollmentChallenge` | `sessionId,status` predicate; `id` read/lock and ordered | `status` |
+|  | `SecureChannel` | `deviceId,status,revokedAt` predicate; `id` read/lock and ordered | `status,revokedAt` |
+|  | `RecoveryChallenge` | `deviceId,status` predicate; `id` read/lock and ordered | `status` |
+|  | `AuthAuditEvent` | — | `id,userId,sessionId,deviceId,eventType,result,metadata` |
+| `revokeUserAuthSessions` | `User` | `id` read/lock | — |
+|  | `AuthSession` | `userId` predicate; `id` read/lock and ordered | `revokedAt` |
+|  | `DeviceEnrollmentChallenge` | `userId,status` predicate; `id` read/lock and ordered | `status` |
+|  | `SecureChannel` | `userId,status,revokedAt` predicate; `id` read/lock and ordered | `status,revokedAt` |
+|  | `RecoveryChallenge` | `userId,status` predicate; `id` read/lock and ordered | `status` |
+| `revokeAuthSession` | `AuthSession` | `tokenHash` predicate; `id,userId,revokedAt` read/lock | `revokedAt` |
+|  | `DeviceEnrollmentChallenge` | `sessionId,status` predicate; `id` read/lock and ordered | `status` |
+|  | `SecureChannel` | `sessionId,status,revokedAt` predicate; `id` read/lock and ordered | `status,revokedAt` |
+|  | `RecoveryChallenge` | `sessionId,status` predicate; `id` read/lock and ordered | `status` |
+|  | `AuthAuditEvent` | — | Conditional `LOGOUT` insert: `id,userId,sessionId,eventType,result,metadata` |
+
+The production query projections and RETURNING clauses are narrow. Full-row `select()` calls in the integration suite are postcondition reads and are not production read projections.
+
+### 44.2 Transaction and lock-order evidence
+
+- Recovery completion: `User → UserCredential → AuthDevice → AuthSession → RecoveryChallenge`; after the lock checks, a guarded UPDATE claims exactly one still-pending, unexpired challenge using PostgreSQL `clock_timestamp()` and rechecks the bound, live session in an `EXISTS` predicate.
+- Device revocation: `AuthDevice → AuthSession → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge`; dependent rows are ordered by primary key before mutation. One PostgreSQL timestamp is reused for the revocation.
+- User-wide revocation: `User → AuthSession → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge`; User is the serialization point shared with session creation and credential mutation.
+- Single-session revocation: `AuthSession → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge`; session lock serializes logout with recovery completion.
+- No external HTTP/SMTP, filesystem or key-provider work appears inside the reviewed callbacks. The generic recovery completion callback is only used by the reviewed integration tests; the reviewed production route inventory has no production caller. `revokeUserAuthSessions` receives a caller-owned transaction, so audit behavior remains the responsibility of the enclosing credential mutation.
+
+### 44.3 Named PostgreSQL test crosswalk
+
+| Persistence function | Existing named test evidence |
+|---|---|
+| `completeRecoveryWithChallenge` | Concurrent single consumption; challenge/session expiry while waiting on locks; callback failure rollback; stale credential version; mismatched session/device; device revocation racing recovery completion. |
+| `revokeAuthDevice` | Revokes sessions despite incomplete legacy owner metadata; clears cross-owner dangling references without granting recovery; audit append failure rolls back every state change. |
+| `revokeUserAuthSessions` | Revokes pending/dangling user-owned artifacts; serializes against concurrent session creation. |
+| `revokeAuthSession` | Single-session logout revokes only artifacts bound to that session. |
+
+The named tests assert database postconditions and selected concurrency/rollback outcomes. They do not invoke the Route Handler or establish HTTP status/body/header/cookie acceptance. The suite is guarded by `AUTH_PERSISTENCE_TEST_DATABASE_URL`; its tests are skipped when the variable is absent.
+
+### 44.4 Limits and next work
+
+- This closes only the four named functions in `auth-persistence.ts`, not the full 24-table/225-column access graph, all SSO/Calendar raw SQL, or the transitive whole-program transaction graph.
+- No schema, migration, runtime behavior, tests, workspace or CI workflow changed. No column is declared globally unused.
+- Next: map `device-enrollment.ts` and `session.ts` statement sites, caller ownership, shared lock ordering and named DB assertions; then continue the remaining production persistence owners and maintenance scripts.
+

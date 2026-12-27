@@ -6064,3 +6064,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 已识别测试证据包括account devices audit、login/logout audit、auth session version、device enrollment、OPAQUE registration/recovery、password reset request audit、email control等服务/数据库测试；不把它们误称为handler HTTP测试。18个方法全部保持HTTP_ACCEPTANCE_OPEN。
 - §39既有SSO route/test crosswalk与本轮存在部分重叠，作为补充证据保留，不重复计算为验收。Logout client仍不检查response.ok/body且无显式网络失败状态；OPAQUE recovery registration完成后的旧session撤销/不新建session需要实际HTTP验收。
 - 本批只更新既有G4蓝图、manifest、中央矩阵、执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10全部G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+## 2026-12-28 — 阶段 1 G4：SSO auth-persistence 八表 statement / transaction / test crosswalk
+
+- 首先核验提交 `945d27be5e08dad06ec4617d79af8f6b2c5874b2`：PR Shared CI Run `52131219211` / Job `161198301449` success，79/79 steps；Push Run `52131213923` success。分支 HEAD 与 PR #72 head一致；PR仍 Open / Draft / Unmerged。
+- 读取 `lib/security/auth-persistence.ts`、`tests/auth-persistence.integration.test.ts`、`auth-core.ts` 与 `auth-security.ts` schema。新增蓝图 §44 和 manifest `reviewAudit.authPersistenceStatementMap`，覆盖四个函数、38个 operation sites、8张表及列级 read/filter/lock/write；将每个函数映射到命名PostgreSQL并发、过期、回滚、撤权和审计测试。
+- 记录四种锁序：恢复完成 User→Credential→Device→Session→Challenge；设备撤销 Device→Sessions→Enrollment→Channels→Recovery；用户级撤权 User→Sessions→Enrollment→Channels→Recovery；单会话撤权 Session→Enrollment→Channels→Recovery。确认本次审查回调内无外部HTTP/SMTP、文件系统或key-provider操作；通用恢复callback的命名调用只在集成测试中出现。
+- 设备撤销的 DEVICE_REVOKED 审计与状态变更同事务；LOGOUT审计为可选同事务写入；审计插入失败的设备撤销整体回滚已有专门测试。服务/DB测试仍不等于Route Handler HTTP验收。
+- 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0/G1/G2/G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。
+- 下一步：继续映射 `device-enrollment.ts` 与 `session.ts`，比较共享身份/会话/设备表的锁顺序和测试后置断言；不创建workspace、不迁移源码、不拆分数据库。

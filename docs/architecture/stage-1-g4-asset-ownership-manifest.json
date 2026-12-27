@@ -11995,8 +11995,322 @@
           "Cleanup threshold, age predicate, successful deletion and swallowed failure."
         ]
       }
+    },
+    "authPersistenceStatementMap": {
+      "auditedHead": "945d27be5e08dad06ec4617d79af8f6b2c5874b2",
+      "auditedAt": "2026-12-28",
+      "status": "TARGETED_STATEMENT_COLUMN_TRANSACTION_AND_TEST_MAP_PARTIAL",
+      "scope": "One SSO persistence service file and its named PostgreSQL integration suite; 38 operation sites across four functions, including the conditional LOGOUT audit insert. This is not whole-repository SQL/CRUD closure.",
+      "sourceFiles": [
+        {
+          "path": "lib/security/auth-persistence.ts",
+          "sha": "17ba2e6b0cb064f8a77ad8eed224719b8f578148"
+        },
+        {
+          "path": "tests/auth-persistence.integration.test.ts",
+          "sha": "1679b1ed51b4c3149ead0f156610daba5ac3ffa6"
+        },
+        {
+          "path": "lib/db/schema/auth-core.ts",
+          "sha": "623fc5dc58202c87c7dc18468c0a7765c3bee4ce"
+        },
+        {
+          "path": "lib/db/schema/auth-security.ts",
+          "sha": "2459624d3769b4dbf888100ac9012f14cf8169f2"
+        }
+      ],
+      "servicePaths": [
+        {
+          "function": "completeRecoveryWithChallenge",
+          "operationSites": 6,
+          "transactionOwner": "database.transaction",
+          "tables": [
+            "User",
+            "UserCredential",
+            "AuthDevice",
+            "AuthSession",
+            "RecoveryChallenge"
+          ],
+          "behavior": "Locks user, current credential version, active device, matching live session and pending challenge; conditional UPDATE claims an unexpired challenge using PostgreSQL clock_timestamp(); invokes the completion callback only after a single-row claim."
+        },
+        {
+          "function": "revokeAuthDevice",
+          "operationSites": 12,
+          "transactionOwner": "database.transaction",
+          "tables": [
+            "AuthDevice",
+            "AuthSession",
+            "DeviceEnrollmentChallenge",
+            "SecureChannel",
+            "RecoveryChallenge",
+            "AuthAuditEvent"
+          ],
+          "behavior": "Locks device then dependent rows in deterministic ID order; samples one PostgreSQL timestamp; revokes sessions/channels/enrollment/recovery challenges; appends DEVICE_REVOKED success audit in the same transaction."
+        },
+        {
+          "function": "revokeUserAuthSessions",
+          "operationSites": 10,
+          "transactionOwner": "caller-supplied DatabaseTransaction",
+          "tables": [
+            "User",
+            "AuthSession",
+            "DeviceEnrollmentChallenge",
+            "SecureChannel",
+            "RecoveryChallenge"
+          ],
+          "behavior": "Locks User serialization row, then sessions and user-owned authorization artifacts; revokes all selected artifacts with one PostgreSQL timestamp; does not append a separate audit row in this helper."
+        },
+        {
+          "function": "revokeAuthSession",
+          "operationSites": 10,
+          "transactionOwner": "database.transaction",
+          "tables": [
+            "AuthSession",
+            "DeviceEnrollmentChallenge",
+            "SecureChannel",
+            "RecoveryChallenge",
+            "AuthAuditEvent"
+          ],
+          "behavior": "Locks target session by tokenHash; revokes the session and dependent artifacts; conditionally appends LOGOUT success audit when auditEventType is LOGOUT."
+        }
+      ],
+      "tableAccess": [
+        {
+          "table": "User",
+          "read": [
+            "id"
+          ],
+          "filter": [
+            "id"
+          ],
+          "lock": [
+            "id"
+          ],
+          "write": []
+        },
+        {
+          "table": "UserCredential",
+          "read": [
+            "credentialVersion"
+          ],
+          "filter": [
+            "userId"
+          ],
+          "lock": [
+            "userId"
+          ],
+          "write": []
+        },
+        {
+          "table": "AuthDevice",
+          "read": [
+            "id",
+            "status",
+            "revokedAt"
+          ],
+          "filter": [
+            "id",
+            "userId",
+            "status",
+            "revokedAt"
+          ],
+          "lock": [
+            "id"
+          ],
+          "write": [
+            "status",
+            "revokedAt"
+          ]
+        },
+        {
+          "table": "AuthSession",
+          "read": [
+            "id",
+            "userId",
+            "deviceId",
+            "deviceOwnerId",
+            "credentialVersion",
+            "revokedAt",
+            "tokenHash",
+            "expiresAt"
+          ],
+          "filter": [
+            "id",
+            "userId",
+            "deviceId",
+            "deviceOwnerId",
+            "tokenHash",
+            "revokedAt",
+            "expiresAt"
+          ],
+          "lock": [
+            "id",
+            "deviceId",
+            "userId"
+          ],
+          "write": [
+            "revokedAt"
+          ]
+        },
+        {
+          "table": "RecoveryChallenge",
+          "read": [
+            "id",
+            "userId",
+            "sessionId",
+            "deviceId",
+            "nonceHash",
+            "purpose",
+            "status",
+            "expiresAt"
+          ],
+          "filter": [
+            "id",
+            "userId",
+            "sessionId",
+            "deviceId",
+            "nonceHash",
+            "purpose",
+            "status",
+            "expiresAt"
+          ],
+          "lock": [
+            "id",
+            "deviceId",
+            "userId",
+            "sessionId"
+          ],
+          "write": [
+            "status",
+            "consumedAt"
+          ]
+        },
+        {
+          "table": "DeviceEnrollmentChallenge",
+          "read": [
+            "id",
+            "userId",
+            "sessionId",
+            "status"
+          ],
+          "filter": [
+            "userId",
+            "sessionId",
+            "status"
+          ],
+          "lock": [
+            "id"
+          ],
+          "write": [
+            "status"
+          ]
+        },
+        {
+          "table": "SecureChannel",
+          "read": [
+            "id",
+            "userId",
+            "sessionId",
+            "deviceId",
+            "status",
+            "revokedAt"
+          ],
+          "filter": [
+            "userId",
+            "sessionId",
+            "deviceId",
+            "status",
+            "revokedAt"
+          ],
+          "lock": [
+            "id"
+          ],
+          "write": [
+            "status",
+            "revokedAt"
+          ]
+        },
+        {
+          "table": "AuthAuditEvent",
+          "read": [],
+          "filter": [],
+          "lock": [],
+          "write": [
+            "id",
+            "userId",
+            "sessionId",
+            "deviceId",
+            "eventType",
+            "result",
+            "metadata"
+          ]
+        }
+      ],
+      "testCrosswalk": [
+        {
+          "function": "completeRecoveryWithChallenge",
+          "tests": [
+            "recovery challenge is consumed exactly once under concurrent requests",
+            "recovery rejects a challenge that expires while waiting for the challenge lock",
+            "recovery rejects a session that expires while waiting for the session lock",
+            "failed recovery completion rolls back challenge consumption",
+            "recovery rejects a session whose credential version is stale even when it was not revoked",
+            "application recovery guard rejects mismatched session and device references",
+            "device revocation waits for an in-flight recovery transaction and then invalidates its state"
+          ]
+        },
+        {
+          "function": "revokeAuthDevice",
+          "tests": [
+            "device revocation invalidates every session bound to the device even with incomplete legacy owner metadata",
+            "device revocation clears cross-owner dangling references without granting recovery",
+            "device revocation rolls back every state change when audit persistence fails"
+          ]
+        },
+        {
+          "function": "revokeUserAuthSessions",
+          "tests": [
+            "user-wide credential revocation invalidates pending and dangling user-owned authorization references",
+            "user session revocation serializes with a concurrent session creation"
+          ]
+        },
+        {
+          "function": "revokeAuthSession",
+          "tests": [
+            "single-session logout revokes only artifacts bound to that session"
+          ]
+        }
+      ],
+      "transactionAndAudit": {
+        "lockOrders": [
+          "Recovery completion: User → UserCredential → AuthDevice → AuthSession → RecoveryChallenge.",
+          "Device revocation: AuthDevice → AuthSession rows → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge; dependent rows are ordered by primary key.",
+          "User-wide revocation: User → AuthSession rows → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge.",
+          "Single-session revocation: AuthSession → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge."
+        ],
+        "externalIo": "No HTTP/SMTP, filesystem or key-provider operation appears in the reviewed transaction callbacks. The completeRecoveryWithChallenge callback is generic; the reviewed production Route Handler inventory contains no production caller, while the named uses are integration-test callbacks.",
+        "audit": "DEVICE_REVOKED is inserted in the same transaction as device and dependent-state revocation. LOGOUT is inserted in the same transaction when explicitly requested. revokeUserAuthSessions is a lower-level helper; callers own any enclosing credential-mutation audit contract."
+      },
+      "findings": [
+        "The service touches eight tables across four functions; the 38 operation-site count includes PostgreSQL clock reads and the conditional LOGOUT audit insert, not only table statements.",
+        "The production query projections are narrow: SELECTs and RETURNING clauses expose only the listed columns; test-side full-row selects are postcondition reads and must not be confused with production projections.",
+        "The guarded RecoveryChallenge UPDATE repeats identity, binding, purpose, pending-state and expiry predicates after row locks; the EXISTS predicate rechecks the session is live and bound to the expected user/device at the PostgreSQL clock sample.",
+        "Device and session revocation deliberately clear dependent artifacts by their owner/device/session columns rather than assuming physical foreign keys or traversing only session IDs; this handles dangling legacy references.",
+        "Audit append failure is explicitly tested to roll back device and dependent-state changes. The service/DB tests do not prove Route Handler HTTP status/body/header/cookie outcomes."
+      ],
+      "limitations": [
+        "One service file only; other SSO persistence services, Calendar services, maintenance scripts, Route Handler direct SQL, dynamic SQL and generated query paths remain outside this map.",
+        "The test suite uses AUTH_PERSISTENCE_TEST_DATABASE_URL and marks its integration tests skipped when that variable is absent; successful Shared CI is a separate exact-SHA quality-gate result, not a route-level acceptance claim.",
+        "Table columns listed here are limited to the operations in these four functions; they do not supersede the 24-table/225-column schema inventory or establish global unused-column conclusions.",
+        "No HTTP acceptance, whole-program transaction graph, full audit outcome matrix, KEK lifecycle or global table CRUD closure is claimed."
+      ],
+      "nextSteps": [
+        "Map device-enrollment.ts and session.ts operation sites to their callers, schema columns, lock order and named DB tests; compare shared AuthSession/AuthDevice/DeviceEnrollmentChallenge lock ordering.",
+        "Continue SSO and Calendar raw SQL/Drizzle statement maps until every production persistence owner and maintenance script is accounted for.",
+        "Join this table map to the 31 Route Handler source/service/test crosswalk and eventual real HTTP assertions."
+      ]
     }
   },
-  "auditedHead": "b875cf0ab748f5cd5ce57e805bbac8d2228e46bf",
-  "auditedAt": "2026-12-27"
+  "auditedHead": "945d27be5e08dad06ec4617d79af8f6b2c5874b2",
+  "auditedAt": "2026-12-28"
 }
