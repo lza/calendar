@@ -5214,3 +5214,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 阶段 1 G1 仍 IN_PROGRESS；本次文档修改纳入 G1 权威规范一致性工作，不改变十阶段 × G0–G4 任何单元状态。阶段 2–10 不提前启动。
 - 本次开始时 PR #72 Open / Draft / Unmerged；开始 HEAD `eb3c35ad6cce498de4ebbbef007ddc6f36778c9d`。PR CI Run 52061991051 success、Push CI Run 52061987878 success（仅作为开始 HEAD 的基线，不覆盖本次新文档提交）。
 - 本次新提交 SHA、Push/PR CI 结果待补录；PR #72 必须继续 Open / Draft / Unmerged。
+
+
+## 2026-12-27 — ADR-033 / GOV-ARCH-007：全局架构职责边界与统一技术路线
+
+- 用户明确批准：全局架构不得将某一业务领域的专用模型、业务流程或专业技术栈强制推广为全平台约束；跨模块通用能力须经架构评审证明共同性与必要性。
+- 明确保留平台统一技术路线：TypeScript + Next.js（Next.js 约束 Web 应用）；关系型数据库统一 PostgreSQL，TypeScript 数据访问统一 Drizzle + drizzle-zod，生产 PostgreSQL 连接池采用 PgBouncer；基础 UI 继续遵循 ADR-032。
+- 明确业务自治：媒体稿件/资产/编审/发布领域模型、媒体编辑器、上传、音视频处理、实时协作等仅约束对应媒体业务模块，不要求 SSO、Calendar 或其他非媒体模块采用。
+- 修订全平台治理宪章、新模块准入规范、全局架构规范索引和媒体前端架构文件的适用范围；新增 ADR-033、GOV-ARCH-007；更新现有中央追踪矩阵、文档登记册与本执行台账，不创建平行治理体系。
+- 当前阶段仍为阶段 1 G1 IN_PROGRESS；本次只完成 G1 文档治理，不改变十阶段 × G0–G4 单元状态，不提前实施阶段 2–10 任务。
+- 本次开始 HEAD 为 `cabe1856af33c83f60399339091b7a9e5af67685`；PR #72 保持 Open / Draft / Unmerged。开始 HEAD 的 PR CI Run `52064426613` 与 Push CI Run `52064422207` 均 success；本次新提交的 CI 结果待核验。
