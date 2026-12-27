@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。当前台账基线 SHA `c2be1df702b3700ac655c99ed9e13208b8bd1fc1` 的 Push CI `52093153827` 与 PR Shared CI `52093159291` 均 success；Batch 0 仍有 13 项 REVIEW_REQUIRED，未授权创建 workspace 或迁移源码。阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。当前已验收源基线 SHA `29731131f7661efe710e428e9ef13705a4fbffa1` 的 Push CI `52104049874` 与 PR Shared CI `52104054604` 均 success；本轮新增文档提交待其自身 CI 验收。Batch 0 仍有 13 项 REVIEW_REQUIRED，未授权创建 workspace 或迁移源码。阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -5905,3 +5905,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 现有集成测试调用service/persistence函数；YAML测试只覆盖解析；schema测试只覆盖schema。均不能替代真实Next.js Route Handler HTTP测试。
 - 本轮仅更新G4证据文档，不改测试、运行时代码、schema、migration、workspace或CI。Calendar公开路由5个方法与Admin路由10个方法的HTTP acceptance仍开放。
 - 上一提交 `a95ded2c71817c92689e43be8f1fded657ec3dbc` 的Push CI Run `52103509612` success，PR Shared CI Run `52103515738` success。PR #72保持Open / Draft / Unmerged。
+
+
+## 2026-12-27 — 阶段 1 G4：SSO / account Route Handler acceptance crosswalk
+
+- CI 先决检查：commit `29731131f7661efe710e428e9ef13705a4fbffa1` 的 PR Shared CI Run `52104054604` completed / success；Job `161111495861` 全部 79 steps success。Push CI Run `52104049874` success。PR #72 保持 Open / Draft / Unmerged。
+- 以该源码基线完成 SSO/account 22 个 Route Handler 文件、24 个 HTTP 方法的直接服务边界与显式状态码源观察；蓝图新增 §28，manifest 新增 `reviewAudit.ssoRouteAcceptanceAudit`。与 Calendar 公开 5 方法（§26）及 Admin 10 方法（§27）合计，31 个 Route Handler 文件 / 39 个方法均已纳入分域源码/验收缺口 crosswalk。
+- 现有 `tests/opaque-login-http.integration.test.ts` 只覆盖九条路径的 opt-in 场景，需 `OPAQUE_HTTP_TEST_ENABLED=true`、隔离测试数据库及非 root file-key provider；当前 Shared CI 未设置 opt-in flag，因此该场景未执行。普通 CI 的 `tests/opaque-login-routes.test.ts` 只验证 OPAQUE login start/finish 两个方法在原型关闭时返回 404。
+- Service/DB integration、schema 与 parser tests 不调用 Route Handler，不得算作 HTTP acceptance。Logout 仍需验证 HTTP failure、network failure、revoked session 与客户端呈现。24 表逐列/调用者图、事务 helper 动态/间接边、shell DTO/logout contract 和 13 项资产处置仍未完成。
+- 本批仅修改蓝图、机器可读资产清单、中央追踪矩阵和执行台账；无 runtime/schema/migration/test behavior/workspace/CI workflow 变更。workspace skeleton、源码移动、数据库拆分仍不准入。
+- 下一步：继续补齐 24 表逐列访问和事务 helper 间接调用图，并完成 shell consumers/DTO/logout contract；随后评估 13 项 REVIEW_REQUIRED 的证据处置。logger owner 仍未决，不擅自新增第六包。

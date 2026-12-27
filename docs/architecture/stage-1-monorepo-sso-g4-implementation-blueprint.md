@@ -980,3 +980,47 @@ For each method, a future HTTP test must invoke the actual handler through the s
 Each method requires actual handler invocation and assertions for status/body/schema, anonymous/USER/ADMIN and invalid-session behavior, request parsing and size limits, database before/after state, audit event metadata, and rollback/no-partial-write semantics. Import endpoints additionally require version-conflict and YAML/domain-validation branches.
 
 **Disposition:** source review complete for these ten methods; HTTP acceptance remains NOT IMPLEMENTED. No runtime, tests, schema, migrations, workspace or CI workflow changed.
+
+
+## 28. SSO / account Route Handler acceptance crosswalk (2026-12-27)
+
+**Audited source baseline:** `29731131f7661efe710e428e9ef13705a4fbffa1`. This pass covers the 22 SSO/account Route Handler files and 24 exported HTTP methods. The method inventory and direct service boundaries are cross-checked against the existing exhaustive 31-handler inventory in the asset manifest. Explicit status codes below are source literals only; implicit success responses and shared-helper outcomes may not appear in this column.
+
+| Route | Exported methods | Explicit status literals | Direct service boundary | Existing HTTP evidence |
+|---|---|---|---|---|
+| `/api/account/avatar` | GET, POST, DELETE | `400`, `401`, `404`, `413`, `415`, `500` | account-profile-audit; session; rate-limit; bounded form/avatar parsing | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/account/devices/[deviceId]` | DELETE | `400`, `401`, `404`, `503` | session; rate-limit; auth-persistence | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/account/devices` | GET | `401` | session; rate-limit; account-devices | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/account/opaque-recovery-codes` | POST | `401`, `404`, `409`, `422`, `503` | session; rate-limit; opaque-recovery-code-store; opaque-login-state; opaque-server | OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI |
+| `/api/account/password` | PATCH | `400`, `401`, `409`, `422`, `500` | session; rate-limit; password-change; auth schemas | OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI |
+| `/api/account/profile` | PATCH | `401`, `404`, `422`, `500` | session; rate-limit; account-profile-audit; auth schemas | OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI |
+| `/api/auth/device-enrollment/finish` | POST | `401`, `403`, `409`, `415`, `422`, `503` | session; rate-limit; device-enrollment | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/auth/device-enrollment/start` | POST | `401`, `403`, `503` | session; rate-limit; device-enrollment | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/auth/forgot-password` | POST | `422` | password-reset; password-reset-request-audit; email-control; rate-limit | OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI |
+| `/api/auth/login` | POST | `401`, `422`, `500` | password verification; session; login-audit; rate-limit | OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI |
+| `/api/auth/logout` | POST | No explicit status literal | session | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/auth/opaque/login/finish` | POST | `401`, `404`, `422` | opaque-login-state; opaque-server; opaque-login; session; login-audit; rate-limit | OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI;DISABLED_ROUTE_404_UNIT_TEST |
+| `/api/auth/opaque/login/start` | POST | `404`, `409`, `422`, `503` | opaque-server; opaque-dummy-record; opaque-identifiers; opaque-login-state; login-audit; rate-limit | OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI;DISABLED_ROUTE_404_UNIT_TEST |
+| `/api/auth/opaque/recovery/confirm-email` | POST | `400`, `404`, `503` | opaque-account-recovery-email; rate-limit | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/auth/opaque/recovery/registration/finish` | POST | `404`, `409`, `422`, `503` | opaque-account-recovery-completion; rate-limit | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/auth/opaque/recovery/registration/start` | POST | `404`, `409`, `422`, `503` | opaque-recovery-registration; opaque-server; opaque-identifiers; rate-limit | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/auth/opaque/recovery/start` | POST | `404`, `422` | opaque-account-recovery-email; password-reset-email-control; rate-limit | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/auth/opaque/recovery/verify-code` | POST | `400`, `404`, `503` | opaque-recovery-code-consumption; rate-limit | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/auth/opaque/registration/finish` | POST | `401`, `404`, `409`, `422`, `503` | opaque-registration; session; rate-limit | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/auth/opaque/registration/start` | POST | `401`, `404`, `409`, `422`, `503` | opaque-registration; opaque-server; session; rate-limit | NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED |
+| `/api/auth/register` | POST | `200`, `422`, `500` | account-registration; password; auth schemas; rate-limit | OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI |
+| `/api/auth/reset-password` | POST | `400`, `422`, `500` | password-reset-consumption; password; auth schemas; rate-limit | OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI |
+
+### 28.1 Existing HTTP test evidence and limits
+
+- `tests/opaque-login-http.integration.test.ts` contains one opt-in HTTP integration scenario. Its nine route paths are `POST /api/auth/opaque/login/start`, `POST /api/auth/opaque/login/finish`, `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `PATCH /api/account/password`, `POST /api/account/opaque-recovery-codes`, and `PATCH /api/account/profile`.
+- The scenario is skipped unless `OPAQUE_HTTP_TEST_ENABLED=true`, `AUTH_PERSISTENCE_TEST_DATABASE_URL` is present, and the process can use the file-key provider (non-root). Current Shared CI does not set the opt-in flag, so none of these nine-path scenario assertions are current Shared CI execution evidence.
+- `tests/opaque-login-routes.test.ts` is executed in ordinary CI but imports only OPAQUE login start/finish handlers with `OPAQUE_PROTOTYPE_ENABLED=false`; it asserts the feature-disabled 404 response and body for those two methods only.
+- Service/DB integration suites, schema tests and parser tests do not invoke the Next.js Route Handler. They remain useful lower-layer evidence but cannot establish HTTP status/body/headers/cookie or handler-wiring acceptance.
+- The PR test-layer mapping gate defers Draft PRs. PR #72 remaining Draft is not evidence that the route acceptance matrix or test-layer mapping has passed.
+
+### 28.2 Required HTTP closeout
+
+Each of the 24 methods requires actual Route Handler HTTP invocation and assertions for status/body/schema, authentication and role/ownership denial, expired/revoked sessions, request parsing and size limits where applicable, database before/after state, audit event metadata and fail-closed rollback. Session-issuing endpoints additionally require cookie attributes, token persistence and no-cookie/no-session assertions on failure. OPAQUE flows require single-use/replay, concurrency, credential-version invalidation and malformed protocol-message outcomes. Avatar/device/enrollment/recovery endpoints require their own upload/media, ownership, enrollment proof, email confirmation, code-consumption and replay contracts. Logout requires success, HTTP failure, network failure and revoked-session client outcomes.
+
+**Disposition:** source review complete for the 22 SSO/account files and 24 methods; HTTP acceptance remains NOT IMPLEMENTED. The 9-path opt-in scenario is not enabled in current Shared CI; the 2-method disabled-feature test is narrow evidence only. No runtime, test behavior, schema, migration, workspace or CI workflow changed in this evidence pass.
