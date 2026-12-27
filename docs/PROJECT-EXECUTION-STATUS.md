@@ -5952,3 +5952,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - APPLIED路径在同一事务更新密码、插入/递增credentialVersion、撤销Session及其授权状态、清除其余reset tokens并写入PASSWORD_RESET_COMPLETED/SUCCESS审计。测试覆盖owner transplant、并发单次消费、成功状态变更、注入撤销失败回滚和OPAQUE账号拒绝。
 - 发现明确验收缺口：密码重置服务测试尚未断言成功审计事件/metadata和审计回滚；OPAQUE不支持路径的失败审计分类未明确；opt-in HTTP测试覆盖200/400/413但当前Shared CI跳过，且缺少expired/replay/HTTP concurrency/audit correlation验收。服务层测试不冒充HTTP验收。
 - 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-27 — 阶段 1 G4：密码凭据审计证据更正与 OPAQUE 恢复逐表 SQL 映射
+
+- 先核验文档提交 47a9fae2b8eae3965b9363fbf3c611ff38d3f8cb：Push CI Run 52108553782 success；PR Shared CI Run 52108558975 success，Job 161125985460 45/45 steps，run head SHA 与提交一致。PR #72 仍 Open / Draft / Unmerged。
+- 复核发现 tests/password-credential-audit.integration.test.ts 已专门断言 PASSWORD_RESET_COMPLETED/SUCCESS、credentialVersion/session count metadata，并注入 audit INSERT failure 验证密码、credential、Session、token 和审计写入整体回滚。已修正§32与manifest此前“缺少成功审计/回滚测试”的不准确表述。
+- 当前剩余审计缺口不是 service-level success/rollback：而是 Route Handler operationKey 与实际HTTP持久化审计行的关联、invalid/expired/replay/OPAQUE-unsupported分支的适用审计结果矩阵。catalog已标记该operation auditRequired=true、outcomeCoverageStatus=pending；不预设匿名无效token探测必须产生可归属账号的事件。
+- G4蓝图新增§33、manifest新增 reviewAudit.recoveryCompletionSqlStatementMap：对 completeOpaqueAccountRecovery 精确列出31条SQL语句、15张表的读/过滤/锁定/更新/删除/返回列及事务锁顺序；区分生产窄SQL投影与集成测试全行 select() 读集。
+- 本批仅追加既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

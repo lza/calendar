@@ -10528,6 +10528,22 @@
         {
           "path": "tests/opaque-login-http.integration.test.ts",
           "sha": "21683ab1e9990c2202717060f3568cd183386344"
+        },
+        {
+          "path": "tests/password-credential-audit.integration.test.ts",
+          "sha": "b2774b343656905f027f17c78f9e1c5ca7766e12"
+        },
+        {
+          "path": "config/audit-operation-catalog.json",
+          "sha": "1e23396ac2543b4f6b1ad657da82cafa5640eaef"
+        },
+        {
+          "path": "lib/security/auth-audit-metadata.ts",
+          "sha": "8ad5f008a61b378055cb0378ba0917dfb42cc15e"
+        },
+        {
+          "path": "docs/security/audit-ledger-architecture.md",
+          "sha": "7ad42124f18134c5ef4e2c11973aaf9a1e9d2de7"
         }
       ],
       "findings": [
@@ -10538,22 +10554,264 @@
         "The integration suite covers owner-transplant rejection, single-use concurrency, successful credential/password mutation and dependent authorization revocation, rollback after injected session-revocation failure, and OPAQUE unsupported-scheme token cleanup without changing the OPAQUE credential or retained legacy password.",
         "The opt-in HTTP scenario covers a legacy reset success (200), OPAQUE reset rejection (400), and oversized request body (413). It is not executed by current Shared CI because OPAQUE_HTTP_TEST_ENABLED is not set.",
         "The service tests do not assert success audit event type/result/metadata or explicit audit rollback. The unsupported OPAQUE path has no explicit audit event in this service; whether it requires a failed-operation audit classification remains unresolved.",
-        "No dedicated HTTP test evidence was found for expired/replayed/invalid reset tokens, concurrent Route Handler requests racing after candidate lookup, or audit-event correlation. Service tests do not substitute for Route Handler HTTP acceptance."
+        "No dedicated HTTP test evidence was found for expired/replayed/invalid reset tokens, concurrent Route Handler requests racing after candidate lookup, or audit-event correlation. Service tests do not substitute for Route Handler HTTP acceptance.",
+        "The audit operation catalog requires auditing for POST /api/auth/reset-password, lists PASSWORD_RESET_COMPLETED, records operation-key persistence, and keeps outcomeCoverageStatus=pending. The dedicated service audit test does not pass the Route Handler operation key, and the opt-in HTTP scenario does not correlate the HTTP call with the persisted audit row.",
+        "Invalid, expired, replayed and OPAQUE-unsupported outcomes remain open in the catalog's outcome matrix; the required event semantics for these branches must be classified under the platform audit contract without creating account-attributed events from anonymous token probes."
       ],
       "limitations": [
         "This is a targeted password-reset transaction and route review, not complete HTTP acceptance for POST /api/auth/reset-password or all 31 Route Handler files.",
         "The service-level concurrent consumer test proves single-use at the database/service boundary, not concurrent HTTP request behavior after independent candidate reads and password hashing.",
-        "Audit implementation is observed in source, but success metadata and rollback are not asserted by the password-reset service tests; failed/unsupported-operation audit classification is not decided here.",
-        "No complete per-column CRUD closure, whole-repository SQL scan, or unused-column conclusion is made."
+        "No complete per-column CRUD closure, whole-repository SQL scan, or unused-column conclusion is made.",
+        "Service audit tests prove the success event and rollback but do not prove the Route Handler operation-key binding through HTTP, nor close the invalid/expired/replay/unsupported outcome matrix."
       ],
       "nextSteps": [
-        "Add service assertions for PASSWORD_RESET_COMPLETED/SUCCESS metadata and prove audit rows roll back with credential/session/token mutations.",
-        "Resolve the failed/unsupported reset attempt audit classification under the existing platform-wide audit completeness contract, then add corresponding database assertions without weakening fail-closed behavior.",
-        "Extend the isolated HTTP suite with expired, replayed, invalid and concurrent reset requests; assert status/body, password/credential/session/token state and audit outcome. Keep the opt-in execution boundary explicit unless CI capability is separately validated.",
+        "Join the existing password-credential-audit service tests to the Route Handler operation-key path and prove the persisted operation key is present for real HTTP reset success.",
+        "Resolve the invalid/expired/replayed/OPAQUE-unsupported outcome matrix under the existing platform-wide audit completeness contract; add only the bounded event branches required by that policy.",
+        "Extend the isolated HTTP suite with expired, replayed, invalid and concurrent reset requests; assert status/body, password/credential/session/token state and audit outcome. Keep opt-in execution explicit unless CI capability is separately validated.",
         "Continue the repository-wide SQL/projection scan and 31-route HTTP acceptance crosswalk."
+      ]
+    },
+    "recoveryCompletionSqlStatementMap": {
+      "auditedHead": "6c1cbc0d36818c0454ae42c1d8deb8b3f0346825",
+      "auditedAt": "2026-12-27",
+      "status": "TABLE_LEVEL_SQL_STATEMENT_MAP_FOR_ONE_SERVICE",
+      "statementCount": 31,
+      "tableCount": 15,
+      "sourceFiles": [
+        {
+          "path": "lib/security/opaque-account-recovery-completion.ts",
+          "sha": "11142292b9d800aea021b7254ed35178d99c8289"
+        },
+        {
+          "path": "tests/opaque-account-recovery-completion.integration.test.ts",
+          "sha": "1d56a8bce9986fa5c4ede8860b0550617418c0d2"
+        },
+        {
+          "path": "lib/db/schema/auth-core.ts",
+          "sha": "623fc5dc58202c87c7dc18468c0a7765c3bee4ce"
+        }
+      ],
+      "tableMap": [
+        {
+          "table": "OpaqueRecoveryRegistrationChallenge",
+          "reads": [
+            "candidate userId,recoveryId WHERE id (unlocked)",
+            "credentialVersion and expiresAt expression WHERE id,userId,recoveryId,consumedAt IS NULL FOR UPDATE",
+            "id WHERE userId ORDER BY id FOR UPDATE"
+          ],
+          "writes": [
+            "consumedAt WHERE userId AND consumedAt IS NULL"
+          ],
+          "returns": [
+            "userId,recoveryId",
+            "credentialVersion,isUnexpired",
+            "id"
+          ]
+        },
+        {
+          "table": "User",
+          "reads": [
+            "id WHERE id FOR UPDATE"
+          ],
+          "writes": [],
+          "returns": [
+            "id"
+          ]
+        },
+        {
+          "table": "UserCredential",
+          "reads": [
+            "authScheme,credentialVersion, opaqueRecord IS NOT NULL, opaqueKeyId IS NOT NULL WHERE userId FOR UPDATE"
+          ],
+          "writes": [
+            "opaqueRecord,opaqueKeyId,credentialVersion=credentialVersion+1 WHERE userId,authScheme,credentialVersion and both opaque fields non-null"
+          ],
+          "returns": [
+            "userId"
+          ]
+        },
+        {
+          "table": "PasswordResetToken",
+          "reads": [
+            "id WHERE userId ORDER BY id FOR UPDATE"
+          ],
+          "writes": [
+            "DELETE WHERE userId"
+          ],
+          "returns": [
+            "id on lock SELECT; no DELETE RETURNING"
+          ]
+        },
+        {
+          "table": "OpaqueAccountRecovery",
+          "reads": [
+            "status,credentialVersion,factorVerifiedAt IS NOT NULL,expiresAt > clock_timestamp() WHERE id,userId FOR UPDATE"
+          ],
+          "writes": [
+            "current row status/completedAt/updatedAt guarded by id,userId,status,version,expiry",
+            "other active recovery rows status/revokedAt/updatedAt WHERE userId,id<>current,status IN active states"
+          ],
+          "returns": [
+            "id for guarded completion"
+          ]
+        },
+        {
+          "table": "OpaqueAccountRecoveryToken",
+          "reads": [
+            "token.id joined to OpaqueAccountRecovery by recoveryId and recovery.userId, ORDER BY token.id FOR UPDATE OF token"
+          ],
+          "writes": [
+            "consumedAt via UPDATE FROM recovery WHERE owner and token.consumedAt IS NULL"
+          ],
+          "returns": [
+            "id on lock SELECT; no UPDATE RETURNING"
+          ]
+        },
+        {
+          "table": "OpaqueRecoveryCode",
+          "reads": [
+            "id WHERE userId ORDER BY id FOR UPDATE"
+          ],
+          "writes": [
+            "revokedAt WHERE userId AND revokedAt IS NULL"
+          ],
+          "returns": [
+            "id on lock SELECT"
+          ]
+        },
+        {
+          "table": "AuthDevice",
+          "reads": [
+            "id WHERE userId ORDER BY id FOR UPDATE"
+          ],
+          "writes": [
+            "status,revokedAt WHERE userId AND status=ACTIVE"
+          ],
+          "returns": [
+            "id"
+          ]
+        },
+        {
+          "table": "AuthSession",
+          "reads": [
+            "id WHERE userId ORDER BY id FOR UPDATE"
+          ],
+          "writes": [
+            "revokedAt WHERE userId AND revokedAt IS NULL"
+          ],
+          "returns": [
+            "id"
+          ]
+        },
+        {
+          "table": "DeviceEnrollmentChallenge",
+          "reads": [
+            "id WHERE userId AND status=PENDING ORDER BY id FOR UPDATE"
+          ],
+          "writes": [
+            "status=REVOKED WHERE userId AND status=PENDING"
+          ],
+          "returns": [
+            "id"
+          ]
+        },
+        {
+          "table": "SecureChannel",
+          "reads": [
+            "id WHERE userId ORDER BY id FOR UPDATE"
+          ],
+          "writes": [
+            "status,revokedAt WHERE userId AND revokedAt IS NULL"
+          ],
+          "returns": [
+            "id"
+          ]
+        },
+        {
+          "table": "RecoveryChallenge",
+          "reads": [
+            "id WHERE userId ORDER BY id FOR UPDATE"
+          ],
+          "writes": [
+            "status=REVOKED WHERE userId AND status=PENDING"
+          ],
+          "returns": [
+            "id"
+          ]
+        },
+        {
+          "table": "OpaqueLoginState",
+          "reads": [
+            "id WHERE userId ORDER BY id FOR UPDATE"
+          ],
+          "writes": [
+            "consumedAt WHERE userId AND consumedAt IS NULL"
+          ],
+          "returns": [
+            "id on lock SELECT"
+          ]
+        },
+        {
+          "table": "OpaqueRegistrationChallenge",
+          "reads": [
+            "id WHERE userId ORDER BY id FOR UPDATE"
+          ],
+          "writes": [
+            "consumedAt WHERE userId AND consumedAt IS NULL"
+          ],
+          "returns": [
+            "id on lock SELECT"
+          ]
+        },
+        {
+          "table": "AuthAuditEvent",
+          "reads": [],
+          "writes": [
+            "INSERT id,userId,eventType,result,metadata with OPAQUE_ACCOUNT_RECOVERY_COMPLETED/SUCCESS"
+          ],
+          "returns": []
+        }
+      ],
+      "transactionOrder": [
+        "OpaqueRecoveryRegistrationChallenge candidate read (unlocked)",
+        "User FOR UPDATE",
+        "UserCredential FOR UPDATE",
+        "PasswordResetToken FOR UPDATE",
+        "OpaqueAccountRecovery FOR UPDATE",
+        "OpaqueRecoveryRegistrationChallenge exact row FOR UPDATE",
+        "OpaqueAccountRecoveryToken FOR UPDATE",
+        "OpaqueRecoveryCode FOR UPDATE",
+        "AuthDevice FOR UPDATE",
+        "AuthSession FOR UPDATE",
+        "DeviceEnrollmentChallenge FOR UPDATE",
+        "SecureChannel FOR UPDATE",
+        "RecoveryChallenge FOR UPDATE",
+        "OpaqueLoginState FOR UPDATE",
+        "OpaqueRegistrationChallenge FOR UPDATE",
+        "PostgreSQL clock_timestamp()",
+        "conditional credential/recovery writes",
+        "dependent-state revocations/consumption",
+        "AuthAuditEvent INSERT"
+      ],
+      "findings": [
+        "31 ordered SQL statements include one PostgreSQL clock read and touch 15 tables; every lock/read/write projection and predicate is represented in tableMap.",
+        "The first OpaqueRecoveryRegistrationChallenge candidate SELECT is not locked; the service later revalidates and locks the exact challenge after User, UserCredential, PasswordResetToken and OpaqueAccountRecovery locks.",
+        "Credential replacement and selected-recovery completion use guarded UPDATE predicates and RETURNING projections; both require exactly one row or throw to roll back.",
+        "Dependent authorization state is locked in deterministic order before mutation; audit insertion is in the same transaction as credential replacement and revocation.",
+        "Integration test postcondition queries include some whole-row select() reads; these are test read sets and are not production service read projections."
+      ],
+      "limitations": [
+        "This map covers only completeOpaqueAccountRecovery, not all SQL in the 24-table schema or all 31 Route Handlers.",
+        "The map is source-derived and does not claim PostgreSQL EXPLAIN plans, lock-conflict proof for every competing service, or complete cross-service deadlock freedom.",
+        "The integration test's full-row postcondition reads are separate from the production service's explicit narrow SQL projections."
+      ],
+      "nextSteps": [
+        "Continue table/statement maps for remaining raw SQL and Drizzle services, then join them to all route/service callers and tests.",
+        "Extend lock-order comparison across all competing credential, device, session and recovery mutation services.",
+        "Keep whole-row test reads separate from production projections and map caller-consumed fields before any column impact decision."
       ]
     }
   },
-  "auditedHead": "6c1cbc0d36818c0454ae42c1d8deb8b3f0346825",
+  "auditedHead": "47a9fae2b8eae3965b9363fbf3c611ff38d3f8cb",
   "auditedAt": "2026-12-27"
 }

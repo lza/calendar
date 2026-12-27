@@ -1115,8 +1115,40 @@ The helper reacquires the same User lock before enumerating/locking sessions and
 ### 32.3 Unsupported credential scheme and remaining audit/HTTP gaps
 
 - For an OPAQUE credential, the service consumes the presented legacy reset token and deletes the account's other legacy reset tokens, returns `UNSUPPORTED_SCHEME`, and does not change the retained legacy password hash, OPAQUE credential/version or current session. The integration suite verifies these database outcomes.
-- The successful path writes a success audit event transactionally, but the password-reset service integration tests do not currently assert its event type/result/metadata or explicitly assert audit rollback on injected failure. The OPAQUE unsupported path also has no explicit audit event in this service. Whether this outcome needs a dedicated failed-operation audit classification remains an open audit-contract question; this source review does not silently treat the existing success event as complete failure-path audit coverage.
+- Dedicated audit evidence exists in tests/password-credential-audit.integration.test.ts: it asserts PASSWORD_RESET_COMPLETED / SUCCESS and the allowlisted credentialVersion/sessionsRevoked metadata, and injects an audit INSERT failure to prove the password, credential version, Session, token and audit effects roll back. The separate auth-persistence.integration.test.ts suite does not itself assert the audit row, but the repository does have this dedicated service/DB coverage.
+- The audit operation catalog marks /api/auth/reset-password as auditRequired=true, lists PASSWORD_RESET_COMPLETED, records operation-key persistence, and keeps outcomeCoverageStatus=pending. The dedicated service audit test does not supply the Route Handler operation key; the opt-in HTTP scenario does not correlate the HTTP call with the persisted operation key/audit row. Invalid, expired, replayed and OPAQUE-unsupported outcomes therefore remain open in the operation outcome matrix. Whether those branches require a distinct failure event must be resolved against the existing audit contract; this review does not assume that every anonymous invalid-token probe should create an account-attributed event.
 - The opt-in HTTP scenario includes a real legacy reset success (HTTP 200, credential version 1) and an OPAQUE-account reset rejection (HTTP 400, reset token consumed, legacy password unchanged), as well as oversized-body HTTP 413. It is skipped unless `OPAQUE_HTTP_TEST_ENABLED=true`, a dedicated test database is configured, and the file-key provider can run as non-root; the current Shared CI does not enable this scenario.
 - No dedicated HTTP evidence was found for expired/replayed/invalid reset tokens, concurrent requests racing after the candidate lookup, success audit response-to-database correlation, or failure-path audit policy. Service-level concurrency and rollback tests do not replace these Route Handler assertions.
 
 **Disposition:** the prelookup/transaction TOCTOU boundary is closed at the service/database level by owner-scoped transactional revalidation, User serialization lock, conditional single-row deletion and concurrency tests. Route-level replay/concurrency and audit assertion coverage remain OPEN. This is a bounded source/test review, not a complete per-column CRUD map or full HTTP acceptance. No runtime, schema, migration, test behavior, workspace or CI workflow changed.
+
+## 33. OPAQUE recovery completion table-level raw SQL statement map (2026-12-27)
+
+Audited source baseline: 6c1cbc0d36818c0454ae42c1d8deb8b3f0346825; production service SHA 11142292b9d800aea021b7254ed35178d99c8289. This expands §31 into 31 ordered SQL statements touching 15 tables, plus one PostgreSQL clock read. The machine-readable per-table map is stored in reviewAudit.recoveryCompletionSqlStatementMap.
+
+| Table | Read / predicate / lock evidence | Write / delete evidence | Returned columns |
+| --- | --- | --- | --- |
+| OpaqueRecoveryRegistrationChallenge | Candidate userId/recoveryId by id without lock; later credentialVersion and expiry expression by id/userId/recoveryId/consumedAt IS NULL FOR UPDATE; bulk lock user-owned IDs in ID order | Set consumedAt for unconsumed user-owned rows | candidate/challenge projections only; no write RETURNING |
+| User | Read id by id FOR UPDATE; first serialization lock after candidate read | None | id |
+| UserCredential | Read authScheme, credentialVersion and null-state expressions for opaqueRecord/opaqueKeyId by userId FOR UPDATE | Replace opaqueRecord/opaqueKeyId; increment credentialVersion under scheme/version/non-null guards | userId |
+| PasswordResetToken | Lock token IDs by userId ordered by ID | Delete all legacy reset tokens for user | id on lock SELECT; no DELETE RETURNING |
+| OpaqueAccountRecovery | Read status, credentialVersion, factor-verification presence and expiry expression by id/userId FOR UPDATE; joined owner lookup for recovery-token locking | Complete selected recovery; revoke other active/pending recovery rows | selected recovery id |
+| OpaqueAccountRecoveryToken | Lock token IDs joined through OpaqueAccountRecovery for owner, ordered by token ID, FOR UPDATE OF token | Set consumedAt for unconsumed tokens belonging to owner recoveries | id on lock SELECT; no write RETURNING |
+| OpaqueRecoveryCode | Lock code IDs for user ordered by ID | Set revokedAt for unrevoked codes | id on lock SELECT |
+| AuthDevice | Lock device IDs for user ordered by ID | Set status=REVOKED and revokedAt for ACTIVE devices | id |
+| AuthSession | Lock session IDs for user ordered by ID | Set revokedAt for unrevoked sessions | id |
+| DeviceEnrollmentChallenge | Lock pending challenge IDs for user ordered by ID | Set status=REVOKED for pending challenges | id |
+| SecureChannel | Lock channel IDs for user ordered by ID | Set status=REVOKED and revokedAt for unrevoked channels | id |
+| RecoveryChallenge | Lock challenge IDs for user ordered by ID | Set status=REVOKED for pending challenges | id |
+| OpaqueLoginState | Lock state IDs for user ordered by ID | Set consumedAt for unconsumed states | id on lock SELECT |
+| OpaqueRegistrationChallenge | Lock challenge IDs for user ordered by ID | Set consumedAt for unconsumed challenges | id on lock SELECT |
+| AuthAuditEvent | No read | Insert id/userId/eventType/result/metadata with OPAQUE_ACCOUNT_RECOVERY_COMPLETED / SUCCESS | no RETURNING |
+
+### 33.1 Transaction ordering and test linkage
+
+- The initial challenge candidate read is not treated as a lock or authorization decision. The transaction then locks User → UserCredential → PasswordResetToken → OpaqueAccountRecovery → the exact recovery-registration challenge, followed by recovery tokens/codes and dependent device/session/enrollment/channel/recovery/login/registration rows in deterministic ID order.
+- The PostgreSQL clock is read once after locks; state transitions use that captured timestamp. The credential update and recovery completion both have conditional predicates and assert exactly one returned row; a lost race throws and rolls back the complete transaction.
+- The integration suite covers successful replacement/version increment, recovery completion, revocation/consumption of dependent state, audit metadata, exactly-one concurrent success and one success audit, device-before-session lock ordering, cross-owner references, dangling/missing logical parents, expiry/stale-version rejection and failure rollback.
+- Several test postcondition queries use unprojected Drizzle select(); these test read sets include every declared column of the selected table. They are test-side reads and do not enlarge the production SQL projection map above.
+
+Disposition: this is a statement-to-table/column/lock/write map for this one recovery-completion service, not the full 24-table repository-wide SQL/CRUD closure. No schema, migration, runtime or test behavior changed.
