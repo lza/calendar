@@ -6016,3 +6016,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 观察到设备/账户资料路径的显式投影与事务内审计；OPAQUE恢复的User/Credential/Recovery/Token锁定及条件状态转换；OPAQUE login state的key-provider wrap/unwrap位于DB事务外；密码重置cooldown/token预留与邮件预算/熔断状态使用PostgreSQL条件更新；rate-limit使用原子UPSERT；key rotation启动具备锁定/串行化，但尚不能据此证明完整rewrap/reconcile/retire生命周期执行器。
 - 该批为八个命名服务的定向源审查，不等于24表/225列完整CRUD、全仓SQL AST、全程序事务调用图或所有分支测试闭合。31个Route Handler HTTP验收仍OPEN；13项REVIEW_REQUIRED和logger owner blocker不变。
 - 仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无运行时代码、schema、migration、测试行为、workspace或CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。
+
+
+## 2026-12-27 — 阶段 1 G4：SSO 路由调用者、测试分层与密钥生命周期交叉审查
+
+- 审计基线 `fa1ec35ba9586d5e58b48994f91076cd6f9f3aed`：Push CI Run `52114529993` success；PR Shared CI Run `52114535851` success。分支与PR #72 HEAD一致，PR保持Open / Draft / Unmerged。
+- 逐文件读取9组路由：账户设备列表/撤销、profile、avatar、OPAQUE recovery start/confirm/verify-code、forgot-password、reset-password，并关联其服务层和测试源。精确blob SHA及路由/测试分层结论记录在G4蓝图 §39、manifest `reviewAudit.ssoPersistenceFollowup.routeCallerAndTestCrosswalk`。
+- 证实账户设备列表、profile/avatar、OPAQUE邮件恢复和密码邮件控制已有服务/DB集成证据；这些不能替代真实HTTP status/body/header/cookie/client结果验收。OPAQUE recovery start在Next `after()`中执行账户查找和SMTP；SMTP在数据库事务外。当前多路由HTTP suite是opt-in，不能算作always-on Shared CI覆盖。
+- Key provider测试覆盖DEK wrap/unwrap、上下文绑定、旧/新KEK兼容模拟；atomic key-file测试覆盖摘要CAS/并发写入/目录fsync不确定性；registry audit测试只读核对文件与DB。它们均不构成端到端KEK rotation生命周期。Runbook明确轮换服务、全局锁、preflight、prepare/switch/reconcile、envelope引用扫描、online rewrap和退役审批/命令尚未实现。不得对生产密钥执行轮换或手工删除旧KEK。
+- 邮件预算/熔断已有并发预算、half-open单探测、旧generation迟到结果和PostgreSQL不可用测试；但仓库树中没有专门的 `auth-rate-limit` 测试文件，也没有专门的 `auth-key-rotation` 生命周期集成测试（此结论限于命名测试资产清单）。
+- 仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无运行时代码、schema、migration、测试行为、workspace或CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

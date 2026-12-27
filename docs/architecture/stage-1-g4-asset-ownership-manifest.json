@@ -11652,7 +11652,180 @@
         "Trace all key-provider implementations and auth-key rotation lifecycle execution/recovery paths.",
         "Complete branch-level PostgreSQL tests for email-control and rate-limit concurrency/cleanup outcomes.",
         "Continue remaining SSO table statement/column mapping and transitive transaction/helper review."
-      ]
+      ],
+      "routeCallerAndTestCrosswalk": {
+        "auditedHead": "fa1ec35ba9586d5e58b48994f91076cd6f9f3aed",
+        "auditedAt": "2026-12-27",
+        "status": "PARTIAL_ROUTE_CALLER_AND_TEST_LAYER_REVIEW",
+        "sourceFiles": [
+          {
+            "path": "app/api/account/devices/route.ts",
+            "sha": "63ab731a6faaad51cc8758f30f0ce7d0c2e073a6"
+          },
+          {
+            "path": "app/api/account/devices/[deviceId]/route.ts",
+            "sha": "b39c1a044208d314bca7563593211ea58eadd5cd"
+          },
+          {
+            "path": "app/api/account/profile/route.ts",
+            "sha": "0092eafc7fa642b831de9847012209e2a2fad549"
+          },
+          {
+            "path": "app/api/account/avatar/route.ts",
+            "sha": "472d07b465fe6a3874082f8a1d9236a74c05f264"
+          },
+          {
+            "path": "app/api/auth/opaque/recovery/start/route.ts",
+            "sha": "68006a1576b35f1cc6f1998653c0e39f584e0640"
+          },
+          {
+            "path": "app/api/auth/opaque/recovery/confirm-email/route.ts",
+            "sha": "2f1720b207c68dcbed9885f1116e6c52c8ab20a6"
+          },
+          {
+            "path": "app/api/auth/opaque/recovery/verify-code/route.ts",
+            "sha": "b6728f21cd8820d781cae271697e18f832af3a83"
+          },
+          {
+            "path": "app/api/auth/reset-password/route.ts",
+            "sha": "099aa3bea8049c6514e82cdf09c175c27eaf03e5"
+          },
+          {
+            "path": "app/api/auth/forgot-password/route.ts",
+            "sha": "c5f43371e5e47b7fc5e903c676a8432f5ae29040"
+          },
+          {
+            "path": "tests/account-devices-audit.integration.test.ts",
+            "sha": "0eff941c5c808e9be66de7dd1e8f86c2dc9230d4"
+          },
+          {
+            "path": "tests/account-profile-audit.integration.test.ts",
+            "sha": "6f1d9a8d912915362853a969fe2e26f4b3b09620"
+          },
+          {
+            "path": "tests/opaque-account-recovery-email.integration.test.ts",
+            "sha": "b7b7a61dad6ac600213ddd9975ab68b9a9c3dc74"
+          },
+          {
+            "path": "tests/opaque-login-state.integration.test.ts",
+            "sha": "1eb184ddad4b1236ed523174cab63c76de9e74e4"
+          },
+          {
+            "path": "tests/password-reset-email-control.integration.test.ts",
+            "sha": "0d691e1aaa13158f0e258db4f6152987bafa4c60"
+          },
+          {
+            "path": "tests/file-key-provider.test.ts",
+            "sha": "f9700f83903624a59a6971636bd4b67e6be10be8"
+          },
+          {
+            "path": "tests/key-provider-factory.test.ts",
+            "sha": "3ea5903b5a8e7fced44f7a37cc372fe89ed69f5a"
+          },
+          {
+            "path": "tests/atomic-key-file.test.ts",
+            "sha": "832d38347bb66a4493bc78717004088bf899148f"
+          },
+          {
+            "path": "tests/key-registry-audit.test.ts",
+            "sha": "faba8cf80f138655a8d3ceacd101feb9dd9e2231"
+          },
+          {
+            "path": "docs/security/kek-rotation-runbook.md",
+            "sha": "86a74a11e4b6c405309fa90abf7c0b410e4696d7"
+          }
+        ],
+        "routeFindings": [
+          {
+            "route": "GET /api/account/devices",
+            "service": "listAuthDevicesWithAudit",
+            "tests": [
+              "tests/account-devices-audit.integration.test.ts"
+            ],
+            "httpAcceptance": "OPEN"
+          },
+          {
+            "route": "DELETE /api/account/devices/[deviceId]",
+            "service": "revokeAuthDevice",
+            "tests": [
+              "auth-persistence integration suite"
+            ],
+            "httpAcceptance": "OPEN"
+          },
+          {
+            "route": "PATCH /api/account/profile",
+            "service": "updateUserProfileWithAudit",
+            "tests": [
+              "tests/account-profile-audit.integration.test.ts"
+            ],
+            "httpAcceptance": "OPEN"
+          },
+          {
+            "route": "GET/POST/DELETE /api/account/avatar",
+            "service": "readUserAvatarWithAudit/saveUserAvatarWithAudit/deleteUserAvatarWithAudit",
+            "tests": [
+              "tests/account-profile-audit.integration.test.ts"
+            ],
+            "httpAcceptance": "OPEN"
+          },
+          {
+            "route": "POST /api/auth/opaque/recovery/start",
+            "service": "startOpaqueAccountRecovery + email-control + Next after() SMTP",
+            "tests": [
+              "tests/opaque-account-recovery-email.integration.test.ts",
+              "tests/password-reset-email-control.integration.test.ts"
+            ],
+            "httpAcceptance": "OPEN"
+          },
+          {
+            "route": "POST /api/auth/opaque/recovery/confirm-email",
+            "service": "confirmOpaqueAccountRecoveryEmail",
+            "tests": [
+              "tests/opaque-account-recovery-email.integration.test.ts"
+            ],
+            "httpAcceptance": "OPEN"
+          },
+          {
+            "route": "POST /api/auth/opaque/recovery/verify-code",
+            "service": "consumeOpaqueRecoveryCodeForTransaction",
+            "tests": [
+              "opaque recovery code consumption integration suite"
+            ],
+            "httpAcceptance": "OPEN"
+          },
+          {
+            "route": "POST /api/auth/forgot-password",
+            "service": "reservePasswordResetToken + email-control + SMTP + request audit",
+            "tests": [
+              "tests/password-reset-request-audit.integration.test.ts",
+              "tests/password-reset-email-control.integration.test.ts"
+            ],
+            "httpAcceptance": "OPEN"
+          },
+          {
+            "route": "POST /api/auth/reset-password",
+            "service": "consumePasswordResetToken",
+            "tests": [
+              "password-reset-consumption and auth-persistence integration suites"
+            ],
+            "httpAcceptance": "OPEN"
+          }
+        ],
+        "testLayerFindings": [
+          "Service/DB tests cover account device-list audit, profile/avatar audit and rollback, OPAQUE email recovery state transitions and concurrency, OPAQUE login-state encryption/consumption, and SMTP budget/circuit behavior.",
+          "These tests do not by themselves establish Route Handler HTTP status/body/header/cookie/client-result acceptance.",
+          "The multi-route OPAQUE HTTP integration suite is opt-in and not part of always-on Shared CI unless its required flag, test database and file key provider are provisioned.",
+          "FileKeyProvider's simulated old/new KEK compatibility test does not coordinate DB metadata, process restart, persistent reference scanning, online rewrap or retirement approval.",
+          "Atomic key file and registry audit tests validate primitives and read-only reconciliation, not the end-to-end KEK rotation lifecycle.",
+          "The audited recursive tree has no dedicated auth-key-rotation lifecycle integration test or dedicated auth-rate-limit test file."
+        ],
+        "nextSteps": [
+          "Add HTTP handler tests for all mapped route status/body/header/cookie and database/audit outcomes.",
+          "Add auth-rate-limit PostgreSQL concurrency, window-boundary and cleanup-failure tests.",
+          "Implement no KEK rotation runtime behavior until the separately governed runbook lifecycle and acceptance tests are complete.",
+          "Continue remaining route, statement/column and transitive transaction/helper crosswalk."
+        ]
+      }
     }
   },
   "auditedHead": "20af115439377fa5514d720d3a03e354b7ac91e2",
