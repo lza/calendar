@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`a7e9f72be48ac9fddaf88d62ceb8c7570d47ba32`（PR CI run `52044591124` success；Push CI run `52044584807` success）。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`43b03b916f15f788a8d3a684d256e0da6b564bca`（PR CI run `52045101414` success；Push CI run `52045097338` success）。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4914,7 +4914,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 27 个 integration tests 未发现 `beforeEach/afterEach/beforeAll/afterAll` hooks；当前主要采用 per-test wrapper、committed fixture 和 finally cleanup。该静态事实不替代对每个 finally 分支、失败路径和临时文件/子进程回收的完整审查。
 - Operation Catalog 复核：39 个 API operation entries 对应 31 个唯一 route path；39 项 `outcomeCoverageStatus` 全为 pending；9 项 Server Component read entries 也全部 pending；43 个 maintenance scripts 均有目录条目。目录存在/implementationStatus=verified 不等于 outcome coverage 已完成。
 - 管理 API 仍存在直接 ADMIN role snapshot 检查，尚未完成统一 PEP 映射；部分 route 文件未显式写 audit operationKey，必须沿 service call chain 证明 audit outcome，不能仅以 route-level grep 判定。
-- WP0 仍未关闭；当前下一步为逐项完成 9 个直接全局 DB 使用测试的事务归属、两个数据库提交型 OPAQUE 测试的审计残留/cleanup 语义，以及 31 routes 的主体/对象/字段/PEP/audit 映射。
+- WP0 仍未关闭；当前下一步为核验 15 个 runtime shared-pool import 文件中是否有 DB 写入逃出 rollback wrapper，修复 integration runner 双失败退出码，并完成 31 routes 的主体/对象/字段/PEP/audit 映射。
 
 
 ### 2026-12-27：WP0 脚本、环境变量、package、CI 与部署资产集中审查
@@ -4935,7 +4935,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - 审查基线代码 SHA：f51da07cde83a287e923e0fbafcd336df1335f4c；对应 PR CI run 52043238000 与 Push CI run 52043233622 success。上一轮 WP0 文档提交 32b48f8d8661166a898dcca0a3a042c4bf693647 的 PR CI run 52044146206、Push CI run 52044141259 均 success。
 - 测试资产复核：25 unit、27 PostgreSQL integration、0 E2E；无 Playwright/Cypress/WebDriver 资产和 E2E package script。整体 unit 100% statements/branches、integration 100% API/DB branches、E2E 100% business processes 目前没有整体门禁；CI 的 100% coverage 只覆盖三个治理策略模块。PR test mapping 是证据章节检查，Draft 阶段 defer，不是 E2E/coverage 执行。
-- 9 个直接使用全局 DB 的 integration files 已逐文件核对事务语义：普通业务路径优先 rollback；并发/锁竞争/提交可见性/真实 HTTP 使用 committed fixture 并在 finally 清理；OPAQUE HTTP 测试还清理 Next 子进程、临时 key directory 和独立 build directory。opaque-protocol.integration.test.ts 为纯协议、无 DB。install-audit-failure-trigger.ts 使用 before hook + migration role + advisory lock 安装临时触发器，测试 runner 结束后 cleanup；CI post-test no-trigger/ACL 检查通过。
+- 27 个 integration files 已按运行时 import 与事务 wrapper 分类：24 个至少有 rollback-wrapped 路径，3 个不使用 wrapper（两个真实提交/HTTP DB 场景，一个纯协议）；15 个 runtime shared-pool imports、10 个 type-only DB imports。共享 pool 的 fixture/cleanup/并发写入仍须按用例确保没有绕过传入 transaction。install-audit-failure-trigger.ts 使用 before hook + migration role + advisory lock 安装临时触发器，测试 runner 结束后 cleanup；CI post-test no-trigger/ACL 检查通过。
 - deleteUserFixtures 按逻辑引用顺序清理 18 类 user-owned rows，不删除不可变 AuthAuditEvent。CI 每轮 DB 为隔离 service；本地持久 test DB 可能积累审计事件，须按 disposable DB 使用。
 - API 复核：31 route files / 39 HTTP operations；Catalog area 为 account 8、admin 10、authentication 16、calendar 5；39 API operation 与 9 Server Component read outcomeCoverageStatus 均 pending。6 个 admin route files 和 festivals route 的 ADMIN 分支直接检查角色快照；未找到可确认的统一运行时 PEP SDK/adapter。proxy.ts 仅执行 origin/CSRF、HTTPS redirect 和安全头，不构成 PEP。
 - 输入验证复核：JSON body/query 普遍有 Zod request schema；avatar multipart 通过 parseAvatarFormData 手写字段和 File 类型检查，不是 Zod schema。drizzle-zod 已为 24 张表生成 72 个 Insert/Select/Update schema，但不能推导所有 API request DTO 都已使用表级 schema。
@@ -4950,3 +4950,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Client 侧共享模块初审：OPAQUE identifiers 为公开常量；device-enrollment-client 使用 WebCrypto + IndexedDB 保存不可导出的 P-256 设备私钥；calendar-studio 对 lib/calendar 的 import() 仅用于类型位置，不构成运行时动态导入。
 - 新增 WP0 阶段发现归属表，把 workspace/Server-Client boundary、SSO identity/audit data ownership、无 FK、logical references、Drizzle/Prisma、SSO separation、Calendar、PEP、Admin、E2E/deploy/backup 分派至对应目标阶段。该分派只做依赖登记，不代表启动阶段 2–10；十阶段状态不变。
 - WP0 仍 IN_PROGRESS。剩余重点为 52 test/spec 的完整副作用/业务断言审计、API operation outcome/PEP 和字段/对象范围、表/列/索引/逻辑引用矩阵、环境变量 secret owner/runtime injection、server-only 边界 CI 方案及所有未决项的阶段分派闭环。阶段 1 G0 仍 NOT_STARTED。
+
+
+### 2026-12-27：WP0 全量测试资产文件级静态扫描与事务边界纠偏
+
+- 当前 HEAD `43b03b916f15f788a8d3a684d256e0da6b564bca` 的 PR CI run `52045101414` success，Push CI run `52045097338` success；PR #72 保持 Open / Draft / Unmerged。
+- 对 52 个 test/spec 文件完成文件级静态扫描：25 unit、27 PostgreSQL integration。明确区分 24 个至少包含 rollback-wrapped 路径的 integration files 与 3 个 non-wrapper 文件（2 个真实提交/HTTP DB 场景，1 个纯协议测试）。
+- 修正之前“9 个直接全局 DB 使用文件”的旧统计：按非 type-only import 识别，实际有 15 个 integration files 引入共享 Drizzle pool；另有 10 个文件仅 type-import DB contract。共享 pool import 不代表所有 SQL 都逃出 rollback wrapper；下一步需按用例逐一核对 pool callsite 和 transaction 参数。
+- 复核 `withRollbackTransaction`：外层事务 + sentinel rollback，嵌套 service transaction 使用 savepoint；不能用于真实跨连接并发/锁等待/提交可见性/独立 HTTP。
+- 识别 runner 双失败状态覆盖问题：测试和 audit-trigger cleanup 同时失败时，cleanup 退出码覆盖 test 退出码。已记录为明确修复项，不降低测试门禁。
+- 代表性集成断言已覆盖 API/领域结果、数据库状态、审计 metadata/operationKey、失败回滚和状态不变；仍不能证明 39 API operations、9 server reads 或全局三层 100% coverage 达标。
+- WP0 仍 IN_PROGRESS；阶段 1 G0 与其余 49 个治理单元保持 NOT_STARTED。

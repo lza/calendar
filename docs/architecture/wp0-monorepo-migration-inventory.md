@@ -321,15 +321,36 @@ WP0 **尚未关闭**。当前已完成仓库树静态盘点，并已对测试生
 WP0 已完成静态资产计数、API route/operation 数量对齐、测试资产初步分类、Server Component 入口枚举、Drizzle/历史 Prisma Migration 初步分类、Operation Catalog 规模核对和部署配置不一致发现。仍未完成逐项语义审计与跨域归属矩阵，因此 WP0 继续保持 **IN_PROGRESS**，阶段 1 G0 不得启动。
 
 
-## 16. 测试生命周期语义初审（未关闭）
+## 16. 测试生命周期语义复核（静态盘点已完成；行为验收仍未关闭）
 
-- 27 个 integration tests 中，24 个调用 `withRollbackTransaction`，3 个不调用：`opaque-login-completion.integration.test.ts`（提交式 DB 流程 + finally 删除 fixture）、`opaque-login-http.integration.test.ts`（独立 Next.js 子进程、真实 HTTP、跨连接 DB + finally 停止进程/清理 fixture）、`opaque-protocol.integration.test.ts`（纯协议测试，不访问 DB）。
-- 另有 9 个 integration tests 直接使用全局 `db`：`calendar-data`、`device-enrollment-finish`、`device-enrollment-issuance`、`opaque-account-recovery-completion`、`opaque-login-completion`、`opaque-login-http`、`opaque-recovery-code-consumption`、`opaque-registration-challenge`、`password-reset-email-control`。其中部分同时调用 rollback wrapper；必须逐项确认全局 DB 写入是否在 wrapper 的传入 transaction 内，或由 finally cleanup 覆盖。
-- `withRollbackTransaction` 只回滚传入的外层 transaction；嵌套服务 transaction 使用 savepoint。它不会自动拦截测试内直接使用的全局 `db`。
-- `device-enrollment-finish`、`opaque-account-recovery-email` 等包含 committed fixture 路径；`calendar-data`、`device-enrollment-issuance`、`opaque-account-recovery-completion`、`opaque-recovery-code-consumption`、`opaque-registration-challenge` 等包含直接 DB fixture/cleanup。
-- `deleteUserFixtures` 在一个事务中按逻辑引用顺序删除 18 类 user-owned rows；不删除不可变 `AuthAuditEvent`。提交式和跨进程测试可能留下不可变审计事件；CI 使用每次新建的隔离 PostgreSQL DB，本地持久 test DB 的累计/隔离策略仍待确认。
-- 27 个 integration tests 未发现 `beforeEach`、`afterEach`、`beforeAll` 或 `afterAll` hooks；当前采用 per-test wrapper、committed fixture 和 finally cleanup。仍需审查每个 finally 分支、失败清理、临时密钥文件、子进程和独立 build directory。
-- `run-integration-tests.mjs` 只发现根目录 `.integration.test.ts` 并在执行后调用 audit-trigger cleanup；它不等价于清空业务 fixture 或审计 ledger。
+- 已对 52 个 test/spec 文件完成文件级静态扫描：25 unit、27 PostgreSQL integration；另有 3 个共享测试 helper。静态扫描覆盖测试声明、断言形态、数据库/网络/子进程/临时文件依赖、事务 wrapper、并发标记与清理路径；它不替代逐条业务流程验收，也不代表整体 coverage 达标。
+- 27 个 integration tests 中，24 个至少有用例使用 `withRollbackTransaction`；3 个不使用：`opaque-login-completion.integration.test.ts`（真实提交式 DB 流程）、`opaque-login-http.integration.test.ts`（独立 Next.js 子进程、真实 HTTP、跨连接 DB）和 `opaque-protocol.integration.test.ts`（纯协议，不访问 DB）。前两者必须保留提交可见 fixture；第三个没有数据库写入。
+- 精确按运行时 import（排除 `import type`）统计，15 个 integration files 引入共享 Drizzle pool：`auth-persistence`、`auth-session-version`、`calendar-data`、`device-enrollment-finish`、`device-enrollment-issuance`、`opaque-account-recovery-completion`、`opaque-account-recovery-email`、`opaque-login-completion`、`opaque-login-http`、`opaque-login-state`、`opaque-recovery-code-consumption`、`opaque-recovery-code-store`、`opaque-recovery-registration`、`opaque-registration-challenge`、`password-reset-email-control`。其中 13 个文件同时存在 rollback-wrapped 普通路径；**导入共享 pool 不等于所有 DB 写入都在 wrapper 事务内**，fixture 创建/清理和跨连接并发路径仍需按用例区分。
+- 另有 10 个 integration files 仅以 `import type` 引入 Database / DatabaseTransaction，不会因此建立运行时共享 pool 连接：account-devices-audit、account-page-audit、account-profile-audit、account-registration-audit、device-enrollment-challenge、login-failure-audit、login-logout-audit、opaque-auth-session、password-credential-audit、password-reset-request-audit。audit-ledger-immutability 通过 rollback helper 执行事务但不直接导入 client；opaque-protocol 为纯协议测试。
+- `withRollbackTransaction` 以共享 Drizzle pool 开启外层事务，回调成功后抛出 sentinel error 强制 rollback；服务层嵌套 transaction 转为 savepoint。它只回滚传入的 transaction，不会自动捕获测试中另行调用共享全局 pool 的 SQL，也不能用于跨连接并发、锁等待、提交可见性或独立 HTTP 进程场景。
+- 15 个 runtime-pool 测试文件的用例语义归类：
+  | 文件 | 回滚/提交边界 | 清理与例外 |
+  |---|---|---|
+  | auth-persistence.integration.test.ts | 普通持久化断言使用 rollback；锁竞争/跨连接可见性保留独立事务 | finally 清理用户 fixture；需逐用例确保全局 pool 写入没有逃出传入事务 |
+  | auth-session-version.integration.test.ts | 普通 session/version 断言 rollback；User 行锁与 credentialVersion race 使用独立事务 | finally 调用 deleteUserFixtures |
+  | calendar-data.integration.test.ts | 常规数据路径 rollback；版本导入/激活并发使用已提交 fixture | finally 删除 fixture；并发语义不可被外层 rollback 替代 |
+  | device-enrollment-finish.integration.test.ts | 普通 proof/owner/session 分支 rollback；同一 challenge 并发完成保留已提交 fixture | finally 清理用户 fixture |
+  | device-enrollment-issuance.integration.test.ts | 普通签发/替换/失效分支 rollback；签发/注销 race 使用独立连接 | finally 清理用户 fixture |
+  | opaque-account-recovery-completion.integration.test.ts | 普通完成/失败分支 rollback；设备锁顺序及 single-winner 保留提交可见 fixture | finally/close 清理；并发需要真实跨连接锁竞争 |
+  | opaque-account-recovery-email.integration.test.ts | 普通 token/确认/过期分支 rollback；并发确认与并发 start 使用独立连接 | 并发 fixture 在 finally 清理 |
+  | opaque-login-completion.integration.test.ts | 完整 OPAQUE 登录流程真实提交，不使用 rollback wrapper | finally 删除用户 fixture、恢复 AUTH_KEY_FILE、移除临时 key directory |
+  | opaque-login-http.integration.test.ts | 独立 Next.js 子进程 + 真实 HTTP + 跨连接 DB，必须提交可见 | finally 停止子进程、删除用户 fixture、临时 key directory 与独立 Next build directory |
+  | opaque-login-state.integration.test.ts | 普通加密/身份绑定/过期/篡改/旧版本路径 rollback；锁等待与并发 consume 使用独立连接 | finally 删除用户 fixture；保留真实并发验证 |
+  | opaque-recovery-code-consumption.integration.test.ts | 普通成功/重放/拒绝/审计失败 rollback；同一恢复码 single-winner 使用独立连接 | fixture cleanup；并发测试不得改为单事务 |
+  | opaque-recovery-code-store.integration.test.ts | 普通签发/重复/轮换/旧版本/审计失败路径 rollback；并发 rotation 保留独立事务 | finally 删除用户 fixture |
+  | opaque-recovery-registration.integration.test.ts | 普通注册恢复码流程 rollback | finally 删除用户 fixture |
+  | opaque-registration-challenge.integration.test.ts | 常规 start/finish 路径 rollback；并发 start/finish 保留提交 fixture | finally 删除用户 fixture |
+  | password-reset-email-control.integration.test.ts | DB stale-generation 场景 rollback；并发预算/half-open 使用独立连接；DB unavailable 使用 fake executor | finally resetControl 恢复全局 singleton 状态 |
+- 其他 12 个 integration files 通过 transaction 参数注入或 rollback helper 执行；代表性业务断言覆盖返回 DTO、DB 行状态、session/device/challenge 状态、审计事件 operationKey/metadata、失败时状态未改变和审计写入失败时原子回滚。不能将这些局部证据外推为 39 API operations 全覆盖。
+- `deleteUserFixtures` 在事务中按逻辑引用顺序删除 18 类 user-owned rows，不删除不可变 `AuthAuditEvent`。CI 每轮使用隔离 PostgreSQL service；本地持久 test DB 会累积不可变审计事件，应仅用于 disposable test target。
+- `install-audit-failure-trigger.ts` 通过 node:test `before` hook、calendar_migrator 和 PostgreSQL advisory lock 安装临时触发器/函数；runner 完成后调用 cleanup 脚本，CI 还有 post-test ACL/no-trigger catalog 检查。
+- runner 当前有一个明确可靠性缺口：`scripts/run-integration-tests.mjs` 在测试失败且 cleanup 也失败时，以 cleanup 退出码覆盖 test 退出码。两者日志都会输出，但最终状态不能同时表达。已登记为测试基础设施修复项；应保证任一失败都令 CI 失败，并同时保留两项诊断。
+- 当前未发现 integration tests 使用 beforeEach/afterEach/beforeAll/afterAll 全局 fixture hooks；主要采用 per-test wrapper、committed fixture 和 finally cleanup。静态扫描不能证明进程被强制终止时 finally 一定执行。
 
 ## 17. API Operation Catalog 语义状态
 
@@ -347,7 +368,7 @@ WP0 已完成静态资产计数、API route/operation 数量对齐、测试资�
 | 盘点域 | 当前状态 | 已完成证据 | 剩余工作 |
 |---|---|---|---|
 | 仓库静态资产 | COMPLETE | 575 tree entries；31 routes、52 tests/spec、3 helpers、13 page/layout、2 Drizzle migrations、28 Prisma archive migrations、43 scripts、4 workflows、23 env declarations；root package / no workspace | 仅需在结构变化时刷新 |
-| 测试生命周期 | PARTIAL | 52 test/spec、27 integration、24 rollback wrapper / 3 non-wrapper、9 direct global DB use、helper/cleanup 规则已初步映射 | 逐文件核实事务归属、fixture、finally、audit residue、并发/跨连接例外 |
+| 测试生命周期 | PARTIAL | 52 test/spec 已完成文件级静态扫描；27 integration（24 使用 rollback wrapper、3 不使用），15 个 runtime shared-pool imports、10 个 type-only DB imports；真实提交/HTTP/并发例外已归类 | 逐用例核验全局 pool 写入是否逃出 wrapper、所有失败清理分支；修复 runner 双失败退出码；业务 API/E2E 覆盖仍待建立 |
 | API / Operation Catalog | PARTIAL | 31 routes、39 methods、39 operation entries 对齐 | 主体/对象/字段/租户范围、统一 PEP、服务层 audit outcome 和负向分支逐项映射 |
 | Server Components | PARTIAL | 13 page/layout：12 Server + 1 Client；10 个 Client Components、27 个 API fetch call sites；4 个 Server page 直接依赖 Drizzle；无 Server Action 文件/运行时动态 import | server-only 边界保护、模块依赖与 API DTO 序列化/跨包导入约束仍需登记 |
 | Migration / SQL | PARTIAL | 2 Drizzle migrations、28 历史 Prisma SQL、24 baseline tables、无物理 FK/trigger CI 证据 | 每表/列/索引/ACL、逻辑引用、跨 SSO/Calendar 域所有权与迁移语义 |
@@ -386,84 +407,3 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 
 - Scripts / environment / package / CI / deployment 已完成第一轮集中语义审查，但跨应用归属、变量 secret owner、各脚本授权主体/审计 outcome、备份恢复和部署初始化方案仍未关闭。
 - 本节不改变任何运行时代码，不改变十阶段 × G0–G4 的状态；WP0 继续为 IN_PROGRESS。
-
-
-### 16.1 九个存在全局 DB 访问的集成测试文件：逐文件事务语义
-
-以下文件存在直接使用共享 Drizzle pool 的 DB 访问。该事实不等于错误：并发/锁等待/提交可见性测试必须使用独立连接或真实提交；普通单连接业务断言仍应优先放入 rollback transaction。
-
-| 文件 | 事务/提交语义 | 隔离与清理证据 |
-|---|---|---|
-| calendar-data.integration.test.ts | 常规用例使用 withRollbackUsers；4 类版本导入/激活并发用例使用已提交 fixture | withUsers finally 调用 deleteUserFixtures；并发需要独立事务 |
-| device-enrollment-finish.integration.test.ts | 常规用例使用 withRollbackFixture；同一 challenge 并发完成用已提交 fixture | withCommittedFixture finally 清理用户 fixture |
-| device-enrollment-issuance.integration.test.ts | 常规用例使用 withRollbackFixture；并发签发/注销竞态用已提交 fixture | withFixture finally 清理用户 fixture |
-| opaque-account-recovery-completion.integration.test.ts | 普通完成/失败分支使用 fixture(tx) + rollback；锁顺序与并发单次提交用已提交 fixture | close/finally 清理；需要跨连接锁竞争与真实提交 |
-| opaque-login-completion.integration.test.ts | 完整 OPAQUE 登录完成使用已提交 DB 操作，不使用 rollback wrapper | finally 删除用户 fixture、恢复 AUTH_KEY_FILE 环境变量并移除临时密钥目录 |
-| opaque-login-http.integration.test.ts | 独立 Next.js 子进程 + 真实 HTTP + 跨连接数据库，必须使用提交可见 fixture | finally 停止子进程、删除用户 fixture、临时密钥目录和独立 Next build 目录 |
-| opaque-recovery-code-consumption.integration.test.ts | 普通分支使用 rollback；同一恢复码并发消费用已提交 fixture | closeFixture 删除 fixture；并发需要独立连接 |
-| opaque-registration-challenge.integration.test.ts | 常规分支使用 withRollbackUsers；并发注册开始/完成用已提交 fixture | withUsers finally 删除用户 fixture |
-| password-reset-email-control.integration.test.ts | 并发预算与半开探测用全局单例状态；旧 generation 竞态用 rollback；DB 不可用用 fake executor | 全局状态用 finally resetControl 恢复；不能用单一外层事务替代并发语义 |
-
-- 其余 3 个不使用 rollback wrapper 的 integration tests 中，opaque-protocol.integration.test.ts 是纯 OPAQUE 协议测试，不访问数据库；另外两个真实提交/HTTP 场景已列于上表。
-- install-audit-failure-trigger.ts 使用 node:test 的 before hook，以 calendar_migrator 和 PostgreSQL advisory lock 安装临时测试触发器/函数；run-integration-tests.mjs 在测试进程结束后调用 cleanup 脚本。CI 的 post-test ACL/no-trigger catalog 检查通过。
-- deleteUserFixtures 按逻辑引用顺序清理 18 类 user-owned rows，但有意不删除不可变 AuthAuditEvent。CI 每轮使用隔离 PostgreSQL service；持久本地 test DB 会保留审计事件，因此必须按 disposable test DB 管理，不能将其视为每用例完全清空。
-
-
-## 20. 测试覆盖、API 契约与数据库域归属复核
-
-### 20.1 三层测试资产与覆盖率门禁
-
-- 当前 test/spec 共 52 个：25 个 unit、27 个 PostgreSQL integration；仓库没有 e2e / Playwright / Cypress / WebDriver 测试资产，也没有对应 package script。
-- package 的 test:unit 与 test:integration 未设置全套业务代码 100% line/statement/branch coverage 阈值。Shared CI 当前的 100% coverage gates 只针对三个治理策略模块（requirement governance、stage progress matrix、audit operation change review），不能证明整个 Unit suite 达到 100%。
-- Integration CI 执行全部 27 个 integration 文件，但没有 API route 全覆盖 / 数据库业务分支 100% 的全局覆盖率门禁；Operation Catalog 39 API entries 和 9 Server Component read entries 的 outcomeCoverageStatus 均 pending。
-- check-pr-test-mapping.mjs 对非 Draft PR 要求 Unit、PostgreSQL Integration、Contract、E2E 等章节有测试证据或有理由的 N/A；它是 PR 证据映射门禁，不是实际 E2E 执行或覆盖率门禁。PR #72 仍为 Draft，当前该检查按既定规则 defer。
-- 这是项目已批准质量目标与当前执行门禁之间的差距：Unit 全量 100% statements/branches、Integration 全 API + DB branches、E2E 全业务流程 100% 均未被当前整体 CI 证明。WP0 关闭前必须完成差距与分阶段补齐计划；不得把三个治理策略模块的 100% 覆盖率外推为业务代码覆盖率。
-
-### 20.2 Drizzle schema 与跨应用数据域候选归属
-
-- 当前 Drizzle schema 共 24 张表：Calendar 业务域 5 张（CalendarSettings、CustomFestival、ChinaFestival、StatutoryRuleSet、AnnualHolidaySchedule）；身份/认证/密钥/恢复/审计域 19 张（User、UserCredential、AuthDevice、AuthSession、DeviceEnrollmentChallenge、OpaqueServerKeyVersion、AuthKeyRotation、OpaqueAccountRecovery、OpaqueAccountRecoveryToken、OpaqueRecoveryCode、OpaqueRecoveryRegistrationChallenge、RecoveryChallenge、SecureChannel、AuthAuditEvent、AuthRateLimit、OpaqueLoginState、OpaqueRegistrationChallenge、PasswordResetEmailControl、PasswordResetToken）。
-- 当前所有 schema 文件均未声明 Drizzle .references() 或 relations()；这与无物理 FK 决策一致。Calendar 的 CalendarSettings.userId、CustomFestival.userId、StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById 是指向身份主体的逻辑引用候选；拆库后必须通过 SSO/PEP 契约和本地业务完整性校验维持引用语义。
-- AuthAuditEvent 当前与 Calendar/SSO 表共处单一 PostgreSQL 数据库；Calendar 业务读取/写入也使用该审计表。拆库后必须按已批准的 Authorization & Audit Execution Pipeline、Outbox/Receipt 和跨库恢复契约处理，不能让 Calendar 直接依赖 SSO 数据库事务。
-- lib/db/schema/validators.ts 为 24 张表生成 72 个 drizzle-zod schema（每表 Insert/Select/Update 各一）；这证明 Drizzle-Zod schema generation 已存在，不等于所有 API request DTO 都直接使用这些表级 schema。
-- API JSON body/query 输入普遍使用 Zod request schema；但 account/avatar multipart 入口使用 parseAvatarFormData 手写字段/类型解析，不是 Zod schema。GET、logout 和 device-enrollment/start 等无 body 操作不适用 body schema；avatar 是当前明确的输入验证一致性待办。
-
-### 20.3 API 授权与审计入口映射
-
-- 31 个 Route Handler 共 39 个 HTTP operations，按 Catalog area 分布：account 8、admin 10、authentication 16、calendar 5；39 项 outcomeCoverageStatus 全部 pending。
-- 当前 route/service 仍以 session context、角色快照、领域服务内授权检查为主；未找到可确认的统一运行时 PEP SDK/adapter。proxy.ts 只做 CSRF/origin 检查、HTTPS redirect 和安全响应头，不是 PEP。
-- 6 个 app/api/admin route 文件直接检查 ADMIN 角色；app/api/festivals/route.ts 也存在 ADMIN 分支。必须在后续阶段统一映射到可信主体、资源/字段/租户范围与策略决策；页面隐藏和角色快照不能替代 PEP。
-- Catalog 中部分 operationKey/audit 不在 route 文件直接出现，而由领域 service 写入；必须沿调用链和数据库事务核验。当前 39 API operation 与 9 Server Component read outcome 仍 pending，不能仅凭 operationKey/事件已登记宣称审计完整。
-
-### 20.4 WP0 对本轮复核的结论
-
-- 测试事务边界已经能区分普通 rollback 用例与必须真实提交/跨连接的例外；仍需逐项审查剩余 52 个 test/spec 的完整副作用、失败清理和业务断言。
-- 数据库 schema 已形成 5 Calendar / 19 SSO 候选归属，但 AuthAuditEvent 跨域写入、User 逻辑引用及跨库 Outbox/Receipt 仍需形成表级 ownership/reference matrix。
-- API/PEP/outcome 和全局三层测试覆盖率门禁仍是明确未决项。WP0 继续 IN_PROGRESS；不启动阶段 1 G0。
-
-
-## 21. RSC、Client Component 与服务端依赖边界复核
-
-- 13 个 page/layout 入口中，12 个是 Server Components，1 个（opaque-recovery/confirm/page.tsx）是 Client Component。
-- 当前 10 个 components 均声明 use client；静态扫描未发现它们直接导入 lib/db/client、lib/session、pg、calendar-drizzle 或 auth-persistence。10 个 Client Components 合计有 27 个 fetch call sites，全部通过 app/api 路由与服务端交互。
-- Client Components 的共享依赖以浏览器安全模块为主：opaque-identifiers 是公开协议常量；device-enrollment-client 使用 WebCrypto 与 IndexedDB 保存不可导出的 P-256 设备私钥；calendar-studio 的 import("@/lib/calendar").ChinaFestivalRule 只出现在类型位置，不形成运行时动态导入。
-- 12 个 Server Components 中，account/page、admin/festivals/page、admin/holidays/page、calendar/[year]/page 直接导入 Drizzle client/schema；其余页面主要通过 session 与 Calendar service/bootstrap 读取数据。root layout 获取当前用户并把 AuthUser DTO 传给 Client SiteHeader。
-- 管理页面仍有基于当前角色快照的页面跳转/显示控制；这不是 API 授权，也不能替代 PEP。页面权限与每个 API/service 的可信授权必须分开验收。
-- 当前未发现 Server Action 文件或 use server 指令；未发现显式 server-only import 标记；页面文件未发现运行时动态 import。虽然当前 Client Components 没有直接导入数据库模块，但缺少显式 server-only 边界保护，后续 workspace/package 拆分时必须建立可执行的 server/client import boundary，避免服务端数据库、密钥和 session 模块进入客户端依赖图。
-- 本节为静态 import/路径审查，不代表完整 bundle analyzer、Next.js RSC payload、序列化字段和依赖图 CI 已验收。
-
-## 22. WP0 发现项的阶段归属（只登记，不启动后续阶段）
-
-| WP0 发现域 | 目标阶段归属 | 当前 disposition |
-|---|---|---|
-| Monorepo / workspace、SSO 与 Calendar package ownership、Server/Client import boundary | 阶段 1 | 作为阶段 1 G0/G1 范围与依赖输入；WP0 关闭前不创建 workspace |
-| User / Credential / Session / Device / Key / Audit 数据域和身份主体权威 | 阶段 2 | 当前 19 张身份/认证/审计候选表；需要 SSO ownership 与授权契约 |
-| Drizzle baseline 无物理 FK/trigger | 阶段 3 | CI 已验证当前 baseline；后续按正式阶段复核全库约束 |
-| Calendar.userId/importedById、AuthSession/AuthDevice 等逻辑引用与 fixture cleanup | 阶段 4 | 需要表/列级 logical-reference matrix、存在性/所有权/生命周期校验 |
-| Drizzle 权威、24 表 baseline、72 drizzle-zod schema、Prisma archive-only | 阶段 5 | 当前技术实现存在但正式阶段尚未启动；需按顺序重新验收 |
-| SSO 独立 package、独立 datasource/DB/CI，AuthAuditEvent 跨库 Outbox/Receipt | 阶段 6 | 作为 SSO 独立化依赖；当前仍单根 package/单数据库 |
-| Calendar 5 张业务表、Calendar Server/Client 入口与 API | 阶段 7 | 作为 Calendar 子应用边界输入 |
-| 39 API operations、9 Server Component reads、统一 PEP、Operation Catalog outcome coverage | 阶段 8 | 39 + 9 outcomes 仍 pending；当前未确认统一运行时 PEP |
-| 6 个 admin API route 与管理页面直接 ADMIN 快照检查 | 阶段 9 | 需要统一 admin governance 与授权/审计策略 |
-| 25 unit / 27 integration / 0 E2E、全量 coverage gates、生产部署/backup/restore | 阶段 10 | 当前整体三层 coverage 不达证据要求；生产 Compose/Ubuntu 部署契约不兼容已登记 |
-
-上述“目标阶段归属”只是 WP0 的依赖/发现分派，不代表启动对应阶段。十阶段仍严格按 1→10，G0→G4 顺序推进；WP0 关闭前阶段 1 G0 不得开始。
