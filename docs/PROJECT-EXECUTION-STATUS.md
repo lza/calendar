@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE（G3 实现 SHA 5268d3451c079be6dad751656121feff88166554 的 PR Shared CI Run 52079389564 success）；阶段 1 G4 NOT_STARTED，待本轮诊断清理/文档收口提交 CI 后准入；阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE（G3 实现 SHA 5268d3451c079be6dad751656121feff88166554 的 PR Shared CI Run 52079389564 success）；阶段 1 G4 NOT_STARTED；蓝图文档已提交，首轮 CI 因矩阵状态字段格式错误失败，正在修正；阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -5513,3 +5513,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 现进入阶段 1 G4 文档先行：新增实施蓝图，明确目标 workspace 为 `apps/sso`、`apps/calendar`、`packages/sso-contracts`、`packages/sso-sdk`、`packages/config`；先做源码/路由/API/Server Component/数据库 schema 与 query/认证会话/审计/测试/脚本的所有权冻结，再分批迁移。
 - G4 仅实施 workspace 结构、package manifests、依赖方向、显式 exports、app 独立命令与根级编排；不提前拆分 SSO/Calendar 数据库（阶段 6/7）、不重写授权审计语义（阶段 2/8/9）、不执行部署分离（阶段 10），不改变 PostgreSQL/Drizzle/drizzle-zod 与无物理 FK 规范（阶段 3/5）。
 - 本提交仅为文档与注册表/矩阵/台账更新，不创建 workspace、不移动源码、不改变运行时。当前 G4 仍 NOT_STARTED；待本提交完整 Shared CI 通过后，才将 G4 更新为 IN_PROGRESS 并开始实施。
+
+
+### 2026-12-27：阶段 1 G4 蓝图 CI 格式校验修复
+
+- 首轮蓝图提交 SHA `989d11659fd145f1cfc0e191a0d34d310966fba2` 的 PR Shared CI Run `52080458406` 失败，唯一失败步骤为 `Validate global requirement traceability matrix`。
+- 原因：阶段矩阵的机器状态列必须严格使用 `NOT_STARTED` / `IN_PROGRESS` / `COMPLETE` / `PENDING` / `BLOCKED`；说明文字必须放在证据列。文档生命周期注册检查已通过。
+- 修复仅将阶段 1 G4 状态单元格恢复为纯 `NOT_STARTED`，证据与下一步保留蓝图编制/CI准入说明；不提前启动 G4，不降低校验器约束。
