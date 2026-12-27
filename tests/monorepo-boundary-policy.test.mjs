@@ -478,3 +478,8 @@ test("covers each server-only specifier classifier branch directly", () => {
   assert.equal(isServerOnlySpecifier("../server/secrets/key.js"), true);
   assert.equal(isServerOnlySpecifier("react"), false);
 });
+
+
+test("ignores dynamic import and require calls without literal arguments", () => {
+  assert.deepEqual(extractModuleSpecifiers("const a = import(); const b = require();"), []);
+});
