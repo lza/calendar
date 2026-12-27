@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次已知完整 PR CI 通过的提交：`f15fcf6eb33b6f5f0b50ba02cd8adedbd643c7e5`（PR CI run `51981382996` success；本批规范文档与 OCI workflow 修正均包含在该 SHA）。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；本轮文档审查前最近一次完整 PR CI 通过提交：`f51da07cde83a287e923e0fbafcd336df1335f4c`（PR CI run `52043238000` success；Push CI run `52043233622` success）。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4915,3 +4915,17 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Operation Catalog 复核：39 个 API operation entries 对应 31 个唯一 route path；39 项 `outcomeCoverageStatus` 全为 pending；9 项 Server Component read entries 也全部 pending；43 个 maintenance scripts 均有目录条目。目录存在/implementationStatus=verified 不等于 outcome coverage 已完成。
 - 管理 API 仍存在直接 ADMIN role snapshot 检查，尚未完成统一 PEP 映射；部分 route 文件未显式写 audit operationKey，必须沿 service call chain 证明 audit outcome，不能仅以 route-level grep 判定。
 - WP0 仍未关闭；当前下一步为逐项完成 9 个直接全局 DB 使用测试的事务归属、两个数据库提交型 OPAQUE 测试的审计残留/cleanup 语义，以及 31 routes 的主体/对象/字段/PEP/audit 映射。
+
+
+### 2026-12-27：WP0 脚本、环境变量、package、CI 与部署资产集中审查
+
+- 审查基线：f51da07cde83a287e923e0fbafcd336df1335f4c；该 SHA 的 PR CI run 52043238000 success，Push CI run 52043233622 success；PR #72 保持 Open / Draft / Unmerged。
+- Git tree 重新核验为 575 entries；资产计数：31 API Route Handler、39 API HTTP operations、52 test/spec（27 integration）、3 helpers、13 page/layout、2 Drizzle SQL migrations、28 历史 Prisma SQL migrations、43 scripts、4 workflows、23 .env.example 变量。根包仍为 carve-time-calendar@1.0.0，未建立 pnpm workspace。
+- 集中读取 43 个脚本、4 个 workflow、2 个 Drizzle migration、.env.example、Node 环境类型、Dockerfile、Compose、DB target guard、reset/seed/backup/restore/deploy/test runner。43 个 maintenance script 均在 Operation Catalog 登记，但登记不等于授权/审计/失败分支验收完成。
+- 数据库目标 guard 证据：DATABASE_ENVIRONMENT 必须显式设置；运行时使用 calendar_runtime；迁移/reset 同时需要同一数据库上的 calendar_runtime 与 calendar_migrator。reset 需要目标数据库名二次确认并禁止 production；测试库必须 _test 且与 AUTH_PERSISTENCE_TEST_DATABASE_URL 完全一致。
+- 新确认的 Stage 10 阻断：deploy-ubuntu.sh 首次部署调用 pnpm db:seed-admin，但 seed-admin 走普通 seed target guard，明确禁止 DATABASE_ENVIRONMENT=production。不得通过放宽通用 seed guard 规避；阶段 10 应设计独立、一次性、最小权限的管理员初始化流程。
+- 部署链路既有不兼容仍成立：部署脚本默认 calendar_user 单一身份；Compose 未注入 MIGRATION_DATABASE_URL、DATABASE_ENVIRONMENT、SMTP、AUTH_KEY_FILE 等；当前 Drizzle deploy guard 要求双角色和显式环境。归属阶段 10，本轮只记录，不修改部署行为。
+- 备份/恢复脚本已确认：备份为本地 gzip SQL；恢复会先删除 public schema 再导入。加密、异地副本、保留、完整性校验和恢复演练无验收证据。
+- Integration runner 运行完测试后执行 audit-trigger cleanup；当测试与 cleanup 同时失败时，最终进程退出码由 cleanup 失败码覆盖，机器可见退出码不能同时表达两项失败。该项列为后续测试 runner 整改候选，需保留双失败诊断。
+- Prisma 核验：根 package 没有 Prisma runtime/dev dependency；pnpm lockfile 的 Prisma 字符串来自 Drizzle ORM 可选 peer metadata，不是 Prisma Client 安装包。28 个历史 Prisma SQL migration 仅只读归档，并由 CI 完整性门禁校验。Drizzle baseline 24 张表、22 个 CHECK constraint、无 FK/REFERENCES/trigger 静态定义；CI 已通过空库 baseline、deploy 幂等性、ACL、无物理 FK/trigger 检查。
+- WP0 当前状态仍为 IN_PROGRESS。剩余工作：逐一关闭测试文件事务归属/cleanup 例外；完成 39 API operation 与 9 Server Component read 的 outcome、对象/字段/租户权限及统一 PEP 证据；完成 RSC/Server Action/动态导入依赖图；完成每表/列/逻辑引用和 SSO/Calendar 所有权映射；补齐环境变量 owner/secret/runtime/CI 注入矩阵。阶段 1 G0 仍 NOT_STARTED，十阶段 50 个单元均 NOT_STARTED。

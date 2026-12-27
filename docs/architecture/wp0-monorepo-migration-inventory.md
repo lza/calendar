@@ -2,7 +2,7 @@
 
 - 状态：**IN_PROGRESS**
 - 性质：阶段 1 的强制先决工作包，不是第十一阶段。
-- 快照提交：`175623c7cadf1749b9aa45329652c2236442a5e0`
+- 代码资产快照提交：`f51da07cde83a287e923e0fbafcd336df1335f4c`（本轮文档提交前的核验基线）
 - 核验日期：2026-12-27
 - PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / Unmerged）
 - 规则：本文件记录当前代码事实和待核验清单；旧 `monorepo-inventory.md` 与 `monorepo-testing-migration-baseline.md` 是历史快照，不能用其中的旧数量替代本文件。
@@ -11,11 +11,11 @@
 
 | 项目 | 当前值 |
 |---|---:|
-| Git tree entries | 574 |
+| Git tree entries | 575 |
 | API Route Handler | 31 |
 | test/spec 文件 | 52 |
 | 测试 helper | 3 |
-| page/layout 文件 | 11 |
+| page/layout 文件 | 13 |
 | Drizzle SQL migrations | 2 |
 | 历史 Prisma SQL migrations（只读归档） | 28 |
 | scripts 文件 | 43 |
@@ -256,7 +256,7 @@
 
 ## 8. 当前结论
 
-WP0 **尚未关闭**。本快照仅完成仓库树静态盘点，不代表 API 安全审计、测试生命周期审计、SQL 语义审计或迁移准备已完成。下一项工作是逐项审查测试生命周期和 API 授权映射，不能开始 workspace 迁移或阶段 1 G0。
+WP0 **尚未关闭**。当前已完成仓库树静态盘点，并已对测试生命周期、API/Operation Catalog、Server Component、Drizzle/历史 Prisma、环境变量、脚本、CI 和部署资产开展分域初审；这些初审仍不等同于逐项语义验收。剩余工作包括逐测试核验事务/清理、逐 operation 核验授权与审计结果、完整服务端依赖图、表/列/逻辑引用映射，以及跨 SSO/Calendar 的 package 与数据库所有权。不得开始 workspace 迁移或阶段 1 G0。
 
 
 ## 13. Operation Catalog / 审计覆盖映射
@@ -343,12 +343,43 @@ WP0 已完成静态资产计数、API route/operation 数量对齐、测试资�
 
 | 盘点域 | 当前状态 | 已完成证据 | 剩余工作 |
 |---|---|---|---|
-| 仓库静态资产 | COMPLETE | 574 tree entries、目录/文件计数、root package/workspace 状态 | 仅需在结构变化时刷新 |
+| 仓库静态资产 | COMPLETE | 575 tree entries；31 routes、52 tests/spec、3 helpers、13 page/layout、2 Drizzle migrations、28 Prisma archive migrations、43 scripts、4 workflows、23 env declarations；root package / no workspace | 仅需在结构变化时刷新 |
 | 测试生命周期 | PARTIAL | 52 test/spec、27 integration、24 rollback wrapper / 3 non-wrapper、9 direct global DB use、helper/cleanup 规则已初步映射 | 逐文件核实事务归属、fixture、finally、audit residue、并发/跨连接例外 |
 | API / Operation Catalog | PARTIAL | 31 routes、39 methods、39 operation entries 对齐 | 主体/对象/字段/租户范围、统一 PEP、服务层 audit outcome 和负向分支逐项映射 |
-| Server Components | PARTIAL | 13 page/layout 入口、9 read entries 已枚举 | 身份/角色/权限快照、DB 查询、RSC/Server Action/动态导入依赖图 |
+| Server Components | PARTIAL | 13 page/layout 入口、9 read entries 已枚举；抽查 account/admin/calendar/auth 页面服务端 session 与 Drizzle 依赖 | 身份/角色/权限快照、全仓 RSC/Server Action/动态导入依赖图 |
 | Migration / SQL | PARTIAL | 2 Drizzle migrations、28 历史 Prisma SQL、24 baseline tables、无物理 FK/trigger CI 证据 | 每表/列/索引/ACL、逻辑引用、跨 SSO/Calendar 域所有权与迁移语义 |
-| Environment / package / deploy | PARTIAL | 23 env vars、单 root package、Compose/Ubuntu/Caddy/backup/restore 资产和 Stage10 不一致已识别 | 变量来源/secret owner、package ownership、部署身份与 role provisioning 方案映射 |
+| Environment / package / deploy | PARTIAL | 23 env vars；43 scripts/4 workflows 全量目录已分类；根 package 无 Prisma 依赖；Compose/Ubuntu/Caddy/backup/restore 不兼容项已核验 | 变量来源/secret owner、SSO/Calendar package ownership、部署身份与 role provisioning 方案映射；备份恢复安全验收 |
 | WP0 closure | BLOCKED | 静态与初步审计证据已记录 | 所有语义映射完成，未决项清零或取得明确批准例外 |
 
 WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP0 完成。
+
+
+## 19. Scripts、环境变量、package 与 CI 的语义审查（代码快照 f51da07）
+
+### 19.1 脚本与数据库操作边界
+
+- 43 个 scripts 文件均能在当前 Operation Catalog 的 43 个 maintenance entries 中找到登记；目录登记不代表每条脚本的运行权限、失败清理和发布验收已完成。
+- lib/database-target.ts 要求显式 DATABASE_ENVIRONMENT；运行时身份必须是 calendar_runtime，schema-changing deploy/reset 必须同时提供同库的 DATABASE_URL 与 MIGRATION_DATABASE_URL，分别使用 calendar_runtime / calendar_migrator。
+- db:reset 还要求 DATABASE_RESET_CONFIRMATION 精确匹配目标库名，并拒绝 production；测试库必须以 _test 结尾且与 AUTH_PERSISTENCE_TEST_DATABASE_URL 完全一致。重置脚本在事务中执行 public schema drop/create。
+- seed-admin 使用普通 seed 操作目标守卫，明确拒绝 DATABASE_ENVIRONMENT=production；但当前 deploy-ubuntu.sh 首次部署流程会调用 pnpm db:seed-admin。这是独立于双角色配置缺失的第二个生产部署阻断项，必须在阶段 10 统一设计受控的一次性管理员初始化流程，不得通过放宽通用 seed 守卫绕过。
+- run-integration-tests.mjs 运行根目录 integration tests 后执行 audit-trigger cleanup。若测试和 cleanup 同时失败，最终退出码由 cleanup 状态覆盖；两种错误的日志仍会输出，但机器可见的退出码不能同时表达两个失败。需要在测试 runner 专项整改时保留两者结果。
+- backup-db.sh 生成本地 gzip SQL 备份；restore-db.sh 会先 drop/recreate public schema 再导入。备份加密、异地副本、保留策略、备份完整性、恢复前校验及定期恢复演练尚无验收证据。
+
+### 19.2 环境变量与 package
+
+- .env.example 有 23 个非注释变量声明；变量来源还分散在 Node 类型声明、脚本运行时校验、GitHub Actions、Docker Compose 与 Ubuntu 部署脚本。当前未形成完整的“变量 → owner（SSO/Calendar/platform/tooling）→ secret/public → runtime consumer → CI/deploy injection”映射。
+- 根 package 为 carve-time-calendar@1.0.0，使用 pnpm 10.12.1；当前没有 pnpm-workspace.yaml，SSO 与 Calendar 尚未形成独立 package / datasource / CI 边界。
+- 根 package.json 无 Prisma runtime/dev dependency，Drizzle ORM、drizzle-kit、drizzle-zod 为当前数据库技术栈。pnpm lockfile 中的 prisma / @prisma/client 字符串仅出现在 Drizzle ORM 的可选 peerDependencies / peerDependenciesMeta 元数据，不是安装的 Prisma Client 运行时包；历史 28 个 Prisma SQL migration 仍只读归档，并由 CI 校验归档完整性。
+- 当前 Drizzle baseline 建立 24 张表；静态 SQL 有 24 个 primary key、22 个 CHECK constraint，未发现 FOREIGN KEY / REFERENCES 或用户 trigger 定义。运行时数据库无物理 FK / user trigger 的 CI catalog gate 已通过；ACL migration 独立执行并限制 AuthAuditEvent runtime 权限。
+
+### 19.3 CI 与部署资产
+
+- 当前 4 个 workflow：PR / Push workflow 复用 Shared CI；同一 SHA 的完整质量门禁不会因 PR + Push 事件重复执行两次。PR Agent workflow 独立存在。
+- Shared CI PostgreSQL service 使用 postgres:16-alpine；生产 Compose 数据库也使用 postgres:16-alpine。应用 Dockerfile 当前为 node:24-bookworm-slim 构建/运行基础，不应与 PostgreSQL 服务镜像混淆。
+- Shared CI 包含文档治理、中央追踪矩阵、transaction/network boundary、TypeScript、Audit Catalog、Drizzle baseline/forward migration、ACL、静态数据库策略、PostgreSQL integration tests 和 Next.js build。普通 PR/Push CI 不构建 OCI 镜像。
+- 现有 Ubuntu Compose 部署不兼容项：缺少双数据库角色及 DATABASE_ENVIRONMENT；Compose 未向 app 注入迁移 URL、SMTP、密钥路径等必要运行变量；首次管理员 seed 与 production guard 冲突。上述全部转交阶段 10，不在 WP0 修改生产部署行为。
+
+### 19.4 当前审查结论
+
+- Scripts / environment / package / CI / deployment 已完成第一轮集中语义审查，但跨应用归属、变量 secret owner、各脚本授权主体/审计 outcome、备份恢复和部署初始化方案仍未关闭。
+- 本节不改变任何运行时代码，不改变十阶段 × G0–G4 的状态；WP0 继续为 IN_PROGRESS。

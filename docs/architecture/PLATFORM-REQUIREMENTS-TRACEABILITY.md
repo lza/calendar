@@ -47,21 +47,13 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | 项目 | 状态 | 证据/待办 |
 |---|---|---|
-| Monorepo 迁移前盘点 | IN_PROGRESS | 测试资产、API 字段/对象授权映射、Server Component 依赖、Migration/原生 SQL、环境变量、脚本、部署资产和 package 归属尚未全部逐项关闭；未决项须为零或有用户批准例外。 |
-
-### 50 个阶段治理单元
-
-### 前置工作包 WP0
-
-| 项目 | 状态 | 证据/待办 |
-|---|---|---|
-| Monorepo 迁移前盘点 | IN_PROGRESS | 当前 HEAD `a6c66aa` 静态资产快照已建立；测试生命周期、API授权、Server Component、Migration/原生SQL、环境变量和部署资产语义审查仍未全部完成。 |
+| Monorepo 迁移前盘点 | IN_PROGRESS | 代码快照 f51da07：575 tree entries；31 routes / 39 API operations；52 tests/spec + 3 helpers；13 page/layout；2 Drizzle migrations / 28 历史 Prisma migrations；43 scripts / 4 workflows / 23 env vars。测试事务与 cleanup、API/PEP/audit outcome、Server Component 依赖、跨域 SQL/package 所有权、部署双角色及首次管理员 seed 冲突仍待逐项关闭；CI（PR 52043238000、Push 52043233622）在该代码 SHA 通过。未决项须清零或取得用户批准例外。 |
 
 ### 50 个阶段治理单元
 
 | 阶段 | 阶段名称 | 治理环节 | 当前状态 | 当前证据 / 阻塞 / 待办 | 下一步 |
 |---:|---|---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | WP0 尚未 CLOSED；阶段 1 尚未准入；无阶段 G0 验收证据 | WP0 全部清单完成并关闭后，启动阶段 1 G0 范围/目标/边界冻结 |
+| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | WP0 仍 IN_PROGRESS；代码快照 f51da07 已核对 575 tree entries 与各资产域；PR/Push CI 在该 SHA 通过，但测试事务/清理、39 API operation 与 9 Server Component read outcome、跨域 SQL/package 归属及部署不兼容项尚未关闭 | WP0 全部语义清单完成、未决项清零或获批例外后，启动阶段 1 G0 范围/目标/边界冻结 |
 | 1 | Monorepo / SSO 总体架构 | G1 | NOT_STARTED | 阶段 1 G0 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G0 完成后，形成阶段 1 权威文档与决策基线 |
 | 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | 阶段 1 G0 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，复用中央矩阵建立双向追踪 |
 | 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | 阶段 1 G0 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 前一治理环节完成后，按 G0–G4 顺序推进 |
