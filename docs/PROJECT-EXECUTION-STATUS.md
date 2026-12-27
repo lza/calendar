@@ -5451,7 +5451,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 **实现内容**
 - 新增纯策略 `scripts/lib/monorepo-boundary-policy.mjs`：workspace package graph、唯一 package 名、workspace dependency 解析、依赖方向、循环依赖；TypeScript AST import/export/dynamic import/require 抽取；跨 app/shared reverse import 检查；client 入口直接及本地传递依赖 server-only/DB/Node module 检查；changed path impact 与消费者传播；required CI job owner/observed job fail-closed 验证。
 - 新增执行器 `scripts/check-monorepo-boundaries.mjs`：读取 root/workspace manifests、扫描 TS/JS 源码、读取 tsconfig alias、使用 PR base/push before SHA 计算 changed paths，检查当前 Shared CI job 和强制门禁。
-- 新增 `tests/monorepo-boundary-policy.test.mjs`，纳入 unit suite；新增 100% 行/分支/函数覆盖率命令。
+- 新增 `tests/monorepo-boundary-policy.test.mjs`，纳入 unit suite；新增 100% 行/分支/函数覆盖率命令。源码与测试由中央需求追踪矩阵及 Git 提交追踪；Document Lifecycle Registry 仅登记 Markdown 文档，不登记源码/测试文件。
 - 更新 package scripts 与既有 `.github/workflows/ci-checks.yml`，在 Typecheck 之前执行 G3 门禁；未新增 workflow/job、未改 PR/Push 复用方式。
 - 本批次不创建 apps/packages、不移动业务源码、不拆分 DB、不改变应用 runtime；G4/阶段2/3/5/6/7/8/10边界保持不变。
 
