@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`14570a6e7bcaaa3f0c06a9c83cf5a244906fe511`（PR CI run `52050359153` success；40 个步骤全部通过）。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`d147059607910d2a62e7d34f254cfd74dc3bad4d`（PR CI run `52051765487` success；42 个步骤全部通过；Push CI run `52051761823` success）。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -5040,3 +5040,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - G0：完成。G1：完成。G2：完成。G3：PENDING，需在现有 traceability / requirement-governance CI 中增加分类、阶段归属、证据/验收条件与禁止提前实施的正负向检查；不得创建平行 workflow。G4：本流程决策不涉及业务功能实现，不授权阶段提前实施。
 - WP0 只继续证据工作；后续整改已在既有 WP0 inventory 第 27 节分派至阶段 1–10。阶段 4/5 既有成果在正式准入时重新核验，不再作为当前阶段状态。
 - 最新基线 HEAD `14570a6e7bcaaa3f0c06a9c83cf5a244906fe511` 的 PR CI Run `52050359153` 已通过（40/40 步骤）；本次 G0–G2 文档提交需单独运行 CI 验证。
+
+
+### 2026-12-27：ADR-029 / GOV-GOVERNANCE-003 traceability 修复与 CI 验收
+
+- `d061cae775a7741ab4861f0a97a024bcb495cb9f` PR Run `52051505182` 在 traceability gate 失败：GOV-GOVERNANCE-003 未显式声明 DOCUMENTED 和实现/验证状态。
+- `353e45e942dc6672739be8fdbd5c91af2e3e73d3` PR Run `52051638038` 再次在同一 gate 失败：待验证状态文本包含 CI_VERIFIED token，检查器要求 CI_VERIFIED 必须同时有 commit SHA 和 Run。未修改检查器。
+- `d147059607910d2a62e7d34f254cfd74dc3bad4d` 将实现/自动验证缺口如实声明为 PENDING；PR Run `52051765487` / Job `160944238389` 42/42 steps success；Push Run `52051761823` success。
+- WP0 逐文件/逐测试入口审查覆盖 27 个 integration 文件、150 个测试声明；详细 fixture/rollback/committed/HTTP/pure-protocol 分类写入既有 inventory 第 28 节。24/27 rollback helper 是文件级指标，不能推导每条测试都回滚。
+- 本轮未实施阶段 1–10 业务整改。WP0 继续 IN_PROGRESS；十阶段 50 个 G0–G4 单元仍全部 NOT_STARTED。

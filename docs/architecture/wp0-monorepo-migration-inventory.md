@@ -634,3 +634,52 @@ WP0 是**证据盘点、事实核验、差距识别与整改分流**工作包，
 ### 27.5 当前边界结论
 
 WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目标阶段待办”固化为本项目执行规则，并把已发现事项分流到十个阶段。下一步只继续 WP0 证据缺口（逐用例 callsite/cleanup ledger、逐 operation/read outcome 证据、维护脚本与环境变量 consumer map、表/列/逻辑引用语义）；不得为了清空 WP0 而提前实施上述阶段整改。阶段 1 G0 与全部十阶段 50 个 G0–G4 单元继续 NOT_STARTED。
+
+
+### 2026-12-27：ADR-029 / GOV-GOVERNANCE-003 文档基线 CI 验证
+
+- ADR-029 与 GOV-GOVERNANCE-003 已纳入全局决策登记册、全局索引、需求治理生命周期、十阶段规范、AGENTS、中央追踪矩阵、治理闭环与文档生命周期登记册。
+- 文档基线提交：`d061cae775a7741ab4861f0a97a024bcb495cb9f`；第一次 PR CI 在 traceability gate 暴露状态字段契约缺失。提交 `353e45e942dc6672739be8fdbd5c91af2e3e73d3` 修正后，检查器指出待验证状态中不应出现 `CI_VERIFIED` token。最终在 `d147059607910d2a62e7d34f254cfd74dc3bad4d` 将实现/验证缺口如实声明为 PENDING，未修改或放宽检查器。
+- 最终 PR CI Run `52051765487` / Job `160944238389`：42/42 steps success；Push CI Run `52051761823` success。覆盖 traceability、document registry、Typecheck、Drizzle lifecycle、空库 baseline、ACL、rollback/retry、Unit + PostgreSQL integration、cleanup 与 Next.js production build。
+- GOV-GOVERNANCE-003 当前 G0/G1/G2 文档基线有 CI 证据；G3 自动处置门禁仍 PENDING，不能把文档检查通过误报为 G3 已完成。
+
+
+## 28. Integration 测试逐文件/逐测试入口第二轮证据台账（2026-12-27）
+
+本节记录测试声明数量、fixture/事务路径类别和已知清理语义。测试声明数来自对当前分支 27 个 `.integration.test.ts` 文件的逐文件源码扫描；不是覆盖率数据，也不等同于每条测试的事务回滚证明。
+
+| Integration 文件 | 测试声明数 | WP0 观察到的执行路径 | 需要保留/复核的语义 |
+|---|---:|---|---|
+| account-devices-audit | 3 | 回滚 fixture / withUser helper | 每个测试均在 withUser 或显式 rollback wrapper 内执行 |
+| account-page-audit | 3 | 回滚 fixture / withUser helper | 每个测试均回滚；审计失败 fail-closed |
+| account-profile-audit | 5 | 回滚 fixture / withUser helper | 每个测试均回滚；头像/资料写入与审计失败原子性 |
+| account-registration-audit | 1 | 回滚事务 | 注册、默认日历设置和审计同事务 |
+| audit-ledger-immutability | 1 | 回滚事务 + savepoint | 通过权限拒绝断言验证不可变性；savepoint 失败不污染外层事务 |
+| auth-persistence | 29 | 混合：rollback fixture、committed fixture、直接 pool transaction | 锁等待、并发撤销/创建、限流和 key rotation 需要真实提交/跨连接语义；部分路径用 finally 清理 |
+| auth-session-version | 2 | 混合：1 rollback、1 committed | User 行锁与 credential 变更竞争使用真实事务并 finally 清理 |
+| calendar-data | 26 | 混合：rollback users + committed users | 4 个年度安排/法定规则并发导入/启用场景使用 committed fixture；普通业务/审计路径回滚 |
+| device-enrollment-challenge | 7 | 回滚 fixture helper | helper 内部使用 withRollbackTransaction；测试内 savepoint 用于约束拒绝断言 |
+| device-enrollment-finish | 7 | 混合：6 rollback、1 committed | 单挑战并发完成必须跨连接观察；committed fixture finally 清理 |
+| device-enrollment-issuance | 7 | 混合：5 rollback、2 committed | 并发签发、并发 logout/签发需要真实提交；finally 删除用户 fixture |
+| login-failure-audit | 2 | 回滚 fixture / withUser helper | 成功和 audit storage failure 路径均回滚 |
+| login-logout-audit | 3 | 回滚 fixture / withUser helper | 登录/登出与 audit failure 原子性 |
+| opaque-account-recovery-completion | 6 | 混合：rollback fixture + committed fixture | 锁顺序/并发单次消费用真实提交与显式清理；普通失败/跨 owner 路径回滚；fixture(tx) 会绑定传入 tx |
+| opaque-account-recovery-email | 7 | 混合：5 rollback、2 committed | 并发确认/并发 start 使用 committedFixture，并在 finally cleanup；普通流程回滚 |
+| opaque-auth-session | 2 | 回滚 fixture / withOpaqueUser helper | helper 内部使用 withRollbackTransaction |
+| opaque-login-completion | 1 | committed fixture + finally cleanup | 完整 OPAQUE login completion 真实持久化路径，不应强制外层 rollback |
+| opaque-login-http | 1 | committed fixture + HTTP 子进程 + finally cleanup | 真实 Next.js HTTP/cookie 行为及进程清理；不应改成事务回滚测试 |
+| opaque-login-state | 1 | 混合：rollback wrapper + committed transaction path | 单测试同时包含普通事务与跨连接路径；finally 清理真实提交 fixture |
+| opaque-protocol | 4 | 纯协议，无数据库 | 不需要 DB rollback |
+| opaque-recovery-code-consumption | 7 | 混合：6 rollback、1 committed | 并发消费使用 committed fixture / closeFixture；普通消费与审计失败回滚 |
+| opaque-recovery-code-store | 6 | 混合：5 rollback、1 committed | 并发 proof rotation 使用 committed fixture；finally 删除用户 fixture |
+| opaque-recovery-registration | 4 | 混合：3 rollback、1 committed | 并发 registration start 使用 committed fixture / finally cleanup |
+| opaque-registration-challenge | 6 | 混合：4 rollback、2 committed | 并发 start/finish 使用 withUsers committed fixture 并 finally 清理；普通路径回滚 |
+| password-credential-audit | 4 | 回滚 fixture / withLegacyCredential helper | helper 内部使用 withRollbackTransaction |
+| password-reset-email-control | 4 | 混合：rollback + committed control reset + no-DB guard | 并发预算与 SMTP breaker 使用真实全局控制记录并 resetControl；失败分支回滚；无 DB 场景验证 fail-closed |
+| password-reset-request-audit | 1 | 回滚事务 | 请求审计泛化与身份/token 脱敏 |
+
+- 合计：27 个文件、150 个测试声明。
+- 24/27 文件存在 rollback helper 路径；该数字仅是文件级指标。以上混合文件证明同一文件中可同时存在 rollback 和 committed 场景，因此不得用 24/27 推导“所有测试已回滚”。
+- 3 个无 rollback helper 的文件是 opaque-login-completion、opaque-login-http、opaque-protocol；分别是 committed login fixture、真实 HTTP 子进程/数据库 fixture、纯协议测试。它们有各自正确的生命周期策略，不构成自动整改项。
+- 15 个文件直接导入共享 Drizzle runtime pool；另有 10 个文件仅 type-import DB 类型。直接 pool 使用必须区分 fixture setup/cleanup、并发/锁场景、事务外断言和 rollback wrapper 内事务，不能仅凭 import 认定绕过 rollback。
+- 本轮是源码路径证据审查，不代表清理在断言失败、进程被终止或数据库连接中断时已全部得到证明。剩余 WP0 只继续核对 cleanup failure/interruption paths、fixture owner 和每个测试的业务结果断言；发现需要改造的行为登记到对应阶段，不在 WP0 批量重写测试。
