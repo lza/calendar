@@ -10428,6 +10428,71 @@
         "Map each raw SQL statement to table, selected/filtered/locked/updated columns, transaction owner and caller.",
         "Join SQL and projection evidence to route-level HTTP assertions and test DB before/after assertions."
       ]
+    },
+    "routeAndRecoveryRawSqlFollowup": {
+      "auditedHead": "67749df9f24e96f0255eb8285d7e605d43b2763b",
+      "auditedAt": "2026-12-27",
+      "status": "PARTIAL_ROUTE_AND_CROSS_TABLE_SQL_EVIDENCE",
+      "sourceFiles": [
+        {
+          "path": "lib/security/opaque-account-recovery-completion.ts",
+          "sha": "11142292b9d800aea021b7254ed35178d99c8289"
+        },
+        {
+          "path": "tests/opaque-account-recovery-completion.integration.test.ts",
+          "sha": "1d56a8bce9986fa5c4ede8860b0550617418c0d2"
+        },
+        {
+          "path": "app/api/auth/reset-password/route.ts",
+          "sha": "099aa3bea8049c6514e82cdf09c175c27eaf03e5"
+        },
+        {
+          "path": "app/api/auth/login/route.ts",
+          "sha": "b4cbc735d77ae7bde9a71375d72d463b5e777d7f"
+        },
+        {
+          "path": "app/api/auth/opaque/login/start/route.ts",
+          "sha": "5585c9f3464c54c7d30f97532be898f5a5096f5f"
+        },
+        {
+          "path": "app/api/auth/opaque/login/finish/route.ts",
+          "sha": "0aa99e2678f7c6b897cb881fd2c781e8990a7bbe"
+        },
+        {
+          "path": "app/api/auth/opaque/recovery/start/route.ts",
+          "sha": "68006a1576b35f1cc6f1998653c0e39f584e0640"
+        },
+        {
+          "path": "app/api/auth/register/route.ts",
+          "sha": "6b6d052286720da7f32b835998bdc3a645c50cc4"
+        },
+        {
+          "path": "app/api/festivals/route.ts",
+          "sha": "ccd0f9007c912627ea7f83f731c399a5fc052447"
+        }
+      ],
+      "findings": [
+        "The recovery completion service uses explicit tagged SQL through tx.execute() across a wide, security-critical transaction. It first resolves challenge ownership, locks User and UserCredential, then locks PasswordResetToken, OpaqueAccountRecovery, OpaqueRecoveryRegistrationChallenge, recovery tokens/codes, AuthDevice, AuthSession, DeviceEnrollmentChallenge, SecureChannel, RecoveryChallenge, OpaqueLoginState, OpaqueRegistrationChallenge and OpaqueRecoveryRegistrationChallenge in a deterministic order.",
+        "The same transaction replaces UserCredential.opaqueRecord / opaqueKeyId and increments credentialVersion; completes the recovery; consumes recovery registration challenges; revokes outstanding recovery records/codes, reset tokens, sessions, enrollment challenges, secure channels, devices and legacy challenges; consumes OPAQUE login/registration states; and inserts AuthAuditEvent. Several UPDATE statements use RETURNING id/userId for mutation-result counts, not whole-row returning.",
+        "The recovery completion integration suite uses withRollbackTransaction for primary success/failure scenarios and asserts persisted credential replacement/version, recovery completion, session/device/channel/challenge/code/token revocation, audit metadata, no remaining active sessions, concurrent single-use (exactly one success and one success audit), lock order (device before session), cross-owner logical-reference rejection, dangling/missing logical-parent fail-closed behavior, and expired/stale/unsupported-key rejection.",
+        "The recovery integration suite uses full-row Drizzle select() in several postcondition checks. Those test reads cover every declared column in the selected table even where assertions inspect only selected properties; this is test-side read-set evidence, not evidence that production service selects whole rows.",
+        "POST /api/auth/reset-password performs a narrow token candidate projection (id,userId), uses clock_timestamp() in the expiry predicate, hashes the new password before calling consumePasswordResetToken, and delegates the state transition to the service. This establishes a two-step read/transaction boundary that should be traced against concurrent token consumption and the service's row lock/conditional update.",
+        "Route review found direct Drizzle DB access/projections in login, OPAQUE login start/finish, OPAQUE recovery start, registration, reset-password and Calendar festivals entrypoints; most other route handlers delegate persistence to service modules. This is only a direct-entrypoint observation and does not close transitive service reachability or HTTP acceptance."
+      ],
+      "limitations": [
+        "The follow-up is a targeted cross-table recovery and route scan, not a complete raw SQL inventory for all 24 tables or all tracked source files.",
+        "The listed recovery test assertions provide strong business-state coverage for this service, but do not replace Route Handler HTTP status/body/cookie assertions or full per-column CRUD mapping.",
+        "The password-reset token lookup occurs before the consumption transaction; concurrency correctness depends on consumePasswordResetToken's transactional validation and must be mapped with its tests.",
+        "No claim is made that all raw SQL, dynamic SQL, whole-row reads, spreads or computed accesses across the repository have been found."
+      ],
+      "nextSteps": [
+        "Trace consumePasswordResetToken and its integration tests against the pre-transaction token lookup, lock acquisition, conditional consumption, password/session mutation and audit outcome.",
+        "Build a per-table raw-SQL statement map for the recovery completion service, including selected, filtered, locked, updated, deleted and returned columns.",
+        "Extend direct route-entrypoint review to all 31 route files and join each to service-level SQL, HTTP tests and DB before/after assertions.",
+        "Continue the repository-wide scan for tagged SQL, query fragments, unprojected select/returning, dynamic identifiers, object spreads and computed property access."
+      ]
     }
-  }
+  },
+  "auditedHead": "67749df9f24e96f0255eb8285d7e605d43b2763b",
+  "auditedAt": "2026-12-27"
 }

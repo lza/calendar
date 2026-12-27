@@ -1065,3 +1065,26 @@ A bounded source-property scan covered core identity/session/device, device enro
 ### 30.3 Disposition and remaining closure
 
 This is partial SQL/projection evidence, not exhaustive SQL AST analysis, per-column CRUD closure, or an unused-column decision. The remaining work is to scan all tracked `lib`, `app/api`, `scripts` and `tests` sources; trace whole-row results to callers and test assertions; and map each raw statement to table, selected/filtered/locked/updated columns, transaction owner and route/service caller. No runtime, schema, migration, test behavior, workspace or CI workflow changed in this evidence pass.
+
+
+## 31. Recovery completion cross-table SQL and route-entrypoint follow-up (2026-12-27)
+
+**Audited source baseline:** `67749df9f24e96f0255eb8285d7e605d43b2763b`. This targeted follow-up records the cross-table SQL transaction in `opaque-account-recovery-completion.ts`, its integration-test postconditions, and selected route-entrypoint persistence observations. Exact source SHAs and the bounded findings are stored in manifest `reviewAudit.routeAndRecoveryRawSqlFollowup`.
+
+### 31.1 Recovery completion SQL transaction
+
+- `completeOpaqueAccountRecovery` executes explicit tagged SQL over the challenge, User, UserCredential, PasswordResetToken, OpaqueAccountRecovery, OpaqueRecoveryRegistrationChallenge, OpaqueAccountRecoveryToken, OpaqueRecoveryCode, AuthDevice, AuthSession, DeviceEnrollmentChallenge, SecureChannel, RecoveryChallenge, OpaqueLoginState and OpaqueRegistrationChallenge records.
+- It locks ownership and authorization state in a deterministic order, replaces the OPAQUE credential and increments credentialVersion, completes the recovery, consumes pending challenges/states, revokes prior recovery artifacts, password-reset tokens, sessions, devices, channels and enrollment/legacy challenges, and inserts the success audit event in the same transaction.
+- Its SQL `RETURNING` clauses are narrow (principally `id` / `userId`) and should not be confused with Calendar's unprojected full-row `returning()` calls.
+
+### 31.2 Existing integration evidence
+
+The dedicated PostgreSQL integration suite checks credential replacement/version, recovery completion, revocation/consumption across authorization artifacts, audit metadata, exactly-one success under concurrent submissions, deterministic device-before-session lock order, cross-owner logical-reference rejection, dangling/missing logical-parent fail-closed behavior, and expired/stale/unsupported-key rejection. Primary success/failure cases use rollback transactions. Some test postcondition queries use whole-row `select()`, so their test read sets include all declared columns of those tables even where assertions inspect only selected fields. This is not evidence that the production service itself performs those whole-row reads.
+
+### 31.3 Route persistence observations and remaining joins
+
+- `POST /api/auth/reset-password` selects only token `id` and `userId`, applies a PostgreSQL `clock_timestamp()` expiry predicate, hashes the new password before calling `consumePasswordResetToken`, then delegates the state transition. The pre-transaction lookup must be joined to the service's transactional lock/conditional-consume logic and concurrency tests.
+- Direct Drizzle projections are also present at selected login, OPAQUE login start/finish, OPAQUE recovery start, registration and Calendar festival route entrypoints. Most route handlers delegate persistence to service modules; direct-entrypoint scans do not establish complete transitive reachability.
+- The recovery suite's strong service/DB assertions do not replace per-route HTTP status/body/cookie acceptance. The 31 Route Handler / 39 method acceptance matrix remains open.
+
+**Disposition:** targeted cross-table SQL evidence is added; no complete 24-table raw-SQL map, per-column CRUD closure, route HTTP acceptance, or unused-column conclusion is claimed. No runtime, schema, migration, test behavior, workspace or CI workflow changed.

@@ -5933,3 +5933,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - CalendarSettings、StatutoryRuleSet、AnnualHolidaySchedule、CustomFestival、ChinaFestival存在全行读取；Calendar若干写入返回完整行；`scripts/register-auth-key-metadata.ts` 对 OpaqueServerKeyVersion 全行锁定读取。25文件限定范围未发现字面量 `SELECT *`，但不能据此声称全仓无此类SQL。
 - 本轮只完成部分源模式审查，不等于SQL AST全覆盖、24表逐列CRUD闭包或测试断言闭环；剩余全仓源文件、动态SQL、caller reachability、whole-row消费字段和route/test assertions继续OPEN。无运行时代码、schema、migration、测试行为、workspace或CI workflow变更。
 - WP0 CLOSED；阶段1 G0/G1/G2/G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。13项 REVIEW_REQUIRED、logger owner blocker不变；workspace skeleton与源码迁移仍不准入。
+
+
+## 2026-12-27 — 阶段 1 G4：OPAQUE 恢复完成跨表 SQL 与路由入口补充审查
+
+- 精确基线 `67749df9f24e96f0255eb8285d7e605d43b2763b` 的 Push CI Run `52106324985`、PR Shared CI Run `52106329516` 均通过；Shared CI Job `161118848936` 为79/79 steps success。PR #72保持Open / Draft / Unmerged。
+- G4蓝图§31及manifest `reviewAudit.routeAndRecoveryRawSqlFollowup` 记录 OPAQUE恢复完成服务的跨表SQL锁序、凭据替换、授权状态撤销、审计原子性与集成测试后置断言。覆盖并发单次成功、跨owner引用、dangling logical parent、过期/旧credentialVersion等分支。
+- 明确区分生产服务窄 `RETURNING` 与测试端全行 `select()`。密码重置route采用token窄投影、数据库时钟过期谓词、事务前密码hash、事务服务消费；预查与事务消费之间的并发语义仍需追踪。
+- 本轮为目标性补充审查，不是全仓SQL闭包或逐路由HTTP验收；无运行时代码、schema、migration、测试行为、workspace或CI workflow变化。
+- WP0 CLOSED；阶段1 G0/G1/G2/G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。13项 REVIEW_REQUIRED、logger owner blocker仍未解除。
