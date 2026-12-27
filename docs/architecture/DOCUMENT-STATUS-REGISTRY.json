@@ -74,6 +74,11 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/module-onboarding-and-governance-standard.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/monorepo-inventory.md",
       "status": "HISTORICAL_SUPERSEDED",
       "supersededBy": [
@@ -83,10 +88,8 @@
     },
     {
       "path": "docs/architecture/monorepo-sso-platform.md",
-      "status": "ACTIVE",
-      "supersededBy": [
-        "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md"
-      ]
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
     },
     {
       "path": "docs/architecture/monorepo-testing-migration-baseline.md",
@@ -97,6 +100,11 @@
     },
     {
       "path": "docs/architecture/monorepo-testing-strategy.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/platform-architecture-governance-constitution.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []
     },

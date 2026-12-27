@@ -19,6 +19,7 @@
 | 容器与运行时 | [Serverless 运行硬约束](./serverless-runtime-hard-requirements.md)、[部署架构](./serverless-deployment-architecture.md) | 所有生产应用、API、Worker 和 Migration Job |
 | 产品与技术决策 | [全局决策登记册](./PLATFORM-DECISION-REGISTER.md)、[产品决策登记册](./product-decision-register.md) | 所有模块和后续架构演进 |
 | 用户需求受理与 G0–G3 治理生命周期 | [用户需求受理与全局规范治理生命周期](./requirement-intake-and-governance-lifecycle.md) | 所有新项目要求、架构决策、代码变更和跨对话恢复 |
+| 全平台架构宪章与新模块准入 | [全平台架构与治理宪章](./platform-architecture-governance-constitution.md)、[新模块登记与治理准入规范](./module-onboarding-and-governance-standard.md) | 所有现有/未来应用、模块、服务、Worker、Job、脚本、数据域、外部集成和基础设施单元 |
 | 十阶段路线与逐阶段 G0–G4 顺序门禁 | [十阶段路线与 G0–G4 顺序治理规范](./ten-stage-g0-g4-governance.md)、[阶段 1 G0 范围冻结](./stage-1-monorepo-sso-g0-scope.md) | 十阶段路线的阶段顺序、每阶段治理生命周期、阶段 1 目标/边界/依赖/验收与下一阶段准入 |
 | 文档权威与冲突处理 | [文档权威与冲突解决规范](./document-authority-and-conflict-resolution.md) | 全仓库所有规范、计划和历史快照 |
 
@@ -31,6 +32,8 @@
 十阶段必须严格按 1→10 顺序逐一推进；每个阶段必须依序应用**现有** G0→G1→G2→G3→G4 治理生命周期，阶段 N 未关闭不得开始阶段 N+1。此项是对现有治理机制的路线级补充，不得另建平行治理流程、审批链、GOV ID 命名空间、追踪矩阵、状态库或 CI workflow；阶段证据统一登记在现有中央追踪矩阵、文档登记册和项目执行台账中。每次继续项目时必须完整汇报并更新该矩阵的十阶段 × G0–G4 50 个单元，逐项显示状态、证据、阻塞/待办和下一步。WP0 是阶段 1 的先决工作包，不是第十一阶段。WP0 只承担证据盘点、只读核验、差距识别与整改分流；无法或不应在 WP0 实施的整改必须登记到既有十阶段对应待办清单，禁止为清空 WP0 而提前实施后续阶段任务。WP0 以证据充分、差距有目标阶段归属和可验证验收条件为关闭标准，不要求后续整改在 WP0 内完成。具体准入/退出条件以[十阶段路线与 G0–G4 顺序治理规范](./ten-stage-g0-g4-governance.md)及 ADR-029 为准；既有后续阶段成果只能作为候选证据重新核验，不构成跳阶段依据。
 
 ## 4. 新模块、新数据域和新入口的强制接入条件
+
+具体继承、登记、例外和准入流程以[全平台架构与治理宪章](./platform-architecture-governance-constitution.md)及[新模块登记与治理准入规范](./module-onboarding-and-governance-standard.md)为准。
 
 任何新增应用、模块、API、Server Action、Server Component 敏感读取、后台任务、定时任务、维护脚本、数据库表或外部集成，在合并前必须说明：
 

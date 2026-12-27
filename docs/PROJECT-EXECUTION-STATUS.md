@@ -5167,3 +5167,17 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - G0 冻结目标、范围、非目标、输入/依赖、风险与验收条件；明确 SSO/Calendar 所有权、package/依赖方向、独立数据库和测试/CI/deploy 边界、跨应用契约与 Outbox/Receipt 原则。该文档汇总既有批准决策，不引入新选型。
 - 阶段 1 G0：COMPLETE；阶段 1 G1：IN_PROGRESS。G1 当前只做架构文档、ADR、决策登记册与规范索引的一致性核验；不实施 workspace、目录移动、数据库拆分、PEP 或部署代码。
 - 十阶段 × G0–G4：阶段 1 G0 COMPLETE、G1 IN_PROGRESS；其余 48 个治理单元 NOT_STARTED。
+
+
+## 2026-12-27 — ADR-030 全平台架构宪章与新模块强制继承（用户已确认）
+
+- 用户明确确认：将“全平台架构与治理宪章 + 新模块强制继承与准入机制”纳入全局强制规范，适用于 SSO、Calendar、所有现有模块及未来应用、模块、服务、Worker、Job、脚本、数据域、外部集成和基础设施单元。
+- 新增权威规范：
+  - `docs/architecture/platform-architecture-governance-constitution.md`：规范层级、全局强制架构域、继承关系、合规门禁、例外与豁免治理。
+  - `docs/architecture/module-onboarding-and-governance-standard.md`：moduleId/owner/data owner/身份授权审计/契约/检索/运行时/测试登记，WP0 证据盘点与 G0–G4 顺序准入。
+- 更新全局架构规范索引、Monorepo/SSO 架构文档索引、文档生命周期登记册、ADR-030、GOV-ARCH-003 和阶段 1 G1 追踪。
+- 继续复用现有十阶段 × G0–G4 50 单元矩阵、GOV ID、文档登记册与项目执行台账；不创建模块级平行矩阵/状态库。
+- 例外必须关联 GOV ID/ADR、具体模块/入口/环境、风险、补偿控制、批准人、期限、复核与撤销条件；不可降低的安全底线不得豁免。
+- 自动模块注册表、模板生成、静态合规检查、CI 准入阻断和发布门禁尚未实现；仅列入后续 G2/G3 设计，不在 G1 文档工作中提前实现。
+- 最新基线提交 `6172363555b2262a676c66772f0f9429fe3f36a8` 的 PR CI Run `52058802579` completed/success；本次文档提交产生新 SHA 后，必须以新 SHA 的 Push/PR CI 重新验收。
+- PR #72 保持 Open / Draft / Unmerged；本批仅修改治理文档，不修改业务代码、workspace、数据库或部署配置。

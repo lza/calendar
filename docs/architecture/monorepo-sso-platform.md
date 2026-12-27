@@ -15,6 +15,8 @@
 - [存量数据库逻辑引用完整性审计矩阵](./database-reference-integrity-migration.md)
 - [历史逻辑引用整改清单（只读盘点快照）](./database-logical-reference-inventory.md)
 - [全局架构规范索引（唯一入口）](./PLATFORM-ARCHITECTURE-STANDARDS.md)
+- [全平台架构与治理宪章](./platform-architecture-governance-constitution.md)
+- [新模块登记与治理准入规范](./module-onboarding-and-governance-standard.md)
 - [Monorepo 自动化测试架构与质量门禁](./monorepo-testing-strategy.md)
 - [通用无服务器部署与云厂商中立运行架构](./serverless-deployment-architecture.md)
 - [GitHub Actions 自动测试验收与 CI/CD 规范](./github-actions-ci-cd.md)
