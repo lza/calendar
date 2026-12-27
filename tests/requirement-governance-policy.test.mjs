@@ -160,3 +160,12 @@ test("rejects a non-string documentation baseline commit SHA", () => {
   const errors = validateRequirementGovernance(input({ intake: { ...input().intake, documentationCommitSha: null } }));
   assert.ok(errors.some(error => error.includes("must identify the verified documentation baseline commit SHA")));
 });
+
+test("rejects a declared documentation SHA when the PR has no matching baseline commit", () => {
+  const errors = validateRequirementGovernance(input({
+    commits: [],
+    changedPaths: baseline,
+    intake: { ...input().intake, documentationCommitSha: "declared-but-missing", implementationCommitSha: "N/A" },
+  }));
+  assert.ok(errors.some(error => error.includes("does not match the verified governance documentation commit")));
+});
