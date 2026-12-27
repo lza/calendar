@@ -4971,3 +4971,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 43 个 scripts 与 43 个 maintenance catalog entries 对齐；状态为 17 unverified、19 read-only、7 test-only。17 个未验证操作涵盖 backup/restore/deploy、role provisioning/reset、admin/reference/system seed、audit/database policy inspection、key/OPAQUE initialization与registry，必须补 operator identity 和可靠执行记录。
 - 环境变量映射第一轮确认：.env.example 23 个变量；另有 8 个 operational-only/runtime variables；CI 双数据库角色注入已配置，但 Ubuntu deploy/Compose 仍是单角色 calendar_user / 单 DATABASE_URL，缺 migration URL、environment 和 SMTP/key runtime injection。该不兼容归阶段 10。
 - WP0 仍 IN_PROGRESS；API outcome、PEP、维护脚本执行审计、变量 owner/secret classification、表列逻辑引用矩阵、全局测试覆盖率和部署闭环均未关闭。
+
+
+### 2026-12-27：Integration runner 双失败退出语义实施契约冻结（文档先行）
+
+- 文档基线父 SHA：`75ae6d9fdf119362500433c615a0d4a286e3e495`；本提交仅更新 WP0 盘点、执行台账和既有追踪矩阵，不修改运行时代码。
+- 复核 `scripts/run-integration-tests.mjs`：test runner 与 audit-trigger cleanup 顺序执行；当前 cleanup 非零会覆盖 test runner 的退出状态。该缺陷已在 WP0 inventory 多处记录，本次将实施契约冻结为四种成功/失败组合均可明确判定，双失败必须保留两项诊断，spawn error 也必须非零。
+- 下一批实施范围仅限 runner + 专项测试：以可注入/可替换的子进程执行器或等价纯函数方式验证 test/cleanup 退出组合；不触碰数据库事务 wrapper，不改必须真实提交/跨连接的并发和 HTTP fixture。
+- 代码实施必须以本次文档提交为先行基线；随后单独提交实现与测试，执行现有 Shared CI。CI 通过后将 run/job/SHA 回填到本台账和中央矩阵。
+- WP0 仍 IN_PROGRESS；测试生命周期域仍 PARTIAL；阶段 1 G0 与阶段 1–10 全部 50 个 G0–G4 单元仍 NOT_STARTED。

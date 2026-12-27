@@ -469,3 +469,14 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 | 25 unit / 27 integration / 0 E2E、全量 coverage gates、生产部署/backup/restore | 阶段 10 | 当前整体三层 coverage 不达证据要求；生产 Compose/Ubuntu 部署契约不兼容已登记 |
 
 上述“目标阶段归属”只是 WP0 的依赖/发现分派，不代表启动阶段 2–10。十阶段仍严格按 1→10，G0→G4 顺序推进；WP0 关闭前阶段 1 G0 不得开始。
+
+
+## 23. Integration runner 双失败退出语义修复基线（文档先行）
+
+- 现状证据（代码快照 `75ae6d9fdf119362500433c615a0d4a286e3e495`）：`scripts/run-integration-tests.mjs` 先运行 Node test runner，再执行 audit-trigger cleanup；当前实现先检查 cleanup 状态，若 cleanup 失败即设置 `process.exitCode=cleanup.status`，会覆盖此前测试失败的退出状态。
+- 风险：当测试断言失败且清理也失败时，CI 只暴露一个最终退出码；虽然两边可能都输出日志，但调用方无法通过进程状态区分“业务测试失败”“环境清理失败”或“双失败”。这会削弱 CI 诊断可信度，不能以 cleanup 失败掩盖测试失败，也不能在测试通过但 cleanup 失败时返回成功。
+- 已批准既有规则：ADR-013（数据库测试默认事务回滚，真实提交/并发/跨连接场景登记例外）与 GOV-TEST-002（Integration API/DB 分支覆盖）；本修复仅落实 runner 退出语义，不新增测试策略或放宽门禁。
+- 实施契约：无论测试或 cleanup 哪一项失败，runner 均必须返回非零；两项均失败时必须保留两项诊断，并使用稳定、可机器识别的非零状态（优先固定合成退出码，避免任一子进程状态覆盖另一项）；仅当两项均成功时返回 0。子进程启动错误也必须失败，并且仍尽最大努力执行 cleanup。
+- 必测组合：test=0/cleanup=0 → 0；test!=0/cleanup=0 → 非零且保留 test failure；test=0/cleanup!=0 → 非零且保留 cleanup failure；test!=0/cleanup!=0 → 非零且双诊断均保留；test spawn error / cleanup spawn error → 非零并保留错误诊断。
+- 约束：不改数据库事务语义、不把真实并发/HTTP 测试改成 rollback、不吞掉 cleanup 错误、不降低 CI 门禁。实现必须先于测试验证完成；本节是文档基线，不表示代码已修复。
+- WP0 状态：该项由“待修复”转为“已冻结实施契约、代码待实现/验收”；测试生命周期域仍为 PARTIAL，WP0 继续 IN_PROGRESS。
