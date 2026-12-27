@@ -1,7 +1,7 @@
 # 全局数据库与 API 契约规范
 
 > 状态：用户批准的全项目强制规范。
-> 适用范围：SSO、Calendar、所有现有/未来应用、服务、数据库、API、Worker、Migration、测试和维护工具。
+> 适用范围：平台所有关系型数据库及其 TypeScript 数据访问层，以及所有 API、Worker、Migration、测试和维护工具的适用契约。PostgreSQL + Drizzle + drizzle-zod 是关系型数据库统一技术路线；对象存储、文件存储等非关系型资源不因此转化为关系数据库。
 
 ## 1. 数据库权威技术栈
 
