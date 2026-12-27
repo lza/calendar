@@ -379,3 +379,5 @@ export function globalChangePaths() {
 
 
 export { packageKind, resolveAlias, resolveLocalSpecifier, findOwner, isClientEntry, isServerOnlySpecifier, inside };
+
+export { hasExportCondition, hasExportSubpath };

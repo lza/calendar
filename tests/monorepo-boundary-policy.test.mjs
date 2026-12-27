@@ -16,6 +16,8 @@ import {
   isClientEntry,
   isServerOnlySpecifier,
   inside,
+  hasExportCondition,
+  hasExportSubpath,
 } from "../scripts/lib/monorepo-boundary-policy.mjs";
 
 const manifest = (name, extra = {}) => ({ name, version: "1.0.0", ...extra });
@@ -606,4 +608,26 @@ test("covers invalid array exports and null export maps in package import valida
     packages: graph,
   });
   assert.ok(sourceErrors.some(error => error.includes("does not explicitly export imported subpath")));
+});
+
+
+test("covers condition-only export maps, missing condition-map subpaths, and export condition arrays", () => {
+  const graph = [
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/sso", manifest: manifest("@app/sso", { dependencies: { "@pkg/conditional": "workspace:*" } }) },
+    { path: "packages/conditional", manifest: manifest("@pkg/conditional", { exports: {
+      browser: "./browser.js",
+      node: "./server.js",
+    } }) },
+  ];
+  assert.deepEqual(validatePackageGraph(graph), []);
+  const errors = validateSourceBoundaries({
+    files: [{ path: "apps/sso/src/client.tsx", content: '"use client"; import missing from "@pkg/conditional/private";' }],
+    packages: graph,
+  });
+  assert.ok(errors.some(error => error.includes("does not explicitly export imported subpath")));
+  assert.equal(hasExportSubpath({ browser: "./browser.js" }, "./private"), false);
+  assert.equal(hasExportSubpath({ browser: "./browser.js" }, "."), true);
+  assert.equal(hasExportCondition([{ browser: "./browser.js" }, { node: "./server.js" }], ["browser"]), true);
+  assert.equal(hasExportCondition(["./browser.js"], ["browser"]), false);
 });
