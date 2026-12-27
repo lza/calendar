@@ -403,3 +403,19 @@ test("covers changed paths that equal a package root", () => {
   assert.ok(result.requiredPackages.includes("@app/sso"));
   assert.deepEqual(result.errors, []);
 });
+
+
+test("rejects SDK source importing app source and ignores an unowned importer", () => {
+  const sourceErrors = validateSourceBoundaries({
+    files: [
+      { path: "packages/sso-sdk/src/index.ts", content: "import app from '@app/sso/private';" },
+      { path: "apps/sso/src/private.ts", content: "export const app = 1;" },
+      { path: "orphan/source.ts", content: "import app from '@app/sso/private';" },
+    ],
+    packages: [
+      { path: "apps/sso", manifest: manifest("@app/sso") },
+      { path: "packages/sso-sdk", manifest: manifest("@pkg/sdk") },
+    ],
+  });
+  assert.ok(sourceErrors.some(error => error.includes("must not import app source")));
+});
