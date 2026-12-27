@@ -6208,3 +6208,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Start route DEK wrap/encryption occurs before its internal transaction; the transaction revalidates User/Credential and writes encrypted state and challenge audit.
 - Do not mistake caller-boundary evidence for HTTP acceptance: enabled OPAQUE start/finish status, body, Cache-Control, cookie and DB-result assertions remain OPEN. Preserve challenge consumption on failed protocol finish.
 - Only existing blueprint, manifest, central matrix and execution ledger changed; no runtime/schema/migration/test behavior/CI workflow/database/key-file/deployment changes. PR #72 remains Open / Draft / Unmerged.
+
+
+## 2026-12-28 — Stage 1 G4: Drizzle schema and drizzle-zod persistence-validator boundary review
+
+- 在精确HEAD `4b27fbbb359cd0b00f3869e5ad2b1023f7f82e63` 上审查7个Drizzle表模块、enum/index/validators和 `tests/drizzle-zod-schema.test.ts`；新增蓝图§58及manifest `reviewAudit.drizzleZodPersistenceValidatorBoundary`。
+- 源码声明覆盖24张表、10个enum；drizzle-zod导出24套select、24套insert、24套update schemas。模块明确这些是trusted server-side persistence validators，不是HTTP DTO；route handlers必须继续使用strict、purpose-specific Zod schemas。
+- Insert/update schemas omit服务端拥有的身份、owner、lifecycle、credential、token、audit字段。测试验证User role/passwordHash、Calendar owner/scope会被剔除，并验证PasswordResetToken/AuthAuditEvent在所有字段均被omit后接受空对象。这是当前声明行为，不应被误用为通用HTTP输入校验或直接insert许可。
+- 测试只检查导出数量及五类代表性schema；未逐表验证allowlist、strictness、cross-field invariants和业务语义。生产validator import/call-site图仍未审查；live PostgreSQL catalog parity也未由本轮证明。
+- 后续：追踪validator生产调用点；逐表补充正/负向字段边界断言；独立完成fresh catalog的列/默认值/index/predicate/check及无物理FK/无用户trigger核验。不得把validator导出数量等同于完整验证覆盖。
+- 仅更新既有G4蓝图、资产清单、中央矩阵、执行台账；无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

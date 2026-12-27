@@ -14198,8 +14198,78 @@
         "Source-level caller and executor trace only; no runtime timings or lock-duration benchmark was performed.",
         "No runtime, schema, migration, test behavior, CI workflow, database, key file or deployment changes were made."
       ]
+    },
+    "drizzleZodPersistenceValidatorBoundary": {
+      "auditedHead": "4b27fbbb359cd0b00f3869e5ad2b1023f7f82e63",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_SOURCE_REVIEW",
+      "sourceBlobs": [
+        {
+          "path": "lib/db/schema/auth-core.ts",
+          "sha": "623fc5dc58202c87c7dc18468c0a7765c3bee4ce"
+        },
+        {
+          "path": "lib/db/schema/auth-keys.ts",
+          "sha": "4c7be2e4c1a1c8ca54975b62af4cd28da778a9bf"
+        },
+        {
+          "path": "lib/db/schema/auth-recovery.ts",
+          "sha": "b44b5c13b06e2a1da538e6edece69419a75f22c6"
+        },
+        {
+          "path": "lib/db/schema/auth-security.ts",
+          "sha": "2459624d3769b4dbf888100ac9012f14cf8169f2"
+        },
+        {
+          "path": "lib/db/schema/calendar.ts",
+          "sha": "265a74c174d80f53e2e0f1833abb035991380800"
+        },
+        {
+          "path": "lib/db/schema/opaque-login-state.ts",
+          "sha": "693b3eeae86269fa891a8ad0d6f39cf8d84af13a"
+        },
+        {
+          "path": "lib/db/schema/password-reset.ts",
+          "sha": "2357a4261a98e6412617f5495b63feecc756c2b5"
+        },
+        {
+          "path": "lib/db/schema/enums.ts",
+          "sha": "1d2319031be08cf6a3855499b96541136042cd0b"
+        },
+        {
+          "path": "lib/db/schema/index.ts",
+          "sha": "f75adda7dcb40feae5b26ff86dc84b79e4045875"
+        },
+        {
+          "path": "lib/db/schema/validators.ts",
+          "sha": "cf1d3cfb971f8691b5fb6aedd2b95eb14b8d9e70"
+        },
+        {
+          "path": "tests/drizzle-zod-schema.test.ts",
+          "sha": "58c680b4c4859c4a4ed2e1d98d00ff4e147ffa52"
+        }
+      ],
+      "findings": [
+        "Seven Drizzle table modules declare 24 tables: auth-core 5, auth-keys 2, auth-recovery 4, auth-security 4, Calendar 5, OPAQUE login/registration state 2 and password-reset 2. The schema index exports all seven modules and ten PostgreSQL enums.",
+        "The validators module exports select, insert and update drizzle-zod schemas for all 24 tables (72 schemas). Its source comment explicitly says these are trusted server-side persistence validators, not HTTP DTOs; routes must retain strict purpose-specific Zod contracts.",
+        "Insert/update schemas omit server-owned identity, ownership, lifecycle, credential, token and audit fields. Tests demonstrate stripping for User role/passwordHash and Calendar owner/scope, and empty accepted objects for password-reset token and audit-event inserts after all fields are omitted.",
+        "The test checks 24 select + 24 insert + 24 update exports and exercises representative User, CalendarSettings, CustomFestival, PasswordResetToken and AuthAuditEvent cases. It does not test every table's allowlist, strictness, cross-field invariant or business semantics.",
+        "Reviewed declarations contain selected SQL checks across credentials, session/device ownership, device enrollment, key rotation, recovery, Calendar and email-control tables. This source review does not prove exhaustive parity with a fresh PostgreSQL catalog."
+      ],
+      "acceptance": [
+        "Keep drizzle-zod persistence validators separate from strict HTTP DTO/request schemas; do not use generic insert/update schemas as route request validators.",
+        "Trace production imports and call sites of the generated validators before asserting their runtime role or safety boundary.",
+        "Add table-by-table positive/negative validator assertions for intended writable fields and server-owned-field stripping, with explicit treatment of schemas whose writable input is intentionally empty.",
+        "Keep fresh PostgreSQL catalog parity, index/predicate/default/check verification and no-physical-FK/no-user-trigger assertions as separate acceptance evidence."
+      ],
+      "limitations": [
+        "Source-only review of schema declarations and the named validator test; no runtime validator tests were executed in this review.",
+        "Production validator import/call-site graph was not reconstructed.",
+        "No fresh PostgreSQL catalog was queried and no exhaustive 24-table/225-column parity conclusion is made.",
+        "No application/runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution."
+      ]
     }
   },
-  "auditedHead": "17a22b382c84d0376e5fc08c268256210842bf2a",
+  "auditedHead": "4b27fbbb359cd0b00f3869e5ad2b1023f7f82e63",
   "auditedAt": "2026-12-28"
 }

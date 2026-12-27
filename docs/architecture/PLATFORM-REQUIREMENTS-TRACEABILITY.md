@@ -456,3 +456,12 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - completeOpaqueLogin claims/decrypts state and validates the credential-version snapshot, then performs OPAQUE protocol finish, then creates the application Session. Protocol finish is outside a database transaction. createOpaqueAuthSession subsequently opens a separate transaction to lock User, revalidate the OPAQUE credential, insert AuthSession and LOGIN_SUCCESS audit atomically; the HttpOnly cookie is written after commit.
 - The start route also passes the Database instance to persistOpaqueLoginState; DEK wrap/encryption precedes its internal transaction, which revalidates User/Credential and writes encrypted state plus challenge-issued audit.
 - This resolves the production executor boundary only. Enabled OPAQUE start/finish HTTP status/body/no-store/cookie/DB outcome acceptance remains OPEN. Preserve one-time claim-before-finish anti-replay semantics and session/audit atomicity.
+
+
+### Stage 1 G4 — Drizzle schema and drizzle-zod persistence-validator boundary review (2026-12-28)
+
+- 新增蓝图§58与manifest `reviewAudit.drizzleZodPersistenceValidatorBoundary`，审查7个Drizzle表模块、24张表、10个enum、72个drizzle-zod select/insert/update schema及其测试。
+- 明确drizzle-zod schemas是trusted server-side persistence validators，不是HTTP DTO；route handlers继续使用strict、purpose-specific Zod contracts。服务端身份/owner/lifecycle/credential/token/audit字段在insert/update schemas中被omit；测试只对User、CalendarSettings、CustomFestival、PasswordResetToken、AuthAuditEvent做代表性断言。
+- 当前测试验证24×3导出数量和少量代表性行为，尚未逐表证明字段allowlist、严格性、跨字段不变量或业务语义；validator生产import/call-site图未审查。不能将schema导出完整等同于验证覆盖完整。
+- 本轮为源码证据，不是fresh PostgreSQL catalog parity；24表/225列完整CRUD图、catalog manifest、31路由HTTP验收仍OPEN。无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更。
+- WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker保持OPEN。
