@@ -566,3 +566,44 @@ test("rejects wildcard, malformed, empty, and mixed export maps", () => {
   assert.ok(errors.some(error => error.includes("Browser/client export")));
   assert.ok(errors.some(error => error.includes("Server export")));
 });
+
+
+test("covers string and condition-based package exports including array targets", () => {
+  const graph = [
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/sso", manifest: manifest("@app/sso", { dependencies: { "@pkg/sdk": "workspace:*", "@pkg/string": "workspace:*" } }) },
+    { path: "packages/sso-sdk", manifest: manifest("@pkg/sdk", { exports: {
+      ".": { browser: ["./browser/a.js", "./browser/b.js"], node: "./server/index.js" },
+    } }) },
+    { path: "packages/string", manifest: manifest("@pkg/string", { exports: "./index.js" }) },
+  ];
+  assert.deepEqual(validatePackageGraph(graph), []);
+  const files = [
+    { path: "apps/sso/src/client.tsx", content: '"use client"; import sdk from "@pkg/sdk";' },
+    { path: "apps/sso/src/server.ts", content: 'import sdk from "@pkg/string";' },
+    { path: "apps/sso/src/invalid-client.tsx", content: '"use client"; import sdk from "@pkg/string";' },
+    { path: "apps/sso/src/unexported.ts", content: 'import sdk from "@pkg/string/server";' },
+  ];
+  const errors = validateSourceBoundaries({ files, packages: graph });
+  assert.ok(errors.some(error => error.includes("must import an explicit browser/client export")));
+  assert.ok(errors.some(error => error.includes("does not explicitly export imported subpath")));
+});
+
+test("covers invalid array exports and null export maps in package import validation", () => {
+  const graph = [
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/sso", manifest: manifest("@app/sso", { dependencies: { "@pkg/array": "workspace:*", "@pkg/null": "workspace:*" } }) },
+    { path: "packages/array", manifest: manifest("@pkg/array", { exports: ["./index.js"] }) },
+    { path: "packages/null", manifest: manifest("@pkg/null", { exports: null }) },
+  ];
+  const graphErrors = validatePackageGraph(graph);
+  assert.ok(graphErrors.some(error => error.includes("invalid exports map")));
+  const sourceErrors = validateSourceBoundaries({
+    files: [
+      { path: "apps/sso/src/array.ts", content: 'import item from "@pkg/array";' },
+      { path: "apps/sso/src/null.ts", content: 'import item from "@pkg/null";' },
+    ],
+    packages: graph,
+  });
+  assert.ok(sourceErrors.some(error => error.includes("does not explicitly export imported subpath")));
+});
