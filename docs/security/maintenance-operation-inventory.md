@@ -64,3 +64,23 @@ If one of these scripts gains access to production data, performs a privileged m
 ## Data growth and retrieval
 
 Maintenance-run audit records follow the global data-growth and retrieval architecture: append-only authoritative records, stable run/operation keys, bounded cursor-based queries, verified backups, and measured indexing/partitioning decisions. External control-plane records must be independently retained and exportable for incident reconstruction. No maintenance log retention policy may shorten the permanent retention of security audit evidence.
+
+
+## Source review addendum — 2026-12-27 (WP0 evidence only)
+
+The following source-level checks were performed without executing any maintenance command or connecting to a database:
+
+| Script / command | Directly observed control | Evidence gap / disposition |
+|---|---|---|
+| assert-database-target.ts and guarded pnpm entrypoints | Validates selected operation, target URL, connected database name, and optional expected server address | A target guard is not operator identity, approval, or durable run audit; retain as separate controls |
+| reset-drizzle-database.ts | Revalidates reset target, checks connected database identity, rejects production, wraps schema recreation in a transaction | No independent operator/change audit observed; stage 10 evidence/debt |
+| provision-database-roles.mjs | Requires runtime/migration/admin URLs to identify the same database; dedicated role names; loopback-only development; exact production confirmation | Role/ACL mutation has no trusted actor/run/change record in reviewed source; stage 10 |
+| seed-china-festivals.ts, seed-drizzle-system-data.ts | Target guard plus idempotent upsert/singleton verification | Idempotency does not establish operator audit; seed operations remain unverified in catalog |
+| init-auth-key-file.ts | Non-root service account, normalized absolute path, owner/mode checks, no-follow exclusive create, no overwrite | No durable operator/run record observed; never record key bytes; stage 10 |
+| check-auth-key-file.ts | Reports provider health/provider type, catches errors without printing key material | Operator audit still unverified |
+| backup-db.sh | Local gzip pg_dump; restrictive directory/file modes | No encryption, offsite copy, manifest/checksum, retention/restore verification or independent audit observed; stage 10 |
+| restore-db.sh | Explicit interactive RESTORE confirmation and destructive schema recreation | No source manifest/checksum binding, pre-restore snapshot, post-restore integrity verification or independent audit observed; stage 10 |
+| deploy-ubuntu.sh | Root/sudo deployment and generated .env handling | Trusted deployment actor/change ID/artifact digest audit incomplete; existing proxy-header Compose injection mismatch remains; stage 10 |
+| seed-admin.ts | Zod input validation and seed target guard | Existing-email upsert replaces password hash and forces ADMIN role; requires approved admin bootstrap/recovery semantics and operator audit; stages 9/10 |
+
+These are observations of the reviewed source revision, not proof of production deployment behavior. No scripts were executed. The machine-readable maintenance catalog continues to mark production-capable operations unverified; this review does not promote any entry to verified.

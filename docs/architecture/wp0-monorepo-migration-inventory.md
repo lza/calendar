@@ -683,3 +683,34 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - 3 个无 rollback helper 的文件是 opaque-login-completion、opaque-login-http、opaque-protocol；分别是 committed login fixture、真实 HTTP 子进程/数据库 fixture、纯协议测试。它们有各自正确的生命周期策略，不构成自动整改项。
 - 15 个文件直接导入共享 Drizzle runtime pool；另有 10 个文件仅 type-import DB 类型。直接 pool 使用必须区分 fixture setup/cleanup、并发/锁场景、事务外断言和 rollback wrapper 内事务，不能仅凭 import 认定绕过 rollback。
 - 本轮是源码路径证据审查，不代表清理在断言失败、进程被终止或数据库连接中断时已全部得到证明。剩余 WP0 只继续核对 cleanup failure/interruption paths、fixture owner 和每个测试的业务结果断言；发现需要改造的行为登记到对应阶段，不在 WP0 批量重写测试。
+
+
+## 29. Maintenance / operator script source-level evidence review（2026-12-27）
+
+本节为 WP0 只读源码核验，不执行任何维护脚本，不连接或修改数据库，不初始化密钥、不触发部署/备份/恢复。审查对象包括 package.json 命令入口，以及 assert-database-target、maintenance-db-target、backup-db、restore-db、deploy-ubuntu、provision-database-roles、reset-drizzle-database、seed-admin、seed-china-festivals、seed-drizzle-system-data、init-auth-key-file、check-auth-key-file 等脚本。
+
+### 29.1 已由源码直接确认的保护行为
+
+- package scripts 对 db:init/reset/deploy/studio、seed-admin/reference、auth key registry/test-account 等命令设置了显式 guard 前置入口；assert-database-target.ts 会连接目标库核验 current_database，并可核对 DATABASE_EXPECTED_SERVER_ADDRESS。
+- reset-drizzle-database.ts 再次调用 validateDatabaseTarget(..., "reset")，在事务内核对数据库身份，并显式拒绝 production；但这是目标保护，不是独立操作者审批/审计证据。
+- provision-database-roles.mjs 要求 runtime/migration/admin URL 指向同一数据库、runtime/migrator 使用专用角色，并对 development 限制 loopback、production 要求精确数据库名确认；尚未看到可信操作者身份、变更单和独立审计记录。
+- seed-china-festivals.ts 与 seed-drizzle-system-data.ts 都先校验 seed-reference target，并使用幂等 upsert / singleton check；这证明了目标 guard 和数据初始化幂等性，不证明操作者审计完整。
+- init-auth-key-file.ts 要求绝对规范路径、非 root 专用服务账号、目录归属与严格权限、拒绝覆盖、文件创建使用 O_EXCL/O_NOFOLLOW；检查输出不包含密钥材料。check-auth-key-file.ts 只报告 provider health/provider 类型，不打印密钥内容。
+
+### 29.2 已确认的维护风险与差距（只记录，不在 WP0 修复）
+
+- backup-db.sh 当前创建本地 backups/ 并以 gzip 输出 pg_dump，文件权限 0600、目录权限 0700；源码未见加密、异地副本、签名/manifest/checksum、保留策略、备份完成后的可恢复性验证或独立操作审计。风险与验收归阶段 10。
+- restore-db.sh 有交互式 RESTORE 确认并在恢复前重建 public schema，但源码未见备份 manifest/checksum 验证、来源/目标环境强绑定、恢复前快照、恢复后完整性验证、恢复演练记录或独立审计。此脚本具有破坏性，WP0 不执行；风险与验收归阶段 10。
+- deploy-ubuntu.sh 以 root/sudo 执行，生成/覆盖 .env 并运行 Docker/部署流程；脚本中写入 AUTH_TRUSTED_CLIENT_IP_HEADER，但既有 Compose 注入矩阵已记录 app 容器未透传该变量。部署身份、变更 ID、制品 digest、独立审计和配置差异仍需完整证据；整改归阶段 10。
+- seed-admin.ts 使用 registerSchema.safeParse 和 validateDatabaseTarget("seed")，但对相同邮箱执行 upsert 时会更新 passwordHash 并将 role 设为 ADMIN。该行为需要正式管理员初始化/恢复审批语义，不能将被创建的管理员视为操作者；归阶段 9/10 的待办清单，不在 WP0 调整。
+- provision-database-roles.mjs 有目标一致性与角色约束，但其角色 DDL 和权限变更尚无可信 operator/run/change record；归阶段 10。
+- assert-database-target.ts 的连接核验及错误处理不等同于完整维护审计；target guard、操作审计和审批是不同控制，不可相互替代。
+
+### 29.3 WP0 分流结论
+
+- 已完成：上述 12 个入口/脚本的源码级保护行为与显著风险记录；无脚本被执行，无数据库/文件/密钥/部署状态被修改。
+- 仍属 WP0 证据工作：对其余维护脚本逐项核对调用链、目标保护、权限、敏感输出、幂等性、失败/中断语义，并把 44 项 machine catalog 与源码逐项交叉验证。
+- 阶段 9：管理员初始化/提权操作的权限、审批、审计与恢复语义。
+- 阶段 10：备份/恢复、部署、数据库角色 provisioning、维护命令独立审计、运行记录、加密/校验/恢复演练。
+- 不得为了关闭 WP0 而在当前阶段实现上述维护审计、备份/恢复加固或部署修复；只需让证据、责任阶段、风险与验收条件可追踪。
+

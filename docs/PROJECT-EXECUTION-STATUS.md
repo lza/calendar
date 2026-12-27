@@ -5049,3 +5049,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `d147059607910d2a62e7d34f254cfd74dc3bad4d` 将实现/自动验证缺口如实声明为 PENDING；PR Run `52051765487` / Job `160944238389` 42/42 steps success；Push Run `52051761823` success。
 - WP0 逐文件/逐测试入口审查覆盖 27 个 integration 文件、150 个测试声明；详细 fixture/rollback/committed/HTTP/pure-protocol 分类写入既有 inventory 第 28 节。24/27 rollback helper 是文件级指标，不能推导每条测试都回滚。
 - 本轮未实施阶段 1–10 业务整改。WP0 继续 IN_PROGRESS；十阶段 50 个 G0–G4 单元仍全部 NOT_STARTED。
+
+
+### 2026-12-27：Maintenance / operator scripts WP0 源码证据复核
+
+- 最新分支 HEAD 在本轮开始时为 e515d370cab78882853c600bdc4cd64693546345；PR #72 保持 Open / Draft / Unmerged。PR CI Run 52052201358 / Job 160945657450 已完成，所有 36 个主步骤及 post/cleanup 步骤 success；PR Agent Review Run 52052201364 为 skipped，不影响 CI 结论。
+- 只读审查 package.json 命令入口及 12 个维护/运维脚本：target guard、Drizzle reset、DB role provisioning、reference/system seed、key-file init/check、backup/restore、Ubuntu deploy、admin seed。未执行脚本，未连接/修改数据库，未创建密钥或触发部署。
+- 已确认 target guard、reset production 拒绝、role provisioning 的目标一致性/角色约束、reference seed 幂等性、key-file init 的非 root/权限/拒绝覆盖控制；同时确认这些控制不能替代可信操作者身份、审批、独立 append-only maintenance run audit。
+- 发现 backup 当前为本地 gzip pg_dump，源码未见加密/异地/manifest/checksum/restore verification；restore 有交互确认但未见来源 manifest 校验、恢复前快照或恢复后完整性验证；deploy/operator audit 与 Compose proxy header 注入差异仍待核验；seed-admin 对同邮箱 upsert 会更新密码 hash 并强制 ADMIN role，需要阶段 9/10 的正式治理语义。
+- 证据与分流写入 WP0 inventory 第 29 节和 maintenance operation inventory addendum。备份/恢复、部署、role provisioning、独立维护审计分流阶段 10；admin bootstrap/提权治理分流阶段 9/10。所有相关 machine catalog 状态保持 unverified，不在 WP0 实施修复。
+- WP0 仍 IN_PROGRESS；尚余 44 项维护脚本逐项 source cross-check、环境变量 consumer/validator/default 映射、API/Server Component outcome 证据与 integration cleanup interruption 核验。十阶段 × G0–G4 的 50 个单元仍全部 NOT_STARTED。
