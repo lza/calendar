@@ -60,7 +60,8 @@ test("skips blank lines before the first matrix row", () => {
   );
   assert.deepEqual(validateStageProgressMatrix(source), []);
 });
-\ntest("requires a string matrix", () => {
+
+test("requires a string matrix", () => {
   assert.ok(validateStageProgressMatrix(null).some(error => error.includes("must be a string")));
 });
 
