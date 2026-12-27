@@ -59,8 +59,8 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | 阶段 | 阶段名称 | 治理环节 | 当前状态 | 当前证据 / 阻塞 / 待办 | 下一步 |
 |---:|---|---|---|---|---|
 | 1 | Monorepo / SSO 总体架构 | G0 | COMPLETE | WP0 CLOSED；G0 冻结文档覆盖目标/范围/非目标、SSO/Calendar 所有权、package/依赖方向、数据库/测试/CI/deploy 边界、跨应用契约、风险与验收条件。2026-12-27 按 ADR-030–ADR-033 / GOV-ARCH-007 完成增量影响复核：平台共同能力与统一技术路线按适用范围继承；Next.js 仅 Web、Drizzle 仅关系型数据访问、PgBouncer 仅生产 PostgreSQL；Calendar 领域和媒体专项未被错误全局化；未改变 G0 冻结条件 | G0 保持 COMPLETE，不重开；影响复核记录已写入 G0 文件。阶段 1 G1 继续完成决策登记册适用范围澄清及剩余权威文档交叉核验；不进入 G2 |
-| 1 | Monorepo / SSO 总体架构 | G1 | IN_PROGRESS | 阶段 1 G0 COMPLETE；已完成 ADR-030–ADR-033 / GOV-ARCH-007 对 G0 的增量影响复核，确认不需重开 G0。G1 只读复核覆盖运行时、检索、审计、测试、模块准入、媒体专项、Web/UI 与数据库技术路线适用边界；修正全局索引表格归属、G0 权威引用、治理生命周期章节及决策登记册适用范围；进一步统一 ADR-032 / GOV-ARCH-006 的 Web-only UI 范围，并修正文档权威规范对混合范围决策登记册的描述。仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地；差距按责任阶段分流，未提前实施后续阶段。 | 继续完成其余权威文档/ADR 交叉引用核验；本批精确 SHA CI 通过后再评估 G1 收口，不进入 G2。 |
-| 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，复用中央矩阵建立双向追踪 |
+| 1 | Monorepo / SSO 总体架构 | G1 | COMPLETE | 权威文档与 ADR 基线完成并提交于 `9b3b8868198ae3d3cdb00c264df4c50234b39a28`；最终交叉核验覆盖全局规范索引、决策登记册、文档权威/生命周期、ADR-001–ADR-033、数据库/API/安全契约、运行时、检索、审计、测试、模块准入、Web/UI、媒体专项与 Calendar 领域边界。修正决策登记册混合范围定义、ADR-032/GOV-ARCH-006 Web-only UI 边界、全局索引表格结构、G0 权威输入引用及治理生命周期章节。确认无未解决的权威文档冲突；历史 Prisma 仅只读档案；未将模块专项要求提升为全局约束。仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地，差距已按责任阶段分流。精确 SHA PR CI Run `52071652888` / Job `161007648337` 全部通过。 | G1 CLOSED；进入阶段 1 G2，复用中央矩阵建立 G0→G1→实现入口→测试→CI 的双向要求追踪；不得提前开始 G3/G4 实现。 |
+| 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | 阶段 1 G1 已于基线 SHA `9b3b8868198ae3d3cdb00c264df4c50234b39a28` 完成；G2 尚未启动，尚无本阶段双向追踪验收证据 | 启动 G2：在现有中央矩阵中逐项映射 G0 验收条款、G1 权威规范/ADR、实现入口/配置/数据契约、测试断言与 CI 门禁；明确缺口和阶段责任，不提前实施 G4 |
 | 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，按 G0–G4 顺序推进 |
 | 1 | Monorepo / SSO 总体架构 | G4 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，按 G0–G4 顺序推进 |
 | 2 | 身份认证、授权、审计与多租户模型 | G0 | NOT_STARTED | 阶段 1 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 2 复核 | 阶段 1 完成 G0–G4 并 CLOSED 后，启动阶段 2 G0 |
@@ -120,7 +120,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | Requirement ID | 关联决策 ID | 全局要求 | 权威规范 | 主要代码入口 | 自动化测试/检查 | CI 门禁 | 证据 SHA | 状态/缺口 |
 |---|---|---|---|---|---|---|---|---|
-| GOV-ARCH-007 | ADR-033 | 全局架构仅纳入平台 3A、所有模块共同需要的通用技术底座及经评审批准的统一技术路线；禁止将单一业务领域模型、流程或专业技术栈强制推广。保留 TypeScript + Next.js Web 应用路线、关系型数据库 PostgreSQL + Drizzle + drizzle-zod、生产强制 PgBouncer | ADR-033；platform-architecture-governance-constitution；PLATFORM-ARCHITECTURE-STANDARDS；module-onboarding-and-governance-standard；media-platform-frontend-architecture | 全局规范索引、模块准入、业务专项架构文档 | 文档边界/链接/适用范围检查；后续 G2/G3 增加专项规范误标全局的自动检查 | 现有 Shared CI 文档/矩阵门禁；专项规范误标全局的语义检查仍待 G2/G3 | 本轮 G1 文档复核提交 SHA 待 CI | APPROVED；DOCUMENTED；适用性语义人工复核 COMPLETE；自动化误标检查 IMPLEMENTED/CI_VERIFIED PENDING；运行时代码无需因本决策直接变更 |
+| GOV-ARCH-007 | ADR-033 | 全局架构仅纳入平台 3A、所有模块共同需要的通用技术底座及经评审批准的统一技术路线；禁止将单一业务领域模型、流程或专业技术栈强制推广。保留 TypeScript + Next.js Web 应用路线、关系型数据库 PostgreSQL + Drizzle + drizzle-zod、生产强制 PgBouncer | ADR-033；platform-architecture-governance-constitution；PLATFORM-ARCHITECTURE-STANDARDS；module-onboarding-and-governance-standard；media-platform-frontend-architecture | 全局规范索引、模块准入、业务专项架构文档 | 文档边界/链接/适用范围检查；后续 G2/G3 增加专项规范误标全局的自动检查 | 现有 Shared CI 文档/矩阵门禁；专项规范误标全局的语义检查仍待 G2/G3 | G1 文档基线 SHA `9b3b8868198ae3d3cdb00c264df4c50234b39a28`；PR CI Run `52071652888` / Job `161007648337` success | APPROVED；DOCUMENTED；G1 适用性语义人工复核 COMPLETE；本 SHA 文档/矩阵/TypeScript/PostgreSQL tests/build 门禁 CI_VERIFIED；专项规范误标全局的自动语义检查仍 PENDING（按 G2/G3 分流）；运行时代码不因本决策直接变更 |
 
 
 ### GOV-ARCH-007 — G1 一致性复核补充（2026-12-27）
@@ -154,3 +154,10 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | 阶段 1 G0 决策引用 | G0 范围文件仍只引用 ADR-001–ADR-029，未显式引用 G1 期间新增的 ADR-030–ADR-033 | 更新权威输入引用为 ADR-001–ADR-033，并说明仅补齐引用、不改变已冻结 G0 范围和验收结论 | DOCUMENTED；待本次 SHA CI |
 | 需求受理生命周期标题 | 第 5、6 节标题均为“本规则自身的验收”，但分别对应 ADR-027/GOV-GOVERNANCE-001 与 ADR-029/GOV-GOVERNANCE-003 | 标题显式区分需求受理规则与 WP0 边界规则，保留原验收内容与 PENDING 状态 | DOCUMENTED；待本次 SHA CI |
 | 运行时、检索、审计、测试与模块准入适用性 | 复核未发现媒体专业模型/工具越界为全局强制；Next.js、关系型数据库技术栈、生产 PgBouncer、OTel、测试分层、数据库回滚、审计永久保留及数据域检索均有明确适用范围或例外机制 | 不改动这些规范正文；保留各自权威文件和原阶段整改分流，不提前实施 PgBouncer、OTel、WORM、PEP、E2E 或模块注册代码 | G1 语义复核 COMPLETE；各后续实施项仍按对应阶段 PENDING |
+
+
+### 阶段 1 G1 收口证据（2026-12-27）
+
+- 权威文档交叉核验完成：索引、ADR/决策登记册、文档权威与生命周期、数据库/API/安全契约、运行时、检索、审计、测试、模块准入及业务专项适用范围均已复核；未发现未解决的权威规范冲突。
+- G1 文档基线：`9b3b8868198ae3d3cdb00c264df4c50234b39a28`；PR #72 Shared CI Run `52071652888`、Job `161007648337` success，覆盖文档/矩阵门禁、TypeScript、PostgreSQL tests 与 Next.js production build。
+- 结论：阶段 1 G1 COMPLETE。G2 准入；G2 双向追踪尚未开始。G3/G4 与阶段 2–10 保持 NOT_STARTED。GOV-ARCH-007 的后续自动语义检查仍归 G2/G3，不因人工 G1 复核而标记完成。

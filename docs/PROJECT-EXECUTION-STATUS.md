@@ -5340,3 +5340,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 文件变更：`document-authority-and-conflict-resolution.md`、`PLATFORM-DECISION-REGISTER.md`、`PLATFORM-REQUIREMENTS-TRACEABILITY.md`、本台账。文档生命周期登记册中上述文件均已是 AUTHORITATIVE，本次未改变其生命周期状态，无需修改登记册。
 - 沿用 ADR-032 / ADR-033 / GOV-ARCH-006 / GOV-ARCH-007，不新增 GOV ID；不修改 G0 冻结目标、范围、非目标、依赖或验收条件。WP0 CLOSED；阶段 1 G0 COMPLETE；阶段 1 G1 IN_PROGRESS；G2–G4 与阶段 2–10 维持 NOT_STARTED。
 - 本批新 SHA 的 Push/PR CI 待执行并验收；PR #72 不得合并、不得转 Ready。
+
+
+## 2026-12-27 — 阶段 1 G1 权威文档基线收口
+
+- 最新分支 HEAD / PR #72 HEAD：`9b3b8868198ae3d3cdb00c264df4c50234b39a28`；PR CI Run `52071652888` completed/success，Shared CI Job `161007648337` success。通过文档治理与中央矩阵校验、TypeScript 类型检查、Drizzle 空库基线/部署幂等性/审计 ACL/回滚重试/历史 Prisma 归档/无物理 FK 与 Trigger 检查、Unit + PostgreSQL Integration Tests、测试后 ACL/Trigger 清理核验及 Next.js Production Build。
+- 阶段 1 G1 权威文档与 ADR 交叉核验完成：复核全局索引、决策登记册、文档权威与生命周期、ADR-001–ADR-033、数据库/API/安全契约、运行时、检索、审计、测试、模块准入、Web/UI、媒体专项和 Calendar 领域边界；确认没有未解决的权威规范冲突。
+- 关键适用边界均已明确：Next.js/UI 仅 Web 应用；PostgreSQL/Drizzle/drizzle-zod 仅关系型数据库及 TypeScript 数据访问；PgBouncer 仅生产 PostgreSQL；媒体专业模型/流程/工具仅媒体业务；Calendar 领域规则仅 Calendar。历史 Prisma migration 仅只读存档，不作为初始化/运行依赖。
+- 结论：阶段 1 G1 标记 COMPLETE，文档基线 SHA 为 `9b3b8868198ae3d3cdb00c264df4c50234b39a28`。G0 继续 COMPLETE；G2 准入但尚未开始；G3/G4 与阶段 2–10 保持 NOT_STARTED。GOV-ARCH-007 的专项规范误标全局自动语义检查仍按 G2/G3 分流，不能因人工 G1 复核而标记完成。
+- PR #72 保持 Open / Draft / Unmerged；未合并、未转 Ready、未改写历史。本次仅更新中央矩阵与执行台账，不修改应用代码、数据库、Migration、测试逻辑或 CI workflow。
+- 下一步：启动阶段 1 G2，在现有中央矩阵中建立 G0 验收条款、G1 权威规范/ADR、实现入口、测试断言和 CI 门禁的双向追踪；先完成映射和缺口分流，不提前开展 G4 实现。
