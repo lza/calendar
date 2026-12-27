@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "d0c75d819d5e829c87009dfd7f80d94f2fd63a24",
+    "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
     "auditedAt": "2026-12-27",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -7705,87 +7705,79 @@
       ]
     },
     "calendarRouteAcceptanceAudit": {
-      "auditedHead": "c759e98e1dd25e8c23e98b28bbacaeeb64c63f73",
+      "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
       "auditedAt": "2026-12-27",
-      "status": "SOURCE_REVIEW_COMPLETE_HTTP_ACCEPTANCE_NOT_IMPLEMENTED",
+      "status": "SOURCE_SERVICE_TEST_CROSSWALK_COMPLETE_HTTP_ACCEPTANCE_OPEN",
       "sources": [
         "app/api/festivals/route.ts",
         "app/api/festivals/[id]/route.ts",
         "app/api/settings/route.ts",
+        "lib/calendar-drizzle.ts",
         "tests/calendar-data.integration.test.ts"
       ],
       "routeMethods": [
         {
           "route": "/api/festivals",
           "method": "GET",
-          "owner": "calendar",
+          "service": "ADMIN: listPublicCustomFestivalsAdminWithAudit; USER: listVisibleCustomFestivals",
           "observedOutcomes": {
             "invalidQuery": 422,
             "unauthenticated": 401,
-            "authenticatedAdmin": "200 paginated admin result; audited admin listing",
-            "authenticatedUser": "200 schema-validated visible festival array; audited visible listing",
+            "admin": "200 paginated audited result",
+            "user": "200 schema-validated visible list",
             "internalFailure": 500
           },
-          "requiredHttpAssertions": [
-            "query schema rejection and accepted year/page/pageSize/search behavior",
-            "anonymous 401 and USER/ADMIN response shape and visibility separation",
-            "response DTO schema and admin pagination shape",
-            "database before/after read-only assertion",
-            "expected audit event, actor/session/device metadata and audit failure fail-closed behavior"
+          "tests": [
+            "PUBLIC custom festivals remain visible after their creator is no longer an administrator",
+            "admin custom-festival list read rechecks the role under lock and appends its audit event"
           ],
-          "existingEvidence": "calendar-data.integration.test.ts covers service/DB visibility, admin role recheck and audit semantics; it does not invoke this Route Handler."
+          "httpAccepted": false
         },
         {
           "route": "/api/festivals",
           "method": "POST",
-          "owner": "calendar",
+          "service": "createCustomFestival",
           "observedOutcomes": {
-            "invalidJson": 400,
             "oversizedBody": 413,
+            "invalidJson": 400,
             "invalidInput": 422,
             "unauthenticated": 401,
             "created": 201,
             "internalFailure": 500
           },
-          "requiredHttpAssertions": [
-            "malformed JSON, streamed body limit and Zod input rejection",
-            "anonymous 401",
-            "authenticated USER creation and ADMIN creation with correct scope semantics",
-            "201 response DTO schema and persisted row contents",
-            "business row and audit event commit together",
-            "audit persistence failure leaves no festival row and no success response"
+          "tests": [
+            "custom festival ownership is enforced inside the mutation transaction",
+            "custom festival scope is derived from the locked current database role",
+            "calendar mutation rolls back when its audit event cannot be appended"
           ],
-          "existingEvidence": "calendar-data.integration.test.ts covers create/update/delete service semantics and audit rollback; it does not invoke this Route Handler."
+          "httpAccepted": false
         },
         {
           "route": "/api/festivals/[id]",
           "method": "PATCH",
-          "owner": "calendar",
+          "service": "patchCustomFestival",
           "observedOutcomes": {
             "invalidId": 400,
-            "invalidJson": 400,
             "oversizedBody": 413,
+            "invalidJson": 400,
             "invalidPatch": 422,
             "unauthenticated": 401,
-            "missingOrNotOwned": 404,
+            "missing": 404,
             "invalidDateRange": 422,
             "updated": 200,
             "internalFailure": 500
           },
-          "requiredHttpAssertions": [
-            "invalid id, malformed/oversized body and patch schema rejection",
-            "anonymous 401",
-            "owner update success and response DTO schema",
-            "cross-owner or missing target 404 without mutation",
-            "invalid date range 422 without mutation",
-            "business update and audit event atomicity including audit failure rollback"
+          "tests": [
+            "custom festival ownership is enforced inside the mutation transaction",
+            "custom festival scope is derived from the locked current database role",
+            "calendar mutation rolls back when its audit event cannot be appended"
           ],
-          "existingEvidence": "calendar-data.integration.test.ts covers domain-service ownership, date and audit behavior; it does not invoke this Route Handler."
+          "httpAccepted": false
         },
         {
           "route": "/api/festivals/[id]",
           "method": "DELETE",
-          "owner": "calendar",
+          "service": "deleteCustomFestival",
           "observedOutcomes": {
             "invalidId": 400,
             "unauthenticated": 401,
@@ -7793,44 +7785,183 @@
             "deleted": 200,
             "internalFailure": 500
           },
-          "requiredHttpAssertions": [
-            "invalid id and anonymous 401",
-            "owner delete success with festivalDeleteResponseSchema response",
-            "cross-owner or missing target 404 without deleting another user's row",
-            "business delete and audit event atomicity including audit failure rollback"
+          "tests": [
+            "custom festival ownership is enforced inside the mutation transaction",
+            "calendar and administrator mutations append audit facts in the same transaction",
+            "calendar mutation rolls back when its audit event cannot be appended"
           ],
-          "existingEvidence": "calendar-data.integration.test.ts covers domain-service ownership, deletion and audit behavior; it does not invoke this Route Handler."
+          "httpAccepted": false
         },
         {
           "route": "/api/settings",
           "method": "PATCH",
-          "owner": "calendar",
+          "service": "upsertCalendarSettings",
           "observedOutcomes": {
-            "invalidJson": 400,
             "oversizedBody": 413,
+            "invalidJson": 400,
             "invalidInput": 422,
             "unauthenticated": 401,
             "updated": 200,
             "internalFailure": 500
           },
-          "requiredHttpAssertions": [
-            "malformed/oversized body and calendarSettingsSchema rejection",
-            "anonymous 401",
-            "authenticated settings upsert and response schema including ISO updatedAt",
-            "database row before/after semantics including partial update preservation",
-            "business upsert and audit event atomicity including audit failure rollback"
+          "tests": [
+            "calendar settings read appends an access event without creating or rewriting settings",
+            "calendar settings writes reject a missing logical user reference",
+            "calendar and administrator mutations append audit facts in the same transaction",
+            "sensitive Calendar Server Component reads fail closed when their audit append fails"
           ],
-          "existingEvidence": "calendar-data.integration.test.ts covers settings service defaults/upsert/audit and audit failure behavior; it does not invoke this Route Handler."
+          "httpAccepted": false
         }
       ],
       "sharedCiHttpCoverage": false,
       "gapSummary": [
-        "No dedicated Calendar Route Handler HTTP integration suite was identified in the tracked test directory at the audited HEAD.",
-        "calendar-data.integration.test.ts invokes persistence/domain services directly; it is not evidence of HTTP status, request parsing, route authentication or response DTO behavior.",
-        "The five Route Handler methods above are a bounded first route-specific acceptance crosswalk; the remaining Calendar admin routes and all SSO routes remain independently open.",
-        "Do not mark these methods accepted until an HTTP-level test invokes the actual handlers and asserts status/body/schema/authentication plus database and audit outcomes."
+        "No dedicated HTTP test suite directly invokes the three Calendar user Route Handler files.",
+        "calendar-data.integration.test.ts verifies domain/service and PostgreSQL behavior but does not establish Route Handler status/body/header/cookie/authentication or catch-branch behavior.",
+        "HTTP acceptance must assert bounded-body and Zod outcomes, role-dependent visibility/ownership, response DTOs, database before/after, audit metadata and fail-closed rollback through actual handlers.",
+        "These five methods remain unaccepted; Admin and SSO route crosswalks remain separately open."
       ],
-      "disposition": "G4 evidence only. No runtime or test implementation changed; workspace creation/source movement remains blocked."
+      "disposition": "Source/service/test crosswalk complete for three Calendar user Route Handler files and five HTTP methods; HTTP acceptance remains OPEN.",
+      "handlerServiceTestCrosswalk": {
+        "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
+        "sourceBlobs": [
+          {
+            "path": "app/api/festivals/route.ts",
+            "sha": "ccd0f9007c912627ea7f83f731c399a5fc052447"
+          },
+          {
+            "path": "app/api/festivals/[id]/route.ts",
+            "sha": "299047864c08d15c87a2b1821aeddd649d351994"
+          },
+          {
+            "path": "app/api/settings/route.ts",
+            "sha": "81c702d80b652d6dd32e91ff9e9681654683ae32"
+          },
+          {
+            "path": "lib/calendar-drizzle.ts",
+            "sha": "830343ad1ac9ce10d98217be22e6b1d34062e71e"
+          },
+          {
+            "path": "tests/calendar-data.integration.test.ts",
+            "sha": "3650948ead3cdc8be11d67d7d1b4a2771afc4fb7"
+          }
+        ],
+        "methods": [
+          {
+            "route": "/api/festivals",
+            "method": "GET",
+            "service": "ADMIN: listPublicCustomFestivalsAdminWithAudit; USER: listVisibleCustomFestivals",
+            "observedOutcomes": {
+              "invalidQuery": 422,
+              "unauthenticated": 401,
+              "admin": "200 paginated audited result",
+              "user": "200 schema-validated visible list",
+              "internalFailure": 500
+            },
+            "tests": [
+              "PUBLIC custom festivals remain visible after their creator is no longer an administrator",
+              "admin custom-festival list read rechecks the role under lock and appends its audit event"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/festivals",
+            "method": "POST",
+            "service": "createCustomFestival",
+            "observedOutcomes": {
+              "oversizedBody": 413,
+              "invalidJson": 400,
+              "invalidInput": 422,
+              "unauthenticated": 401,
+              "created": 201,
+              "internalFailure": 500
+            },
+            "tests": [
+              "custom festival ownership is enforced inside the mutation transaction",
+              "custom festival scope is derived from the locked current database role",
+              "calendar mutation rolls back when its audit event cannot be appended"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/festivals/[id]",
+            "method": "PATCH",
+            "service": "patchCustomFestival",
+            "observedOutcomes": {
+              "invalidId": 400,
+              "oversizedBody": 413,
+              "invalidJson": 400,
+              "invalidPatch": 422,
+              "unauthenticated": 401,
+              "missing": 404,
+              "invalidDateRange": 422,
+              "updated": 200,
+              "internalFailure": 500
+            },
+            "tests": [
+              "custom festival ownership is enforced inside the mutation transaction",
+              "custom festival scope is derived from the locked current database role",
+              "calendar mutation rolls back when its audit event cannot be appended"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/festivals/[id]",
+            "method": "DELETE",
+            "service": "deleteCustomFestival",
+            "observedOutcomes": {
+              "invalidId": 400,
+              "unauthenticated": 401,
+              "missingOrNotOwned": 404,
+              "deleted": 200,
+              "internalFailure": 500
+            },
+            "tests": [
+              "custom festival ownership is enforced inside the mutation transaction",
+              "calendar and administrator mutations append audit facts in the same transaction",
+              "calendar mutation rolls back when its audit event cannot be appended"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/settings",
+            "method": "PATCH",
+            "service": "upsertCalendarSettings",
+            "observedOutcomes": {
+              "oversizedBody": 413,
+              "invalidJson": 400,
+              "invalidInput": 422,
+              "unauthenticated": 401,
+              "updated": 200,
+              "internalFailure": 500
+            },
+            "tests": [
+              "calendar settings read appends an access event without creating or rewriting settings",
+              "calendar settings writes reject a missing logical user reference",
+              "calendar and administrator mutations append audit facts in the same transaction",
+              "sensitive Calendar Server Component reads fail closed when their audit append fails"
+            ],
+            "httpAccepted": false
+          }
+        ],
+        "testBoundary": {
+          "dedicatedRouteHttpSuiteFound": false,
+          "calendarIntegrationNamedScenarios": 26,
+          "serviceAndDatabaseAssertions": true,
+          "routeStatusBodyHeaderCookieAssertions": false,
+          "routeAuthAndRequestParsingAssertions": false,
+          "handlerCatchBranchAssertions": false,
+          "auditFailureInjectedPerHttpMethod": false
+        },
+        "findings": [
+          "GET /api/festivals validates query before authentication, returns 422 for invalid query and 401 for anonymous callers; admins use audited paginated listing while users use visibility-filtered listing.",
+          "POST /api/festivals reads bounded JSON before authentication: oversized 413, malformed JSON 400, schema 422, anonymous 401, create 201.",
+          "PATCH /api/festivals/[id] rejects invalid UUID with 400 before auth; bounded JSON 413/400, schema 422, anonymous 401, missing/not-owned 404, invalid date range 422, success 200.",
+          "DELETE /api/festivals/[id] rejects invalid UUID 400, anonymous 401, missing/not-owned 404 and returns success 200.",
+          "PATCH /api/settings applies bounded JSON 413/400, schema 422, anonymous 401, and returns the settings DTO with updatedAt serialized as ISO.",
+          "Existing tests establish service/DB behavior, including ownership, role-derived scope, settings preservation/defaults, audit facts and selected fail-closed rollback; they do not invoke the handlers."
+        ],
+        "disposition": "Source/service/test crosswalk complete; no HTTP acceptance claimed."
+      }
     },
     "calendarAdminRouteAcceptanceAudit": {
       "auditedHead": "4b1240ef195d3e0dd37a53ef3710e4b9489755d7",
@@ -12093,6 +12224,6 @@
       }
     }
   },
-  "auditedHead": "20af115439377fa5514d720d3a03e354b7ac91e2",
+  "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
   "auditedAt": "2026-12-27"
 }

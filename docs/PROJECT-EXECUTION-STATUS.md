@@ -6046,3 +6046,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 记录了一个必须按现状测试而非顺手修改的HTTP差异：`GET /api/admin/china-festivals` 的helper把匿名和非管理员统一映射403；POST及其他Admin handler则区分未登录401和非管理员403。China Festival GET重复query key为400、非法query为422；两个import POST使用1 MiB请求体限制。
 - G4蓝图新增§41；manifest `reviewAudit.calendarAdminRouteAcceptanceAudit.handlerServiceTestCrosswalk`记录十方法、源码blob SHA、对应服务/测试及HTTP验收缺口；中央矩阵阶段1 G4行更新本轮精确CI证据与待办。
 - 本轮只更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-27 — 阶段 1 G4：Calendar 用户 API 五个 HTTP 方法证据交叉审查
+
+- 先核验上一提交 `72c876a9471ad213fb80e0259b919da999e3a1c2` 的 PR Shared CI Run `52128064316` completed / success；Job `161188154188` 全部79个步骤成功，覆盖文档治理、静态策略、Typecheck、Drizzle 空库 baseline/deploy/ACL/rollback/archive、PostgreSQL Unit/Integration、无物理 FK/Trigger和Next.js production build。Push workflow中Shared CI job因开放PR而skipped；以PR Shared CI为本次完整门禁证据。PR #72保持Open / Draft / Unmerged。
+- G4蓝图新增§42；manifest新增 `reviewAudit.calendarRouteAcceptanceAudit.handlerServiceTestCrosswalk`，覆盖GET/POST festivals、PATCH/DELETE festivals/[id]、PATCH settings五个方法，并记录handler/service/test对应关系、源blob SHA、状态码与HTTP缺口。
+- 现有 `tests/calendar-data.integration.test.ts` 的26个命名PostgreSQL场景证明服务/DB层的可见性、角色复核、所有权、settings默认与保留、逻辑引用、审计与选定回滚；没有直接调用这三个Route Handler文件的HTTP测试。五个方法全部保持HTTP_ACCEPTANCE_OPEN。
+- 与§41合计完成Calendar 15个HTTP方法的source→service→named-test crosswalk；不代表HTTP acceptance。仍待真实handler HTTP断言：status/body/schema/authentication、数据库前后状态、审计元数据/失败回滚。
+- 本轮只更新既有G4蓝图、资产清单、中央矩阵与执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10全部G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

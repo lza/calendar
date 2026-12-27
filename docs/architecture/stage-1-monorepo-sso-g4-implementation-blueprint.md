@@ -1429,3 +1429,37 @@ No runtime, schema, migration, test behavior, workspace or CI workflow changed. 
 ### 41.3 G4 disposition
 
 The six Calendar admin route files / ten HTTP methods now have a source → service → named-test crosswalk. Their HTTP acceptance remains OPEN; no route is marked accepted. The 31-route/39-method overall matrix remains open. No runtime, schema, migration, test behavior, workspace or CI workflow changed in this review.
+
+
+## 42. Calendar user Route Handler → service → test evidence crosswalk (2026-12-27)
+
+**Audited baseline:** `72c876a9471ad213fb80e0259b919da999e3a1c2`; PR Shared CI Run `52128064316` / Job `161188154188` completed successfully at this exact SHA. This is a source/service/test evidence review only. Source blob identities:
+
+| Source | Blob SHA |
+| --- | --- |
+| `app/api/festivals/route.ts` | `ccd0f9007c912627ea7f83f731c399a5fc052447` |
+| `app/api/festivals/[id]/route.ts` | `299047864c08d15c87a2b1821aeddd649d351994` |
+| `app/api/settings/route.ts` | `81c702d80b652d6dd32e91ff9e9681654683ae32` |
+| `lib/calendar-drizzle.ts` | `830343ad1ac9ce10d98217be22e6b1d34062e71e` |
+| `tests/calendar-data.integration.test.ts` | `3650948ead3cdc8be11d67d7d1b4a2771afc4fb7` |
+
+### 42.1 Five HTTP methods and service/test boundary
+
+| Route method | Handler → service | Existing named evidence | HTTP acceptance still required |
+| --- | --- | --- | --- |
+| `GET /api/festivals` | Query schema → auth; ADMIN: `listPublicCustomFestivalsAdminWithAudit`; USER: `listVisibleCustomFestivals` | Public festival visibility after creator loses ADMIN; admin list role recheck/audit. | Actual handler: invalid query 422, anonymous 401, USER/ADMIN visibility and DTO shape, admin pagination, read-only DB before/after, audit metadata and fail-closed audit failure. |
+| `POST /api/festivals` | Bounded JSON → schema → auth → `createCustomFestival` | Ownership enforced in mutation transaction; scope derived from locked current role; audit rollback. | Actual handler: 413/400/422/401/201/500; response schema; persisted row; audit atomicity and injected failure rollback. |
+| `PATCH /api/festivals/[id]` | UUID → bounded JSON → patch schema → auth → `patchCustomFestival` | Ownership/scope transaction tests and audit rollback. | Actual handler: invalid UUID 400, body 413/400, schema 422, anonymous 401, missing/not-owned 404, invalid date 422, success 200; DB before/after and audit rollback. |
+| `DELETE /api/festivals/[id]` | UUID → auth → `deleteCustomFestival` | Ownership/deletion and same-transaction audit scenarios. | Actual handler: invalid UUID 400, anonymous 401, missing/not-owned 404, success 200; ensure another owner's row is unchanged and audit failure fails closed. |
+| `PATCH /api/settings` | Bounded JSON → `calendarSettingsSchema` → auth → `upsertCalendarSettings` | Settings defaults/upsert, missing logical user reference, audit and selected rollback scenarios. | Actual handler: 413/400/422/401/200/500; response DTO including ISO `updatedAt`; partial-update preservation; DB/audit atomicity and injected failure rollback. |
+
+### 42.2 Existing test evidence and limits
+
+- `tests/calendar-data.integration.test.ts` contains 26 named Calendar PostgreSQL scenarios. Relevant evidence includes: public custom festival visibility after creator role changes; admin list role recheck/audit; settings read audit without rewriting settings; custom festival ownership and role-derived scope; missing logical user reference rejection; settings bootstrap/default and year-change preservation; same-transaction audit facts; sensitive-read fail-closed behavior; mutation rollback when audit append fails.
+- These are service/DB assertions. The tracked tests do not directly invoke the three Route Handler modules; they therefore do not prove HTTP status/body/headers/cookies, request parsing order, route authentication mapping or handler catch branches.
+- GET validates its query before auth. POST reads bounded JSON before auth. PATCH validates UUID before body/auth. DELETE validates UUID before auth. PATCH settings validates bounded JSON/schema before auth. Preserve these observed ordering/status contracts in route tests unless a separately governed behavior change is approved.
+- The five methods remain HTTP-unaccepted. No runtime, schema, migration, test behavior, workspace or CI workflow changed in this review.
+
+### 42.3 G4 disposition
+
+The three Calendar user Route Handler files / five methods now have a source → service → named-test crosswalk. Their HTTP acceptance remains OPEN. Combined with §41, this covers 15 Calendar methods at source/service/test-crosswalk level, not HTTP acceptance. SSO route HTTP acceptance, the overall 31-route matrix, complete table/column access map, transitive transaction/helper graph, 13 REVIEW_REQUIRED dispositions and logger runtime owner remain open.
