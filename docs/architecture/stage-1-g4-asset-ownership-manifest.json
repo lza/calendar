@@ -10553,10 +10553,10 @@
         "The APPLIED path updates User.passwordHash, inserts or increments LEGACY_SCRYPT credentialVersion, revokes sessions plus pending enrollment challenges, active secure channels and pending recovery challenges, deletes remaining reset tokens, and inserts PASSWORD_RESET_COMPLETED/SUCCESS audit metadata in one transaction.",
         "The integration suite covers owner-transplant rejection, single-use concurrency, successful credential/password mutation and dependent authorization revocation, rollback after injected session-revocation failure, and OPAQUE unsupported-scheme token cleanup without changing the OPAQUE credential or retained legacy password.",
         "The opt-in HTTP scenario covers a legacy reset success (200), OPAQUE reset rejection (400), and oversized request body (413). It is not executed by current Shared CI because OPAQUE_HTTP_TEST_ENABLED is not set.",
-        "The service tests do not assert success audit event type/result/metadata or explicit audit rollback. The unsupported OPAQUE path has no explicit audit event in this service; whether it requires a failed-operation audit classification remains unresolved.",
         "No dedicated HTTP test evidence was found for expired/replayed/invalid reset tokens, concurrent Route Handler requests racing after candidate lookup, or audit-event correlation. Service tests do not substitute for Route Handler HTTP acceptance.",
         "The audit operation catalog requires auditing for POST /api/auth/reset-password, lists PASSWORD_RESET_COMPLETED, records operation-key persistence, and keeps outcomeCoverageStatus=pending. The dedicated service audit test does not pass the Route Handler operation key, and the opt-in HTTP scenario does not correlate the HTTP call with the persisted audit row.",
-        "Invalid, expired, replayed and OPAQUE-unsupported outcomes remain open in the catalog's outcome matrix; the required event semantics for these branches must be classified under the platform audit contract without creating account-attributed events from anonymous token probes."
+        "Invalid, expired, replayed and OPAQUE-unsupported outcomes remain open in the catalog's outcome matrix; the required event semantics for these branches must be classified under the platform audit contract without creating account-attributed events from anonymous token probes.",
+        "Dedicated tests/password-credential-audit.integration.test.ts asserts PASSWORD_RESET_COMPLETED/SUCCESS metadata and audit-write-failure rollback; service-level success audit and rollback are covered."
       ],
       "limitations": [
         "This is a targeted password-reset transaction and route review, not complete HTTP acceptance for POST /api/auth/reset-password or all 31 Route Handler files.",
@@ -10810,8 +10810,130 @@
         "Extend lock-order comparison across all competing credential, device, session and recovery mutation services.",
         "Keep whole-row test reads separate from production projections and map caller-consumed fields before any column impact decision."
       ]
+    },
+    "repositoryQueryPatternScan": {
+      "auditedHead": "07d80baf11514464bda434998d278d842fa633a3",
+      "auditedAt": "2026-12-27",
+      "status": "PARTIAL_REPOSITORY_WIDE_LINE_PATTERN_SCAN",
+      "scope": {
+        "lib": 72,
+        "appApiRouteHandlers": 31,
+        "scripts": 44,
+        "tests": 58,
+        "total": 205,
+        "additionalServerComponentFilesInspected": 1
+      },
+      "matchedFiles": {
+        "lib": 24,
+        "appApiRouteHandlers": 1,
+        "scripts": 1,
+        "tests": 26
+      },
+      "patterns": [
+        "Drizzle sql template expressions",
+        "sql.raw/sql.join/sql.identifier",
+        "execute(...)",
+        "unprojected select()",
+        "unprojected returning()",
+        "literal SELECT *"
+      ],
+      "productionWholeRowReadSites": [
+        {
+          "path": "lib/calendar-drizzle.ts",
+          "sha": "830343ad1ac9ce10d98217be22e6b1d34062e71e",
+          "tables": [
+            "CalendarSettings",
+            "StatutoryRuleSet",
+            "AnnualHolidaySchedule",
+            "CustomFestival",
+            "ChinaFestival"
+          ],
+          "kind": [
+            "select()",
+            "returning()"
+          ],
+          "disposition": "Previously mapped in §30; full table read/return sets"
+        },
+        {
+          "path": "lib/calendar-version-drizzle.ts",
+          "sha": "b911aa90709714b6f1adf989951d9f1333cd3b6c",
+          "tables": [
+            "StatutoryRuleSet",
+            "AnnualHolidaySchedule"
+          ],
+          "kind": [
+            "select()",
+            "returning()"
+          ],
+          "disposition": "Previously mapped in §30; full table read/return sets"
+        },
+        {
+          "path": "lib/holiday-data.ts",
+          "sha": "609039c024fe9b7a54bf9bb1f20de5ffa4d375bd",
+          "tables": [
+            "StatutoryRuleSet",
+            "AnnualHolidaySchedule"
+          ],
+          "kind": [
+            "select()"
+          ],
+          "disposition": "Additional production whole-row reads in getHolidayDataForYear; caller/parser field closure remains open"
+        },
+        {
+          "path": "app/calendar/[year]/page.tsx",
+          "sha": "19a269b5061d8358146bd3b597fcbb83ba4fbbd6",
+          "tables": [
+            "ChinaFestival"
+          ],
+          "kind": [
+            "select()"
+          ],
+          "disposition": "Additional Server Component whole-row read; downstream props use key,name,dateRule,dateRuleSchemaVersion"
+        },
+        {
+          "path": "scripts/register-auth-key-metadata.ts",
+          "sha": "b65b03e3b298f0da591d0804c555395de2e388ff",
+          "tables": [
+            "OpaqueServerKeyVersion"
+          ],
+          "kind": [
+            "select() FOR UPDATE"
+          ],
+          "disposition": "Previously identified maintenance-path full-row lock/read"
+        }
+      ],
+      "routeHandlerFindings": [
+        {
+          "path": "app/api/auth/reset-password/route.ts",
+          "sha": "099aa3bea8049c6514e82cdf09c175c27eaf03e5",
+          "kind": [
+            "tagged SQL clock_timestamp() expiry predicate"
+          ],
+          "disposition": "Narrow projection; no whole-row select/returning"
+        }
+      ],
+      "testPatternMatches": 26,
+      "findings": [
+        "The 205-file line-pattern scan spans 72 lib, 31 app/api Route Handler, 44 scripts and 58 tests source files; one additional Calendar Server Component page was inspected after a new production full-row query was found.",
+        "Two additional Calendar production read paths were found beyond the prior bounded §30 inventory: getHolidayDataForYear selects full StatutoryRuleSet and AnnualHolidaySchedule rows; app/calendar/[year]/page.tsx selects full active ChinaFestival rows but forwards only key/name/dateRule/dateRuleSchemaVersion.",
+        "The existing Calendar persistence/version whole-row selects and returning(), plus OpaqueServerKeyVersion maintenance read, remain confirmed.",
+        "No unprojected select() or returning() pattern was found in the 31 Route Handler source files; reset-password retains a tagged PostgreSQL clock expiry predicate and other direct route queries use explicit projections.",
+        "The tests scan found whole-row read or SQL pattern matches in 26 test/helper files; these are test read sets and not production query evidence.",
+        "No literal SELECT * pattern matched in the scanned lines; this is not a proof of absence for dynamically assembled, split or helper-generated SQL."
+      ],
+      "limitations": [
+        "This is a line-pattern scan, not TypeScript AST analysis or a SQL parser; multiline/computed/dynamic query assembly and reflective dispatch may be missed.",
+        "It does not close transitive caller reachability, transaction/helper call graphs, object spreads, computed property access or per-column CRUD.",
+        "Schema-module sql template expressions include DDL/check constraints and must not be counted as runtime query statements.",
+        "The additional Server Component review is targeted to the Calendar year page, not a complete scan of every app page/layout."
+      ],
+      "nextSteps": [
+        "Map caller-consumed fields for lib/holiday-data.ts and app/calendar/[year]/page.tsx, including DTO serialization and all table columns read.",
+        "Continue per-table SQL/projection maps for remaining production services and maintenance scripts; keep test-side whole-row reads separate.",
+        "Extend AST-based object-spread/computed access and helper/caller analysis; do not infer unused columns from a line-pattern scan."
+      ]
     }
   },
-  "auditedHead": "47a9fae2b8eae3965b9363fbf3c611ff38d3f8cb",
+  "auditedHead": "07d80baf11514464bda434998d278d842fa633a3",
   "auditedAt": "2026-12-27"
 }

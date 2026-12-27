@@ -5950,7 +5950,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - G4蓝图新增§32，manifest新增 `reviewAudit.passwordResetTransactionAndRouteFollowup`。审阅 reset-password Route Handler、消费服务、token reservation、session revocation、password-change和相关PostgreSQL/opt-in HTTP tests，并记录来源文件SHA。
 - 已确认事务前token candidate lookup不作为最终授权；事务内按 User → UserCredential 顺序锁定，按 token id + owner + digest + PostgreSQL expiry 条件删除并要求单行返回；User锁与密码变更/重置预留路径共享，现有service integration证明同一token并发消费仅一个APPLIED。
 - APPLIED路径在同一事务更新密码、插入/递增credentialVersion、撤销Session及其授权状态、清除其余reset tokens并写入PASSWORD_RESET_COMPLETED/SUCCESS审计。测试覆盖owner transplant、并发单次消费、成功状态变更、注入撤销失败回滚和OPAQUE账号拒绝。
-- 发现明确验收缺口：密码重置服务测试尚未断言成功审计事件/metadata和审计回滚；OPAQUE不支持路径的失败审计分类未明确；opt-in HTTP测试覆盖200/400/413但当前Shared CI跳过，且缺少expired/replay/HTTP concurrency/audit correlation验收。服务层测试不冒充HTTP验收。
+- 初步记录曾将密码重置成功审计/回滚测试标记为缺口；后续复核已更正：tests/password-credential-audit.integration.test.ts已断言PASSWORD_RESET_COMPLETED/SUCCESS metadata并注入审计写入失败验证整体回滚。当前未闭合的是HTTP operationKey与审计行关联、invalid/expired/replay/OPAQUE不支持分支结果矩阵，以及opt-in HTTP测试未在当前Shared CI执行。
 - 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
 
 
@@ -5961,3 +5961,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 当前剩余审计缺口不是 service-level success/rollback：而是 Route Handler operationKey 与实际HTTP持久化审计行的关联、invalid/expired/replay/OPAQUE-unsupported分支的适用审计结果矩阵。catalog已标记该operation auditRequired=true、outcomeCoverageStatus=pending；不预设匿名无效token探测必须产生可归属账号的事件。
 - G4蓝图新增§33、manifest新增 reviewAudit.recoveryCompletionSqlStatementMap：对 completeOpaqueAccountRecovery 精确列出31条SQL语句、15张表的读/过滤/锁定/更新/删除/返回列及事务锁顺序；区分生产窄SQL投影与集成测试全行 select() 读集。
 - 本批仅追加既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-27 — 阶段 1 G4：全仓查询模式扫描与新增 Calendar 全行读取证据
+
+- 先核验文档提交 07d80baf11514464bda434998d278d842fa633a3：Push CI Run 52109269836 success；PR Shared CI Run 52109276028 success，Job 161128242408 45/45 steps，head SHA 精确匹配。PR #72 保持 Open / Draft / Unmerged。
+- 对205个TypeScript/JavaScript源文件执行Drizzle SQL/execute/whole-row select()/returning()/SELECT * 行模式扫描：lib 72、app/api Route Handler 31、scripts 44、tests 58；另定向检查Calendar年视图Server Component。详见蓝图§34与manifest reviewAudit.repositoryQueryPatternScan。
+- 新发现两个Calendar生产整表读：lib/holiday-data.ts的getHolidayDataForYear读取完整StatutoryRuleSet与AnnualHolidaySchedule行；app/calendar/[year]/page.tsx读取完整ChinaFestival行，但向CalendarStudio只传key/name/dateRule/dateRuleSchemaVersion。现有Calendar persistence/version全行读写和register-auth-key-metadata维护脚本整行锁读仍保持。
+- Route Handler源码未发现无投影select()/returning()；reset-password保留窄投影与clock_timestamp()过期谓词。26个测试/辅助文件存在全行读取或SQL模式命中，作为测试读集单独归类。未发现字面量SELECT *，但正则行扫描不能证明动态/拆分SQL不存在，也未闭合computed access、object spread、helper/caller图。
+- 同步更正密码重置审计记录：专用password-credential-audit.integration.test.ts已覆盖成功事件metadata与审计失败回滚；剩余是HTTP operationKey关联及失败/过期/重放/OPAQUE不支持结果矩阵，而不是缺少服务层成功/回滚测试。
+- 本批只更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

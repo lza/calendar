@@ -1152,3 +1152,23 @@ Audited source baseline: 6c1cbc0d36818c0454ae42c1d8deb8b3f0346825; production se
 - Several test postcondition queries use unprojected Drizzle select(); these test read sets include every declared column of the selected table. They are test-side reads and do not enlarge the production SQL projection map above.
 
 Disposition: this is a statement-to-table/column/lock/write map for this one recovery-completion service, not the full 24-table repository-wide SQL/CRUD closure. No schema, migration, runtime or test behavior changed.
+## 34. Repository-wide query-pattern scan and additional whole-row production reads (2026-12-27)
+
+Audited source baseline: 07d80baf11514464bda434998d278d842fa633a3. A line-pattern scan enumerated 205 TypeScript/JavaScript source files across lib (72), app/api Route Handlers (31), scripts (44) and tests (58). A targeted Server Component follow-up also inspected the Calendar year page. Machine-readable counts, matched source SHAs and dispositions are stored in reviewAudit.repositoryQueryPatternScan.
+
+### 34.1 Scan results
+
+- The lib scan found Drizzle tagged SQL / execute usage in authentication, OPAQUE, session, rate-limit, Calendar persistence and Calendar-version services. SQL template expressions in the seven schema modules are primarily schema CHECK/DDL expressions, not runtime query calls.
+- Production whole-row reads already identified in §30 remain in calendar-drizzle.ts and calendar-version-drizzle.ts. The expanded scan additionally found lib/holiday-data.ts selecting every column from StatutoryRuleSet and AnnualHolidaySchedule; getHolidayDataForYear then filters and parses those complete rows.
+- The Calendar Server Component app/calendar/[year]/page.tsx selects full ChinaFestival rows for active CN records, then maps only key, name, dateRule and dateRuleSchemaVersion into the CalendarStudio props. The database read set is still every declared ChinaFestival column.
+- scripts/register-auth-key-metadata.ts retains its whole-row OpaqueServerKeyVersion lock/read. The app/api scan found no unprojected select() or returning() in the 31 Route Handler files; reset-password has the already reviewed tagged PostgreSQL clock expiry predicate. Direct route-entrypoint queries elsewhere use explicit projections.
+- The tests scan found whole-row reads and tagged SQL in 26 test/helper files. These are test-side read sets and must not be attributed to production services.
+- No literal SELECT * pattern matched in the scanned source lines. This is not proof that no dynamically assembled or split SQL can produce that query.
+
+### 34.2 Remaining closure
+
+- Add caller-consumed-field mapping for holiday-data.ts and the Calendar year page ChinaFestival projection; preserve the distinction between full database read sets and the subset serialized to the browser.
+- Continue mapping production whole-row select()/returning() sites to table declarations, caller consumption, response DTOs and test assertions before any column-impact or unused-column decision.
+- This scan is line-pattern evidence, not a TypeScript AST dependency analysis or SQL parser. It does not prove absence of computed property access, object spreads, SQL assembled across lines/helpers, reflective calls, or dynamic identifiers; nor does it close transaction/helper reachability or per-column CRUD.
+
+Disposition: the expanded scan improves repository-wide source coverage and identifies two additional Calendar production read paths (StatutoryRuleSet / AnnualHolidaySchedule and ChinaFestival). No runtime, schema, migration, test behavior, workspace or CI workflow changed.
