@@ -5191,3 +5191,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - G1 继续核验时发现当前 AUTHORITATIVE 的 `sso-resource-manifest-rbac.md` 仍有 Prisma where / Prisma model / Prisma 迁移术语。将其修订为禁止 ORM 查询 DSL 嵌入策略、Drizzle schema 只保留标量逻辑引用并禁止 relation navigation；历史 Prisma 快照只保留在明确标记 HISTORICAL 的 Monorepo 盘点章节。
 - 修正阶段 1 G3/G4 证据文字中“G0 尚未完成”的过期表述，改为等待 G1 完成。
 - 本批仍仅文档修改；不实施模块注册表、生成器、静态门禁或业务代码。新 SHA 必须重新跑 PR CI。
+
+## 2026-12-27 — 全平台技术架构复审与阶段整改分流（ADR-031 / GOV-ARCH-004）
+
+- 用户确认接受全平台技术架构复审的全部建议，并授权按十阶段顺序推进；本轮只做证据审查、文档核验、差距分流，不提前实施阶段 2–10 的技术整改。
+- 复审基线：`ed7a0443cdd3c89ab50416772afa395832bcfe2e`。确认当前仓库仍为根目录 Next.js 单体；尚无 pnpm workspace、apps/sso、apps/calendar、独立 contracts/SDK、独立 SSO/Calendar 数据库。
+- 新增权威复审文档 `docs/architecture/platform-architecture-review-2026-12-27.md`；新增 ADR-031 与 GOV-ARCH-004；更新中央追踪矩阵、全局规范索引和文档登记册。
+- 复审差距已分流：阶段 1 文档/契约基线；阶段 2 Subject/Session/Tenant/RLS 语义与审计隐私；阶段 3 数据库 catalog/角色权限；阶段 4 逻辑引用服务层语义与并发；阶段 5 Drizzle 空库基线/DTO/回滚例外复核；阶段 6 SSO/Calendar 数据边界与 Outbox/Receipt；阶段 7 Calendar 独立应用；阶段 8 PEP/PDP/Fence/RLS 执行语义；阶段 9 管理治理/敏感操作；阶段 10 PgBouncer、health checks、OTel、E2E、故障注入、OPAQUE 安全验证、SLO/RPO/RTO、备份恢复。
+- 复审中对 PgBouncer 冲突的初步判断已纠正：运行时硬约束文档明确高于旧部署草案；当前问题是部署/兼容性未实现，不是规范优先级未决。
+- 不引入 Kafka、Redis、Service Mesh、独立搜索引擎或额外 ORM；只有量化需求与批准 ADR 才重新评估。
+- 当前阶段仍为阶段 1 G1 IN_PROGRESS；G1 只继续处理文档权威、目标/现状标注、契约边界与规范一致性。阶段 1 G2–G4、阶段 2–10 均未开始。
+- 当前提交之前 PR #72 仍 Open / Draft / Unmerged；必须保持。文档提交后的 Push/PR CI 结果待新 SHA 验收。

@@ -109,6 +109,11 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/platform-architecture-review-2026-12-27.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []

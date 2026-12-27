@@ -48,6 +48,7 @@
 | ADR-027 | 用户提出任何新项目要求时，助手必须提醒确认是否纳入全局规范；确认纳入后必须先完成 G0–G3 文档/追踪/CI治理，再开始业务代码实现；该流程自身受同样硬约束 | 全仓库、所有项目对话与交付 | APPROVED、DOCUMENTED；G0–G2 本批文档建立；G3 自动检查器与 CI 门禁待实现/验收 |
 | ADR-028 | 十阶段按 1→10 顺序推进，每阶段依次完成 G0–G4；WP0 是阶段 1 前置工作包；每次继续必须汇报并更新十阶段 × G0–G4 50 单元矩阵 | 全平台、所有项目推进与恢复 | APPROVED、DOCUMENTED、G2 MAPPED、G3 CI_VERIFIED（PR Run `52042498153` / SHA `ab55c65f`）；当前 G4 执行阶段 1；WP0 CLOSED、阶段 1 G0 COMPLETE、G1 IN_PROGRESS，阶段 2–10 未启动 |
 | ADR-030 | 全平台架构与治理宪章及新模块强制继承、登记、WP0/G0–G4 准入、统一门禁和受控例外 | 全平台现有及未来所有模块/应用/服务/数据域/运维单元 | APPROVED、DOCUMENTED（本批文档）；模块登记系统、自动合规门禁和发布阻断尚未实现，均 PENDING |
+| ADR-031 | 接受 2026-12-27 全平台技术架构复审方向：以现有 PostgreSQL/Drizzle/SSO/PDP-PEP/统一审计/Outbox/检索/OTel 规范为基础，优先补齐边界、协议、线性化、故障语义和验收证据；不无依据引入 Kafka、Redis、Service Mesh、独立搜索引擎或额外 ORM；复审差距严格按十阶段分流，不提前实施 | 全平台现有及未来所有模块 | APPROVED、DOCUMENTED（本次复审证据）；各责任阶段的设计/实现/CI/发布验收均 PENDING；不代表目标能力已落地 |
 | ADR-029 | WP0 仅做证据盘点、只读核验、差距识别与阶段整改分流；后续整改进入十阶段对应待办，不得为清空 WP0 而提前实施；WP0 以证据与分流充分为关闭条件 | 所有项目、仓库、模块及跨对话恢复 | APPROVED、G0/G1/G2 DOCUMENTED；G3 CI_VERIFIED（PR Run 52054406375 / SHA baa2ef41d856bfea3afe7960b72830a88c39e739）；不授权任何阶段提前实施 |
 
 ## 变更规则

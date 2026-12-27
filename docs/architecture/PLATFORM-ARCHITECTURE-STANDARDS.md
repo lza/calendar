@@ -20,6 +20,7 @@
 | 产品与技术决策 | [全局决策登记册](./PLATFORM-DECISION-REGISTER.md)、[产品决策登记册](./product-decision-register.md) | 所有模块和后续架构演进 |
 | 用户需求受理与 G0–G3 治理生命周期 | [用户需求受理与全局规范治理生命周期](./requirement-intake-and-governance-lifecycle.md) | 所有新项目要求、架构决策、代码变更和跨对话恢复 |
 | 全平台架构宪章与新模块准入 | [全平台架构与治理宪章](./platform-architecture-governance-constitution.md)、[新模块登记与治理准入规范](./module-onboarding-and-governance-standard.md) | 所有现有/未来应用、模块、服务、Worker、Job、脚本、数据域、外部集成和基础设施单元 |
+| 全平台技术架构复审证据与整改分流 | [2026-12-27 全平台技术架构复审](./platform-architecture-review-2026-12-27.md) | 当前目标架构与实现差距、跨库协议、身份授权、审计、数据库、运行时、可观测性、恢复与阶段整改分流 |
 | 十阶段路线与逐阶段 G0–G4 顺序门禁 | [十阶段路线与 G0–G4 顺序治理规范](./ten-stage-g0-g4-governance.md)、[阶段 1 G0 范围冻结](./stage-1-monorepo-sso-g0-scope.md) | 十阶段路线的阶段顺序、每阶段治理生命周期、阶段 1 目标/边界/依赖/验收与下一阶段准入 |
 | 文档权威与冲突处理 | [文档权威与冲突解决规范](./document-authority-and-conflict-resolution.md) | 全仓库所有规范、计划和历史快照 |
 
