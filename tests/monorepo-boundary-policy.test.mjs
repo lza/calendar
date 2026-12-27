@@ -379,3 +379,27 @@ test("covers alternate contracts, SDK, and config package directory conventions"
   ];
   assert.deepEqual(validatePackageGraph(graph), []);
 });
+
+
+test("covers tsconfig alias suffix mismatch after a matching prefix", () => {
+  const errors = validateSourceBoundaries({
+    files: [{ path: "apps/sso/src/a.ts", content: "import x from '@lib/file.ts';" }],
+    packages,
+    aliases: { "@lib/*.js": ["apps/calendar/src/*.ts"] },
+  });
+  assert.deepEqual(errors, []);
+});
+
+test("covers a string directive that is not the client directive", () => {
+  const errors = validateSourceBoundaries({
+    files: [{ path: "app/server-page.tsx", content: '"use strict"; export default 1;' }],
+    packages: [{ path: ".", manifest: manifest("root") }],
+  });
+  assert.deepEqual(errors, []);
+});
+
+test("covers changed paths that equal a package root", () => {
+  const result = calculateChangeImpact({ changedPaths: ["apps/sso"], packages });
+  assert.ok(result.requiredPackages.includes("@app/sso"));
+  assert.deepEqual(result.errors, []);
+});
