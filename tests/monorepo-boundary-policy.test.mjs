@@ -103,7 +103,7 @@ test("accepts root-only source imports and normal root aliases", () => {
 
 test("rejects cross-app relative imports and shared package imports into app source", () => {
   const files = [
-    { path: "apps/sso/src/a.ts", content: "import '../calendar/src/private.js';" },
+    { path: "apps/sso/src/a.ts", content: "import '../../calendar/src/private.js';" },
     { path: "apps/calendar/src/private.ts", content: "export const x = 1;" },
     { path: "packages/sso-contracts/src/index.ts", content: "import '../../../apps/sso/src/a.js';" },
   ];
