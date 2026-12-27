@@ -1273,6 +1273,27 @@
       "auditRequired": false,
       "implementationStatus": "read-only",
       "reason": "Checks changed API route handlers against explicit Operation Catalog audit-impact or justified no-audit-impact reviews in the pull-request diff; it does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/check-requirement-governance-order.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only validation of PR requirement intake and documentation-first commit ordering; does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/lib/requirement-governance-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure validation of governance metadata and commit evidence; no external side effects or protected business-data access."
+    },
+    {
+      "script": "scripts/lib/stage-progress-matrix-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure validation of the existing ten-stage progress matrix structure and sequential G0-G4 state transitions; no external side effects or protected business-data access."
     }
   ],
   "changeReviews": []
