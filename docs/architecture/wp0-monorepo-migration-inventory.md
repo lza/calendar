@@ -607,7 +607,7 @@ WP0 是**证据盘点、只读盘点与事实核验、差距识别与整改分�
 | 1 Monorepo / SSO 总体架构 | 冻结 workspace / package 边界、SSO 与 Calendar 依赖方向、Server/Client 与 server-only 边界 | 当前无 pnpm workspace；根包仍为单应用；12 Server / 1 Client page-layout 入口，10 Client Components；未发现 Server Action，但缺少显式 server-only import 防护 | WP0 先完成资产/依赖证据；不得在 WP0 创建 workspace 或移动代码 | ADR/依赖图批准；包边界可执行；server-only/client import boundary 有 CI 正反向测试 |
 | 2 身份认证、授权、审计与多租户模型 | 冻结 User/credential/session/device/key/audit 的权威归属、主体/租户/角色/权限数据契约与生命周期；确认设备登记原型开关的服务端执行语义 | 19 张身份/认证/密钥/恢复/审计候选表；现状仍为单数据库；已有身份与角色快照检查；DEVICE_ENROLLMENT_PROTOTYPE_ENABLED 仅由 app/account/page.tsx 传入 UI prop，device-enrollment start/finish API routes 未读取该开关；生产环境另由 NODE_ENV origin gate 拒绝 | 依赖阶段 1 架构边界；WP0 仅记录 flag/UI/API 事实，不在 WP0 修改受保护 API | 权威数据模型、租户关系、身份生命周期、角色/权限语义及审计契约获批；设备登记 feature flag 是否必须服务端强制及其拒绝/审计行为明确，并有正负向 API 测试 |
 | 3 PostgreSQL 无物理外键规范 | 对所有新旧表、索引、约束、trigger、ACL 建立持续无物理 FK / 禁止用户 trigger 门禁 | 当前 24 表 Drizzle baseline；CI 已验证无物理 FK / user trigger；历史 Prisma SQL 仅归档 | 当前证据是当前 baseline 与 CI 状态，不替代未来 schema 演进门禁 | 空库与升级路径均通过 catalog 检查；禁止项的负向测试可证明门禁会失败 |
-| 4 逻辑引用与应用层完整性 | 完成逐字段逻辑引用契约、跨表所有权、租户范围、生命周期、删除/撤销与并发一致性校验 | 24 表 owner/reference 第一轮矩阵；Calendar 4 个字段引用 SSO User；Session/Device/Recovery 等引用仍需服务层逐项证明 | 依赖阶段 2/3 的权威身份和数据库约束；WP0 只补齐引用证据，不实现业务校验 | 每个引用字段均有 owner、目标类型、scope、写入/读取校验、失败语义、并发/回滚测试 |
+| 4 逻辑引用与应用层完整性 | 完成逐字段逻辑引用契约、跨表所有权、租户范围、生命周期、删除/撤销与并发一致性校验 | 24 张表中静态识别 31 个逻辑引用字段、19 张源表；4 个 Calendar 字段跨域引用 SSO User；所有 Drizzle schema 均无 .references()；服务层写入/读取/tenant scope/生命周期语义仍待逐项证明 | 依赖阶段 2/3 的权威身份和数据库约束；WP0 只补齐字段与调用链证据，不实现业务校验 | 每个引用字段均有 owner、目标类型、scope、写入/读取校验、失败语义、并发/回滚测试；跨域引用有独立性与审计契约 |
 | 5 Drizzle 权威切换、逻辑引用与历史外键清理 | 完成 Prisma runtime/config/test/migration 逻辑彻底剥离；Drizzle 空库 baseline → final schema；API DTO 验证统一使用 Zod/drizzle-zod 方案；逐用例事务回滚策略 | 根包未发现 Prisma runtime dependency；24 表、72 drizzle-zod schema、2 Drizzle migrations；28 Prisma migrations 只读归档；avatar multipart 使用自定义 parser；27 integration files 的 rollback 仅为 file-level/部分路径证据 | 依赖阶段 4 逻辑引用契约；不得在 WP0 扩大 ORM 替换或批量改测试 | 从空库可重建最终 schema；迁移幂等；无 Prisma runtime；API DTO 验证有明确 schema；普通 DB 测试回滚，真实提交/并发/HTTP 例外有证明 |
 | 6 SSO 独立化 | 拆分 SSO package、独立数据库/连接/配置/测试/CI；将 Calendar 对 AuthAuditEvent 的跨域访问改为批准的 Outbox/Receipt 管线 | 当前单 package/单 PostgreSQL；Calendar 仍读写 AuthAuditEvent；4 个 Calendar 身份引用跨域指向 User | 依赖阶段 1/2/4/5 的边界、主体 ID 与逻辑引用契约；不得在 WP0 拆库 | 独立 DB 无跨库事务；Outbox/Receipt 幂等、重试、恢复、审计完整性通过集成测试 |
 | 7 Calendar 子应用 | 将 Calendar 业务表、服务、页面/API、配置和测试迁入独立应用边界 | 5 张 Calendar 候选表；Calendar 页面/API 与 SSO 身份/审计有当前耦合 | 依赖阶段 1 package 边界及阶段 6 SSO 契约；WP0 不移动业务代码 | Calendar 可独立构建、测试、部署；仅通过稳定 SSO/授权/审计契约交互 |
@@ -836,3 +836,48 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - 合计 9 read entries / 6 unique pages / 2 distinct integration evidence files；9/9 outcomeCoverageStatus 保持 pending。
 - 当前证据不能推导 Server Component render 成功、HTTP/HTML/DTO 序列化、tenant/resource scope、missing/error/audit-failure 分支已全覆盖。Admin pages 的直接 ADMIN role snapshot 检查另分流阶段 9；统一 PEP/read outcome 归阶段 8。
 - WP0 仅完成页面、read key、service/test evidence 和缺口登记；不新增 render harness、不改页面、不提前实施 PEP。
+
+
+## 33. Logical reference field candidates — schema-level second pass (2026-12-27)
+
+- 从 7 个 Drizzle schema 模块静态核对 24 张表，识别 31 个候选逻辑引用字段，分布于 19 张源表；其余 5 张表没有对其他表的 ID 引用字段。
+- 所有已检查 Drizzle table definitions 的 `.references()` 数量为 0；当前无物理 FK 由 CI catalog gate 再次验证。该事实只说明 schema 没有声明 FK，不代表业务层引用完整性已证明。
+
+| 源表 | 字段 | schema 类型 / nullability | 候选目标 |
+|---|---|---|---|
+| UserCredential | userId | uuid NOT NULL | User.id |
+| AuthDevice | userId | uuid NOT NULL | User.id |
+| AuthSession | userId | uuid NOT NULL | User.id |
+| AuthSession | deviceOwnerId | uuid NULL | User.id |
+| AuthSession | deviceId | uuid NULL | AuthDevice.id |
+| DeviceEnrollmentChallenge | userId | uuid NOT NULL | User.id |
+| DeviceEnrollmentChallenge | sessionId | uuid NOT NULL | AuthSession.id |
+| AuthKeyRotation | oldKekId | varchar(80) NOT NULL | OpaqueServerKeyVersion.id |
+| AuthKeyRotation | newKekId | varchar(80) NOT NULL | OpaqueServerKeyVersion.id |
+| OpaqueAccountRecovery | userId | uuid NOT NULL | User.id |
+| OpaqueAccountRecoveryToken | recoveryId | uuid NOT NULL | OpaqueAccountRecovery.id |
+| OpaqueRecoveryCode | userId | uuid NOT NULL | User.id |
+| OpaqueRecoveryCode | consumedByRecoveryId | uuid NULL | OpaqueAccountRecovery.id |
+| OpaqueRecoveryRegistrationChallenge | userId | uuid NOT NULL | User.id |
+| OpaqueRecoveryRegistrationChallenge | recoveryId | uuid NOT NULL | OpaqueAccountRecovery.id |
+| RecoveryChallenge | userId | uuid NOT NULL | User.id |
+| RecoveryChallenge | sessionId | uuid NOT NULL | AuthSession.id |
+| RecoveryChallenge | deviceId | uuid NOT NULL | AuthDevice.id |
+| SecureChannel | userId | uuid NOT NULL | User.id |
+| SecureChannel | sessionId | uuid NOT NULL | AuthSession.id |
+| SecureChannel | deviceId | uuid NOT NULL | AuthDevice.id |
+| AuthAuditEvent | userId | uuid NULL | User.id |
+| AuthAuditEvent | sessionId | uuid NULL | AuthSession.id |
+| AuthAuditEvent | deviceId | uuid NULL | AuthDevice.id |
+| OpaqueLoginState | userId | uuid NOT NULL | User.id |
+| OpaqueRegistrationChallenge | userId | uuid NOT NULL | User.id |
+| PasswordResetToken | userId | uuid NOT NULL | User.id |
+| CalendarSettings | userId | uuid NOT NULL | SSO User.id |
+| CustomFestival | userId | uuid NOT NULL | SSO User.id |
+| StatutoryRuleSet | importedById | uuid NOT NULL | SSO User.id |
+| AnnualHolidaySchedule | importedById | uuid NOT NULL | SSO User.id |
+
+- Calendar → SSO 的 4 个跨域字段是 CalendarSettings.userId、CustomFestival.userId、StatutoryRuleSet.importedById、AnnualHolidaySchedule.importedById，均指向 SSO User.id；物理拆分后不得依赖跨库事务或外键，具体稳定契约归阶段 4/6。
+- AuthAuditEvent 的 userId/sessionId/deviceId 均 nullable，且 Calendar 当前读写该 SSO-owned table；跨库审计应使用批准的 Authorization & Audit Execution Pipeline / Outbox-Receipt，归阶段 6/8，不在 WP0 改写。
+- AuthSession.deviceId/deviceOwnerId 与 OpaqueRecoveryCode.consumedByRecoveryId 是 nullable logical refs；AuthAuditEvent 的三个引用也是 nullable。其空值语义、删除/撤销后的保留策略、历史记录一致性仍需服务层调用链核验。
+- 当前表格只证明 schema-level source field/type/nullability 与候选目标；尚未证明每个写入入口、读取 join/filter、tenant scope、对象归属、删除/撤销、并发竞态、raw SQL 和错误/审计语义。所有这些后续整改归阶段 4；WP0 继续只补证据，不实施引用校验。
