@@ -1112,6 +1112,13 @@
       "reason": "Checks immutable historical migration archive; no runtime data access."
     },
     {
+      "script": "scripts/check-monorepo-boundaries.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static package/import/browser-server/change-impact policy validation; no runtime data access."
+    },
+    {
       "script": "scripts/check-pr-test-mapping.mjs",
       "classification": "repository-validation",
       "auditRequired": false,
@@ -1191,6 +1198,13 @@
       "auditRequired": false,
       "implementationStatus": "read-only",
       "reason": "Pure aggregation of integration-test and cleanup subprocess outcomes; no database access, external side effects or protected business-data access."
+    },
+    {
+      "script": "scripts/lib/monorepo-boundary-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure deterministic policy functions used by the repository boundary scanner; no runtime data access."
     },
     {
       "script": "scripts/lib/requirement-governance-policy.mjs",

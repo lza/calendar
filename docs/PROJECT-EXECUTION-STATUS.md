@@ -5463,3 +5463,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 1. 检查新 SHA Push CI 与 PR Shared CI。
 2. 若策略测试覆盖率或真实仓库扫描失败，依据日志修复后再提交。
 3. 精确 SHA 的 PR Shared CI 全部成功，补齐中央矩阵与台账最终证据后，才启动 G4。
+
+
+## 2026-12-27 — G3 首轮 CI 失败定位与维护脚本登记修复
+
+- PR Shared CI Run `52074988629` 失败；失败步骤 `Enforce audit operation catalog coverage`。日志明确指出 `scripts/check-monorepo-boundaries.mjs` 与 `scripts/lib/monorepo-boundary-policy.mjs` 未进入 `config/audit-operation-catalog.json` 的 maintenanceScripts inventory。此失败是仓库已有“scripts 目录必须逐项登记”的治理约束被新文件触发，不是边界扫描本身失败。
+- 同一 Run 中 `Enforce monorepo package/import/browser/server/change-impact boundaries` 已成功：root-only 模式识别 `carve-time-calendar`，required package 为根 package，required job 为 `ci`，扫描 235 个源码文件。
+- 修复：将两项新增静态治理脚本登记为 `repository-validation` / `auditRequired:false` / `implementationStatus:read-only`，不伪装为需业务审计的运维操作；并将已声明的 `governance:test-monorepo-boundaries`（100% lines/branches/functions）接入现有 Shared CI。
+- 本次失败后已修复并重新提交；精确 SHA 的 PR Shared CI 仍待验收。G3 保持 IN_PROGRESS，G4 保持 NOT_STARTED。

@@ -368,6 +368,21 @@
       "path": "README.md",
       "status": "ACTIVE",
       "supersededBy": []
+    },
+    {
+      "path": "scripts/check-monorepo-boundaries.mjs",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "scripts/lib/monorepo-boundary-policy.mjs",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "tests/monorepo-boundary-policy.test.mjs",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
     }
   ]
 }

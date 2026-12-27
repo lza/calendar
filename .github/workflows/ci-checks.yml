@@ -95,6 +95,9 @@ jobs:
       - name: Enforce monorepo package/import/browser/server/change-impact boundaries
         run: pnpm governance:check-monorepo-boundaries
 
+      - name: Enforce 100% coverage for monorepo boundary policy
+        run: pnpm governance:test-monorepo-boundaries
+
       - name: Typecheck
         run: pnpm typecheck
 
