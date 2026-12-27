@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "policy": "Every tracked Markdown document has one lifecycle classification. Historical documents are retained, must carry an explicit HISTORICAL / SUPERSEDED marker, and must link to current replacement authority. Registry classification never overrides the global architecture index.",
+  "policy": "Every tracked Markdown document has one lifecycle classification. Historical documents are retained, must carry an explicit HISTORICAL / SUPERSEDED marker, and must link to current replacement authority. Registry classification never overrides the global architecture index. Ten-stage progress is recorded in the existing central requirement traceability matrix and execution ledger; every project continuation reports all 50 stage/G0-G4 cells. No parallel matrix or state store is permitted.",
   "documents": [
     {
       "path": "AGENTS.md",

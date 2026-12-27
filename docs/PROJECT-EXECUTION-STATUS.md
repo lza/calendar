@@ -4865,3 +4865,16 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 
 - 用户补充澄清：ADR-028 是对现有治理规范的明确补充，不是平行治理体系。现有 G0–G4 生命周期、GOV ID、中央追踪矩阵、CI workflow、审批机制和执行台账保持唯一权威；十阶段只增加阶段级范围与证据映射。该澄清纳入 G1 文档基线修订，G2 尚未开始。
+
+
+### 2026-12-27：GOV-GOVERNANCE-002 每次继续汇报十阶段 × G0–G4 矩阵
+
+- 用户明确确认：以后每次继续项目，必须完整报告并更新十阶段 × G0–G4 的 50 个单元，逐项显示状态、证据、阻塞/待办和下一步。
+- 本要求作为 ADR-028 对现有治理体系的补充，复用 `PLATFORM-REQUIREMENTS-TRACEABILITY.md` 与本执行台账；不创建第二套矩阵、状态库、报告流程或 GOV ID 命名空间。
+- G0：用户批准，范围与报告字段已冻结。
+- G1：本轮文档基线正在提交，涉及十阶段规范、ADR-028、全局索引、决策登记册、文档登记册、AGENTS、治理闭环、中央矩阵和执行台账。
+- G2：50 个单元已按 10 阶段 × 5 环节登记；WP0 为 IN_PROGRESS；阶段 1–10 的 50 个单元当前均 NOT_STARTED，原因是 WP0 尚未关闭。
+- G3：现有矩阵检查器需扩展 50 单元完整性、唯一性、状态合法性和顺序约束；尚未实施。
+- G4：尚未开始；每次继续时将根据最新 Git/CI 证据更新现有矩阵与台账。
+- 当前 CI：PR run `52037674361` / job `160898834615` failed；36/36 策略测试通过，但 `scripts/lib/requirement-governance-policy.mjs` 分支覆盖率 98.75%，低于 100%；其余 typecheck、Drizzle、PostgreSQL tests、build 被前置门禁跳过。未降低阈值。
+- PR #72 继续保持 Open / Draft / Unmerged；当前 branch HEAD 为 `dd1c86b1d347f1f0d2cfb21d544a5679cc55357a`。
