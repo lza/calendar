@@ -6143,3 +6143,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Calendar `holiday-data.ts`并发执行两个独立SELECT，无共同快照；holiday-history/festival DTO/domain helpers为纯函数，不执行数据库IO。
 - 本批仅更新G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。
 - 下一步继续Calendar剩余query/raw SQL调用和SSO维护脚本；补齐key metadata registration测试证据；不创建workspace、不迁移源码、不拆分数据库。
+
+## 2026-12-28 — 阶段 1 G4：剩余运维脚本、数据库角色与 OPAQUE 引导边界审查
+
+- 核验上一精确 HEAD `f0783bdc62fdc86a5aaac859f238676914f3f322`：Push CI Run `52139506740` success；PR Shared CI Run `52139511268` / Job `161224901830` success，`45/45` steps；PR #72仍Open / Draft / Unmerged。
+- 新增G4蓝图§52与manifest `reviewAudit.operationalScriptOwnershipCrosswalk`，逐项审查15个剩余运维/引导脚本及package.json命令入口，记录每个源文件blob SHA。
+- 数据库边界：target guard显式验证operation和数据库身份；role provisioning要求runtime/migrator/admin URL同一目标并要求生产库名二次确认，但其角色/owner/grant DDL是顺序执行、没有一个总事务，存在中途失败后的部分应用状态；reset脚本拒绝production但会DROP public schema CASCADE，必须严格按用户明确指定的隔离目标使用。
+- SSO密钥引导：auth key file初始化要求POSIX非root、owner/mode检查、O_EXCL/O_NOFOLLOW、0600及fsync；OPAQUE server setup/dummy record使用digest-CAS原子替换并拒绝覆盖已有密钥材料。它们是operator bootstrap，不是runtime。
+- OPAQUE测试工具：测试账号fixture要求loopback、精确匹配 `calendar_auth_test` 和测试URL，仅新增账号，但会把密码输出到stdout；malformed-input stress为7个独立子进程、每个入口5000次畸形输入并完成有效恢复握手，不属于always-on Shared CI。integration runner在测试进程之后仍执行audit-trigger cleanup，并独立报告cleanup失败。
+- 交付边界：`deploy-ubuntu.sh`仍假设单个Next.js app、单个Docker Compose PostgreSQL和合并DB，必须在Stage10替换或正式退役；`sync-fonts.mjs`归Calendar Web build资产，但先删除旧输出再下载，失败可能留下不完整资产目录。
+- 本批只更新既有G4蓝图、manifest、中央矩阵和执行台账；没有执行任何脚本，没有创建/修改本地数据库、密钥文件、容器或部署目标；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+- 下一步：继续剩余Calendar raw SQL/query调用和SSO表字段/测试映射，随后整合31路由HTTP验收清单；G4准入阻塞未解除前不创建workspace、不移动源码、不拆分数据库。
+

@@ -5335,13 +5335,14 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "cd970c776f5114fc23a651388e198b741c5652f2",
+    "auditedHead": "f0783bdc62fdc86a5aaac859f238676914f3f322",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
       "Recursive Git tree inspection at audited HEAD 915ddefdb7c9f2285f2a607008ebed98ddc21517; tree is not truncated and contains 475 tracked blobs.",
       "Direct source scan of all 72 lib TS/JS source files and all 156 app/components/scripts/tests TS/JS source files for database client/schema/logger imports and logEvent references.",
-      "Direct inspection of root layout/header, Drizzle config/client/schema/validators, and the combined baseline/ACL migration SQL."
+      "Direct inspection of root layout/header, Drizzle config/client/schema/validators, and the combined baseline/ACL migration SQL.",
+      "Direct inspection of the remaining operational/setup scripts and package.json command entrypoints at the exact audited HEAD; source blob SHAs and ownership/side-effect classifications are recorded in operationalScriptOwnershipCrosswalk."
     ],
     "findings": [
       {
@@ -13730,8 +13731,114 @@
         "Stage 10 review or retire Docker Compose backup/restore scripts; define backup encryption/retention, independent runtime/migrator topology and restore rehearsal.",
         "Continue remaining Calendar query/raw SQL and complete transaction helper graph."
       ]
+    },
+    "operationalScriptOwnershipCrosswalk": {
+      "status": "PARTIAL_REMAINING_OPERATIONAL_SCRIPT_OWNERSHIP_CROSSWALK",
+      "auditedHead": "f0783bdc62fdc86a5aaac859f238676914f3f322",
+      "scope": "Fifteen remaining operational/setup scripts and their package.json entrypoints; read-only source inspection only.",
+      "sourceBlobs": [
+        {
+          "path": "scripts/assert-database-target.ts",
+          "sha": "c87ddedc52d244b1bb654b54abf58f63faa5dbf7"
+        },
+        {
+          "path": "scripts/assert-no-physical-foreign-keys.ts",
+          "sha": "fd776aab9d00628970c1d04dcf9a6c79ba145614"
+        },
+        {
+          "path": "scripts/assert-typescript-config-policy.ts",
+          "sha": "b5ebc49091f5be3655b4bb798b9a656aebde0c86"
+        },
+        {
+          "path": "scripts/audit-typescript-safety.ts",
+          "sha": "fc5217deb5f6d7811533fca106c838285e77f772"
+        },
+        {
+          "path": "scripts/check-auth-key-file.ts",
+          "sha": "dae2d69c111f302aaa9a17e92c1f5346729a1cf3"
+        },
+        {
+          "path": "scripts/init-auth-key-file.ts",
+          "sha": "be99b356102b335318e825722c546aa9dea71ef9"
+        },
+        {
+          "path": "scripts/init-opaque-dummy-record.ts",
+          "sha": "cd32b000e25f3f5c03d97363d26d1cf2d55649e8"
+        },
+        {
+          "path": "scripts/init-opaque-server-setup.ts",
+          "sha": "905e20d16bd0c9e74da133123890d29e382e3759"
+        },
+        {
+          "path": "scripts/provision-database-roles.mjs",
+          "sha": "65d68defc3e41835827eda2e051bfc48bab4482f"
+        },
+        {
+          "path": "scripts/reset-drizzle-database.ts",
+          "sha": "ded074bea5fe50ed84a58ea44c99b4aaa2459ce1"
+        },
+        {
+          "path": "scripts/run-integration-tests.mjs",
+          "sha": "2c325a91887b4aa2ed8be8424831fc5ec02d0086"
+        },
+        {
+          "path": "scripts/seed-opaque-test-account.ts",
+          "sha": "42ccf58f5814304148dcfacc3fcd6a13c9dcd767"
+        },
+        {
+          "path": "scripts/stress-opaque-malformed-input.ts",
+          "sha": "c5eced1872b54e3e926320aa544148d237da2229"
+        },
+        {
+          "path": "scripts/deploy-ubuntu.sh",
+          "sha": "67736448d4d7994f25b2aff7fa56e0020e099bd8"
+        },
+        {
+          "path": "scripts/sync-fonts.mjs",
+          "sha": "49bc989684a033c2a1afe0479564b5f1f1f5b542"
+        }
+      ],
+      "findings": [
+        "Database target guards verify explicit operation and connected database identity; role provisioning requires three URLs for the same target and production confirmation but applies sequential DDL without one encompassing transaction.",
+        "Database reset is explicitly target-guarded, rejects production, and transactionally drops/recreates public schema; it remains destructive and is not a substitute for user-directed local DB management.",
+        "Authentication key bootstrap is non-root/POSIX/owner/mode guarded, exclusive no-follow create, 0600, fsync; OPAQUE setup/dummy commands use atomic digest-CAS replacement and refuse overwrite.",
+        "OPAQUE test-account fixture is restricted to loopback calendar_auth_test and exact URL equality, creates only a new account, and prints the test password to stdout.",
+        "OPAQUE malformed-input stress uses seven isolated child processes and 5,000 malformed calls per entrypoint with memory/timeout guards and valid recovery handshake; it is not part of always-on Shared CI.",
+        "Integration runner executes audit-trigger cleanup after the integration process and reports cleanup failure independently.",
+        "Legacy Ubuntu deployment assumes one Next.js app, one Docker Compose PostgreSQL service and one combined database; Stage 10 must replace or retire it.",
+        "Font sync is Calendar Web build-time asset generation and deletes the prior output directory before remote downloads complete."
+      ],
+      "ownership": {
+        "rootTooling": [
+          "assert-database-target",
+          "provision-database-roles",
+          "reset-drizzle-database orchestration",
+          "run-integration-tests",
+          "TypeScript/governance scanners",
+          "deploy-ubuntu legacy orchestration"
+        ],
+        "ssoStage6": [
+          "auth-key-file bootstrap and health",
+          "OPAQUE server setup and dummy record",
+          "OPAQUE isolated test account fixture",
+          "key registry audit/registration"
+        ],
+        "calendarStage7": [
+          "font synchronization and generated font assets"
+        ],
+        "stage10": [
+          "replace or retire single-database Docker Compose deployment; split production database role provisioning and backup/restore topology"
+        ]
+      },
+      "limitations": [
+        "This is a bounded review of the named scripts, not a complete semantic call graph or production operations approval.",
+        "No script was executed; no local database, key file, container stack or deployment target was created or modified.",
+        "The OPAQUE stress harness is manual and does not establish that malformed-input stress is part of Shared CI.",
+        "The role provisioning sequence has partial-application risk if an intermediate DDL statement fails.",
+        "The font synchronization script can leave a partial asset directory after a failed remote download."
+      ]
     }
   },
-  "auditedHead": "cd0a909d080aac87e509f25611a4d5be8ed42b31",
+  "auditedHead": "f0783bdc62fdc86a5aaac859f238676914f3f322",
   "auditedAt": "2026-12-28"
 }
