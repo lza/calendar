@@ -1,11 +1,11 @@
 # 全局架构规范索引（唯一入口）
 
 > 状态：用户批准的全项目强制规范索引。适用于 SSO、Calendar、所有现有模块、未来新增应用/服务/Worker/脚本/数据域；不得因对话切换、仓库拆分、语言或技术栈变化而失效。
-> 本文件是规范导航和权威性入口，不重复复制所有规则。具体条款以本索引链接的规范正文为准；项目执行台账只记录实施进度，不得覆盖规范。
+> 本文件是规范导航和权威性入口，不重复复制所有规则。全局规范仅覆盖平台 3A、通用技术底座及经 ADR 评审批准的统一技术路线；业务专项规范不得自动成为全平台约束。具体边界见 [ADR-033](./ADR-033-global-architecture-boundary-and-platform-technology-stack.md)。项目执行台账只记录实施进度，不得覆盖规范。
 
 ## 1. 最高层级约束
 
-所有模块必须同时遵守以下全局规范：
+所有模块必须遵守以下适用的全局共同规范与统一技术路线；业务专项规范仅约束其明确业务边界：
 
 | 规范域 | 权威文件 | 强制范围 |
 |---|---|---|
@@ -13,11 +13,11 @@
 | 统一 PEP、多阶段授权和统一审计管线 | [统一授权审计执行规范](./unified-authorization-audit-execution.md) | 所有受保护操作、模块和入口 |
 | 审计不可变、永久保留、完整性 | [审计账本架构](../security/audit-ledger-architecture.md)、[审计覆盖矩阵](../security/audit-operation-branch-coverage.md) | 所有模块、维护操作和数据域 |
 | 数据增长与检索演进 | [数据增长与检索架构](../DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md) | 所有数据域 |
-| 数据库和 API 契约 | [全局数据库与 API 契约规范](./database-and-api-contract-standard.md) | 所有应用、服务和数据库 |
+| 数据库和 API 契约 | [全局数据库与 API 契约规范](./database-and-api-contract-standard.md)、[ADR-033 统一技术路线](./ADR-033-global-architecture-boundary-and-platform-technology-stack.md) | 所有关系型数据库使用 PostgreSQL；TypeScript 数据访问使用 Drizzle + drizzle-zod；生产 PostgreSQL 使用 PgBouncer；API/数据契约按模块适用 |
 | 工程质量与自动化测试 | [全局工程质量规范](./global-engineering-quality-standard.md)、[Monorepo 测试策略](./monorepo-testing-strategy.md) | 所有源代码、测试和工具 |
 | Git、PR、CI 和助手执行 | [全局研发交付规范](./development-and-delivery-governance.md)、[GitHub Actions 规范](./github-actions-ci-cd.md) | 所有研发变更和交付 |
 | 容器与运行时 | [Serverless 运行硬约束](./serverless-runtime-hard-requirements.md)、[部署架构](./serverless-deployment-architecture.md) | 所有生产应用、API、Worker 和 Migration Job |
-| 产品与技术决策 | [全局决策登记册](./PLATFORM-DECISION-REGISTER.md)、[产品决策登记册](./product-decision-register.md) | 所有模块和后续架构演进 |
+| 产品与技术决策 | [全局决策登记册](./PLATFORM-DECISION-REGISTER.md)、[产品决策登记册](./product-decision-register.md)、[ADR-033 全局职责边界与统一技术路线](./ADR-033-global-architecture-boundary-and-platform-technology-stack.md) | 所有模块和后续架构演进 |
 | 用户需求受理与 G0–G3 治理生命周期 | [用户需求受理与全局规范治理生命周期](./requirement-intake-and-governance-lifecycle.md) | 所有新项目要求、架构决策、代码变更和跨对话恢复 |
 | 全平台架构宪章与新模块准入 | [全平台架构与治理宪章](./platform-architecture-governance-constitution.md)、[新模块登记与治理准入规范](./module-onboarding-and-governance-standard.md) | 所有现有/未来应用、模块、服务、Worker、Job、脚本、数据域、外部集成和基础设施单元 |
 | 全平台技术架构复审证据与整改分流 | [2026-12-27 全平台技术架构复审](./platform-architecture-review-2026-12-27.md) | 当前目标架构与实现差距、跨库协议、身份授权、审计、数据库、运行时、可观测性、恢复与阶段整改分流 |
@@ -78,4 +78,5 @@
 跨对话恢复时，先阅读本文件，再阅读 [项目执行台账](../PROJECT-EXECUTION-STATUS.md) 中的当前阶段与最新记录，最后阅读当前任务对应的专项规范和实现文档。台账是进度事实入口，不是架构规范的替代品。
 
 
-| 前端 UI 与媒体工作台 | [媒体行业多模态内容平台前端架构规范](./media-platform-frontend-architecture.md) | 全部应用的基础 UI 体系与媒体内容生产/编审工作台；具体媒体能力按需启用 |
+| 平台 Web 与基础 UI 技术路线 | [ADR-033](./ADR-033-global-architecture-boundary-and-platform-technology-stack.md)、[ADR-032](./PLATFORM-DECISION-REGISTER.md) | TypeScript + Next.js Web 应用路线；shadcn/ui、Radix UI、Tailwind CSS 4、Lucide React 基础 UI 体系；仅适用于 Web 应用及其基础 UI |
+| 媒体业务专项架构（非全局强制） | [媒体行业多模态内容平台前端架构规范](./media-platform-frontend-architecture.md) | 仅媒体内容、媒体资产、编审发工作台及相关模块；SSO、Calendar 和其他非媒体模块不继承其专业业务模型、流程或媒体工具 |
