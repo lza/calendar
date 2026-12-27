@@ -114,3 +114,10 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 2. 没有自动化测试写 MISSING，不得用人工审查冒充自动化证据。
 3. 宽松 Catalog 检查不能证明 strict release gate 已验证。
 4. 新要求分配唯一 ID；替代/撤销保留决策链。
+
+
+## 新增治理要求（GOV-ARCH-007）
+
+| Requirement ID | 关联决策 ID | 全局要求 | 权威规范 | 主要代码入口 | 自动化测试/检查 | CI 门禁 | 证据 SHA | 状态/缺口 |
+|---|---|---|---|---|---|---|---|---|
+| GOV-ARCH-007 | ADR-033 | 全局架构仅纳入平台 3A、所有模块共同需要的通用技术底座及经评审批准的统一技术路线；禁止将单一业务领域模型、流程或专业技术栈强制推广。保留 TypeScript + Next.js Web 应用路线、关系型数据库 PostgreSQL + Drizzle + drizzle-zod、生产 PgBouncer | ADR-033；platform-architecture-governance-constitution；PLATFORM-ARCHITECTURE-STANDARDS；module-onboarding-and-governance-standard；media-platform-frontend-architecture | 全局规范索引、模块准入、业务专项架构文档 | 文档边界/链接/适用范围检查；后续 G2/G3 增加专项规范误标全局的自动检查 | 本次文档提交后运行现有 Shared CI；自动检查扩展待 G3 | 待本次提交 SHA | APPROVED；DOCUMENTED 待本次提交；IMPLEMENTED / CI_VERIFIED / RELEASE_ACCEPTED PENDING |
