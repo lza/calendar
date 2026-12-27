@@ -5887,3 +5887,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 13项资产按四组分类：2项 root shell（G4拆分前置）；6项 Drizzle config/combined migrations/snapshots/journal（Stage 1保留root authority，Stage5/6/7验收）；4项 mixed DB client/schema/enums/validators（Stage1保留root authority，Stage5/6/7按DB ownership拆分）；1项 server logger（共享server-runtime owner未决）。
 - 分类只明确保留策略、阶段归属和验收条件，不清除任何 REVIEW_REQUIRED，不授权新增第六包、workspace骨架、源码移动、数据库拆分或迁移修改。
 - WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10 G0–G4 NOT_STARTED。
+
+
+## 2026-12-27 — 阶段 1 G4：Calendar 五个公开 Route Handler 方法验收审查
+
+- 审计基线：`c759e98e1dd25e8c23e98b28bbacaeeb64c63f73`。逐文件读取三个 Calendar Route Handler：`/api/festivals`、`/api/festivals/[id]`、`/api/settings`，覆盖 GET/POST/PATCH/DELETE 五个方法；同时核验 `tests/calendar-data.integration.test.ts` 的实际调用对象。
+- 已记录各方法源代码可观察的输入校验、401/404/422/413/201/200/500分支、成功响应schema，以及所需DB before/after、身份/所有权、审计原子性和审计失败回滚HTTP断言。详见G4蓝图§26与manifest `reviewAudit.calendarRouteAcceptanceAudit`。
+- 确认现有 Calendar PostgreSQL integration tests 调用领域/持久化服务，不经过 Next.js Route Handler；不能视为HTTP status/body/auth/request parsing覆盖。当前tracked tests未发现专用Calendar Route Handler HTTP suite。
+- 本轮只增加审查证据和验收crosswalk；未修改测试行为、运行时代码、schema、migration、workspace或CI workflow。五个方法HTTP验收仍未实现，不能据此减少31路由总体缺口。
+- PR #72 保持 Open / Draft / Unmerged。基线 `c759e98e1dd25e8c23e98b28bbacaeeb64c63f73` 的 Push CI Run `52102809919` success；PR Shared CI Run `52102814396` success（79/79）。

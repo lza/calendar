@@ -7656,6 +7656,134 @@
         "The manifest disposition remains REVIEW_REQUIRED for all 13 entries until the listed acceptance conditions are met; no blocker is silently cleared.",
         "No sixth package, workspace manifest, source move, database split, migration change or runtime behavior change is authorized."
       ]
+    },
+    "calendarRouteAcceptanceAudit": {
+      "auditedHead": "c759e98e1dd25e8c23e98b28bbacaeeb64c63f73",
+      "auditedAt": "2026-12-27",
+      "status": "SOURCE_REVIEW_COMPLETE_HTTP_ACCEPTANCE_NOT_IMPLEMENTED",
+      "sources": [
+        "app/api/festivals/route.ts",
+        "app/api/festivals/[id]/route.ts",
+        "app/api/settings/route.ts",
+        "tests/calendar-data.integration.test.ts"
+      ],
+      "routeMethods": [
+        {
+          "route": "/api/festivals",
+          "method": "GET",
+          "owner": "calendar",
+          "observedOutcomes": {
+            "invalidQuery": 422,
+            "unauthenticated": 401,
+            "authenticatedAdmin": "200 paginated admin result; audited admin listing",
+            "authenticatedUser": "200 schema-validated visible festival array; audited visible listing",
+            "internalFailure": 500
+          },
+          "requiredHttpAssertions": [
+            "query schema rejection and accepted year/page/pageSize/search behavior",
+            "anonymous 401 and USER/ADMIN response shape and visibility separation",
+            "response DTO schema and admin pagination shape",
+            "database before/after read-only assertion",
+            "expected audit event, actor/session/device metadata and audit failure fail-closed behavior"
+          ],
+          "existingEvidence": "calendar-data.integration.test.ts covers service/DB visibility, admin role recheck and audit semantics; it does not invoke this Route Handler."
+        },
+        {
+          "route": "/api/festivals",
+          "method": "POST",
+          "owner": "calendar",
+          "observedOutcomes": {
+            "invalidJson": 400,
+            "oversizedBody": 413,
+            "invalidInput": 422,
+            "unauthenticated": 401,
+            "created": 201,
+            "internalFailure": 500
+          },
+          "requiredHttpAssertions": [
+            "malformed JSON, streamed body limit and Zod input rejection",
+            "anonymous 401",
+            "authenticated USER creation and ADMIN creation with correct scope semantics",
+            "201 response DTO schema and persisted row contents",
+            "business row and audit event commit together",
+            "audit persistence failure leaves no festival row and no success response"
+          ],
+          "existingEvidence": "calendar-data.integration.test.ts covers create/update/delete service semantics and audit rollback; it does not invoke this Route Handler."
+        },
+        {
+          "route": "/api/festivals/[id]",
+          "method": "PATCH",
+          "owner": "calendar",
+          "observedOutcomes": {
+            "invalidId": 400,
+            "invalidJson": 400,
+            "oversizedBody": 413,
+            "invalidPatch": 422,
+            "unauthenticated": 401,
+            "missingOrNotOwned": 404,
+            "invalidDateRange": 422,
+            "updated": 200,
+            "internalFailure": 500
+          },
+          "requiredHttpAssertions": [
+            "invalid id, malformed/oversized body and patch schema rejection",
+            "anonymous 401",
+            "owner update success and response DTO schema",
+            "cross-owner or missing target 404 without mutation",
+            "invalid date range 422 without mutation",
+            "business update and audit event atomicity including audit failure rollback"
+          ],
+          "existingEvidence": "calendar-data.integration.test.ts covers domain-service ownership, date and audit behavior; it does not invoke this Route Handler."
+        },
+        {
+          "route": "/api/festivals/[id]",
+          "method": "DELETE",
+          "owner": "calendar",
+          "observedOutcomes": {
+            "invalidId": 400,
+            "unauthenticated": 401,
+            "missingOrNotOwned": 404,
+            "deleted": 200,
+            "internalFailure": 500
+          },
+          "requiredHttpAssertions": [
+            "invalid id and anonymous 401",
+            "owner delete success with festivalDeleteResponseSchema response",
+            "cross-owner or missing target 404 without deleting another user's row",
+            "business delete and audit event atomicity including audit failure rollback"
+          ],
+          "existingEvidence": "calendar-data.integration.test.ts covers domain-service ownership, deletion and audit behavior; it does not invoke this Route Handler."
+        },
+        {
+          "route": "/api/settings",
+          "method": "PATCH",
+          "owner": "calendar",
+          "observedOutcomes": {
+            "invalidJson": 400,
+            "oversizedBody": 413,
+            "invalidInput": 422,
+            "unauthenticated": 401,
+            "updated": 200,
+            "internalFailure": 500
+          },
+          "requiredHttpAssertions": [
+            "malformed/oversized body and calendarSettingsSchema rejection",
+            "anonymous 401",
+            "authenticated settings upsert and response schema including ISO updatedAt",
+            "database row before/after semantics including partial update preservation",
+            "business upsert and audit event atomicity including audit failure rollback"
+          ],
+          "existingEvidence": "calendar-data.integration.test.ts covers settings service defaults/upsert/audit and audit failure behavior; it does not invoke this Route Handler."
+        }
+      ],
+      "sharedCiHttpCoverage": false,
+      "gapSummary": [
+        "No dedicated Calendar Route Handler HTTP integration suite was identified in the tracked test directory at the audited HEAD.",
+        "calendar-data.integration.test.ts invokes persistence/domain services directly; it is not evidence of HTTP status, request parsing, route authentication or response DTO behavior.",
+        "The five Route Handler methods above are a bounded first route-specific acceptance crosswalk; the remaining Calendar admin routes and all SSO routes remain independently open.",
+        "Do not mark these methods accepted until an HTTP-level test invokes the actual handlers and asserts status/body/schema/authentication plus database and audit outcomes."
+      ],
+      "disposition": "G4 evidence only. No runtime or test implementation changed; workspace creation/source movement remains blocked."
     }
   }
 }

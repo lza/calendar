@@ -917,3 +917,35 @@ The evidence narrows the unresolved transaction graph to unproven repository-wid
 ### 25.2 Status and authorization
 
 All 13 manifest entries remain `REVIEW_REQUIRED`: this batch classifies when and how each is handled but does not claim acceptance. No workspace manifest, package skeleton, source move, database split, migration edit or runtime behavior change is authorized. G4 remains `IN_PROGRESS`.
+
+
+## 26. Calendar public festival and settings Route Handler acceptance crosswalk (2026-12-27)
+
+**Audited source baseline:** `c759e98e1dd25e8c23e98b28bbacaeeb64c63f73`. This is a bounded review of the three Calendar Route Handler files and the existing Calendar PostgreSQL integration suite. It records source-observed outcomes and the HTTP acceptance evidence still required; it does not claim that route tests exist or have passed.
+
+| Route / method | Source-observed HTTP outcomes | HTTP acceptance still required |
+|---|---|---|
+| `GET /api/festivals` | Query schema rejection 422; anonymous 401; USER receives schema-validated visible-festival array; ADMIN receives paginated admin result; internal failure 500. Read services append operation audit events. | Query parsing; anonymous 401; USER/ADMIN response shape and visibility; DTO schema; read-only DB before/after; expected audit metadata; audit failure fail-closed. |
+| `POST /api/festivals` | Invalid JSON 400; oversized body 413; invalid input 422; anonymous 401; created response 201; internal failure 500. | USER/ADMIN creation scope; response DTO; persisted row; mutation/audit atomicity; audit failure rollback. |
+| `PATCH /api/festivals/[id]` | Invalid ID 400; invalid JSON 400; oversized body 413; invalid patch 422; anonymous 401; missing/not-owned 404; invalid date range 422; success 200; internal failure 500. | Owner success; cross-owner/missing target no mutation; date rejection; response schema; audit atomicity and rollback. |
+| `DELETE /api/festivals/[id]` | Invalid ID 400; anonymous 401; missing/not-owned 404; success 200; internal failure 500. | Owner deletion and response schema; cross-owner protection; row before/after; audit atomicity and rollback. |
+| `PATCH /api/settings` | Invalid JSON 400; oversized body 413; invalid settings 422; anonymous 401; success 200 with response schema and ISO `updatedAt`; internal failure 500. | Body/schema validation; authenticated upsert; partial-update preservation; response schema; DB before/after; audit atomicity and rollback. |
+
+### 26.1 Existing evidence boundary
+
+- `tests/calendar-data.integration.test.ts` verifies Calendar service/DB behavior including festival visibility, ownership, mutations, settings upsert, operation audit and audit-failure rollback.
+- That suite calls domain/persistence functions directly; it does not invoke these Next.js Route Handlers. Its results must not be counted as HTTP route acceptance.
+- No dedicated Calendar Route Handler HTTP integration suite was identified in the tracked `tests/` directory at this baseline.
+- The five methods above are only the public festival/settings subset. Calendar admin routes and all SSO routes remain open in the 31-route acceptance crosswalk.
+
+### 26.2 Required closeout evidence
+
+For each method, a future HTTP test must invoke the actual handler through the supported Next.js HTTP test harness and assert:
+1. HTTP status and response JSON shape/schema for success and representative failure branches.
+2. Authentication behavior and, where relevant, role/ownership denial.
+3. Database before/after state, including absence of mutation on rejected requests.
+4. The expected audit event and actor/session/device metadata for protected operations.
+5. Audit persistence failure semantics: protected successful mutations fail closed and leave no partial business write.
+6. Request-body limit and malformed-input behavior for JSON mutation methods.
+
+**Disposition:** source review complete for this five-method subset; HTTP acceptance remains NOT IMPLEMENTED. No runtime, test, schema, migration, workspace or CI workflow changed in this evidence pass.
