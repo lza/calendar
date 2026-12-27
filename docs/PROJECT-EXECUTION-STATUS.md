@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；本轮文档审查前最近一次完整 PR CI 通过提交：`f51da07cde83a287e923e0fbafcd336df1335f4c`（PR CI run `52043238000` success；Push CI run `52043233622` success）。
+> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`32b48f8d8661166a898dcca0a3a042c4bf693647`（PR CI run `52044146206` success；Push CI run `52044141259` success）。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -4929,3 +4929,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Integration runner 运行完测试后执行 audit-trigger cleanup；当测试与 cleanup 同时失败时，最终进程退出码由 cleanup 失败码覆盖，机器可见退出码不能同时表达两项失败。该项列为后续测试 runner 整改候选，需保留双失败诊断。
 - Prisma 核验：根 package 没有 Prisma runtime/dev dependency；pnpm lockfile 的 Prisma 字符串来自 Drizzle ORM 可选 peer metadata，不是 Prisma Client 安装包。28 个历史 Prisma SQL migration 仅只读归档，并由 CI 完整性门禁校验。Drizzle baseline 24 张表、22 个 CHECK constraint、无 FK/REFERENCES/trigger 静态定义；CI 已通过空库 baseline、deploy 幂等性、ACL、无物理 FK/trigger 检查。
 - WP0 当前状态仍为 IN_PROGRESS。剩余工作：逐一关闭测试文件事务归属/cleanup 例外；完成 39 API operation 与 9 Server Component read 的 outcome、对象/字段/租户权限及统一 PEP 证据；完成 RSC/Server Action/动态导入依赖图；完成每表/列/逻辑引用和 SSO/Calendar 所有权映射；补齐环境变量 owner/secret/runtime/CI 注入矩阵。阶段 1 G0 仍 NOT_STARTED，十阶段 50 个单元均 NOT_STARTED。
+
+
+### 2026-12-27：WP0 测试层覆盖、API PEP 与 Drizzle 数据域归属复核
+
+- 审查基线代码 SHA：f51da07cde83a287e923e0fbafcd336df1335f4c；对应 PR CI run 52043238000 与 Push CI run 52043233622 success。上一轮 WP0 文档提交 32b48f8d8661166a898dcca0a3a042c4bf693647 的 PR CI run 52044146206、Push CI run 52044141259 均 success。
+- 测试资产复核：25 unit、27 PostgreSQL integration、0 E2E；无 Playwright/Cypress/WebDriver 资产和 E2E package script。整体 unit 100% statements/branches、integration 100% API/DB branches、E2E 100% business processes 目前没有整体门禁；CI 的 100% coverage 只覆盖三个治理策略模块。PR test mapping 是证据章节检查，Draft 阶段 defer，不是 E2E/coverage 执行。
+- 9 个直接使用全局 DB 的 integration files 已逐文件核对事务语义：普通业务路径优先 rollback；并发/锁竞争/提交可见性/真实 HTTP 使用 committed fixture 并在 finally 清理；OPAQUE HTTP 测试还清理 Next 子进程、临时 key directory 和独立 build directory。opaque-protocol.integration.test.ts 为纯协议、无 DB。install-audit-failure-trigger.ts 使用 before hook + migration role + advisory lock 安装临时触发器，测试 runner 结束后 cleanup；CI post-test no-trigger/ACL 检查通过。
+- deleteUserFixtures 按逻辑引用顺序清理 18 类 user-owned rows，不删除不可变 AuthAuditEvent。CI 每轮 DB 为隔离 service；本地持久 test DB 可能积累审计事件，须按 disposable DB 使用。
+- API 复核：31 route files / 39 HTTP operations；Catalog area 为 account 8、admin 10、authentication 16、calendar 5；39 API operation 与 9 Server Component read outcomeCoverageStatus 均 pending。6 个 admin route files 和 festivals route 的 ADMIN 分支直接检查角色快照；未找到可确认的统一运行时 PEP SDK/adapter。proxy.ts 仅执行 origin/CSRF、HTTPS redirect 和安全头，不构成 PEP。
+- 输入验证复核：JSON body/query 普遍有 Zod request schema；avatar multipart 通过 parseAvatarFormData 手写字段和 File 类型检查，不是 Zod schema。drizzle-zod 已为 24 张表生成 72 个 Insert/Select/Update schema，但不能推导所有 API request DTO 都已使用表级 schema。
+- 数据库归属初步分类：24 张表中 5 张属于 Calendar 业务域，19 张属于身份/认证/密钥/恢复/审计候选 SSO 域。Calendar 的 userId/importedById 为 User 主体逻辑引用；所有 Drizzle schema 未声明 .references() / relations()。AuthAuditEvent 仍在同库被 Calendar 业务读写；拆库后须走已批准的 Outbox/Receipt/恢复契约，不能依赖跨库事务。
+- WP0 继续 IN_PROGRESS；剩余工作包括全部 52 test/spec 的副作用/业务断言审计、39 API operation 和 9 server read outcome 的成功/拒绝/失败/回滚/重试验证、PEP 入口映射、表/列/逻辑引用 ownership matrix、全量服务端依赖图、三层测试 coverage 计划与 Stage10 部署修复范围。阶段 1 G0 仍 NOT_STARTED，50 个治理单元均 NOT_STARTED。
