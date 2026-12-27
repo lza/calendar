@@ -9,6 +9,13 @@ import {
   validatePackageGraph,
   validateRequiredJobCoverage,
   validateSourceBoundaries,
+  packageKind,
+  resolveAlias,
+  resolveLocalSpecifier,
+  findOwner,
+  isClientEntry,
+  isServerOnlySpecifier,
+  inside,
 } from "../scripts/lib/monorepo-boundary-policy.mjs";
 
 const manifest = (name, extra = {}) => ({ name, version: "1.0.0", ...extra });
@@ -418,4 +425,56 @@ test("rejects SDK source importing app source and ignores an unowned importer", 
     ],
   });
   assert.ok(sourceErrors.some(error => error.includes("must not import app source")));
+});
+
+
+test("covers all path ownership and package classification branches directly", () => {
+  assert.equal(inside("apps/sso/a.ts", "."), true);
+  assert.equal(inside("apps/sso", "apps/sso"), true);
+  assert.equal(inside("apps/sso/a.ts", "apps/sso"), true);
+  assert.equal(inside("apps/calendar/a.ts", "apps/sso"), false);
+  assert.equal(packageKind("."), "root");
+  assert.equal(packageKind("apps/sso"), "app");
+  assert.equal(packageKind("packages/sso-contracts"), "contracts");
+  assert.equal(packageKind("modules/sso-contracts"), "contracts");
+  assert.equal(packageKind("modules/contracts"), "contracts");
+  assert.equal(packageKind("packages/sso-sdk"), "sdk");
+  assert.equal(packageKind("modules/sso-sdk"), "sdk");
+  assert.equal(packageKind("modules/sdk"), "sdk");
+  assert.equal(packageKind("packages/config"), "config");
+  assert.equal(packageKind("modules/config"), "config");
+  assert.equal(packageKind("tools/other"), "package");
+});
+
+test("covers alias and local import resolution outcomes directly", () => {
+  assert.equal(resolveAlias("@exact", { "@exact": ["app/exact.ts"] }), "app/exact.ts");
+  assert.equal(resolveAlias("@lib/file.js", { "@lib/*.js": ["lib/*.ts"] }), "lib/file.ts");
+  assert.equal(resolveAlias("@no/file", { "@yes/*": ["yes/*"] }), null);
+  assert.equal(resolveAlias("@empty/file", { "@empty/*": [] }), null);
+  assert.equal(resolveLocalSpecifier("app/page.ts", "./child.js", {}), "app/child.js");
+  assert.equal(resolveLocalSpecifier("app/page.ts", "@/lib/db", {}), "lib/db");
+  assert.equal(resolveLocalSpecifier("app/page.ts", "@alias/item", { "@alias/*": ["src/*"] }), "src/item");
+  assert.equal(resolveLocalSpecifier("app/page.ts", "react", {}), null);
+});
+
+test("covers owner lookup and client-entry classification directly", () => {
+  const ownerPackages = [
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/sso", manifest: manifest("@app/sso") },
+  ];
+  assert.equal(findOwner("apps/sso/page.tsx", ownerPackages).manifest.name, "@app/sso");
+  assert.equal(findOwner("orphan/page.tsx", [{ path: "apps/sso", manifest: manifest("@app/sso") }]), null);
+  assert.equal(isClientEntry({ path: "app/a.tsx", content: '"use client";' }), true);
+  assert.equal(isClientEntry({ path: "app/a.tsx", content: '"use strict";' }), false);
+  assert.equal(isClientEntry({ path: "app/a.tsx", content: "import x from 'react';" }), false);
+  assert.equal(isClientEntry({ path: "app/a.tsx", content: "export default 1;", browserEntry: true }), true);
+  assert.equal(isClientEntry({ path: "app/a.tsx", content: "export default 1;" }), false);
+});
+
+test("covers each server-only specifier classifier branch directly", () => {
+  assert.equal(isServerOnlySpecifier("pg"), true);
+  assert.equal(isServerOnlySpecifier("node:path"), true);
+  assert.equal(isServerOnlySpecifier("pg/lib/client"), true);
+  assert.equal(isServerOnlySpecifier("../server/secrets/key.js"), true);
+  assert.equal(isServerOnlySpecifier("react"), false);
 });

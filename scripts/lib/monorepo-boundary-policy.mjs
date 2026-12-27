@@ -284,3 +284,6 @@ export function sourceExtensions() {
 export function globalChangePaths() {
   return [...GLOBAL_PATHS];
 }
+
+
+export { packageKind, resolveAlias, resolveLocalSpecifier, findOwner, isClientEntry, isServerOnlySpecifier, inside };
