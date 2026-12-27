@@ -5330,3 +5330,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 开始 HEAD：`7cf70fc5e949d8fe2fe3fb8613d2c138d3fd484b`；Push CI Run `52070334931` success；PR CI Run `52070339299` success；PR Agent Review skipped（当前暂停配置）。
 - PR #72 保持 Open / Draft / Unmerged；本次提交后的 Push/PR CI 待新 SHA 验证。
 - WP0 CLOSED；阶段 1 G0 COMPLETE；阶段 1 G1 IN_PROGRESS；阶段 1 G2–G4 与阶段 2–10 仍 NOT_STARTED。没有修改代码、数据库、Migration、测试逻辑或 CI workflow。
+
+
+## 2026-12-27 — 阶段 1 G1 权威文档交叉检查补充（ADR-032 / GOV-ARCH-006 范围一致性）
+
+- 本轮开始 HEAD：`153e48cfb2768c171b54b100783519995ea277a0`；Push CI Run `52071115298` success；PR CI Run `52071119065` success。PR #72 保持 Open / Draft / Unmerged。
+- 交叉检查发现 ADR-032 在决策登记册中仍将基础 UI 适用范围写成“全平台现有及未来应用”，与 ADR-033 的 Web 应用边界不一致；同时 GOV-ARCH-006 摘要仍使用“全平台统一基础 UI”表述。已统一为所有 Web 应用及其基础 UI，不要求纯共享库、SDK、CLI、Worker 或无 Web UI 的服务采用 Web 组件体系。
+- 文档权威规范对 PLATFORM-DECISION-REGISTER 的定义已改为“平台架构与工程决策登记册”，明确其中可包含平台级及范围受限的模块/产品决策；单项决策不因收录于该登记册而扩大适用范围。
+- 文件变更：`document-authority-and-conflict-resolution.md`、`PLATFORM-DECISION-REGISTER.md`、`PLATFORM-REQUIREMENTS-TRACEABILITY.md`、本台账。文档生命周期登记册中上述文件均已是 AUTHORITATIVE，本次未改变其生命周期状态，无需修改登记册。
+- 沿用 ADR-032 / ADR-033 / GOV-ARCH-006 / GOV-ARCH-007，不新增 GOV ID；不修改 G0 冻结目标、范围、非目标、依赖或验收条件。WP0 CLOSED；阶段 1 G0 COMPLETE；阶段 1 G1 IN_PROGRESS；G2–G4 与阶段 2–10 维持 NOT_STARTED。
+- 本批新 SHA 的 Push/PR CI 待执行并验收；PR #72 不得合并、不得转 Ready。

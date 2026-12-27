@@ -5,7 +5,7 @@
 ## 1. 唯一入口与文档分类
 
 - `docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md` 是全项目架构与工程规范唯一索引入口。
-- `docs/architecture/PLATFORM-DECISION-REGISTER.md` 是用户批准的全局决策登记册。
+- `docs/architecture/PLATFORM-DECISION-REGISTER.md` 是平台架构与工程决策登记册，包含平台级决策及适用范围明确限定的产品/模块决策；每项决策只在自身声明范围内生效，不因收录于该登记册而成为全局约束。
 - `docs/architecture/product-decision-register.md` 是模块级产品决策入口。
 - `docs/PROJECT-EXECUTION-STATUS.md` 是进度、阶段、提交、PR、CI 和遗留任务台账，不是规范正文，也不能推翻已批准规范。
 - `docs/architecture/DOCUMENT-STATUS-REGISTRY.json` 是全仓 Markdown 文档生命周期登记册；每份文档必须且只能登记一次，历史文档必须标注 `HISTORICAL / SUPERSEDED` 并链接当前替代规范。
