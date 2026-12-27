@@ -23,6 +23,8 @@
 | 全平台技术架构复审证据与整改分流 | [2026-12-27 全平台技术架构复审](./platform-architecture-review-2026-12-27.md) | 当前目标架构与实现差距、跨库协议、身份授权、审计、数据库、运行时、可观测性、恢复与阶段整改分流 |
 | 十阶段路线与逐阶段 G0–G4 顺序门禁 | [十阶段路线与 G0–G4 顺序治理规范](./ten-stage-g0-g4-governance.md)、[阶段 1 G0 范围冻结](./stage-1-monorepo-sso-g0-scope.md) | 十阶段路线的阶段顺序、每阶段治理生命周期、阶段 1 目标/边界/依赖/验收与下一阶段准入 |
 | 文档权威与冲突处理 | [文档权威与冲突解决规范](./document-authority-and-conflict-resolution.md) | 全仓库所有规范、计划和历史快照 |
+| 平台 Web 与基础 UI 技术路线 | [ADR-033](./ADR-033-global-architecture-boundary-and-platform-technology-stack.md)、[ADR-032](./PLATFORM-DECISION-REGISTER.md) | TypeScript + Next.js Web 应用路线；shadcn/ui、Radix UI、Tailwind CSS 4、Lucide React 基础 UI 体系；仅适用于 Web 应用及其基础 UI |
+| 媒体业务专项架构（非全局强制） | [媒体行业多模态内容平台前端架构规范](./media-platform-frontend-architecture.md) | 仅媒体内容、媒体资产、编审发工作台及相关模块；SSO、Calendar 和其他非媒体模块不继承其专业业务模型、流程或媒体工具 |
 
 ## 2. 新要求的全局化受理与文档优先原则
 
@@ -77,6 +79,3 @@
 
 跨对话恢复时，先阅读本文件，再阅读 [项目执行台账](../PROJECT-EXECUTION-STATUS.md) 中的当前阶段与最新记录，最后阅读当前任务对应的专项规范和实现文档。台账是进度事实入口，不是架构规范的替代品。
 
-
-| 平台 Web 与基础 UI 技术路线 | [ADR-033](./ADR-033-global-architecture-boundary-and-platform-technology-stack.md)、[ADR-032](./PLATFORM-DECISION-REGISTER.md) | TypeScript + Next.js Web 应用路线；shadcn/ui、Radix UI、Tailwind CSS 4、Lucide React 基础 UI 体系；仅适用于 Web 应用及其基础 UI |
-| 媒体业务专项架构（非全局强制） | [媒体行业多模态内容平台前端架构规范](./media-platform-frontend-architecture.md) | 仅媒体内容、媒体资产、编审发工作台及相关模块；SSO、Calendar 和其他非媒体模块不继承其专业业务模型、流程或媒体工具 |

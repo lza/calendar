@@ -5271,3 +5271,35 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 根因：WP0 矩阵状态字段误写为复合文本“CLOSED；ADR-033 补充复核 COMPLETE”，而现有 stage-progress-matrix-policy 要求状态字段严格使用 CLOSED / IN_PROGRESS / NOT_STARTED / BLOCKED 等枚举。不是 WP0 证据、阶段顺序或门禁规则失败。
 - 修正：将 WP0 状态单元恢复为精确 CLOSED；把 ADR-033 补充复核 COMPLETE 移入证据栏；在阶段 1 G1 单元补入 WP0 增量复核证据。没有修改检查器、没有降低门禁、没有改变任何 G0–G4 状态。
 - 本次修正提交后的 Push / PR CI 必须绑定新 SHA 重新验收；PR #72 继续 Open / Draft / Unmerged。
+
+
+## 2026-12-27 — 阶段 1 G1 全局规范一致性复核（运行时 / 检索 / 审计 / 测试 / 模块准入）
+
+**审查基线与 CI**
+- 基线 SHA：`a01833b50cbe9b830923e578a84cb6e091c639e6`；PR #72 Open / Draft / Unmerged。
+- 该 SHA Push CI Run `52069852689` success；PR CI Run `52069858059` 已通过追踪矩阵、WP0 处置、文档生命周期、TypeScript、Drizzle 空库 baseline、ACL、历史 Prisma archive、无物理 FK/Trigger 等门禁，Unit/PostgreSQL Integration Tests 正在执行，尚未完成。
+- 本轮继续只读检查权威规范、目标/现状说明和适用范围，不将 CI 运行中状态表述为最终通过。
+
+**审查结论**
+- 运行时：生产 PostgreSQL 必须经 PgBouncer；Web/API/Worker 使用 transaction pool，Migration 使用独立 session pool；应用进程内 Drizzle/pg pool 约束与 PgBouncer server pool 容量预算是不同层级，没有矛盾。PgBouncer 实际部署/兼容性仍属于阶段 10。
+- 可观测性：结构化日志与 OpenTelemetry 是平台运行能力；当前规范明确未部署的事实。日志不得替代权威 AuditEvent。
+- 数据增长/检索：跨数据域只强制生命周期、容量、分页、权限、归档/恢复和分阶段演进原则；具体查询模型、索引、搜索投影和引擎由数据域按证据决定。未要求统一引入 Kafka、Redis 或专用搜索集群。
+- 审计：AuthAuditEvent 永久保留、append-only、运行身份 ACL 与独立 WORM/PITR/恢复属于平台 3A；普通业务数据仍按各自数据分类和保留策略定义，不把审计永久保留扩展为所有业务数据永久保留。
+- 测试：Unit/Integration/Contract/E2E 按模块适用性执行；数据库测试默认回滚，真实提交/跨连接/并发等必须登记例外；100% 目标未完成范围继续 PENDING。
+- 模块准入：新模块逐域标记 APPLICABLE / NOT_APPLICABLE_WITH_EVIDENCE / PENDING；不适用需证据和替代控制；当前尚无完整模块注册表/自动准入门禁。
+- 媒体前端规范明确为媒体业务专项；平台 Next.js/UI 路线只约束 Web 应用及其基础 UI。未发现媒体编辑器、上传、音视频、协作工具成为 SSO/Calendar 的强制继承项。
+- 发现并修正 3 项文档一致性问题：全局规范索引中两行表格游离于表格之外；阶段 1 G0 文件未引用 ADR-030–033；需求治理生命周期第 5/6 节验收标题重复但对象不同。
+- 未发现需要新增 GOV ID 的独立要求；沿用 GOV-ARCH-007，阶段 1 G1 仍为 IN_PROGRESS，因仍需完成全局权威文档的最后交叉检查与 G1 收口证据。
+
+**文件变更**
+- `docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md`：将平台 Web/UI 和媒体专项规范行纳入权威规范域表格。
+- `docs/architecture/stage-1-monorepo-sso-g0-scope.md`：补齐 ADR-030–ADR-033 的权威输入引用；不改变 G0 冻结范围与状态。
+- `docs/architecture/requirement-intake-and-governance-lifecycle.md`：明确区分两个验收章节对应的 GOV 决策。
+- `docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md`：补入 G1 发现、处置和状态。
+- `docs/PROJECT-EXECUTION-STATUS.md`：记录审查证据、CI 状态、文件变更与下一步。
+- 不修改应用代码、数据库、Migration、测试逻辑、CI workflow、运行时配置或部署文件；不创建平行矩阵/状态系统。
+
+**下一步**
+- 等待基线 SHA `a01833b` 的 PR CI 完成；若失败，按具体失败步骤修复。
+- 本轮文档提交后重新核验新 SHA 的 Push/PR CI。
+- CI 通过后继续阶段 1 G1 最终交叉检查与收口评估；不进入 G2 或后续阶段。

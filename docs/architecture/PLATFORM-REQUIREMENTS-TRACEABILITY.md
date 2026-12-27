@@ -120,7 +120,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | Requirement ID | 关联决策 ID | 全局要求 | 权威规范 | 主要代码入口 | 自动化测试/检查 | CI 门禁 | 证据 SHA | 状态/缺口 |
 |---|---|---|---|---|---|---|---|---|
-| GOV-ARCH-007 | ADR-033 | 全局架构仅纳入平台 3A、所有模块共同需要的通用技术底座及经评审批准的统一技术路线；禁止将单一业务领域模型、流程或专业技术栈强制推广。保留 TypeScript + Next.js Web 应用路线、关系型数据库 PostgreSQL + Drizzle + drizzle-zod、生产强制 PgBouncer | ADR-033；platform-architecture-governance-constitution；PLATFORM-ARCHITECTURE-STANDARDS；module-onboarding-and-governance-standard；media-platform-frontend-architecture | 全局规范索引、模块准入、业务专项架构文档 | 文档边界/链接/适用范围检查；后续 G2/G3 增加专项规范误标全局的自动检查 | 本次文档提交后运行现有 Shared CI；自动检查扩展待 G3 | 待本次提交 SHA | APPROVED；DOCUMENTED 待本次提交；IMPLEMENTED / CI_VERIFIED / RELEASE_ACCEPTED PENDING |
+| GOV-ARCH-007 | ADR-033 | 全局架构仅纳入平台 3A、所有模块共同需要的通用技术底座及经评审批准的统一技术路线；禁止将单一业务领域模型、流程或专业技术栈强制推广。保留 TypeScript + Next.js Web 应用路线、关系型数据库 PostgreSQL + Drizzle + drizzle-zod、生产强制 PgBouncer | ADR-033；platform-architecture-governance-constitution；PLATFORM-ARCHITECTURE-STANDARDS；module-onboarding-and-governance-standard；media-platform-frontend-architecture | 全局规范索引、模块准入、业务专项架构文档 | 文档边界/链接/适用范围检查；后续 G2/G3 增加专项规范误标全局的自动检查 | 现有 Shared CI 文档/矩阵门禁；专项规范误标全局的语义检查仍待 G2/G3 | 本轮 G1 文档复核提交 SHA 待 CI | APPROVED；DOCUMENTED；适用性语义人工复核 COMPLETE；自动化误标检查 IMPLEMENTED/CI_VERIFIED PENDING；运行时代码无需因本决策直接变更 |
 
 
 ### GOV-ARCH-007 — G1 一致性复核补充（2026-12-27）
@@ -144,3 +144,11 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | 整改分流 | 完整 | 原有后续整改继续归属阶段 1–10；无新增未分配发现，不新增 GOV ID。 |
 
 本次补充复核仅校正适用范围、现状/目标标注和历史状态解释；不改变十阶段 × G0–G4 的任何状态。
+
+
+| G1 一致性复核：规范索引与阶段 1 G0 输入引用 | 发现 | 处置 | 状态 |
+|---|---|---|---|
+| 全局规范索引表格结构 | 平台 Web/UI 技术路线与媒体业务专项两行被追加在第 8 节之后，脱离原规范域表格，容易被误读为未分类附注 | 将两行移入第 1 节规范域表格；明确 Web/UI 仅约束 Web 应用，媒体规范仅约束媒体业务模块 | DOCUMENTED；待本次 SHA CI |
+| 阶段 1 G0 决策引用 | G0 范围文件仍只引用 ADR-001–ADR-029，未显式引用 G1 期间新增的 ADR-030–ADR-033 | 更新权威输入引用为 ADR-001–ADR-033，并说明仅补齐引用、不改变已冻结 G0 范围和验收结论 | DOCUMENTED；待本次 SHA CI |
+| 需求受理生命周期标题 | 第 5、6 节标题均为“本规则自身的验收”，但分别对应 ADR-027/GOV-GOVERNANCE-001 与 ADR-029/GOV-GOVERNANCE-003 | 标题显式区分需求受理规则与 WP0 边界规则，保留原验收内容与 PENDING 状态 | DOCUMENTED；待本次 SHA CI |
+| 运行时、检索、审计、测试与模块准入适用性 | 复核未发现媒体专业模型/工具越界为全局强制；Next.js、关系型数据库技术栈、生产 PgBouncer、OTel、测试分层、数据库回滚、审计永久保留及数据域检索均有明确适用范围或例外机制 | 不改动这些规范正文；保留各自权威文件和原阶段整改分流，不提前实施 PgBouncer、OTel、WORM、PEP、E2E 或模块注册代码 | G1 语义复核 COMPLETE；各后续实施项仍按对应阶段 PENDING |
