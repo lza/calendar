@@ -21,7 +21,7 @@
 | page/layout 文件 | 13 |
 | Drizzle SQL migrations | 2 |
 | 历史 Prisma SQL migrations（只读归档） | 28 |
-| scripts 文件 | 43 |
+| scripts 文件 | 44 |
 | GitHub Actions workflow | 4 |
 | pnpm workspace | 不存在 |
 | `.env.example` 环境变量声明 | 23 |
@@ -189,7 +189,7 @@
 
 ## 6. Scripts 与 CI
 
-### Scripts（43）
+### Scripts（44）
 
 - `scripts/assert-audit-ledger-privileges.mjs`
 - `scripts/assert-database-target.ts`
@@ -269,7 +269,7 @@ WP0 **尚未关闭**。当前已完成仓库树静态盘点，并已对测试生
 | API Route Handler | 31 | 全部存在于 operation catalog route path 集合 |
 | API HTTP operation entries | 39 | 基础 operationKey/event 已登记；39 项 outcomeCoverageStatus 均 pending |
 | Server Component read entries | 9 | 9 项 outcomeCoverageStatus 均 pending |
-| Maintenance script entries | 43 | 与当前 scripts 数量一致，均已登记 |
+| Maintenance script entries | 44 | 与当前 scripts 数量一致，均已登记 |
 
 当前目录可证明主要操作键和基础事件已登记，但不能证明成功、拒绝、失败、回滚、重试、幂等和并发分支均完成。此处必须逐项追踪到服务层、审计事务和对应测试；不能将 Catalog 的 `implementationStatus=verified` 误读为 `outcomeCoverageStatus=verified`。
 
@@ -359,7 +359,7 @@ WP0 已完成静态资产计数、API route/operation 数量对齐、测试资�
 | API Route Handler | 31 | 31 个 route path 均已登记 |
 | API HTTP operation entries | 39 | 39 项 outcomeCoverageStatus 均 pending |
 | Server Component read entries | 9 | 9 项 outcomeCoverageStatus 均 pending |
-| Maintenance script entries | 43 | 43 项均已登记 |
+| Maintenance script entries | 44 | 44 项均已登记 |
 
 所有 route path 与 Operation Catalog 路径集合已对齐；但 39 个 API operation 和 9 个 Server Component read 的成功/拒绝/失败/回滚/重试/幂等/并发 outcome 尚未全部核验。Admin API 的直接 ADMIN role snapshot 检查尚未映射到统一 PEP；部分 route 文件未显式出现 operationKey 时，必须继续追踪 service 层证明审计可靠性。
 
@@ -367,12 +367,12 @@ WP0 已完成静态资产计数、API route/operation 数量对齐、测试资�
 
 | 盘点域 | 当前状态 | 已完成证据 | 剩余工作 |
 |---|---|---|---|
-| 仓库静态资产 | COMPLETE | 575 tree entries；31 routes、52 tests/spec、3 helpers、13 page/layout、2 Drizzle migrations、28 Prisma archive migrations、43 scripts、4 workflows、23 env declarations；root package / no workspace | 仅需在结构变化时刷新 |
+| 仓库静态资产 | COMPLETE | 575 tree entries；31 routes、52 tests/spec、3 helpers、13 page/layout、2 Drizzle migrations、28 Prisma archive migrations、44 scripts、4 workflows、23 env declarations；root package / no workspace | 仅需在结构变化时刷新 |
 | 测试生命周期 | PARTIAL | 52 test/spec 已完成文件级静态扫描；27 integration（24 使用 rollback wrapper、3 不使用），15 个 runtime shared-pool imports、10 个 type-only DB imports；真实提交/HTTP/并发例外已归类 | 逐用例核验全局 pool 写入是否逃出 wrapper、所有失败清理分支；修复 runner 双失败退出码；业务 API/E2E 覆盖仍待建立 |
 | API / Operation Catalog | PARTIAL | 31 routes、39 methods、39 operation entries 对齐 | 主体/对象/字段/租户范围、统一 PEP、服务层 audit outcome 和负向分支逐项映射 |
 | Server Components | PARTIAL | 13 page/layout：12 Server + 1 Client；10 个 Client Components、27 个 API fetch call sites；4 个 Server page 直接依赖 Drizzle；无 Server Action 文件/运行时动态 import | server-only 边界保护、模块依赖与 API DTO 序列化/跨包导入约束仍需登记 |
 | Migration / SQL | PARTIAL | 2 Drizzle migrations、28 历史 Prisma SQL、24 baseline tables、无物理 FK/trigger CI 证据 | 每表/列/索引/ACL、逻辑引用、跨 SSO/Calendar 域所有权与迁移语义 |
-| Environment / package / deploy | PARTIAL | 23 env vars；43 scripts/4 workflows 全量目录已分类；根 package 无 Prisma 依赖；Compose/Ubuntu/Caddy/backup/restore 不兼容项已核验 | 变量来源/secret owner、SSO/Calendar package ownership、部署身份与 role provisioning 方案映射；备份恢复安全验收 |
+| Environment / package / deploy | PARTIAL | 23 env vars；44 scripts/4 workflows 全量目录已分类；根 package 无 Prisma 依赖；Compose/Ubuntu/Caddy/backup/restore 不兼容项已核验 | 变量来源/secret owner、SSO/Calendar package ownership、部署身份与 role provisioning 方案映射；备份恢复安全验收 |
 | WP0 closure | BLOCKED | 静态与初步审计证据已记录 | 所有语义映射完成，未决项清零或取得明确批准例外 |
 
 WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP0 完成。
@@ -382,7 +382,7 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 
 ### 19.1 脚本与数据库操作边界
 
-- 已对 43 个 scripts 文件完成第一轮逐文件静态扫描，均能在 Operation Catalog 的 43 个 maintenance entries 中找到登记。Catalog 状态分布为 17 unverified、19 read-only、7 test-only；17 个 unverified 包含数据库 ACL/约束检查、备份/恢复、部署、角色 provisioning、数据库 reset、管理员/系统/节日 seed、密钥文件与 OPAQUE setup/registry 等高权限操作，仍需可靠 operator identity 与外部/持久化执行记录。
+- 已对 44 个 scripts 文件完成第一轮逐文件静态扫描，均能在 Operation Catalog 的 44 个 maintenance entries 中找到登记。Catalog 状态分布为 17 unverified、20 read-only、7 test-only；17 个 unverified 包含数据库 ACL/约束检查、备份/恢复、部署、角色 provisioning、数据库 reset、管理员/系统/节日 seed、密钥文件与 OPAQUE setup/registry 等高权限操作，仍需可靠 operator identity 与外部/持久化执行记录。
 - lib/database-target.ts 要求显式 DATABASE_ENVIRONMENT；运行时身份必须是 calendar_runtime，schema-changing deploy/reset 必须同时提供同库的 DATABASE_URL 与 MIGRATION_DATABASE_URL，分别使用 calendar_runtime / calendar_migrator。
 - db:reset 还要求 DATABASE_RESET_CONFIRMATION 精确匹配目标库名，并拒绝 production；测试库必须以 _test 结尾且与 AUTH_PERSISTENCE_TEST_DATABASE_URL 完全一致。重置脚本在事务中执行 public schema drop/create。
 - seed-admin 使用普通 seed 操作目标守卫，明确拒绝 DATABASE_ENVIRONMENT=production；但当前 deploy-ubuntu.sh 首次部署流程会调用 pnpm db:seed-admin。这是独立于双角色配置缺失的第二个生产部署阻断项，必须在阶段 10 统一设计受控的一次性管理员初始化流程，不得通过放宽通用 seed 守卫绕过。
@@ -405,7 +405,7 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 
 ### 19.4 当前审查结论
 
-- Scripts / environment / package / CI / deployment 已完成第一轮集中语义审查：43 scripts / 43 Catalog entries，维护脚本 17 unverified、19 read-only、7 test-only；外部网络使用集中在部署/字体同步等工具脚本，DB/seed/key/backup/restore 高权限操作仍缺执行者与结果审计闭环。跨应用归属、变量 secret owner、各脚本授权主体/审计 outcome、备份恢复和部署初始化方案仍未关闭。
+- Scripts / environment / package / CI / deployment 已完成第一轮集中语义审查：44 scripts / 44 Catalog entries，维护脚本 17 unverified、20 read-only、7 test-only；外部网络使用集中在部署/字体同步等工具脚本，DB/seed/key/backup/restore 高权限操作仍缺执行者与结果审计闭环。跨应用归属、变量 secret owner、各脚本授权主体/审计 outcome、备份恢复和部署初始化方案仍未关闭。
 - 本节不改变任何运行时代码，不改变十阶段 × G0–G4 的状态；WP0 继续为 IN_PROGRESS。
 
 
@@ -471,12 +471,12 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 上述“目标阶段归属”只是 WP0 的依赖/发现分派，不代表启动阶段 2–10。十阶段仍严格按 1→10，G0→G4 顺序推进；WP0 关闭前阶段 1 G0 不得开始。
 
 
-## 23. Integration runner 双失败退出语义修复基线（文档先行）
+## 23. Integration runner 双失败退出语义修复与验收
 
-- 现状证据（代码快照 `75ae6d9fdf119362500433c615a0d4a286e3e495`）：`scripts/run-integration-tests.mjs` 先运行 Node test runner，再执行 audit-trigger cleanup；当前实现先检查 cleanup 状态，若 cleanup 失败即设置 `process.exitCode=cleanup.status`，会覆盖此前测试失败的退出状态。
-- 风险：当测试断言失败且清理也失败时，CI 只暴露一个最终退出码；虽然两边可能都输出日志，但调用方无法通过进程状态区分“业务测试失败”“环境清理失败”或“双失败”。这会削弱 CI 诊断可信度，不能以 cleanup 失败掩盖测试失败，也不能在测试通过但 cleanup 失败时返回成功。
-- 已批准既有规则：ADR-013（数据库测试默认事务回滚，真实提交/并发/跨连接场景登记例外）与 GOV-TEST-002（Integration API/DB 分支覆盖）；本修复仅落实 runner 退出语义，不新增测试策略或放宽门禁。
-- 实施契约：无论测试或 cleanup 哪一项失败，runner 均必须返回非零；两项均失败时必须保留两项诊断，并使用稳定、可机器识别的非零状态（优先固定合成退出码，避免任一子进程状态覆盖另一项）；仅当两项均成功时返回 0。子进程启动错误也必须失败，并且仍尽最大努力执行 cleanup。
-- 必测组合：test=0/cleanup=0 → 0；test!=0/cleanup=0 → 非零且保留 test failure；test=0/cleanup!=0 → 非零且保留 cleanup failure；test!=0/cleanup!=0 → 非零且双诊断均保留；test spawn error / cleanup spawn error → 非零并保留错误诊断。
-- 约束：不改数据库事务语义、不把真实并发/HTTP 测试改成 rollback、不吞掉 cleanup 错误、不降低 CI 门禁。实现必须先于测试验证完成；本节是文档基线，不表示代码已修复。
-- WP0 状态：该项由“待修复”转为“已冻结实施契约、代码待实现/验收”；测试生命周期域仍为 PARTIAL，WP0 继续 IN_PROGRESS。
+- 文档契约基线父 SHA：`75ae6d9fdf119362500433c615a0d4a286e3e495`；实现提交：`9355f1163a9a0fb90629e406df78b9e011b5089d`。
+- 已实现 `scripts/lib/integration-test-runner.mjs` 的纯结果汇总函数；`scripts/run-integration-tests.mjs` 在执行集成测试后仍会尽最大努力执行 audit-trigger cleanup，并分别保留 test 与 cleanup 的退出/启动错误诊断。
+- 已增加 `tests/integration-test-runner.test.mjs`，纳入 `test:unit`；当前覆盖两项成功、单项失败、双失败、spawn error 和 signal termination。
+- 本次 CI 首次验证在 `check-audit-operation-catalog.mjs` 失败，根因是新增 helper 未登记到 `maintenanceScripts`；不是 runner 测试失败。已将 helper 登记为无副作用的 read-only policy-helper，并把仓库 scripts / maintenance catalog 统计从 43 更新为 44。
+- 该 helper 只聚合子进程结果，不访问数据库、不执行外部网络、不触碰业务数据；因此 `auditRequired=false`、`implementationStatus=read-only`。
+- 约束：不改数据库事务语义、不把真实并发/HTTP 测试改成 rollback、不吞掉 cleanup 错误、不降低 CI 门禁。
+- WP0 测试生命周期域仍 PARTIAL：runner 缺陷已修复，等待 CI 重新验收；其余逐用例副作用/事务参数/失败清理和业务 outcome 证据继续盘点。WP0 仍 IN_PROGRESS。

@@ -1046,6 +1046,13 @@
       "reason": "Static source inspection; no runtime data access."
     },
     {
+      "script": "scripts/check-audit-operation-catalog-diff.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Checks changed API route handlers against explicit Operation Catalog audit-impact or justified no-audit-impact reviews in the pull-request diff; it does not access or mutate protected business data."
+    },
+    {
       "script": "scripts/check-audit-operation-catalog.mjs",
       "classification": "repository-validation",
       "auditRequired": false,
@@ -1066,6 +1073,13 @@
       "auditRequired": false,
       "implementationStatus": "read-only",
       "reason": "Read-only CI scan of Markdown governance status and obsolete executable instructions; it does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/check-document-registry.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only CI validation of repository document lifecycle metadata / transaction network-call boundaries; it does not access or mutate protected business data."
     },
     {
       "script": "scripts/check-drizzle-lifecycle-contract.mjs",
@@ -1089,11 +1103,32 @@
       "reason": "Checks immutable historical migration archive; no runtime data access."
     },
     {
+      "script": "scripts/check-pr-test-mapping.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Validates PR description test-layer and governance evidence mapping from the GitHub event payload; it does not access or mutate protected business data."
+    },
+    {
+      "script": "scripts/check-requirement-governance-order.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only validation of PR requirement intake and documentation-first commit ordering; does not access or mutate protected business data."
+    },
+    {
       "script": "scripts/check-requirements-traceability.mjs",
       "classification": "repository-validation",
       "auditRequired": false,
       "implementationStatus": "read-only",
       "reason": "Read-only CI validation of the governance traceability matrix structure and ADR references; no runtime business data access."
+    },
+    {
+      "script": "scripts/check-transaction-network-boundary.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only CI validation of repository document lifecycle metadata / transaction network-call boundaries; it does not access or mutate protected business data."
     },
     {
       "script": "scripts/cleanup-test-audit-triggers.mjs",
@@ -1140,6 +1175,27 @@
       "implementationStatus": "unverified",
       "reason": "Initializes server cryptographic setup; record key IDs and outcome only, never secret material.",
       "operationKey": "maintenance.opaque.server.setup"
+    },
+    {
+      "script": "scripts/lib/integration-test-runner.mjs",
+      "classification": "policy-helper",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure aggregation of integration-test and cleanup subprocess outcomes; no database access, external side effects or protected business-data access."
+    },
+    {
+      "script": "scripts/lib/requirement-governance-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure validation of governance metadata and commit evidence; no external side effects or protected business-data access."
+    },
+    {
+      "script": "scripts/lib/stage-progress-matrix-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure validation of the existing ten-stage progress matrix structure and sequential G0-G4 state transitions; no external side effects or protected business-data access."
     },
     {
       "script": "scripts/maintenance-db-target.mjs",
@@ -1245,55 +1301,6 @@
       "auditRequired": false,
       "implementationStatus": "test-only",
       "reason": "Requires DATABASE_ENVIRONMENT=test and exact disposable test database identity."
-    },
-    {
-      "script": "scripts/check-document-registry.mjs",
-      "classification": "repository-validation",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Read-only CI validation of repository document lifecycle metadata / transaction network-call boundaries; it does not access or mutate protected business data."
-    },
-    {
-      "script": "scripts/check-transaction-network-boundary.mjs",
-      "classification": "repository-validation",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Read-only CI validation of repository document lifecycle metadata / transaction network-call boundaries; it does not access or mutate protected business data."
-    },
-    {
-      "script": "scripts/check-pr-test-mapping.mjs",
-      "classification": "repository-validation",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Validates PR description test-layer and governance evidence mapping from the GitHub event payload; it does not access or mutate protected business data."
-    },
-    {
-      "script": "scripts/check-audit-operation-catalog-diff.mjs",
-      "classification": "repository-validation",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Checks changed API route handlers against explicit Operation Catalog audit-impact or justified no-audit-impact reviews in the pull-request diff; it does not access or mutate protected business data."
-    },
-    {
-      "script": "scripts/check-requirement-governance-order.mjs",
-      "classification": "repository-validation",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Read-only validation of PR requirement intake and documentation-first commit ordering; does not access or mutate protected business data."
-    },
-    {
-      "script": "scripts/lib/requirement-governance-policy.mjs",
-      "classification": "repository-validation",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Pure validation of governance metadata and commit evidence; no external side effects or protected business-data access."
-    },
-    {
-      "script": "scripts/lib/stage-progress-matrix-policy.mjs",
-      "classification": "repository-validation",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Pure validation of the existing ten-stage progress matrix structure and sequential G0-G4 state transitions; no external side effects or protected business-data access."
     }
   ],
   "changeReviews": []

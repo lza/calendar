@@ -4980,3 +4980,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 下一批实施范围仅限 runner + 专项测试：以可注入/可替换的子进程执行器或等价纯函数方式验证 test/cleanup 退出组合；不触碰数据库事务 wrapper，不改必须真实提交/跨连接的并发和 HTTP fixture。
 - 代码实施必须以本次文档提交为先行基线；随后单独提交实现与测试，执行现有 Shared CI。CI 通过后将 run/job/SHA 回填到本台账和中央矩阵。
 - WP0 仍 IN_PROGRESS；测试生命周期域仍 PARTIAL；阶段 1 G0 与阶段 1–10 全部 50 个 G0–G4 单元仍 NOT_STARTED。
+
+
+### 2026-12-27：WP0 runner 修复 CI 反馈与维护脚本目录同步
+
+- 实现提交 `9355f1163a9a0fb90629e406df78b9e011b5089d` 的 PR CI run `52047151240` 失败；日志明确指出 `scripts/lib/integration-test-runner.mjs` 未登记在 Audit Operation Catalog 的 maintenanceScripts。失败发生在 `Enforce audit operation catalog coverage`，typecheck、文档治理、traceability、PR mapping、TypeScript safety 等此前步骤均通过；测试步骤因前置门禁失败而被跳过，不能将其称为测试失败。
+- 根因是新增纯 helper 后未同步维护脚本 inventory。现已将该文件登记为 `policy-helper / read-only / auditRequired=false`，并同步将 scripts 与 maintenance catalog 统计从 43 更新为 44，read-only 数量从 19 更新为 20。
+- 当前处理是补齐目录，不豁免检查、不降低门禁；下一步重跑完整 PR CI，并将 helper 的独立 spawn-error 组合测试纳入同一实现验收。
+- WP0 仍 IN_PROGRESS；阶段 1 G0 和十阶段 50 个单元均 NOT_STARTED。
