@@ -121,9 +121,10 @@
         "OPAQUE_RECOVERY_CODES_ROTATED"
       ],
       "evidence": [
+        "app/api/account/opaque-recovery-codes/route.ts",
         "lib/security/opaque-recovery-code-store.ts",
-        "tests/opaque-recovery-code-store.integration.test.ts",
-        "app/api/account/opaque-recovery-codes/route.ts"
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/opaque-recovery-code-store.integration.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
@@ -143,9 +144,10 @@
         "LOGIN_SUCCESS"
       ],
       "evidence": [
+        "app/api/account/password/route.ts",
         "lib/security/password-change.ts",
-        "tests/password-credential-audit.integration.test.ts",
-        "app/api/account/password/route.ts"
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/password-credential-audit.integration.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
@@ -164,9 +166,10 @@
       ],
       "evidence": [
         "app/api/account/profile/route.ts",
-        "tests/auth-audit-metadata.test.ts",
         "lib/security/account-profile-audit.ts",
-        "tests/account-profile-audit.integration.test.ts"
+        "tests/account-profile-audit.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts",
+        "tests/opaque-login-http.integration.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
@@ -439,6 +442,7 @@
       "evidence": [
         "app/api/auth/forgot-password/route.ts",
         "lib/security/password-reset-request-audit.ts",
+        "tests/opaque-login-http.integration.test.ts",
         "tests/password-reset-request-audit.integration.test.ts"
       ],
       "operationKeyPersisted": true,
@@ -458,11 +462,12 @@
         "LOGIN_FAILURE"
       ],
       "evidence": [
-        "lib/session.ts",
+        "app/api/auth/login/route.ts",
         "lib/security/login-audit.ts",
+        "lib/session.ts",
         "tests/login-failure-audit.integration.test.ts",
         "tests/login-logout-audit.integration.test.ts",
-        "app/api/auth/login/route.ts"
+        "tests/opaque-login-http.integration.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
@@ -502,11 +507,12 @@
         "LOGIN_FAILURE"
       ],
       "evidence": [
-        "lib/session.ts",
+        "app/api/auth/opaque/login/finish/route.ts",
         "lib/security/login-audit.ts",
-        "tests/opaque-auth-session.integration.test.ts",
+        "lib/session.ts",
         "tests/login-failure-audit.integration.test.ts",
-        "app/api/auth/opaque/login/finish/route.ts"
+        "tests/opaque-auth-session.integration.test.ts",
+        "tests/opaque-login-http.integration.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
@@ -526,10 +532,11 @@
       ],
       "evidence": [
         "app/api/auth/opaque/login/start/route.ts",
-        "lib/security/opaque-login-state.ts",
-        "tests/opaque-login-state.integration.test.ts",
         "lib/security/login-audit.ts",
-        "tests/login-failure-audit.integration.test.ts"
+        "lib/security/opaque-login-state.ts",
+        "tests/login-failure-audit.integration.test.ts",
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/opaque-login-state.integration.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
@@ -689,7 +696,8 @@
       "evidence": [
         "app/api/auth/register/route.ts",
         "lib/security/account-registration.ts",
-        "tests/account-registration-audit.integration.test.ts"
+        "tests/account-registration-audit.integration.test.ts",
+        "tests/opaque-login-http.integration.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",
@@ -707,9 +715,10 @@
         "PASSWORD_RESET_COMPLETED"
       ],
       "evidence": [
+        "app/api/auth/reset-password/route.ts",
         "lib/security/password-reset-consumption.ts",
-        "tests/password-credential-audit.integration.test.ts",
-        "app/api/auth/reset-password/route.ts"
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/password-credential-audit.integration.test.ts"
       ],
       "operationKeyPersisted": true,
       "outcomeCoverageStatus": "pending",

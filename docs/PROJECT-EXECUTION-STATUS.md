@@ -5118,3 +5118,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 补齐 DEPLOYMENT_ENVIRONMENT / OTEL_SERVICE_NAME / npm_package_version、NEXT_DIST_DIR、OPAQUE_HTTP_TEST_ENABLED、OPAQUE_TEST_*、DATABASE_ROLE_PROVISION_CONFIRMATION、DATABASE_EXPECTED_SERVER_ADDRESS、ADMIN_INITIALIZED、APP_DOMAIN 等实际消费者；ambient typing 不视为 runtime validation。
 - 最新分支 HEAD 8d38f3d9f813718f050c0028909aefa3a3bcc088 的 PR CI Run 52055449757 43/43 success；Push Run 52055444250 success。
 - 本轮仍只做源码、配置、CI 和脚本的只读证据映射；阶段 2/10 整改留在对应待办，不在 WP0 实施。
+
+
+### 2026-12-27：API operation direct HTTP evidence 第二轮复核
+
+- 39 API operations / 31 routes 仍全部 outcomeCoverageStatus=pending。真实 Next.js HTTP integration file tests/opaque-login-http.integration.test.ts 对 9 个 operations 有直接请求证据，已补入 audit-operation-catalog evidence 数组；register/profile 仅证明 oversized-body 413，其余有更丰富的成功/拒绝/DB/cookie/audit 断言。
+- 其余 30 operations 没有直接 HTTP integration evidence；9 个 Server Component reads 仍 pending。service-level tests 不自动等同于 route response/serialized DTO 证明。
+- 全面逐 operation/read 的 outcome 证据归阶段 8，admin role snapshot 治理归阶段 9；WP0 只做入口、证据和覆盖边界记录。
+- 当前 HEAD 6742641e735eb2fe9b012e6f96082697ecb4cb20 PR Run 52055851533 43/43 success；Push Run 52055845681 success。
