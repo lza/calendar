@@ -5924,3 +5924,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 对身份/session/device、OPAQUE login/registration/recovery、password reset、key rotation、rate limit、Calendar persistence/version/audit服务进行限定范围的正向字段引用扫描，记录于 `reviewAudit.serviceFieldUsageAudit`。
 - 该结果不宣称列级CRUD闭包：raw SQL、tagged SQL、whole-row select、spread/computed access、脚本与测试断言仍需单独追踪；没有把未命中字段判为unused。现有19张SSO表和5张Calendar表的operation-level audit状态不升级。
 - 本批仅更新G4蓝图§29、manifest、中央矩阵和执行台账；无schema/migration/runtime/test/CI/workspace变化。下一步追踪raw SQL和whole-row读集，关联调用者与测试断言，再补齐逐列读写/过滤/更新/删除路径。
+
+
+## 2026-12-27 — 阶段 1 G4：Raw SQL / tagged SQL / whole-row projection 首轮追踪
+
+- 先核验精确 HEAD `a1f9c0195148b2420ea6aea5b17900f2b97491cb`：Push CI Run `52105664833` success；PR Shared CI Run `52105669354` success，Job `161116715060` 79/79 steps success。PR #72 仍 Open / Draft / Unmerged。
+- 审阅此前20个服务文件和5个数据库/维护脚本，补充 raw SQL、tagged SQL、`execute()`、PostgreSQL行锁/条件更新/advisory lock、全行 `select()` 与未投影 `returning()` 的源证据；来源文件SHA及详细范围记录于 G4 蓝图§30和manifest `reviewAudit.rawSqlWholeRowAudit`。
+- CalendarSettings、StatutoryRuleSet、AnnualHolidaySchedule、CustomFestival、ChinaFestival存在全行读取；Calendar若干写入返回完整行；`scripts/register-auth-key-metadata.ts` 对 OpaqueServerKeyVersion 全行锁定读取。25文件限定范围未发现字面量 `SELECT *`，但不能据此声称全仓无此类SQL。
+- 本轮只完成部分源模式审查，不等于SQL AST全覆盖、24表逐列CRUD闭包或测试断言闭环；剩余全仓源文件、动态SQL、caller reachability、whole-row消费字段和route/test assertions继续OPEN。无运行时代码、schema、migration、测试行为、workspace或CI workflow变更。
+- WP0 CLOSED；阶段1 G0/G1/G2/G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。13项 REVIEW_REQUIRED、logger owner blocker不变；workspace skeleton与源码迁移仍不准入。

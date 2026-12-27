@@ -1042,3 +1042,26 @@ A bounded source-property scan covered core identity/session/device, device enro
 - No unused-column, no-caller, or deletion decision is made. No runtime/schema/migration/test/CI behavior changes; no workspace or source movement.
 
 **Next audit boundary:** enumerate raw SQL and whole-row projections by table, join the property scan to test assertions and route/service callers, then close remaining per-column read/write/filter/update/delete paths. Keep unproven edges explicitly open.
+
+
+## 30. Raw SQL, tagged fragments and whole-row projection audit (2026-12-27)
+
+**Audited source baseline:** `a1f9c0195148b2420ea6aea5b17900f2b97491cb`. A bounded follow-up reviewed the 20 service files used by §29's property scan and five database/maintenance scripts. Exact file SHAs, pattern observations, limitations and next steps are recorded in manifest `reviewAudit.rawSqlWholeRowAudit`.
+
+### 30.1 SQL and lock evidence
+
+- SSO persistence paths use tagged SQL / `execute()` for row locks and conditional state transitions. The reviewed `auth-persistence.ts` locks User, UserCredential, AuthDevice, AuthSession and RecoveryChallenge rows, then claims a RecoveryChallenge through a conditional CTE `UPDATE`.
+- OPAQUE recovery/registration/login-state and device-enrollment services use tagged SQL for PostgreSQL `clock_timestamp()`, expiry predicates, row locks and single-use claims. `opaque-recovery-registration.ts` has explicit SQL reads/locks across User, UserCredential, OpaqueAccountRecovery and OpaqueRecoveryRegistrationChallenge.
+- `password-reset.ts` uses a conditional SQL `UPDATE` of `User.passwordResetRequestedAt`; Calendar version persistence uses `pg_advisory_xact_lock` and tagged SQL overlap predicates.
+- No literal `SELECT *` was found in the bounded 25-file set. This is not a repository-wide absence claim.
+
+### 30.2 Whole-row read and returning sets
+
+- Calendar persistence has unprojected `select()` reads for CalendarSettings, StatutoryRuleSet, AnnualHolidaySchedule, CustomFestival and ChinaFestival paths. Each such read includes every declared column in the selected table, regardless of which properties a caller later consumes.
+- Calendar insert/update paths include unprojected `returning()`; returned rows therefore contribute a full-row readback set in addition to the write set.
+- `scripts/register-auth-key-metadata.ts` reads all OpaqueServerKeyVersion rows with `select()` under `FOR UPDATE`, making this a maintenance-path whole-row read. The reviewed seed-admin and system-data scripts use explicit returning/select projections.
+- The bounded scan did not establish generic object-spread updates or computed property access. Their absence must not be inferred without AST-level and full-repository review.
+
+### 30.3 Disposition and remaining closure
+
+This is partial SQL/projection evidence, not exhaustive SQL AST analysis, per-column CRUD closure, or an unused-column decision. The remaining work is to scan all tracked `lib`, `app/api`, `scripts` and `tests` sources; trace whole-row results to callers and test assertions; and map each raw statement to table, selected/filtered/locked/updated columns, transaction owner and route/service caller. No runtime, schema, migration, test behavior, workspace or CI workflow changed in this evidence pass.

@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "8eb377896aa95a41715fae08e4398c228259f0fa",
+    "auditedHead": "a1f9c0195148b2420ea6aea5b17900f2b97491cb",
     "auditedAt": "2026-12-27",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -10297,6 +10297,136 @@
         "Raw SQL, tagged SQL, SELECT *, unprojected select(), spread values and computed property access require separate review.",
         "Route/test assertions and full caller reachability are not exhaustively included.",
         "No runtime, schema, migration, test or CI behavior changed."
+      ]
+    },
+    "rawSqlWholeRowAudit": {
+      "auditedHead": "a1f9c0195148b2420ea6aea5b17900f2b97491cb",
+      "auditedAt": "2026-12-27",
+      "status": "PARTIAL_SOURCE_SQL_AND_PROJECTION_SCAN",
+      "scope": "A bounded follow-up over the 20 service files previously used by serviceFieldUsageAudit plus five database/maintenance scripts. This is a source-pattern inventory, not a complete repository-wide SQL or column CRUD closure.",
+      "sourceFiles": [
+        {
+          "path": "lib/security/auth-persistence.ts",
+          "sha": "17ba2e6b0cb064f8a77ad8eed224719b8f578148"
+        },
+        {
+          "path": "lib/security/account-registration.ts",
+          "sha": "63a27e1a0180035cd5cf6948a0e16c8f66b07966"
+        },
+        {
+          "path": "lib/security/account-devices.ts",
+          "sha": "71647ea92fd22bd3a27ab559a977019f40b67955"
+        },
+        {
+          "path": "lib/security/account-profile-audit.ts",
+          "sha": "c94b45b3fa70e26eef2b63200f31234c95d6aeee"
+        },
+        {
+          "path": "lib/security/device-enrollment.ts",
+          "sha": "5cc1f560208ee7320f5bf414e3b910b906c541c7"
+        },
+        {
+          "path": "lib/security/opaque-account-recovery-email.ts",
+          "sha": "c25c1d7fed58aee4f1a8e9e98b73ca457cb26c4f"
+        },
+        {
+          "path": "lib/security/opaque-recovery-registration.ts",
+          "sha": "8d0b99b1449f8b58664b65773f8bbe8aa1a33b1c"
+        },
+        {
+          "path": "lib/security/opaque-registration.ts",
+          "sha": "9ec2604db8eec72d7de2edaae0a6604878972863"
+        },
+        {
+          "path": "lib/security/opaque-login-state.ts",
+          "sha": "0d376d540ccae92f1a653ebd1eef8b1c7d457c60"
+        },
+        {
+          "path": "lib/security/opaque-recovery-code-consumption.ts",
+          "sha": "97502eb3e06c300ee1d1f60b93400a8a2b5f290c"
+        },
+        {
+          "path": "lib/security/opaque-recovery-code-store.ts",
+          "sha": "909ae319046db3bc4770507f9b8b6410afc58cfc"
+        },
+        {
+          "path": "lib/security/password-change.ts",
+          "sha": "d41d6fbf13570ce9ccb26d44e0c944513b7fbcfc"
+        },
+        {
+          "path": "lib/security/password-reset.ts",
+          "sha": "58165b320f13d3f93741ed1e907c9e15efc98c74"
+        },
+        {
+          "path": "lib/security/password-reset-consumption.ts",
+          "sha": "a3e6fb8e81af2470c8cc61879cfb2514df334ef4"
+        },
+        {
+          "path": "lib/security/auth-key-rotation.ts",
+          "sha": "1a9347ed8a95a2857cc4efe405cac558f4e11549"
+        },
+        {
+          "path": "lib/security/password-reset-email-control.ts",
+          "sha": "ad8e432998d37417ac141b37043cfa4e8cac0967"
+        },
+        {
+          "path": "lib/auth-rate-limit.ts",
+          "sha": "411c1fb03fe15f3fd687ae57919124d8f662b9f7"
+        },
+        {
+          "path": "lib/calendar-drizzle.ts",
+          "sha": "830343ad1ac9ce10d98217be22e6b1d34062e71e"
+        },
+        {
+          "path": "lib/calendar-version-drizzle.ts",
+          "sha": "b911aa90709714b6f1adf989951d9f1333cd3b6c"
+        },
+        {
+          "path": "lib/security/calendar-audit.ts",
+          "sha": "f28c739ea4e6375af9c2cc46ec2a2d2c38133064"
+        },
+        {
+          "path": "scripts/seed-admin.ts",
+          "sha": "bde04221e532171c05c493311294e3c827e6bdf6"
+        },
+        {
+          "path": "scripts/seed-china-festivals.ts",
+          "sha": "c9b892379a4c2a690967f51b3d090f570340d15c"
+        },
+        {
+          "path": "scripts/seed-drizzle-system-data.ts",
+          "sha": "61467720b177c1ccc8e30cca7cb6252add73a25f"
+        },
+        {
+          "path": "scripts/register-auth-key-metadata.ts",
+          "sha": "b65b03e3b298f0da591d0804c555395de2e388ff"
+        },
+        {
+          "path": "scripts/provision-database-roles.mjs",
+          "sha": "65d68defc3e41835827eda2e051bfc48bab4482f"
+        }
+      ],
+      "findings": [
+        "Tagged SQL / execute usage is present in SSO persistence paths: auth-persistence locks User, UserCredential, AuthDevice, AuthSession and RecoveryChallenge rows and claims a RecoveryChallenge with a conditional CTE UPDATE; device-enrollment and OPAQUE recovery/registration/login-state services use PostgreSQL clock_timestamp() and row-lock statements.",
+        "opaque-recovery-registration contains raw SELECT/locking statements over User, UserCredential, OpaqueAccountRecovery and OpaqueRecoveryRegistrationChallenge; opaque-registration locks User and UserCredential and uses explicit Drizzle projections for credential fields.",
+        "password-reset contains a raw conditional UPDATE of User.passwordResetRequestedAt; Calendar version persistence uses pg_advisory_xact_lock and tagged SQL overlap predicates. These SQL expressions add predicate/lock/write evidence that is not represented by ordinary property-reference scans.",
+        "No SELECT * literal was found in this bounded 25-file source set. This is not proof that no SELECT * exists elsewhere in the repository or in dynamically assembled SQL.",
+        "Whole-row Drizzle select() calls were found in Calendar persistence for CalendarSettings, StatutoryRuleSet, AnnualHolidaySchedule and CustomFestival/ChinaFestival list or mutation paths. Their read sets include every declared column in the selected table, even when downstream code uses only a subset.",
+        "Calendar persistence and version mutation paths use unprojected returning() in several insert/update operations; returned rows expose the full table row and must be included in readback/column-impact analysis, not treated as write-only.",
+        "scripts/register-auth-key-metadata.ts reads all OpaqueServerKeyVersion rows with select() under FOR UPDATE; this is a maintenance-path whole-row read. scripts/seed-admin.ts uses an explicit returning projection; seed-drizzle-system-data uses an explicit id projection.",
+        "Most reviewed SSO queries use explicit select/returning projections. No generic object-spread update or computed property access was established by this bounded regex scan; those patterns require AST-level review before being declared absent."
+      ],
+      "limitations": [
+        "Only the listed 25 files were reviewed; remaining lib sources, all route handlers, scripts, tests and generated/runtime SQL are not fully scanned.",
+        "Regex/source-pattern observations are not a parsed SQL AST and cannot fully resolve interpolated identifiers, helper-generated fragments, aliases or runtime-computed SQL.",
+        "Whole-row projections have been identified but their caller-level consumed fields, API response propagation and exact test assertions remain to be joined.",
+        "No per-column CRUD closure, unused-column decision, or source ownership disposition is made."
+      ],
+      "nextSteps": [
+        "Extend SQL/projection scan to all tracked lib, app/api, scripts and tests sources, including SQL fragments passed through helpers.",
+        "For each whole-row select()/returning(), record all columns in the effective read set and trace the returned object to its consumers and tests.",
+        "Map each raw SQL statement to table, selected/filtered/locked/updated columns, transaction owner and caller.",
+        "Join SQL and projection evidence to route-level HTTP assertions and test DB before/after assertions."
       ]
     }
   }
