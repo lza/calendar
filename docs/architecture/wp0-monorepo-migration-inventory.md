@@ -316,3 +316,39 @@ WP0 **尚未关闭**。本快照仅完成仓库树静态盘点，不代表 API �
 ## 15. WP0 当前结论补充
 
 WP0 已完成静态资产计数、API route/operation 数量对齐、测试资产初步分类、Server Component 入口枚举、Drizzle/历史 Prisma Migration 初步分类、Operation Catalog 规模核对和部署配置不一致发现。仍未完成逐项语义审计与跨域归属矩阵，因此 WP0 继续保持 **IN_PROGRESS**，阶段 1 G0 不得启动。
+
+
+## 16. 测试生命周期语义初审（未关闭）
+
+- 27 个 integration tests 中，24 个调用 `withRollbackTransaction`，3 个不调用：`opaque-login-completion.integration.test.ts`（提交式 DB 流程 + finally 删除 fixture）、`opaque-login-http.integration.test.ts`（独立 Next.js 子进程、真实 HTTP、跨连接 DB + finally 停止进程/清理 fixture）、`opaque-protocol.integration.test.ts`（纯协议测试，不访问 DB）。
+- 另有 9 个 integration tests 直接使用全局 `db`：`calendar-data`、`device-enrollment-finish`、`device-enrollment-issuance`、`opaque-account-recovery-completion`、`opaque-login-completion`、`opaque-login-http`、`opaque-recovery-code-consumption`、`opaque-registration-challenge`、`password-reset-email-control`。其中部分同时调用 rollback wrapper；必须逐项确认全局 DB 写入是否在 wrapper 的传入 transaction 内，或由 finally cleanup 覆盖。
+- `withRollbackTransaction` 只回滚传入的外层 transaction；嵌套服务 transaction 使用 savepoint。它不会自动拦截测试内直接使用的全局 `db`。
+- `device-enrollment-finish`、`opaque-account-recovery-email` 等包含 committed fixture 路径；`calendar-data`、`device-enrollment-issuance`、`opaque-account-recovery-completion`、`opaque-recovery-code-consumption`、`opaque-registration-challenge` 等包含直接 DB fixture/cleanup。
+- `deleteUserFixtures` 在一个事务中按逻辑引用顺序删除 18 类 user-owned rows；不删除不可变 `AuthAuditEvent`。提交式和跨进程测试可能留下不可变审计事件；CI 使用每次新建的隔离 PostgreSQL DB，本地持久 test DB 的累计/隔离策略仍待确认。
+- 27 个 integration tests 未发现 `beforeEach`、`afterEach`、`beforeAll` 或 `afterAll` hooks；当前采用 per-test wrapper、committed fixture 和 finally cleanup。仍需审查每个 finally 分支、失败清理、临时密钥文件、子进程和独立 build directory。
+- `run-integration-tests.mjs` 只发现根目录 `.integration.test.ts` 并在执行后调用 audit-trigger cleanup；它不等价于清空业务 fixture 或审计 ledger。
+
+## 17. API Operation Catalog 语义状态
+
+| 对象 | 数量 | 当前状态 |
+|---|---:|---|
+| API Route Handler | 31 | 31 个 route path 均已登记 |
+| API HTTP operation entries | 39 | 39 项 outcomeCoverageStatus 均 pending |
+| Server Component read entries | 9 | 9 项 outcomeCoverageStatus 均 pending |
+| Maintenance script entries | 43 | 43 项均已登记 |
+
+所有 route path 与 Operation Catalog 路径集合已对齐；但 39 个 API operation 和 9 个 Server Component read 的成功/拒绝/失败/回滚/重试/幂等/并发 outcome 尚未全部核验。Admin API 的直接 ADMIN role snapshot 检查尚未映射到统一 PEP；部分 route 文件未显式出现 operationKey 时，必须继续追踪 service 层证明审计可靠性。
+
+## 18. WP0 当前成熟度
+
+| 盘点域 | 当前状态 | 已完成证据 | 剩余工作 |
+|---|---|---|---|
+| 仓库静态资产 | COMPLETE | 574 tree entries、目录/文件计数、root package/workspace 状态 | 仅需在结构变化时刷新 |
+| 测试生命周期 | PARTIAL | 52 test/spec、27 integration、24 rollback wrapper / 3 non-wrapper、9 direct global DB use、helper/cleanup 规则已初步映射 | 逐文件核实事务归属、fixture、finally、audit residue、并发/跨连接例外 |
+| API / Operation Catalog | PARTIAL | 31 routes、39 methods、39 operation entries 对齐 | 主体/对象/字段/租户范围、统一 PEP、服务层 audit outcome 和负向分支逐项映射 |
+| Server Components | PARTIAL | 13 page/layout 入口、9 read entries 已枚举 | 身份/角色/权限快照、DB 查询、RSC/Server Action/动态导入依赖图 |
+| Migration / SQL | PARTIAL | 2 Drizzle migrations、28 历史 Prisma SQL、24 baseline tables、无物理 FK/trigger CI 证据 | 每表/列/索引/ACL、逻辑引用、跨 SSO/Calendar 域所有权与迁移语义 |
+| Environment / package / deploy | PARTIAL | 23 env vars、单 root package、Compose/Ubuntu/Caddy/backup/restore 资产和 Stage10 不一致已识别 | 变量来源/secret owner、package ownership、部署身份与 role provisioning 方案映射 |
+| WP0 closure | BLOCKED | 静态与初步审计证据已记录 | 所有语义映射完成，未决项清零或取得明确批准例外 |
+
+WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP0 完成。

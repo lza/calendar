@@ -4903,3 +4903,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 测试生命周期初审：默认外层事务回滚 helper 已识别；真实 HTTP/跨连接、提交式 fixture 和显式 cleanup 需逐项登记为测试例外。当前仍未完成所有 52 个文件的完整语义审查。
 - 生产部署盘点识别到 Stage 10 待修复项：Ubuntu deploy/Compose 仍按单一 `calendar_user` / `DATABASE_URL` 配置；缺少 `MIGRATION_DATABASE_URL`、`DATABASE_ENVIRONMENT`、`DATABASE_ADMIN_URL` 和 calendar_runtime/calendar_migrator role provisioning；而当前 Drizzle deploy guard 要求显式双身份与环境。Compose 也未传递 SMTP、AUTH_KEY_FILE、APP_URL、可信代理头等变量。该问题已归入阶段 10 候选验收，不在 WP0 阶段提前实施部署改造。
 - WP0 仍未关闭：测试语义审查、API 方法/对象/字段授权与 PEP 映射、Server Component 依赖图、Migration/原生 SQL 跨域映射、环境变量/package/部署资产所有权表仍待完成。阶段 1–10 的 50 个治理单元保持 NOT_STARTED。
+
+
+### 2026-12-27：WP0 测试事务边界与 Operation Catalog 语义复核
+
+- 最新 SHA `ab55c65f38dbd3a3f2fa4fb6918ea02be7f31fe3`；PR CI Run `52042498153` success；Push CI Run `52042492926` success。PR #72 保持 Open / Draft / Unmerged。
+- 测试生命周期初审已细化：27 个 integration tests 中 24 个调用 `withRollbackTransaction`，3 个不调用；其中 OPAQUE HTTP 测试跨独立 Next.js 进程/连接，OPAQUE login completion 使用提交式 fixture，OPAQUE protocol 测试不访问数据库。
+- 另有 9 个 integration tests 在回滚包装内外直接使用全局 `db`；必须逐个确认这些写入是否属于传入 tx，不能因调用了 rollback helper 就假设全文件都回滚。测试 helper 只回滚传入的外层 transaction，不自动拦截全局 db 调用。
+- `deleteUserFixtures` 在事务中按逻辑引用顺序删除 18 类 user-owned rows，但刻意不删除不可变 `AuthAuditEvent`。提交式/跨进程测试产生的审计事件可能留在测试 DB；CI 使用新建隔离 DB，持久本地 test DB 的累计与隔离策略仍需核验。
+- 27 个 integration tests 未发现 `beforeEach/afterEach/beforeAll/afterAll` hooks；当前主要采用 per-test wrapper、committed fixture 和 finally cleanup。该静态事实不替代对每个 finally 分支、失败路径和临时文件/子进程回收的完整审查。
+- Operation Catalog 复核：39 个 API operation entries 对应 31 个唯一 route path；39 项 `outcomeCoverageStatus` 全为 pending；9 项 Server Component read entries 也全部 pending；43 个 maintenance scripts 均有目录条目。目录存在/implementationStatus=verified 不等于 outcome coverage 已完成。
+- 管理 API 仍存在直接 ADMIN role snapshot 检查，尚未完成统一 PEP 映射；部分 route 文件未显式写 audit operationKey，必须沿 service call chain 证明 audit outcome，不能仅以 route-level grep 判定。
+- WP0 仍未关闭；当前下一步为逐项完成 9 个直接全局 DB 使用测试的事务归属、两个数据库提交型 OPAQUE 测试的审计残留/cleanup 语义，以及 31 routes 的主体/对象/字段/PEP/audit 映射。
