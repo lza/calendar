@@ -52,14 +52,14 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | 项目 | 状态 | 证据/待办 |
 |---|---|---|
-| Monorepo 迁移前盘点 | CLOSED；ADR-033 补充复核 COMPLETE | 原始代码快照 184d285：580 tree entries / 463 blobs；当前 30a45a6 相对原快照 20 commits ahead，变更文件均为治理文档；当前 tree 586 / 469，未发现实现资产变更，原代码资产盘点可继承。已按 GOV-ARCH-007 复核 TypeScript/Next.js Web 范围、PostgreSQL/Drizzle 关系型范围、生产 PgBouncer、UI 标准实际落地状态、媒体专项与 Calendar 领域自治、新模块适用性矩阵；旧 IN_PROGRESS 文字明确为历史中间状态。原 31 routes / 39 API operations、52 tests / 150 integration declarations、13 page/layout、24 tables / 72 schemas、45 scripts、4 workflows 等资产证据不重算。未决 PEP/outcome、coverage、逻辑引用、正式 Drizzle 验收、PgBouncer/部署等仍按原阶段分流；WP0 保持 CLOSED，不代表后续整改完成。 |
+| Monorepo 迁移前盘点 | CLOSED | ADR-033 / GOV-ARCH-007 增量复核 COMPLETE。原始代码快照 184d285：580 tree entries / 463 blobs；当前 30a45a6 相对原快照 20 commits ahead，变更文件均为治理文档；当前 tree 586 / 469，未发现实现资产变更，原代码资产盘点可继承。已按 GOV-ARCH-007 复核 TypeScript/Next.js Web 范围、PostgreSQL/Drizzle 关系型范围、生产 PgBouncer、UI 标准实际落地状态、媒体专项与 Calendar 领域自治、新模块适用性矩阵；旧 IN_PROGRESS 文字明确为历史中间状态。原 31 routes / 39 API operations、52 tests / 150 integration declarations、13 page/layout、24 tables / 72 schemas、45 scripts、4 workflows 等资产证据不重算。未决 PEP/outcome、coverage、逻辑引用、正式 Drizzle 验收、PgBouncer/部署等仍按原阶段分流；WP0 保持 CLOSED，不代表后续整改完成。 |
 
 ### 50 个阶段治理单元
 
 | 阶段 | 阶段名称 | 治理环节 | 当前状态 | 当前证据 / 阻塞 / 待办 | 下一步 |
 |---:|---|---|---|---|---|
 | 1 | Monorepo / SSO 总体架构 | G0 | COMPLETE | WP0 CLOSED；阶段 1 G0 范围冻结文档 `stage-1-monorepo-sso-g0-scope.md` 已建立并登记；覆盖目标/范围/非目标、SSO/Calendar 所有权、package/依赖方向、数据库/测试/CI/deploy 边界、跨应用契约、风险与验收条件；无代码变更 | G0 已完成；进入 G1，统一 Monorepo/SSO 架构文档、ADR、决策登记册与全局索引；PR Run 52058802579（SHA 6172363）success。新增全平台架构宪章与模块准入规范，状态 APPROVED/DOCUMENTED；自动化仍 PENDING |
-| 1 | Monorepo / SSO 总体架构 | G1 | IN_PROGRESS | 阶段 1 G0 COMPLETE；全平台架构宪章与模块准入规范已登记。只读复审基线 `ed7a0443cdd3c89ab50416772afa395832bcfe2e`：确认仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地；复审发现按 GOV-ARCH-004 / ADR-031 分流至阶段 1/2/4/6/8/9/10。当前 G1 仅处理权威文档一致性、目标/现状标注和跨规范冲突，不实施后续阶段代码。部署文档中 PgBouncer 的表面冲突已由 `serverless-runtime-hard-requirements.md` 明确的“冲突时以本文为准”条款解决；真实差距是 PgBouncer 尚未部署/兼容性未验收。 | 完成架构复审证据文档、ADR-031、GOV-ARCH-004、各阶段整改分流与 G1 文档冲突修正；修正 GOV-ARCH-003 状态机表达；以本次新 SHA 重跑完整 PR CI。G1 完成前不进入 G2；不实施阶段 2–10 整改 |
+| 1 | Monorepo / SSO 总体架构 | G1 | IN_PROGRESS | 阶段 1 G0 COMPLETE；全平台架构宪章与模块准入规范已登记。只读复审基线 `ed7a0443cdd3c89ab50416772afa395832bcfe2e`：确认仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地；复审发现按 GOV-ARCH-004 / ADR-031 分流至阶段 1/2/4/6/8/9/10。当前 G1 仅处理权威文档一致性、目标/现状标注和跨规范冲突，不实施后续阶段代码。WP0 按 ADR-033 / GOV-ARCH-007 的增量复核已完成；原代码资产快照未变化，新规范适用边界与原差距分流一致，证据见 WP0 清单第 35 节。部署文档中 PgBouncer 的表面冲突已由 `serverless-runtime-hard-requirements.md` 明确的“冲突时以本文为准”条款解决；真实差距是 PgBouncer 尚未部署/兼容性未验收。 | 完成架构复审证据文档、ADR-031、GOV-ARCH-004、各阶段整改分流与 G1 文档冲突修正；修正 GOV-ARCH-003 状态机表达；以本次新 SHA 重跑完整 PR CI。G1 完成前不进入 G2；不实施阶段 2–10 整改 |
 | 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，复用中央矩阵建立双向追踪 |
 | 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，按 G0–G4 顺序推进 |
 | 1 | Monorepo / SSO 总体架构 | G4 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，按 G0–G4 顺序推进 |

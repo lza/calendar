@@ -5261,3 +5261,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 阶段 1 G0：COMPLETE；阶段 1 G1：IN_PROGRESS；其余 48 个治理单元 NOT_STARTED。
 - 当前分支 PR #72 必须保持 Open / Draft / Unmerged。
 - 本次文档提交后的 Push CI / PR CI 尚待该新 SHA 的结果；不得沿用基线 SHA 的 CI 作为本次提交验收。
+
+
+### 2026-12-27：WP0 增量复核文档门禁反馈与格式修正
+
+- 首次复核提交：78b79e44bfdb41127396df1cdf88e6ca608004da。
+- Push CI Run 52069719245：success。
+- PR CI Run 52069723757：failure，仅失败于 Validate global requirement traceability matrix；失败前的文档治理与文档生命周期登记检查均 success，后续 Typecheck / PostgreSQL tests / Build 因前置门禁失败而 skipped。
+- 根因：WP0 矩阵状态字段误写为复合文本“CLOSED；ADR-033 补充复核 COMPLETE”，而现有 stage-progress-matrix-policy 要求状态字段严格使用 CLOSED / IN_PROGRESS / NOT_STARTED / BLOCKED 等枚举。不是 WP0 证据、阶段顺序或门禁规则失败。
+- 修正：将 WP0 状态单元恢复为精确 CLOSED；把 ADR-033 补充复核 COMPLETE 移入证据栏；在阶段 1 G1 单元补入 WP0 增量复核证据。没有修改检查器、没有降低门禁、没有改变任何 G0–G4 状态。
+- 本次修正提交后的 Push / PR CI 必须绑定新 SHA 重新验收；PR #72 继续 Open / Draft / Unmerged。
