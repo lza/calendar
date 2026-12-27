@@ -81,6 +81,13 @@ test("requires N/A when no business implementation is present", () => {
 });
 test("accepts documentation-only governance updates with N/A implementation", () => assert.deepEqual(validateRequirementGovernance(input({ changedPaths: baseline, commits: [docsCommit], intake: { ...input().intake, implementationCommitSha: "N/A" } })), []));
 
+test("ignores empty tokens in a comma-separated implementation commit declaration", () => {
+  const errors = validateRequirementGovernance(input({
+    intake: { ...input().intake, implementationCommitSha: ", implsha, " },
+  }));
+  assert.deepEqual(errors, []);
+});
+
 test("rejects an unsupported new-requirement declaration", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "MAYBE" } })).some(error => error.includes("must declare"))));
 test("requires a concrete reason when the reason is not a string", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "NO", reason: 42 } })).some(error => error.includes("concrete reason"))));
 test("requires a concrete local-scope reason when the reason is not a string", () => assert.ok(validateRequirementGovernance(input({ intake: { newRequirement: "YES", globalScope: "NO", reason: null } })).some(error => error.includes("concrete reason"))));
