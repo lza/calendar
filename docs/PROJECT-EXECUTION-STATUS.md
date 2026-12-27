@@ -5141,3 +5141,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 4 个 Calendar → SSO User 跨域字段、AuthSession/AuthAuditEvent/Recovery 的 nullable reference、AuthKeyRotation 的 varchar(80) key-version references 均已逐字段登记在 WP0 inventory 第 33 节。
 - 该盘点不证明 service-layer writes/reads、tenant/object scope、raw SQL、deletion/revocation、concurrency 或 failure/audit semantics；这些均分流阶段 4/6/8，不在 WP0 实施。
 - 最新 HEAD a6c74fcba3eada9ddc581d577cda5de42a4ee508 PR Run 52056783275 success；Push Run 52056779223 success。
+
+
+### 2026-12-27：WP0 evidence ledger 当前验证基线
+
+- 最新完整 CI 验证基线 `7978a0e783a4998e7ab6b0be95c3e2992a8010c9`：PR Run `52057280323` / Job `160961902056` 43/43 success；Push Run `52057275519` success。
+- WP0 已归档 27 个 integration files / 150 test declarations 的事务与 fixture 分类；39 API operations 中 9 个具备真实 HTTP integration evidence、30 个没有直接 HTTP evidence，39/39 outcome 仍 pending；9 个 Server Component reads / 6 pages / 2 service-level test files 全部 pending。
+- Drizzle schema 只读盘点覆盖 24 tables / 31 logical-reference candidate fields / 19 source tables；7 个 schema modules 的 .references() 均为 0；service-level reference semantics、raw SQL、tenant scope、deletion/revocation/concurrency evidence 仍待 WP0 补齐或分流阶段 4/6/8。
+- 45 scripts / 45 maintenance catalog entries 对齐；环境变量 consumer / Compose / Dockerfile 注入证据已分流阶段 2/10。
+- WP0 IN_PROGRESS；十阶段 × G0–G4 的 50 个单元仍全部 NOT_STARTED；PR #72 仍 Open / Draft / Unmerged。

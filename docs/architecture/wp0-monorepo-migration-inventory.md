@@ -881,3 +881,9 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - AuthAuditEvent 的 userId/sessionId/deviceId 均 nullable，且 Calendar 当前读写该 SSO-owned table；跨库审计应使用批准的 Authorization & Audit Execution Pipeline / Outbox-Receipt，归阶段 6/8，不在 WP0 改写。
 - AuthSession.deviceId/deviceOwnerId 与 OpaqueRecoveryCode.consumedByRecoveryId 是 nullable logical refs；AuthAuditEvent 的三个引用也是 nullable。其空值语义、删除/撤销后的保留策略、历史记录一致性仍需服务层调用链核验。
 - 当前表格只证明 schema-level source field/type/nullability 与候选目标；尚未证明每个写入入口、读取 join/filter、tenant scope、对象归属、删除/撤销、并发竞态、raw SQL 和错误/审计语义。所有这些后续整改归阶段 4；WP0 继续只补证据，不实施引用校验。
+
+
+### 2026-12-27：WP0 当前 CI 验证基线
+
+- PR Run `52057280323` / Job `160961902056`：43/43 steps success；Push Run `52057275519` success；验证提交 `7978a0e783a4998e7ab6b0be95c3e2992a8010c9`。
+- 本轮只更新证据台账，不启动任何十阶段实施；WP0 继续 IN_PROGRESS，全部 50 个 G0–G4 单元保持 NOT_STARTED。
