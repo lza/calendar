@@ -6026,3 +6026,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Key provider测试覆盖DEK wrap/unwrap、上下文绑定、旧/新KEK兼容模拟；atomic key-file测试覆盖摘要CAS/并发写入/目录fsync不确定性；registry audit测试只读核对文件与DB。它们均不构成端到端KEK rotation生命周期。Runbook明确轮换服务、全局锁、preflight、prepare/switch/reconcile、envelope引用扫描、online rewrap和退役审批/命令尚未实现。不得对生产密钥执行轮换或手工删除旧KEK。
 - 邮件预算/熔断已有并发预算、half-open单探测、旧generation迟到结果和PostgreSQL不可用测试；但仓库树中没有专门的 `auth-rate-limit` 测试文件，也没有专门的 `auth-key-rotation` 生命周期集成测试（此结论限于命名测试资产清单）。
 - 仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无运行时代码、schema、migration、测试行为、workspace或CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-27 — 阶段 1 G4：Rate-limit 与 opt-in HTTP 覆盖范围精确复核
+
+- 先核验精确 HEAD `eae0f007e1d28dc6ee5ade6b5cec01799c84aa3d`：Push CI Run `52115151385` success；PR Shared CI Run `52115157073` success，Job `161146944430` 全部步骤完成。PR #72 仍 Open / Draft / Unmerged。
+- G4 蓝图新增 §39.4 / §40；manifest 新增 `reviewAudit.ssoPersistenceFollowup.optInHttpSuite` 和 `rateLimitAudit`。准确列出 opt-in HTTP suite 的九条路径，确认 `ci-checks.yml` 未设置 `OPAQUE_HTTP_TEST_ENABLED`，因此 Shared CI 通过不代表 opt-in 场景执行。普通 feature-disabled route tests 只覆盖 OPAQUE login start/finish 两个404分支；邮件恢复、设备、avatar 不在该 suite 内。
+- rate-limit 源码审查确认：bucket key 为归一化 scope/identifier 的 SHA-256；IP 只在明确配置可信代理头时采信，现有 `client-ip.test.ts` 已覆盖代理信任、unknown fallback、IPv6、畸形/列表头；bucket UPSERT 原子更新；多 bucket 顺序消费且后续拒绝不会回滚此前 bucket；429 返回 Retry-After/no-store；清理每100次、仅 applicationDb、48小时阈值、异步且吞掉清理错误。
+- 新增验收计划：独立连接并发阈值、窗口过期、hash隐私、部分消费、Retry-After与数据库/应用时钟边界、429 headers、cleanup success/failure。未新增测试或改变运行时行为，故 rate-limit 并发与清理语义仍 OPEN。
+- 本轮只修改既有 G4 蓝图、manifest、中央矩阵和执行台账；无 runtime/schema/migration/test behavior/workspace/CI workflow 变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项 REVIEW_REQUIRED 与 logger owner blocker不变。

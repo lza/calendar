@@ -11824,6 +11824,86 @@
           "Add auth-rate-limit PostgreSQL concurrency, window-boundary and cleanup-failure tests.",
           "Implement no KEK rotation runtime behavior until the separately governed runbook lifecycle and acceptance tests are complete.",
           "Continue remaining route, statement/column and transitive transaction/helper crosswalk."
+        ],
+        "optInHttpSuite": {
+          "auditedHead": "eae0f007e1d28dc6ee5ade6b5cec01799c84aa3d",
+          "sourceFiles": [
+            {
+              "path": "tests/opaque-login-http.integration.test.ts",
+              "sha": "21683ab1e9990c2202717060f3568cd183386344"
+            },
+            {
+              "path": ".github/workflows/ci-checks.yml",
+              "sha": "20ce4a1b3b49bdaa89e078e74db6da91d68aef1e"
+            },
+            {
+              "path": ".github/workflows/ci-pr.yml",
+              "sha": "839ee3f520db2b7d3b72c587be574d2e0097a0b5"
+            },
+            {
+              "path": ".github/workflows/ci-push.yml",
+              "sha": "11308aaa57da26ce315f9dfc9c6e4f5fe9ac1d6e"
+            }
+          ],
+          "status": "OPT_IN_NOT_EXECUTED_BY_CURRENT_SHARED_CI",
+          "requiredEnvironment": "OPAQUE_HTTP_TEST_ENABLED=true, AUTH_PERSISTENCE_TEST_DATABASE_URL configured, and non-root file-key-provider environment",
+          "coveredRoutes": [
+            "/api/auth/opaque/login/start",
+            "/api/auth/opaque/login/finish",
+            "/api/auth/login",
+            "/api/auth/register",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            "/api/account/password",
+            "/api/account/opaque-recovery-codes",
+            "/api/account/profile"
+          ],
+          "currentCiFinding": "ci-checks.yml does not set OPAQUE_HTTP_TEST_ENABLED; ci-pr.yml delegates to ci-checks.yml. The successful Shared CI run does not establish that the opt-in suite executed. Always-on feature-disabled route tests cover only OPAQUE login start/finish 404.",
+          "notCoveredBySuite": [
+            "OPAQUE email recovery start/confirm-email/verify-code",
+            "account devices list/revoke",
+            "account avatar GET/POST/DELETE"
+          ],
+          "limitations": [
+            "Nine-path opt-in suite is not 31-route HTTP acceptance.",
+            "Service/DB integration tests do not substitute for Route Handler HTTP status/body/header/cookie and persisted before/after assertions."
+          ]
+        }
+      },
+      "rateLimitAudit": {
+        "auditedHead": "eae0f007e1d28dc6ee5ade6b5cec01799c84aa3d",
+        "auditedAt": "2026-12-27",
+        "status": "PARTIAL_SOURCE_AND_TEST_CROSSWALK",
+        "sourceFiles": [
+          {
+            "path": "lib/auth-rate-limit.ts",
+            "sha": "411c1fb03fe15f3fd687ae57919124d8f662b9f7"
+          },
+          {
+            "path": "tests/client-ip.test.ts",
+            "sha": "461fff96849605184f8eeac9f11978d3da279bce"
+          }
+        ],
+        "findings": [
+          "Bucket keys are SHA-256 of normalized scope and identifier; raw identifiers/IP are not persisted.",
+          "Client IP requires an explicitly configured trusted proxy header; absent or invalid trust resolves to the shared unknown bucket. Dedicated client-ip helper tests exist.",
+          "Bucket increment/reset is one atomic PostgreSQL UPSERT using NOW(); Retry-After uses application Date.now(), creating a clock-source boundary to test.",
+          "Buckets are consumed sequentially; earlier bucket increments remain when a later bucket rejects.",
+          "429 responses include Retry-After and Cache-Control: no-store.",
+          "Best-effort cleanup runs asynchronously every 100 consumes only for applicationDb, deletes rows older than 48 hours, and swallows errors."
+        ],
+        "limitations": [
+          "No dedicated named auth-rate-limit PostgreSQL integration test file exists at the audited HEAD; client-ip and email-control tests are separate evidence.",
+          "Concurrency, expiry, partial multi-bucket consumption, Retry-After clock boundary and cleanup failure are not proven by this source review.",
+          "Cleanup failure is maintenance-only and must not affect authorization decisions."
+        ],
+        "requiredTests": [
+          "Independent-connection same-key concurrency and exact threshold behavior.",
+          "PostgreSQL window expiry/reset and application/database clock boundary for Retry-After.",
+          "Normalization/hash privacy and absence of raw identifier persistence.",
+          "Sequential multi-bucket partial-consumption semantics.",
+          "429 status/body/Retry-After/Cache-Control assertions.",
+          "Cleanup threshold, age predicate, successful deletion and swallowed failure."
         ]
       }
     }

@@ -355,3 +355,12 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 明确区分生产服务窄投影 `RETURNING id/userId` 与测试中的全行 `select()`；测试读集包含所选表全部列，但不能据此声称生产服务全行读取。
 - `POST /api/auth/reset-password` 先读取 token id/userId，再在密码哈希后调用消费服务；需要进一步连接事务内锁定/条件消费与并发测试。31个Route Handler / 39个方法HTTP acceptance仍OPEN。
 - 无运行时代码、schema、migration、测试行为、workspace或CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。
+
+
+### 阶段 1 G4 — Rate-limit 与 opt-in HTTP 覆盖范围精确复核（2026-12-27）
+
+- 以精确 HEAD `eae0f007e1d28dc6ee5ade6b5cec01799c84aa3d` 为基线，新增 G4 蓝图 §39.4 / §40 与 manifest `reviewAudit.ssoPersistenceFollowup.optInHttpSuite`、`rateLimitAudit`。
+- 明确 opt-in HTTP suite 只列出九条实际路径；Shared CI 未设置 `OPAQUE_HTTP_TEST_ENABLED`，所以本轮 Shared CI success 不代表该 suite 执行。普通 feature-disabled route tests 只验证 OPAQUE login start/finish 两条路径的404；邮件恢复、设备和 avatar 路由不在该九路径 suite 内。
+- `auth-rate-limit.ts` 使用归一化 scope/identifier 的 SHA-256 bucket key、PostgreSQL 原子 UPSERT、顺序消费多 bucket、429 Retry-After/no-store 与异步 best-effort cleanup。现有 `client-ip.test.ts` 已覆盖可信代理配置、unknown fallback、IPv6 与无效/列表头拒绝；缺口是独立 PostgreSQL rate-limit 并发/窗口/部分消费/时钟边界/清理测试，而不是 client-IP helper 无测试。
+- 精确 SHA CI：Push Run `52115151385` success；PR Shared CI Run `52115157073` success，Job `161146944430` all steps success。该结果不升级 opt-in HTTP 或31路由验收状态。
+- 只更新既有 G4 蓝图、manifest、中央矩阵和执行台账；无 runtime/schema/migration/test behavior/workspace/CI workflow 变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项 REVIEW_REQUIRED 与 logger owner blocker不变。

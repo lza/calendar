@@ -1332,3 +1332,52 @@ Audited source baseline: 20af115439377fa5514d720d3a03e354b7ac91e2. A literal ide
 5. Continue remaining 31-route crosswalk, 24-table/225-column statement mapping and transitive transaction/helper review. The opt-in multi-route HTTP suite remains separate from the current always-on Shared CI coverage unless CI explicitly enables and provisions its prerequisites.
 
 No runtime, schema, migration, test behavior, workspace or CI workflow changed in this audit. No route is marked HTTP-accepted by virtue of its service integration test.
+
+
+## 40. Authentication rate-limit implementation and test crosswalk (2026-12-27)
+
+**Audited baseline:** `eae0f007e1d28dc6ee5ade6b5cec01799c84aa3d`. Source identities: `lib/auth-rate-limit.ts` blob `411c1fb03fe15f3fd687ae57919124d8f662b9f7`; `tests/client-ip.test.ts` blob `461fff96849605184f8eeac9f11978d3da279bce`; `tests/opaque-login-http.integration.test.ts` blob `21683ab1e9990c2202717060f3568cd183386344`.
+
+### 40.1 Observed implementation
+
+- Bucket identity is SHA-256 over normalized `scope:identifier` (trimmed and lowercased); the raw identifier/IP is not persisted in the rate-limit key.
+- Client IP is accepted only through the explicitly configured trusted proxy header. With no trusted-header configuration, malformed/list-valued/untrusted values resolve to the shared `unknown` bucket. The existing `tests/client-ip.test.ts` covers absent trust configuration, explicit `x-real-ip`, IPv6, malformed values and list-valued header rejection; therefore the gap is not “no client-IP tests”.
+- Each bucket mutation uses one PostgreSQL `INSERT ... ON CONFLICT DO UPDATE` to increment or reset its window atomically. The window uses PostgreSQL `NOW()`; `Retry-After` is calculated using application `Date.now()`. This is a clock-source difference to exercise under clock skew and boundary tests, not a confirmed defect.
+- `enforceAuthRateLimit` consumes buckets sequentially. If an earlier bucket is allowed and a later bucket rejects, the earlier bucket's increment remains consumed; this partial-consumption behavior must be explicit in tests and accepted semantics.
+- A 429 response includes `Retry-After` and `Cache-Control: no-store`.
+- Best-effort cleanup is scheduled asynchronously after every 100 consumed buckets only when the supplied database object is exactly `applicationDb`; it removes rows whose `updatedAt` is older than 48 hours and swallows cleanup errors. Cleanup is maintenance, not an authorization decision, and its failure must never turn a rejected request into an allowed one.
+- The repository has no dedicated named `tests/auth-rate-limit.integration.test.ts` at this baseline. Existing client-IP helper tests and password-reset email-control tests are separate evidence and must not be represented as rate-limit bucket tests.
+
+### 40.2 Required PostgreSQL acceptance
+
+1. Same-key concurrent consumption across independent connections: no lost increments, exactly the configured number of allowed requests, and deterministic over-limit outcomes.
+2. Expired-window reset and boundary behavior using PostgreSQL time; exercise the application/database clock difference affecting `Retry-After`.
+3. Key normalization and SHA-256 persistence privacy; verify raw IP/identifier values do not appear in stored bucket keys.
+4. Multi-bucket partial consumption: prove and document that earlier bucket increments remain when a later bucket rejects.
+5. 429 status, body, `Retry-After` and `Cache-Control: no-store` assertions.
+6. Cleanup threshold, age predicate, successful deletion and swallowed cleanup failure; verify cleanup failure has no authorization effect.
+7. Keep cross-connection concurrency tests on committed fixtures with deterministic cleanup; a rollback-only per-test transaction cannot isolate writes made by other connections.
+
+### 40.3 Limits
+
+This is a source/test crosswalk, not proof of concurrency correctness or branch closure. No rate-limit runtime behavior or tests were changed in this audit. The dedicated rate-limit PostgreSQL test suite remains OPEN.
+
+## 39.4 Exact opt-in HTTP suite scope and current CI execution
+
+The source at the audited baseline lists exactly these nine paths in `tests/opaque-login-http.integration.test.ts`:
+
+- `/api/auth/opaque/login/start`
+- `/api/auth/opaque/login/finish`
+- `/api/auth/login`
+- `/api/auth/register`
+- `/api/auth/forgot-password`
+- `/api/auth/reset-password`
+- `/api/account/password`
+- `/api/account/opaque-recovery-codes`
+- `/api/account/profile`
+
+The suite is guarded by `OPAQUE_HTTP_TEST_ENABLED === "true"`, a configured `AUTH_PERSISTENCE_TEST_DATABASE_URL`, and a non-root file-key-provider environment. The audited `.github/workflows/ci-checks.yml` does not set `OPAQUE_HTTP_TEST_ENABLED`; the PR workflow delegates to that shared workflow. Therefore the successful Shared CI run does **not** mean this opt-in scenario ran. The normal feature-disabled route suite still supplies only the two OPAQUE login start/finish 404 assertions. The nine-path suite does not cover OPAQUE email recovery start/confirm/verify-code, account devices or avatar.
+
+For the exact current HEAD `eae0f007e1d28dc6ee5ade6b5cec01799c84aa3d`, Push CI Run `52115151385` and PR Shared CI Run `52115157073` both completed successfully; PR Shared Job `161146944430` completed all listed steps successfully, including typecheck, Drizzle baseline/deploy/archive/database policy checks, unit and PostgreSQL integration tests, and production build. This CI result is a quality-gate result, not evidence that the opt-in HTTP scenario executed or that all 31 Route Handler methods passed HTTP acceptance.
+
+No runtime, schema, migration, test behavior, workspace or CI workflow changed. Stage 1 G4 remains IN_PROGRESS; the 31-route HTTP acceptance, transaction/helper transitive graph, complete table/column map, 13 REVIEW_REQUIRED asset dispositions and logger owner remain open.
