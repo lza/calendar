@@ -89,7 +89,8 @@
 - [x] PR #72 保持 Open / Draft / Unmerged；分支 HEAD 与 PR head SHA 一致。
 
 **Batch 0 — 当前执行**
-- [ ] 冻结全仓资产清单：页面/布局/Server 与 Client Components/static assets、API/Server Actions/middleware/cron/CLI、SSO 与 Calendar 领域源码、Drizzle schema/migrations/config/query/connection/transaction/tests、认证/密钥/session/rate-limit/audit/authorization、contracts/config、fixtures、scripts、CI、docs、deploy/env。
+- [x] 从精确 HEAD `41c1eeb99a0de4cf000ff6408febfbdedc083a4b` 生成全仓资产所有权初始清单 `docs/architecture/stage-1-g4-asset-ownership-manifest.json`：覆盖 474 个 tracked blobs，owner 分布 root-tooling=180、sso=126、calendar=157、platform-shared=11。
+- [ ] 复核 manifest 中 13 个 REVIEW_REQUIRED 项及所有 SSO/Calendar 初始归属；未完成前不得机械迁移。
 - [ ] 每项登记当前路径、目标 package/path、唯一 owner、runtime、消费者/importers、数据库归属、共享理由、迁移批次、依赖/风险、测试与验收证据。
 - [ ] 建立机器校验：资产无遗漏、无重复 owner、无未分配 runtime entry；root tooling/config 例外显式登记。
 - [ ] 清单通过独立审查后，创建 `pnpm-workspace.yaml` 与五个目标 package manifests：`apps/sso`、`apps/calendar`、`packages/sso-contracts`、`packages/sso-sdk`、`packages/config`。
@@ -100,6 +101,15 @@
 - 不重开 WP0；本清单属于 G4 实施前置。
 - 不提前拆分 SSO/Calendar 物理数据库（阶段 6/7），不提前改造 Drizzle/Prisma 权威边界（阶段 5），不重写授权/审计语义（阶段 2/8/9），不实施部署分离（阶段 10）。
 - 所有迁移必须保持 PR #72 Open / Draft / Unmerged；不得改写历史或降低既有 CI 门禁。
+
+
+### Batch 0 资产清单初始盘点（基于 41c1eeb99a0de4cf000ff6408febfbdedc083a4b）
+
+- 资产清单：`docs/architecture/stage-1-g4-asset-ownership-manifest.json`，源树 474 个 tracked blobs，未截断；每个路径一条初始记录。
+- 初始 owner 统计：root-tooling=180、sso=126、calendar=157、platform-shared=11。
+- 当前有 13 个 REVIEW_REQUIRED 项，涉及跨域/过渡数据库runtime、共享schema/validator、全局layout/header、共享logger等；这些项目未被假装为最终归属审查完成。
+- 当前清单是路径级初始盘点，不代表动态导入/实际消费者已审计。下一步以 AST/import graph、Next route entry 与 CI扫描结果逐项复核 owner、runtime、DB归属、消费者和目标路径。
+- REVIEW_REQUIRED 项获得明确处置、资产完整性机器校验通过前，不创建 workspace manifests、不移动业务源码；此限制不重开 WP0。
 
 ### 阶段 4：逻辑引用与应用层完整性（历史候选证据；阶段状态 NOT_STARTED）
 
@@ -5562,3 +5572,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 1. 从当前精确 HEAD 建立可核验的全仓资产清单，覆盖源码、路由、DB/Drizzle、身份安全、审计、测试、脚本、CI、文档和部署配置。
 2. 补齐唯一 owner、目标路径、runtime、消费者、DB 归属、迁移批次、风险与验收证据，并加入 fail-closed 完整性检查。
 3. Batch 0 骨架提交通过完整 PR Shared CI 与 Push CI 后，再进入 Batch 1；失败则先修复，不启动后续批次。
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：全仓资产初始清单
+
+- 资产来源：Git tree `41c1eeb99a0de4cf000ff6408febfbdedc083a4b`，recursive tree 未截断，474 个 tracked blobs。
+- 新增机器可读清单 `docs/architecture/stage-1-g4-asset-ownership-manifest.json`，逐项记录 path / owner / domain / runtime / target / shared / splitRequired / disposition / note。
+- 初始归属统计：root-tooling=180、sso=126、calendar=157、platform-shared=11；13 项标记 REVIEW_REQUIRED，主要为跨域数据库runtime/聚合schema、layout/header、共享logger。
+- 未核验消费者/动态依赖前不得移动业务源码；本提交不改运行时代码、数据库、Drizzle migration、测试行为或CI workflow；不创建workspace。
+- 下一步：复核 REVIEW_REQUIRED 项和依赖图，补齐目标路径与运行时入口映射；添加fail-closed完整性验证后，再创建Batch 0 workspace skeleton。
