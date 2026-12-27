@@ -5479,3 +5479,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 完整 Shared CI 随后在 `Verify shared Drizzle PostgreSQL pool contract` 失败。日志定位到 `scripts/check-drizzle-runtime-contract.mjs` 的 `legacyRuntimePattern` 扫描把 `scripts/lib/monorepo-boundary-policy.mjs` 内的 `@prisma/client` 禁止导入黑名单字符串误判为 Prisma runtime API。该文件是静态治理策略模块，不属于应用运行时。
 - 修复：将 `scripts/lib/monorepo-boundary-policy.mjs` 加入 Drizzle runtime scanner 的 `excludedNonRuntimeChecks`；保留应用源码、数据库runtime、依赖清单的 Prisma-free 强制检查，不降低扫描器严格度、不改变运行时代码。
 - 当前提交的完整 PR Shared CI 待重新验收。G3 仍 IN_PROGRESS，直到完整 CI 通过及中央矩阵/执行台账收口；G4 保持 NOT_STARTED。
+
+
+## 2026-12-27 — 阶段 1 G3 package exports 与依赖声明边界补齐（CI 待验收）
+
+- 在 G3 设计基线中已规定 package exports 子路径显式化、browser/server 不混用，以及跨 package import 通过 workspace dependency 与 exports contract；本轮实现补齐这些约束。
+- `validatePackageGraph` 现在校验 wildcard exports、混合 subpath/condition 层级、无目标导出，以及 browser/client/server 导出目标的 server/DB/secret 与 browser/client 污染。
+- `validateSourceBoundaries` 现在要求跨 package bare import 在源 package manifest 中声明 `workspace:` dependency，目标 package 显式 exports 被导入子路径；browser/client 入口拒绝 server subpath，server 入口拒绝 browser/client subpath；根导入必须有 browser/client condition 才能用于 client entry。
+- 新增合法/非法 exports fixtures 与正负向 import tests。新策略需重新满足 100% 行/分支/函数覆盖并通过完整 Shared CI；G3 仍 IN_PROGRESS，G4 仍 NOT_STARTED。

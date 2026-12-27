@@ -15,7 +15,8 @@ G3 将 G2 已追踪的七项 G0 边界要求转化为可重复、可负向验证
 - package name 必须唯一；workspace dependency 必须解析到真实 package；不允许未知 workspace package、循环依赖或依赖方向违规。
 - 目标允许依赖方向沿用 G0：apps → contracts/SDK；SDK → contracts；contracts 仅依赖纯类型/schema 能力；任何 package 不得依赖另一个 app。
 - 不允许通过根 package 的隐式 alias 或相对路径跨越未来 app/package 边界。
-- exports 子路径必须明确；browser/server 子路径不得混用。G3 只校验声明与静态依赖边界，不要求此时存在目标 packages。
+- 对已声明 `exports` 的 workspace package，禁止通配符导出、混合 subpath/condition 层级和无目标导出；`./browser` / `./client` 不得指向 server/DB/secret 目标，`./server` 不得指向 browser/client 目标。
+- 跨 package bare import 必须同时满足源 package manifest 声明 `workspace:` dependency、目标 package 显式 exports 对应 subpath；browser/client 入口不得导入 `./server`，server 入口不得导入 `./browser` / `./client`。client 根导入仅在目标 root export 明确提供 browser/client condition 时允许。
 
 ### 2.2 Source import 与领域边界
 - 扫描 TS/TSX/JS/JSX 的静态 import、export-from、动态 import 和 require 字面量。

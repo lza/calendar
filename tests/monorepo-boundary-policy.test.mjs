@@ -510,3 +510,59 @@ test("covers implicit root package paths and default alias map", () => {
   });
   assert.equal(resolveAlias("@missing/path"), null);
 });
+
+
+const explicitSdkExports = {
+  ".": { types: "./dist/index.d.ts", browser: "./dist/browser.js", node: "./dist/server.js" },
+  "./browser": "./dist/browser.js",
+  "./server": "./dist/server.js",
+};
+
+test("accepts explicit workspace export subpaths with separated browser and server targets", () => {
+  const graph = [
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/sso", manifest: manifest("@app/sso", { dependencies: { "@pkg/sdk": "workspace:*" } }) },
+    { path: "packages/sso-sdk", manifest: manifest("@pkg/sdk", { exports: explicitSdkExports }) },
+  ];
+  assert.deepEqual(validatePackageGraph(graph), []);
+  const files = [
+    { path: "apps/sso/src/client.tsx", content: '"use client"; import sdk from "@pkg/sdk/browser";' },
+    { path: "apps/sso/src/server.ts", content: 'import sdk from "@pkg/sdk/server";' },
+  ];
+  assert.deepEqual(validateSourceBoundaries({ files, packages: graph }), []);
+});
+
+test("rejects undeclared workspace imports, unexported subpaths, and mixed browser/server entrypoints", () => {
+  const graph = [
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/sso", manifest: manifest("@app/sso") },
+    { path: "packages/sso-sdk", manifest: manifest("@pkg/sdk", { exports: explicitSdkExports }) },
+  ];
+  const files = [
+    { path: "apps/sso/src/client.tsx", content: '"use client"; import sdk from "@pkg/sdk/server"; import missing from "@pkg/sdk/private";' },
+    { path: "apps/sso/src/server.ts", content: 'import sdk from "@pkg/sdk/browser";' },
+  ];
+  const errors = validateSourceBoundaries({ files, packages: graph });
+  assert.ok(errors.some(error => error.includes("without a declared workspace dependency")));
+  assert.ok(errors.some(error => error.includes("does not explicitly export imported subpath")));
+  assert.ok(errors.some(error => error.includes("Browser entry must not import server export")));
+  assert.ok(errors.some(error => error.includes("Server entry must not import browser/client export")));
+});
+
+test("rejects wildcard, malformed, empty, and mixed export maps", () => {
+  const errors = validatePackageGraph([
+    { path: ".", manifest: manifest("root") },
+    { path: "packages/wild", manifest: manifest("@pkg/wild", { exports: { "./*": "./dist/*.js" } }) },
+    { path: "packages/mixed", manifest: manifest("@pkg/mixed", { exports: { ".": "./index.js", browser: "./browser.js" } }) },
+    { path: "packages/empty", manifest: manifest("@pkg/empty", { exports: {} }) },
+    { path: "packages/invalid", manifest: manifest("@pkg/invalid", { exports: null }) },
+    { path: "packages/bad-browser", manifest: manifest("@pkg/bad-browser", { exports: { "./browser": "./server/index.js" } }) },
+    { path: "packages/bad-server", manifest: manifest("@pkg/bad-server", { exports: { "./server": "./browser/index.js" } }) },
+  ]);
+  assert.ok(errors.some(error => error.includes("wildcard")));
+  assert.ok(errors.some(error => error.includes("mix export subpaths")));
+  assert.ok(errors.some(error => error.includes("has no string target")));
+  assert.ok(errors.some(error => error.includes("invalid exports map")));
+  assert.ok(errors.some(error => error.includes("Browser/client export")));
+  assert.ok(errors.some(error => error.includes("Server export")));
+});

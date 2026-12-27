@@ -26,6 +26,68 @@ const packageKind = root => {
   return "package";
 };
 
+function collectExportTargets(value, targets = []) {
+  if (typeof value === "string") {
+    targets.push(value);
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectExportTargets(item, targets);
+  } else if (value && typeof value === "object") {
+    for (const item of Object.values(value)) collectExportTargets(item, targets);
+  }
+  return targets;
+}
+
+function validatePackageExports(item) {
+  const errors = [];
+  const exports = item.manifest?.exports;
+  if (exports === undefined) return errors;
+  let entries;
+  if (typeof exports === "string") {
+    entries = [[".", exports]];
+  } else if (exports && typeof exports === "object" && !Array.isArray(exports)) {
+    const keys = Object.keys(exports);
+    const hasSubpathKeys = keys.some(key => key.startsWith("."));
+    entries = hasSubpathKeys ? Object.entries(exports) : [[".", exports]];
+    if (hasSubpathKeys && keys.some(key => !key.startsWith("."))) {
+      errors.push("Package " + item.path + " must not mix export subpaths and condition keys at the same level.");
+    }
+  } else {
+    errors.push("Package " + item.path + " has an invalid exports map.");
+    return errors;
+  }
+  for (const [subpath, mapping] of entries) {
+    if (!subpath.startsWith(".")) errors.push("Package " + item.path + " has a non-explicit export key " + subpath + ".");
+    if (subpath.includes("*")) errors.push("Package " + item.path + " must declare explicit export subpaths; wildcard " + subpath + " is forbidden.");
+    const targets = collectExportTargets(mapping);
+    if (targets.length === 0) errors.push("Package " + item.path + " export " + subpath + " has no string target.");
+    if (subpath === "./browser" || subpath === "./client") {
+      if (targets.some(target => /(?:^|\/)(?:server|db|secrets?)(?:\/|\.|$)/i.test(target))) {
+        errors.push("Browser/client export " + item.path + subpath + " must not point to server, database, or secret modules.");
+      }
+    }
+    if (subpath === "./server" && targets.some(target => /(?:^|\/)(?:browser|client)(?:\/|\.|$)/i.test(target))) {
+      errors.push("Server export " + item.path + subpath + " must not point to browser/client modules.");
+    }
+  }
+  return errors;
+}
+
+function hasExportSubpath(exports, subpath) {
+  if (typeof exports === "string") return subpath === ".";
+  if (!exports || typeof exports !== "object" || Array.isArray(exports)) return false;
+  const keys = Object.keys(exports);
+  const hasSubpathKeys = keys.some(key => key.startsWith("."));
+  return hasSubpathKeys ? Object.hasOwn(exports, subpath) : subpath === ".";
+}
+
+function hasExportCondition(value, conditions) {
+  if (!value || typeof value !== "object") return false;
+  if (Array.isArray(value)) return value.some(item => hasExportCondition(item, conditions));
+  return Object.entries(value).some(([key, nested]) =>
+    conditions.includes(key) || hasExportCondition(nested, conditions),
+  );
+}
+
 export function validatePackageGraph(manifests) {
   const errors = [];
   if (!Array.isArray(manifests) || manifests.length === 0) return ["At least the root package manifest is required."];
@@ -46,6 +108,7 @@ export function validatePackageGraph(manifests) {
     }
   }
   const edges = new Map(packages.map(item => [item.path, []]));
+  for (const item of packages) errors.push(...validatePackageExports(item));
   for (const item of packages) {
     const manifest = item.manifest ?? {};
     const dependencies = Object.assign({}, manifest.dependencies, manifest.devDependencies, manifest.optionalDependencies, manifest.peerDependencies);
@@ -181,6 +244,35 @@ export function validateSourceBoundaries({ files, packages, aliases = {} }) {
           targetOwner = findOwner(targetFile, packageList);
         } else {
           targetOwner = findOwner(localTarget, packageList);
+        }
+      }
+      if (packageName && sourceOwner && targetOwner && sourceOwner.path !== targetOwner.path) {
+        const sourceDependencies = Object.assign(
+          {},
+          sourceOwner.manifest?.dependencies,
+          sourceOwner.manifest?.devDependencies,
+          sourceOwner.manifest?.optionalDependencies,
+          sourceOwner.manifest?.peerDependencies,
+        );
+        if (typeof sourceDependencies[packageName] !== "string" || !sourceDependencies[packageName].startsWith("workspace:")) {
+          errors.push("Package " + sourceOwner.path + " imports " + packageName + " without a declared workspace dependency.");
+        }
+        const targetKind = packageKind(targetOwner.path);
+        if (targetKind !== "app" && targetKind !== "root") {
+          const subpath = specifier === packageName ? "." : "." + specifier.slice(packageName.length);
+          const exports = targetOwner.manifest?.exports;
+          if (!hasExportSubpath(exports, subpath)) {
+            errors.push("Package " + targetOwner.path + " does not explicitly export imported subpath " + subpath + ".");
+          }
+          if (isClientEntry(file) && subpath === "." && !hasExportCondition(exports, ["browser", "client"])) {
+            errors.push("Browser entry " + file.path + " must import an explicit browser/client export from " + packageName + ".");
+          }
+          if (isClientEntry(file) && subpath.startsWith("./server")) {
+            errors.push("Browser entry must not import server export " + specifier + ": " + file.path + ".");
+          }
+          if (!isClientEntry(file) && (subpath.startsWith("./browser") || subpath.startsWith("./client"))) {
+            errors.push("Server entry must not import browser/client export " + specifier + ": " + file.path + ".");
+          }
         }
       }
       if (sourceOwner && targetOwner && sourceOwner.path !== targetOwner.path) {
