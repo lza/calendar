@@ -294,3 +294,15 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 本批只追加蓝图、manifest、中央矩阵和执行台账证据；未修改runtime/schema/migration/test behavior/CI workflow。24表其余statement/column map和31路由HTTP验收继续OPEN；13项REVIEW_REQUIRED不变，workspace仍不得创建。
 
 **下一步**：关闭注入回调的具体调用目标；继续遍历剩余事务服务及外部I/O边界；并行补齐23张表逐语句读写映射和31条Route Handler的HTTP结果断言映射。
+
+
+### 阶段 1 G4 — Transaction callback 注入边界闭合与服务扩展审查（2026-12-27）
+
+- 精确源码基线：`a4d445adc0be018e7e4368e9b712ebfe573dd19d`；PR Shared CI Run `52098745859` completed / success，Job `161094440067` 45/45 steps success。
+- `completeRecoveryWithChallenge` 的已审调用位于 `tests/auth-persistence.integration.test.ts`，回调仅返回值、修改测试局部标记、模拟异常回滚或等待并发测试门闩；在本轮核验的31条生产Route Handler清单中未发现生产调用。该通用回调当前没有已识别的生产外部I/O路径；若未来引入生产调用，必须限制回调合同。
+- `consumePasswordResetToken` 的生产调用来自 `POST /api/auth/reset-password`，不传入依赖覆盖；默认 `revokeUserAuthSessions(tx)` 只使用事务连接。唯一已审覆盖来自集成测试，故意抛出异常验证事务回滚。两项此前的注入依赖疑点均按“当前已审生产调用路径”关闭。
+- 扩展审查 account registration/devices/profile audit、OPAQUE recovery-code consume/store、OPAQUE registration、password change、key rotation、password-reset email-control/token persistence、session creation等事务服务。已审callback以数据库读写/审计为主；proof verification、密码hash、token hash等局部计算在事务外或调用方预先完成。
+- 明确SMTP边界：forgot-password Route Handler先预留token和邮件预算，随后在事务外调用 `sendPasswordResetEmail`，再以独立事务记录投递结果。明确OPAQUE login-state key-provider wrap/unwrap在事务外执行。禁止把这些provider/SMTP操作移入数据库事务。
+- 本轮只追加蓝图、manifest、中央矩阵与执行台账；没有runtime/schema/migration/test behavior/CI workflow变更。事务helper全图仍PARTIAL_OPEN；23表statement/column map、31路由HTTP crosswalk、13项REVIEW_REQUIRED继续OPEN。
+
+**下一步**：继续补齐事务服务剩余调用点与provider实现边界；同时按业务域逐表推进SQL/Drizzle statement→table→column→transaction映射，并开始逐路由HTTP断言证据表。

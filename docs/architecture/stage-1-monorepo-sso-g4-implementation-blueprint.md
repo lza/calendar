@@ -586,3 +586,46 @@ A source-level absence of direct network calls in a callback is not sufficient w
 ### 18.4 Disposition
 
 This pass advances the transaction-helper audit but does not close it. No runtime code, schema, migration, test behavior, or CI workflow changed. Continue with the unresolved callback edges and remaining transaction-owning services, then complete the remaining 23-table statement/column map and 31-route HTTP assertion crosswalk. G4 workspace creation and source movement remain unauthorized.
+
+
+## 19. Transaction callback dependency closure — second pass (2026-12-27)
+
+**Audited source baseline:** `a4d445adc0be018e7e4368e9b712ebfe573dd19d`. This section refines the open injected-callback findings from §18 and expands the reviewed transaction-owner inventory. It remains a bounded source audit, not a claim that every dynamic or indirect repository call has been exhaustively resolved.
+
+### 19.1 Injected callback edges
+
+- `completeRecoveryWithChallenge` in `lib/security/auth-persistence.ts` accepts a caller-supplied `complete(tx)`. The reviewed call sites are in `tests/auth-persistence.integration.test.ts`: callbacks return a value, set test-local flags, or deliberately throw / wait on a test gate; they do not perform network, SMTP, filesystem, or provider I/O. The function is exercised by integration tests. No production Route Handler in the reviewed route inventory calls this generic completion helper. The helper therefore has no production external-I/O callback identified in this pass; its generic callback contract remains a design surface that must be constrained if a production caller is introduced.
+- `consumePasswordResetToken` in `lib/security/password-reset-consumption.ts` defaults `revokeSessions` to the statically imported `revokeUserAuthSessions`. The production `POST /api/auth/reset-password` caller supplies no override. The only reviewed override is the integration-test fault injection in `tests/auth-persistence.integration.test.ts`, which throws deliberately to assert transaction rollback. The default helper receives the active `tx` and performs DB reads/locks/writes only. The earlier open item is closed for current production call paths; the test injection is explicitly classified as test-only.
+- `recordRejectedVersionMutation` is invoked from the reviewed Calendar version mutation paths after the main transaction outcome; it opens a separate audit transaction rather than nesting an independent transaction inside the mutation callback.
+
+### 19.2 Expanded transaction-owner review
+
+| Source / operation | Transaction callback behavior | External work boundary | Result |
+|---|---|---|---|
+| `lib/security/account-registration.ts` | Inserts User, CalendarSettings and AuthAuditEvent using `tx` | No external work in callback | DB-only |
+| `lib/security/account-devices.ts` | Reads device rows and writes list audit using `tx` | No external work in callback | DB-only |
+| `lib/security/account-profile-audit.ts` | Reads/updates profile/avatar and appends audit using `tx` | Avatar bytes are supplied before callback; no file/network access in callback | DB-only |
+| `lib/security/opaque-recovery-code-consumption.ts` | Hashes submitted code before transaction; locks/consumes code, advances recovery state, writes audit through `tx` | Hashing is local CPU work before transaction | DB-only callback |
+| `lib/security/opaque-recovery-code-store.ts` | Locks user/credential and replaces code rows with audit through `tx` | Random generation/hash are local crypto; verify exact placement in source before any future refactor | No network/provider call found in reviewed callback |
+| `lib/security/opaque-registration.ts` | Registration challenge and credential transitions use `tx` | OPAQUE protocol response generation belongs to Route Handler boundary, not these DB callbacks | DB-only callbacks |
+| `lib/security/password-change.ts` | Locks User/Credential, changes credential version, revokes sessions and writes audit | Password hash is prepared by caller before entering service | DB-only callback |
+| `lib/security/auth-key-rotation.ts` | Locks and transitions OPAQUE key-version rows | Key-file/provider provisioning must remain outside the callback; this pass reviewed the DB transaction body only | DB callback; provider boundary separately tracked |
+| `lib/security/password-reset-email-control.ts` | Reserves email budget and records delivery outcome with row locks and updates | SMTP delivery is performed by `POST /api/auth/forgot-password` between the reservation and outcome transactions | Correctly separated from DB transaction |
+| `lib/security/password-reset.ts` | Token reservation/consumption metadata operations use DB transactions | Email delivery is not performed by these transaction callbacks | DB-only callbacks |
+| `lib/session.ts` | Session creation and credential-version synchronization use DB transaction | Cookie writes occur after the database operation; token hashing is local CPU work | No external network I/O in reviewed callback |
+| `lib/security/opaque-login-state.ts` | Persists encrypted login state with `tx` | Key-provider lookup/wrap and unwrap remain outside transaction; encryption is local CPU work | Boundary confirmed |
+| `lib/security/opaque-account-recovery-email.ts` | Token confirmation and recovery state/audit updates use `tx` | Token generation/hash occurs before callback; email delivery belongs to route/service orchestration outside the callback | DB-only callbacks |
+| `lib/security/device-enrollment.ts` | Challenge and device/session transitions plus audit use `tx` | Signature/proof verification is performed before the completion transaction | DB-only callbacks |
+
+### 19.3 Email and cryptographic provider boundaries
+
+- The password-reset Route Handler reserves a token and email-delivery budget through database services, constructs the reset URL, then calls `sendPasswordResetEmail` outside those database transactions. Delivery success/failure is recorded by a subsequent transaction. Do not move SMTP into a transaction callback.
+- OPAQUE login-state DEK wrapping/unwrapping is performed by the configured key provider outside database transactions. The database callback only persists or reads the wrapped envelope and ciphertext.
+- Device-enrollment proof verification and OPAQUE protocol response generation are route/service orchestration work outside the reviewed persistence callbacks.
+- This pass does not prove that every provider implementation is safe under all runtime conditions; it proves only that the reviewed call paths do not invoke those providers from the listed database callbacks.
+
+### 19.4 Updated disposition
+
+- The two §18 injected dependency questions are closed for current production call paths: recovery completion callback use is test-only in the reviewed source inventory; password-reset production uses the default DB-only revocation helper, while the injected throwing callback is a rollback test.
+- The wider transaction/helper audit remains **PARTIAL_OPEN**. Dynamic/computed imports, all callsites outside the reviewed inventory, full filesystem/provider implementation traversal, and remaining service/table statement maps are not certified complete.
+- No runtime code, schema, migration, test behavior, or CI workflow changed in this documentation batch. The 23-table statement/column map and 31-route HTTP assertion crosswalk remain open; G4 workspace creation and source movement remain unauthorized.

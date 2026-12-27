@@ -5809,3 +5809,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 本批仅更新蓝图、中央矩阵和manifest证据；无运行时代码、数据库、migration、测试行为或CI workflow变更。24表其余逐语句映射与31路由HTTP crosswalk仍OPEN；13项 REVIEW_REQUIRED未减少。
 
 **下一步**：追踪所有注入回调的具体实现和调用点；完成剩余事务服务helper递归；并行推进剩余23表statement/column map与31路由HTTP断言矩阵。
+
+
+## 2026-12-27 — G4 Batch 0：Transaction callback 注入边界闭合与服务扩展审查
+
+- 精确源码基线 `a4d445adc0be018e7e4368e9b712ebfe573dd19d`；PR Shared CI Run `52098745859` completed / success，Job `161094440067` 45/45 steps success。
+- `completeRecoveryWithChallenge` 已审调用位于 auth persistence integration tests，回调仅测试局部操作/返回值/模拟失败，不属于已审生产Route Handler路径；未来若增加生产调用，必须约束其callback合同。
+- Password-reset生产Route Handler不注入 `revokeSessions`，使用默认 `revokeUserAuthSessions(tx)`；唯一已审注入覆盖为测试回滚故障注入。两个此前的callback疑点按当前生产调用路径闭合。
+- 扩展核验 account registration/devices/profile audit、OPAQUE recovery-code consume/store、registration、password change、key rotation、reset email-control/token persistence、session事务服务。
+- SMTP投递位于password-reset token/email budget reservation事务之外，并在投递后用独立事务记录结果；OPAQUE key-provider wrap/unwrap也位于数据库事务之外。
+- 事务helper全图仍PARTIAL_OPEN；未修改运行时代码/数据库/migration/test behavior/CI workflow。23表statement/column map、31路由HTTP crosswalk和13项REVIEW_REQUIRED继续OPEN。
+
+**下一步**：继续核验剩余事务调用点/provider实现边界；按域完成表级SQL/Drizzle读写列映射，并开始逐路由HTTP结果断言证据。

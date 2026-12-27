@@ -5432,7 +5432,8 @@
       "The 24-table first-pass table→service map is not a statement-level SQL read/write map or transitive transaction/helper graph.",
       "Current Shared CI skips the opt-in OPAQUE HTTP integration scenario; only feature-disabled OPAQUE login handler tests execute in the unit suite.",
       "Root shell source contract is now partially verified at exact baseline 59e8405722b510a52158134c60f94cf3e1f650c0; DTO/error semantics and exhaustive UI/HTTP assertions remain unresolved.",
-      "A first recursive transaction-helper pass is recorded at cd22301659ab4cba6313f0fdf782e7ab95124a98; injected callback edges and remaining transaction services are still open."
+      "A first recursive transaction-helper pass is recorded at cd22301659ab4cba6313f0fdf782e7ab95124a98; injected callback edges and remaining transaction services are still open.",
+      "Second transaction-helper pass at a4d445adc0be018e7e4368e9b712ebfe573dd19d closes the two injected callback questions for reviewed production call paths and records SMTP/key-provider boundaries; repository-wide graph remains PARTIAL_OPEN."
     ],
     "directImportScan": {
       "scannedSourceFiles": 228,
@@ -6423,6 +6424,104 @@
         "No exhaustive scan of computed/dynamic calls, filesystem APIs, or all external provider adapters has been completed.",
         "No runtime or test behavior was changed."
       ]
+    },
+    "transactionHelperAuditFollowup": {
+      "auditedHead": "a4d445adc0be018e7e4368e9b712ebfe573dd19d",
+      "auditedAt": "2026-12-27",
+      "status": "PARTIAL_OPEN",
+      "callbackEdges": [
+        {
+          "symbol": "completeRecoveryWithChallenge",
+          "source": "lib/security/auth-persistence.ts",
+          "evidence": [
+            "Reviewed usages are in tests/auth-persistence.integration.test.ts.",
+            "Callbacks return values, update test-local flags, throw intentionally for rollback verification, or wait on a test gate.",
+            "No production Route Handler caller was found in the reviewed 31-route inventory."
+          ],
+          "disposition": "No production external-I/O callback identified in this pass. Keep the generic callback contract constrained if a production caller is introduced.",
+          "status": "CLOSED_FOR_REVIEWED_PRODUCTION_PATHS"
+        },
+        {
+          "symbol": "consumePasswordResetToken.dependencies.revokeSessions",
+          "source": "lib/security/password-reset-consumption.ts",
+          "evidence": [
+            "Production POST /api/auth/reset-password calls consumePasswordResetToken without dependency override.",
+            "Default is the statically imported revokeUserAuthSessions(tx, userId), which uses the supplied transaction for DB reads/locks/writes.",
+            "The reviewed override in tests/auth-persistence.integration.test.ts deliberately throws to verify rollback."
+          ],
+          "disposition": "Production dependency edge closed; injected override is test-only fault injection.",
+          "status": "CLOSED_FOR_REVIEWED_PRODUCTION_PATHS"
+        }
+      ],
+      "expandedTransactionOwners": [
+        {
+          "source": "lib/security/account-registration.ts",
+          "result": "DB inserts and audit use tx; no external work in callback."
+        },
+        {
+          "source": "lib/security/account-devices.ts",
+          "result": "Device reads and audit insert use tx; DB-only callback."
+        },
+        {
+          "source": "lib/security/account-profile-audit.ts",
+          "result": "Profile/avatar DB reads/writes and audit use tx; bytes supplied before callback."
+        },
+        {
+          "source": "lib/security/opaque-recovery-code-consumption.ts",
+          "result": "Recovery-code digest is computed before transaction; DB consume/state/audit use tx."
+        },
+        {
+          "source": "lib/security/opaque-recovery-code-store.ts",
+          "result": "Credential/code rows and audit use tx; no network/provider call found in reviewed callback."
+        },
+        {
+          "source": "lib/security/opaque-registration.ts",
+          "result": "Challenge and credential DB transitions use tx; protocol response generation is outside persistence callback."
+        },
+        {
+          "source": "lib/security/password-change.ts",
+          "result": "Credential mutation, session revocation and audit use tx; password hash prepared by caller."
+        },
+        {
+          "source": "lib/security/auth-key-rotation.ts",
+          "result": "Key-version row transition uses tx; provider/key-file boundary remains separately tracked."
+        },
+        {
+          "source": "lib/security/password-reset-email-control.ts",
+          "result": "Email budget reservation/outcome are separate DB transactions; SMTP send is between them in Route Handler."
+        },
+        {
+          "source": "lib/security/password-reset.ts",
+          "result": "Reset-token persistence callbacks are DB-only; SMTP is not inside them."
+        },
+        {
+          "source": "lib/session.ts",
+          "result": "Session DB operations use transaction; cookie writes occur after DB operation."
+        },
+        {
+          "source": "lib/security/opaque-login-state.ts",
+          "result": "Key-provider wrap/unwrap outside DB transaction; tx handles persistence."
+        },
+        {
+          "source": "lib/security/opaque-account-recovery-email.ts",
+          "result": "Token hash/generation outside callback; recovery state/audit use tx."
+        },
+        {
+          "source": "lib/security/device-enrollment.ts",
+          "result": "Proof verification before transaction; DB state/audit in callback."
+        }
+      ],
+      "emailBoundary": {
+        "source": "app/api/auth/forgot-password/route.ts",
+        "result": "Password-reset token/email budget reservations happen before SMTP; sendPasswordResetEmail runs outside DB transaction; delivery outcome is persisted in a later transaction.",
+        "status": "VERIFIED_FOR_REVIEWED_PATH"
+      },
+      "limitations": [
+        "The transaction/helper graph remains partial; no claim of exhaustive dynamic/computed call coverage.",
+        "Provider implementations and filesystem/key-file internals were not exhaustively traversed.",
+        "Remaining table statement/column mapping and route-level HTTP assertions are separate open work."
+      ],
+      "runtimeChanges": false
     }
   }
 }
