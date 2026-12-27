@@ -239,8 +239,8 @@ function collectSelectedExportTargets(mapping, browserEntry) {
 function resolvePackageExportFile(packageRoot, target, fileMap) {
   if (typeof target !== "string" || !target.startsWith("./")) return null;
   const localTarget = normalize(path.posix.join(packageRoot, target.slice(2)));
-  const javascriptSuffix = /\\.(?:js|jsx|mjs|cjs)$/.test(localTarget);
-  const extensionless = javascriptSuffix ? localTarget.replace(/\\.(?:js|jsx|mjs|cjs)$/, "") : localTarget;
+  const javascriptSuffix = /\.(?:js|jsx|mjs|cjs)$/.test(localTarget);
+  const extensionless = javascriptSuffix ? localTarget.replace(/\.(?:js|jsx|mjs|cjs)$/, "") : localTarget;
   const candidates = [
     localTarget,
     ...SOURCE_EXTENSIONS.map(ext => localTarget + ext),
