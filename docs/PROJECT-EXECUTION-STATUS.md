@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE（G3 实现 SHA 5268d3451c079be6dad751656121feff88166554 的 PR CI Run 52079389564 success）；阶段 1 G4 NOT_STARTED；G3 实现与收口提交均已通过精确 SHA 的 PR/Push CI，现编制 G4 实施蓝图，待蓝图文档 CI 验收后准入。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
+> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（蓝图准入 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a` 的 PR Shared CI Run `52080890916` / Job `161037112648` success，Push CI Run `52080884561` success）；当前执行 Batch 0 的资产所有权冻结与 workspace 骨架准备。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -47,7 +47,7 @@
 
 | 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
 |---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 设计蓝图编制中，实施 NOT_STARTED** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
+| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（Batch 0：资产所有权冻结与 workspace 骨架）** | G4 蓝图准入 CI 已通过；当前仍为 root-only 单体，尚未创建 workspace 或移动业务源码。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE（G3 实现 SHA 5268d3451c079be6dad751656121feff88166554 的 PR Shared CI Run 52079389564 success）；阶段 1 G4 NOT_STARTED；蓝图文档已提交，首轮 CI 因矩阵状态字段格式错误失败，正在修正；阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（准入 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`，PR Shared CI Run `52080890916` / Job `161037112648` success，Push CI Run `52080884561` success）；当前执行 Batch 0 资产所有权冻结与 workspace 骨架准备；阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -80,6 +80,26 @@
 3. AST 传递依赖检查和 change-impact / required-job contract 均 fail closed。
 4. 现有 Shared CI 强制执行全部 G3 checks，精确 SHA 的 PR Shared CI 全部成功。
 5. 更新中央矩阵和本台账的实现、测试、CI 证据后，才准入 G4。
+
+
+### 阶段 1：Monorepo / SSO 总体架构 — G4 workspace 与源码所有权迁移（进行中）
+
+**准入证据**
+- [x] G4 蓝图与文档注册表已提交；修复后准入 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a` 的 PR Shared CI Run `52080890916` / Job `161037112648` success，Push CI Run `52080884561` success。
+- [x] PR #72 保持 Open / Draft / Unmerged；分支 HEAD 与 PR head SHA 一致。
+
+**Batch 0 — 当前执行**
+- [ ] 冻结全仓资产清单：页面/布局/Server 与 Client Components/static assets、API/Server Actions/middleware/cron/CLI、SSO 与 Calendar 领域源码、Drizzle schema/migrations/config/query/connection/transaction/tests、认证/密钥/session/rate-limit/audit/authorization、contracts/config、fixtures、scripts、CI、docs、deploy/env。
+- [ ] 每项登记当前路径、目标 package/path、唯一 owner、runtime、消费者/importers、数据库归属、共享理由、迁移批次、依赖/风险、测试与验收证据。
+- [ ] 建立机器校验：资产无遗漏、无重复 owner、无未分配 runtime entry；root tooling/config 例外显式登记。
+- [ ] 清单通过独立审查后，创建 `pnpm-workspace.yaml` 与五个目标 package manifests：`apps/sso`、`apps/calendar`、`packages/sso-contracts`、`packages/sso-sdk`、`packages/config`。
+- [ ] 仅建立 workspace 骨架与最小 contracts/config 边界；本批不迁移业务 runtime、不改变 API/认证/审计/Calendar 行为。
+- [ ] 精确 SHA 的 PR Shared CI 与 Push CI 全部通过后，才进入 Batch 1。
+
+**禁止事项**
+- 不重开 WP0；本清单属于 G4 实施前置。
+- 不提前拆分 SSO/Calendar 物理数据库（阶段 6/7），不提前改造 Drizzle/Prisma 权威边界（阶段 5），不重写授权/审计语义（阶段 2/8/9），不实施部署分离（阶段 10）。
+- 所有迁移必须保持 PR #72 Open / Draft / Unmerged；不得改写历史或降低既有 CI 门禁。
 
 ### 阶段 4：逻辑引用与应用层完整性（历史候选证据；阶段状态 NOT_STARTED）
 
@@ -5520,3 +5540,25 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 首轮蓝图提交 SHA `989d11659fd145f1cfc0e191a0d34d310966fba2` 的 PR Shared CI Run `52080458406` 失败，唯一失败步骤为 `Validate global requirement traceability matrix`。
 - 原因：阶段矩阵的机器状态列必须严格使用 `NOT_STARTED` / `IN_PROGRESS` / `COMPLETE` / `PENDING` / `BLOCKED`；说明文字必须放在证据列。文档生命周期注册检查已通过。
 - 修复仅将阶段 1 G4 状态单元格恢复为纯 `NOT_STARTED`，证据与下一步保留蓝图编制/CI准入说明；不提前启动 G4，不降低校验器约束。
+
+
+### 2026-12-27：阶段 1 G4 蓝图准入 CI 通过，启动 Batch 0
+
+**精确验收证据**
+- G4 蓝图修复提交 SHA：`99ebff649dd7a802c29e34a75ab1f2cdd946046a`。
+- Push CI Run `52080884561`：success。
+- PR Shared CI Run `52080890916`：completed / success；唯一共享质量门禁 Job `161037112648`：completed / success。
+- 分支 `feat/opaque-rfc9807-prototype` HEAD 与 PR #72 head 均为上述 SHA。
+- PR #72 状态仍为 Open / Draft / Unmerged；base `feat/auth-key-infrastructure` 未变。
+
+**状态更新**
+- 阶段 1 G4 从 NOT_STARTED 更新为 IN_PROGRESS；G0/G1/G2/G3 保持 COMPLETE。
+- G4 蓝图登记为实施中；Document Lifecycle Registry 中该蓝图继续保持 AUTHORITATIVE，不新增并行登记或进度系统。
+- 当前进入 Batch 0：全仓资产所有权冻结、运行时入口清点与机器校验；之后才创建五个 workspace 骨架。
+- 本次状态准入仅授权 Batch 0，不代表 workspace 已创建、源码已迁移或 G4 已完成。
+- 阶段 2–10 继续 NOT_STARTED；WP0 保持 CLOSED；Drizzle 仍按既有规则纳入阶段 5任务，不另设独立进度栏目。
+
+**下一步**
+1. 从当前精确 HEAD 建立可核验的全仓资产清单，覆盖源码、路由、DB/Drizzle、身份安全、审计、测试、脚本、CI、文档和部署配置。
+2. 补齐唯一 owner、目标路径、runtime、消费者、DB 归属、迁移批次、风险与验收证据，并加入 fail-closed 完整性检查。
+3. Batch 0 骨架提交通过完整 PR Shared CI 与 Push CI 后，再进入 Batch 1；失败则先修复，不启动后续批次。

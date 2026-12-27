@@ -1,6 +1,7 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 状态：**设计蓝图 / 待文档 CI 验收；G4 实施 NOT_STARTED**
+> 状态：**G4 IN_PROGRESS；蓝图准入 CI 已通过，当前执行 Batch 0（所有权清单与 workspace 骨架）**
+> 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
 
@@ -137,4 +138,4 @@
 - 本蓝图不修改 G0 冻结架构，不重开 WP0，不提前实施阶段 2–10。
 - 阶段 1 G4 结束后，阶段 2–10 仍按既有十阶段顺序分别完成 G0–G4；不得因 workspace 已创建而跳过阶段门槛。
 - 阶段 5负责 Drizzle 权威切换与历史 Prisma 档案最终验收；阶段 6/7负责 SSO/Calendar 独立数据库与运行环境；阶段 8/9负责 PDP/PEP 与管理治理；阶段 10负责集成、安全、生产部署和恢复验收。
-- G4 蓝图的设计文档 CI 通过后，更新中央矩阵/台账为 G4 IN_PROGRESS，再开始 Batch 0；未通过前不创建 workspace、不移动业务源码。
+- G4 蓝图准入 CI 已通过（SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`，PR Run `52080890916` / Job `161037112648` success；Push Run `52080884561` success）；中央矩阵/执行台账现已更新为 G4 IN_PROGRESS，准许启动 Batch 0。
