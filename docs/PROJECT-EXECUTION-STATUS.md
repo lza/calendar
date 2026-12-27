@@ -5471,3 +5471,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 同一 Run 中 `Enforce monorepo package/import/browser/server/change-impact boundaries` 已成功：root-only 模式识别 `carve-time-calendar`，required package 为根 package，required job 为 `ci`，扫描 235 个源码文件。
 - 修复：将两项新增静态治理脚本登记为 `repository-validation` / `auditRequired:false` / `implementationStatus:read-only`，不伪装为需业务审计的运维操作；并将已声明的 `governance:test-monorepo-boundaries`（100% lines/branches/functions）接入现有 Shared CI。
 - 本次失败后已修复并重新提交；精确 SHA 的 PR Shared CI 仍待验收。G3 保持 IN_PROGRESS，G4 保持 NOT_STARTED。
+
+
+## 2026-12-27 — G3 100% 覆盖率通过与 Drizzle 静态扫描器误报修复
+
+- PR Shared CI Run `52077359408`：G3 root-only 扫描成功；策略测试 100% 行、100% 分支、100% 函数覆盖全部通过；全部 43 项策略测试通过（当前 CI step 数量 43）；类型检查也通过。
+- 完整 Shared CI 随后在 `Verify shared Drizzle PostgreSQL pool contract` 失败。日志定位到 `scripts/check-drizzle-runtime-contract.mjs` 的 `legacyRuntimePattern` 扫描把 `scripts/lib/monorepo-boundary-policy.mjs` 内的 `@prisma/client` 禁止导入黑名单字符串误判为 Prisma runtime API。该文件是静态治理策略模块，不属于应用运行时。
+- 修复：将 `scripts/lib/monorepo-boundary-policy.mjs` 加入 Drizzle runtime scanner 的 `excludedNonRuntimeChecks`；保留应用源码、数据库runtime、依赖清单的 Prisma-free 强制检查，不降低扫描器严格度、不改变运行时代码。
+- 当前提交的完整 PR Shared CI 待重新验收。G3 仍 IN_PROGRESS，直到完整 CI 通过及中央矩阵/执行台账收口；G4 保持 NOT_STARTED。

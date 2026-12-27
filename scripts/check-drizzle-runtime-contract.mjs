@@ -44,6 +44,7 @@ for (const source of schemaFiles) {
 const excludedNonRuntimeChecks = new Set([
   "scripts/check-drizzle-runtime-contract.mjs",
   "scripts/check-document-governance.mjs",
+  "scripts/lib/monorepo-boundary-policy.mjs",
   "scripts/check-legacy-prisma-migrations.mjs",
   "scripts/export-legacy-prisma-migration-sha256.mjs",
 ]);
