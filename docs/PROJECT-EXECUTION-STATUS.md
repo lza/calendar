@@ -6055,3 +6055,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 现有 `tests/calendar-data.integration.test.ts` 的26个命名PostgreSQL场景证明服务/DB层的可见性、角色复核、所有权、settings默认与保留、逻辑引用、审计与选定回滚；没有直接调用这三个Route Handler文件的HTTP测试。五个方法全部保持HTTP_ACCEPTANCE_OPEN。
 - 与§41合计完成Calendar 15个HTTP方法的source→service→named-test crosswalk；不代表HTTP acceptance。仍待真实handler HTTP断言：status/body/schema/authentication、数据库前后状态、审计元数据/失败回滚。
 - 本轮只更新既有G4蓝图、资产清单、中央矩阵与执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10全部G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-27 — 阶段 1 G4：SSO 账户、设备、认证与恢复路由交叉审查
+
+- 先核验提交 `b875cf0ab748f5cd5ce57e805bbac8d2228e46bf` 的 PR Shared CI Run `52128885452` / Job `161190787115` success，79/79步骤通过。覆盖治理文档、静态边界、Typecheck、Drizzle空库基线与deploy、ACL、rollback/retry、历史Prisma归档、PostgreSQL unit/integration、无物理FK/trigger和Next.js production build。PR #72保持Open / Draft / Unmerged。
+- G4蓝图新增§43，manifest新增 `reviewAudit.ssoRouteAcceptanceAudit`，盘点18个SSO Route Handler方法，覆盖账户恢复码/密码/设备、设备登记、legacy login/register/logout、OPAQUE注册/恢复注册、恢复开始/确认/恢复码验证、forgot/reset password；记录handler源blob SHA、服务入口、可识别service/DB测试及HTTP缺口。
+- 已识别测试证据包括account devices audit、login/logout audit、auth session version、device enrollment、OPAQUE registration/recovery、password reset request audit、email control等服务/数据库测试；不把它们误称为handler HTTP测试。18个方法全部保持HTTP_ACCEPTANCE_OPEN。
+- §39既有SSO route/test crosswalk与本轮存在部分重叠，作为补充证据保留，不重复计算为验收。Logout client仍不检查response.ok/body且无显式网络失败状态；OPAQUE recovery registration完成后的旧session撤销/不新建session需要实际HTTP验收。
+- 本批只更新既有G4蓝图、manifest、中央矩阵、执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10全部G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

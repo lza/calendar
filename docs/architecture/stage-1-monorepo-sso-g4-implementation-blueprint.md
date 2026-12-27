@@ -1463,3 +1463,44 @@ The six Calendar admin route files / ten HTTP methods now have a source → serv
 ### 42.3 G4 disposition
 
 The three Calendar user Route Handler files / five methods now have a source → service → named-test crosswalk. Their HTTP acceptance remains OPEN. Combined with §41, this covers 15 Calendar methods at source/service/test-crosswalk level, not HTTP acceptance. SSO route HTTP acceptance, the overall 31-route matrix, complete table/column access map, transitive transaction/helper graph, 13 REVIEW_REQUIRED dispositions and logger runtime owner remain open.
+
+
+## 43. SSO account, device, authentication and recovery Route Handler evidence crosswalk (2026-12-27)
+
+**Audited baseline:** `b875cf0ab748f5cd5ce57e805bbac8d2228e46bf`; PR Shared CI Run `52128885452` / Job `161190787115` succeeded (79/79 steps). The review covers 18 SSO Route Handler methods across account credentials/devices, device enrollment, legacy authentication, OPAQUE registration/recovery and password recovery. Source blob SHAs are recorded in `reviewAudit.ssoRouteAcceptanceAudit.sourceBlobs`.
+
+### 43.1 Handler → service → test evidence
+
+| Route method | Service / external boundary | Existing named service/DB evidence | HTTP acceptance |
+| --- | --- | --- | --- |
+| `POST /api/account/opaque-recovery-codes` | `replaceOpaqueRecoveryCodeSet`, one-time OPAQUE login-state consume and proof verification | Recovery-code persistence/consumption integration coverage | OPEN: feature gate, auth/rate limit, proof replay, credential state, response secrets/cache headers, audit rollback. |
+| `PATCH /api/account/password` | `changeLegacyPassword`, session destruction/recreation | Password-change and auth-session-version integration coverage | OPEN: actual handler 401/400/409/422, session cookie rotation, DB/audit atomicity. |
+| `GET /api/account/devices` | `listAuthDevicesWithAudit` | `account-devices-audit.integration.test.ts` | OPEN: actual 401/200, no-store headers, DTO and audit failure. |
+| `DELETE /api/account/devices/[deviceId]` | `revokeAuthDevice`, conditional current-session destruction | Auth persistence and account-device integration coverage | OPEN: UUID/auth/rate-limit mapping, 404/200, cookie clearing, audit rollback. |
+| `POST /api/auth/device-enrollment/start` | `issueDeviceEnrollmentChallenge`, validated Origin | Device-enrollment service/DB integration coverage | OPEN: auth/origin/rate-limit/409/503, challenge DTO and no-store headers. |
+| `POST /api/auth/device-enrollment/finish` | `completeDeviceEnrollment`, Origin and signature proof | Device-enrollment service/DB integration coverage | OPEN: content type/body/proof/status mapping, device row, audit and replay behavior. |
+| `POST /api/auth/login` | password verify, login failure audit, session creation | Login/logout audit and auth-session-version service/DB evidence | OPEN: rate limit, malformed input, invalid credentials/audit, success DTO/cookie and failure paths. |
+| `POST /api/auth/register` | password KDF and `createRegisteredAccountWithAudit` | Account-registration service/DB integration coverage | OPEN: bounded body, duplicate-account generic response, account/settings/audit creation and race behavior. |
+| `POST /api/auth/logout` | `destroyAuthSession` | `login-logout-audit.integration.test.ts` | OPEN: actual handler/cookie behavior and client result handling; service tests do not prove HTTP. |
+| `POST /api/auth/opaque/registration/start` | `startOpaqueRegistrationChallenge`, password verification and OPAQUE server | OPAQUE registration service/DB integration coverage | OPEN: prototype gate, auth/rate-limit, password, challenge response and error mapping. |
+| `POST /api/auth/opaque/registration/finish` | `finishOpaqueRegistrationChallenge` | OPAQUE registration service/DB integration coverage | OPEN: challenge/credential race, status, persisted record, audit and buffer lifecycle. |
+| `POST /api/auth/opaque/recovery/registration/start` | `startOpaqueRecoveryRegistration`, OPAQUE server response | OPAQUE recovery-registration service/DB integration coverage | OPEN: recovery transaction state, rate limits, response and 409/503 mapping. |
+| `POST /api/auth/opaque/recovery/registration/finish` | `completeOpaqueAccountRecovery` | OPAQUE account-recovery completion service/DB coverage | OPEN: challenge state, credential replacement, prior-session revocation, audit and no-session behavior. |
+| `POST /api/auth/opaque/recovery/start` | recovery persistence, email budget, deferred `after()` and SMTP | `opaque-account-recovery-email.integration.test.ts`, `password-reset-email-control.integration.test.ts` | OPEN: real handler/deferred work, generic response, email scheduling/delivery outcome and audit. |
+| `POST /api/auth/opaque/recovery/confirm-email` | `confirmOpaqueAccountRecoveryEmail` | `opaque-account-recovery-email.integration.test.ts` | OPEN: malformed/expired/replayed token status, no-store headers and handler error mapping. |
+| `POST /api/auth/opaque/recovery/verify-code` | `consumeOpaqueRecoveryCodeForTransaction` | OPAQUE recovery-code consumption integration coverage | OPEN: malformed/rate-limited/invalid/expired/replayed/success HTTP branches and audit. |
+| `POST /api/auth/forgot-password` | token reservation, email budget, SMTP and request audit | `password-reset-request-audit.integration.test.ts`, `password-reset-email-control.integration.test.ts` | OPEN: generic response across account states, token/DB/audit outcome and SMTP boundary. |
+| `POST /api/auth/reset-password` | `consumePasswordResetToken`, session revocation | Password-reset consumption and auth-session-version integration coverage | OPEN: invalid/expired/replayed token, unsupported scheme, credential/session update and audit rollback. |
+
+### 43.2 Cross-cutting findings and limitations
+
+- The 18 handlers have been read at source level and mapped to service functions and identifiable service/DB test suites. No dedicated suite directly invoking all these Route Handler modules was identified in this review.
+- Existing service/DB tests are valuable but do not establish route status/body/header/cookie behavior, request validation order, auth/rate-limit mapping, Next.js `after()` execution, SMTP delivery outcome or browser behavior.
+- Logout remains a concrete shell contract gap: the route returns `{success:true}` only after session destruction, but the client does not inspect `response.ok`/body and does not provide an explicit network-failure state.
+- The OPAQUE recovery registration finish path replaces credentials and revokes prior authorization state; HTTP acceptance must verify it does not create a new session and that old sessions are rejected.
+- This crosswalk complements §39's focused account/recovery test-layer review. Overlapping routes are not counted twice as accepted coverage. No HTTP acceptance is claimed for any of the 18 methods.
+- No runtime, schema, migration, test behavior, workspace or CI workflow changed in this documentation-only review.
+
+### 43.3 G4 disposition
+
+SSO account/device/authentication/recovery source → service → test mapping is recorded for 18 methods. All remain HTTP_ACCEPTANCE_OPEN. Combined Calendar and SSO source crosswalks do not close the overall 31 Route Handler inventory; remaining work includes actual HTTP harness coverage, full table/column CRUD and transaction/helper closure, rate-limit concurrency/cleanup, KEK lifecycle, 13 REVIEW_REQUIRED dispositions and logger runtime ownership.

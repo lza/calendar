@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
+    "auditedHead": "b875cf0ab748f5cd5ce57e805bbac8d2228e46bf",
     "auditedAt": "2026-12-27",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -8371,515 +8371,288 @@
       }
     },
     "ssoRouteAcceptanceAudit": {
-      "auditedHead": "29731131f7661efe710e428e9ef13705a4fbffa1",
+      "auditedHead": "b875cf0ab748f5cd5ce57e805bbac8d2228e46bf",
       "auditedAt": "2026-12-27",
-      "status": "SOURCE_REVIEW_COMPLETE_HTTP_ACCEPTANCE_NOT_IMPLEMENTED",
-      "sourceFiles": [
-        "app/api/account/avatar/route.ts",
-        "app/api/account/devices/[deviceId]/route.ts",
-        "app/api/account/devices/route.ts",
-        "app/api/account/opaque-recovery-codes/route.ts",
-        "app/api/account/password/route.ts",
-        "app/api/account/profile/route.ts",
-        "app/api/auth/device-enrollment/finish/route.ts",
-        "app/api/auth/device-enrollment/start/route.ts",
-        "app/api/auth/forgot-password/route.ts",
-        "app/api/auth/login/route.ts",
-        "app/api/auth/logout/route.ts",
-        "app/api/auth/opaque/login/finish/route.ts",
-        "app/api/auth/opaque/login/start/route.ts",
-        "app/api/auth/opaque/recovery/confirm-email/route.ts",
-        "app/api/auth/opaque/recovery/registration/finish/route.ts",
-        "app/api/auth/opaque/recovery/registration/start/route.ts",
-        "app/api/auth/opaque/recovery/start/route.ts",
-        "app/api/auth/opaque/recovery/verify-code/route.ts",
-        "app/api/auth/opaque/registration/finish/route.ts",
-        "app/api/auth/opaque/registration/start/route.ts",
-        "app/api/auth/register/route.ts",
-        "app/api/auth/reset-password/route.ts"
-      ],
-      "sourceFileCount": 22,
-      "methodCount": 24,
-      "routeMethods": [
+      "status": "SOURCE_SERVICE_TEST_CROSSWALK_PARTIAL_HTTP_ACCEPTANCE_OPEN",
+      "handlerCount": 18,
+      "methodCount": 18,
+      "sourceBlobs": [
         {
-          "route": "/api/account/avatar",
-          "methods": [
-            "GET",
-            "POST",
-            "DELETE"
-          ],
-          "directServiceBoundary": "account-profile-audit; session; rate-limit; bounded form/avatar parsing",
-          "explicitStatusCodes": [
-            "400",
-            "401",
-            "404",
-            "413",
-            "415",
-            "500"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/account/opaque-recovery-codes/route.ts",
+          "sha": "ccd59428fd50c7fe065e5c313482a1bba46fd85b"
         },
         {
-          "route": "/api/account/devices/[deviceId]",
-          "methods": [
-            "DELETE"
-          ],
-          "directServiceBoundary": "session; rate-limit; auth-persistence",
-          "explicitStatusCodes": [
-            "400",
-            "401",
-            "404",
-            "503"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/account/password/route.ts",
+          "sha": "34a1a4c4fb19c86f1698279cb71c1cdcc1672f43"
         },
         {
-          "route": "/api/account/devices",
-          "methods": [
-            "GET"
-          ],
-          "directServiceBoundary": "session; rate-limit; account-devices",
-          "explicitStatusCodes": [
-            "401"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/account/devices/route.ts",
+          "sha": "63ab731a6faaad51cc8758f30f0ce7d0c2e073a6"
         },
         {
-          "route": "/api/account/opaque-recovery-codes",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "session; rate-limit; opaque-recovery-code-store; opaque-login-state; opaque-server",
-          "explicitStatusCodes": [
-            "401",
-            "404",
-            "409",
-            "422",
-            "503"
-          ],
-          "existingHttpEvidence": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/account/devices/[deviceId]/route.ts",
+          "sha": "b39c1a044208d314bca7563593211ea58eadd5cd"
         },
         {
-          "route": "/api/account/password",
-          "methods": [
-            "PATCH"
-          ],
-          "directServiceBoundary": "session; rate-limit; password-change; auth schemas",
-          "explicitStatusCodes": [
-            "400",
-            "401",
-            "409",
-            "422",
-            "500"
-          ],
-          "existingHttpEvidence": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/device-enrollment/start/route.ts",
+          "sha": "1a8b4c755fbbe89bcb342bb50e21bfc7eeebaabb"
         },
         {
-          "route": "/api/account/profile",
-          "methods": [
-            "PATCH"
-          ],
-          "directServiceBoundary": "session; rate-limit; account-profile-audit; auth schemas",
-          "explicitStatusCodes": [
-            "401",
-            "404",
-            "422",
-            "500"
-          ],
-          "existingHttpEvidence": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/device-enrollment/finish/route.ts",
+          "sha": "82f0d0ee17614b4b00ec37f573c21aef80e40059"
         },
         {
-          "route": "/api/auth/device-enrollment/finish",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "session; rate-limit; device-enrollment",
-          "explicitStatusCodes": [
-            "401",
-            "403",
-            "409",
-            "415",
-            "422",
-            "503"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/login/route.ts",
+          "sha": "b4cbc735d77ae7bde9a71375d72d463b5e777d7f"
         },
         {
-          "route": "/api/auth/device-enrollment/start",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "session; rate-limit; device-enrollment",
-          "explicitStatusCodes": [
-            "401",
-            "403",
-            "503"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/register/route.ts",
+          "sha": "6b6d052286720da7f32b835998bdc3a645c50cc4"
         },
         {
-          "route": "/api/auth/forgot-password",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "password-reset; password-reset-request-audit; email-control; rate-limit",
-          "explicitStatusCodes": [
-            "422"
-          ],
-          "existingHttpEvidence": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/logout/route.ts",
+          "sha": "c6a439398fc1186941e0621b3fda4424de65adda"
         },
         {
-          "route": "/api/auth/login",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "password verification; session; login-audit; rate-limit",
-          "explicitStatusCodes": [
-            "401",
-            "422",
-            "500"
-          ],
-          "existingHttpEvidence": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/opaque/registration/start/route.ts",
+          "sha": "7d95d872ace8ea465df9104e73f73202b3034fc6"
         },
         {
-          "route": "/api/auth/logout",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "session",
-          "explicitStatusCodes": [],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/opaque/registration/finish/route.ts",
+          "sha": "1150685b6da863b13b94b85beecad86cdf050e9b"
         },
         {
-          "route": "/api/auth/opaque/login/finish",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "opaque-login-state; opaque-server; opaque-login; session; login-audit; rate-limit",
-          "explicitStatusCodes": [
-            "401",
-            "404",
-            "422"
-          ],
-          "existingHttpEvidence": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI;DISABLED_ROUTE_404_UNIT_TEST",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/opaque/recovery/registration/start/route.ts",
+          "sha": "fc7ab558b64aa952bfaa196e860ac8a9aa8d6f1f"
         },
         {
-          "route": "/api/auth/opaque/login/start",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "opaque-server; opaque-dummy-record; opaque-identifiers; opaque-login-state; login-audit; rate-limit",
-          "explicitStatusCodes": [
-            "404",
-            "409",
-            "422",
-            "503"
-          ],
-          "existingHttpEvidence": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI;DISABLED_ROUTE_404_UNIT_TEST",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/opaque/recovery/registration/finish/route.ts",
+          "sha": "a7b2c1745bbbd7c531c6da4a1fe97264ef44ad32"
         },
         {
-          "route": "/api/auth/opaque/recovery/confirm-email",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "opaque-account-recovery-email; rate-limit",
-          "explicitStatusCodes": [
-            "400",
-            "404",
-            "503"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/opaque/recovery/start/route.ts",
+          "sha": "68006a1576b35f1cc6f1998653c0e39f584e0640"
         },
         {
-          "route": "/api/auth/opaque/recovery/registration/finish",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "opaque-account-recovery-completion; rate-limit",
-          "explicitStatusCodes": [
-            "404",
-            "409",
-            "422",
-            "503"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/opaque/recovery/confirm-email/route.ts",
+          "sha": "2f1720b207c68dcbed9885f1116e6c52c8ab20a6"
         },
         {
-          "route": "/api/auth/opaque/recovery/registration/start",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "opaque-recovery-registration; opaque-server; opaque-identifiers; rate-limit",
-          "explicitStatusCodes": [
-            "404",
-            "409",
-            "422",
-            "503"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/opaque/recovery/verify-code/route.ts",
+          "sha": "b6728f21cd8820d781cae271697e18f832af3a83"
         },
         {
-          "route": "/api/auth/opaque/recovery/start",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "opaque-account-recovery-email; password-reset-email-control; rate-limit",
-          "explicitStatusCodes": [
-            "404",
-            "422"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/forgot-password/route.ts",
+          "sha": "c5f43371e5e47b7fc5e903c676a8432f5ae29040"
         },
         {
-          "route": "/api/auth/opaque/recovery/verify-code",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "opaque-recovery-code-consumption; rate-limit",
-          "explicitStatusCodes": [
-            "400",
-            "404",
-            "503"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
-        },
-        {
-          "route": "/api/auth/opaque/registration/finish",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "opaque-registration; session; rate-limit",
-          "explicitStatusCodes": [
-            "401",
-            "404",
-            "409",
-            "422",
-            "503"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
-        },
-        {
-          "route": "/api/auth/opaque/registration/start",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "opaque-registration; opaque-server; session; rate-limit",
-          "explicitStatusCodes": [
-            "401",
-            "404",
-            "409",
-            "422",
-            "503"
-          ],
-          "existingHttpEvidence": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
-        },
-        {
-          "route": "/api/auth/register",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "account-registration; password; auth schemas; rate-limit",
-          "explicitStatusCodes": [
-            "200",
-            "422",
-            "500"
-          ],
-          "existingHttpEvidence": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
-        },
-        {
-          "route": "/api/auth/reset-password",
-          "methods": [
-            "POST"
-          ],
-          "directServiceBoundary": "password-reset-consumption; password; auth schemas; rate-limit",
-          "explicitStatusCodes": [
-            "400",
-            "422",
-            "500"
-          ],
-          "existingHttpEvidence": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "requiredHttpAssertions": [
-            "Invoke the actual Next.js Route Handler over HTTP for each exported method; assert status and response JSON/schema for success and representative failure branches.",
-            "Assert anonymous, authenticated USER/ADMIN where applicable, expired/revoked session, invalid identity and rate-limit behavior.",
-            "Assert request parsing, malformed/oversized body, schema validation and content-type branches where applicable.",
-            "Assert database before/after state and prove rejected/replayed requests create no unintended mutation or session.",
-            "Assert expected audit event, actor/session/device metadata, audit failure fail-closed behavior and transaction rollback for protected writes."
-          ]
+          "path": "app/api/auth/reset-password/route.ts",
+          "sha": "099aa3bea8049c6514e82cdf09c175c27eaf03e5"
         }
       ],
-      "existingHttpEvidence": {
-        "optInSuite": "tests/opaque-login-http.integration.test.ts",
-        "enableCondition": "OPAQUE_HTTP_TEST_ENABLED=true AND AUTH_PERSISTENCE_TEST_DATABASE_URL present AND non-root file-key provider available",
-        "optInPaths": [
-          "/api/auth/opaque/login/start",
-          "/api/auth/opaque/login/finish",
-          "/api/auth/login",
-          "/api/auth/register",
-          "/api/auth/forgot-password",
-          "/api/auth/reset-password",
-          "/api/account/password",
-          "/api/account/opaque-recovery-codes",
-          "/api/account/profile"
-        ],
-        "currentSharedCi": "NOT_EXECUTED_OPT_IN_FLAG_NOT_SET",
-        "currentSharedCiExecutedHttp": "tests/opaque-login-routes.test.ts exercises only POST /api/auth/opaque/login/start and POST /api/auth/opaque/login/finish with OPAQUE_PROTOTYPE_ENABLED=false; both assert 404 and response body.",
-        "serviceIntegrationLimitation": "Service/DB integration suites and schema/parser tests do not invoke the Route Handler and are not counted as HTTP coverage.",
-        "draftPrGate": "The PR test-layer mapping gate defers Draft PRs; Draft status is not a passing test-layer mapping result."
-      },
-      "findings": [
-        "The SSO/account surface comprises 22 Route Handler files and 24 exported HTTP methods. This is source inventory and status-literal evidence, not a claim that every branch was executed.",
-        "The opt-in HTTP integration scenario exercises nine route paths, but current Shared CI does not set OPAQUE_HTTP_TEST_ENABLED=true; it is therefore not current CI execution evidence.",
-        "The two-method disabled-feature route test is executed by ordinary CI but proves only the feature-disabled 404 behavior for OPAQUE login start/finish.",
-        "Logout POST returns its handler success result but the browser shell does not currently check response.ok/body/typed error; logout HTTP failure, network failure and revoked-session UI outcomes remain explicit acceptance gaps."
+      "methods": [
+        {
+          "method": "POST",
+          "route": "/api/account/opaque-recovery-codes",
+          "service": "replaceOpaqueRecoveryCodeSet; consumeOpaqueLoginState; OPAQUE proof via withOpaqueServer",
+          "tests": [
+            "opaque recovery-code persistence/consumption integration coverage (service/DB layer)"
+          ],
+          "observed": "Prototype gate 404; IP limit; auth 401; user limit; body 413/400/422; missing or stale OPAQUE credential 409; invalid/replayed proof 409; success 200 with no-store/no-cache; failure 503.",
+          "http": false
+        },
+        {
+          "method": "PATCH",
+          "route": "/api/account/password",
+          "service": "changeLegacyPassword; destroyAuthSession; createAuthSession",
+          "tests": [
+            "password-change persistence integration coverage",
+            "auth-session-version integration coverage"
+          ],
+          "observed": "Auth 401; rate limits; body 413/400/422; OPAQUE scheme 409; wrong current password 400; concurrent credential change 409; success 200 with session rotation; catch 500.",
+          "http": false
+        },
+        {
+          "method": "GET",
+          "route": "/api/account/devices",
+          "service": "listAuthDevicesWithAudit",
+          "tests": [
+            "account-devices-audit.integration.test.ts"
+          ],
+          "observed": "Auth 401; rate limit; success 200 no-store/no-cache; service tests cover projection/current-device marker/empty-result audit/fail-closed audit.",
+          "http": false
+        },
+        {
+          "method": "DELETE",
+          "route": "/api/account/devices/[deviceId]",
+          "service": "revokeAuthDevice; optionally destroyAuthSession",
+          "tests": [
+            "auth-persistence integration coverage",
+            "account-devices-audit.integration.test.ts"
+          ],
+          "observed": "Auth 401; rate limit; UUID 400; missing/already revoked 404; current session revocation clears cookie; success 200; catch 503.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/device-enrollment/start",
+          "service": "issueDeviceEnrollmentChallenge; getValidatedDeviceEnrollmentOrigin",
+          "tests": [
+            "device-enrollment service/DB integration coverage"
+          ],
+          "observed": "Auth 401; invalid origin 403; rate limit; stale/bound session 401/409; success challenge 200; catch 503.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/device-enrollment/finish",
+          "service": "completeDeviceEnrollment; getValidatedDeviceEnrollmentOrigin",
+          "tests": [
+            "device-enrollment service/DB integration coverage"
+          ],
+          "observed": "Auth 401; origin 403; content type 415; rate limit; body 413/400/422; proof/challenge failure 409; success 200; catch 503.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/login",
+          "service": "verifyPassword; recordLoginFailure; createAuthSession",
+          "tests": [
+            "login/logout audit and auth-session-version service/DB coverage"
+          ],
+          "observed": "IP/email rate limits; body 413/400/422; invalid credentials 401 with audit; credential-version race 401; success 200 user DTO/session cookie; catch 500.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/register",
+          "service": "createRegisteredAccountWithAudit; hashPassword",
+          "tests": [
+            "account-registration service/DB integration coverage"
+          ],
+          "observed": "IP/email rate limits; body 413/400/422; duplicate registration returns generic 200; create 200; catch 500.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/logout",
+          "service": "destroyAuthSession",
+          "tests": [
+            "login-logout-audit.integration.test.ts"
+          ],
+          "observed": "Success 200 {success:true}; persistence test verifies revocation/audit/idempotence/rollback, but client does not inspect response.ok/body and has no explicit network-failure state.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/opaque/registration/start",
+          "service": "startOpaqueRegistrationChallenge; verifyPassword; withOpaqueServer",
+          "tests": [
+            "opaque-registration service/DB integration coverage"
+          ],
+          "observed": "Prototype gate 404; IP/auth/user limits; auth 401; body 413/400/422; wrong password 401; already registered/unavailable 409; success 200; catch 503.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/opaque/registration/finish",
+          "service": "finishOpaqueRegistrationChallenge",
+          "tests": [
+            "opaque-registration service/DB integration coverage"
+          ],
+          "observed": "Prototype gate 404; IP/auth/user limits; auth 401; body 413/400/422; already registered/challenge or credential changed 409; success 200; catch 503; record buffer zeroed in finally.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/opaque/recovery/registration/start",
+          "service": "startOpaqueRecoveryRegistration; withOpaqueServer",
+          "tests": [
+            "opaque-recovery-registration service/DB integration coverage"
+          ],
+          "observed": "Prototype gate 404; IP limit; body 413/400/422; transaction rate limit; invalid/expired recovery 409; success 200; catch 503.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/opaque/recovery/registration/finish",
+          "service": "completeOpaqueAccountRecovery",
+          "tests": [
+            "opaque-account-recovery-completion service/DB integration coverage"
+          ],
+          "observed": "Prototype gate 404; IP limit; body 413/400/422; challenge rate limit; invalid/expired challenge 409; success 200; catch 503; record buffer zeroed in finally.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/opaque/recovery/start",
+          "service": "startOpaqueAccountRecovery; reservePasswordResetEmail; sendOpaqueAccountRecoveryEmail in after()",
+          "tests": [
+            "opaque-account-recovery-email.integration.test.ts",
+            "password-reset-email-control.integration.test.ts"
+          ],
+          "observed": "Prototype gate 404; IP/body/email limits; generic public 200; account lookup, recovery creation and SMTP deferred via after(); email outcome recorded separately.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/opaque/recovery/confirm-email",
+          "service": "confirmOpaqueAccountRecoveryEmail",
+          "tests": [
+            "opaque-account-recovery-email.integration.test.ts"
+          ],
+          "observed": "Prototype gate 404; IP/body limits; malformed/expired/replayed token 400; success 200 no-store; failure 503 with bounded diagnostic metadata.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/opaque/recovery/verify-code",
+          "service": "consumeOpaqueRecoveryCodeForTransaction",
+          "tests": [
+            "opaque recovery-code consumption integration coverage"
+          ],
+          "observed": "Prototype gate 404; IP/body/transaction limits; malformed/invalid/expired/replayed code 400; success 200 no-store; failure 503.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/forgot-password",
+          "service": "reservePasswordResetToken; reservePasswordResetEmail; sendPasswordResetEmail; recordPasswordResetRequestAudit",
+          "tests": [
+            "password-reset-request-audit.integration.test.ts",
+            "password-reset-email-control.integration.test.ts"
+          ],
+          "observed": "IP/body/email limits; malformed 413/400/422; generic public 200 for both known/unknown and success/failure paths; SMTP outside DB transaction; audit result recorded.",
+          "http": false
+        },
+        {
+          "method": "POST",
+          "route": "/api/auth/reset-password",
+          "service": "consumePasswordResetToken; revokeUserAuthSessions",
+          "tests": [
+            "password-reset consumption/persistence integration coverage",
+            "auth-session-version.integration.test.ts"
+          ],
+          "observed": "IP/body limits; malformed 413/400/422; missing/expired/replayed token 400; unsupported scheme 400; success 200; catch 500.",
+          "http": false
+        }
       ],
-      "disposition": "G4 source evidence only. HTTP acceptance remains NOT IMPLEMENTED; do not count service-level tests or skipped opt-in HTTP tests as route acceptance."
+      "testBoundary": {
+        "dedicatedRouteHttpSuiteFound": false,
+        "serviceAndDatabaseTestEvidence": true,
+        "routeStatusBodyHeaderCookieAssertions": false,
+        "handlerCatchBranchAssertions": false,
+        "afterCallbackAndSmtpHttpAssertions": false,
+        "auditFailureInjectedPerRoute": false
+      },
+      "gaps": [
+        "No dedicated HTTP suite was found that directly invokes these 18 SSO Route Handler methods.",
+        "Named service/DB tests do not prove HTTP status/body/header/cookie/request ordering, deferred Next.js after() execution, SMTP delivery outcomes or browser redirect behavior.",
+        "Each mutation route still needs actual-handler assertions for database before/after state, audit event metadata, rollback/fail-closed behavior and cookie/session changes.",
+        "Auth rate-limit PostgreSQL concurrency/window/cleanup behavior remains separately open.",
+        "Logout client behavior still treats any resolved HTTP response as success and lacks an explicit network-failure outcome."
+      ],
+      "disposition": "18 SSO methods have source/service/test crosswalks based on route source and identified service/DB suites; all remain HTTP_ACCEPTANCE_OPEN. Existing §39 overlaps are retained as complementary detailed evidence, not double-counted as accepted methods."
     },
     "schemaColumnInventory": {
       "auditedHead": "8eb377896aa95a41715fae08e4398c228259f0fa",
@@ -12224,6 +11997,6 @@
       }
     }
   },
-  "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
+  "auditedHead": "b875cf0ab748f5cd5ce57e805bbac8d2228e46bf",
   "auditedAt": "2026-12-27"
 }
