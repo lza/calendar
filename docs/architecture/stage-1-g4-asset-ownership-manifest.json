@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "8ecf3dd0c22fee5d61f2c7ead0776f056f31a965",
+    "auditedHead": "17a22b382c84d0376e5fc08c268256210842bf2a",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -14154,8 +14154,52 @@
         "The actual production caller paths for consumeOpaqueLoginState and completeOpaqueLogin were not fully reconstructed in this batch; transaction-duration observations are conditional, not measured defects.",
         "No runtime, schema, migration, test behavior, workspace, CI workflow, database, key file or deployment target was changed or executed."
       ]
+    },
+    "opaqueLoginProductionCallerBoundary": {
+      "auditedHead": "17a22b382c84d0376e5fc08c268256210842bf2a",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_PRODUCTION_CALLER_CONFIRMED",
+      "sourceBlobs": [
+        {
+          "path": "app/api/auth/opaque/login/start/route.ts",
+          "sha": "5585c9f3464c54c7d30f97532be898f5a5096f5f"
+        },
+        {
+          "path": "app/api/auth/opaque/login/finish/route.ts",
+          "sha": "0aa99e2678f7c6b897cb881fd2c781e8990a7bbe"
+        },
+        {
+          "path": "lib/security/opaque-login.ts",
+          "sha": "08ef2db4d0887d25bc32ef0f3584f388785a8f67"
+        },
+        {
+          "path": "lib/security/opaque-login-state.ts",
+          "sha": "0d376d540ccae92f1a653ebd1eef8b1c7d457c60"
+        },
+        {
+          "path": "lib/session.ts",
+          "sha": "916b01ab17c0718277a2cd35166649bf477d6a4c"
+        }
+      ],
+      "findings": [
+        "POST /api/auth/opaque/login/finish calls completeOpaqueLogin with consumeState: input => consumeOpaqueLoginState(drizzleDb, input). The supplied executor is the shared Database instance, not a DatabaseTransaction.",
+        "consumeOpaqueLoginState performs the conditional one-time UPDATE ... RETURNING, subsequent SELECT, PostgreSQL clock read, KEK unwrap and AES-GCM decryption directly through that Database executor. There is no enclosing transaction in this production call path; the claim UPDATE commits independently before the unwrap/decrypt reads.",
+        "completeOpaqueLogin awaits state consumption/decryption, parses and validates the credential-version snapshot, invokes finishLogin (which calls withOpaqueServer) and only then invokes createSession. These protocol operations are not inside a database transaction in the reviewed route.",
+        "createOpaqueAuthSession generates the application token and reads expiry before persistOpaqueAuthSession opens its own transaction. That transaction locks User, revalidates OPAQUE scheme/version/key/record, inserts AuthSession and LOGIN_SUCCESS audit atomically; the HttpOnly cookie is written only after transaction completion.",
+        "The start route calls persistOpaqueLoginState with the Database instance. DEK wrapping and encryption occur before its internal transaction; the transaction locks User then UserCredential, revalidates credential binding, inserts encrypted challenge state and writes challenge-issued audit atomically.",
+        "This confirms the actual executor boundary for the two production OPAQUE login routes. It does not establish direct HTTP test coverage: the previously documented always-on CI disabled-handler tests and opt-in nine-route HTTP suite still do not prove the enabled OPAQUE login start/finish HTTP business outcomes in normal Shared CI."
+      ],
+      "acceptance": [
+        "Preserve the one-time conditional claim before protocol finish; a failed finish intentionally leaves the challenge consumed.",
+        "Preserve credential-version revalidation in the session-creation transaction and LOGIN_SUCCESS audit atomicity.",
+        "Keep the route-level HTTP status/body/no-store/session-cookie/DB-before-after assertions open until a direct enabled-handler HTTP suite is added to the approved test plan."
+      ],
+      "limitations": [
+        "Source-level caller and executor trace only; no runtime timings or lock-duration benchmark was performed.",
+        "No runtime, schema, migration, test behavior, CI workflow, database, key file or deployment changes were made."
+      ]
     }
   },
-  "auditedHead": "8ecf3dd0c22fee5d61f2c7ead0776f056f31a965",
+  "auditedHead": "17a22b382c84d0376e5fc08c268256210842bf2a",
   "auditedAt": "2026-12-28"
 }

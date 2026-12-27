@@ -447,3 +447,12 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - OPAQUE登录先消费一次性状态，再完成协议验证和credential-version检查，最后创建应用Session；协议sessionKey不是应用Session token。状态签发的DEK wrap/encryption发生在事务外，DB事务内重验User/Credential并写入密文状态及审计。状态消费在传入executor上claim后执行key unwrap/decrypt；若executor为外层事务，密码学处理也处于该事务作用域，真实生产调用路径和持续时间仍待核实。
 - KEK rotation入口只创建受锁保护的PREPARING意图，不具备完整quiescence/reference scan/rewrap/reconcile/retirement执行器；继续禁止执行轮换或手工删除旧KEK。
 - 本批只更新既有G4蓝图、资产清单、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化，未运行本地数据库或密钥操作。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker仍OPEN。31路由HTTP验收、24表/225列完整CRUD图和事务helper传递图继续OPEN。
+
+
+### Stage 1 G4 — OPAQUE login production caller and database executor boundary (2026-12-28)
+
+- On commit 17a22b382c84d0376e5fc08c268256210842bf2a, directly traced both production Route Handlers. POST /api/auth/opaque/login/finish supplies the shared drizzleDb Database instance to consumeOpaqueLoginState, not a DatabaseTransaction.
+- The one-time conditional UPDATE, subsequent SELECT, PostgreSQL clock read, KEK unwrap and AES-GCM decrypt therefore run through the Database instance without an enclosing transaction. The claim UPDATE commits independently before unwrap/decrypt. The conditional transaction-scope concern in §56.2 does not apply to this production caller; no runtime timing measurement was made.
+- completeOpaqueLogin claims/decrypts state and validates the credential-version snapshot, then performs OPAQUE protocol finish, then creates the application Session. Protocol finish is outside a database transaction. createOpaqueAuthSession subsequently opens a separate transaction to lock User, revalidate the OPAQUE credential, insert AuthSession and LOGIN_SUCCESS audit atomically; the HttpOnly cookie is written after commit.
+- The start route also passes the Database instance to persistOpaqueLoginState; DEK wrap/encryption precedes its internal transaction, which revalidates User/Credential and writes encrypted state plus challenge-issued audit.
+- This resolves the production executor boundary only. Enabled OPAQUE start/finish HTTP status/body/no-store/cookie/DB outcome acceptance remains OPEN. Preserve one-time claim-before-finish anti-replay semantics and session/audit atomicity.

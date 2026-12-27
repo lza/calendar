@@ -6198,3 +6198,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - KEK rotation仅创建PREPARING意图，不具备完整rewrap/reconcile/retire执行能力；未执行任何密钥操作。五文件审查为局部证据，不关闭全表CRUD图、事务helper传递图或HTTP验收。
 - 本批仅更新既有G4蓝图、资产清单、中央矩阵、执行台账；无代码/测试行为/schema/migration/CI workflow/workspace/数据库/密钥/部署变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker仍OPEN。
 - 下一步：核实 `consumeOpaqueLoginState` 的生产调用executor边界；继续剩余SSO/Calendar SQL statement-to-column映射和事务helper递归图；合并统一31 Route Handler HTTP验收追踪。G4准入阻塞未解除前不创建workspace、不迁移源码、不拆分数据库。
+
+
+## 2026-12-28 — Stage 1 G4: OPAQUE login production caller and database executor boundary
+
+- On exact baseline 17a22b382c84d0376e5fc08c268256210842bf2a, directly read the OPAQUE login start/finish Route Handlers, login service, state persistence and Session persistence; added blueprint §57 and manifest reviewAudit.opaqueLoginProductionCallerBoundary.
+- Corrected the conditional transaction concern in §56.2: the finish Route Handler passes the shared drizzleDb Database instance, not a DatabaseTransaction. The state claim UPDATE commits independently; KEK unwrap/AES-GCM decrypt are not enclosed by an outer DB transaction in this caller. No runtime performance measurement was made.
+- OPAQUE protocol finish occurs after state consumption/decryption and before the Session-creation transaction. That transaction re-locks User, validates credential version and OPAQUE key/record, and atomically writes AuthSession plus LOGIN_SUCCESS; HttpOnly cookie is written only after successful persistence.
+- Start route DEK wrap/encryption occurs before its internal transaction; the transaction revalidates User/Credential and writes encrypted state and challenge audit.
+- Do not mistake caller-boundary evidence for HTTP acceptance: enabled OPAQUE start/finish status, body, Cache-Control, cookie and DB-result assertions remain OPEN. Preserve challenge consumption on failed protocol finish.
+- Only existing blueprint, manifest, central matrix and execution ledger changed; no runtime/schema/migration/test behavior/CI workflow/database/key-file/deployment changes. PR #72 remains Open / Draft / Unmerged.
