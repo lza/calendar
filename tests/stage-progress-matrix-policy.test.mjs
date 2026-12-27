@@ -52,7 +52,15 @@ test("requires evidence, blocker details, and a next step for every cell", () =>
   assert.ok(validateStageProgressMatrix(missingEvidence).some(error => error.includes("must include evidence and blocker details")));
 });
 
-test("requires a string matrix", () => {
+
+test("skips blank lines before the first matrix row", () => {
+  const source = matrix().replace(
+    "|---:|---|---|---|---|---|\\n| 1 |",
+    "|---:|---|---|---|---|---|\\n\\n| 1 |",
+  );
+  assert.deepEqual(validateStageProgressMatrix(source), []);
+});
+\ntest("requires a string matrix", () => {
   assert.ok(validateStageProgressMatrix(null).some(error => error.includes("must be a string")));
 });
 
@@ -79,7 +87,7 @@ test("rejects invalid stage, gate, name, and state values", () => {
   const errors = validateStageProgressMatrix(source);
   assert.ok(errors.some(error => error.includes("invalid stage number")));
   assert.ok(errors.some(error => error.includes("invalid governance gate")));
-  assert.ok(errors.some(error => error.includes("unexpected stage name")));
+  assert.ok(errors.some(error => error.includes("unexpected name")));
   assert.ok(errors.some(error => error.includes("invalid state")));
 });
 
