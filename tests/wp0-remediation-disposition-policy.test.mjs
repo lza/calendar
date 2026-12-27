@@ -74,10 +74,10 @@ test("accepts the alternate explicit no-pull-forward wording", () => {
 });
 
 test("requires explicit WP0 evidence-only boundary and closure conditions", () => {
-  const source = inventory().replace("只读事实核验", "implementation work");
+  const source = inventory().replace("只读盘点", "implementation work");
   const altered = source
     .replace("不得为了满足 WP0 completion pull forward later implementation.", "no special rule")
-    .replace("目标阶段未准入前不得实施整改。", "stage policy")
+    .replace("目标阶段尚未准入时不得实施整改。", "stage policy")
     .replace("不要求后续阶段整改在 WP0 内完成。", "all fixes must be done in WP0");
   const errors = validateWp0RemediationDisposition({ ...valid(), inventoryMarkdown: altered });
   assert.ok(errors.some(error => error.includes("read-only fact verification")));
@@ -106,6 +106,7 @@ test("rejects malformed rows, invalid stage numbers, duplicates, and missing sta
     ...valid(),
     inventoryMarkdown: inventory({ rows: [
       "| malformed | row |",
+      "| invalid stage name | item | evidence | dependency | acceptance |",
       "| 0 Invalid | item | evidence | dependency | acceptance |",
       "| 1 Duplicate | item | evidence | dependency | acceptance |",
       ...baseRows.slice(0, 9),
