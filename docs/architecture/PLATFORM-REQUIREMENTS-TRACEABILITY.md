@@ -416,3 +416,14 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 本批只更新既有G4蓝图、manifest、中央矩阵、执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
 - 下一步：继续剩余SSO persistence service / Calendar SQL映射，并把注册、密码修改、OPAQUE注册及设备登记纳入统一HTTP验收清单；分库所有权问题留待阶段6/7。
 
+
+
+### 阶段 1 G4 — SSO 账户审计、登录失败遥测与 OPAQUE 恢复码生命周期交叉审查（2026-12-28）
+
+- 精确基线 `15be84cbcf1dcf91a55ff0361f7df9e6a7e3058a`；新增G4蓝图§54与manifest `reviewAudit.ssoRecoveryCodeAndTelemetryCrosswalk`，记录账户页审计、登录失败审计、恢复注册挑战、恢复码消费/签发、直接Route Handler及命名PostgreSQL测试源blob SHA。
+- `recordAccountPageAccess`锁定User并在同一事务写ACCOUNT_PAGE_ACCESSED；测试覆盖session/device绑定、metadata、用户不存在和审计写入失败关闭。相反，`recordLoginFailure`会捕获LOGIN_FAILURE审计持久化失败并返回null，以维持通用认证响应；未识别到专门的失败注入测试。这是需要阶段2/8明确分类的best-effort telemetry例外，不能推广到其他审计事件。
+- 恢复注册挑战按User→UserCredential→Recovery→Challenge重新验证并锁定；旧待处理挑战消费、新五分钟挑战与审计同事务。命名测试覆盖owner/version绑定、过期/状态拒绝、替换和并发唯一待处理挑战。
+- 恢复码消费按User→UserCredential→Recovery→Code锁定，使用PostgreSQL时钟和条件更新完成单次消费、恢复状态推进及审计；签发/轮换仅保存十个code digest，fresh proof与code set更新和审计共享事务。测试覆盖INITIAL/ROTATE、digest-only、失败证明、并发single-winner及审计失败回滚。
+- 发现直接Route Handler在签发事务回调内执行OPAQUE finishLogin，意味着User/Credential锁覆盖密码学证明处理；未发现外部HTTP调用证据，但需阶段2/8测量事务锁持有时间，不能在未证明等价重放防护前拆开one-time proof与签发原子性。
+- `POST /api/account/opaque-recovery-codes`仅出现在opt-in多路由HTTP suite；Shared CI未启用该suite，因此真实HTTP验收仍OPEN。未提升审计目录outcome coverage，也未关闭31路由HTTP矩阵。
+- 本批只更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。

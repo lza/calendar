@@ -6165,3 +6165,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 本批只更新既有蓝图、manifest、中央矩阵和执行台账；没有SQL/schema/index/isolation/runtime/test/workspace/CI workflow改动，没有运行本地DB或benchmark。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10均NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
 - 下一步继续对齐24表/225列字段到具体读写语句、31个Route Handler HTTP验收缺口和事务helper调用边界；Stage7/10接收数据增长性能任务。不得提前创建workspace、移动源码或拆库。
 
+
+
+## 2026-12-28 — 阶段 1 G4：SSO 账户审计、登录失败遥测与 OPAQUE 恢复码生命周期交叉审查
+
+- 核验上一提交 `15be84cbcf1dcf91a55ff0361f7df9e6a7e3058a` 的 PR Shared CI Run `52141184459` / Job `161230305583`：completed / success，79/79步骤全部成功；Push Run `52141180028` success。PR #72保持Open / Draft / Unmerged，branch HEAD与PR head一致。
+- 新增G4蓝图§54和manifest `reviewAudit.ssoRecoveryCodeAndTelemetryCrosswalk`，复核account-page audit、login-failure audit、OPAQUE recovery-registration challenge、recovery-code consumption/issuance及直接HTTP caller。
+- account-page audit在User行锁事务中写审计；命名测试验证session/device绑定、missing-user拒绝和audit-write fail-closed。login-failure audit则明确catch-and-continue并返回null，未找到专门故障注入测试；将其标为需Stage2/8确认的best-effort telemetry策略例外，不将其行为推广到其他受保护操作。
+- OPAQUE recovery registration按User→UserCredential→Recovery→Challenge锁顺序重验，消费旧挑战并原子创建五分钟新挑战及审计；命名测试覆盖owner/version、过期、挑战替换和并发唯一pending。
+- 恢复码消费按User→UserCredential→Recovery→Code锁定，以数据库时钟和条件更新保证单次消费并推进恢复状态；恢复码签发/轮换保存十个digest，fresh proof消费、code-set mutation和审计在同一事务。命名测试覆盖digest-only、INITIAL/ROTATE、失败证明、并发single-winner与audit rollback。
+- Route Handler在签发事务callback中执行OPAQUE finishLogin，User/Credential锁覆盖密码学证明处理；未发现外部HTTP调用证据，但需测量锁持有时间。该路由只在opt-in HTTP suite中出现，当前Shared CI未启用，不能视为HTTP验收完成。
+- 仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化，无本地数据库/密钥/部署操作。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+- 下一步：继续剩余SSO service/raw-SQL statement map和transitive transaction/helper graph；统一31个Route Handler HTTP验收矩阵；阶段2/8明确LOGIN_FAILURE遥测失败策略及OPAQUE proof事务锁时长验收。不得提前创建workspace、迁移源码或拆分数据库。

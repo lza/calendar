@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "4b63be1889fbacd356b5879d4c84080b18e2c631",
+    "auditedHead": "15be84cbcf1dcf91a55ff0361f7df9e6a7e3058a",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -13902,8 +13902,139 @@
         "No SQL, schema, index, isolation, runtime behavior or test was changed.",
         "This does not close 13 REVIEW_REQUIRED ownership items, logger owner, route HTTP acceptance or full table/column runtime statement mapping."
       ]
+    },
+    "ssoRecoveryCodeAndTelemetryCrosswalk": {
+      "auditedHead": "15be84cbcf1dcf91a55ff0361f7df9e6a7e3058a",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_SSO_RECOVERY_CODE_AND_AUDIT_TELEMETRY_CROSSWALK",
+      "scope": "Account-page audit, login-failure telemetry, OPAQUE recovery-registration challenge, recovery-code consumption/issuance, direct route caller and named PostgreSQL integration tests; bounded source review only.",
+      "sourceBlobs": [
+        {
+          "path": "lib/security/account-page-audit.ts",
+          "sha": "90d908d6bc94c15bd500d87a181a985ab0f8a8ae"
+        },
+        {
+          "path": "lib/security/login-audit.ts",
+          "sha": "1e43583d11a756dd319542f2b760245630d59a46"
+        },
+        {
+          "path": "lib/security/opaque-recovery-registration.ts",
+          "sha": "8d0b99b1449f8b58664b65773f8bbe8aa1a33b1c"
+        },
+        {
+          "path": "lib/security/opaque-recovery-code-consumption.ts",
+          "sha": "97502eb3e06c300ee1d1f60b93400a8a2b5f290c"
+        },
+        {
+          "path": "lib/security/opaque-recovery-code-store.ts",
+          "sha": "909ae319046db3bc4770507f9b8b6410afc58cfc"
+        },
+        {
+          "path": "app/api/account/opaque-recovery-codes/route.ts",
+          "sha": "ccd59428fd50c7fe065e5c313482a1bba46fd85b"
+        },
+        {
+          "path": "tests/account-page-audit.integration.test.ts",
+          "sha": "5142c8efcd9822d1a4af400070de203a4a16e77a"
+        },
+        {
+          "path": "tests/opaque-recovery-registration.integration.test.ts",
+          "sha": "66ed9472089517e6ce8e144d9da982f3083281c3"
+        },
+        {
+          "path": "tests/opaque-recovery-code-store.integration.test.ts",
+          "sha": "0e8897e5b50d43d7b59dae0cc208bad7d4b31379"
+        },
+        {
+          "path": "tests/opaque-recovery-code-consumption.integration.test.ts",
+          "sha": "dc128af1b4dc02f47dd613599ddaf5855955d3e6"
+        },
+        {
+          "path": "tests/opaque-account-recovery-completion.integration.test.ts",
+          "sha": "1d56a8bce9986fa5c4ede8860b0550617418c0d2"
+        }
+      ],
+      "tableAccess": [
+        {
+          "table": "User",
+          "owner": "SSO",
+          "access": [
+            "account-page User FOR UPDATE; recovery-registration owner revalidation lock; recovery-code consumption User FOR UPDATE; issuance User FOR UPDATE"
+          ]
+        },
+        {
+          "table": "UserCredential",
+          "owner": "SSO",
+          "access": [
+            "recovery-registration OPAQUE scheme/version/record/key checks FOR UPDATE; recovery-code consumption credential/version/record/key checks FOR UPDATE; issuance credential projection and lock"
+          ]
+        },
+        {
+          "table": "OpaqueAccountRecovery",
+          "owner": "SSO",
+          "access": [
+            "recovery-registration status/version/expiry FOR UPDATE; code consumption status/version/expiry FOR UPDATE and guarded FACTOR_VERIFIED update"
+          ]
+        },
+        {
+          "table": "OpaqueRecoveryRegistrationChallenge",
+          "owner": "SSO",
+          "access": [
+            "consume prior pending challenge rows; insert new owner/recovery/version-bound five-minute challenge"
+          ]
+        },
+        {
+          "table": "OpaqueRecoveryCode",
+          "owner": "SSO",
+          "access": [
+            "lookup one unconsumed/unrevoked digest FOR UPDATE; guarded consume; insert ten hashes; revoke prior set on rotation"
+          ]
+        },
+        {
+          "table": "OpaqueLoginState",
+          "owner": "SSO",
+          "access": [
+            "direct route callback consumes encrypted, identity-bound login state through existing transaction executor"
+          ]
+        },
+        {
+          "table": "AuthAuditEvent",
+          "owner": "SSO",
+          "access": [
+            "ACCOUNT_PAGE_ACCESSED transactional insert; LOGIN_FAILURE transactional insert with catch-and-continue; OPAQUE_RECOVERY_REGISTRATION_STARTED transactional insert; OPAQUE_RECOVERY_CODE_CONSUMED transactional insert; recovery-code create/rotate transactional insert"
+          ]
+        }
+      ],
+      "findings": [
+        "Account-page audit locks User and fails closed on missing user or audit-write failure; named tests cover session/device binding, metadata and injected audit failure.",
+        "Login-failure audit deliberately catches persistence failure and returns null to preserve generic authentication behavior; no dedicated failure-path test was identified. This is a best-effort telemetry exception requiring explicit platform audit-policy classification.",
+        "Recovery registration challenge start revalidates owner, OPAQUE credential and factor-verified recovery under User → UserCredential → Recovery → Challenge locks; prior pending challenge consumption, new challenge and audit are atomic.",
+        "Recovery-code consumption hashes before transaction, then locks User → UserCredential → Recovery → Code and conditionally consumes one digest while advancing recovery and appending audit.",
+        "Recovery-code issuance locks User → UserCredential, enforces INITIAL/ROTATE semantics, consumes fresh proof through a same-transaction callback, stores ten hashes only, and atomically appends audit.",
+        "The direct route performs OPAQUE finishLogin inside the issuance transaction callback while User/Credential locks are held; this is a lock-duration concern, not evidence of external HTTP inside a transaction.",
+        "Named integration tests cover challenge replacement/concurrency, code digest-only storage, rotation, proof rejection, one-winner concurrency and audit rollback. The route is present only in an opt-in HTTP suite not enabled by always-on Shared CI."
+      ],
+      "stageAssignments": {
+        "stage2": [
+          "Classify LOGIN_FAILURE best-effort telemetry against platform audit completeness; define monitoring and fault-injected tests.",
+          "Measure OPAQUE proof callback transaction and User/Credential lock duration without weakening one-time proof/replay semantics."
+        ],
+        "stage8": [
+          "Preserve fresh-proof authorization fence and same-transaction code issuance/consumption semantics; any boundary redesign requires concurrency and replay acceptance."
+        ],
+        "stage1G4": [
+          "Keep POST /api/account/opaque-recovery-codes HTTP acceptance open in the unified route matrix; do not count opt-in suite as Shared CI execution."
+        ]
+      },
+      "limitations": [
+        "Bounded service and named-test review; not a complete 24-table/225-column CRUD map or transitive transaction/helper call graph.",
+        "No dedicated login-audit persistence-failure test was identified in the reviewed named test inventory.",
+        "Service/DB integration tests do not establish direct Route Handler HTTP acceptance.",
+        "The OPAQUE recovery-code HTTP suite is opt-in and was not enabled by the current Shared CI workflow.",
+        "No benchmark or lock-wait measurement was run; transaction-duration concern is source-derived only."
+      ]
     }
   },
-  "auditedHead": "4b63be1889fbacd356b5879d4c84080b18e2c631",
+  "auditedHead": "15be84cbcf1dcf91a55ff0361f7df9e6a7e3058a",
   "auditedAt": "2026-12-28"
 }

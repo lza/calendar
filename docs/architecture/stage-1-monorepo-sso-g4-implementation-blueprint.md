@@ -1906,3 +1906,35 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - Stage 10: include representative history-volume and query-performance checks in integration/security acceptance.
 - This review does not close any of the 13 `REVIEW_REQUIRED` ownership assets, the logger-owner blocker, route-level HTTP acceptance, or the broader 24-table/225-column runtime statement map. It does not authorize workspace creation, source moves, database splitting or deployment changes.
 
+
+
+## 54. SSO account-page audit, login-failure telemetry and recovery-code lifecycle (2026-12-28)
+
+**Audited baseline:** `15be84cbcf1dcf91a55ff0361f7df9e6a7e3058a`. This bounded review maps the account-page audit helper, failed-login audit helper, OPAQUE recovery-registration challenge service, recovery-code consumption and issuance services, their direct route caller, and named PostgreSQL integration tests. Source blob SHAs are recorded in `reviewAudit.ssoRecoveryCodeAndTelemetryCrosswalk.sourceBlobs`. This section extends—not replaces—the prior password-reset, recovery-completion and route-acceptance maps.
+
+### 54.1 Account-page and failed-login audit semantics
+
+- `recordAccountPageAccess` opens a transaction, locks the owning `User` row, fails if the user no longer exists, and inserts `ACCOUNT_PAGE_ACCESSED` with the current session/device binding and operation key. The named integration suite verifies the exact audit metadata and bindings, missing-user rejection without a success event, and fail-closed behavior when audit insertion is fault-injected.
+- `recordLoginFailure` inserts `LOGIN_FAILURE/FAILURE` in its own transaction and returns the inserted event ID. It catches persistence errors, logs only a generic message plus error class, and returns null so the generic authentication response and account-enumeration resistance are not changed. No dedicated named test for this audit-failure branch was identified in the reviewed test inventory.
+- The login-failure helper is therefore an explicit best-effort telemetry boundary, unlike account-page access and protected state transitions that fail closed on audit-write failure. Stage 2/8 must classify whether this exception is permitted by the platform audit completeness policy, specify monitoring/alerting for dropped failure events, and add tests for both persistence success and failure. Do not silently generalize its catch-and-continue behavior to other audit events.
+
+### 54.2 OPAQUE recovery-registration challenge
+
+- `startOpaqueRecoveryRegistration` first performs a narrow, unlocked recovery-owner lookup, then opens a transaction and revalidates under the ordered `User → UserCredential → OpaqueAccountRecovery → OpaqueRecoveryRegistrationChallenge` lock sequence.
+- It requires an OPAQUE credential with record/key ID, a factor-verified and unexpired recovery at the current credential version, consumes any prior outstanding challenge for that recovery, creates a five-minute challenge bound to user/recovery/credential version, and appends `OPAQUE_RECOVERY_REGISTRATION_STARTED` in the same transaction.
+- The named PostgreSQL suite verifies owner/version binding, operation-key audit, replacement of the previous pending challenge, rejection before factor verification/after expiry/stale version, and concurrent starts leaving exactly one pending challenge. These are service/DB assertions, not direct HTTP status/body/header acceptance.
+
+### 54.3 Recovery-code consumption and issuance
+
+- `consumeOpaqueRecoveryCode` hashes the submitted code before opening its transaction; then locks `User → UserCredential → OpaqueAccountRecovery → OpaqueRecoveryCode`, checks OPAQUE credential/version and recovery state/expiry, conditionally consumes one unrevoked digest, advances recovery to `FACTOR_VERIFIED`, and writes `OPAQUE_RECOVERY_CODE_CONSUMED` in the same transaction. The transaction uses PostgreSQL `clock_timestamp()` and guarded `UPDATE … RETURNING` to enforce a single winner.
+- `replaceOpaqueRecoveryCodeSet` locks `User → UserCredential`, checks the existing set for INITIAL/ROTATE semantics, invokes the caller-supplied fresh-proof callback on the same transaction, generates ten codes and stores only their hashes, revokes the prior unconsumed set on rotation, and appends the create/rotate audit atomically. The direct caller is `POST /api/account/opaque-recovery-codes`.
+- That route consumes the encrypted OPAQUE login state and runs OPAQUE `finishLogin` inside the transaction callback before the code-set mutation commits. This preserves one-time state consumption and proof/code-set atomicity, but it also holds the user/credential locks during cryptographic proof processing. It is not evidence of external HTTP inside a transaction; Stage 2/8 should measure lock duration and preserve replay protection if this execution boundary is ever redesigned.
+- Named PostgreSQL tests cover ten unique codes with digest-only persistence, no silent INITIAL recreation, atomic ROTATE revocation/replacement, stale credential and failed-proof rejection, one-winner concurrent proof use, and audit-failure rollback. The recovery-registration suite also exercises code consumption before registration challenge issuance.
+- The route appears in the opt-in multi-route HTTP suite, but that suite is not enabled in always-on Shared CI. The route therefore remains HTTP_ACCEPTANCE_OPEN; service/DB tests and opt-in path inventory do not establish always-on HTTP acceptance.
+
+### 54.4 Ownership and acceptance disposition
+
+- The reviewed helpers and tables remain SSO-owned: `User`, `UserCredential`, `OpaqueAccountRecovery`, `OpaqueRecoveryRegistrationChallenge`, `OpaqueRecoveryCode`, and `AuthAuditEvent`; recovery-code proof also consumes `OpaqueLoginState` through the existing service boundary.
+- Stage 2/8: classify best-effort `LOGIN_FAILURE` telemetry under platform audit completeness; add a fault-injected login-audit test; measure OPAQUE proof callback transaction/lock duration; retain the same-transaction one-time proof and code issuance semantics unless a separately tested design proves equivalent replay resistance.
+- G4: retain the direct `POST /api/account/opaque-recovery-codes` HTTP gap in the unified 31-route acceptance inventory. Do not mark its opt-in suite as executed by Shared CI.
+- This is evidence-only. No runtime, schema, migration, test behavior, workspace, CI workflow, database, key file or deployment target was changed or executed. It does not close any of the 13 `REVIEW_REQUIRED` assets, the logger-owner blocker, full 24-table/225-column statement mapping, transitive transaction/helper graph or route-level HTTP acceptance.
