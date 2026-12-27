@@ -48,7 +48,7 @@ KEK 用于包装 DEK。轮换后，新写入必须使用新 KEK；历史 envelop
 | RETIRING | 不再用于新包装，但仍必须可解包历史数据 |
 | RETIRED | 已完成零引用检查并从活动密钥文件移除 |
 
-当前分支已新增 `PREPARED` 密钥版本状态，以及 `AuthKeyRotationStatus` 和 `AuthKeyRotation` 持久化轮换操作记录。轮换记录保存 old/new KEK ID、阶段、开始/更新时间、完成时间和非敏感失败代码，并通过外键保护两个 key version 记录不被删除。PostgreSQL partial unique index 限制同一时间最多存在一条非终态轮换记录；`RETIRED` 和 `ABORTED` 作为历史终态保留。该表/索引只提供持久化状态与并发约束，不会自行执行切换或恢复。
+当前分支已新增 `PREPARED` 密钥版本状态，以及 `AuthKeyRotationStatus` 和 `AuthKeyRotation` 持久化轮换操作记录。轮换记录保存 old/new KEK ID、阶段、开始/更新时间、完成时间和非敏感失败代码。按照平台无物理外键规范，`AuthKeyRotation` 不声明指向 `OpaqueServerKeyVersion` 的物理外键；old/new key ID 通过服务层在同一事务中锁定并校验逻辑引用，purpose CHECK 约束限定端点用途，PostgreSQL partial unique index 限制同一时间最多存在一条非终态轮换记录；`RETIRED` 和 `ABORTED` 作为历史终态保留。该表/索引只提供持久化状态与并发约束，不会自行执行切换或恢复。
 
 ## 4. 轮换步骤
 

@@ -1698,3 +1698,67 @@ All four entries currently have production operation-key bindings, but their cat
 ### 47.4 Next work
 
 Continue the remaining SSO maintenance/persistence statement maps and Calendar versioning/raw-SQL callers, then consolidate the route-specific HTTP outcome requirements into the existing G4 acceptance inventory. Keep all business changes, test additions and audit-catalog outcome promotion separately gated; do not create workspaces or split databases during this evidence-only batch.
+
+
+## 48. KEK rotation metadata, key-file mutation and lifecycle execution boundary (2026-12-28)
+
+**Audited baseline:** `f11cce79bda427ef089a3ec5ee70e38deabea7b1`. Scope: `auth-key-rotation.ts`, auth key schema, FileKeyProvider, atomic key-file replacement, key registry audit and registration scripts, named unit tests, and the KEK rotation runbook. This section distinguishes implemented primitives from the not-yet-implemented rotation lifecycle; it does not authorize real key rotation.
+
+### 48.1 PostgreSQL metadata and initial intent creation
+
+- `OpaqueServerKeyVersion` declares globally unique key ID, purpose, status, algorithm and lifecycle timestamps. It has a partial unique index allowing at most one ACTIVE record per purpose, plus purpose/status lookup index.
+- `AuthKeyRotation` stores operation ID, old/new KEK IDs, status, failure code and timestamps. Its Drizzle declaration has a single in-flight partial unique index, distinct-old/new CHECK, and old/new purpose CHECKs. **It declares no physical foreign-key references to `OpaqueServerKeyVersion`**; this is consistent with the platform no-physical-FK rule. The logical endpoints are verified by the service.
+- `startAuthKeyRotation` validates non-empty bounded distinct IDs, locks both key-version rows in deterministic ID order, verifies both are KEK, old status is ACTIVE or RETIRING and new status is PREPARED, rejects an existing in-flight operation, and inserts a PREPARING row. It uses SERIALIZABLE isolation; PostgreSQL unique violation (23505) and serialization failure (40001) are returned as a null refusal. This is only the initial intent-creation operation, not a state-machine executor.
+- The active status set used to reject a second rotation includes PREPARING, READY_TO_SWITCH, SWITCHING, RECONCILING, ACTIVE, REWRAPPING and READY_TO_RETIRE. RETIRED and ABORTED are terminal history.
+
+### 48.2 Key-file and registry primitives
+
+- `FileKeyProvider` validates a normalized absolute path outside the project, POSIX owner/mode, no symlink traversal, regular-file type, 64 KiB maximum and strict key-file schema. It provides key inventory and DEK wrap/unwrap; it does not perform KEK lifecycle mutation.
+- `replaceKeyFileAtomically` is a generic protected-file replacement primitive: same-directory exclusive lock, PID diagnostic, SHA-256 compare-and-swap before and immediately before rename, 0600 temporary file, file fsync, atomic rename and parent-directory fsync. A visible rename followed by directory-fsync failure preserves the lock and returns an explicit uncertain-durability error. It is cooperative protection for writers using this module, not a cross-process/database rotation protocol or automatic stale-lock recovery.
+- `auditKeyRegistry` and `pnpm auth:keys:audit` are read-only comparisons of key-file inventory/active selector against PostgreSQL metadata. They detect missing/mismatched/retired/ambiguous records; they do not scan wrapped-DEK references or prove that an old KEK is safe to retire.
+- `pnpm auth:keys:register` validates the deploy database target, locks existing metadata rows in a SERIALIZABLE transaction, rejects file/database mismatches and inserts missing inventory rows. It is initial metadata registration, not a prepare/switch/rewrap/retire command.
+- Named unit evidence: `tests/key-registry-audit.test.ts` exercises consistent and inconsistent in-memory inventories; `tests/atomic-key-file.test.ts` covers permissions, stale digest, symlink refusal, same-snapshot writer exclusion, parent-directory fsync uncertainty and retained-lock fail-closed behavior. These do not constitute a PostgreSQL lifecycle integration suite or process-restart recovery test.
+
+### 48.3 Explicit lifecycle gaps and documentation correction
+
+- No dedicated `auth-key-rotation` lifecycle integration test was found in the audited repository tree. No service was identified for PREPARE, SWITCH, RECONCILE, REWRAP, ABORT, RETIRE or crash recovery transitions.
+- The runbook explicitly states there is no cross-process/database global rotation lock, no complete preflight, no persisted wrapped-DEK reference scan, no online rewrap worker and no retirement approval/command. It also records that `SecureChannel.keyVersion` has no implemented read/write consumer path; an empty query result cannot authorize retirement.
+- The runbook sentence claiming that AuthKeyRotation endpoints are protected by foreign keys contradicted the current Drizzle schema and the platform no-physical-FK rule. It is corrected in this commit: endpoint integrity is a service-layer logical reference check under locked key rows, reinforced by purpose CHECK constraints and the in-flight unique index; no physical FK is declared.
+- The atomic file module's retained-lock recovery remains manual and macOS-specific in the runbook. Do not remove a lock based solely on PID absence; all writers must be stopped, file/database inventory reconciled, and read-only audit rerun before removing the exact lock path.
+- Do not run a production key rotation, edit a key file manually, remove old KEKs, or infer zero references from currently visible rows. The implementation is limited to safe primitives and initial intent creation.
+
+### 48.4 Acceptance disposition
+
+- Implemented evidence: metadata schema constraints; initial rotation-intent service; file/provider safety checks; atomic replacement primitive; read-only registry audit and initial registration; bounded unit tests.
+- Still OPEN: service-level state-transition validation beyond start; purpose-bound logical-reference lifecycle under every mutation; global writer quiescence; preflight and recovery commands; cross-file/database crash reconciliation; full envelope reference model/scan including backups and offline consumers; idempotent online rewrap; retirement approval and command; dedicated PostgreSQL concurrency/restart/failure-injection integration tests.
+- No runtime, schema, migration, test behavior or CI workflow changes were made in this review. No lifecycle outcome is promoted to accepted.
+
+## 49. Calendar versioning persistence statement and transaction/test crosswalk (2026-12-28)
+
+**Audited baseline:** `f11cce79bda427ef089a3ec5ee70e38deabea7b1`. Scope: `lib/calendar-version-drizzle.ts` and its named PostgreSQL integration tests, linked to the existing §41 Calendar Admin Route crosswalk. This is a bounded four-table service map, not full Calendar schema or HTTP acceptance closure.
+
+### 49.1 Table and statement map
+
+- `User` (SSO-owned logical identity): `lockAdmin` selects ID/role and locks the user row FOR UPDATE before every mutation. This is the service-side role recheck; it does not transfer User ownership to Calendar.
+- `AnnualHolidaySchedule` (Calendar-owned): annual import deactivates the current active version for the same country/year and inserts the incoming version; activation first locates a CN candidate, acquires the country/year advisory transaction lock, re-reads the candidate, deactivates any active peer for that year when activating, updates the target and writes an audit event; delete locks the same version key and deletes only the CN row.
+- `StatutoryRuleSet` (Calendar-owned): import acquires a country-level advisory transaction lock, reads the active timeline, deactivates same-start/later overlapping versions or truncates an earlier overlapping version to the preceding UTC day, then inserts the new active version. Activation locks the country timeline, re-reads the target, identifies overlapping active ranges and deactivates them before updating the target and auditing. Delete serializes on the same country lock.
+- `AuthAuditEvent` (SSO-owned platform audit): successful version mutations append their event within the mutation transaction. Rejected not-found/concurrent-change outcomes are recorded through `recordRejectedVersionMutation` in a separate transaction after the mutation transaction returns/rolls back. Audit failure is fail-closed for the rejection result; it does not turn a rejected mutation into a success.
+- Concurrency keys use PostgreSQL `pg_advisory_xact_lock(hashtextextended(...))`: `annual-schedule:{country}:{year}` and `statutory-rules:{country}`. This is transaction-scoped serialization, not a process-local mutex.
+
+### 49.2 Named test evidence
+
+- `tests/calendar-data.integration.test.ts` includes separate-connection/committed-fixture concurrency scenarios for annual imports, statutory timeline imports, annual activation and statutory activation; each asserts the resulting active-version invariant.
+- The same suite covers non-admin service rejection, country-scope restrictions, missing-target rejection audit metadata, four rejected-operation audit events, audit failure fail-closed, successful mutation/audit same-transaction behavior and rollback when a mutation audit insert fails.
+- These are PostgreSQL service/domain tests. The existing §41 crosswalk records the six admin route handlers and their service callers; it also confirms there is no dedicated direct HTTP suite for those handlers. Do not count service-level concurrency or audit tests as HTTP status/body/header acceptance.
+
+### 49.3 Boundaries and open acceptance
+
+- The service file uses Drizzle query builders plus explicit SQL fragments for advisory locks, overlap predicates and row-exclusion conditions. No external HTTP/SMTP calls occur in the reviewed transaction paths.
+- Calendar version service transaction evidence is stronger than the generic rollback-only suites for concurrency: the named `withUsers` scenarios invoke operations through the shared database connection while asserting committed database outcomes. They still do not prove browser/Route Handler behavior.
+- Remaining route acceptance includes authentication ordering, HTTP status/body, bounded import payload behavior, validation errors, concurrency outcomes, audit failure and database before/after assertions for all six admin handlers.
+- This section maps only User, AnnualHolidaySchedule, StatutoryRuleSet and AuthAuditEvent usage in this service. It does not close all five Calendar tables, all SSO tables, 225-column inventory or transitive transaction/helper graph.
+- No runtime, schema, migration, test behavior, workspace or CI workflow changed.
+
+### 49.4 Next work
+
+Continue remaining SSO maintenance/operational persistence entrypoints and any unmapped Calendar query services. Consolidate already discovered route-level gaps into the existing G4 acceptance inventory. Keep all implementation and test-behavior changes separately gated; do not create workspace manifests, move source or split databases in Stage 1 G4.

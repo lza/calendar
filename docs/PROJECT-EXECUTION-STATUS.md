@@ -6105,3 +6105,17 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `password-credential-audit.integration.test.ts`有成功和audit INSERT失败回滚的服务/DB断言；`password-reset-request-audit.integration.test.ts`验证匿名/已知用户请求审计和不保存email/token材料。opt-in HTTP suite包含forgot/reset路径，但Shared CI未启用 `OPAQUE_HTTP_TEST_ENABLED`；不能计为always-on HTTP验收。两个Catalog outcome仍pending。
 - 未在本轮改运行时代码、schema、migration、测试行为、workspace或CI workflow。真实Route Handler HTTP分支、unsupported scheme/expired/replayed/concurrent consumption专门测试、全仓24表/225列闭合及事务helper传递图仍OPEN；WP0 CLOSED，阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS，阶段2–10全部G0–G4 NOT_STARTED，13项REVIEW_REQUIRED与logger owner blocker不变。
 - 下一步继续剩余SSO维护/持久化与Calendar versioning/raw-SQL调用链映射，再合并现有HTTP验收清单；不提前创建workspace、不迁移源码、不拆分数据库。
+
+
+## 2026-12-28 — 阶段 1 G4：KEK 轮换生命周期边界与 Calendar 版本持久化语句映射
+
+- 首先核验上一提交 `f11cce79bda427ef089a3ec5ee70e38deabea7b1`：Push CI Run `52137178663` success；PR Shared CI Run `52137184694` / Job `161217432846` success，45/45步骤完成。分支HEAD与PR #72 head一致，PR仍Open / Draft / Unmerged。
+- 新增蓝图 §48 和manifest `reviewAudit.authKeyRotationLifecycleMap`。审查 `auth-key-rotation.ts`、auth key schema、FileKeyProvider、atomic-key-file、key registry audit/registration脚本、命名单元测试和KEK runbook。
+- 确认 `startAuthKeyRotation` 仅创建PREPARING意图：按ID确定顺序锁定old/new key rows，校验两端均为KEK、old为ACTIVE/RETIRING、new为PREPARED，检查无进行中轮换，并在SERIALIZABLE事务插入记录；23505/40001拒绝为null。Schema只有用途/不同ID CHECK和单一进行中轮换partial unique index，不声明物理FK。
+- FileKeyProvider提供受保护文件读取和DEK wrap/unwrap；atomic-key-file提供协作写入锁、SHA-256 CAS、0600临时文件、fsync/rename及目录fsync不确定时保留锁；registry audit是只读对账；register脚本仅初始登记。上述基础设施不等于prepare/switch/reconcile/rewrap/retire执行器。
+- 发现并修正文档不一致：KEK runbook原称AuthKeyRotation endpoints由外键保护，与当前schema及平台无物理FK规范冲突。现改为服务层锁定验证逻辑引用，purpose CHECK及partial unique index提供数据库约束。未改变schema/migration。
+- 明确KEK生命周期缺口：无全局写入静默/锁、完整preflight、跨文件与DB崩溃恢复、wrapped-DEK持久化引用扫描（包括备份/离线消费者）、online rewrap、退役审批/命令及专用PostgreSQL重启/故障注入集成测试。不得据当前零行或registry audit结果退役旧KEK。
+- 新增蓝图 §49 和manifest `reviewAudit.calendarVersioningStatementMap`。映射Calendar版本服务的User（SSO owner）、AnnualHolidaySchedule、StatutoryRuleSet、AuthAuditEvent四表。确认User角色FOR UPDATE、按country/year或country的pg_advisory_xact_lock、版本导入/激活/删除的事务顺序、成功审计同事务、拒绝审计另开事务。
+- `calendar-data.integration.test.ts`具备独立连接并发导入/激活、单活动版本断言、非管理员拒绝、CN范围约束、not-found审计、拒绝审计失败关闭、成功审计原子性和mutation审计失败回滚证据。它们是服务/数据库测试；六个admin handler直接HTTP验收仍由§41保持OPEN。
+- 本批只更新既有G4蓝图、manifest、中央矩阵、执行台账和KEK runbook；无runtime/schema/migration/test behavior/workspace/CI workflow改动。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10全部G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+- 下一步继续剩余SSO维护/操作脚本及Calendar query service语句映射，再整合真实HTTP验收清单；不创建workspace、不迁移源码、不拆分数据库。

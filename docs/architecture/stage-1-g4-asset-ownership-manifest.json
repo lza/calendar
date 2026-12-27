@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "c19d3ee9b4549723924bb732be7b22a5cf60d53a",
+    "auditedHead": "f11cce79bda427ef089a3ec5ee70e38deabea7b1",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -13282,6 +13282,150 @@
         "Add named tests for unsupported scheme, missing owner/credential, expired/replayed token and concurrent single-winner consumption.",
         "Keep audit catalog outcomes pending until each required success/denial/failure/rollback/retry branch has evidence.",
         "Continue the remaining SSO maintenance/persistence and Calendar versioning/raw-SQL statement maps."
+      ]
+    },
+    "authKeyRotationLifecycleMap": {
+      "auditedHead": "f11cce79bda427ef089a3ec5ee70e38deabea7b1",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_OPEN",
+      "scope": "KEK rotation metadata, initial intent creation, protected key-file mutation, read-only key registry audit and lifecycle runbook. Does not authorize actual rotation.",
+      "sourceBlobs": {
+        "authKeyRotation": "1a9347ed8a95a2857cc4efe405cac558f4e11549",
+        "authKeySchema": "4c7be2e4c1a1c8ca54975b62af4cd28da778a9bf",
+        "fileKeyProvider": "f7c4808ee184b6e759eec355845b726884d87e05",
+        "atomicKeyFile": "4a45aa7c0f5c79fae1003dcf7361071ceb4abd22",
+        "keyRegistryAudit": "4e506d70de6b3c8f982c6e2d964d277689a76fae",
+        "registerMetadataScript": "b65b03e3b298f0da591d0804c555395de2e388ff",
+        "auditRegistryScript": "d79d6a119a7c23f5b77a99788fe04a5bf5ed6b0c",
+        "registryUnitTest": "faba8cf80f138655a8d3ceacd101feb9dd9e2231",
+        "atomicKeyFileUnitTest": "832d38347bb66a4493bc78717004088bf899148f",
+        "runbook": "86a74a11e4b6c405309fa90abf7c0b410e4696d7"
+      },
+      "implemented": [
+        "OpaqueServerKeyVersion lifecycle metadata with one ACTIVE key per purpose partial unique index.",
+        "AuthKeyRotation initial intent record, distinct KEK/purpose CHECKs and one in-flight operation partial unique index.",
+        "startAuthKeyRotation row-locks old/new key metadata, validates KEK purposes and statuses, inserts PREPARING under SERIALIZABLE isolation.",
+        "FileKeyProvider path/owner/mode/symlink/size/schema checks and DEK wrap/unwrap primitives.",
+        "Atomic key-file replacement with cooperative lock, SHA-256 CAS, 0600 temp file, fsync/rename and uncertain-durability lock retention.",
+        "Read-only key inventory vs PostgreSQL metadata audit and initial metadata registration scripts."
+      ],
+      "noPhysicalForeignKeys": {
+        "schemaDeclaresForeignKeys": false,
+        "logicalIntegrity": "startAuthKeyRotation validates both IDs by selecting and locking key-version rows and checks both purpose values are KEK before inserting the operation record.",
+        "databaseChecks": [
+          "oldKekPurpose = KEK",
+          "newKekPurpose = KEK",
+          "oldKekId <> newKekId"
+        ],
+        "staleDocumentation": "The runbook previously said AuthKeyRotation endpoints were protected by foreign keys; corrected in this commit to describe logical service-layer references and purpose CHECKs."
+      },
+      "missingLifecycle": [
+        "No dedicated auth-key-rotation lifecycle PostgreSQL integration test identified in the audited repository tree.",
+        "No prepare/switch/reconcile/rewrap/retire/abort transition executor or recovery command.",
+        "No cross-process/database global rotation lock or verified writer quiescence protocol.",
+        "No complete preflight or cross-file/database crash reconciliation executor.",
+        "No persisted wrapped-DEK reference model/scan across database, backups, archives and offline consumers.",
+        "No online rewrap worker or retirement approval/command.",
+        "No process-restart and lifecycle failure-injection integration suite."
+      ],
+      "unitTestEvidence": {
+        "registry": "tests/key-registry-audit.test.ts covers consistent inventory, missing/mismatched/retired/ambiguous keys and active selector constraints as pure unit tests.",
+        "atomicFile": "tests/atomic-key-file.test.ts covers file permissions, stale digest, symlinks, concurrent writer exclusion, directory fsync uncertainty and retained-lock fail-closed behavior.",
+        "limitation": "Unit tests do not establish the complete database/key-file rotation lifecycle or safe old-KEK retirement."
+      },
+      "nextSteps": [
+        "Design and implement state transition/recovery services only under a separately approved lifecycle work package.",
+        "Add PostgreSQL integration and process-restart failure-injection tests before claiming lifecycle support.",
+        "Build a complete persisted envelope reference inventory before any rewrap/retirement design is considered complete.",
+        "Do not run production rotation or remove old KEKs until all lifecycle gates and manual approvals exist."
+      ]
+    },
+    "calendarVersioningStatementMap": {
+      "auditedHead": "f11cce79bda427ef089a3ec5ee70e38deabea7b1",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_OPEN",
+      "scope": "lib/calendar-version-drizzle.ts service statements, advisory lock keys, audit writes and named PostgreSQL service tests; linked to existing §41 route crosswalk.",
+      "sourceBlobs": {
+        "calendarVersionService": "b911aa90709714b6f1adf989951d9f1333cd3b6c",
+        "calendarIntegrationTest": "3650948ead3cdc8be11d67d7d1b4a2771afc4fb7"
+      },
+      "tableAccess": [
+        {
+          "table": "User",
+          "owner": "SSO",
+          "operations": [
+            "SELECT id/role FOR UPDATE"
+          ],
+          "purpose": "Revalidate administrator role and serialize the actor row before Calendar mutations."
+        },
+        {
+          "table": "AnnualHolidaySchedule",
+          "owner": "Calendar",
+          "operations": [
+            "SELECT candidate by id and CN country",
+            "UPDATE active peer rows by country/year",
+            "INSERT version",
+            "UPDATE active flag",
+            "DELETE by id/CN country"
+          ],
+          "lockKey": "annual-schedule:{country}:{year}",
+          "purpose": "Serialize annual schedule imports/activation/deletion and maintain one active version per country/year."
+        },
+        {
+          "table": "StatutoryRuleSet",
+          "owner": "Calendar",
+          "operations": [
+            "SELECT active timeline",
+            "UPDATE effectiveTo / isActive for overlapping versions",
+            "INSERT version",
+            "SELECT overlapping active ranges",
+            "UPDATE activation",
+            "DELETE by id/CN country"
+          ],
+          "lockKey": "statutory-rules:{country}",
+          "purpose": "Serialize timeline import/activation/deletion and prevent active effective-date overlaps."
+        },
+        {
+          "table": "AuthAuditEvent",
+          "owner": "SSO",
+          "operations": [
+            "INSERT successful mutation audit in the same transaction",
+            "INSERT rejected-operation audit in a separate transaction after mutation transaction outcome"
+          ],
+          "purpose": "Successful mutation and audit commit atomically; rejection audit remains fail-closed."
+        }
+      ],
+      "transactionSemantics": {
+        "roleLock": "User FOR UPDATE before each mutation.",
+        "advisoryLocks": [
+          "pg_advisory_xact_lock(hashtextextended('annual-schedule:{country}:{year}',0))",
+          "pg_advisory_xact_lock(hashtextextended('statutory-rules:{country}',0))"
+        ],
+        "successAudit": "Same transaction as version mutation.",
+        "rejectionAudit": "Separate transaction after rejected/missing/concurrent mutation outcome.",
+        "externalIO": "No external HTTP/SMTP I/O found in the reviewed transaction paths."
+      },
+      "namedTests": [
+        "concurrent annual schedule imports serialize to one active version per country/year",
+        "concurrent statutory rule imports serialize updates to the effective timeline",
+        "concurrent annual schedule activations serialize across different administrators",
+        "concurrent statutory rule activations serialize across different administrators",
+        "holiday version mutation services reject records outside the China scope",
+        "annual schedule and statutory rule not-found mutations append bounded failure audit events",
+        "calendar rejected-operation audit failure fails closed for version mutations",
+        "all calendar version mutations recheck administrator role inside the domain service",
+        "calendar and administrator mutations append audit facts in the same transaction",
+        "calendar mutation rolls back when its audit event cannot be appended"
+      ],
+      "limitations": [
+        "These are PostgreSQL service/domain tests, not direct Route Handler HTTP acceptance.",
+        "Admin HTTP status/body/header and payload-limit branches remain open under existing §41 crosswalk.",
+        "Only four table usages in this service are mapped; this is not a full Calendar schema or transaction-helper closure."
+      ],
+      "nextSteps": [
+        "Continue remaining Calendar query and SSO maintenance persistence statement maps.",
+        "Add direct HTTP assertions for all six Calendar admin handler methods before route acceptance closure.",
+        "Retain independent-connection concurrency tests and assert committed database postconditions."
       ]
     }
   },
