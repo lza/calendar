@@ -5012,3 +5012,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Remaining lifecycle work is now explicitly scoped to a per-test callsite/cleanup ledger across all 27 files, failure-path cleanup verification and API/DB outcome mapping. No blanket conversion of concurrency/HTTP/lock tests to rollback.
 - No runtime code changed in this batch. WP0 remains IN_PROGRESS; Stage 1 G0 and all 50 Stage × G0–G4 cells remain NOT_STARTED.
 - Next: complete the per-test transaction/callsite ledger in coherent batches, then finish API/Server Component outcome coverage and maintenance/environment source mapping before WP0 closure.
+
+
+### 2026-12-27：Traceability gate evidence-format failure and correction
+
+- Commit `7f95f26f3fe645bc27a06f2a996e3135dda75a99` PR CI Run `52049042277` failed at step 11, `Validate global requirement traceability matrix`; this was a governance evidence parser failure, not an application/test failure.
+- Root cause: the evidence column wrapped the literal `Run 52048118084` / `Run 52048113665` tokens in Markdown inline-code delimiters. The checker intentionally requires a plain-text `Run <digits>` token when a row declares `CI_VERIFIED`.
+- Corrected GOV-DB-001 and GOV-TEST-002 evidence cells to use full commit SHA `e838279d23d56edaab65a0da73f97421bd02eb2c` and plain-text workflow run identifiers. The CI gate itself was not weakened or changed.
+- No code/test execution occurred in failed run `52049042277`, because the traceability step failed before Typecheck and all later gates were skipped.
+- Re-run the full PR CI on the documentation correction; do not claim success until all steps complete.
