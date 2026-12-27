@@ -95,7 +95,7 @@ test("handles missing registry documents, decision register, and traceability sa
 test("does not classify non-source paths under implementation roots as implementation commits", () => {
   const paths = baseline.concat(["app/README.md", "docs/example.ts"]);
   const commits = [docsCommit, { sha: "docs-only", files: ["app/README.md", "docs/example.ts"] }];
-  assert.deepEqual(validateRequirementGovernance(input({ changedPaths: paths, commits, intake: { ...input().intake, implementationCommitSha: "N/A", documentationCommitSha: "" } })), []);
+  assert.deepEqual(validateRequirementGovernance(input({ changedPaths: paths, commits, intake: { ...input().intake, implementationCommitSha: "N/A", documentationCommitSha: "docsha" } })), []);
 });
 test("requires a nonblank implementation commit declaration", () => {
   const errors = validateRequirementGovernance(input({ intake: { ...input().intake, implementationCommitSha: "   " } }));
@@ -152,5 +152,11 @@ test("recognizes every supported implementation root and source extension", () =
 
 test("requires an explicit documentation baseline commit SHA", () => {
   const errors = validateRequirementGovernance(input({ intake: { ...input().intake, documentationCommitSha: "" } }));
+  assert.ok(errors.some(error => error.includes("must identify the verified documentation baseline commit SHA")));
+});
+
+
+test("rejects a non-string documentation baseline commit SHA", () => {
+  const errors = validateRequirementGovernance(input({ intake: { ...input().intake, documentationCommitSha: null } }));
   assert.ok(errors.some(error => error.includes("must identify the verified documentation baseline commit SHA")));
 });
