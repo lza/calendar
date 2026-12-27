@@ -10920,7 +10920,8 @@
         "No unprojected select() or returning() pattern was found in the 31 Route Handler source files; reset-password retains a tagged PostgreSQL clock expiry predicate and other direct route queries use explicit projections.",
         "The tests scan found whole-row read or SQL pattern matches in 26 test/helper files; these are test read sets and not production query evidence.",
         "No literal SELECT * pattern matched in the scanned lines; this is not a proof of absence for dynamically assembled, split or helper-generated SQL.",
-        "The §35 follow-up maps all declared columns versus caller-consumed/serialized fields for the two newly discovered holiday-data reads and the Calendar year page ChinaFestival read; no projection narrowing was made."
+        "The §35 follow-up maps all declared columns versus caller-consumed/serialized fields for the two newly discovered holiday-data reads and the Calendar year page ChinaFestival read; no projection narrowing was made.",
+        "§35.2 traces additional admin history, ChinaFestival response, and version mutation consumers; admin DTOs intentionally consume most/all row fields, while version mutation helpers have caller-local projection candidates."
       ],
       "limitations": [
         "This is a line-pattern scan, not TypeScript AST analysis or a SQL parser; multiline/computed/dynamic query assembly and reflective dispatch may be missed.",
@@ -10966,6 +10967,42 @@
         {
           "path": "components/calendar-studio.tsx",
           "sha": "81846938214bc4b6e224a63342c6d5694ff05bb1"
+        },
+        {
+          "path": "lib/calendar-drizzle.ts",
+          "sha": "830343ad1ac9ce10d98217be22e6b1d34062e71e"
+        },
+        {
+          "path": "lib/calendar-version-drizzle.ts",
+          "sha": "b911aa90709714b6f1adf989951d9f1333cd3b6c"
+        },
+        {
+          "path": "app/admin/holidays/page.tsx",
+          "sha": "5c8cffeefef515491ff22408ab7d885809882604"
+        },
+        {
+          "path": "app/api/admin/china-festivals/route.ts",
+          "sha": "4d7a003cbdfad418e72639cb7a1ae07f148144cb"
+        },
+        {
+          "path": "app/api/admin/china-festivals/[id]/route.ts",
+          "sha": "bab7d76a462db8bc3848e89ee0d6972a4bb8dab5"
+        },
+        {
+          "path": "app/api/admin/annual-schedules/[id]/route.ts",
+          "sha": "89420449d1445451d535bb28f0f8091cf0c5d2b0"
+        },
+        {
+          "path": "app/api/admin/holiday-rules/[id]/route.ts",
+          "sha": "9bff5ab90181c423b50aa48a73a13782585ef8d4"
+        },
+        {
+          "path": "app/api/admin/holiday-rules/import/route.ts",
+          "sha": "5a53a5b97d5252852a889034e742550f5d9726cc"
+        },
+        {
+          "path": "app/api/admin/annual-schedules/import/route.ts",
+          "sha": "cce03abdffe19f7c82220b38800f6e530f645d1e"
         }
       ],
       "tableAudits": [
@@ -11127,12 +11164,298 @@
             "parsed dateRule"
           ],
           "disposition": "Caller-local field map only; full-row SELECT remains the database read set."
+        },
+        {
+          "readSite": "app/admin/holidays/page.tsx → listAdminHolidayHistoryWithAudit → toAdminStatutoryRuleHistory",
+          "table": "StatutoryRuleSet",
+          "allDeclaredColumns": [
+            "id",
+            "country",
+            "schemaVersion",
+            "version",
+            "title",
+            "legalBasis",
+            "effectiveFrom",
+            "effectiveTo",
+            "rules",
+            "sourceYaml",
+            "isActive",
+            "importedById",
+            "createdAt"
+          ],
+          "queryFiltersAndOrdering": [
+            "country=CN",
+            "ORDER BY createdAt DESC"
+          ],
+          "callerConsumedColumns": [
+            "id",
+            "title",
+            "version",
+            "createdAt",
+            "isActive",
+            "country",
+            "schemaVersion",
+            "effectiveFrom",
+            "legalBasis",
+            "rules",
+            "sourceYaml"
+          ],
+          "callerLocalNotConsumed": [
+            "effectiveTo",
+            "importedById"
+          ],
+          "parser": "toAdminStatutoryRuleHistory → parseStatutoryRuleSetDocument",
+          "serializedFields": [
+            "id",
+            "title",
+            "version",
+            "importedAt",
+            "isActive",
+            "detail",
+            "country",
+            "schemaVersion",
+            "legalBasis",
+            "rules",
+            "sourceYaml"
+          ],
+          "disposition": "Admin history DTO intentionally includes sourceYaml; local non-consumption is not a global unused-column conclusion."
+        },
+        {
+          "readSite": "app/admin/holidays/page.tsx → listAdminHolidayHistoryWithAudit → toAdminAnnualScheduleHistory",
+          "table": "AnnualHolidaySchedule",
+          "allDeclaredColumns": [
+            "id",
+            "country",
+            "schemaVersion",
+            "year",
+            "version",
+            "title",
+            "notice",
+            "holidayPeriods",
+            "makeupWorkdays",
+            "sourceYaml",
+            "isActive",
+            "importedById",
+            "createdAt"
+          ],
+          "queryFiltersAndOrdering": [
+            "country=CN",
+            "ORDER BY year DESC",
+            "ORDER BY createdAt DESC"
+          ],
+          "callerConsumedColumns": [
+            "id",
+            "title",
+            "version",
+            "createdAt",
+            "isActive",
+            "country",
+            "schemaVersion",
+            "year",
+            "notice",
+            "holidayPeriods",
+            "makeupWorkdays",
+            "sourceYaml"
+          ],
+          "callerLocalNotConsumed": [
+            "importedById"
+          ],
+          "parser": "toAdminAnnualScheduleHistory → annualScheduleDocumentSchema",
+          "serializedFields": [
+            "id",
+            "title",
+            "version",
+            "importedAt",
+            "isActive",
+            "year",
+            "notice",
+            "holidayPeriods",
+            "makeupWorkdays",
+            "sourceYaml"
+          ],
+          "disposition": "Admin history DTO intentionally includes sourceYaml; local non-consumption is not a global unused-column conclusion."
+        },
+        {
+          "readSite": "app/api/admin/china-festivals GET/POST/PATCH",
+          "table": "ChinaFestival",
+          "allDeclaredColumns": [
+            "id",
+            "country",
+            "key",
+            "name",
+            "dateRule",
+            "description",
+            "isActive",
+            "sortOrder",
+            "createdAt",
+            "updatedAt",
+            "dateRuleSchemaVersion"
+          ],
+          "queryFiltersAndOrdering": [
+            "GET: country=CN, optional search on name/key, ORDER BY sortOrder/name/id",
+            "POST/PATCH: full-row RETURNING"
+          ],
+          "callerConsumedColumns": [
+            "id",
+            "country",
+            "key",
+            "name",
+            "dateRule",
+            "description",
+            "isActive",
+            "sortOrder",
+            "createdAt",
+            "updatedAt",
+            "dateRuleSchemaVersion"
+          ],
+          "callerLocalNotConsumed": [],
+          "parser": "toResponse → parseChinaFestivalDateRule",
+          "serializedFields": [
+            "all declared fields; dateRule parsed; createdAt/updatedAt serialized"
+          ],
+          "disposition": "Complete row matches current admin response contract."
+        },
+        {
+          "readSite": "lib/calendar-version-drizzle.ts:importStatutoryRules",
+          "table": "StatutoryRuleSet",
+          "allDeclaredColumns": [
+            "id",
+            "country",
+            "schemaVersion",
+            "version",
+            "title",
+            "legalBasis",
+            "effectiveFrom",
+            "effectiveTo",
+            "rules",
+            "sourceYaml",
+            "isActive",
+            "importedById",
+            "createdAt"
+          ],
+          "queryFiltersAndOrdering": [
+            "country=document.country",
+            "isActive=true"
+          ],
+          "callerConsumedColumns": [
+            "id",
+            "effectiveFrom",
+            "effectiveTo"
+          ],
+          "callerLocalNotConsumed": [
+            "country",
+            "schemaVersion",
+            "version",
+            "title",
+            "legalBasis",
+            "rules",
+            "sourceYaml",
+            "isActive",
+            "importedById",
+            "createdAt"
+          ],
+          "parser": "previous active rows overlap/deactivation loop",
+          "serializedFields": [],
+          "disposition": "Candidate for future explicit projection; no change made."
+        },
+        {
+          "readSite": "lib/calendar-version-drizzle.ts:setAnnualScheduleActive",
+          "table": "AnnualHolidaySchedule",
+          "allDeclaredColumns": [
+            "id",
+            "country",
+            "schemaVersion",
+            "year",
+            "version",
+            "title",
+            "notice",
+            "holidayPeriods",
+            "makeupWorkdays",
+            "sourceYaml",
+            "isActive",
+            "importedById",
+            "createdAt"
+          ],
+          "queryFiltersAndOrdering": [
+            "candidate/current by id and country=CN"
+          ],
+          "callerConsumedColumns": [
+            "year",
+            "id",
+            "isActive"
+          ],
+          "callerLocalNotConsumed": [
+            "country",
+            "schemaVersion",
+            "version",
+            "title",
+            "notice",
+            "holidayPeriods",
+            "makeupWorkdays",
+            "sourceYaml",
+            "importedById",
+            "createdAt"
+          ],
+          "parser": "candidate/current rows; full UPDATE RETURNING consumed by audit and Route Handler",
+          "serializedFields": [
+            "id",
+            "isActive"
+          ],
+          "disposition": "Candidate for future explicit projections; no change made."
+        },
+        {
+          "readSite": "lib/calendar-version-drizzle.ts:setStatutoryRuleActive",
+          "table": "StatutoryRuleSet",
+          "allDeclaredColumns": [
+            "id",
+            "country",
+            "schemaVersion",
+            "version",
+            "title",
+            "legalBasis",
+            "effectiveFrom",
+            "effectiveTo",
+            "rules",
+            "sourceYaml",
+            "isActive",
+            "importedById",
+            "createdAt"
+          ],
+          "queryFiltersAndOrdering": [
+            "candidate/current by id and country=CN"
+          ],
+          "callerConsumedColumns": [
+            "effectiveFrom",
+            "effectiveTo",
+            "id",
+            "isActive"
+          ],
+          "callerLocalNotConsumed": [
+            "country",
+            "schemaVersion",
+            "version",
+            "title",
+            "legalBasis",
+            "rules",
+            "sourceYaml",
+            "importedById",
+            "createdAt"
+          ],
+          "parser": "candidate existence check; current overlap calculation; full UPDATE RETURNING consumed by audit and Route Handler",
+          "serializedFields": [
+            "id",
+            "isActive"
+          ],
+          "disposition": "Candidate for future explicit projections; no change made."
         }
       ],
       "findings": [
         "The StatutoryRuleSet and AnnualHolidaySchedule full-row reads in getHolidayDataForYear have been traced through filtering, parser validation and the Calendar page-facing DTO.",
         "The ChinaFestival full-row Server Component read has been traced to initialChinaFestivals; the database reads 11 columns while the page serializes key/name/parsed dateRule and uses dateRuleSchemaVersion as parser input.",
-        "The sourceYaml/importedById/id fields not consumed by these specific callers are not globally unused and remain available to other operations."
+        "The sourceYaml/importedById/id fields not consumed by these specific callers are not globally unused and remain available to other operations.",
+        "Admin history uses full StatutoryRuleSet and AnnualHolidaySchedule rows and intentionally serializes sourceYaml into the admin detail DTO; importedById is not consumed by those history DTOs.",
+        "ChinaFestival admin GET/POST/PATCH full-row results are all consumed by the strict toResponse mapping; the Calendar year page remains a narrower consumer of the same table.",
+        "Version mutation code has caller-local opportunities for explicit projections, but this evidence pass makes no code change."
       ],
       "limitations": [
         "This closes only three direct caller paths; it does not establish whole-repository column CRUD closure for these tables.",
@@ -11140,12 +11463,12 @@
         "No projection narrowing was implemented; current database read sets remain full-row."
       ],
       "nextSteps": [
-        "Map all other callers of StatutoryRuleSet, AnnualHolidaySchedule and ChinaFestival, including admin history and mutation paths.",
-        "Join full-row Calendar persistence/version reads to caller DTOs and tests.",
-        "Only after complete caller closure, consider narrow explicit projections with tests proving equivalent behavior and no hidden consumer dependency."
+        "Map remaining callers of StatutoryRuleSet, AnnualHolidaySchedule and ChinaFestival across all scripts, services, routes and tests.",
+        "After complete caller and test closure, propose explicit projections for version mutation reads/returning and Calendar year page reads; retain full-row reads where the admin response contract needs all fields.",
+        "Keep sourceYaml exposure in admin history separate from public Calendar DTOs and do not infer global unused columns."
       ]
     }
   },
-  "auditedHead": "75eb644233e5d8289baeeef264e4b102fd0d119c",
+  "auditedHead": "8cfab9a0ae11fef6b602e3926a949d4171aa4f0e",
   "auditedAt": "2026-12-27"
 }

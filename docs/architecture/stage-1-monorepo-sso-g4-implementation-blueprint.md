@@ -1190,3 +1190,22 @@ Audited source baseline: 75eb644233e5d8289baeeef264e4b102fd0d119c. This follows 
 - The columns described as caller-local non-consumption are not declared unused. Other services, admin history, mutation, audit, maintenance or future callers may legitimately consume them.
 
 **Disposition:** caller-field closure is now recorded for these three specific full-row read sites and their direct DTO/parser paths. The full table read remains the actual database read set until a separately reviewed projection change is implemented and tested. No runtime, schema, migration, test behavior, workspace or CI workflow changed.
+### 35.2 Additional admin and mutation callers
+
+The initial three-row map is not the complete set of callers. Follow-up tracing found the following additional paths:
+
+| Read/write site | Table and full-row behavior | Caller-consumed fields / result boundary |
+| --- | --- | --- |
+| app/admin/holidays/page.tsx → listAdminHolidayHistoryWithAudit → toAdminStatutoryRuleHistory | StatutoryRuleSet full-row SELECT | Consumes id/title/version/createdAt/isActive/country/schemaVersion/effectiveFrom/legalBasis/rules/sourceYaml; effectiveTo and importedById are not consumed by this history DTO. sourceYaml is intentionally included in admin details. |
+| app/admin/holidays/page.tsx → listAdminHolidayHistoryWithAudit → toAdminAnnualScheduleHistory | AnnualHolidaySchedule full-row SELECT | Consumes id/title/version/createdAt/isActive/country/schemaVersion/year/notice/holidayPeriods/makeupWorkdays/sourceYaml; importedById is not consumed by this history DTO. sourceYaml is intentionally included in admin details. |
+| app/api/admin/china-festivals GET/POST/PATCH → list/create/patch ChinaFestival services | ChinaFestival full-row SELECT or RETURNING | toResponse spreads the complete row and parses dateRule; all 11 declared fields are represented in the admin response (timestamps are serialized). This is not an unnecessary read under the current response contract. |
+| importStatutoryRules | StatutoryRuleSet full-row SELECT of active prior versions | The loop consumes only id/effectiveFrom/effectiveTo to close/deactivate overlapping versions; country/isActive are SQL predicates. Other columns are not consumed by this mutation path. |
+| setAnnualScheduleActive | AnnualHolidaySchedule full-row candidate/current SELECT and full-row UPDATE RETURNING | Candidate/current use year for version-key serialization and same-year deactivation; returned row uses id/year for audit and id/isActive for the Route Handler response. Other columns are not consumed by this mutation path. |
+| setStatutoryRuleActive | StatutoryRuleSet full-row candidate/current SELECT and full-row UPDATE RETURNING | Candidate SELECT is used for existence only; current row uses effectiveFrom/effectiveTo for overlap calculation; returned row uses id/isActive for audit and Route Handler response. Other columns are not consumed by this mutation path. |
+
+### 35.3 Projection disposition
+
+- Admin history DTOs intentionally expose sourceYaml and most business fields; their complete-row behavior is broader than the public Calendar page but reflects a different administrative consumer.
+- ChinaFestival admin GET/POST/PATCH currently serialize the complete row through the strict response schema. Narrowing those projections would require an explicit response-contract review, not an automatic optimization.
+- The version mutation paths have the clearest caller-local projection opportunities: prior StatutoryRuleSet rows need id/effectiveFrom/effectiveTo; AnnualHolidaySchedule candidate/current rows need year; StatutoryRuleSet candidate/current rows need existence plus effectiveFrom/effectiveTo; their UPDATE RETURNING rows need only the fields consumed by audit/Route Handler. This is evidence for a future reviewed projection change, not authorization to change it during G4.
+- These are caller-local observations only. No field is classified globally unused, and no SQL projection was changed.

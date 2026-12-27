@@ -5980,3 +5980,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 记录每张表全部声明列、SQL过滤/排序列、调用者实际消费列、页面DTO序列化列，以及仅在该调用者未消费但不能据此判定全局unused的字段。未收窄任何SELECT投影，没有修改业务行为。
 - 蓝图新增§35，manifest新增 reviewAudit.calendarWholeRowCallerFieldAudit；阶段1 G4继续保持IN_PROGRESS，其他阶段状态不变。
 - 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-27 — 阶段 1 G4：Calendar 管理历史与版本变更调用者扩展
+
+- 先核验文档提交 8cfab9a0ae11fef6b602e3926a949d4171aa4f0e：Push CI Run 52110661031 success；PR Shared CI Run 52110666455 success，Job 161132675832 45/45 steps，head SHA 精确匹配。
+- 扩展§35调用者映射：管理节假日历史页通过toAdminStatutoryRuleHistory/toAdminAnnualScheduleHistory消费完整历史DTO（含sourceYaml）；ChinaFestival管理GET/POST/PATCH的toResponse使用完整行；importStatutoryRules只消费前序行id/effectiveFrom/effectiveTo；setAnnualScheduleActive只消费year及返回id/year/isActive；setStatutoryRuleActive只消费effectiveFrom/effectiveTo及返回id/isActive。
+- 这些版本变更路径存在未来显式投影候选，但当前只记录证据，不修改查询、返回结构或业务逻辑；ChinaFestival管理接口的完整行与当前严格response schema相符。
+- 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
