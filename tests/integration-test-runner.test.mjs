@@ -28,6 +28,26 @@ test("preserves both failures when tests and cleanup both fail", () => {
   ]);
 });
 
+test("preserves a test-runner spawn error when cleanup succeeds", () => {
+  assert.deepEqual(
+    collectIntegrationRunnerFailures(
+      { status: null, signal: null, error: new Error("test runner spawn failed") },
+      success,
+    ),
+    [{ stage: "integration tests", kind: "spawn", message: "test runner spawn failed" }],
+  );
+});
+
+test("preserves a cleanup spawn error when integration tests succeed", () => {
+  assert.deepEqual(
+    collectIntegrationRunnerFailures(
+      success,
+      { status: null, signal: null, error: new Error("cleanup spawn failed") },
+    ),
+    [{ stage: "audit-trigger cleanup", kind: "spawn", message: "cleanup spawn failed" }],
+  );
+});
+
 test("preserves both spawn errors", () => {
   const testError = new Error("test runner spawn failed");
   const cleanupError = new Error("cleanup spawn failed");
