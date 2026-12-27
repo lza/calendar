@@ -5066,3 +5066,21 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增 `scripts/lib/wp0-remediation-disposition-policy.mjs`：校验 WP0 证据边界、十阶段 1–10 待办整改表完整性、每项证据/依赖/验收字段、WP0 状态及 G4 实施准入。
 - 扩展现有 `scripts/check-requirements-traceability.mjs`，从 GOV-GOVERNANCE-003 文档基线 SHA 计算本 PR 后续变更；WP0 未关闭时阻止 app/apps/packages/lib/src/components/drizzle/db 下的业务实现文件变更；WP0 关闭后仍须存在 G4 IN_PROGRESS 才允许业务实现。仅复用现有 Shared CI，不创建平行 workflow。
 - 新增 100% lines/branches/functions coverage 测试，并接入 `test:unit` 与既有 Shared CI。当前 G3 状态 IMPLEMENTED / CI PENDING；通过后再更新 CI_VERIFIED。
+
+
+### 2026-12-27：Maintenance catalog second-pass evidence
+
+- 本轮在已通过的基线 `8142246e87e42d18c0a3b4bf07ee40f691398252` 上完成只读源码第二轮：核对 key registry audit/register、PostgreSQL ACL/FK assertions、catalog export、test trigger cleanup、OPAQUE setup/dummy/test account、malformed-input stress、Drizzle migration harness 和静态治理脚本。
+- 新发现：`seed-opaque-test-account.ts` 虽严格限制在 loopback `calendar_auth_test` 并拒绝覆盖现有账号，但会将测试邮箱和密码输出到 stdout；如果 CI/终端日志被留存或共享，会泄露测试凭据。只登记到阶段 10 的测试凭据/日志安全待办，不在 WP0 修改。
+- Key metadata registration、key-file 初始化与 OPAQUE setup/dummy 初始化具有一致性检查和原子写入/拒绝覆盖控制，但仍缺可信 operator/change/run audit 证据，归阶段 10。
+- catalog export 与 test trigger cleanup 有严格 test target / separated-role / connected identity 检查；不得将其当作生产运维工具。Drizzle baseline/forward migration harness 的 CI 证据不替代阶段 5 正式 G0–G4。
+- 证据写入 WP0 inventory 第 30 节和 maintenance operation inventory addendum。未执行脚本、未连接本地数据库、未修改 key file/DB/部署；未提升任何维护 catalog 的 unverified 状态。
+- `12a6ea3` 新增 WP0 disposition policy、100% coverage 测试和 Shared CI 门禁；PR CI Run `52053141558` 在既有 traceability gate 失败。根因是 lifecycle 状态检测的动态 RegExp 使用了 `"\b"` 的错误转义（实际形成退格字符），导致原有 GOV 状态 token 无法匹配；提交 `f63893f` 修复后，PR CI Run `52053463624` 通过 traceability、但在 WP0 policy coverage 测试处失败，根因是新测试文件中插入了字面量 `\n` 导致语法错误，并有两处测试文本未同步当前文档措辞。本次修正测试样例，不放宽门禁。
+- WP0 仍 IN_PROGRESS；下一步继续环境变量 consumer/validator/default 对照、API 与 Server Component outcome 证据、剩余维护入口与测试清理失败/中断路径核验。十阶段 × G0–G4 的 50 个单元仍全部 NOT_STARTED。
+
+
+### 2026-12-27：WP0 disposition policy coverage 第二轮修正
+
+- PR CI Run 52053931038：traceability gate、需求治理 policy coverage、阶段矩阵 policy coverage 均 success；WP0 disposition policy 专项测试 17/18 通过，100% 覆盖率门禁如实阻断（line 98.20%、branch 98.80%）。
+- 唯一失败来自负向测试只替换了首个“验收条件”，未删除 closure boundary 中所有该词，导致预期的缺失验收条件错误没有触发；已将测试输入改为 replaceAll，确保覆盖真实缺失分支。门禁不降级，不改动业务实现。
+- 当前分支 HEAD：528a81a024babdb8ceaa396dc98b4fc748e2d8f4。待本次测试修正提交触发的新 PR CI 验证；WP0 仍 IN_PROGRESS，50 个阶段矩阵单元仍全部 NOT_STARTED。

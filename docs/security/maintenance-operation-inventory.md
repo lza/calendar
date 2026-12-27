@@ -84,3 +84,18 @@ The following source-level checks were performed without executing any maintenan
 | seed-admin.ts | Zod input validation and seed target guard | Existing-email upsert replaces password hash and forces ADMIN role; requires approved admin bootstrap/recovery semantics and operator audit; stages 9/10 |
 
 These are observations of the reviewed source revision, not proof of production deployment behavior. No scripts were executed. The machine-readable maintenance catalog continues to mark production-capable operations unverified; this review does not promote any entry to verified.
+
+
+## Source review addendum — 2026-12-27 (second pass)
+
+Additional source-level evidence:
+- Key-registry audit compares file inventory/active KEK and DB metadata without printing key material; key metadata registration inserts only missing records under a serializable transaction and rejects inconsistent lifecycle state rather than silently repairing it.
+- PostgreSQL ACL gate checks runtime/migrator role attributes, ownership, membership, and AuthAuditEvent ACL. The no-FK assertion is explicitly test-targeted and checks connected database identity.
+- Catalog export requires DATABASE_ENVIRONMENT=test, exact equality with AUTH_PERSISTENCE_TEST_DATABASE_URL, and a *_test database; it exports schema metadata and rejects physical FKs/user triggers. Test trigger cleanup requires test environment, separated runtime/migration roles, and exact target matching before dropping fixed test-only objects.
+- OPAQUE setup/dummy initialization validates the key-file structure, uses SHA-256 compare-and-replace and atomic file replacement, refuses overwrite, and prints only the server public key (not private setup material).
+- OPAQUE test-account seeding is constrained to loopback calendar_auth_test and refuses existing accounts, but prints the test email and password to stdout. This creates a credential exposure risk if logs are retained/shared; stage 10 follow-up. Do not use real accounts or passwords.
+- Malformed-input stress tool runs 5,000 iterations per seven OPAQUE entrypoints with child-process, RSS, and timeout guards. It is a bounded stress harness, not proof of browser E2E or production load safety.
+- Drizzle baseline/forward migration harness is test-only and supports CI validation; formal stage 5 acceptance remains separate.
+- Static governance checks are source scanners and do not substitute for runtime/business-outcome evidence.
+
+No script was executed and no DB/key/deployment state was changed. This second pass does not promote any maintenance catalog item from unverified to verified.

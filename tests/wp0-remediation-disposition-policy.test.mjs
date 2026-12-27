@@ -86,7 +86,7 @@ test("requires explicit WP0 evidence-only boundary and closure conditions", () =
   assert.ok(errors.some(error => error.includes("must not require later-stage remediation")));
   const missingEvidence = inventory().replace("证据充分", "evidence");
   assert.ok(validateWp0RemediationDisposition({ ...valid(), inventoryMarkdown: missingEvidence }).some(error => error.includes("sufficient evidence")));
-  const missingAcceptance = inventory().replace("验收条件", "acceptance");
+  const missingAcceptance = inventory().replaceAll("验收条件", "acceptance");
   assert.ok(validateWp0RemediationDisposition({ ...valid(), inventoryMarkdown: missingAcceptance }).some(error => error.includes("sufficient evidence")));
 });
 

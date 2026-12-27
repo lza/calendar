@@ -714,3 +714,39 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - 阶段 10：备份/恢复、部署、数据库角色 provisioning、维护命令独立审计、运行记录、加密/校验/恢复演练。
 - 不得为了关闭 WP0 而在当前阶段实现上述维护审计、备份/恢复加固或部署修复；只需让证据、责任阶段、风险与验收条件可追踪。
 
+
+
+## 30. Maintenance catalog second-pass source evidence（2026-12-27）
+
+本节继续执行 WP0 证据盘点，不运行这些脚本、不访问本地测试数据库、不修改密钥文件或 PostgreSQL。
+
+### 30.1 只读审计与治理门禁
+
+- `audit-auth-key-registry.ts`：读取 KeyProvider 的 key inventory、active KEK ID 与数据库元数据，调用 `auditKeyRegistry` 比较一致性；未发现密钥材料输出。它使用 deploy target validation，但该验证不等同于操作者审批/执行审计。
+- `assert-audit-ledger-privileges.mjs`：要求 `DATABASE_URL` 使用 `calendar_runtime`，检查 AuthAuditEvent owner、runtime/migrator 权限、role membership、PUBLIC ACL 和 UPDATE/DELETE/TRUNCATE 权限；属于 PostgreSQL ACL catalog gate，不是维护操作审计。
+- `assert-no-physical-foreign-keys.ts`：仅接受显式 test 环境，校验连接后的数据库身份，再检查 FK 与 user-defined triggers；不写业务数据。
+- `audit-database-policy.ts`：扫描 Drizzle schema 与历史/新增 SQL migration 的关系、FK、trigger/function 声明；strict mode 才把新违规作为失败；它是静态源代码检查，不证明运行库状态（运行库由独立 catalog gate 验证）。
+- `export-postgres-catalog.mjs`：要求 DATABASE_ENVIRONMENT=test 且 DATABASE_URL 与 AUTH_PERSISTENCE_TEST_DATABASE_URL 完全相同，数据库名以 _test 结尾；导出 schema/table/column/enum/index/constraint/trigger 元数据，且检测到物理 FK 或 user trigger 会失败。输出可能包含数据库结构元数据，应按测试工件管理，不包含业务行数据。
+- `cleanup-test-audit-triggers.mjs`：仅在明确 test 环境、runtime/migration URL 与专用角色匹配、目标与测试 URL 相同的情况下删除固定命名的临时测试 trigger/function；无测试 URL 时退出。此脚本有 DDL 删除能力，但限制在隔离测试库。
+- `check-document-governance.mjs`、`check-document-registry.mjs`、`check-audit-operation-catalog.mjs`、`check-requirements-traceability.mjs`、`check-transaction-network-boundary.mjs`：均为仓库静态治理检查；其结论受规则覆盖范围约束，不能代替运行时行为与业务结果验证。
+
+### 30.2 OPAQUE / 测试工具与密钥操作
+
+- `register-auth-key-metadata.ts`：从 KeyProvider 读取 key metadata，在 serializable DB transaction 中锁定并比对现有 registry，只插入缺失记录；发现 key-file / DB lifecycle 不一致时失败，不自动修复现有状态。它会修改数据库，必须保留 operator/run audit 待办（阶段 10）。
+- `init-opaque-server-setup.ts` 与 `init-opaque-dummy-record.ts`：验证 key-file 结构、比较 SHA-256 防并发覆盖、原子替换受保护 key file，并拒绝覆盖已有 key；setup 脚本会打印公开 server public key（不是私钥）。两者属于一次性敏感密钥初始化，不应纳入普通 CI 或无审计人工操作。
+- `seed-opaque-test-account.ts`：严格要求 DATABASE_ENVIRONMENT=test、DATABASE_URL 与 AUTH_PERSISTENCE_TEST_DATABASE_URL 完全相同、数据库名 calendar_auth_test 且 host 为 loopback；只创建新用户/OPAQUE credential，不复用或覆盖既有用户。**脚本会把测试账号 email 与随机/配置 password 打印到 stdout**；若 CI 或终端日志被持久化/共享，存在测试凭据泄露风险。此项不在 WP0 修改，记录到阶段 10 的测试凭据输出与日志保留整改清单；禁止使用真实账号或真实密码。
+- `stress-opaque-malformed-input.ts`：对 OPAQUE 七个 client/server entrypoints 进行每入口 5,000 次畸形输入测试，含子进程隔离、RSS 上限和超时保护；属于耗时测试工具，不证明浏览器端到端、WASM 恢复或生产负载安全。
+- `run-integration-tests.mjs` 与 `integration-test-runner.mjs`：测试 runner 编排集成测试及清理；实际失败/中断语义由 runner 专项单测和 CI 验证。测试清理能力不等同于每个业务用例都在事务内回滚。
+- `verify-drizzle-baseline.mjs` / `verify-drizzle-forward-migration.mjs`：使用隔离测试 PostgreSQL 验证空库基线、前向 migration 与失败恢复语义；属于 CI/test harness，不是生产数据库迁移操作。
+
+### 30.3 本轮发现的边界与整改分流
+
+- 测试账号脚本向 stdout 输出密码：阶段 10（测试凭据与日志安全），验收要求为默认不输出可复用密码/秘密，测试只使用一次性 fixture secret，日志扫描与 CI 验证无 secret 泄露。
+- Key metadata 注册、key-file 初始化与 dummy/setup 初始化缺少独立可信 operator/change/run audit 的证据：阶段 10；不得把目标保护或文件原子写入当作审计完成。
+- 测试 trigger 清理、catalog export、OPAQUE test fixture 都有测试环境隔离保护；仍需验证调用入口与 CI job 权限边界，不应在生产运维流程中复用。
+- Drizzle baseline/forward migration harness 已有 CI 证据；正式 schema authority、完整 Prisma 运行时代码剥离与历史迁移处置仍归阶段 5 的正式 G0–G4，不在 WP0 提前启动。
+- 静态治理脚本的扫描覆盖边界、误报/漏报和规则单测属于证据；规则增强只有在对应阶段治理设计批准后再实施。
+
+### 30.4 证据完成范围
+
+本轮新增核验覆盖 catalog 中的静态审计门禁、数据库 catalog export/cleanup、OPAQUE key/fixture 工具、Drizzle migration harness 与文档治理脚本。此为源码层观察，不等于运行时执行验证。维护 catalog 的生产操作状态保持原值；未将任何 `unverified` 条目升级为 `verified`。
