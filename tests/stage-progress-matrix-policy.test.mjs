@@ -54,16 +54,16 @@ test("requires evidence, blocker details, and a next step for every cell", () =>
 
 
 test("skips blank lines before the first matrix row", () => {
-  const source = matrix().replace(
-    "|---:|---|---|---|---|---|\\n| 1 |",
-    "|---:|---|---|---|---|---|\\n\\n| 1 |",
-  );
-  assert.deepEqual(validateStageProgressMatrix(source), []);
+  const lines = matrix().split("\\n");
+  lines.splice(4, 0, "");
+  assert.deepEqual(validateStageProgressMatrix(lines.join("\\n")), []);
 });
 
 
 test("stops matrix parsing at the first non-table line after rows", () => {
-  assert.deepEqual(validateStageProgressMatrix(matrix() + "\\n\\n## following section"), []);
+  const lines = matrix().split("\\n");
+  lines.push("", "## following section");
+  assert.deepEqual(validateStageProgressMatrix(lines.join("\\n")), []);
 });
 
 test("requires a string matrix", () => {
