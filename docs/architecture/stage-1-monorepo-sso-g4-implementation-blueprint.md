@@ -173,3 +173,8 @@ The existing G3 monorepo boundary policy now also validates the G4 asset ownersh
 ### 11.1. First CI correction
 
 The first PR Shared CI execution of the manifest gate exposed a checker input bug: the `git ls-files -z` NUL delimiter had been escaped as a literal backslash-plus-zero, so the tracked path list was read as one item. The policy itself correctly failed closed. The checker now uses the actual NUL delimiter, and negative tests cover duplicate entry paths, malformed paths/vocabularies, and inconsistent review summaries. This is a scanner correction, not a relaxation of inventory requirements.
+
+
+### 11.2. Coverage correction
+
+After the NUL delimiter correction, the manifest path gate passed. The next CI step correctly enforced the existing 100% coverage requirement and identified two uncovered branches in the new summary validator: a non-array `reviewRequired` value and a mismatched review-path count. Negative tests now exercise both branches and preserve the 100% line/branch/function threshold.

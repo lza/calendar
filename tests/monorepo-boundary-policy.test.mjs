@@ -762,7 +762,7 @@ test("rejects stale counts, missing/untracked entries, and inconsistent review s
   manifest.summary.trackedBlobCount = 99;
   manifest.summary.ownerCounts = [];
   manifest.summary.reviewRequiredCount = 0;
-  manifest.summary.reviewRequired = [{ path: "docs/unexpected.md" }, { path: "docs/unexpected.md" }, { path: "other.md" }];
+  manifest.summary.reviewRequired = [{ path: "docs/unexpected.md" }, { path: "docs/unexpected.md" }, { path: "other.md" }, { path: "another.md" }];
   manifest.entries.push({ path: "untracked.ts", owner: "sso", domain: "identity", runtime: "server", target: "apps/sso/untracked.ts", shared: false, splitRequired: false, disposition: "REVIEW_REQUIRED", note: "Missing from tracked files." });
   manifest.entries.push({ path: "untracked-too.ts", owner: "sso", domain: "identity", runtime: "server", target: "apps/sso/untracked-too.ts", shared: false, splitRequired: false, disposition: "REVIEW_REQUIRED", note: "Another missing tracked path." });
   const errors = validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts"] });
@@ -777,8 +777,12 @@ test("rejects malformed summary and missing review arrays", () => {
   const manifest = assetOwnershipFixture();
   manifest.summary = null;
   assert.ok(validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts", "docs/review.md"] }).some(error => error.includes("summary must be an object")));
+  const missingReviewArray = assetOwnershipFixture();
+  missingReviewArray.summary.reviewRequired = null;
+  const missingReviewErrors = validateAssetOwnershipManifest({ manifest: missingReviewArray, trackedPaths: ["app/service.ts", "docs/review.md"] });
+  assert.ok(missingReviewErrors.some(error => error.includes("reviewRequired must be an array")));
   const another = assetOwnershipFixture();
-  another.summary.reviewRequired = [null];
+  another.summary.reviewRequired = [null, { path: "extra.md" }];
   const malformedReview = validateAssetOwnershipManifest({ manifest: another, trackedPaths: ["app/service.ts", "docs/review.md"] });
   assert.ok(malformedReview.some(error => error.includes("reviewRequired paths do not match entries")));
 });

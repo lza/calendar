@@ -5631,3 +5631,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 唯一失败原因：`git ls-files -z` 的 NUL delimiter 在 checker 中被转义为普通反斜杠加字符 `0`，导致完整 tracked-path 列表被视为单一路径；不是 manifest 缺项或 owner 统计错误。
 - 修复：使用真正的 NUL 分隔符，并补齐重复 entry path、无效 path 类型、空 owner/runtime vocabulary、重复 review summary、malformed review item 等负向测试；保留 fail-closed 完整性与 workspace 阻断语义。
 - 本修复提交需重新执行精确 SHA 的 PR Shared CI；不降低覆盖率、不删除断言、不放宽门禁。
+
+
+## 2026-12-27 — G4 manifest gate 100% coverage补齐
+
+- 修正后的 NUL 路径读取使 G3 boundary gate 本身通过；PR Shared CI `52087723692` 随后在既有 `monorepo-boundary-policy` 100% coverage 子门禁失败，未覆盖两条 summary 分支：`reviewRequired` 非数组拒绝分支，以及 review path 数量不一致分支。
+- 已补充对应负向测试，并增强 stale summary fixture 同时覆盖长度不匹配与重复路径；不降低100% line/branch/function门槛。
+- 当前修复提交的 Push/PR Shared CI 待验收。
