@@ -306,3 +306,63 @@ The Shared CI evidence includes document governance and registry, the 50-cell st
 3. Trace all root layout/header consumers and current browser/server data flow; compare the proposed account-view/logout contract against actual DTOs, cookie behavior, response codes, and UI states.
 4. Resolve each of the 13 review entries with evidence-backed disposition, migration batch, dependencies, and acceptance criteria. Preserve the logger blocker until a package-graph-compatible owner is explicitly justified.
 5. Only after all blockers have explicit dispositions, extend the existing G3 policy with deterministic persisted dependency/call-graph artifacts and unresolved-edge fixtures; retain 100% policy coverage and fail-closed semantics before workspace creation.
+
+
+## 13. Route-entry and shell-contract audit (2026-12-27, source baseline `fc34ebd03b140f64249d83d6eb5093bc630a35fe`)
+
+This pass inspected all 31 `app/api/**/route.ts` files in the recursive Git tree and extracted their direct local imports and exported HTTP methods. This is direct-entry evidence only: it does not claim complete transitive helper, transaction, HTTP assertion, or E2E coverage.
+
+### 13.1 Complete direct-entry inventory
+
+| Route group | Route handlers | Direct service / boundary imports observed | Candidate test suites (not yet accepted as per-route proof) |
+|---|---|---|---|
+| Account | `account/avatar` (GET/POST/DELETE) | `db/client`, `account-profile-audit`, `session`, rate limit, bounded form-data/avatar parsers | `account-profile-audit.integration`, `avatar-form-data`, `account-page-audit.integration` |
+| Account | `account/devices` (GET), `account/devices/[deviceId]` (DELETE) | `session`, rate limit, `db/client`, `account-devices` / `auth-persistence` | `account-devices-audit.integration`, `auth-persistence.integration` |
+| Account | `account/opaque-recovery-codes` (POST) | `db/client`, schema, `session`, rate limit, bounded JSON, `opaque-recovery-code-store`, `opaque-login-state`, `opaque-server` | `opaque-recovery-code-store.integration`, `opaque-recovery-code-consumption.integration`, `opaque-login-state.integration` |
+| Account | `account/password` (PATCH), `account/profile` (PATCH) | bounded JSON, schema, `db/client`, `session`, auth schema/rate limit, `password-change` / `account-profile-audit` | `account-profile-audit.integration`, `password-credential-audit.integration`, `auth-persistence.integration` |
+| Admin Calendar | `admin/annual-schedules/[id]` (PATCH/DELETE), `admin/annual-schedules/import` (POST) | admin/holiday schemas, bounded JSON, `session`, `calendar-version-drizzle`, `server/holiday-import` | `calendar-data.integration`, `holiday-import`, `admin-api-schemas` |
+| Admin Calendar | `admin/china-festivals` (GET/POST), `admin/china-festivals/[id]` (PATCH/DELETE) | admin/china-festival schemas, bounded JSON, `session`, `calendar-drizzle` | `calendar-data.integration`, `admin-api-schemas` |
+| Admin Calendar | `admin/holiday-rules/[id]` (PATCH/DELETE), `admin/holiday-rules/import` (POST) | admin/holiday schemas, bounded JSON, `session`, `calendar-version-drizzle`, `server/holiday-import` | `calendar-data.integration`, `holiday-import`, `admin-api-schemas` |
+| Auth basic | `auth/device-enrollment/start` and `finish` (POST) | `session`, rate limit, `db/client`, `device-enrollment`, bounded JSON on finish | `device-enrollment-issuance.integration`, `device-enrollment-finish.integration`, `device-enrollment-challenge.integration`, `device-enrollment-origin` |
+| Auth basic | `auth/forgot-password` (POST), `auth/reset-password` (POST) | bounded JSON, `db/client`, schema, `password-reset`, email-control, consumption and request-audit services | `password-reset-request-audit.integration`, `password-reset-email-control.integration`, `auth-persistence.integration` |
+| Auth basic | `auth/login` (POST), `auth/register` (POST), `auth/logout` (POST) | login: schema/password/session/rate-limit/login-audit; register: account-registration/schema/password; logout: session | `login-logout-audit.integration`, `login-failure-audit.integration`, `account-registration-audit.integration`, `password.test` |
+| OPAQUE | `auth/opaque/login/start` and `finish` (POST) | schema, `db/client`, rate limit, bounded JSON, OPAQUE server/dummy-record/identifiers/login-state/login and login-audit | `opaque-login-http.integration`, `opaque-login-completion.integration`, `opaque-login-state.integration`, `opaque-login-routes` |
+| OPAQUE | `auth/opaque/registration/start` and `finish` (POST) | `db/client`, `session`, rate limit, bounded JSON, OPAQUE server/identifiers/registration | `opaque-registration-challenge.integration`, `opaque-protocol.integration`, `opaque-auth-session.integration` |
+| OPAQUE recovery | `auth/opaque/recovery/start`, `confirm-email`, `verify-code`, `registration/start`, `registration/finish` (POST) | `db/client`, rate limit, bounded JSON, email-control, recovery email/code-consumption/recovery-registration/completion services | `opaque-account-recovery-email.integration`, `opaque-recovery-registration.integration`, `opaque-account-recovery-completion.integration`, `opaque-recovery-code-consumption.integration` |
+| Calendar | `festivals` (GET/POST), `festivals/[id]` (PATCH/DELETE), `settings` (PATCH) | `calendar-drizzle`, `session`, bounded JSON, Calendar schemas/DTO; collection also imports DB client | `calendar-data.integration`, Calendar schema tests |
+
+**Inventory count:** 31 Route Handler files. The group descriptions above include every path under `app/api`; route methods are shown where exported. Candidate suites are only a starting crosswalk: before acceptance, inspect assertions for HTTP status/body, database before/after state, audit row outcome, rollback, and denial behavior. A shared integration test that calls a service directly is not an HTTP route test.
+
+### 13.2 Service/schema source evidence
+
+- `lib/calendar-drizzle.ts` directly imports the shared DB client/schema and references `user`, `calendarSettings`, `statutoryRuleSet`, `annualHolidaySchedule`, `customFestival`, and `chinaFestival`. Its exported operations cover Calendar settings, custom/public festivals, China festival administration and read paths. `lib/calendar-version-drizzle.ts` references `user`, `annualHolidaySchedule`, and `statutoryRuleSet` for schedule/rule import, activation and deletion.
+- `lib/session.ts` references `userCredential`, `authSession`, and `authAuditEvent`, and delegates persistence operations to `auth-persistence`.
+- `lib/security/auth-persistence.ts` references `authDevice`, `authSession`, `deviceEnrollmentChallenge`, `secureChannel`, `recoveryChallenge`, `authAuditEvent`, and `user`.
+- `lib/security/opaque-login-state.ts` references `user`, `userCredential`, `opaqueLoginState`, and `authAuditEvent`; `lib/security/password-reset.ts` references `userCredential`, `passwordResetToken`, and `user`; `account-devices.ts` references `authDevice` and `authAuditEvent`; `account-profile-audit.ts` references `user` and `authAuditEvent`.
+- Schema modules declare 24 tables: Calendar (5); auth-core (5); auth-keys (2); auth-security (4); auth-recovery (4); opaque-login-state (2); password-reset (2). This module-level count is verified from `pgTable` declarations. It is not yet a complete inventory of every read/write site or raw SQL reference.
+- The mixed Calendar service currently reads the SSO-owned `user` table as well as Calendar-owned data. This is a cross-domain dependency to eliminate through the approved identity/authorization contract, not permission for Calendar to own or duplicate User data.
+
+### 13.3 Root layout / browser header contract findings
+
+Source inspection confirms `app/layout.tsx` is the only observed composition entry in the root tree: the Server Component calls `getCurrentUser()` and passes `AuthUser | null` into the client `SiteHeader`. `SiteHeader` mixes Calendar navigation and role-based Calendar admin links with login/register links, avatar/nickname display, account navigation and logout. It also imports `next/navigation` (`usePathname`) and uses Next Link, so it cannot be moved wholesale into a framework-neutral SSO SDK.
+
+The current logout handler awaits `POST /api/auth/logout` but does not inspect `response.ok`, response body, or a typed error result before unconditionally redirecting to `/login`. Therefore no reliable logout-success contract can be inferred from this UI. The contract must be split into:
+- Calendar-owned navigation view derived from Calendar route state and explicit role/visibility inputs.
+- SSO-owned browser account view (nickname/avatar/login state) and logout command/result contract, exposed through approved browser SDK/contracts.
+- Server-only session resolution stays behind the SSO server boundary; browser bundles must not import `lib/session`, DB, cookie or secret-bearing modules.
+
+Required test states before shell/header asset disposition: anonymous, authenticated user, administrator, expired/revoked session, SSO unavailable, logout success, logout failure, keyboard/outside-click menu behavior, avatar unavailable, and route transitions. Exact DTO fields and result discriminants remain to be derived from the current auth schemas/routes and approved before implementation.
+
+### 13.4 Logger ownership remains unresolved
+
+`lib/db/client.ts` directly imports `logEvent` for pool initialization and pool error events. The logger is a Node stdout/stderr implementation and is not a browser-safe utility. The approved G4 package target has no general server-runtime package; putting it in `sso-sdk`, `sso-contracts`, `config`, or either application would violate the intended ownership/dependency graph or create coupling. Keep this as an explicit architecture blocker; do not duplicate, silently leave a root server module after the root becomes orchestration-only, or create an unapproved sixth package.
+
+### 13.5 Disposition after this pass
+
+- Direct-entry inventory: COMPLETE for all 31 Route Handler files.
+- Schema declaration inventory: COMPLETE for all 24 tables and seven schema modules.
+- Selected service-to-table evidence: PARTIAL; not a complete query/write-site or raw SQL graph.
+- Per-route HTTP assertion mapping: PARTIAL; candidate suites listed, assertions not yet verified for every route.
+- Calendar shell / SSO browser-server contract: PARTIAL; actual coupling and logout result gap now evidenced; contract not frozen.
+- 13 `REVIEW_REQUIRED` assets: remain open. The ten mixed DB/schema/migration artifacts are intentionally retained as one root maintenance authority until Stage 5/6/7 ownership work; the two shell assets await a contract/test plan; logger owner remains unresolved.
+- No workspace skeleton, source move, DB split, migration rewrite, runtime/test/CI change is made by this evidence pass.

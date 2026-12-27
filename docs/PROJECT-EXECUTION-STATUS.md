@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新台账 SHA `c2be1df702b3700ac655c99ed9e13208b8bd1fc1`：Push CI Run `52093153827` success；PR Shared CI Run `52093159291` success，Job `161076446608` 全部已执行步骤 success）。当前继续 Batch 0 的24表 query/write/transaction/helper/test逐项证据、31路由HTTP结果映射、shell/SDK真实契约核验和13项资产处置；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新已验收基线 SHA `fc34ebd03b140f64249d83d6eb5093bc630a35fe`：PR Shared CI Run `52093930125` success，Job `161078968130` 45/45 steps success；Push workflow `52093925566` 的共享门禁因已有开放PR按规则跳过）。本轮完成31路由直接入口清单、24表/7模块声明核验及选定服务表引用审查；逐路由HTTP assertions、全量query/write/raw SQL/transaction helper graph、shell/SDK契约与13项资产处置仍在进行。workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -5723,3 +5723,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 该结果只证明当前 root-only repository state 的质量门禁，不解除13项 REVIEW_REQUIRED，不授权创建workspace、迁移源码、拆分数据库或重写migration。
 - 24表的实际 query/write-site 与 transaction/helper/test assertions 尚未逐项证明；31路由的直接入口盘点不等于逐路由 HTTP 验收；shell/SDK DTO/logout语义仍待对照源码；logger规范化owner仍未解决。
 - 下一批先完成逐表 query/write-site、逐路由 transaction/helper/HTTP result assertions、layout/header消费者与真实browser/server契约核验；再对13项逐项形成有证据的处置。持久化依赖/调用图必须复用现有G3实现并显式记录 unresolved edges，维持100%覆盖和fail-closed；全部阻塞处置前不创建workspace。
+
+
+## 2026-12-27 — 阶段 1 G4：31 路由入口与 shell 契约审查
+
+- 源代码基线 `fc34ebd03b140f64249d83d6eb5093bc630a35fe`；PR Shared CI Run `52093930125` / Job `161078968130` 45/45 steps success。PR #72 Open / Draft / Unmerged。
+- 完成全部31个 API Route Handler 的直接 imports/methods 盘点；完成24张表/7个schema模块声明核验；抽查Calendar、session、auth persistence、OPAQUE login state、password reset、account device/profile服务的表引用。
+- 关键发现：Calendar业务service当前直接引用SSO-owned `user`；SiteHeader同时承担Calendar导航与SSO账户UI并依赖Next router；logout handler不检查HTTP response/result即跳转；logger仍没有获批的server-runtime owner。
+- 候选测试映射只作为待审阅起点；不能据此声称每条HTTP路由均有独立断言。必须核验status/body、DB outcome、audit outcome、rollback和拒绝语义。
+- 13项 REVIEW_REQUIRED 保持打开；十个混合DB/schema/migration资产在阶段5/6/7前维持单一root maintenance authority；两个shell资产等待contract/test plan；logger owner未解决。
+- 下一批：完成24表全部query/write/raw SQL/transaction helper证据、31路由候选测试的实际断言核验、Calendar/SSO browser-server契约；全部阻塞处置和现有fail-closed gate通过前不创建workspace、不移动源码。
