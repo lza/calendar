@@ -483,3 +483,15 @@ test("covers each server-only specifier classifier branch directly", () => {
 test("ignores dynamic import and require calls without literal arguments", () => {
   assert.deepEqual(extractModuleSpecifiers("const a = import(); const b = require();"), []);
 });
+
+
+test("covers empty source scans, AST files, and required-job sets", () => {
+  assert.deepEqual(validateSourceBoundaries({ files: [], packages: [] }), []);
+  assert.deepEqual(extractModuleSpecifiers(""), []);
+  assert.deepEqual(validateRequiredJobCoverage({
+    requiredPackages: [],
+    packages: [],
+    jobOwners: {},
+    observedJobs: [],
+  }), { requiredJobs: [], errors: [] });
+});
