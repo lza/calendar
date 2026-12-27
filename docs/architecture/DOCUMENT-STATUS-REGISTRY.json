@@ -358,6 +358,11 @@
       "path": "README.md",
       "status": "ACTIVE",
       "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/ADR-033-global-architecture-boundary-and-platform-technology-stack.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
     }
   ]
 }
