@@ -61,6 +61,11 @@ test("skips blank lines before the first matrix row", () => {
   assert.deepEqual(validateStageProgressMatrix(source), []);
 });
 
+
+test("stops matrix parsing at the first non-table line after rows", () => {
+  assert.deepEqual(validateStageProgressMatrix(matrix() + "\\n\\n## following section"), []);
+});
+
 test("requires a string matrix", () => {
   assert.ok(validateStageProgressMatrix(null).some(error => error.includes("must be a string")));
 });
