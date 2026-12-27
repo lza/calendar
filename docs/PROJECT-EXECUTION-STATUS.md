@@ -5915,3 +5915,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Service/DB integration、schema 与 parser tests 不调用 Route Handler，不得算作 HTTP acceptance。Logout 仍需验证 HTTP failure、network failure、revoked session 与客户端呈现。24 表逐列/调用者图、事务 helper 动态/间接边、shell DTO/logout contract 和 13 项资产处置仍未完成。
 - 本批仅修改蓝图、机器可读资产清单、中央追踪矩阵和执行台账；无 runtime/schema/migration/test behavior/workspace/CI workflow 变更。workspace skeleton、源码移动、数据库拆分仍不准入。
 - 下一步：继续补齐 24 表逐列访问和事务 helper 间接调用图，并完成 shell consumers/DTO/logout contract；随后评估 13 项 REVIEW_REQUIRED 的证据处置。logger owner 仍未决，不擅自新增第六包。
+
+
+## 2026-12-27 — 阶段 1 G4：24 张表 / 225 列 Drizzle schema inventory
+
+- 先核验提交 `8eb377896aa95a41715fae08e4398c228259f0fa` 的 Push CI Run `52104848632` success，PR Shared CI Run `52104853651` success（Job `161114109135` 45/45）；PR #72 保持 Open / Draft / Unmerged。
+- 逐一读取七个 Drizzle schema 模块，提取24张表、225列的property/physical-column/builder声明，写入manifest `reviewAudit.schemaColumnInventory`。
+- 对身份/session/device、OPAQUE login/registration/recovery、password reset、key rotation、rate limit、Calendar persistence/version/audit服务进行限定范围的正向字段引用扫描，记录于 `reviewAudit.serviceFieldUsageAudit`。
+- 该结果不宣称列级CRUD闭包：raw SQL、tagged SQL、whole-row select、spread/computed access、脚本与测试断言仍需单独追踪；没有把未命中字段判为unused。现有19张SSO表和5张Calendar表的operation-level audit状态不升级。
+- 本批仅更新G4蓝图§29、manifest、中央矩阵和执行台账；无schema/migration/runtime/test/CI/workspace变化。下一步追踪raw SQL和whole-row读集，关联调用者与测试断言，再补齐逐列读写/过滤/更新/删除路径。

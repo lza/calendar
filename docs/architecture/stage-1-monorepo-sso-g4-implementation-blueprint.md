@@ -1024,3 +1024,21 @@ Each method requires actual handler invocation and assertions for status/body/sc
 Each of the 24 methods requires actual Route Handler HTTP invocation and assertions for status/body/schema, authentication and role/ownership denial, expired/revoked sessions, request parsing and size limits where applicable, database before/after state, audit event metadata and fail-closed rollback. Session-issuing endpoints additionally require cookie attributes, token persistence and no-cookie/no-session assertions on failure. OPAQUE flows require single-use/replay, concurrency, credential-version invalidation and malformed protocol-message outcomes. Avatar/device/enrollment/recovery endpoints require their own upload/media, ownership, enrollment proof, email confirmation, code-consumption and replay contracts. Logout requires success, HTTP failure, network failure and revoked-session client outcomes.
 
 **Disposition:** source review complete for the 22 SSO/account files and 24 methods; HTTP acceptance remains NOT IMPLEMENTED. The 9-path opt-in scenario is not enabled in current Shared CI; the 2-method disabled-feature test is narrow evidence only. No runtime, test behavior, schema, migration, workspace or CI workflow changed in this evidence pass.
+
+## 29. Complete Drizzle schema-column inventory and partial service-field reference scan (2026-12-27)
+
+**Audited source baseline:** `8eb377896aa95a41715fae08e4398c228259f0fa`. The seven registered schema modules declare **24 PostgreSQL tables and 225 columns**. The machine-readable manifest records every table's Drizzle property, physical column name, and builder in `reviewAudit.schemaColumnInventory`; schema source SHAs are retained per module. This covers 19 SSO-owned tables and 5 Calendar-owned tables; logical User references and audit references remain SSO-owned.
+
+### 29.1 Field-level positive evidence
+
+A bounded source-property scan covered core identity/session/device, device enrollment, account profile/avatar, OPAQUE login/registration/recovery, password reset, key rotation, rate limit, Calendar persistence/version, and Calendar audit modules. Positive property-reference observations are recorded per table in `reviewAudit.serviceFieldUsageAudit`, with inspected source file SHAs. This supplements §20–§21 operation maps; it does not replace them.
+
+### 29.2 Important limits and disposition
+
+- This pass establishes the complete declared schema-column inventory, not complete per-column read/write caller closure. A referenced column is positive evidence; absence from this bounded scan is not evidence that it is unused.
+- Raw SQL, tagged SQL expressions, `SELECT *` / unprojected `select()`, spread values, computed access, scripts, and test assertions need explicit follow-up. Calendar persistence uses full-row `select()` in some paths, so its read-set is wider than the property-reference list.
+- Existing `ssoStatementAudit` remains a first-pass operation map for 19 SSO tables; `calendarStatementAudit` remains a bounded Calendar statement map. Neither is promoted to exhaustive per-column CRUD closure by this inventory.
+- Key rotation source confirms guarded serializable rotation-start persistence, not a complete rewrap/reconcile/retire executor. Do not infer those transitions from schema status values or columns.
+- No unused-column, no-caller, or deletion decision is made. No runtime/schema/migration/test/CI behavior changes; no workspace or source movement.
+
+**Next audit boundary:** enumerate raw SQL and whole-row projections by table, join the property scan to test assertions and route/service callers, then close remaining per-column read/write/filter/update/delete paths. Keep unproven edges explicitly open.

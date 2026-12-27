@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "29731131f7661efe710e428e9ef13705a4fbffa1",
+    "auditedHead": "8eb377896aa95a41715fae08e4398c228259f0fa",
     "auditedAt": "2026-12-27",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -8517,6 +8517,1787 @@
         "Logout POST returns its handler success result but the browser shell does not currently check response.ok/body/typed error; logout HTTP failure, network failure and revoked-session UI outcomes remain explicit acceptance gaps."
       ],
       "disposition": "G4 source evidence only. HTTP acceptance remains NOT IMPLEMENTED; do not count service-level tests or skipped opt-in HTTP tests as route acceptance."
+    },
+    "schemaColumnInventory": {
+      "auditedHead": "8eb377896aa95a41715fae08e4398c228259f0fa",
+      "auditedAt": "2026-12-27",
+      "status": "COMPLETE_SCHEMA_DECLARATION_INVENTORY",
+      "schemaFiles": [
+        {
+          "path": "lib/db/schema/auth-core.ts",
+          "sha": "623fc5dc58202c87c7dc18468c0a7765c3bee4ce",
+          "tables": [
+            {
+              "table": "User",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "updatedAt",
+                  "column": "updatedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "email",
+                  "column": "email",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "passwordHash",
+                  "column": "passwordHash",
+                  "builder": "text"
+                },
+                {
+                  "property": "role",
+                  "column": "role",
+                  "builder": "userRoleEnum"
+                },
+                {
+                  "property": "nickname",
+                  "column": "nickname",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "avatarData",
+                  "column": "avatarData",
+                  "builder": "bytea"
+                },
+                {
+                  "property": "avatarMimeType",
+                  "column": "avatarMimeType",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "avatarUpdatedAt",
+                  "column": "avatarUpdatedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "passwordResetRequestedAt",
+                  "column": "passwordResetRequestedAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "UserCredential",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "authScheme",
+                  "column": "authScheme",
+                  "builder": "authSchemeEnum"
+                },
+                {
+                  "property": "opaqueRecord",
+                  "column": "opaqueRecord",
+                  "builder": "bytea"
+                },
+                {
+                  "property": "opaqueKeyId",
+                  "column": "opaqueKeyId",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "credentialVersion",
+                  "column": "credentialVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "migratedAt",
+                  "column": "migratedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "updatedAt",
+                  "column": "updatedAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "AuthDevice",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "publicKeySpki",
+                  "column": "publicKeySpki",
+                  "builder": "bytea"
+                },
+                {
+                  "property": "algorithm",
+                  "column": "algorithm",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "status",
+                  "column": "status",
+                  "builder": "authDeviceStatusEnum"
+                },
+                {
+                  "property": "credentialVersion",
+                  "column": "credentialVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "label",
+                  "column": "label",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "lastSeenAt",
+                  "column": "lastSeenAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "revokedAt",
+                  "column": "revokedAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "AuthSession",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "tokenHash",
+                  "column": "tokenHash",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "expiresAt",
+                  "column": "expiresAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "deviceId",
+                  "column": "deviceId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "credentialVersion",
+                  "column": "credentialVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "revokedAt",
+                  "column": "revokedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "deviceOwnerId",
+                  "column": "deviceOwnerId",
+                  "builder": "uuid"
+                }
+              ]
+            },
+            {
+              "table": "DeviceEnrollmentChallenge",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "sessionId",
+                  "column": "sessionId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "credentialVersion",
+                  "column": "credentialVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "nonceHash",
+                  "column": "nonceHash",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "status",
+                  "column": "status",
+                  "builder": "authChallengeStatusEnum"
+                },
+                {
+                  "property": "expiresAt",
+                  "column": "expiresAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "consumedAt",
+                  "column": "consumedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "origin",
+                  "column": "origin",
+                  "builder": "varchar"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "lib/db/schema/auth-keys.ts",
+          "sha": "4c7be2e4c1a1c8ca54975b62af4cd28da778a9bf",
+          "tables": [
+            {
+              "table": "OpaqueServerKeyVersion",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "purpose",
+                  "column": "purpose",
+                  "builder": "authKeyPurposeEnum"
+                },
+                {
+                  "property": "status",
+                  "column": "status",
+                  "builder": "authKeyStatusEnum"
+                },
+                {
+                  "property": "algorithm",
+                  "column": "algorithm",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "activatedAt",
+                  "column": "activatedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "retiredAt",
+                  "column": "retiredAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "AuthKeyRotation",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "oldKekId",
+                  "column": "oldKekId",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "newKekId",
+                  "column": "newKekId",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "status",
+                  "column": "status",
+                  "builder": "authKeyRotationStatusEnum"
+                },
+                {
+                  "property": "failureCode",
+                  "column": "failureCode",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "startedAt",
+                  "column": "startedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "updatedAt",
+                  "column": "updatedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "completedAt",
+                  "column": "completedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "oldKekPurpose",
+                  "column": "oldKekPurpose",
+                  "builder": "authKeyPurposeEnum"
+                },
+                {
+                  "property": "newKekPurpose",
+                  "column": "newKekPurpose",
+                  "builder": "authKeyPurposeEnum"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "lib/db/schema/auth-recovery.ts",
+          "sha": "b44b5c13b06e2a1da538e6edece69419a75f22c6",
+          "tables": [
+            {
+              "table": "OpaqueAccountRecovery",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "credentialVersion",
+                  "column": "credentialVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "status",
+                  "column": "status",
+                  "builder": "opaqueAccountRecoveryStatusEnum"
+                },
+                {
+                  "property": "expiresAt",
+                  "column": "expiresAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "emailVerifiedAt",
+                  "column": "emailVerifiedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "factorVerifiedAt",
+                  "column": "factorVerifiedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "completedAt",
+                  "column": "completedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "revokedAt",
+                  "column": "revokedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "updatedAt",
+                  "column": "updatedAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "OpaqueAccountRecoveryToken",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "recoveryId",
+                  "column": "recoveryId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "tokenHash",
+                  "column": "tokenHash",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "expiresAt",
+                  "column": "expiresAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "consumedAt",
+                  "column": "consumedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "OpaqueRecoveryCode",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "credentialVersion",
+                  "column": "credentialVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "codeHash",
+                  "column": "codeHash",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "consumedAt",
+                  "column": "consumedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "revokedAt",
+                  "column": "revokedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "consumedByRecoveryId",
+                  "column": "consumedByRecoveryId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "OpaqueRecoveryRegistrationChallenge",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "recoveryId",
+                  "column": "recoveryId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "credentialVersion",
+                  "column": "credentialVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "expiresAt",
+                  "column": "expiresAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "consumedAt",
+                  "column": "consumedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "lib/db/schema/auth-security.ts",
+          "sha": "2459624d3769b4dbf888100ac9012f14cf8169f2",
+          "tables": [
+            {
+              "table": "RecoveryChallenge",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "sessionId",
+                  "column": "sessionId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "deviceId",
+                  "column": "deviceId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "nonceHash",
+                  "column": "nonceHash",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "purpose",
+                  "column": "purpose",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "status",
+                  "column": "status",
+                  "builder": "authChallengeStatusEnum"
+                },
+                {
+                  "property": "expiresAt",
+                  "column": "expiresAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "consumedAt",
+                  "column": "consumedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "SecureChannel",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "sessionId",
+                  "column": "sessionId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "deviceId",
+                  "column": "deviceId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "keyVersion",
+                  "column": "keyVersion",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "wrappedTrafficKeys",
+                  "column": "wrappedTrafficKeys",
+                  "builder": "bytea"
+                },
+                {
+                  "property": "noncePrefixClient",
+                  "column": "noncePrefixClient",
+                  "builder": "bytea"
+                },
+                {
+                  "property": "noncePrefixServer",
+                  "column": "noncePrefixServer",
+                  "builder": "bytea"
+                },
+                {
+                  "property": "status",
+                  "column": "status",
+                  "builder": "secureChannelStatusEnum"
+                },
+                {
+                  "property": "policyVersion",
+                  "column": "policyVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "requestCount",
+                  "column": "requestCount",
+                  "builder": "bigint"
+                },
+                {
+                  "property": "bytesClientToServer",
+                  "column": "bytesClientToServer",
+                  "builder": "bigint"
+                },
+                {
+                  "property": "bytesServerToClient",
+                  "column": "bytesServerToClient",
+                  "builder": "bigint"
+                },
+                {
+                  "property": "lastActivityAt",
+                  "column": "lastActivityAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "expiresAt",
+                  "column": "expiresAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "revokedAt",
+                  "column": "revokedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "AuthAuditEvent",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "sessionId",
+                  "column": "sessionId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "deviceId",
+                  "column": "deviceId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "eventType",
+                  "column": "eventType",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "result",
+                  "column": "result",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "metadata",
+                  "column": "metadata",
+                  "builder": "jsonb"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "AuthRateLimit",
+              "columns": [
+                {
+                  "property": "key",
+                  "column": "key",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "count",
+                  "column": "count",
+                  "builder": "integer"
+                },
+                {
+                  "property": "windowStartedAt",
+                  "column": "windowStartedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "updatedAt",
+                  "column": "updatedAt",
+                  "builder": "timestamp"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "lib/db/schema/opaque-login-state.ts",
+          "sha": "693b3eeae86269fa891a8ad0d6f39cf8d84af13a",
+          "tables": [
+            {
+              "table": "OpaqueLoginState",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "wrappedDek",
+                  "column": "wrappedDek",
+                  "builder": "jsonb"
+                },
+                {
+                  "property": "nonce",
+                  "column": "nonce",
+                  "builder": "bytea"
+                },
+                {
+                  "property": "ciphertext",
+                  "column": "ciphertext",
+                  "builder": "bytea"
+                },
+                {
+                  "property": "authTag",
+                  "column": "authTag",
+                  "builder": "bytea"
+                },
+                {
+                  "property": "expiresAt",
+                  "column": "expiresAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "consumedAt",
+                  "column": "consumedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "OpaqueRegistrationChallenge",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "credentialVersion",
+                  "column": "credentialVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "expiresAt",
+                  "column": "expiresAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "consumedAt",
+                  "column": "consumedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "lib/db/schema/password-reset.ts",
+          "sha": "2357a4261a98e6412617f5495b63feecc756c2b5",
+          "tables": [
+            {
+              "table": "PasswordResetEmailControl",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "integer"
+                },
+                {
+                  "property": "budgetWindowStartedAt",
+                  "column": "budgetWindowStartedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "budgetCount",
+                  "column": "budgetCount",
+                  "builder": "integer"
+                },
+                {
+                  "property": "consecutiveFailures",
+                  "column": "consecutiveFailures",
+                  "builder": "integer"
+                },
+                {
+                  "property": "circuitOpenedUntil",
+                  "column": "circuitOpenedUntil",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "probeLeaseUntil",
+                  "column": "probeLeaseUntil",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "generation",
+                  "column": "generation",
+                  "builder": "integer"
+                },
+                {
+                  "property": "updatedAt",
+                  "column": "updatedAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "PasswordResetToken",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "tokenHash",
+                  "column": "tokenHash",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "expiresAt",
+                  "column": "expiresAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "lib/db/schema/calendar.ts",
+          "sha": "265a74c174d80f53e2e0f1833abb035991380800",
+          "tables": [
+            {
+              "table": "CalendarSettings",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "year",
+                  "column": "year",
+                  "builder": "integer"
+                },
+                {
+                  "property": "paperSize",
+                  "column": "paperSize",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "orientation",
+                  "column": "orientation",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "weekStart",
+                  "column": "weekStart",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "lunarFormat",
+                  "column": "lunarFormat",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "showLunar",
+                  "column": "showLunar",
+                  "builder": "boolean"
+                },
+                {
+                  "property": "showSolarTerms",
+                  "column": "showSolarTerms",
+                  "builder": "boolean"
+                },
+                {
+                  "property": "showFestivals",
+                  "column": "showFestivals",
+                  "builder": "boolean"
+                },
+                {
+                  "property": "showChinaHolidays",
+                  "column": "showChinaHolidays",
+                  "builder": "boolean"
+                },
+                {
+                  "property": "showCustomFestivals",
+                  "column": "showCustomFestivals",
+                  "builder": "boolean"
+                },
+                {
+                  "property": "themeColor",
+                  "column": "themeColor",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "updatedAt",
+                  "column": "updatedAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "CustomFestival",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "userId",
+                  "column": "userId",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "name",
+                  "column": "name",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "startDate",
+                  "column": "startDate",
+                  "builder": "date"
+                },
+                {
+                  "property": "endDate",
+                  "column": "endDate",
+                  "builder": "date"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "updatedAt",
+                  "column": "updatedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "scope",
+                  "column": "scope",
+                  "builder": "customFestivalScopeEnum"
+                }
+              ]
+            },
+            {
+              "table": "ChinaFestival",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "country",
+                  "column": "country",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "key",
+                  "column": "key",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "name",
+                  "column": "name",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "dateRule",
+                  "column": "dateRule",
+                  "builder": "jsonb"
+                },
+                {
+                  "property": "description",
+                  "column": "description",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "isActive",
+                  "column": "isActive",
+                  "builder": "boolean"
+                },
+                {
+                  "property": "sortOrder",
+                  "column": "sortOrder",
+                  "builder": "integer"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "updatedAt",
+                  "column": "updatedAt",
+                  "builder": "timestamp"
+                },
+                {
+                  "property": "dateRuleSchemaVersion",
+                  "column": "dateRuleSchemaVersion",
+                  "builder": "integer"
+                }
+              ]
+            },
+            {
+              "table": "StatutoryRuleSet",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "country",
+                  "column": "country",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "schemaVersion",
+                  "column": "schemaVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "version",
+                  "column": "version",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "title",
+                  "column": "title",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "legalBasis",
+                  "column": "legalBasis",
+                  "builder": "jsonb"
+                },
+                {
+                  "property": "effectiveFrom",
+                  "column": "effectiveFrom",
+                  "builder": "date"
+                },
+                {
+                  "property": "effectiveTo",
+                  "column": "effectiveTo",
+                  "builder": "date"
+                },
+                {
+                  "property": "rules",
+                  "column": "rules",
+                  "builder": "jsonb"
+                },
+                {
+                  "property": "sourceYaml",
+                  "column": "sourceYaml",
+                  "builder": "text"
+                },
+                {
+                  "property": "isActive",
+                  "column": "isActive",
+                  "builder": "boolean"
+                },
+                {
+                  "property": "importedById",
+                  "column": "importedById",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            },
+            {
+              "table": "AnnualHolidaySchedule",
+              "columns": [
+                {
+                  "property": "id",
+                  "column": "id",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "country",
+                  "column": "country",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "schemaVersion",
+                  "column": "schemaVersion",
+                  "builder": "integer"
+                },
+                {
+                  "property": "year",
+                  "column": "year",
+                  "builder": "integer"
+                },
+                {
+                  "property": "version",
+                  "column": "version",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "title",
+                  "column": "title",
+                  "builder": "varchar"
+                },
+                {
+                  "property": "notice",
+                  "column": "notice",
+                  "builder": "jsonb"
+                },
+                {
+                  "property": "holidayPeriods",
+                  "column": "holidayPeriods",
+                  "builder": "jsonb"
+                },
+                {
+                  "property": "makeupWorkdays",
+                  "column": "makeupWorkdays",
+                  "builder": "jsonb"
+                },
+                {
+                  "property": "sourceYaml",
+                  "column": "sourceYaml",
+                  "builder": "text"
+                },
+                {
+                  "property": "isActive",
+                  "column": "isActive",
+                  "builder": "boolean"
+                },
+                {
+                  "property": "importedById",
+                  "column": "importedById",
+                  "builder": "uuid"
+                },
+                {
+                  "property": "createdAt",
+                  "column": "createdAt",
+                  "builder": "timestamp"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tableCount": 24,
+      "columnCount": 225,
+      "scope": "All current Drizzle pgTable declarations across seven schema modules; records property name, physical column name and Drizzle builder.",
+      "limitations": [
+        "This is schema declaration inventory, not exhaustive runtime reader/writer or SQL caller proof.",
+        "Raw SQL, tagged SQL fragments, whole-row select(), dynamic access, scripts and external callers may not appear in property-reference scans.",
+        "Existing Calendar and SSO operation maps are not upgraded to exhaustive per-column CRUD closure.",
+        "No column is classified as unused solely because it is absent from a bounded source scan."
+      ]
+    },
+    "serviceFieldUsageAudit": {
+      "auditedHead": "8eb377896aa95a41715fae08e4398c228259f0fa",
+      "auditedAt": "2026-12-27",
+      "status": "PARTIAL_SOURCE_PROPERTY_REFERENCE_SCAN",
+      "sourceFiles": [
+        {
+          "path": "lib/security/auth-persistence.ts",
+          "sha": "17ba2e6b0cb064f8a77ad8eed224719b8f578148"
+        },
+        {
+          "path": "lib/security/account-registration.ts",
+          "sha": "63a27e1a0180035cd5cf6948a0e16c8f66b07966"
+        },
+        {
+          "path": "lib/security/account-devices.ts",
+          "sha": "71647ea92fd22bd3a27ab559a977019f40b67955"
+        },
+        {
+          "path": "lib/security/account-profile-audit.ts",
+          "sha": "c94b45b3fa70e26eef2b63200f31234c95d6aeee"
+        },
+        {
+          "path": "lib/security/device-enrollment.ts",
+          "sha": "5cc1f560208ee7320f5bf414e3b910b906c541c7"
+        },
+        {
+          "path": "lib/security/opaque-account-recovery-email.ts",
+          "sha": "c25c1d7fed58aee4f1a8e9e98b73ca457cb26c4f"
+        },
+        {
+          "path": "lib/security/opaque-recovery-registration.ts",
+          "sha": "8d0b99b1449f8b58664b65773f8bbe8aa1a33b1c"
+        },
+        {
+          "path": "lib/security/opaque-registration.ts",
+          "sha": "9ec2604db8eec72d7de2edaae0a6604878972863"
+        },
+        {
+          "path": "lib/security/opaque-login-state.ts",
+          "sha": "0d376d540ccae92f1a653ebd1eef8b1c7d457c60"
+        },
+        {
+          "path": "lib/security/opaque-recovery-code-consumption.ts",
+          "sha": "97502eb3e06c300ee1d1f60b93400a8a2b5f290c"
+        },
+        {
+          "path": "lib/security/opaque-recovery-code-store.ts",
+          "sha": "909ae319046db3bc4770507f9b8b6410afc58cfc"
+        },
+        {
+          "path": "lib/security/password-change.ts",
+          "sha": "d41d6fbf13570ce9ccb26d44e0c944513b7fbcfc"
+        },
+        {
+          "path": "lib/security/password-reset.ts",
+          "sha": "58165b320f13d3f93741ed1e907c9e15efc98c74"
+        },
+        {
+          "path": "lib/security/password-reset-consumption.ts",
+          "sha": "a3e6fb8e81af2470c8cc61879cfb2514df334ef4"
+        },
+        {
+          "path": "lib/security/auth-key-rotation.ts",
+          "sha": "1a9347ed8a95a2857cc4efe405cac558f4e11549"
+        },
+        {
+          "path": "lib/security/password-reset-email-control.ts",
+          "sha": "ad8e432998d37417ac141b37043cfa4e8cac0967"
+        },
+        {
+          "path": "lib/auth-rate-limit.ts",
+          "sha": "411c1fb03fe15f3fd687ae57919124d8f662b9f7"
+        },
+        {
+          "path": "lib/calendar-drizzle.ts",
+          "sha": "830343ad1ac9ce10d98217be22e6b1d34062e71e"
+        },
+        {
+          "path": "lib/calendar-version-drizzle.ts",
+          "sha": "b911aa90709714b6f1adf989951d9f1333cd3b6c"
+        },
+        {
+          "path": "lib/security/calendar-audit.ts",
+          "sha": "f28c739ea4e6375af9c2cc46ec2a2d2c38133064"
+        }
+      ],
+      "tableCount": 24,
+      "tableFieldObservations": [
+        {
+          "table": "User",
+          "fields": [
+            "id",
+            "email",
+            "passwordHash",
+            "role",
+            "nickname",
+            "avatarData",
+            "avatarMimeType"
+          ],
+          "sources": [
+            "account-registration",
+            "account-profile-audit",
+            "device-enrollment",
+            "opaque-account-recovery-email",
+            "opaque-registration",
+            "opaque-login-state",
+            "password-change",
+            "password-reset",
+            "password-reset-consumption",
+            "calendar-drizzle",
+            "calendar-version-drizzle"
+          ]
+        },
+        {
+          "table": "UserCredential",
+          "fields": [
+            "userId",
+            "authScheme",
+            "credentialVersion",
+            "opaqueRecord",
+            "opaqueKeyId"
+          ],
+          "sources": [
+            "device-enrollment",
+            "opaque-account-recovery-email",
+            "opaque-recovery-registration",
+            "opaque-registration",
+            "opaque-login-state",
+            "opaque-recovery-code-consumption",
+            "opaque-recovery-code-store",
+            "password-change",
+            "password-reset",
+            "password-reset-consumption"
+          ]
+        },
+        {
+          "table": "AuthDevice",
+          "fields": [
+            "id",
+            "userId",
+            "algorithm",
+            "status",
+            "credentialVersion",
+            "label",
+            "createdAt",
+            "lastSeenAt",
+            "revokedAt"
+          ],
+          "sources": [
+            "account-devices",
+            "auth-persistence"
+          ]
+        },
+        {
+          "table": "AuthSession",
+          "fields": [
+            "id",
+            "userId",
+            "deviceId",
+            "deviceOwnerId",
+            "credentialVersion",
+            "expiresAt",
+            "revokedAt",
+            "tokenHash"
+          ],
+          "sources": [
+            "auth-persistence",
+            "device-enrollment"
+          ]
+        },
+        {
+          "table": "DeviceEnrollmentChallenge",
+          "fields": [
+            "id",
+            "userId",
+            "sessionId",
+            "credentialVersion",
+            "nonceHash",
+            "status",
+            "expiresAt",
+            "consumedAt",
+            "origin"
+          ],
+          "sources": [
+            "device-enrollment",
+            "auth-persistence"
+          ]
+        },
+        {
+          "table": "OpaqueAccountRecovery",
+          "fields": [
+            "id",
+            "userId",
+            "credentialVersion",
+            "status",
+            "expiresAt"
+          ],
+          "sources": [
+            "opaque-account-recovery-email",
+            "opaque-recovery-registration",
+            "opaque-recovery-code-consumption"
+          ]
+        },
+        {
+          "table": "OpaqueAccountRecoveryToken",
+          "fields": [
+            "id",
+            "recoveryId",
+            "tokenHash",
+            "expiresAt",
+            "consumedAt"
+          ],
+          "sources": [
+            "opaque-account-recovery-email"
+          ]
+        },
+        {
+          "table": "OpaqueRecoveryCode",
+          "fields": [
+            "id",
+            "userId",
+            "credentialVersion",
+            "codeHash",
+            "consumedAt",
+            "revokedAt"
+          ],
+          "sources": [
+            "opaque-recovery-code-consumption",
+            "opaque-recovery-code-store"
+          ]
+        },
+        {
+          "table": "OpaqueRecoveryRegistrationChallenge",
+          "fields": [
+            "recoveryId",
+            "consumedAt"
+          ],
+          "sources": [
+            "opaque-recovery-registration"
+          ]
+        },
+        {
+          "table": "OpaqueLoginState",
+          "fields": [
+            "id",
+            "userId",
+            "wrappedDek",
+            "nonce",
+            "ciphertext",
+            "authTag",
+            "expiresAt",
+            "consumedAt",
+            "createdAt"
+          ],
+          "sources": [
+            "opaque-login-state"
+          ]
+        },
+        {
+          "table": "OpaqueRegistrationChallenge",
+          "fields": [
+            "id",
+            "userId",
+            "credentialVersion",
+            "expiresAt",
+            "consumedAt"
+          ],
+          "sources": [
+            "opaque-registration"
+          ]
+        },
+        {
+          "table": "RecoveryChallenge",
+          "fields": [
+            "id",
+            "userId",
+            "sessionId",
+            "deviceId",
+            "nonceHash",
+            "purpose",
+            "status",
+            "expiresAt",
+            "consumedAt"
+          ],
+          "sources": [
+            "auth-persistence"
+          ]
+        },
+        {
+          "table": "SecureChannel",
+          "fields": [
+            "id",
+            "userId",
+            "sessionId",
+            "deviceId",
+            "status",
+            "revokedAt"
+          ],
+          "sources": [
+            "auth-persistence"
+          ]
+        },
+        {
+          "table": "AuthKeyRotation",
+          "fields": [
+            "id",
+            "oldKekId",
+            "oldKekPurpose",
+            "newKekId",
+            "newKekPurpose",
+            "status"
+          ],
+          "sources": [
+            "auth-key-rotation"
+          ]
+        },
+        {
+          "table": "OpaqueServerKeyVersion",
+          "fields": [
+            "id",
+            "purpose",
+            "status"
+          ],
+          "sources": [
+            "auth-key-rotation"
+          ]
+        },
+        {
+          "table": "PasswordResetEmailControl",
+          "fields": [
+            "id",
+            "budgetWindowStartedAt",
+            "budgetCount",
+            "consecutiveFailures",
+            "circuitOpenedUntil",
+            "probeLeaseUntil",
+            "generation",
+            "updatedAt"
+          ],
+          "sources": [
+            "password-reset-email-control"
+          ]
+        },
+        {
+          "table": "PasswordResetToken",
+          "fields": [
+            "id",
+            "userId",
+            "tokenHash",
+            "expiresAt"
+          ],
+          "sources": [
+            "password-reset",
+            "password-reset-consumption",
+            "password-change"
+          ]
+        },
+        {
+          "table": "AuthRateLimit",
+          "fields": [
+            "key",
+            "count",
+            "windowStartedAt",
+            "updatedAt"
+          ],
+          "sources": [
+            "lib/auth-rate-limit.ts"
+          ]
+        },
+        {
+          "table": "CalendarSettings",
+          "fields": [
+            "userId",
+            "year",
+            "paperSize",
+            "orientation",
+            "weekStart",
+            "lunarFormat",
+            "showLunar",
+            "showSolarTerms",
+            "showFestivals",
+            "showChinaHolidays",
+            "showCustomFestivals",
+            "themeColor",
+            "updatedAt"
+          ],
+          "sources": [
+            "account-registration",
+            "calendar-drizzle"
+          ]
+        },
+        {
+          "table": "CustomFestival",
+          "fields": [
+            "id",
+            "userId",
+            "name",
+            "startDate",
+            "endDate",
+            "scope"
+          ],
+          "sources": [
+            "calendar-drizzle"
+          ]
+        },
+        {
+          "table": "ChinaFestival",
+          "fields": [
+            "id",
+            "country",
+            "key",
+            "name",
+            "sortOrder"
+          ],
+          "sources": [
+            "calendar-drizzle"
+          ]
+        },
+        {
+          "table": "StatutoryRuleSet",
+          "fields": [
+            "country",
+            "createdAt",
+            "id",
+            "isActive",
+            "effectiveFrom",
+            "effectiveTo",
+            "version"
+          ],
+          "sources": [
+            "calendar-drizzle",
+            "calendar-version-drizzle"
+          ]
+        },
+        {
+          "table": "AnnualHolidaySchedule",
+          "fields": [
+            "country",
+            "createdAt",
+            "year",
+            "id",
+            "isActive",
+            "version"
+          ],
+          "sources": [
+            "calendar-drizzle",
+            "calendar-version-drizzle"
+          ]
+        },
+        {
+          "table": "AuthAuditEvent",
+          "fields": [
+            "id",
+            "userId",
+            "sessionId",
+            "deviceId",
+            "eventType",
+            "result",
+            "metadata"
+          ],
+          "sources": [
+            "account-registration",
+            "account-devices",
+            "account-profile-audit",
+            "device-enrollment",
+            "opaque-account-recovery-email",
+            "opaque-recovery-registration",
+            "calendar audit and auth persistence services"
+          ]
+        }
+      ],
+      "limitations": [
+        "Positive property-reference evidence only; not exhaustive field-level CRUD classification.",
+        "Raw SQL, tagged SQL, SELECT *, unprojected select(), spread values and computed property access require separate review.",
+        "Route/test assertions and full caller reachability are not exhaustively included.",
+        "No runtime, schema, migration, test or CI behavior changed."
+      ]
     }
   }
 }
