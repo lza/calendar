@@ -19,7 +19,7 @@
 | 容器与运行时 | [Serverless 运行硬约束](./serverless-runtime-hard-requirements.md)、[部署架构](./serverless-deployment-architecture.md) | 所有生产应用、API、Worker 和 Migration Job |
 | 产品与技术决策 | [全局决策登记册](./PLATFORM-DECISION-REGISTER.md)、[产品决策登记册](./product-decision-register.md) | 所有模块和后续架构演进 |
 | 用户需求受理与 G0–G3 治理生命周期 | [用户需求受理与全局规范治理生命周期](./requirement-intake-and-governance-lifecycle.md) | 所有新项目要求、架构决策、代码变更和跨对话恢复 |
-| 十阶段路线与逐阶段 G0–G4 顺序门禁 | [十阶段路线与 G0–G4 顺序治理规范](./ten-stage-g0-g4-governance.md) | 十阶段路线的阶段顺序、每阶段治理生命周期、关闭与下一阶段准入 |
+| 十阶段路线与逐阶段 G0–G4 顺序门禁 | [十阶段路线与 G0–G4 顺序治理规范](./ten-stage-g0-g4-governance.md)、[阶段 1 G0 范围冻结](./stage-1-monorepo-sso-g0-scope.md) | 十阶段路线的阶段顺序、每阶段治理生命周期、阶段 1 目标/边界/依赖/验收与下一阶段准入 |
 | 文档权威与冲突处理 | [文档权威与冲突解决规范](./document-authority-and-conflict-resolution.md) | 全仓库所有规范、计划和历史快照 |
 
 ## 2. 新要求的全局化受理与文档优先原则

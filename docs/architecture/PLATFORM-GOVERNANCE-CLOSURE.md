@@ -70,7 +70,7 @@ G0 权威规范首轮冻结、G1 全部 51 份 Markdown 生命周期登记和 11
 - [x] G1：新增十阶段顺序补充规范和 ADR-028；更新全局规范索引、文档生命周期登记册、AGENTS.md、研发交付规范和项目执行台账。明确沿用现有治理流程、GOV ID、中央追踪矩阵、CI workflow 与执行台账，不建立平行体系。
 - [x] G2：复用现有 GOV ID 体系和中央追踪矩阵，建立十阶段 × G0–G4 的 50 单元逐项映射；最新 PR Run `52042498153` 通过矩阵完整性/唯一性/状态/顺序检查及逐单元下一步必填校验；stage-progress-matrix-policy lines/branches/functions 均 100%。
 - [x] G3：首轮现有 CI/PR workflow 自动门禁已通过 Run `52039601571`；后续各阶段的专属覆盖仍须在对应阶段扩展和验收，不得据此跳过 G3。
-- [ ] G4：按 WP0 → 阶段 1 → … → 阶段 10 的顺序逐项实施与验收；当前 WP0 进行中，阶段 1–10 尚未启动。
+- [ ] G4：按 WP0 → 阶段 1 → … → 阶段 10 的顺序逐项实施与验收；WP0 已 CLOSED，阶段 1 G0 COMPLETE、G1 IN_PROGRESS；阶段 1 尚无代码实现，阶段 2–10 未启动。
 
 ### G0 冻结决定
 
@@ -87,7 +87,7 @@ G0 权威规范首轮冻结、G1 全部 51 份 Markdown 生命周期登记和 11
 - [x] 用户已明确确认：每次继续项目都必须完整汇报并更新十阶段 × G0–G4 的 50 个单元。
 - [x] G0：要求范围为每次项目继续时的进度报告与 Git 证据同步；明确状态、证据、阻塞/待办、下一步四项内容。
 - [x] G1：要求已写入 ADR-028、十阶段权威规范、全局规范索引、AGENTS、决策登记册和现有中央追踪矩阵；不创建新文档或平行矩阵。
-- [x] G2：50 个单元已在 `PLATFORM-REQUIREMENTS-TRACEABILITY.md` 建立；WP0 当前 IN_PROGRESS，阶段 1–10 的 G0–G4 单元全部 NOT_STARTED，等待逐阶段准入。
+- [x] G2：50 个单元已在 `PLATFORM-REQUIREMENTS-TRACEABILITY.md` 建立；WP0 CLOSED；阶段 1 G0 COMPLETE、G1 IN_PROGRESS；其余 48 个单元 NOT_STARTED。
 - [ ] G3：现有矩阵 CI 检查需扩展以验证 50 个单元唯一、完整、状态合法、顺序一致；扩展现有 workflow，不新建平行 workflow。
 - [ ] G4：每次继续时按实况更新矩阵和执行台账并完整汇报；本轮尚未开始阶段 1–10 的运行实现。
 

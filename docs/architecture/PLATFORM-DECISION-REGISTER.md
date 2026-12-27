@@ -46,7 +46,7 @@
 | ADR-025 | 建立全局规范唯一入口、决策登记册、规范追踪矩阵和文档冲突治理 | 全仓库 | APPROVED、DOCUMENTED；矩阵基础版已创建，逐项映射进行中 |
 | ADR-026 | 全局工程质量和交付要求必须由自动化 CI 硬门禁执行；未实现门禁明确 PENDING | 全仓库 | APPROVED、DOCUMENTED；覆盖率、E2E、PEP、Outbox、网络调用和文档门禁待实施 |
 | ADR-027 | 用户提出任何新项目要求时，助手必须提醒确认是否纳入全局规范；确认纳入后必须先完成 G0–G3 文档/追踪/CI治理，再开始业务代码实现；该流程自身受同样硬约束 | 全仓库、所有项目对话与交付 | APPROVED、DOCUMENTED；G0–G2 本批文档建立；G3 自动检查器与 CI 门禁待实现/验收 |
-| ADR-028 | 十阶段按 1→10 顺序推进，每阶段依次完成 G0–G4；WP0 是阶段 1 前置工作包；每次继续必须汇报并更新十阶段 × G0–G4 50 单元矩阵 | 全平台、所有项目推进与恢复 | APPROVED、DOCUMENTED、G2 MAPPED、G3 CI_VERIFIED（PR Run `52042498153` / SHA `ab55c65f`）；当前 G4 执行 WP0，阶段 1–10 未启动 |
+| ADR-028 | 十阶段按 1→10 顺序推进，每阶段依次完成 G0–G4；WP0 是阶段 1 前置工作包；每次继续必须汇报并更新十阶段 × G0–G4 50 单元矩阵 | 全平台、所有项目推进与恢复 | APPROVED、DOCUMENTED、G2 MAPPED、G3 CI_VERIFIED（PR Run `52042498153` / SHA `ab55c65f`）；当前 G4 执行阶段 1；WP0 CLOSED、阶段 1 G0 COMPLETE、G1 IN_PROGRESS，阶段 2–10 未启动 |
 | ADR-029 | WP0 仅做证据盘点、只读核验、差距识别与阶段整改分流；后续整改进入十阶段对应待办，不得为清空 WP0 而提前实施；WP0 以证据与分流充分为关闭条件 | 所有项目、仓库、模块及跨对话恢复 | APPROVED、G0/G1/G2 DOCUMENTED；G3 CI_VERIFIED（PR Run 52054406375 / SHA baa2ef41d856bfea3afe7960b72830a88c39e739）；不授权任何阶段提前实施 |
 
 ## 变更规则

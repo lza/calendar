@@ -177,6 +177,11 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/stage-1-monorepo-sso-g0-scope.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/ten-stage-g0-g4-governance.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []

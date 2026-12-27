@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 已完成证据盘点与整改分流；当前核验 HEAD `184d285ba33a969be4469d1c95272294e1767aef` 的 Push CI Run `52057727127` success，PR CI Run `52057731085` 正在执行；WP0 关闭文档提交将以新 SHA 重新运行完整 CI。
+> WP0 CLOSED；阶段 1 G0 COMPLETE、G1 IN_PROGRESS。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -47,7 +47,7 @@
 
 | 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
 |---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | **设计基线已形成；实施按阶段推进** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
+| 1 | Monorepo / SSO 总体架构 | **G0 COMPLETE；G1 IN_PROGRESS；实现未开始** | 总体边界、目录目标、依赖方向、SSO 控制面与 Calendar 子应用职责已有文档；不等于 Monorepo 已落地。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 已 CLOSED；当前唯一准入工作是阶段 1 G0（Monorepo / SSO 总体架构范围、目标、边界、约束与依赖冻结）。阶段 1 G1–G4 尚未准入，阶段 2–10 均未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0 COMPLETE；阶段 1 G1 IN_PROGRESS（架构文档/ADR 一致性核验与权威基线）；阶段 1 G2–G4 与阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -5159,3 +5159,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 按 ADR-029 / GOV-GOVERNANCE-003 的关闭定义：证据充分、差距明确归属、每项整改有依赖/风险和可执行验收条件；不要求后续阶段整改在 WP0 内完成。无未分配发现。
 - WP0 状态由 IN_PROGRESS 更新为 CLOSED；阶段 1 G0 更新为 IN_PROGRESS。阶段 1 G1–G4 与阶段 2–10 的 45 个单元（合计 49 个治理单元）仍 NOT_STARTED；不实施业务代码、workspace 移动、数据库拆分、PEP 或部署改造。
 - Drizzle 进度：Drizzle-only runtime/config/test/source cutover、空库 baseline、历史 Prisma SQL archive-only 和 CI 证据已存在；正式阶段 5 仍 NOT_STARTED，后续按顺序重新核验，不倒签。
+
+## 2026-12-27 — 阶段 1 G0 范围冻结完成，G1 准入
+
+- WP0 已关闭；关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI `52058102733` 与 Push CI `52058098971` 均 success。
+- 新增权威文档 `docs/architecture/stage-1-monorepo-sso-g0-scope.md` 并登记到 `DOCUMENT-STATUS-REGISTRY.json`，同时加入全局架构标准索引。
+- G0 冻结目标、范围、非目标、输入/依赖、风险与验收条件；明确 SSO/Calendar 所有权、package/依赖方向、独立数据库和测试/CI/deploy 边界、跨应用契约与 Outbox/Receipt 原则。该文档汇总既有批准决策，不引入新选型。
+- 阶段 1 G0：COMPLETE；阶段 1 G1：IN_PROGRESS。G1 当前只做架构文档、ADR、决策登记册与规范索引的一致性核验；不实施 workspace、目录移动、数据库拆分、PEP 或部署代码。
+- 十阶段 × G0–G4：阶段 1 G0 COMPLETE、G1 IN_PROGRESS；其余 48 个治理单元 NOT_STARTED。
