@@ -1875,3 +1875,34 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - Stage 10: replace or retire the legacy single-DB Docker Compose deployment path; define production topology and backup/restore acceptance before any deployment claim.
 - G4 remains evidence-only: this section does not reduce the 13 `REVIEW_REQUIRED` assets, authorize a sixth package, create workspace manifests, move source, split databases, change runtime behavior or promote test acceptance.
 
+## 53. Calendar read-query projection, history growth and version-lock boundary (2026-12-28)
+
+**Audited baseline:** `4b63be1889fbacd356b5879d4c84080b18e2c631`. This bounded review refines the Calendar query/helper ownership and data-growth evidence using the exact source blob SHAs recorded in `reviewAudit.calendarQueryGrowthAndVersionLockCrosswalk.sourceBlobs`. It is an evidence-only review; no query, schema, index, isolation level, runtime behavior or test was changed.
+
+### 53.1 Holiday read path and history growth
+
+- `lib/holiday-data.ts:getHolidayDataForYear` issues two independent Drizzle reads concurrently: all CN `StatutoryRuleSet` rows ordered by effective date/creation date, and all CN `AnnualHolidaySchedule` rows ordered by creation date. It then filters active/effective rule versions and finds the active schedule for the requested year in application memory.
+- Both reads currently use `select().from(...)`, so the row projection includes persisted `sourceYaml` and other columns that are not required to construct the public holiday response. The schedule query also reads historical years that cannot match the requested year. Rule rows are all materialized before effective-window filtering.
+- This is not evidence of incorrect holiday selection; the existing code validates selected JSON documents and applies active/effective-date rules. It is a scale-sensitive read-amplification concern as historical imports accumulate.
+- Stage 7 follow-up: push country/active/year/effective-window predicates into SQL where semantics permit; select only response-required columns; preserve deterministic ordering and built-in 2025 fallback/expiry semantics; add fixture-based query-result assertions and query-volume/latency baselines at defined data-volume thresholds. Do not optimize before tests pin the current legal-date semantics.
+- The two reads are independent and run under `Promise.all`, not one shared database snapshot. This records a consistency boundary, not a proven defect: Stage 7 must decide whether holiday rules and annual schedules require one coherent snapshot for a page render and, if so, implement/test that explicitly.
+
+### 53.2 Bootstrap and audited list read consistency
+
+- `lib/calendar-bootstrap.ts:getCalendarBootstrap` concurrently calls `getCalendarSettingsWithAudit` and `listVisibleCustomFestivals`; each service opens its own transaction and writes its own read audit event. The settings/festival pair is therefore not one shared transaction snapshot. This is consistent with the previously recorded §50 boundary and remains a Stage 7 consistency decision.
+- Admin festival pagination helpers perform a count query followed by a page query; their audited wrappers pass the same transaction executor and append the audit in that transaction. No explicit stronger isolation level is set at these call sites. Tests should assert result bounds and audit metadata, while any cross-statement snapshot guarantee must be separately specified rather than inferred from merely sharing a transaction.
+
+### 53.3 Calendar version mutation serialization and audit boundary
+
+- `lib/calendar-version-drizzle.ts` serializes annual schedule mutations with transaction-scoped advisory locks keyed by country/year and statutory-rule mutations with a country-level key. Activation paths re-read the candidate after acquiring the advisory lock before changing active rows; annual/statutory import paths update historical active/effective windows and insert the new version in one transaction.
+- The reviewed rejected-mutation paths append a failure audit only after the mutation transaction has completed/rolled back, using a separate transaction. Successful mutation audit remains in the mutation transaction. This matches the existing fail-closed and rejected-operation audit design; do not collapse the separate rejection audit into the failed mutation transaction.
+- `lib/security/calendar-audit.ts` enforces event-type/operation-key compatibility before inserting into the platform `AuthAuditEvent` table. It is a Calendar-domain adapter over the SSO-owned audit ledger, not a separate Calendar audit store.
+- `lib/server/holiday-import.ts` performs YAML parsing and schema validation without DB or external network access; parsing is expected to occur before persistence transactions. The reviewed version mutation services accept already-validated document data and contain DB/advisory-lock/audit operations only.
+
+### 53.4 Disposition
+
+- Stage 1 G4: retain the existing query/service ownership map and do not change Calendar behavior or introduce a new shared package.
+- Stage 7: optimize projection/filtering, define snapshot expectations, and add growth/latency evidence without changing legal-date semantics.
+- Stage 10: include representative history-volume and query-performance checks in integration/security acceptance.
+- This review does not close any of the 13 `REVIEW_REQUIRED` ownership assets, the logger-owner blocker, route-level HTTP acceptance, or the broader 24-table/225-column runtime statement map. It does not authorize workspace creation, source moves, database splitting or deployment changes.
+

@@ -5335,14 +5335,15 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "f0783bdc62fdc86a5aaac859f238676914f3f322",
+    "auditedHead": "4b63be1889fbacd356b5879d4c84080b18e2c631",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
       "Recursive Git tree inspection at audited HEAD 915ddefdb7c9f2285f2a607008ebed98ddc21517; tree is not truncated and contains 475 tracked blobs.",
       "Direct source scan of all 72 lib TS/JS source files and all 156 app/components/scripts/tests TS/JS source files for database client/schema/logger imports and logEvent references.",
       "Direct inspection of root layout/header, Drizzle config/client/schema/validators, and the combined baseline/ACL migration SQL.",
-      "Direct inspection of the remaining operational/setup scripts and package.json command entrypoints at the exact audited HEAD; source blob SHAs and ownership/side-effect classifications are recorded in operationalScriptOwnershipCrosswalk."
+      "Direct inspection of the remaining operational/setup scripts and package.json command entrypoints at the exact audited HEAD; source blob SHAs and ownership/side-effect classifications are recorded in operationalScriptOwnershipCrosswalk.",
+      "Direct inspection of Calendar holiday read, bootstrap, persistence, version mutation, audit adapter, import parser and schema sources at exact audited HEAD; source blob SHAs and query-growth/transaction boundaries recorded in calendarQueryGrowthAndVersionLockCrosswalk."
     ],
     "findings": [
       {
@@ -13837,8 +13838,72 @@
         "The role provisioning sequence has partial-application risk if an intermediate DDL statement fails.",
         "The font synchronization script can leave a partial asset directory after a failed remote download."
       ]
+    },
+    "calendarQueryGrowthAndVersionLockCrosswalk": {
+      "status": "PARTIAL_STAGE_7_QUERY_GROWTH_FOLLOWUP",
+      "auditedHead": "4b63be1889fbacd356b5879d4c84080b18e2c631",
+      "sourceBlobs": [
+        {
+          "path": "lib/holiday-data.ts",
+          "sha": "609039c024fe9b7a54bf9bb1f20de5ffa4d375bd"
+        },
+        {
+          "path": "lib/holiday-history.ts",
+          "sha": "27de7f762bea55056f03cebbe522ae4c1946c981"
+        },
+        {
+          "path": "lib/calendar-bootstrap.ts",
+          "sha": "54a4409e45683b0051b17be72ad6eb08a3a9ac23"
+        },
+        {
+          "path": "lib/calendar-drizzle.ts",
+          "sha": "830343ad1ac9ce10d98217be22e6b1d34062e71e"
+        },
+        {
+          "path": "lib/calendar-version-drizzle.ts",
+          "sha": "b911aa90709714b6f1adf989951d9f1333cd3b6c"
+        },
+        {
+          "path": "lib/security/calendar-audit.ts",
+          "sha": "f28c739ea4e6375af9c2cc46ec2a2d2c38133064"
+        },
+        {
+          "path": "lib/db/schema/calendar.ts",
+          "sha": "265a74c174d80f53e2e0f1833abb035991380800"
+        },
+        {
+          "path": "lib/server/holiday-import.ts",
+          "sha": "56dd2b2d5b542e12f12a1293bfab86d5a6c613a0"
+        }
+      ],
+      "findings": [
+        "getHolidayDataForYear runs two concurrent independent reads and loads all CN statutory-rule and annual-schedule rows, then filters active/effective rules and target-year schedule in application memory.",
+        "The current select-all projections include sourceYaml and other columns not needed for the public holiday response; annual schedule history from unrelated years is also loaded.",
+        "The read path validates selected legal-rule/schedule documents and preserves built-in 2025 fallback/expiry semantics; this is a query-amplification risk, not a proven correctness defect.",
+        "getCalendarBootstrap obtains settings and visible festivals through separate transactions and separate read-audit events; no shared snapshot is provided.",
+        "Admin festival count/page statements share an executor and audited transaction wrapper, but no explicit stronger isolation is set at the call sites.",
+        "Annual schedule mutations serialize by country/year advisory transaction lock; statutory-rule mutations serialize by country key. Activation re-reads after lock; successful audit is in mutation transaction and rejected-operation audit is recorded after the mutation transaction ends.",
+        "Calendar audit adapter validates event/operation-key pairing and writes to SSO-owned AuthAuditEvent; YAML parse/validation is a pure pre-persistence step."
+      ],
+      "stageAssignments": {
+        "stage7": [
+          "SQL predicate pushdown where semantics permit",
+          "narrow column projections",
+          "preserve legal effective-date and built-in fallback behavior",
+          "decide snapshot requirement for paired read models",
+          "volume/latency baselines and query-result tests"
+        ],
+        "stage10": [
+          "representative historical data-volume performance acceptance"
+        ]
+      },
+      "limitations": [
+        "No production-scale benchmark or EXPLAIN plan was run; performance impact is a source-level risk assessment.",
+        "No SQL, schema, index, isolation, runtime behavior or test was changed.",
+        "This does not close 13 REVIEW_REQUIRED ownership items, logger owner, route HTTP acceptance or full table/column runtime statement mapping."
+      ]
     }
   },
-  "auditedHead": "f0783bdc62fdc86a5aaac859f238676914f3f322",
+  "auditedHead": "4b63be1889fbacd356b5879d4c84080b18e2c631",
   "auditedAt": "2026-12-28"
 }

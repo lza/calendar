@@ -6155,3 +6155,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 本批只更新既有G4蓝图、manifest、中央矩阵和执行台账；没有执行任何脚本，没有创建/修改本地数据库、密钥文件、容器或部署目标；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
 - 下一步：继续剩余Calendar raw SQL/query调用和SSO表字段/测试映射，随后整合31路由HTTP验收清单；G4准入阻塞未解除前不创建workspace、不移动源码、不拆分数据库。
 
+## 2026-12-28 — 阶段 1 G4：Calendar 查询增长与版本锁/审计边界复核
+
+- 精确基线 `4b63be1889fbacd356b5879d4c84080b18e2c631` 的 Push CI Run `52140359119` success；PR Shared CI Run `52140360809` / Job `161227649030` success，45/45 steps。PR #72仍Open / Draft / Unmerged。
+- 新增G4蓝图§53与manifest `reviewAudit.calendarQueryGrowthAndVersionLockCrosswalk`，记录8个Calendar查询、服务、审计适配器、导入解析和Schema源文件blob SHA。
+- `getHolidayDataForYear` 当前并发读取全部CN法定规则历史和全部年度安排，再在应用层过滤；全行投影包含未用于公开结果的`sourceYaml`，年度安排也读取其他年份。记录为数据增长后的读取放大风险，不宣称为当前正确性缺陷。Stage7应在测试固定法律生效/内置2025 fallback语义后，评估SQL过滤、列投影和查询容量阈值。
+- `getCalendarBootstrap`设置与节日读取分别开启事务、分别写审计，没有共享snapshot；管理员分页count/page共用事务executor，但调用点没有显式更强隔离级别。是否要求页面读模型同一snapshot留待Stage7定义。
+- 年度安排按country/year、法定规则按country使用transaction-scoped advisory lock；激活路径加锁后重新读取候选；成功审计与变更同事务，拒绝操作审计在变更事务结束后单独写入。Calendar audit adapter校验event/operation-key后写SSO-owned AuthAuditEvent；YAML parse/schema validation为纯前置步骤。
+- 本批只更新既有蓝图、manifest、中央矩阵和执行台账；没有SQL/schema/index/isolation/runtime/test/workspace/CI workflow改动，没有运行本地DB或benchmark。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10均NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+- 下一步继续对齐24表/225列字段到具体读写语句、31个Route Handler HTTP验收缺口和事务helper调用边界；Stage7/10接收数据增长性能任务。不得提前创建workspace、移动源码或拆库。
+
