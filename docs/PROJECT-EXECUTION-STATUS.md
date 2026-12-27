@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0 COMPLETE、G1 COMPLETE、G2 IN_PROGRESS。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
+> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0 COMPLETE、G1 COMPLETE、G2 COMPLETE（本轮 G2 收口提交 CI 待确认）。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0 COMPLETE、G1 COMPLETE、G2 IN_PROGRESS（G0→G1→现状实现→测试→CI 首轮双向映射）；阶段 1 G3/G4 与阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2 COMPLETE（G2 收口提交 CI 待确认）；阶段 1 G3 NOT_STARTED，G4 与阶段 2–10 未准入。下一步启动阶段 1 G3，复用现有 Shared CI 建立并验证 package/import/server-browser/变更影响硬门禁。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -5373,3 +5373,22 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 目标 package/workspace 与依赖边界归阶段 1 G4；跨应用 contracts/SDK 的首期结构归阶段 1 G4，授权/审计运行语义分别归阶段 2/6/8；物理无 FK 规则归阶段 3，Drizzle 权威/历史 Prisma 归阶段 5；SSO 独立 DB/deploy 归阶段 6，Calendar app/DB/test/deploy 归阶段 7，跨应用 E2E/生产恢复部署归阶段 10。
 - G3 自动门禁需在 G2 完成后复核；不得提前修改 workflow 或用当前 Shared CI success 冒充 G3。
 - PR #72 保持 Open / Draft / Unmerged，不合并、不转 Ready、不改写历史。
+
+
+## 2026-12-27 — 阶段 1 G2 双向追踪收口
+
+**阶段与 CI**
+- 本轮开始 HEAD：`139e0792d43544b2d3df28169c720bdcb7d9e7cf`；其 G2 首轮追踪 PR CI Run `52072822575` / Job `161011316793` completed / success。
+- PR #72 仍 Open / Draft / Unmerged；branch HEAD 与 PR HEAD 一致。本轮不改变 PR 生命周期。
+- WP0 CLOSED；阶段 1 G0/G1/G2 标记 COMPLETE（本收口提交仍须由自身精确 SHA 的 PR CI 最终确认）；阶段 1 G3 NOT_STARTED，G4 与阶段 2–10 未准入。
+
+**G2 收口内容**
+- 在既有中央矩阵中为七项 G0 冻结要求补齐目标正向/负向测试断言、失败语义、测试责任阶段、G3/G4 门禁责任及跨阶段依赖。
+- 对当前已有测试明确其仅验证单体行为；目标 workspace/package、跨应用所有权、双数据库隔离、契约兼容、per-app CI、PDP/PEP bypass 等测试仍标记 MISSING，不虚构测试已存在。
+- 所有 MISSING/PENDING 均已映射到阶段 1 G3/G4 或阶段 2/3/4/5/6/7/8/9/10；未分配缺口为 NONE。未新增 GOV ID、未建立平行矩阵或状态系统。
+- 更新阶段 1 G2 的双向入口索引和当前精确 CI 证据；确认 Shared CI 通过不能替代目标架构边界验收。
+- 没有修改应用代码、数据库、Migration、测试逻辑或 workflow；未启动 G3/G4 实施。
+
+**下一步**
+- 本收口提交 PR CI 通过后，启动阶段 1 G3：复用现有 Shared CI，实施 package/import/server-browser/变更影响等可自动验证硬门禁，并为门禁本身建立正向/负向测试。
+- G3 未通过前不得进入 G4 运行实现；阶段 2–10 仍按严格顺序等待阶段 1 CLOSED。
