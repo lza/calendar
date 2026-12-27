@@ -7004,7 +7004,7 @@
         },
         {
           "path": "lib/schemas/auth.ts",
-          "sha": "1f98118e516276d3d13e8a7fd52f0c41a27f948d"
+          "sha": "148f89a4efc2fcb50e52c5c095af123d50e7bd5a"
         },
         {
           "path": "app/api/auth/logout/route.ts",
