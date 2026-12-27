@@ -139,3 +139,19 @@
 - 阶段 1 G4 结束后，阶段 2–10 仍按既有十阶段顺序分别完成 G0–G4；不得因 workspace 已创建而跳过阶段门槛。
 - 阶段 5负责 Drizzle 权威切换与历史 Prisma 档案最终验收；阶段 6/7负责 SSO/Calendar 独立数据库与运行环境；阶段 8/9负责 PDP/PEP 与管理治理；阶段 10负责集成、安全、生产部署和恢复验收。
 - G4 蓝图准入 CI 已通过（SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`，PR Run `52080890916` / Job `161037112648` success；Push Run `52080884561` success）；中央矩阵/执行台账现已更新为 G4 IN_PROGRESS，准许启动 Batch 0。
+
+
+## 9. Batch 0 importer/runtime audit checkpoint (2026-12-27)
+
+**Audit baseline:** source inventory remains anchored to its original tree snapshot; this partial source review was performed against HEAD `02474b5cb8ffc83977e90041f78d1a74ec2b6eef`. The latest exact HEAD had both Push CI Run `52085517187` and PR Shared CI Run `52085524589` completed successfully. This proves the current quality gates, not completion of the asset audit.
+
+**Confirmed findings (all remain REVIEW_REQUIRED):**
+- `app/layout.tsx` resolves the SSO session through `getCurrentUser()` and passes the result into the client `SiteHeader`; `components/site-header.tsx` mixes Calendar navigation with login/register, account profile/avatar and logout behavior. Split responsibilities and define the SSO shell contract before assigning final destinations.
+- `lib/db/client.ts` owns one `pg.Pool` and one Drizzle instance over the aggregate schema. Confirmed direct consumers span Calendar query modules and SSO session/security services. It is transitional cross-domain runtime and must not be moved unchanged into a shared package or either app.
+- `lib/db/schema/index.ts` aggregates Calendar and SSO tables; `enums.ts` mixes Calendar and auth enums; `validators.ts` derives drizzle-zod persistence schemas for both domains. These are persistence internals, not cross-app HTTP contracts.
+- `drizzle.config.ts`, the single baseline and follow-up ACL migration, snapshots and journal form one migration authority. The baseline includes both Calendar and SSO objects; the ACL migration applies `calendar_migrator` / `calendar_runtime` and restricted `AuthAuditEvent` privileges. Keep the combined stream intact during G4; Stage 5 verifies Drizzle authority/baseline, Stage 6/7 own physical DB separation.
+- `lib/observability/logger.ts` is a Node server logger writing structured output to stdout/stderr; `lib/db/client.ts` is a confirmed direct importer. Exhaustive consumers and canonical platform runtime ownership remain unresolved; do not duplicate it or silently expand the five-package target.
+
+**Still blocking:** the 13 entries remain `REVIEW_REQUIRED`. This checkpoint is not a complete AST/import graph, transaction call graph, or route/layout/test ownership audit. Logger ownership needs an explicit target compatible with the approved package graph. No workspace manifests, business source moves, DB split, migration rewrite, or runtime behavior changes are permitted until these gaps are closed and fail-closed manifest validation is in place.
+
+**Next:** complete exhaustive importer and route-entry scans; record table/query/transaction ownership, test-layer evidence, migration batch and risk per asset; resolve the logger boundary; then add validation to the existing G3 monorepo boundary gate before creating the Batch 0 workspace skeleton.

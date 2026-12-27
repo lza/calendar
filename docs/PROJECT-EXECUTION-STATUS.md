@@ -5581,3 +5581,21 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 初始归属统计：root-tooling=180、sso=126、calendar=157、platform-shared=11；13 项标记 REVIEW_REQUIRED，主要为跨域数据库runtime/聚合schema、layout/header、共享logger。
 - 未核验消费者/动态依赖前不得移动业务源码；本提交不改运行时代码、数据库、Drizzle migration、测试行为或CI workflow；不创建workspace。
 - 下一步：复核 REVIEW_REQUIRED 项和依赖图，补齐目标路径与运行时入口映射；添加fail-closed完整性验证后，再创建Batch 0 workspace skeleton。
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：首轮消费者与数据库边界复核
+
+- 最新前置提交 `02474b5cb8ffc83977e90041f78d1a74ec2b6eef` 的 Push CI Run `52085517187` 与 PR Shared CI Run `52085524589` 均 completed / success；PR Shared CI 覆盖 Drizzle 空库 baseline、deploy 幂等、ACL、fixture rollback/retry、历史 Prisma migration archive、PostgreSQL Unit/Integration 与 Next.js production build。PR #72 仍 Open / Draft / Unmerged。
+- 审阅根布局与导航：`app/layout.tsx` 调用 `getCurrentUser()` 并将身份信息传给客户端 `SiteHeader`；`components/site-header.tsx` 同时承载 Calendar 导航与登录/注册、账户菜单、头像、退出登录。二者仍 REVIEW_REQUIRED，必须先拆职责并定义受控 shell contract。
+- 审阅数据库runtime：`lib/db/client.ts` 当前只有一个共享 pg Pool / Drizzle 实例。已确认直接消费者跨 Calendar 查询模块与 SSO session/security 服务；此为当前过渡runtime，不应在 G4 作为共享package或任一app的最终DB client直接搬迁。
+- 审阅 schema：`index.ts` 聚合 Calendar 与 SSO 表；`enums.ts` 混合 Calendar/Auth enum；`validators.ts` 通过 drizzle-zod 为两域生成持久化schema，且明确不是HTTP DTO。保持单一聚合schema现状至阶段5权威验收，再按阶段6/7分库拆分。
+- 审阅 migration：Drizzle Kit config 指向唯一聚合 schema 和唯一 migration目录；`0000` baseline 同时包含 Calendar 与 Auth 对象；`0001` 在 `calendar_migrator` / `calendar_runtime` 角色下配置权限并限制 `AuthAuditEvent`。快照与journal继续属于同一迁移序列。G4不得拆迁移authority或重写baseline。
+- `lib/observability/logger.ts` 是 Node server structured logger，已确认 DB client 直接引用；完整消费者图和规范化平台runtime owner仍未确定，不复制实现、不把它塞入 `sso-sdk` 或 `config`，也不擅自扩充五包目标。
+- 本轮将上述事实、未完成证据和阻塞写入 G4 蓝图与资产清单；13项全部继续 REVIEW_REQUIRED。GitHub code search 当前无可用索引结果，所选文件核验不能替代完整 AST/import/route/transaction graph。
+- 本次仅更新治理文档与资产证据，不改运行时代码、数据库、migration、测试行为或 CI workflow；不创建 workspace、不移动业务源码。
+
+**下一步**
+1. 用可复现的全仓 AST/import 扫描补齐所有 importer/consumer，覆盖 server route、layout、transaction helper 和 logger。
+2. 为每个混合 DB/schema/migration 资产补齐表级 owner、数据库归属、迁移批次、依赖风险和 unit/integration/HTTP 验收映射。
+3. 解决 logger 的唯一承载边界，并在现有 monorepo G3 gate 中加入 manifest 完整性与 REVIEW_REQUIRED 阻断校验。
+4. 只有全部 13 项完成明确处置且门禁通过后，才创建 Batch 0 workspace skeleton。
