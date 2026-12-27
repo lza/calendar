@@ -49,6 +49,11 @@ test("requires ADR existence and GOV-to-ADR traceability", () => {
   assert.ok(errors.some(error => error.includes("must exist")));
   assert.ok(errors.some(error => error.includes("link to the declared ADR")));
 });
+
+test("requires a matching GOV row in a string traceability matrix", () => {
+  const errors = validateRequirementGovernance(input({ traceability: "| GOV-OTHER-999 | ADR-027 |" }));
+  assert.ok(errors.some(error => error.includes("traceability matrix")));
+});
 test("requires a single complete documentation baseline commit", () => {
   const errors = validateRequirementGovernance(input({ commits: [{ sha: "one", files: baseline.slice(0, 3) }, { sha: "two", files: baseline.slice(3) }, implementationCommit] }));
   assert.ok(errors.some(error => error.includes("single earlier documentation-baseline commit")));
