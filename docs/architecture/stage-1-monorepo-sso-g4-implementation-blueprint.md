@@ -155,3 +155,11 @@
 **Still blocking:** the 13 entries remain `REVIEW_REQUIRED`. This checkpoint is not a complete AST/import graph, transaction call graph, or route/layout/test ownership audit. Logger ownership needs an explicit target compatible with the approved package graph. No workspace manifests, business source moves, DB split, migration rewrite, or runtime behavior changes are permitted until these gaps are closed and fail-closed manifest validation is in place.
 
 **Next:** complete exhaustive importer and route-entry scans; record table/query/transaction ownership, test-layer evidence, migration batch and risk per asset; resolve the logger boundary; then add validation to the existing G3 monorepo boundary gate before creating the Batch 0 workspace skeleton.
+
+
+## 10. Batch 0 direct-import scan expansion and inventory self-coverage (2026-12-27)
+
+- The source tree at HEAD `915ddefdb7c9f2285f2a607008ebed98ddc21517` is complete (recursive Git tree not truncated) and contains 475 tracked blobs. The inventory now includes itself as a root-tooling/documentation asset; owner counts are root-tooling=181, SSO=126, Calendar=157, platform-shared=11.
+- A text-level scan covered all 72 `lib/**` TypeScript/JavaScript sources and all 156 `app/**`, `components/**`, `scripts/**`, and `tests/**` TypeScript/JavaScript sources. Direct database-client imports are recorded per path in the manifest; they span Calendar page/query consumers and SSO account/auth/API/session/security consumers. No direct references were found in components/scripts/tests during this scan.
+- The only confirmed direct importer of `lib/observability/logger.ts` is `lib/db/client.ts`; `logEvent` has no other call sites in the 228 scanned source files. This narrows the current consumer set but does not resolve the logger's canonical platform runtime owner.
+- This scan is not a persisted AST/transitive import graph, nor a transaction call graph. Dynamic/relative imports and route-to-service behavior still require machine validation and targeted review. All 13 items remain REVIEW_REQUIRED.

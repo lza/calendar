@@ -5599,3 +5599,18 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 2. 为每个混合 DB/schema/migration 资产补齐表级 owner、数据库归属、迁移批次、依赖风险和 unit/integration/HTTP 验收映射。
 3. 解决 logger 的唯一承载边界，并在现有 monorepo G3 gate 中加入 manifest 完整性与 REVIEW_REQUIRED 阻断校验。
 4. 只有全部 13 项完成明确处置且门禁通过后，才创建 Batch 0 workspace skeleton。
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：直接 importer 扫描扩展
+
+- 首轮审计提交 `915ddefdb7c9f2285f2a607008ebed98ddc21517` 的 Push CI Run `52086467181` success；PR Shared CI Run `52086471628` completed / success。全部文档/矩阵/G3门禁、TypeScript、Drizzle baseline/deploy/ACL/rollback/archive、PostgreSQL Unit/Integration、清理和 production build 步骤通过；PR #72 仍 Open / Draft / Unmerged。
+- 扩展文本级扫描至全部 72 个 `lib/**` 与 156 个 `app/**`、`components/**`、`scripts/**`、`tests/**` TS/JS 源文件，共 228 个文件。`lib/db/client.ts` 的直接 importer 已按路径完整记录在资产清单中，涵盖 Calendar 与 SSO；`components/scripts/tests` 未发现直接 DB client/schema/logger alias 引用。
+- 在 228 个扫描文件中，`lib/observability/logger.ts` 的唯一已确认直接 importer 为 `lib/db/client.ts`；`logEvent` 未发现其他调用点。仍需解决规范化平台观测 runtime 的唯一 owner，不能复制实现或擅自增加第六个 workspace package。
+- 当前 Git tree recursive 未截断，475 tracked blobs；资产清单已补入自身条目，归属统计更新为 root-tooling=181、SSO=126、Calendar=157、platform-shared=11。
+- 扫描是文本级直接引用检查，不等同于持久化 AST/transitive import graph 或 transaction call graph。13项仍全部 REVIEW_REQUIRED；本轮无运行时代码、数据库、migration、测试行为或 CI workflow 变更，不创建 workspace。
+
+**下一步**
+1. 将直接 importer 证据纳入现有 G3 AST 扫描器的机器可读输出，补齐 relative/dynamic import、re-export、transitive graph 和 route-to-service 依赖。
+2. 建立 table/query/transaction ownership 与测试层映射，按 SSO/Calendar 拆分混合壳的具体责任和验收。
+3. 决定 logger 的规范化平台 runtime 承载边界，并为 13 项逐一给出可审计处置。
+4. 全部 REVIEW_REQUIRED 清零且 fail-closed 校验通过后，才创建 workspace skeleton。

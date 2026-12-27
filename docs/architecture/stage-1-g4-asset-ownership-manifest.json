@@ -3,8 +3,8 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "41c1eeb99a0de4cf000ff6408febfbdedc083a4b",
-    "trackedBlobCount": 474,
+    "commit": "915ddefdb7c9f2285f2a607008ebed98ddc21517",
+    "trackedBlobCount": 475,
     "generatedAt": "2026-12-27",
     "treeTruncated": false
   },
@@ -31,9 +31,9 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 474,
+    "trackedBlobCount": 475,
     "ownerCounts": {
-      "root-tooling": 180,
+      "root-tooling": 181,
       "sso": 126,
       "calendar": 157,
       "platform-shared": 11
@@ -2163,7 +2163,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Creates one pg Pool and one Drizzle instance over the aggregate schema and imports the shared logger. Confirmed direct importers include Calendar modules lib/calendar-drizzle.ts and lib/calendar-version-drizzle.ts, plus SSO/session/security modules lib/session.ts, lib/security/auth-persistence.ts, account-devices.ts, account-registration.ts, login-audit.ts, calendar-audit.ts, opaque-login-state.ts, opaque-account-recovery-completion.ts, password-reset.ts, password-change.ts, auth-key-rotation.ts, account-page-audit.ts, account-profile-audit.ts, password-reset-request-audit.ts, opaque-recovery-code-store.ts, and device-enrollment.ts. Disposition: Keep REVIEW_REQUIRED; current one-pool client is a transitional cross-domain runtime, not a package to move into platform-shared or either app unchanged. Remaining: Complete exhaustive importer/transaction call graph and classify every consumer; retain one runtime in G4 without database split, then move to app-specific clients in Stage 6/7."
+      "note": "Evidence review (HEAD 915ddefdb7c9f2285f2a607008ebed98ddc21517): one shared pg.Pool and Drizzle instance over the aggregate schema; direct path-alias importers were found in all scanned lib/app source files. lib consumers: lib/auth-rate-limit.ts, lib/calendar-drizzle.ts, lib/calendar-version-drizzle.ts, lib/holiday-data.ts, lib/security/account-devices.ts, lib/security/account-page-audit.ts, lib/security/account-profile-audit.ts, lib/security/account-registration.ts, lib/security/auth-key-rotation.ts, lib/security/auth-persistence.ts, lib/security/calendar-audit.ts, lib/security/device-enrollment.ts, lib/security/login-audit.ts, lib/security/opaque-account-recovery-completion.ts, lib/security/opaque-account-recovery-email.ts, lib/security/opaque-login-state.ts, lib/security/opaque-recovery-code-consumption.ts, lib/security/opaque-recovery-code-store.ts, lib/security/opaque-recovery-registration.ts, lib/security/opaque-registration.ts, lib/security/password-change.ts, lib/security/password-reset-consumption.ts, lib/security/password-reset-email-control.ts, lib/security/password-reset-request-audit.ts, lib/security/password-reset.ts, lib/session.ts. app consumers: app/account/page.tsx, app/admin/festivals/page.tsx, app/admin/holidays/page.tsx, app/api/account/avatar/route.ts, app/api/account/devices/[deviceId]/route.ts, app/api/account/devices/route.ts, app/api/account/opaque-recovery-codes/route.ts, app/api/account/password/route.ts, app/api/account/profile/route.ts, app/api/auth/device-enrollment/finish/route.ts, app/api/auth/device-enrollment/start/route.ts, app/api/auth/forgot-password/route.ts, app/api/auth/login/route.ts, app/api/auth/opaque/login/finish/route.ts, app/api/auth/opaque/login/start/route.ts, app/api/auth/opaque/recovery/confirm-email/route.ts, app/api/auth/opaque/recovery/registration/finish/route.ts, app/api/auth/opaque/recovery/registration/start/route.ts, app/api/auth/opaque/recovery/start/route.ts, app/api/auth/opaque/recovery/verify-code/route.ts, app/api/auth/opaque/registration/finish/route.ts, app/api/auth/opaque/registration/start/route.ts, app/api/auth/register/route.ts, app/api/auth/reset-password/route.ts, app/api/festivals/route.ts, app/calendar/[year]/page.tsx. These direct imports span Calendar and SSO; selected call graph/transaction ownership remains to be completed. Disposition: REVIEW_REQUIRED; do not move unchanged into either app or a generic shared package. Stage 6/7 own final app-specific clients."
     },
     {
       "path": "lib/db/schema/auth-core.ts",
@@ -2339,7 +2339,7 @@
       "shared": true,
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
-      "note": "共享观测runtime不得复制，需确认承载边界。 Evidence review (HEAD 02474b5cb8ffc83977e90041f78d1a74ec2b6eef): Node server logger writes structured records to process.stdout/process.stderr; lib/db/client.ts is a confirmed direct importer. Repository-wide complete importer proof is not yet available. Disposition: Keep REVIEW_REQUIRED; do not duplicate the server logger or move it into sso-sdk/config. No approved generic runtime package currently exists in the five-package G4 target. Remaining: Complete exhaustive importer scan and resolve canonical platform observability runtime ownership/contract without expanding the approved workspace package set implicitly."
+      "note": "Evidence review (HEAD 915ddefdb7c9f2285f2a607008ebed98ddc21517): scans across 72 lib source files and 156 app/components/scripts/tests source files found logEvent definition/calls only in this module and lib/db/client.ts; lib/db/client.ts is the only confirmed direct importer. It is a Node server stdout/stderr logger. Disposition remains REVIEW_REQUIRED because canonical platform observability runtime ownership/contract is unresolved; do not duplicate or place in sso-sdk/config."
     },
     {
       "path": "lib/opaque-account-recovery-email.ts",
@@ -5321,6 +5321,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、构建或维护资产。"
+    },
+    {
+      "path": "docs/architecture/stage-1-g4-asset-ownership-manifest.json",
+      "owner": "root-tooling",
+      "domain": "governance-inventory",
+      "runtime": "documentation",
+      "target": "docs/architecture/stage-1-g4-asset-ownership-manifest.json",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "G4机器可读资产所有权清单自身；仅作为治理文档维护，不属于任何应用runtime。"
     }
   ],
   "reviewAudit": {
@@ -5328,8 +5339,9 @@
     "auditedAt": "2026-12-27",
     "status": "PARTIAL_BLOCKED",
     "method": [
-      "Recursive Git tree inspection at the audited HEAD",
-      "Direct source inspection of root layout/header, Drizzle config/client/schema/validators, migration SQL, and selected Calendar/SSO database consumers"
+      "Recursive Git tree inspection at audited HEAD 915ddefdb7c9f2285f2a607008ebed98ddc21517; tree is not truncated and contains 475 tracked blobs.",
+      "Direct source scan of all 72 lib TS/JS source files and all 156 app/components/scripts/tests TS/JS source files for database client/schema/logger imports and logEvent references.",
+      "Direct inspection of root layout/header, Drizzle config/client/schema/validators, and the combined baseline/ACL migration SQL."
     ],
     "findings": [
       {
@@ -5413,9 +5425,88 @@
     ],
     "confirmedDirectDbClientConsumers": "Creates one pg Pool and one Drizzle instance over the aggregate schema and imports the shared logger. Confirmed direct importers include Calendar modules lib/calendar-drizzle.ts and lib/calendar-version-drizzle.ts, plus SSO/session/security modules lib/session.ts, lib/security/auth-persistence.ts, account-devices.ts, account-registration.ts, login-audit.ts, calendar-audit.ts, opaque-login-state.ts, opaque-account-recovery-completion.ts, password-reset.ts, password-change.ts, auth-key-rotation.ts, account-page-audit.ts, account-profile-audit.ts, password-reset-request-audit.ts, opaque-recovery-code-store.ts, and device-enrollment.ts.",
     "limitations": [
-      "GitHub code search returned no indexed matches; selected importer inspection is not an exhaustive repository-wide AST/import graph.",
-      "The logger importer list is incomplete; only lib/db/client.ts is currently confirmed.",
-      "The 13 REVIEW_REQUIRED dispositions remain blocking; no workspace/package creation or source movement is authorized by this partial audit."
-    ]
+      "The 228-file scan establishes direct path-alias importer evidence but is not a transitive import graph or database transaction call graph.",
+      "All 13 REVIEW_REQUIRED dispositions remain blocking; no workspace/package creation or source movement is authorized.",
+      "Canonical observability runtime ownership remains unresolved."
+    ],
+    "directImportScan": {
+      "scannedSourceFiles": 228,
+      "scope": [
+        "lib/**",
+        "app/**",
+        "components/**",
+        "scripts/**",
+        "tests/**"
+      ],
+      "dbClientImporters": {
+        "lib": [
+          "lib/auth-rate-limit.ts",
+          "lib/calendar-drizzle.ts",
+          "lib/calendar-version-drizzle.ts",
+          "lib/holiday-data.ts",
+          "lib/security/account-devices.ts",
+          "lib/security/account-page-audit.ts",
+          "lib/security/account-profile-audit.ts",
+          "lib/security/account-registration.ts",
+          "lib/security/auth-key-rotation.ts",
+          "lib/security/auth-persistence.ts",
+          "lib/security/calendar-audit.ts",
+          "lib/security/device-enrollment.ts",
+          "lib/security/login-audit.ts",
+          "lib/security/opaque-account-recovery-completion.ts",
+          "lib/security/opaque-account-recovery-email.ts",
+          "lib/security/opaque-login-state.ts",
+          "lib/security/opaque-recovery-code-consumption.ts",
+          "lib/security/opaque-recovery-code-store.ts",
+          "lib/security/opaque-recovery-registration.ts",
+          "lib/security/opaque-registration.ts",
+          "lib/security/password-change.ts",
+          "lib/security/password-reset-consumption.ts",
+          "lib/security/password-reset-email-control.ts",
+          "lib/security/password-reset-request-audit.ts",
+          "lib/security/password-reset.ts",
+          "lib/session.ts"
+        ],
+        "app": [
+          "app/account/page.tsx",
+          "app/admin/festivals/page.tsx",
+          "app/admin/holidays/page.tsx",
+          "app/api/account/avatar/route.ts",
+          "app/api/account/devices/[deviceId]/route.ts",
+          "app/api/account/devices/route.ts",
+          "app/api/account/opaque-recovery-codes/route.ts",
+          "app/api/account/password/route.ts",
+          "app/api/account/profile/route.ts",
+          "app/api/auth/device-enrollment/finish/route.ts",
+          "app/api/auth/device-enrollment/start/route.ts",
+          "app/api/auth/forgot-password/route.ts",
+          "app/api/auth/login/route.ts",
+          "app/api/auth/opaque/login/finish/route.ts",
+          "app/api/auth/opaque/login/start/route.ts",
+          "app/api/auth/opaque/recovery/confirm-email/route.ts",
+          "app/api/auth/opaque/recovery/registration/finish/route.ts",
+          "app/api/auth/opaque/recovery/registration/start/route.ts",
+          "app/api/auth/opaque/recovery/start/route.ts",
+          "app/api/auth/opaque/recovery/verify-code/route.ts",
+          "app/api/auth/opaque/registration/finish/route.ts",
+          "app/api/auth/opaque/registration/start/route.ts",
+          "app/api/auth/register/route.ts",
+          "app/api/auth/reset-password/route.ts",
+          "app/api/festivals/route.ts",
+          "app/calendar/[year]/page.tsx"
+        ]
+      },
+      "logger": {
+        "directImporters": [
+          "lib/db/client.ts"
+        ],
+        "logEventDefinition": "lib/observability/logger.ts",
+        "otherCallSites": "No other logEvent references found in the 228 scanned source files."
+      },
+      "caveats": [
+        "This was a full text-level scan of the listed source files, not a persisted TypeScript AST import graph or transitive dependency/call graph.",
+        "Relative/dynamic imports and runtime behavior still require the existing G3 AST boundary gate and targeted route/transaction review."
+      ]
+    }
   }
 }
