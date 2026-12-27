@@ -200,7 +200,7 @@ resources:
 - `APPLICATION_BUSINESS_STATE` 与 `APPLICATION_RELATION` 的值必须由子应用服务端读取或维护；不能把客户端传入值直接送入 PDP 作为可信属性。
 - `IMMUTABLE` 表示资源实例字段不可变，不代表该属性的外部权威事实永远不变。例如 Subject 当前组织关系可以变化，但资源创建时保存的组织快照不变。
 - Manifest Schema 只验证声明结构和组合规则；运行时 PEP/数据库写入路径仍必须落实不可变约束。不能把通过 Zod 校验视为运行时字段已受到保护。
-- 首期不允许在属性声明中嵌入 SQL、JavaScript、Prisma where、任意表达式或自定义可执行转换器。
+- 首期不允许在属性声明中嵌入 SQL、JavaScript、ORM 查询 DSL、任意表达式或自定义可执行转换器。
 
 Creator/Owner 与组织归属的标准声明示例：
 
@@ -376,7 +376,7 @@ const ResourceDefinitionSchema = z.object({
 
 - 哪个用户、部门或角色拥有权限。
 - 默认给应用管理员或提交者授予权限。
-- 可执行的任意 JavaScript/SQL/Prisma 查询作为授权策略。
+- 可执行的任意 JavaScript/SQL/ORM 查询表达式作为授权策略。
 - 可以由客户端传入并被 PDP 当成可信的 ownerSubjectId、tenantId、classification。
 - 绕过 SSO 的角色继承、通配符权限或隐式管理员权限。
 - 子应用自定义 PDP 决策结果或自行签发 SSO 授权凭据。
@@ -690,7 +690,7 @@ validationReport、impactReport 和 actionSnapshot 可使用受限 JSONB 保存�
 9. PublishedResourceAction 必须引用同版本、同应用、同 ResourceDefinition 的 PublishedResourceDefinition，并引用相同身份下的 ResourceActionIdentity 和 Permission。
 10. PublishedResourceBinding 引用同版本有效的 ResourceDefinition/Action；UI/API binding 的 actionKey 必须能解析到该发布版本中同一资源定义下的 Action。
 
-禁止仅使用单列 resourceDefinitionId 或 resourceActionId 作为跨表关联而省略 applicationId/versionId 的一致性校验。Prisma 若不能直接表达某项复合引用约束，应在应用服务层实现目标存在性、同应用/同版本归属和状态校验，并在同一数据库事务中配合唯一约束、行锁或条件更新；不得创建数据库 FOREIGN KEY 或依赖触发器模拟外键。数据库级 UNIQUE 与非外键性质的 CHECK 仍可使用。
+禁止仅使用单列 resourceDefinitionId 或 resourceActionId 作为跨表关联而省略 applicationId/versionId 的一致性校验。无论 ORM 是否提供关系声明能力，复合逻辑引用约束均必须在应用服务层实现目标存在性、同应用/同版本归属和状态校验，并在同一数据库事务中配合唯一约束、行锁或条件更新；不得创建数据库 FOREIGN KEY 或依赖触发器模拟外键。数据库级 UNIQUE 与非外键性质的 CHECK 仍可使用。
 
 #### 3.6.4 版本指针与不可变性
 
@@ -1156,11 +1156,11 @@ SSO 提供统一的个人授权中心，至少包含：
 - 唯一约束、主键、非外键性质的 CHECK 约束和索引仍可使用；本规则只禁止物理外键及其隐式级联，不要求放弃数据库原生唯一性和单行数据约束。
 - 任何无法确认引用完整性的情况必须拒绝写入或返回明确的 INDETERMINATE/冲突结果，不得 fail open。
 
-### 4. ER、Prisma 与迁移表达规则
+### 4. ER、Drizzle 与迁移表达规则
 
 - ER 图中的连线、基数、组合键及“引用”仅描述逻辑关系，不代表数据库物理外键。
 - 文档中旧有的“复合外键”“typed FK”“外键保证”等表述，统一解释为应用层复合引用校验；实施文档、Drizzle schema 和 SQL migration 必须写出对应的服务层校验、事务边界及并发保护。
-- Prisma 模型只保留普通 ID 标量字段，不保留 `@relation` 或反向关系导航字段。ER 关系仅描述逻辑引用，由所属应用服务在同一事务中校验目标存在、状态、归属和版本。
+- Drizzle schema 仅使用普通 ID 标量字段表达逻辑引用；禁止 `relations()`、`foreignKey()`、`.references()` 和 ORM relation navigation。ER 关系仅描述逻辑引用，由所属应用服务在同一事务中校验目标存在、状态、归属和版本。
 - 每个逻辑引用都应在设计中标注：引用方、目标方、所属权威服务、存在性/状态校验位置、作用域一致性规则、事务/并发策略及目标停用/删除行为。
 - 验收必须检查生成 migration 和数据库目录，确认没有物理外键；同时用集成测试覆盖目标不存在、目标状态失效、跨作用域引用、并发目标状态变化和历史引用保留。
 

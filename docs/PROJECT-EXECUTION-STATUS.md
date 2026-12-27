@@ -5181,3 +5181,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 自动模块注册表、模板生成、静态合规检查、CI 准入阻断和发布门禁尚未实现；仅列入后续 G2/G3 设计，不在 G1 文档工作中提前实现。
 - 最新基线提交 `6172363555b2262a676c66772f0f9429fe3f36a8` 的 PR CI Run `52058802579` completed/success；本次文档提交产生新 SHA 后，必须以新 SHA 的 Push/PR CI 重新验收。
 - PR #72 保持 Open / Draft / Unmerged；本批仅修改治理文档，不修改业务代码、workspace、数据库或部署配置。
+
+
+### 2026-12-27：全平台宪章首轮 CI 反馈与 G1 一致性修正
+
+- 文档提交 `7763a9113c39316cf11b3f5df44b1631b9f3629b` 的 PR CI Run `52059817302` failure；Push Run `52059816126` 按现有“存在开放 PR 时避免重复执行完整 CI”策略 skipped。
+- 失败仅发生在 `Validate global requirement traceability matrix`。日志明确指出 GOV-ARCH-003 的状态单元包含 `CI_VERIFIED/PENDING` 与 `RELEASE_ACCEPTED/PENDING`，被现有检查器识别为声称完成状态但缺少 SHA / release evidence。根因是状态字段采用“状态名/PENDING”的表达方式，不是规范内容或业务代码失败。
+- 已将状态改为自然语言“尚未实现/尚未完成”，保留 APPROVED、DOCUMENTED 与未实施事实；不修改检查器、不降低门禁。
+- G1 继续核验时发现当前 AUTHORITATIVE 的 `sso-resource-manifest-rbac.md` 仍有 Prisma where / Prisma model / Prisma 迁移术语。将其修订为禁止 ORM 查询 DSL 嵌入策略、Drizzle schema 只保留标量逻辑引用并禁止 relation navigation；历史 Prisma 快照只保留在明确标记 HISTORICAL 的 Monorepo 盘点章节。
+- 修正阶段 1 G3/G4 证据文字中“G0 尚未完成”的过期表述，改为等待 G1 完成。
+- 本批仍仅文档修改；不实施模块注册表、生成器、静态门禁或业务代码。新 SHA 必须重新跑 PR CI。

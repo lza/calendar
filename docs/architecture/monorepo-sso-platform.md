@@ -95,7 +95,7 @@ apps/calendar ──────────► @carve-time/sso-contracts
 - `apps/calendar` 不导入 SSO 数据库 client、不读写 SSO 数据库，也不复制 SSO 用户凭据或角色表。
 - SSO 领域实现留在 `apps/sso`；不为了“复用”而把内部服务抽到共享包。
 - `sso-sdk` 只通过稳定的 SSO API/协议工作，不直接访问 SSO 数据库；服务端入口提供 PEP，SSO 服务提供 PDP。
-- `sso-contracts` 不依赖 Next.js、Prisma、React 或具体业务应用。
+- `sso-contracts` 不依赖 Next.js、React、任何 ORM/数据库实现或具体业务应用。
 - 业务包不得反向依赖 `apps/*`；禁止循环依赖和跨应用源码导入。
 - 每个 app 独立 build、test、typecheck、deploy；根目录只负责编排，不隐式合并应用配置或数据库连接。
 - 共享 UI 包暂不建立；出现多个应用真实复用同一无业务语义组件时再评估。
