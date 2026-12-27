@@ -5733,3 +5733,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 候选测试映射只作为待审阅起点；不能据此声称每条HTTP路由均有独立断言。必须核验status/body、DB outcome、audit outcome、rollback和拒绝语义。
 - 13项 REVIEW_REQUIRED 保持打开；十个混合DB/schema/migration资产在阶段5/6/7前维持单一root maintenance authority；两个shell资产等待contract/test plan；logger owner未解决。
 - 下一批：完成24表全部query/write/raw SQL/transaction helper证据、31路由候选测试的实际断言核验、Calendar/SSO browser-server契约；全部阻塞处置和现有fail-closed gate通过前不创建workspace、不移动源码。
+
+
+## 2026-12-27 — G4 Batch 0：测试层级实证与精确 SHA CI 收口
+
+- 精确 HEAD `c40f31f6f733bd11f42d44bdad48cf74deb68edb` 的 PR Shared CI Run `52094629052` completed / success；Job `161081186556` 的所有主步骤和 post-job cleanup 步骤成功。PR #72 仍 Open / Draft / Unmerged。
+- 逐个读取 `opaque-login-http.integration.test.ts`、`opaque-login-routes.test.ts`、`calendar-data.integration.test.ts`、`account-profile-audit.integration.test.ts`、`auth-persistence.integration.test.ts`、`login-logout-audit.integration.test.ts`、`admin-api-schemas.test.ts`、`holiday-import.test.ts`。确认前两者分别提供条件启用的多路由HTTP集成场景和OPAQUE disabled route fail-closed断言；Calendar/profile/auth-persistence/login-logout四套测试为service/DB integration，不直接调用HTTP Route Handler；admin schema与holiday import是unit/schema-parser测试。
+- 纠正测试映射口径：service/DB测试可以证明领域服务、事务、审计、并发和回滚，不得作为HTTP route coverage；单个多路由HTTP场景也不等于31条路由逐条具备独立HTTP status/body/DB/audit assertions。31条route direct-entry inventory仍完整，但per-route HTTP assertion crosswalk仍PARTIAL。
+- 13项 `REVIEW_REQUIRED` 继续保留；24表实际query/write/raw-SQL/transaction-helper graph未完成；Calendar对SSO-owned `user` 的跨域依赖、root layout/SiteHeader混合责任、logout UI缺少可靠结果判断、logger缺少获批server-runtime owner均未解决。
+- 本批只做源代码只读核验和文档记录，不修改runtime/schema/migration/test behavior/CI workflow，不创建workspace、不移动源码、不拆数据库。
+
+**下一步**：逐路由补齐HTTP assertions映射；完成24表读写/事务调用链；冻结Calendar导航与SSO浏览器账户/登出契约；解决logger owner。完成全部阻塞和现有fail-closed gate前，继续保持root-only。
