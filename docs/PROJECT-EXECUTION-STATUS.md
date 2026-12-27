@@ -4878,3 +4878,17 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - G4：尚未开始；每次继续时将根据最新 Git/CI 证据更新现有矩阵与台账。
 - 当前 CI：PR run `52037674361` / job `160898834615` failed；36/36 策略测试通过，但 `scripts/lib/requirement-governance-policy.mjs` 分支覆盖率 98.75%，低于 100%；其余 typecheck、Drizzle、PostgreSQL tests、build 被前置门禁跳过。未降低阈值。
 - PR #72 继续保持 Open / Draft / Unmerged；当前 branch HEAD 为 `dd1c86b1d347f1f0d2cfb21d544a5679cc55357a`。
+
+
+### 2026-12-27：WP0 测试/API/Server Component/SQL 初步审查与矩阵下一步字段
+
+- PR CI Run `52040501679` 在 SHA `a6c66aaf3f9f40fdf95854809b9310076bcd6770` 通过；Typecheck、PostgreSQL tests、build 全部 success。PR #72 仍 Open / Draft / Unmerged。
+- 当前测试资产为 52 个 test/spec，其中 27 个 `.integration.test.ts`；另有 3 个 helper。逐文件静态检查已完成初筛，但 setup/teardown、所有 fixture 分支和跨连接/并发语义的人工核验仍未关闭。
+- 已核验 `withRollbackTransaction` 通过外层事务 + sentinel exception 回滚；文档明确排除跨连接并发、锁等待、提交可见性和独立 HTTP 进程场景。候选例外包括真实 HTTP OPAQUE 测试、提交后由 `deleteUserFixtures` 清理的测试、以及个别直接 DB fixture/cleanup 路径；须逐项登记，不得把所有 integration tests 一概宣称已自动回滚。
+- `run-integration-tests.mjs` 顺序执行根目录 `.integration.test.ts` 并运行 audit-trigger cleanup；仍需验证 cleanup 失败与 test failure 的组合退出语义、触发器安装/清理路径和隔离 DB 配置。
+- 31 个 API Route Handler 的路径与导出方法已初步映射（39 个导出方法）。账户/设备/OPAQUE 注册及 Calendar 写入入口普遍使用 session context；公共认证/恢复入口依赖 Zod、限流、一次性 token/challenge 或协议证明。管理 API 仍有直接 `role === ADMIN` 检查，尚非统一 PEP；作为安全边界候选风险登记，WP0 只盘点不提前改造。
+- 部分路由文件未出现直接 operationKey/audit 调用（包括 logout、部分 admin/recovery routes）；必须继续追踪到 service 层确认审计是否可靠写入，不能仅凭 route 文件缺少字符串判定缺失。
+- Server Component 初审已核验 13 个 page/layout 入口（含根 layout）；根 layout 获取当前用户并传给 SiteHeader，Calendar 页面同时依赖 SSO session context 与 Calendar Drizzle 数据；管理员页面仍以角色快照控制跳转。未发现 page 文件中的 `use server` 声明；全仓 Server Action/动态导入扫描仍待完成。
+- SQL 初审：2 个 Drizzle SQL migrations；首个 baseline 建立 24 张表，未包含 FK/REFERENCES/trigger；第二个 ACL migration 以 `calendar_migrator` 执行并单独限制 AuthAuditEvent runtime 权限。28 个历史 Prisma SQL migrations 包含历史 FK；归档中存在曾创建、后续删除的 recovery owner trigger，均不得重放。逐文件字段级/跨域依赖复核仍待完成。
+- 中央矩阵 50 个单元保持 NOT_STARTED；本轮为每个单元补充独立“下一步”字段，满足每次继续逐项报告状态、证据/阻塞和下一步的要求。
+- WP0 仍未关闭；当前仅完成静态盘点和初步分类，不开始 Monorepo workspace 迁移或阶段 1 G0。
