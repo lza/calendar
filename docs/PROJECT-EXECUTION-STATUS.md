@@ -5896,3 +5896,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 确认现有 Calendar PostgreSQL integration tests 调用领域/持久化服务，不经过 Next.js Route Handler；不能视为HTTP status/body/auth/request parsing覆盖。当前tracked tests未发现专用Calendar Route Handler HTTP suite。
 - 本轮只增加审查证据和验收crosswalk；未修改测试行为、运行时代码、schema、migration、workspace或CI workflow。五个方法HTTP验收仍未实现，不能据此减少31路由总体缺口。
 - PR #72 保持 Open / Draft / Unmerged。基线 `c759e98e1dd25e8c23e98b28bbacaeeb64c63f73` 的 Push CI Run `52102809919` success；PR Shared CI Run `52102814396` success（79/79）。
+
+
+## 2026-12-27 — 阶段 1 G4：Calendar Admin 路由验收审查
+
+- 审计基线：`a95ded2c71817c92689e43be8f1fded657ec3dbc`。覆盖六个 Admin Route Handler 文件、十个导出HTTP方法。
+- 已记录管理员权限/会话拒绝、输入和YAML解析、1 MiB导入体限制、版本冲突、响应状态和DB/audit验收断言。详情见G4蓝图§27和manifest `reviewAudit.calendarAdminRouteAcceptanceAudit`。
+- 现有集成测试调用service/persistence函数；YAML测试只覆盖解析；schema测试只覆盖schema。均不能替代真实Next.js Route Handler HTTP测试。
+- 本轮仅更新G4证据文档，不改测试、运行时代码、schema、migration、workspace或CI。Calendar公开路由5个方法与Admin路由10个方法的HTTP acceptance仍开放。
+- 上一提交 `a95ded2c71817c92689e43be8f1fded657ec3dbc` 的Push CI Run `52103509612` success，PR Shared CI Run `52103515738` success。PR #72保持Open / Draft / Unmerged。

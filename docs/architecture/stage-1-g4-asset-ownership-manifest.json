@@ -7784,6 +7784,228 @@
         "Do not mark these methods accepted until an HTTP-level test invokes the actual handlers and asserts status/body/schema/authentication plus database and audit outcomes."
       ],
       "disposition": "G4 evidence only. No runtime or test implementation changed; workspace creation/source movement remains blocked."
+    },
+    "calendarAdminRouteAcceptanceAudit": {
+      "auditedHead": "a95ded2c71817c92689e43be8f1fded657ec3dbc",
+      "auditedAt": "2026-12-27",
+      "status": "SOURCE_REVIEW_COMPLETE_HTTP_ACCEPTANCE_NOT_IMPLEMENTED",
+      "methods": [
+        {
+          "route": "/api/admin/china-festivals",
+          "method": "GET",
+          "outcomes": {
+            "anonymousOrNonAdmin": 403,
+            "duplicateQuery": 400,
+            "invalidQuery": 422,
+            "success": 200
+          },
+          "required": [
+            "admin-only 403 for anonymous, USER and revoked/expired session",
+            "duplicate query-key 400 and query schema 422",
+            "pagination/search response DTO and item schema",
+            "read-only DB before/after and expected audit metadata",
+            "audit persistence failure fail-closed semantics"
+          ]
+        },
+        {
+          "route": "/api/admin/china-festivals",
+          "method": "POST",
+          "outcomes": {
+            "anonymous": 401,
+            "nonAdmin": 403,
+            "invalidJson": 400,
+            "oversizedBody": 413,
+            "invalidInput": 422,
+            "created": 201,
+            "adminServiceDenial": 403,
+            "duplicateOrPersistenceFailure": 409
+          },
+          "required": [
+            "authentication and role denial",
+            "malformed/oversized JSON and input schema",
+            "201 response schema and persisted ChinaFestival fields",
+            "duplicate key conflict and no partial write",
+            "audit event atomicity and failure rollback"
+          ]
+        },
+        {
+          "route": "/api/admin/china-festivals/[id]",
+          "method": "PATCH",
+          "outcomes": {
+            "anonymous": 401,
+            "nonAdmin": 403,
+            "invalidId": 422,
+            "invalidJson": 400,
+            "oversizedBody": 413,
+            "invalidInput": 422,
+            "missing": 404,
+            "updated": 200,
+            "adminServiceDenial": 403,
+            "otherFailure": 500
+          },
+          "required": [
+            "auth/role denial and invalid ID/body branches",
+            "both isActive-only patch and partial data patch paths",
+            "response schemas for both branches",
+            "row before/after and missing-target behavior",
+            "audit atomicity and injected audit failure rollback"
+          ]
+        },
+        {
+          "route": "/api/admin/china-festivals/[id]",
+          "method": "DELETE",
+          "outcomes": {
+            "anonymous": 401,
+            "nonAdmin": 403,
+            "invalidId": 422,
+            "missing": 404,
+            "deleted": 200,
+            "adminServiceDenial": 403,
+            "otherFailure": 500
+          },
+          "required": [
+            "auth/role and ID rejection",
+            "successful delete response and row removal",
+            "missing target leaves DB unchanged",
+            "audit event metadata and failure rollback"
+          ]
+        },
+        {
+          "route": "/api/admin/holiday-rules/import",
+          "method": "POST",
+          "outcomes": {
+            "anonymous": 401,
+            "nonAdmin": 403,
+            "invalidJson": 400,
+            "oversizedBody": 413,
+            "invalidRequest": 422,
+            "invalidYaml": 422,
+            "imported": 201,
+            "adminServiceDenial": 403,
+            "conflictOrPersistenceFailure": 409
+          },
+          "required": [
+            "auth/role denial",
+            "1 MiB request limit, malformed JSON and request schema",
+            "YAML parser malformed/duplicate/unknown field and domain validation",
+            "201 result DTO and persisted statutory rule set",
+            "version conflict and no partial writes",
+            "audit atomicity, rollback and actor/session/device metadata"
+          ]
+        },
+        {
+          "route": "/api/admin/holiday-rules/[id]",
+          "method": "PATCH",
+          "outcomes": {
+            "anonymous": 401,
+            "nonAdmin": 403,
+            "invalidJson": 400,
+            "oversizedBody": 413,
+            "invalidPatch": 422,
+            "invalidId": 422,
+            "missing": 404,
+            "updated": 200,
+            "adminServiceDenial": 403,
+            "otherFailure": 500
+          },
+          "required": [
+            "auth/role denial, strict isActive-only body and ID validation",
+            "active-state response and DB before/after",
+            "missing version no mutation",
+            "audit metadata and audit failure rollback"
+          ]
+        },
+        {
+          "route": "/api/admin/holiday-rules/[id]",
+          "method": "DELETE",
+          "outcomes": {
+            "anonymous": 401,
+            "nonAdmin": 403,
+            "invalidId": 422,
+            "missing": 404,
+            "deleted": 200,
+            "adminServiceDenial": 403,
+            "otherFailure": 500
+          },
+          "required": [
+            "auth/role and ID rejection",
+            "successful delete and missing-target no-op",
+            "audit event and rollback on audit persistence failure"
+          ]
+        },
+        {
+          "route": "/api/admin/annual-schedules/import",
+          "method": "POST",
+          "outcomes": {
+            "anonymous": 401,
+            "nonAdmin": 403,
+            "invalidJson": 400,
+            "oversizedBody": 413,
+            "invalidRequest": 422,
+            "invalidYaml": 422,
+            "imported": 201,
+            "adminServiceDenial": 403,
+            "conflictOrPersistenceFailure": 409
+          },
+          "required": [
+            "auth/role denial",
+            "1 MiB body limit and request schema",
+            "YAML parser malformed/duplicate/unknown field and date/domain validation",
+            "201 response DTO and persisted annual schedule",
+            "version conflict/no partial write",
+            "audit event metadata and atomic rollback"
+          ]
+        },
+        {
+          "route": "/api/admin/annual-schedules/[id]",
+          "method": "PATCH",
+          "outcomes": {
+            "anonymous": 401,
+            "nonAdmin": 403,
+            "invalidJson": 400,
+            "oversizedBody": 413,
+            "invalidPatch": 422,
+            "invalidId": 422,
+            "missing": 404,
+            "updated": 200,
+            "adminServiceDenial": 403,
+            "otherFailure": 500
+          },
+          "required": [
+            "auth/role denial, strict active patch and ID validation",
+            "response schema and persisted isActive transition",
+            "missing version no mutation",
+            "audit event and failure rollback"
+          ]
+        },
+        {
+          "route": "/api/admin/annual-schedules/[id]",
+          "method": "DELETE",
+          "outcomes": {
+            "anonymous": 401,
+            "nonAdmin": 403,
+            "invalidId": 422,
+            "missing": 404,
+            "deleted": 200,
+            "adminServiceDenial": 403,
+            "otherFailure": 500
+          },
+          "required": [
+            "auth/role and ID validation",
+            "success DTO and DB row deletion",
+            "missing target no-op",
+            "audit metadata and rollback on audit failure"
+          ]
+        }
+      ],
+      "existingEvidence": {
+        "calendarDataIntegrationSuite": "tests/calendar-data.integration.test.ts directly invokes Calendar persistence/domain services; covers admin-only service behavior, foreign-country boundaries, imports, active-state transitions, delete outcomes and audit behavior/rollback.",
+        "holidayImportUnitSuite": "tests/holiday-import.test.ts tests YAML parsing and validation only.",
+        "adminSchemaSuite": "tests/admin-api-schemas.test.ts tests schemas only.",
+        "httpHandlerCoverage": "No dedicated HTTP invocation of these six Admin Route Handler files was identified in tracked tests at audited HEAD."
+      },
+      "sharedCiHttpCoverage": false,
+      "disposition": "G4 source evidence only. No HTTP acceptance implementation or runtime behavior changed."
     }
   }
 }

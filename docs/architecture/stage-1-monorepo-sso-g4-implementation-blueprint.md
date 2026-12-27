@@ -949,3 +949,34 @@ For each method, a future HTTP test must invoke the actual handler through the s
 6. Request-body limit and malformed-input behavior for JSON mutation methods.
 
 **Disposition:** source review complete for this five-method subset; HTTP acceptance remains NOT IMPLEMENTED. No runtime, test, schema, migration, workspace or CI workflow changed in this evidence pass.
+
+
+## 27. Calendar Admin Route Handler acceptance crosswalk (2026-12-27)
+
+**Audited source baseline:** `a95ded2c71817c92689e43be8f1fded657ec3dbc`. This section covers the six Calendar Admin Route Handler files and ten exported HTTP methods. It records source-observed behavior and the HTTP evidence still required; it does not claim these handlers have been exercised by tests.
+
+| Route / method | Source-observed branches | HTTP acceptance still required |
+|---|---|---|
+| `GET /api/admin/china-festivals` | Anonymous/non-admin 403; duplicate query key 400; invalid query 422; success 200. | Role/session denial; duplicate-key and query validation; paginated response schema; DB read-only state; audit metadata and fail-closed behavior. |
+| `POST /api/admin/china-festivals` | Anonymous 401; non-admin 403; malformed JSON 400; oversized body 413; invalid input 422; create 201; service-level admin denial 403; conflict/persistence error 409. | HTTP auth/input branches; response DTO; persisted row; duplicate conflict; audit event and rollback on audit failure. |
+| `PATCH /api/admin/china-festivals/[id]` | 401/403; ID 422; malformed/oversized body 400/413; invalid patch 422; missing 404; update 200; service denial 403; other failure 500. | Both active-only and partial-record patch paths; both response schemas; DB before/after; audit atomicity. |
+| `DELETE /api/admin/china-festivals/[id]` | 401/403; invalid ID 422; missing 404; delete 200; service denial 403; failure 500. | Role/ID rejection; successful deletion; missing-target no-op; audit metadata and rollback. |
+| `POST /api/admin/holiday-rules/import` | 401/403; malformed JSON 400; 1 MiB limit 413; request/YAML validation 422; import 201; service denial 403; conflict/persistence failure 409. | Body limit; YAML/domain validation; 201 DTO and DB state; version conflict; audit atomicity and rollback. |
+| `PATCH /api/admin/holiday-rules/[id]` | 401/403; malformed/oversized body 400/413; invalid body or ID 422; missing 404; update 200; service denial 403; failure 500. | Strict active-only body; response/DB transition; missing target; audit and rollback. |
+| `DELETE /api/admin/holiday-rules/[id]` | 401/403; invalid ID 422; missing 404; delete 200; service denial 403; failure 500. | Role/ID rejection; deletion/no-op; audit metadata and rollback. |
+| `POST /api/admin/annual-schedules/import` | 401/403; malformed JSON 400; 1 MiB limit 413; request/YAML validation 422; import 201; service denial 403; conflict/persistence failure 409. | Body limit; YAML/date/domain validation; response DTO and DB state; version conflict; audit atomicity and rollback. |
+| `PATCH /api/admin/annual-schedules/[id]` | 401/403; malformed/oversized body 400/413; invalid body or ID 422; missing 404; update 200; service denial 403; failure 500. | Strict active-only body; response/DB transition; missing target; audit and rollback. |
+| `DELETE /api/admin/annual-schedules/[id]` | 401/403; invalid ID 422; missing 404; delete 200; service denial 403; failure 500. | Role/ID rejection; deletion/no-op; audit metadata and rollback. |
+
+### 27.1 Existing test evidence boundary
+
+- `tests/calendar-data.integration.test.ts` directly calls Calendar persistence/domain functions. It covers admin-only service behavior, country boundaries, import and active-state operations, deletion outcomes, and audit behavior/rollback.
+- `tests/holiday-import.test.ts` tests YAML parsing/validation; `tests/admin-api-schemas.test.ts` tests schema behavior.
+- These suites do not invoke the six Admin Next.js Route Handler files. Service-layer permission and audit tests do not establish HTTP status, body parsing, response DTO, session-cookie or handler wiring coverage.
+- The ten methods remain open in the 31-route acceptance programme; do not count their domain tests as HTTP acceptance.
+
+### 27.2 Required HTTP closeout
+
+Each method requires actual handler invocation and assertions for status/body/schema, anonymous/USER/ADMIN and invalid-session behavior, request parsing and size limits, database before/after state, audit event metadata, and rollback/no-partial-write semantics. Import endpoints additionally require version-conflict and YAML/domain-validation branches.
+
+**Disposition:** source review complete for these ten methods; HTTP acceptance remains NOT IMPLEMENTED. No runtime, tests, schema, migrations, workspace or CI workflow changed.
