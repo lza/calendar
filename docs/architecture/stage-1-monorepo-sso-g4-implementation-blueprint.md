@@ -1088,3 +1088,35 @@ The dedicated PostgreSQL integration suite checks credential replacement/version
 - The recovery suite's strong service/DB assertions do not replace per-route HTTP status/body/cookie acceptance. The 31 Route Handler / 39 method acceptance matrix remains open.
 
 **Disposition:** targeted cross-table SQL evidence is added; no complete 24-table raw-SQL map, per-column CRUD closure, route HTTP acceptance, or unused-column conclusion is claimed. No runtime, schema, migration, test behavior, workspace or CI workflow changed.
+
+
+## 32. Password-reset token prelookup, transactional consumption and HTTP evidence (2026-12-27)
+
+**Audited source baseline:** `6c1cbc0d36818c0454ae42c1d8deb8b3f0346825`. This follow-up joins `POST /api/auth/reset-password`, `consumePasswordResetToken`, the shared session-revocation helper, password-change serialization, and the existing PostgreSQL / opt-in HTTP tests. Exact source SHAs and bounded findings are recorded in manifest `reviewAudit.passwordResetTransactionAndRouteFollowup`.
+
+### 32.1 Pre-transaction lookup and TOCTOU boundary
+
+- The Route Handler validates a 64-character hexadecimal token and password schema, hashes the submitted token with SHA-256, then performs a narrow candidate lookup of `PasswordResetToken.id` and `userId` with `expiresAt > clock_timestamp()`. Password hashing occurs after this lookup and before the consumption transaction; no row lock is held during the expensive password hash.
+- The candidate lookup is not treated as authorization to mutate state. The service revalidates the candidate inside its transaction using token ID, owner ID, token digest and a fresh PostgreSQL `clock_timestamp()` expiry predicate.
+- The service first locks the owning `User` row, then locks `UserCredential`, then conditionally deletes the exact `PasswordResetToken` by ID + user ID + digest + unexpired predicate and requires exactly one `RETURNING id`. Missing/deleted/expired/replaced/replayed candidates return `INVALID` before password mutation.
+- The shared User-row lock serializes this transition with password-change and reset-token reservation paths. Two simultaneous consumers of the same token are tested at the service layer: one returns `APPLIED`, the other `INVALID`. Thus the pre-transaction candidate read does not itself create a second-use path; correctness rests on the transactional recheck and conditional consume.
+
+### 32.2 Atomic successful transition and rollback evidence
+
+On `APPLIED`, one transaction:
+1. updates `User.passwordHash`;
+2. inserts a `LEGACY_SCRYPT` `UserCredential` at version 1 if absent, or increments the existing credential version;
+3. revokes sessions and dependent authorization state through `revokeUserAuthSessions(tx)` (sessions, pending device-enrollment challenges, active secure channels and pending recovery challenges);
+4. deletes every remaining password-reset token for the user; and
+5. inserts `PASSWORD_RESET_COMPLETED / SUCCESS` with credential version, revoked-session count and optional operation key metadata.
+
+The helper reacquires the same User lock before enumerating/locking sessions and dependent authorization artifacts. Database failure in the transition propagates and rolls back the transaction. Existing integration coverage verifies single-use concurrency, owner-binding, password/credential version mutation, session/channel/challenge revocation, token cleanup, and injected session-revocation failure restoring the old password, credential version, live session/channel/challenge and original token. Existing password-change source also uses User → UserCredential ordering, invalidates reset tokens, revokes authorization state and writes its success audit in the same transaction.
+
+### 32.3 Unsupported credential scheme and remaining audit/HTTP gaps
+
+- For an OPAQUE credential, the service consumes the presented legacy reset token and deletes the account's other legacy reset tokens, returns `UNSUPPORTED_SCHEME`, and does not change the retained legacy password hash, OPAQUE credential/version or current session. The integration suite verifies these database outcomes.
+- The successful path writes a success audit event transactionally, but the password-reset service integration tests do not currently assert its event type/result/metadata or explicitly assert audit rollback on injected failure. The OPAQUE unsupported path also has no explicit audit event in this service. Whether this outcome needs a dedicated failed-operation audit classification remains an open audit-contract question; this source review does not silently treat the existing success event as complete failure-path audit coverage.
+- The opt-in HTTP scenario includes a real legacy reset success (HTTP 200, credential version 1) and an OPAQUE-account reset rejection (HTTP 400, reset token consumed, legacy password unchanged), as well as oversized-body HTTP 413. It is skipped unless `OPAQUE_HTTP_TEST_ENABLED=true`, a dedicated test database is configured, and the file-key provider can run as non-root; the current Shared CI does not enable this scenario.
+- No dedicated HTTP evidence was found for expired/replayed/invalid reset tokens, concurrent requests racing after the candidate lookup, success audit response-to-database correlation, or failure-path audit policy. Service-level concurrency and rollback tests do not replace these Route Handler assertions.
+
+**Disposition:** the prelookup/transaction TOCTOU boundary is closed at the service/database level by owner-scoped transactional revalidation, User serialization lock, conditional single-row deletion and concurrency tests. Route-level replay/concurrency and audit assertion coverage remain OPEN. This is a bounded source/test review, not a complete per-column CRUD map or full HTTP acceptance. No runtime, schema, migration, test behavior, workspace or CI workflow changed.

@@ -5942,3 +5942,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 明确区分生产服务窄 `RETURNING` 与测试端全行 `select()`。密码重置route采用token窄投影、数据库时钟过期谓词、事务前密码hash、事务服务消费；预查与事务消费之间的并发语义仍需追踪。
 - 本轮为目标性补充审查，不是全仓SQL闭包或逐路由HTTP验收；无运行时代码、schema、migration、测试行为、workspace或CI workflow变化。
 - WP0 CLOSED；阶段1 G0/G1/G2/G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。13项 REVIEW_REQUIRED、logger owner blocker仍未解除。
+
+
+## 2026-12-27 — 阶段 1 G4：密码重置预查 / 事务消费与HTTP证据追踪
+
+- 先核验上一提交 `6c1cbc0d36818c0454ae42c1d8deb8b3f0346825` 的 PR Shared CI Run `52107481476` completed / success，且 run head SHA 与提交完全一致；PR #72 保持 Open / Draft / Unmerged。
+- G4蓝图新增§32，manifest新增 `reviewAudit.passwordResetTransactionAndRouteFollowup`。审阅 reset-password Route Handler、消费服务、token reservation、session revocation、password-change和相关PostgreSQL/opt-in HTTP tests，并记录来源文件SHA。
+- 已确认事务前token candidate lookup不作为最终授权；事务内按 User → UserCredential 顺序锁定，按 token id + owner + digest + PostgreSQL expiry 条件删除并要求单行返回；User锁与密码变更/重置预留路径共享，现有service integration证明同一token并发消费仅一个APPLIED。
+- APPLIED路径在同一事务更新密码、插入/递增credentialVersion、撤销Session及其授权状态、清除其余reset tokens并写入PASSWORD_RESET_COMPLETED/SUCCESS审计。测试覆盖owner transplant、并发单次消费、成功状态变更、注入撤销失败回滚和OPAQUE账号拒绝。
+- 发现明确验收缺口：密码重置服务测试尚未断言成功审计事件/metadata和审计回滚；OPAQUE不支持路径的失败审计分类未明确；opt-in HTTP测试覆盖200/400/413但当前Shared CI跳过，且缺少expired/replay/HTTP concurrency/audit correlation验收。服务层测试不冒充HTTP验收。
+- 本批仅更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

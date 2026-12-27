@@ -10491,8 +10491,69 @@
         "Extend direct route-entrypoint review to all 31 route files and join each to service-level SQL, HTTP tests and DB before/after assertions.",
         "Continue the repository-wide scan for tagged SQL, query fragments, unprojected select/returning, dynamic identifiers, object spreads and computed property access."
       ]
+    },
+    "passwordResetTransactionAndRouteFollowup": {
+      "auditedHead": "6c1cbc0d36818c0454ae42c1d8deb8b3f0346825",
+      "auditedAt": "2026-12-27",
+      "status": "PARTIAL_PASSWORD_RESET_TRANSACTION_AND_ROUTE_EVIDENCE",
+      "sourceFiles": [
+        {
+          "path": "app/api/auth/reset-password/route.ts",
+          "sha": "099aa3bea8049c6514e82cdf09c175c27eaf03e5"
+        },
+        {
+          "path": "lib/security/password-reset-consumption.ts",
+          "sha": "a3e6fb8e81af2470c8cc61879cfb2514df334ef4"
+        },
+        {
+          "path": "lib/security/password-reset.ts",
+          "sha": "58165b320f13d3f93741ed1e907c9e15efc98c74"
+        },
+        {
+          "path": "lib/security/auth-persistence.ts",
+          "sha": "17ba2e6b0cb064f8a77ad8eed224719b8f578148"
+        },
+        {
+          "path": "lib/security/password-change.ts",
+          "sha": "d41d6fbf13570ce9ccb26d44e0c944513b7fbcfc"
+        },
+        {
+          "path": "lib/db/schema/auth-core.ts",
+          "sha": "623fc5dc58202c87c7dc18468c0a7765c3bee4ce"
+        },
+        {
+          "path": "tests/auth-persistence.integration.test.ts",
+          "sha": "1679b1ed51b4c3149ead0f156610daba5ac3ffa6"
+        },
+        {
+          "path": "tests/opaque-login-http.integration.test.ts",
+          "sha": "21683ab1e9990c2202717060f3568cd183386344"
+        }
+      ],
+      "findings": [
+        "The Route Handler performs a narrow candidate lookup of PasswordResetToken.id/userId with a PostgreSQL clock_timestamp() expiry predicate, then hashes the new password before entering the consumption service transaction.",
+        "The pre-transaction lookup is not trusted as the mutation authorization: consumePasswordResetToken locks User then UserCredential, and conditionally deletes exactly one unexpired token matching token ID, owner ID and SHA-256 digest with RETURNING id before changing credentials.",
+        "The User row is the serialization point shared with password-change and reset-token reservation paths. The integration suite concurrently invokes two consumers with the same token and asserts exactly one APPLIED and one INVALID result.",
+        "The APPLIED path updates User.passwordHash, inserts or increments LEGACY_SCRYPT credentialVersion, revokes sessions plus pending enrollment challenges, active secure channels and pending recovery challenges, deletes remaining reset tokens, and inserts PASSWORD_RESET_COMPLETED/SUCCESS audit metadata in one transaction.",
+        "The integration suite covers owner-transplant rejection, single-use concurrency, successful credential/password mutation and dependent authorization revocation, rollback after injected session-revocation failure, and OPAQUE unsupported-scheme token cleanup without changing the OPAQUE credential or retained legacy password.",
+        "The opt-in HTTP scenario covers a legacy reset success (200), OPAQUE reset rejection (400), and oversized request body (413). It is not executed by current Shared CI because OPAQUE_HTTP_TEST_ENABLED is not set.",
+        "The service tests do not assert success audit event type/result/metadata or explicit audit rollback. The unsupported OPAQUE path has no explicit audit event in this service; whether it requires a failed-operation audit classification remains unresolved.",
+        "No dedicated HTTP test evidence was found for expired/replayed/invalid reset tokens, concurrent Route Handler requests racing after candidate lookup, or audit-event correlation. Service tests do not substitute for Route Handler HTTP acceptance."
+      ],
+      "limitations": [
+        "This is a targeted password-reset transaction and route review, not complete HTTP acceptance for POST /api/auth/reset-password or all 31 Route Handler files.",
+        "The service-level concurrent consumer test proves single-use at the database/service boundary, not concurrent HTTP request behavior after independent candidate reads and password hashing.",
+        "Audit implementation is observed in source, but success metadata and rollback are not asserted by the password-reset service tests; failed/unsupported-operation audit classification is not decided here.",
+        "No complete per-column CRUD closure, whole-repository SQL scan, or unused-column conclusion is made."
+      ],
+      "nextSteps": [
+        "Add service assertions for PASSWORD_RESET_COMPLETED/SUCCESS metadata and prove audit rows roll back with credential/session/token mutations.",
+        "Resolve the failed/unsupported reset attempt audit classification under the existing platform-wide audit completeness contract, then add corresponding database assertions without weakening fail-closed behavior.",
+        "Extend the isolated HTTP suite with expired, replayed, invalid and concurrent reset requests; assert status/body, password/credential/session/token state and audit outcome. Keep the opt-in execution boundary explicit unless CI capability is separately validated.",
+        "Continue the repository-wide SQL/projection scan and 31-route HTTP acceptance crosswalk."
+      ]
     }
   },
-  "auditedHead": "67749df9f24e96f0255eb8285d7e605d43b2763b",
+  "auditedHead": "6c1cbc0d36818c0454ae42c1d8deb8b3f0346825",
   "auditedAt": "2026-12-27"
 }
