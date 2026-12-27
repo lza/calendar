@@ -118,7 +118,7 @@ PostgreSQL 是身份、授权、业务数据和审计的权威持久化层。
 - 数据库迁移由发布流水线的独立一次性任务执行，不在每个 Web/API 实例启动时执行。
 - Migration 使用向前兼容的 Expand -> Migrate -> Contract 顺序；先部署兼容代码，再迁移数据，最后移除旧字段/旧路径。
 - 生产必须启用自动备份、时间点恢复、加密、监控和恢复演练。
-- Serverless 扩容会放大数据库连接数。每个实例显式限制 PostgreSQL pool size，并为连接总量设置预算；需要时采用 PgBouncer 或兼容 PostgreSQL 的连接池代理。不要直接依赖 RDS Proxy、Cloud SQL Connector 等单一厂商连接代理。
+- Serverless 扩容会放大数据库连接数。每个实例显式限制 PostgreSQL pool size，并为连接总量设置预算。**生产环境所有应用模块、API、Worker、定时任务和 Migration Job 必须通过 PgBouncer 访问 PostgreSQL，不允许绕过 PgBouncer 直连**；PgBouncer 独立部署，transaction/session pooling 按 [运行硬约束](./serverless-runtime-hard-requirements.md) 配置并完成 Drizzle/pg 驱动兼容性验证。不得以厂商专有连接代理替代平台 PgBouncer 标准。
 - 连接池事务模式必须经过 Drizzle/pg 驱动兼容性验证；不要假设所有 pooler 模式都兼容 prepared statements 或会话级状态。
 
 ### 4.2 文件与对象存储
