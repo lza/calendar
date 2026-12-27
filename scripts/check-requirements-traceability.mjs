@@ -48,7 +48,7 @@ if (headerIndex < 0) {
     for (const [label, value] of [["requirement", requirement], ["authoritative standard", authority], ["code entry", code], ["test/check", tests], ["CI gate", ci], ["status/gap", status]]) {
       if (!value || value === "—" || value === "-") errors.push("Line " + row.line + ": " + id + " has no " + label + " declaration.");
     }
-    const declared = lifecycle.filter(state => new RegExp("\b" + state + "\b").test(status));
+    const declared = lifecycle.filter(state => new RegExp("\\b" + state + "\\b").test(status));
     if (!declared.includes("APPROVED")) errors.push("Line " + row.line + ": " + id + " must explicitly declare APPROVED.");
     if (!declared.includes("DOCUMENTED")) errors.push("Line " + row.line + ": " + id + " must explicitly declare DOCUMENTED.");
     if (!declared.some(state => ["IMPLEMENTED", "CI_VERIFIED", "RELEASE_ACCEPTED", "PENDING", "MISSING"].includes(state))) {

@@ -20,11 +20,11 @@ export function validateWp0RemediationDisposition(input) {
   if (headingIndex < 0) return ["WP0 stage remediation backlog heading is missing."];
 
   const boundary = inventoryMarkdown.slice(0, headingIndex);
-  if (!boundary.includes("只读事实核验")) errors.push("WP0 must be evidence-only and include read-only fact verification.");
+  if (!boundary.includes("只读盘点") || !boundary.includes("事实核验")) errors.push("WP0 must be evidence-only and include read-only fact verification.");
   if (!boundary.includes("不得为了满足") && !boundary.includes("不得为了清空 WP0")) {
     errors.push("WP0 must explicitly prohibit pulling later-stage implementation forward to clear WP0.");
   }
-  if (!boundary.includes("目标阶段未准入前")) errors.push("WP0 must prohibit implementation before the target stage is admitted.");
+  if (!boundary.includes("目标阶段未准入前") && !boundary.includes("目标阶段尚未准入时")) errors.push("WP0 must prohibit implementation before the target stage is admitted.");
   if (!boundary.includes("不要求后续阶段整改在 WP0 内完成")) errors.push("WP0 closure must not require later-stage remediation to be completed inside WP0.");
   if (!boundary.includes("证据充分") || !boundary.includes("验收条件")) {
     errors.push("WP0 closure must require sufficient evidence and verifiable acceptance conditions.");

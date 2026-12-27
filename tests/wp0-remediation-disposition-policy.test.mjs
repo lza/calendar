@@ -14,9 +14,9 @@ const inventory = (overrides = {}) => {
   if (overrides.rows) rows.splice(0, rows.length, ...overrides.rows);
   return [
     "### 27.1 WP0 evidence boundary",
-    "WP0 performs 只读事实核验 and evidence collection.",
+    "WP0 performs 只读盘点 and 事实核验 as evidence collection.",
     "不得为了满足 WP0 completion pull forward later implementation.",
-    "目标阶段未准入前不得实施整改。",
+    "目标阶段尚未准入时不得实施整改。",
     "WP0 closes when 证据充分 and 验收条件 are clear；不要求后续阶段整改在 WP0 内完成。",
     "",
     "### 27.2 逐阶段待办整改清单（只登记，不提前实施）",
@@ -63,7 +63,7 @@ test("requires the WP0 remediation backlog heading", () => {
   assert.ok(errors.some(error => error.includes("heading is missing")));
 });
 
-test("accepts the alternate explicit no-pull-forward wording", () => {
+test("accepts alternate target-stage admission wording", () => {\n  const source = inventory().replace("目标阶段尚未准入时", "目标阶段未准入前");\n  assert.deepEqual(validateWp0RemediationDisposition({ ...valid(), inventoryMarkdown: source }), []);\n});\n\ntest("accepts the alternate explicit no-pull-forward wording", () => {
   const source = inventory().replace("不得为了满足 WP0 completion pull forward later implementation.", "不得为了清空 WP0而提前实施后续阶段任务。");
   assert.deepEqual(validateWp0RemediationDisposition({ ...valid(), inventoryMarkdown: source }), []);
 });
