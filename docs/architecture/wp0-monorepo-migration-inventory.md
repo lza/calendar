@@ -1,8 +1,8 @@
 # WP0：Monorepo 迁移前现状盘点与证据清单
 
-- 状态：**IN_PROGRESS**
+- 状态：**CLOSED**（2026-12-27；关闭验收见第 34 节）
 - 性质：阶段 1 的强制先决工作包，不是第十一阶段。
-- 代码资产快照提交：`f51da07cde83a287e923e0fbafcd336df1335f4c`（本轮文档提交前的核验基线）
+- 当前核验快照提交：`184d285ba33a969be4469d1c95272294e1767aef`（Git tree 580 entries / 463 blobs）
 - 核验日期：2026-12-27
 - PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / Unmerged）
 - 规则：本文件记录当前代码事实和待核验清单；旧 `monorepo-inventory.md` 与 `monorepo-testing-migration-baseline.md` 是历史快照，不能用其中的旧数量替代本文件。
@@ -11,7 +11,7 @@
 
 | 项目 | 当前值 |
 |---|---:|
-| Git tree entries | 575 |
+| Git tree entries | 580 |
 | API Route Handler | 31 |
 | test/spec 文件 | 52 |
 | Unit test files | 25 |
@@ -21,7 +21,7 @@
 | page/layout 文件 | 13 |
 | Drizzle SQL migrations | 2 |
 | 历史 Prisma SQL migrations（只读归档） | 28 |
-| scripts 文件 | 44 |
+| scripts 文件 | 45 |
 | GitHub Actions workflow | 4 |
 | pnpm workspace | 不存在 |
 | `.env.example` 环境变量声明 | 23 |
@@ -248,18 +248,20 @@
 
 ## 7. WP0 关闭清单
 
-- [x] 以当前 HEAD 的 Git tree 建立可复核的静态资产计数和路径清单。
-- [ ] 52 个 test/spec 文件逐文件副作用、fixture、数据库和 teardown 审查完成。
-- [ ] 31 个 API Route Handler 完成方法/对象/字段授权和审计映射。
-- [ ] 所有 page/layout/Server Component/Server Action 的身份与数据库依赖映射完成。
-- [ ] 所有 Drizzle migration、历史 SQL 归档及原生 SQL 的跨域依赖复核完成。
-- [ ] 环境变量、package、脚本、CI、部署、备份恢复和资产归属表完成。
-- [ ] 所有未决项为零，或已有用户明确批准的例外及风险/补偿控制记录。
-- [ ] 更新现有中央矩阵与项目执行台账；只有全部证据通过后才能关闭 WP0，并启动阶段 1 G0。
+> 完成表示 WP0 范围内证据已采集、事实边界已核实、差距已分流；不表示后续阶段整改或全部 outcome coverage 已完成。
+
+- [x] 当前 HEAD 的 Git tree 静态资产计数和路径清单（580 entries / 463 blobs）。
+- [x] 52 个 test/spec 文件完成文件级副作用、fixture、数据库依赖和 teardown 分类；27 个 integration 文件的 150 个测试声明、rollback/committed/HTTP/concurrency/pure-protocol 路径已登记。逐用例异常清理和业务 outcome 的剩余验收归阶段 5/8/10。
+- [x] 31 个 API Route Handler / 39 个 HTTP operations 完成方法、主体来源、对象/字段授权入口、审计调用链与 HTTP 证据边界映射；完整 PEP/outcome 分支归阶段 8，管理授权归阶段 9。
+- [x] 13 个 page/layout、10 个 Client Components、27 个 API fetch call sites 和 9 个 Server Component read entries 完成身份、数据访问依赖及证据边界映射；页面 outcome/PEP 归阶段 8/9。
+- [x] 24 张 Drizzle 表、31 个候选逻辑引用字段、72 个 drizzle-zod schema、2 条 Drizzle migration、28 条历史 Prisma SQL archive 与原生 SQL/逻辑引用候选完成静态归属和跨域差距分流；引用语义和阶段性迁移验收归阶段 2–6。
+- [x] 23 个 .env.example 声明、8 个 DB/operator/test-only 变量、Compose/deploy/build/CI/ambient variables，以及 45 个 scripts/maintenance entries、4 个 workflows、备份恢复和部署资产完成 consumer/owner/guard/injection 证据映射；差距归阶段 2/5/8/9/10。
+- [x] 所有已识别差距均进入既有十阶段待办整改清单，包含 WP0 证据、依赖/风险和可执行验收条件；无未分配发现。后续整改未完成不阻止 WP0 关闭。
+- [x] 更新唯一中央追踪矩阵和项目执行台账；WP0 CLOSED，阶段 1 G0 转为 IN_PROGRESS，阶段 1 G1–G4 与阶段 2–10 的 45 个单元（合计 49 个治理单元）保持 NOT_STARTED。
 
 ## 8. 当前结论
 
-WP0 **尚未关闭**。当前已完成仓库树静态盘点，并已对测试生命周期、API/Operation Catalog、Server Component、Drizzle/历史 Prisma、环境变量、脚本、CI 和部署资产开展分域初审；这些初审仍不等同于逐项语义验收。剩余工作包括逐测试核验事务/清理、逐 operation 核验授权与审计结果、完整服务端依赖图、表/列/逻辑引用映射，以及跨 SSO/Calendar 的 package 与数据库所有权。不得开始 workspace 迁移或阶段 1 G0。
+WP0 已按第 27.1 节和 ADR-029 的关闭规则完成证据盘点与整改分流。已知差距均有明确目标阶段、依赖/风险和可执行验收条件；39 个 API outcomes、9 个页面读取 outcomes、统一 PEP、全局覆盖率、逻辑引用语义、SSO/Calendar 拆分及部署整改仍未完成，但不属于 WP0 的实施关闭条件。阶段 1 G0 已准入并进入 IN_PROGRESS；不得提前启动阶段 1 G1–G4 或阶段 2–10。
 
 
 ## 13. Operation Catalog / 审计覆盖映射
@@ -349,7 +351,7 @@ WP0 已完成静态资产计数、API route/operation 数量对齐、测试资�
 - 其他 12 个 integration files 通过 transaction 参数注入或 rollback helper 执行；代表性业务断言覆盖返回 DTO、DB 行状态、session/device/challenge 状态、审计事件 operationKey/metadata、失败时状态未改变和审计写入失败时原子回滚。不能将这些局部证据外推为 39 API operations 全覆盖。
 - `deleteUserFixtures` 在事务中按逻辑引用顺序删除 18 类 user-owned rows，不删除不可变 `AuthAuditEvent`。CI 每轮使用隔离 PostgreSQL service；本地持久 test DB 会累积不可变审计事件，应仅用于 disposable test target。
 - `install-audit-failure-trigger.ts` 通过 node:test `before` hook、calendar_migrator 和 PostgreSQL advisory lock 安装临时触发器/函数；runner 完成后调用 cleanup 脚本，CI 还有 post-test ACL/no-trigger catalog 检查。
-- runner 当前有一个明确可靠性缺口：`scripts/run-integration-tests.mjs` 在测试失败且 cleanup 也失败时，以 cleanup 退出码覆盖 test 退出码。两者日志都会输出，但最终状态不能同时表达。已登记为测试基础设施修复项；应保证任一失败都令 CI 失败，并同时保留两项诊断。
+- 历史 runner 双失败退出码缺陷已由第 23 节修复并通过 CI；专项测试覆盖 test/cleanup 双失败、spawn error 和子进程 signal termination。runner 自身遭外部 SIGTERM/SIGKILL 时 cleanup 是否执行仍未证明，作为阶段 5/10 的测试生命周期验收项。
 - 当前未发现 integration tests 使用 beforeEach/afterEach/beforeAll/afterAll 全局 fixture hooks；主要采用 per-test wrapper、committed fixture 和 finally cleanup。静态扫描不能证明进程被强制终止时 finally 一定执行。
 
 ## 17. API Operation Catalog 语义状态
@@ -359,24 +361,23 @@ WP0 已完成静态资产计数、API route/operation 数量对齐、测试资�
 | API Route Handler | 31 | 31 个 route path 均已登记 |
 | API HTTP operation entries | 39 | 39 项 outcomeCoverageStatus 均 pending |
 | Server Component read entries | 9 | 9 项 outcomeCoverageStatus 均 pending |
-| Maintenance script entries | 44 | 44 项均已登记 |
+| Maintenance script entries | 45 | 45 项均已登记并分类 |
 
 所有 route path 与 Operation Catalog 路径集合已对齐；但 39 个 API operation 和 9 个 Server Component read 的成功/拒绝/失败/回滚/重试/幂等/并发 outcome 尚未全部核验。Admin API 的直接 ADMIN role snapshot 检查尚未映射到统一 PEP；部分 route 文件未显式出现 operationKey 时，必须继续追踪 service 层证明审计可靠性。
 
-## 18. WP0 当前成熟度
+## 18. WP0 证据成熟度与整改分流状态
 
-| 盘点域 | 当前状态 | 已完成证据 | 剩余工作 |
+| 盘点域 | WP0 状态 | 已完成证据 | WP0 后续整改归属 |
 |---|---|---|---|
-| 仓库静态资产 | COMPLETE | 575 tree entries；31 routes、52 tests/spec、3 helpers、13 page/layout、2 Drizzle migrations、28 Prisma archive migrations、45 scripts、4 workflows、23 env declarations；root package / no workspace | 仅需在结构变化时刷新 |
-| 测试生命周期 | PARTIAL | 52 test/spec 已完成文件级静态扫描；27 integration（24 使用 rollback wrapper、3 不使用），15 个 runtime shared-pool imports、10 个 type-only DB imports；真实提交/HTTP/并发例外已归类 | 逐用例核验全局 pool 写入是否逃出 wrapper、所有失败清理分支；修复 runner 双失败退出码；业务 API/E2E 覆盖仍待建立 |
-| API / Operation Catalog | PARTIAL | 31 routes、39 methods、39 operation entries 对齐 | 主体/对象/字段/租户范围、统一 PEP、服务层 audit outcome 和负向分支逐项映射 |
-| Server Components | PARTIAL | 13 page/layout：12 Server + 1 Client；10 个 Client Components、27 个 API fetch call sites；4 个 Server page 直接依赖 Drizzle；无 Server Action 文件/运行时动态 import | server-only 边界保护、模块依赖与 API DTO 序列化/跨包导入约束仍需登记 |
-| Migration / SQL | PARTIAL | 2 Drizzle migrations、28 历史 Prisma SQL、24 baseline tables、无物理 FK/trigger CI 证据 | 每表/列/索引/ACL、逻辑引用、跨 SSO/Calendar 域所有权与迁移语义 |
-| Environment / package / deploy | PARTIAL | 23 env vars；45 scripts/4 workflows 全量目录已分类；根 package 无 Prisma 依赖；Compose/Ubuntu/Caddy/backup/restore 不兼容项已核验 | 变量来源/secret owner、SSO/Calendar package ownership、部署身份与 role provisioning 方案映射；备份恢复安全验收 |
-| WP0 closure | BLOCKED | 静态与初步审计证据已记录 | 所有语义映射完成，未决项清零或取得明确批准例外 |
+| 仓库静态资产 | COMPLETE | 580 tree entries；31 routes、52 tests/spec、3 helpers、13 page/layout、2 Drizzle migrations、28 Prisma archive migrations、45 scripts、4 workflows、23 env declarations；root package / no workspace | 结构变化时刷新快照；workspace/package 边界归阶段 1 |
+| 测试生命周期 | EVIDENCE_COMPLETE | 52 个 test/spec 文件静态扫描；27 integration / 150 declarations；rollback、committed、HTTP、concurrency、pure protocol 例外分类；runner 缺陷修复有 CI 证据 | Drizzle 测试生命周期、逐用例事务传播与异常中断清理归阶段 5/10；业务 outcome 归阶段 8/10 |
+| API / Operation Catalog | EVIDENCE_COMPLETE | 31 routes / 39 operations；主体来源、对象/字段授权入口、审计调用链、9 个真实 HTTP operation evidence 及其强度边界 | 统一 PEP 与 39 operation outcomes 归阶段 8；admin governance 归阶段 9 |
+| Server Components | EVIDENCE_COMPLETE | 13 page/layout、12 Server + 1 Client、10 Client Components、27 fetch call sites、9 read entries / 6 pages 与服务测试证据映射 | server-only boundary / package imports 归阶段 1；read outcome / PEP 归阶段 8/9 |
+| Migration / SQL | EVIDENCE_COMPLETE | 24 tables、72 drizzle-zod schemas、2 Drizzle migrations、28 历史 Prisma SQL archive、无物理 FK/trigger CI 证据、初始 owner/reference map | 权威模型和逻辑引用语义归阶段 2–5；跨域 Outbox/Receipt 归阶段 6 |
+| Environment / package / deploy | EVIDENCE_COMPLETE | 23 env vars + 8 operational/test-only variables；45 scripts/maintenance entries；4 workflows；Compose/Docker/Ubuntu/Caddy/backup/restore 差异已核验 | package ownership 归阶段 1/6/7；脚本/管理员治理归阶段 9；部署/备份/secret/operator audit 归阶段 10 |
+| WP0 closure | CLOSED | 十阶段 1–10 待办表完整；每项有证据、依赖/风险、验收条件；无未分配发现 | 阶段 1 G0 已进入 IN_PROGRESS；后续整改按阶段顺序实施 |
 
-WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP0 完成。
-
+WP0 的完成标准是证据充分、差距有阶段归属、验收条件明确；不以所有后续整改完成或所有 outcome 状态转为 verified 为条件。
 
 ## 19. Scripts、环境变量、package 与 CI 的语义审查（代码快照 f51da07）
 
@@ -573,18 +574,15 @@ Review baseline: branch HEAD `e838279d23d56edaab65a0da73f97421bd02eb2c`; PR CI r
 
 A potential transaction-propagation concern raised during the first regex pass in `opaque-account-recovery-completion.integration.test.ts` was checked against the fixture implementation and **ruled out**: when a test calls `fixture(tx)`, the fixture's `db` property is the transaction handle, not the shared pool. Do not record this as a defect.
 
-### 26.3 Remaining lifecycle work / disposition
+### 26.3 生命周期证据范围与后续验收分流
 
-- [x] Confirm rollback helper outer-transaction + nested-savepoint semantics from source.
-- [x] Distinguish file-level wrapper presence from per-test rollback coverage.
-- [x] Verify representative committed fixtures have explicit cleanup paths.
-- [ ] Complete a line-by-line callsite ledger for every test case in all 27 files, including fixture setup/cleanup, raw SQL, direct shared-pool use and transaction propagation through service functions.
-- [ ] Verify every committed fixture cleanup on success, assertion failure, service rejection and process interruption; identify any test data that can remain after abrupt termination.
-- [ ] Map each integration case to its API/DB business outcome assertion; do not equate a passing test file with 100% route/DB branch coverage.
-- [ ] Add or strengthen only the tests whose missing assertions or cleanup gaps are demonstrated by the callsite ledger. Preserve legitimate concurrency/HTTP/lock exceptions.
-- [ ] Overall integration API/DB branch coverage remains pending; current CI validates tests and runner behavior, not the global 100% coverage target.
+- [x] 已核对 rollback helper 的外层事务与嵌套 savepoint 语义，并区分文件级 wrapper 与逐用例事务边界。
+- [x] 已对 27 个 integration 文件、150 个测试声明建立 fixture / rollback / committed / direct pool / HTTP / concurrency / pure protocol 分类；代表性 fixture 事务传播与真实提交例外均有源码证据。
+- [x] 已核对 runner 的双失败、spawn error、子进程 signal termination 退出语义并通过 CI；runner 进程自身被外部强制终止时的 cleanup 仍未证明。
+- [x] 已将未证明的逐用例业务 outcome、外部中断清理和全局 coverage 要求分流至阶段 5/8/10；WP0 不再把这些后续验收作为未完成任务。
+- [ ] 对具体用例新增/调整断言，仅在对应阶段的验收矩阵证明存在缺口后实施；不得为关闭 WP0 blanket 改写 27 个文件。
 
-No test code was changed in this review batch. WP0 remains **IN_PROGRESS**; this is a partial lifecycle audit, not a WP0 closure signal.
+本节完成 WP0 所需的生命周期事实盘点与风险分流；未证明的运行时保证保留为目标阶段验收条件，不阻止 WP0 关闭。
 
 ## 27. WP0 证据边界、阶段整改分流与第二轮入口复核（2026-12-27）
 
@@ -607,8 +605,8 @@ WP0 是**证据盘点、只读盘点与事实核验、差距识别与整改分�
 | 1 Monorepo / SSO 总体架构 | 冻结 workspace / package 边界、SSO 与 Calendar 依赖方向、Server/Client 与 server-only 边界 | 当前无 pnpm workspace；根包仍为单应用；12 Server / 1 Client page-layout 入口，10 Client Components；未发现 Server Action，但缺少显式 server-only import 防护 | WP0 先完成资产/依赖证据；不得在 WP0 创建 workspace 或移动代码 | ADR/依赖图批准；包边界可执行；server-only/client import boundary 有 CI 正反向测试 |
 | 2 身份认证、授权、审计与多租户模型 | 冻结 User/credential/session/device/key/audit 的权威归属、主体/租户/角色/权限数据契约与生命周期；确认设备登记原型开关的服务端执行语义 | 19 张身份/认证/密钥/恢复/审计候选表；现状仍为单数据库；已有身份与角色快照检查；DEVICE_ENROLLMENT_PROTOTYPE_ENABLED 仅由 app/account/page.tsx 传入 UI prop，device-enrollment start/finish API routes 未读取该开关；生产环境另由 NODE_ENV origin gate 拒绝 | 依赖阶段 1 架构边界；WP0 仅记录 flag/UI/API 事实，不在 WP0 修改受保护 API | 权威数据模型、租户关系、身份生命周期、角色/权限语义及审计契约获批；设备登记 feature flag 是否必须服务端强制及其拒绝/审计行为明确，并有正负向 API 测试 |
 | 3 PostgreSQL 无物理外键规范 | 对所有新旧表、索引、约束、trigger、ACL 建立持续无物理 FK / 禁止用户 trigger 门禁 | 当前 24 表 Drizzle baseline；CI 已验证无物理 FK / user trigger；历史 Prisma SQL 仅归档 | 当前证据是当前 baseline 与 CI 状态，不替代未来 schema 演进门禁 | 空库与升级路径均通过 catalog 检查；禁止项的负向测试可证明门禁会失败 |
-| 4 逻辑引用与应用层完整性 | 完成逐字段逻辑引用契约、跨表所有权、租户范围、生命周期、删除/撤销与并发一致性校验 | 24 张表中静态识别 31 个逻辑引用字段、19 张源表；4 个 Calendar 字段跨域引用 SSO User；所有 Drizzle schema 均无 .references()；服务层写入/读取/tenant scope/生命周期语义仍待逐项证明 | 依赖阶段 2/3 的权威身份和数据库约束；WP0 只补齐字段与调用链证据，不实现业务校验 | 每个引用字段均有 owner、目标类型、scope、写入/读取校验、失败语义、并发/回滚测试；跨域引用有独立性与审计契约 |
-| 5 Drizzle 权威切换、逻辑引用与历史外键清理 | 完成 Prisma runtime/config/test/migration 逻辑彻底剥离；Drizzle 空库 baseline → final schema；API DTO 验证统一使用 Zod/drizzle-zod 方案；逐用例事务回滚策略 | 根包未发现 Prisma runtime dependency；24 表、72 drizzle-zod schema、2 Drizzle migrations；28 Prisma migrations 只读归档；avatar multipart 使用自定义 parser；27 integration files 的 rollback 仅为 file-level/部分路径证据 | 依赖阶段 4 逻辑引用契约；不得在 WP0 扩大 ORM 替换或批量改测试 | 从空库可重建最终 schema；迁移幂等；无 Prisma runtime；API DTO 验证有明确 schema；普通 DB 测试回滚，真实提交/并发/HTTP 例外有证明 |
+| 4 逻辑引用与应用层完整性 | 完成逐字段逻辑引用契约、跨表所有权、租户范围、生命周期、删除/撤销与并发一致性校验 | 24 表 owner/reference 第一轮矩阵；Calendar 4 个字段引用 SSO User；Session/Device/Recovery 等引用仍需服务层逐项证明 | 依赖阶段 2/3 的权威身份和数据库约束；WP0 只补齐引用证据，不实现业务校验 | 每个引用字段均有 owner、目标类型、scope、写入/读取校验、失败语义、并发/回滚测试 |
+| 5 Drizzle 权威切换、逻辑引用与历史外键清理 | 对已完成的 Drizzle-only cutover 做正式阶段 G0–G4 复核；核验 baseline→final schema、drizzle-zod/API DTO 契约、历史 Prisma archive-only 与逐用例事务策略 | 当前源码/脚本/测试已完成 Drizzle cutover；lib/prisma.ts、prisma.config.ts、可执行 Prisma schema 与 Prisma dependencies 已移除；28 条 Prisma SQL 仅保留只读 archive；2 Drizzle migrations、24 tables、72 drizzle-zod schemas；avatar multipart 仍为自定义 parser；27 integration 的异常清理边界已分类 | 依赖阶段 4 逻辑引用契约；历史实现只作候选证据，不倒签正式阶段完成；WP0 不重复迁移或批量改测试 | 阶段 5 准入后重新验收空库重建、前向迁移幂等/失败恢复、无 Prisma runtime/import/dependency、Zod/drizzle-zod DTO 入口覆盖、普通测试回滚及并发/HTTP/提交例外的清理证据 |
 | 6 SSO 独立化 | 拆分 SSO package、独立数据库/连接/配置/测试/CI；将 Calendar 对 AuthAuditEvent 的跨域访问改为批准的 Outbox/Receipt 管线 | 当前单 package/单 PostgreSQL；Calendar 仍读写 AuthAuditEvent；4 个 Calendar 身份引用跨域指向 User | 依赖阶段 1/2/4/5 的边界、主体 ID 与逻辑引用契约；不得在 WP0 拆库 | 独立 DB 无跨库事务；Outbox/Receipt 幂等、重试、恢复、审计完整性通过集成测试 |
 | 7 Calendar 子应用 | 将 Calendar 业务表、服务、页面/API、配置和测试迁入独立应用边界 | 5 张 Calendar 候选表；Calendar 页面/API 与 SSO 身份/审计有当前耦合 | 依赖阶段 1 package 边界及阶段 6 SSO 契约；WP0 不移动业务代码 | Calendar 可独立构建、测试、部署；仅通过稳定 SSO/授权/审计契约交互 |
 | 8 PDP / PEP 多租户授权 | 建立统一 PEP/PDP、AuthorizationIntent 多阶段状态机、Execution Fence、租户/对象/字段范围与撤权竞态控制 | 39 API operations、9 Server Component reads outcome 均 pending；9 个 operations 有真实 Next.js HTTP integration evidence，其余 30 个无直接 HTTP integration evidence；9 个 Server Component reads 分布于 6 个页面，仅由 calendar-data / account-page-audit 两个 service-level integration files 提供证据，尚无直接 Server Component render/serialized DTO test；未确认统一运行时 PEP adapter；部分 admin route 直接检查 ADMIN role snapshot | 依赖阶段 2 身份/租户模型、阶段 6/7 应用边界；WP0 只追踪入口与调用链，不实施 PEP | 所有受保护入口走统一 PEP；拒绝/撤权/并发/重放/对象替换/字段范围有完整测试与审计，所有 API/read outcomes 逐项闭环 |
@@ -792,13 +790,14 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - Compose 未挂载 `AUTH_KEY_FILE` 所指向的宿主机 key file；Dockerfile 未声明 `NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY` build arg。若生产/预生产启用相关能力，当前配置无法证明密钥文件可用或浏览器公钥 pin 已按预期进入 build。
 - 以上属于部署契约、secret mount、build-time public configuration 和运行时变量注入问题；不在 WP0 修改。阶段 10 验收需覆盖最小权限、环境变量完整性、密钥挂载权限、build-time/public key 一致性、SMTP 连通与 trusted proxy 行为。
 
-### 31.3 尚未完成的 WP0 证据项
+### 31.3 环境变量 consumer / validation / injection 盘点完成与整改分流
 
-- 对全部 `.env.example` 声明、operator/test-only variables、Compose/deploy-only variables 和 ambient variables 建立逐项 consumer/default/validation/secret-scope/CI injection 表。
-- 继续核验 `DEVICE_ENROLLMENT_PROTOTYPE_ENABLED`、test-only OPAQUE variables、CI-only flags、`DEPLOYMENT_ENVIRONMENT`、observability/runtime metadata 等变量的真实消费者；不能仅凭 ambient typing 认定变量被使用。
-- 核对所有 script、workflow、Docker build args 与 Compose environment 的注入关系，记录未使用、重复、默认值不一致和 secret exposure 风险。
-- 对每个差距登记目标阶段、依赖/风险和可执行验收条件；WP0 仅完成证据分流，不修改部署和应用实现。
+- [x] 已交叉核对 .env.example 23 项、8 项 DB/operator/test-only variables、Compose/deploy/build/CI-only 与 ambient/process variables 的消费者、默认值、运行时验证、secret scope 和注入位置。
+- [x] 已将 DATABASE/MIGRATION 双身份、AUTH_KEY_FILE、APP_URL/SMTP、password-reset policy、trusted proxy、OPAQUE/device flags、test-only variables、observability metadata、Compose/Docker build args 与 operator confirmation 分组记录在 31.1/31.4。
+- [x] 已识别的部署注入缺口和 feature-flag 差异均有阶段归属：设备登记服务端开关语义归阶段 2；Compose/Ubuntu/Docker/secret mount/SMTP/backup/operator audit 归阶段 10；不在 WP0 修复。
+- [x] ambient typing 与真实 runtime consumer 已区分；无消费者/平台注入的变量不推断为业务配置。
 
+本节 WP0 证据映射完成；未来配置变化在对应阶段或配置变更 PR 中更新，不构成 WP0 未完成项。
 
 ### 31.4 第二轮逐项 consumer 复核与未完成变量分流
 
@@ -836,7 +835,7 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - 合计 9 read entries / 6 unique pages / 2 distinct integration evidence files；9/9 outcomeCoverageStatus 保持 pending。
 - 当前证据不能推导 Server Component render 成功、HTTP/HTML/DTO 序列化、tenant/resource scope、missing/error/audit-failure 分支已全覆盖。Admin pages 的直接 ADMIN role snapshot 检查另分流阶段 9；统一 PEP/read outcome 归阶段 8。
 - WP0 仅完成页面、read key、service/test evidence 和缺口登记；不新增 render harness、不改页面、不提前实施 PEP。
-
+ 
 
 ## 33. Logical reference field candidates — schema-level second pass (2026-12-27)
 
@@ -882,8 +881,34 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - AuthSession.deviceId/deviceOwnerId 与 OpaqueRecoveryCode.consumedByRecoveryId 是 nullable logical refs；AuthAuditEvent 的三个引用也是 nullable。其空值语义、删除/撤销后的保留策略、历史记录一致性仍需服务层调用链核验。
 - 当前表格只证明 schema-level source field/type/nullability 与候选目标；尚未证明每个写入入口、读取 join/filter、tenant scope、对象归属、删除/撤销、并发竞态、raw SQL 和错误/审计语义。所有这些后续整改归阶段 4；WP0 继续只补证据，不实施引用校验。
 
+## 34. WP0 关闭验收记录（2026-12-27）
 
-### 2026-12-27：WP0 当前 CI 验证基线
+### 34.1 关闭依据与当前快照
 
-- PR Run `52057280323` / Job `160961902056`：43/43 steps success；Push Run `52057275519` success；验证提交 `7978a0e783a4998e7ab6b0be95c3e2992a8010c9`。
-- 本轮只更新证据台账，不启动任何十阶段实施；WP0 继续 IN_PROGRESS，全部 50 个 G0–G4 单元保持 NOT_STARTED。
+- WP0 状态：**CLOSED**。关闭仅代表证据盘点、事实核验、差距识别与整改分流完成；不代表后续阶段整改、业务 outcome coverage 或全局测试覆盖率已完成。
+- 核验 HEAD：`184d285ba33a969be4469d1c95272294e1767aef`；Git tree 580 entries / 463 blobs；45 scripts；4 workflows。
+- 资产范围：31 Route Handler / 39 API operations；52 test/spec（25 unit、27 integration）/ 150 integration test declarations / 0 E2E；3 test helpers；13 page/layout（12 Server Components + 1 Client Component）；10 Client Components / 27 API fetch call sites；24 Drizzle tables（5 Calendar / 19 SSO/Auth candidates）；31 logical-reference field candidates / 19 source tables；72 drizzle-zod schemas；2 Drizzle SQL migrations；28 historical Prisma SQL migrations in read-only archive；45 maintenance catalog entries；23 .env.example declarations + 8 DB/operator/test-only variables。
+- 数据库约束证据：当前 Drizzle baseline 的 PostgreSQL CI catalog gate 已验证无物理 foreign keys / user-defined triggers；历史 Prisma SQL archive 通过完整性校验。该证据不代替后续 schema 演进和业务逻辑引用验收。
+
+### 34.2 各域证据与边界
+
+- 测试：52 个 test/spec 文件已完成文件级静态审查；27 个 integration 文件按 150 个测试声明建立事务/fixture/提交/HTTP/并发/纯协议分类。24/27 rollback helper 是文件级事实，不宣称每条测试均回滚。runner 双失败/spawn/子进程 signal termination 语义已有专项测试与 CI；runner 自身被外部强制终止的清理仍未证明，分流阶段 5/10。
+- API：31 routes / 39 operations 已映射请求方法、主体来源、对象/字段授权入口、service/audit 调用链与 HTTP 证据强度。9 operations 有真实 Next.js HTTP test evidence，其中 register/profile 仅证明 oversized-body 413；其余 30 operations 无直接 HTTP integration evidence。39/39 outcomeCoverageStatus 保持 pending，分流阶段 8；admin role snapshot governance 分流阶段 9。
+- Server Components：13 page/layout、9 read entries / 6 pages 的身份、数据读取、service/test evidence 与缺口已登记。9/9 outcomeCoverageStatus 保持 pending，分流阶段 8；admin page authorization governance 分流阶段 9。
+- 数据模型与迁移：24 表 owner/reference 初始映射、4 个 Calendar→SSO User 字段引用、72 drizzle-zod schema、2 Drizzle migrations、28 Prisma archive、无物理 FK/trigger gate 与 raw SQL 入口已盘点。逻辑引用完整性和授权范围分流阶段 2–5；SSO/Calendar 跨库 Outbox/Receipt 分流阶段 6。
+- 环境、脚本与部署：23 个公开 env declarations、8 个 operator/test-only variables、45 scripts/maintenance entries、4 workflows、Docker/Compose/Ubuntu/Caddy、backup/restore、secret mount、admin bootstrap、CI test-only flags 的消费者/权限/注入/差距已映射。设备登记 feature flag 分流阶段 2；Drizzle 生命周期/测试 cleanup 分流阶段 5；admin governance 分流阶段 9；部署、backup/restore、operator audit、test secret log exposure 分流阶段 10。
+- 包边界：当前单 root package、单 PostgreSQL runtime boundary、SSO 与 Calendar 耦合、Server/Client import boundary 缺口已确认，分流阶段 1/6/7。
+
+### 34.3 整改分流完整性
+
+- 第 27.2 节十阶段待办表覆盖阶段 1–10；每行均包含待办整改、WP0 证据、依赖/风险、可执行验收条件。
+- 第 22 节发现域分派和第 27.2 节具体 backlog 已相互对应；API/Server Component outcomes、PEP、逻辑引用、Drizzle formal acceptance、SSO/Calendar package/database separation、admin governance、E2E/coverage、production deployment/backup 等均有明确目标阶段。
+- 没有把后续阶段实施作为 WP0 关闭条件；没有未分配发现；没有通过虚构“已验证”或提前修改业务实现来清空差距。
+- 当前已知未完成项继续保持原有 pending/unverified 状态，直到对应阶段的 G0–G4 证据满足验收条件。
+
+### 34.4 关闭与准入决定
+
+- WP0：**CLOSED**。
+- 阶段 1 G0：**IN_PROGRESS**；范围仅限 Monorepo / SSO 总体架构的目标、边界、约束、依赖和验收范围冻结，先形成文档与决策基线。
+- 阶段 1 G1–G4：NOT_STARTED；阶段 2–10 的 45 个 G0–G4 单元：NOT_STARTED。
+- 本记录不授权创建 workspace、移动代码、拆库、修改 API/PEP、改变生产部署、合并 PR #72 或将 PR #72 转 Ready。

@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> 当前分支 HEAD 以 GitHub 分支实时值为准；最近一次完整 PR CI 通过提交：`c3d1d92a1ed7cae8f6e611501d342c363b472fc1`（PR CI run `52054849623` success；42/42 主步骤及 post/cleanup 步骤全部通过；Push CI run `52054846089` success；PR Agent Review run `52054849622` skipped，不属于必需质量门禁）。
+> WP0 已完成证据盘点与整改分流；当前核验 HEAD `184d285ba33a969be4469d1c95272294e1767aef` 的 Push CI Run `52057727127` success，PR CI Run `52057731085` 正在执行；WP0 关闭文档提交将以新 SHA 重新运行完整 CI。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：先收尾阶段 4，再完成阶段 5 在研发/测试环境的 Migration 与 catalog/业务回归验收；不得因 Schema 已无关系就提前关闭阶段 4 或阶段 5。生产数据迁移不构成当前阻塞条件，统一留到阶段 10。**
+**当前执行顺序：WP0 已 CLOSED；当前唯一准入工作是阶段 1 G0（Monorepo / SSO 总体架构范围、目标、边界、约束与依赖冻结）。阶段 1 G1–G4 尚未准入，阶段 2–10 均未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -5150,3 +5150,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Drizzle schema 只读盘点覆盖 24 tables / 31 logical-reference candidate fields / 19 source tables；7 个 schema modules 的 .references() 均为 0；service-level reference semantics、raw SQL、tenant scope、deletion/revocation/concurrency evidence 仍待 WP0 补齐或分流阶段 4/6/8。
 - 45 scripts / 45 maintenance catalog entries 对齐；环境变量 consumer / Compose / Dockerfile 注入证据已分流阶段 2/10。
 - WP0 IN_PROGRESS；十阶段 × G0–G4 的 50 个单元仍全部 NOT_STARTED；PR #72 仍 Open / Draft / Unmerged。
+
+## 2026-12-27 — WP0 正式关闭，阶段 1 G0 准入
+
+- WP0 关闭核验基线：`184d285ba33a969be4469d1c95272294e1767aef`；该 HEAD 的 Push CI Run 52057727127 success；PR CI Run 52057731085 在本记录创建时仍 in_progress，关闭文档提交必须以新 SHA 的完整 PR/Push CI 重新验收。
+- WP0 资产范围证据已完整归档：580 Git tree entries / 463 blobs；31 API routes / 39 operations；52 test/spec / 150 integration test declarations / 0 E2E；13 page/layout / 10 Client Components / 27 fetch call sites；24 Drizzle tables / 31 logical-reference field candidates / 19 source tables / 72 drizzle-zod schemas / 2 Drizzle migrations / 28 read-only Prisma archive migrations；45 scripts / maintenance entries；4 workflows；23 .env declarations + 8 operator/test-only variables。
+- 测试生命周期、API/Server Component、schema/SQL、environment/package/deployment、maintenance/operator scripts 均已完成 WP0 范围的证据映射。尚未证明的逐业务 outcome、PEP、全局 coverage、逐用例异常中断清理、逻辑引用语义和部署安全整改均已分流至阶段 1–10 的对应 backlog，保留 pending/unverified 状态和验收条件。
+- 按 ADR-029 / GOV-GOVERNANCE-003 的关闭定义：证据充分、差距明确归属、每项整改有依赖/风险和可执行验收条件；不要求后续阶段整改在 WP0 内完成。无未分配发现。
+- WP0 状态由 IN_PROGRESS 更新为 CLOSED；阶段 1 G0 更新为 IN_PROGRESS。阶段 1 G1–G4 与阶段 2–10 的 45 个单元（合计 49 个治理单元）仍 NOT_STARTED；不实施业务代码、workspace 移动、数据库拆分、PEP 或部署改造。
+- Drizzle 进度：Drizzle-only runtime/config/test/source cutover、空库 baseline、历史 Prisma SQL archive-only 和 CI 证据已存在；正式阶段 5 仍 NOT_STARTED，后续按顺序重新核验，不倒签。

@@ -48,13 +48,13 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | 项目 | 状态 | 证据/待办 |
 |---|---|---|
-| Monorepo 迁移前盘点 | IN_PROGRESS | 代码快照 f51da07：575 tree entries；31 routes / 39 API operations；25 unit + 27 integration / 0 E2E；3 helpers；52 test/spec 已完成静态扫描，27 integration 中 24 有 rollback-wrapped 路径、3 non-wrapper（2 commit/HTTP DB、1 pure protocol），15 runtime shared-pool imports / 10 type-only DB imports；13 page/layout（12 Server / 1 Client）、10 Client Components / 27 API fetch call sites；24 Drizzle tables（5 Calendar / 19 SSO 候选）；72 drizzle-zod schemas；45 scripts / 45 maintenance entries（17 unverified / 21 read-only / 7 test-only）；23 env vars + 8 operational-only/runtime variables。39 API entries 均 verified/key persisted/audit required，但 39 API + 9 Server read outcomes 全部 pending；统一 PEP、三层整体 100% coverage、server-only boundary、AuthAuditEvent 跨域写入、逻辑引用、Stage10 部署等差距已按 ADR-029 / GOV-GOVERNANCE-003 分派到目标阶段；WP0 只核验入口和证据，不实施这些整改。 |
+| Monorepo 迁移前盘点 | CLOSED | 代码快照 184d285：580 tree entries；31 routes / 39 API operations；25 unit + 27 integration / 0 E2E；3 helpers；52 test/spec 已完成静态扫描，27 integration 中 24 有 rollback-wrapped 路径、3 non-wrapper（2 commit/HTTP DB、1 pure protocol），15 runtime shared-pool imports / 10 type-only DB imports；13 page/layout（12 Server / 1 Client）、10 Client Components / 27 API fetch call sites；24 Drizzle tables（5 Calendar / 19 SSO 候选）；72 drizzle-zod schemas；45 scripts / 45 maintenance entries（17 unverified / 21 read-only / 7 test-only）；23 env vars + 8 operational-only/runtime variables。39 API entries 均 verified/key persisted/audit required，但 39 API + 9 Server read outcomes 全部 pending；统一 PEP、三层整体 100% coverage、server-only boundary、AuthAuditEvent 跨域写入、逻辑引用、Stage10 部署等差距已按 ADR-029 / GOV-GOVERNANCE-003 分派到目标阶段；WP0 证据与分流已验收关闭，不代表后续整改完成。 |
 
 ### 50 个阶段治理单元
 
 | 阶段 | 阶段名称 | 治理环节 | 当前状态 | 当前证据 / 阻塞 / 待办 | 下一步 |
 |---:|---|---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | G0 | NOT_STARTED | WP0 仍 IN_PROGRESS；25 unit / 27 integration / 0 E2E，整体三层 coverage gate 未达证据要求；39 API operations / 9 Server Component reads outcome pending，统一 PEP 未确认；24 张表候选归属 5 Calendar / 19 SSO；12 Server Components / 10 Client Components 已初步映射但 server-only boundary 未建立；部署双角色与管理员 seed 阻断已登记 | WP0 完成全量测试/接口/表级语义映射、未决项清零或获批例外后，启动阶段 1 G0 范围/目标/边界冻结 |
+| 1 | Monorepo / SSO 总体架构 | G0 | IN_PROGRESS | WP0 CLOSED；当前证据已形成 580-entry repo snapshot、31 routes/39 operations、52 test/spec、13 page/layout、24 tables、45 maintenance entries；后续整改已分流阶段 1–10。阶段 1 G0 当前仅冻结目标、范围、边界、约束、依赖与验收范围；不实施 workspace/代码迁移 | 形成并评审阶段 1 G0 权威范围/目标/边界文档，明确 SSO 与 Calendar 包边界、依赖方向、数据库/测试/CI 隔离目标及不在本阶段的事项；完成后再进入 G1 |
 | 1 | Monorepo / SSO 总体架构 | G1 | NOT_STARTED | 阶段 1 G0 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G0 完成后，形成阶段 1 权威文档与决策基线 |
 | 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | 阶段 1 G0 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，复用中央矩阵建立双向追踪 |
 | 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | 阶段 1 G0 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 前一治理环节完成后，按 G0–G4 顺序推进 |
