@@ -120,4 +120,13 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | Requirement ID | 关联决策 ID | 全局要求 | 权威规范 | 主要代码入口 | 自动化测试/检查 | CI 门禁 | 证据 SHA | 状态/缺口 |
 |---|---|---|---|---|---|---|---|---|
-| GOV-ARCH-007 | ADR-033 | 全局架构仅纳入平台 3A、所有模块共同需要的通用技术底座及经评审批准的统一技术路线；禁止将单一业务领域模型、流程或专业技术栈强制推广。保留 TypeScript + Next.js Web 应用路线、关系型数据库 PostgreSQL + Drizzle + drizzle-zod、生产 PgBouncer | ADR-033；platform-architecture-governance-constitution；PLATFORM-ARCHITECTURE-STANDARDS；module-onboarding-and-governance-standard；media-platform-frontend-architecture | 全局规范索引、模块准入、业务专项架构文档 | 文档边界/链接/适用范围检查；后续 G2/G3 增加专项规范误标全局的自动检查 | 本次文档提交后运行现有 Shared CI；自动检查扩展待 G3 | 待本次提交 SHA | APPROVED；DOCUMENTED 待本次提交；IMPLEMENTED / CI_VERIFIED / RELEASE_ACCEPTED PENDING |
+| GOV-ARCH-007 | ADR-033 | 全局架构仅纳入平台 3A、所有模块共同需要的通用技术底座及经评审批准的统一技术路线；禁止将单一业务领域模型、流程或专业技术栈强制推广。保留 TypeScript + Next.js Web 应用路线、关系型数据库 PostgreSQL + Drizzle + drizzle-zod、生产强制 PgBouncer | ADR-033；platform-architecture-governance-constitution；PLATFORM-ARCHITECTURE-STANDARDS；module-onboarding-and-governance-standard；media-platform-frontend-architecture | 全局规范索引、模块准入、业务专项架构文档 | 文档边界/链接/适用范围检查；后续 G2/G3 增加专项规范误标全局的自动检查 | 本次文档提交后运行现有 Shared CI；自动检查扩展待 G3 | 待本次提交 SHA | APPROVED；DOCUMENTED 待本次提交；IMPLEMENTED / CI_VERIFIED / RELEASE_ACCEPTED PENDING |
+
+
+### GOV-ARCH-007 — G1 一致性复核补充（2026-12-27）
+
+| 复核项 | 发现 | 处置 | 状态 |
+|---|---|---|---|
+| PgBouncer 规范一致性 | `serverless-deployment-architecture.md` 曾将 PgBouncer 写为“需要时采用”，与 `serverless-runtime-hard-requirements.md` 的生产强制要求不一致 | 已将部署架构改为生产所有应用/API/Worker/定时任务/Migration Job 必须经 PgBouncer，并指向 transaction/session pooling 硬约束 | DOCUMENTED；等待精确 SHA CI |
+| PostgreSQL 数据库规范历史措辞 | `postgresql-database-development-standard.md` 第 13 节标题仍称“与 Prisma”，正文已是 Drizzle 规则 | 标题和迁移措辞已更新为 Drizzle；历史 Prisma 仅保留在明确标记的迁移证据中 | DOCUMENTED；等待精确 SHA CI |
+| 关系型数据库规范范围 | 数据库与 API 契约规范适用范围可能被误读为所有存储类型 | 明确 PostgreSQL + Drizzle + drizzle-zod 约束关系型数据，非关系型资源不被强制建模为关系数据库 | DOCUMENTED；等待精确 SHA CI |
