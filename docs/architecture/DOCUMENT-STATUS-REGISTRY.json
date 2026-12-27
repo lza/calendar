@@ -8,6 +8,11 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/ADR-028-ten-stage-g0-g4-sequential-governance.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/data-ownership-map.md",
       "status": "HISTORICAL_SUPERSEDED",
       "supersededBy": [

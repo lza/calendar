@@ -4858,7 +4858,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - 用户明确批准：十阶段按 1→10 顺序逐项完成；每阶段必须按 G0→G1→G2→G3→G4 依次闭环，不得跳跃执行。
 - G0 已冻结：阶段 1–10 严格顺序；前一阶段 CLOSED 前不得开始下一阶段 G0；每阶段独立治理；WP0 是阶段 1 先决工作包而非第十一阶段；既有后续实现保留但必须在轮到时重新核验证据，不构成跳阶段依据。
-- G1 文档基线本批更新：新增 `docs/architecture/ten-stage-g0-g4-governance.md`；新增 ADR-028；更新全局规范索引、决策登记册、文档生命周期登记册、AGENTS.md、研发交付规范、治理闭环和本执行台账。
-- 当前状态：G0 COMPLETE；G1 文档内容已准备并提交后方可标记 COMPLETE；G2 尚未开始；G3 尚未开始；G4 不得提前开始。
+- G1 文档基线本批更新：新增 `docs/architecture/ten-stage-g0-g4-governance.md` 和独立 ADR `docs/architecture/ADR-028-ten-stage-g0-g4-sequential-governance.md`；更新全局规范索引、决策登记册、文档生命周期登记册、AGENTS.md、研发交付规范、治理闭环和本执行台账。
+- 当前状态：G0 COMPLETE；G1 文档基线已提交，文档治理 CI 验证待完成；G2 尚未开始；G3 尚未开始；G4 不得提前开始。
 - 新顺序下，现有 WP0 尚有未完成盘点项，因此它是当前唯一允许推进的前置工作包；阶段 1–10 现有状态需在后续阶段逐一重新映射，不能凭历史台账直接关闭。
 - 既有 PR #72 仍 Open / Draft / Unmerged；不改变其状态。当前 HEAD 的 PR CI run `52036602500` 失败于 `governance:test-requirement-policy`：line/function 100%，branch 98.75%，低于100%门槛；该失败属于既有 GOV-GOVERNANCE-001 G3 检查器覆盖率，不是 ADR-028 的 G1 文档验证。未降低门槛。
