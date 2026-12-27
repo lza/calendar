@@ -543,3 +543,45 @@ WP0 尚未关闭；不能以本节的 PARTIAL 或 COMPLETE 子项推导整体 WP
 - Process / test / platform typed names 另包括 OPAQUE_HTTP_TEST_ENABLED、NEXT_DIST_DIR、DEPLOYMENT_ENVIRONMENT、OTEL_SERVICE_NAME、npm_package_version、PATH、CI、NEXT_TELEMETRY_DISABLED。它们应按测试、部署元数据或平台注入归属，不应误认为用户必须配置的业务 secrets。
 - `types/environment.d.ts` 是 ambient typing，不是 runtime validation；声明可选变量不代表变量必需或已注入。每个 entrypoint 的实际消费、默认值、验证器和 fail-closed 行为仍需逐项对照源代码。
 - 第一轮 owner/sensitivity/injection 归类已完成；变量到具体 consumer/validator/default 的逐项 source map，以及 Compose/Ubuntu 双角色、secret mount、SMTP、public build-time key 注入整改，作为 WP0 未决项登记，实施归属阶段 10，不在 WP0 提前修改部署实现。
+
+
+## 26. Integration test transaction propagation / commit exception second-pass review
+
+Review baseline: branch HEAD `e838279d23d56edaab65a0da73f97421bd02eb2c`; PR CI run `52048118084` and Push CI run `52048113665` both completed successfully. This section records a second-pass source review of all 27 PostgreSQL integration test files; it does not claim complete per-assertion or coverage verification.
+
+### 26.1 Correct interpretation of rollback coverage
+
+- 24 of 27 integration files contain at least one `withRollbackTransaction`-based path (some through local fixture wrappers such as `withRollbackUsers` / `withRollbackFixture`). This is a **file-level presence count only**; it does not mean every test case in those files rolls back.
+- The 3 files without the rollback helper remain:
+  - `opaque-login-completion.integration.test.ts`: service-level OPAQUE login completion with committed PostgreSQL state and concurrency assertions.
+  - `opaque-login-http.integration.test.ts`: independent Next.js process + real HTTP + database visibility; outer test transaction cannot cover the child process.
+  - `opaque-protocol.integration.test.ts`: pure protocol test without database writes.
+- `withRollbackTransaction` runs one outer transaction and throws a private sentinel after a successful callback to force rollback. Nested service transactions are savepoints. It must not be used to simulate cross-connection commit visibility, lock waits, independent HTTP processes or other tests that require committed state.
+
+### 26.2 Representative fixture / concurrency patterns verified
+
+| Test file | Ordinary path | Committed / cross-connection exception |
+|---|---|---|
+| `opaque-account-recovery-completion.integration.test.ts` | `fixture(tx)` binds its fixture DB handle to the passed transaction; recovery success, logical-parent negative cases and injected persistence failures execute within the rollback transaction | lock-order / lock-wait and concurrent single-use tests create committed fixtures with `fixture()`, then call `close()` / `deleteUserFixtures` in `finally` |
+| `device-enrollment-finish.integration.test.ts` | `withRollbackFixture` passes the transaction to fixture creation and ordinary service paths | same-challenge concurrency uses `withCommittedFixture` and explicit cleanup |
+| `opaque-account-recovery-email.integration.test.ts` | ordinary validation paths use rollback transactions | concurrent email confirmation / recovery-start tests use committed fixtures and explicit cleanup |
+| `auth-persistence.integration.test.ts` | `withRollbackDrizzleFixture` creates user/session/device/recovery fixtures in the supplied transaction | dedicated concurrency / cross-connection paths use committed state and the shared pool |
+| `calendar-data.integration.test.ts` | ordinary service and logical-reference cases use `withRollbackUsers` / `withRollbackTransaction` | import / activation serialization cases run through independent service transactions and verify committed state |
+| `opaque-login-state.integration.test.ts` | encryption, identity-binding and tamper cases include rollback paths | concurrent start / consume and row-lock timing paths use shared-pool connections |
+| `opaque-recovery-code-consumption.integration.test.ts` and `opaque-recovery-code-store.integration.test.ts` | ordinary consumption / rotation / failure paths use rollback transactions | single-use / rotation race cases require concurrent committed operations |
+| `opaque-recovery-registration.integration.test.ts` and `opaque-registration-challenge.integration.test.ts` | ordinary owner/version/expiry cases use rollback fixtures | concurrent start / finish paths use independent service calls and verify one-winner state |
+
+A potential transaction-propagation concern raised during the first regex pass in `opaque-account-recovery-completion.integration.test.ts` was checked against the fixture implementation and **ruled out**: when a test calls `fixture(tx)`, the fixture's `db` property is the transaction handle, not the shared pool. Do not record this as a defect.
+
+### 26.3 Remaining lifecycle work / disposition
+
+- [x] Confirm rollback helper outer-transaction + nested-savepoint semantics from source.
+- [x] Distinguish file-level wrapper presence from per-test rollback coverage.
+- [x] Verify representative committed fixtures have explicit cleanup paths.
+- [ ] Complete a line-by-line callsite ledger for every test case in all 27 files, including fixture setup/cleanup, raw SQL, direct shared-pool use and transaction propagation through service functions.
+- [ ] Verify every committed fixture cleanup on success, assertion failure, service rejection and process interruption; identify any test data that can remain after abrupt termination.
+- [ ] Map each integration case to its API/DB business outcome assertion; do not equate a passing test file with 100% route/DB branch coverage.
+- [ ] Add or strengthen only the tests whose missing assertions or cleanup gaps are demonstrated by the callsite ledger. Preserve legitimate concurrency/HTTP/lock exceptions.
+- [ ] Overall integration API/DB branch coverage remains pending; current CI validates tests and runner behavior, not the global 100% coverage target.
+
+No test code was changed in this review batch. WP0 remains **IN_PROGRESS**; this is a partial lifecycle audit, not a WP0 closure signal.

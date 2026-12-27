@@ -4999,3 +4999,16 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 对 .env.example 23 个 active declarations、8 个 DB/operator/test-only variables、Compose/deploy variables、ambient process variables 做第一轮 owner/sensitivity/injection 对照。确认 Compose app 缺 MIGRATION_DATABASE_URL、DATABASE_ENVIRONMENT、SMTP、AUTH_KEY_FILE、APP_URL、AUTH_TRUSTED_CLIENT_IP_HEADER 等；Dockerfile 未声明 NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY build ARG；这些问题均归阶段 10，不提前改部署。
 - 本批把表 ownership/reference matrix 与 environment injection matrix 写入既有 WP0 inventory；两项仅完成静态第一轮映射，服务层实际引用/变量 consumer 与 validator 仍待逐项闭环。
 - WP0 继续 IN_PROGRESS；阶段 1 G0 和十阶段 50 个 G0–G4 单元均 NOT_STARTED。
+
+
+### 2026-12-27：WP0 latest HEAD CI closure and integration transaction propagation second-pass review
+
+- Current branch HEAD: `e838279d23d56edaab65a0da73f97421bd02eb2c`.
+- PR #72: Open / Draft / Unmerged; PR head matches branch HEAD. No merge, draft-state change or history rewrite.
+- PR CI run `52048118084`: completed / success. The shared job `160932453696` completed successfully; all 36 substantive steps passed, including Typecheck, governance/document checks, Drizzle lifecycle, empty test DB baseline, production deploy idempotency, ACL, fixture rollback/retry, historical Prisma archive integrity, no physical FK/trigger, Unit + PostgreSQL integration tests, post-test ACL/trigger cleanup and Next.js production build.
+- Push workflow run `52048113665`: completed / success.
+- Integration lifecycle second-pass source review covered all 27 integration files. The 24/27 rollback-helper count is only a file-level presence metric; it is not a per-test coverage metric. The three files without the helper are the committed OPAQUE login completion suite, independent Next.js HTTP suite, and pure protocol suite.
+- Verified representative transaction propagation: `opaque-account-recovery-completion.fixture(tx)` binds its DB handle to the supplied transaction; committed lock/concurrency tests instead use fixture() plus explicit cleanup. Similar committed-fixture patterns are present in device-enrollment finish and OPAQUE recovery email tests. The initial suspicion that `f.db` escaped the wrapper in the recovery-completion test was ruled out by the fixture implementation.
+- Remaining lifecycle work is now explicitly scoped to a per-test callsite/cleanup ledger across all 27 files, failure-path cleanup verification and API/DB outcome mapping. No blanket conversion of concurrency/HTTP/lock tests to rollback.
+- No runtime code changed in this batch. WP0 remains IN_PROGRESS; Stage 1 G0 and all 50 Stage × G0–G4 cells remain NOT_STARTED.
+- Next: complete the per-test transaction/callsite ledger in coherent batches, then finish API/Server Component outcome coverage and maintenance/environment source mapping before WP0 closure.
