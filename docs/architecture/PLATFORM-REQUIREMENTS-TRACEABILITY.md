@@ -61,7 +61,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | 1 | Monorepo / SSO 总体架构 | G0 | COMPLETE | WP0 CLOSED；G0 冻结文档覆盖目标/范围/非目标、SSO/Calendar 所有权、package/依赖方向、数据库/测试/CI/deploy 边界、跨应用契约、风险与验收条件。2026-12-27 按 ADR-030–ADR-033 / GOV-ARCH-007 完成增量影响复核：平台共同能力与统一技术路线按适用范围继承；Next.js 仅 Web、Drizzle 仅关系型数据访问、PgBouncer 仅生产 PostgreSQL；Calendar 领域和媒体专项未被错误全局化；未改变 G0 冻结条件 | G0 保持 COMPLETE，不重开；G1 已完成，当前按既定 G0 冻结范围推进 G2 双向追踪 |
 | 1 | Monorepo / SSO 总体架构 | G1 | COMPLETE | 权威文档与 ADR 基线完成并提交于 `9b3b8868198ae3d3cdb00c264df4c50234b39a28`；最终交叉核验覆盖全局规范索引、决策登记册、文档权威/生命周期、ADR-001–ADR-033、数据库/API/安全契约、运行时、检索、审计、测试、模块准入、Web/UI、媒体专项与 Calendar 领域边界。修正决策登记册混合范围定义、ADR-032/GOV-ARCH-006 Web-only UI 边界、全局索引表格结构、G0 权威输入引用及治理生命周期章节。确认无未解决的权威文档冲突；历史 Prisma 仅只读档案；未将模块专项要求提升为全局约束。仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地，差距已按责任阶段分流。精确 SHA PR CI Run `52071652888` / Job `161007648337` 全部通过；收口提交 `2195deae02b89cc36e99eeb6bfbd398ce0433fe2` 的 PR CI Run `52072822575` / Job `161011316793` success。 | G1 COMPLETE；本轮进入阶段 1 G2，逐项映射 G0 验收条款、G1 权威规范、现有实现入口、测试断言与 CI；不进入 G3/G4 |
 | 1 | Monorepo / SSO 总体架构 | G2 | COMPLETE | G0 七项要求已逐项关联 G1 权威规范/ADR、现有入口、候选测试、当前 CI、失败语义、缺口和责任阶段；反向入口索引及逐项目标正/负向测试断言、阶段依赖分流均已补齐。现有目标实现缺口均明确标记 MISSING/PENDING，并有后续 G3/G4 或阶段 2/6/7/8/10 责任，不存在未分配缺口。文档快照 SHA `139e0792d43544b2d3df28169c720bdcb7d9e7cf`；该 SHA 的 PR CI Run `52072822575` / Job `161011316793` success。 | G2 CLOSED；下一步仅启动阶段 1 G3：将可自动验证的 package/import/server-browser/CI 边界要求接入现有 Shared CI，并验证正向与负向路径；不得进入 G4 运行实现 |
-| 1 | Monorepo / SSO 总体架构 | G3 | IN_PROGRESS | G2 收口 SHA 1854c61539a98e8eb757070a200ca0caf8af892e 的 PR CI Run 52073511071 success；G3 设计基线 SHA da27b078dc3b0df57be8f10273fcd538529a352f 的 PR Shared CI Run 52074182902 success。已实现 package graph、TypeScript AST import、client 传递依赖、change-impact 与 required-job coverage 策略及 fixtures，并接入现有 Shared CI；首次实现 CI 已验证真实 root-only 扫描通过，但因维护脚本清单缺少两项只读治理脚本而失败；已补登记并加入 100% 覆盖率硬门禁。最新 CI 已验证策略测试 100% 行/分支/函数覆盖（42项通过），但 Drizzle Prisma-free 扫描器把边界策略中用于拒绝 Prisma import 的字符串误判为运行时依赖；已定位为静态治理文件误报，待将其加入该扫描器的非运行时排除列表后重跑完整 CI | 完成策略 100% 行/分支/函数覆盖、真实 root-only 扫描及精确 SHA PR Shared CI 验收；发现失败先修复，全部通过后才准入 G4 |
+| 1 | Monorepo / SSO 总体架构 | G3 | COMPLETE | G2 收口 SHA `1854c61539a98e8eb757070a200ca0caf8af892e` PR Shared CI Run `52073511071` success；G3 设计基线 SHA `da27b078dc3b0df57be8f10273fcd538529a352f` PR Shared CI Run `52074182902` success；实现 SHA `5268d3451c079be6dad751656121feff88166554` PR Shared CI Run `52079389564` / Job `161032280199` success。真实 root-only 扫描 235 源文件通过；package graph/依赖方向/循环、TS AST import/export/dynamic/require、browser/server 本地及 package-export 传递依赖、显式 exports、change-impact/required-job coverage 均有正负 fixtures；策略测试 52 项通过，100% 行/分支/函数覆盖；Typecheck、Drizzle、PostgreSQL Unit/Integration、ACL/trigger cleanup、Next.js production build 全通过 | G3 已验收；下一步启动阶段 1 G4：创建实际 workspace/packages、按 G0 冻结的所有权/依赖方向迁移源码并验证 exports/commands；不提前拆分 SSO/Calendar DB、部署或实现 PDP/PEP runtime |
 | 1 | Monorepo / SSO 总体架构 | G4 | NOT_STARTED | G0–G3 尚未全部完成；目标 Monorepo、独立应用/数据库/SDK 与 PEP 尚未实施，现有单体代码仅为候选证据 | G3 精确 SHA 的硬门禁通过后，才进入阶段 1 G4 运行实现与验收 |
 | 2 | 身份认证、授权、审计与多租户模型 | G0 | NOT_STARTED | 阶段 1 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 2 复核 | 阶段 1 完成 G0–G4 并 CLOSED 后，启动阶段 2 G0 |
 | 2 | 身份认证、授权、审计与多租户模型 | G1 | NOT_STARTED | 阶段 1 尚未 CLOSED；既有实现仅为候选证据，尚未按阶段 2 复核 | 阶段 2 G0 完成后，建立本阶段权威文档/ADR 基线 |
@@ -232,3 +232,14 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - `package.json` 增加策略检查、覆盖率命令，并把策略测试纳入 unit suite；`.github/workflows/ci-checks.yml` 在 typecheck 前强制运行门禁。
 - 首次实现 CI Run `52074988629`：文档治理/生命周期、G3 真实 root-only 扫描（235 个源码文件）、TypeScript typecheck 均成功；在 audit operation catalog 阶段失败，原因是新增的两个 scripts/ 文件未纳入维护脚本 inventory。已按只读 repository-validation 分类补登记，并在 Shared CI 增加 G3 策略 100% 行/分支/函数覆盖率门禁。
 - 当前状态仍 IN_PROGRESS：修复提交的 CI 需重新证明维护脚本目录一致性、100% 目标覆盖、真实仓库扫描和完整数据库/构建质量门禁；G3 未验收前 G4 保持 NOT_STARTED。
+
+
+### 阶段 1 G3 关闭证据
+
+- 代码基线：`5268d3451c079be6dad751656121feff88166554`。
+- PR Shared CI：Run `52079389564` / Job `161032280199` completed / success。
+- G3 策略测试：52 tests passed；`monorepo-boundary-policy.mjs` 100.00% lines / 100.00% branches / 100.00% functions。
+- 真实仓库扫描：root-only mode，根 package `carve-time-calendar`，235 个 TS/JS 源文件；required package root，required CI job `ci`。
+- Package export graph 传递依赖检查通过：JS export specifier 映射 TS 源文件，browser export 入口间接导入 server-only/DB 模块会 fail closed。
+- Shared CI 全部步骤 success：文档治理、静态策略、typecheck、Drizzle baseline/deploy/ACL/rollback/archive/catalog、Unit/PostgreSQL integration、audit ACL/trigger cleanup、Next.js production build。
+- G3 状态 COMPLETE；G4 仍 NOT_STARTED，直到本轮收口提交 CI 通过后准入。

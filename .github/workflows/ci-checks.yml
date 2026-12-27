@@ -96,15 +96,7 @@ jobs:
         run: pnpm governance:check-monorepo-boundaries
 
       - name: Enforce 100% coverage for monorepo boundary policy
-        env:
-          NODE_V8_COVERAGE: artifacts/monorepo-boundary-v8
-        run: |
-          mkdir -p artifacts/monorepo-boundary-v8
-          pnpm governance:test-monorepo-boundaries
-
-      - name: Diagnose uncovered monorepo policy branches
-        if: always()
-        run: node tests/report-monorepo-boundary-coverage.mjs artifacts/monorepo-boundary-v8
+        run: pnpm governance:test-monorepo-boundaries
 
       - name: Typecheck
         run: pnpm typecheck

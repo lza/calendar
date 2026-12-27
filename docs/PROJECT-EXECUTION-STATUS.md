@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2 COMPLETE（G2 收口 SHA 1854c61539a98e8eb757070a200ca0caf8af892e 的 PR CI Run 52073511071 success）；阶段 1 G3 IN_PROGRESS（设计基线已提交，门禁实现待完成）。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
+> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE（G3 实现 SHA 5268d3451c079be6dad751656121feff88166554 的 PR CI Run 52079389564 success）；阶段 1 G4 NOT_STARTED，待本轮诊断清理/文档收口提交 CI 后准入。关闭提交 `1f4893eed9a6f0cfa176c330b7a16a78e5574b0f` 的 PR CI Run `52058102733` success、Push CI Run `52058098971` success；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2 COMPLETE（G2 收口 SHA 1854c61539a98e8eb757070a200ca0caf8af892e 的 PR CI Run 52073511071 success）；阶段 1 G3 IN_PROGRESS（设计基线已完成，正在实现 package/import/server-browser/change-impact 硬门禁）；G4 与阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE（G3 实现 SHA 5268d3451c079be6dad751656121feff88166554 的 PR Shared CI Run 52079389564 success）；阶段 1 G4 NOT_STARTED，待本轮诊断清理/文档收口提交 CI 后准入；阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -5487,3 +5487,20 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `validatePackageGraph` 现在校验 wildcard exports、混合 subpath/condition 层级、无目标导出，以及 browser/client/server 导出目标的 server/DB/secret 与 browser/client 污染。
 - `validateSourceBoundaries` 现在要求跨 package bare import 在源 package manifest 中声明 `workspace:` dependency，目标 package 显式 exports 被导入子路径；browser/client 入口拒绝 server subpath，server 入口拒绝 browser/client subpath；根导入必须有 browser/client condition 才能用于 client entry。
 - 新增合法/非法 exports fixtures 与正负向 import tests。新策略需重新满足 100% 行/分支/函数覆盖并通过完整 Shared CI；G3 仍 IN_PROGRESS，G4 仍 NOT_STARTED。
+
+
+## 2026-12-27 — 阶段 1 G3 验收收口
+
+**G3 验收基线**
+- 实现 SHA：`5268d3451c079be6dad751656121feff88166554`。
+- PR Shared CI Run `52079389564` / Job `161032280199` completed / success。
+- 52 项 G3 policy tests 全部通过；策略模块 100% lines / 100% branches / 100% functions。
+- 真实 root-only 仓库扫描通过：根 package `carve-time-calendar`，235 个 TS/JS 源文件，required package `carve-time-calendar`，required CI job `ci`。
+- Package graph、依赖方向、未知/重复 workspace dependency、循环依赖、AST import/export/dynamic import/require、跨 app 与 shared reverse import、client/server 传递依赖、显式 exports、源 package workspace dependency 声明、package export target 传递扫描、change-impact 和 required-job coverage 均有正/负 fixtures。
+- 完整 Shared CI 通过：文档/治理 gates、typecheck、Drizzle contracts 与 empty baseline、PostgreSQL unit/integration、ACL/trigger cleanup、Next.js production build。
+
+**收口清理**
+- 删除仅用于诊断覆盖率的临时 V8 reporter workflow step 与测试辅助文件；正式 100% coverage gate 保留。
+- 更新中央矩阵和本台账，将阶段 1 G3 标记 COMPLETE；本次清理/文档收口提交仍需新的精确 SHA PR Shared CI 验收。
+- G4 保持 NOT_STARTED；最终提交 CI 通过后启动阶段 1 G4 实际 workspace/package 结构与源码迁移。仍不得提前拆分 SSO/Calendar 数据库、部署或实现 PDP/PEP runtime。
+- PR #72 保持 Open / Draft / Unmerged。

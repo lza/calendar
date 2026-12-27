@@ -1,6 +1,6 @@
 # 阶段 1 G3：Monorepo 边界静态门禁与变更影响验证
 
-> 状态：**DESIGN BASELINE COMPLETE / IMPLEMENTATION IN_PROGRESS**
+> 状态：**G3 ACCEPTED / COMPLETE**
 > 适用范围：仅阶段 1 G0 冻结的 Monorepo / SSO 总体架构边界。本文定义 G3 可自动验证的边界与门禁，不创建 workspace、不移动业务代码、不建立真实 SSO/Calendar package，也不授权阶段 1 G4 运行实现。
 > 前置：阶段 1 G0、G1、G2 均已完成；G2 收口提交 1854c61539a98e8eb757070a200ca0caf8af892e 的 PR Shared CI Run 52073511071 / Job 161013491253 success。
 
