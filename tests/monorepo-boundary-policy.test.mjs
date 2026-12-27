@@ -667,3 +667,12 @@ test("selects browser and server conditional export targets and resolves source 
   assert.equal(resolvePackageExportFile("packages/sdk", "../outside.js", fileMap), null);
   assert.equal(resolvePackageExportFile("packages/sdk", "./missing.js", fileMap), null);
 });
+
+
+test("covers condition-only root exports, unmatched export conditions, and TypeScript targets", () => {
+  const conditionMap = { browser: "./browser.js", node: "./server.js" };
+  assert.equal(getExportMapping(conditionMap, "."), conditionMap);
+  assert.deepEqual(collectSelectedExportTargets({ types: "./index.d.ts" }, true), []);
+  const fileMap = new Map([["packages/sdk/src/server.ts", {}]]);
+  assert.equal(resolvePackageExportFile("packages/sdk", "./src/server.ts", fileMap), "packages/sdk/src/server.ts");
+});
