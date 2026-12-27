@@ -1,4 +1,5 @@
 import { access, readFile } from "node:fs/promises";
+import { validateStageProgressMatrix } from "./lib/stage-progress-matrix-policy.mjs";
 
 const matrixPath = "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md";
 const registerPath = "docs/architecture/PLATFORM-DECISION-REGISTER.md";
@@ -70,6 +71,8 @@ if (headerIndex < 0) {
     }
   }
 }
+errors.push(...validateStageProgressMatrix(matrix).map(error => "Stage progress matrix: " + error));
+
 if (errors.length) {
   for (const error of errors) console.error("ERROR: " + error);
   process.exitCode = 1;
