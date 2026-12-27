@@ -5744,3 +5744,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 本批只做源代码只读核验和文档记录，不修改runtime/schema/migration/test behavior/CI workflow，不创建workspace、不移动源码、不拆数据库。
 
 **下一步**：逐路由补齐HTTP assertions映射；完成24表读写/事务调用链；冻结Calendar导航与SSO浏览器账户/登出契约；解决logger owner。完成全部阻塞和现有fail-closed gate前，继续保持root-only。
+
+
+## 2026-12-27 — G4 Batch 0：CI 矩阵格式失败定位与测试执行范围澄清
+
+- Commit `6e69d4511d05d93d150144f33bf2f20d57b54e06` 的 PR Shared CI Run `52095296200` 唯一失败步骤为 `Validate global requirement traceability matrix`；错误定位为阶段1 G4矩阵行少了末尾单元格分隔符，导致列数不符并将1:G4误判为缺失。当前只修复文档行格式，不修改策略代码或放宽检查。
+- 追加核对 Shared CI workflow 与 integration runner：CI 运行 integration runner，但未设置 `OPAQUE_HTTP_TEST_ENABLED=true`；`opaque-login-http.integration.test.ts` 因显式 opt-in 条件而跳过。unit suite 执行 `opaque-login-routes.test.ts`，覆盖的是原型关闭时 login start/finish 返回404，不是启用状态下的HTTP登录场景。
+- 此修正收紧证据表述：HTTP opt-in 测试源码存在且可显式执行，但不把它计入当前 Shared CI 已执行覆盖；service/DB integration 与HTTP route coverage严格分开。

@@ -384,3 +384,10 @@ Required test states before shell/header asset disposition: anonymous, authentic
 - No runtime, schema, migration, test behavior, or CI workflow was changed in this evidence checkpoint. No workspace skeleton or source move is authorized.
 
 **Next evidence batch:** complete the route-by-route HTTP assertion crosswalk for all 31 handlers; finish the 24-table query/write/raw-SQL and transaction-helper mapping; freeze the Calendar navigation / SSO browser account and logout contract; and resolve logger ownership within the approved five-package target (or obtain an explicit architecture decision before changing that target).
+
+
+### 14.1 CI execution-scope correction
+
+- The shared CI workflow sets `OPAQUE_PROTOTYPE_ENABLED=false` but does **not** set `OPAQUE_HTTP_TEST_ENABLED=true`. The integration runner discovers all `*.integration.test.ts` files, but `opaque-login-http.integration.test.ts` declares `skip: !explicitlyEnabled || !databaseUrl || !canUseFileKeyProvider`; therefore the shared CI run does not execute that real HTTP scenario. It must be described as source-level/opt-in HTTP test evidence, not as HTTP coverage supplied by the current Shared CI run.
+- `tests/opaque-login-routes.test.ts` is in the unit-test command and does run in Shared CI; it verifies the feature-disabled 404 path for OPAQUE login start/finish. It does not validate enabled HTTP login.
+- Any future CI enablement of the opt-in HTTP scenario must be a separately reviewed change with explicit test DB/key-provider constraints and safe cleanup; do not silently change the current workflow as part of this documentation correction.
