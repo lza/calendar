@@ -215,6 +215,41 @@ function isServerOnlySpecifier(specifier) {
   return /(?:^|\/)(?:server-only|server|secrets?|private-config|db)(?:\/|$)/i.test(specifier);
 }
 
+function getExportMapping(exports, subpath) {
+  if (typeof exports === "string") return subpath === "." ? exports : null;
+  if (!exports || typeof exports !== "object" || Array.isArray(exports)) return null;
+  const hasSubpathKeys = Object.keys(exports).some(key => key.startsWith("."));
+  if (hasSubpathKeys) return exports[subpath] ?? null;
+  return subpath === "." ? exports : null;
+}
+
+function collectSelectedExportTargets(mapping, browserEntry) {
+  if (typeof mapping === "string") return [mapping];
+  if (Array.isArray(mapping)) return mapping.flatMap(item => collectSelectedExportTargets(item, browserEntry));
+  if (!mapping || typeof mapping !== "object") return [];
+  const preferred = browserEntry
+    ? ["browser", "client", "default", "import", "types"]
+    : ["node", "server", "default", "import", "types"];
+  for (const condition of preferred) {
+    if (Object.hasOwn(mapping, condition)) return collectSelectedExportTargets(mapping[condition], browserEntry);
+  }
+  return [];
+}
+
+function resolvePackageExportFile(packageRoot, target, fileMap) {
+  if (typeof target !== "string" || !target.startsWith("./")) return null;
+  const localTarget = normalize(path.posix.join(packageRoot, target.slice(2)));
+  const javascriptSuffix = /\\.(?:js|jsx|mjs|cjs)$/.test(localTarget);
+  const extensionless = javascriptSuffix ? localTarget.replace(/\\.(?:js|jsx|mjs|cjs)$/, "") : localTarget;
+  const candidates = [
+    localTarget,
+    ...SOURCE_EXTENSIONS.map(ext => localTarget + ext),
+    ...SOURCE_EXTENSIONS.map(ext => localTarget + "/index" + ext),
+    ...(javascriptSuffix ? [...SOURCE_EXTENSIONS.map(ext => extensionless + ext), ...SOURCE_EXTENSIONS.map(ext => extensionless + "/index" + ext)] : []),
+  ];
+  return candidates.find(candidate => fileMap.has(candidate)) ?? null;
+}
+
 export function validateSourceBoundaries({ files, packages, aliases = {} }) {
   const errors = [];
   const normalizedFiles = files.map(file => ({ ...file, path: normalize(file.path) }));
@@ -272,6 +307,11 @@ export function validateSourceBoundaries({ files, packages, aliases = {} }) {
           }
           if (!isClientEntry(file) && (subpath.startsWith("./browser") || subpath.startsWith("./client"))) {
             errors.push("Server entry must not import browser/client export " + specifier + ": " + file.path + ".");
+          }
+          const exportMapping = getExportMapping(exports, subpath);
+          for (const target of collectSelectedExportTargets(exportMapping, isClientEntry(file))) {
+            const exportFile = resolvePackageExportFile(targetOwner.path, target, fileMap);
+            if (exportFile) edges.get(file.path).push(exportFile);
           }
         }
       }
@@ -381,3 +421,5 @@ export function globalChangePaths() {
 export { packageKind, resolveAlias, resolveLocalSpecifier, findOwner, isClientEntry, isServerOnlySpecifier, inside };
 
 export { hasExportCondition, hasExportSubpath };
+
+export { getExportMapping, collectSelectedExportTargets, resolvePackageExportFile };

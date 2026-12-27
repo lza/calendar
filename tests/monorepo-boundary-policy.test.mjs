@@ -18,6 +18,9 @@ import {
   inside,
   hasExportCondition,
   hasExportSubpath,
+  getExportMapping,
+  collectSelectedExportTargets,
+  resolvePackageExportFile,
 } from "../scripts/lib/monorepo-boundary-policy.mjs";
 
 const manifest = (name, extra = {}) => ({ name, version: "1.0.0", ...extra });
@@ -630,4 +633,37 @@ test("covers condition-only export maps, missing condition-map subpaths, and exp
   assert.equal(hasExportSubpath({ browser: "./browser.js" }, "."), true);
   assert.equal(hasExportCondition([{ browser: "./browser.js" }, { node: "./server.js" }], ["browser"]), true);
   assert.equal(hasExportCondition(["./browser.js"], ["browser"]), false);
+});
+
+
+test("follows package browser export entries into transitive source imports", () => {
+  const graph = [
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/sso", manifest: manifest("@app/sso", { dependencies: { "@pkg/sdk": "workspace:*" } }) },
+    { path: "packages/sso-sdk", manifest: manifest("@pkg/sdk", { exports: {
+      "./browser": "./src/browser.js",
+      "./server": "./src/server.js",
+    } }) },
+  ];
+  const files = [
+    { path: "apps/sso/src/client.tsx", content: '"use client"; import sdk from "@pkg/sdk/browser";' },
+    { path: "packages/sso-sdk/src/browser.ts", content: "import pg from 'pg'; export { pg };" },
+    { path: "packages/sso-sdk/src/server.ts", content: "export const server = true;" },
+  ];
+  const errors = validateSourceBoundaries({ files, packages: graph });
+  assert.ok(errors.some(error => error.includes("Browser dependency graph reaches server-only module pg")));
+});
+
+test("selects browser and server conditional export targets and resolves source files", () => {
+  const conditional = { browser: "./src/browser.js", node: "./src/server.js" };
+  assert.deepEqual(getExportMapping({ ".": conditional }, "."), conditional);
+  assert.equal(getExportMapping({ "./browser": "./src/browser.js" }, "./server"), null);
+  assert.deepEqual(collectSelectedExportTargets(conditional, true), ["./src/browser.js"]);
+  assert.deepEqual(collectSelectedExportTargets(conditional, false), ["./src/server.js"]);
+  assert.deepEqual(collectSelectedExportTargets(["./a.js", "./b.js"], true), ["./a.js", "./b.js"]);
+  assert.deepEqual(collectSelectedExportTargets(null, true), []);
+  const fileMap = new Map([["packages/sdk/src/browser.ts", {}]]);
+  assert.equal(resolvePackageExportFile("packages/sdk", "./src/browser.js", fileMap), "packages/sdk/src/browser.ts");
+  assert.equal(resolvePackageExportFile("packages/sdk", "../outside.js", fileMap), null);
+  assert.equal(resolvePackageExportFile("packages/sdk", "./missing.js", fileMap), null);
 });
