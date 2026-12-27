@@ -325,6 +325,11 @@
       "path": "README.md",
       "status": "ACTIVE",
       "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/wp0-monorepo-migration-inventory.md",
+      "status": "ACTIVE",
+      "supersededBy": []
     }
   ]
 }
