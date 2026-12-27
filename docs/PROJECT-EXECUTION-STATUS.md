@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 原始关闭保持 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（蓝图准入 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a` 的 PR Shared CI Run `52080890916` / Job `161037112648` success，Push CI Run `52080884561` success）；当前执行 Batch 0 的资产所有权冻结与 workspace 骨架准备。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（当前已验收文档修复 SHA `1a0058f780477c166831530442dd9a6a1e0d2efb`：Push CI Run `52089160677` success；PR Shared CI Run `52089165059` success，唯一 job `161063583492` success）。当前继续 Batch 0 资产所有权与跨域依赖证据审查；13 项 REVIEW_REQUIRED 尚未解除，workspace skeleton 和源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（准入 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`，PR Shared CI Run `52080890916` / Job `161037112648` success，Push CI Run `52080884561` success）；当前执行 Batch 0 资产所有权冻结与 workspace 骨架准备；阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。当前修复 SHA `1a0058f780477c166831530442dd9a6a1e0d2efb` 的 Push CI `52089160677` 与 PR Shared CI `52089165059` 均 success；Batch 0 仍有 13 项 REVIEW_REQUIRED，未授权创建 workspace 或迁移源码。阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -5664,3 +5664,17 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 根因：现有 `scripts/check-document-registry.mjs` 明确只发现和登记 Markdown 文档；把 JSON 资产清单加入该 registry 属于超出注册表既定范围。该门禁行为正确，不修改脚本、不扩大注册表范围、不降低门禁。
 - 已撤销 JSON manifest 的错误 registry entry；JSON 清单继续作为 tracked machine-readable G4 inventory，由 AUTHORITATIVE G4 Markdown blueprint 引用，并由现有资产清单校验器验证 tracked-path 覆盖与一致性。
 - 本轮只修正文档登记和台账，不改运行时代码、数据库、测试行为或 CI workflow；修复提交的 Push/PR Shared CI 待验收。
+
+
+## 2026-12-27 — G4 文档注册范围修复通过 CI
+
+- 修复提交 `1a0058f780477c166831530442dd9a6a1e0d2efb` 保持 JSON 资产清单不进入 Markdown-only document lifecycle registry；JSON inventory 继续由 AUTHORITATIVE G4 blueprint 引用，并由现有 asset-manifest gate 校验。
+- Push CI Run `52089160677` completed / success；PR Shared CI Run `52089165059` completed / success；Job `161063583492` 的全部步骤 success，包括文档注册、50 单元追踪矩阵、G3 monorepo 边界、Drizzle lifecycle/baseline/deploy/ACL/rollback/archive、PostgreSQL Unit/Integration、静态 DB policy、TypeScript 与 Next.js production build。
+- PR #72 head 与分支 HEAD 均为 `1a0058f780477c166831530442dd9a6a1e0d2efb`，仍 Open / Draft / Unmerged。
+- 13 项 REVIEW_REQUIRED 不因文档修复或 CI 通过而自动解除；workspace skeleton、业务源码迁移、数据库拆分和 migration authority 拆分继续禁止。
+
+**下一步**
+1. 补齐表级 owner 与 query/service/route/transaction/test-layer 映射。
+2. 将现有 G3 AST 边界能力用于持久化 relative/dynamic/re-export/transitive dependency graph，并审阅遗漏入口。
+3. 完成 Calendar shell 与 SSO SDK 的 browser/server contract、loading/error 与 UI/session test mapping。
+4. 明确 logger canonical runtime owner；不得复制 logger、塞入 config/SDK 或擅自新增第六个 package。

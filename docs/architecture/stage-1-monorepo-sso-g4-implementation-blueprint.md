@@ -197,3 +197,13 @@ All 13 items remain `REVIEW_REQUIRED`. Next: produce the persistent transitive a
 ### 12.1. Document-registry scope correction
 
 The first CI run after the inventory update passed on push but failed the Markdown document lifecycle registry because the JSON asset manifest had been added to a registry that intentionally discovers Markdown files only. The registry policy is correct. The JSON entry was removed; no registry script or scope was broadened. The machine-readable manifest remains tracked and is referenced by this authoritative blueprint, while its completeness is enforced by the existing asset-manifest validator.
+
+
+## 12.2. Document-registry correction CI acceptance (2026-12-27)
+
+The correction at commit `1a0058f780477c166831530442dd9a6a1e0d2efb` removes the JSON inventory from the Markdown-only document lifecycle registry while keeping it tracked and referenced by this AUTHORITATIVE blueprint. The existing manifest gate remains responsible for tracked-path coverage and consistency.
+
+- Push CI Run `52089160677`: completed / success.
+- PR Shared CI Run `52089165059`: completed / success; job `161063583492` completed successfully.
+- PR #72 remains Open / Draft / Unmerged.
+- This CI result validates the documentation correction and current root-only repository state; it does not clear any of the 13 `REVIEW_REQUIRED` asset dispositions or authorize workspace creation/source movement.
