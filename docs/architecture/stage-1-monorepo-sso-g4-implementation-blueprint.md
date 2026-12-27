@@ -678,3 +678,60 @@ No Calendar-specific Route Handler HTTP integration suite was found in the track
 ### 20.5 Disposition
 
 This batch closes a bounded statement/column map for the five Calendar-owned tables plus the two explicitly referenced platform tables (`User` and `AuthAuditEvent`) in the reviewed Calendar services. It also converts five Calendar HTTP method entries into an evidence-backed route crosswalk with explicit missing HTTP test status. It does not reduce the 13 `REVIEW_REQUIRED` asset blockers, authorize workspace creation, or close G4. No runtime, schema, migration, test behavior, or CI workflow changed in this evidence-only batch.
+
+
+
+## 21. SSO persistence statement-level operation map — first complete table pass (2026-12-27)
+
+**Audited source baseline:** `8cfaa63b461c05514e8969bbc258d20613598d50`. Sources include the auth-core/security/recovery/key/login-state/password-reset schema modules; `auth-persistence`, account registration/devices/profile, device enrollment, OPAQUE login/recovery/registration, password change/reset, rate limiting, key rotation and key-registry scripts; and the corresponding PostgreSQL integration suites. This pass establishes a first source-operation map for all 19 SSO-owned tables. It does not claim that every SQL statement, dynamic call edge, HTTP route, or test assertion has been exhaustively traced.
+
+### 21.1 SSO table operation inventory
+
+| Table | Read / lock operations | Write operations and important columns | Primary source evidence |
+|---|---|---|---|
+| `User` | Identity lookup and `FOR UPDATE` locks by `id`; reads email, role, password hash, profile/avatar fields where needed | Registration inserts identity; profile updates `nickname`; avatar operations update `avatarData, avatarMimeType, avatarUpdatedAt`; password reset/change updates `passwordHash` | `account-registration`, `account-profile-audit`, `session`, `auth-persistence`, `device-enrollment`, password services |
+| `UserCredential` | Lock/read by `userId`; inspect `authScheme, credentialVersion, opaqueRecord, opaqueKeyId` | Create legacy credential row when absent; update OPAQUE record/key metadata; increment credential version during credential replacement/change/reset | `opaque-registration`, `opaque-recovery-registration`, `opaque-account-recovery-completion`, `password-change`, `password-reset-consumption`, `device-enrollment` |
+| `AuthDevice` | List user devices with bounded projection/order; lock device by `id,userId`; inspect status and revocation fields | Enrollment inserts public-key/algorithm/status/version/label; revocation updates `status, revokedAt` | `account-devices`, `device-enrollment`, `auth-persistence` |
+| `AuthSession` | Lookup by token hash or session/user/device identifiers; lock rows in deterministic order; inspect expiry, revocation and credential version | Login inserts token hash/user/version/expiry; enrollment binds `deviceId, deviceOwnerId`; logout/revocation updates `revokedAt` | `session`, `auth-persistence`, `device-enrollment`, password/OPAQUE completion |
+| `DeviceEnrollmentChallenge` | Lookup pending challenge by session/user/status; lock ordered candidates; verify nonce digest, origin, version and expiry | Issue challenge with nonce digest and expiry; reissue/revoke pending rows; finish updates `status, consumedAt` | `device-enrollment`, `auth-persistence` |
+| `OpaqueServerKeyVersion` | Registry script reads all rows ordered and locked; rotation start reads old/new IDs and locks in ID order | Initial registry script inserts missing key metadata `id,purpose,algorithm,status,activatedAt`; current rotation start does not itself advance key lifecycle states | `scripts/register-auth-key-metadata.ts`, `scripts/audit-auth-key-registry.ts`, `auth-key-rotation` |
+| `AuthKeyRotation` | Rotation start checks for any in-flight status in the active lifecycle set | Inserts a serializable rotation record with old/new KEK IDs and purposes | `auth-key-rotation`; integration cases in `auth-persistence.integration.test.ts`. The reviewed source inventory contains start/guard behavior, not a complete rewrap/reconcile/retire executor. |
+| `OpaqueAccountRecovery` | Lock/read owner, status, credential version and expiry; validate active recovery | Revoke previous pending recovery; insert PENDING_EMAIL; advance EMAIL_VERIFIED / FACTOR_VERIFIED; completion transitions selected recovery to COMPLETED and others to REVOKED | `opaque-account-recovery-email`, `opaque-recovery-code-consumption`, `opaque-account-recovery-completion` |
+| `OpaqueAccountRecoveryToken` | Join by token digest; lock/select token state and expiry | Insert token digest only; consume by setting `consumedAt` | `opaque-account-recovery-email`, `opaque-account-recovery-completion` |
+| `OpaqueRecoveryCode` | Read by owner/version/digest and unused/unrevoked state; lock code rows | Consume with `consumedAt, consumedByRecoveryId`; rotate by revoking old unused set; insert exactly ten code digests | `opaque-recovery-code-consumption`, `opaque-recovery-code-store`, `opaque-account-recovery-completion` |
+| `OpaqueRecoveryRegistrationChallenge` | Read/lock unconsumed challenge rows by recovery ID; validate owner/version/expiry | Revoke/consume old pending challenges; insert new challenge with owner/recovery/version/expiry; completion consumes pending rows | `opaque-recovery-registration`, `opaque-account-recovery-completion` |
+| `RecoveryChallenge` | Lock pending challenge by owner/session/device and inspect expiry/consumption | Recovery completion consumes challenge; device/session/credential revocation marks pending challenge REVOKED | `auth-persistence`, `opaque-account-recovery-completion` |
+| `SecureChannel` | Lock active/rotation-required channel rows by user/device/session | Revoke by updating `status, revokedAt` | `auth-persistence`, `opaque-account-recovery-completion` |
+| `AuthAuditEvent` | Business services generally append rather than read; tests query by owner/event and inspect metadata/session/device | Insert immutable operation facts for login, logout, enrollment, profile/avatar, recovery, key and password flows | Session, account, Calendar audit and all reviewed SSO persistence services |
+| `AuthRateLimit` | Atomic conflict-key lookup through PostgreSQL UPSERT | Insert or atomically increment/reset `count, windowStartedAt, updatedAt`; best-effort stale-row cleanup runs outside the request transaction every 100 app-DB bucket consumptions | `lib/auth-rate-limit.ts`; concurrent increment/window-reset cases in `auth-persistence.integration.test.ts` |
+| `OpaqueLoginState` | Read by ID; claim by conditional update requiring unconsumed and unexpired state; cleanup expired/consumed rows | Insert encrypted state plus wrapped DEK; consume by setting `consumedAt`; key-provider wrap/unwrap stays outside DB transactions | `opaque-login-state`, `opaque-login-completion` |
+| `OpaqueRegistrationChallenge` | Read/lock by owner and challenge ID; validate pending/expiry/version | Delete prior pending challenge; insert replacement; finish conditionally sets `consumedAt` | `opaque-registration`; `opaque-registration-challenge.integration.test.ts` |
+| `PasswordResetEmailControl` | Read singleton budget/circuit/probe/generation state; lock before delivery outcome | Update budget window/count, probe lease, consecutive failures, circuit-open time and generation | `password-reset-email-control`; concurrent budget and SMTP-breaker integration cases |
+| `PasswordResetToken` | Owner-scoped lookup/consume by token hash/ID and expiry | Replace/delete prior tokens; insert token digest; consume/delete token and clear remaining owner tokens during password reset/recovery | `password-reset`, `password-reset-consumption`, `opaque-account-recovery-completion` |
+
+The above maps the 19 SSO-owned tables; the five Calendar-owned tables are mapped in §20. The two cross-domain references in the Calendar map (`User` and `AuthAuditEvent`) remain SSO/platform-owned. No physical foreign key is introduced or inferred.
+
+### 21.2 Integration evidence by persistence boundary
+
+- `auth-persistence.integration.test.ts`: challenge single-use and expiry under lock contention; session logout artifact isolation; user-wide credential revocation; device revocation and dangling logical-reference cleanup; key-rotation guards/concurrency; password reset single-use, owner binding and rollback; atomic rate-limit increments/window reset; audit-failure rollback.
+- `account-registration-audit.integration.test.ts` and `account-profile-audit.integration.test.ts`: User + default CalendarSettings + registration audit atomicity; profile/avatar persistence, audit metadata, no sensitive avatar bytes in audit metadata, and rollback on audit failure.
+- `device-enrollment-issuance.integration.test.ts` and `device-enrollment-finish.integration.test.ts`: nonce digest persistence, pending-challenge replacement, credential/session/origin/expiry checks, one-winner concurrency, Session binding, device creation and audit rollback.
+- `opaque-login-state.integration.test.ts`, `opaque-registration-challenge.integration.test.ts`, `opaque-recovery-registration.integration.test.ts`, `opaque-account-recovery-email.integration.test.ts`, `opaque-recovery-code-consumption.integration.test.ts`, and `opaque-recovery-code-store.integration.test.ts`: identity/version binding, single-use/expiry, concurrency, digest-only storage, exact ten-code cardinality, rotation and audit rollback.
+- `password-reset-email-control.integration.test.ts`: atomic global email budget, SMTP circuit breaker, one half-open probe, generation fencing and database-unavailable fail-closed behavior.
+- These are service/DB PostgreSQL integration tests. They do not substitute for the 31 Route Handler HTTP acceptance matrix.
+
+### 21.3 External work and transaction boundary findings
+
+- Password-reset email delivery is between the token/budget reservation transaction and the delivery-outcome transaction; SMTP is not called inside either transaction.
+- OPAQUE login-state DEK wrap/unwrap, OPAQUE protocol processing, device proof verification, token hashing and password hashing are performed outside the reviewed persistence callbacks.
+- Key-file filesystem operations in the atomic key-file/provider implementation occur outside database transaction callbacks. The key registry script obtains file metadata before opening its serializable DB transaction; that transaction locks existing registry rows and inserts missing metadata.
+- `AuthRateLimit` stale-row cleanup is a best-effort asynchronous database delete outside the request's transactional increment path; it is not an external network/provider call.
+- Reviewed SSO transaction callbacks perform DB operations and synchronous local transformations. The global transaction/helper graph remains PARTIAL_OPEN because the repository-wide dynamic/computed edge inventory and exhaustive provider/filesystem caller traversal are not complete.
+
+### 21.4 Remaining limits and disposition
+
+- First-pass read/write operation maps now cover all 24 declared PostgreSQL tables across §17, §20 and this section. This is not yet a complete per-column map for every caller, nor proof that every table has independent route-level HTTP assertions.
+- `AuthKeyRotation` currently has a guarded serializable start operation in the reviewed service source; do not describe the full key rewrap/reconciliation/retirement lifecycle as implemented based on this evidence.
+- 31 Route Handler direct entries remain inventoried. Five Calendar methods now have source-to-service crosswalks and an explicit missing-HTTP-test finding; the other handlers still require individual HTTP result mapping. The existing opt-in OPAQUE HTTP scenario remains distinct from the current CI-executed disabled-route tests.
+- Thirteen `REVIEW_REQUIRED` assets remain unchanged, including mixed shell assets, the combined Drizzle runtime/schema/migration authority and unresolved logger owner. Workspace creation and source movement remain unauthorized.
+- This was an evidence/documentation-only batch: no runtime, schema, migration, test behavior, or CI workflow changed.

@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
+    "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
     "auditedAt": "2026-12-27",
     "status": "PARTIAL_BLOCKED",
     "method": [
@@ -5747,7 +5747,7 @@
       "scope": "All 31 Route Handler source files individually inspected for exported HTTP methods and direct @/lib imports. This is direct-entry evidence only; it does not establish transitive call graph or route behavioral acceptance."
     },
     "tableServiceAccessAudit": {
-      "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
+      "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
       "schemaModules": 7,
       "tableCount": 24,
       "tables": [
@@ -5858,9 +5858,9 @@
         }
       ],
       "limits": [
-        "Direct Drizzle symbol and selected raw SQL/template inspection only; not a statement-level read/write/column map.",
-        "Transaction call sites were identified but helper-invoked callback bodies were not fully traced.",
-        "No claim of complete transitive dependency or transaction call graph."
+        "First-pass statement/read-write maps now cover all 24 declared tables across the OPAQUE recovery completion, Calendar and SSO persistence sections; this is not exhaustive for every caller, field projection, helper or route.",
+        "Transaction helper traversal remains partial for dynamic/computed edges and exhaustive provider/filesystem caller relationships.",
+        "Per-route HTTP behavior and test assertions are not established by service-level integration tests."
       ],
       "opaqueRecoveryCompletion": {
         "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
@@ -6193,22 +6193,308 @@
           "No Calendar-specific Route Handler HTTP integration suite was found in tracked tests at this audited head.",
           "Does not establish a repository-wide transaction/helper graph or exhaustive dynamic/computed call resolution."
         ]
+      },
+      "ssoStatementAudit": {
+        "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
+        "status": "FIRST_PASS_ALL_19_SSO_TABLES_MAPPED",
+        "sources": [
+          "lib/db/schema/auth-core.ts",
+          "lib/db/schema/auth-keys.ts",
+          "lib/db/schema/auth-recovery.ts",
+          "lib/db/schema/auth-security.ts",
+          "lib/db/schema/opaque-login-state.ts",
+          "lib/db/schema/password-reset.ts",
+          "lib/security/auth-persistence.ts",
+          "lib/security/account-registration.ts",
+          "lib/security/account-devices.ts",
+          "lib/security/account-profile-audit.ts",
+          "lib/security/device-enrollment.ts",
+          "lib/security/opaque-account-recovery-email.ts",
+          "lib/security/opaque-recovery-registration.ts",
+          "lib/security/opaque-registration.ts",
+          "lib/security/opaque-login-state.ts",
+          "lib/security/opaque-recovery-code-consumption.ts",
+          "lib/security/opaque-recovery-code-store.ts",
+          "lib/security/password-change.ts",
+          "lib/security/password-reset.ts",
+          "lib/security/password-reset-consumption.ts",
+          "lib/security/password-reset-email-control.ts",
+          "lib/security/auth-key-rotation.ts",
+          "lib/auth-rate-limit.ts",
+          "scripts/register-auth-key-metadata.ts",
+          "scripts/audit-auth-key-registry.ts",
+          "tests/auth-persistence.integration.test.ts",
+          "tests/account-registration-audit.integration.test.ts",
+          "tests/account-profile-audit.integration.test.ts",
+          "tests/device-enrollment-issuance.integration.test.ts",
+          "tests/device-enrollment-finish.integration.test.ts",
+          "tests/opaque-login-state.integration.test.ts",
+          "tests/opaque-registration-challenge.integration.test.ts",
+          "tests/opaque-recovery-registration.integration.test.ts",
+          "tests/opaque-account-recovery-email.integration.test.ts",
+          "tests/opaque-recovery-code-consumption.integration.test.ts",
+          "tests/opaque-recovery-code-store.integration.test.ts",
+          "tests/password-reset-email-control.integration.test.ts"
+        ],
+        "tableCount": 19,
+        "tables": [
+          {
+            "table": "User",
+            "operations": [
+              "SELECT/SELECT FOR UPDATE by id",
+              "INSERT registration identity",
+              "UPDATE nickname/avatar fields/passwordHash"
+            ],
+            "sources": [
+              "account-registration",
+              "account-profile-audit",
+              "session",
+              "password-change",
+              "password-reset-consumption"
+            ]
+          },
+          {
+            "table": "UserCredential",
+            "operations": [
+              "SELECT/SELECT FOR UPDATE by userId",
+              "INSERT missing legacy credential",
+              "UPDATE OPAQUE record/key metadata and credentialVersion"
+            ],
+            "sources": [
+              "opaque-registration",
+              "opaque-recovery-registration",
+              "device-enrollment",
+              "password-change",
+              "password-reset-consumption"
+            ]
+          },
+          {
+            "table": "AuthDevice",
+            "operations": [
+              "SELECT bounded user device list",
+              "SELECT FOR UPDATE by id/userId",
+              "INSERT enrollment device",
+              "UPDATE status/revokedAt"
+            ],
+            "sources": [
+              "account-devices",
+              "device-enrollment",
+              "auth-persistence"
+            ]
+          },
+          {
+            "table": "AuthSession",
+            "operations": [
+              "INSERT login session",
+              "SELECT/SELECT FOR UPDATE by tokenHash/userId/deviceId",
+              "UPDATE device binding/revokedAt"
+            ],
+            "sources": [
+              "session",
+              "device-enrollment",
+              "auth-persistence"
+            ]
+          },
+          {
+            "table": "DeviceEnrollmentChallenge",
+            "operations": [
+              "SELECT pending challenge",
+              "INSERT challenge",
+              "UPDATE status/consumedAt"
+            ],
+            "sources": [
+              "device-enrollment",
+              "auth-persistence"
+            ]
+          },
+          {
+            "table": "OpaqueServerKeyVersion",
+            "operations": [
+              "SELECT all registry rows FOR UPDATE",
+              "SELECT old/new KEK rows FOR UPDATE",
+              "INSERT missing registry metadata"
+            ],
+            "sources": [
+              "scripts/register-auth-key-metadata.ts",
+              "auth-key-rotation"
+            ]
+          },
+          {
+            "table": "AuthKeyRotation",
+            "operations": [
+              "SELECT in-flight rotation statuses",
+              "INSERT serializable rotation start"
+            ],
+            "sources": [
+              "auth-key-rotation"
+            ]
+          },
+          {
+            "table": "OpaqueAccountRecovery",
+            "operations": [
+              "SELECT/LOCK by owner/status/version/expiry",
+              "INSERT recovery",
+              "UPDATE prior/current status and timestamps"
+            ],
+            "sources": [
+              "opaque-account-recovery-email",
+              "opaque-recovery-code-consumption",
+              "opaque-account-recovery-completion"
+            ]
+          },
+          {
+            "table": "OpaqueAccountRecoveryToken",
+            "operations": [
+              "INSERT token digest",
+              "SELECT by digest and recovery",
+              "UPDATE consumedAt"
+            ],
+            "sources": [
+              "opaque-account-recovery-email",
+              "opaque-account-recovery-completion"
+            ]
+          },
+          {
+            "table": "OpaqueRecoveryCode",
+            "operations": [
+              "SELECT owner/version/digest",
+              "INSERT ten digests",
+              "UPDATE consumedAt/consumedByRecoveryId/revokedAt"
+            ],
+            "sources": [
+              "opaque-recovery-code-consumption",
+              "opaque-recovery-code-store",
+              "opaque-account-recovery-completion"
+            ]
+          },
+          {
+            "table": "OpaqueRecoveryRegistrationChallenge",
+            "operations": [
+              "SELECT/LOCK pending challenges",
+              "INSERT challenge",
+              "UPDATE consumedAt"
+            ],
+            "sources": [
+              "opaque-recovery-registration",
+              "opaque-account-recovery-completion"
+            ]
+          },
+          {
+            "table": "RecoveryChallenge",
+            "operations": [
+              "SELECT/LOCK pending owner/session/device challenges",
+              "UPDATE status to REVOKED or consumed state"
+            ],
+            "sources": [
+              "auth-persistence",
+              "opaque-account-recovery-completion"
+            ]
+          },
+          {
+            "table": "SecureChannel",
+            "operations": [
+              "SELECT/LOCK active channels by user/device/session",
+              "UPDATE status/revokedAt"
+            ],
+            "sources": [
+              "auth-persistence",
+              "opaque-account-recovery-completion"
+            ]
+          },
+          {
+            "table": "AuthAuditEvent",
+            "operations": [
+              "INSERT operation/audit events; test SELECT by owner/event"
+            ],
+            "sources": [
+              "session",
+              "account-profile-audit",
+              "device-enrollment",
+              "opaque recovery and password services"
+            ]
+          },
+          {
+            "table": "AuthRateLimit",
+            "operations": [
+              "UPSERT atomic count/window increment or reset",
+              "DELETE stale rows in periodic best-effort cleanup"
+            ],
+            "sources": [
+              "lib/auth-rate-limit.ts",
+              "auth-persistence.integration.test.ts"
+            ]
+          },
+          {
+            "table": "OpaqueLoginState",
+            "operations": [
+              "DELETE expired/consumed state",
+              "INSERT encrypted state/wrapped DEK",
+              "UPDATE consumedAt",
+              "SELECT by id"
+            ],
+            "sources": [
+              "opaque-login-state"
+            ]
+          },
+          {
+            "table": "OpaqueRegistrationChallenge",
+            "operations": [
+              "DELETE pending prior challenge",
+              "INSERT replacement",
+              "UPDATE consumedAt"
+            ],
+            "sources": [
+              "opaque-registration"
+            ]
+          },
+          {
+            "table": "PasswordResetEmailControl",
+            "operations": [
+              "SELECT singleton budget/circuit state",
+              "UPDATE budget/probe/failure/circuit/generation"
+            ],
+            "sources": [
+              "password-reset-email-control"
+            ]
+          },
+          {
+            "table": "PasswordResetToken",
+            "operations": [
+              "DELETE prior owner tokens",
+              "INSERT token digest",
+              "SELECT/DELETE token by owner/hash/expiry"
+            ],
+            "sources": [
+              "password-reset",
+              "password-reset-consumption",
+              "opaque-account-recovery-completion"
+            ]
+          }
+        ],
+        "limitations": [
+          "The table inventory is complete at the first-pass source-operation level, not an exhaustive every-caller/per-column impact proof.",
+          "AuthKeyRotation source currently establishes guarded serializable rotation start only; no full rewrap/reconcile/retire executor was identified in this bounded inventory.",
+          "Service-level integration assertions do not establish Route Handler HTTP acceptance.",
+          "Dynamic/computed imports, indirect provider calls and all filesystem callsites remain outside exhaustive graph closure."
+        ]
       }
     },
     "testLayerAudit": {
-      "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
+      "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
       "inspectedIntegrationSuites": 20,
       "findings": [
         "Most inspected auth/security/device/recovery/audit integration suites invoke service functions and verify DB/audit/rollback behavior rather than calling Route Handlers.",
         "opaque-login-routes.test.ts covers only feature-disabled OPAQUE login start/finish 404 behavior.",
         "opaque-login-http.integration.test.ts contains one opt-in multi-route HTTP scenario covering nine endpoint paths, but is skipped in current Shared CI because OPAQUE_HTTP_TEST_ENABLED is not set (and it also requires a test DB and file key provider).",
         "No evidence establishes independent HTTP business-result assertions for all 31 handlers.",
-        "Calendar data integration suite is PostgreSQL service/DB evidence for five Calendar-owned tables and related User/AuthAuditEvent references; it does not call the five Calendar Route Handler methods audited in §20. No dedicated Calendar Route Handler HTTP integration suite was found in tracked tests at this head."
+        "Calendar data integration suite is PostgreSQL service/DB evidence for five Calendar-owned tables and related User/AuthAuditEvent references; it does not call the five Calendar Route Handler methods audited in §20. No dedicated Calendar Route Handler HTTP integration suite was found in tracked tests at this head.",
+        "SSO persistence suites provide PostgreSQL service/DB evidence across identity/session, device enrollment/revocation, OPAQUE login/recovery/registration, recovery-code cardinality/rotation, password reset/email circuit breaker, key rotation and audit rollback. They do not replace per-Route-Handler HTTP status/body/cookie assertions."
       ],
       "limits": [
         "Service/DB integration evidence is not counted as HTTP Route Handler coverage.",
         "The opt-in HTTP scenario is source-level evidence only for the current Shared CI configuration.",
-        "Calendar Route Handler status/body/auth/DB-before-after/audit/rollback assertions remain missing; do not count service-level DB tests as HTTP coverage."
+        "Calendar Route Handler status/body/auth/DB-before-after/audit/rollback assertions remain missing; do not count service-level DB tests as HTTP coverage.",
+        "The first-pass SSO table map does not imply every SSO route has an independent HTTP integration assertion; retain route-level crosswalk as a separate acceptance artifact."
       ],
       "opaqueRecoveryCompletion": {
         "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
@@ -6465,7 +6751,7 @@
       ]
     },
     "transactionHelperAudit": {
-      "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
+      "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
       "auditedAt": "2026-12-27",
       "status": "PARTIAL_OPEN",
       "scope": [
@@ -6577,6 +6863,31 @@
           "unresolved": [
             "This closes only the reviewed Calendar transaction paths; continue remaining SSO transaction owners and provider/filesystem/computed call edges."
           ]
+        },
+        {
+          "source": "SSO persistence first-pass statement map",
+          "helpers": [
+            "auth-persistence",
+            "session",
+            "device-enrollment",
+            "account-profile-audit",
+            "opaque-account-recovery-email",
+            "opaque-recovery-registration",
+            "opaque-registration",
+            "opaque-login-state",
+            "opaque-recovery-code-consumption",
+            "opaque-recovery-code-store",
+            "password-change",
+            "password-reset",
+            "password-reset-consumption",
+            "password-reset-email-control",
+            "auth-key-rotation",
+            "auth-rate-limit"
+          ],
+          "result": "All 19 SSO-owned PostgreSQL tables now have a first-pass source-operation mapping. SMTP delivery, OPAQUE key-provider operations, device proof verification, password/token hashing and key-file filesystem updates were located outside the reviewed database callbacks; key registry metadata uses a separate serializable DB transaction.",
+          "unresolved": [
+            "Repository-wide dynamic/computed call graph and exhaustive provider/filesystem caller traversal remain open; table maps are not a complete every-column/every-route proof."
+          ]
         }
       ],
       "explicitLimitations": [
@@ -6587,7 +6898,7 @@
       ]
     },
     "transactionHelperAuditFollowup": {
-      "auditedHead": "9946e1c3af90868a7d031a62bf767b75464f015f",
+      "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
       "auditedAt": "2026-12-27",
       "status": "PARTIAL_OPEN",
       "callbackEdges": [
@@ -6678,6 +6989,22 @@
         {
           "source": "lib/calendar-version-drizzle.ts",
           "result": "AnnualHolidaySchedule and StatutoryRuleSet mutations use tx plus transaction-scoped advisory locks; rejected-operation audit is appended in a separate transaction after the mutation transaction outcome."
+        },
+        {
+          "source": "lib/auth-rate-limit.ts",
+          "result": "Rate-limit bucket increment/reset is one atomic PostgreSQL UPSERT; periodic stale-row cleanup is a best-effort DB delete outside the request transaction and is not external provider I/O."
+        },
+        {
+          "source": "lib/security/auth-key-rotation.ts and scripts/register-auth-key-metadata.ts",
+          "result": "Rotation start locks key-version rows and checks active rotations in a serializable transaction; metadata registration reads protected key-file descriptors before a serializable DB transaction that locks registry rows and inserts missing metadata. Full rotation execution was not identified."
+        },
+        {
+          "source": "lib/security/opaque-registration.ts and lib/security/opaque-recovery-registration.ts",
+          "result": "Challenge/credential/recovery-registration state transitions and audit inserts use tx; OPAQUE protocol response work remains outside persistence callbacks."
+        },
+        {
+          "source": "lib/security/opaque-recovery-code-consumption.ts and lib/security/opaque-recovery-code-store.ts",
+          "result": "Code digest generation/validation is outside or before transaction; code rows, recovery state and audit use tx. Store tests assert exactly ten digests and atomic rotation."
         }
       ],
       "emailBoundary": {

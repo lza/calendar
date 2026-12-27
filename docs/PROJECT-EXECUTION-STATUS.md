@@ -5832,3 +5832,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 蓝图新增 §20；manifest 增加 Calendar statement audit、事务与测试层证据；中央矩阵与执行台账同步。仅文档/manifest更新，无 runtime/schema/migration/test behavior/CI workflow变更。13 项 REVIEW_REQUIRED 不变，workspace仍不准入。
 - 下一批：继续 SSO 表逐语句列映射和事务/provider边界；随后按31路由逐项补齐 HTTP status/body/auth/session/DB-before-after/audit/rollback 证据。
 
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：19 张 SSO 表首轮 statement-level operation map
+
+- 审计基线：`8cfaa63b461c05514e8969bbc258d20613598d50`。审阅 auth-core/security/recovery/key/login-state/password-reset schema modules，以及 auth-persistence、session、device-enrollment、account profile/registration、OPAQUE login/recovery/registration、password change/reset、rate-limit、key rotation 与 key registry scripts。
+- 完成全部19张SSO-owned PostgreSQL表的首轮源语句读写操作映射；与此前 Calendar 五表映射及 OPAQUE recovery completion 15表专项图合并后，24张表均具备首轮 statement/read-write evidence。该结果不等于每个调用者、每列影响或所有Route Handler的完整验收。
+- 确认 SMTP 邮件投递位于 token/budget reservation 与 delivery outcome 两个DB事务之间；OPAQUE DEK wrap/unwrap、protocol work、device proof verification、密码/token hash和key-file filesystem操作均位于本轮审阅的DB事务回调之外。AuthRateLimit定期清理是事务外best-effort DB delete，不是外部网络调用。
+- 明确 `AuthKeyRotation` 当前已审源码仅证明串行化的rotation-start guard/insert，不能据此宣称完整rewrap/reconcile/retire lifecycle已实现。
+- 新增蓝图 §21 与 manifest `ssoStatementAudit`，更新中央矩阵和执行台账。仅文档/manifest更新，无 runtime/schema/migration/test behavior/CI workflow变更。
+- Commit `8cfaa63b461c05514e8969bbc258d20613598d50`：Push CI Run `52100151556` success；PR Shared CI Run `52100155631` / Job `161098969928` 45/45 steps success。PR #72 仍 Open / Draft / Unmerged。
+- 下一批：对24表映射补齐仍未逐列确认的调用者与断言；完成31条Route Handler HTTP acceptance crosswalk；继续事务helper递归和13项REVIEW_REQUIRED处置。workspace仍不准入。
+
