@@ -45,7 +45,6 @@ export function validatePackageGraph(manifests) {
       names.set(name, item.path);
     }
   }
-  const byPath = new Map(packages.map(item => [item.path, item]));
   const edges = new Map(packages.map(item => [item.path, []]));
   for (const item of packages) {
     const manifest = item.manifest ?? {};
@@ -74,7 +73,6 @@ export function validatePackageGraph(manifests) {
         errors.push("Workspace package " + name + " in " + item.path + " must use the workspace: protocol.");
       }
     }
-    if (item.path !== "." && !byPath.has(item.path)) errors.push("Unresolvable package path " + item.path + ".");
   }
   const visiting = new Set();
   const visited = new Set();
@@ -170,7 +168,14 @@ export function validateSourceBoundaries({ files, packages, aliases = {} }) {
       let targetOwner = packageName ? packageByName.get(packageName) : null;
       const localTarget = resolveLocalSpecifier(file.path, specifier, aliases);
       if (!targetOwner && localTarget !== null) {
-        const candidates = [localTarget, ...SOURCE_EXTENSIONS.map(ext => localTarget + ext), ...SOURCE_EXTENSIONS.map(ext => localTarget + "/index" + ext)];
+        const javascriptSuffix = /\.(?:js|jsx|mjs|cjs)$/.test(localTarget);
+        const extensionless = javascriptSuffix ? localTarget.replace(/\.(?:js|jsx|mjs|cjs)$/, "") : localTarget;
+        const candidates = [
+          localTarget,
+          ...SOURCE_EXTENSIONS.map(ext => localTarget + ext),
+          ...SOURCE_EXTENSIONS.map(ext => localTarget + "/index" + ext),
+          ...(javascriptSuffix ? [...SOURCE_EXTENSIONS.map(ext => extensionless + ext), ...SOURCE_EXTENSIONS.map(ext => extensionless + "/index" + ext)] : []),
+        ];
         const targetFile = candidates.find(candidate => fileMap.has(candidate));
         if (targetFile) {
           edges.get(file.path).push(targetFile);

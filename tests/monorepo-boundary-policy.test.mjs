@@ -183,3 +183,118 @@ test("exposes stable scanner defaults", () => {
   assert.ok(sourceExtensions().includes(".tsx"));
   assert.ok(globalChangePaths().includes("pnpm-lock.yaml"));
 });
+
+
+test("covers generic package classification and malformed graph inputs", () => {
+  assert.ok(validatePackageGraph(undefined).some(error => error.includes("At least the root")));
+  const errors = validatePackageGraph([
+    { path: ".", manifest: manifest("root", { dependencies: { "@other/tool": "workspace:*" } }) },
+    { path: "tools/other", manifest: manifest("@other/tool") },
+    { path: "apps/invalid", manifest: null },
+  ]);
+  assert.ok(errors.some(error => error.includes("non-empty name")));
+});
+
+test("rejects config packages depending on application packages", () => {
+  const errors = validatePackageGraph([
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/sso", manifest: manifest("@app/sso") },
+    { path: "packages/config", manifest: manifest("@pkg/config", { dependencies: { "@app/sso": "workspace:*" } }) },
+  ]);
+  assert.ok(errors.some(error => error.includes("Shared package")));
+});
+
+test("covers exact and string-valued tsconfig aliases and unmatched aliases", () => {
+  const files = [
+    { path: "apps/sso/src/entry.ts", content: "import x from '@calendar';" },
+    { path: "apps/calendar/src/private.ts", content: "export const x = 1;" },
+  ];
+  const errors = validateSourceBoundaries({
+    files,
+    packages,
+    aliases: { "@calendar": "apps/calendar/src/private.ts", "@none/*": ["missing/*"] },
+  });
+  assert.ok(errors.some(error => error.includes("Cross-app source import")));
+});
+
+test("resolves TypeScript files through JavaScript extension imports for transitive browser checks", () => {
+  const root = [{ path: ".", manifest: manifest("root") }];
+  const files = [
+    { path: "app/client.tsx", content: '"use client"; import "./helper.js";' },
+    { path: "app/helper.ts", content: "import pg from 'pg'; export { pg };" },
+  ];
+  const errors = validateSourceBoundaries({ files, packages: root });
+  assert.ok(errors.some(error => error.includes("Browser dependency graph reaches server-only module pg")));
+});
+
+test("covers browserEntry metadata, server path patterns, and safe browser imports", () => {
+  const root = [{ path: ".", manifest: manifest("root") }];
+  const files = [
+    { path: "app/browser.tsx", content: "import secret from '../server/secrets.js'; import safe from 'react';", browserEntry: true },
+    { path: "app/other.jsx", content: "export default 1;" },
+  ];
+  const errors = validateSourceBoundaries({ files, packages: root });
+  assert.ok(errors.some(error => error.includes("Browser entry imports server-only module")));
+});
+
+test("rejects bare package-name cross-app imports and handles unowned source files", () => {
+  const files = [
+    { path: "apps/sso/src/entry.ts", content: "import x from '@app/calendar/private';" },
+    { path: "orphan/source.ts", content: "export const y = 1;" },
+  ];
+  const errors = validateSourceBoundaries({ files, packages });
+  assert.ok(errors.some(error => error.includes("Cross-app source import")));
+  assert.deepEqual(validateSourceBoundaries({
+    files: [{ path: "orphan.ts", content: "export {};" }],
+    packages: [{ path: "apps/sso", manifest: manifest("@app/sso") }],
+  }), []);
+});
+
+test("covers non-literal import forms and JavaScript parser modes", () => {
+  assert.deepEqual(extractModuleSpecifiers("export {}; const x = import(name); const y = require(name);", "sample.jsx"), []);
+  assert.deepEqual(extractModuleSpecifiers("import value from './value.js';", "sample.js"), ["./value.js"]);
+  assert.deepEqual(extractModuleSpecifiers("import value from './value.ts';", "sample.mts"), ["./value.ts"]);
+});
+
+test("covers server-only module matching categories and safe modules", () => {
+  const root = [{ path: ".", manifest: manifest("root") }];
+  const files = [
+    { path: "app/client.tsx", content: '"use client"; import "node:path"; import "pg/lib/client"; import "../server/config.js"; import "react";' },
+  ];
+  const errors = validateSourceBoundaries({ files, packages: root });
+  assert.equal(errors.filter(error => error.includes("Browser entry imports server-only module")).length, 3);
+});
+
+test("covers global path prefixes, empty changed paths, and duplicate consumers", () => {
+  const global = calculateChangeImpact({ changedPaths: ["docs/architecture/new.md"], packages });
+  assert.deepEqual(global.requiredPackages, packages.map(item => item.manifest.name).sort());
+  assert.deepEqual(calculateChangeImpact({ changedPaths: [], packages }).requiredPackages, []);
+  const duplicateConsumers = calculateChangeImpact({
+    changedPaths: ["packages/sso-contracts/src/types.ts"],
+    packages: [
+      { path: ".", manifest: manifest("root") },
+      { path: "packages/sso-contracts", manifest: manifest("@pkg/contracts") },
+      { path: "packages/sso-sdk", manifest: manifest("@pkg/sdk", { dependencies: { "@pkg/contracts": "workspace:*" } }) },
+      { path: "apps/sso", manifest: manifest("@app/sso", { dependencies: { "@pkg/contracts": "workspace:*", "@pkg/sdk": "workspace:*" } }) },
+    ],
+  });
+  assert.deepEqual(duplicateConsumers.requiredPackages, ["@app/sso", "@pkg/contracts", "@pkg/sdk"]);
+});
+
+test("rejects empty CI owner lists and accepts a complete multi-job mapping", () => {
+  const empty = validateRequiredJobCoverage({
+    requiredPackages: ["@pkg/config"],
+    packages,
+    jobOwners: { "@pkg/config": [] },
+    observedJobs: [],
+  });
+  assert.ok(empty.errors.some(error => error.includes("no CI job owner")));
+  const complete = validateRequiredJobCoverage({
+    requiredPackages: ["@app/sso", "@app/calendar"],
+    packages,
+    jobOwners: { "@app/sso": ["sso-ci", "shared-ci"], "@app/calendar": ["calendar-ci"] },
+    observedJobs: ["sso-ci", "shared-ci", "calendar-ci"],
+  });
+  assert.deepEqual(complete.errors, []);
+  assert.deepEqual(complete.requiredJobs, ["calendar-ci", "shared-ci", "sso-ci"]);
+});
