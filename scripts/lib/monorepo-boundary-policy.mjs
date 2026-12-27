@@ -346,6 +346,147 @@ export function validateSourceBoundaries({ files, packages, aliases = {} }) {
   return [...new Set(errors)];
 }
 
+
+export function validateAssetOwnershipManifest({ manifest, trackedPaths, workspaceDeclared = false }) {
+  const errors = [];
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    return ["Asset ownership manifest must be an object."];
+  }
+  if (!Array.isArray(manifest.entries)) {
+    return ["Asset ownership manifest entries must be an array."];
+  }
+  if (!Array.isArray(trackedPaths)) {
+    return ["Tracked repository paths must be an array."];
+  }
+
+  const ownerValues = Array.isArray(manifest.ownerValues) ? manifest.ownerValues : [];
+  const runtimeValues = Array.isArray(manifest.runtimeValues) ? manifest.runtimeValues : [];
+  if (!Array.isArray(manifest.ownerValues) || ownerValues.length === 0) {
+    errors.push("Asset ownership manifest must declare owner values.");
+  }
+  if (!Array.isArray(manifest.runtimeValues) || runtimeValues.length === 0) {
+    errors.push("Asset ownership manifest must declare runtime values.");
+  }
+  const ownerSet = new Set(ownerValues);
+  const runtimeSet = new Set(runtimeValues);
+  if (ownerSet.size !== ownerValues.length) errors.push("Asset ownership owner values must be unique.");
+  if (runtimeSet.size !== runtimeValues.length) errors.push("Asset ownership runtime values must be unique.");
+
+  const normalizedTrackedPaths = trackedPaths.map(value => typeof value === "string" ? normalize(value) : "");
+  if (normalizedTrackedPaths.some(value => value === "")) {
+    errors.push("Tracked repository paths must be non-empty strings.");
+  }
+  const trackedSet = new Set(normalizedTrackedPaths.filter(Boolean));
+  if (trackedSet.size !== normalizedTrackedPaths.length) {
+    errors.push("Tracked repository paths must be unique.");
+  }
+  if (manifest.source?.trackedBlobCount !== trackedSet.size) {
+    errors.push("Asset ownership source trackedBlobCount does not match git ls-files.");
+  }
+
+  const summary = manifest.summary;
+  const summaryIsRecord = summary !== null && typeof summary === "object" && !Array.isArray(summary);
+  if (!summaryIsRecord) {
+    errors.push("Asset ownership manifest summary must be an object.");
+  } else if (summary.trackedBlobCount !== trackedSet.size) {
+    errors.push("Asset ownership summary trackedBlobCount does not match git ls-files.");
+  }
+
+  const entryPaths = new Set();
+  const reviewPaths = [];
+  const ownerCounts = new Map(ownerValues.map(owner => [owner, 0]));
+  for (const entry of manifest.entries) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      errors.push("Asset ownership entries must be objects.");
+      continue;
+    }
+    const file = typeof entry.path === "string" ? normalize(entry.path) : "";
+    if (file === "") {
+      errors.push("Asset ownership entry path must be a non-empty string.");
+    } else if (entryPaths.has(file)) {
+      errors.push("Duplicate asset ownership entry path: " + file + ".");
+    } else {
+      entryPaths.add(file);
+    }
+    if (!ownerSet.has(entry.owner)) {
+      errors.push("Asset ownership entry has an unknown owner: " + String(entry.owner) + ".");
+    } else {
+      ownerCounts.set(entry.owner, ownerCounts.get(entry.owner) + 1);
+    }
+    if (!runtimeSet.has(entry.runtime)) {
+      errors.push("Asset ownership entry has an unknown runtime: " + String(entry.runtime) + ".");
+    }
+    if (typeof entry.domain !== "string" || entry.domain.trim() === "") {
+      errors.push("Asset ownership entry " + file + " must declare a domain.");
+    }
+    if (typeof entry.target !== "string" || entry.target.trim() === "") {
+      errors.push("Asset ownership entry " + file + " must declare a target.");
+    }
+    if (typeof entry.shared !== "boolean") {
+      errors.push("Asset ownership entry " + file + " must declare shared as a boolean.");
+    }
+    if (typeof entry.splitRequired !== "boolean") {
+      errors.push("Asset ownership entry " + file + " must declare splitRequired as a boolean.");
+    }
+    if (entry.disposition !== "PROPOSED" && entry.disposition !== "REVIEW_REQUIRED") {
+      errors.push("Asset ownership entry " + file + " has an invalid disposition.");
+    }
+    if (typeof entry.note !== "string" || entry.note.trim() === "") {
+      errors.push("Asset ownership entry " + file + " must include an evidence note.");
+    }
+    if (entry.disposition === "REVIEW_REQUIRED" && file !== "") reviewPaths.push(file);
+  }
+
+  for (const file of trackedSet) {
+    if (!entryPaths.has(file)) errors.push("Tracked path is missing from asset ownership manifest: " + file + ".");
+  }
+  for (const file of entryPaths) {
+    if (!trackedSet.has(file)) errors.push("Asset ownership manifest contains an untracked path: " + file + ".");
+  }
+
+  if (summaryIsRecord) {
+    const summaryOwnerCounts = summary.ownerCounts;
+    if (!summaryOwnerCounts || typeof summaryOwnerCounts !== "object" || Array.isArray(summaryOwnerCounts)) {
+      errors.push("Asset ownership summary ownerCounts must be an object.");
+    } else {
+      for (const owner of ownerSet) {
+        if (summaryOwnerCounts[owner] !== ownerCounts.get(owner)) {
+          errors.push("Asset ownership summary count does not match entries for owner " + owner + ".");
+        }
+      }
+      for (const owner of Object.keys(summaryOwnerCounts)) {
+        if (!ownerSet.has(owner)) errors.push("Asset ownership summary contains an unknown owner: " + owner + ".");
+      }
+    }
+    if (summary.reviewRequiredCount !== reviewPaths.length) {
+      errors.push("Asset ownership summary reviewRequiredCount does not match entries.");
+    }
+    if (!Array.isArray(summary.reviewRequired)) {
+      errors.push("Asset ownership summary reviewRequired must be an array.");
+    } else {
+      const declaredReviewPaths = summary.reviewRequired.map(item =>
+        item && typeof item.path === "string" ? normalize(item.path) : "",
+      );
+      if (declaredReviewPaths.length !== reviewPaths.length) {
+        errors.push("Asset ownership summary reviewRequired paths do not match entries.");
+      }
+      if (new Set(declaredReviewPaths).size !== declaredReviewPaths.length) {
+        errors.push("Asset ownership summary reviewRequired paths must be unique.");
+      }
+      for (const file of reviewPaths) {
+        if (!declaredReviewPaths.includes(file)) errors.push("Asset ownership reviewRequired summary is missing " + file + ".");
+      }
+      for (const file of declaredReviewPaths) {
+        if (!reviewPaths.includes(file)) errors.push("Asset ownership reviewRequired summary contains unexpected path " + file + ".");
+      }
+    }
+  }
+  if (workspaceDeclared && reviewPaths.length > 0) {
+    errors.push("Workspace creation/source migration is blocked while REVIEW_REQUIRED asset entries remain.");
+  }
+  return [...new Set(errors)];
+}
+
 export function calculateChangeImpact({ changedPaths, packages, globalPaths = GLOBAL_PATHS }) {
   const errors = [];
   const normalizedChanges = [...new Set(changedPaths.map(normalize).filter(Boolean))];

@@ -8,6 +8,7 @@ import {
   validatePackageGraph,
   validateRequiredJobCoverage,
   validateSourceBoundaries,
+  validateAssetOwnershipManifest,
 } from "./lib/monorepo-boundary-policy.mjs";
 
 const root = process.cwd();
@@ -62,7 +63,22 @@ for (const packagePath of [...workspaceSet].sort()) {
   const manifest = JSON.parse(await readFile(path.join(root, packagePath, "package.json"), "utf8"));
   packageManifests.push({ path: packagePath, manifest });
 }
+
 const errors = validatePackageGraph(packageManifests);
+const assetManifestPath = path.join(root, "docs/architecture/stage-1-g4-asset-ownership-manifest.json");
+let assetManifest;
+try {
+  assetManifest = JSON.parse(await readFile(assetManifestPath, "utf8"));
+} catch (error) {
+  errors.push("Unable to read G4 asset ownership manifest: " + error.message);
+}
+const trackedPaths = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\\0").filter(Boolean);
+errors.push(...validateAssetOwnershipManifest({
+  manifest: assetManifest,
+  trackedPaths,
+  workspaceDeclared: workspacePatterns.length > 0,
+}));
+
 async function walk(directory, output = []) {
   let entries = [];
   try { entries = await readdir(path.join(root, directory), { withFileTypes: true }); } catch { return output; }

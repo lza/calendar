@@ -9,6 +9,7 @@ import {
   validatePackageGraph,
   validateRequiredJobCoverage,
   validateSourceBoundaries,
+  validateAssetOwnershipManifest,
   packageKind,
   resolveAlias,
   resolveLocalSpecifier,
@@ -676,3 +677,99 @@ test("covers condition-only root exports, unmatched export conditions, and TypeS
   const fileMap = new Map([["packages/sdk/src/server.ts", {}]]);
   assert.equal(resolvePackageExportFile("packages/sdk", "./src/server.ts", fileMap), "packages/sdk/src/server.ts");
 });
+
+
+function assetOwnershipFixture() {
+  return {
+    ownerValues: ["sso", "calendar"],
+    runtimeValues: ["server", "documentation"],
+    source: { trackedBlobCount: 2 },
+    summary: {
+      trackedBlobCount: 2,
+      ownerCounts: { sso: 1, calendar: 1 },
+      reviewRequiredCount: 1,
+      reviewRequired: [{ path: "docs/review.md" }],
+    },
+    entries: [
+      { path: "app/service.ts", owner: "sso", domain: "identity", runtime: "server", target: "apps/sso/service.ts", shared: false, splitRequired: false, disposition: "PROPOSED", note: "SSO service." },
+      { path: "docs/review.md", owner: "calendar", domain: "governance", runtime: "documentation", target: "docs/review.md", shared: true, splitRequired: true, disposition: "REVIEW_REQUIRED", note: "Needs owner review." },
+    ],
+  };
+}
+
+test("validates complete asset inventory and blocks workspace creation until review entries are resolved", () => {
+  const manifest = assetOwnershipFixture();
+  assert.deepEqual(validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts", "docs/review.md"] }), []);
+  const blocked = validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts", "docs/review.md"], workspaceDeclared: true });
+  assert.ok(blocked.some(error => error.includes("Workspace creation/source migration is blocked")));
+  manifest.entries[1].disposition = "PROPOSED";
+  manifest.summary.reviewRequiredCount = 0;
+  manifest.summary.reviewRequired = [];
+  assert.deepEqual(validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts", "docs/review.md"], workspaceDeclared: true }), []);
+});
+
+test("fails closed for malformed asset manifest roots and ownership vocabularies", () => {
+  assert.ok(validateAssetOwnershipManifest({ manifest: null, trackedPaths: [] }).some(error => error.includes("must be an object")));
+  assert.ok(validateAssetOwnershipManifest({ manifest: [], trackedPaths: [] }).some(error => error.includes("must be an object")));
+  assert.ok(validateAssetOwnershipManifest({ manifest: {}, trackedPaths: [] }).some(error => error.includes("entries must be an array")));
+  assert.ok(validateAssetOwnershipManifest({ manifest: { entries: [] }, trackedPaths: null }).some(error => error.includes("paths must be an array")));
+  const manifest = assetOwnershipFixture();
+  manifest.ownerValues = "sso";
+  manifest.runtimeValues = null;
+  const errors = validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts", "docs/review.md"] });
+  assert.ok(errors.some(error => error.includes("declare owner values")));
+  assert.ok(errors.some(error => error.includes("declare runtime values")));
+  assert.ok(errors.some(error => error.includes("unknown owner")));
+  assert.ok(errors.some(error => error.includes("unknown runtime")));
+});
+
+test("rejects duplicate vocabularies, malformed entries, and invalid entry fields", () => {
+  const manifest = assetOwnershipFixture();
+  manifest.ownerValues = ["sso", "sso"];
+  manifest.runtimeValues = ["server", "server"];
+  manifest.entries = [
+    null,
+    [],
+    { path: "", owner: "unknown", domain: "", runtime: "unknown", target: "", shared: "false", splitRequired: 1, disposition: "INVALID", note: "" },
+    { path: "app/service.ts", owner: "sso", domain: "identity", runtime: "server", target: "apps/sso/service.ts", shared: false, splitRequired: false, disposition: "PROPOSED", note: "Duplicate." },
+  ];
+  manifest.source.trackedBlobCount = 2;
+  manifest.summary.trackedBlobCount = 2;
+  manifest.summary.ownerCounts = { sso: 1, unknown: 1 };
+  manifest.summary.reviewRequiredCount = 0;
+  manifest.summary.reviewRequired = [];
+  const errors = validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts", "app/service.ts", "orphan.ts", ""] });
+  for (const expected of [
+    "owner values must be unique","runtime values must be unique","non-empty strings","must be unique",
+    "entries must be objects","path must be a non-empty string","unknown owner","unknown runtime",
+    "must declare a domain","must declare a target","shared as a boolean","splitRequired as a boolean",
+    "invalid disposition","evidence note","Duplicate asset ownership entry path","Tracked path is missing",
+    "summary count does not match entries","summary contains an unknown owner",
+  ]) assert.ok(errors.some(error => error.includes(expected)), expected);
+});
+
+test("rejects stale counts, missing/untracked entries, and inconsistent review summaries", () => {
+  const manifest = assetOwnershipFixture();
+  manifest.source.trackedBlobCount = 99;
+  manifest.summary.trackedBlobCount = 99;
+  manifest.summary.ownerCounts = [];
+  manifest.summary.reviewRequiredCount = 0;
+  manifest.summary.reviewRequired = [{ path: "docs/unexpected.md" }, { path: "docs/unexpected.md" }];
+  manifest.entries.push({ path: "untracked.ts", owner: "sso", domain: "identity", runtime: "server", target: "apps/sso/untracked.ts", shared: false, splitRequired: false, disposition: "REVIEW_REQUIRED", note: "Missing from tracked files." });
+  const errors = validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts"] });
+  for (const expected of [
+    "source trackedBlobCount","summary trackedBlobCount","untracked path","ownerCounts must be an object",
+    "reviewRequiredCount does not match","reviewRequired paths do not match","reviewRequired paths must be unique",
+    "reviewRequired summary is missing","reviewRequired summary contains unexpected",
+  ]) assert.ok(errors.some(error => error.includes(expected)), expected);
+});
+
+test("rejects malformed summary and missing review arrays", () => {
+  const manifest = assetOwnershipFixture();
+  manifest.summary = null;
+  assert.ok(validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts", "docs/review.md"] }).some(error => error.includes("summary must be an object")));
+  const another = assetOwnershipFixture();
+  another.summary.reviewRequired = null;
+  assert.ok(validateAssetOwnershipManifest({ manifest: another, trackedPaths: ["app/service.ts", "docs/review.md"] }).some(error => error.includes("reviewRequired must be an array")));
+});
+

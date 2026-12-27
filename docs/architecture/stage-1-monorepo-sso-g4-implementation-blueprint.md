@@ -163,3 +163,8 @@
 - A text-level scan covered all 72 `lib/**` TypeScript/JavaScript sources and all 156 `app/**`, `components/**`, `scripts/**`, and `tests/**` TypeScript/JavaScript sources. Direct database-client imports are recorded per path in the manifest; they span Calendar page/query consumers and SSO account/auth/API/session/security consumers. No direct references were found in components/scripts/tests during this scan.
 - The only confirmed direct importer of `lib/observability/logger.ts` is `lib/db/client.ts`; `logEvent` has no other call sites in the 228 scanned source files. This narrows the current consumer set but does not resolve the logger's canonical platform runtime owner.
 - This scan is not a persisted AST/transitive import graph, nor a transaction call graph. Dynamic/relative imports and route-to-service behavior still require machine validation and targeted review. All 13 items remain REVIEW_REQUIRED.
+
+
+## 11. Batch 0 asset-manifest fail-closed gate
+
+The existing G3 monorepo boundary policy now also validates the G4 asset ownership manifest against `git ls-files`: every tracked path appears exactly once; each entry has a known owner/runtime and complete domain/target/shared/split/disposition/evidence fields; owner counts and `REVIEW_REQUIRED` summary are bidirectionally consistent; source and summary blob counts match the repository. If a workspace manifest is declared while any `REVIEW_REQUIRED` entry remains, the gate fails closed. The root-only state may retain explicitly tracked review blockers; this does not authorize source migration. The gate reuses the existing policy module and its 100% line/branch/function coverage requirement; no parallel inventory checker is introduced.

@@ -5614,3 +5614,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 2. 建立 table/query/transaction ownership 与测试层映射，按 SSO/Calendar 拆分混合壳的具体责任和验收。
 3. 决定 logger 的规范化平台 runtime 承载边界，并为 13 项逐一给出可审计处置。
 4. 全部 REVIEW_REQUIRED 清零且 fail-closed 校验通过后，才创建 workspace skeleton。
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：资产清单 fail-closed 门禁实现
+
+- 直接 importer 证据提交 `b9f6cc0eac7767ad4072a6104f446cd38d46ae7f` 的 Push CI Run `52086948121` 与 PR Shared CI Run `52086952437` 均 completed / success；TypeScript、全部 PostgreSQL tests、Drizzle contracts/baseline/deploy/ACL/rollback/archive、G3 gates 与 Next.js production build 通过。
+- 在现有 `scripts/lib/monorepo-boundary-policy.mjs` / `scripts/check-monorepo-boundaries.mjs` 中扩展资产清单校验，没有建立平行扫描器：校验 tracked path 一一覆盖、无重复/遗漏/虚构路径、owner/runtime/domain/target/shared/splitRequired/disposition/note 完整性、owner 统计、reviewRequired 双向一致、source/summary blob 数一致。
+- 增加 workspace 准入阻断：只要 `pnpm-workspace.yaml` 声明 workspace 且清单仍有 REVIEW_REQUIRED，就 fail closed；当前 root-only 结构允许显式登记的待复核项继续存在，避免为了清零而提前迁移代码。
+- 新增正/负向策略测试；既有 100% 行/分支/函数覆盖门禁继续适用。当前13项未处置前禁止创建workspace骨架或移动业务源码。
+- 本次实现提交的精确 SHA CI 待验收；本轮仅修改现有治理脚本、测试和台账，不创建新 tracked paths，不改业务runtime/DB/migrations。
