@@ -735,3 +735,59 @@ The above maps the 19 SSO-owned tables; the five Calendar-owned tables are mappe
 - 31 Route Handler direct entries remain inventoried. Five Calendar methods now have source-to-service crosswalks and an explicit missing-HTTP-test finding; the other handlers still require individual HTTP result mapping. The existing opt-in OPAQUE HTTP scenario remains distinct from the current CI-executed disabled-route tests.
 - Thirteen `REVIEW_REQUIRED` assets remain unchanged, including mixed shell assets, the combined Drizzle runtime/schema/migration authority and unresolved logger owner. Workspace creation and source movement remain unauthorized.
 - This was an evidence/documentation-only batch: no runtime, schema, migration, test behavior, or CI workflow changed.
+
+
+
+## 22. Thirty-one Route Handler source-behavior and HTTP-test crosswalk (2026-12-27)
+
+**Audited source baseline:** `d697328a3171ad9bec15ce13a429bee8f6241aef`. All 31 tracked `app/api/**/route.ts` files were re-read. This section records exported methods, explicit literal status codes found in the handler source, the previously inventoried direct service boundary, and the current HTTP-test evidence classification. Shared helpers may add common responses (for example rate-limit 429); the code list below contains only explicit status literals in each route file and is not an exhaustive runtime response catalog.
+
+### 22.1 Route source crosswalk
+
+| Route | Methods | Explicit status literals | HTTP test evidence |
+|---|---|---|---|
+| `/api/account/avatar` | GET, POST, DELETE | 400, 401, 404, 413, 415, 500 | No dedicated Route Handler HTTP test identified |
+| `/api/account/devices/[deviceId]` | DELETE | 400, 401, 404, 503 | No dedicated Route Handler HTTP test identified |
+| `/api/account/devices` | GET | 401 | No dedicated Route Handler HTTP test identified |
+| `/api/account/opaque-recovery-codes` | POST | 401, 404, 409, 422, 503 | Appears in opt-in multi-route HTTP suite; skipped in current Shared CI |
+| `/api/account/password` | PATCH | 400, 401, 409, 422, 500 | Appears in opt-in multi-route HTTP suite; skipped in current Shared CI |
+| `/api/account/profile` | PATCH | 401, 404, 422, 500 | Appears in opt-in multi-route HTTP suite; skipped in current Shared CI |
+| `/api/admin/annual-schedules/[id]` | PATCH, DELETE | 401, 403, 404, 422, 500 | No dedicated Route Handler HTTP test identified |
+| `/api/admin/annual-schedules/import` | POST | 201, 401, 403, 409, 422 | No dedicated Route Handler HTTP test identified |
+| `/api/admin/china-festivals/[id]` | PATCH, DELETE | 401, 403, 404, 422, 500 | No dedicated Route Handler HTTP test identified |
+| `/api/admin/china-festivals` | GET, POST | 201, 400, 401, 403, 409, 422 | No dedicated Route Handler HTTP test identified |
+| `/api/admin/holiday-rules/[id]` | PATCH, DELETE | 401, 403, 404, 422, 500 | No dedicated Route Handler HTTP test identified |
+| `/api/admin/holiday-rules/import` | POST | 201, 401, 403, 409, 422 | No dedicated Route Handler HTTP test identified |
+| `/api/auth/device-enrollment/finish` | POST | 401, 403, 409, 415, 422, 503 | Service/DB integration only; no dedicated HTTP test identified |
+| `/api/auth/device-enrollment/start` | POST | 401, 403, 503 | Service/DB integration only; no dedicated HTTP test identified |
+| `/api/auth/forgot-password` | POST | 422 | Appears in opt-in multi-route HTTP suite; skipped in current Shared CI |
+| `/api/auth/login` | POST | 401, 422, 500 | Appears in opt-in multi-route HTTP suite; skipped in current Shared CI |
+| `/api/auth/logout` | POST | implicit 200 success | Service/audit integration is not a Route Handler HTTP test |
+| `/api/auth/opaque/login/finish` | POST | 401, 404, 422 | Opt-in HTTP source skipped; disabled-prototype 404 unit route test runs |
+| `/api/auth/opaque/login/start` | POST | 404, 409, 422, 503 | Opt-in HTTP source skipped; disabled-prototype 404 unit route test runs |
+| `/api/auth/opaque/recovery/confirm-email` | POST | 400, 404, 503 | Service/DB integration only; no dedicated HTTP test identified |
+| `/api/auth/opaque/recovery/registration/finish` | POST | 404, 409, 422, 503 | Service/DB integration only; no dedicated HTTP test identified |
+| `/api/auth/opaque/recovery/registration/start` | POST | 404, 409, 422, 503 | Service/DB integration only; no dedicated HTTP test identified |
+| `/api/auth/opaque/recovery/start` | POST | 404, 422 | Service/DB integration only; no dedicated HTTP test identified |
+| `/api/auth/opaque/recovery/verify-code` | POST | 400, 404, 503 | Service/DB integration only; no dedicated HTTP test identified |
+| `/api/auth/opaque/registration/finish` | POST | 401, 404, 409, 422, 503 | Service/DB integration only; no dedicated HTTP test identified |
+| `/api/auth/opaque/registration/start` | POST | 401, 404, 409, 422, 503 | Service/DB integration only; no dedicated HTTP test identified |
+| `/api/auth/register` | POST | 200, 422, 500 | Appears in opt-in multi-route HTTP suite; skipped in current Shared CI |
+| `/api/auth/reset-password` | POST | 400, 422, 500 | Appears in opt-in multi-route HTTP suite; skipped in current Shared CI |
+| `/api/festivals/[id]` | PATCH, DELETE | 400, 401, 404, 422, 500 | No dedicated Route Handler HTTP test identified |
+| `/api/festivals` | GET, POST | 201, 401, 422, 500 | No dedicated Route Handler HTTP test identified |
+| `/api/settings` | PATCH | 401, 422, 500 | No dedicated Route Handler HTTP test identified |
+
+### 22.2 Actual HTTP test execution boundary
+
+- `tests/opaque-login-http.integration.test.ts` is one opt-in multi-route HTTP scenario. Its source exercises nine paths: OPAQUE login start/finish, legacy login/register/forgot-password/reset-password, account password update, OPAQUE recovery-code issuance and account profile update.
+- It requires `OPAQUE_HTTP_TEST_ENABLED=true` plus its isolated PostgreSQL/key-provider prerequisites. The current Shared CI does not set that opt-in flag; the suite is therefore source evidence, not an executed result in the current CI run.
+- `tests/opaque-login-routes.test.ts` executes the feature-disabled OPAQUE login start/finish 404 behavior. It does not cover the enabled protocol path or the other 29 Route Handler files.
+- Calendar, account, device, password, recovery and audit PostgreSQL integration suites predominantly call service functions and assert database/audit/rollback results. They remain valid service/DB evidence but are not counted as Route Handler HTTP coverage.
+- The current PR test-layer mapping gate defers Draft PRs; PR #72 remaining Draft is not evidence that its per-route HTTP test mapping has passed.
+
+### 22.3 Acceptance gaps and next actions
+
+The 31-file source inventory is complete, and all methods/direct service imports are recorded. The source behavior crosswalk now records explicit status literals, but no claim is made that each route has an executed HTTP test. The remaining route acceptance work is to build isolated HTTP tests with status/body/schema/auth-denial/session-cookie assertions and before/after DB, audit and rollback outcomes for each method. Shared rate-limit responses and implicit success statuses must be asserted where applicable. Tests must execute in Shared CI rather than remain opt-in and skipped; coverage must not be achieved by weakening gates or counting service-level tests as HTTP coverage.
+
+This section is evidence-only. No Route Handler behavior, runtime, schema, migration, test implementation or CI workflow changed.

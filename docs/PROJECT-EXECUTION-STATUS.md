@@ -5844,3 +5844,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Commit `8cfaa63b461c05514e8969bbc258d20613598d50`：Push CI Run `52100151556` success；PR Shared CI Run `52100155631` / Job `161098969928` 45/45 steps success。PR #72 仍 Open / Draft / Unmerged。
 - 下一批：对24表映射补齐仍未逐列确认的调用者与断言；完成31条Route Handler HTTP acceptance crosswalk；继续事务helper递归和13项REVIEW_REQUIRED处置。workspace仍不准入。
 
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：31 个 Route Handler 源行为与 HTTP 测试交叉映射
+
+- 审计基线：`d697328a3171ad9bec15ce13a429bee8f6241aef`。重新读取全部31个 `app/api/**/route.ts`，核验导出HTTP methods、显式状态码字面量和直接服务依赖；既有完整route direct-entry inventory保持不变。
+- 蓝图新增 §22；manifest 的 `routeHandlerAudit.behaviorCrosswalk` 增加31条路径的方法、显式状态码与HTTP测试处置；明确共享限流helper可能提供429、隐式200成功不一定以字面量出现。
+- 核验 `tests/opaque-login-http.integration.test.ts` 源码涉及九条路径，但依赖 `OPAQUE_HTTP_TEST_ENABLED=true` 和隔离数据库/密钥；当前 Shared CI 未设置该flag，不能计为本轮CI已执行覆盖。当前CI执行的 `opaque-login-routes.test.ts` 只验证OPAQUE prototype关闭时 login start/finish 返回404。
+- Calendar/admin/device/recovery等service/DB integration仍不能作为Route Handler HTTP覆盖；PR #72 Draft状态下 test-layer mapping gate defer，不视为测试映射通过。31条路由的实际HTTP status/body/schema/auth/session-cookie/DB-before-after/audit/rollback断言仍是G4开放项。
+- Commit `d697328a3171ad9bec15ce13a429bee8f6241aef`：Push CI Run `52100707942` success；PR Shared CI Run `52100712989` / Job `161100758512` 45/45 steps success。PR #72 继续 Open / Draft / Unmerged。
+- 本批仅文档/manifest更新，无runtime/schema/migration/test behavior/CI workflow变更；13项REVIEW_REQUIRED不变。下一批应把逐路由HTTP验收设计与实际测试实现纳入后续适当阶段，不提前创建workspace或移动源码。
+

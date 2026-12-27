@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
+    "auditedHead": "d697328a3171ad9bec15ce13a429bee8f6241aef",
     "auditedAt": "2026-12-27",
     "status": "PARTIAL_BLOCKED",
     "method": [
@@ -5515,7 +5515,7 @@
       ]
     },
     "routeHandlerAudit": {
-      "auditedHead": "87382ab95c29abe034abcbe37a7544991e59cb46",
+      "auditedHead": "d697328a3171ad9bec15ce13a429bee8f6241aef",
       "trackedRouteHandlerCount": 31,
       "methodAndDirectServiceInventory": [
         {
@@ -5744,7 +5744,473 @@
           "directServiceBoundary": "session; calendar schemas; calendar-drizzle"
         }
       ],
-      "scope": "All 31 Route Handler source files individually inspected for exported HTTP methods and direct @/lib imports. This is direct-entry evidence only; it does not establish transitive call graph or route behavioral acceptance."
+      "scope": "All 31 Route Handler source files individually inspected for exported HTTP methods and direct @/lib imports. This is direct-entry evidence only; it does not establish transitive call graph or route behavioral acceptance.",
+      "behaviorCrosswalk": [
+        {
+          "route": "/api/account/avatar",
+          "methods": [
+            "GET",
+            "POST",
+            "DELETE"
+          ],
+          "explicitStatusCodes": [
+            "400",
+            "401",
+            "404",
+            "413",
+            "415",
+            "500"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "account-profile-audit; session; rate-limit; bounded form/avatar parsing"
+        },
+        {
+          "route": "/api/account/devices/[deviceId]",
+          "methods": [
+            "DELETE"
+          ],
+          "explicitStatusCodes": [
+            "400",
+            "401",
+            "404",
+            "503"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "session; rate-limit; auth-persistence"
+        },
+        {
+          "route": "/api/account/devices",
+          "methods": [
+            "GET"
+          ],
+          "explicitStatusCodes": [
+            "401"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "session; rate-limit; account-devices"
+        },
+        {
+          "route": "/api/account/opaque-recovery-codes",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "404",
+            "409",
+            "422",
+            "503"
+          ],
+          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
+          "directServiceBoundary": "session; rate-limit; opaque-recovery-code-store; opaque-login-state; opaque-server"
+        },
+        {
+          "route": "/api/account/password",
+          "methods": [
+            "PATCH"
+          ],
+          "explicitStatusCodes": [
+            "400",
+            "401",
+            "409",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
+          "directServiceBoundary": "session; rate-limit; password-change; auth schemas"
+        },
+        {
+          "route": "/api/account/profile",
+          "methods": [
+            "PATCH"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "404",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
+          "directServiceBoundary": "session; rate-limit; account-profile-audit; auth schemas"
+        },
+        {
+          "route": "/api/admin/annual-schedules/[id]",
+          "methods": [
+            "PATCH",
+            "DELETE"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "403",
+            "404",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "admin schemas; session; calendar-version-drizzle"
+        },
+        {
+          "route": "/api/admin/annual-schedules/import",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "201",
+            "401",
+            "403",
+            "409",
+            "422"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "session; holiday-import parser/service; calendar-version-drizzle"
+        },
+        {
+          "route": "/api/admin/china-festivals/[id]",
+          "methods": [
+            "PATCH",
+            "DELETE"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "403",
+            "404",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "admin schemas; session; calendar-drizzle; China festival schemas"
+        },
+        {
+          "route": "/api/admin/china-festivals",
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "201",
+            "400",
+            "401",
+            "403",
+            "409",
+            "422"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "admin schemas; session; calendar-drizzle; China festival schemas"
+        },
+        {
+          "route": "/api/admin/holiday-rules/[id]",
+          "methods": [
+            "PATCH",
+            "DELETE"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "403",
+            "404",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "admin schemas; session; calendar-version-drizzle"
+        },
+        {
+          "route": "/api/admin/holiday-rules/import",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "201",
+            "401",
+            "403",
+            "409",
+            "422"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "session; holiday-import parser/service; calendar-version-drizzle"
+        },
+        {
+          "route": "/api/auth/device-enrollment/finish",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "403",
+            "409",
+            "415",
+            "422",
+            "503"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "session; rate-limit; device-enrollment"
+        },
+        {
+          "route": "/api/auth/device-enrollment/start",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "403",
+            "503"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "session; rate-limit; device-enrollment"
+        },
+        {
+          "route": "/api/auth/forgot-password",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "422"
+          ],
+          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
+          "directServiceBoundary": "password-reset; password-reset-request-audit; email-control; rate-limit"
+        },
+        {
+          "route": "/api/auth/login",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
+          "directServiceBoundary": "password verification; session; login-audit; rate-limit"
+        },
+        {
+          "route": "/api/auth/logout",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "session"
+        },
+        {
+          "route": "/api/auth/opaque/login/finish",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "404",
+            "422"
+          ],
+          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI;DISABLED_ROUTE_404_UNIT_TEST",
+          "directServiceBoundary": "opaque-login-state; opaque-server; opaque-login; session; login-audit; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/login/start",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "404",
+            "409",
+            "422",
+            "503"
+          ],
+          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI;DISABLED_ROUTE_404_UNIT_TEST",
+          "directServiceBoundary": "opaque-server; opaque-dummy-record; opaque-identifiers; opaque-login-state; login-audit; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/recovery/confirm-email",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "400",
+            "404",
+            "503"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "opaque-account-recovery-email; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/recovery/registration/finish",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "404",
+            "409",
+            "422",
+            "503"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "opaque-account-recovery-completion; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/recovery/registration/start",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "404",
+            "409",
+            "422",
+            "503"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "opaque-recovery-registration; opaque-server; opaque-identifiers; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/recovery/start",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "404",
+            "422"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "opaque-account-recovery-email; password-reset-email-control; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/recovery/verify-code",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "400",
+            "404",
+            "503"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "opaque-recovery-code-consumption; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/registration/finish",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "404",
+            "409",
+            "422",
+            "503"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "opaque-registration; session; rate-limit"
+        },
+        {
+          "route": "/api/auth/opaque/registration/start",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "404",
+            "409",
+            "422",
+            "503"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "opaque-registration; opaque-server; session; rate-limit"
+        },
+        {
+          "route": "/api/auth/register",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "200",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
+          "directServiceBoundary": "account-registration; password; auth schemas; rate-limit"
+        },
+        {
+          "route": "/api/auth/reset-password",
+          "methods": [
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "400",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
+          "directServiceBoundary": "password-reset-consumption; password; auth schemas; rate-limit"
+        },
+        {
+          "route": "/api/festivals/[id]",
+          "methods": [
+            "PATCH",
+            "DELETE"
+          ],
+          "explicitStatusCodes": [
+            "400",
+            "401",
+            "404",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas"
+        },
+        {
+          "route": "/api/festivals",
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "explicitStatusCodes": [
+            "201",
+            "401",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas"
+        },
+        {
+          "route": "/api/settings",
+          "methods": [
+            "PATCH"
+          ],
+          "explicitStatusCodes": [
+            "401",
+            "422",
+            "500"
+          ],
+          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "directServiceBoundary": "session; calendar schemas; calendar-drizzle"
+        }
+      ],
+      "httpTestExecution": {
+        "auditedHead": "d697328a3171ad9bec15ce13a429bee8f6241aef",
+        "optInSuite": "tests/opaque-login-http.integration.test.ts",
+        "optInPaths": [
+          "/api/auth/opaque/login/start",
+          "/api/auth/opaque/login/finish",
+          "/api/auth/login",
+          "/api/auth/register",
+          "/api/auth/forgot-password",
+          "/api/auth/reset-password",
+          "/api/account/password",
+          "/api/account/opaque-recovery-codes",
+          "/api/account/profile"
+        ],
+        "optInFlag": "OPAQUE_HTTP_TEST_ENABLED=true",
+        "currentSharedCi": "NOT_EXECUTED_OPT_IN_FLAG_NOT_SET",
+        "disabledRouteSuite": {
+          "source": "tests/opaque-login-routes.test.ts",
+          "paths": [
+            "/api/auth/opaque/login/start",
+            "/api/auth/opaque/login/finish"
+          ],
+          "evidence": "Feature-disabled 404 handler behavior only."
+        },
+        "serviceIntegrationLimitation": "Service/DB integration suites are not counted as Route Handler HTTP coverage.",
+        "draftPrGate": "The PR test-layer mapping gate defers Draft PRs; Draft status is not a passing test-layer mapping result."
+      }
     },
     "tableServiceAccessAudit": {
       "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
@@ -6480,7 +6946,7 @@
       }
     },
     "testLayerAudit": {
-      "auditedHead": "8cfaa63b461c05514e8969bbc258d20613598d50",
+      "auditedHead": "d697328a3171ad9bec15ce13a429bee8f6241aef",
       "inspectedIntegrationSuites": 20,
       "findings": [
         "Most inspected auth/security/device/recovery/audit integration suites invoke service functions and verify DB/audit/rollback behavior rather than calling Route Handlers.",
@@ -6488,13 +6954,17 @@
         "opaque-login-http.integration.test.ts contains one opt-in multi-route HTTP scenario covering nine endpoint paths, but is skipped in current Shared CI because OPAQUE_HTTP_TEST_ENABLED is not set (and it also requires a test DB and file key provider).",
         "No evidence establishes independent HTTP business-result assertions for all 31 handlers.",
         "Calendar data integration suite is PostgreSQL service/DB evidence for five Calendar-owned tables and related User/AuthAuditEvent references; it does not call the five Calendar Route Handler methods audited in §20. No dedicated Calendar Route Handler HTTP integration suite was found in tracked tests at this head.",
-        "SSO persistence suites provide PostgreSQL service/DB evidence across identity/session, device enrollment/revocation, OPAQUE login/recovery/registration, recovery-code cardinality/rotation, password reset/email circuit breaker, key rotation and audit rollback. They do not replace per-Route-Handler HTTP status/body/cookie assertions."
+        "SSO persistence suites provide PostgreSQL service/DB evidence across identity/session, device enrollment/revocation, OPAQUE login/recovery/registration, recovery-code cardinality/rotation, password reset/email circuit breaker, key rotation and audit rollback. They do not replace per-Route-Handler HTTP status/body/cookie assertions.",
+        "All 31 Route Handler files were re-read for methods, explicit status literals and direct service boundaries. The source crosswalk is recorded in routeHandlerAudit.behaviorCrosswalk.",
+        "The opt-in HTTP suite covers nine endpoint paths in source but is skipped in current Shared CI because OPAQUE_HTTP_TEST_ENABLED is not set; the disabled-route suite executes only the OPAQUE login start/finish 404 paths.",
+        "No dedicated Route Handler HTTP suite was identified for the Calendar/admin/device/recovery routes; their existing service/DB tests are not HTTP coverage."
       ],
       "limits": [
         "Service/DB integration evidence is not counted as HTTP Route Handler coverage.",
         "The opt-in HTTP scenario is source-level evidence only for the current Shared CI configuration.",
         "Calendar Route Handler status/body/auth/DB-before-after/audit/rollback assertions remain missing; do not count service-level DB tests as HTTP coverage.",
-        "The first-pass SSO table map does not imply every SSO route has an independent HTTP integration assertion; retain route-level crosswalk as a separate acceptance artifact."
+        "The first-pass SSO table map does not imply every SSO route has an independent HTTP integration assertion; retain route-level crosswalk as a separate acceptance artifact.",
+        "The 31-route status/source crosswalk does not prove executed HTTP behavior. Each method still needs HTTP assertions for status/body/schema/auth/session cookie and DB/audit/rollback outcomes."
       ],
       "opaqueRecoveryCompletion": {
         "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
