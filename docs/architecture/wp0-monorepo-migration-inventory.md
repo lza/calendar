@@ -605,7 +605,7 @@ WP0 是**证据盘点、只读盘点与事实核验、差距识别与整改分�
 | 目标阶段 | 待办整改项 | WP0 证据 / 现状 | 依赖与风险 | 后续验收条件 |
 |---:|---|---|---|---|
 | 1 Monorepo / SSO 总体架构 | 冻结 workspace / package 边界、SSO 与 Calendar 依赖方向、Server/Client 与 server-only 边界 | 当前无 pnpm workspace；根包仍为单应用；12 Server / 1 Client page-layout 入口，10 Client Components；未发现 Server Action，但缺少显式 server-only import 防护 | WP0 先完成资产/依赖证据；不得在 WP0 创建 workspace 或移动代码 | ADR/依赖图批准；包边界可执行；server-only/client import boundary 有 CI 正反向测试 |
-| 2 身份认证、授权、审计与多租户模型 | 冻结 User/credential/session/device/key/audit 的权威归属、主体/租户/角色/权限数据契约与生命周期 | 19 张身份/认证/密钥/恢复/审计候选表；现状仍为单数据库；已有身份与角色快照检查 | 依赖阶段 1 架构边界；不能在 WP0 重构身份模型 | 权威数据模型、租户关系、身份生命周期、角色/权限语义及审计契约获批，并有模型/迁移/负向测试 |
+| 2 身份认证、授权、审计与多租户模型 | 冻结 User/credential/session/device/key/audit 的权威归属、主体/租户/角色/权限数据契约与生命周期；确认设备登记原型开关的服务端执行语义 | 19 张身份/认证/密钥/恢复/审计候选表；现状仍为单数据库；已有身份与角色快照检查；DEVICE_ENROLLMENT_PROTOTYPE_ENABLED 仅由 app/account/page.tsx 传入 UI prop，device-enrollment start/finish API routes 未读取该开关；生产环境另由 NODE_ENV origin gate 拒绝 | 依赖阶段 1 架构边界；WP0 仅记录 flag/UI/API 事实，不在 WP0 修改受保护 API | 权威数据模型、租户关系、身份生命周期、角色/权限语义及审计契约获批；设备登记 feature flag 是否必须服务端强制及其拒绝/审计行为明确，并有正负向 API 测试 |
 | 3 PostgreSQL 无物理外键规范 | 对所有新旧表、索引、约束、trigger、ACL 建立持续无物理 FK / 禁止用户 trigger 门禁 | 当前 24 表 Drizzle baseline；CI 已验证无物理 FK / user trigger；历史 Prisma SQL 仅归档 | 当前证据是当前 baseline 与 CI 状态，不替代未来 schema 演进门禁 | 空库与升级路径均通过 catalog 检查；禁止项的负向测试可证明门禁会失败 |
 | 4 逻辑引用与应用层完整性 | 完成逐字段逻辑引用契约、跨表所有权、租户范围、生命周期、删除/撤销与并发一致性校验 | 24 表 owner/reference 第一轮矩阵；Calendar 4 个字段引用 SSO User；Session/Device/Recovery 等引用仍需服务层逐项证明 | 依赖阶段 2/3 的权威身份和数据库约束；WP0 只补齐引用证据，不实现业务校验 | 每个引用字段均有 owner、目标类型、scope、写入/读取校验、失败语义、并发/回滚测试 |
 | 5 Drizzle 权威切换、逻辑引用与历史外键清理 | 完成 Prisma runtime/config/test/migration 逻辑彻底剥离；Drizzle 空库 baseline → final schema；API DTO 验证统一使用 Zod/drizzle-zod 方案；逐用例事务回滚策略 | 根包未发现 Prisma runtime dependency；24 表、72 drizzle-zod schema、2 Drizzle migrations；28 Prisma migrations 只读归档；avatar multipart 使用自定义 parser；27 integration files 的 rollback 仅为 file-level/部分路径证据 | 依赖阶段 4 逻辑引用契约；不得在 WP0 扩大 ORM 替换或批量改测试 | 从空库可重建最终 schema；迁移幂等；无 Prisma runtime；API DTO 验证有明确 schema；普通 DB 测试回滚，真实提交/并发/HTTP 例外有证明 |
@@ -613,7 +613,7 @@ WP0 是**证据盘点、只读盘点与事实核验、差距识别与整改分�
 | 7 Calendar 子应用 | 将 Calendar 业务表、服务、页面/API、配置和测试迁入独立应用边界 | 5 张 Calendar 候选表；Calendar 页面/API 与 SSO 身份/审计有当前耦合 | 依赖阶段 1 package 边界及阶段 6 SSO 契约；WP0 不移动业务代码 | Calendar 可独立构建、测试、部署；仅通过稳定 SSO/授权/审计契约交互 |
 | 8 PDP / PEP 多租户授权 | 建立统一 PEP/PDP、AuthorizationIntent 多阶段状态机、Execution Fence、租户/对象/字段范围与撤权竞态控制 | 39 API operations、9 Server Component reads outcome 均 pending；未确认统一运行时 PEP adapter；部分 admin route 直接检查 ADMIN role snapshot | 依赖阶段 2 身份/租户模型、阶段 6/7 应用边界；WP0 只追踪入口与调用链 | 所有受保护入口走统一 PEP；拒绝/撤权/并发/重放/对象替换/字段范围有完整测试与审计 |
 | 9 管理后台治理 | 统一管理操作的授权、审批策略、审计事件、只读审计查询和高风险操作控制 | 6 个 admin route files 的 10 个 operations 直接检查 ADMIN snapshot；管理页面有角色快照控制 | 依赖阶段 2 授权模型与阶段 8 PEP；不得在 WP0 改管理 API | 管理操作目录、权限策略、审计与高风险控制完整；无直接绕过 PEP 的入口 |
-| 10 集成、安全验收与部署 | 建立完整 E2E/三层 coverage gates；修复生产双角色、环境变量、SMTP/key mount、管理员初始化；加固备份/恢复与演练 | 25 unit / 27 integration / 0 E2E；全局 100% coverage 未证明；Ubuntu/Compose 与 Drizzle 双角色契约不兼容；备份仅本地 gzip，缺加密/异地/演练 | 依赖阶段 1–9 的稳定架构和应用；WP0 只记录部署/coverage/backup 证据，不改生产部署链路 | 业务流程 E2E 与覆盖门禁达到批准目标；部署可重复；最小权限初始化；备份加密/保留/完整性/恢复演练通过 |
+| 10 集成、安全验收与部署 | 建立完整 E2E/三层 coverage gates；修复生产双角色、环境变量、SMTP/key mount、管理员初始化；加固备份/恢复与演练 | 25 unit / 27 integration / 0 E2E；全局 100% coverage 未证明；Ubuntu/Compose 与 Drizzle 双角色契约不兼容；Compose app 仅注入 NODE_ENV/PORT/DATABASE_URL/ADMIN_EMAIL/ADMIN_PASSWORD，缺 MIGRATION_DATABASE_URL、DATABASE_ENVIRONMENT、SMTP_*/APP_URL/AUTH_KEY_FILE mount/AUTH_TRUSTED_CLIENT_IP_HEADER/密码重置策略；Dockerfile 无 NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY build ARG；deploy 默认 calendar_user 与 runtime/migrator 双角色契约不一致；备份仅本地 gzip，缺加密/异地/演练 | 依赖阶段 1–9 的稳定架构和应用；WP0 只记录部署/coverage/backup 证据，不改生产部署链路 | 业务流程 E2E 与覆盖门禁达到批准目标；Compose/Ubuntu 注入与 Drizzle 双角色、SMTP/APP_URL/key mount/public build key、最小权限初始化及备份恢复演练全部通过 |
 
 上述清单是十阶段既有计划的阶段待办分流视图，不是新的阶段矩阵或平行状态系统。后续每项整改仍须回填既有中央矩阵与 GOV ID；没有适用 GOV ID 的项目先标注“待关联既有要求/待审批新增要求”，不得伪造 ID。
 
@@ -798,3 +798,15 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - 继续核验 `DEVICE_ENROLLMENT_PROTOTYPE_ENABLED`、test-only OPAQUE variables、CI-only flags、`DEPLOYMENT_ENVIRONMENT`、observability/runtime metadata 等变量的真实消费者；不能仅凭 ambient typing 认定变量被使用。
 - 核对所有 script、workflow、Docker build args 与 Compose environment 的注入关系，记录未使用、重复、默认值不一致和 secret exposure 风险。
 - 对每个差距登记目标阶段、依赖/风险和可执行验收条件；WP0 仅完成证据分流，不修改部署和应用实现。
+
+
+### 31.4 第二轮逐项 consumer 复核与未完成变量分流
+
+- DEVICE_ENROLLMENT_PROTOTYPE_ENABLED：app/account/page.tsx 仅把布尔值传给 components/account-settings.tsx；app/api/auth/device-enrollment/start/route.ts 与 finish/route.ts 均不读取该 flag。lib/security/device-enrollment.ts 另以 NODE_ENV=production 拒绝 origin。服务端是否必须同时检查 prototype flag、关闭时的 HTTP/审计语义，归阶段 2 冻结；WP0 不修改 route。
+- AUTH_TRUSTED_CLIENT_IP_HEADER：lib/auth-rate-limit.ts 将该值传给 lib/security/client-ip.ts；helper 只允许精确值 x-real-ip。deploy-ubuntu.sh 写入 x-real-ip，但 docker-compose.yml app environment 未透传；归阶段 10。
+- DEPLOYMENT_ENVIRONMENT / OTEL_SERVICE_NAME / npm_package_version：lib/observability/logger.ts 消费；默认依次回退 NODE_ENV、carve-time-calendar、unknown。它们是日志资源元数据，不等于数据库环境校验；DB 操作仍由 lib/database-target.ts 单独验证 DATABASE_ENVIRONMENT。
+- NEXT_DIST_DIR：next.config.ts 使用，隔离 HTTP integration test build directory；OPAQUE_HTTP_TEST_ENABLED：tests/opaque-login-http.integration.test.ts 控制真实 HTTP 子进程测试；OPAQUE_TEST_EMAIL/PASSWORD 与 OPAQUE_TEST_ALLOW_EXTERNAL_EMAIL 由 scripts/seed-opaque-test-account.ts 消费。
+- DATABASE_ADMIN_URL / DATABASE_ROLE_PROVISION_CONFIRMATION：scripts/provision-database-roles.mjs；DATABASE_RESET_CONFIRMATION / DATABASE_SEED_CONFIRMATION：lib/database-target.ts；DATABASE_EXPECTED_SERVER_ADDRESS：scripts/assert-database-target.ts。均为 operator-only，不得注入 app service。
+- ADMIN_INITIALIZED：仅 deploy-ubuntu.sh 首次管理员流程；POSTGRES_DB/USER/PASSWORD：Compose DB service 与 deploy 脚本；APP_DOMAIN：deploy 脚本生成 Caddy ingress 配置。它们不是 web app runtime feature flags。
+- PATH 为 shell/process ambient；CI 由 lib/database-target.ts 用于 test-target guard；NEXT_TELEMETRY_DISABLED 由 Dockerfile/CI 使用。types/environment.d.ts 的 optional declarations 不替代 runtime validation。
+- 以上仍是只读证据；DEVICE_ENROLLMENT flag 语义归阶段 2，Compose/Dockerfile/Ubuntu 环境注入归阶段 10。不得在 WP0 改 API、Compose、Dockerfile 或部署脚本。

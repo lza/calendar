@@ -5110,3 +5110,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 部署差异再次得到源码确认：Compose app 仅注入 `DATABASE_URL`、`ADMIN_EMAIL`、`ADMIN_PASSWORD`，未注入 `MIGRATION_DATABASE_URL`、`DATABASE_ENVIRONMENT`、SMTP、`APP_URL`、`AUTH_KEY_FILE`、trusted proxy header、password-reset policy 与 prototype flags；deploy 脚本却在 app 容器内调用 Drizzle deploy。Dockerfile 未提供 `NEXT_PUBLIC_OPAQUE_SERVER_PUBLIC_KEY` build arg，Compose 未挂载 `AUTH_KEY_FILE`；deploy 生成的 `AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip` 也未透传 app 容器。
 - 上述均为当前部署配置的证据差距，分流阶段 10；不在 WP0 修改 Compose、Dockerfile、部署脚本或生产配置。其余变量（含 test-only、CI-only、ambient/runtime metadata）仍需完成逐变量 consumer/default/validation/secret-scope 对照。
 - WP0 仍 IN_PROGRESS；本轮只增加证据，不改变阶段准入。十阶段 × G0–G4 的 50 个单元仍全部 NOT_STARTED。
+
+
+### 2026-12-27：Environment consumer 第二轮复核补充
+
+- 进一步核实 DEVICE_ENROLLMENT_PROTOTYPE_ENABLED 只控制 account UI prop，API start/finish routes 不检查该 flag；生产 NODE_ENV origin gate 独立存在。该服务端 feature-gate 契约登记阶段 2 待办。
+- 补齐 DEPLOYMENT_ENVIRONMENT / OTEL_SERVICE_NAME / npm_package_version、NEXT_DIST_DIR、OPAQUE_HTTP_TEST_ENABLED、OPAQUE_TEST_*、DATABASE_ROLE_PROVISION_CONFIRMATION、DATABASE_EXPECTED_SERVER_ADDRESS、ADMIN_INITIALIZED、APP_DOMAIN 等实际消费者；ambient typing 不视为 runtime validation。
+- 最新分支 HEAD 8d38f3d9f813718f050c0028909aefa3a3bcc088 的 PR CI Run 52055449757 43/43 success；Push Run 52055444250 success。
+- 本轮仍只做源码、配置、CI 和脚本的只读证据映射；阶段 2/10 整改留在对应待办，不在 WP0 实施。
