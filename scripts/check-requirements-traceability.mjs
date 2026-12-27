@@ -1,10 +1,14 @@
 import { access, readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { validateStageProgressMatrix } from "./lib/stage-progress-matrix-policy.mjs";
+import { validateWp0RemediationDisposition } from "./lib/wp0-remediation-disposition-policy.mjs";
 
 const matrixPath = "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md";
 const registerPath = "docs/architecture/PLATFORM-DECISION-REGISTER.md";
+const inventoryPath = "docs/architecture/wp0-monorepo-migration-inventory.md";
 const matrix = await readFile(matrixPath, "utf8");
 const register = await readFile(registerPath, "utf8");
+const inventory = await readFile(inventoryPath, "utf8");
 const header = "| Requirement ID | 关联决策 ID | 全局要求 | 权威规范 | 主要代码入口 | 自动化测试/检查 | CI 门禁 | 证据 SHA | 状态/缺口 |";
 const lines = matrix.split(/\r?\n/);
 const headerIndex = lines.indexOf(header);
@@ -44,7 +48,7 @@ if (headerIndex < 0) {
     for (const [label, value] of [["requirement", requirement], ["authoritative standard", authority], ["code entry", code], ["test/check", tests], ["CI gate", ci], ["status/gap", status]]) {
       if (!value || value === "—" || value === "-") errors.push("Line " + row.line + ": " + id + " has no " + label + " declaration.");
     }
-    const declared = lifecycle.filter(state => new RegExp("\\b" + state + "\\b").test(status));
+    const declared = lifecycle.filter(state => new RegExp("\b" + state + "\b").test(status));
     if (!declared.includes("APPROVED")) errors.push("Line " + row.line + ": " + id + " must explicitly declare APPROVED.");
     if (!declared.includes("DOCUMENTED")) errors.push("Line " + row.line + ": " + id + " must explicitly declare DOCUMENTED.");
     if (!declared.some(state => ["IMPLEMENTED", "CI_VERIFIED", "RELEASE_ACCEPTED", "PENDING", "MISSING"].includes(state))) {
@@ -72,6 +76,25 @@ if (headerIndex < 0) {
   }
 }
 errors.push(...validateStageProgressMatrix(matrix).map(error => "Stage progress matrix: " + error));
+
+let changedPaths = [];
+if (process.env.GITHUB_EVENT_PATH) {
+  const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
+  if (event.pull_request) {
+    const govRow = lines.find(line => line.startsWith("| GOV-GOVERNANCE-003 |"));
+    const evidence = govRow?.split("|").slice(1, -1).map(cell => cell.trim())[7] ?? "";
+    const baselineSha = evidence.match(/\b[0-9a-f]{40}\b/i)?.[0];
+    if (!baselineSha) errors.push("GOV-GOVERNANCE-003 must declare its documentation baseline SHA before enforcing stage implementation timing.");
+    else {
+      try {
+        changedPaths = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACMR", baselineSha + "..." + event.pull_request.head.sha], { encoding: "utf8" }).trim().split(/\r?\n/).filter(Boolean);
+      } catch {
+        errors.push("Unable to compute changed paths since the approved WP0 disposition baseline commit.");
+      }
+    }
+  }
+}
+errors.push(...validateWp0RemediationDisposition({ inventoryMarkdown: inventory, traceabilityMarkdown: matrix, changedPaths }));
 
 if (errors.length) {
   for (const error of errors) console.error("ERROR: " + error);

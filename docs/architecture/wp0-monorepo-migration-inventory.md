@@ -641,7 +641,7 @@ WP0 继续 IN_PROGRESS。本节把“WP0 只记录证据、后续整改回到目
 - ADR-029 与 GOV-GOVERNANCE-003 已纳入全局决策登记册、全局索引、需求治理生命周期、十阶段规范、AGENTS、中央追踪矩阵、治理闭环与文档生命周期登记册。
 - 文档基线提交：`d061cae775a7741ab4861f0a97a024bcb495cb9f`；第一次 PR CI 在 traceability gate 暴露状态字段契约缺失。提交 `353e45e942dc6672739be8fdbd5c91af2e3e73d3` 修正后，检查器指出待验证状态中不应出现 `CI_VERIFIED` token。最终在 `d147059607910d2a62e7d34f254cfd74dc3bad4d` 将实现/验证缺口如实声明为 PENDING，未修改或放宽检查器。
 - 最终 PR CI Run `52051765487` / Job `160944238389`：42/42 steps success；Push CI Run `52051761823` success。覆盖 traceability、document registry、Typecheck、Drizzle lifecycle、空库 baseline、ACL、rollback/retry、Unit + PostgreSQL integration、cleanup 与 Next.js production build。
-- GOV-GOVERNANCE-003 当前 G0/G1/G2 文档基线有 CI 证据；G3 自动处置门禁仍 PENDING，不能把文档检查通过误报为 G3 已完成。
+- GOV-GOVERNANCE-003 当前 G0/G1/G2 文档基线有 CI 证据；G3 自动处置门禁代码与 100% coverage 测试已接入现有 Shared CI；当前待本次 PR CI 正负向验证，不能提前标记 CI_VERIFIED。
 
 
 ## 28. Integration 测试逐文件/逐测试入口第二轮证据台账（2026-12-27）

@@ -5059,3 +5059,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 发现 backup 当前为本地 gzip pg_dump，源码未见加密/异地/manifest/checksum/restore verification；restore 有交互确认但未见来源 manifest 校验、恢复前快照或恢复后完整性验证；deploy/operator audit 与 Compose proxy header 注入差异仍待核验；seed-admin 对同邮箱 upsert 会更新密码 hash 并强制 ADMIN role，需要阶段 9/10 的正式治理语义。
 - 证据与分流写入 WP0 inventory 第 29 节和 maintenance operation inventory addendum。备份/恢复、部署、role provisioning、独立维护审计分流阶段 10；admin bootstrap/提权治理分流阶段 9/10。所有相关 machine catalog 状态保持 unverified，不在 WP0 实施修复。
 - WP0 仍 IN_PROGRESS；尚余 44 项维护脚本逐项 source cross-check、环境变量 consumer/validator/default 映射、API/Server Component outcome 证据与 integration cleanup interruption 核验。十阶段 × G0–G4 的 50 个单元仍全部 NOT_STARTED。
+
+
+### 2026-12-27：GOV-GOVERNANCE-003 G3 自动门禁实现（CI 待验证）
+
+- 新增 `scripts/lib/wp0-remediation-disposition-policy.mjs`：校验 WP0 证据边界、十阶段 1–10 待办整改表完整性、每项证据/依赖/验收字段、WP0 状态及 G4 实施准入。
+- 扩展现有 `scripts/check-requirements-traceability.mjs`，从 GOV-GOVERNANCE-003 文档基线 SHA 计算本 PR 后续变更；WP0 未关闭时阻止 app/apps/packages/lib/src/components/drizzle/db 下的业务实现文件变更；WP0 关闭后仍须存在 G4 IN_PROGRESS 才允许业务实现。仅复用现有 Shared CI，不创建平行 workflow。
+- 新增 100% lines/branches/functions coverage 测试，并接入 `test:unit` 与既有 Shared CI。当前 G3 状态 IMPLEMENTED / CI PENDING；通过后再更新 CI_VERIFIED。

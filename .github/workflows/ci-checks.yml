@@ -89,6 +89,9 @@ jobs:
       - name: Enforce 100% coverage for stage progress matrix policy
         run: pnpm governance:test-stage-matrix
 
+      - name: Enforce WP0 evidence disposition and stage implementation timing
+        run: pnpm governance:test-wp0-disposition
+
       - name: Typecheck
         run: pnpm typecheck
 

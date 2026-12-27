@@ -23,7 +23,7 @@ WP0 是阶段 1 的先决证据工作包。若把 WP0 理解为必须修复所�
 - G0 — 完成：用户确认全局适用范围；冻结 WP0 仅证据、整改按目标阶段分流、禁止提前实施及 WP0 关闭条件。
 - G1 — 完成：本 ADR、全局索引、十阶段规范、需求治理规范、AGENTS、决策登记册、追踪矩阵、治理闭环、文档登记册和执行台账形成同一文档基线提交。
 - G2 — 完成：分配 GOV-GOVERNANCE-003，关联 ADR-029、权威规范、现有矩阵、执行台账和待实现的检查入口。
-- G3 — PENDING：扩展现有 traceability / requirement-governance CI，验证发现处置分类、目标阶段归属、证据和验收条件，以及未准入阶段的实施变更。不得创建平行 workflow。G3 完成前不得宣称自动门禁已建立。
+- G3 — IMPLEMENTED / CI PENDING：现有 traceability gate 已接入 WP0 十阶段整改清单校验和实施时机检查；独立 coverage gate 验证 100% lines/branches/functions。需在本次确切 SHA 上通过正向/负向 CI 后才能标记 CI_VERIFIED。
 - G4 — 不适用为业务功能实现：本 ADR 是流程约束，不授权任何阶段业务整改；后续阶段只在准入后按该阶段目标实施。
 
 ## 验收
