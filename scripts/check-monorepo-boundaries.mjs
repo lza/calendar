@@ -72,7 +72,7 @@ try {
 } catch (error) {
   errors.push("Unable to read G4 asset ownership manifest: " + error.message);
 }
-const trackedPaths = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\\0").filter(Boolean);
+const trackedPaths = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
 errors.push(...validateAssetOwnershipManifest({
   manifest: assetManifest,
   trackedPaths,

@@ -168,3 +168,8 @@
 ## 11. Batch 0 asset-manifest fail-closed gate
 
 The existing G3 monorepo boundary policy now also validates the G4 asset ownership manifest against `git ls-files`: every tracked path appears exactly once; each entry has a known owner/runtime and complete domain/target/shared/split/disposition/evidence fields; owner counts and `REVIEW_REQUIRED` summary are bidirectionally consistent; source and summary blob counts match the repository. If a workspace manifest is declared while any `REVIEW_REQUIRED` entry remains, the gate fails closed. The root-only state may retain explicitly tracked review blockers; this does not authorize source migration. The gate reuses the existing policy module and its 100% line/branch/function coverage requirement; no parallel inventory checker is introduced.
+
+
+### 11.1. First CI correction
+
+The first PR Shared CI execution of the manifest gate exposed a checker input bug: the `git ls-files -z` NUL delimiter had been escaped as a literal backslash-plus-zero, so the tracked path list was read as one item. The policy itself correctly failed closed. The checker now uses the actual NUL delimiter, and negative tests cover duplicate entry paths, malformed paths/vocabularies, and inconsistent review summaries. This is a scanner correction, not a relaxation of inventory requirements.

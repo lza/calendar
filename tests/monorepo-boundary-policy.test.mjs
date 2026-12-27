@@ -721,6 +721,12 @@ test("fails closed for malformed asset manifest roots and ownership vocabularies
   assert.ok(errors.some(error => error.includes("declare runtime values")));
   assert.ok(errors.some(error => error.includes("unknown owner")));
   assert.ok(errors.some(error => error.includes("unknown runtime")));
+  const emptyVocabularies = assetOwnershipFixture();
+  emptyVocabularies.ownerValues = [];
+  emptyVocabularies.runtimeValues = [];
+  const emptyErrors = validateAssetOwnershipManifest({ manifest: emptyVocabularies, trackedPaths: ["app/service.ts", "docs/review.md"] });
+  assert.ok(emptyErrors.some(error => error.includes("declare owner values")));
+  assert.ok(emptyErrors.some(error => error.includes("declare runtime values")));
 });
 
 test("rejects duplicate vocabularies, malformed entries, and invalid entry fields", () => {
@@ -731,14 +737,16 @@ test("rejects duplicate vocabularies, malformed entries, and invalid entry field
     null,
     [],
     { path: "", owner: "unknown", domain: "", runtime: "unknown", target: "", shared: "false", splitRequired: 1, disposition: "INVALID", note: "" },
+    { path: 7, owner: "sso", domain: "identity", runtime: "server", target: "apps/sso/invalid.ts", shared: false, splitRequired: false, disposition: "PROPOSED", note: "Invalid path type." },
     { path: "app/service.ts", owner: "sso", domain: "identity", runtime: "server", target: "apps/sso/service.ts", shared: false, splitRequired: false, disposition: "PROPOSED", note: "Duplicate." },
+    { path: "app/service.ts", owner: "sso", domain: "identity", runtime: "server", target: "apps/sso/duplicate.ts", shared: false, splitRequired: false, disposition: "PROPOSED", note: "Duplicate path." },
   ];
   manifest.source.trackedBlobCount = 2;
   manifest.summary.trackedBlobCount = 2;
   manifest.summary.ownerCounts = { sso: 1, unknown: 1 };
   manifest.summary.reviewRequiredCount = 0;
   manifest.summary.reviewRequired = [];
-  const errors = validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts", "app/service.ts", "orphan.ts", ""] });
+  const errors = validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts", "app/service.ts", "orphan.ts", "", 7] });
   for (const expected of [
     "owner values must be unique","runtime values must be unique","non-empty strings","must be unique",
     "entries must be objects","path must be a non-empty string","unknown owner","unknown runtime",
@@ -754,8 +762,9 @@ test("rejects stale counts, missing/untracked entries, and inconsistent review s
   manifest.summary.trackedBlobCount = 99;
   manifest.summary.ownerCounts = [];
   manifest.summary.reviewRequiredCount = 0;
-  manifest.summary.reviewRequired = [{ path: "docs/unexpected.md" }, { path: "docs/unexpected.md" }];
+  manifest.summary.reviewRequired = [{ path: "docs/unexpected.md" }, { path: "docs/unexpected.md" }, { path: "other.md" }];
   manifest.entries.push({ path: "untracked.ts", owner: "sso", domain: "identity", runtime: "server", target: "apps/sso/untracked.ts", shared: false, splitRequired: false, disposition: "REVIEW_REQUIRED", note: "Missing from tracked files." });
+  manifest.entries.push({ path: "untracked-too.ts", owner: "sso", domain: "identity", runtime: "server", target: "apps/sso/untracked-too.ts", shared: false, splitRequired: false, disposition: "REVIEW_REQUIRED", note: "Another missing tracked path." });
   const errors = validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts"] });
   for (const expected of [
     "source trackedBlobCount","summary trackedBlobCount","untracked path","ownerCounts must be an object",
@@ -769,7 +778,8 @@ test("rejects malformed summary and missing review arrays", () => {
   manifest.summary = null;
   assert.ok(validateAssetOwnershipManifest({ manifest, trackedPaths: ["app/service.ts", "docs/review.md"] }).some(error => error.includes("summary must be an object")));
   const another = assetOwnershipFixture();
-  another.summary.reviewRequired = null;
-  assert.ok(validateAssetOwnershipManifest({ manifest: another, trackedPaths: ["app/service.ts", "docs/review.md"] }).some(error => error.includes("reviewRequired must be an array")));
+  another.summary.reviewRequired = [null];
+  const malformedReview = validateAssetOwnershipManifest({ manifest: another, trackedPaths: ["app/service.ts", "docs/review.md"] });
+  assert.ok(malformedReview.some(error => error.includes("reviewRequired paths do not match entries")));
 });
 

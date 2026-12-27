@@ -5623,3 +5623,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 增加 workspace 准入阻断：只要 `pnpm-workspace.yaml` 声明 workspace 且清单仍有 REVIEW_REQUIRED，就 fail closed；当前 root-only 结构允许显式登记的待复核项继续存在，避免为了清零而提前迁移代码。
 - 新增正/负向策略测试；既有 100% 行/分支/函数覆盖门禁继续适用。当前13项未处置前禁止创建workspace骨架或移动业务源码。
 - 本次实现提交的精确 SHA CI 待验收；本轮仅修改现有治理脚本、测试和台账，不创建新 tracked paths，不改业务runtime/DB/migrations。
+
+
+## 2026-12-27 — G4 资产门禁首轮 CI 失败与修复
+
+- 提交 `97b59b91e8e1af0e98bb56c8edf8ec2cab8046a4` 的 Push CI `52087444297` success；PR Shared CI `52087450396` 在 `Enforce monorepo package/import/browser/server/change-impact boundaries` 失败。
+- 唯一失败原因：`git ls-files -z` 的 NUL delimiter 在 checker 中被转义为普通反斜杠加字符 `0`，导致完整 tracked-path 列表被视为单一路径；不是 manifest 缺项或 owner 统计错误。
+- 修复：使用真正的 NUL 分隔符，并补齐重复 entry path、无效 path 类型、空 owner/runtime vocabulary、重复 review summary、malformed review item 等负向测试；保留 fail-closed 完整性与 workspace 阻断语义。
+- 本修复提交需重新执行精确 SHA 的 PR Shared CI；不降低覆盖率、不删除断言、不放宽门禁。
