@@ -6,7 +6,7 @@
 > 最后核对：2026-12-27  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新台账 SHA `ce52f2cda8924bd1da3a1a427514684b8b7f3913`：Push CI Run `52089846490` success；PR Shared CI Run `52089849533` success，唯一 job `161065820146` success，45/45 steps）。当前继续 Batch 0 路由/service/transaction/test 追踪与依赖图缺口审查；13 项 REVIEW_REQUIRED 尚未解除，workspace skeleton 和源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新台账 SHA `c2be1df702b3700ac655c99ed9e13208b8bd1fc1`：Push CI Run `52093153827` success；PR Shared CI Run `52093159291` success，Job `161076446608` 全部已执行步骤 success）。当前继续 Batch 0 的24表 query/write/transaction/helper/test逐项证据、31路由HTTP结果映射、shell/SDK真实契约核验和13项资产处置；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -58,7 +58,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。当前台账基线 SHA `ce52f2cda8924bd1da3a1a427514684b8b7f3913` 的 Push CI `52089846490` 与 PR Shared CI `52089849533` 均 success；Batch 0 仍有 13 项 REVIEW_REQUIRED，未授权创建 workspace 或迁移源码。阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。当前台账基线 SHA `c2be1df702b3700ac655c99ed9e13208b8bd1fc1` 的 Push CI `52093153827` 与 PR Shared CI `52093159291` 均 success；Batch 0 仍有 13 项 REVIEW_REQUIRED，未授权创建 workspace 或迁移源码。阶段 2–10 未准入。阶段 4/5 等既有代码成果只作为候选证据，轮到相应阶段时重新核验，不得倒签。生产数据迁移与部署统一留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -5714,3 +5714,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 2. 对 31 个 API handlers 逐项补齐 route→service→transaction/helper→HTTP test mapping，并区分没有独立HTTP断言的入口。
 3. 追踪 root layout / SiteHeader 的所有消费者、状态和 CSS/可访问性测试，冻结 SDK DTO 与 logout 语义。
 4. 对 logger 唯一 owner 形成可审计决策；完成全部 13 项处置后再运行现有 fail-closed gate。
+
+
+## 2026-12-27 — 阶段 1 G4 Batch 0：精确 SHA CI 收口与下一轮审查边界
+
+- Commit `c2be1df702b3700ac655c99ed9e13208b8bd1fc1`：Push CI Run `52093153827` completed / success；PR Shared CI Run `52093159291` completed / success；Job `161076446608` 全部已执行步骤 success。PR #72 head 与分支 HEAD 均为该 SHA，仍 Open / Draft / Unmerged。
+- Shared CI 通过文档治理/注册、50单元矩阵、WP0时序、G3 monorepo边界及100%策略覆盖、TypeScript safety、Drizzle lifecycle/pool/empty baseline/deploy幂等/ACL/rollback、历史 Prisma archive、静态DB策略、无物理FK/Trigger、PostgreSQL Unit/Integration、ACL/trigger cleanup、Next.js production build。
+- 该结果只证明当前 root-only repository state 的质量门禁，不解除13项 REVIEW_REQUIRED，不授权创建workspace、迁移源码、拆分数据库或重写migration。
+- 24表的实际 query/write-site 与 transaction/helper/test assertions 尚未逐项证明；31路由的直接入口盘点不等于逐路由 HTTP 验收；shell/SDK DTO/logout语义仍待对照源码；logger规范化owner仍未解决。
+- 下一批先完成逐表 query/write-site、逐路由 transaction/helper/HTTP result assertions、layout/header消费者与真实browser/server契约核验；再对13项逐项形成有证据的处置。持久化依赖/调用图必须复用现有G3实现并显式记录 unresolved edges，维持100%覆盖和fail-closed；全部阻塞处置前不创建workspace。

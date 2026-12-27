@@ -283,3 +283,26 @@ Reuse the existing TypeScript AST parser and boundary policy implementation; do 
 ### Blocking disposition
 
 All 13 asset entries remain `REVIEW_REQUIRED`. The logger is still only confirmed as directly imported by `lib/db/client.ts`, but that does not establish a canonical owner. The approved five-package target has no generic server-runtime package. Do not copy the logger, place a Node server runtime in `packages/config` or `packages/sso-sdk`, put it arbitrarily in one app, or create a sixth package without an explicit architecture decision. No workspace skeleton, source move, migration split or runtime behavior change is authorized by this evidence update.
+
+
+## 12.5. Exact-head CI acceptance and next audit boundary (2026-12-27)
+
+**Exact baseline:** commit `c2be1df702b3700ac655c99ed9e13208b8bd1fc1`; Push CI Run `52093153827` completed / success; PR Shared CI Run `52093159291` completed / success; job `161076446608` completed all executed steps successfully. PR #72 head equals the branch head and remains Open / Draft / Unmerged.
+
+The Shared CI evidence includes document governance and registry, the 50-cell stage matrix, WP0 timing, monorepo boundary and its 100% policy coverage, TypeScript safety, Drizzle lifecycle and shared PostgreSQL pool contracts, empty-database baseline, deploy idempotency, audit ownership/ACL, rollback/retry semantics, immutable historical Prisma archive integrity, static DB policy, no physical foreign keys/user triggers, PostgreSQL unit/integration tests, post-test ACL/trigger cleanup, and Next.js production build. This verifies the exact root-only repository state; it does not clear G4 ownership blockers or certify production deployment.
+
+### Audit disposition after this CI
+
+- The 24-table inventory and seven schema-module ownership groups remain the authoritative schema-level census. No new evidence in this pass upgrades any table from candidate service/test mapping to complete table→query→transaction→route→HTTP/E2E acceptance.
+- The 31 Route Handler review remains direct-entry evidence. Transitive helper calls, computed/dynamic runtime loading, and transaction callback→helper→nested-helper edges remain explicitly incomplete; the current G3 boundary scanner and transaction/network checker are not misrepresented as complete persisted graphs.
+- The Calendar shell / SSO account-control proposal remains design-only. Exact DTO fields, error discriminants, logout result semantics, all layout consumers, and named UI/session test owners must be established from source and tests before asset disposition.
+- The 13 `REVIEW_REQUIRED` items remain blocking. In particular, the logger's direct consumer evidence does not resolve canonical platform server-runtime ownership within the approved five-package target.
+- No workspace manifest, package skeleton, source move, database split, migration rewrite, runtime change, test behavior change, or CI workflow change is authorized by this checkpoint.
+
+### Next evidence batch
+
+1. Complete source-level query/write-site mapping for each of the 24 tables, including raw SQL and indirect Drizzle access; record exact file/symbol evidence and any unresolved references.
+2. Complete the 31-handler route→service→transaction/helper→HTTP test matrix, distinguishing direct route tests from shared integration-suite candidates and recording concrete status/body/database/audit assertions.
+3. Trace all root layout/header consumers and current browser/server data flow; compare the proposed account-view/logout contract against actual DTOs, cookie behavior, response codes, and UI states.
+4. Resolve each of the 13 review entries with evidence-backed disposition, migration batch, dependencies, and acceptance criteria. Preserve the logger blocker until a package-graph-compatible owner is explicitly justified.
+5. Only after all blockers have explicit dispositions, extend the existing G3 policy with deterministic persisted dependency/call-graph artifacts and unresolved-edge fixtures; retain 100% policy coverage and fail-closed semantics before workspace creation.
