@@ -5439,3 +5439,27 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 1. 先提交本 G3 设计基线并由 Shared CI 验证文档治理与矩阵。
 2. 设计基线 CI 通过后，实施纯策略模块、AST scanner、fixture tests 和 Shared CI step；尽量合并为一个实现提交。
 3. G3 精确 SHA 的完整 PR Shared CI 通过后才进入阶段 1 G4。
+
+
+## 2026-12-27 — 阶段 1 G3 静态边界门禁实现批次（CI 待验收）
+
+**前置证据**
+- G2 收口 PR Shared CI Run `52073511071` success。
+- G3 设计基线提交 `da27b078dc3b0df57be8f10273fcd538529a352f` 的 PR Shared CI Run `52074182902` success（43/43 steps）。
+- PR #72 保持 Open / Draft / Unmerged；分支与 PR HEAD 一致。
+
+**实现内容**
+- 新增纯策略 `scripts/lib/monorepo-boundary-policy.mjs`：workspace package graph、唯一 package 名、workspace dependency 解析、依赖方向、循环依赖；TypeScript AST import/export/dynamic import/require 抽取；跨 app/shared reverse import 检查；client 入口直接及本地传递依赖 server-only/DB/Node module 检查；changed path impact 与消费者传播；required CI job owner/observed job fail-closed 验证。
+- 新增执行器 `scripts/check-monorepo-boundaries.mjs`：读取 root/workspace manifests、扫描 TS/JS 源码、读取 tsconfig alias、使用 PR base/push before SHA 计算 changed paths，检查当前 Shared CI job 和强制门禁。
+- 新增 `tests/monorepo-boundary-policy.test.mjs`，纳入 unit suite；新增 100% 行/分支/函数覆盖率命令。
+- 更新 package scripts 与既有 `.github/workflows/ci-checks.yml`，在 Typecheck 之前执行 G3 门禁；未新增 workflow/job、未改 PR/Push 复用方式。
+- 本批次不创建 apps/packages、不移动业务源码、不拆分 DB、不改变应用 runtime；G4/阶段2/3/5/6/7/8/10边界保持不变。
+
+**当前验收状态**
+- 代码、fixtures、测试和 Shared CI 接入已提交；新 SHA 的 CI 负责验证覆盖率、真实 root-only 扫描、类型检查、PostgreSQL 测试和 build。
+- 100%覆盖率和完整 CI 结果尚未取得，不将 G3 标记完成；G4 继续 NOT_STARTED。
+
+**下一步**
+1. 检查新 SHA Push CI 与 PR Shared CI。
+2. 若策略测试覆盖率或真实仓库扫描失败，依据日志修复后再提交。
+3. 精确 SHA 的 PR Shared CI 全部成功，补齐中央矩阵与台账最终证据后，才启动 G4。

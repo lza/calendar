@@ -1,0 +1,185 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  calculateChangeImpact,
+  extractModuleSpecifiers,
+  globalChangePaths,
+  isIgnoredDirectory,
+  sourceExtensions,
+  validatePackageGraph,
+  validateRequiredJobCoverage,
+  validateSourceBoundaries,
+} from "../scripts/lib/monorepo-boundary-policy.mjs";
+
+const manifest = (name, extra = {}) => ({ name, version: "1.0.0", ...extra });
+const packages = [
+  { path: ".", manifest: manifest("root") },
+  { path: "apps/sso", manifest: manifest("@app/sso", { dependencies: { "@pkg/sdk": "workspace:*", "@pkg/contracts": "workspace:*" } }) },
+  { path: "apps/calendar", manifest: manifest("@app/calendar", { dependencies: { "@pkg/sdk": "workspace:*" } }) },
+  { path: "packages/sso-contracts", manifest: manifest("@pkg/contracts") },
+  { path: "packages/sso-sdk", manifest: manifest("@pkg/sdk", { dependencies: { "@pkg/contracts": "workspace:*" } }) },
+  { path: "packages/config", manifest: manifest("@pkg/config") },
+];
+
+test("accepts root-only package graph without requiring a workspace manifest", () => {
+  assert.deepEqual(validatePackageGraph([{ path: ".", manifest: manifest("root") }]), []);
+});
+
+test("accepts approved app to SDK/contracts and SDK to contracts dependency directions", () => {
+  assert.deepEqual(validatePackageGraph(packages), []);
+});
+
+test("rejects missing root, empty package set, malformed names, and duplicate names", () => {
+  assert.ok(validatePackageGraph([]).some(error => error.includes("At least the root")));
+  assert.ok(validatePackageGraph([{ path: "apps/a", manifest: manifest("a") }]).some(error => error.includes("root package")));
+  const errors = validatePackageGraph([
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/a", manifest: { name: "" } },
+    { path: "apps/b", manifest: manifest("root") },
+  ]);
+  assert.ok(errors.some(error => error.includes("non-empty name")));
+  assert.ok(errors.some(error => error.includes("Duplicate package name")));
+});
+
+test("rejects unknown workspace dependencies, non-string versions, and non-workspace references", () => {
+  const errors = validatePackageGraph([
+    { path: ".", manifest: manifest("root", { dependencies: { "@missing/x": "workspace:*", "@app/a": "1.0.0", broken: 3 } }) },
+    { path: "apps/a", manifest: manifest("@app/a") },
+  ]);
+  assert.ok(errors.some(error => error.includes("Unknown workspace dependency")));
+  assert.ok(errors.some(error => error.includes("must use the workspace")));
+  assert.ok(errors.some(error => error.includes("must use a string version")));
+});
+
+test("rejects app-to-app, shared-to-app, SDK-to-non-contracts, and contracts dependencies", () => {
+  const invalid = [
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/a", manifest: manifest("@app/a", { dependencies: { "@app/b": "workspace:*" } }) },
+    { path: "apps/b", manifest: manifest("@app/b") },
+    { path: "packages/sso-contracts", manifest: manifest("@pkg/contracts", { dependencies: { "@app/a": "workspace:*" } }) },
+    { path: "packages/sso-sdk", manifest: manifest("@pkg/sdk", { dependencies: { "@pkg/config": "workspace:*" } }) },
+    { path: "packages/config", manifest: manifest("@pkg/config") },
+  ];
+  const errors = validatePackageGraph(invalid);
+  assert.ok(errors.some(error => error.includes("App-to-app")));
+  assert.ok(errors.some(error => error.includes("Shared package")));
+  assert.ok(errors.some(error => error.includes("may depend only on contracts")));
+  assert.ok(errors.some(error => error.includes("must remain dependency-free")));
+});
+
+test("detects workspace dependency cycles", () => {
+  const errors = validatePackageGraph([
+    { path: ".", manifest: manifest("root") },
+    { path: "apps/a", manifest: manifest("@app/a", { dependencies: { "@app/b": "workspace:*" } }) },
+    { path: "apps/b", manifest: manifest("@app/b", { dependencies: { "@app/a": "workspace:*" } }) },
+  ]);
+  assert.ok(errors.some(error => error.includes("Workspace dependency cycle")));
+});
+
+test("extracts import, export, dynamic import and CommonJS specifiers with AST", () => {
+  const source = [
+    "import x from './x.js';",
+    "export { y } from './y.js';",
+    "const z = import('./z.js');",
+    "const c = require('./c.cjs');",
+    "const text = \"import './not-a-real-import'\";",
+    "// require('./comment.js')",
+  ].join("\n");
+  assert.deepEqual(extractModuleSpecifiers(source), ["./x.js", "./y.js", "./z.js", "./c.cjs"]);
+});
+
+test("ignores comments and strings and deduplicates repeated specifiers", () => {
+  assert.deepEqual(extractModuleSpecifiers("import './a'; import './a'; // import './b'"), ["./a"]);
+});
+
+test("accepts root-only source imports and normal root aliases", () => {
+  const root = [{ path: ".", manifest: manifest("root") }];
+  const files = [
+    { path: "app/page.tsx", content: "\"use client\"; import x from '@/components/x';" },
+    { path: "components/x.tsx", content: "export default 1;" },
+  ];
+  assert.deepEqual(validateSourceBoundaries({ files, packages: root }), []);
+});
+
+test("rejects cross-app relative imports and shared package imports into app source", () => {
+  const files = [
+    { path: "apps/sso/src/a.ts", content: "import '../calendar/src/private.js';" },
+    { path: "apps/calendar/src/private.ts", content: "export const x = 1;" },
+    { path: "packages/sso-contracts/src/index.ts", content: "import '../../../apps/sso/src/a.js';" },
+  ];
+  const errors = validateSourceBoundaries({ files, packages });
+  assert.ok(errors.some(error => error.includes("Cross-app source import")));
+  assert.ok(errors.some(error => error.includes("must not import app source")));
+  assert.ok(errors.some(error => error.includes("Cross-package relative/alias import")));
+});
+
+test("rejects browser direct and transitive server-only imports", () => {
+  const root = [{ path: ".", manifest: manifest("root") }];
+  const files = [
+    { path: "app/client.tsx", content: "\"use client\"; import './helper.js';" },
+    { path: "app/helper.ts", content: "import { db } from '../lib/db/index.js'; export { db };" },
+    { path: "lib/db/index.ts", content: "import pg from 'pg'; export const db = pg;" },
+    { path: "app/direct.tsx", content: "\"use client\"; import 'node:fs';" },
+  ];
+  const errors = validateSourceBoundaries({ files, packages: root });
+  assert.ok(errors.some(error => error.includes("Browser dependency graph reaches server-only module")));
+  assert.ok(errors.some(error => error.includes("Browser entry imports server-only module")));
+});
+
+test("resolves package specifiers and tsconfig aliases when checking boundaries", () => {
+  const files = [
+    { path: "apps/sso/src/index.ts", content: "import x from '@app/calendar/private';" },
+    { path: "apps/calendar/src/private.ts", content: "export const x = 1;" },
+  ];
+  const errors = validateSourceBoundaries({ files, packages, aliases: { "@app/*": ["apps/*/src/index.ts"] } });
+  assert.ok(errors.some(error => error.includes("Cross-app source import")));
+});
+
+test("calculates root-only and workspace package impact including transitive consumers", () => {
+  const rootOnly = calculateChangeImpact({
+    changedPaths: ["app/page.tsx"],
+    packages: [{ path: ".", manifest: manifest("root") }],
+  });
+  assert.deepEqual(rootOnly.requiredPackages, ["root"]);
+  assert.deepEqual(rootOnly.errors, []);
+  const impact = calculateChangeImpact({
+    changedPaths: ["packages/sso-contracts/src/types.ts"],
+    packages,
+  });
+  assert.deepEqual(impact.requiredPackages, ["@app/calendar", "@app/sso", "@pkg/contracts", "@pkg/sdk"]);
+});
+
+test("global changes select all packages and unknown paths fail closed", () => {
+  const global = calculateChangeImpact({ changedPaths: ["pnpm-lock.yaml"], packages });
+  assert.deepEqual(global.requiredPackages, packages.map(item => item.manifest.name).sort());
+  const unknown = calculateChangeImpact({ changedPaths: ["orphan/file.ts"], packages: packages.filter(item => item.path !== ".") });
+  assert.ok(unknown.errors.some(error => error.includes("no package owner")));
+  assert.deepEqual(calculateChangeImpact({ changedPaths: [], packages: [] }).errors, ["No package ownership metadata is available."]);
+});
+
+test("validates required job coverage and rejects unknown packages, missing owners, and missing jobs", () => {
+  const valid = validateRequiredJobCoverage({
+    requiredPackages: ["@app/sso", "@pkg/contracts"],
+    packages,
+    jobOwners: { "@app/sso": ["sso-ci"], "@pkg/contracts": ["shared-ci"] },
+    observedJobs: ["sso-ci", "shared-ci"],
+  });
+  assert.deepEqual(valid.errors, []);
+  assert.deepEqual(valid.requiredJobs, ["shared-ci", "sso-ci"]);
+  const invalid = validateRequiredJobCoverage({
+    requiredPackages: ["@app/missing", "@app/calendar", "@pkg/config"],
+    packages,
+    jobOwners: { "@app/calendar": ["calendar-ci"] },
+    observedJobs: [],
+  });
+  assert.ok(invalid.errors.some(error => error.includes("Required package is unknown")));
+  assert.ok(invalid.errors.some(error => error.includes("no CI job owner")));
+  assert.ok(invalid.errors.some(error => error.includes("was not selected")));
+});
+
+test("exposes stable scanner defaults", () => {
+  assert.equal(isIgnoredDirectory("node_modules"), true);
+  assert.equal(isIgnoredDirectory("app"), false);
+  assert.ok(sourceExtensions().includes(".tsx"));
+  assert.ok(globalChangePaths().includes("pnpm-lock.yaml"));
+});

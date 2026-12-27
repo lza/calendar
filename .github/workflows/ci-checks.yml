@@ -92,6 +92,9 @@ jobs:
       - name: Enforce WP0 evidence disposition and stage implementation timing
         run: pnpm governance:test-wp0-disposition
 
+      - name: Enforce monorepo package/import/browser/server/change-impact boundaries
+        run: pnpm governance:check-monorepo-boundaries
+
       - name: Typecheck
         run: pnpm typecheck
 
