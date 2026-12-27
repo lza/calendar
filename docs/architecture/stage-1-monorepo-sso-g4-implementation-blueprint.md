@@ -1381,3 +1381,51 @@ The suite is guarded by `OPAQUE_HTTP_TEST_ENABLED === "true"`, a configured `AUT
 For the exact current HEAD `eae0f007e1d28dc6ee5ade6b5cec01799c84aa3d`, Push CI Run `52115151385` and PR Shared CI Run `52115157073` both completed successfully; PR Shared Job `161146944430` completed all listed steps successfully, including typecheck, Drizzle baseline/deploy/archive/database policy checks, unit and PostgreSQL integration tests, and production build. This CI result is a quality-gate result, not evidence that the opt-in HTTP scenario executed or that all 31 Route Handler methods passed HTTP acceptance.
 
 No runtime, schema, migration, test behavior, workspace or CI workflow changed. Stage 1 G4 remains IN_PROGRESS; the 31-route HTTP acceptance, transaction/helper transitive graph, complete table/column map, 13 REVIEW_REQUIRED asset dispositions and logger owner remain open.
+
+
+## 41. Calendar admin Route Handler → service → test evidence crosswalk (2026-12-27)
+
+**Audited baseline:** `4b1240ef195d3e0dd37a53ef3710e4b9489755d7`; this is a source/test evidence review only. Source blob identities:
+
+| Source | Blob SHA |
+| --- | --- |
+| `app/api/admin/china-festivals/route.ts` | `4d7a003cbdfad418e72639cb7a1ae07f148144cb` |
+| `app/api/admin/china-festivals/[id]/route.ts` | `bab7d76a462db8bc3848e89ee0d6972a4bb8dab5` |
+| `app/api/admin/holiday-rules/[id]/route.ts` | `9bff5ab90181c423b50aa48a73a13782585ef8d4` |
+| `app/api/admin/holiday-rules/import/route.ts` | `5a53a5b97d5252852a889034e742550f5d9726cc` |
+| `app/api/admin/annual-schedules/[id]/route.ts` | `89420449d1445451d535bb28f0f8091cf0c5d2b0` |
+| `app/api/admin/annual-schedules/import/route.ts` | `cce03abdffe19f7c82220b38800f6e530f645d1e` |
+| `lib/calendar-drizzle.ts` | `830343ad1ac9ce10d98217be22e6b1d34062e71e` |
+| `lib/calendar-version-drizzle.ts` | `b911aa90709714b6f1adf989951d9f1333cd3b6c` |
+| `tests/calendar-data.integration.test.ts` | `3650948ead3cdc8be11d67d7d1b4a2771afc4fb7` |
+| `tests/admin-api-schemas.test.ts` | `5253fe9b0714031ed7ff4d5c38285a9cd728e683` |
+| `tests/holiday-import.test.ts` | `2fb684818cd3592752fc5606b1b5de29892a3207` |
+
+### 41.1 Ten HTTP methods and their actual service/test boundary
+
+| Route method | Handler → service call | Existing evidence | HTTP acceptance still required |
+| --- | --- | --- | --- |
+| `GET /api/admin/china-festivals` | Session/admin gate → duplicate query-key check → `chinaFestivalAdminQuerySchema` → `listChinaFestivalsAdminWithAudit` | `calendar-data.integration.test.ts`: admin list role recheck, bounded audit metadata, empty-result audit and read-audit failure; `admin-api-schemas.test.ts`: pagination/search schema. | Invoke the real handler for anonymous/USER/ADMIN, duplicate keys, 422 query, pagination/DTO, audit actor metadata and fail-closed audit failure. Note the handler currently maps absent/non-admin context to 403 for GET, unlike POST's 401/403 distinction. |
+| `POST /api/admin/china-festivals` | Session then role gate → bounded JSON → `chinaFestivalInputSchema` → `createChinaFestival` | Service tests cover CN creation, admin recheck, country boundary and transaction/audit behavior. | 401/403/400/413/422/201/409, response schema, persisted row and audit atomicity through the actual handler. |
+| `PATCH /api/admin/china-festivals/[id]` | Session/admin gate → UUID → bounded JSON → active-only patch or partial data patch → `setChinaFestivalActive` / `patchChinaFestival` | Service tests cover CN-only update, activation and audit metadata. | Both patch branches, 401/403/422/400/413/404/200/500, response DTOs, DB before/after and handler-level audit rollback. |
+| `DELETE /api/admin/china-festivals/[id]` | Session/admin gate → UUID → `deleteChinaFestival` | Service test covers deletion, country boundary and transaction/audit behavior. | 401/403/422/404/200/500, row removal/no-op and audit rollback through HTTP. |
+| `POST /api/admin/holiday-rules/import` | Session/admin gate → 1 MiB bounded JSON → `yamlImportRequestSchema` → YAML parser → `importStatutoryRules` | Parser unit tests cover malformed/duplicate/unknown fields and rule/date constraints; PostgreSQL suite covers concurrent imports, admin recheck, version mutation and audit transaction behavior. | 401/403/400/413/422/201/409, exact response schema, persisted version timeline, no partial write and audit metadata/rollback through HTTP. |
+| `PATCH /api/admin/holiday-rules/[id]` | Session/admin gate → bounded JSON → strict `adminActivePatchSchema` → UUID → `setStatutoryRuleActive` | PostgreSQL tests cover concurrent activation, admin recheck, foreign-country rejection, not-found failure audit and actor metadata. | 401/403/400/413/422/404/200/500, strict body, response and DB/audit outcome through HTTP. |
+| `DELETE /api/admin/holiday-rules/[id]` | Session/admin gate → UUID → `deleteStatutoryRuleSet` | PostgreSQL tests cover foreign-country rejection, not-found failure audit, role recheck and same-transaction audit facts. | 401/403/422/404/200/500, deletion/no-op, audit metadata and rollback through HTTP. |
+| `POST /api/admin/annual-schedules/import` | Session/admin gate → 1 MiB bounded JSON → request schema → YAML parser → `importAnnualSchedule` | Parser unit tests cover malformed/duplicate/unknown fields and date/overlap constraints; PostgreSQL suite covers concurrent imports, admin recheck and audit transaction behavior. | 401/403/400/413/422/201/409, response schema, persisted schedule, active-version invariant, no partial write and audit rollback through HTTP. |
+| `PATCH /api/admin/annual-schedules/[id]` | Session/admin gate → bounded JSON → strict active patch → UUID → `setAnnualScheduleActive` | PostgreSQL tests cover concurrent activation, admin recheck, foreign-country rejection, not-found failure audit and actor metadata. | 401/403/400/413/422/404/200/500, active transition and DB/audit outcome through HTTP. |
+| `DELETE /api/admin/annual-schedules/[id]` | Session/admin gate → UUID → `deleteAnnualSchedule` | PostgreSQL tests cover foreign-country rejection, not-found failure audit, role recheck and same-transaction audit facts. | 401/403/422/404/200/500, row deletion/no-op, audit metadata and rollback through HTTP. |
+
+### 41.2 What the current tests prove—and do not prove
+
+- The tracked test tree has no dedicated Admin Route Handler HTTP test file and no direct invocation of these six handler modules. The existing `tests/calendar-data.integration.test.ts` calls persistence/domain functions directly; it verifies important database behavior but cannot prove HTTP authentication, status mapping, request parsing, route params, response body/headers or handler catch branches.
+- `tests/admin-api-schemas.test.ts` validates admin UUID, strict active patch and China Festival list query schemas only. `tests/holiday-import.test.ts` validates YAML parsing only. Neither invokes a route.
+- The PostgreSQL suite includes 26 named Calendar integration scenarios at this baseline. It covers concurrent annual/statutory imports and activations; admin role rechecks; foreign-country scope; not-found failure audit; same-transaction audit facts; empty-result read audit; and audit-failure rollback cases. This is meaningful service/DB evidence, not ten-method HTTP acceptance.
+- Admin GET China Festivals currently returns 403 whenever its helper has no admin context, including anonymous requests; the POST and other admin handlers distinguish no session (401) from non-admin (403). Preserve this observed contract in the route tests unless a separately governed behavior change is approved; do not silently normalize statuses as part of a test-only task.
+- Import handlers use a 1 MiB body limit; other JSON mutations use the shared default bounded reader. Imports parse YAML before invoking transactional persistence; external network calls are not present in these handlers' shown import path.
+- The domain services recheck ADMIN inside locked transactions. Version mutations use advisory transaction locks and append success/rejection audit facts; rejected outcomes may be recorded in a separate follow-up audit transaction after the main transaction. Tests verify not-found rejection facts and fail-closed rejection-audit failure.
+- Existing same-transaction audit tests cover a set of Calendar/admin mutations, but the suite does not inject audit append failure independently through every one of the ten HTTP methods. Handler-level fail-closed behavior remains unproven.
+
+### 41.3 G4 disposition
+
+The six Calendar admin route files / ten HTTP methods now have a source → service → named-test crosswalk. Their HTTP acceptance remains OPEN; no route is marked accepted. The 31-route/39-method overall matrix remains open. No runtime, schema, migration, test behavior, workspace or CI workflow changed in this review.

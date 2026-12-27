@@ -7833,9 +7833,9 @@
       "disposition": "G4 evidence only. No runtime or test implementation changed; workspace creation/source movement remains blocked."
     },
     "calendarAdminRouteAcceptanceAudit": {
-      "auditedHead": "a95ded2c71817c92689e43be8f1fded657ec3dbc",
+      "auditedHead": "4b1240ef195d3e0dd37a53ef3710e4b9489755d7",
       "auditedAt": "2026-12-27",
-      "status": "SOURCE_REVIEW_COMPLETE_HTTP_ACCEPTANCE_NOT_IMPLEMENTED",
+      "status": "SOURCE_SERVICE_TEST_CROSSWALK_COMPLETE_HTTP_ACCEPTANCE_OPEN",
       "methods": [
         {
           "route": "/api/admin/china-festivals",
@@ -8052,7 +8052,192 @@
         "httpHandlerCoverage": "No dedicated HTTP invocation of these six Admin Route Handler files was identified in tracked tests at audited HEAD."
       },
       "sharedCiHttpCoverage": false,
-      "disposition": "G4 source evidence only. No HTTP acceptance implementation or runtime behavior changed."
+      "disposition": "G4 source evidence only. No HTTP acceptance implementation or runtime behavior changed.",
+      "handlerServiceTestCrosswalk": {
+        "auditedHead": "4b1240ef195d3e0dd37a53ef3710e4b9489755d7",
+        "sourceBlobs": [
+          {
+            "path": "app/api/admin/china-festivals/route.ts",
+            "sha": "4d7a003cbdfad418e72639cb7a1ae07f148144cb"
+          },
+          {
+            "path": "app/api/admin/china-festivals/[id]/route.ts",
+            "sha": "bab7d76a462db8bc3848e89ee0d6972a4bb8dab5"
+          },
+          {
+            "path": "app/api/admin/holiday-rules/[id]/route.ts",
+            "sha": "9bff5ab90181c423b50aa48a73a13782585ef8d4"
+          },
+          {
+            "path": "app/api/admin/holiday-rules/import/route.ts",
+            "sha": "5a53a5b97d5252852a889034e742550f5d9726cc"
+          },
+          {
+            "path": "app/api/admin/annual-schedules/[id]/route.ts",
+            "sha": "89420449d1445451d535bb28f0f8091cf0c5d2b0"
+          },
+          {
+            "path": "app/api/admin/annual-schedules/import/route.ts",
+            "sha": "cce03abdffe19f7c82220b38800f6e530f645d1e"
+          },
+          {
+            "path": "lib/calendar-drizzle.ts",
+            "sha": "830343ad1ac9ce10d98217be22e6b1d34062e71e"
+          },
+          {
+            "path": "lib/calendar-version-drizzle.ts",
+            "sha": "b911aa90709714b6f1adf989951d9f1333cd3b6c"
+          },
+          {
+            "path": "tests/calendar-data.integration.test.ts",
+            "sha": "3650948ead3cdc8be11d67d7d1b4a2771afc4fb7"
+          },
+          {
+            "path": "tests/admin-api-schemas.test.ts",
+            "sha": "5253fe9b0714031ed7ff4d5c38285a9cd728e683"
+          },
+          {
+            "path": "tests/holiday-import.test.ts",
+            "sha": "2fb684818cd3592752fc5606b1b5de29892a3207"
+          }
+        ],
+        "methods": [
+          {
+            "route": "/api/admin/china-festivals",
+            "method": "GET",
+            "service": "listChinaFestivalsAdminWithAudit",
+            "tests": [
+              "admin ChinaFestival list read appends its bounded operation audit in the same transaction",
+              "Calendar read operations append audit facts for empty result sets",
+              "sensitive Calendar Server Component reads fail closed when their audit append fails"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/admin/china-festivals",
+            "method": "POST",
+            "service": "createChinaFestival",
+            "tests": [
+              "ChinaFestival create, activation and deletion stay inside the domain service boundary",
+              "calendar and administrator mutations append audit facts in the same transaction"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/admin/china-festivals/[id]",
+            "method": "PATCH",
+            "service": "setChinaFestivalActive; patchChinaFestival",
+            "tests": [
+              "ChinaFestival updates are restricted to CN records",
+              "ChinaFestival create, activation and deletion stay inside the domain service boundary",
+              "calendar and administrator mutations append audit facts in the same transaction"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/admin/china-festivals/[id]",
+            "method": "DELETE",
+            "service": "deleteChinaFestival",
+            "tests": [
+              "ChinaFestival create, activation and deletion stay inside the domain service boundary",
+              "calendar and administrator mutations append audit facts in the same transaction"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/admin/holiday-rules/import",
+            "method": "POST",
+            "service": "parseStatutoryRulesYaml; importStatutoryRules",
+            "tests": [
+              "statutory rules YAML parser unit suite",
+              "concurrent statutory rule imports serialize updates to the effective timeline",
+              "all calendar version mutations recheck administrator role inside the domain service",
+              "calendar and administrator mutations append audit facts in the same transaction"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/admin/holiday-rules/[id]",
+            "method": "PATCH",
+            "service": "setStatutoryRuleActive",
+            "tests": [
+              "concurrent statutory rule activations serialize across different administrators",
+              "holiday version mutation services reject records outside the China scope",
+              "annual schedule and statutory rule not-found mutations append bounded failure audit events",
+              "all calendar version mutations recheck administrator role inside the domain service"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/admin/holiday-rules/[id]",
+            "method": "DELETE",
+            "service": "deleteStatutoryRuleSet",
+            "tests": [
+              "holiday version mutation services reject records outside the China scope",
+              "annual schedule and statutory rule not-found mutations append bounded failure audit events",
+              "all calendar version mutations recheck administrator role inside the domain service",
+              "calendar and administrator mutations append audit facts in the same transaction"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/admin/annual-schedules/import",
+            "method": "POST",
+            "service": "parseAnnualScheduleYaml; importAnnualSchedule",
+            "tests": [
+              "annual schedule YAML parser unit suite",
+              "concurrent annual schedule imports serialize to one active version per country and year",
+              "non-administrators cannot import annual schedules even when invoking the domain service directly",
+              "calendar and administrator mutations append audit facts in the same transaction"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/admin/annual-schedules/[id]",
+            "method": "PATCH",
+            "service": "setAnnualScheduleActive",
+            "tests": [
+              "concurrent annual schedule activations serialize across different administrators",
+              "holiday version mutation services reject records outside the China scope",
+              "annual schedule and statutory rule not-found mutations append bounded failure audit events",
+              "all calendar version mutations recheck administrator role inside the domain service"
+            ],
+            "httpAccepted": false
+          },
+          {
+            "route": "/api/admin/annual-schedules/[id]",
+            "method": "DELETE",
+            "service": "deleteAnnualSchedule",
+            "tests": [
+              "holiday version mutation services reject records outside the China scope",
+              "annual schedule and statutory rule not-found mutations append bounded failure audit events",
+              "all calendar version mutations recheck administrator role inside the domain service",
+              "calendar and administrator mutations append audit facts in the same transaction"
+            ],
+            "httpAccepted": false
+          }
+        ],
+        "testBoundary": {
+          "dedicatedRouteHttpSuiteFound": false,
+          "calendarIntegrationNamedScenarios": 26,
+          "serviceAndDatabaseAssertions": true,
+          "routeStatusBodyHeaderCookieAssertions": false,
+          "routeAuthAndRequestParsingAssertions": false,
+          "handlerCatchBranchAssertions": false,
+          "auditFailureInjectedPerHttpMethod": false,
+          "schemaUnitFiles": [
+            "tests/admin-api-schemas.test.ts",
+            "tests/holiday-import.test.ts"
+          ]
+        },
+        "findings": [
+          "The GET /api/admin/china-festivals handler maps absent and non-admin auth context to 403; POST and other admin handlers distinguish missing session 401 from non-admin 403. Preserve observed behavior in tests unless a separately approved behavior change is made.",
+          "China Festival collection GET rejects duplicate query keys with 400 and invalid query schema with 422; import routes use 1 MiB bounded JSON; other admin JSON mutations use the shared bounded reader.",
+          "Domain services recheck ADMIN inside transactions. Version services use advisory transaction locks and append success/rejection audit facts; rejected outcomes may be audited in a follow-up transaction.",
+          "Service/DB tests cover concurrency, country boundaries, role rechecks, audit facts and selected rollback/fail-closed paths; they do not invoke these six Route Handler modules."
+        ],
+        "disposition": "Source/service/test crosswalk complete for six files and ten HTTP methods; HTTP acceptance remains OPEN."
+      }
     },
     "ssoRouteAcceptanceAudit": {
       "auditedHead": "29731131f7661efe710e428e9ef13705a4fbffa1",

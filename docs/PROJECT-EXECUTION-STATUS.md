@@ -6035,3 +6035,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - rate-limit 源码审查确认：bucket key 为归一化 scope/identifier 的 SHA-256；IP 只在明确配置可信代理头时采信，现有 `client-ip.test.ts` 已覆盖代理信任、unknown fallback、IPv6、畸形/列表头；bucket UPSERT 原子更新；多 bucket 顺序消费且后续拒绝不会回滚此前 bucket；429 返回 Retry-After/no-store；清理每100次、仅 applicationDb、48小时阈值、异步且吞掉清理错误。
 - 新增验收计划：独立连接并发阈值、窗口过期、hash隐私、部分消费、Retry-After与数据库/应用时钟边界、429 headers、cleanup success/failure。未新增测试或改变运行时行为，故 rate-limit 并发与清理语义仍 OPEN。
 - 本轮只修改既有 G4 蓝图、manifest、中央矩阵和执行台账；无 runtime/schema/migration/test behavior/workspace/CI workflow 变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项 REVIEW_REQUIRED 与 logger owner blocker不变。
+
+
+## 2026-12-27 — 阶段 1 G4：Calendar 管理 API 十个 HTTP 方法证据交叉审查
+
+- 先核验当前基线 `4b1240ef195d3e0dd37a53ef3710e4b9489755d7`：Push CI Run `52115769545` success；PR Shared CI Run `52115776257` / Job `161148940337` success。PR #72 保持 Open / Draft / Unmerged。
+- 逐文件读取六个 Calendar Admin Route Handler：China Festivals collection/item、Holiday Rules import/item、Annual Schedules import/item；覆盖十个 HTTP methods。将 handler 的 session/role gate、bounded JSON、Zod/YAML parsing、service call、HTTP outcome映射到对应服务和测试。
+- 现有 `tests/calendar-data.integration.test.ts` 有26个命名 Calendar PostgreSQL integration scenarios，覆盖 ChinaFestival list/create/patch/activation/delete、annual/statutory imports与并发激活、管理员角色复核、国家范围限制、not-found failure audit、same-transaction audit facts及部分审计失败回滚。它们直接调用服务层，不调用这六个 Route Handler。
+- `tests/admin-api-schemas.test.ts`只测UUID/active patch/China Festival分页查询schema；`tests/holiday-import.test.ts`只测YAML解析和领域验证。当前tracked test tree没有专门的Calendar Admin HTTP route suite。不能将service/DB测试等同于十个HTTP方法验收。
+- 记录了一个必须按现状测试而非顺手修改的HTTP差异：`GET /api/admin/china-festivals` 的helper把匿名和非管理员统一映射403；POST及其他Admin handler则区分未登录401和非管理员403。China Festival GET重复query key为400、非法query为422；两个import POST使用1 MiB请求体限制。
+- G4蓝图新增§41；manifest `reviewAudit.calendarAdminRouteAcceptanceAudit.handlerServiceTestCrosswalk`记录十方法、源码blob SHA、对应服务/测试及HTTP验收缺口；中央矩阵阶段1 G4行更新本轮精确CI证据与待办。
+- 本轮只更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
