@@ -5224,3 +5224,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 修订全平台治理宪章、新模块准入规范、全局架构规范索引和媒体前端架构文件的适用范围；新增 ADR-033、GOV-ARCH-007；更新现有中央追踪矩阵、文档登记册与本执行台账，不创建平行治理体系。
 - 当前阶段仍为阶段 1 G1 IN_PROGRESS；本次只完成 G1 文档治理，不改变十阶段 × G0–G4 单元状态，不提前实施阶段 2–10 任务。
 - 本次开始 HEAD 为 `cabe1856af33c83f60399339091b7a9e5af67685`；PR #72 保持 Open / Draft / Unmerged。开始 HEAD 的 PR CI Run `52064426613` 与 Push CI Run `52064422207` 均 success；本次新提交的 CI 结果待核验。
+
+
+## 2026-12-27 — GOV-ARCH-007 G1 一致性复核补充
+
+- 发现部署架构将 PgBouncer 描述为“需要时采用”，与生产运行硬约束的强制要求不一致；已统一为生产所有应用/API/Worker/定时任务/Migration Job 必须经 PgBouncer，按 transaction/session pooling 及 Drizzle/pg 兼容性要求验收。
+- 修正 PostgreSQL 数据库开发规范中残留的“PostgreSQL 与 Prisma”章节标题及旧 ORM 表述；当前规则以 Drizzle 为准，Prisma 仅为历史迁移档案。
+- 明确 PostgreSQL + Drizzle + drizzle-zod 的全局适用范围是关系型数据库与 TypeScript 数据访问，不把对象存储、文件存储等非关系型资源强制套入关系数据库模型。
+- 本轮仍处阶段 1 G1；不改变十阶段 × G0–G4 单元状态，不提前实施阶段 2–10。
