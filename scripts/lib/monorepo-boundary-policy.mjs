@@ -146,8 +146,7 @@ function isClientEntry(file) {
 }
 
 function isServerOnlySpecifier(specifier) {
-  const bare = specifier.replace(/^node:/, "node:");
-  if (SERVER_ONLY_IMPORTS.has(specifier) || SERVER_ONLY_IMPORTS.has(bare)) return true;
+  if (SERVER_ONLY_IMPORTS.has(specifier)) return true;
   if (/^(?:node:)?(?:fs|path|os|child_process|net|tls|worker_threads)(?:\/|$)/.test(specifier)) return true;
   if (/^(?:pg|drizzle-orm|@prisma\/client)(?:\/|$)/.test(specifier)) return true;
   return /(?:^|\/)(?:server-only|server|secrets?|private-config|db)(?:\/|$)/i.test(specifier);
@@ -205,13 +204,12 @@ export function validateSourceBoundaries({ files, packages, aliases = {} }) {
     if (visited.has(current)) continue;
     visited.add(current);
     const file = fileMap.get(current);
-    if (!file) continue;
     for (const specifier of extractModuleSpecifiers(file.content, file.path)) {
       if (isServerOnlySpecifier(specifier)) {
         errors.push("Browser dependency graph reaches server-only module " + specifier + ": " + current + ".");
       }
     }
-    for (const target of edges.get(current) ?? []) queue.push(target);
+    for (const target of edges.get(current)) queue.push(target);
   }
   return [...new Set(errors)];
 }

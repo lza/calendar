@@ -298,3 +298,46 @@ test("rejects empty CI owner lists and accepts a complete multi-job mapping", ()
   assert.deepEqual(complete.errors, []);
   assert.deepEqual(complete.requiredJobs, ["calendar-ci", "shared-ci", "sso-ci"]);
 });
+
+
+test("covers self-referenced external dependencies and empty alias targets", () => {
+  assert.deepEqual(validatePackageGraph([
+    { path: ".", manifest: manifest("root", { dependencies: { root: "1.0.0" } }) },
+  ]), []);
+  const errors = validateSourceBoundaries({
+    files: [{ path: "apps/sso/src/a.ts", content: "import missing from '@missing/path'; import absent from './absent.js';" }],
+    packages,
+    aliases: { "@missing/*": [] },
+  });
+  assert.deepEqual(errors, []);
+});
+
+test("covers browser dependency cycles without revisiting modules", () => {
+  const root = [{ path: ".", manifest: manifest("root") }];
+  const files = [
+    { path: "app/a.tsx", content: '"use client"; import "./b.js";' },
+    { path: "app/b.ts", content: 'import "./a.js"; export const value = 1;' },
+  ];
+  assert.deepEqual(validateSourceBoundaries({ files, packages: root }), []);
+});
+
+test("covers mixed global and package changes and empty path filtering", () => {
+  const result = calculateChangeImpact({
+    changedPaths: ["", "app/page.tsx", "pnpm-lock.yaml"],
+    packages: [{ path: ".", manifest: manifest("root") }],
+  });
+  assert.deepEqual(result.requiredPackages, ["root"]);
+  assert.deepEqual(result.errors, []);
+});
+
+test("covers non-workspace dependency values during reverse impact traversal", () => {
+  const result = calculateChangeImpact({
+    changedPaths: ["packages/sso-contracts/src/types.ts"],
+    packages: [
+      { path: ".", manifest: manifest("root") },
+      { path: "packages/sso-contracts", manifest: manifest("@pkg/contracts") },
+      { path: "apps/sso", manifest: manifest("@app/sso", { dependencies: { "@pkg/contracts": "1.0.0", ignored: 7 } }) },
+    ],
+  });
+  assert.deepEqual(result.requiredPackages, ["@pkg/contracts"]);
+});
