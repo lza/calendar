@@ -6094,3 +6094,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Catalog四个operation均已有生产operationKey绑定，但outcomeCoverageStatus均pending。密码修改的事件目录包含PASSWORD_CHANGED/LOGOUT/LOGIN_SUCCESS；需核实user-wide revoke后destroyAuthSession幂等调用是否按设计不产生额外LOGOUT。本轮只记录待核实，不改语义。
 - 只更新既有G4蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/workspace/CI workflow变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10全部G0–G4 NOT_STARTED；13项REVIEW_REQUIRED和logger owner blocker不变。
 - 下一步继续剩余SSO与Calendar persistence statement maps，并扩展统一HTTP验收清单；跨数据库所有权问题按阶段6/7处理。
+
+
+## 2026-12-28 — 阶段 1 G4：密码重置预留、消费、审计与 HTTP 调用链交叉审查
+
+- 首先核验上一提交 `c19d3ee9b4549723924bb732be7b22a5cf60d53a`：Push CI Run `52136399140` success；PR Shared CI Run `52136404955` / Job `161214921766` success，79/79步骤完成。分支 HEAD 与 PR #72 head一致，PR仍 Open / Draft / Unmerged。
+- 新增蓝图 §47 和manifest `reviewAudit.passwordResetConsumptionStatementMap`。逐文件复核 `password-reset.ts`、`password-reset-consumption.ts`、forgot/reset Route Handler、password-reset schema、请求审计 helper、命名PostgreSQL测试、rollback helper及两条Audit Catalog operation。
+- 映射token预留的User条件更新/冷却锁、UserCredential scheme复核、旧token清理、PostgreSQL clock expiry、仅摘要入库；映射撤销路径的User锁→token删除，以及消费路径User→UserCredential→PasswordResetToken→Session/授权产物锁定与状态变更顺序。消费事务会重新校验token owner/digest/expiry，不信任事务外candidate lookup；成功时密码hash、credentialVersion、旧Session/授权产物撤销、token清理和PASSWORD_RESET_COMPLETED审计原子提交。
+- SMTP仅在forgot-password路由中、token/email预算预留之后、数据库事务之外调用。请求审计PASSWORD_RESET_REQUESTED与token/email流程分离；catch分支尝试记录FAILURE审计，但不与此前预留/邮件副作用原子化。公开响应保持generic。
+- `password-credential-audit.integration.test.ts`有成功和audit INSERT失败回滚的服务/DB断言；`password-reset-request-audit.integration.test.ts`验证匿名/已知用户请求审计和不保存email/token材料。opt-in HTTP suite包含forgot/reset路径，但Shared CI未启用 `OPAQUE_HTTP_TEST_ENABLED`；不能计为always-on HTTP验收。两个Catalog outcome仍pending。
+- 未在本轮改运行时代码、schema、migration、测试行为、workspace或CI workflow。真实Route Handler HTTP分支、unsupported scheme/expired/replayed/concurrent consumption专门测试、全仓24表/225列闭合及事务helper传递图仍OPEN；WP0 CLOSED，阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS，阶段2–10全部G0–G4 NOT_STARTED，13项REVIEW_REQUIRED与logger owner blocker不变。
+- 下一步继续剩余SSO维护/持久化与Calendar versioning/raw-SQL调用链映射，再合并现有HTTP验收清单；不提前创建workspace、不迁移源码、不拆分数据库。

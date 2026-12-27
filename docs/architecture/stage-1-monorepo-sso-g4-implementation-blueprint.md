@@ -1665,3 +1665,36 @@ All four entries currently have production operation-key bindings, but their cat
 - Clarify password-change event ordering and test post-commit cookie/session renewal outcomes.
 - No runtime, schema, migration, test behavior, workspace or CI workflow changed. No catalog outcome is promoted and no G4 asset disposition is silently changed.
 
+
+
+## 47. Password-reset reservation, consumption, audit and route crosswalk (2026-12-28)
+
+**Audited baseline:** `c19d3ee9b4549723924bb732be7b22a5cf60d53a`. Scope: `lib/security/password-reset.ts`, `lib/security/password-reset-consumption.ts`, `lib/security/password-reset-request-audit.ts`, the forgot/reset Route Handlers, password-reset schema, named PostgreSQL integration tests, rollback helper and the two audit-catalog operations. This is a bounded persistence/route crosswalk, not whole-repository SQL or HTTP acceptance closure.
+
+### 47.1 Reservation and token lifecycle
+
+- `reservePasswordResetToken` validates a 64-character lowercase SHA-256 digest and bounded cooldown/lifetime inputs. It updates `User.passwordResetRequestedAt` with PostgreSQL `clock_timestamp()` and a conditional cooldown predicate; the User row update is the serialization lock shared with credential transitions. It then reads `UserCredential.authScheme`, rejects non-`LEGACY_SCRYPT` accounts, deletes prior owner tokens, derives/checks expiry from the PostgreSQL clock and inserts only the token digest. The transaction uses READ COMMITTED; unsupported-scheme rejection rolls the reservation transaction back and is returned as `false`.
+- `discardPasswordResetToken` locks the User row first, then deletes only the matching owner+digest token. The forgot-password route uses it when the global email budget refuses delivery.
+- The forgot-password route performs IP and normalized-email rate limits, validates a bounded JSON body, resolves the account and credential scheme, reserves a token, then reserves the SMTP budget. SMTP is invoked outside database transactions. Delivery outcome/breaker state is recorded in separate persistence calls; uncertain delivery and state-update failures are logged without exposing account existence. The public response is generic for success and caught failures.
+- `recordPasswordResetRequestAudit` writes `PASSWORD_RESET_REQUESTED` with the route operation key and only the owner/result metadata; the named test confirms submitted email/token material is not retained. The route attempts a FAILURE audit after a caught error, but audit insertion is not atomic with the earlier reservation/email workflow.
+
+### 47.2 Consumption and credential mutation
+
+- The reset Route Handler performs a preliminary lookup by token digest and PostgreSQL expiry before computing the new password hash. This lookup is intentionally only a candidate locator; it does not authorize consumption.
+- `consumePasswordResetToken` validates the digest, then serializes the state transition in one transaction with lock order User → UserCredential → PasswordResetToken → AuthSession/dependent authorization state. It locks the User and credential, conditionally deletes exactly the matching unexpired token using PostgreSQL `clock_timestamp()`, and rejects missing/stale candidates as `INVALID`.
+- If a legacy reset token is presented for a non-`LEGACY_SCRYPT` account, the service consumes the candidate and deletes the remaining owner reset tokens, returns `UNSUPPORTED_SCHEME`, and does not mutate the retained password hash or credential. Otherwise it updates `User.passwordHash`, inserts/upserts `UserCredential` with an incremented `credentialVersion`, revokes user sessions and dependent authorization artifacts using the caller transaction, deletes remaining owner tokens, and writes `PASSWORD_RESET_COMPLETED` SUCCESS audit with credential version and revoked-session count. All successful mutation/audit effects are atomic.
+- The route maps INVALID and UNSUPPORTED_SCHEME to HTTP 400; success returns the reset confirmation; unexpected failures return HTTP 500. Rate-limit, bounded-body, JSON/schema and candidate-token checks occur before the persistence transition.
+
+### 47.3 Named test evidence and limitations
+
+- `tests/password-credential-audit.integration.test.ts` has named PostgreSQL cases for password-change success/rollback and password-reset success/rollback. Reset success asserts new password hash, credentialVersion increment, all owner tokens removed, PASSWORD_RESET_COMPLETED metadata and prior session revocation. Injected audit INSERT failure asserts password/credential/session/token/audit state all roll back.
+- `tests/password-reset-request-audit.integration.test.ts` asserts generic owner/anonymous request audit outcomes and absence of submitted identity/token material in metadata.
+- `tests/with-rollback-transaction.ts` (helper path `tests/helpers/with-rollback-transaction.ts`) confirms ordinary integration cases run in an outer rollback transaction; it explicitly cannot prove cross-connection concurrency, commit visibility or a separate-process HTTP route.
+- The opt-in `tests/opaque-login-http.integration.test.ts` includes the forgot/reset endpoints among its nine paths, but Shared CI does not set `OPAQUE_HTTP_TEST_ENABLED`; its presence is not evidence that those HTTP scenarios ran in the always-on PR gate. The inspected named password credential suite calls the persistence service, not the Route Handler.
+- The audit catalog entries `calendar.auth.forgotpassword.post` / `calendar.auth.resetpassword.post` both have operation-key bindings and primary event types, while `outcomeCoverageStatus` remains `pending`. No outcome is promoted by this review.
+- Open HTTP branches include reset candidate expiry/unknown/replay/concurrent consumption, unsupported OPAQUE scheme, invalid body/schema/rate limit, successful state change, audit failure and unexpected persistence failure; assert status/body/headers, token/password/credential/session before/after and audit outcome. Forgot-password still needs direct HTTP coverage for malformed/oversized/rate-limited requests, unknown/legacy/OPAQUE accounts, budget refusal, SMTP success/failure/uncertain delivery and audit failure while preserving generic responses.
+- No runtime, schema, migration, test behavior, workspace or CI workflow changed. This does not close the 31-route HTTP acceptance set, rate-limit concurrency/cleanup tests, the full 24-table/225-column graph or the transitive transaction/helper graph.
+
+### 47.4 Next work
+
+Continue the remaining SSO maintenance/persistence statement maps and Calendar versioning/raw-SQL callers, then consolidate the route-specific HTTP outcome requirements into the existing G4 acceptance inventory. Keep all business changes, test additions and audit-catalog outcome promotion separately gated; do not create workspaces or split databases during this evidence-only batch.

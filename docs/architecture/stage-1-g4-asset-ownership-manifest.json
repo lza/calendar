@@ -5335,8 +5335,8 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "b875cf0ab748f5cd5ce57e805bbac8d2228e46bf",
-    "auditedAt": "2026-12-27",
+    "auditedHead": "c19d3ee9b4549723924bb732be7b22a5cf60d53a",
+    "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
       "Recursive Git tree inspection at audited HEAD 915ddefdb7c9f2285f2a607008ebed98ddc21517; tree is not truncated and contains 475 tracked blobs.",
@@ -13103,6 +13103,185 @@
         "Add OPAQUE registration audit-failure rollback assertions and direct HTTP coverage for disabled, rate-limited, invalid, stale, duplicate and success branches.",
         "Clarify password-change catalog event sequence and test post-commit cookie/session renewal outcomes.",
         "Continue remaining SSO persistence services and maintenance scripts; retain all catalog outcomeCoverageStatus pending until each applicable branch is evidenced."
+      ]
+    },
+    "passwordResetConsumptionStatementMap": {
+      "auditedHead": "c19d3ee9b4549723924bb732be7b22a5cf60d53a",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_OPEN",
+      "scope": "Password reset reservation, conditional consumption, credential/session mutation, request/completion audit and two HTTP route callers; bounded source and named-test review only.",
+      "sourceBlobs": {
+        "passwordReset": "58165b320f13d3f93741ed1e907c9e15efc98c74",
+        "consumption": "a3e6fb8e81af2470c8cc61879cfb2514df334ef4",
+        "forgotRoute": "c5f43371e5e47b7fc5e903c676a8432f5ae29040",
+        "resetRoute": "099aa3bea8049c6514e82cdf09c175c27eaf03e5",
+        "requestAudit": "8a7ea0353a64bebf2aa3427f230c5d1fa072664f",
+        "schema": "2357a4261a98e6412617f5495b63feecc756c2b5",
+        "credentialTest": "b2774b343656905f027f17c78f9e1c5ca7766e12",
+        "requestAuditTest": "a2c7656198a46c93cf4d3ff5e24f9769a4f9b5bb",
+        "rollbackHelper": "9d5f84ed86147e7cb7f194d65108f7440d3cc44b",
+        "auditCatalog": "1e23396ac2543b4f6b1ad657da82cafa5640eaef"
+      },
+      "tableAccess": [
+        {
+          "table": "User",
+          "owner": "SSO",
+          "read": [
+            "id row lock before token consumption",
+            "email lookup in forgot-password",
+            "passwordResetRequestedAt conditional cooldown predicate"
+          ],
+          "write": [
+            "passwordResetRequestedAt=clock_timestamp()",
+            "passwordHash on successful reset"
+          ],
+          "purpose": "User row serializes reset reservation and credential mutation."
+        },
+        {
+          "table": "UserCredential",
+          "owner": "SSO",
+          "read": [
+            "authScheme by userId after User lock"
+          ],
+          "write": [
+            "insert legacy credential when absent or increment credentialVersion on conflict"
+          ],
+          "purpose": "Only LEGACY_SCRYPT reset is allowed; credential version invalidates old sessions."
+        },
+        {
+          "table": "PasswordResetToken",
+          "owner": "SSO",
+          "read": [
+            "candidate lookup by tokenHash and expiresAt before transaction",
+            "conditional delete by id/userId/tokenHash/unexpired clock inside transaction"
+          ],
+          "write": [
+            "delete prior owner tokens",
+            "insert token digest",
+            "delete consumed and remaining owner tokens"
+          ],
+          "purpose": "Raw token is never persisted; conditional transactional consume is the authorization boundary."
+        },
+        {
+          "table": "AuthSession",
+          "owner": "SSO",
+          "read": [
+            "delegated session revocation helper reads/locks dependent rows"
+          ],
+          "write": [
+            "revoke user sessions and dependent authorization artifacts in caller transaction"
+          ],
+          "purpose": "Successful password reset revokes old sessions atomically."
+        },
+        {
+          "table": "AuthAuditEvent",
+          "owner": "SSO",
+          "read": [
+            "named integration tests inspect event, result and metadata"
+          ],
+          "write": [
+            "PASSWORD_RESET_REQUESTED SUCCESS/FAILURE",
+            "PASSWORD_RESET_COMPLETED SUCCESS"
+          ],
+          "purpose": "Request telemetry is separate from reservation workflow; completion audit is atomic with credential mutation."
+        }
+      ],
+      "transactionOrder": {
+        "reservation": "User conditional UPDATE (row serialization) → UserCredential scheme read → delete prior PasswordResetToken → PostgreSQL clock/expiry → insert PasswordResetToken digest",
+        "discard": "User FOR UPDATE → matching PasswordResetToken delete",
+        "consumption": "User FOR UPDATE → UserCredential FOR UPDATE → conditional PasswordResetToken delete → User passwordHash update → UserCredential insert/upsert + credentialVersion increment → revokeUserAuthSessions(tx,userId) → delete remaining PasswordResetToken → PASSWORD_RESET_COMPLETED audit",
+        "externalIo": "SMTP occurs only in forgot-password Route Handler after token/email-budget reservations and outside DB transactions; password/token hashing occurs outside the consumption transaction."
+      },
+      "routeCallers": [
+        {
+          "route": "POST /api/auth/forgot-password",
+          "operationKey": "calendar.auth.forgotpassword.post",
+          "eventTypes": [
+            "PASSWORD_RESET_REQUESTED"
+          ],
+          "httpAcceptance": "OPEN; service/audit DB evidence exists, but direct Route Handler HTTP branch assertions are not established by the named test."
+        },
+        {
+          "route": "POST /api/auth/reset-password",
+          "operationKey": "calendar.auth.resetpassword.post",
+          "eventTypes": [
+            "PASSWORD_RESET_COMPLETED"
+          ],
+          "httpAcceptance": "OPEN; candidate lookup and service transaction are mapped, but direct Route Handler HTTP branch assertions are not established by the named password credential suite."
+        }
+      ],
+      "testCrosswalk": {
+        "passwordCredentialSuite": {
+          "source": "tests/password-credential-audit.integration.test.ts",
+          "cases": [
+            "password change success audit",
+            "password change audit-failure rollback",
+            "password reset success with credential version/session/token/audit postconditions",
+            "password reset audit-failure rollback of credential/session/token/audit"
+          ],
+          "limitation": "Service/DB tests using rollback transaction; no Route Handler invocation."
+        },
+        "requestAuditSuite": {
+          "source": "tests/password-reset-request-audit.integration.test.ts",
+          "cases": [
+            "owned and anonymous request audit outcomes",
+            "no submitted email/token material in metadata"
+          ],
+          "limitation": "Tests audit helper only; not route, SMTP, budget or rate-limit behavior."
+        },
+        "optInHttpSuite": {
+          "source": "tests/opaque-login-http.integration.test.ts",
+          "paths": [
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password"
+          ],
+          "alwaysOnSharedCi": false,
+          "limitation": "Shared CI does not set OPAQUE_HTTP_TEST_ENABLED; do not count as always-on HTTP acceptance."
+        },
+        "rollbackHelper": {
+          "source": "tests/helpers/with-rollback-transaction.ts",
+          "limitations": [
+            "No cross-connection concurrency proof",
+            "No commit visibility proof",
+            "No separate-process HTTP route proof"
+          ]
+        }
+      },
+      "auditCatalog": [
+        {
+          "operationKey": "calendar.auth.forgotpassword.post",
+          "eventTypes": [
+            "PASSWORD_RESET_REQUESTED"
+          ],
+          "operationKeyPersisted": true,
+          "outcomeCoverageStatus": "pending"
+        },
+        {
+          "operationKey": "calendar.auth.resetpassword.post",
+          "eventTypes": [
+            "PASSWORD_RESET_COMPLETED"
+          ],
+          "operationKeyPersisted": true,
+          "outcomeCoverageStatus": "pending"
+        }
+      ],
+      "findings": [
+        "The token candidate lookup in reset-password is not authoritative; the transaction rechecks owner, digest and expiry while consuming exactly one row.",
+        "The successful credential/session/token/audit transition is atomic; SMTP remains outside database transactions.",
+        "A legacy reset token for a non-LEGACY_SCRYPT account is consumed and remaining owner tokens are deleted without changing the retained password hash; dedicated named coverage for this branch was not identified in the inspected credential suite.",
+        "Request audit and email delivery/reservation are separate effects; failure audit is attempted after caught errors and is not atomic with earlier token/email operations."
+      ],
+      "limitations": [
+        "No direct HTTP handler tests were identified in the inspected named password credential and request-audit suites.",
+        "Opt-in multi-route HTTP suite is not enabled in Shared CI.",
+        "No claims about full transaction helper graph, every SQL caller, or all 24 table columns.",
+        "No outcomeCoverageStatus is promoted."
+      ],
+      "nextSteps": [
+        "Add direct HTTP assertions for forgot/reset input, rate-limit, token, scheme, concurrency, success, SMTP/budget and failure branches; include DB before/after and audit assertions.",
+        "Add named tests for unsupported scheme, missing owner/credential, expired/replayed token and concurrent single-winner consumption.",
+        "Keep audit catalog outcomes pending until each required success/denial/failure/rollback/retry branch has evidence.",
+        "Continue the remaining SSO maintenance/persistence and Calendar versioning/raw-SQL statement maps."
       ]
     }
   },
