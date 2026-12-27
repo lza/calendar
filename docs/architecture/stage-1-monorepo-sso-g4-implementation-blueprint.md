@@ -894,3 +894,26 @@ This batch advances transaction-owner coverage and makes the logger ownership bl
 ### 24.4 Disposition
 
 The evidence narrows the unresolved transaction graph to unproven repository-wide dynamic/indirect edges rather than the reviewed named production callback paths. G4 remains IN_PROGRESS; workspace creation and source movement remain unauthorized.
+
+
+## 25. Disposition classification for the 13 G4 review assets (2026-12-27)
+
+**Audited baseline:** `324e092d8e7a06e5141c16cea86239910a0a6fe5`. The 13 entries are now classified into four explicit groups; this resolves their scheduling and retention treatment, not their acceptance status.
+
+| Asset group | Count | G4 treatment | Later acceptance owner |
+|---|---:|---|---|
+| Root layout and mixed SiteHeader | 2 | Calendar shell retained; SSO account/session view split is a G4 prerequisite, but source movement waits for complete consumer/DTO/logout/UI test evidence | Stage 1 G4 |
+| Drizzle config, combined migrations, snapshots and journal | 6 | Keep one root maintenance authority unchanged; no per-app migration streams | Stage 5 baseline; Stage 6/7 database split |
+| Mixed DB client, enums, schema barrel and drizzle-zod validators | 4 | Keep one root runtime/schema authority unchanged; no move into either app or SDK/contracts | Stage 5 ORM authority; Stage 6/7 domain ownership |
+| Server logger | 1 | Unresolved platform server-runtime owner; explicit architecture decision required | Stage 1 G4 blocker |
+
+### 25.1 Acceptance conditions
+
+- **Shell (2):** inventory every root layout consumer including loading/error/not-found/template; define browser-safe identity DTO and logout success/failure/network/session-revoked outcomes; map anonymous/authenticated/session-failure/route visibility/keyboard/accessibility tests; browser code must not import server session, DB or cookie modules.
+- **Migration authority (6):** preserve the current root Drizzle config, combined SQL migrations, snapshots and journal as one immutable G4 unit. Stage 5 must prove empty-database baseline and snapshot parity. Stage 6/7 must prove independent SSO/Calendar databases, migrator identities and ACLs before creating independent migration histories.
+- **DB runtime/schema (4):** complete all 24 tables' query/column/transaction ownership maps; map enums to owning tables/domains; keep drizzle-zod persistence validators with their owning schemas; split clients/pools/schema only with Stage 6/7 physical DB ownership.
+- **Logger (1):** do not duplicate or place it in either app, SDK or development config. The approved five-package target has no valid shared server-runtime owner. A separate explicit architecture decision is required before assigning ownership; no sixth package is authorized by this classification.
+
+### 25.2 Status and authorization
+
+All 13 manifest entries remain `REVIEW_REQUIRED`: this batch classifies when and how each is handled but does not claim acceptance. No workspace manifest, package skeleton, source move, database split, migration edit or runtime behavior change is authorized. G4 remains `IN_PROGRESS`.

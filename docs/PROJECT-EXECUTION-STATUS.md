@@ -5879,3 +5879,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 31条 Route Handler 的逐方法 HTTP status/body/schema/auth/session-cookie/DB/audit/rollback 验收仍未完成；不得用 service/DB integration 替代。
 - 13项 REVIEW_REQUIRED 与 logger owner blocker 未减少；未创建 workspace、未移动源码、未改变 runtime/schema/migration/test/CI。
 - WP0 保持 CLOSED；阶段 1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段 2–10 的 G0–G4 保持 NOT_STARTED。
+
+
+### 2026-12-27：13项 G4 REVIEW_REQUIRED 资产处置分类
+
+- 基线 SHA：`324e092d8e7a06e5141c16cea86239910a0a6fe5`；Push CI Run `52102271771` success；PR Shared CI Run `52102275991` success（79/79）。PR #72 保持 Open / Draft / Unmerged。
+- 13项资产按四组分类：2项 root shell（G4拆分前置）；6项 Drizzle config/combined migrations/snapshots/journal（Stage 1保留root authority，Stage5/6/7验收）；4项 mixed DB client/schema/enums/validators（Stage1保留root authority，Stage5/6/7按DB ownership拆分）；1项 server logger（共享server-runtime owner未决）。
+- 分类只明确保留策略、阶段归属和验收条件，不清除任何 REVIEW_REQUIRED，不授权新增第六包、workspace骨架、源码移动、数据库拆分或迁移修改。
+- WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10 G0–G4 NOT_STARTED。

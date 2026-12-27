@@ -7582,6 +7582,80 @@
         "31 Route Handler HTTP acceptance gaps remain open.",
         "13 REVIEW_REQUIRED assets and logger ownership blocker remain unchanged."
       ]
+    },
+    "assetDispositionClassification": {
+      "auditedHead": "324e092d8e7a06e5141c16cea86239910a0a6fe5",
+      "status": "CLASSIFIED_WITH_G4_HOLDS",
+      "reviewRequiredCount": 13,
+      "classifications": [
+        {
+          "paths": [
+            "app/layout.tsx",
+            "components/site-header.tsx"
+          ],
+          "classification": "SHELL_SPLIT_REQUIRED_STAGE1_G4",
+          "decision": "Keep Calendar document/root shell and navigation in apps/calendar; separate SSO account/session presentation behind approved SSO browser contract. No move until layout consumers, loading/error/not-found/template, AuthUser DTO and logout result semantics plus anonymous/authenticated/session-failure/accessibility tests are mapped.",
+          "acceptance": [
+            "all root layout consumers inventoried",
+            "typed browser-safe identity contract",
+            "logout success/failure/network/session-revoked outcomes",
+            "route visibility and keyboard/accessibility tests",
+            "no browser import of server session/database/cookie modules"
+          ]
+        },
+        {
+          "paths": [
+            "drizzle.config.ts",
+            "drizzle/migrations/0000_kind_madrox.sql",
+            "drizzle/migrations/0001_audit_ledger_runtime_acl.sql",
+            "drizzle/migrations/meta/0000_snapshot.json",
+            "drizzle/migrations/meta/0001_snapshot.json",
+            "drizzle/migrations/meta/_journal.json"
+          ],
+          "classification": "ROOT_MAINTENANCE_AUTHORITY_RETAINED_STAGE1; DEFERRED_SPLIT_STAGE5_6_7",
+          "decision": "Retain one root Drizzle maintenance config, combined historical baseline, ACL migration, snapshots and journal intact throughout Stage 1 G4. Stage 5 validates Drizzle-first authority, empty-database baseline and parity; Stage 6/7 create independent SSO/Calendar migration histories only after physical database ownership is established. No per-app migration roots in G4.",
+          "acceptance": [
+            "Stage 5 baseline and snapshot parity evidence",
+            "Stage 6/7 independent DB and migrator ownership",
+            "ACL/runtime/migrator grants verified per app",
+            "no duplicate or divergent migration authority"
+          ]
+        },
+        {
+          "paths": [
+            "lib/db/client.ts",
+            "lib/db/schema/enums.ts",
+            "lib/db/schema/index.ts",
+            "lib/db/schema/validators.ts"
+          ],
+          "classification": "ROOT_MIXED_DB_RUNTIME_SCHEMA_RETAINED_STAGE1; DEFERRED_STAGE5_6_7",
+          "decision": "Retain one authoritative mixed Drizzle runtime/schema during Stage 1 G4. Do not move unchanged into either app or shared SDK/contracts. Stage 5 confirms ORM/schema/validator authority; Stage 6/7 split table, enum, client and generated validator ownership along physical DB boundaries.",
+          "acceptance": [
+            "all 24 table query/column and transaction ownership maps complete",
+            "enum-to-table/domain ownership and public contract separation",
+            "Drizzle-zod validators assigned to owning persistence domain",
+            "SSO and Calendar independent pools/schema/migrators proven"
+          ]
+        },
+        {
+          "paths": [
+            "lib/observability/logger.ts"
+          ],
+          "classification": "PLATFORM_SERVER_RUNTIME_OWNER_UNRESOLVED_BLOCKER",
+          "decision": "Do not duplicate, put in either domain app, SDK, or development config. Current approved five-package target has no valid shared server-runtime owner. Keep blocked pending an explicit architecture decision for a shared runtime boundary; no sixth package is implicitly authorized.",
+          "acceptance": [
+            "explicit owner and dependency direction approved",
+            "Node-only runtime isolation enforced",
+            "browser bundles cannot import logger",
+            "tests prove structured logging/error behavior and no secret leakage"
+          ]
+        }
+      ],
+      "constraints": [
+        "These are evidence-backed scheduling/retention classifications, not permission to move files or change package graph.",
+        "The manifest disposition remains REVIEW_REQUIRED for all 13 entries until the listed acceptance conditions are met; no blocker is silently cleared.",
+        "No sixth package, workspace manifest, source move, database split, migration change or runtime behavior change is authorized."
+      ]
     }
   }
 }
