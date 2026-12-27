@@ -17,7 +17,8 @@
 | 工程质量与自动化测试 | [全局工程质量规范](./global-engineering-quality-standard.md)、[Monorepo 测试策略](./monorepo-testing-strategy.md) | 所有源代码、测试和工具 |
 | Git、PR、CI 和助手执行 | [全局研发交付规范](./development-and-delivery-governance.md)、[GitHub Actions 规范](./github-actions-ci-cd.md) | 所有研发变更和交付 |
 | 容器与运行时 | [Serverless 运行硬约束](./serverless-runtime-hard-requirements.md)、[部署架构](./serverless-deployment-architecture.md) | 所有生产应用、API、Worker 和 Migration Job |
-| 产品与技术决策 | [全局决策登记册](./PLATFORM-DECISION-REGISTER.md)、[产品决策登记册](./product-decision-register.md)、[ADR-033 全局职责边界与统一技术路线](./ADR-033-global-architecture-boundary-and-platform-technology-stack.md) | 所有模块和后续架构演进 |
+| 平台架构与工程决策 | [全局决策登记册](./PLATFORM-DECISION-REGISTER.md)、[ADR-033 全局职责边界与统一技术路线](./ADR-033-global-architecture-boundary-and-platform-technology-stack.md) | 仅对平台级决策明确声明的模块/能力生效；逐项遵守 ADR 的适用范围，不因收录于本登记册而扩大范围 |
+| 产品与业务决策 | [产品决策登记册](./product-decision-register.md)、[全局决策登记册](./PLATFORM-DECISION-REGISTER.md) | 仅适用于各项决策明确列出的产品、模块或业务域；不自动成为全平台约束 |
 | 用户需求受理与 G0–G3 治理生命周期 | [用户需求受理与全局规范治理生命周期](./requirement-intake-and-governance-lifecycle.md) | 所有新项目要求、架构决策、代码变更和跨对话恢复 |
 | 全平台架构宪章与新模块准入 | [全平台架构与治理宪章](./platform-architecture-governance-constitution.md)、[新模块登记与治理准入规范](./module-onboarding-and-governance-standard.md) | 所有现有/未来应用、模块、服务、Worker、Job、脚本、数据域、外部集成和基础设施单元 |
 | 全平台技术架构复审证据与整改分流 | [2026-12-27 全平台技术架构复审](./platform-architecture-review-2026-12-27.md) | 当前目标架构与实现差距、跨库协议、身份授权、审计、数据库、运行时、可观测性、恢复与阶段整改分流 |

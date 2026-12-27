@@ -58,8 +58,8 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 | 阶段 | 阶段名称 | 治理环节 | 当前状态 | 当前证据 / 阻塞 / 待办 | 下一步 |
 |---:|---|---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | G0 | COMPLETE | WP0 CLOSED；阶段 1 G0 范围冻结文档 `stage-1-monorepo-sso-g0-scope.md` 已建立并登记；覆盖目标/范围/非目标、SSO/Calendar 所有权、package/依赖方向、数据库/测试/CI/deploy 边界、跨应用契约、风险与验收条件；无代码变更 | G0 已完成；进入 G1，统一 Monorepo/SSO 架构文档、ADR、决策登记册与全局索引；PR Run 52058802579（SHA 6172363）success。新增全平台架构宪章与模块准入规范，状态 APPROVED/DOCUMENTED；自动化仍 PENDING |
-| 1 | Monorepo / SSO 总体架构 | G1 | IN_PROGRESS | 阶段 1 G0 COMPLETE；全平台架构宪章、模块准入规范、ADR-033 与 WP0 增量复核已登记。只读复核确认仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地；目标差距按 GOV-ARCH-004 / ADR-031 分流至阶段 1/2/4/6/8/9/10。G1 已复核运行时、检索、审计、测试、模块准入和媒体专项适用边界；修正全局规范索引表格归属、补齐 G0 对 ADR-030–033 的引用、区分需求受理/WP0 验收章节。没有发现媒体专用模型/工具越界为全局强制；没有提前实施后续阶段。 | 完成剩余权威文档/ADR 交叉引用核验；精确 SHA CI 通过后评估 G1 收口，不进入 G2。 |
+| 1 | Monorepo / SSO 总体架构 | G0 | COMPLETE | WP0 CLOSED；G0 冻结文档覆盖目标/范围/非目标、SSO/Calendar 所有权、package/依赖方向、数据库/测试/CI/deploy 边界、跨应用契约、风险与验收条件。2026-12-27 按 ADR-030–ADR-033 / GOV-ARCH-007 完成增量影响复核：平台共同能力与统一技术路线按适用范围继承；Next.js 仅 Web、Drizzle 仅关系型数据访问、PgBouncer 仅生产 PostgreSQL；Calendar 领域和媒体专项未被错误全局化；未改变 G0 冻结条件 | G0 保持 COMPLETE，不重开；影响复核记录已写入 G0 文件。阶段 1 G1 继续完成决策登记册适用范围澄清及剩余权威文档交叉核验；不进入 G2 |
+| 1 | Monorepo / SSO 总体架构 | G1 | IN_PROGRESS | 阶段 1 G0 COMPLETE；已完成 ADR-030–ADR-033 / GOV-ARCH-007 对 G0 的增量影响复核，确认不需重开 G0。G1 只读复核覆盖运行时、检索、审计、测试、模块准入、媒体专项、Web/UI 与数据库技术路线适用边界；修正全局索引表格归属、补齐 G0 权威引用、区分治理生命周期章节，并发现决策登记册首页及索引把产品/模块决策表述为全局适用的歧义，本批已拆分决策类别并限定逐项适用范围。仓库仍为根目录 Next.js 单体，目标 Monorepo/SSO-Calendar 独立数据库/SDK/PEP 尚未落地；差距按责任阶段分流，未提前实施后续阶段。 | 继续完成其余权威文档/ADR 交叉引用核验；本批精确 SHA CI 通过后再评估 G1 收口，不进入 G2。 |
 | 1 | Monorepo / SSO 总体架构 | G2 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，复用中央矩阵建立双向追踪 |
 | 1 | Monorepo / SSO 总体架构 | G3 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，按 G0–G4 顺序推进 |
 | 1 | Monorepo / SSO 总体架构 | G4 | NOT_STARTED | 阶段 1 G1 尚未完成；本环节未准入，无可认定的阶段证据 | 阶段 1 G1 完成后，按 G0–G4 顺序推进 |

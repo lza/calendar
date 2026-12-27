@@ -5310,3 +5310,23 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 在提交 `5fc6db8da79c936cc9442763f0641728510428ad` 的自检中发现，新增 G1 复核表的标题行被误写成表头；现改为独立三级标题 + 标准四列表头，不修改任何规则或状态。
 - 同步更新中央矩阵阶段 1 G1 证据，纳入运行时、检索、审计、测试、模块准入与媒体专项适用边界的实际审查结果，以及三项文档一致性修正。
 - 不新增 GOV ID，不改变 G0–G4 状态；阶段 1 G1 继续 IN_PROGRESS，剩余工作是完成权威文档/ADR 交叉引用核验并等待本批精确 SHA CI。
+
+
+## 2026-12-27 — 阶段 1 G0 新全局规范增量影响复核 / G1 决策适用范围校正
+
+**复核范围与结论**
+- 依据 ADR-030–ADR-033、GOV-ARCH-007、全局架构规范索引、全局决策登记册及阶段 1 G0 冻结文件，对 G0 的目标、范围、非目标、输入/依赖和验收条件逐项做影响判断。
+- 结论：新治理规范未改变 G0 冻结内容；G0 未将媒体业务专项或 Calendar 领域规则推广为全局约束，Next.js、Drizzle、PgBouncer 与 UI 技术路线均按各自适用范围理解。G0 保持 COMPLETE，不重开、不重做。增量复核证据已写入 `stage-1-monorepo-sso-g0-scope.md`。
+- 发现 G1 文档一致性问题：全局规范索引将全局决策登记册与产品决策登记册合并描述为“所有模块”适用；全局决策登记册首页也未明确其同时包含平台级与模块/产品级决策。已修订为“平台架构与工程决策”与“产品/业务决策”两类，并明确每项决策只在其声明范围内生效，不因收录于同一登记册而扩大范围。沿用 ADR-033 / GOV-ARCH-007，不新增 GOV ID。
+
+**文件变更**
+- `PLATFORM-ARCHITECTURE-STANDARDS.md`：拆分平台级决策与产品/业务决策的适用范围。
+- `PLATFORM-DECISION-REGISTER.md`：澄清登记册收录范围与逐项适用原则。
+- `stage-1-monorepo-sso-g0-scope.md`：增加 G0 增量影响复核证据，明确不重开 G0。
+- `PLATFORM-REQUIREMENTS-TRACEABILITY.md`：更新阶段 1 G0/G1 对应矩阵单元的证据和下一步，保留原状态。
+- 本台账：追加本轮审查、文件变更、状态和 CI 证据。
+
+**状态与 CI**
+- 开始 HEAD：`7cf70fc5e949d8fe2fe3fb8613d2c138d3fd484b`；Push CI Run `52070334931` success；PR CI Run `52070339299` success；PR Agent Review skipped（当前暂停配置）。
+- PR #72 保持 Open / Draft / Unmerged；本次提交后的 Push/PR CI 待新 SHA 验证。
+- WP0 CLOSED；阶段 1 G0 COMPLETE；阶段 1 G1 IN_PROGRESS；阶段 1 G2–G4 与阶段 2–10 仍 NOT_STARTED。没有修改代码、数据库、Migration、测试逻辑或 CI workflow。
