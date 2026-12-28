@@ -6717,3 +6717,27 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Updated unique HTTP-suite execution evidence: 28/39 methods; 11/39 methods still have no HTTP suite; 0/39 methods are fully accepted. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING. No service-level test is substituted for HTTP evidence.
 - The existing routeHandlerAudit, SSO acceptance crosswalk, asset-ownership manifest, central GOV traceability row and this execution ledger are reconciled in one governance update. No local PostgreSQL database was created or used and no local tests were run.
 - GOV-API-001 remains the sole ACTIVE work item. The next bounded sub-batch is the remaining SSO core HTTP methods; do not activate the 13 REVIEW_REQUIRED asset/logger-owner disposition work. PR #72 remains Open / Draft / Unmerged.
+
+
+## 98. GOV-API-001 — SSO core login/register/logout HTTP acceptance CI closeout (2026-12-28)
+
+- Exact source commit: `d89ec90b224b87e2404db96159c7e0911c4acd9d`. Push Run `52316880716` was overall success but its Shared CI quality-gates job was skipped; it is not the test evidence.
+- Exact PR Shared CI Run `52316887326` / Job `161801311614` for the same commit passed. The actual isolated HTTP suite reported 1 test, 1 pass, 0 fail, 0 skipped; Typecheck, PostgreSQL integration and production build gates also passed.
+- Added execution evidence for POST `/api/auth/login`, POST `/api/auth/register`, POST `/api/auth/logout`: login cookie/session/version and success/failure audit; registration schema/generic response/DB USER row/no session/duplicate behavior/audit; logout cookie-backed revocation/expired cookie/audit/idempotent replay.
+- The earlier test-only corrections were a duplicate TypeScript local name and an assertion expecting Max-Age=0 where the handler actually returns an Expires epoch date. No production route behavior changed.
+- Updated count: **31/39** unique methods have exact default PR Shared CI HTTP-suite execution evidence; **8/39** have no HTTP suite; **0/39** are fully accepted. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
+- GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS. PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests were used.
+
+| Stage | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO architecture | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 Identity / authz / audit / multitenancy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL no physical FKs | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 Logical references / app-layer integrity | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM authority | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO separation | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar app | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP multitenant authorization | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 Admin governance | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 Integration / security acceptance / deploy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+

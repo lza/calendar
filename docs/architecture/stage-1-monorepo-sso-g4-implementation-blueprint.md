@@ -3173,3 +3173,13 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - HTTP-layer DB/audit failure injection and applicable route catch/rollback/fail-closed branches remain pending. The current suite's successful DB/audit assertions do not prove injected failure behavior.
 - Updated unique method count: 28/39 with exact default PR Shared CI HTTP-suite execution evidence; 11/39 without an HTTP suite; 0/39 fully accepted.
 - The remaining SSO core HTTP methods are the only next sub-batch under GOV-API-001. The 13 REVIEW_REQUIRED asset/logger-owner dispositions remain queued until GOV-API-001 closes.
+
+
+## 96. GOV-API-001 — SSO core legacy login/register/logout HTTP suite CI closeout (2026-12-28)
+
+- The exact corrective source commit is `d89ec90b224b87e2404db96159c7e0911c4acd9d`. Push-triggered Run `52316880716` reported overall success but its Shared CI quality-gates job was skipped because an open PR existed; it is not counted as test execution evidence.
+- The authoritative pull_request event is PR Shared CI Run `52316887326`, Job `161801311614`, on the exact same HEAD `d89ec90b224b87e2404db96159c7e0911c4acd9d`; conclusion `success`. The Shared CI job completed Typecheck, PostgreSQL integration tests and Next.js production build. Its isolated `tests/opaque-login-http.integration.test.ts` reported 1 test, 1 pass, 0 failures and 0 skipped.
+- The suite invokes actual POST `/api/auth/login`, POST `/api/auth/register` and POST `/api/auth/logout` handlers. It asserts legacy login success/failure, cookie flags, persisted session and credential version, LOGIN_SUCCESS/LOGIN_FAILURE audit operation keys; registration validation, generic success/duplicate response, persisted USER account, no session/cookie and USER_REGISTERED audit; logout session revocation, expired cookie, LOGOUT audit and idempotent replay.
+- The logout cookie assertion was corrected to the actual response contract: `Expires=Thu, 01 Jan 1970 00:00:00 GMT`; no production handler behavior was changed. Earlier TypeScript name collision and incorrect Max-Age assumption were test-only corrections.
+- Unique actual-handler HTTP suite execution evidence is now 31/39 methods; 8/39 methods have no HTTP suite; 0/39 are fully accepted. This count records execution only, not completion of route acceptance.
+- HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING. GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.
