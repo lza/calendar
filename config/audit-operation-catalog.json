@@ -1214,6 +1214,13 @@
       "reason": "Pure validation of governance metadata and commit evidence; no external side effects or protected business-data access."
     },
     {
+      "script": "scripts/lib/single-active-work-item-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure deterministic validation of the single-active-work-item declaration and required governance fields; no database access, external side effects or protected business-data access."
+    },
+    {
       "script": "scripts/lib/stage-progress-matrix-policy.mjs",
       "classification": "repository-validation",
       "auditRequired": false,
