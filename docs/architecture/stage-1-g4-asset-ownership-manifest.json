@@ -17911,3 +17911,15 @@
   "auditedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
   "auditedAt": "2026-12-28"
 }
+
+
+  "traceabilityMatrixCiCorrection": {
+    "date": "2026-12-28",
+    "failedRunId": 52273173798,
+    "failedJobId": 161654915981,
+    "failedCommit": "9c8cacb1fc6d19338feb76a8b4e408f1aa478f81",
+    "failedStep": "Validate global requirement traceability matrix",
+    "diagnostic": "GOV-API-001 status declared CI_VERIFIED while the evidence cell did not contain a commit SHA. The checker also requires a workflow Run number.",
+    "correction": "Evidence cell now enumerates exact commit SHA, PR Shared CI Run and Job for each of the four executed HTTP suite batches. The status summary uses neutral wording for executed suite counts; per-batch CI_VERIFIED evidence remains in the evidence cell.",
+    "status": "CORRECTED_PENDING_PR_SHARED_CI"
+  }

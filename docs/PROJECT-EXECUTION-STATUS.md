@@ -6688,3 +6688,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Correction: prefix the generated test password with `Aa1-`, guaranteeing all required character classes and minimum length. Preserve the 409 assertion, unchanged password-hash DB readback, and active-session assertion. No production route/schema or policy relaxation.
 - Counts remain 24/39 exact-PR-Shared-CI HTTP-suite executions, 2/39 methods implemented and pending this correction's exact CI, 13/39 without a suite, and 0/39 fully accepted. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING. No local tests or database were run.
 - GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged; no next SSO core batch starts until this correction's exact PR Shared CI passes.
+
+
+### GOV-API-001 — Traceability matrix CI evidence correction (2026-12-28)
+
+- Exact PR Shared CI Run `52273173798` / Job `161654915981` on commit `9c8cacb1fc6d19338feb76a8b4e408f1aa478f81` failed only at `Validate global requirement traceability matrix`: GOV-API-001 declared CI_VERIFIED in its status cell but the evidence cell lacked a commit SHA paired with a workflow Run number.
+- Corrected the matrix evidence cell with exact successful commit/PR Shared CI Run/Job pairs for account management (6), Calendar user (5), Calendar admin (10), and OPAQUE login/recovery-code (3), totaling 24/39 executed HTTP suite methods. Kept 2 registration methods pending current exact CI, 13 methods without suites, and 0 fully accepted.
+- This was a documentation traceability-gate failure, not a test/runtime failure. No test or production code changed. No local tests/database were run.
+- GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.

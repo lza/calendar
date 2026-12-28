@@ -3137,3 +3137,12 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - Correct the fixture by prefixing the generated replacement password with `Aa1-`. Preserve the 409 response assertion, unchanged password-hash readback, and active-session assertion. No production route, schema, or policy relaxation is warranted.
 - The OPAQUE HTTP suite remains pending the exact corrective commit's PR Shared CI. Its five method inventory remains unchanged: three previously verified methods, two registration methods pending this CI, 13 of 39 methods without a suite, and zero of 39 fully accepted. HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
 - GOV-API-001 remains the sole ACTIVE work item. PR #72 remains Open / Draft / Unmerged.
+
+
+## 95. GOV-API-001 — Traceability evidence gate correction (2026-12-28)
+
+- Exact PR Shared CI Run `52273173798` / Job `161654915981` on commit `9c8cacb1fc6d19338feb76a8b4e408f1aa478f81` passed earlier quality gates but failed `Validate global requirement traceability matrix`.
+- The checker requires any GOV row whose status cell contains the lifecycle token `CI_VERIFIED` to include both a recognizable commit SHA and a workflow Run number in its evidence cell. GOV-API-001 summarized 24 executed methods as CI_VERIFIED but listed only the most recent failed run, omitting the exact success commit/run pairs.
+- Corrected the single GOV-API-001 evidence cell to enumerate all four exact successful batch pairs: account management `4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f` / Run `52253892300` / Job `161591331610`; Calendar user `b96ab17927c0f002fb310d0624f9e60ba63d5ac3` / Run `52255469406` / Job `161596407145`; Calendar admin `64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3` / Run `52260547145` / Job `161613055172`; OPAQUE login and recovery-code `dc34a2fbc9d2a6867692c12dae0881969663d421` / Run `52264821941` / Job `161627192537`.
+- Kept the executed count at 24/39, registration at 2/39 pending exact CI, 13/39 without suites, and 0/39 fully accepted. HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
+- No test or production code changed. GOV-API-001 remains the sole ACTIVE item; PR #72 remains Open / Draft / Unmerged.
