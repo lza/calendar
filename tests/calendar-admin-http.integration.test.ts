@@ -300,7 +300,7 @@ rules:
     if (child) await stopServer(child);
     if (festivalIds.length) await db.delete(chinaFestival).where(eq(chinaFestival.id, festivalIds[0]!));
     if (userIds.length) {
-      await db.delete(authAuditEvent).where(eq(authAuditEvent.userId, userIds[0]!));
+      // AuthAuditEvent is append-only; retain these immutable test audit rows.
       await db.delete(annualHolidaySchedule).where(eq(annualHolidaySchedule.importedById, userIds[0]!));
       await db.delete(statutoryRuleSet).where(eq(statutoryRuleSet.importedById, userIds[0]!));
     }

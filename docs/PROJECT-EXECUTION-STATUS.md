@@ -6601,3 +6601,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Manifest登记新增测试资产；tracked blob总数与Calendar owner计数同步更新；蓝图§86、中央矩阵与执行台账同步更新。
 - 本工作包提交的精确PR Shared CI待验；十方法暂为IMPLEMENTED_PENDING_PR_SHARED_CI。HTTP层数据库/审计失败注入及每路由catch/rollback/fail-closed分支仍PENDING，不将service-level rollback测试计作HTTP证据。
 - 前11方法已分别由精确PR Shared CI验证：账号管理6方法（Run 52253892300）与Calendar user 5方法（Run 52255469406）。本批CI通过后唯一下一子批次为SSO core十八方法。
+
+
+
+### GOV-API-001 — Calendar admin HTTP CI failure diagnosis and correction (2026-12-28)
+
+- 精确PR Shared CI Run `52256973051` / Job `161601500234` 在commit `72ba1507dc92485d7c4b53ff3397e17f77b83dbc` 上失败。integration runner结果154 tests：152 pass、1 skipped、1 fail。
+- 唯一失败为 `tests/calendar-admin-http.integration.test.ts` 的 `finally` 清理：测试直接DELETE其创建的 `AuthAuditEvent`，被数据库append-only权限策略拒绝，SQLSTATE `42501`。路由断言已执行到finally阶段。
+- 正确修复不是放宽审计表权限，而是停止删除审计事件；不可篡改审计记录保留为测试证据，其他测试拥有的节日/年度安排/法定规则/用户session fixtures仍按授权路径清理。
+- 因原提交已发布且禁止改写历史，本修正作为同一唯一活动GOV-API-001下的有界CI修复跟进提交；十个Calendar admin方法继续IMPLEMENTED_PENDING_PR_SHARED_CI，直到修正提交的精确PR Shared CI通过。
+- 本次不扩展SSO批次；HTTP audit/database failure injection及route catch/rollback/fail-closed仍PENDING。
