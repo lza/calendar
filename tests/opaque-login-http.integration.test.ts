@@ -394,8 +394,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       "calendar.auth.login.post");
 
     const registrationEmail = `register-http-${randomUUID()}@example.invalid`;
-    const registrationPassword = randomBytes(24).toString("base64url");
-    const registrationBody = { email: registrationEmail, password: registrationPassword, nickname: "HTTP registration" };
+    const publicRegistrationPassword = randomBytes(24).toString("base64url");
+    const registrationBody = { email: registrationEmail, password: publicRegistrationPassword, nickname: "HTTP registration" };
     const invalidRegistration = await jsonRequest(`${baseUrl}/api/auth/register`, {
       email: registrationEmail, password: "short", nickname: "HTTP registration",
     });
