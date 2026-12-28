@@ -2029,3 +2029,30 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - Table-level triage details are stored in `reviewAudit.schemaUsageGapTriage`, including per-table declared count, observed count and exact columns not observed by the bounded scan. The comparison is intentionally reproducible from `schemaColumnInventory` and `serviceFieldUsageAudit` rather than treating the 71 names as a new authoritative CRUD map.
 - Acceptance: for each unobserved column, classify it only after joining (1) schema/default/check/index declaration, (2) explicit Drizzle projection and tagged SQL read/write/filter/lock evidence, (3) whole-row and returning() caller reachability, (4) route/service/maintenance/test DB before-after assertions, and (5) ownership and lifecycle purpose. Do not infer unused columns from a negative grep/property scan, and do not narrow projections or alter schema in this evidence pass.
 - No application/runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution. This reconciliation remains PARTIAL and does not close 24-table/225-column CRUD mapping, fresh catalog parity, transaction/helper graph, Route Handler HTTP acceptance, 13 `REVIEW_REQUIRED` assets or logger-owner blocker.
+
+
+## 61. SecureChannel schema-to-lifecycle evidence follow-up (2026-12-28)
+
+### 61.1 Declared persistence contract
+
+- Reviewed `lib/db/schema/auth-security.ts` at blob `2459624d3769b4dbf888100ac9012f14cf8169f2`. `SecureChannel` declares 17 columns: `id`, `userId`, `sessionId`, `deviceId`, `keyVersion`, `wrappedTrafficKeys`, `noncePrefixClient`, `noncePrefixServer`, `status`, `policyVersion`, `requestCount`, `bytesClientToServer`, `bytesServerToClient`, `lastActivityAt`, `expiresAt`, `revokedAt` and `createdAt`.
+- The declaration has a primary key and three lookup indexes keyed by session/status/expiry, device/status/expiry and user/status/expiry. This source inspection is not a fresh PostgreSQL catalog comparison and does not establish runtime enforcement beyond the declared schema.
+
+### 61.2 Production statement evidence
+
+- Reviewed `lib/security/auth-persistence.ts` at blob `17ba2e6b0cb064f8a77ad8eed224719b8f578148`. The inspected device-, user- and session-scoped revocation paths select and lock matching SecureChannel IDs in deterministic order, then update only `status` and `revokedAt`; predicates use owner/session/device IDs, status in ACTIVE/ROTATION_REQUIRED and null revokedAt.
+- In these production statements, the other channel fields are not projected or mutated. This is expected for revocation and is not evidence that the remaining fields are unused.
+- The recursive tree contains no separately named `lib/security/secure-channel.ts` path. This path-name observation does not rule out implementation under another module or a non-obvious helper; the full transitive production caller inventory remains open.
+
+### 61.3 Integration-test evidence and unresolved lifecycle
+
+- Reviewed `tests/auth-persistence.integration.test.ts` at blob `1679b1ed51b4c3149ead0f156610daba5ac3ffa6`. The suite creates SecureChannel fixtures with key version, wrapped traffic keys, nonce prefixes and expiry; it reads rows back to assert revocation behavior, owner scoping and rollback. The test fixtures therefore prove those columns are required by the current insert shape and support revocation tests, not that the cryptographic channel lifecycle is implemented.
+- No evidence in the reviewed production revocation statements or this integration suite establishes the owning path for key creation/wrapping, nonce allocation and uniqueness, policy-version negotiation, request/byte counter updates, last-activity updates, expiry enforcement/cleanup, or key rotation/re-wrap. These remain unassigned evidence questions, not confirmed missing features or defects.
+- Column disposition: identity/ownership and status/revocation/expiry fields have partial production lifecycle evidence; key material, nonce prefixes, policy/counter/activity fields have schema and fixture evidence but no located production lifecycle caller in this bounded review; createdAt is database-defaulted in the declaration. No field is classified unused.
+
+### 61.4 Required follow-up and constraints
+
+- Continue tracing all production imports/callers and tagged/raw SQL touching SecureChannel; identify whether the secure-channel protocol is intentionally dormant/prototype-only or has an implementation owner outside the reviewed paths.
+- If the feature is active or intended for Stage 2/8, define and test key/nonce lifecycle, replay and counter semantics, policy-version compatibility, expiry/revocation races, and audit behavior before enabling it. If intentionally dormant, record the explicit product disposition at the owning stage rather than deleting columns during G4.
+- Preserve deterministic lock order and same-transaction revocation semantics already evidenced in `auth-persistence.ts`. Do not change schema, projection, retention or lifecycle behavior based on this partial review.
+- Evidence-only: no runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution. This does not close the 24-table/225-column CRUD map, live catalog parity, full transaction/helper graph, 31 Route Handler HTTP acceptance, 13 `REVIEW_REQUIRED` assets or logger-owner blocker.

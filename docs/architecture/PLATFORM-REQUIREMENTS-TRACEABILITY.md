@@ -482,3 +482,11 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 这只是scan覆盖信号，不是unused/orphaned/可删除字段结论。未观察字段可能通过DB defaults/generated timestamps、tagged/raw SQL、whole-row select()/returning()、扫描范围外caller/helper或维护/测试路径被使用。Calendar的ChinaFestival、StatutoryRuleSet、AnnualHolidaySchedule已有whole-row caller证据；SecureChannel当前只映射部分撤销字段，其余生命周期/流量字段仍需定位owner与caller。
 - 新增manifest `reviewAudit.schemaUsageGapTriage`，保存24表逐表列数、观察数和未观察列名。下一步必须结合schema约束、SQL读写过滤/锁、whole-row caller、route/service/maintenance及测试DB前后断言、数据owner逐列分类。禁止仅凭负向grep判定字段未使用或修改投影/schema。
 - 仅证据 reconciliation；无代码/runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED及logger owner blocker保持OPEN。
+
+
+### 阶段 1 G4 — SecureChannel 字段生命周期证据补充（§61）
+
+- 审查 `SecureChannel` 17列声明、`auth-persistence.ts` 的设备/用户/会话撤销语句及对应PostgreSQL集成测试。生产撤销路径按ID顺序锁定行，按owner/session/device与ACTIVE/ROTATION_REQUIRED、revokedAt为空过滤，实际只更新status与revokedAt。
+- 集成测试构造包含keyVersion、wrappedTrafficKeys、nonce前缀和expiresAt的记录，并验证撤销范围/状态/回滚；这证明测试夹具与撤销路径，不证明生产加密通道生命周期已实现。
+- key创建与wrap、nonce分配/重放语义、policyVersion协商、request/byte计数、lastActivityAt、expiry清理和key rotation/re-wrap的生产owner/caller仍未定位。此为证据问题，不是已确认缺失功能或unused字段。不得删列或修改schema。
+- 新增蓝图§61及manifest `reviewAudit.secureChannelLifecycleAudit`。维持G4 PARTIAL_OPEN；继续完整生产调用链、24表/225列CRUD图、catalog parity、事务helper图和HTTP验收。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10 G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

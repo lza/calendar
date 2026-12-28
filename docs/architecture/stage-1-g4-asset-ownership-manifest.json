@@ -5335,7 +5335,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "17a22b382c84d0376e5fc08c268256210842bf2a",
+    "auditedHead": "02d0edb5e545bcb79ec88bd5213b17d517fbf5e6",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -14621,8 +14621,82 @@
         "The 71 unobserved columns are not an unused-column finding or a complete CRUD gap list.",
         "No application/runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution."
       ]
+    },
+    "secureChannelLifecycleAudit": {
+      "auditedHead": "02d0edb5e545bcb79ec88bd5213b17d517fbf5e6",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_OPEN",
+      "sourceBlobs": {
+        "lib/db/schema/auth-security.ts": "2459624d3769b4dbf888100ac9012f14cf8169f2",
+        "lib/security/auth-persistence.ts": "17ba2e6b0cb064f8a77ad8eed224719b8f578148",
+        "tests/auth-persistence.integration.test.ts": "1679b1ed51b4c3149ead0f156610daba5ac3ffa6"
+      },
+      "declaredColumnCount": 17,
+      "declaredColumns": [
+        "id",
+        "userId",
+        "sessionId",
+        "deviceId",
+        "keyVersion",
+        "wrappedTrafficKeys",
+        "noncePrefixClient",
+        "noncePrefixServer",
+        "status",
+        "policyVersion",
+        "requestCount",
+        "bytesClientToServer",
+        "bytesServerToClient",
+        "lastActivityAt",
+        "expiresAt",
+        "revokedAt",
+        "createdAt"
+      ],
+      "productionEvidence": {
+        "revocationPredicates": [
+          "userId",
+          "sessionId",
+          "deviceId",
+          "status",
+          "revokedAt"
+        ],
+        "selectedFields": [
+          "id"
+        ],
+        "updatedFields": [
+          "status",
+          "revokedAt"
+        ],
+        "lockOrdering": "matching rows selected FOR UPDATE in SecureChannel.id order before update",
+        "separatelyNamedModulePathFound": false
+      },
+      "testEvidence": {
+        "fixtureFields": [
+          "keyVersion",
+          "wrappedTrafficKeys",
+          "noncePrefixClient",
+          "noncePrefixServer",
+          "expiresAt"
+        ],
+        "assertions": "row readback for revocation scope/state and rollback",
+        "limitation": "fixture creation and revocation assertions do not prove production cryptographic channel lifecycle"
+      },
+      "lifecycleQuestionsOpen": [
+        "key creation/wrapping and keyVersion ownership",
+        "nonce allocation, uniqueness and replay semantics",
+        "policyVersion negotiation and compatibility",
+        "requestCount and directional byte-counter updates",
+        "lastActivityAt updates",
+        "expiry enforcement and cleanup",
+        "key rotation/re-wrap and retirement"
+      ],
+      "disposition": "No column classified unused. Schema and fixture evidence exist, but reviewed production revocation paths only consume ownership/status predicates and update status/revokedAt. Locate all production callers and determine feature ownership before any schema or behavior change.",
+      "limitations": [
+        "Bounded review of schema, auth-persistence revocation paths and named integration suite; not a whole-program semantic proof.",
+        "No fresh PostgreSQL catalog query or runtime measurement.",
+        "No runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution."
+      ]
     }
   },
-  "auditedHead": "4b27fbbb359cd0b00f3869e5ad2b1023f7f82e63",
+  "auditedHead": "02d0edb5e545bcb79ec88bd5213b17d517fbf5e6",
   "auditedAt": "2026-12-28"
 }

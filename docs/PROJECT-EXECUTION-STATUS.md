@@ -6235,3 +6235,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 该71列仅是后续证据核对队列，不是unused-column或schema defect结论。DB defaults、raw/tagged SQL、whole-row select()/returning()、helper/caller范围和维护脚本都可能产生property scan无法反映的访问。Calendar三张whole-row表已有局部caller审查；SecureChannel其他字段仍需定位完整生命周期调用链。
 - 新增蓝图§60和manifest `reviewAudit.schemaUsageGapTriage`，逐表记录列数、观察数、未观察列。下一步逐列join schema constraints/defaults、SQL projection/read/write/filter/lock、caller/DTO、HTTP/service/maintenance test assertions及owner/lifecycle，再判断是否存在真实CRUD缺口。不得因grep未命中而删字段或收窄投影。
 - 本轮仅更新既有四份G4治理文件；无代码/runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-28 — 阶段 1 G4：SecureChannel 字段生命周期证据补充
+
+- 在精确基线 `02d0edb5e545bcb79ec88bd5213b17d517fbf5e6` 上审查 `auth-security.ts`、`auth-persistence.ts` 和 `auth-persistence.integration.test.ts`，新增蓝图§61与manifest `reviewAudit.secureChannelLifecycleAudit`。
+- SecureChannel声明17列。已审生产路径仅对设备/用户/会话维度的活动通道按ID顺序锁定，随后更新status与revokedAt；测试夹具创建含wrappedTrafficKeys、nonce前缀、keyVersion和expiry的记录，并验证撤销、owner范围及rollback。
+- 尚未定位key wrapping/rotation、nonce分配、policyVersion、request/byte counters、lastActivityAt和expiry cleanup的生产owner/caller。此为有界证据缺口，不是确认功能缺失或字段无用。禁止据此删除字段或改写schema。
+- 仅更新既有四份G4治理文件；无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker保持OPEN。
+- 下一步：继续追踪SecureChannel的全仓生产caller与原生SQL，并继续24表字段分类及事务helper传递图；不提前创建workspace、迁移源码或拆分数据库。
