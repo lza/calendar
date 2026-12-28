@@ -2468,3 +2468,85 @@ No SMTP/HTTP call is made by these code-store/consumption persistence helpers. T
 - The four-table `auth-recovery.ts` domain is not closed by this section: OpaqueAccountRecovery, OpaqueAccountRecoveryToken and OpaqueRecoveryRegistrationChallenge retain their own lifecycle and route/test crosswalks.
 - Complete route-level outcome assertions and cross-operation audit outcome reconciliation remain pending.
 - No schema/runtime/migration/test behavior/CI/workspace/database/key/deployment change or execution. GOV-DB-006 remains the sole ACTIVE item; no new work item or 31-route HTTP acceptance was started.
+
+
+## 73. OpaqueAccountRecovery / OpaqueAccountRecoveryToken / OpaqueRecoveryRegistrationChallenge lifecycle crosswalk (2026-12-28)
+
+**Exact source baseline:** `828e8dae55f7aa053240c2d1a3ef9b90103f627e`. Its PR Shared CI Run `52232537052` completed successfully (job `161523407097`); PR #72 remains Open / Draft / Unmerged.
+
+This section closes the first bounded field/caller/transaction/test crosswalk for the remaining three tables in `lib/db/schema/auth-recovery.ts` (24 columns total). It does not certify all HTTP outcomes or the full 24-table inventory.
+
+### 73.1 Field-level persistence evidence
+
+**OpaqueAccountRecovery — 11 columns**
+
+| Column | Production evidence / lifecycle role |
+|---|---|
+| `id` | Generated recovery UUID; inserted by `startOpaqueAccountRecovery`, used as the owner-scoped logical key by email confirmation, factor verification, registration challenge, and completion. |
+| `userId` | Inserted from the locked User; scopes recovery revocation, candidate resolution, owner revalidation and all subsequent recovery operations. Logical reference; no physical FK. |
+| `credentialVersion` | Snapshotted from locked OPAQUE UserCredential on start; rechecked on email confirmation, recovery-code consumption and registration challenge start/finish; completion increments the credential row and records the resulting version in audit metadata. |
+| `status` | Insert defaults explicitly to `PENDING_EMAIL`; transitions through `EMAIL_VERIFIED`, `FACTOR_VERIFIED`, `COMPLETED`; superseded active recoveries transition to `REVOKED`. |
+| `expiresAt` | Inserted from PostgreSQL `clock_timestamp()` plus bounded lifetime; checked during email confirmation, recovery-code consumption, registration start and completion. |
+| `emailVerifiedAt` | Set from PostgreSQL clock only after conditional single-use email-token consumption and a valid PENDING_EMAIL/version/expiry recheck. |
+| `factorVerifiedAt` | Set from the same PostgreSQL timestamp as successful one-time recovery-code consumption and FACTOR_VERIFIED transition. |
+| `completedAt` | Set from the completion transaction's PostgreSQL clock when the credential replacement and recovery state transition commit. |
+| `revokedAt` | Set with PostgreSQL clock when a new recovery request supersedes active recoveries; completion revokes other active recoveries. |
+| `createdAt` | Schema default `CURRENT_TIMESTAMP`; production insert omits it. Do not classify as unused. |
+| `updatedAt` | Explicitly set from PostgreSQL clock on start, supersession, email verification and completion/revocation updates. |
+
+**OpaqueAccountRecoveryToken — 6 columns**
+
+| Column | Production evidence / lifecycle role |
+|---|---|
+| `id` | Generated UUID on token insert; selected/locked and used as the conditional consume update identity. |
+| `recoveryId` | Inserted as the parent recovery's logical ID; unique per recovery; joins to recovery for candidate owner resolution and token lifecycle operations. |
+| `tokenHash` | Inserted as domain-separated SHA-256 digest of the 32-byte random bearer token; unique index and lowercase 64-hex CHECK; exact lookup predicate. Raw token is returned only to the delivery boundary and is not persisted. |
+| `expiresAt` | Inserted from the same PostgreSQL-generated expiry as the recovery; checked against PostgreSQL clock before and during conditional consume. |
+| `consumedAt` | Initially null; set with PostgreSQL clock by one-row conditional confirmation; recovery completion also consumes any remaining tokens for the user's recoveries. |
+| `createdAt` | Schema `CURRENT_TIMESTAMP` default; omitted by production insert. |
+
+**OpaqueRecoveryRegistrationChallenge — 7 columns**
+
+| Column | Production evidence / lifecycle role |
+|---|---|
+| `id` | Generated UUID on registration start; returned to the client and used as the completion challenge lookup/lock identity. |
+| `userId` | Derived from the locked recovery owner; persisted and revalidated in completion. Logical reference; no physical FK. |
+| `recoveryId` | Binds challenge to one factor-verified recovery; candidate lookup, owner-scoped lock/revalidation and partial unique pending index. Logical reference; no physical FK. |
+| `credentialVersion` | Snapshotted from locked OPAQUE credential; checked against both current credential and recovery at challenge creation/completion. |
+| `expiresAt` | Set to PostgreSQL-derived start time plus five minutes; checked during completion before credential mutation. |
+| `consumedAt` | New challenge starts null; a later challenge start consumes prior pending challenge rows; successful recovery completion consumes outstanding user challenges in the same transaction. |
+| `createdAt` | Schema `CURRENT_TIMESTAMP` default; omitted by production insert. |
+
+### 73.2 Production callers, SQL/Drizzle statements and transaction boundaries
+
+- `POST /api/auth/opaque/recovery/start` -> `startOpaqueAccountRecovery`: after IP/email rate limits and account lookup, the helper locks User then UserCredential; revokes prior active recovery rows; inserts OpaqueAccountRecovery, OpaqueAccountRecoveryToken and OPAQUE_ACCOUNT_RECOVERY_STARTED audit atomically. The HTTP handler schedules email delivery after returning the same public response for unknown/legacy/OPAQUE addresses. SMTP reservation/delivery/outcome recording is outside the persistence transaction.
+- `POST /api/auth/opaque/recovery/confirm-email` -> `confirmOpaqueAccountRecoveryEmail`: digest lookup joins token/recovery to identify a candidate; transaction re-locks User -> UserCredential -> Recovery -> Token, revalidates owner, scheme, version, state and expiry, conditionally consumes exactly one token and advances recovery to EMAIL_VERIFIED with OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED audit in the same transaction.
+- `POST /api/auth/opaque/recovery/verify-code` -> `consumeOpaqueRecoveryCodeForTransaction` -> `consumeOpaqueRecoveryCode`: previously mapped in §72; its successful one-time code consumption advances this table from EMAIL_VERIFIED to FACTOR_VERIFIED and writes OPAQUE_RECOVERY_CODE_CONSUMED in the same transaction.
+- `POST /api/auth/opaque/recovery/registration/start` -> `startOpaqueRecoveryRegistration`: resolves candidate owner, then locks User -> UserCredential -> Recovery -> prior pending challenge; verifies FACTOR_VERIFIED, current credential version and expiry; consumes previous pending challenge rows, inserts a five-minute challenge and OPAQUE_RECOVERY_REGISTRATION_STARTED audit atomically. OPAQUE registration-response generation occurs after the helper transaction returns.
+- `POST /api/auth/opaque/recovery/registration/finish` -> `completeOpaqueAccountRecovery`: transaction revalidates challenge/recovery/credential owner and version, locks dependent rows in deterministic order, replaces the OPAQUE record and increments credentialVersion, completes the selected recovery, consumes registration challenges and outstanding recovery tokens, revokes other active recoveries and recovery codes, revokes sessions/devices/channels/challenges, and writes OPAQUE_ACCOUNT_RECOVERY_COMPLETED audit atomically. No session is created.
+- All user/recovery/token/challenge references are application-layer logical references. The schema defines unique/partial indexes and checks, but no physical foreign keys. No external HTTP/SMTP call occurs inside these database transaction callbacks.
+
+### 73.3 Named PostgreSQL integration-test evidence
+
+- `opaque-account-recovery-email.integration.test.ts`: start stores only token digest; audit failure rolls back recovery and token; email confirmation is single-use and advances only to EMAIL_VERIFIED; new start revokes previous pending recovery; expired token and stale credential version are rejected; concurrent confirmation has one winner; concurrent starts serialize to one active recovery.
+- `opaque-recovery-registration.integration.test.ts`: challenge is bound to factor-verified owner and credential version; restart consumes previous pending challenge; pre-factor, expired and stale-version starts are rejected; concurrent starts leave exactly one pending challenge.
+- `opaque-account-recovery-completion.integration.test.ts`: credential replacement, recovery completion, token/challenge consumption, dependent authorization revocation and audit are atomic; lock order is checked against device revocation; concurrent finish has one winner; cross-owner/missing logical parents, expiry, stale credentials and unsupported key identifiers are rejected without mutation; audit failure rolls back.
+- These suites require `AUTH_PERSISTENCE_TEST_DATABASE_URL`. The evidence review inspected source and assertions only; no local PostgreSQL connection or local test execution is claimed.
+
+### 73.4 Operation/Audit Catalog crosswalk
+
+| Operation key | Route | Relevant persisted events |
+|---|---|---|
+| `calendar.auth.opaque.recovery.start.post` | `POST /api/auth/opaque/recovery/start` | OPAQUE_ACCOUNT_RECOVERY_STARTED |
+| `calendar.auth.opaque.recovery.confirmemail.post` | `POST /api/auth/opaque/recovery/confirm-email` | OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED |
+| `calendar.auth.opaque.recovery.verifycode.post` | `POST /api/auth/opaque/recovery/verify-code` | OPAQUE_RECOVERY_CODE_CONSUMED |
+| `calendar.auth.opaque.recovery.registration.start.post` | `POST /api/auth/opaque/recovery/registration/start` | OPAQUE_RECOVERY_REGISTRATION_STARTED |
+| `calendar.auth.opaque.recovery.registration.finish.post` | `POST /api/auth/opaque/recovery/registration/finish` | OPAQUE_ACCOUNT_RECOVERY_COMPLETED |
+
+All five entries are present in the existing 39-entry / 31-route catalog; implementation is verified and operation keys are persisted. Their `outcomeCoverageStatus` remains `pending`. Persistence integration tests do not establish exhaustive HTTP success, schema rejection, rate-limit, generic denial, 503, retry or response-header coverage.
+
+### 73.5 Remaining limitations and disposition
+
+- This closes the bounded production lifecycle crosswalk for the three tables' 24 columns; it does not close all remaining 24-table/225-column review obligations or the global Catalog outcome matrix.
+- Token delivery/retention/expiry cleanup and recovery/challenge archival or sweeper behavior were not established as complete lifecycle operations; do not infer their absence from this bounded scan.
+- No schema/runtime/migration/test behavior/CI workflow/workspace/database/key/deployment changes were made. GOV-DB-006 remains the sole ACTIVE item; 31 Route Handler HTTP acceptance remains unopened.

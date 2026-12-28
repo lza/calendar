@@ -15949,8 +15949,271 @@
         "No PostgreSQL connection or local test execution."
       ],
       "disposition": "Production issuance, rotation and consumption CRUD paths are verified for all eight columns, with named transaction and PostgreSQL-test assertions. Catalog outcome coverage remains pending; no field is classified unused."
+    },
+    "opaqueAccountRecoveryTokenRegistrationLifecycleCrosswalk": {
+      "auditedHead": "828e8dae55f7aa053240c2d1a3ef9b90103f627e",
+      "auditedAt": "2026-12-28",
+      "status": "PRODUCTION_RECOVERY_TOKEN_AND_REGISTRATION_CHALLENGE_LIFECYCLE_FIELD_TRANSACTION_TEST_CROSSWALK",
+      "sourceBlobs": {
+        "lib/db/schema/auth-recovery.ts": "b44b5c13b06e2a1da538e6edece69419a75f22c6",
+        "lib/security/opaque-account-recovery-email.ts": "c25c1d7fed58aee4f1a8e9e98b73ca457cb26c4f",
+        "lib/security/opaque-recovery-code-consumption.ts": "97502eb3e06c300ee1d1f60b93400a8a2b5f290c",
+        "lib/security/opaque-recovery-registration.ts": "8d0b99b1449f8b58664b65773f8bbe8aa1a33b1c",
+        "lib/security/opaque-account-recovery-completion.ts": "11142292b9d800aea021b7254ed35178d99c8289",
+        "app/api/auth/opaque/recovery/start/route.ts": "68006a1576b35f1cc6f1998653c0e39f584e0640",
+        "app/api/auth/opaque/recovery/confirm-email/route.ts": "2f1720b207c68dcbed9885f1116e6c52c8ab20a6",
+        "app/api/auth/opaque/recovery/registration/start/route.ts": "fc7ab558b64aa952bfaa196e860ac8a9aa8d6f1f",
+        "app/api/auth/opaque/recovery/registration/finish/route.ts": "a7b2c1745bbbd7c531c6da4a1fe97264ef44ad32",
+        "tests/opaque-account-recovery-email.integration.test.ts": "b7b7a61dad6ac600213ddd9975ab68b9a9c3dc74",
+        "tests/opaque-account-recovery-completion.integration.test.ts": "1d56a8bce9986fa5c4ede8860b0550617418c0d2",
+        "tests/opaque-recovery-registration.integration.test.ts": "66ed9472089517e6ce8e144d9da982f3083281c3"
+      },
+      "tables": [
+        {
+          "name": "OpaqueAccountRecovery",
+          "declaredColumnCount": 11,
+          "fields": [
+            [
+              "id",
+              "Generated recovery UUID; insert identity and logical lifecycle key.",
+              "INSERT_UPDATE_FILTER"
+            ],
+            [
+              "userId",
+              "Owner from locked User; scopes all recovery operations and revocations; logical reference.",
+              "INSERT_FILTER_LOGICAL_OWNER"
+            ],
+            [
+              "credentialVersion",
+              "Snapshot of OPAQUE credential; revalidated through email, factor, registration and completion.",
+              "INSERT_FILTER"
+            ],
+            [
+              "status",
+              "PENDING_EMAIL -> EMAIL_VERIFIED -> FACTOR_VERIFIED -> COMPLETED; active supersession/other recovery -> REVOKED.",
+              "INSERT_UPDATE_FILTER"
+            ],
+            [
+              "expiresAt",
+              "PostgreSQL clock plus bounded lifetime; checked at each recovery transition.",
+              "INSERT_FILTER"
+            ],
+            [
+              "emailVerifiedAt",
+              "PostgreSQL clock on single-use email confirmation.",
+              "UPDATE"
+            ],
+            [
+              "factorVerifiedAt",
+              "PostgreSQL clock on valid one-time recovery-code consumption.",
+              "UPDATE"
+            ],
+            [
+              "completedAt",
+              "Completion transaction timestamp on credential replacement.",
+              "UPDATE"
+            ],
+            [
+              "revokedAt",
+              "PostgreSQL clock on supersession and other active recovery revocation.",
+              "UPDATE"
+            ],
+            [
+              "createdAt",
+              "CURRENT_TIMESTAMP schema default; omitted by production insert.",
+              "DATABASE_DEFAULT"
+            ],
+            [
+              "updatedAt",
+              "Explicit PostgreSQL clock updates on lifecycle transitions.",
+              "INSERT_UPDATE"
+            ]
+          ]
+        },
+        {
+          "name": "OpaqueAccountRecoveryToken",
+          "declaredColumnCount": 6,
+          "fields": [
+            [
+              "id",
+              "Generated UUID; insert identity and conditional consume identity.",
+              "INSERT_UPDATE_PK"
+            ],
+            [
+              "recoveryId",
+              "Parent recovery logical reference; unique per recovery and join/lock key.",
+              "INSERT_FILTER_LOGICAL_REFERENCE"
+            ],
+            [
+              "tokenHash",
+              "Domain-separated SHA-256 bearer-token digest; unique and lowercase 64-hex CHECK; raw token not persisted.",
+              "INSERT_UNIQUE_FILTER"
+            ],
+            [
+              "expiresAt",
+              "PostgreSQL-derived expiry checked before and during conditional consume.",
+              "INSERT_FILTER"
+            ],
+            [
+              "consumedAt",
+              "Null on insert; PostgreSQL clock on single-use email confirmation and remaining-token completion cleanup.",
+              "INSERT_UPDATE_FILTER"
+            ],
+            [
+              "createdAt",
+              "CURRENT_TIMESTAMP schema default; omitted by production insert.",
+              "DATABASE_DEFAULT"
+            ]
+          ]
+        },
+        {
+          "name": "OpaqueRecoveryRegistrationChallenge",
+          "declaredColumnCount": 7,
+          "fields": [
+            [
+              "id",
+              "Generated UUID; challenge lookup and completion lock/update identity.",
+              "INSERT_FILTER_UPDATE"
+            ],
+            [
+              "userId",
+              "Derived recovery owner; persisted and revalidated; logical reference.",
+              "INSERT_FILTER_LOGICAL_OWNER"
+            ],
+            [
+              "recoveryId",
+              "Binds factor-verified recovery; logical reference with partial unique pending index.",
+              "INSERT_FILTER"
+            ],
+            [
+              "credentialVersion",
+              "Credential snapshot checked against recovery and current OPAQUE credential.",
+              "INSERT_FILTER"
+            ],
+            [
+              "expiresAt",
+              "PostgreSQL-derived five-minute expiry checked on completion.",
+              "INSERT_FILTER"
+            ],
+            [
+              "consumedAt",
+              "Null on insert; previous pending challenges consumed on restart and all outstanding user challenges on completion.",
+              "INSERT_UPDATE_FILTER"
+            ],
+            [
+              "createdAt",
+              "CURRENT_TIMESTAMP schema default; omitted by production insert.",
+              "DATABASE_DEFAULT"
+            ]
+          ]
+        }
+      ],
+      "productionCallers": [
+        "app/api/auth/opaque/recovery/start/route.ts -> startOpaqueAccountRecovery",
+        "app/api/auth/opaque/recovery/confirm-email/route.ts -> confirmOpaqueAccountRecoveryEmail",
+        "app/api/auth/opaque/recovery/verify-code/route.ts -> consumeOpaqueRecoveryCodeForTransaction -> consumeOpaqueRecoveryCode",
+        "app/api/auth/opaque/recovery/registration/start/route.ts -> startOpaqueRecoveryRegistration",
+        "app/api/auth/opaque/recovery/registration/finish/route.ts -> completeOpaqueAccountRecovery"
+      ],
+      "productionEvidence": {
+        "recoveryStart": "Locks User -> UserCredential; revokes prior active recovery rows; inserts recovery, token digest and STARTED audit atomically; SMTP is scheduled outside the persistence transaction.",
+        "emailConfirmation": "Digest lookup then User -> UserCredential -> Recovery -> Token locks; validates owner/scheme/version/status/expiry; conditional one-row token consume, EMAIL_VERIFIED transition and audit in one transaction.",
+        "factorVerification": "Previously crosswalked in §72; valid recovery code consumption advances EMAIL_VERIFIED -> FACTOR_VERIFIED and audits atomically.",
+        "registrationStart": "Locks User -> UserCredential -> Recovery -> pending challenges; checks FACTOR_VERIFIED/version/expiry; consumes previous challenge(s), inserts new challenge and audit atomically; OPAQUE response generation follows transaction.",
+        "completion": "Revalidates challenge/recovery/credential; locks dependent rows deterministically; credential replacement/version increment, recovery completion, token/challenge consumption, revocation of other recovery and authorization artifacts, and audit are atomic; no session created.",
+        "secretHandling": "Only domain-separated SHA-256 token digest persisted; bearer token returned to delivery boundary; no token/digest/request body in confirmation error logs.",
+        "logicalReferences": "userId, recoveryId and dependent identifiers are application-layer logical references; no physical foreign keys."
+      },
+      "testEvidence": {
+        "namedTests": [
+          "tests/opaque-account-recovery-email.integration.test.ts",
+          "tests/opaque-recovery-registration.integration.test.ts",
+          "tests/opaque-account-recovery-completion.integration.test.ts"
+        ],
+        "assertions": [
+          "start stores only token digest; audit failure rolls back recovery and token",
+          "email confirmation is single-use and advances only to EMAIL_VERIFIED",
+          "new start revokes previous pending recovery; expired token and stale credential version rejected",
+          "concurrent confirmation has one winner; concurrent starts serialize to one active recovery",
+          "registration challenge binds factor-verified owner and credential version",
+          "restart consumes prior pending challenge; pre-factor, expired and stale-version starts rejected",
+          "concurrent registration starts leave exactly one pending challenge",
+          "completion atomically replaces credential, completes recovery, consumes tokens/challenges, revokes dependent authorization state and audits",
+          "device/session lock ordering is tested; concurrent completion has one winner",
+          "cross-owner/missing logical parents, expiry, stale credential and unsupported key ID rejected without mutation",
+          "completion audit failure rolls back all protected changes"
+        ],
+        "limitation": "Tests are gated by AUTH_PERSISTENCE_TEST_DATABASE_URL; source assertions inspected only; no local DB connection or test execution."
+      },
+      "catalogCrosswalk": {
+        "operations": [
+          {
+            "operationKey": "calendar.auth.opaque.recovery.start.post",
+            "route": "/api/auth/opaque/recovery/start",
+            "events": [
+              "OPAQUE_ACCOUNT_RECOVERY_STARTED"
+            ],
+            "implementationStatus": "verified",
+            "operationKeyPersisted": true,
+            "outcomeCoverageStatus": "pending"
+          },
+          {
+            "operationKey": "calendar.auth.opaque.recovery.confirmemail.post",
+            "route": "/api/auth/opaque/recovery/confirm-email",
+            "events": [
+              "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED"
+            ],
+            "implementationStatus": "verified",
+            "operationKeyPersisted": true,
+            "outcomeCoverageStatus": "pending"
+          },
+          {
+            "operationKey": "calendar.auth.opaque.recovery.verifycode.post",
+            "route": "/api/auth/opaque/recovery/verify-code",
+            "events": [
+              "OPAQUE_RECOVERY_CODE_CONSUMED"
+            ],
+            "implementationStatus": "verified",
+            "operationKeyPersisted": true,
+            "outcomeCoverageStatus": "pending"
+          },
+          {
+            "operationKey": "calendar.auth.opaque.recovery.registration.start.post",
+            "route": "/api/auth/opaque/recovery/registration/start",
+            "events": [
+              "OPAQUE_RECOVERY_REGISTRATION_STARTED"
+            ],
+            "implementationStatus": "verified",
+            "operationKeyPersisted": true,
+            "outcomeCoverageStatus": "pending"
+          },
+          {
+            "operationKey": "calendar.auth.opaque.recovery.registration.finish.post",
+            "route": "/api/auth/opaque/recovery/registration/finish",
+            "events": [
+              "OPAQUE_ACCOUNT_RECOVERY_COMPLETED"
+            ],
+            "implementationStatus": "verified",
+            "operationKeyPersisted": true,
+            "outcomeCoverageStatus": "pending"
+          }
+        ],
+        "catalogBaseline": {
+          "entries": 39,
+          "routePaths": 31,
+          "implementationVerified": 39,
+          "operationKeysPersisted": 39,
+          "outcomeCoveragePending": 39
+        }
+      },
+      "limitations": [
+        "Bounded inspection of the schema, five persistence helpers, five HTTP routes and three named PostgreSQL integration suites; not exhaustive HTTP outcome proof.",
+        "Token retention/delivery cleanup and recovery/challenge archival or expiry sweeper lifecycle were not established.",
+        "No PostgreSQL connection or local test execution."
+      ],
+      "disposition": "All 24 declared columns across OpaqueAccountRecovery, OpaqueAccountRecoveryToken and OpaqueRecoveryRegistrationChallenge now have bounded production lifecycle evidence or explicit database-default semantics. Catalog outcome coverage remains pending; no field is classified unused."
     }
   },
-  "auditedHead": "745ab349ea04766ba984b1b78f679657fa84e2a6",
+  "auditedHead": "828e8dae55f7aa053240c2d1a3ef9b90103f627e",
   "auditedAt": "2026-12-28"
 }

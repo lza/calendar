@@ -6408,3 +6408,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Catalog 两个关联条目 `calendar.account.opaquerecoverycodes.post` 与 `calendar.auth.opaque.recovery.verifycode.post` 均 implementation verified、operation-key persisted；outcome coverage 仍 pending。Catalog 总基线仍 39 entries / 31 route paths，39/39 outcome pending。
 - 其余 OpaqueAccountRecovery、OpaqueAccountRecoveryToken、OpaqueRecoveryRegistrationChallenge 不因本节关闭。无 runtime/schema/migration/test behavior/CI/workspace/database/key/deployment变更；GOV-DB-006仍为唯一ACTIVE，未启动31路由HTTP验收。
 - 下一步：继续 GOV-DB-006 内剩余表的生产SQL/Drizzle statement、字段、caller、事务/helper及命名测试crosswalk，并核对Catalog结果分支。
+
+
+## 2026-12-28 — GOV-DB-006：OPAQUE Recovery 主事务、邮件 Token 与注册 Challenge 生命周期证据（§73）
+
+- 精确源码审查基线 `828e8dae55f7aa053240c2d1a3ef9b90103f627e`；PR Shared CI Run `52232537052` / Job `161523407097` completed / success。PR #72 继续保持 Open / Draft / Unmerged。
+- 新增蓝图 §73 与既有 manifest `reviewAudit.opaqueAccountRecoveryTokenRegistrationLifecycleCrosswalk`，更新 GOV-DB-006 中央矩阵；未建立平行台账或新工作项。
+- 完成 OpaqueAccountRecovery（11列）、OpaqueAccountRecoveryToken（6列）、OpaqueRecoveryRegistrationChallenge（7列）字段级 crosswalk：恢复请求创建/替代撤销、邮件 token digest 单次消费、恢复码 factor verification、注册 challenge 签发/替代消费、最终凭据替换与完整授权状态撤销。数据库默认 createdAt 均明确记录；owner/recovery/challenge IDs 是逻辑引用，无物理 FK。
+- 事务证据：User -> UserCredential -> Recovery -> Token/Challenge 锁顺序；start 写入 recovery/token/STARTED audit 原子提交；email confirm 单次 token 消费、EMAIL_VERIFIED 与 audit 原子提交；registration start 替代旧 challenge、插入新 challenge 与 audit 原子提交；completion 将凭据版本递增、恢复完成、token/challenge 消费、其他恢复撤销、会话/设备/channel/challenge 撤销及完成 audit 原子提交。SMTP delivery 与 OPAQUE registration response generation 均在对应数据库事务之外。
+- 命名集成测试覆盖 token digest-only、单次确认、过期/旧凭据版本拒绝、并发 start/confirm、挑战 owner/version 绑定、替代 challenge、并发 start、completion 锁序、并发单赢家、跨 owner/缺失逻辑父项拒绝、审计失败整体回滚。测试由 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 门控；本轮只审查源码和断言，未连接本地 PostgreSQL、未执行本地测试。
+- Catalog 关联五条现有 operation entries（recovery start、confirm-email、verify-code、registration start、registration finish）均 implementation verified、operation-key persisted；其 outcomeCoverageStatus 仍 pending。总基线 39 entries / 31 route paths，39/39 outcome pending；不得把数据库集成测试当作 HTTP 全结果覆盖。
+- Token retention/expiry cleanup 与 recovery/challenge archival/sweeper 生命周期尚未确证，保留为 PENDING；不据此判 unused。无 runtime/schema/migration/test behavior/CI workflow/workspace/database/key/deployment 变更。GOV-DB-006 仍是唯一 ACTIVE；31 Route Handler HTTP acceptance 未启动。
+- 下一步：继续 GOV-DB-006 剩余表/字段、调用方、SQL/Drizzle statements、事务/helper、测试断言与 Catalog outcome reconciliation；不切换工作项。
