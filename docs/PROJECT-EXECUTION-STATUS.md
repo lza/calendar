@@ -6560,3 +6560,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - 资产清单两项计数修正后，PR Shared CI已通过monorepo boundary；Typecheck发现 tests/account-management-http.integration.test.ts 第15行直接属性访问 ACCOUNT_HTTP_TEST_ENABLED 违反noPropertyAccessFromIndexSignature（TS4111）。
 - 已改为 process.env["ACCOUNT_HTTP_TEST_ENABLED"] 索引访问；仅修正严格TypeScript访问形式，不改变测试开关语义、HTTP断言或运行时逻辑。等待新PR Shared CI继续验证。
+
+
+## 2026-12-28 — GOV-API-001 HTTP头像响应断言修正（Run 52253206443）
+
+- 首次启用账号管理HTTP测试后，PR Shared CI已通过边界检查与Typecheck，并实际执行新集成测试。失败点仅为avatar GET响应的Content-Length断言：Next.js dev HTTP fetch Response未暴露该header（actual null），而响应body的8字节内容与持久化字节尚未到达后续断言。
+- 已移除Content-Length header强断言，继续断言Content-Type、Cache-Control、X-Content-Type-Options以及响应body与数据库保存的精确字节相等；文档同步说明不把未暴露的传输header作为验收条件。未修改业务路由。

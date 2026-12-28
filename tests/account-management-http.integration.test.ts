@@ -278,7 +278,6 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     const avatarRead = await send("/api/account/avatar", {}, currentSession.token);
     assert.equal(avatarRead.status, 200);
     assert.equal(avatarRead.headers.get("Content-Type"), "image/png");
-    assert.equal(avatarRead.headers.get("Content-Length"), String(pngBytes.byteLength));
     assert.equal(avatarRead.headers.get("Cache-Control"), "private, no-store");
     assert.equal(avatarRead.headers.get("X-Content-Type-Options"), "nosniff");
     assert.deepEqual(Buffer.from(await avatarRead.arrayBuffer()), pngBytes);

@@ -6345,14 +6345,15 @@
           "acceptanceEvidence": [
             "Actual Next.js Route Handler HTTP requests against an isolated Next dev server and the explicitly configured test PostgreSQL database.",
             "Authenticated and unauthenticated responses; strict profile JSON parsing and Zod validation; persisted nickname and PROFILE_UPDATED audit event.",
-            "Avatar missing/invalid form, invalid file, zero-size and oversize file rejection; successful upload/read/delete, response headers, persisted bytes and AVATAR_* audit events.",
+            "Avatar missing/invalid form, invalid file, zero-size and oversize file rejection; successful upload/read/delete, Content-Type, Cache-Control and nosniff response headers, persisted bytes and AVATAR_* audit events.",
             "Avatar per-user rate limit reaches 429 with Retry-After and no-store.",
             "Device owner-scoped list DTO, DEVICES_LISTED audit event, invalid/missing/foreign IDs, secondary-device revocation and current-session revocation/cookie deletion.",
             "Database state assertions for profile, avatar bytes, device state, session revocation and audit rows."
           ],
           "knownGaps": [
             "HTTP failure-injection branches for database/audit write failures are not covered in this first batch; existing service integration tests continue to cover atomic rollback. A safe cross-process HTTP failure injection design is still required.",
-            "The test is enabled in default PR Shared CI via ACCOUNT_HTTP_TEST_ENABLED=true; it remains opt-in for local runs and requires the user-provided AUTH_PERSISTENCE_TEST_DATABASE_URL."
+            "The test is enabled in default PR Shared CI via ACCOUNT_HTTP_TEST_ENABLED=true; it remains opt-in for local runs and requires the user-provided AUTH_PERSISTENCE_TEST_DATABASE_URL.",
+            "Next.js dev HTTP fetch did not expose Content-Length in the observed Response headers; the suite verifies the exact persisted/read-back avatar byte sequence and byte length instead of treating Content-Length exposure as a route contract."
           ]
         }
       }
