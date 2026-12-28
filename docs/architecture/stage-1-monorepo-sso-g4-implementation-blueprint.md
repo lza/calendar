@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；当前唯一 ACTIVE 工作项 GOV-API-001 为 31 Route Handler paths / 39 HTTP methods 的实际 HTTP acceptance。当前已有 28/39 方法的默认 PR Shared CI HTTP suite 执行证据，11/39 尚无 suite，0/39 完整接受。13 项 REVIEW_REQUIRED 和 logger runtime ownership 留在既有队列；workspace skeleton 尚未授权创建。
+> 当前阶段：G4 IN_PROGRESS；当前唯一 ACTIVE 工作项 GOV-API-001 为 31 Route Handler paths / 39 HTTP methods 的实际 HTTP acceptance。当前已有 31/39 方法的默认 PR Shared CI HTTP suite 执行证据，8/39 尚无 suite，0/39 完整接受。13 项 REVIEW_REQUIRED 和 logger runtime ownership 留在既有队列；workspace skeleton 尚未授权创建。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -3183,3 +3183,13 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - The logout cookie assertion was corrected to the actual response contract: `Expires=Thu, 01 Jan 1970 00:00:00 GMT`; no production handler behavior was changed. Earlier TypeScript name collision and incorrect Max-Age assumption were test-only corrections.
 - Unique actual-handler HTTP suite execution evidence is now 31/39 methods; 8/39 methods have no HTTP suite; 0/39 are fully accepted. This count records execution only, not completion of route acceptance.
 - HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING. GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.
+
+
+## 97. GOV-API-001 — logout-before-recovery test ordering and exact PR Shared CI closeout (2026-12-28)
+
+- Test-only correction commit `36ef963b72631aceeb24b2d5aef5ce408434532d` moves the existing logout HTTP assertion block before OPAQUE recovery registration finish. Recovery registration intentionally revokes prior sessions; running logout afterward returned the idempotent HTTP response but could not produce the expected LOGOUT audit for an already-revoked session. The correction preserves the original logout status, cookie, audit and replay assertions and changes no production handler behavior.
+- Exact PR Shared CI: Run `52324177897`, Job `161826250985`, event `pull_request`, exact head SHA `36ef963b72631aceeb24b2d5aef5ce408434532d`, conclusion `success`. PR #72 remains Open / Draft / Unmerged at this exact head.
+- CI invokes `pnpm test` → `pnpm test:all` → `pnpm test:integration`; the integration runner discovers `*.integration.test.ts`, executes core integration files first, then invokes `tests/opaque-login-http.integration.test.ts` in an isolated process when present. Shared CI sets `OPAQUE_HTTP_TEST_ENABLED=true`. The exact job completed successfully, including Typecheck, PostgreSQL tests and production build.
+- Execution evidence remains 31/39 unique methods; 8/39 have no HTTP suite; 0/39 are fully accepted. This is not full route acceptance: HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
+- The CI job log retrieval was capped before the isolated suite's individual TAP summary; the invocation is established by the checked-in runner and CI environment, while the exact job success establishes that the runner exited successfully. No unsupported per-test count is asserted here.
+- GOV-API-001 remains the sole ACTIVE work item. No other queued G4 work item is activated. PR #72 remains Open / Draft / Unmerged.

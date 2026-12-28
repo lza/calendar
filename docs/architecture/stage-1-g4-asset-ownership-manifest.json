@@ -18255,5 +18255,27 @@
       "Applicable route catch/rollback/fail-closed branches remain open.",
       "Three methods have HTTP suite execution evidence only and are not fully accepted."
     ]
+  },
+  "httpAcceptanceEvidence": {
+    "workItem": "GOV-API-001",
+    "sourceCommit": "36ef963b72631aceeb24b2d5aef5ce408434532d",
+    "pullRequest": 72,
+    "workflow": {
+      "event": "pull_request",
+      "runId": 52324177897,
+      "jobId": 161826250985,
+      "conclusion": "success"
+    },
+    "suite": "tests/opaque-login-http.integration.test.ts",
+    "runner": "scripts/run-integration-tests.mjs",
+    "executionContract": "pnpm test:all -> pnpm test:integration -> run-integration-tests.mjs; OPAQUE_HTTP_TEST_ENABLED=true in Shared CI; isolated suite is invoked after core integration files when present.",
+    "counters": {
+      "routeHandlerPaths": 31,
+      "httpMethods": 39,
+      "methodsWithDefaultPrSharedCiHttpSuiteExecutionEvidence": 31,
+      "methodsWithoutHttpSuite": 8,
+      "fullyAcceptedMethods": 0
+    },
+    "acceptanceBoundary": "Suite execution evidence only. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
   }
 }

@@ -6,7 +6,7 @@
 > 最后核对：2026-12-28  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新已验收基线 SHA `fc34ebd03b140f64249d83d6eb5093bc630a35fe`：PR Shared CI Run `52093930125` success，Job `161078968130` 45/45 steps success；Push workflow `52093925566` 的共享门禁因已有开放PR按规则跳过）。本轮完成31路由直接入口清单、24表/7模块声明核验及选定服务表引用审查；逐路由HTTP assertions与失败分支验收仍在进行；当前GOV-API-001已有28/39方法的默认PR Shared CI HTTP suite执行证据，11/39尚无HTTP suite，0/39完整接受。全量query/write/raw SQL/transaction helper graph、shell/SDK契约与13项资产处置仍在既有G4队列；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新已验收基线 SHA `fc34ebd03b140f64249d83d6eb5093bc630a35fe`：PR Shared CI Run `52093930125` success，Job `161078968130` 45/45 steps success；Push workflow `52093925566` 的共享门禁因已有开放PR按规则跳过）。本轮完成31路由直接入口清单、24表/7模块声明核验及选定服务表引用审查；逐路由HTTP assertions与失败分支验收仍在进行；当前GOV-API-001已有31/39方法的默认PR Shared CI HTTP suite执行证据，8/39尚无HTTP suite，0/39完整接受。全量query/write/raw SQL/transaction helper graph、shell/SDK契约与13项资产处置仍在既有G4队列；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -6740,4 +6740,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP multitenant authorization | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 9 Admin governance | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 Integration / security acceptance / deploy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+
+
+## 99. GOV-API-001 — logout/recovery HTTP assertion ordering CI closeout (2026-12-28)
+
+- Test-only commit `36ef963b72631aceeb24b2d5aef5ce408434532d` reorders the existing logout assertions to run before OPAQUE recovery registration finish revokes the active session. It preserves logout response/cookie/audit/replay assertions; no production code changed.
+- Exact PR Shared CI Run `52324177897` / Job `161826250985`, event `pull_request`, exact head SHA `36ef963b72631aceeb24b2d5aef5ce408434532d`: success. PR #72 is still Open / Draft / Unmerged at this SHA.
+- CI ran `pnpm test` → `pnpm test:all` → `pnpm test:unit` and `pnpm test:integration`; the checked-in integration runner executes the core integration group, then the isolated OPAQUE HTTP suite `tests/opaque-login-http.integration.test.ts` when present. CI sets `OPAQUE_HTTP_TEST_ENABLED=true`; the exact Shared CI job completed successfully, including Typecheck, PostgreSQL tests and production build.
+- Current GOV-API-001 counters: **31/39** methods have default PR Shared CI HTTP-suite execution evidence; **8/39** have no HTTP suite; **0/39** are fully accepted. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING. The suite execution evidence must not be described as full acceptance.
+- The raw job log returned by GitHub was truncated at the provider response limit before the isolated suite's individual TAP summary. The runner source and CI environment establish that the isolated suite is part of the successful test command; no per-test TAP count is asserted from the truncated log.
+- Stage 1 G4 remains IN_PROGRESS; GOV-API-001 remains the sole ACTIVE work item. PR #72 remains Open / Draft / Unmerged. No local database or local tests were used.
 
