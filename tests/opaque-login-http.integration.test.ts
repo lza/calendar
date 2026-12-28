@@ -353,6 +353,87 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       password: legacyPassword,
     });
     assert.equal(legacyLogin.status, 200);
+
+    assert.equal(legacyLogin.headers.get("cache-control"), "no-store");
+    const legacyLoginCookie = legacyLogin.headers.get("set-cookie");
+    assert.ok(legacyLoginCookie, "successful legacy login must issue a session cookie");
+    assert.match(legacyLoginCookie, /HttpOnly/i);
+    assert.match(legacyLoginCookie, /SameSite=Lax/i);
+    const legacyLoginToken = legacyLoginCookie.match(/(?:^|[,; ])calendar_auth=([a-f0-9]{64})(?:;|$)/i)?.[1];
+    assert.ok(legacyLoginToken);
+    const legacyLoginSession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(legacyLoginToken))), 0);
+    assert.equal(legacyLoginSession.userId, legacyUser.id);
+    assert.equal(legacyLoginSession.credentialVersion, 0);
+    const legacyLoginAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, legacyUser.id),
+      eq(authAuditEvent.eventType, "LOGIN_SUCCESS"),
+    )), 0);
+    assert.equal(legacyLoginAudit.result, "SUCCESS");
+    assert.equal((legacyLoginAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.login.post");
+
+    const badLegacyLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
+      email: legacyUser.email,
+      password: randomBytes(24).toString("base64url"),
+    });
+    assert.equal(badLegacyLogin.status, 401);
+    assert.deepEqual(await badLegacyLogin.json(), { message: "邮箱或密码不正确" });
+    assert.equal(badLegacyLogin.headers.get("set-cookie"), null);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession)
+      .where(eq(authSession.userId, legacyUser.id))).length, 1);
+    const failedLoginAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, legacyUser.id),
+      eq(authAuditEvent.eventType, "LOGIN_FAILED"),
+    )), 0);
+    assert.equal(failedLoginAudit.result, "FAILURE");
+    assert.equal((failedLoginAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.login.post");
+
+    const registrationEmail = `register-http-${randomUUID()}@example.invalid`;
+    const registrationPassword = randomBytes(24).toString("base64url");
+    const registrationBody = { email: registrationEmail, password: registrationPassword, nickname: "HTTP registration" };
+    const invalidRegistration = await jsonRequest(`${baseUrl}/api/auth/register`, {
+      email: registrationEmail, password: "short", nickname: "HTTP registration",
+    });
+    assert.equal(invalidRegistration.status, 422);
+    assert.equal(invalidRegistration.headers.get("set-cookie"), null);
+    const registeredResponse = await jsonRequest(`${baseUrl}/api/auth/register`, registrationBody);
+    assert.equal(registeredResponse.status, 200, `registration failed: ${await registeredResponse.clone().text()}\\n${serverOutput}`);
+    const registrationPayload = await registeredResponse.json();
+    assert.deepEqual(registrationPayload, {
+      message: "如果该邮箱尚未注册，账号创建成功后即可登录；如果已注册，请直接登录或找回密码。",
+    });
+    assert.equal(registeredResponse.headers.get("set-cookie"), null);
+    const registeredUser = requiredAt(await db.select({
+      id: user.id, email: user.email, nickname: user.nickname, role: user.role,
+    }).from(user).where(eq(user.email, registrationEmail)), 0);
+    userIds.push(registeredUser.id);
+    assert.equal(registeredUser.nickname, "HTTP registration");
+    assert.equal(registeredUser.role, "USER");
+    assert.equal((await db.select({ id: authSession.id }).from(authSession)
+      .where(eq(authSession.userId, registeredUser.id))).length, 0);
+    const registeredAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, registeredUser.id),
+      eq(authAuditEvent.eventType, "USER_REGISTERED"),
+    )), 0);
+    assert.equal(registeredAudit.result, "SUCCESS");
+    assert.equal((registeredAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.register.post");
+    const duplicateRegistration = await jsonRequest(`${baseUrl}/api/auth/register`, registrationBody);
+    assert.equal(duplicateRegistration.status, 200);
+    assert.deepEqual(await duplicateRegistration.json(), registrationPayload);
+    assert.equal((await db.select({ id: user.id }).from(user).where(eq(user.email, registrationEmail))).length, 1);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, registeredUser.id),
+      eq(authAuditEvent.eventType, "USER_REGISTERED"),
+    ))).length, 1);
     // Exercise both OPAQUE registration handlers using an authenticated legacy account.
     const registrationPassword = randomBytes(24).toString("base64url");
     const registrationUser = await createUserWithCredential({
@@ -962,6 +1043,45 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(unknownStart.status, 200);
     const unknownPayload = await unknownStart.json() as Record<string, unknown>;
     assert.deepEqual(Object.keys(unknownPayload).sort(), ["challengeId", "identifiers", "loginResponse"]);
+    // Logout is a real HTTP operation: it revokes the exact cookie-backed
+    // session, writes its audit event, and expires the browser cookie.
+    const logoutResponse = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: "POST",
+      headers: {
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp,
+        Cookie: cookieValue,
+      },
+    });
+    assert.equal(logoutResponse.status, 200);
+    assert.deepEqual(await logoutResponse.json(), { success: true });
+    const logoutCookie = logoutResponse.headers.get("set-cookie");
+    assert.ok(logoutCookie, "logout must expire the authentication cookie");
+    assert.match(logoutCookie, /calendar_auth=/i);
+    assert.match(logoutCookie, /Max-Age=0/i);
+    const loggedOutSession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(token))), 0);
+    assert.ok(loggedOutSession.revokedAt);
+    const logoutAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, account.id),
+      eq(authAuditEvent.eventType, "LOGOUT"),
+    )), 0);
+    assert.equal(logoutAudit.result, "SUCCESS");
+    assert.equal((logoutAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.logout.post");
+    const replayedLogout = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: "POST",
+      headers: { "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp, Cookie: cookieValue },
+    });
+    assert.equal(replayedLogout.status, 200);
+    assert.deepEqual(await replayedLogout.json(), { success: true });
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, account.id),
+      eq(authAuditEvent.eventType, "LOGOUT"),
+    ))).length, 1);
+
   } finally {
     if (child) await stopServer(child);
     await deleteUserFixtures( userIds);
