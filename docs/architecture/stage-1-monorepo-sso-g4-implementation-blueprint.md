@@ -3128,3 +3128,12 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - Corrected only the new registration-specific local name to `registrationEnrolledCredential`. The existing L1 password-change assertion and all behavior assertions remain unchanged.
 - This is a test-source naming collision, not evidence of a product Route Handler or persistence defect. Both registration methods remain IMPLEMENTED_PENDING_PR_SHARED_CI until the exact corrective commit passes.
 - GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.
+
+
+## 94. GOV-API-001 — OPAQUE HTTP test password-policy fixture correction (2026-12-28)
+
+- Exact PR Shared CI Run `52269518769` / Job `161642733797` on commit `8344dc6e491d4a65f4bc0ead8ce37b872b197497` passed Typecheck and the ordinary integration group, but failed in the isolated `tests/opaque-login-http.integration.test.ts` scenario.
+- The failing assertion expected HTTP 409 from `PATCH /api/account/password` for an OPAQUE credential, but received 422. Source review confirmed the route's `passwordChangeSchema` correctly requires the new password to contain lowercase, uppercase and numeric characters. The test used an unconstrained random Base64URL value, which did not guarantee uppercase; schema validation therefore correctly stopped before the OPAQUE-scheme rejection branch.
+- Correct the fixture by prefixing the generated replacement password with `Aa1-`. Preserve the 409 response assertion, unchanged password-hash readback, and active-session assertion. No production route, schema, or policy relaxation is warranted.
+- The OPAQUE HTTP suite remains pending the exact corrective commit's PR Shared CI. Its five method inventory remains unchanged: three previously verified methods, two registration methods pending this CI, 13 of 39 methods without a suite, and zero of 39 fully accepted. HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
+- GOV-API-001 remains the sole ACTIVE work item. PR #72 remains Open / Draft / Unmerged.

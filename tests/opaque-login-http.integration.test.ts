@@ -686,7 +686,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       },
       body: JSON.stringify({
         currentPassword: account.password,
-        newPassword: randomBytes(24).toString("base64url"),
+        newPassword: `Aa1-${randomBytes(24).toString("base64url")}`,
       }),
     });
     assert.equal(legacyPasswordChange.status, 409);

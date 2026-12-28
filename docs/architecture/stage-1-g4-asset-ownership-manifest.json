@@ -6353,15 +6353,15 @@
           "sharedCiJobId": 161627192537
         },
         "lastFailure": {
-          "runId": 52268147413,
-          "jobId": 161638156488,
-          "commit": "5713e2748bce08597d46bccfbfa27d42973028a9",
-          "step": "Typecheck",
+          "runId": 52269518769,
+          "jobId": 161642733797,
+          "commit": "8344dc6e491d4a65f4bc0ead8ce37b872b197497",
+          "step": "Unit and PostgreSQL integration tests",
           "diagnostics": [
-            "TS2451: tests/opaque-login-http.integration.test.ts(415,11) and (479,11), duplicate block-scoped variable enrolledCredential."
+            "tests/opaque-login-http.integration.test.ts: the OPAQUE-account legacy password-change HTTP assertion expected 409 but received 422."
           ],
-          "rootCause": "New registration assertion reused the local name of the existing L1 password-change assertion in the same test callback.",
-          "correction": "Renamed the new local to registrationEnrolledCredential; retained all assertions.",
+          "rootCause": "The test generated newPassword from randomBytes(...).toString(\"base64url\") without guaranteeing an uppercase character. passwordSchema requires lowercase, uppercase and a digit, so schema validation correctly returned 422 before the OPAQUE credential-scheme conflict branch.",
+          "correction": "Prefix the generated test password with Aa1- to guarantee lowercase, uppercase, digit and minimum length; retain the expected 409 plus unchanged password-hash and active-session assertions. No production route/schema change.",
           "status": "CORRECTED_PENDING_PR_SHARED_CI"
         }
       },

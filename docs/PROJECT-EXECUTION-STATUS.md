@@ -6679,3 +6679,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Exact PR Shared CI Run 52268147413 / Job 161638156488 failed at Typecheck with TS2451: duplicate `enrolledCredential` declarations at lines 415 and 479 in `tests/opaque-login-http.integration.test.ts`.
 - Renamed only the new registration local to `registrationEnrolledCredential`; retained the existing L1 assertion and all tests. Failure occurred before PostgreSQL/HTTP execution; no product defect is established.
 - Counts remain 24/39 executed, 2 pending exact CI, 13 without suite, 0 fully accepted. No local tests or DB were run. GOV-API-001 remains the sole ACTIVE item.
+
+
+### GOV-API-001 — OPAQUE HTTP password-policy fixture correction (2026-12-28)
+
+- Exact PR Shared CI Run `52269518769` / Job `161642733797` on commit `8344dc6e491d4a65f4bc0ead8ce37b872b197497` completed with failure in the isolated OPAQUE HTTP suite; Typecheck and the ordinary integration group had passed.
+- Failure: the OPAQUE-account legacy password-change assertion expected 409 but received 422. The route uses `passwordChangeSchema`, which correctly requires lowercase, uppercase and numeric characters. The test supplied an unconstrained random Base64URL replacement password that did not guarantee uppercase, so schema validation returned 422 before the intended OPAQUE-scheme conflict branch.
+- Correction: prefix the generated test password with `Aa1-`, guaranteeing all required character classes and minimum length. Preserve the 409 assertion, unchanged password-hash DB readback, and active-session assertion. No production route/schema or policy relaxation.
+- Counts remain 24/39 exact-PR-Shared-CI HTTP-suite executions, 2/39 methods implemented and pending this correction's exact CI, 13/39 without a suite, and 0/39 fully accepted. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING. No local tests or database were run.
+- GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged; no next SSO core batch starts until this correction's exact PR Shared CI passes.
