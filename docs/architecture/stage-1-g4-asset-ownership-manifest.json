@@ -16674,6 +16674,79 @@
         "No local PostgreSQL connection or local test execution."
       ],
       "disposition": "34 columns across CalendarSettings, CustomFestival and ChinaFestival now have bounded field/caller/transaction/test evidence. No field is classified unused; GOV-DB-006 remains sole ACTIVE and HTTP route acceptance remains unopened."
+    },
+    "opaqueKeyVersionAndRotationIntentCrosswalk": {
+      "auditedHead": "0b4dfb6b23deffb0b684eb555003103cf01025dd",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_OPEN",
+      "tables": {
+        "OpaqueServerKeyVersion": {
+          "declaredColumns": 7,
+          "mappedColumns": [
+            "id",
+            "purpose",
+            "status",
+            "algorithm",
+            "createdAt",
+            "activatedAt",
+            "retiredAt"
+          ],
+          "pending": [
+            "subsequent activatedAt transitions",
+            "retiredAt writer/retirement operation"
+          ]
+        },
+        "AuthKeyRotation": {
+          "declaredColumns": 10,
+          "mappedColumns": [
+            "id",
+            "oldKekId",
+            "newKekId",
+            "status",
+            "failureCode",
+            "startedAt",
+            "updatedAt",
+            "completedAt",
+            "oldKekPurpose",
+            "newKekPurpose"
+          ],
+          "pending": [
+            "all transitions after PREPARING intent creation",
+            "failureCode/completedAt writers",
+            "crash reconciliation",
+            "cross-process rotation lock",
+            "prepare/switch/selector synchronization",
+            "envelope reference model and scan",
+            "rewrap",
+            "zero-reference retirement",
+            "operational audit"
+          ]
+        }
+      },
+      "evidence": [
+        "lib/db/schema/auth-keys.ts",
+        "lib/security/auth-key-rotation.ts",
+        "lib/security/key-registry-audit.ts",
+        "scripts/register-auth-key-metadata.ts",
+        "scripts/audit-auth-key-registry.ts",
+        "tests/key-registry-audit.test.ts",
+        "tests/file-key-provider.test.ts",
+        "tests/init-auth-key-file.test.ts",
+        "docs/security/auth-key-management.md",
+        "docs/security/kek-rotation-runbook.md"
+      ],
+      "transactionFindings": [
+        "Initial metadata registration performs provider/file reads before a serializable DB transaction, then locks existing key-version rows in stable ID order and inserts missing records only.",
+        "Rotation-intent creation locks old/new key-version rows in stable ID order, validates KEK purposes and statuses, checks for an in-flight intent, and inserts PREPARING under serializable isolation.",
+        "Provider/file I/O remains outside reviewed DB transactions; no external HTTP/SMTP/filesystem work occurs in the reviewed transaction callback."
+      ],
+      "catalogDisposition": "Maintenance/key-registry operations; no new API route or Operation Catalog entry inferred.",
+      "limitations": [
+        "No operational rotation transition executor or crash-reconciliation path was found.",
+        "Runbook documents target operations but does not prove their implementation.",
+        "Unit tests cover key registry comparison and file provider behavior, not PostgreSQL rotation state transitions.",
+        "No field is classified unused; unresolved lifecycle paths remain PENDING."
+      ]
     }
   },
   "auditedHead": "2aa407d63734374b366ec0d795e33770c1402c55",

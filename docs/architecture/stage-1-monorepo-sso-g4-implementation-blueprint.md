@@ -2755,3 +2755,57 @@ All ChinaFestival mutations recheck ADMIN under a locked User row. Create, patch
 - Service/database concurrency and audit assertions do not prove route status/body/header/auth/session/size-limit/catch-branch outcomes. Catalog baseline remains 39 entries / 31 paths, 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING.
 - This completes the bounded Calendar persistence evidence for all five Calendar-owned tables (CalendarSettings, CustomFestival, ChinaFestival, StatutoryRuleSet, AnnualHolidaySchedule), 60 declared columns, when read together with §§75–76 and existing §62. It does not close platform-wide 24-table/225-column evidence, transaction/helper completeness, Catalog outcomes, or HTTP acceptance. No field is classified unused.
 - No runtime/schema/migration/test behavior/CI/workspace/database/key/deployment change was made. GOV-DB-006 remains the sole ACTIVE item; HTTP acceptance remains unopened until the overall GOV-DB-006 evidence review is formally closed.
+
+
+## 77. OpaqueServerKeyVersion / AuthKeyRotation key-registry and rotation-intent evidence (2026-12-28)
+
+**Exact source baseline:** `0b4dfb6b23deffb0b684eb555003103cf01025dd`. This bounded review covers the two remaining key-management tables (17 declared columns), the metadata registration/audit scripts, the rotation-intent writer, key-registry comparison logic, and named unit-test assertions. It does not implement or imply completion of an operational KEK rotation lifecycle.
+
+### 77.1 OpaqueServerKeyVersion — 7 columns
+
+| Column | Production write/read/constraint evidence |
+|---|---|
+| `id` | Key-provider key ID; registration script locks and indexes existing rows by ID, inserts missing metadata, registry audit compares file inventory by ID; primary key and logical key identity. |
+| `purpose` | Registration writes the provider-declared purpose; audit compares file and DB purpose; rotation-intent service selects and verifies both endpoints are KEK. |
+| `status` | Schema default ACTIVE; registration inserts non-active KEK inventory as RETIRING and other configured keys as ACTIVE; audit reads status and checks material/active-selector consistency; partial unique index permits at most one ACTIVE per purpose. |
+| `algorithm` | Registration writes provider algorithm; audit compares the DB algorithm with metadata-only file inventory. |
+| `createdAt` | Database `CURRENT_TIMESTAMP` default; registration omits it. |
+| `activatedAt` | Registration explicitly supplies application `Date` for ACTIVE initial entries and null for non-active KEK entries. No subsequent activation transition writer was found in this bounded production caller graph; PENDING. |
+| `retiredAt` | Nullable schema field. No production writer/retirement command was found in the bounded caller graph; PENDING, not unused. |
+
+### 77.2 AuthKeyRotation — 10 columns
+
+| Column | Production write/read/constraint evidence |
+|---|---|
+| `id` | `startAuthKeyRotation` creates an application UUID and returns it to the caller; primary key. |
+| `oldKekId` | Rotation-intent writer locks the referenced key-version rows in stable ID order and validates the old endpoint is KEK and ACTIVE or RETIRING. |
+| `newKekId` | Same locked endpoint validation; new endpoint must be KEK and PREPARED. |
+| `status` | Schema default PREPARING; writer inserts an initial intent and checks for an existing nonterminal rotation. No status-transition writer was found. |
+| `failureCode` | Nullable schema field; no production writer/consumer found in the bounded caller graph; PENDING. |
+| `startedAt` | Database `CURRENT_TIMESTAMP` default; writer omits it. |
+| `updatedAt` | Rotation-intent writer explicitly supplies application `Date` at initial INSERT; no subsequent update path found. |
+| `completedAt` | Nullable schema field; no production completion/abort writer found. |
+| `oldKekPurpose` | Writer explicitly writes KEK; database CHECK requires KEK. |
+| `newKekPurpose` | Writer explicitly writes KEK; database CHECK requires KEK. |
+
+### 77.3 SQL/Drizzle statements, transaction and helper graph
+
+- `scripts/register-auth-key-metadata.ts`: reads key-file metadata and active KEK through KeyProvider before opening a serializable DB transaction; locks the existing `OpaqueServerKeyVersion` rows ordered by ID; verifies file/DB inventory, purpose, algorithm, retired-material and active-selector consistency; inserts only missing metadata and never rewrites existing lifecycle states. Key-provider/file I/O is outside the DB transaction.
+- `scripts/audit-auth-key-registry.ts`: obtains file metadata and active selector, performs a read-only Drizzle SELECT of id/purpose/status/algorithm, and calls `auditKeyRegistry`; reports findings and exits nonzero without mutating either source. Provider I/O and database SELECT are not wrapped in a transaction.
+- `lib/security/key-registry-audit.ts`: pure comparison helper; detects duplicate IDs, missing registry/material, purpose/algorithm mismatch, retired key material still present, active KEK mismatch/missing registration, ambiguous non-KEK selector and non-KEK active-state mismatch.
+- `lib/security/auth-key-rotation.ts:startAuthKeyRotation`: validates input bounds and distinct IDs; in a serializable transaction locks both key rows ordered by ID, validates old/new KEK purposes and states, checks for an in-flight operation, and inserts one PREPARING intent. PostgreSQL unique violation and serialization failure are translated to a null conflict result. This is an intent-creation path only, not a state machine executor.
+- No external HTTP/SMTP/filesystem operation occurs inside the reviewed database transaction callback. The registration script's provider/file reads are completed before the DB transaction begins.
+
+### 77.4 Named tests and operational boundary
+
+- `tests/key-registry-audit.test.ts`: named cases cover consistent inventory, separate OPAQUE dummy record, missing registry metadata, missing key material, retired material still in file, ambiguous non-KEK versions, non-KEK active registration, active KEK mismatch, purpose/algorithm mismatch, PREPARED KEK acceptance and PREPARED material absence/selector rejection.
+- `tests/file-key-provider.test.ts` and `tests/init-auth-key-file.test.ts`: exercise key-file provider inventory, active KEK selection, wrap/unwrap context binding, invalid material/permissions and no-overwrite initialization behavior. These are unit tests, not PostgreSQL rotation-state transition acceptance.
+- `docs/security/auth-key-management.md` and `docs/security/kek-rotation-runbook.md` explicitly state that automated prepare/switch/reconcile, envelope reference scanning, rewrap, retirement and crash recovery commands are not implemented. The runbook is a target procedure, not proof of operational implementation.
+- These are maintenance/key-registry operations, not additions to the 39-entry / 31-route HTTP Operation Catalog. No Catalog entry or HTTP outcome is inferred from the script/service tests.
+
+### 77.5 PENDING disposition and closure boundary
+
+- OpaqueServerKeyVersion `activatedAt` subsequent transitions and `retiredAt` writer remain PENDING.
+- AuthKeyRotation has only initial PREPARING intent creation established. All subsequent state transitions, failureCode/completedAt writers, crash reconciliation, cross-process rotation lock, prepare/switch, selector synchronization, persisted-envelope reference model/scan, rewrap, zero-reference retirement and operational audit remain PENDING.
+- The schema's indexes/CHECKs and the serializable intent-creation transaction do not constitute the complete rotation protocol. Do not implement key rotation or modify key lifecycle behavior within this evidence-only work package.
+- No field is classified unused. No runtime/schema/migration/test behavior/CI/workspace/database/key/deployment change was made. GOV-DB-006 remains the sole ACTIVE work item; the 31 Route Handler HTTP acceptance queue remains unopened.
