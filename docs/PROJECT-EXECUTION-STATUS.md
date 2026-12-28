@@ -6509,3 +6509,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - UserCredential.migratedAt nullable、无默认值，限定生产源码未找到writer/reader，PENDING不判unused。OPAQUE enrollment写入record/keyId但保留LEGACY_SCRYPT；OPAQUE login要求OPAQUE；recovery completion只接受并保留OPAQUE。HTTP integration测试显式验证L1状态和“待显式cutover”，隔离seed创建OPAQUE fixture不构成生产切换实现。
 - 新增蓝图§81与Manifest `reviewAudit.userAndCredentialLifecycleCrosswalk.timestampAndSchemeFollowup`，更新中央追踪矩阵。本工作包只记录字段/路径语义与测试缺口，无runtime/schema/migration/test behavior变更。
 - GOV-DB-006仍唯一ACTIVE；39/39 Catalog outcomes PENDING；31 Route Handler HTTP acceptance未启动。
+
+
+## 2026-12-28 — GOV-DB-006：24表 / 225列 Schema-to-crosswalk 精确一致性核对（§82）
+
+- 在精确基线 `ecab155d4997ac1c6e4cf714cb373f1350f68623` 对既有Schema inventory与13组领域字段crosswalk执行程序化集合比对：24/24表、225/225列匹配；missing/extra tables/columns均为0。新增Manifest `reviewAudit.schemaUsageGapTriage.fieldCrosswalkParityAudit` 与蓝图§82，并更新中央矩阵。
+- 此为字段交叉记录覆盖一致性，不等于CRUD生命周期全部实现；仍保留无writer/reader、DB default、fixture-only、key/channel/recovery生命周期、timestamp/scheme/provider等PENDING。71个正向属性扫描未观察列仍不判unused。
+- 不替代PostgreSQL catalog parity、全程序动态调用图或业务结果测试；本工作包未修改或执行runtime/schema/migration/test behavior/local DB/deployment。
+- GOV-DB-006仍唯一ACTIVE；Catalog 39/39 implementation与operation-key persistence verified，39/39 outcome PENDING；31 Route Handler HTTP acceptance未启动。

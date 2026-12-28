@@ -2912,3 +2912,21 @@ All ChinaFestival mutations recheck ADMIN under a locked User row. Create, patch
 - Named source/test evidence: `opaque-login-http`, `opaque-account-recovery-completion`, `account-profile-audit`, `password-credential-audit`, and `account-registration-audit` integration suites. Their reviewed assertions cover credential outcomes and the explicit L1 scheme behavior, but do not establish consistent User/UserCredential updatedAt semantics across all mutation paths.
 - Keep these fields/path semantics PENDING; no field is classified unused. No runtime/schema/migration/test behavior change was made. Catalog remains 39 entries / 31 route paths, 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING. Route Handler HTTP acceptance remains unopened.
 - Limitations: bounded production source/test/fixture review, not a whole-program dynamic call graph; no local PostgreSQL connection or test execution.
+
+
+## 82. Exact 24-table / 225-column schema-to-crosswalk parity reconciliation (2026-12-28)
+
+**Reconciliation baseline:** `ecab155d4997ac1c6e4cf714cb373f1350f68623`. The existing `schemaColumnInventory` was compared programmatically against the existing table-specific field evidence/crosswalks. This is a manifest coverage reconciliation within GOV-DB-006, not a claim of runtime CRUD completeness.
+
+### 82.1 Exact coverage result
+
+- Schema inventory: 24 tables / 225 columns. Existing domain crosswalks: 24 tables / 225 columns. Exact table and column set comparison: 0 missing tables, 0 extra tables, 0 missing columns, 0 extra columns.
+- Table counts: User 11; UserCredential 9; AuthDevice 10; AuthSession 9; DeviceEnrollmentChallenge 10; OpaqueServerKeyVersion 7; AuthKeyRotation 10; OpaqueAccountRecovery 11; OpaqueAccountRecoveryToken 6; OpaqueRecoveryCode 8; OpaqueRecoveryRegistrationChallenge 7; RecoveryChallenge 10; SecureChannel 17; AuthAuditEvent 8; AuthRateLimit 4; OpaqueLoginState 9; OpaqueRegistrationChallenge 6; PasswordResetEmailControl 8; PasswordResetToken 5; CalendarSettings 15; CustomFestival 8; ChinaFestival 11; StatutoryRuleSet 13; AnnualHolidaySchedule 13.
+- Reused evidence sources are the existing User/Credential, device/enrollment, session, key-version/rotation, recovery, SecureChannel, audit-event, rate-limit/password-reset, OPAQUE login/registration, CalendarSettings/festival and Calendar version-history crosswalks. No parallel matrix or new tracker was created.
+
+### 82.2 Interpretation and remaining boundaries
+
+- This proves every declared column has an entry in the existing field-level or declared lifecycle crosswalk; it does not prove every lifecycle is implemented or every field has a production writer. Explicit PENDING statuses remain for missing writers/readers, database-default-only evidence, fixture-only use, incomplete key/channel/recovery lifecycle and unresolved timestamp/scheme/provider semantics.
+- The earlier 71-column positive property-reference scan gap remains a scan signal only. The exact crosswalk match does not reclassify those fields as unused or erase their PENDING dispositions.
+- This comparison does not replace runtime PostgreSQL catalog parity, whole-program dynamic caller analysis, transaction/helper disposition or named business-result tests. No schema/runtime/migration/test behavior/local DB/deployment change was made.
+- GOV-DB-006 remains ACTIVE while the bounded transaction/helper graph and remaining catalog consistency evidence are reconciled. Catalog remains 39 entries / 31 route paths, 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING. The 31 Route Handler HTTP acceptance queue remains unopened.

@@ -14668,7 +14668,146 @@
         "The source property-reference scan is partial and does not resolve raw SQL, aliases, helper-generated SQL, dynamic/computed access or full caller reachability.",
         "The 71 unobserved columns are not an unused-column finding or a complete CRUD gap list.",
         "No application/runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution."
-      ]
+      ],
+      "fieldCrosswalkParityAudit": {
+        "status": "EXACT_24_TABLE_225_COLUMN_CROSSWALK_MATCH",
+        "auditedHead": "ecab155d4997ac1c6e4cf714cb373f1350f68623",
+        "auditedAt": "2026-12-28",
+        "method": "Programmatically compare every table/column in schemaColumnInventory against the existing domain-specific per-table field evidence arrays, declared/mapped column inventories, SecureChannel columnEvidence, and calendar version insert/database-default field sets.",
+        "totals": {
+          "schemaTableCount": 24,
+          "schemaColumnCount": 225,
+          "crosswalkTableCount": 24,
+          "crosswalkColumnCount": 225,
+          "missingTables": 0,
+          "extraTables": 0,
+          "missingColumns": 0,
+          "extraColumns": 0
+        },
+        "tableColumnCounts": [
+          [
+            "User",
+            11
+          ],
+          [
+            "UserCredential",
+            9
+          ],
+          [
+            "AuthDevice",
+            10
+          ],
+          [
+            "AuthSession",
+            9
+          ],
+          [
+            "DeviceEnrollmentChallenge",
+            10
+          ],
+          [
+            "OpaqueServerKeyVersion",
+            7
+          ],
+          [
+            "AuthKeyRotation",
+            10
+          ],
+          [
+            "OpaqueAccountRecovery",
+            11
+          ],
+          [
+            "OpaqueAccountRecoveryToken",
+            6
+          ],
+          [
+            "OpaqueRecoveryCode",
+            8
+          ],
+          [
+            "OpaqueRecoveryRegistrationChallenge",
+            7
+          ],
+          [
+            "RecoveryChallenge",
+            10
+          ],
+          [
+            "SecureChannel",
+            17
+          ],
+          [
+            "AuthAuditEvent",
+            8
+          ],
+          [
+            "AuthRateLimit",
+            4
+          ],
+          [
+            "OpaqueLoginState",
+            9
+          ],
+          [
+            "OpaqueRegistrationChallenge",
+            6
+          ],
+          [
+            "PasswordResetEmailControl",
+            8
+          ],
+          [
+            "PasswordResetToken",
+            5
+          ],
+          [
+            "CalendarSettings",
+            15
+          ],
+          [
+            "CustomFestival",
+            8
+          ],
+          [
+            "ChinaFestival",
+            11
+          ],
+          [
+            "StatutoryRuleSet",
+            13
+          ],
+          [
+            "AnnualHolidaySchedule",
+            13
+          ]
+        ],
+        "sourceCrosswalks": [
+          "userAndCredentialLifecycleCrosswalk",
+          "authDeviceAndEnrollmentChallengeCrosswalk",
+          "authSessionLifecycleCrosswalk",
+          "opaqueKeyVersionAndRotationIntentCrosswalk",
+          "opaqueAccountRecoveryTokenRegistrationLifecycleCrosswalk",
+          "opaqueRecoveryCodeLifecycleCrosswalk",
+          "recoveryChallengeLifecycleCrosswalk",
+          "secureChannelLifecycleAudit",
+          "authAuditEventLifecycleCrosswalk",
+          "passwordResetRateLimitCrudCatalogAudit",
+          "opaqueLoginAndRegistrationChallengeCrudAudit",
+          "calendarSettingsCustomFestivalChinaFestivalCrosswalk",
+          "calendarVersionHistoryLifecycleAudit"
+        ],
+        "interpretation": [
+          "All 225 schema columns have an exact corresponding field-level or declared lifecycle entry in an existing table-specific crosswalk; the comparison found no missing or extra table/column names.",
+          "This is coverage parity, not a claim that all lifecycle paths are implemented or fully proven. Explicit PENDING dispositions remain for fields with no established writer/reader, incomplete lifecycle, database-default-only evidence, fixture-only use, or unresolved transaction/caller behavior.",
+          "The 71 unobserved entries in the earlier positive property-reference scan remain scan signals, not unused-column findings. The per-table crosswalk supplies additional evidence paths or preserves explicit PENDING status."
+        ],
+        "limitations": [
+          "The comparison validates manifest-to-manifest column identity and coverage, not runtime database catalog parity.",
+          "It does not resolve all transitive/dynamic caller paths, prove all CRUD operations exist, or replace named integration-test assertions.",
+          "No schema, runtime, migration, test behavior, local database, or deployment was changed or executed."
+        ]
+      }
     },
     "secureChannelLifecycleAudit": {
       "auditedHead": "3c7e690e7b53effc97399099882553b1fee8f47a",

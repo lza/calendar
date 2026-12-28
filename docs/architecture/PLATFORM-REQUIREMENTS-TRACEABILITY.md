@@ -615,3 +615,11 @@ WP0 CLOSED；GOV-DB-006仍是唯一ACTIVE；31 Route Handler HTTP acceptance尚�
 - migratedAt为nullable且无默认值，限定生产源码未发现writer/reader；不判unused。OPAQUE注册要求LEGACY_SCRYPT并写入opaqueRecord/keyId但保留authScheme=LEGACY_SCRYPT；OPAQUE login要求authScheme=OPAQUE；恢复完成只接受并保留OPAQUE。HTTP集成测试明确L1为LEGACY_SCRYPT+OPAQUE record，直到显式cutover；测试fixture seed直接创建OPAQUE不等于生产cutover writer。限定生产服务/路由未发现authScheme切换至OPAQUE的writer。
 - 不在GOV-DB-006实施timestamp统一或credential cutover；记录为未闭合语义，等待对应架构/业务阶段。无字段判定unused，无runtime/schema/migration/test behavior改动。
 - 十阶段矩阵：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10各G0–G4 NOT_STARTED。WP0 CLOSED；GOV-DB-006唯一ACTIVE；Catalog outcome 39/39 PENDING；31 Route Handler HTTP acceptance未启动。
+
+
+### GOV-DB-006 — §82 24表 / 225列 Schema 与既有字段交叉矩阵精确一致性核对（2026-12-28）
+
+- 在基线 `ecab155d4997ac1c6e4cf714cb373f1350f68623`，程序化比较既有 `schemaColumnInventory` 与各领域 table-specific field crosswalk：Schema 24表/225列，crosswalk 24表/225列；missing/extra table 与 column 均为0。
+- 24张表均逐表映射；结果写入既有 `reviewAudit.schemaUsageGapTriage.fieldCrosswalkParityAudit`，不建立平行矩阵。此结果证明字段清单覆盖一致，不代表所有生命周期都已实现或所有列均有生产writer。
+- 71个正向属性扫描未观察字段仍为扫描信号；字段交叉矩阵保留数据库默认、整行/原生SQL、fixture-only及显式PENDING等证据，不能判unused。冷Provider事务边界、AuthAuditEvent读侧、User/credential时间戳与scheme切换等未决语义保持PENDING。
+- 十阶段矩阵：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10 G0–G4 NOT_STARTED。GOV-DB-006仍唯一ACTIVE；Catalog 39/39 outcome PENDING；31 Route Handler HTTP acceptance未启动。
