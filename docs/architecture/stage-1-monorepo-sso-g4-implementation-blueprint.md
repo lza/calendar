@@ -2411,3 +2411,60 @@ No field is classified unused. Absence of a production creation/cryptographic-us
 - The catalog remains 39 entries / 31 route paths: implementation 39/39 verified and operation-key persistence 39/39; outcome coverage remains 39/39 PENDING. The existing operation entries do not thereby establish exhaustive HTTP outcome coverage.
 - **PENDING:** production channel creation/INSERT owner and caller; key wrapping/unwrapping and keyVersion ownership; nonce allocation and replay semantics; policy negotiation; request/byte counter writers; lastActivityAt writer; expiry enforcement/cleanup; rotation/re-wrap/retirement; complete field-to-operation outcome evidence.
 - No schema/runtime/migration/test behavior/CI/workspace/database/key-file/deployment change was made. GOV-DB-006 remains the sole ACTIVE work item; no separate SecureChannel work item or Route Handler HTTP acceptance was started.
+
+
+
+## 72. OpaqueRecoveryCode issuance, rotation, consumption and logical-owner crosswalk (2026-12-28)
+
+**Audited source baseline:** `d78b094b60311b09539ac9dc94a7799ee7235a19`. This is a bounded continuation of GOV-DB-006 and covers one of the four tables in `lib/db/schema/auth-recovery.ts`; it does not close the other recovery tables or the 24-table / 225-column program.
+
+### 72.1 OpaqueRecoveryCode — 8 columns
+
+Schema: `lib/db/schema/auth-recovery.ts`. Production writer/consumer: `lib/security/opaque-recovery-code-store.ts` and `lib/security/opaque-recovery-code-consumption.ts`. HTTP callers: `app/api/account/opaque-recovery-codes/route.ts` and `app/api/auth/opaque/recovery/verify-code/route.ts`. Named PostgreSQL suites: `tests/opaque-recovery-code-store.integration.test.ts` and `tests/opaque-recovery-code-consumption.integration.test.ts`.
+
+- `id`: generated UUID for each of the ten inserted rows; primary-key identity used by row-level consume update and test readback.
+- `userId`: owner inserted with every code; issuance checks and scopes by user; consumption joins the code to the recovery owner and credential version. This is an application-layer logical reference; no physical FK is declared.
+- `credentialVersion`: inserted with the current OPAQUE credential version; issuance and consumption both reject stale/mismatched versions. The version is also retained in audit metadata.
+- `codeHash`: SHA-256 digest of the canonical recovery code; unique index and lowercase 64-hex CHECK; inserted as digest only, looked up by digest, and never returned by read paths. Raw recovery codes are returned once to the authenticated caller and are not persisted.
+- `consumedAt`: null on issuance; consumption sets it from PostgreSQL `clock_timestamp()` in the same transaction as the recovery state transition and audit. Queries require null to claim a code; replay tests assert rejection.
+- `revokedAt`: null on issuance; rotation stamps all still-unconsumed/unrevoked prior-set rows using one PostgreSQL clock sample. Consumption requires null; tests assert old set revoked and fresh set active.
+- `consumedByRecoveryId`: null on issuance; consumption records the recovery transaction ID in the same UPDATE as `consumedAt`. Tests read back the association. It is a logical reference, not a physical FK; the consumer validates the recovery's owner and version before claiming the code.
+- `createdAt`: database `CURRENT_TIMESTAMP` default; production insert omits it and test fixtures/readbacks rely on the default.
+
+No column is classified unused.
+
+### 72.2 Production statements and transaction boundaries
+
+**Issuance / rotation — `replaceOpaqueRecoveryCodeSet`:**
+1. Locks `User`, then the unique `UserCredential`; validates OPAQUE scheme, credential version, record and key ID.
+2. Reads existing codes for that user/version to enforce INITIAL (must have none) or ROTATE (must have an existing set); only then invokes the supplied fresh-proof consumer in the same Drizzle transaction.
+3. Generates ten unique recovery codes, hashes them, obtains a PostgreSQL clock sample; ROTATE revokes only prior rows with both `consumedAt IS NULL` and `revokedAt IS NULL`.
+4. Inserts ten digest rows and requires exactly ten returned IDs; writes CREATED/ROTATED AuthAuditEvent in the same transaction. Failure of audit persistence rolls back all code mutations.
+5. The account route consumes the one-time OPAQUE login state and verifies the fresh OPAQUE proof through the callback before the set is issued. It returns the plaintext codes only in a no-store response.
+
+**Consumption — `consumeOpaqueRecoveryCodeForTransaction` / `consumeOpaqueRecoveryCode`:**
+1. Validates the recovery ID format and resolves userId/credentialVersion from the recovery row before entering the transaction; the transactional helper then re-locks and revalidates authoritative User, UserCredential and recovery rows.
+2. Lock order is User → UserCredential → OpaqueAccountRecovery → matching OpaqueRecoveryCode. It verifies OPAQUE scheme/version, recovery owner, EMAIL_VERIFIED state, matching version, unexpired recovery, and a matching unused/unrevoked code digest.
+3. A conditional UPDATE sets `consumedAt` and `consumedByRecoveryId`; exactly one row must be returned. The same PostgreSQL clock sample advances OpaqueAccountRecovery to FACTOR_VERIFIED and sets factorVerifiedAt; the OPAQUE_RECOVERY_CODE_CONSUMED audit is in the same transaction.
+4. The verify-code route passes only recoveryId and submitted code; owner/version are derived server-side. It rate-limits by IP and recovery transaction and returns a generic failure response without exposing the submitted code or digest.
+
+No SMTP/HTTP call is made by these code-store/consumption persistence helpers. The audit establishes code-set persistence and factor verification boundaries, not the entire subsequent registration/completion HTTP lifecycle.
+
+### 72.3 Named test evidence and limits
+
+- `opaque-recovery-code-store.integration.test.ts`: ten unique digests only; raw code differs from persisted digest; initial duplicate cannot bypass fresh-proof callback; rotation revokes prior ten and persists ten fresh codes atomically; stale credential and failed proof issue nothing; concurrent rotations sharing one proof have one winner; audit failure rolls back issuance.
+- `opaque-recovery-code-consumption.integration.test.ts`: valid code consumed once and advances recovery to FACTOR_VERIFIED; replay rejected; wrong owner, cross-owner recovery, malformed code and stale version rejected; expired or non-EMAIL_VERIFIED recovery rejected without consumption; concurrent attempts have one winner; server-side owner/version lookup; audit failure rolls back code consumption and recovery factor transition.
+- Both suites are gated by `AUTH_PERSISTENCE_TEST_DATABASE_URL`. This evidence pass did not connect to PostgreSQL or execute local tests. Assertions are source-inspected only.
+
+### 72.4 Operation/Audit Catalog crosswalk
+
+- `calendar.account.opaquerecoverycodes.post` — `POST /api/account/opaque-recovery-codes`; CREATED/ROTATED audit events; issuance and rotation persistence.
+- `calendar.auth.opaque.recovery.verifycode.post` — `POST /api/auth/opaque/recovery/verify-code`; OPAQUE_RECOVERY_CODE_CONSUMED event; one-time code consumption and FACTOR_VERIFIED transition.
+- Both catalog entries are implementation verified and operation-key persisted; both retain `outcomeCoverageStatus: pending`. The focused persistence suites do not establish exhaustive HTTP success/validation/rate-limit/not-found/failure/authorization-denial/retry outcome coverage.
+- Catalog baseline remains 39 entries / 31 route paths, 39/39 implementation verified, 39/39 operation-key persisted, 39/39 outcome coverage PENDING.
+
+### 72.5 Remaining evidence
+
+- The four-table `auth-recovery.ts` domain is not closed by this section: OpaqueAccountRecovery, OpaqueAccountRecoveryToken and OpaqueRecoveryRegistrationChallenge retain their own lifecycle and route/test crosswalks.
+- Complete route-level outcome assertions and cross-operation audit outcome reconciliation remain pending.
+- No schema/runtime/migration/test behavior/CI/workspace/database/key/deployment change or execution. GOV-DB-006 remains the sole ACTIVE item; no new work item or 31-route HTTP acceptance was started.

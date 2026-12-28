@@ -15820,6 +15820,135 @@
         "Tests are gated by AUTH_PERSISTENCE_TEST_DATABASE_URL; no local test/database execution.",
         "Catalog outcome coverage 39/39 PENDING; no Route Handler HTTP acceptance."
       ]
+    },
+    "opaqueRecoveryCodeLifecycleCrosswalk": {
+      "auditedHead": "d78b094b60311b09539ac9dc94a7799ee7235a19",
+      "auditedAt": "2026-12-28",
+      "status": "PRODUCTION_ISSUANCE_ROTATION_AND_CONSUMPTION_FIELD_TRANSACTION_TEST_CROSSWALK",
+      "sourceBlobs": {
+        "lib/db/schema/auth-recovery.ts": "b44b5c13b06e2a1da538e6edece69419a75f22c6",
+        "lib/security/opaque-recovery-code-store.ts": "909ae319046db3bc4770507f9b8b6410afc58cfc",
+        "lib/security/opaque-recovery-code-consumption.ts": "97502eb3e06c300ee1d1f60b93400a8a2b5f290c",
+        "app/api/account/opaque-recovery-codes/route.ts": "ccd59428fd50c7fe065e5c313482a1bba46fd85b",
+        "app/api/auth/opaque/recovery/verify-code/route.ts": "b6728f21cd8820d781cae271697e18f832af3a83",
+        "tests/opaque-recovery-code-store.integration.test.ts": "0e8897e5b50d43d7b59dae0cc208bad7d4b31379",
+        "tests/opaque-recovery-code-consumption.integration.test.ts": "dc128af1b4dc02f47dd613599ddaf5855955d3e6"
+      },
+      "table": {
+        "name": "OpaqueRecoveryCode",
+        "declaredColumnCount": 8,
+        "fields": [
+          [
+            "id",
+            "Generated UUID for each issued code row; PK and consume-update identity.",
+            "INSERT_UPDATE_PK"
+          ],
+          [
+            "userId",
+            "Owner on insert; INITIAL/ROTATE scope and consumption owner binding.",
+            "INSERT_FILTER_LOGICAL_OWNER"
+          ],
+          [
+            "credentialVersion",
+            "Current OPAQUE credential version on insert; checked during issue and consume.",
+            "INSERT_FILTER"
+          ],
+          [
+            "codeHash",
+            "SHA-256 digest only; unique index and lowercase 64-hex CHECK; lookup predicate; raw code not persisted.",
+            "INSERT_UNIQUE_FILTER"
+          ],
+          [
+            "consumedAt",
+            "Null on insert; PostgreSQL clock value on one-time conditional consume; replay filter.",
+            "INSERT_UPDATE_FILTER"
+          ],
+          [
+            "revokedAt",
+            "Null on insert; rotation revokes prior unused/unrevoked rows; consume requires null.",
+            "INSERT_UPDATE_FILTER"
+          ],
+          [
+            "consumedByRecoveryId",
+            "Null on insert; set with consumedAt; logical recovery reference readback.",
+            "INSERT_UPDATE_LOGICAL_REFERENCE"
+          ],
+          [
+            "createdAt",
+            "Database CURRENT_TIMESTAMP default; omitted by production insert and fixtures.",
+            "DATABASE_DEFAULT"
+          ]
+        ]
+      },
+      "productionCallers": [
+        "app/api/account/opaque-recovery-codes/route.ts -> replaceOpaqueRecoveryCodeSet",
+        "app/api/auth/opaque/recovery/verify-code/route.ts -> consumeOpaqueRecoveryCodeForTransaction -> consumeOpaqueRecoveryCode"
+      ],
+      "productionEvidence": {
+        "issuance": "Locks User then UserCredential; validates OPAQUE scheme/version/record/key ID; INITIAL/ROTATE precondition; fresh OPAQUE proof callback shares transaction; inserts exactly ten code hashes and writes CREATED/ROTATED audit.",
+        "rotation": "PostgreSQL clock sample; updates prior user/version rows only where consumedAt and revokedAt are null; inserts new ten digests and audit atomically.",
+        "consumption": "Preliminary recovery owner/version lookup followed by transaction revalidation; lock order User -> UserCredential -> OpaqueAccountRecovery -> matching OpaqueRecoveryCode; validates EMAIL_VERIFIED/unexpired/version/owner; conditional one-row consume; advances recovery FACTOR_VERIFIED and audits in same transaction.",
+        "secretHandling": "Plaintext code is returned once via no-store response; persistence stores SHA-256 digests only; verify-code rejection logs fixed reason codes, not the submitted code/digest.",
+        "logicalReferences": "userId and consumedByRecoveryId are application-layer logical references; no physical FK."
+      },
+      "testEvidence": {
+        "namedTests": [
+          "tests/opaque-recovery-code-store.integration.test.ts",
+          "tests/opaque-recovery-code-consumption.integration.test.ts"
+        ],
+        "assertions": [
+          "initial issuance creates ten unique digests and does not persist raw codes",
+          "INITIAL duplicate rejected before fresh-proof callback",
+          "ROTATE revokes previous unused set and persists ten new codes atomically",
+          "stale credential version and failed fresh proof cannot issue",
+          "concurrent rotations sharing one proof have one winner",
+          "issuance audit failure rolls back code rows",
+          "valid code consumed once and advances recovery to FACTOR_VERIFIED",
+          "replay, wrong owner, cross-owner recovery, malformed code, stale version, expired/non-EMAIL_VERIFIED recovery rejected",
+          "concurrent consume attempts have one winner",
+          "server-side recovery lookup derives owner/version",
+          "consumption audit failure rolls back code consumption and factor transition"
+        ],
+        "limitation": "Tests are gated by AUTH_PERSISTENCE_TEST_DATABASE_URL; no DB connection or local test execution in this evidence pass."
+      },
+      "catalogCrosswalk": {
+        "operations": [
+          {
+            "operationKey": "calendar.account.opaquerecoverycodes.post",
+            "route": "/api/account/opaque-recovery-codes",
+            "events": [
+              "OPAQUE_RECOVERY_CODES_CREATED",
+              "OPAQUE_RECOVERY_CODES_ROTATED"
+            ],
+            "implementationStatus": "verified",
+            "operationKeyPersisted": true,
+            "outcomeCoverageStatus": "pending"
+          },
+          {
+            "operationKey": "calendar.auth.opaque.recovery.verifycode.post",
+            "route": "/api/auth/opaque/recovery/verify-code",
+            "events": [
+              "OPAQUE_RECOVERY_CODE_CONSUMED"
+            ],
+            "implementationStatus": "verified",
+            "operationKeyPersisted": true,
+            "outcomeCoverageStatus": "pending"
+          }
+        ],
+        "catalogBaseline": {
+          "entries": 39,
+          "routePaths": 31,
+          "implementationVerified": 39,
+          "operationKeysPersisted": 39,
+          "outcomeCoveragePending": 39
+        }
+      },
+      "limitations": [
+        "Bounded direct inspection of schema, two persistence helpers, two HTTP callers and named PostgreSQL integration suites; not a whole-program or exhaustive HTTP outcome proof.",
+        "Other auth-recovery tables are not closed by this section.",
+        "No PostgreSQL connection or local test execution."
+      ],
+      "disposition": "Production issuance, rotation and consumption CRUD paths are verified for all eight columns, with named transaction and PostgreSQL-test assertions. Catalog outcome coverage remains pending; no field is classified unused."
     }
   },
   "auditedHead": "745ab349ea04766ba984b1b78f679657fa84e2a6",

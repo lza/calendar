@@ -6396,3 +6396,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Catalog 关联 logout、device delete、OPAQUE recovery registration finish 三个既有 operation entries；39/39 implementation 与 operation-key persistence 保持 verified，39/39 outcome coverage 仍 PENDING。测试依赖 `AUTH_PERSISTENCE_TEST_DATABASE_URL`，本轮未连接数据库或运行本地测试。
 - 仅更新既有蓝图、manifest、中央矩阵和执行台账；无 runtime/schema/migration/test behavior/CI workflow/workspace/database/key/deployment 变更。GOV-DB-006 仍唯一 ACTIVE；未启动独立 SecureChannel 工作项或 31 Route Handler HTTP acceptance。
 - 下一步：继续 GOV-DB-006 剩余表/列的生产 SQL/Drizzle statements、caller、事务/helper 与命名测试 crosswalk，并持续核对 Catalog outcome 分支。
+
+
+
+## 2026-12-28 — GOV-DB-006：OpaqueRecoveryCode 8列签发、轮换、消费与目录 crosswalk（§72）
+
+- 精确源码基线 `d78b094b60311b09539ac9dc94a7799ee7235a19`。该提交 PR Shared CI Run 52231200840 success，Push CI Run 52231193883 success；PR Agent Review skipped 不影响 CI。PR #72 保持 Open / Draft / Unmerged。
+- 新增蓝图 §72，并更新既有 manifest `reviewAudit.opaqueRecoveryCodeLifecycleCrosswalk`、中央矩阵及执行台账。8列全部映射：id、userId、credentialVersion、codeHash、consumedAt、revokedAt、consumedByRecoveryId、createdAt。
+- 已核实生产 INITIAL/ROTATE 签发路径：锁 User→UserCredential，检查当前 OPAQUE credential version 和 fresh proof；仅持久化十个 SHA-256 digest；轮换撤销旧的未消费集合并插入新集合；审计与写入同事务。已核实 verify-code 消费路径：从 recoveryId 派生 owner/version，事务内重新验证并按 User→UserCredential→Recovery→RecoveryCode 锁定，单次消费后推进 FACTOR_VERIFIED 并写审计。
+- 命名集成测试覆盖十个 digest、初始重复阻断、旧码撤销/新码签发、proof/version拒绝、并发唯一胜者、重放拒绝、跨用户逻辑引用、过期/状态拒绝及审计失败回滚。测试受 `AUTH_PERSISTENCE_TEST_DATABASE_URL` 门控；本轮仅审查源码断言，没有连接数据库或执行本地测试。
+- Catalog 两个关联条目 `calendar.account.opaquerecoverycodes.post` 与 `calendar.auth.opaque.recovery.verifycode.post` 均 implementation verified、operation-key persisted；outcome coverage 仍 pending。Catalog 总基线仍 39 entries / 31 route paths，39/39 outcome pending。
+- 其余 OpaqueAccountRecovery、OpaqueAccountRecoveryToken、OpaqueRecoveryRegistrationChallenge 不因本节关闭。无 runtime/schema/migration/test behavior/CI/workspace/database/key/deployment变更；GOV-DB-006仍为唯一ACTIVE，未启动31路由HTTP验收。
+- 下一步：继续 GOV-DB-006 内剩余表的生产SQL/Drizzle statement、字段、caller、事务/helper及命名测试crosswalk，并核对Catalog结果分支。
