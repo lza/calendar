@@ -15277,6 +15277,102 @@
         "No key rotation helper PostgreSQL test was found in the inspected test paths.",
         "Registry lifecycle status alone does not prove zero references."
       ]
+    },
+    "authAuditEventLifecycleCrosswalk": {
+      "auditedSourceHead": "13ffa281bdaae17345aa9b3b75f831fdfbf9e084",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_FIELD_AND_WRITE_PATH_CROSSWALK",
+      "method": "Read-only source/schema/test inspection; no database connection or local test execution.",
+      "table": "AuthAuditEvent",
+      "declaredColumns": 8,
+      "fields": [
+        {
+          "column": "id",
+          "evidence": "Production UUID insert; named tests read/assert IDs.",
+          "disposition": "INSERT_AND_TEST_READ"
+        },
+        {
+          "column": "userId",
+          "evidence": "Nullable actor binding on insert; test owner filters/assertions.",
+          "disposition": "NULLABLE_INSERT_AND_TEST_FILTER"
+        },
+        {
+          "column": "sessionId",
+          "evidence": "Nullable actor binding on insert; session-scoped test assertions.",
+          "disposition": "NULLABLE_INSERT_AND_TEST_FILTER"
+        },
+        {
+          "column": "deviceId",
+          "evidence": "Nullable actor binding on insert; device-scoped test assertions.",
+          "disposition": "NULLABLE_INSERT_AND_TEST_FILTER"
+        },
+        {
+          "column": "eventType",
+          "evidence": "Required insert discriminator; named tests filter/assert event types.",
+          "disposition": "INSERT_AND_TEST_FILTER"
+        },
+        {
+          "column": "result",
+          "evidence": "Required insert outcome; named tests assert success/failure result.",
+          "disposition": "INSERT_AND_TEST_ASSERTION"
+        },
+        {
+          "column": "metadata",
+          "evidence": "Event-specific strict Zod schemas; bounded metadata and operation-key assertions.",
+          "disposition": "VALIDATED_INSERT_AND_TEST_ASSERTION"
+        },
+        {
+          "column": "createdAt",
+          "evidence": "Database CURRENT_TIMESTAMP default; test row reads.",
+          "disposition": "DATABASE_DEFAULT"
+        }
+      ],
+      "productionWriteSurfaces": [
+        "lib/security/auth-persistence.ts",
+        "lib/session.ts",
+        "lib/security/login-audit.ts",
+        "lib/security/account-page-audit.ts",
+        "lib/security/account-profile-audit.ts",
+        "lib/security/calendar-audit.ts",
+        "lib/security/password-reset-request-audit.ts",
+        "OPAQUE/device/recovery/password persistence services"
+      ],
+      "namedTests": [
+        "tests/login-failure-audit.integration.test.ts",
+        "tests/login-logout-audit.integration.test.ts",
+        "tests/account-profile-audit.integration.test.ts",
+        "tests/account-page-audit.integration.test.ts",
+        "tests/audit-ledger-immutability.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts",
+        "tests/audit-operation-catalog.test.mjs"
+      ],
+      "semantics": {
+        "bestEffort": [
+          "LOGIN_FAILURE telemetry catches audit persistence errors and does not change generic authentication handling."
+        ],
+        "transactional": [
+          "LOGIN_SUCCESS/session creation and explicit LOGOUT/revocation persist protected state and audit atomically; injected audit failure rolls back protected mutations."
+        ],
+        "metadata": "Event-specific strict Zod schemas reject unknown/invalid metadata; Calendar helper checks event-to-operation-key compatibility."
+      },
+      "catalog": {
+        "entries": 39,
+        "routePaths": 31,
+        "implementationVerified": 39,
+        "operationKeyPersisted": 39,
+        "outcomeCoveragePending": 39
+      },
+      "limitations": [
+        "No exhaustive production read/retention/export path or every caller/helper edge established.",
+        "No column is classified unused from bounded negative search; unobserved paths remain PENDING.",
+        "No fresh PostgreSQL catalog parity, DB connection or local test execution.",
+        "Catalog key presence does not prove all success/denial/failure/rollback/retry/replay outcomes."
+      ],
+      "nextSteps": [
+        "Continue the remaining table/column caller, transaction and test crosswalk within GOV-DB-006.",
+        "Reconcile catalog outcome branches without promoting pending coverage.",
+        "Do not start the queued 31 Route Handler HTTP acceptance."
+      ]
     }
   },
   "auditedHead": "1b9ca0da4b786a5a9d0da1e996ff98bd76ebe2df",

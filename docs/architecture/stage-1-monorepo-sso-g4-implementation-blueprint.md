@@ -2226,3 +2226,28 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - OpaqueServerKeyVersion: PARTIAL CRUD; retirement timestamp/update lifecycle is not evidenced.
 - AuthKeyRotation: INSERT-ONLY; all state transitions, failure/recovery outcomes, DEK rewrap, reconciliation and retirement remain unimplemented/unverified.
 - Keep these gaps in GOV-DB-006; do not open a separate implementation work item or execute any key-file/database mutation as part of this evidence audit. No key material was read or changed. No local test or database command was executed in this batch.
+
+
+## 67. AuthAuditEvent field lifecycle, write-path and catalog boundary (2026-12-28)
+
+**Audited source baseline:** `13ffa281bdaae17345aa9b3b75f831fdfbf9e084`. This is a bounded continuation of GOV-DB-006; it does not claim exhaustive coverage of all audit callers or all 39 catalog outcome branches.
+
+### 67.1 AuthAuditEvent — 8 columns
+
+- Schema: `lib/db/schema/auth-security.ts` (`AuthAuditEvent`, 8 columns). Production write surfaces include the shared authentication/session persistence helpers and domain audit helpers for account/profile/avatar, device enrollment/revocation, OPAQUE registration/login/recovery, password lifecycle, rate-limit telemetry and Calendar operations. The bounded source set inspected includes `lib/security/auth-audit-metadata.ts`, `login-audit.ts`, `account-page-audit.ts`, `account-profile-audit.ts`, `calendar-audit.ts`, the session/auth-persistence and recovery/password services referenced by the existing statement maps.
+- Insert shape: production helpers assign `id` (UUID), nullable `userId`/`sessionId`/`deviceId`, required `eventType` and `result`, and validated nullable `metadata`; `createdAt` is supplied by the database default. Actor identifiers are intentionally nullable for events such as failed authentication where the account may not be known.
+- Field disposition: `id` has production insert and test read evidence; `userId`, `sessionId`, and `deviceId` have nullable insert/actor-binding evidence and test filtering/assertion evidence; `eventType` and `result` have insert and test predicate evidence; `metadata` is built through strict event-specific Zod schemas (unknown keys rejected, bounded enums/counts/identifiers) and is asserted by named integration/unit tests; `createdAt` is database-defaulted. No column is classified unused from absence in a bounded scan.
+- The event metadata registry currently defines event-specific contracts for authentication, session/device, recovery, password, profile/avatar and Calendar audit events. Calendar operation keys are checked against an event-to-operation allowlist before insert. The catalog test verifies unique operation keys and route-method pairs, production-source presence for all cataloged keys, and explicit dispositions for maintenance scripts.
+
+### 67.2 Test and transaction evidence
+
+- Named tests include `tests/login-failure-audit.integration.test.ts`, `tests/login-logout-audit.integration.test.ts`, `tests/account-profile-audit.integration.test.ts`, `tests/account-page-audit.integration.test.ts`, `tests/audit-ledger-immutability.integration.test.ts`, `tests/auth-audit-metadata.test.ts`, `tests/audit-operation-catalog.test.mjs`, plus the existing auth-persistence, device, recovery, password-reset and Calendar integration suites.
+- The bounded assertions establish: generic login failure telemetry is best-effort and does not alter authentication response; LOGIN_SUCCESS/session creation and explicit LOGOUT/revocation are atomic; injected audit persistence failure rolls back protected session mutations where the operation contract is transactional; metadata rejects invalid shapes; catalog keys are unique and present in production evidence; audit-ledger immutability is separately tested.
+- Transaction semantics are intentionally not uniform: failed-login telemetry catches persistence failure and returns null; protected state changes that require durable audit append inside the same transaction and roll back together. Do not generalize best-effort login-failure telemetry to all audit events.
+
+### 67.3 Remaining evidence boundary
+
+- This batch does not establish a complete production read/query/retention/export path for every AuthAuditEvent column, nor exhaustive callsite and helper propagation across the entire repository. Fields or access paths not directly observed remain PENDING rather than unused.
+- Operation/Audit Catalog remains 39 entries / 31 route paths: 39/39 implementation verified and 39/39 operation keys persisted; 39/39 outcome coverage remains PENDING. Presence of an operation key and primary event does not prove success, not-found, authorization-denial, exception, rollback, retry or replay branch coverage.
+- The ledger immutability test is not a fresh PostgreSQL catalog parity check. No database was connected, no local test was run, and no runtime/schema/migration/test behavior/CI workflow/workspace/key/deployment change was made in this evidence-only batch.
+- GOV-DB-006 remains the sole ACTIVE item. Continue the remaining 24-table/225-column field/caller/test crosswalk and catalog outcome reconciliation; do not start the separately queued 31 Route Handler HTTP acceptance.

@@ -6344,3 +6344,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 安全 runbook 明确自动轮换、恢复和退役命令尚未实现；原子 key-file 替换模块仅提供底层文件原子替换/摘要/锁保护，不实现状态机、应用写入静默、DEK rewrap、恢复对账或零引用退役。没有执行密钥文件或数据库变更，也没有读取密钥材料。
 - 测试边界：key registry 单元测试验证清单一致性规则；key-file 测试验证初始化/原子替换/Provider 行为；本轮未找到针对 startAuthKeyRotation 的 PostgreSQL 生命周期集成测试。没有执行本地测试或数据库命令。
 - GOV-DB-006 仍为唯一 ACTIVE；下一步继续同一工作项中剩余表的生产访问与测试证据，不启动密钥轮换实现，也不启动31路由HTTP acceptance。
+
+
+## 2026-12-28 — GOV-DB-006：AuthAuditEvent 字段生命周期与审计目录边界（§67）
+
+- 最新精确基线 `13ffa281bdaae17345aa9b3b75f831fdfbf9e084` 的 PR Shared CI Run 52219757946 / Job 161482661948 success，46/46 steps；同 SHA Push CI Run 52219752418 success。PR Agent Review skipped，不作为 CI 失败。PR #72 保持 Open / Draft / Unmerged。
+- 新增蓝图 §67 与 manifest `reviewAudit.authAuditEventLifecycleCrosswalk`，完成 AuthAuditEvent（8列）的首轮字段级写入、默认值、metadata验证、测试与审计目录交叉映射。nullable actor IDs 允许匿名/未知账号登录失败事件；createdAt由数据库默认值生成。
+- 明确区分审计事务语义：LOGIN_FAILURE telemetry采用best-effort，存储失败不改变通用认证响应；LOGIN_SUCCESS/session创建及显式LOGOUT/撤销等受保护状态变更与审计在同一事务内提交，审计失败时整体回滚。不得把best-effort策略推广到所有审计事件。
+- 命名测试覆盖登录失败隐私/审计存储失败、登录成功和logout原子性、metadata严格schema、审计ledger不可变性及目录唯一键/生产实现证据。该批不构成完整AuthAuditEvent生产读取/保留/导出路径证明，也未完成全仓helper/caller闭合。
+- Operation/Audit Catalog维持39条/31路由，39/39 implementation verified、39/39 operationKeyPersisted；39/39 outcomeCoverageStatus仍PENDING。未连接数据库、未运行本地测试、未修改runtime/schema/migration/test behavior/CI workflow/workspace/密钥/部署。
+- GOV-DB-006仍是唯一ACTIVE。下一步仍在本项内继续其余24表/225列调用方、事务、测试与目录结果分支crosswalk；不启动31路由HTTP验收。
