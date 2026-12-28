@@ -6541,3 +6541,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 覆盖profile PATCH；avatar GET/POST/DELETE；devices GET；device DELETE。断言认证拒绝、profile JSON边界/严格schema、头像multipart/文件大小/MIME/读写/删除/缓存头/429限流、设备列表所有权/无效和不存在设备/跨用户404/设备与session撤销/当前session cookie清除，以及DB与AuthAuditEvent读回。
 - 默认PR Shared CI集成测试步骤启用 ACCOUNT_HTTP_TEST_ENABLED=true；集成runner自动发现新 .integration.test.ts 文件。测试本地默认跳过，需用户显式启用且配置测试DB；没有创建或重置本地DB。
 - 明确缺口：HTTP路径上的DB/audit写入失败注入尚未覆盖；service-level rollback tests不计为HTTP acceptance。该批次需等待精确PR Shared CI通过。
+
+
+## 2026-12-28 — GOV-API-001 HTTP测试资产归属清单修复（Run 52252370793）
+
+- 首次HTTP验收提交的PR Shared CI在Monorepo package/import/browser/server/change-impact boundary检查失败：新增 tests/account-management-http.integration.test.ts 尚未登记到Stage1 G4 asset ownership manifest，trackedBlobCount与entries数量不一致。
+- 已将该文件按现有account-profile/account-devices测试归属登记为owner=sso、domain=identity-test、runtime=test、target=apps/sso/tests/account-management-http.integration.test.ts、disposition=PROPOSED；entries、source.trackedBlobCount、summary.trackedBlobCount同步+1。没有改变测试逻辑或运行时代码。
+- 这是同一GOV-API-001首批HTTP验收工作包的CI修正提交；不重写历史，等待新的精确PR Shared CI验证边界检查及后续typecheck/tests。

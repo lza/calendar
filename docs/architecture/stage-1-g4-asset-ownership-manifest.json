@@ -4,7 +4,7 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "3f6a3ec5ec829e6dbd16f54a6388ed2fa16cb6d9",
-    "trackedBlobCount": 478,
+    "trackedBlobCount": 479,
     "generatedAt": "2026-12-28",
     "treeTruncated": false
   },
@@ -31,7 +31,7 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 478,
+    "trackedBlobCount": 479,
     "ownerCounts": {
       "root-tooling": 184,
       "sso": 126,
@@ -4683,6 +4683,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "SSO/认证/安全测试，保留原测试层和业务断言。"
+    },
+    {
+      "path": "tests/account-management-http.integration.test.ts",
+      "owner": "sso",
+      "domain": "identity-test",
+      "runtime": "test",
+      "target": "apps/sso/tests/account-management-http.integration.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "账号资料、头像和设备路由的实际HTTP验收测试；保留HTTP状态、数据库持久化与审计结果断言。"
     },
     {
       "path": "tests/account-page-audit.integration.test.ts",
