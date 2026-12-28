@@ -2930,3 +2930,24 @@ All ChinaFestival mutations recheck ADMIN under a locked User row. Create, patch
 - The earlier 71-column positive property-reference scan gap remains a scan signal only. The exact crosswalk match does not reclassify those fields as unused or erase their PENDING dispositions.
 - This comparison does not replace runtime PostgreSQL catalog parity, whole-program dynamic caller analysis, transaction/helper disposition or named business-result tests. No schema/runtime/migration/test behavior/local DB/deployment change was made.
 - GOV-DB-006 remains ACTIVE while the bounded transaction/helper graph and remaining catalog consistency evidence are reconciled. Catalog remains 39 entries / 31 route paths, 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING. The 31 Route Handler HTTP acceptance queue remains unopened.
+
+
+## 83. GOV-DB-006 bounded evidence closure and next G4 acceptance gate (2026-12-28)
+
+**Closure baseline:** `ba7390a4d841a1dc20593ff43ec21e4f10c0886c`; PR Shared CI Run `52249793983` / Job `161578155084` completed success (46/46 steps). This closes the bounded 24-table / 225-column CRUD and Catalog consistency evidence work item, not Stage 1 G4 as a whole.
+
+### 83.1 GOV-DB-006 closure evidence
+
+- Exact schema-to-crosswalk reconciliation: 24/24 tables and 225/225 columns; no missing/extra table or column identities.
+- Bounded transaction/helper review: 23 transaction-owning modules and 50 literal callback bodies reviewed; named indirect edges and the cold-provider filesystem path are recorded. The global graph is not represented as a whole-program dynamic proof; unresolved boundaries remain explicitly deferred.
+- Catalog: 39/39 entries implementation-verified and 39/39 operation-key-persisted. Outcome coverage remains 39/39 PENDING and is not promoted to accepted by this closure.
+- Unknown/unobserved columns remain PENDING, never unused. No runtime/schema/migration/test behavior change was made; no local PostgreSQL or local test execution was performed.
+- GOV-DB-006 is CLOSED as a bounded evidence reconciliation item. Its deferred findings are assigned to their existing future stages in the manifest closure record; they do not create parallel active work items.
+
+### 83.2 Next and only active item: GOV-API-001
+
+- Activate the existing `GOV-API-001` for Stage 1 G4 actual-handler HTTP acceptance: 31 Route Handler paths / 39 HTTP methods. Reuse the existing `routeHandlerAudit`, Calendar user/admin acceptance audits and SSO acceptance audit; do not create a parallel route matrix.
+- Existing detailed source/service crosswalks cover 5 Calendar user methods, 10 Calendar admin methods and 18 SSO core methods. The remaining six methods are avatar GET/POST/DELETE, profile PATCH, devices GET and device DELETE. All 39 methods remain HTTP-unaccepted.
+- Every method must invoke the actual handler and assert status/body/DTO/headers/cookies/cache, auth/authorization/rate-limit/request parsing, DB before/after, audit metadata/outcome/rollback, and retry/replay branches as applicable. Deferred `after()` and SMTP outcomes must be covered where used.
+- The suite must run in default PR Shared CI; the existing opt-in suite is not accepted coverage while its flag is absent. Service/DB tests do not substitute for HTTP handler tests.
+- Stage 1 G4 remains IN_PROGRESS. The 13 REVIEW_REQUIRED assets and logger ownership blocker remain in the existing queue and are not opened in parallel with GOV-API-001.

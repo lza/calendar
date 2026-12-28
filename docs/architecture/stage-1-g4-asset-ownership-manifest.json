@@ -6245,6 +6245,56 @@
         },
         "serviceIntegrationLimitation": "Service/DB integration suites are not counted as Route Handler HTTP coverage.",
         "draftPrGate": "The PR test-layer mapping gate defers Draft PRs; Draft status is not a passing test-layer mapping result."
+      },
+      "activeAcceptancePlan": {
+        "status": "ACTIVE_GOV_API_001",
+        "activatedAfter": "GOV-DB-006",
+        "routePathCount": 31,
+        "httpMethodCount": 39,
+        "catalogEntryCount": 39,
+        "sourceInventory": "reviewAudit.routeHandlerAudit.behaviorCrosswalk",
+        "existingDetailedCrosswalks": {
+          "calendarUserMethods": 5,
+          "calendarAdminMethods": 10,
+          "ssoCoreMethods": 18,
+          "remainingMethods": [
+            [
+              "GET",
+              "/api/account/avatar"
+            ],
+            [
+              "POST",
+              "/api/account/avatar"
+            ],
+            [
+              "DELETE",
+              "/api/account/avatar"
+            ],
+            [
+              "PATCH",
+              "/api/account/profile"
+            ],
+            [
+              "GET",
+              "/api/account/devices"
+            ],
+            [
+              "DELETE",
+              "/api/account/devices/[deviceId]"
+            ]
+          ]
+        },
+        "currentAcceptance": "0 of 39 HTTP methods accepted; source/service crosswalk is not HTTP acceptance.",
+        "requiredEvidence": [
+          "Invoke the actual exported Route Handler method.",
+          "Assert status, response body/DTO, headers, cookies and cache behavior.",
+          "Assert authentication, authorization, rate-limit and bounded request parsing branches.",
+          "Assert database before/after state and logical-reference/ownership behavior.",
+          "Assert audit event metadata, outcome, rollback/fail-closed behavior and retry/replay semantics.",
+          "Cover deferred after() work and SMTP outcomes where the route uses them.",
+          "Run as part of default PR Shared CI; an opt-in suite not enabled in Shared CI does not count."
+        ],
+        "gate": "All 39 HTTP methods require explicit acceptance evidence before closing this work item; do not infer coverage from service/DB tests."
       }
     },
     "tableServiceAccessAudit": {
@@ -17234,6 +17284,103 @@
           ]
         }
       }
+    },
+    "govDb006ClosureAudit": {
+      "status": "CLOSED_BOUNDED_EVIDENCE_RECONCILED",
+      "auditedHead": "ba7390a4d841a1dc20593ff43ec21e4f10c0886c",
+      "auditedAt": "2026-12-28",
+      "ci": {
+        "provider": "PR Shared CI",
+        "runId": 52249793983,
+        "jobId": 161578155084,
+        "conclusion": "success",
+        "successfulSteps": 46,
+        "totalSteps": 46
+      },
+      "acceptanceEvidence": {
+        "schemaToCrosswalk": {
+          "tables": 24,
+          "columns": 225,
+          "missingTables": 0,
+          "extraTables": 0,
+          "missingColumns": 0,
+          "extraColumns": 0
+        },
+        "transactionCallbacks": {
+          "transactionOwningModules": 23,
+          "literalCallbackBodies": 50,
+          "indirectProductionBoundary": "cold FileKeyProvider initialization through recovery-code authorization callback explicitly recorded"
+        },
+        "catalog": {
+          "entries": 39,
+          "routePaths": 31,
+          "implementationVerified": 39,
+          "operationKeyPersisted": 39,
+          "outcomeCoveragePending": 39
+        },
+        "routeInventory": {
+          "routePaths": 31,
+          "httpMethods": 39,
+          "allHttpAcceptancePending": true,
+          "nextWorkItem": "GOV-API-001"
+        }
+      },
+      "closureInterpretation": [
+        "All 24 schema tables and 225 declared columns have exact corresponding entries in existing table-specific field crosswalks; no table/column identity mismatch remains.",
+        "All 23 inventoried transaction-owning library modules and 50 literal transaction callback bodies have bounded source review; named indirect helper/provider edges and the confirmed cold-provider filesystem path are documented.",
+        "All 39 Operation/Audit Catalog entries are implementation-verified and operation-key-persisted; outcome coverage is intentionally not claimed and remains the next HTTP acceptance work.",
+        "Unknown/unobserved field semantics remain explicitly PENDING; no column is classified unused.",
+        "The closure is bounded evidence reconciliation, not a whole-program dynamic call graph proof or runtime CRUD acceptance."
+      ],
+      "deferredFindings": [
+        {
+          "finding": "Cold key-provider cache may perform filesystem I/O inside the OPAQUE recovery-code PostgreSQL transaction.",
+          "targetStage": 2,
+          "owner": "SSO identity/authentication persistence architecture",
+          "dependency": "Explicit policy decision on filesystem key-provider initialization within transactions.",
+          "risk": "Cold-start filesystem latency can extend transaction/lock duration; do not claim DB-only.",
+          "acceptance": "Selected boundary documented; if moved outside transaction, fresh-process integration test proves ordering while preserving one-time proof consumption, atomic recovery-code replacement, replay rejection and audit rollback."
+        },
+        {
+          "finding": "User/UserCredential timestamp semantics, migratedAt lifecycle and production authScheme cutover remain path-specific or unestablished.",
+          "targetStage": 2,
+          "owner": "Identity and credential lifecycle architecture",
+          "dependency": "Approved credential migration/cutover and timestamp semantics.",
+          "risk": "Do not equate OPAQUE enrollment with OPAQUE activation or assume automatic updatedAt behavior.",
+          "acceptance": "Explicit lifecycle state machine and per-path timestamp contract with positive/negative integration assertions."
+        },
+        {
+          "finding": "AuthAuditEvent production query, retention and export consumer not established in reviewed app surfaces.",
+          "targetStage": 9,
+          "owner": "Admin governance and audit query",
+          "dependency": "Approved query-only audit access, retention and export requirements.",
+          "risk": "Runtime SELECT privilege is not evidence of a production reader.",
+          "acceptance": "Authorized query-only audit read surface, immutable-ledger checks, retention/export policy and tests."
+        },
+        {
+          "finding": "SecureChannel creation, cryptographic use, counters, expiry and rotation lifecycle remain PENDING.",
+          "targetStage": 8,
+          "owner": "Secure API / PEP execution architecture",
+          "dependency": "SecureChannel production activation and protocol lifecycle design.",
+          "risk": "Fixture-only columns must not be mistaken for production use.",
+          "acceptance": "Production owner/callers, transaction/crypto boundaries and lifecycle/test evidence for each activated field."
+        },
+        {
+          "finding": "OpaqueServerKeyVersion retirement and AuthKeyRotation post-PREPARING lifecycle remain PENDING.",
+          "targetStage": 10,
+          "owner": "Security operations and deployment acceptance",
+          "dependency": "Approved key rotation/recovery operational protocol.",
+          "risk": "Do not claim automated rotation, rewrap or zero-reference retirement exists.",
+          "acceptance": "Prepare/switch/reconcile/recovery/rewrap/retirement process with process-level PostgreSQL tests and operational rehearsal."
+        }
+      ],
+      "nextActiveWorkItem": "GOV-API-001 — Stage 1 G4: 31 Route Handler paths / 39 HTTP methods actual-handler acceptance.",
+      "nextItemBoundary": "Use existing routeHandlerAudit, calendarRouteAcceptanceAudit, calendarAdminRouteAcceptanceAudit and ssoRouteAcceptanceAudit. No new parallel route matrix. Keep Stage 1 G4 IN_PROGRESS until HTTP acceptance and remaining G4 asset dispositions are complete.",
+      "limitations": [
+        "No local PostgreSQL database was connected or created and no local tests were run in this closure package.",
+        "PR Shared CI success verifies the exact documented HEAD; it does not prove production database/catalog state or opt-in HTTP suites that were not enabled.",
+        "PR #72 remains Open / Draft / Unmerged."
+      ]
     }
   },
   "auditedHead": "2aa407d63734374b366ec0d795e33770c1402c55",

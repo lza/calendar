@@ -6517,3 +6517,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 此为字段交叉记录覆盖一致性，不等于CRUD生命周期全部实现；仍保留无writer/reader、DB default、fixture-only、key/channel/recovery生命周期、timestamp/scheme/provider等PENDING。71个正向属性扫描未观察列仍不判unused。
 - 不替代PostgreSQL catalog parity、全程序动态调用图或业务结果测试；本工作包未修改或执行runtime/schema/migration/test behavior/local DB/deployment。
 - GOV-DB-006仍唯一ACTIVE；Catalog 39/39 implementation与operation-key persistence verified，39/39 outcome PENDING；31 Route Handler HTTP acceptance未启动。
+
+
+## 2026-12-28 — GOV-DB-006 有界证据工作项关闭；GOV-API-001 激活
+
+- 关闭基线 `ba7390a4d841a1dc20593ff43ec21e4f10c0886c`；PR Shared CI Run `52249793983` / Job `161578155084` success（46/46）。PR #72保持Open / Draft / Unmerged。
+- 24张表/225列与既有table-specific crosswalk精确匹配，无missing/extra。23个transaction-owning modules与50个literal callback bodies完成有界审查；冷Provider事务内文件I/O等未决边界保持PENDING并分派未来阶段。39/39 Catalog implementation和operation-key persistence verified；39/39 outcome仍PENDING。
+- GOV-DB-006按bounded evidence scope CLOSED；这不等于Stage1 G4完成，也不等于whole-program dynamic transaction graph证明。71个属性扫描未观察字段仍不得判unused。
+- 唯一下一项GOV-API-001现激活：31 Route Handler paths / 39 HTTP methods实际handler acceptance。复用现有routeHandlerAudit与Calendar/SSO crosswalk，不建立平行矩阵。每个方法必须验证真实HTTP状态/响应/headers/cookies/auth/rate-limit/request parsing、DB before/after、audit/rollback及适用retry/replay/deferred SMTP结果；必须纳入默认PR Shared CI。
+- 现有详细crosswalk分组：Calendar user 5方法、Calendar admin 10方法、SSO core 18方法；另有avatar GET/POST/DELETE、profile PATCH、devices GET/DELETE 6方法。39方法均未被误报为已HTTP验收。
+- 13项REVIEW_REQUIRED与logger owner blocker仍留在既有G4队列；Stage1 G4继续IN_PROGRESS；Stage2–10 G0–G4仍NOT_STARTED。
