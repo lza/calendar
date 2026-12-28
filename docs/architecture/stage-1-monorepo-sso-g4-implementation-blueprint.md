@@ -2689,3 +2689,69 @@ All ChinaFestival mutations recheck ADMIN under a locked User row. Create, patch
 - This closes a bounded field/caller/transaction/test crosswalk for 34 columns across CalendarSettings, CustomFestival and ChinaFestival; it does not close StatutoryRuleSet or AnnualHolidaySchedule's remaining importedById/whole-row consumption questions, all Calendar read/query paths, or all 24 tables / 225 columns.
 - CalendarSettings createdAt and CustomFestival/ChinaFestival createdAt are database-defaulted in schema but explicitly omitted or supplied by different production paths as described above; preserve path-specific semantics.
 - No column is classified unused. No runtime/schema/migration/test behavior/CI/workspace/database/key/deployment change was made. GOV-DB-006 remains the sole ACTIVE item; 31 Route Handler HTTP acceptance remains unopened.
+
+
+## 76. StatutoryRuleSet / AnnualHolidaySchedule complete field, caller, transaction and maintenance crosswalk (2026-12-28)
+
+**Exact source baseline:** `4576d1e1d5728a61bccbe6fd820c7b79c685184a`. This work package closes the remaining two Calendar version-history tables (26 declared columns) at the bounded production-source/caller/test-evidence level. It supplements §62, §75 and the existing whole-row/query/route crosswalks. It does not close Catalog HTTP outcomes or the other 19 tables in the 24-table platform inventory.
+
+### 76.1 StatutoryRuleSet — 13 columns
+
+| Column | Production write/read/constraint evidence |
+|---|---|
+| `id` | Application UUID on import; primary key; used by timeline replacement updates, admin history DTO, activation and deletion targets. |
+| `country` | Schema default CN; import writes validated document country (currently CN); production reads and mutation predicates scope to CN/document country. Unique version key is country + version. |
+| `schemaVersion` | Written from validated import document; revalidated by `statutoryRulesDocumentSchema` when Calendar-year and admin-history consumers parse persisted rows; supported version is literal 1. |
+| `version` | Written from validated document; unique with country; consumed by Calendar DTO and admin history display. |
+| `title` | Written from validated document; consumed by Calendar DTO and admin history display. |
+| `legalBasis` | Validated JSON written from document; admin history serializes validated legal basis; parser checks the date in its effectiveFrom member matches the dedicated effectiveFrom column. |
+| `effectiveFrom` | Dedicated date written from legalBasis.effectiveFrom; used for timeline ordering, overlap/activation calculations, year-range selection and Calendar DTO. |
+| `effectiveTo` | Nullable date written from optional legalBasis.effectiveTo; used for timeline overlap/truncation and requested-year filtering; omitted from DTO when null. |
+| `rules` | Validated JSON written from document; revalidated when loaded for Calendar-year data and admin history; consumed as the statutory holiday rules payload. |
+| `sourceYaml` | Exact source text persisted on import; intentionally included in admin history detail DTO; not included in Calendar-year runtime DTO. |
+| `isActive` | Schema default true; import deactivates same-start/overlapping timeline versions as needed; activation/deactivation mutates this field; Calendar-year consumer filters active rows. |
+| `importedById` | Import writes current administrator ID as a logical User reference. No production read/DTO consumer was established in this bounded caller graph; retain as PENDING owner/attribution consumption, not unused. |
+| `createdAt` | Database CURRENT_TIMESTAMP default; used for admin-history display/order and deterministic tie-breaking in Calendar-year query. |
+
+### 76.2 AnnualHolidaySchedule — 13 columns
+
+| Column | Production write/read/constraint evidence |
+|---|---|
+| `id` | Application UUID on import; primary key; consumed by admin-history DTO and activation/deletion targets. |
+| `country` | Schema default CN; import writes validated document country (currently CN); production read and mutation predicates scope to CN/document country. Unique version key is country + year + version. |
+| `schemaVersion` | Written from validated import document; revalidated by annual document schema when loaded for Calendar-year and admin-history consumers; supported version is literal 1. |
+| `year` | Written from validated document; unique key component; activation lock key and active peer selection; Calendar-year match and history ordering/display. DB CHECK bounds 1900–2100. |
+| `version` | Written from validated document; unique with country/year; consumed by Calendar DTO and admin history display. |
+| `title` | Written from validated document; consumed by admin history display. |
+| `notice` | Validated JSON written from document; revalidated on Calendar-year/history read; supplies publishedAt, documentNo and sourceUrl to runtime DTO. |
+| `holidayPeriods` | Validated JSON written from document; revalidated on read; supplies holiday period ranges to runtime DTO. |
+| `makeupWorkdays` | Validated JSON written from document; revalidated on read; supplies makeup-workday dates to runtime DTO. |
+| `sourceYaml` | Exact source text persisted on import; intentionally included in admin history detail DTO; not included in Calendar-year runtime DTO. |
+| `isActive` | Schema default true; import deactivates prior active schedule for country/year; activation/deactivation mutates this field; Calendar-year consumer selects active row. |
+| `importedById` | Import writes current administrator ID as a logical User reference. No production read/DTO consumer was established in this bounded caller graph; retain as PENDING owner/attribution consumption, not unused. |
+| `createdAt` | Database CURRENT_TIMESTAMP default; used for history order/display and import ordering in Calendar-year query. |
+
+### 76.3 Production caller and transaction graph
+
+- Import entry points: `POST /api/admin/holiday-rules/import` and `POST /api/admin/annual-schedules/import`. Both obtain the authenticated actor, enforce route-level ADMIN, bound JSON input, validate strict YAML request schema, parse/validate the domain document, then invoke the domain service.
+- Domain mutation owner: `lib/calendar-version-drizzle.ts`. Every import/activation/deactivation/delete re-locks the User row and rechecks persisted ADMIN inside the transaction. Annual schedule operations use transaction advisory key `annual-schedule:{country}:{year}`; statutory rules use `statutory-rules:{country}`.
+- Annual import deactivates the active same-country/year row(s), inserts the new complete version, then appends success audit in the same transaction. Activation serializes by country/year, deactivates active peers when enabling, updates the target, and audits atomically. Delete serializes by country/year, deletes CN target and audits atomically.
+- Statutory import reads active timeline rows under country lock, adjusts prior effectiveTo / isActive boundaries for same-start, earlier-overlapping and later-covered versions, inserts the validated new version, and audits atomically. Activation serializes by country, finds overlapping active effective-date ranges, deactivates peers, updates target and audits atomically. Delete serializes by country, deletes CN target and audits atomically.
+- Missing/concurrent target outcomes are returned from the mutation transaction and written as bounded failure audit events in a follow-up transaction; failure to append the rejected-operation audit fails closed. No external HTTP/SMTP/filesystem work was found in these reviewed transaction callbacks.
+- Read consumers: `lib/holiday-data.ts:getHolidayDataForYear` loads CN rule/schedule rows, orders them, applies active/effective-date/year predicates, revalidates persisted JSON/schema versions, and builds the Calendar DTO. `lib/calendar-drizzle.ts:listAdminHolidayHistoryWithAudit` reads full CN history rows and appends ADMIN_HOLIDAY_HISTORY_LISTED in the same transaction; `app/admin/holidays/page.tsx` maps them through `toAdminStatutoryRuleHistory` / `toAdminAnnualScheduleHistory`, which intentionally expose sourceYaml in admin detail.
+- Import `importedById` is persisted but not consumed by the Calendar-year DTO or admin history DTO. Its future attribution/retention requirement remains PENDING; no projection or schema change is proposed.
+
+### 76.4 Test evidence
+
+- `tests/calendar-data.integration.test.ts`: named service/DB scenarios cover concurrent annual imports (one active per country/year), concurrent statutory imports (one active same-start version), annual/statutory activation serialization across administrators, CN-only mutation boundary, not-found failure audit metadata, rejected-audit failure fail-closed behavior, domain-level ADMIN rechecks and same-transaction audit/rollback.
+- `tests/holiday-import.test.ts`: annual/statutory YAML valid documents, malformed YAML, duplicate mapping keys, unknown fields, impossible dates, cross-year/reversed/overlapping holiday ranges, duplicate or overlapping makeup days, duplicate rule IDs, statutory effective date order and partial-citizen beneficiary validation.
+- `tests/calendar.test.ts`: persisted JSON revalidation for statutory and annual history DTOs, unsupported schema version and invalid date/range rejection.
+- `tests/admin-api-schemas.test.ts`: strict active-state patch and UUID route ID contracts. These are schema tests, not HTTP handler acceptance.
+- Integration suites require `AUTH_PERSISTENCE_TEST_DATABASE_URL`. This work package inspected source and assertions only; it did not connect to local PostgreSQL or execute tests.
+
+### 76.5 HTTP and closure boundary
+
+- The existing six-handler/ten-method admin Calendar route crosswalk remains `SOURCE_SERVICE_TEST_CROSSWALK_COMPLETE_HTTP_ACCEPTANCE_OPEN`. Import routes have known 401/403/400/413/422/201/409 branches; PATCH/DELETE routes have known auth, validation, missing-target, success and failure branches, but no dedicated HTTP invocation suite was found at the audited baseline.
+- Service/database concurrency and audit assertions do not prove route status/body/header/auth/session/size-limit/catch-branch outcomes. Catalog baseline remains 39 entries / 31 paths, 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING.
+- This completes the bounded Calendar persistence evidence for all five Calendar-owned tables (CalendarSettings, CustomFestival, ChinaFestival, StatutoryRuleSet, AnnualHolidaySchedule), 60 declared columns, when read together with §§75–76 and existing §62. It does not close platform-wide 24-table/225-column evidence, transaction/helper completeness, Catalog outcomes, or HTTP acceptance. No field is classified unused.
+- No runtime/schema/migration/test behavior/CI/workspace/database/key/deployment change was made. GOV-DB-006 remains the sole ACTIVE item; HTTP acceptance remains unopened until the overall GOV-DB-006 evidence review is formally closed.

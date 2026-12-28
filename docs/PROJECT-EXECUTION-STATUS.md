@@ -6445,3 +6445,16 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Catalog关联settings/custom festival/ChinaFestival operation families仍属于39 entries / 31 routes；39/39 implementation和operation-key persistence verified，39/39 outcome coverage PENDING。服务/数据库集成测试不替代HTTP status/body/header/auth/rate-limit/503/retry验收。
 - 本轮仅修改四份治理文档；无runtime/schema/migration/test behavior/CI/workspace/database/key/deployment变更。无字段判定unused。GOV-DB-006仍唯一ACTIVE；31 Route Handler HTTP acceptance未启动。
 - 下一步：继续同一GOV-DB-006剩余Calendar字段、跨域调用方及whole-row/raw SQL/维护脚本证据；在证据审查闭合前不启动HTTP acceptance。
+
+
+
+## 2026-12-28 — GOV-DB-006 工作包：Calendar version-history 两表字段与调用链闭合（§76）
+
+- 父提交 `4576d1e1d5728a61bccbe6fd820c7b79c685184a` 的 PR Shared CI Run `52241231417` / Job `161550951403` completed success；PR #72保持Open / Draft / Unmerged。
+- 本工作包一次性完成StatutoryRuleSet与AnnualHolidaySchedule共26列的field/caller/transaction/test crosswalk，新增蓝图§76及manifest `reviewAudit.calendarVersionHistoryFieldCallerTransactionTestCrosswalk`。
+- 核验两个导入Route Handler、两个资源PATCH/DELETE Handler、`calendar-version-drizzle.ts`、`holiday-data.ts`、`calendar-drizzle.ts`、Calendar页和管理历史页。记录年度country/year与statutory country advisory锁、User行锁/ADMIN重检、时间线边界变更、成功审计同事务及拒绝审计独立事务语义。
+- 逐列核实schema defaults、validated JSON、history/runtime DTO消费、unique/check约束及createdAt排序。importedById仅确认导入写入管理员逻辑引用；未发现生产读取消费者，保留PENDING，不判unused。
+- 测试证据来自calendar-data.integration.test.ts、holiday-import.test.ts、calendar.test.ts、admin-api-schemas.test.ts；覆盖并发导入/启用、CN域、角色重检、审计回滚、YAML/日期/规则验证与history JSON重验。本轮只审查源码和断言，未连接本地PostgreSQL、未运行本地测试。
+- 六个Calendar admin handler / 十个HTTP方法仍缺少直接HTTP验收。Catalog仍39/39实现与operation-key持久化核实，39/39 outcome coverage PENDING。不得将service tests视为HTTP验收。
+- 与§75及既有§62合并，Calendar五张业务表60列已完成bounded evidence crosswalk；平台级24表/225列及Catalog outcome reconciliation仍未关闭。无runtime/schema/migration/test behavior/CI/workspace/database/key/deployment变更。
+- 本工作包已按“一工作包一提交”原则整批更新四份既有治理文件；未按章节/表拆分提交。下一步仍在GOV-DB-006单一主线内，继续平台剩余表和跨域维护/原始SQL证据。

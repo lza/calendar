@@ -563,3 +563,30 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 | 10 Integration / security acceptance / deploy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 
 WP0 remains CLOSED. GOV-DB-006 is the sole ACTIVE item. No parallel tracker or new work item is created.
+
+
+### Stage 1 G4 — Calendar version-history tables: complete 26-column field/caller/transaction/test crosswalk (§76)
+
+- 在精确基线 `4576d1e1d5728a61bccbe6fd820c7b79c685184a` 完成StatutoryRuleSet与AnnualHolidaySchedule各13列，共26列的生产字段写入/读取、约束、调用方、事务、维护和测试证据；新增蓝图§76及manifest `reviewAudit.calendarVersionHistoryFieldCallerTransactionTestCrosswalk`。
+- 两张表均由 `calendar-version-drizzle.ts` 承担导入、启停、删除。每个domain mutation锁User并重检持久化ADMIN；年度安排使用country/year advisory transaction lock，法定规则使用country lock；成功审计与变更同事务，拒绝/并发目标结果在后续事务追加失败审计，失败审计不可写时fail closed。
+- `holiday-data.ts:getHolidayDataForYear` 读取CN规则与年度安排，按active/effective date/year筛选并重验持久化JSON/schema version；管理历史读取全行并由history DTO显式展示sourceYaml。两表importedById写入管理员逻辑引用，但本次bounded caller graph未找到生产消费方，保持PENDING，不判unused。
+- 测试证据包括并发导入/启用、CN域边界、角色重检、拒绝审计、审计失败、YAML重复键/未知字段/日期区间/规则语义验证、history JSON重验。仅审查源码与断言；未连接本地PostgreSQL或运行测试。
+- 六个Calendar admin handler / 十个HTTP方法仍没有专用HTTP调用验收；服务/数据库测试不替代HTTP状态码、响应体、headers、认证、请求大小和catch分支验收。Catalog仍39 entries/31 routes，implementation与key persistence 39/39 verified，outcome 39/39 PENDING。
+- 与§75及既有§62合并，Calendar五张业务表共60列的bounded field/caller evidence已覆盖；平台级24表/225列GOV-DB-006仍OPEN。无runtime/schema/migration/test behavior/CI/workspace/DB/key/deployment变更；无字段判定unused。
+
+### 十阶段 × G0–G4 当前追踪快照（2026-12-28）
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO architecture | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 Identity / authz / audit / multitenancy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL no physical FKs | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 Logical references / app-layer integrity | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM authority | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO separation | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar app | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP multitenant authorization | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 Admin governance | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 Integration / security acceptance / deploy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+WP0 CLOSED；GOV-DB-006仍是唯一ACTIVE；31 Route Handler HTTP acceptance尚未开启。
