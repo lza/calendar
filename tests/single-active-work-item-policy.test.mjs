@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { validateSingleActiveWorkItem } from "../scripts/lib/single-active-work-item-policy.mjs";
+
+const valid = `# Matrix
+
+## 当前唯一活动工作项
+
+- ACTIVE_WORK_ITEM: GOV-GOVERNANCE-004 — 完成单一主线执行规则的 G3 CI 门禁建设与验收。
+- 目标/边界：只扩展现有 traceability CI 检查器，不实现业务功能。
+- 验收条件：正向与负向策略测试通过，Shared CI 在精确 SHA 通过。
+- 完成后的唯一下一项：恢复 G4 既有顺序中的第一个未完成事项。
+
+## 十阶段矩阵
+`;
+
+test("accepts exactly one fully specified active work item", () => {
+  assert.deepEqual(validateSingleActiveWorkItem(valid), []);
+});
+
+test("rejects non-string matrix content", () => {
+  assert.ok(validateSingleActiveWorkItem(null).some(error => error.includes("must be a string")));
+});
+
+test("rejects a missing active-work-item section", () => {
+  assert.ok(validateSingleActiveWorkItem(valid.replace("## 当前唯一活动工作项", "## Other")).some(error => error.includes("exactly one")));
+});
+
+test("rejects a missing active-work-item declaration", () => {
+  const source = valid.replace(/^\s*- ACTIVE_WORK_ITEM:.*\n/m, "");
+  assert.ok(validateSingleActiveWorkItem(source).some(error => error.includes("exactly one ACTIVE_WORK_ITEM")));
+});
+
+test("rejects multiple active-work-item declarations", () => {
+  const source = valid.replace("- 目标/边界：", "- ACTIVE_WORK_ITEM: GOV-GOVERNANCE-005 — 不允许并行工作。\n- 目标/边界：");
+  assert.ok(validateSingleActiveWorkItem(source).some(error => error.includes("exactly one ACTIVE_WORK_ITEM")));
+});
+
+test("rejects malformed identifiers and empty titles", () => {
+  const malformedId = valid.replace("GOV-GOVERNANCE-004", "GOV-INVALID");
+  assert.ok(validateSingleActiveWorkItem(malformedId).some(error => error.includes("valid GOV ID")));
+  const emptyTitle = valid.replace("GOV-GOVERNANCE-004 — 完成单一主线执行规则的 G3 CI 门禁建设与验收。", "GOV-GOVERNANCE-004 — ");
+  assert.ok(validateSingleActiveWorkItem(emptyTitle).some(error => error.includes("valid GOV ID")));
+});
+
+test("requires each governance field exactly once", () => {
+  const missing = valid.replace(/^- 验收条件:.*\n/m, "");
+  assert.ok(validateSingleActiveWorkItem(missing).some(error => error.includes("验收条件")));
+  const duplicate = valid.replace("- 目标/边界：", "- 目标/边界：\n- 目标/边界：重复声明。");
+  assert.ok(validateSingleActiveWorkItem(duplicate).some(error => error.includes("exactly one '目标/边界'")));
+});
+
+test("rejects empty required field values", () => {
+  const source = valid.replace(/^- 目标\/边界：.*$/m, "- 目标/边界：   ");
+  assert.ok(validateSingleActiveWorkItem(source).some(error => error.includes("must not be empty")));
+});
+
+test("requires the active declaration to be inside its section", () => {
+  const source = valid.replace("## 当前唯一活动工作项\n", "## 当前唯一活动工作项\n## Premature next section\n");
+  assert.ok(validateSingleActiveWorkItem(source).some(error => error.includes("inside")));
+});

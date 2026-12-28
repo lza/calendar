@@ -2,6 +2,7 @@ import { access, readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { validateStageProgressMatrix } from "./lib/stage-progress-matrix-policy.mjs";
 import { validateWp0RemediationDisposition } from "./lib/wp0-remediation-disposition-policy.mjs";
+import { validateSingleActiveWorkItem } from "./lib/single-active-work-item-policy.mjs";
 
 const matrixPath = "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md";
 const registerPath = "docs/architecture/PLATFORM-DECISION-REGISTER.md";
@@ -76,6 +77,7 @@ if (headerIndex < 0) {
   }
 }
 errors.push(...validateStageProgressMatrix(matrix).map(error => "Stage progress matrix: " + error));
+errors.push(...validateSingleActiveWorkItem(matrix).map(error => "Active work item: " + error));
 
 let changedPaths = [];
 if (process.env.GITHUB_EVENT_PATH) {

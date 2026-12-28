@@ -74,6 +74,9 @@ jobs:
       - name: Validate global requirement traceability matrix
         run: pnpm docs:check-traceability
 
+      - name: Enforce 100% coverage for single active work item policy
+        run: pnpm governance:test-single-active-work-item
+
       - name: Enforce no external network calls inside database transactions
         run: pnpm db:check-transaction-network
 
