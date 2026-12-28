@@ -59,3 +59,19 @@ test("requires the active declaration to be inside its section", () => {
   const source = valid.replace("## 当前唯一活动工作项\n", "## 当前唯一活动工作项\n## Premature next section\n");
   assert.ok(validateSingleActiveWorkItem(source).some(error => error.includes("inside")));
 });
+
+test("accepts a final active-work-item section without a following heading", () => {
+  const source = valid.replace("\n## 十阶段矩阵\n", "");
+  assert.deepEqual(validateSingleActiveWorkItem(source), []);
+});
+
+test("rejects an active declaration placed before its section", () => {
+  const declaration = valid.split("\n").find(line => line.startsWith("- ACTIVE_WORK_ITEM:"));
+  const source = valid.replace(declaration + "\n", "").replace("## 当前唯一活动工作项\n", declaration + "\n\n## 当前唯一活动工作项\n");
+  assert.ok(validateSingleActiveWorkItem(source).some(error => error.includes("inside")));
+});
+
+test("rejects a title containing only whitespace", () => {
+  const source = valid.replace("GOV-GOVERNANCE-004 — 完成单一主线执行规则的 G3 CI 门禁建设与验收。", "GOV-GOVERNANCE-004 —    ");
+  assert.ok(validateSingleActiveWorkItem(source).some(error => error.includes("non-empty title")));
+});
