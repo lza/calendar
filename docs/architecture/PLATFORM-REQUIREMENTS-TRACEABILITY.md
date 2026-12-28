@@ -590,3 +590,12 @@ WP0 remains CLOSED. GOV-DB-006 is the sole ACTIVE item. No parallel tracker or n
 | 10 Integration / security acceptance / deploy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 
 WP0 CLOSED；GOV-DB-006仍是唯一ACTIVE；31 Route Handler HTTP acceptance尚未开启。
+
+
+### GOV-DB-006 — §79 冷 Provider 事务内文件系统边界：调用顺序与处置门槛（2026-12-28）
+
+- 在精确源码基线 `2fbf83c11f9459c5884d18d6abdd28a49b1f3030` 复核 §78 的冷 Provider 发现。恢复码路由先完成 credential lookup，再进入 `replaceOpaqueRecoveryCodeSet`；后者打开 PostgreSQL transaction 后才调用 `consumeFreshAuthorization(tx)`。
+- 生产回调先通过 `consumeOpaqueLoginState(tx)` 消费/读取一次性状态并调用 `getKeyProvider()` 解包 DEK，随后 `withOpaqueServer()` 再次访问 Provider 加载 OPAQUE server setup。Provider factory 的 module-scoped promise 仅在当前进程缓存；进程重启后冷缓存可令 `FileKeyProvider.create` 的 realpath/lstat/open/stat/read/close 在事务内发生。
+- 现有恢复码 HTTP 集成测试覆盖签发、轮换、重放、持久化 hash 与审计/DB 结果，但未覆盖 fresh-process + empty-provider-cache 的事务/文件系统调用顺序。直接将 DB executor 传给 state consumer 的测试不等价于本路由的 transaction-passed callback。
+- 处置仍 UNDECIDED / PENDING；本工作包不修改 runtime、transaction、schema、migration 或测试行为。关闭前须明确是否允许 key-file filesystem I/O 位于 PostgreSQL transaction 内；如不允许，须在保留一次性证明、credentialVersion、原子替换、重放拒绝及审计回滚语义的前提下，将 provider/key access 移至事务前，并以冷进程集成测试证明。
+- 十阶段 × G0–G4 矩阵：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10 各 G0–G4 NOT_STARTED。WP0 CLOSED；GOV-DB-006 仍为唯一 ACTIVE；transaction/helper graph 保持 PARTIAL_OPEN；Catalog outcome 39/39 PENDING；31 Route Handler HTTP acceptance 未启动。

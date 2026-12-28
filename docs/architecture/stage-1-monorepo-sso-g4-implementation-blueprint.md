@@ -2838,3 +2838,29 @@ All ChinaFestival mutations recheck ADMIN under a locked User row. Create, patch
 - Keep transactionHelperAudit / global helper graph PARTIAL_OPEN. Record the cold-provider filesystem edge as an explicit unresolved boundary for disposition in the existing GOV-DB-006 queue. Do not change runtime code, move provider initialization, alter transaction semantics, or claim the path is DB-only in this evidence-only batch.
 - No direct external HTTP/SMTP call was identified in the reviewed transaction callbacks. The finding above is filesystem I/O via a lazy provider, not an HTTP call. Catalog remains 39 entries / 31 routes, 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING. The 31 Route Handler HTTP acceptance work remains unstarted.
 - Limitations: this review is bounded to the 23 inventoried modules, 50 literal callback bodies, and the named production callback path. It does not prove all computed/dynamic dispatch, every transitive helper or every provider adapter. No local PostgreSQL tests or runtime cold-start experiment was executed; no field is classified unused.
+
+
+## 79. Cold-provider callback ordering and disposition evidence (2026-12-28)
+
+**Follow-up source baseline:** 2fbf83c11f9459c5884d18d6abdd28a49b1f3030. This follow-up narrows the existing §78 finding to the exact production ordering and the missing cold-process test; it remains within GOV-DB-006 and does not implement a remediation.
+
+### 79.1 Exact route and transaction ordering
+
+- `app/api/account/opaque-recovery-codes/route.ts` performs a credential lookup, then calls `replaceOpaqueRecoveryCodeSet(db, ..., async (tx, authorization) => ...)`. The callback consumes the encrypted challenge through `consumeOpaqueLoginState(tx, ...)`, parses and validates the stored credential version, and then awaits `withOpaqueServer(... server.finishLogin(...))`.
+- `replaceOpaqueRecoveryCodeSet` opens `database.transaction(async (tx) => ...)` before invoking the supplied `consumeFreshAuthorization(tx, ...)`. Therefore both key-provider accesses in the callback occur after the PostgreSQL transaction has opened.
+- `consumeOpaqueLoginState` claims and reads the one-time state using the supplied transaction, then calls `getKeyProvider()` to unwrap the DEK. `withOpaqueServer` subsequently calls `getKeyProvider()` to load the OPAQUE server setup before running `finishLogin`.
+
+### 79.2 Cold/warm process lifecycle
+
+- `providerPromise` is module-scoped and initialized lazily by `getKeyProvider()`. A successful initialization is cached only in the current process. A process restart returns the module to the cold state.
+- The recovery-code route has no explicit pre-transaction provider initialization. Consequently, a request handled by a process whose provider cache is empty can trigger `FileKeyProvider.create` inside the already-open replacement transaction.
+- The file provider performs `realpath`, `lstat`, `open`, file `stat`, bounded `read`, and `close`. Warm-cache execution avoids this particular file load but cannot prove the cold-process path safe.
+- The ordinary OPAQUE login-finish route's reviewed executor sequence is not equivalent: it does not establish the same caller-owned transaction around the transaction-passed recovery-code callback.
+
+### 79.3 Test gap, disposition and closure conditions
+
+- Existing `tests/opaque-login-http.integration.test.ts` verifies issue/rotation/replay and persisted hash/audit/database outcomes, but no reviewed test starts a fresh process with an empty provider cache and asserts filesystem-versus-transaction ordering. Direct-DB state-consumption tests are not equivalent to the recovery-code callback path.
+- Disposition remains **UNDECIDED / PENDING**. No runtime, transaction, schema, migration, or test behavior change is authorized by this evidence-only continuation.
+- Before closing this boundary, record whether filesystem key-provider initialization is permitted inside a PostgreSQL transaction. If it is not permitted, any remediation must load the provider/key material before opening the transaction while preserving one-time proof consumption, credential-version validation, atomic recovery-code replacement, replay rejection and audit rollback behavior.
+- Required evidence: a fresh-process/cold-cache integration test proving the selected ordering; assertions for proof replay, rollback and persisted audit/database outcomes; and a renewed indirect callback review. Until then, keep the global transaction/helper graph `PARTIAL_OPEN` and do not classify this path as DB-only.
+- Catalog remains 39 entries / 31 route paths: 39/39 implementation verified, 39/39 operation-key persisted, 39/39 outcome coverage PENDING. The 31 Route Handler HTTP acceptance queue remains unopened.

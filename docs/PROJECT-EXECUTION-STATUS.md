@@ -6482,3 +6482,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 将冷 provider 文件系统边界登记为现有 GOV-DB-006 的未闭合证据/处置项；不创建平行工作项，不在本次证据审查中改动 runtime、事务语义或 provider 初始化。全局 transaction/helper graph 保持 PARTIAL_OPEN。
 - Catalog 仍39 entries / 31 routes，39/39 implementation verified、39/39 operation-key persisted、39/39 outcome PENDING；31 Route Handler HTTP acceptance 未启动。无字段判定 unused。
 - 本工作包一次性更新蓝图§78、Manifest、中央追踪矩阵和执行台账；内部核对后统一提交。
+
+
+## 2026-12-28 — GOV-DB-006：冷 Provider 事务内文件系统边界调用顺序复核（§79）
+
+- 精确审查基线：`2fbf83c11f9459c5884d18d6abdd28a49b1f3030`。确认恢复码路由在打开 `replaceOpaqueRecoveryCodeSet` 事务后才调用授权 callback；callback 内的 `consumeOpaqueLoginState(tx)` 与 `withOpaqueServer()` 均会触达惰性 `getKeyProvider()`。
+- Provider cache 是进程内 module-scoped promise。进程重启后 cache 为空时，`FileKeyProvider.create` 的 realpath/lstat/open/stat/read/close 可能在 PostgreSQL transaction 打开期间执行；warm cache 不构成冷启动安全证据。
+- 现有恢复码 HTTP integration 覆盖签发/轮换/重放及持久化 hash/audit/DB outcomes，但未覆盖 fresh-process 冷缓存下的事务边界。直接 DB executor state-consumption test 不等价于该 transaction-passed callback。
+- 新增蓝图§79及 Manifest `reviewAudit.transactionCallbackBodyAudit.coldProviderBoundaryDispositionAudit`；更新中央追踪矩阵。本次仅完成证据与处置门槛记录，不修改 runtime、事务语义、schema、migration 或测试行为。
+- 处置状态 UNDECIDED / PENDING。关闭前须明确文件系统 key-provider 初始化是否允许发生在数据库事务内；若不允许，后续变更必须在事务前完成 provider/key access，保持一次性证明消费、credentialVersion 校验、恢复码原子替换、重放拒绝及审计回滚，并提供冷进程集成测试证据。
+- GOV-DB-006 仍唯一 ACTIVE；transaction/helper graph 保持 PARTIAL_OPEN。Catalog 39/39 implementation 与 operation-key persistence verified，39/39 outcome PENDING；31 Route Handler HTTP acceptance 未启动。PR #72 维持 Open / Draft / Unmerged。

@@ -16959,7 +16959,50 @@
         "No runtime cold-provider experiment or local PostgreSQL test executed.",
         "No direct HTTP/SMTP call was found in the 50 callback bodies; the unresolved finding is lazy key-file filesystem I/O through an indirect callback.",
         "Does not close all provider adapters, all external-I/O callers, or route-level HTTP acceptance."
-      ]
+      ],
+      "coldProviderBoundaryDispositionAudit": {
+        "status": "SOURCE_CALL_CHAIN_CONFIRMED_DISPOSITION_PENDING",
+        "auditedHead": "2fbf83c11f9459c5884d18d6abdd28a49b1f3030",
+        "auditedAt": "2026-12-28",
+        "routeOrdering": [
+          "POST /api/account/opaque-recovery-codes performs its credential lookup before calling replaceOpaqueRecoveryCodeSet.",
+          "replaceOpaqueRecoveryCodeSet opens database.transaction before invoking consumeFreshAuthorization(tx, ...).",
+          "The callback calls consumeOpaqueLoginState(tx, ...); after claiming/reading the state, it calls getKeyProvider() for unwrapDek.",
+          "The same callback then calls withOpaqueServer(), which calls getKeyProvider() again before OPAQUE finishLogin."
+        ],
+        "cacheLifecycle": {
+          "cacheOwner": "module-scoped providerPromise in lib/security/key-provider-factory.ts",
+          "initialization": "lazy; FileKeyProvider.create starts when providerPromise is unset",
+          "coldCondition": "A process restart clears the module cache; the route does not explicitly initialize the provider before opening the replacement transaction.",
+          "warmCondition": "A successful earlier provider initialization in the same process avoids repeated key-file loading, but is not a cross-process guarantee."
+        },
+        "transactionScopedFilesystemOperations": [
+          "realpath(directory)",
+          "lstat(directory)",
+          "open(filePath)",
+          "fileHandle.stat()",
+          "fileHandle.read()",
+          "fileHandle.close()"
+        ],
+        "testGap": {
+          "existingCoverage": "Recovery-code HTTP integration covers issue, rotation, proof replay rejection, persisted hashes and audit/database outcomes.",
+          "missingCoverage": "No reviewed test launches a fresh process with an empty provider cache and asserts the ordering of provider file I/O relative to the replacement transaction.",
+          "notEquivalent": "Direct-Database consumeOpaqueLoginState tests do not exercise the transaction-passed recovery-code callback."
+        },
+        "disposition": {
+          "status": "UNDECIDED_NO_RUNTIME_CHANGE",
+          "requiredBeforeClosure": [
+            "Record an explicit architecture disposition for whether key-file filesystem I/O is permitted while a PostgreSQL transaction is open.",
+            "If disallowed, implement a narrowly scoped change that ensures provider initialization and required OPAQUE key access occur before the transaction without weakening single-use proof consumption, credential-version checks, or atomic recovery-code replacement.",
+            "Add a cold-process integration test that proves the chosen boundary and preserves replay, rollback, and audit/database outcomes.",
+            "Re-review the complete indirect callback path and update the transaction/helper graph only after source and test evidence agree."
+          ],
+          "prohibitedInThisEvidenceWorkPackage": [
+            "Do not move provider initialization, alter transaction semantics, change proof-consumption ordering, or modify runtime/schema/migration/test behavior.",
+            "Do not classify the path DB-only or mark the finding resolved based on warm-cache behavior."
+          ]
+        }
+      }
     }
   },
   "auditedHead": "2aa407d63734374b366ec0d795e33770c1402c55",
