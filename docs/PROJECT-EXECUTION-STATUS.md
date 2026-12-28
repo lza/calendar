@@ -6420,3 +6420,16 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Catalog 关联五条现有 operation entries（recovery start、confirm-email、verify-code、registration start、registration finish）均 implementation verified、operation-key persisted；其 outcomeCoverageStatus 仍 pending。总基线 39 entries / 31 route paths，39/39 outcome pending；不得把数据库集成测试当作 HTTP 全结果覆盖。
 - Token retention/expiry cleanup 与 recovery/challenge archival/sweeper 生命周期尚未确证，保留为 PENDING；不据此判 unused。无 runtime/schema/migration/test behavior/CI workflow/workspace/database/key/deployment 变更。GOV-DB-006 仍是唯一 ACTIVE；31 Route Handler HTTP acceptance 未启动。
 - 下一步：继续 GOV-DB-006 剩余表/字段、调用方、SQL/Drizzle statements、事务/helper、测试断言与 Catalog outcome reconciliation；不切换工作项。
+
+
+## 2026-12-28 — GOV-DB-006：User / UserCredential 身份与凭据生命周期 crosswalk（§74）
+
+- 最新父提交 `2aa407d63734374b366ec0d795e33770c1402c55` 的 PR Shared CI Run `52235097260` / Job `161531497261` completed success。新审查限定在该精确源码基线；PR #72 Open / Draft / Unmerged。
+- 新增蓝图 §74、manifest `reviewAudit.userAndCredentialLifecycleCrosswalk`，更新既有 GOV-DB-006 中央矩阵；不创建新工作项。
+- User 11列：核验 registration、email/login/session projection、password change/reset、profile/avatar、reset cooldown 的正向生产路径和数据库默认值。User.updatedAt 的通用更新语义仍 PENDING；avatarUpdatedAt 生产 writer 使用应用 Date；passwordResetRequestedAt 使用 PostgreSQL clock conditional UPDATE。
+- UserCredential 9列：核验 id/userId、authScheme、opaqueRecord/keyId、credentialVersion、createdAt/updatedAt 的创建/读取/变更路径。migratedAt 的生产 writer/consumer 未在本次限定源码集中建立；authScheme 完整转换路径仍 PENDING；OPAQUE recovery raw UPDATE 未设置 updatedAt，按路径记录，不擅自修改。
+- 事务证据：注册 User+UserCredential+audit；profile/avatar mutation+audit；密码变更锁 User→UserCredential 后更新 hash/version、撤销 session、清理 token 并 audit；reset reservation 的 cooldown+token 同事务；reset consumption 锁 User→UserCredential→Token 后更新凭据、撤销 session、清理 token 并 audit；OPAQUE registration 与 session issuance 复用 owner/version 锁序和事务审计；OPAQUE recovery completion 更新 record/key/version 并撤销依赖授权状态。
+- 命名 PostgreSQL 集成测试已登记：account registration/profile、password credential、auth persistence、OPAQUE session、OPAQUE recovery completion。仅审查源码与断言；未连接本地 PostgreSQL、未执行本地测试。
+- 关联 Catalog operation families 已识别；39 entries / 31 route paths 中实现与 key 持久化 39/39 已核验，但结果分支仍 39/39 pending。HTTP outcome acceptance 不因本节 service/DB crosswalk 而关闭。
+- PENDING 保留：User.updatedAt 通用更新语义、UserCredential.migratedAt、完整 authScheme 转换写入者、OPAQUE recovery path-specific updatedAt 对齐审查，以及限定范围外消费者。无 runtime/schema/migration/test behavior/CI/workspace/database/key/deployment 变更。
+- GOV-DB-006 仍是唯一 ACTIVE；31 Route Handler HTTP acceptance 未启动。下一步继续同一 24表/225列 CRUD、transaction/helper 与 Catalog outcome evidence reconciliation。

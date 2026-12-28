@@ -2550,3 +2550,69 @@ All five entries are present in the existing 39-entry / 31-route catalog; implem
 - This closes the bounded production lifecycle crosswalk for the three tables' 24 columns; it does not close all remaining 24-table/225-column review obligations or the global Catalog outcome matrix.
 - Token delivery/retention/expiry cleanup and recovery/challenge archival or sweeper behavior were not established as complete lifecycle operations; do not infer their absence from this bounded scan.
 - No schema/runtime/migration/test behavior/CI workflow/workspace/database/key/deployment changes were made. GOV-DB-006 remains the sole ACTIVE item; 31 Route Handler HTTP acceptance remains unopened.
+
+
+## 74. User / UserCredential field, credential-mutation, profile and session persistence crosswalk (2026-12-28)
+
+**Exact source baseline:** `2aa407d63734374b366ec0d795e33770c1402c55`. Its PR Shared CI Run `52235097260` completed successfully. This is a bounded source/service/test crosswalk for the two core identity tables (20 columns); it is not a claim that every identity consumer, all route outcomes, or the entire schema graph is closed.
+
+### 74.1 User — 11 columns
+
+| Column | Production evidence / lifecycle role |
+|---|---|
+| `id` | Application-generated UUID on account registration; primary identity for owner-scoped profile, credential, session, recovery and audit operations. |
+| `createdAt` | Database `CURRENT_TIMESTAMP` default; omitted by the registration insert and test fixtures that rely on the default. |
+| `updatedAt` | Explicit PostgreSQL timestamp on account creation. No general production update writer was established in this bounded caller set; keep update semantics PENDING rather than infer it is unused. |
+| `email` | Registration insert; unique index; login/account lookup; session projection and recovery owner resolution. Nullable legacy semantics are retained in the schema and session resolver rejects missing email. |
+| `passwordHash` | Legacy registration insert; password verification; conditional password change and reset update. OPAQUE migration/recovery does not justify assuming the legacy hash is erased. |
+| `role` | Database default `USER`; session DTO projection and account registration response/read paths. No end-user role mutation path established here. |
+| `nickname` | Registration insert; profile update; current-session DTO projection. Profile mutation and PROFILE_UPDATED audit share one transaction. |
+| `avatarData` | Profile/avatar write, read and delete; bytea payload is returned only from the authenticated avatar endpoint and omitted from audit metadata. |
+| `avatarMimeType` | Saved with avatar bytes, projected for authenticated avatar response and used to derive hasAvatar in session DTO. |
+| `avatarUpdatedAt` | Set on avatar save and cleared on delete; current writer uses application `new Date()`. No independent ordering/retention consumer established. |
+| `passwordResetRequestedAt` | Conditional PostgreSQL `clock_timestamp()` update arbitrates per-account reset cooldown before token reservation; this is a write-side serialization field, not a user-visible timestamp. |
+
+### 74.2 UserCredential — 9 columns
+
+| Column | Production evidence / lifecycle role |
+|---|---|
+| `id` | Application-generated UUID on initial credential row insert/upsert; primary key. No separate public identifier consumer established. |
+| `userId` | Unique owner binding; used by login/session, password mutation, OPAQUE registration/recovery, and credential-version revalidation. Logical reference; no physical FK. |
+| `authScheme` | Database default and explicit initial `LEGACY_SCRYPT` value; read to select/reject legacy versus OPAQUE flows. A complete production scheme-transition writer was not established in this bounded scan; keep transition semantics PENDING. |
+| `opaqueRecord` | Nullable OPAQUE record; read and validated by OPAQUE session/recovery paths; registration and recovery completion write replacement bytes. |
+| `opaqueKeyId` | Nullable key identifier paired with opaqueRecord by schema CHECK; read/revalidated by OPAQUE login/session/recovery and written with registration/recovery record. |
+| `credentialVersion` | Defaults to zero; checked by sessions, challenges and OPAQUE recovery; incremented by password change/reset and recovery credential replacement. This is the revocation/version fence. |
+| `migratedAt` | No production writer or consumer established in this bounded source set; PENDING, not unused. |
+| `createdAt` | Database `CURRENT_TIMESTAMP` default; omitted by production credential insert/upsert. |
+| `updatedAt` | Explicitly written on credential creation and legacy password change/reset upsert. The recovery-completion raw UPDATE does not include this column in the inspected statement; retain exact path-specific semantics for later reconciliation, do not silently infer a global writer. |
+
+### 74.3 Production callers, statements and transaction boundaries
+
+- Account registration: `POST /api/auth/register` -> `createAccountWithAudit`; inserts User and UserCredential (LEGACY_SCRYPT, version 0) and USER_REGISTERED audit in one transaction. Registration uniqueness is protected by the database unique email index; HTTP route checks are advisory prechecks, not the integrity boundary.
+- Profile/avatar: `PATCH /api/account/profile`, avatar GET/POST/DELETE -> `updateUserProfileWithAudit`, `recordAvatarAccessWithAudit`, `saveUserAvatarWithAudit`, `deleteUserAvatarWithAudit`. Profile/avatar mutation and corresponding audit are transactional; avatar bytes are not copied into audit metadata.
+- Password change: `PATCH /api/account/password` -> `changeLegacyPassword`; locks User then UserCredential, rejects OPAQUE scheme, conditionally changes passwordHash against the expected old hash, upserts/increments credentialVersion, revokes user sessions, deletes reset tokens and writes PASSWORD_CHANGED audit atomically.
+- Password reset reservation: `reservePasswordResetToken` updates User.passwordResetRequestedAt with a conditional PostgreSQL-clock UPDATE, checks scheme, deletes previous token and inserts the new digest in one transaction. SMTP budget/delivery is outside the DB callback; `discardPasswordResetToken` locks User before deleting the reserved digest.
+- Password reset consumption: `consumePasswordResetToken` locks User -> UserCredential -> PasswordResetToken; conditionally consumes the token, handles unsupported scheme without password mutation, updates User.passwordHash, upserts/increments credentialVersion, revokes sessions, deletes remaining reset tokens and writes PASSWORD_RESET_COMPLETED audit in one transaction.
+- OPAQUE registration: `startOpaqueRegistrationChallenge` and `finishOpaqueRegistrationChallenge` lock User and UserCredential, validate the legacy credential/version, replace the registration record/key ID and append audit atomically. OPAQUE response generation/verification and cryptographic work remain outside database transactions as defined by their callers.
+- Login/session: legacy and OPAQUE login paths read User and UserCredential fields; `persistAuthSession` / `persistOpaqueAuthSession` lock User then read/revalidate UserCredential and atomically insert AuthSession + LOGIN_SUCCESS audit. Session resolution uses a bounded raw SQL projection joining User, UserCredential and AuthSession, checks current credentialVersion and expiry, and revokes stale sessions.
+- OPAQUE account recovery: `completeOpaqueAccountRecovery` revalidates the locked credential and replaces OPAQUE record/key ID while incrementing credentialVersion in the same transaction as recovery completion, dependent authorization revocation and audit.
+
+### 74.4 Named PostgreSQL integration-test evidence
+
+- `account-registration-audit.integration.test.ts`: account and credential creation with registration audit.
+- `account-profile-audit.integration.test.ts`: nickname update, avatar save/read/delete, no sensitive avatar bytes in audit metadata, missing owner handling and audit rollback.
+- `password-credential-audit.integration.test.ts`: password change/reset state, credentialVersion increment, session revocation, token deletion, audit metadata and injected-failure rollback.
+- `auth-persistence.integration.test.ts`: User/credential owner constraints, lock ordering, dependent session/device/channel/challenge revocation and rollback behavior.
+- `opaque-auth-session.integration.test.ts`: OPAQUE scheme/record/key/version validation, session + LOGIN_SUCCESS atomicity, stale version and invalid record rejection.
+- `opaque-account-recovery-completion.integration.test.ts`: OPAQUE credential replacement/version increment and full recovery transaction atomicity.
+- These PostgreSQL suites are gated by `AUTH_PERSISTENCE_TEST_DATABASE_URL`. This review inspected source and test assertions only; it did not connect to local PostgreSQL or run local tests.
+
+### 74.5 Catalog and unresolved evidence
+
+Relevant existing Catalog operations include account profile PATCH, avatar GET/POST/DELETE, account password PATCH, account registration POST, legacy login POST, OPAQUE login start/finish, forgot-password POST, reset-password POST, and OPAQUE registration start/finish. Their implementation and operation-key evidence remains within the 39-entry baseline; outcome branch coverage remains PENDING and must be reconciled separately.
+
+Open field/lifecycle items retained explicitly:
+- User.updatedAt general update semantics; UserCredential.migratedAt production owner/semantics; complete authScheme transition writer; any additional writers/consumers outside the reviewed source set.
+- Path-specific UserCredential.updatedAt behavior during OPAQUE recovery raw UPDATE.
+- Exact HTTP success/invalid/schema/rate-limit/generic-denial/503/retry/cookie/header outcomes are not proven by these service/DB tests.
+- No field is classified unused. No runtime/schema/migration/test behavior/CI/workspace/database/key/deployment change was made. GOV-DB-006 remains the only ACTIVE work item; 31 Route Handler HTTP acceptance remains unopened.

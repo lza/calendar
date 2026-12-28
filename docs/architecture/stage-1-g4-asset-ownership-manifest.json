@@ -16212,8 +16212,213 @@
         "No PostgreSQL connection or local test execution."
       ],
       "disposition": "All 24 declared columns across OpaqueAccountRecovery, OpaqueAccountRecoveryToken and OpaqueRecoveryRegistrationChallenge now have bounded production lifecycle evidence or explicit database-default semantics. Catalog outcome coverage remains pending; no field is classified unused."
+    },
+    "userAndCredentialLifecycleCrosswalk": {
+      "auditedHead": "2aa407d63734374b366ec0d795e33770c1402c55",
+      "auditedAt": "2026-12-28",
+      "status": "BOUNDED_USER_AND_CREDENTIAL_FIELD_CALLER_TRANSACTION_TEST_CROSSWALK",
+      "sourceBlobs": {
+        "lib/db/schema/auth-core.ts": "623fc5dc58202c87c7dc18468c0a7765c3bee4ce",
+        "lib/security/account-registration.ts": "63a27e1a0180035cd5cf6948a0e16c8f66b07966",
+        "lib/security/account-profile-audit.ts": "c94b45b3fa70e26eef2b63200f31234c95d6aeee",
+        "lib/security/password-change.ts": "d41d6fbf13570ce9ccb26d44e0c944513b7fbcfc",
+        "lib/security/password-reset.ts": "58165b320f13d3f93741ed1e907c9e15efc98c74",
+        "lib/security/password-reset-consumption.ts": "a3e6fb8e81af2470c8cc61879cfb2514df334ef4",
+        "lib/security/opaque-registration.ts": "9ec2604db8eec72d7de2edaae0a6604878972863",
+        "lib/security/opaque-login.ts": "08ef2db4d0887d25bc32ef0f3584f388785a8f67",
+        "lib/security/opaque-account-recovery-completion.ts": "11142292b9d800aea021b7254ed35178d99c8289",
+        "lib/security/auth-persistence.ts": "17ba2e6b0cb064f8a77ad8eed224719b8f578148",
+        "lib/session.ts": "916b01ab17c0718277a2cd35166649bf477d6a4c",
+        "app/api/auth/register/route.ts": "6b6d052286720da7f32b835998bdc3a645c50cc4",
+        "app/api/account/profile/route.ts": "0092eafc7fa642b831de9847012209e2a2fad549",
+        "app/api/account/avatar/route.ts": "472d07b465fe6a3874082f8a1d9236a74c05f264",
+        "app/api/account/password/route.ts": "34a1a4c4fb19c86f1698279cb71c1cdcc1672f43",
+        "app/api/auth/login/route.ts": "b4cbc735d77ae7bde9a71375d72d463b5e777d7f",
+        "tests/account-registration-audit.integration.test.ts": "f8a09c1a9c9baf69ac77bf6110d3de378803914c",
+        "tests/account-profile-audit.integration.test.ts": "6f1d9a8d912915362853a969fe2e26f4b3b09620",
+        "tests/password-credential-audit.integration.test.ts": "b2774b343656905f027f17c78f9e1c5ca7766e12",
+        "tests/auth-persistence.integration.test.ts": "1679b1ed51b4c3149ead0f156610daba5ac3ffa6",
+        "tests/opaque-auth-session.integration.test.ts": "1d84cb1d7c2a637737d534becc2ea6dec96bda1c",
+        "tests/opaque-account-recovery-completion.integration.test.ts": "1d56a8bce9986fa5c4ede8860b0550617418c0d2"
+      },
+      "tables": [
+        {
+          "name": "User",
+          "declaredColumnCount": 11,
+          "fields": [
+            [
+              "id",
+              "Application UUID on registration; PK and identity owner.",
+              "INSERT_PK_FILTER"
+            ],
+            [
+              "createdAt",
+              "CURRENT_TIMESTAMP database default; omitted on production insert.",
+              "DATABASE_DEFAULT"
+            ],
+            [
+              "updatedAt",
+              "Explicit creation timestamp; no general production update writer established in bounded caller set.",
+              "INSERT_PENDING_UPDATE_SEMANTICS"
+            ],
+            [
+              "email",
+              "Registration insert, unique index, login/account lookup and session/recovery projection.",
+              "INSERT_UNIQUE_FILTER_READ"
+            ],
+            [
+              "passwordHash",
+              "Legacy registration insert, verification, conditional password change/reset update.",
+              "INSERT_UPDATE_FILTER"
+            ],
+            [
+              "role",
+              "USER database default and session DTO projection; no end-user mutation path established.",
+              "DATABASE_DEFAULT_READ"
+            ],
+            [
+              "nickname",
+              "Registration insert, profile update and session projection; update plus audit atomic.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "avatarData",
+              "Authenticated avatar save/read/delete; bytes excluded from audit metadata.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "avatarMimeType",
+              "Stored and projected with avatar; session derives hasAvatar.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "avatarUpdatedAt",
+              "Set on avatar save and cleared on delete using application Date.",
+              "UPDATE"
+            ],
+            [
+              "passwordResetRequestedAt",
+              "Conditional PostgreSQL clock update serializes per-user reset cooldown.",
+              "UPDATE_FILTER"
+            ]
+          ]
+        },
+        {
+          "name": "UserCredential",
+          "declaredColumnCount": 9,
+          "fields": [
+            [
+              "id",
+              "Application UUID on credential insert/upsert; PK.",
+              "INSERT_PK"
+            ],
+            [
+              "userId",
+              "Unique owner logical reference; credential lookup and lock key.",
+              "INSERT_UNIQUE_FILTER"
+            ],
+            [
+              "authScheme",
+              "LEGACY_SCRYPT default/insert and scheme guard reads; complete scheme-transition writer not established.",
+              "INSERT_FILTER_PENDING_TRANSITION"
+            ],
+            [
+              "opaqueRecord",
+              "Nullable OPAQUE record read by login/recovery and written by registration/recovery replacement.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "opaqueKeyId",
+              "Paired nullable key identifier guarded by CHECK; read/revalidated and written with OPAQUE record.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "credentialVersion",
+              "Defaults zero, read as session/challenge fence and incremented by password/reset/recovery transitions.",
+              "INSERT_UPDATE_FILTER"
+            ],
+            [
+              "migratedAt",
+              "No production writer/consumer established in bounded scan; PENDING.",
+              "PENDING"
+            ],
+            [
+              "createdAt",
+              "CURRENT_TIMESTAMP database default; omitted by production insert.",
+              "DATABASE_DEFAULT"
+            ],
+            [
+              "updatedAt",
+              "Explicit credential creation/password-change/reset upsert writes; recovery raw UPDATE does not set it.",
+              "INSERT_UPDATE_PATH_SPECIFIC"
+            ]
+          ]
+        }
+      ],
+      "productionCallers": [
+        "app/api/auth/register/route.ts -> createAccountWithAudit",
+        "app/api/account/profile/route.ts -> updateUserProfileWithAudit",
+        "app/api/account/avatar/route.ts -> recordAvatarAccessWithAudit/saveUserAvatarWithAudit/deleteUserAvatarWithAudit",
+        "app/api/account/password/route.ts -> changeLegacyPassword",
+        "app/api/auth/forgot-password/route.ts -> reservePasswordResetToken/discardPasswordResetToken",
+        "app/api/auth/reset-password/route.ts -> consumePasswordResetToken",
+        "app/api/auth/opaque/registration/* -> startOpaqueRegistrationChallenge/finishOpaqueRegistrationChallenge",
+        "app/api/auth/login/route.ts and app/api/auth/opaque/login/* -> credential reads and session persistence",
+        "lib/session.ts -> persistAuthSession/persistOpaqueAuthSession/getCurrentAuthSessionContext",
+        "lib/security/opaque-account-recovery-completion.ts -> credential replacement/version increment"
+      ],
+      "testEvidence": {
+        "namedTests": [
+          "tests/account-registration-audit.integration.test.ts",
+          "tests/account-profile-audit.integration.test.ts",
+          "tests/password-credential-audit.integration.test.ts",
+          "tests/auth-persistence.integration.test.ts",
+          "tests/opaque-auth-session.integration.test.ts",
+          "tests/opaque-account-recovery-completion.integration.test.ts"
+        ],
+        "assertions": [
+          "account and credential creation with registration audit",
+          "nickname/avatar save/read/delete, sensitive avatar bytes excluded from audit, audit rollback",
+          "password change/reset, credentialVersion increment, session revocation, token deletion and audit rollback",
+          "owner/lock ordering and dependent authorization revocation",
+          "OPAQUE record/key/version validation and session/audit atomicity",
+          "recovery credential replacement/version increment and full transaction rollback"
+        ],
+        "limitation": "Tests require AUTH_PERSISTENCE_TEST_DATABASE_URL; this was source/assertion inspection only, no local database or tests executed."
+      },
+      "catalogCrosswalk": {
+        "relevantOperationFamilies": [
+          "account.profile.patch",
+          "account.avatar.get",
+          "account.avatar.post",
+          "account.avatar.delete",
+          "account.password.patch",
+          "auth.register.post",
+          "auth.login.post",
+          "auth.opaque.login.start.post",
+          "auth.opaque.login.finish.post",
+          "auth.forgotpassword.post",
+          "auth.resetpassword.post",
+          "auth.opaque.registration.start.post",
+          "auth.opaque.registration.finish.post"
+        ],
+        "catalogBaseline": {
+          "entries": 39,
+          "routePaths": 31,
+          "implementationVerified": 39,
+          "operationKeysPersisted": 39,
+          "outcomeCoveragePending": 39
+        }
+      },
+      "limitations": [
+        "Bounded source set; not whole-program exhaustive call graph or all possible external consumers.",
+        "User.updatedAt, UserCredential.migratedAt, complete authScheme transition writer and path-specific updatedAt semantics remain PENDING.",
+        "Service/DB tests are not HTTP acceptance; all relevant outcome branches remain pending.",
+        "No local PostgreSQL connection or test execution."
+      ],
+      "disposition": "Bounded production caller/transaction/test evidence recorded for both identity tables. Several fields have explicit database-default semantics; unresolved lifecycle writers remain PENDING, not unused."
     }
   },
-  "auditedHead": "828e8dae55f7aa053240c2d1a3ef9b90103f627e",
+  "auditedHead": "2aa407d63734374b366ec0d795e33770c1402c55",
   "auditedAt": "2026-12-28"
 }
