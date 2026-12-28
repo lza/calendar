@@ -6611,3 +6611,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 正确修复不是放宽审计表权限，而是停止删除审计事件；不可篡改审计记录保留为测试证据，其他测试拥有的节日/年度安排/法定规则/用户session fixtures仍按授权路径清理。
 - 因原提交已发布且禁止改写历史，本修正作为同一唯一活动GOV-API-001下的有界CI修复跟进提交；十个Calendar admin方法继续IMPLEMENTED_PENDING_PR_SHARED_CI，直到修正提交的精确PR Shared CI通过。
 - 本次不扩展SSO批次；HTTP audit/database failure injection及route catch/rollback/fail-closed仍PENDING。
+
+
+
+### GOV-API-001 — Calendar festival empty PATCH body defect (2026-12-28)
+
+- Exact PR Shared CI Run `52258006985` failed after the append-only audit cleanup correction. Integration runner: 154 tests, 152 pass, one skipped, one failed.
+- The only failure was `tests/calendar-admin-http.integration.test.ts:216`: empty body `PATCH {}` returned 200 rather than 422.
+- Root cause confirmed by route/schema source: `chinaFestivalInputSchema.partial()` inherited the `sortOrder` default, allowing an empty object to become a non-empty parsed patch.
+- Fix: reject non-object, array, null and empty object bodies before schema parsing; retain the 422 HTTP acceptance assertion. No production database/audit policy change.
+- Calendar admin 10 methods remain IMPLEMENTED_PENDING_PR_SHARED_CI until the exact PR Shared CI for the fix passes. No SSO batch is opened while this single work item remains active.

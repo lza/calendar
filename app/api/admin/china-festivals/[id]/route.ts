@@ -37,6 +37,9 @@ export async function PATCH(request: Request, routeContext: Context) {
   const bodyResult = await readLimitedJson(request);
   if (!bodyResult.ok) return NextResponse.json({ message: bodyResult.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" }, { status: bodyResult.reason === "too_large" ? 413 : 400 });
   const body = bodyResult.value;
+  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length === 0) {
+    return NextResponse.json({ message: "更新数据不合法" }, { status: 422 });
+  }
   const activePatch = adminActivePatchSchema.safeParse(body);
   if (activePatch.success) {
     try {

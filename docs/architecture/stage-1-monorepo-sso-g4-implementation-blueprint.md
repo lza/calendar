@@ -3032,3 +3032,19 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - Do not grant DELETE/TRUNCATE or otherwise relax the production audit privilege boundary to make test cleanup pass.
 - The correction is a follow-up commit because the first implementation commit is already published and history rewriting is prohibited. The exact PR Shared CI for the correction must pass before the ten methods can be marked CI_VERIFIED.
 - HTTP database/audit failure injection and route catch/rollback/fail-closed evidence remain separately PENDING.
+
+
+## 88. GOV-API-001 Calendar festival empty PATCH validation correction (2026-12-28)
+
+### 88.1 Exact CI failure evidence
+
+- Follow-up commit `b2a8e7dad8338f70dac95d3d83db54222fdf664a` removed forbidden DELETE of append-only `AuthAuditEvent` rows, but exact PR Shared CI Run `52258006985` still failed in integration tests.
+- The runner reported 154 tests: 152 passed, one skipped, one failed. Failure: `tests/calendar-admin-http.integration.test.ts:216`, where an empty PATCH body `{}` returned HTTP 200 instead of expected 422.
+- Source inspection of `app/api/admin/china-festivals/[id]/route.ts` showed that `chinaFestivalInputSchema.partial()` can materialize the `sortOrder` default for an otherwise empty object. The route then saw a non-empty parsed object and incorrectly accepted a no-op PATCH.
+
+### 88.2 Corrective change
+
+- Reject null/non-object/array/empty-object PATCH bodies before either active-state or partial festival schema parsing, returning 422.
+- Preserve the existing HTTP assertion that `PATCH {}` returns 422; do not weaken the test to match incorrect behavior.
+- This is a production route input-validation fix. No database schema, migration, audit ACL or authorization policy is changed.
+- The exact PR Shared CI for the correction must pass before Calendar admin methods can be marked CI_VERIFIED. HTTP DB/audit failure injection and route rollback/fail-closed evidence remain separately PENDING.
