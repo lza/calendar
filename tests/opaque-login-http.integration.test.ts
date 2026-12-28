@@ -542,7 +542,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       "legacy password-reset email delivery");
     const passwordResetMessage = smtpSink.messages.find((message) => message.includes("/reset-password?token="));
     assert.ok(passwordResetMessage);
-    const resetToken = passwordResetMessage.match(/reset-password\?token=([a-f0-9]{64})/i)?.[1];
+    const resetEmailToken = passwordResetMessage.match(/reset-password\?token=([a-f0-9]{64})/i)?.[1];
     assert.ok(resetEmailToken, "password-reset email must contain a 256-bit bearer token");
     const storedResetToken = requiredAt(await db.select().from(passwordResetToken)
       .where(eq(passwordResetToken.userId, legacyUser.id)), 0);
@@ -1195,6 +1195,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     const recoveryTokenMatch = opaqueRecoveryMessage.match(/opaque-recovery\/confirm#token=([a-f0-9]{64})/i);
     assert.ok(recoveryTokenMatch, "OPAQUE recovery email must contain its fragment-only bearer token");
     const recoveryToken = recoveryTokenMatch[1];
+    assert.ok(recoveryToken);
     const recoveryRow = requiredAt(await db.select({
       id: opaqueAccountRecovery.id,
       credentialVersion: opaqueAccountRecovery.credentialVersion,
