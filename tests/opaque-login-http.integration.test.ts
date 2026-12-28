@@ -71,12 +71,16 @@ async function stopServer(child: ChildProcess) {
 }
 
 
-async function startSmtpSink(): Promise<{ port: number; messages: string[]; close: () => Promise<void> }> {
+async function startSmtpSink(): Promise<{ port: number; messages: string[]; commands: string[]; connections: number; close: () => Promise<void> }> {
   const messages: string[] = [];
+  const commands: string[] = [];
+  let connections = 0;
   const server = createServer((socket) => {
+    connections += 1;
     let buffer = "";
     let dataMode = false;
     let authLoginStep = 0;
+    let authPlainStep = false;
     let messageLines: string[] = [];
     socket.write("220 localhost ESMTP ready\r\n");
     socket.on("data", (chunk) => {
@@ -97,7 +101,11 @@ async function startSmtpSink(): Promise<{ port: number; messages: string[]; clos
           boundary = buffer.indexOf("\r\n");
           continue;
         }
-        if (authLoginStep === 1) {
+        commands.push(/^AUTH\s/i.test(line) ? line.split(/\s+/).slice(0, 2).join(" ") : line.split(/\s+/)[0] ?? "");
+        if (authPlainStep) {
+          authPlainStep = false;
+          socket.write("235 2.7.0 authentication successful\r\n");
+        } else if (authLoginStep === 1) {
           authLoginStep = 2;
           socket.write("334 UGFzc3dvcmQ6\r\n");
         } else if (authLoginStep === 2) {
@@ -105,8 +113,11 @@ async function startSmtpSink(): Promise<{ port: number; messages: string[]; clos
           socket.write("235 2.7.0 authentication successful\r\n");
         } else if (/^EHLO\s/i.test(line) || /^HELO\s/i.test(line)) {
           socket.write("250-localhost\r\n250-AUTH PLAIN LOGIN\r\n250 SIZE 10485760\r\n");
-        } else if (/^AUTH PLAIN(?:\s|$)/i.test(line)) {
+        } else if (/^AUTH PLAIN\s+\S+/i.test(line)) {
           socket.write("235 2.7.0 authentication successful\r\n");
+        } else if (/^AUTH PLAIN$/i.test(line)) {
+          authPlainStep = true;
+          socket.write("334 \r\n");
         } else if (/^AUTH LOGIN$/i.test(line)) {
           authLoginStep = 1;
           socket.write("334 VXNlcm5hbWU6\r\n");
@@ -139,6 +150,8 @@ async function startSmtpSink(): Promise<{ port: number; messages: string[]; clos
   return {
     port: address.port,
     messages,
+    commands,
+    get connections() { return connections; },
     close: () => new Promise<void>((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
     }),
@@ -538,8 +551,17 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.deepEqual(await forgotPasswordResponse.json(), {
       message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。",
     });
-    await waitForCondition(async () => smtpSink.messages.some((message) => message.includes("/reset-password?token=")),
-      "legacy password-reset email delivery");
+    try {
+      await waitForCondition(async () => smtpSink.messages.some((message) => message.includes("/reset-password?token=")),
+        "legacy password-reset email delivery");
+    } catch (error) {
+      throw new Error([
+        error instanceof Error ? error.message : String(error),
+        "SMTP sink connections: " + smtpSink.connections,
+        "SMTP commands: " + smtpSink.commands.join(" | "),
+        "Next.js server output: " + serverOutput,
+      ].join("\n"));
+    }
     const passwordResetMessage = smtpSink.messages.find((message) => message.includes("/reset-password?token="));
     assert.ok(passwordResetMessage);
     const resetEmailToken = passwordResetMessage.match(/reset-password\?token=([a-f0-9]{64})/i)?.[1];
