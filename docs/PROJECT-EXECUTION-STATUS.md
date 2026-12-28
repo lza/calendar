@@ -6253,3 +6253,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `importedById` 在写入时绑定认证管理员，但未定位历史读取投影消费；需确认逻辑引用和保留目的，不得据此删除。现有测试为服务/DB层证据，不替代HTTP路由验收。
 - 本轮仅更新既有四份治理文件；无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED及logger owner blocker保持OPEN。
 - 下一步：继续核对AnnualHolidaySchedule/StatutoryRuleSet的真实HTTP入口和逐方法断言，再转向OpaqueAccountRecovery/RecoveryRegistrationChallenge字段生命周期；继续维护24表/225列和事务helper图。
+
+
+## 2026-12-28 — 阶段 1 G4：OPAQUE 账户恢复与恢复注册挑战生命周期审查
+
+- 在精确源码基线 `de627acb75a1bb0f535d801e97441efd52005d8` 上审查 `OpaqueAccountRecovery`、`OpaqueRecoveryRegistrationChallenge` 两表声明，邮件token/恢复码/恢复注册/完成恢复服务，五个HTTP路由及四组命名PostgreSQL集成测试；新增蓝图§63与manifest `reviewAudit.opaqueAccountRecoveryLifecycleAudit`。
+- 已核实邮件token仅保存SHA-256摘要；邮件确认和恢复码消费均有单次消费、owner/credentialVersion/expiry复核与同事务审计。恢复注册挑战绑定user/recovery/credentialVersion，有5分钟期限和每个recovery仅一个未消费挑战；并发start测试证明最终只留一个未消费挑战。
+- 完成恢复在一个DB事务内替换OPAQUE记录并递增credentialVersion、完成恢复状态、消费恢复挑战/令牌、撤销恢复码/密码重置token/旧会话/设备/Enrollment Challenge/SecureChannel/旧Recovery Challenge/OPAQUE login和registration artifacts，审计同事务提交且不创建新Session。并发finish单赢家、跨owner/悬空逻辑引用拒绝、下游/审计失败回滚均有命名集成测试。
+- 重要边界：registration-start先提交挑战及 `OPAQUE_RECOVERY_REGISTRATION_STARTED` 审计，之后才调用OPAQUE server生成响应。密码学操作位于事务外，符合禁止在DB事务内做外部/重型操作的约束；但响应生成/传输失败不会回滚已提交挑战。需要确认该事件代表“挑战已持久签发”而非“客户端已收到响应”，并补足失败/重试清理语义；本轮不把它定性为已确认安全缺陷。
+- 直接HTTP Route Handler验收未定位，现有证据是服务/DB集成测试。五条路径的HTTP状态/响应/no-store/rate-limit/异常与网络失败验收仍OPEN；完整跨服务锁序/事务helper调用图仍需继续审查。
+- 仅更新既有蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署改动或执行。PR #72继续Open / Draft / Unmerged。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+- 下一步：补齐恢复五路由HTTP验收的现有测试映射/缺口，并继续全仓事务锁序图与24表/225列CRUD/catalog parity审查；不创建workspace、不迁移源码、不拆分数据库。

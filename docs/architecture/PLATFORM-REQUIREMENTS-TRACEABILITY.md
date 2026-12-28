@@ -499,3 +499,12 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 两表importedById在导入时写入认证管理员ID，但本轮未定位历史读取投影对该字段的消费；其逻辑引用用途/保留要求仍需确认，不据此删除。
 - 现有测试证明并发导入/激活、国家范围、管理员服务层重检、失败审计和审计事实；不是Route Handler HTTP验收。完整24表/225列、catalog parity、HTTP逐路由验收、历史数据规模性能基线仍OPEN。
 - 新增蓝图§62与manifest `reviewAudit.calendarVersionHistoryLifecycleAudit`；无运行时代码、schema、migration、测试行为或CI变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10 NOT_STARTED；13项REVIEW_REQUIRED及logger owner blocker不变。
+
+
+### Stage 1 G4 — OPAQUE recovery and recovery-registration challenge lifecycle review (2026-12-28)
+
+- 新增蓝图§63与manifest `reviewAudit.opaqueAccountRecoveryLifecycleAudit`。审查 `OpaqueAccountRecovery`（12列）、`OpaqueRecoveryRegistrationChallenge`（7列）、相邻邮件token/恢复码持久化、生产服务、五个恢复HTTP入口及命名PostgreSQL集成测试。
+- 已定位邮件确认、恢复码消费、恢复注册挑战签发和最终凭据替换的生产状态转换。主要锁序为User → UserCredential → Recovery → Token/Code/Challenge；最终完成还按确定顺序锁定授权撤销对象。完成事务原子更新凭据版本、消费挑战与恢复材料、撤销旧会话/设备/安全通道等，并写审计；不创建新Session。
+- 恢复注册start先提交挑战和STARTED审计，再在事务外调用OPAQUE server生成registrationResponse。事务外执行密码学工作符合边界要求，但若响应生成/传输失败，挑战与STARTED审计仍已持久化；事件语义应明确为challenge issuance，而不是客户端已收到响应。此项作为待确认语义与失败清理/重试证据，不定性为已确认缺陷。
+- 现有集成测试覆盖单次消费、过期/版本失效、并发确认/并发start、challenge替换、跨owner逻辑引用、并发完成单赢家、锁序及审计失败回滚。未定位五个恢复Route Handler的直接HTTP验收套件；HTTP状态/响应/no-store/rate-limit/网络失败和response delivery语义仍OPEN。
+- 本轮仅源码审查并更新既有四份治理文件；无运行时代码、schema、migration、测试行为、CI、workspace、数据库、密钥或部署变更。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED及logger owner blocker保持OPEN。

@@ -14819,8 +14819,94 @@
         "Historical-volume performance baseline before query projection/predicate optimization"
       ],
       "disposition": "Both 13-column tables have production insert, lifecycle, read and admin-history mapping evidence. Prior scan gaps mostly resolve through whole-row reads and mapped document fields; importedById is written but not surfaced by the reviewed read projection. Do not delete fields or change query semantics during Stage 1 G4."
+    },
+    "opaqueAccountRecoveryLifecycleAudit": {
+      "auditedHead": "de627acb75a1bb0f535d801e97441efd52005d8",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_OPEN",
+      "sourceBlobs": {
+        "lib/db/schema/auth-recovery.ts": "b44b5c13b06e2a1da538e6edece69419a75f22c6",
+        "lib/security/opaque-account-recovery-email.ts": "c25c1d7fed58aee4f1a8e9e98b73ca457cb26c4f",
+        "lib/security/opaque-recovery-code-consumption.ts": "97502eb3e06c300ee1d1f60b93400a8a2b5f290c",
+        "lib/security/opaque-recovery-registration.ts": "8d0b99b1449f8b58664b65773f8bbe8aa1a33b1c",
+        "lib/security/opaque-account-recovery-completion.ts": "11142292b9d800aea021b7254ed35178d99c8289",
+        "app/api/auth/opaque/recovery/start/route.ts": "68006a1576b35f1cc6f1998653c0e39f584e0640",
+        "app/api/auth/opaque/recovery/confirm-email/route.ts": "2f1720b207c68dcbed9885f1116e6c52c8ab20a6",
+        "app/api/auth/opaque/recovery/verify-code/route.ts": "b6728f21cd8820d781cae271697e18f832af3a83",
+        "app/api/auth/opaque/recovery/registration/start/route.ts": "fc7ab558b64aa952bfaa196e860ac8a9aa8d6f1f",
+        "app/api/auth/opaque/recovery/registration/finish/route.ts": "a7b2c1745bbbd7c531c6da4a1fe97264ef44ad32",
+        "tests/opaque-account-recovery-email.integration.test.ts": "b7b7a61dad6ac600213ddd9975ab68b9a9c3dc74",
+        "tests/opaque-recovery-registration.integration.test.ts": "66ed9472089517e6ce8e144d9da982f3083281c3",
+        "tests/opaque-account-recovery-completion.integration.test.ts": "1d56a8bce9986fa5c4ede8860b0550617418c0d2"
+      },
+      "tables": {
+        "OpaqueAccountRecovery": {
+          "declaredColumnCount": 12,
+          "columns": [
+            "id",
+            "userId",
+            "credentialVersion",
+            "status",
+            "expiresAt",
+            "emailVerifiedAt",
+            "factorVerifiedAt",
+            "completedAt",
+            "revokedAt",
+            "createdAt",
+            "updatedAt"
+          ],
+          "productionLifecycle": [
+            "start",
+            "email confirmation",
+            "factor verification",
+            "complete",
+            "revoke",
+            "audit"
+          ],
+          "integrity": "one active recovery per user partial unique index; nonnegative credentialVersion; userId logical reference; no physical FK"
+        },
+        "OpaqueRecoveryRegistrationChallenge": {
+          "declaredColumnCount": 7,
+          "columns": [
+            "id",
+            "userId",
+            "recoveryId",
+            "credentialVersion",
+            "expiresAt",
+            "consumedAt",
+            "createdAt"
+          ],
+          "productionLifecycle": [
+            "issue five-minute challenge",
+            "consume prior unconsumed challenge",
+            "complete recovery",
+            "consume",
+            "audit"
+          ],
+          "integrity": "one unconsumed challenge per recovery partial unique index; nonnegative credentialVersion; userId/recoveryId logical references; no physical FK"
+        }
+      },
+      "adjacentPersistence": {
+        "OpaqueAccountRecoveryToken": "stores a SHA-256 token digest, unique by recoveryId and tokenHash; raw token is returned only for delivery",
+        "OpaqueRecoveryCode": "stores code digests and tracks consumed/revoked state and recovery association"
+      },
+      "concurrencyAndAuditEvidence": {
+        "emailConfirmation": "single-use and concurrent single-winner; same-transaction EMAIL_VERIFIED audit",
+        "recoveryCode": "locks User -> UserCredential -> Recovery -> matching RecoveryCode; same-transaction consumption and factor-verification audit",
+        "challengeStart": "locks/revalidates User -> UserCredential -> Recovery -> prior Challenge; five-minute challenge and same-transaction STARTED audit; concurrent starts leave exactly one unconsumed challenge",
+        "completion": "concurrent finish single winner; credential update, recovery completion, challenge/token consumption, authorization revocation and completion audit are atomic",
+        "rollback": "named integration tests inject downstream/audit persistence failures and assert rollback",
+        "lockOrder": "completion locks dependent authorization artifacts deterministically; a named test verifies device lock precedes session lock"
+      },
+      "unresolved": [
+        "Direct HTTP acceptance for recovery start, email confirmation, verify-code, registration start and registration finish routes (status/body/no-store/rate-limit/error/network behavior)",
+        "Registration-start challenge and STARTED audit commit before OPAQUE response generation; clarify event semantics as durable challenge issuance versus client receipt and define retry/cleanup evidence",
+        "Complete cross-service lock-order proof against every password-reset, device-revocation and credential mutation path",
+        "Complete transaction/helper caller graph and fresh PostgreSQL catalog parity remain outside this bounded review"
+      ],
+      "disposition": "Production lifecycle and service/DB concurrency evidence is located for both tables. The challenge response is generated after the challenge transaction commits, correctly keeping cryptographic work outside DB transactions; a subsequent response-generation/delivery failure leaves the challenge and STARTED audit persisted. Treat this as an event-semantics and retry/cleanup review item, not a confirmed defect. Direct HTTP route acceptance remains open."
     }
   },
-  "auditedHead": "aae283cd04ba69a21396e38baa0c4d86c046bcb8",
+  "auditedHead": "de627acb75a1bb0f535d801e97441efd52005d8",
   "auditedAt": "2026-12-28"
 }
