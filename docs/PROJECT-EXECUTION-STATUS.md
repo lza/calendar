@@ -6227,3 +6227,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 结论限定为：72个schema当前是standalone/test-consumed模块；不能声称其已构成生产持久化验证层。也不能因此推断生产输入校验缺失，HTTP DTO和服务层现有校验仍需单独盘点。
 - 后续处置：先确定是否确有生产持久化层统一校验需求，再由具体owner设计集成；不将通用drizzle-zod insert/update schema直接用作HTTP body schema或泛化写库入口。任何接入必须保留服务端owner/identity/lifecycle字段派生和领域不变量。
 - 本轮仅更新既有蓝图§59、资产清单、中央矩阵和执行台账；无代码/runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-28 — Stage 1 G4: 24-table / 225-column inventory reconciliation
+
+- 将既有Drizzle 24表/225列声明清单与20个service文件的正向字段引用观察作机械对照，得到71列在该有限property scan中未出现；仅AuthRateLimit、OpaqueLoginState、PasswordResetEmailControl三表全部列有正向观察。
+- 该71列仅是后续证据核对队列，不是unused-column或schema defect结论。DB defaults、raw/tagged SQL、whole-row select()/returning()、helper/caller范围和维护脚本都可能产生property scan无法反映的访问。Calendar三张whole-row表已有局部caller审查；SecureChannel其他字段仍需定位完整生命周期调用链。
+- 新增蓝图§60和manifest `reviewAudit.schemaUsageGapTriage`，逐表记录列数、观察数、未观察列。下一步逐列join schema constraints/defaults、SQL projection/read/write/filter/lock、caller/DTO、HTTP/service/maintenance test assertions及owner/lifecycle，再判断是否存在真实CRUD缺口。不得因grep未命中而删字段或收窄投影。
+- 本轮仅更新既有四份G4治理文件；无代码/runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。

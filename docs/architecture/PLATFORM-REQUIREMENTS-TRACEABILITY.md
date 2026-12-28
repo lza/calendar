@@ -474,3 +474,11 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 结论：当前72个schema是独立定义并由测试消费的持久化validator模块；没有证据证明它们已参与生产读写路径。不得称其为全局生产验证层，也不得机械接入HTTP body或通用DB写入。生产HTTP DTO与服务层校验继续独立审查。
 - 负向调用点结论仅限上述31个Route Handler、71个lib TS/TSX文件及已检查测试清单，不是对computed/dynamic loading或非TS入口的全仓语义证明。新增蓝图§59和manifest `reviewAudit.drizzleZodProductionCallSiteAudit`。
 - 无代码/runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED及logger owner blocker仍OPEN。
+
+
+### Stage 1 G4 — 24-table / 225-column inventory-to-property-scan reconciliation (2026-12-28)
+
+- 将既有schema declaration inventory与20个service文件的正向property-reference scan进行机械比对：24表/225列中，71列没有在该有限scan的对应表字段观察中出现；仅AuthRateLimit、OpaqueLoginState、PasswordResetEmailControl三表全部字段均有property observation。其余21表至少有一个未观察字段。
+- 这只是scan覆盖信号，不是unused/orphaned/可删除字段结论。未观察字段可能通过DB defaults/generated timestamps、tagged/raw SQL、whole-row select()/returning()、扫描范围外caller/helper或维护/测试路径被使用。Calendar的ChinaFestival、StatutoryRuleSet、AnnualHolidaySchedule已有whole-row caller证据；SecureChannel当前只映射部分撤销字段，其余生命周期/流量字段仍需定位owner与caller。
+- 新增manifest `reviewAudit.schemaUsageGapTriage`，保存24表逐表列数、观察数和未观察列名。下一步必须结合schema约束、SQL读写过滤/锁、whole-row caller、route/service/maintenance及测试DB前后断言、数据owner逐列分类。禁止仅凭负向grep判定字段未使用或修改投影/schema。
+- 仅证据 reconciliation；无代码/runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED及logger owner blocker保持OPEN。

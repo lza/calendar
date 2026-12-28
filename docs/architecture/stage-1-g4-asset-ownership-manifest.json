@@ -14318,6 +14318,309 @@
         "Not a whole-repository semantic proof against computed/dynamic loading or non-TypeScript entrypoints.",
         "No code/runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution."
       ]
+    },
+    "schemaUsageGapTriage": {
+      "auditedHead": "b7c789de098d1c3121165e4790f223f2f025cf3c",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_MECHANICAL_RECONCILIATION",
+      "basis": {
+        "schemaColumnInventoryHead": "8eb377896aa95a41715fae08e4398c228259f0fa",
+        "serviceFieldUsageAuditHead": "8eb377896aa95a41715fae08e4398c228259f0fa",
+        "schemaTableCount": 24,
+        "schemaColumnCount": 225,
+        "servicePropertyScanFileCount": 20,
+        "comparison": "For each declared column, test whether the exact column name appears in the existing positive tableFieldObservations for that table."
+      },
+      "totals": {
+        "tableCount": 24,
+        "columnCount": 225,
+        "observedColumnCount": 154,
+        "unobservedColumnCount": 71,
+        "tablesWithAllColumnsObserved": [
+          "AuthRateLimit",
+          "OpaqueLoginState",
+          "PasswordResetEmailControl"
+        ],
+        "tablesWithAtLeastOneUnobservedColumn": [
+          "User",
+          "UserCredential",
+          "AuthDevice",
+          "AuthSession",
+          "DeviceEnrollmentChallenge",
+          "OpaqueServerKeyVersion",
+          "AuthKeyRotation",
+          "OpaqueAccountRecovery",
+          "OpaqueAccountRecoveryToken",
+          "OpaqueRecoveryCode",
+          "OpaqueRecoveryRegistrationChallenge",
+          "RecoveryChallenge",
+          "SecureChannel",
+          "AuthAuditEvent",
+          "OpaqueRegistrationChallenge",
+          "PasswordResetToken",
+          "CalendarSettings",
+          "CustomFestival",
+          "ChinaFestival",
+          "StatutoryRuleSet",
+          "AnnualHolidaySchedule"
+        ]
+      },
+      "tables": [
+        {
+          "table": "User",
+          "columnCount": 11,
+          "propertyObservedCount": 7,
+          "unobservedInScan": [
+            "createdAt",
+            "updatedAt",
+            "avatarUpdatedAt",
+            "passwordResetRequestedAt"
+          ]
+        },
+        {
+          "table": "UserCredential",
+          "columnCount": 9,
+          "propertyObservedCount": 5,
+          "unobservedInScan": [
+            "id",
+            "migratedAt",
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        {
+          "table": "AuthDevice",
+          "columnCount": 10,
+          "propertyObservedCount": 9,
+          "unobservedInScan": [
+            "publicKeySpki"
+          ]
+        },
+        {
+          "table": "AuthSession",
+          "columnCount": 9,
+          "propertyObservedCount": 8,
+          "unobservedInScan": [
+            "createdAt"
+          ]
+        },
+        {
+          "table": "DeviceEnrollmentChallenge",
+          "columnCount": 10,
+          "propertyObservedCount": 9,
+          "unobservedInScan": [
+            "createdAt"
+          ]
+        },
+        {
+          "table": "OpaqueServerKeyVersion",
+          "columnCount": 7,
+          "propertyObservedCount": 3,
+          "unobservedInScan": [
+            "algorithm",
+            "createdAt",
+            "activatedAt",
+            "retiredAt"
+          ]
+        },
+        {
+          "table": "AuthKeyRotation",
+          "columnCount": 10,
+          "propertyObservedCount": 6,
+          "unobservedInScan": [
+            "failureCode",
+            "startedAt",
+            "updatedAt",
+            "completedAt"
+          ]
+        },
+        {
+          "table": "OpaqueAccountRecovery",
+          "columnCount": 11,
+          "propertyObservedCount": 5,
+          "unobservedInScan": [
+            "emailVerifiedAt",
+            "factorVerifiedAt",
+            "completedAt",
+            "revokedAt",
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        {
+          "table": "OpaqueAccountRecoveryToken",
+          "columnCount": 6,
+          "propertyObservedCount": 5,
+          "unobservedInScan": [
+            "createdAt"
+          ]
+        },
+        {
+          "table": "OpaqueRecoveryCode",
+          "columnCount": 8,
+          "propertyObservedCount": 6,
+          "unobservedInScan": [
+            "consumedByRecoveryId",
+            "createdAt"
+          ]
+        },
+        {
+          "table": "OpaqueRecoveryRegistrationChallenge",
+          "columnCount": 7,
+          "propertyObservedCount": 2,
+          "unobservedInScan": [
+            "id",
+            "userId",
+            "credentialVersion",
+            "expiresAt",
+            "createdAt"
+          ]
+        },
+        {
+          "table": "RecoveryChallenge",
+          "columnCount": 10,
+          "propertyObservedCount": 9,
+          "unobservedInScan": [
+            "createdAt"
+          ]
+        },
+        {
+          "table": "SecureChannel",
+          "columnCount": 17,
+          "propertyObservedCount": 6,
+          "unobservedInScan": [
+            "keyVersion",
+            "wrappedTrafficKeys",
+            "noncePrefixClient",
+            "noncePrefixServer",
+            "policyVersion",
+            "requestCount",
+            "bytesClientToServer",
+            "bytesServerToClient",
+            "lastActivityAt",
+            "expiresAt",
+            "createdAt"
+          ]
+        },
+        {
+          "table": "AuthAuditEvent",
+          "columnCount": 8,
+          "propertyObservedCount": 7,
+          "unobservedInScan": [
+            "createdAt"
+          ]
+        },
+        {
+          "table": "AuthRateLimit",
+          "columnCount": 4,
+          "propertyObservedCount": 4,
+          "unobservedInScan": []
+        },
+        {
+          "table": "OpaqueLoginState",
+          "columnCount": 9,
+          "propertyObservedCount": 9,
+          "unobservedInScan": []
+        },
+        {
+          "table": "OpaqueRegistrationChallenge",
+          "columnCount": 6,
+          "propertyObservedCount": 5,
+          "unobservedInScan": [
+            "createdAt"
+          ]
+        },
+        {
+          "table": "PasswordResetEmailControl",
+          "columnCount": 8,
+          "propertyObservedCount": 8,
+          "unobservedInScan": []
+        },
+        {
+          "table": "PasswordResetToken",
+          "columnCount": 5,
+          "propertyObservedCount": 4,
+          "unobservedInScan": [
+            "createdAt"
+          ]
+        },
+        {
+          "table": "CalendarSettings",
+          "columnCount": 15,
+          "propertyObservedCount": 13,
+          "unobservedInScan": [
+            "id",
+            "createdAt"
+          ]
+        },
+        {
+          "table": "CustomFestival",
+          "columnCount": 8,
+          "propertyObservedCount": 6,
+          "unobservedInScan": [
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        {
+          "table": "ChinaFestival",
+          "columnCount": 11,
+          "propertyObservedCount": 5,
+          "unobservedInScan": [
+            "dateRule",
+            "description",
+            "isActive",
+            "createdAt",
+            "updatedAt",
+            "dateRuleSchemaVersion"
+          ]
+        },
+        {
+          "table": "StatutoryRuleSet",
+          "columnCount": 13,
+          "propertyObservedCount": 7,
+          "unobservedInScan": [
+            "schemaVersion",
+            "title",
+            "legalBasis",
+            "rules",
+            "sourceYaml",
+            "importedById"
+          ]
+        },
+        {
+          "table": "AnnualHolidaySchedule",
+          "columnCount": 13,
+          "propertyObservedCount": 6,
+          "unobservedInScan": [
+            "schemaVersion",
+            "title",
+            "notice",
+            "holidayPeriods",
+            "makeupWorkdays",
+            "sourceYaml",
+            "importedById"
+          ]
+        }
+      ],
+      "interpretation": [
+        "An unobserved column means only that the bounded positive property-reference scan did not record that exact field for that table.",
+        "Potential alternative evidence paths include database defaults/generated timestamps, tagged/raw SQL, whole-row select()/returning(), helpers or callers outside the bounded scan, and non-runtime maintenance/test paths.",
+        "The existing whole-row audits trace ChinaFestival, StatutoryRuleSet and AnnualHolidaySchedule callers; SecureChannel has only partial lifecycle-path coverage in the service field scan."
+      ],
+      "acceptance": [
+        "Join schema/default/check/index declarations with explicit projection and tagged SQL read/write/filter/lock evidence for each column.",
+        "Trace whole-row select()/returning() values to all callers and serialized DTOs.",
+        "Join production routes, service callers, maintenance scripts and test DB before/after assertions.",
+        "Assign ownership and lifecycle purpose before declaring any field unused or proposing projection/schema changes.",
+        "Do not narrow projections or modify schema from a negative property-reference scan."
+      ],
+      "limitations": [
+        "Mechanical reconciliation only; no live PostgreSQL catalog was queried.",
+        "The source property-reference scan is partial and does not resolve raw SQL, aliases, helper-generated SQL, dynamic/computed access or full caller reachability.",
+        "The 71 unobserved columns are not an unused-column finding or a complete CRUD gap list.",
+        "No application/runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution."
+      ]
     }
   },
   "auditedHead": "4b27fbbb359cd0b00f3869e5ad2b1023f7f82e63",
