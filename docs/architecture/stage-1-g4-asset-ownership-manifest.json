@@ -16417,6 +16417,263 @@
         "No local PostgreSQL connection or test execution."
       ],
       "disposition": "Bounded production caller/transaction/test evidence recorded for both identity tables. Several fields have explicit database-default semantics; unresolved lifecycle writers remain PENDING, not unused."
+    },
+    "calendarSettingsCustomFestivalChinaFestivalCrosswalk": {
+      "auditedHead": "fc214b6627be9680c5f2ec2ebcaf230e1d286530",
+      "auditedAt": "2026-12-28",
+      "status": "BOUNDED_34_COLUMN_FIELD_CALLER_TRANSACTION_TEST_CROSSWALK",
+      "sourceBlobs": {
+        "lib/db/schema/calendar.ts": "265a74c174d80f53e2e0f1833abb035991380800",
+        "lib/calendar-drizzle.ts": "830343ad1ac9ce10d98217be22e6b1d34062e71e",
+        "lib/security/account-registration.ts": "63a27e1a0180035cd5cf6948a0e16c8f66b07966",
+        "lib/security/calendar-audit.ts": "f28c739ea4e6375af9c2cc46ec2a2d2c38133064",
+        "tests/calendar-data.integration.test.ts": "3650948ead3cdc8be11d67d7d1b4a2771afc4fb7",
+        "tests/calendar.test.ts": "223993126827add06b3f495cadb5065a21fb6b5d"
+      },
+      "tables": [
+        {
+          "name": "CalendarSettings",
+          "declaredColumnCount": 15,
+          "fields": [
+            [
+              "id",
+              "Application UUID on upsert and registration initialization; no-row read uses non-persisted empty id.",
+              "INSERT_PK"
+            ],
+            [
+              "userId",
+              "Unique logical owner; settings lookup/upsert and User-lock boundary.",
+              "INSERT_UNIQUE_FILTER"
+            ],
+            [
+              "year",
+              "Required upsert input; requested year in non-persisted default read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "paperSize",
+              "Input/default insert and conflict update; whole-row read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "orientation",
+              "Input/default insert and conflict update; whole-row read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "weekStart",
+              "Input/default insert and conflict update; whole-row read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "lunarFormat",
+              "Input/default insert and conflict update; whole-row read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "showLunar",
+              "Input/default insert and conflict update; whole-row read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "showSolarTerms",
+              "Input/default insert and conflict update; whole-row read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "showFestivals",
+              "Input/default insert and conflict update; whole-row read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "showChinaHolidays",
+              "Input/default insert and conflict update; whole-row read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "showCustomFestivals",
+              "Input/default insert and conflict update; whole-row read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "themeColor",
+              "Input/default insert and conflict update; whole-row read.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "createdAt",
+              "CURRENT_TIMESTAMP DB default; omitted by registration and settings upsert.",
+              "DATABASE_DEFAULT"
+            ],
+            [
+              "updatedAt",
+              "Explicit application Date on registration, insert and conflict update.",
+              "INSERT_UPDATE"
+            ]
+          ]
+        },
+        {
+          "name": "CustomFestival",
+          "declaredColumnCount": 8,
+          "fields": [
+            [
+              "id",
+              "Application UUID on create; PK and mutation target.",
+              "INSERT_PK_FILTER"
+            ],
+            [
+              "userId",
+              "Logical creator/owner; personal visibility and mutation authorization.",
+              "INSERT_FILTER"
+            ],
+            [
+              "name",
+              "Validated create/patch; admin search predicate.",
+              "INSERT_UPDATE_READ_FILTER"
+            ],
+            [
+              "startDate",
+              "UTC date create/patch; ordering and year-overlap predicate.",
+              "INSERT_UPDATE_READ_FILTER"
+            ],
+            [
+              "endDate",
+              "UTC date create/patch; year-overlap predicate; DB date-range CHECK.",
+              "INSERT_UPDATE_READ_FILTER"
+            ],
+            [
+              "createdAt",
+              "Explicit application Date on create; no production update writer identified.",
+              "INSERT"
+            ],
+            [
+              "updatedAt",
+              "Explicit application Date on create and patch.",
+              "INSERT_UPDATE"
+            ],
+            [
+              "scope",
+              "Derived from locked current role; visibility, ownership and admin-list predicates.",
+              "INSERT_FILTER_READ"
+            ]
+          ]
+        },
+        {
+          "name": "ChinaFestival",
+          "declaredColumnCount": 11,
+          "fields": [
+            [
+              "id",
+              "Application UUID on create; PK and mutation target.",
+              "INSERT_PK_FILTER"
+            ],
+            [
+              "country",
+              "DB default CN; production create explicitly writes CN; all callers country-scope.",
+              "DATABASE_DEFAULT_INSERT_FILTER"
+            ],
+            [
+              "key",
+              "Required create/optional patch; admin search; unique with country.",
+              "INSERT_UPDATE_FILTER"
+            ],
+            [
+              "name",
+              "Required create/optional patch; search and list order.",
+              "INSERT_UPDATE_FILTER"
+            ],
+            [
+              "dateRule",
+              "Validated JSON create/patch; schema-version-aware persisted rule.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "description",
+              "Nullable; create input-or-null and optional patch.",
+              "INSERT_UPDATE"
+            ],
+            [
+              "isActive",
+              "DB default true; explicit activation/deactivation writer.",
+              "DATABASE_DEFAULT_UPDATE"
+            ],
+            [
+              "sortOrder",
+              "DB default 0; create/patch and list order.",
+              "DATABASE_DEFAULT_INSERT_UPDATE"
+            ],
+            [
+              "createdAt",
+              "Explicit application Date on create; no production update writer identified.",
+              "INSERT"
+            ],
+            [
+              "updatedAt",
+              "Explicit application Date on create, patch and activation/deactivation.",
+              "INSERT_UPDATE"
+            ],
+            [
+              "dateRuleSchemaVersion",
+              "DB default 1; production create/patch writes 1 with dateRule.",
+              "DATABASE_DEFAULT_INSERT_UPDATE"
+            ]
+          ]
+        }
+      ],
+      "productionCallers": [
+        "Registration initializes User + CalendarSettings + USER_REGISTERED audit in one transaction.",
+        "Settings read locks User, reads or synthesizes defaults without persistence, and appends access audit in the same transaction.",
+        "Settings upsert locks User, inserts or ON CONFLICT(userId) updates preferences and updatedAt, then audits atomically.",
+        "CustomFestival create/patch/delete lock User and target as applicable, derive/enforce role and owner scope, mutate and audit atomically; list applies role-sensitive full-row visibility and deterministic ordering.",
+        "ChinaFestival admin CRUD and paginated count/list recheck ADMIN under User lock, restrict to CN, and append audit in the mutation/read transaction."
+      ],
+      "namedTests": {
+        "integrationSuite": "tests/calendar-data.integration.test.ts",
+        "integrationTestCount": 26,
+        "focusedCases": [
+          "calendar settings read appends an access event without creating or rewriting settings",
+          "calendar settings bootstrap applies defaults and preserves saved preferences on year change",
+          "calendar settings writes reject a missing logical user reference",
+          "promoted administrators cannot read their former personal festivals",
+          "custom festival ownership is enforced inside the mutation transaction",
+          "custom festival scope is derived from the locked current database role",
+          "ChinaFestival updates are restricted to CN records",
+          "ChinaFestival create, activation and deletion stay inside the domain service boundary",
+          "ChinaFestival JSON data fails closed for unknown schema versions and malformed version 1 values",
+          "calendar and administrator mutations append audit facts in the same transaction",
+          "sensitive Calendar Server Component reads fail closed when their audit append fails",
+          "calendar mutation rolls back when its audit event cannot be appended"
+        ],
+        "unitSuite": "tests/calendar.test.ts",
+        "execution": "Source/assertion review only; no local database connection or test execution."
+      },
+      "catalogCrosswalk": {
+        "operationFamilies": [
+          "calendar.settings.read",
+          "calendar.settings.patch",
+          "calendar.festivals.get",
+          "calendar.festivals.post",
+          "calendar.festivals.id.patch",
+          "calendar.festivals.id.delete",
+          "calendar.admin.chinafestivals.get",
+          "calendar.admin.chinafestivals.post",
+          "calendar.admin.chinafestivals.id.patch",
+          "calendar.admin.chinafestivals.id.delete"
+        ],
+        "baseline": {
+          "entries": 39,
+          "routePaths": 31,
+          "implementationVerified": 39,
+          "operationKeysPersisted": 39,
+          "outcomeCoveragePending": 39
+        }
+      },
+      "limitations": [
+        "Bounded to three Calendar tables and named service/test sources; not exhaustive route HTTP or all transitive caller proof.",
+        "Does not close all Calendar version-history fields or the remaining 24-table/225-column review.",
+        "No local PostgreSQL connection or local test execution."
+      ],
+      "disposition": "34 columns across CalendarSettings, CustomFestival and ChinaFestival now have bounded field/caller/transaction/test evidence. No field is classified unused; GOV-DB-006 remains sole ACTIVE and HTTP route acceptance remains unopened."
     }
   },
   "auditedHead": "2aa407d63734374b366ec0d795e33770c1402c55",

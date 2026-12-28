@@ -536,3 +536,30 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 单会话登出、用户级凭据撤销、设备撤销会按稳定ID顺序锁定pending challenge并置为REVOKED。测试覆盖并发单赢家、challenge/session锁等待过期、会话隔离、跨owner悬空引用清理及回调失败回滚。
 - 生产challenge签发/INSERT owner在有限源码审查中未定位；createdAt生产写入、清理/保留/过期清扫策略仍PENDING。不能据此判unused：已有生产完成与撤销读写路径。Drizzle schema未声明consumedAt/status等价CHECK；测试断言不能替代数据库约束证据。
 - 新增蓝图§70和manifest `reviewAudit.recoveryChallengeLifecycleCrosswalk`。测试依赖AUTH_PERSISTENCE_TEST_DATABASE_URL，本轮未执行。Catalog outcome仍39/39 PENDING；未启动Route Handler HTTP acceptance，无runtime/schema/migration/test behavior/CI/workspace/DB/key/deployment变更。
+
+
+### Stage 1 G4 — CalendarSettings / CustomFestival / ChinaFestival 34-column evidence crosswalk (§75)
+
+- 在精确基线 `fc214b6627be9680c5f2ec2ebcaf230e1d286530` 审查三张 Calendar 表共34列及生产调用方、Drizzle statements、事务/helper、命名测试。新增蓝图§75与既有 manifest `reviewAudit.calendarSettingsCustomFestivalChinaFestivalCrosswalk`。
+- CalendarSettings：核验注册初始化、settings read 的非持久化默认值、User行锁、唯一userId upsert、偏好字段whole-row读取，以及读取/保存审计同事务。createdAt走DB default，updatedAt由生产路径显式写应用Date。
+- CustomFestival：核验role锁定后scope派生、个人/公开可见性、owner/scope检查、patch合并后strict schema验证、日期区间约束、分页count/list与CRUD审计原子性。ChinaFestival：核验CN域限制、admin重检、dateRule与schema version、active状态、分页搜索及CRUD审计。
+- 命名测试来自calendar-data.integration.test.ts（26 cases）及calendar.test.ts；覆盖settings默认/持久化、角色晋升降级、所有权、CN范围、日期规则版本/格式、空结果审计和审计失败回滚。测试依赖AUTH_PERSISTENCE_TEST_DATABASE_URL；本轮只审查源码与断言，未连接本地PostgreSQL或运行测试。
+- 关联settings/custom festival/ChinaFestival operation families仍属于39 entries / 31 route paths；39/39 implementation与operation-key persistence verified，39/39 outcome coverage仍PENDING。不得将service/DB测试升级为HTTP验收。
+- 无runtime/schema/migration/test behavior/CI/workspace/DB/key/deployment变更；无字段判定unused。GOV-DB-006仍唯一ACTIVE；31 Route Handler HTTP acceptance未启动。
+
+### 十阶段 × G0–G4 当前追踪快照（2026-12-28）
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO architecture | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 Identity / authz / audit / multitenancy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL no physical FKs | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 Logical references / app-layer integrity | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM authority | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO separation | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar app | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP multitenant authorization | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 Admin governance | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 Integration / security acceptance / deploy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+WP0 remains CLOSED. GOV-DB-006 is the sole ACTIVE item. No parallel tracker or new work item is created.

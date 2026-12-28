@@ -6433,3 +6433,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 关联 Catalog operation families 已识别；39 entries / 31 route paths 中实现与 key 持久化 39/39 已核验，但结果分支仍 39/39 pending。HTTP outcome acceptance 不因本节 service/DB crosswalk 而关闭。
 - PENDING 保留：User.updatedAt 通用更新语义、UserCredential.migratedAt、完整 authScheme 转换写入者、OPAQUE recovery path-specific updatedAt 对齐审查，以及限定范围外消费者。无 runtime/schema/migration/test behavior/CI/workspace/database/key/deployment 变更。
 - GOV-DB-006 仍是唯一 ACTIVE；31 Route Handler HTTP acceptance 未启动。下一步继续同一 24表/225列 CRUD、transaction/helper 与 Catalog outcome evidence reconciliation。
+
+
+
+## 2026-12-28 — GOV-DB-006：CalendarSettings / CustomFestival / ChinaFestival 34列字段与事务证据（§75）
+
+- 最新父提交 `fc214b6627be9680c5f2ec2ebcaf230e1d286530` 的 PR Shared CI Run `52237290875` / Job `161538437068` completed success；PR #72 保持 Open / Draft / Unmerged。
+- 新增蓝图§75与manifest `reviewAudit.calendarSettingsCustomFestivalChinaFestivalCrosswalk`，更新既有中央矩阵；覆盖CalendarSettings（15列）、CustomFestival（8列）、ChinaFestival（11列），合计34列。
+- 核验注册时User+CalendarSettings+USER_REGISTERED audit原子初始化；settings read锁User、读取或返回不落库默认值并写访问审计；settings upsert按userId冲突更新偏好与updatedAt并写审计。CustomFestival核验锁定role派生PUBLIC/PERSONAL、owner/scope授权、日期范围、patch重验证、CRUD及审计同事务。ChinaFestival核验CN域约束、admin重检、dateRule/schema version、active toggle、分页查询与CRUD审计同事务。
+- 命名测试：calendar-data.integration.test.ts 26 cases及calendar.test.ts。覆盖默认设置不落库、保存偏好、缺失逻辑User、角色变化与可见性、所有权、CN域、日期规则schema拒绝、空结果审计、审计失败回滚。仅审查源码与断言；未连接本地PostgreSQL、未执行测试。
+- Catalog关联settings/custom festival/ChinaFestival operation families仍属于39 entries / 31 routes；39/39 implementation和operation-key persistence verified，39/39 outcome coverage PENDING。服务/数据库集成测试不替代HTTP status/body/header/auth/rate-limit/503/retry验收。
+- 本轮仅修改四份治理文档；无runtime/schema/migration/test behavior/CI/workspace/database/key/deployment变更。无字段判定unused。GOV-DB-006仍唯一ACTIVE；31 Route Handler HTTP acceptance未启动。
+- 下一步：继续同一GOV-DB-006剩余Calendar字段、跨域调用方及whole-row/raw SQL/维护脚本证据；在证据审查闭合前不启动HTTP acceptance。

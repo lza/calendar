@@ -2616,3 +2616,76 @@ Open field/lifecycle items retained explicitly:
 - Path-specific UserCredential.updatedAt behavior during OPAQUE recovery raw UPDATE.
 - Exact HTTP success/invalid/schema/rate-limit/generic-denial/503/retry/cookie/header outcomes are not proven by these service/DB tests.
 - No field is classified unused. No runtime/schema/migration/test behavior/CI/workspace/database/key/deployment change was made. GOV-DB-006 remains the only ACTIVE work item; 31 Route Handler HTTP acceptance remains unopened.
+
+
+## 75. CalendarSettings / CustomFestival / ChinaFestival field, caller, transaction and test crosswalk (2026-12-28)
+
+**Exact source baseline:** `fc214b6627be9680c5f2ec2ebcaf230e1d286530`. This bounded review covers three Calendar-owned tables (34 declared columns) and their production service paths. It supplements the existing Calendar version-history and query audits; it does not close all Calendar tables, all 24 tables / 225 columns, or the Catalog HTTP outcome matrix.
+
+### 75.1 CalendarSettings — 15 columns
+
+| Column | Production evidence / lifecycle role |
+|---|---|
+| `id` | Application `randomUUID()` on settings upsert and registration initialization; primary key. The synthetic no-row read default uses an empty string only in the returned DTO and is not persisted. |
+| `userId` | Logical owner reference; unique index; used for settings lookup/upsert conflict target and user-bound initialization. Production read/write first locks the User row. |
+| `year` | Required upsert input; read from stored row, otherwise the requested year is returned as a non-persisted default. |
+| `paperSize` | Upsert insert/default and conflict-update input; whole-row settings read. |
+| `orientation` | Upsert insert/default and conflict-update input; whole-row settings read. |
+| `weekStart` | Upsert insert/default and conflict-update input; whole-row settings read. |
+| `lunarFormat` | Upsert insert/default and conflict-update input; whole-row settings read. |
+| `showLunar` | Upsert insert/default and conflict-update input; whole-row settings read. |
+| `showSolarTerms` | Upsert insert/default and conflict-update input; whole-row settings read. |
+| `showFestivals` | Upsert insert/default and conflict-update input; whole-row settings read. |
+| `showChinaHolidays` | Upsert insert/default and conflict-update input; whole-row settings read. |
+| `showCustomFestivals` | Upsert insert/default and conflict-update input; whole-row settings read. |
+| `themeColor` | Upsert insert/default and conflict-update input; whole-row settings read. |
+| `createdAt` | Database `CURRENT_TIMESTAMP` default; omitted by registration initialization and settings upsert. No production update path identified. |
+| `updatedAt` | Explicit application `Date` on registration initialization and settings insert/upsert; refreshed on conflict update. |
+
+Registration creates User, default CalendarSettings and USER_REGISTERED audit in one transaction. Settings read locks User, selects the stored row or synthesizes defaults without INSERT/UPDATE, then appends CALENDAR_SETTINGS_ACCESSED in the same transaction. Settings upsert locks User, INSERTs or ON CONFLICT(userId) UPDATEs the supplied preferences plus updatedAt, then appends CALENDAR_SETTINGS_SAVED atomically.
+
+### 75.2 CustomFestival — 8 columns
+
+| Column | Production evidence / lifecycle role |
+|---|---|
+| `id` | Application UUID on create; primary key and mutation target. |
+| `userId` | Logical creator/owner reference; used by personal visibility and mutation ownership predicates. |
+| `name` | Validated input on create; merged strict-schema validation and update on patch; search predicate for admin public listing. |
+| `startDate` | Input date converted to UTC date value on create/patch; visibility ordering and optional year-overlap filter. |
+| `endDate` | Input date converted to UTC date value on create/patch; optional year-overlap filter. Database CHECK enforces endDate >= startDate. |
+| `createdAt` | Explicit application timestamp on create (overrides the schema default); no production update writer identified. |
+| `updatedAt` | Explicit application timestamp on create and patch. |
+| `scope` | Derived from the locked persisted User role at create (ADMIN → PUBLIC; otherwise PERSONAL); used by visibility, owner authorization and admin listing. Schema default is PERSONAL, but production create writes the derived value explicitly. |
+
+Create locks User, derives scope from current role, inserts the row and appends CUSTOM_FESTIVAL_CREATED atomically. List locks User and returns full rows under role-sensitive predicates: ADMIN sees PUBLIC only; non-admin sees own PERSONAL plus PUBLIC; deterministic order is startDate/name/id. Patch locks User and target row, enforces current owner/scope, merges and revalidates the complete input, updates name/date/updatedAt and audits in the same transaction. Delete locks User and target, applies the same owner/scope rule, deletes exactly one row and audits atomically. Admin public listing uses count plus paginated full-row query and a bounded audit event.
+
+### 75.3 ChinaFestival — 11 columns
+
+| Column | Production evidence / lifecycle role |
+|---|---|
+| `id` | Application UUID on create; primary key and update/delete target. |
+| `country` | Database default CN; production create explicitly writes CN; list and mutations are country-scoped to CN. |
+| `key` | Required create value; optional patch value; admin search predicate; unique with country. |
+| `name` | Required create value; optional patch value; admin search predicate and deterministic list ordering. |
+| `dateRule` | Validated rule JSON on create/patch; persisted schema-version-aware value; admin list returns full row. |
+| `description` | Nullable; create writes input description or null; patch updates only when supplied. |
+| `isActive` | Database default true; dedicated activation/deactivation writer updates it and updatedAt. |
+| `sortOrder` | Database default 0; create/patch writer; admin list ordering. |
+| `createdAt` | Explicit application timestamp on create (overrides DB default); no production update writer identified. |
+| `updatedAt` | Explicit application timestamp on create, patch and activation/deactivation. |
+| `dateRuleSchemaVersion` | Database default 1; production create explicitly writes 1; patching dateRule also resets it to 1. Parser/test boundary rejects unknown schema versions and malformed version-1 values. |
+
+All ChinaFestival mutations recheck ADMIN under a locked User row. Create, patch, activate/deactivate and delete each persist the corresponding audit event in the same transaction. List performs country/search count and deterministic sortOrder/name/id pagination, with admin recheck and audit in the same transaction. Mutation predicates restrict targets to country CN; unsupported country targets do not mutate.
+
+### 75.4 Named test evidence and Catalog crosswalk
+
+- `tests/calendar-data.integration.test.ts` (26 named cases): settings read does not create/rewrite a missing row; defaults and saved preferences survive year changes; missing logical User references are rejected; custom-festival role promotion/demotion, public visibility, owner/scope isolation and mutation authorization are checked; ChinaFestival country scoping, create/activation/delete and malformed/unknown date-rule schema behavior are checked; empty reads still audit; injected audit failures roll back sensitive reads/mutations and rejected version operations fail closed.
+- `tests/calendar.test.ts`: pure calendar rule/date behavior and holiday-history JSON/schema revalidation; not a persistence or HTTP acceptance substitute.
+- Integration tests are gated by `AUTH_PERSISTENCE_TEST_DATABASE_URL`. This review inspected source and assertions only; it did not connect to local PostgreSQL or execute tests.
+- Existing Catalog operation families mapped to these callers include settings read/patch; custom festivals GET/POST/PATCH/DELETE; and admin ChinaFestival GET/POST/PATCH/DELETE. They remain within the existing 39-entry / 31-route baseline. Implementation and operation-key persistence remain 39/39 verified; all 39 outcome-coverage states remain PENDING. Service/DB assertions do not prove HTTP status/body/header/auth/rate-limit/503/retry outcomes.
+
+### 75.5 Limitations and disposition
+
+- This closes a bounded field/caller/transaction/test crosswalk for 34 columns across CalendarSettings, CustomFestival and ChinaFestival; it does not close StatutoryRuleSet or AnnualHolidaySchedule's remaining importedById/whole-row consumption questions, all Calendar read/query paths, or all 24 tables / 225 columns.
+- CalendarSettings createdAt and CustomFestival/ChinaFestival createdAt are database-defaulted in schema but explicitly omitted or supplied by different production paths as described above; preserve path-specific semantics.
+- No column is classified unused. No runtime/schema/migration/test behavior/CI/workspace/database/key/deployment change was made. GOV-DB-006 remains the sole ACTIVE item; 31 Route Handler HTTP acceptance remains unopened.
