@@ -6533,3 +6533,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - GOV-DB-006关闭与GOV-API-001激活提交 `91d894f41d20c34ac9da13c34dcee554d654024c` 的PR Shared CI在 `Validate global requirement traceability matrix` 失败；Typecheck/测试/build尚未作为失败原因。检查器指出GOV-API-001状态字段必须包含显式实现/验证状态或PENDING gap，且当前唯一活动工作项必须包含且仅包含一个 `完成后的唯一下一项` 字段。
 - 已按既有检查器合同将GOV-API-001状态恢复为 `APPROVED; DOCUMENTED; PENDING` 并补充HTTP acceptance进行中说明；为活动工作项补入唯一下一项（13项REVIEW_REQUIRED资产与logger owner复核，须等待GOV-API-001完成）。同步更新蓝图§83；无runtime/test/CI workflow变更。
+
+
+## 2026-12-28 — GOV-API-001：账号管理6个HTTP方法首批验收测试
+
+- 当前唯一活动工作项仍为GOV-API-001。新增 tests/account-management-http.integration.test.ts，实际启动隔离Next dev server，使用AUTH_PERSISTENCE_TEST_DATABASE_URL建立唯一用户/session/device fixtures。
+- 覆盖profile PATCH；avatar GET/POST/DELETE；devices GET；device DELETE。断言认证拒绝、profile JSON边界/严格schema、头像multipart/文件大小/MIME/读写/删除/缓存头/429限流、设备列表所有权/无效和不存在设备/跨用户404/设备与session撤销/当前session cookie清除，以及DB与AuthAuditEvent读回。
+- 默认PR Shared CI集成测试步骤启用 ACCOUNT_HTTP_TEST_ENABLED=true；集成runner自动发现新 .integration.test.ts 文件。测试本地默认跳过，需用户显式启用且配置测试DB；没有创建或重置本地DB。
+- 明确缺口：HTTP路径上的DB/audit写入失败注入尚未覆盖；service-level rollback tests不计为HTTP acceptance。该批次需等待精确PR Shared CI通过。

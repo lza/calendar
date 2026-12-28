@@ -6294,7 +6294,56 @@
           "Cover deferred after() work and SMTP outcomes where the route uses them.",
           "Run as part of default PR Shared CI; an opt-in suite not enabled in Shared CI does not count."
         ],
-        "gate": "All 39 HTTP methods require explicit acceptance evidence before closing this work item; do not infer coverage from service/DB tests."
+        "gate": "All 39 HTTP methods require explicit acceptance evidence before closing this work item; do not infer coverage from service/DB tests.",
+        "firstBatchAccountManagement": {
+          "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+          "auditedHead": "3c6ed1104b9323b8c19493134d810eec54b2bd45",
+          "testFile": "tests/account-management-http.integration.test.ts",
+          "routePaths": [
+            "app/api/account/profile/route.ts",
+            "app/api/account/avatar/route.ts",
+            "app/api/account/devices/route.ts",
+            "app/api/account/devices/[deviceId]/route.ts"
+          ],
+          "httpMethods": [
+            [
+              "PATCH",
+              "/api/account/profile"
+            ],
+            [
+              "GET",
+              "/api/account/avatar"
+            ],
+            [
+              "POST",
+              "/api/account/avatar"
+            ],
+            [
+              "DELETE",
+              "/api/account/avatar"
+            ],
+            [
+              "GET",
+              "/api/account/devices"
+            ],
+            [
+              "DELETE",
+              "/api/account/devices/[deviceId]"
+            ]
+          ],
+          "acceptanceEvidence": [
+            "Actual Next.js Route Handler HTTP requests against an isolated Next dev server and the explicitly configured test PostgreSQL database.",
+            "Authenticated and unauthenticated responses; strict profile JSON parsing and Zod validation; persisted nickname and PROFILE_UPDATED audit event.",
+            "Avatar missing/invalid form, invalid file, zero-size and oversize file rejection; successful upload/read/delete, response headers, persisted bytes and AVATAR_* audit events.",
+            "Avatar per-user rate limit reaches 429 with Retry-After and no-store.",
+            "Device owner-scoped list DTO, DEVICES_LISTED audit event, invalid/missing/foreign IDs, secondary-device revocation and current-session revocation/cookie deletion.",
+            "Database state assertions for profile, avatar bytes, device state, session revocation and audit rows."
+          ],
+          "knownGaps": [
+            "HTTP failure-injection branches for database/audit write failures are not covered in this first batch; existing service integration tests continue to cover atomic rollback. A safe cross-process HTTP failure injection design is still required.",
+            "The test is enabled in default PR Shared CI via ACCOUNT_HTTP_TEST_ENABLED=true; it remains opt-in for local runs and requires the user-provided AUTH_PERSISTENCE_TEST_DATABASE_URL."
+          ]
+        }
       }
     },
     "tableServiceAccessAudit": {

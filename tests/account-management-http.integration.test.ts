@@ -1,0 +1,381 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createServer } from "node:net";
+import { rm } from "node:fs/promises";
+import { test } from "node:test";
+import path from "node:path";
+import { eq, sql } from "drizzle-orm";
+import { db } from "../lib/db/client";
+import { authAuditEvent, authDevice, authSession, user } from "../lib/db/schema";
+import { hashPassword } from "../lib/password";
+import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+
+const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
+const explicitlyEnabled = process.env.ACCOUNT_HTTP_TEST_ENABLED === "true";
+
+function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+async function reservePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Unable to reserve an HTTP test port");
+  const port = address.port;
+  await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  return port;
+}
+
+async function waitForServer(child: ChildProcess, url: string, output: () => string) {
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error("Isolated Next.js server exited before becoming ready.\n" + output());
+    }
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(1_500) });
+      if (response.status > 0) return;
+    } catch {
+      // The isolated dev server is still compiling or binding its local port.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("Timed out waiting for the isolated Next.js HTTP server.\n" + output());
+}
+
+async function stopServer(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise<void>((resolve) => {
+    const forceKill = setTimeout(() => child.kill("SIGKILL"), 8_000);
+    child.once("close", () => {
+      clearTimeout(forceKill);
+      resolve();
+    });
+    child.kill("SIGTERM");
+  });
+}
+
+type SessionFixture = { id: string; token: string };
+
+test("account profile, avatar and device routes expose their HTTP and persisted outcomes", {
+  skip: !explicitlyEnabled || !databaseUrl,
+  timeout: 240_000,
+}, async () => {
+  if (!databaseUrl) return;
+
+  const userIds: string[] = [];
+  const port = await reservePort();
+  const baseUrl = "http://127.0.0.1:" + port;
+  const distDir = ".next-account-http-" + randomUUID();
+  const ownerIp = "198.51.100." + (1 + Math.floor(Math.random() * 253));
+  const rateLimitIp = "203.0.113." + (1 + Math.floor(Math.random() * 253));
+  let child: ChildProcess | undefined;
+  let serverOutput = "";
+  const appendServerOutput = (chunk: Buffer | string) => {
+    serverOutput = (serverOutput + chunk.toString()).slice(-24_000);
+  };
+
+  const createAccount = async (prefix: string) => {
+    const created = await createUserWithCredential({
+      id: randomUUID(),
+      email: prefix + "-" + randomUUID() + "@example.invalid",
+      passwordHash: await hashPassword(randomBytes(24).toString("base64url")),
+      nickname: "HTTP验收用户",
+      role: "USER",
+      updatedAt: new Date(),
+    }, {
+      authScheme: "LEGACY_SCRYPT",
+      credentialVersion: 0,
+      updatedAt: new Date(),
+    });
+    userIds.push(created.id);
+    return created.id;
+  };
+
+  const createDevice = async (userId: string) => {
+    const id = randomUUID();
+    await db.insert(authDevice).values({
+      id,
+      userId,
+      publicKeySpki: Buffer.from([0x30, 0x00]),
+      label: "HTTP acceptance device",
+    });
+    return id;
+  };
+
+  const createSession = async (userId: string, deviceId: string | null): Promise<SessionFixture> => {
+    const token = randomBytes(32).toString("hex");
+    const id = randomUUID();
+    const expiryResult = await db.execute(sql.raw(
+      "SELECT clock_timestamp() + INTERVAL '10 minutes' AS expiresat",
+    ));
+    const rawExpiry = (expiryResult.rows[0] as { expiresat?: Date | string } | undefined)?.expiresat;
+    if (!rawExpiry) throw new Error("Unable to calculate HTTP test session expiry");
+    const expiresAt = rawExpiry instanceof Date ? rawExpiry : new Date(rawExpiry);
+    await db.insert(authSession).values({
+      id,
+      tokenHash: hashToken(token),
+      userId,
+      expiresAt,
+      credentialVersion: 0,
+      deviceId,
+      deviceOwnerId: deviceId ? userId : null,
+    });
+    return { id, token };
+  };
+
+  const send = async (route: string, init: RequestInit = {}, token?: string, ip = ownerIp) => {
+    const headers = new Headers(init.headers);
+    headers.set("Sec-Fetch-Site", "same-origin");
+    headers.set("X-Real-IP", ip);
+    if (token) headers.set("Cookie", "calendar_auth=" + token);
+    return fetch(baseUrl + route, { ...init, headers });
+  };
+
+  try {
+    const ownerId = await createAccount("account-http-owner");
+    const rateLimitUserId = await createAccount("account-http-rate");
+    const foreignUserId = await createAccount("account-http-foreign");
+
+    const deviceA = await createDevice(ownerId);
+    const deviceB = await createDevice(ownerId);
+    const foreignDevice = await createDevice(foreignUserId);
+    const currentSession = await createSession(ownerId, deviceA);
+    const secondarySession = await createSession(ownerId, deviceB);
+    const rateLimitSession = await createSession(rateLimitUserId, null);
+
+    child = spawn(process.execPath, [
+      path.join(process.cwd(), "node_modules/next/dist/bin/next"),
+      "dev",
+      "--hostname", "127.0.0.1",
+      "--port", String(port),
+    ], {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl,
+        DATABASE_ENVIRONMENT: "test",
+        AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
+        NEXT_DIST_DIR: distDir,
+        NEXT_TELEMETRY_DISABLED: "1",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.stdout?.on("data", appendServerOutput);
+    child.stderr?.on("data", appendServerOutput);
+    await waitForServer(child, baseUrl + "/api/account/devices", () => serverOutput);
+
+    // Authentication gates are checked before request parsing or route-specific work.
+    assert.equal((await send("/api/account/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nickname: "未登录" }),
+    })).status, 401);
+    assert.equal((await send("/api/account/avatar")).status, 401);
+    assert.equal((await send("/api/account/avatar", { method: "POST" })).status, 401);
+    assert.equal((await send("/api/account/avatar", { method: "DELETE" })).status, 401);
+    assert.equal((await send("/api/account/devices")).status, 401);
+    assert.equal((await send("/api/account/devices/" + deviceA, { method: "DELETE" })).status, 401);
+
+    // Profile JSON parsing, bounded body, strict Zod shape and successful persistence.
+    const malformedProfile = await send("/api/account/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: "{",
+    }, currentSession.token);
+    assert.equal(malformedProfile.status, 400);
+
+    const oversizedProfile = await send("/api/account/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nickname: "x".repeat(20 * 1024) }),
+    }, currentSession.token);
+    assert.equal(oversizedProfile.status, 413);
+
+    const invalidProfile = await send("/api/account/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nickname: "合法昵称", role: "ADMIN" }),
+    }, currentSession.token);
+    assert.equal(invalidProfile.status, 422);
+
+    const profileUpdate = await send("/api/account/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nickname: "HTTP验收昵称" }),
+    }, currentSession.token);
+    assert.equal(profileUpdate.status, 200, serverOutput);
+    const profileBody = await profileUpdate.json() as { user: { id: string; email: string; nickname: string; role: string } };
+    assert.equal(profileBody.user.id, ownerId);
+    assert.equal(profileBody.user.nickname, "HTTP验收昵称");
+    assert.equal(profileBody.user.role, "USER");
+    const [storedProfile] = await db.select({ nickname: user.nickname }).from(user).where(eq(user.id, ownerId));
+    assert.equal(storedProfile?.nickname, "HTTP验收昵称");
+
+    // Avatar GET is audited even when no avatar exists.
+    const missingAvatar = await send("/api/account/avatar", {}, currentSession.token);
+    assert.equal(missingAvatar.status, 404);
+    assert.equal(missingAvatar.headers.get("Cache-Control"), "private, no-store");
+
+    const invalidContentType = await send("/api/account/avatar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    }, currentSession.token);
+    assert.equal(invalidContentType.status, 400);
+
+    const emptyForm = new FormData();
+    const missingFile = await send("/api/account/avatar", { method: "POST", body: emptyForm }, currentSession.token);
+    assert.equal(missingFile.status, 400);
+
+    const extraFieldForm = new FormData();
+    extraFieldForm.append("avatar", "not-a-file");
+    extraFieldForm.append("extra", "unexpected");
+    const extraFields = await send("/api/account/avatar", { method: "POST", body: extraFieldForm }, currentSession.token);
+    assert.equal(extraFields.status, 400);
+
+    const textAvatarForm = new FormData();
+    textAvatarForm.append("avatar", "not-a-file");
+    const invalidAvatarValue = await send("/api/account/avatar", { method: "POST", body: textAvatarForm }, currentSession.token);
+    assert.equal(invalidAvatarValue.status, 400);
+
+    const emptyFileForm = new FormData();
+    emptyFileForm.append("avatar", new Blob([], { type: "image/png" }), "empty.png");
+    const emptyFile = await send("/api/account/avatar", { method: "POST", body: emptyFileForm }, currentSession.token);
+    assert.equal(emptyFile.status, 413);
+
+    const invalidMimeForm = new FormData();
+    invalidMimeForm.append("avatar", new Blob([Buffer.from([1, 2, 3, 4])], { type: "image/png" }), "invalid.png");
+    const invalidMime = await send("/api/account/avatar", { method: "POST", body: invalidMimeForm }, currentSession.token);
+    assert.equal(invalidMime.status, 415);
+
+    const oversizedBytes = Buffer.alloc(2 * 1024 * 1024 + 1);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(oversizedBytes);
+    const oversizedForm = new FormData();
+    oversizedForm.append("avatar", new Blob([oversizedBytes], { type: "image/png" }), "oversized.png");
+    const oversizedAvatar = await send("/api/account/avatar", { method: "POST", body: oversizedForm }, currentSession.token);
+    assert.equal(oversizedAvatar.status, 413);
+
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const uploadForm = new FormData();
+    uploadForm.append("avatar", new Blob([pngBytes], { type: "image/png" }), "avatar.png");
+    const avatarUpload = await send("/api/account/avatar", { method: "POST", body: uploadForm }, currentSession.token);
+    assert.equal(avatarUpload.status, 200, serverOutput);
+    assert.deepEqual(await avatarUpload.json(), { success: true });
+
+    const [storedAvatar] = await db.select({
+      avatarData: user.avatarData,
+      avatarMimeType: user.avatarMimeType,
+    }).from(user).where(eq(user.id, ownerId));
+    assert.deepEqual(Buffer.from(storedAvatar?.avatarData ?? []), pngBytes);
+    assert.equal(storedAvatar?.avatarMimeType, "image/png");
+
+    const avatarRead = await send("/api/account/avatar", {}, currentSession.token);
+    assert.equal(avatarRead.status, 200);
+    assert.equal(avatarRead.headers.get("Content-Type"), "image/png");
+    assert.equal(avatarRead.headers.get("Content-Length"), String(pngBytes.byteLength));
+    assert.equal(avatarRead.headers.get("Cache-Control"), "private, no-store");
+    assert.equal(avatarRead.headers.get("X-Content-Type-Options"), "nosniff");
+    assert.deepEqual(Buffer.from(await avatarRead.arrayBuffer()), pngBytes);
+
+    const avatarDelete = await send("/api/account/avatar", { method: "DELETE" }, currentSession.token);
+    assert.equal(avatarDelete.status, 200);
+    assert.deepEqual(await avatarDelete.json(), { success: true });
+    const [deletedAvatar] = await db.select({
+      avatarData: user.avatarData,
+      avatarMimeType: user.avatarMimeType,
+      avatarUpdatedAt: user.avatarUpdatedAt,
+    }).from(user).where(eq(user.id, ownerId));
+    assert.equal(deletedAvatar?.avatarData, null);
+    assert.equal(deletedAvatar?.avatarMimeType, null);
+    assert.equal(deletedAvatar?.avatarUpdatedAt, null);
+
+    const missingAfterDelete = await send("/api/account/avatar", {}, currentSession.token);
+    assert.equal(missingAfterDelete.status, 404);
+
+    // A separate user/IP isolates the per-user avatar write bucket. Invalid
+    // forms still consume a bucket because rate limiting precedes parsing.
+    for (let i = 0; i < 10; i += 1) {
+      const form = new FormData();
+      const response = await send("/api/account/avatar", { method: "POST", body: form }, rateLimitSession.token, rateLimitIp);
+      assert.equal(response.status, 400, "avatar form should be parsed after rate limiting");
+    }
+    const rateLimitedForm = new FormData();
+    const rateLimited = await send("/api/account/avatar", { method: "POST", body: rateLimitedForm }, rateLimitSession.token, rateLimitIp);
+    assert.equal(rateLimited.status, 429);
+    assert.ok(Number(rateLimited.headers.get("Retry-After")) > 0);
+    assert.equal(rateLimited.headers.get("Cache-Control"), "no-store");
+
+    // Device list returns an owner-scoped DTO and atomically appends its audit event.
+    const deviceList = await send("/api/account/devices", {}, currentSession.token);
+    assert.equal(deviceList.status, 200, serverOutput);
+    assert.equal(deviceList.headers.get("Cache-Control"), "no-store");
+    assert.equal(deviceList.headers.get("Pragma"), "no-cache");
+    const deviceListBody = await deviceList.json() as { devices: Array<{ id: string; isCurrentSession: boolean }> };
+    assert.equal(deviceListBody.devices.length, 2);
+    assert.equal(deviceListBody.devices.find((item) => item.id === deviceA)?.isCurrentSession, true);
+    assert.equal(deviceListBody.devices.find((item) => item.id === deviceB)?.isCurrentSession, false);
+
+    // Device deletion validates IDs and does not reveal another user's device.
+    assert.equal((await send("/api/account/devices/not-a-uuid", { method: "DELETE" }, currentSession.token)).status, 400);
+    assert.equal((await send("/api/account/devices/" + randomUUID(), { method: "DELETE" }, currentSession.token)).status, 404);
+    assert.equal((await send("/api/account/devices/" + foreignDevice, { method: "DELETE" }, currentSession.token)).status, 404);
+
+    const revokeSecondary = await send("/api/account/devices/" + deviceB, { method: "DELETE" }, currentSession.token);
+    assert.equal(revokeSecondary.status, 200, serverOutput);
+    const secondaryBody = await revokeSecondary.json() as { revoked: boolean; sessionsRevoked: number; currentSessionRevoked: boolean };
+    assert.equal(secondaryBody.revoked, true);
+    assert.equal(secondaryBody.sessionsRevoked, 1);
+    assert.equal(secondaryBody.currentSessionRevoked, false);
+    const [secondaryDeviceRow] = await db.select({
+      status: authDevice.status,
+      revokedAt: authDevice.revokedAt,
+    }).from(authDevice).where(eq(authDevice.id, deviceB));
+    assert.equal(secondaryDeviceRow?.status, "REVOKED");
+    assert.ok(secondaryDeviceRow?.revokedAt);
+    const [secondarySessionRow] = await db.select({ revokedAt: authSession.revokedAt })
+      .from(authSession).where(eq(authSession.id, secondarySession.id));
+    assert.ok(secondarySessionRow?.revokedAt);
+    const [currentSessionStillActive] = await db.select({ revokedAt: authSession.revokedAt })
+      .from(authSession).where(eq(authSession.id, currentSession.id));
+    assert.equal(currentSessionStillActive?.revokedAt, null);
+
+    const revokeCurrent = await send("/api/account/devices/" + deviceA, { method: "DELETE" }, currentSession.token);
+    assert.equal(revokeCurrent.status, 200, serverOutput);
+    const currentBody = await revokeCurrent.json() as { revoked: boolean; currentSessionRevoked: boolean };
+    assert.equal(currentBody.revoked, true);
+    assert.equal(currentBody.currentSessionRevoked, true);
+    assert.ok((revokeCurrent.headers.get("set-cookie") ?? "").includes("calendar_auth="));
+    const [currentSessionRow] = await db.select({ revokedAt: authSession.revokedAt })
+      .from(authSession).where(eq(authSession.id, currentSession.id));
+    assert.ok(currentSessionRow?.revokedAt);
+
+    const events = await db.select().from(authAuditEvent).where(eq(authAuditEvent.userId, ownerId));
+    const profileEvent = events.find((event) => event.eventType === "PROFILE_UPDATED");
+    assert.ok(profileEvent);
+    assert.equal((profileEvent.metadata as Record<string, unknown>)["operationKey"], "calendar.account.profile.patch");
+    const avatarUploadEvent = events.find((event) => event.eventType === "AVATAR_UPLOADED");
+    assert.ok(avatarUploadEvent);
+    assert.equal((avatarUploadEvent.metadata as Record<string, unknown>)["operationKey"], "calendar.account.avatar.post");
+    const avatarAccessEvents = events.filter((event) => event.eventType === "AVATAR_ACCESSED");
+    assert.equal(avatarAccessEvents.length, 3);
+    assert.equal(avatarAccessEvents.some((event) => (event.metadata as Record<string, unknown>)["found"] === true), true);
+    assert.equal(avatarAccessEvents.some((event) => (event.metadata as Record<string, unknown>)["found"] === false), true);
+    assert.equal(events.filter((event) => event.eventType === "AVATAR_DELETED").length, 1);
+    const listedEvent = events.find((event) => event.eventType === "DEVICES_LISTED");
+    assert.ok(listedEvent);
+    assert.equal((listedEvent.metadata as Record<string, unknown>)["deviceCount"], 2);
+    const revokedEvents = events.filter((event) => event.eventType === "DEVICE_REVOKED");
+    assert.equal(revokedEvents.length, 2);
+    assert.equal(revokedEvents.every((event) => (event.metadata as Record<string, unknown>)["operationKey"] === "calendar.account.devices.deviceid.delete"), true);
+  } finally {
+    if (child) await stopServer(child);
+    await deleteUserFixtures(userIds);
+    await rm(path.join(process.cwd(), distDir), { recursive: true, force: true });
+  }
+});

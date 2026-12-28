@@ -632,3 +632,10 @@ WP0 CLOSED；GOV-DB-006仍是唯一ACTIVE；31 Route Handler HTTP acceptance尚�
 - 关闭证据：24表/225列crosswalk exact parity；23 transaction-owning modules/50 literal callback bodies有界审查；39/39 Catalog implementation与operation-key persistence verified；精确HEAD PR Shared CI 46/46 success。
 - 39/39 Catalog outcome仍PENDING，未声称HTTP acceptance完成。冷Provider文件I/O、User/credential生命周期、AuthAuditEvent读侧、SecureChannel及key rotation等边界已明确记录并分派未来阶段，不阻止本次有界证据审查关闭。
 - 当前唯一ACTIVE转为GOV-API-001（31路径/39方法实际HTTP handler acceptance）；Stage1 G4总体仍IN_PROGRESS。
+
+
+### GOV-API-001 — first account-management HTTP batch (2026-12-28)
+
+- 新增实际HTTP integration suite覆盖profile PATCH、avatar GET/POST/DELETE、devices GET、device DELETE六方法；断言status/body/headers、认证、输入边界、DB持久化、审计事件、限流、设备所有权与session/cookie撤销。
+- 默认PR Shared CI integration-test step设置 ACCOUNT_HTTP_TEST_ENABLED=true；本地仍需显式启用并使用用户配置的test DB。CI未通过前不计入accepted。
+- HTTP audit/database failure injection尚未覆盖，保留PENDING；下一子批次为Calendar user/admin路由，不另开活动事项。

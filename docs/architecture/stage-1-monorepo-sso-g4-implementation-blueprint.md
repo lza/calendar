@@ -2952,3 +2952,22 @@ All ChinaFestival mutations recheck ADMIN under a locked User row. Create, patch
 - The suite must run in default PR Shared CI; the existing opt-in suite is not accepted coverage while its flag is absent. Service/DB tests do not substitute for HTTP handler tests.
 - After GOV-API-001 closes, the only next item is the existing 13 REVIEW_REQUIRED asset and logger-owner disposition work package; do not activate it before route acceptance closes.
 - Stage 1 G4 remains IN_PROGRESS. The 13 REVIEW_REQUIRED assets and logger ownership blocker remain in the existing queue and are not opened in parallel with GOV-API-001.
+
+
+## 84. GOV-API-001 first HTTP acceptance batch — account profile, avatar and devices (2026-12-28)
+
+### 84.1 Scope
+
+The first actual-handler HTTP batch covers six methods across four existing route files: PATCH /api/account/profile; GET/POST/DELETE /api/account/avatar; GET /api/account/devices; and DELETE /api/account/devices/[deviceId]. This remains a bounded sub-batch of the single active GOV-API-001 work item; it does not open a second work item.
+
+### 84.2 Test harness and evidence
+
+- New integration suite: tests/account-management-http.integration.test.ts. It launches an isolated Next.js dev server with a unique NEXT_DIST_DIR, connects only to AUTH_PERSISTENCE_TEST_DATABASE_URL, creates unique user/session/device fixtures and removes user-owned fixtures after the HTTP run.
+- The suite invokes actual HTTP methods and asserts authentication gates, profile JSON size/shape, persisted nickname and audit event; avatar form/file validation, 2 MiB file limit, response cache/content headers, byte persistence/readback/delete and audit events; per-user 429 rate limiting; device owner scoping, list DTO, invalid/missing/foreign IDs, dependent session revocation, current-session cookie deletion and audit results.
+- scripts/run-integration-tests.mjs already discovers all *.integration.test.ts files. The default PR Shared CI integration-test step now sets ACCOUNT_HTTP_TEST_ENABLED=true, so this test is not silently skipped in the required CI gate. Local execution remains opt-in and requires the explicitly configured test DB.
+- The suite leaves immutable AuthAuditEvent rows as test evidence in the disposable CI database; fixture cleanup removes user-owned mutable rows. It never creates or resets a local database.
+
+### 84.3 Explicit limits
+
+- This batch does not accept all 39 HTTP methods; it covers six. HTTP database/audit failure-injection branches need a safe cross-process injection design and remain PENDING; existing service-level rollback tests are not substituted for HTTP acceptance.
+- The batch is not accepted until the exact PR Shared CI run for its commit succeeds. GOV-API-001 remains the only active item; next sub-batch is the existing Calendar user/admin route acceptance group, not a parallel work item.
