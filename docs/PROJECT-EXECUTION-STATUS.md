@@ -6303,3 +6303,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - GOV-GOVERNANCE-004：G0/G1/G2/G3 全部完成；G4 不适用（执行治理约束，不授权业务运行时代码）。本工作项关闭，不再保持 ACTIVE。
 - 下一唯一活动项：`STAGE1-G4-24TABLE-CRUD-PARITY`，仅处理既有 G4 清单中的 24 张表 / 225 列 CRUD 与 Operation/Audit Catalog 一致性；验收前不得启动 31 Route Handler HTTP acceptance 或其他队列事项。
 - 阶段视图：WP0 CLOSED；阶段 1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段 2–10 的 G0–G4 均 NOT_STARTED。PR #72 仍 Open / Draft / Unmerged，分支 HEAD 为 `e7f56801d83d6400b3a4bd1a556e1cfad25c29de`。
+
+
+## 2026-12-28 — 文档验收失败处置（Run 52213782143）
+
+- PR Shared CI Run `52213782143` / Job `161463557236` 在 `Validate global requirement traceability matrix` 失败；其余已执行步骤成功。错误来自文档字段与现有检查器合同不一致，并非业务测试或数据库测试失败。
+- `GOV-GOVERNANCE-004` 的证据单元将 Run ID 包在 Markdown 反引号中，未满足现有校验器 `Run\\s+\\d+` 的可机器识别格式；已移除 Run ID 的反引号，保留精确 SHA / Run / Job / 成功结论。
+- 活动工作项声明使用 `STAGE1-G4-24TABLE-CRUD-PARITY`，不符合既有活动项策略要求的 GOV ID + em dash + title。已将其登记到现有中央追踪矩阵为 `GOV-DB-006`，关联 ADR-003 / ADR-004；未新建任务系统。范围仍严格限定 24 张表 / 225 列 CRUD 与 Operation/Audit Catalog 一致性。
+- ADR-034、中央矩阵和执行台账同步为 `GOV-DB-006` 唯一 ACTIVE；31 Route Handler HTTP acceptance 仍是唯一下一项。其他 G4 事项不启动。
+- 本次为校验器合同驱动的文档修复；未修改运行时代码、schema、migration、测试行为或 CI workflow。等待修复后精确 SHA 的 PR Shared CI 验收。
