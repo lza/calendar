@@ -15189,8 +15189,96 @@
         "Service/DB integration tests do not replace direct Route Handler HTTP acceptance.",
         "No fresh PostgreSQL catalog parity was performed."
       ]
+    },
+    "keyRegistryAndRotationLifecycleAudit": {
+      "auditedSourceHead": "1b9ca0da4b786a5a9d0da1e996ff98bd76ebe2df",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_LIFECYCLE_EVIDENCE_COMPLETE",
+      "method": "Read-only source/schema/test/runbook inspection; no key material access, runtime execution, database access, or local test execution.",
+      "tables": [
+        {
+          "table": "OpaqueServerKeyVersion",
+          "declaredColumns": 7,
+          "insert": [
+            "id",
+            "purpose",
+            "algorithm",
+            "status",
+            "activatedAt"
+          ],
+          "read": [
+            "id",
+            "purpose",
+            "algorithm",
+            "status",
+            "createdAt",
+            "activatedAt",
+            "retiredAt"
+          ],
+          "defaulted": [
+            "createdAt"
+          ],
+          "productionOwners": [
+            "scripts/register-auth-key-metadata.ts",
+            "scripts/audit-auth-key-registry.ts",
+            "lib/security/auth-key-rotation.ts"
+          ],
+          "test": "tests/key-registry-audit.test.ts",
+          "fieldDisposition": "PARTIAL_CRUD; retiredAt update caller not found"
+        },
+        {
+          "table": "AuthKeyRotation",
+          "declaredColumns": 10,
+          "insert": [
+            "id",
+            "oldKekId",
+            "oldKekPurpose",
+            "newKekId",
+            "newKekPurpose",
+            "updatedAt"
+          ],
+          "read": [
+            "id",
+            "status"
+          ],
+          "defaulted": [
+            "status",
+            "startedAt"
+          ],
+          "pending": [
+            "failureCode",
+            "completedAt"
+          ],
+          "productionOwner": "lib/security/auth-key-rotation.ts",
+          "test": null,
+          "fieldDisposition": "INSERT_ONLY_LIFECYCLE_INCOMPLETE"
+        }
+      ],
+      "rotationWorkflow": {
+        "implemented": [
+          "startAuthKeyRotation serializable intent insert",
+          "old/new registry row locks and status validation",
+          "in-flight guard and partial unique index",
+          "atomic key-file replacement primitive"
+        ],
+        "notFound": [
+          "state transition update/delete callers",
+          "PostgreSQL lifecycle integration test",
+          "DEK rewrap worker/caller",
+          "crash reconciliation",
+          "application write-quiescence coordinator",
+          "zero-reference retirement procedure"
+        ],
+        "status": "NOT_AUTOMATED"
+      },
+      "limitations": [
+        "No key material was read or changed.",
+        "No local test or database command was executed.",
+        "No key rotation helper PostgreSQL test was found in the inspected test paths.",
+        "Registry lifecycle status alone does not prove zero references."
+      ]
     }
   },
-  "auditedHead": "171ba9261d0dbfbd8bdffa6fd6e06addbd85ef57",
+  "auditedHead": "1b9ca0da4b786a5a9d0da1e996ff98bd76ebe2df",
   "auditedAt": "2026-12-28"
 }

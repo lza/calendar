@@ -2192,3 +2192,37 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - The login-start and registration-start operation keys are asserted in the corresponding integration tests and passed to the persistence helpers; this batch did not claim exhaustive outcomes for their Route Handlers. Direct HTTP acceptance remains distinct from service/DB integration evidence.
 - The 39-entry / 31-route Operation/Audit Catalog snapshot from §64 remains 39/39 implementation-verified and operation-key-persisted, with 39/39 outcome coverage still pending. This batch does not change those counts.
 - Evidence-only: no runtime, schema, migration, test behavior, CI workflow, workspace, database, key-file or deployment changes or execution. GOV-DB-006 remains the sole ACTIVE item.
+
+
+## 66. OpaqueServerKeyVersion / AuthKeyRotation schema-field and lifecycle evidence (2026-12-28)
+
+**Audited source baseline:** `1b9ca0da4b786a5a9d0da1e996ff98bd76ebe2df`. This is an evidence-only continuation of GOV-DB-006. It distinguishes implemented registry operations and the rotation-start primitive from the documented-but-not-implemented rotation workflow.
+
+### 66.1 OpaqueServerKeyVersion — 7 columns
+
+- Schema: `lib/db/schema/auth-keys.ts` (blob `4c7be2e4c1a1c8ca54975b62af4cd28da778a9bf`). Production persistence surfaces: `scripts/register-auth-key-metadata.ts` (blob `b65b03e3b298f0da591d0804c555395de2e388ff`), `scripts/audit-auth-key-registry.ts` (blob `d79d6a119a7c23f5b77a99788fe04a5bf5ed6b0c`), and `lib/security/auth-key-rotation.ts` (blob `1a9347ed8a95a2857cc4efe405cac558f4e11549`).
+- Registration reads all existing rows under FOR UPDATE in a SERIALIZABLE transaction; validates file/database identity, purpose, algorithm and lifecycle consistency; inserts missing file inventory rows only. Explicit insert fields are id/purpose/algorithm/status/activatedAt; createdAt is database-defaulted; existing lifecycle states are deliberately not overwritten.
+- Read-only audit selects id/purpose/status/algorithm and compares the database inventory with key-file descriptors and active KEK selector. Rotation-start helper locks the old/new key rows and selects id/purpose/status; it validates KEK purpose and allowed statuses before inserting the rotation intent.
+- Field disposition: id/purpose/algorithm/status have insert/read/validation evidence; createdAt has database-default evidence; activatedAt is explicitly populated on initial registration of active keys (null for non-active KEKs); retiredAt has schema-only evidence in the inspected production call graph. No production retirement update was found in this bounded source inspection. Therefore the table is PARTIAL, not CRUD-complete.
+- Test evidence: tests/key-registry-audit.test.ts covers file/registry consistency, missing material/records, purpose/algorithm mismatch, active KEK mismatch, retired key still present, PREPARED KEK and non-KEK selector constraints. tests/init-auth-key-file.test.ts covers safe initial file creation refusal to overwrite. No database integration test was found in the inspected paths proving registration transaction field outcomes or key-version lifecycle transitions.
+
+### 66.2 AuthKeyRotation — 10 columns
+
+- Schema: lib/db/schema/auth-keys.ts (same blob). The only production DB access helper found in the inspected repository tree is startAuthKeyRotation in lib/security/auth-key-rotation.ts.
+- The helper validates distinct bounded IDs, locks both registry rows in deterministic ID order, validates old KEK status ACTIVE/RETIRING and new KEK status PREPARED, rejects an existing in-flight rotation, then inserts a PREPARING intent in a SERIALIZABLE transaction. The partial unique index is an additional concurrent-writer guard; SQLSTATE 23505 / 40001 are converted to a null result.
+- Explicit insert fields are id/oldKekId/oldKekPurpose/newKekId/newKekPurpose/updatedAt; status and startedAt use schema defaults. failureCode/completedAt have no production write/read caller found in this inspection. No production UPDATE/DELETE or state-transition caller was found for AuthKeyRotation.
+- Field disposition: the inserted identity/key/purpose/updatedAt fields have creation evidence; status/startedAt have DB-default evidence and status is used by the in-flight predicate; failureCode/completedAt remain PENDING (schema declaration only); no production lifecycle transition advances PREPARING into the declared later statuses. All 10 columns are accounted for, but the table is INSERT-ONLY / LIFECYCLE-INCOMPLETE, not CRUD-complete.
+- The test files inspected for key registry and key-file safety do not exercise startAuthKeyRotation against PostgreSQL. The schema's partial unique index/check constraints are schema-level protections, not evidence that transition/recovery/rewrap/retirement procedures exist.
+
+### 66.3 Runbook vs implementation boundary
+
+- docs/security/kek-rotation-runbook.md explicitly states automated rotation/recovery/retirement commands are not implemented and must not be simulated by manually editing production key files or database state. It describes retain-before-switch, dual-key availability, write-quiescence, fail-closed reconciliation, and zero-reference retirement invariants.
+- lib/security/atomic-key-file.ts and tests/atomic-key-file.test.ts provide a guarded atomic replacement primitive (0600 temp file, fsync, atomic rename, expected SHA check, exclusive lock and fail-closed lock retention on directory-fsync uncertainty). This is a low-level file primitive only: it does not parse/validate lifecycle state, update registry rows, coordinate application writers, rewrap DEKs, reconcile crashes or authorize retirement.
+- FileKeyProvider exposes key inventory and active KEK selector and has provider/key-buffer unit tests. It has no close/destroy lifecycle API; the security documentation requires process restart for key-file changes. This does not constitute an automated rotation workflow.
+- Key IDs are not shown in the inspected current persistence call graph as live foreign-key references from encrypted business rows; zero-reference retirement therefore cannot be inferred from registry status. Existing security runbook requirements remain unfulfilled implementation work, not approval to retire keys.
+
+### 66.4 GOV-DB-006 disposition
+
+- OpaqueServerKeyVersion: PARTIAL CRUD; retirement timestamp/update lifecycle is not evidenced.
+- AuthKeyRotation: INSERT-ONLY; all state transitions, failure/recovery outcomes, DEK rewrap, reconciliation and retirement remain unimplemented/unverified.
+- Keep these gaps in GOV-DB-006; do not open a separate implementation work item or execute any key-file/database mutation as part of this evidence audit. No key material was read or changed. No local test or database command was executed in this batch.

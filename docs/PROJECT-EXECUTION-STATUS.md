@@ -6334,3 +6334,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Operation/Audit Catalog 仍为39条/31路由；39/39 implementation verified、39/39 operationKeyPersisted；39/39 outcomeCoverageStatus 仍 pending。服务/DB测试不等同于直接HTTP验收。
 - 本批仅更新既有蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。GOV-DB-006仍是唯一ACTIVE；PR #72保持Open / Draft / Unmerged。
 - 下一步仍在GOV-DB-006内：核验 OpaqueServerKeyVersion / AuthKeyRotation 全生命周期剩余调用与测试证据，随后再转入其余未闭合表；不启动31 Route Handler HTTP acceptance。
+
+
+## 2026-12-28 — GOV-DB-006：密钥登记与轮换表字段/生命周期证据批次
+
+- 精确源码审查基线：`1b9ca0da4b786a5a9d0da1e996ff98bd76ebe2df`。新增蓝图 §66，并更新既有 G4 asset manifest、中央追踪矩阵及执行台账。
+- OpaqueServerKeyVersion（7列）：初始登记事务锁定并校验现有行、只插入缺失元数据；只读审计比较 key file 与数据库的 id/purpose/status/algorithm；轮换启动 helper 读取并锁定 old/new key。retiredAt 未找到生产更新调用，故标记 PARTIAL，不宣称 CRUD 完成。
+- AuthKeyRotation（10列）：目前唯一生产 DB helper 为 startAuthKeyRotation；SERIALIZABLE 事务验证 old/new KEK、检查 in-flight 状态并插入 PREPARING。未找到生产状态 UPDATE/DELETE；failureCode/completedAt 仅 Schema 声明，保持 PENDING。该表定性为 INSERT-ONLY / LIFECYCLE-INCOMPLETE。
+- 安全 runbook 明确自动轮换、恢复和退役命令尚未实现；原子 key-file 替换模块仅提供底层文件原子替换/摘要/锁保护，不实现状态机、应用写入静默、DEK rewrap、恢复对账或零引用退役。没有执行密钥文件或数据库变更，也没有读取密钥材料。
+- 测试边界：key registry 单元测试验证清单一致性规则；key-file 测试验证初始化/原子替换/Provider 行为；本轮未找到针对 startAuthKeyRotation 的 PostgreSQL 生命周期集成测试。没有执行本地测试或数据库命令。
+- GOV-DB-006 仍为唯一 ACTIVE；下一步继续同一工作项中剩余表的生产访问与测试证据，不启动密钥轮换实现，也不启动31路由HTTP acceptance。
