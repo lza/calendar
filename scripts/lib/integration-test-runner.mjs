@@ -1,8 +1,11 @@
-export function collectIntegrationRunnerFailures(testResult, cleanupResult) {
+export function collectIntegrationRunnerFailures(testResults, cleanupResult) {
   const failures = [];
+  const stages = Array.isArray(testResults)
+    ? testResults
+    : [["integration tests", testResults]];
 
   for (const [stage, result] of [
-    ["integration tests", testResult],
+    ...stages,
     ["audit-trigger cleanup", cleanupResult],
   ]) {
     if (result.error) {

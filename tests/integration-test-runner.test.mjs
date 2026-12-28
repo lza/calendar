@@ -5,8 +5,14 @@ import { collectIntegrationRunnerFailures } from "../scripts/lib/integration-tes
 const success = { status: 0, signal: null, error: undefined };
 const failure = { status: 1, signal: null, error: undefined };
 
-test("returns no failures when tests and cleanup both succeed", () => {
-  assert.deepEqual(collectIntegrationRunnerFailures(success, success), []);
+test("returns no failures when test groups and cleanup all succeed", () => {
+  assert.deepEqual(
+    collectIntegrationRunnerFailures(
+      [["integration tests", success], ["isolated OPAQUE HTTP tests", success]],
+      success,
+    ),
+    [],
+  );
 });
 
 test("preserves the integration test failure when cleanup succeeds", () => {
@@ -15,17 +21,36 @@ test("preserves the integration test failure when cleanup succeeds", () => {
   ]);
 });
 
+test("preserves failures from both sequential test groups", () => {
+  assert.deepEqual(
+    collectIntegrationRunnerFailures(
+      [["integration tests", failure], ["isolated OPAQUE HTTP tests", { status: 2, signal: null, error: undefined }]],
+      success,
+    ),
+    [
+      { stage: "integration tests", kind: "exit", status: 1, signal: null },
+      { stage: "isolated OPAQUE HTTP tests", kind: "exit", status: 2, signal: null },
+    ],
+  );
+});
+
 test("fails when cleanup fails after successful integration tests", () => {
   assert.deepEqual(collectIntegrationRunnerFailures(success, failure), [
     { stage: "audit-trigger cleanup", kind: "exit", status: 1, signal: null },
   ]);
 });
 
-test("preserves both failures when tests and cleanup both fail", () => {
-  assert.deepEqual(collectIntegrationRunnerFailures(failure, { status: 2, signal: null, error: undefined }), [
-    { stage: "integration tests", kind: "exit", status: 1, signal: null },
-    { stage: "audit-trigger cleanup", kind: "exit", status: 2, signal: null },
-  ]);
+test("preserves both test-group and cleanup failures", () => {
+  assert.deepEqual(
+    collectIntegrationRunnerFailures(
+      [["integration tests", failure], ["isolated OPAQUE HTTP tests", success]],
+      { status: 2, signal: null, error: undefined },
+    ),
+    [
+      { stage: "integration tests", kind: "exit", status: 1, signal: null },
+      { stage: "audit-trigger cleanup", kind: "exit", status: 2, signal: null },
+    ],
+  );
 });
 
 test("preserves a test-runner spawn error when cleanup succeeds", () => {
@@ -35,6 +60,16 @@ test("preserves a test-runner spawn error when cleanup succeeds", () => {
       success,
     ),
     [{ stage: "integration tests", kind: "spawn", message: "test runner spawn failed" }],
+  );
+});
+
+test("preserves a sequential HTTP test spawn error", () => {
+  assert.deepEqual(
+    collectIntegrationRunnerFailures(
+      [["integration tests", success], ["isolated OPAQUE HTTP tests", { status: null, signal: null, error: new Error("HTTP test runner spawn failed") }]],
+      success,
+    ),
+    [{ stage: "isolated OPAQUE HTTP tests", kind: "spawn", message: "HTTP test runner spawn failed" }],
   );
 });
 

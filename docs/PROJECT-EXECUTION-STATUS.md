@@ -6640,3 +6640,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Activated existing `tests/opaque-login-http.integration.test.ts` in default PR Shared CI with `OPAQUE_HTTP_TEST_ENABLED=true`. It is intended to cover three unique methods: OPAQUE login start, OPAQUE login finish and OPAQUE recovery-code issuance/rotation. Adjacent oversized-body/legacy-auth probes are not counted as full method acceptance.
 - This activation commit has 21/39 previously CI-verified methods, 3/39 pending this commit's exact PR Shared CI, 15/39 without HTTP suite, and 0/39 fully accepted. No local database was created or tests run.
 - GOV-API-001 remains the sole ACTIVE work item. The only next sub-batch after this exact CI succeeds is the remaining SSO core HTTP methods; failure-injection/catch branch work remains a later bounded acceptance pass within GOV-API-001.
+
+
+
+### GOV-API-001 — OPAQUE HTTP CI failure diagnosis and test isolation correction
+
+- Exact PR Shared CI Run `52263002846` / Job `161621227026` failed at `tests/password-reset-request-audit.integration.test.ts:20`: expected two `PASSWORD_RESET_REQUESTED` audit rows, observed three; 153/154 integration tests passed.
+- Root cause: all integration test files were executed concurrently; OPAQUE HTTP suite's isolated Next.js process committed an additional forgot-password audit event while the rollback-transaction test performed a global event-type query. This is cross-process test-database interference, not evidence of a production audit defect.
+- Correction: sequentially run ordinary integration files, then the OPAQUE HTTP suite in its own Node test process, then audit-trigger cleanup. Preserve all assertions and immutable audit rows; add runner helper tests for each failure path.
+- No product runtime or schema changes; no local DB/test run. OPAQUE suite remains pending exact PR Shared CI for the corrective commit. PR #72 remains Open / Draft / Unmerged.
+- GOV-API-001 remains the sole ACTIVE item; do not start the remaining SSO HTTP methods until this exact CI succeeds.

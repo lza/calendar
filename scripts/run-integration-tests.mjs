@@ -4,23 +4,45 @@ import process from "node:process";
 import { resolve } from "node:path";
 import { collectIntegrationRunnerFailures } from "./lib/integration-test-runner.mjs";
 
+const opaqueHttpSuite = "tests/opaque-login-http.integration.test.ts";
 const files = (await readdir("tests"))
   .filter((name) => name.endsWith(".integration.test.ts"))
   .sort()
   .map((name) => resolve("tests", name));
 
-const result = spawnSync(
+const opaqueHttpFile = resolve(opaqueHttpSuite);
+const coreFiles = files.filter((file) => file !== opaqueHttpFile);
+const coreResult = spawnSync(
   process.execPath,
-  ["--import", "tsx", "--test", ...files],
+  ["--import", "tsx", "--test", ...coreFiles],
   { stdio: "inherit", env: process.env },
 );
+
+// This suite starts a separate Next.js process and commits real HTTP audit rows.
+// Run it only after rollback-transaction integration tests finish so its
+// committed PASSWORD_RESET_REQUESTED event cannot contaminate global audit
+// assertions in another concurrently executing test file.
+const opaqueHttpResult = files.includes(opaqueHttpFile)
+  ? spawnSync(
+      process.execPath,
+      ["--import", "tsx", "--test", opaqueHttpFile],
+      { stdio: "inherit", env: process.env },
+    )
+  : { status: 0, signal: null, error: undefined };
+
 const cleanup = spawnSync(
   process.execPath,
   ["scripts/cleanup-test-audit-triggers.mjs"],
   { stdio: "inherit", env: process.env },
 );
 
-const failures = collectIntegrationRunnerFailures(result, cleanup);
+const failures = collectIntegrationRunnerFailures(
+  [
+    ["integration tests", coreResult],
+    ["isolated OPAQUE HTTP tests", opaqueHttpResult],
+  ],
+  cleanup,
+);
 for (const failure of failures) {
   if (failure.kind === "spawn") {
     console.error(`Integration runner ${failure.stage} failed to start: ${failure.message}`);

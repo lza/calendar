@@ -6328,7 +6328,13 @@
               "HTTP DB/audit failure injection and applicable catch/internal-failure branches remain PENDING."
             ]
           }
-        ]
+        ],
+        "runnerIsolation": {
+          "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+          "issue": "OPAQUE HTTP suite sends a committed forgot-password request audit event from an isolated Next.js process while ordinary integration test files were executing concurrently; the global PASSWORD_RESET_REQUESTED assertion observed 3 rows instead of its two transaction-local rows.",
+          "correction": "Run all ordinary integration test files first, then execute tests/opaque-login-http.integration.test.ts in a separate sequential Node test process, then perform audit-trigger cleanup. Keep all suites and assertions enabled.",
+          "acceptance": "Exact PR Shared CI must pass the ordinary integration group, the isolated OPAQUE HTTP suite and cleanup. Do not weaken the PASSWORD_RESET_REQUESTED assertion or delete append-only audit rows."
+        }
       },
       "activeAcceptancePlan": {
         "status": "ACTIVE_GOV_API_001",

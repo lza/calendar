@@ -3080,3 +3080,20 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - The same suite contains bounded-body probes and adjacent legacy-auth checks; these are not used to inflate the counted method set.
 - At this commit: 21/39 unique methods have exact default-PR-CI HTTP suite evidence; three additional methods are enabled and pending this commit's exact PR Shared CI; 15 methods have no HTTP suite. Zero methods are fully accepted while HTTP failure-injection/catch-branch evidence remains open.
 - Do not begin other SSO methods until the exact PR Shared CI for this activation commit passes. No local PostgreSQL database was created or used; no local test execution is claimed.
+
+
+## 91. GOV-API-001 OPAQUE HTTP integration test isolation correction (2026-12-28)
+
+### 91.1 Exact failure and root cause
+
+- Exact PR Shared CI Run `52263002846`, Job `161621227026`, commit `09e138612226049b404ce8ce3cb1b750e46918dd`, failed only in `tests/password-reset-request-audit.integration.test.ts:20`: expected two `PASSWORD_RESET_REQUESTED` rows but observed three (153/154 tests passed).
+- `scripts/run-integration-tests.mjs` passed every `*.integration.test.ts` file to one Node `--test` invocation. The runner executed independent files concurrently.
+- The newly enabled `tests/opaque-login-http.integration.test.ts` starts a separate Next.js process and calls `POST /api/auth/forgot-password`, which commits an additional `PASSWORD_RESET_REQUESTED` audit event. The password-reset audit test queried by event type across the shared test database while that external HTTP write occurred. Its rollback transaction cannot hide another process's committed row.
+- This is a test execution isolation defect; the failed assertion does not establish a production audit logic defect. Preserve the assertion and append-only audit behavior.
+
+### 91.2 Bounded correction
+
+- Keep the existing integration suite inventory and all test assertions. Execute all ordinary integration files first; then execute `tests/opaque-login-http.integration.test.ts` in a separate sequential Node test process; run audit-trigger cleanup after both groups.
+- The runner must preserve and report failures from either group and cleanup independently. Add unit coverage for success, both group failures, spawn errors and cleanup failure.
+- No test is disabled, no assertion is weakened, no audit row is deleted, and no product runtime code or database policy changes.
+- Exact PR Shared CI for the correction must pass before the three OPAQUE methods can be marked CI_VERIFIED or the next SSO method batch begins. PR #72 remains Open / Draft / Unmerged.

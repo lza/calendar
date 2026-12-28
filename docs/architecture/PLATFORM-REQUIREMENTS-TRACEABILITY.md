@@ -647,3 +647,11 @@ WP0 CLOSED；GOV-DB-006仍是唯一ACTIVE；31 Route Handler HTTP acceptance尚�
 - 覆盖匿名拒绝、query/body/Zod校验、ADMIN/USER派生scope、PUBLIC/PERSONAL可见性、跨用户所有权、创建/更新/删除、settings持久化、响应DTO和成功审计operationKey。
 - 默认PR Shared CI集成步骤新增 `CALENDAR_USER_HTTP_TEST_ENABLED=true`；runner自动发现 `*.integration.test.ts`。本地仍需显式启用和用户配置的测试数据库。
 - 此批次精确PR Shared CI尚待运行；HTTP audit/database failure injection未覆盖，保持PENDING。通过后唯一下一子批次为既有Calendar admin十个HTTP方法。
+
+
+### GOV-API-001 — OPAQUE HTTP integration runner isolation correction (2026-12-28)
+
+- Exact PR Shared CI Run `52263002846` failed one audit integration assertion (expected 2, observed 3) because the OPAQUE HTTP suite committed a forgot-password audit event concurrently with a test that globally queried `PASSWORD_RESET_REQUESTED` rows.
+- Root cause is shared-test-database cross-process interference caused by concurrent integration test files, not demonstrated production behavior. Preserve the assertion and append-only audit ledger.
+- Correct runner order: ordinary integration test files first; OPAQUE HTTP suite in a separate sequential test process; audit-trigger cleanup last. Keep all tests enabled and report each group failure independently.
+- OPAQUE three-method suite remains IMPLEMENTED_PENDING_PR_SHARED_CI. No next SSO method batch until exact CI passes.
