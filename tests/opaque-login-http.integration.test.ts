@@ -469,6 +469,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
 
     // Exercise the legacy password-change handler with a real cookie-backed session.
     const legacyCookieValue = legacyLoginCookie.split(";")[0];
+    assert.ok(legacyCookieValue);
     const passwordHashBeforeChange = requiredAt(await db.select({ passwordHash: user.passwordHash })
       .from(user).where(eq(user.id, legacyUser.id)), 0).passwordHash;
     const wrongCurrentPassword = await fetch(baseUrl + "/api/account/password", {
@@ -542,10 +543,10 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     const passwordResetMessage = smtpSink.messages.find((message) => message.includes("/reset-password?token="));
     assert.ok(passwordResetMessage);
     const resetToken = passwordResetMessage.match(/reset-password\?token=([a-f0-9]{64})/i)?.[1];
-    assert.ok(resetToken, "password-reset email must contain a 256-bit bearer token");
+    assert.ok(resetEmailToken, "password-reset email must contain a 256-bit bearer token");
     const storedResetToken = requiredAt(await db.select().from(passwordResetToken)
       .where(eq(passwordResetToken.userId, legacyUser.id)), 0);
-    assert.equal(storedResetToken.tokenHash, hashToken(resetToken));
+    assert.equal(storedResetToken.tokenHash, hashToken(resetEmailToken));
     const resetRequestAudit = requiredAt(await db.select({
       eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
     }).from(authAuditEvent).where(and(
@@ -558,16 +559,16 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
 
     const resetPassword = "Bb2-" + randomBytes(24).toString("base64url");
     const resetPasswordResponse = await jsonRequest(baseUrl + "/api/auth/reset-password", {
-      token: resetToken,
+      token: resetEmailToken,
       password: resetPassword,
     });
     assert.equal(resetPasswordResponse.status, 200, "password reset failed: " + await resetPasswordResponse.clone().text());
     assert.deepEqual(await resetPasswordResponse.json(), { message: "密码已重置，请使用新密码登录。" });
     assert.equal((await db.select({ id: passwordResetToken.id }).from(passwordResetToken)
       .where(eq(passwordResetToken.userId, legacyUser.id))).length, 0);
-    const resetCredential = requiredAt(await db.select().from(userCredential)
+    const resetEmailCredential = requiredAt(await db.select().from(userCredential)
       .where(eq(userCredential.userId, legacyUser.id)), 0);
-    assert.equal(resetCredential.credentialVersion, 2);
+    assert.equal(resetEmailCredential.credentialVersion, 2);
     const resetSession = requiredAt(await db.select().from(authSession)
       .where(eq(authSession.tokenHash, hashToken(changedToken))), 0);
     assert.ok(resetSession.revokedAt);
@@ -963,26 +964,34 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.ok(enrolledRecord, "L1 enrollment record must remain present after password change");
     assert.equal(new TextDecoder().decode(enrolledRecord), "test-enrollment-record");
 
-    // A historical account without a credential row can still use the
-    // legacy reset flow; the transaction provisions version 1 atomically.
-    const legacyResetToken = randomBytes(32).toString("hex");
+    // Preserve the historical account-without-credential-row compatibility case
+    // independently from the email-driven password-reset flow above.
+    const historicalResetUserId = randomUUID();
+    const historicalResetUser = requiredAt(await db.insert(user).values({
+      id: historicalResetUserId,
+      email: "historical-reset-" + randomUUID() + "@example.invalid",
+      passwordHash: await hashPassword(randomBytes(24).toString("base64url")),
+      updatedAt: new Date(),
+    }).returning({ id: user.id }), 0);
+    userIds.push(historicalResetUser.id);
+    const historicalResetToken = randomBytes(32).toString("hex");
     await db.insert(passwordResetToken).values({
       id: randomUUID(),
-      userId: legacyUser.id,
-      tokenHash: hashToken(legacyResetToken),
+      userId: historicalResetUser.id,
+      tokenHash: hashToken(historicalResetToken),
       expiresAt: await databaseFutureDate(),
     });
-    const legacyReset = await jsonRequest(`${baseUrl}/api/auth/reset-password`, {
-      token: legacyResetToken,
-      password: randomBytes(24).toString("base64url"),
+    const historicalReset = await jsonRequest(`${baseUrl}/api/auth/reset-password`, {
+      token: historicalResetToken,
+      password: "Cc3-" + randomBytes(24).toString("base64url"),
     });
-    assert.equal(legacyReset.status, 200, `legacy reset failed: ${await legacyReset.clone().text()}`);
-    const resetCredential = (await db.select({
+    assert.equal(historicalReset.status, 200, `historical reset failed: ${await historicalReset.clone().text()}`);
+    const historicalResetCredential = requiredAt(await db.select({
       authScheme: userCredential.authScheme,
       credentialVersion: userCredential.credentialVersion,
-    }).from(userCredential).where(eq(userCredential.userId, legacyUser.id)))[0];
-    assert.equal(resetCredential?.authScheme, "LEGACY_SCRYPT");
-    assert.equal(resetCredential?.credentialVersion, 1);
+    }).from(userCredential).where(eq(userCredential.userId, historicalResetUser.id)), 0);
+    assert.equal(historicalResetCredential.authScheme, "LEGACY_SCRYPT");
+    assert.equal(historicalResetCredential.credentialVersion, 1);
 
     // A wrong password must fail in the client ceremony. It must not submit
     // a finish message or create an application session. The next valid start
