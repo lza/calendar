@@ -42,6 +42,7 @@
 - 不修改历史 Prisma Migration，只添加前向 Migration。
 - PR #72 继续 Open、Draft、未合并，除非用户明确授权改变。
 - 每轮进度记录写入 Git；不得只写在聊天回复或模型记忆中。
+- 完整工作包必须集中完成相关源码证据审查；一次性更新蓝图、Manifest、中央矩阵和执行台账；内部核对后统一一个 commit；等待该提交精确 SHA 的 PR Shared CI，通过后继续、失败先修复当前包；仅在有明确技术/风险/验收边界时拆分并记录依据。
 
 ## 1. 十阶段总路线
 
@@ -6458,3 +6459,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 六个Calendar admin handler / 十个HTTP方法仍缺少直接HTTP验收。Catalog仍39/39实现与operation-key持久化核实，39/39 outcome coverage PENDING。不得将service tests视为HTTP验收。
 - 与§75及既有§62合并，Calendar五张业务表60列已完成bounded evidence crosswalk；平台级24表/225列及Catalog outcome reconciliation仍未关闭。无runtime/schema/migration/test behavior/CI/workspace/database/key/deployment变更。
 - 本工作包已按“一工作包一提交”原则整批更新四份既有治理文件；未按章节/表拆分提交。下一步仍在GOV-DB-006单一主线内，继续平台剩余表和跨域维护/原始SQL证据。
+
+
+## 2026-12-28 — GOV-DB-006：OpaqueServerKeyVersion / AuthKeyRotation 17列密钥登记与轮换意图证据（§77）
+
+- 审查基线：`1c98e95f0fe12fade71952173c14298fd7ff6bc2`。本次限定审查 schema、生产 metadata registration/audit scripts、rotation-intent service、key registry comparison helper、named unit assertions 与 key-management/runbook 边界。
+- 新增蓝图 §77 与 manifest `reviewAudit.opaqueKeyVersionAndRotationIntentCrosswalk`；中央矩阵 GOV-DB-006 已补入本节证据。两表合计 17 列：OpaqueServerKeyVersion 7 列、AuthKeyRotation 10 列。
+- OpaqueServerKeyVersion：确认 register 脚本在 serializable 事务中按 ID 锁定现有行、只插入缺失 metadata，不覆盖既有生命周期状态；audit 脚本只读对比文件 inventory 与 DB 的 ID/purpose/status/algorithm。createdAt 为 DB default；activatedAt 初始写入按 ACTIVE/RETIRING 分支；后续激活/retire writer 未确证，保持 PENDING。
+- AuthKeyRotation：确认 startAuthKeyRotation 仅创建 PREPARING intent；serializable 事务按 key ID 稳定顺序锁定 old/new endpoint，校验 KEK purpose 与状态、检查 in-flight intent 后 INSERT。没有发现后续状态转换、failureCode/completedAt writer。
+- 命名测试证据：key-registry-audit.test.ts 覆盖一致/缺失/冲突/退休/活动选择/PREPARED 等元数据分支；file-key-provider.test.ts 与 init-auth-key-file.test.ts 覆盖文件 provider 与初始化边界。没有将这些 unit tests 误报为 PostgreSQL rotation state transition tests。
+- 运维文档明确自动 prepare/switch/reconcile、crash recovery、reference scan、rewrap、zero-reference retirement 尚未实现；runbook 是目标流程，不是实现证据。未发现对应 API operation，不增加 Operation Catalog entry。
+- 所有未确证生命周期保持 PENDING；不判 unused，不实施密钥轮换或任何运行时/Schema/Migration/测试行为修改；GOV-DB-006 仍唯一 ACTIVE，31 Route Handler HTTP acceptance 未启动。
+- 当前分支 HEAD 的治理文档增补和本节证据已提交；精确 SHA 的 PR Shared CI 尚待完成。为遵守禁止改写历史的约束，前一提交之后发现中央矩阵/执行台账未被实际更新，故以独立的文档完整性补正提交补齐；后续工作包恢复严格单包单提交流程。
