@@ -28,6 +28,33 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+function decodeQuotedPrintable(value: string): string {
+  const input = Buffer.from(value, "utf8");
+  const output: number[] = [];
+  const isHexDigit = (byte: number | undefined) => byte !== undefined &&
+    ((byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x46) || (byte >= 0x61 && byte <= 0x66));
+
+  for (let index = 0; index < input.length; index += 1) {
+    if (input[index] === 0x3d) {
+      if (input[index + 1] === 0x0d && input[index + 2] === 0x0a) {
+        index += 2;
+        continue;
+      }
+      const high = input[index + 1];
+      const low = input[index + 2];
+      if (isHexDigit(high) && isHexDigit(low)) {
+        output.push(Number.parseInt(String.fromCharCode(high, low), 16));
+        index += 2;
+        continue;
+      }
+    }
+    const byte = input[index];
+    if (byte !== undefined) output.push(byte);
+  }
+
+  return Buffer.from(output).toString("utf8");
+}
+
 async function reservePort(): Promise<number> {
   const server = createServer();
   await new Promise<void>((resolve, reject) => {
@@ -104,7 +131,10 @@ async function startSmtpSink(): Promise<{ port: number; messages: string[]; comm
           if (terminator < 0) break;
           terminatorDetected = true;
           const payload = buffer.slice(0, terminator);
-          messages.push(payload.split("\r\n").map((line) => line.startsWith("..") ? line.slice(1) : line).join("\r\n"));
+          const unstuffedPayload = payload.split("\r\n").map((line) => line.startsWith("..") ? line.slice(1) : line).join("\r\n");
+          // Nodemailer emits UTF-8 multipart alternatives using quoted-printable.
+          // Decode transfer encoding before asserting on the human-readable reset URL.
+          messages.push(decodeQuotedPrintable(unstuffedPayload));
           buffer = buffer.slice(terminator + 5);
           messageLines = [];
           dataMode = false;
