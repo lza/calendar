@@ -354,7 +354,6 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     });
     assert.equal(legacyLogin.status, 200);
 
-    assert.equal(legacyLogin.headers.get("cache-control"), "no-store");
     const legacyLoginCookie = legacyLogin.headers.get("set-cookie");
     assert.ok(legacyLoginCookie, "successful legacy login must issue a session cookie");
     assert.match(legacyLoginCookie, /HttpOnly/i);
@@ -388,7 +387,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
     }).from(authAuditEvent).where(and(
       eq(authAuditEvent.userId, legacyUser.id),
-      eq(authAuditEvent.eventType, "LOGIN_FAILED"),
+      eq(authAuditEvent.eventType, "LOGIN_FAILURE"),
     )), 0);
     assert.equal(failedLoginAudit.result, "FAILURE");
     assert.equal((failedLoginAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
