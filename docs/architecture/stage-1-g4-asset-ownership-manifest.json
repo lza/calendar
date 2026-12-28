@@ -5368,7 +5368,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "02d0edb5e545bcb79ec88bd5213b17d517fbf5e6",
+    "auditedHead": "745ab349ea04766ba984b1b78f679657fa84e2a6",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -15373,8 +15373,153 @@
         "Reconcile catalog outcome branches without promoting pending coverage.",
         "Do not start the queued 31 Route Handler HTTP acceptance."
       ]
+    },
+    "authDeviceAndEnrollmentChallengeCrosswalk": {
+      "auditedSourceHead": "745ab349ea04766ba984b1b78f679657fa84e2a6",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_FIELD_CALLER_TRANSACTION_TEST_CROSSWALK",
+      "method": "Read-only Drizzle schema, production callsite and named integration-test inspection; no database connection or local test execution.",
+      "tables": [
+        {
+          "table": "AuthDevice",
+          "declaredColumns": 10,
+          "fields": [
+            [
+              "id",
+              "UUID generated on successful enrollment; list/revoke predicates and tests assert identity.",
+              "INSERT_AND_READ"
+            ],
+            [
+              "userId",
+              "Owner persisted at enrollment; list/revoke queries owner-scope; cross-user proof rejection tests.",
+              "INSERT_AND_OWNER_FILTER"
+            ],
+            [
+              "publicKeySpki",
+              "Canonical verified P-256 SPKI inserted; integration test asserts byte equality.",
+              "INSERT_AND_TEST_ASSERTION"
+            ],
+            [
+              "algorithm",
+              "Validated ECDSA_P256_SHA256 constant inserted and projected by list; asserted by tests.",
+              "INSERT_AND_READ"
+            ],
+            [
+              "status",
+              "Default ACTIVE; revoke transitions ACTIVE to REVOKED; list projects; tests assert state.",
+              "DEFAULT_INSERT_UPDATE_READ"
+            ],
+            [
+              "credentialVersion",
+              "Current locked credential version inserted and listed; stale-version rejection tested.",
+              "INSERT_AND_READ"
+            ],
+            [
+              "label",
+              "Optional length-validated input inserted and returned by list; no separate update path established.",
+              "OPTIONAL_INSERT_READ"
+            ],
+            [
+              "createdAt",
+              "Database CURRENT_TIMESTAMP default and list projection.",
+              "DATABASE_DEFAULT_READ"
+            ],
+            [
+              "lastSeenAt",
+              "Schema/list projection observed; no production update caller found in bounded scan.",
+              "PENDING_WRITER_EVIDENCE"
+            ],
+            [
+              "revokedAt",
+              "PostgreSQL-clock timestamp set during device revocation; list projection and test evidence.",
+              "UPDATE_READ"
+            ]
+          ]
+        },
+        {
+          "table": "DeviceEnrollmentChallenge",
+          "declaredColumns": 10,
+          "fields": [
+            [
+              "id",
+              "Generated UUID used by consume/revoke predicates and tests.",
+              "INSERT_UPDATE_READ"
+            ],
+            [
+              "userId",
+              "Persisted owner binding; issue/finish/revoke predicates and cross-user tests.",
+              "INSERT_FILTER_READ"
+            ],
+            [
+              "sessionId",
+              "Persisted session binding; issue/finish/revoke predicates and cross-session tests.",
+              "INSERT_FILTER_READ"
+            ],
+            [
+              "credentialVersion",
+              "Copied from locked current credential; rechecked on finish; nonnegative check and stale-version tests.",
+              "INSERT_FILTER_READ_CONSTRAINT"
+            ],
+            [
+              "nonceHash",
+              "SHA-256 digest persisted; unique/hex checks; finish compare and replay tests.",
+              "INSERT_UNIQUE_FILTER"
+            ],
+            [
+              "status",
+              "PENDING insert; replacement/revocation -> REVOKED; successful proof -> CONSUMED; partial unique pending index.",
+              "INSERT_UPDATE_FILTER"
+            ],
+            [
+              "expiresAt",
+              "PostgreSQL-clock TTL; issue/finish checks and expired-challenge tests.",
+              "INSERT_FILTER"
+            ],
+            [
+              "consumedAt",
+              "Set on consume; check enforces equivalence with CONSUMED; constraint tests.",
+              "UPDATE_CONSTRAINT_READ"
+            ],
+            [
+              "createdAt",
+              "Database CURRENT_TIMESTAMP default and integration row reads.",
+              "DATABASE_DEFAULT_READ"
+            ],
+            [
+              "origin",
+              "Canonical validated origin persisted, signed into proof and compared on finish; format/cross-origin tests.",
+              "INSERT_FILTER_CONSTRAINT"
+            ]
+          ]
+        }
+      ],
+      "productionCallsites": [
+        "lib/security/device-enrollment.ts",
+        "lib/security/account-devices.ts",
+        "lib/security/auth-persistence.ts"
+      ],
+      "namedTests": [
+        "tests/device-enrollment-challenge.integration.test.ts",
+        "tests/device-enrollment-issuance.integration.test.ts",
+        "tests/device-enrollment-finish.integration.test.ts",
+        "tests/account-devices-audit.integration.test.ts",
+        "tests/auth-persistence.integration.test.ts"
+      ],
+      "transactionSemantics": [
+        "Challenge issue: User -> UserCredential -> AuthSession locking; prior pending challenges revoked, new challenge and issue audit inserted transactionally.",
+        "Challenge finish: revalidates locked user/credential/session/challenge, consumes one-time challenge, creates device, binds session and appends audit atomically; injected audit failure rolls back all state.",
+        "Device revoke: locks device/dependent rows, revokes sessions/channels/enrollment/recovery challenges and appends DEVICE_REVOKED audit in one transaction.",
+        "Device list: owner-scoped bounded projection plus DEVICES_LISTED audit in one transaction, including empty result."
+      ],
+      "limitations": [
+        "AuthDevice.lastSeenAt production writer not established; remains PENDING.",
+        "No separate device label/key update or un-revoke path established; no inference of unused.",
+        "AuthSession, SecureChannel, RecoveryChallenge and OPAQUE recovery tables not closed by this batch.",
+        "Integration tests configured to skip without AUTH_PERSISTENCE_TEST_DATABASE_URL; not executed in this review.",
+        "No route-level HTTP or full catalog outcome branch closure."
+      ]
     }
   },
-  "auditedHead": "1b9ca0da4b786a5a9d0da1e996ff98bd76ebe2df",
+  "auditedHead": "745ab349ea04766ba984b1b78f679657fa84e2a6",
   "auditedAt": "2026-12-28"
 }

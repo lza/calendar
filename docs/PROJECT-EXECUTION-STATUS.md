@@ -6354,3 +6354,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 命名测试覆盖登录失败隐私/审计存储失败、登录成功和logout原子性、metadata严格schema、审计ledger不可变性及目录唯一键/生产实现证据。该批不构成完整AuthAuditEvent生产读取/保留/导出路径证明，也未完成全仓helper/caller闭合。
 - Operation/Audit Catalog维持39条/31路由，39/39 implementation verified、39/39 operationKeyPersisted；39/39 outcomeCoverageStatus仍PENDING。未连接数据库、未运行本地测试、未修改runtime/schema/migration/test behavior/CI workflow/workspace/密钥/部署。
 - GOV-DB-006仍是唯一ACTIVE。下一步仍在本项内继续其余24表/225列调用方、事务、测试与目录结果分支crosswalk；不启动31路由HTTP验收。
+
+
+## 2026-12-28 — GOV-DB-006：AuthDevice / DeviceEnrollmentChallenge 字段、事务与测试证据（§68）
+
+- 审查基线 `745ab349ea04766ba984b1b78f679657fa84e2a6`。该基线的 PR Shared CI Run 52220808218 与 Push CI Run 52220803811 均 success；46/46 steps（PR Shared CI）。新增蓝图§68及 manifest `reviewAudit.authDeviceAndEnrollmentChallengeCrosswalk`，更新中央矩阵和执行台账。
+- AuthDevice（10列）：核验成功注册创建、owner-scoped list、设备撤销及依赖态清理。publicKeySpki来自已验证规范P-256 SPKI；status ACTIVE→REVOKED；credentialVersion与label有插入/读取证据；revokedAt由PostgreSQL clock写入。lastSeenAt仅有Schema/list投影证据，未在本次限界检索中找到生产writer，明确保持PENDING。
+- DeviceEnrollmentChallenge（10列）：核验挑战签发、前序pending替换、一次性消费、过期/owner/session/credentialVersion/origin绑定，以及用户/会话/设备撤销时的级联逻辑清理。nonce仅以SHA-256摘要持久化；唯一约束、partial unique pending索引、状态/consumedAt一致性和格式约束均有命名集成测试。
+- 事务证据：签发按User→UserCredential→AuthSession锁序执行并与签发审计同事务；完成时消费challenge、创建设备、绑定session及DEVICE_ENROLLED审计原子提交；注入审计失败会回滚全部状态。设备撤销将session/channel/enrollment/recovery challenge清理与DEVICE_REVOKED审计同事务；设备列表即使零结果也追加DEVICES_LISTED审计。
+- 命名测试：device-enrollment-challenge、issuance、finish、account-devices-audit，以及相关auth-persistence/session-version integration suites。覆盖owner/session隔离、唯一性、过期、签名与origin绑定、重放、并发单赢家、审计结果和失败回滚。测试需AUTH_PERSISTENCE_TEST_DATABASE_URL；本轮未执行测试或数据库命令。
+- 本轮未关闭AuthSession、SecureChannel、RecoveryChallenge及其他OPAQUE recovery表；未完成HTTP route acceptance或目录outcome分支验收。无runtime/schema/migration/test behavior/CI workflow/workspace/key/deployment变更。GOV-DB-006仍是唯一ACTIVE。
+- 下一步：继续同一GOV-DB-006中尚未闭合表的字段/调用方/事务/测试crosswalk；保留lastSeenAt及未观测路径为PENDING，不启动31路由HTTP acceptance。

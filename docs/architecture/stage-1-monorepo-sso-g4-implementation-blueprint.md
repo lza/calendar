@@ -2251,3 +2251,47 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - Operation/Audit Catalog remains 39 entries / 31 route paths: 39/39 implementation verified and 39/39 operation keys persisted; 39/39 outcome coverage remains PENDING. Presence of an operation key and primary event does not prove success, not-found, authorization-denial, exception, rollback, retry or replay branch coverage.
 - The ledger immutability test is not a fresh PostgreSQL catalog parity check. No database was connected, no local test was run, and no runtime/schema/migration/test behavior/CI workflow/workspace/key/deployment change was made in this evidence-only batch.
 - GOV-DB-006 remains the sole ACTIVE item. Continue the remaining 24-table/225-column field/caller/test crosswalk and catalog outcome reconciliation; do not start the separately queued 31 Route Handler HTTP acceptance.
+
+
+## 68. AuthDevice and DeviceEnrollmentChallenge CRUD / lifecycle evidence (2026-12-28)
+
+**Audited source baseline:** `745ab349ea04766ba984b1b78f679657fa84e2a6`. This batch is limited to two related device-enrollment tables; it does not imply that all device/session/recovery tables are closed.
+
+### 68.1 AuthDevice — 10 columns
+
+- Schema: `lib/db/schema/auth-core.ts`. Production creation is in `lib/security/device-enrollment.ts::completeDeviceEnrollment`; list projection is `lib/security/account-devices.ts::listAuthDevicesWithAudit`; device revocation and dependent-state cleanup are in `lib/security/auth-persistence.ts::revokeAuthDevice`.
+- `id`: UUID generated for enrollment and used as the device identifier in session binding, list and revoke predicates; integration assertions verify identity.
+- `userId`: owner supplied on insert; all list/revoke queries scope by owner; tests assert owner binding and cross-user proof rejection.
+- `publicKeySpki`: inserted from the verified canonical P-256 SPKI; tests assert byte equality with generated public key. No production key rotation/update path was found in this bounded scan.
+- `algorithm`: production insert sets the validated constant `ECDSA_P256_SHA256`; list DTO returns it; tests assert the value.
+- `status`: insert defaults to ACTIVE; revoke updates ACTIVE to REVOKED under row lock; list returns it. Tests assert ACTIVE creation and revocation effects.
+- `credentialVersion`: insert uses the current locked credential version; list returns it; tests assert version and stale-version rejection.
+- `label`: optional enrollment input, length-validated, persisted on insert and returned in list DTO; no separate update path was established.
+- `createdAt`: database CURRENT_TIMESTAMP default; list projection and test reads establish use.
+- `lastSeenAt`: schema and list projection evidence only in this bounded scan; no production update callsite was found. Keep PENDING; do not infer unused.
+- `revokedAt`: revoke sets a PostgreSQL-clock timestamp in the same transaction as dependent session/channel/challenge revocation; list projects it; tests cover revoked device state. No un-revoke path found.
+
+### 68.2 DeviceEnrollmentChallenge — 10 columns
+
+- Schema: `lib/db/schema/auth-core.ts`. Production issue/consume/replacement paths are in `lib/security/device-enrollment.ts`; session/device/user-wide revocation cleanup is in `lib/security/auth-persistence.ts`.
+- `id`: generated challenge UUID; consumed/revoked by identifier; tests read and assert it.
+- `userId`, `sessionId`: owner/session binding on insert; issue/finish predicates lock and validate user/session; revocation traverses owner/session; tests reject cross-user/session transplant and verify per-session isolation.
+- `credentialVersion`: copied from locked current credential version; finish rechecks it; check constraint requires nonnegative; tests cover stale version and schema rejection.
+- `nonceHash`: stores SHA-256 digest, not raw nonce; unique index and hex-format check; finish compares digest; tests verify uniqueness, malformed digest rejection and replay prevention.
+- `status`: PENDING insert; prior pending challenge becomes REVOKED on replacement; successful proof changes it to CONSUMED; session/device/user revocation can change PENDING to REVOKED. Partial unique index enforces one pending challenge per session.
+- `expiresAt`: inserted from PostgreSQL clock plus bounded TTL; issue/finish checks use PostgreSQL time; tests cover expired challenge rejection.
+- `consumedAt`: set with the successful CONSUMED transition; schema check requires it exactly when status is CONSUMED; tests cover both valid and invalid combinations.
+- `createdAt`: database CURRENT_TIMESTAMP default; tests read persisted rows.
+- `origin`: validated canonical origin is stored and included in proof; finish checks exact origin equality; schema format check and integration tests reject cross-origin proof.
+
+### 68.3 Transaction, audit and test evidence
+
+- Challenge issuance serializes on User -> UserCredential -> AuthSession, revokes prior pending challenges, and inserts the new challenge with its issuance audit in one transaction. Finish verifies the proof, re-locks current state, atomically consumes the challenge, creates the ACTIVE device, binds AuthSession and appends DEVICE_ENROLLED audit. Audit failure rolls back challenge consumption, device creation and session binding.
+- Device revocation locks the device and dependent rows, revokes sessions, secure channels, enrollment challenges and recovery challenges, and appends DEVICE_REVOKED audit in the same transaction. Device listing reads a bounded owner-scoped projection and appends DEVICES_LISTED audit transactionally, including empty results.
+- Named tests: `tests/device-enrollment-challenge.integration.test.ts`, `tests/device-enrollment-issuance.integration.test.ts`, `tests/device-enrollment-finish.integration.test.ts`, `tests/account-devices-audit.integration.test.ts`, and related auth-persistence/session-version integration suites. They assert uniqueness/partial uniqueness, owner/session isolation, credential version, expiration, signature/origin binding, single-use/replay, concurrency single winner, audit outcomes and rollback on injected audit failure. Integration tests are configured to skip without `AUTH_PERSISTENCE_TEST_DATABASE_URL`; this review did not execute them.
+
+### 68.4 Remaining evidence boundary
+
+- `AuthDevice.lastSeenAt` has no production writer established in this bounded scan and remains PENDING. No separate device label/key update or un-revoke path was established; do not infer these are unused or required CRUD without broader callsite evidence.
+- This batch does not close AuthSession, SecureChannel, RecoveryChallenge, or the remaining OPAQUE recovery tables. It does not establish complete route-level HTTP outcomes or every catalog outcome branch.
+- No local test or database command was run; no schema/runtime/migration/test behavior/CI/workspace/key/deployment changes were made. GOV-DB-006 remains the sole ACTIVE item.
