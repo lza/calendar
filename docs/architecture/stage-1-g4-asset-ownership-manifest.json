@@ -15085,8 +15085,112 @@
         "Continue table-by-table SQL/Drizzle statement, field, caller, transaction and test crosswalk for remaining tables; prioritize key-registry/key-rotation persistence and its incomplete lifecycle boundary.",
         "Reconcile every catalog operation with route method, persistence tables and named test outcomes without promoting pending outcomes."
       ]
+    },
+    "opaqueLoginAndRegistrationChallengeCrudAudit": {
+      "auditedSourceHead": "171ba9261d0dbfbd8bdffa6fd6e06addbd85ef57",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_TABLE_CROSSWALK_COMPLETE",
+      "method": "Read-only source/schema/caller/test inspection; no runtime or database execution.",
+      "tables": [
+        {
+          "table": "OpaqueLoginState",
+          "declaredColumns": 9,
+          "read": [
+            "id",
+            "userId",
+            "wrappedDek",
+            "nonce",
+            "ciphertext",
+            "authTag",
+            "expiresAt",
+            "consumedAt",
+            "createdAt"
+          ],
+          "insert": [
+            "id",
+            "userId",
+            "wrappedDek",
+            "nonce",
+            "ciphertext",
+            "authTag",
+            "expiresAt"
+          ],
+          "conditionalUpdate": [
+            "consumedAt"
+          ],
+          "cleanupFilter": [
+            "userId",
+            "consumedAt",
+            "expiresAt",
+            "createdAt"
+          ],
+          "fieldDisposition": "ALL_9_COLUMNS_HAVE_LOCATED_LIFECYCLE_ROLE",
+          "productionOwner": "lib/security/opaque-login-state.ts",
+          "caller": "app/api/auth/opaque/login/start/route.ts",
+          "test": "tests/opaque-login-state.integration.test.ts"
+        },
+        {
+          "table": "OpaqueRegistrationChallenge",
+          "declaredColumns": 6,
+          "read": [
+            "id",
+            "userId",
+            "credentialVersion",
+            "expiresAt",
+            "consumedAt"
+          ],
+          "insert": [
+            "id",
+            "userId",
+            "credentialVersion",
+            "expiresAt"
+          ],
+          "conditionalUpdate": [
+            "consumedAt"
+          ],
+          "deleteFilter": [
+            "userId",
+            "consumedAt"
+          ],
+          "fieldDisposition": "ALL_6_COLUMNS_HAVE_LOCATED_LIFECYCLE_ROLE",
+          "productionOwner": "lib/security/opaque-registration.ts",
+          "caller": "app/api/auth/opaque/registration/start/route.ts",
+          "test": "tests/opaque-registration-challenge.integration.test.ts"
+        }
+      ],
+      "keyRegistryBoundary": {
+        "tables": [
+          "OpaqueServerKeyVersion",
+          "AuthKeyRotation"
+        ],
+        "observed": [
+          "OpaqueServerKeyVersion read-only file/database audit",
+          "serializable initial metadata registration",
+          "AuthKeyRotation start row-lock validation and PREPARING insert"
+        ],
+        "status": "INCOMPLETE_LIFECYCLE",
+        "missing": [
+          "rotation transition/update callers",
+          "rewrap/reconciliation/retirement call graph",
+          "per-column lifecycle tests",
+          "complete audit outcome crosswalk"
+        ]
+      },
+      "auditCatalog": {
+        "totalEntries": 39,
+        "distinctRoutePaths": 31,
+        "implementationVerifiedEntries": 39,
+        "operationKeyPersistedEntries": 39,
+        "outcomeCoveragePendingEntries": 39
+      },
+      "limitations": [
+        "This batch covers two challenge tables only and does not close all 24 tables / 225 columns.",
+        "Key registry and rotation are explicitly partial; no CRUD-complete claim.",
+        "Service/DB integration tests do not replace direct Route Handler HTTP acceptance.",
+        "No fresh PostgreSQL catalog parity was performed."
+      ]
     }
   },
-  "auditedHead": "1037b1a62b1a2cda9af77cb2612f732c6d16ec58",
+  "auditedHead": "171ba9261d0dbfbd8bdffa6fd6e06addbd85ef57",
   "auditedAt": "2026-12-28"
 }

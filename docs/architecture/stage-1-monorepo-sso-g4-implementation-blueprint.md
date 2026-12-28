@@ -2160,3 +2160,35 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - The 39 catalog entries remain outcome-pending. This batch does not close all-operation audit branch completeness or infer that every event outcome is covered.
 - The 71-column bounded property-scan gap from §60 remains a scan signal, not an unused-field list. Other tables and fields still require statement/caller/test crosswalk; fresh PostgreSQL catalog parity remains separate.
 - Evidence-only: no runtime, schema, migration, test behavior, CI workflow, workspace, database, key-file or deployment changes or execution. GOV-DB-006 remains the sole ACTIVE item and remains open.
+
+
+## 65. OPAQUE login-state and registration-challenge CRUD/catalog crosswalk (2026-12-28)
+
+**Audited source baseline:** `171ba9261d0dbfbd8bdffa6fd6e06addbd85ef57`. This is a bounded continuation of GOV-DB-006. The evidence below closes named production statement, field, transaction, caller and PostgreSQL-test crosswalks for two OPAQUE challenge tables; it does not close all 24 tables / 225 columns.
+
+### 65.1 OpaqueLoginState — 9 columns
+
+- Schema: `lib/db/schema/opaque-login-state.ts` (blob `693b3eeae86269fa891a8ad0d6f39cf8d84af13a`). Production persistence owner: `lib/security/opaque-login-state.ts` (blob `0d376d540ccae92f1a653ebd1eef8b1c7d457c60`); caller: `app/api/auth/opaque/login/start/route.ts` (blob `5585c9f3464c54c7d30f97532be898f5a5096f5f`).
+- Insert writes `id/userId/wrappedDek/nonce/ciphertext/authTag/expiresAt`; `createdAt` is database-defaulted. Before insert, service locks User then UserCredential and revalidates OPAQUE scheme, credentialVersion, opaqueKeyId and record presence. It deletes superseded, expired or aged consumed states for the same owner. The caller first performs account/credential lookup and invokes the persistence helper after OPAQUE server start; no plaintext serverLoginState is stored.
+- Consume atomically updates `consumedAt` with database clock under id + owner + unconsumed + unexpired predicates, then reads `id/userId/wrappedDek/nonce/ciphertext/authTag/expiresAt`; the row is claimed before decryption, so failed authentication/decryption does not make it reusable. Owner and database-clock expiry are rechecked.
+- Field disposition: `id/userId` have insert/read/filter evidence; `wrappedDek/nonce/ciphertext/authTag` have insert/read/decrypt evidence; `expiresAt` has insert/read/filter/expiry evidence; `consumedAt` has conditional update/read/filter evidence; `createdAt` is database-defaulted and used by aged-consumed cleanup. All nine columns have a located lifecycle role.
+- Test: `tests/opaque-login-state.integration.test.ts` (blob `1eb184ddad4b1236ed523174cab63c76de9e74e4`) uses rollback transactions and committed concurrency scenarios. Assertions cover ciphertext-only persistence, operation-key audit metadata, database-clock TTL, exact single consumption, cross-owner rejection, expiry, superseding starts, concurrent starts/finishes, and tamper/failure non-replay behavior.
+
+### 65.2 OpaqueRegistrationChallenge — 6 columns
+
+- Schema: `lib/db/schema/opaque-login-state.ts` (same schema blob). Production owner: `lib/security/opaque-registration.ts` (blob `9ec2604db8eec72d7de2edaae0a6604878972863`); caller: `app/api/auth/opaque/registration/start/route.ts` (blob `7d95d872ace8ea465df9104e73f73202b3034fc6`).
+- Start locks User, revalidates the password-hash snapshot, locks/reads UserCredential and inserts a missing legacy credential if necessary; it rejects an already-OPAQUE or partially populated credential. It deletes prior unconsumed owner challenges, obtains PostgreSQL clock, inserts `id/userId/credentialVersion/expiresAt` (five-minute expiry), then appends `OPAQUE_REGISTRATION_STARTED` in the same transaction. `createdAt` is database-defaulted.
+- Finish locks User, conditionally updates `consumedAt` by challenge id + owner + unconsumed + unexpired predicates and returns `credentialVersion`; it then locks/rechecks UserCredential, validates scheme/version and empty OPAQUE fields, conditionally writes the registration record/key ID and appends `OPAQUE_REGISTRATION_COMPLETED` atomically. Failed version/credential checks roll back challenge consumption.
+- Field disposition: `id/userId/credentialVersion/expiresAt` have insert/read/filter evidence; `consumedAt` has conditional update/read/filter evidence; `createdAt` is database-defaulted. All six columns have a located lifecycle role.
+- Test: `tests/opaque-registration-challenge.integration.test.ts` (blob `a8c14e6fd0f64a02dda44656545ebf85ca8a9934`) covers owner binding, operation-key/session/device audit metadata, single-use/replay, duplicate enrollment rejection, concurrent start replacement, stale password snapshot, credential-version mismatch rollback, expiry and concurrent finish single-winner behavior.
+
+### 65.3 Key registry / rotation evidence boundary
+
+- `OpaqueServerKeyVersion` is read by `scripts/audit-auth-key-registry.ts` and `scripts/register-auth-key-metadata.ts`; the latter locks existing rows and inserts missing key metadata in a serializable transaction. The read-only audit compares file key ID/purpose/status/algorithm against database rows. `AuthKeyRotation` currently has a production start helper that locks and validates old/new `OpaqueServerKeyVersion` rows, checks for an in-flight rotation, and inserts a PREPARING rotation row.
+- This establishes only the observed read/initial-registration/rotation-start statements. Full rotation transition/update/reconciliation/rewrap/retirement callers, per-column tests and complete outcome catalog crosswalk were not established in this batch. Do not mark either key table CRUD-complete; retain the lifecycle gap for the next same-item batch.
+
+### 65.4 Catalog and acceptance boundary
+
+- The login-start and registration-start operation keys are asserted in the corresponding integration tests and passed to the persistence helpers; this batch did not claim exhaustive outcomes for their Route Handlers. Direct HTTP acceptance remains distinct from service/DB integration evidence.
+- The 39-entry / 31-route Operation/Audit Catalog snapshot from §64 remains 39/39 implementation-verified and operation-key-persisted, with 39/39 outcome coverage still pending. This batch does not change those counts.
+- Evidence-only: no runtime, schema, migration, test behavior, CI workflow, workspace, database, key-file or deployment changes or execution. GOV-DB-006 remains the sole ACTIVE item.

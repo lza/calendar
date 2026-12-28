@@ -6323,3 +6323,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 当前 Shared CI 未启用 opt-in 多路由 HTTP 测试；服务/DB集成测试不计作 Route Handler HTTP acceptance。31路由验收仍为后续独立队列项。71列 bounded property scan gap 仍只是扫描信号；其他表逐字段证据与新鲜 PostgreSQL catalog parity 仍未关闭。
 - 本批仅更新既有蓝图、manifest和执行台账；无运行时代码、schema、migration、测试行为、CI workflow、workspace、数据库、密钥文件或部署变更/执行。GOV-DB-006 仍是唯一 ACTIVE，状态保持 G4_IN_PROGRESS。
 - 下一步仍在 GOV-DB-006 内：继续剩余表的 SQL/Drizzle statement、字段、caller、事务和测试 crosswalk，优先核对 key registry / key rotation persistence 及其未实现的生命周期边界；不启动31路由HTTP acceptance。
+
+
+## 2026-12-28 — GOV-DB-006：OPAQUE 登录状态与注册挑战 CRUD/catalog 证据批次
+
+- 精确审查基线：`171ba9261d0dbfbd8bdffa6fd6e06addbd85ef57`。新增蓝图 §65，并在既有 G4 asset manifest 增加 `reviewAudit.opaqueLoginAndRegistrationChallengeCrudAudit`；未建立平行追踪体系。
+- 完成 OpaqueLoginState（9列）与 OpaqueRegistrationChallenge（6列）的生产读写/过滤/条件消费、数据库默认值、调用入口、事务边界和命名 PostgreSQL 集成测试交叉核验。两表共15列均找到生命周期角色；数据库默认 createdAt 明确记为默认值证据，不误判 unused。
+- OpaqueLoginState 测试证据覆盖密文/包装DEK持久化、owner绑定、数据库时钟TTL、单次消费、过期/替换、并发start/finish及篡改后不可重放。注册挑战测试覆盖owner绑定、审计元数据、单次消费、重复注册阻止、并发start替换、密码快照/credentialVersion失效回滚、过期和并发finish单赢家。
+- 同批确认 key registry / rotation 的边界：OpaqueServerKeyVersion 当前有只读一致性审计、串行化初始登记和 AuthKeyRotation start 的行锁验证/插入证据；完整轮换状态转换、重新包装、协调恢复、退役和逐列测试证据尚未闭合，故不标记 CRUD complete。
+- Operation/Audit Catalog 仍为39条/31路由；39/39 implementation verified、39/39 operationKeyPersisted；39/39 outcomeCoverageStatus 仍 pending。服务/DB测试不等同于直接HTTP验收。
+- 本批仅更新既有蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。GOV-DB-006仍是唯一ACTIVE；PR #72保持Open / Draft / Unmerged。
+- 下一步仍在GOV-DB-006内：核验 OpaqueServerKeyVersion / AuthKeyRotation 全生命周期剩余调用与测试证据，随后再转入其余未闭合表；不启动31 Route Handler HTTP acceptance。
