@@ -6582,3 +6582,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Calendar user HTTP验收提交的PR Shared CI在traceability validator失败：GOV-API-001行声明6/39 CI_VERIFIED，但证据列没有写出对应commit SHA；虽有Run ID，检查器仍要求commit SHA与workflow run同时存在。
 - 已在该行补入账号管理首批精确commit 4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f、PR Shared CI Run 52253892300与Job 161591331610（46/46）。Calendar user 5方法仍明确为当前提交待CI，不提前标记通过。
 - 本次只修复中央追踪矩阵证据合同，不修改HTTP测试或业务实现；等待新的精确PR Shared CI。
+
+
+## 2026-12-28 — GOV-API-001 Calendar user HTTP suite CI执行结果与验收状态校准
+
+- Calendar user五方法HTTP suite由PR Shared CI Run 52255469406 / Job 161596407145在commit b96ab17927c0f002fb310d0624f9e60ba63d5ac3上通过（46/46）。账号管理六方法首批由Run 52253892300 / Job 161591331610在commit 4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f上通过。
+- 纠正验收语义：两批合计11/39个唯一方法仅登记为HTTP suite执行成功，不标记完整HTTP acceptance。当前0/39方法完整接受，因为HTTP audit/database失败注入与适用catch/internalFailure分支仍未覆盖；service-level rollback tests不替代HTTP验收。
+- 重新核对31路径/39方法清单：旧remainingMethods重复包含devices GET/DELETE且遗漏OPAQUE login start/finish；现已按behaviorCrosswalk校正为六个唯一方法（avatar GET/POST/DELETE、profile PATCH、OPAQUE login start/finish）。剩余28个方法尚无HTTP suite。
+- 当前唯一活动子批次为Calendar admin 10方法；随后SSO core与OPAQUE login start/finish；全39方法suite执行后再统一补齐失败/回滚分支。

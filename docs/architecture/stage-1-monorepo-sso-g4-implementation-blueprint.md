@@ -2982,3 +2982,9 @@ The first actual-handler HTTP batch covers six methods across four existing rout
 - 当前提交的精确PR Shared CI待验，五个方法保持IMPLEMENTED_PENDING_PR_SHARED_CI。HTTP audit/database failure injection与route rollback/catch分支仍PENDING；不得用service-level rollback替代HTTP证据。
 - 前一账号管理六方法已由PR Shared CI Run `52253892300`（46/46）验证。当前批次CI通过后，唯一下一子批次为既有Calendar admin十个方法；SSO十八个方法继续留在同一工作项队列。
 - 未修改生产Route Handler、service、schema、migration或数据库行为。
+
+
+### §85 evidence reconciliation addendum — 2026-12-28
+
+- The 31-path / 39-method inventory is unique and rechecked against routeHandlerAudit.behaviorCrosswalk. The previous detailed-group remainingMethods list double-counted GET/DELETE /api/account/devices already present in the SSO method crosswalk and omitted POST /api/auth/opaque/login/start and /finish. It is corrected to six unique methods: avatar GET/POST/DELETE, profile PATCH and OPAQUE login start/finish.
+- Account-management six methods plus Calendar user five methods give 11 unique actual-handler HTTP suites executed in default Shared CI; 28 methods remain without an HTTP suite. Zero methods are fully accepted yet because failure-injection/catch-branch HTTP evidence remains open.

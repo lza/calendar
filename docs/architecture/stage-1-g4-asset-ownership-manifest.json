@@ -6314,16 +6314,16 @@
               "/api/account/profile"
             ],
             [
-              "GET",
-              "/api/account/devices"
+              "POST",
+              "/api/auth/opaque/login/finish"
             ],
             [
-              "DELETE",
-              "/api/account/devices/[deviceId]"
+              "POST",
+              "/api/auth/opaque/login/start"
             ]
           ]
         },
-        "currentAcceptance": "6 of 39 HTTP methods CI_VERIFIED; the next 5 Calendar user methods are implemented and pending exact PR Shared CI; 28 methods remain unimplemented.",
+        "currentAcceptance": "11 of 39 unique HTTP methods have actual-handler suites executed successfully in default PR Shared CI; 0 of 39 are fully accepted because HTTP audit/database failure injection and applicable catch/internal-failure branches remain PENDING. 28 methods have no HTTP suite yet.",
         "requiredEvidence": [
           "Invoke the actual exported Route Handler method.",
           "Assert status, response body/DTO, headers, cookies and cache behavior.",
@@ -6335,7 +6335,7 @@
         ],
         "gate": "All 39 HTTP methods require explicit acceptance evidence before closing this work item; do not infer coverage from service/DB tests.",
         "firstBatchAccountManagement": {
-          "status": "CI_VERIFIED",
+          "status": "CI_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "auditedHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
           "testFile": "tests/account-management-http.integration.test.ts",
           "routePaths": [
@@ -6382,34 +6382,131 @@
             "HTTP failure-injection branches for database/audit write failures are not covered in this first batch; existing service integration tests continue to cover atomic rollback. A safe cross-process HTTP failure injection design is still required.",
             "The test is enabled in default PR Shared CI via ACCOUNT_HTTP_TEST_ENABLED=true; it remains opt-in for local runs and requires the user-provided AUTH_PERSISTENCE_TEST_DATABASE_URL.",
             "Next.js dev HTTP fetch did not expose Content-Length in the observed Response headers; the suite verifies the exact persisted/read-back avatar byte sequence and byte length instead of treating Content-Length exposure as a route contract."
-          ]
+          ],
+          "verifiedCommit": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+          "prSharedCiRunId": 52253892300,
+          "prSharedCiJobId": 161591331610,
+          "httpSuiteExecutedMethodCount": 6,
+          "fullyAcceptedMethodCount": 0
         },
-        "completedMethodCount": 6,
-        "implementedPendingCiMethodCount": 5,
+        "completedMethodCount": 0,
+        "implementedPendingCiMethodCount": 0,
         "pendingMethods": [
           [
-            "GET",
-            "/api/festivals"
-          ],
-          [
             "POST",
-            "/api/festivals"
+            "/api/account/opaque-recovery-codes"
           ],
           [
             "PATCH",
-            "/api/festivals/[id]"
+            "/api/account/password"
+          ],
+          [
+            "PATCH",
+            "/api/admin/annual-schedules/[id]"
           ],
           [
             "DELETE",
-            "/api/festivals/[id]"
+            "/api/admin/annual-schedules/[id]"
+          ],
+          [
+            "POST",
+            "/api/admin/annual-schedules/import"
           ],
           [
             "PATCH",
-            "/api/settings"
+            "/api/admin/china-festivals/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/admin/china-festivals/[id]"
+          ],
+          [
+            "GET",
+            "/api/admin/china-festivals"
+          ],
+          [
+            "POST",
+            "/api/admin/china-festivals"
+          ],
+          [
+            "PATCH",
+            "/api/admin/holiday-rules/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/admin/holiday-rules/[id]"
+          ],
+          [
+            "POST",
+            "/api/admin/holiday-rules/import"
+          ],
+          [
+            "POST",
+            "/api/auth/device-enrollment/finish"
+          ],
+          [
+            "POST",
+            "/api/auth/device-enrollment/start"
+          ],
+          [
+            "POST",
+            "/api/auth/forgot-password"
+          ],
+          [
+            "POST",
+            "/api/auth/login"
+          ],
+          [
+            "POST",
+            "/api/auth/logout"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/login/finish"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/login/start"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/recovery/confirm-email"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/recovery/registration/finish"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/recovery/registration/start"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/recovery/start"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/recovery/verify-code"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/registration/finish"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/registration/start"
+          ],
+          [
+            "POST",
+            "/api/auth/register"
+          ],
+          [
+            "POST",
+            "/api/auth/reset-password"
           ]
         ],
         "secondBatchCalendarUser": {
-          "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+          "status": "CI_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
           "testFile": "tests/calendar-user-http.integration.test.ts",
           "routePaths": [
@@ -6449,8 +6546,72 @@
           "knownGaps": [
             "HTTP-level audit/database failure injection and route rollback/catch-branch assertions are not included; service-level rollback tests are not substituted for HTTP evidence.",
             "Exact PR Shared CI for this implementation commit is pending."
+          ],
+          "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
+          "prSharedCiRunId": 52255469406,
+          "prSharedCiJobId": 161596407145,
+          "httpSuiteExecutedMethodCount": 5,
+          "fullyAcceptedMethodCount": 0
+        },
+        "httpSuiteExecutedMethodCount": 11,
+        "partiallyCoveredMethodCount": 11,
+        "fullyAcceptedMethodCount": 0,
+        "methodsWithoutHttpSuite": 28,
+        "methodsWithOpenAcceptanceGaps": 39,
+        "methodsWithPartialHttpEvidence": [
+          [
+            "PATCH",
+            "/api/account/profile"
+          ],
+          [
+            "GET",
+            "/api/account/avatar"
+          ],
+          [
+            "POST",
+            "/api/account/avatar"
+          ],
+          [
+            "DELETE",
+            "/api/account/avatar"
+          ],
+          [
+            "GET",
+            "/api/account/devices"
+          ],
+          [
+            "DELETE",
+            "/api/account/devices/[deviceId]"
+          ],
+          [
+            "GET",
+            "/api/festivals"
+          ],
+          [
+            "POST",
+            "/api/festivals"
+          ],
+          [
+            "PATCH",
+            "/api/festivals/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/festivals/[id]"
+          ],
+          [
+            "PATCH",
+            "/api/settings"
           ]
-        }
+        ],
+        "routeInventoryReconciliation": {
+          "routeInventoryUniqueMethodCount": 39,
+          "detailedGroupsUniqueMethodCount": 39,
+          "accountAndCalendarSuitesExecutedMethodCount": 11,
+          "pendingWithoutHttpSuiteMethodCount": 28,
+          "correction": "The prior remainingMethods list double-counted account devices GET/DELETE already present in SSO methods and omitted OPAQUE login start/finish. It is corrected to six unique methods: avatar GET/POST/DELETE, profile PATCH, OPAQUE login start/finish."
+        },
+        "acceptanceRule": "A green HTTP suite is execution evidence only. A method is not fully accepted until its applicable route catch/internal-failure and DB/audit failure/rollback branches have HTTP-level assertions; service tests are complementary."
       }
     },
     "tableServiceAccessAudit": {
@@ -7963,7 +8124,7 @@
     "calendarRouteAcceptanceAudit": {
       "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
       "auditedAt": "2026-12-27",
-      "status": "SECOND_BATCH_HTTP_IMPLEMENTED_PENDING_PR_SHARED_CI",
+      "status": "SECOND_BATCH_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
       "sources": [
         "app/api/festivals/route.ts",
         "app/api/festivals/[id]/route.ts",
@@ -7988,8 +8149,16 @@
             "admin custom-festival list read rechecks the role under lock and appends its audit event"
           ],
           "httpAccepted": false,
-          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "httpTestFile": "tests/calendar-user-http.integration.test.ts"
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestFile": "tests/calendar-user-http.integration.test.ts",
+          "httpSuiteExecuted": true,
+          "httpEvidence": {
+            "testFile": "tests/calendar-user-http.integration.test.ts",
+            "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
+            "prSharedCiRunId": 52255469406,
+            "prSharedCiJobId": 161596407145,
+            "conclusion": "success"
+          }
         },
         {
           "route": "/api/festivals",
@@ -8009,8 +8178,16 @@
             "calendar mutation rolls back when its audit event cannot be appended"
           ],
           "httpAccepted": false,
-          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "httpTestFile": "tests/calendar-user-http.integration.test.ts"
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestFile": "tests/calendar-user-http.integration.test.ts",
+          "httpSuiteExecuted": true,
+          "httpEvidence": {
+            "testFile": "tests/calendar-user-http.integration.test.ts",
+            "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
+            "prSharedCiRunId": 52255469406,
+            "prSharedCiJobId": 161596407145,
+            "conclusion": "success"
+          }
         },
         {
           "route": "/api/festivals/[id]",
@@ -8033,8 +8210,16 @@
             "calendar mutation rolls back when its audit event cannot be appended"
           ],
           "httpAccepted": false,
-          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "httpTestFile": "tests/calendar-user-http.integration.test.ts"
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestFile": "tests/calendar-user-http.integration.test.ts",
+          "httpSuiteExecuted": true,
+          "httpEvidence": {
+            "testFile": "tests/calendar-user-http.integration.test.ts",
+            "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
+            "prSharedCiRunId": 52255469406,
+            "prSharedCiJobId": 161596407145,
+            "conclusion": "success"
+          }
         },
         {
           "route": "/api/festivals/[id]",
@@ -8053,8 +8238,16 @@
             "calendar mutation rolls back when its audit event cannot be appended"
           ],
           "httpAccepted": false,
-          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "httpTestFile": "tests/calendar-user-http.integration.test.ts"
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestFile": "tests/calendar-user-http.integration.test.ts",
+          "httpSuiteExecuted": true,
+          "httpEvidence": {
+            "testFile": "tests/calendar-user-http.integration.test.ts",
+            "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
+            "prSharedCiRunId": 52255469406,
+            "prSharedCiJobId": 161596407145,
+            "conclusion": "success"
+          }
         },
         {
           "route": "/api/settings",
@@ -8075,8 +8268,16 @@
             "sensitive Calendar Server Component reads fail closed when their audit append fails"
           ],
           "httpAccepted": false,
-          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "httpTestFile": "tests/calendar-user-http.integration.test.ts"
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestFile": "tests/calendar-user-http.integration.test.ts",
+          "httpSuiteExecuted": true,
+          "httpEvidence": {
+            "testFile": "tests/calendar-user-http.integration.test.ts",
+            "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
+            "prSharedCiRunId": 52255469406,
+            "prSharedCiJobId": 161596407145,
+            "conclusion": "success"
+          }
         }
       ],
       "sharedCiHttpCoverage": true,
@@ -8238,17 +8439,23 @@
         "routeAuthAndRequestParsingAssertions": true,
         "handlerCatchBranchAssertions": false,
         "auditFailureInjectedPerHttpMethod": false,
-        "exactPrSharedCiPending": true
+        "exactPrSharedCiPending": false,
+        "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
+        "prSharedCiRunId": 52255469406,
+        "prSharedCiJobId": 161596407145
       },
       "secondBatch": {
         "testFile": "tests/calendar-user-http.integration.test.ts",
         "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
         "methods": 5,
-        "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+        "status": "CI_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
         "knownGaps": [
           "HTTP audit/database failure injection and route rollback/catch-branch assertions remain PENDING.",
           "Exact PR Shared CI must pass before these methods are marked accepted."
-        ]
+        ],
+        "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
+        "prSharedCiRunId": 52255469406,
+        "prSharedCiJobId": 161596407145
       }
     },
     "calendarAdminRouteAcceptanceAudit": {
@@ -8768,7 +8975,16 @@
             "account-devices-audit.integration.test.ts"
           ],
           "observed": "Auth 401; rate limit; success 200 no-store/no-cache; service tests cover projection/current-device marker/empty-result audit/fail-closed audit.",
-          "http": false
+          "http": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/account-management-http.integration.test.ts",
+            "verifiedCommit": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+            "prSharedCiRunId": 52253892300,
+            "prSharedCiJobId": 161591331610,
+            "conclusion": "success"
+          }
         },
         {
           "method": "DELETE",
@@ -8779,7 +8995,16 @@
             "account-devices-audit.integration.test.ts"
           ],
           "observed": "Auth 401; rate limit; UUID 400; missing/already revoked 404; current session revocation clears cookie; success 200; catch 503.",
-          "http": false
+          "http": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/account-management-http.integration.test.ts",
+            "verifiedCommit": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+            "prSharedCiRunId": 52253892300,
+            "prSharedCiJobId": 161591331610,
+            "conclusion": "success"
+          }
         },
         {
           "method": "POST",
