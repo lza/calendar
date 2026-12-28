@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；当前执行 Batch 0 资产所有权审查。Workspace skeleton 仍被 13 项 REVIEW_REQUIRED 和 logger runtime ownership 阻塞，尚未授权创建。
+> 当前阶段：G4 IN_PROGRESS；当前唯一 ACTIVE 工作项 GOV-API-001 为 31 Route Handler paths / 39 HTTP methods 的实际 HTTP acceptance。当前已有 28/39 方法的默认 PR Shared CI HTTP suite 执行证据，11/39 尚无 suite，0/39 完整接受。13 项 REVIEW_REQUIRED 和 logger runtime ownership 留在既有队列；workspace skeleton 尚未授权创建。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -3155,3 +3155,21 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - GOV-API-001 execution count is now 26/39 unique methods with exact PR Shared CI HTTP-suite evidence; 13/39 methods still have no HTTP suite. Zero of 39 methods are fully accepted because HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
 - Push Run `52274049613` completed successfully for the same SHA; its duplicate Shared CI job was skipped because PR #72 exists. PR Shared CI is the authoritative executed Shared CI evidence for this commit.
 - GOV-API-001 remains the sole ACTIVE work item. PR #72 remains Open / Draft / Unmerged. The next bounded sub-batch is remaining SSO core HTTP methods; do not activate the queued 13 REVIEW_REQUIRED asset/logger-owner disposition work.
+
+
+## 93. GOV-API-001 device-enrollment HTTP acceptance (2026-12-28)
+
+### 93.1 Actual-handler methods and CI evidence
+
+- The existing `tests/opaque-login-http.integration.test.ts` now exercises POST `/api/auth/device-enrollment/start` and POST `/api/auth/device-enrollment/finish` through an isolated Next.js server against the configured CI PostgreSQL test database.
+- The start method asserts anonymous 401, cross-origin 403, per-user rate limit 429/Retry-After, no-store/no-cache and no Set-Cookie, challenge DTO and persisted nonce digest/origin, prior challenge revocation, and exact start audit outcomes/operation key.
+- The finish method asserts invalid proof 409, content type 415, cross-origin 403, malformed 422, oversized 413, successful 200/no-store/no Set-Cookie, persisted device/SPKI, challenge single-use, session binding, successful audit/operation key, replay 409 and per-user rate limit 429/Retry-After.
+- The first CI run exposed a test-origin mismatch: the fixture used 127.0.0.1 while Next.js request URL normalization yielded localhost. The strict proxy same-origin check was correct. The fixture now consistently uses localhost for its base URL, APP_URL and Origin; temporary diagnostics were removed. No production security check was weakened.
+- Exact PR Shared CI commit `05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2`, Run `52313146893`, Job `161788523801`: success. The isolated HTTP test reported 1 pass, 0 failures and 0 skipped; the full job's TypeScript, PostgreSQL integration and build gates passed.
+
+### 93.2 Acceptance boundary
+
+- These two methods are recorded as `SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN`, not fully accepted.
+- HTTP-layer DB/audit failure injection and applicable route catch/rollback/fail-closed branches remain pending. The current suite's successful DB/audit assertions do not prove injected failure behavior.
+- Updated unique method count: 28/39 with exact default PR Shared CI HTTP-suite execution evidence; 11/39 without an HTTP suite; 0/39 fully accepted.
+- The remaining SSO core HTTP methods are the only next sub-batch under GOV-API-001. The 13 REVIEW_REQUIRED asset/logger-owner dispositions remain queued until GOV-API-001 closes.

@@ -5401,7 +5401,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
+    "auditedHead": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -5583,7 +5583,7 @@
       ]
     },
     "routeHandlerAudit": {
-      "auditedHead": "d697328a3171ad9bec15ce13a429bee8f6241aef",
+      "auditedHead": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
       "trackedRouteHandlerCount": 31,
       "methodAndDirectServiceInventory": [
         {
@@ -6009,7 +6009,7 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "directServiceBoundary": "session; rate-limit; device-enrollment"
         },
         {
@@ -6022,7 +6022,7 @@
             "403",
             "503"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "directServiceBoundary": "session; rate-limit; device-enrollment"
         },
         {
@@ -6253,7 +6253,7 @@
         }
       ],
       "httpTestExecution": {
-        "auditedHead": "5713e2748bce08597d46bccfbfa27d42973028a9",
+        "auditedHead": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
         "optInSuite": "tests/opaque-login-http.integration.test.ts",
         "optInPaths": [
           "/api/auth/opaque/login/start",
@@ -6308,8 +6308,8 @@
           {
             "testFile": "tests/opaque-login-http.integration.test.ts",
             "flag": "OPAQUE_HTTP_TEST_ENABLED=true",
-            "methods": 5,
-            "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+            "methods": 7,
+            "status": "CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
             "implementedAgainstHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
             "routeMethods": [
               [
@@ -6331,6 +6331,14 @@
               [
                 "POST",
                 "/api/auth/opaque/registration/finish"
+              ],
+              [
+                "POST",
+                "/api/auth/device-enrollment/start"
+              ],
+              [
+                "POST",
+                "/api/auth/device-enrollment/finish"
               ]
             ],
             "knownGaps": [
@@ -6340,7 +6348,10 @@
             "previouslyVerifiedMethods": 3,
             "previouslyVerifiedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
             "previouslyVerifiedSharedCiRun": 52264821941,
-            "previouslyVerifiedSharedCiJob": 161627192537
+            "previouslyVerifiedSharedCiJob": 161627192537,
+            "verifiedHead": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
+            "sharedCiRun": 52313146893,
+            "sharedCiJob": 161788523801
           }
         ],
         "runnerIsolation": {
@@ -6363,6 +6374,25 @@
           "rootCause": "The test generated newPassword from randomBytes(...).toString(\"base64url\") without guaranteeing an uppercase character. passwordSchema requires lowercase, uppercase and a digit, so schema validation correctly returned 422 before the OPAQUE credential-scheme conflict branch.",
           "correction": "Prefix the generated test password with Aa1- to guarantee lowercase, uppercase, digit and minimum length; retain the expected 409 plus unchanged password-hash and active-session assertions. No production route/schema change.",
           "status": "CORRECTED_PENDING_PR_SHARED_CI"
+        },
+        "actualHandlerAcceptance": {
+          "uniqueMethodsWithExactDefaultPrSharedCiEvidence": 28,
+          "totalMethods": 39,
+          "methodsWithoutHttpSuite": 11,
+          "fullyAcceptedMethods": 0,
+          "latestBatch": {
+            "methods": 2,
+            "routes": [
+              "POST /api/auth/device-enrollment/start",
+              "POST /api/auth/device-enrollment/finish"
+            ],
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
+            "prSharedCiRunId": 52313146893,
+            "prSharedCiJobId": 161788523801,
+            "jobConclusion": "success"
+          },
+          "partialAcceptanceLimit": "HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending for every method."
         }
       },
       "activeAcceptancePlan": {
@@ -6403,7 +6433,7 @@
             ]
           ]
         },
-        "currentAcceptance": "24 of 39 unique HTTP methods have actual-handler suites executed successfully in default PR Shared CI; 2 additional methods are implemented and enabled in the current commit, awaiting its exact PR Shared CI; 13 methods have no HTTP suite; 0 of 39 are fully accepted because HTTP audit/database failure injection and applicable catch/internal-failure branches remain PENDING.",
+        "currentAcceptance": "28 of 39 unique HTTP methods have actual-handler suites executed successfully in default PR Shared CI; 11 methods have no HTTP suite; 0 of 39 are fully accepted because HTTP audit/database failure injection and applicable catch/internal-failure branches remain PENDING.",
         "requiredEvidence": [
           "Invoke the actual exported Route Handler method.",
           "Assert status, response body/DTO, headers, cookies and cache behavior.",
@@ -6475,14 +6505,6 @@
           [
             "PATCH",
             "/api/account/password"
-          ],
-          [
-            "POST",
-            "/api/auth/device-enrollment/finish"
-          ],
-          [
-            "POST",
-            "/api/auth/device-enrollment/start"
           ],
           [
             "POST",
@@ -6573,10 +6595,10 @@
           "httpSuiteExecutedMethodCount": 5,
           "fullyAcceptedMethodCount": 0
         },
-        "httpSuiteExecutedMethodCount": 24,
-        "partiallyCoveredMethodCount": 24,
+        "httpSuiteExecutedMethodCount": 28,
+        "partiallyCoveredMethodCount": 28,
         "fullyAcceptedMethodCount": 0,
-        "methodsWithoutHttpSuite": 13,
+        "methodsWithoutHttpSuite": 11,
         "methodsWithOpenAcceptanceGaps": 39,
         "methodsWithPartialHttpEvidence": [
           [
@@ -6674,15 +6696,23 @@
           [
             "POST",
             "/api/account/opaque-recovery-codes"
+          ],
+          [
+            "POST",
+            "/api/auth/device-enrollment/start"
+          ],
+          [
+            "POST",
+            "/api/auth/device-enrollment/finish"
           ]
         ],
         "routeInventoryReconciliation": {
           "routeInventoryUniqueMethodCount": 39,
           "detailedGroupsUniqueMethodCount": 39,
           "accountAndCalendarSuitesExecutedMethodCount": 21,
-          "pendingWithoutHttpSuiteMethodCount": 13,
+          "pendingWithoutHttpSuiteMethodCount": 11,
           "correction": "The prior remainingMethods list double-counted account devices GET/DELETE already present in SSO methods and omitted OPAQUE login start/finish. It is corrected to six unique methods: avatar GET/POST/DELETE, profile PATCH, OPAQUE login start/finish.",
-          "opaqueSuiteExecutedMethodCount": 3
+          "opaqueSuiteExecutedMethodCount": 7
         },
         "acceptanceRule": "A green HTTP suite is execution evidence only. A method is not fully accepted until its applicable route catch/internal-failure and DB/audit failure/rollback branches have HTTP-level assertions; service tests are complementary."
       }
@@ -8978,8 +9008,8 @@
       }
     },
     "ssoRouteAcceptanceAudit": {
-      "auditedHead": "b875cf0ab748f5cd5ce57e805bbac8d2228e46bf",
-      "auditedAt": "2026-12-27",
+      "auditedHead": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
+      "auditedAt": "2026-12-28",
       "status": "SOURCE_SERVICE_TEST_CROSSWALK_PARTIAL_HTTP_ACCEPTANCE_OPEN",
       "handlerCount": 18,
       "methodCount": 18,
@@ -9126,7 +9156,16 @@
             "device-enrollment service/DB integration coverage"
           ],
           "observed": "Auth 401; invalid origin 403; rate limit; stale/bound session 401/409; success challenge 200; catch 503.",
-          "http": false
+          "http": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
+            "prSharedCiRunId": 52313146893,
+            "prSharedCiJobId": 161788523801,
+            "conclusion": "success"
+          }
         },
         {
           "method": "POST",
@@ -9136,7 +9175,16 @@
             "device-enrollment service/DB integration coverage"
           ],
           "observed": "Auth 401; origin 403; content type 415; rate limit; body 413/400/422; proof/challenge failure 409; success 200; catch 503.",
-          "http": false
+          "http": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
+            "prSharedCiRunId": 52313146893,
+            "prSharedCiJobId": 161788523801,
+            "conclusion": "success"
+          }
         },
         {
           "method": "POST",
@@ -9295,7 +9343,7 @@
         "Auth rate-limit PostgreSQL concurrency/window/cleanup behavior remains separately open.",
         "Logout client behavior still treats any resolved HTTP response as success and lacks an explicit network-failure outcome."
       ],
-      "disposition": "18 SSO methods have source/service/test crosswalks. Five SSO methods (OPAQUE login start/finish, recovery-code issue, and OPAQUE registration start/finish) have exact PR Shared CI HTTP-suite execution evidence with partial acceptance only; the remaining SSO methods retain HTTP_ACCEPTANCE_OPEN. Service/DB tests do not substitute for actual-handler HTTP acceptance or failure-injection coverage.",
+      "disposition": "18 SSO methods have source/service/test crosswalks. Seven SSO methods (OPAQUE login start/finish, recovery-code issue, OPAQUE registration start/finish, and device-enrollment start/finish) have exact PR Shared CI HTTP-suite execution evidence with partial acceptance only; the remaining SSO methods retain HTTP_ACCEPTANCE_OPEN. Service/DB tests do not substitute for actual-handler HTTP acceptance or failure-injection coverage.",
       "httpSuiteExecutionEvidence": [
         {
           "suite": "OPAQUE legacy-account registration start/finish",
@@ -9304,6 +9352,16 @@
           "verifiedCommit": "9c8cacb1fc6d19338feb76a8b4e408f1aa478f81",
           "prSharedCiRunId": 52274057354,
           "prSharedCiJobId": 161657845382,
+          "conclusion": "success",
+          "acceptance": "HTTP suite execution only; failure-injection/catch/rollback branches remain pending"
+        },
+        {
+          "suite": "Device enrollment start/finish",
+          "methods": 2,
+          "testFile": "tests/opaque-login-http.integration.test.ts",
+          "verifiedCommit": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
+          "prSharedCiRunId": 52313146893,
+          "prSharedCiJobId": 161788523801,
           "conclusion": "success",
           "acceptance": "HTTP suite execution only; failure-injection/catch/rollback branches remain pending"
         }
@@ -17938,7 +17996,7 @@
       ]
     }
   },
-  "auditedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
+  "auditedHead": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
   "auditedAt": "2026-12-28",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",
@@ -17949,5 +18007,62 @@
     "diagnostic": "GOV-API-001 status declared CI_VERIFIED while the evidence cell did not contain a commit SHA. The checker also requires a workflow Run number.",
     "correction": "Evidence cell now enumerates exact commit SHA, PR Shared CI Run and Job for each of the four executed HTTP suite batches. The status summary uses neutral wording for executed suite counts; per-batch CI_VERIFIED evidence remains in the evidence cell.",
     "status": "CORRECTED_PENDING_PR_SHARED_CI"
+  },
+  "deviceEnrollmentHttpAcceptanceAudit": {
+    "status": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+    "auditedHead": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
+    "auditedAt": "2026-12-28",
+    "testFile": "tests/opaque-login-http.integration.test.ts",
+    "methods": [
+      {
+        "method": "POST",
+        "route": "/api/auth/device-enrollment/start",
+        "covered": [
+          "anonymous 401",
+          "cross-origin 403",
+          "per-user rate limit 429 and Retry-After",
+          "no-store/no-cache and no Set-Cookie",
+          "challenge DTO and persisted nonce digest/origin",
+          "challenge replacement/revocation",
+          "start audit count and operation key"
+        ]
+      },
+      {
+        "method": "POST",
+        "route": "/api/auth/device-enrollment/finish",
+        "covered": [
+          "invalid proof 409",
+          "content type 415",
+          "cross-origin 403",
+          "malformed body 422",
+          "oversized body 413",
+          "successful 200 with no-store and no Set-Cookie",
+          "device persistence and SPKI match",
+          "challenge single-use and session binding",
+          "exact success audit and operation key",
+          "replay 409",
+          "per-user rate limit 429 and Retry-After"
+        ]
+      }
+    ],
+    "ci": {
+      "provider": "PR Shared CI",
+      "commit": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
+      "runId": 52313146893,
+      "jobId": 161788523801,
+      "conclusion": "success",
+      "testSummary": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0
+      }
+    },
+    "testHarnessCorrection": "Use localhost consistently in the isolated test server URL, APP_URL and request Origin. Temporary non-production proxy diagnostics were removed; strict same-origin validation remains unchanged.",
+    "limitations": [
+      "No HTTP-layer DB/audit failure injection for device enrollment yet.",
+      "Route catch/rollback/fail-closed branches remain pending.",
+      "This is partial HTTP acceptance, not full method acceptance."
+    ]
   }
 }

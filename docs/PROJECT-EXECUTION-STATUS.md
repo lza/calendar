@@ -3,10 +3,10 @@
 > **本文件是“雕刻时光 / Monorepo + 独立 SSO 平台”项目的跨对话恢复基线。**
 > 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。聊天记录不是唯一计划载体。
 >
-> 最后核对：2026-12-27  
+> 最后核对：2026-12-28  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新已验收基线 SHA `fc34ebd03b140f64249d83d6eb5093bc630a35fe`：PR Shared CI Run `52093930125` success，Job `161078968130` 45/45 steps success；Push workflow `52093925566` 的共享门禁因已有开放PR按规则跳过）。本轮完成31路由直接入口清单、24表/7模块声明核验及选定服务表引用审查；逐路由HTTP assertions、全量query/write/raw SQL/transaction helper graph、shell/SDK契约与13项资产处置仍在进行。workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新已验收基线 SHA `fc34ebd03b140f64249d83d6eb5093bc630a35fe`：PR Shared CI Run `52093930125` success，Job `161078968130` 45/45 steps success；Push workflow `52093925566` 的共享门禁因已有开放PR按规则跳过）。本轮完成31路由直接入口清单、24表/7模块声明核验及选定服务表引用审查；逐路由HTTP assertions与失败分支验收仍在进行；当前GOV-API-001已有28/39方法的默认PR Shared CI HTTP suite执行证据，11/39尚无HTTP suite，0/39完整接受。全量query/write/raw SQL/transaction helper graph、shell/SDK契约与13项资产处置仍在既有G4队列；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -6705,3 +6705,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Updated total: 26/39 unique methods have exact PR Shared CI HTTP-suite execution evidence; 13/39 still have no suite; 0/39 are fully accepted. HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
 - Push Run `52274049613` succeeded for this SHA; its Shared CI job was skipped because an open PR exists. PR Shared CI Run `52274057354` is the authoritative execution evidence.
 - GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged. Next bounded sub-batch: remaining SSO core HTTP methods; the 13 REVIEW_REQUIRED asset/logger-owner disposition stays queued.
+
+
+## 97. GOV-API-001 — Device enrollment HTTP acceptance and same-origin fixture correction (2026-12-28)
+
+- Device enrollment actual-handler HTTP coverage was added to the existing default-PR-Shared-CI OPAQUE HTTP integration suite for POST `/api/auth/device-enrollment/start` and POST `/api/auth/device-enrollment/finish`. No parallel runner, workflow or route matrix was created.
+- The first Shared CI attempt on commit `543378a23f7858a20a95e774370f3a9a0a247640`, Run `52312236464` / Job `161785452571`, failed because the isolated test server used a 127.0.0.1 URL while Next.js normalized `request.nextUrl.origin` to localhost. The proxy's strict same-origin check correctly rejected the mismatch; no security relaxation was made.
+- Correction commit `05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2` uses localhost consistently for the isolated server base URL, APP_URL and request Origin, and removes temporary development-only proxy diagnostics. Production proxy behavior and strict origin validation are unchanged.
+- Exact PR Shared CI Run `52313146893` / Job `161788523801` passed for that exact commit. The isolated OPAQUE HTTP test reported 1 test, 1 pass, 0 fail, 0 skipped; the actual Next.js server suite therefore executed rather than being skipped. The job also completed TypeScript, PostgreSQL integration and build quality gates successfully.
+- The two methods' HTTP assertions cover authentication, origin rejection, rate limiting, challenge persistence/replacement, proof verification, request parsing/body bounds, device persistence, challenge single-use, session binding, replay rejection, response/cache/cookie behavior and audit outcomes/operation keys.
+- Updated unique HTTP-suite execution evidence: 28/39 methods; 11/39 methods still have no HTTP suite; 0/39 methods are fully accepted. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING. No service-level test is substituted for HTTP evidence.
+- The existing routeHandlerAudit, SSO acceptance crosswalk, asset-ownership manifest, central GOV traceability row and this execution ledger are reconciled in one governance update. No local PostgreSQL database was created or used and no local tests were run.
+- GOV-API-001 remains the sole ACTIVE work item. The next bounded sub-batch is the remaining SSO core HTTP methods; do not activate the 13 REVIEW_REQUIRED asset/logger-owner disposition work. PR #72 remains Open / Draft / Unmerged.
