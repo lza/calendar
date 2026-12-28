@@ -71,10 +71,17 @@ async function stopServer(child: ChildProcess) {
 }
 
 
-async function startSmtpSink(): Promise<{ port: number; messages: string[]; commands: string[]; connections: number; close: () => Promise<void> }> {
+async function startSmtpSink(): Promise<{ port: number; messages: string[]; commands: string[]; connections: number; diagnostics: () => string; close: () => Promise<void> }> {
   const messages: string[] = [];
   const commands: string[] = [];
   let connections = 0;
+  let dataModeEverEntered = false;
+  let dataChunkCount = 0;
+  let maxDataBufferLength = 0;
+  let lastDataTailHex = "";
+  let terminatorDetected = false;
+  let socketClosed = false;
+  let socketEnded = false;
   const server = createServer((socket) => {
     connections += 1;
     let buffer = "";
@@ -83,13 +90,19 @@ async function startSmtpSink(): Promise<{ port: number; messages: string[]; comm
     let authPlainStep = false;
     let messageLines: string[] = [];
     socket.write("220 localhost ESMTP ready\r\n");
+    socket.on("end", () => { socketEnded = true; });
+    socket.on("close", () => { socketClosed = true; });
     socket.on("data", (chunk) => {
       buffer += chunk.toString("utf8");
       let boundary = buffer.indexOf("\r\n");
       while (boundary >= 0 || dataMode) {
         if (dataMode) {
+          dataChunkCount += 1;
+          maxDataBufferLength = Math.max(maxDataBufferLength, buffer.length);
+          lastDataTailHex = Buffer.from(buffer.slice(-16), "utf8").toString("hex");
           const terminator = buffer.indexOf("\r\n.\r\n");
           if (terminator < 0) break;
+          terminatorDetected = true;
           const payload = buffer.slice(0, terminator);
           messages.push(payload.split("\r\n").map((line) => line.startsWith("..") ? line.slice(1) : line).join("\r\n"));
           buffer = buffer.slice(terminator + 5);
@@ -126,6 +139,7 @@ async function startSmtpSink(): Promise<{ port: number; messages: string[]; comm
           socket.write("250 2.1.0 ok\r\n");
         } else if (/^DATA$/i.test(line)) {
           dataMode = true;
+          dataModeEverEntered = true;
           messageLines = [];
           socket.write("354 end with <CRLF>.<CRLF>\r\n");
         } else if (/^RSET$/i.test(line) || /^NOOP$/i.test(line)) {
@@ -153,6 +167,7 @@ async function startSmtpSink(): Promise<{ port: number; messages: string[]; comm
     messages,
     commands,
     get connections() { return connections; },
+    diagnostics: () => JSON.stringify({ dataModeEverEntered, dataChunkCount, maxDataBufferLength, lastDataTailHex, terminatorDetected, socketEnded, socketClosed }),
     close: () => new Promise<void>((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
     }),
@@ -560,6 +575,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         error instanceof Error ? error.message : String(error),
         "SMTP sink connections: " + smtpSink.connections,
         "SMTP commands: " + smtpSink.commands.join(" | "),
+        "SMTP DATA diagnostics: " + smtpSink.diagnostics(),
         "Next.js server output: " + serverOutput,
       ].join("\n"));
     }
