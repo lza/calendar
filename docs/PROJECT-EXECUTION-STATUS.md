@@ -6575,3 +6575,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 覆盖匿名拒绝、query/body/Zod校验、ADMIN/USER派生scope、个人/公共可见性、跨用户所有权、创建/更新/删除、settings响应和DB读回、成功审计事件与operationKey。
 - 默认PR Shared CI新增 `CALENDAR_USER_HTTP_TEST_ENABLED=true`，runner自动发现测试文件。当前工作包提交的精确PR Shared CI待验；在成功前五个方法保持IMPLEMENTED_PENDING_PR_SHARED_CI。
 - HTTP层audit/database failure injection及路由rollback/catch分支仍PENDING；不将service-level rollback测试替代HTTP证据。下一唯一子批次为既有Calendar admin十个HTTP方法。
+
+
+## 2026-12-28 — GOV-API-001 Traceability CI evidence correction（Run 52255038990）
+
+- Calendar user HTTP验收提交的PR Shared CI在traceability validator失败：GOV-API-001行声明6/39 CI_VERIFIED，但证据列没有写出对应commit SHA；虽有Run ID，检查器仍要求commit SHA与workflow run同时存在。
+- 已在该行补入账号管理首批精确commit 4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f、PR Shared CI Run 52253892300与Job 161591331610（46/46）。Calendar user 5方法仍明确为当前提交待CI，不提前标记通过。
+- 本次只修复中央追踪矩阵证据合同，不修改HTTP测试或业务实现；等待新的精确PR Shared CI。
