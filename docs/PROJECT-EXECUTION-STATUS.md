@@ -6554,3 +6554,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - 首次补入新HTTP集成测试资产后，第二次PR Shared CI仍在monorepo boundary检查失败：entries、trackedBlobCount已一致，但summary.ownerCounts.sso仍为旧值126；实际SSO owner entries为127。
 - 已按manifest entries自动重算全部ownerCounts（root-tooling 184、sso 127、calendar 157、platform-shared 11），总计479；同步source.commit为修复前准确HEAD c2819f6be7321b2e6c83e79c8ee263858775d214。测试代码与CI workflow未改。
+
+
+## 2026-12-28 — GOV-API-001 HTTP测试 TypeScript strict-index-signature 修复（Run 52252906758）
+
+- 资产清单两项计数修正后，PR Shared CI已通过monorepo boundary；Typecheck发现 tests/account-management-http.integration.test.ts 第15行直接属性访问 ACCOUNT_HTTP_TEST_ENABLED 违反noPropertyAccessFromIndexSignature（TS4111）。
+- 已改为 process.env["ACCOUNT_HTTP_TEST_ENABLED"] 索引访问；仅修正严格TypeScript访问形式，不改变测试开关语义、HTTP断言或运行时逻辑。等待新PR Shared CI继续验证。

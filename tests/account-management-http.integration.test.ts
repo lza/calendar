@@ -12,7 +12,7 @@ import { hashPassword } from "../lib/password";
 import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
-const explicitlyEnabled = process.env.ACCOUNT_HTTP_TEST_ENABLED === "true";
+const explicitlyEnabled = process.env["ACCOUNT_HTTP_TEST_ENABLED"] === "true";
 
 function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
