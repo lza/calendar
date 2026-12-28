@@ -75,3 +75,8 @@ test("rejects a title containing only whitespace", () => {
   const source = valid.replace("GOV-GOVERNANCE-004 — 完成单一主线执行规则的 G3 CI 门禁建设与验收。", "GOV-GOVERNANCE-004 —    ");
   assert.ok(validateSingleActiveWorkItem(source).some(error => error.includes("non-empty title")));
 });
+
+test("does not let whitespace matching consume a following field line", () => {
+  const source = valid.replace("- 目标/边界：只扩展现有 traceability CI 检查器，不实现业务功能。", "- 目标/边界：   \n- 验收条件：仍然存在。");
+  assert.ok(validateSingleActiveWorkItem(source).some(error => error.includes("目标/边界") && error.includes("must not be empty")));
+});
