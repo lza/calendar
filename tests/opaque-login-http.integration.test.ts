@@ -1057,7 +1057,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     const logoutCookie = logoutResponse.headers.get("set-cookie");
     assert.ok(logoutCookie, "logout must expire the authentication cookie");
     assert.match(logoutCookie, /calendar_auth=/i);
-    assert.match(logoutCookie, /Max-Age=0/i);
+    assert.match(logoutCookie, /Expires=Thu, 01 Jan 1970 00:00:00 GMT/i);
     const loggedOutSession = requiredAt(await db.select().from(authSession)
       .where(eq(authSession.tokenHash, hashToken(token))), 0);
     assert.ok(loggedOutSession.revokedAt);
