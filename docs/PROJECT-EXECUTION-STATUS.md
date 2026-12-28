@@ -6274,3 +6274,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - G2 完成：分配唯一 GOV-GOVERNANCE-004，加入现有中央追踪矩阵；声明唯一 ACTIVE 工作项为本规则的 G3 CI 门禁建设。其他 PARTIAL_OPEN / REVIEW_REQUIRED 继续作为队列中的未解决证据项，不再同时展开。
 - G3 PENDING：下一步只实现 scripts/lib/single-active-work-item-policy.mjs、策略测试并扩展现有 scripts/check-requirements-traceability.mjs / Shared CI；验证缺失、重复、无效格式和必填字段缺失均阻断。该门禁完成前不切换到 G4 其他审查事项。
 - 当前阶段总状态不变：WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。PR #72 保持 Open / Draft / Unmerged。当前活动项只有 GOV-GOVERNANCE-004；门禁通过后再回到 G4 既有待办顺序中的第一个未完成事项，不新开 §64 或其他主题。
+
+
+### GOV-GOVERNANCE-004 文档基线 CI 失败处置
+
+- PR Shared CI Run `52210899213` 在 `Validate global requirement traceability matrix` 失败。日志唯一错误：GOV-GOVERNANCE-004 的状态单元写入 `CI_VERIFIED/PENDING`，现有检查器按状态 token 检测到 CI_VERIFIED 后要求该行必须附带真实 commit SHA 与 Run；这是文档状态表达与既有检查器解析规则冲突，不是业务代码或测试失败。
+- 修正：将该状态改为 `G3_PENDING; IMPLEMENTATION_PENDING; CI_PENDING`，不声称 CI_VERIFIED；保留真实 G0–G2 文档映射。随后重新运行完整 PR Shared CI 验证。
