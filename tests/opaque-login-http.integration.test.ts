@@ -86,21 +86,22 @@ async function startSmtpSink(): Promise<{ port: number; messages: string[]; comm
     socket.on("data", (chunk) => {
       buffer += chunk.toString("utf8");
       let boundary = buffer.indexOf("\r\n");
-      while (boundary >= 0) {
-        const line = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary + 2);
+      while (boundary >= 0 || dataMode) {
         if (dataMode) {
-          if (line === ".") {
-            messages.push(messageLines.join("\r\n"));
-            messageLines = [];
-            dataMode = false;
-            socket.write("250 2.0.0 message accepted\r\n");
-          } else {
-            messageLines.push(line.startsWith("..") ? line.slice(1) : line);
-          }
+          const terminator = buffer.indexOf("\r\n.\r\n");
+          if (terminator < 0) break;
+          const payload = buffer.slice(0, terminator);
+          messages.push(payload.split("\r\n").map((line) => line.startsWith("..") ? line.slice(1) : line).join("\r\n"));
+          buffer = buffer.slice(terminator + 5);
+          messageLines = [];
+          dataMode = false;
+          socket.write("250 2.0.0 message accepted\r\n");
           boundary = buffer.indexOf("\r\n");
           continue;
         }
+        if (boundary < 0) break;
+        const line = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
         commands.push(/^AUTH\s/i.test(line) ? line.split(/\s+/).slice(0, 2).join(" ") : line.split(/\s+/)[0] ?? "");
         if (authPlainStep) {
           authPlainStep = false;
