@@ -438,6 +438,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // Exercise the actual device-enrollment start/finish handlers with the
     // authenticated legacy session created above. The proof is bound to the
     // exact challenge, user, session, credential version and browser origin.
+    const enrollmentOrigin = process.env.APP_URL ? new URL(process.env.APP_URL).origin : baseUrl;
     const enrollmentRequest = (
       url: string,
       options?: { body?: string; contentType?: string; authenticated?: boolean; origin?: string | null },
@@ -447,7 +448,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         "X-Real-IP": testIp,
       };
       if (options?.contentType) headers["Content-Type"] = options.contentType;
-      if (options?.authenticated !== false && options?.origin !== null) headers["Origin"] = options?.origin ?? baseUrl;
+      if (options?.authenticated !== false && options?.origin !== null) headers["Origin"] = options?.origin ?? enrollmentOrigin;
       if (options?.authenticated !== false) headers["Cookie"] = registrationCookiePair;
       return fetch(url, {
         method: "POST",
@@ -493,7 +494,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       .where(eq(deviceEnrollmentChallenge.id, enrollmentChallenge.challengeId)), 0);
     assert.equal(storedEnrollmentChallenge.userId, registrationUser.id);
     assert.equal(storedEnrollmentChallenge.status, "PENDING");
-    assert.equal(storedEnrollmentChallenge.origin, baseUrl);
+    assert.equal(storedEnrollmentChallenge.origin, enrollmentOrigin);
     assert.equal(storedEnrollmentChallenge.nonceHash, createHash("sha256").update(enrollmentChallenge.nonce).digest("hex"));
     const enrollmentStartAudits = await db.select({
       eventType: authAuditEvent.eventType, metadata: authAuditEvent.metadata,
