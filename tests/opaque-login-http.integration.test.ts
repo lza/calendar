@@ -455,8 +455,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         ...(options?.body !== undefined ? { body: options.body } : {}),
       });
     };
-    const enrollmentStartUrl = \`\${baseUrl}/api/auth/device-enrollment/start\`;
-    const enrollmentFinishUrl = \`\${baseUrl}/api/auth/device-enrollment/finish\`;
+    const enrollmentStartUrl = `${baseUrl}/api/auth/device-enrollment/start`;
+    const enrollmentFinishUrl = `${baseUrl}/api/auth/device-enrollment/finish`;
     const anonymousEnrollment = await enrollmentRequest(enrollmentStartUrl, { authenticated: false });
     assert.equal(anonymousEnrollment.status, 401);
     const crossOriginEnrollment = await enrollmentRequest(enrollmentStartUrl, { origin: "https://attacker.example" });
@@ -471,7 +471,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     for (let index = 0; index < 10; index += 1) {
       const response = await enrollmentRequest(enrollmentStartUrl);
       const responseText = await response.clone().text();
-      assert.equal(response.status, 200, \`device enrollment start failed: \${responseText}\n\${serverOutput}\`);
+      assert.equal(response.status, 200, `device enrollment start failed: ${responseText}\n${serverOutput}`);
       assert.equal(response.headers.get("cache-control"), "no-store");
       assert.equal(response.headers.get("pragma"), "no-cache");
       assert.equal(response.headers.get("set-cookie"), null);
@@ -558,7 +558,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     });
     const enrollmentFinishText = await enrollmentFinishResponse.clone().text();
     assert.equal(enrollmentFinishResponse.status, 200,
-      \`device enrollment finish failed: \${enrollmentFinishText}\n\${serverOutput}\`);
+      `device enrollment finish failed: ${enrollmentFinishText}\n${serverOutput}`);
     assert.equal(enrollmentFinishResponse.headers.get("cache-control"), "no-store");
     assert.equal(enrollmentFinishResponse.headers.get("pragma"), "no-cache");
     assert.equal(enrollmentFinishResponse.headers.get("set-cookie"), null);
