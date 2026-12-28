@@ -6527,3 +6527,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 唯一下一项GOV-API-001现激活：31 Route Handler paths / 39 HTTP methods实际handler acceptance。复用现有routeHandlerAudit与Calendar/SSO crosswalk，不建立平行矩阵。每个方法必须验证真实HTTP状态/响应/headers/cookies/auth/rate-limit/request parsing、DB before/after、audit/rollback及适用retry/replay/deferred SMTP结果；必须纳入默认PR Shared CI。
 - 现有详细crosswalk分组：Calendar user 5方法、Calendar admin 10方法、SSO core 18方法；另有avatar GET/POST/DELETE、profile PATCH、devices GET/DELETE 6方法。39方法均未被误报为已HTTP验收。
 - 13项REVIEW_REQUIRED与logger owner blocker仍留在既有G4队列；Stage1 G4继续IN_PROGRESS；Stage2–10 G0–G4仍NOT_STARTED。
+
+
+## 2026-12-28 — GOV-API-001 治理校验修复（Run 52250671492）
+
+- GOV-DB-006关闭与GOV-API-001激活提交 `91d894f41d20c34ac9da13c34dcee554d654024c` 的PR Shared CI在 `Validate global requirement traceability matrix` 失败；Typecheck/测试/build尚未作为失败原因。检查器指出GOV-API-001状态字段必须包含显式实现/验证状态或PENDING gap，且当前唯一活动工作项必须包含且仅包含一个 `完成后的唯一下一项` 字段。
+- 已按既有检查器合同将GOV-API-001状态恢复为 `APPROVED; DOCUMENTED; PENDING` 并补充HTTP acceptance进行中说明；为活动工作项补入唯一下一项（13项REVIEW_REQUIRED资产与logger owner复核，须等待GOV-API-001完成）。同步更新蓝图§83；无runtime/test/CI workflow变更。
