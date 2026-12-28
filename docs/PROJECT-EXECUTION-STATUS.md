@@ -6672,3 +6672,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP multitenant authorization | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 9 Admin governance | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 Integration / security acceptance / deploy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+
+### GOV-API-001 — Registration HTTP suite TypeScript correction (2026-12-28)
+
+- Exact PR Shared CI Run 52268147413 / Job 161638156488 failed at Typecheck with TS2451: duplicate `enrolledCredential` declarations at lines 415 and 479 in `tests/opaque-login-http.integration.test.ts`.
+- Renamed only the new registration local to `registrationEnrolledCredential`; retained the existing L1 assertion and all tests. Failure occurred before PostgreSQL/HTTP execution; no product defect is established.
+- Counts remain 24/39 executed, 2 pending exact CI, 13 without suite, 0 fully accepted. No local tests or DB were run. GOV-API-001 remains the sole ACTIVE item.

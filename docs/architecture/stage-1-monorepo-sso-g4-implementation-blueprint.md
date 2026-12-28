@@ -3120,3 +3120,11 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - No production runtime, schema, migration, dependency, feature-flag, test-runner or local database changes. No local tests were run; CI is the only execution evidence for this work package.
 - The preceding runner-isolation correction is verified by exact PR Shared CI Run 52264821941 / Job 161627192537 on dc34a2fbc9d2a6867692c12dae0881969663d421. PR #72 remains Open / Draft / Unmerged.
 - The current work package's exact PR Shared CI must pass before these two methods are added to the executed count. GOV-API-001 remains the only ACTIVE item; no other work item is opened.
+
+
+## 93. GOV-API-001 — Registration HTTP suite TypeScript correction (2026-12-28)
+
+- Exact PR Shared CI Run 52268147413 / Job 161638156488 failed at Typecheck before PostgreSQL tests or the HTTP suite. TS2451 identified duplicate block-scoped `enrolledCredential` declarations at lines 415 and 479 of `tests/opaque-login-http.integration.test.ts`.
+- Corrected only the new registration-specific local name to `registrationEnrolledCredential`. The existing L1 password-change assertion and all behavior assertions remain unchanged.
+- This is a test-source naming collision, not evidence of a product Route Handler or persistence defect. Both registration methods remain IMPLEMENTED_PENDING_PR_SHARED_CI until the exact corrective commit passes.
+- GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.

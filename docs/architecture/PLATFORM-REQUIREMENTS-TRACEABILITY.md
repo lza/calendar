@@ -664,3 +664,10 @@ WP0 CLOSED；GOV-DB-006仍是唯一ACTIVE；31 Route Handler HTTP acceptance尚�
 - 验证匿名拒绝、响应DTO/status/no-store/cookie、challenge与二进制record持久化、LEGACY_SCRYPT/authScheme及credentialVersion不变、STARTED/COMPLETED审计operationKey、finish replay拒绝。
 - 两个新增方法当前仅为 IMPLEMENTED_PENDING_PR_SHARED_CI；上一提交的 runner isolation 已由 Run 52264821941 / Job 161627192537 成功验证。HTTP DB/audit failure injection与适用catch/fail-closed分支仍PENDING。
 - 当前工作包仍属 GOV-API-001，不新开事项；Stage 1 G4保持IN_PROGRESS，Stage 2–10保持NOT_STARTED。
+
+
+### GOV-API-001 — Registration HTTP suite TypeScript correction (2026-12-28)
+
+- 精确 PR Shared CI Run 52268147413 / Job 161638156488 在 Typecheck 阶段因 TS2451 失败：测试文件第415与479行重复声明 `enrolledCredential`。
+- 仅将新增注册断言变量改为 `registrationEnrolledCredential`，保留原 L1 断言和全部测试断言。失败发生在 PostgreSQL/HTTP suite 之前，不能据此认定产品代码存在缺陷。
+- 计数保持24/39已执行、2待CI、13无HTTP suite、0完整接受；GOV-API-001仍为唯一ACTIVE事项。

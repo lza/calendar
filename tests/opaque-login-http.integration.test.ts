@@ -412,14 +412,14 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.deepEqual(await registrationFinishResponse.json(), {
       success: true, message: "OPAQUE 凭据原型记录已保存；当前账号仍使用原有 scrypt 登录。",
     });
-    const enrolledCredential = requiredAt(await db.select({
+    const registrationEnrolledCredential = requiredAt(await db.select({
       authScheme: userCredential.authScheme, credentialVersion: userCredential.credentialVersion,
       opaqueRecord: userCredential.opaqueRecord, opaqueKeyId: userCredential.opaqueKeyId,
     }).from(userCredential).where(eq(userCredential.userId, registrationUser.id)), 0);
-    assert.equal(enrolledCredential.authScheme, "LEGACY_SCRYPT");
-    assert.equal(enrolledCredential.credentialVersion, 0);
-    assert.equal(enrolledCredential.opaqueKeyId, "opaque-ristretto255-v1");
-    assert.deepEqual(Buffer.from(enrolledCredential.opaqueRecord ?? []), Buffer.from(clientRegistrationFinish.registrationRecord, "base64url"));
+    assert.equal(registrationEnrolledCredential.authScheme, "LEGACY_SCRYPT");
+    assert.equal(registrationEnrolledCredential.credentialVersion, 0);
+    assert.equal(registrationEnrolledCredential.opaqueKeyId, "opaque-ristretto255-v1");
+    assert.deepEqual(Buffer.from(registrationEnrolledCredential.opaqueRecord ?? []), Buffer.from(clientRegistrationFinish.registrationRecord, "base64url"));
     const consumedRegistrationChallenge = requiredAt(await db.select().from(opaqueRegistrationChallenge)
       .where(eq(opaqueRegistrationChallenge.id, registrationStartPayload.challengeId)), 0);
     assert.ok(consumedRegistrationChallenge.consumedAt);

@@ -6253,7 +6253,7 @@
         }
       ],
       "httpTestExecution": {
-        "auditedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
+        "auditedHead": "5713e2748bce08597d46bccfbfa27d42973028a9",
         "optInSuite": "tests/opaque-login-http.integration.test.ts",
         "optInPaths": [
           "/api/auth/opaque/login/start",
@@ -6351,6 +6351,18 @@
           "verifiedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
           "sharedCiRunId": 52264821941,
           "sharedCiJobId": 161627192537
+        },
+        "lastFailure": {
+          "runId": 52268147413,
+          "jobId": 161638156488,
+          "commit": "5713e2748bce08597d46bccfbfa27d42973028a9",
+          "step": "Typecheck",
+          "diagnostics": [
+            "TS2451: tests/opaque-login-http.integration.test.ts(415,11) and (479,11), duplicate block-scoped variable enrolledCredential."
+          ],
+          "rootCause": "New registration assertion reused the local name of the existing L1 password-change assertion in the same test callback.",
+          "correction": "Renamed the new local to registrationEnrolledCredential; retained all assertions.",
+          "status": "CORRECTED_PENDING_PR_SHARED_CI"
         }
       },
       "activeAcceptancePlan": {
