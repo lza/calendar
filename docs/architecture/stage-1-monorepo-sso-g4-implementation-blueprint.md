@@ -3097,3 +3097,26 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - The runner must preserve and report failures from either group and cleanup independently. Add unit coverage for success, both group failures, spawn errors and cleanup failure.
 - No test is disabled, no assertion is weakened, no audit row is deleted, and no product runtime code or database policy changes.
 - Exact PR Shared CI for the correction must pass before the three OPAQUE methods can be marked CI_VERIFIED or the next SSO method batch begins. PR #72 remains Open / Draft / Unmerged.
+
+
+## 92. GOV-API-001 — OPAQUE legacy-account registration HTTP acceptance batch (2026-12-28)
+
+### 92.1 Exact route and source boundary
+
+- Reviewed the actual handlers for POST /api/auth/opaque/registration/start and POST /api/auth/opaque/registration/finish, the opaque-registration service, the Drizzle challenge/credential/audit tables, and the existing isolated OPAQUE HTTP suite.
+- Start requires the prototype feature flag, IP and user rate limits, an authenticated session, bounded JSON, strict Zod input, and re-verification of the current scrypt password. The service locks User then UserCredential, verifies the password-hash snapshot and LEGACY_SCRYPT scheme, rejects an existing OPAQUE record, replaces outstanding challenges, and atomically writes a five-minute owner/version-bound challenge plus STARTED audit before OPAQUE response generation.
+- Finish requires the authenticated owner, strict bounded input and canonical Base64, decodes and bounds the record, then atomically consumes the owner-bound unexpired challenge, rechecks LEGACY_SCRYPT plus credentialVersion and absence of prior OPAQUE material, persists the record/key ID and COMPLETED audit. The route zeroes the decoded record buffer in finally. This enrollment intentionally leaves authScheme LEGACY_SCRYPT and does not cut over login authority.
+- Existing service integration tests cover transaction/challenge lifecycle; they do not replace actual HTTP method acceptance.
+
+### 92.2 Actual HTTP suite
+
+- Extended tests/opaque-login-http.integration.test.ts, already enabled in default PR Shared CI with OPAQUE_HTTP_TEST_ENABLED=true; no second runner or parallel workflow was created.
+- The suite provisions a legacy credential account, logs in through the actual HTTP login route, then calls both OPAQUE registration handlers over HTTP using the issued cookie and real OPAQUE client registration ceremony.
+- Assertions cover anonymous start rejection, successful start/finish status and DTOs, no-store and no session-cookie side effects, challenge UUID and protocol identifiers, persisted binary registration record/key ID, unchanged LEGACY_SCRYPT scheme and credentialVersion, challenge consumption, LOGIN_SUCCESS/STARTED/COMPLETED audit outcomes and operation keys, and replay rejection (409).
+- These two methods are implemented but must not be counted as CI-executed until the exact commit's default PR Shared CI passes. HTTP database/audit failure injection and applicable internal-failure branches remain PENDING.
+
+### 92.3 Scope and gate
+
+- No production runtime, schema, migration, dependency, feature-flag, test-runner or local database changes. No local tests were run; CI is the only execution evidence for this work package.
+- The preceding runner-isolation correction is verified by exact PR Shared CI Run 52264821941 / Job 161627192537 on dc34a2fbc9d2a6867692c12dae0881969663d421. PR #72 remains Open / Draft / Unmerged.
+- The current work package's exact PR Shared CI must pass before these two methods are added to the executed count. GOV-API-001 remains the only ACTIVE item; no other work item is opened.

@@ -6650,3 +6650,25 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Correction: sequentially run ordinary integration files, then the OPAQUE HTTP suite in its own Node test process, then audit-trigger cleanup. Preserve all assertions and immutable audit rows; add runner helper tests for each failure path.
 - No product runtime or schema changes; no local DB/test run. OPAQUE suite remains pending exact PR Shared CI for the corrective commit. PR #72 remains Open / Draft / Unmerged.
 - GOV-API-001 remains the sole ACTIVE item; do not start the remaining SSO HTTP methods until this exact CI succeeds.
+
+
+### GOV-API-001 — OPAQUE legacy-account registration HTTP acceptance batch (2026-12-28)
+
+- Extended the existing default-Shared-CI OPAQUE HTTP suite to exercise POST /api/auth/opaque/registration/start and POST /api/auth/opaque/registration/finish against an isolated Next.js server and the configured CI PostgreSQL database.
+- The actual HTTP flow authenticates a LEGACY_SCRYPT account, performs the client registration ceremony, and asserts response/cache/cookie contracts, persisted OPAQUE record and key ID, unchanged LEGACY_SCRYPT authority/version, challenge consumption, audit operation keys and one-time finish replay rejection.
+- The prior runner-isolation correction is verified by exact PR Shared CI Run 52264821941 / Job 161627192537 on commit dc34a2fbc9d2a6867692c12dae0881969663d421.
+- This implementation adds two methods pending the exact current commit's PR Shared CI; do not increment the executed count before that CI passes. Current verified execution evidence remains 24/39, 13/39 have no HTTP suite, and 0/39 are fully accepted. HTTP failure injection and applicable catch/fail-closed branches remain PENDING. No local DB/test was used.
+- GOV-API-001 remains the sole ACTIVE work item. PR #72 remains Open / Draft / Unmerged.
+
+| Stage | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO architecture | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 Identity / authz / audit / multitenancy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL no physical FKs | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 Logical references / app-layer integrity | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM authority | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO separation | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar app | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP multitenant authorization | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 Admin governance | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 Integration / security acceptance / deploy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |

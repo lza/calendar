@@ -655,3 +655,12 @@ WP0 CLOSED；GOV-DB-006仍是唯一ACTIVE；31 Route Handler HTTP acceptance尚�
 - Root cause is shared-test-database cross-process interference caused by concurrent integration test files, not demonstrated production behavior. Preserve the assertion and append-only audit ledger.
 - Correct runner order: ordinary integration test files first; OPAQUE HTTP suite in a separate sequential test process; audit-trigger cleanup last. Keep all tests enabled and report each group failure independently.
 - OPAQUE three-method suite remains IMPLEMENTED_PENDING_PR_SHARED_CI. No next SSO method batch until exact CI passes.
+
+
+### GOV-API-001 — OPAQUE legacy-account registration HTTP acceptance batch (2026-12-28)
+
+- 已审查两个真实 Route Handler、OPAQUE registration service、challenge/credential/audit Drizzle tables 与现有HTTP测试环境。
+- 扩展默认PR Shared CI启用的 tests/opaque-login-http.integration.test.ts，通过真实登录cookie与OPAQUE client ceremony调用 registration start/finish 两个HTTP方法。
+- 验证匿名拒绝、响应DTO/status/no-store/cookie、challenge与二进制record持久化、LEGACY_SCRYPT/authScheme及credentialVersion不变、STARTED/COMPLETED审计operationKey、finish replay拒绝。
+- 两个新增方法当前仅为 IMPLEMENTED_PENDING_PR_SHARED_CI；上一提交的 runner isolation 已由 Run 52264821941 / Job 161627192537 成功验证。HTTP DB/audit failure injection与适用catch/fail-closed分支仍PENDING。
+- 当前工作包仍属 GOV-API-001，不新开事项；Stage 1 G4保持IN_PROGRESS，Stage 2–10保持NOT_STARTED。

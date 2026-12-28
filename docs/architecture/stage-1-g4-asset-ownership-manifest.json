@@ -5401,7 +5401,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "745ab349ea04766ba984b1b78f679657fa84e2a6",
+    "auditedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
     "auditedAt": "2026-12-28",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -6163,7 +6163,7 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
           "directServiceBoundary": "opaque-registration; session; rate-limit"
         },
         {
@@ -6178,7 +6178,7 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
           "directServiceBoundary": "opaque-registration; opaque-server; session; rate-limit"
         },
         {
@@ -6253,7 +6253,7 @@
         }
       ],
       "httpTestExecution": {
-        "auditedHead": "d697328a3171ad9bec15ce13a429bee8f6241aef",
+        "auditedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
         "optInSuite": "tests/opaque-login-http.integration.test.ts",
         "optInPaths": [
           "/api/auth/opaque/login/start",
@@ -6264,7 +6264,9 @@
           "/api/auth/reset-password",
           "/api/account/password",
           "/api/account/opaque-recovery-codes",
-          "/api/account/profile"
+          "/api/account/profile",
+          "/api/auth/opaque/registration/start",
+          "/api/auth/opaque/registration/finish"
         ],
         "optInFlag": "OPAQUE_HTTP_TEST_ENABLED=true",
         "currentSharedCi": "ACCOUNT_HTTP_TEST_ENABLED=true; CALENDAR_USER_HTTP_TEST_ENABLED=true; CALENDAR_ADMIN_HTTP_TEST_ENABLED=true; OPAQUE_HTTP_TEST_ENABLED=true",
@@ -6306,9 +6308,9 @@
           {
             "testFile": "tests/opaque-login-http.integration.test.ts",
             "flag": "OPAQUE_HTTP_TEST_ENABLED=true",
-            "methods": 3,
+            "methods": 5,
             "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-            "implementedAgainstHead": "64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3",
+            "implementedAgainstHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
             "routeMethods": [
               [
                 "POST",
@@ -6321,19 +6323,34 @@
               [
                 "POST",
                 "/api/account/opaque-recovery-codes"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/registration/start"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/registration/finish"
               ]
             ],
             "knownGaps": [
               "Adjacent oversized-body/legacy-auth probes are not counted as full method acceptance.",
               "HTTP DB/audit failure injection and applicable catch/internal-failure branches remain PENDING."
-            ]
+            ],
+            "previouslyVerifiedMethods": 3,
+            "previouslyVerifiedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
+            "previouslyVerifiedSharedCiRun": 52264821941,
+            "previouslyVerifiedSharedCiJob": 161627192537
           }
         ],
         "runnerIsolation": {
-          "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+          "status": "CI_VERIFIED",
           "issue": "OPAQUE HTTP suite sends a committed forgot-password request audit event from an isolated Next.js process while ordinary integration test files were executing concurrently; the global PASSWORD_RESET_REQUESTED assertion observed 3 rows instead of its two transaction-local rows.",
           "correction": "Run all ordinary integration test files first, then execute tests/opaque-login-http.integration.test.ts in a separate sequential Node test process, then perform audit-trigger cleanup. Keep all suites and assertions enabled.",
-          "acceptance": "Exact PR Shared CI must pass the ordinary integration group, the isolated OPAQUE HTTP suite and cleanup. Do not weaken the PASSWORD_RESET_REQUESTED assertion or delete append-only audit rows."
+          "acceptance": "Exact PR Shared CI must pass the ordinary integration group, the isolated OPAQUE HTTP suite and cleanup. Do not weaken the PASSWORD_RESET_REQUESTED assertion or delete append-only audit rows.",
+          "verifiedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
+          "sharedCiRunId": 52264821941,
+          "sharedCiJobId": 161627192537
         }
       },
       "activeAcceptancePlan": {
@@ -6374,7 +6391,7 @@
             ]
           ]
         },
-        "currentAcceptance": "21 of 39 unique HTTP methods have actual-handler suites executed successfully in default PR Shared CI; 3 additional methods are enabled in the current commit and await its exact PR Shared CI; 0 of 39 are fully accepted because HTTP audit/database failure injection and applicable catch/internal-failure branches remain PENDING. 15 methods have no HTTP suite yet.",
+        "currentAcceptance": "24 of 39 unique HTTP methods have actual-handler suites executed successfully in default PR Shared CI; 2 additional methods are implemented and enabled in the current commit, awaiting its exact PR Shared CI; 13 methods have no HTTP suite; 0 of 39 are fully accepted because HTTP audit/database failure injection and applicable catch/internal-failure branches remain PENDING.",
         "requiredEvidence": [
           "Invoke the actual exported Route Handler method.",
           "Assert status, response body/DTO, headers, cookies and cache behavior.",
@@ -6441,7 +6458,7 @@
           "fullyAcceptedMethodCount": 0
         },
         "completedMethodCount": 0,
-        "implementedPendingCiMethodCount": 3,
+        "implementedPendingCiMethodCount": 2,
         "pendingMethods": [
           [
             "PATCH",
@@ -6486,14 +6503,6 @@
           [
             "POST",
             "/api/auth/opaque/recovery/verify-code"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/registration/finish"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/registration/start"
           ],
           [
             "POST",
@@ -6552,10 +6561,10 @@
           "httpSuiteExecutedMethodCount": 5,
           "fullyAcceptedMethodCount": 0
         },
-        "httpSuiteExecutedMethodCount": 21,
-        "partiallyCoveredMethodCount": 21,
+        "httpSuiteExecutedMethodCount": 24,
+        "partiallyCoveredMethodCount": 24,
         "fullyAcceptedMethodCount": 0,
-        "methodsWithoutHttpSuite": 15,
+        "methodsWithoutHttpSuite": 13,
         "methodsWithOpenAcceptanceGaps": 39,
         "methodsWithPartialHttpEvidence": [
           [
@@ -6641,14 +6650,27 @@
           [
             "DELETE",
             "/api/admin/holiday-rules/[id]"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/login/start"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/login/finish"
+          ],
+          [
+            "POST",
+            "/api/account/opaque-recovery-codes"
           ]
         ],
         "routeInventoryReconciliation": {
           "routeInventoryUniqueMethodCount": 39,
           "detailedGroupsUniqueMethodCount": 39,
           "accountAndCalendarSuitesExecutedMethodCount": 21,
-          "pendingWithoutHttpSuiteMethodCount": 15,
-          "correction": "The prior remainingMethods list double-counted account devices GET/DELETE already present in SSO methods and omitted OPAQUE login start/finish. It is corrected to six unique methods: avatar GET/POST/DELETE, profile PATCH, OPAQUE login start/finish."
+          "pendingWithoutHttpSuiteMethodCount": 13,
+          "correction": "The prior remainingMethods list double-counted account devices GET/DELETE already present in SSO methods and omitted OPAQUE login start/finish. It is corrected to six unique methods: avatar GET/POST/DELETE, profile PATCH, OPAQUE login start/finish.",
+          "opaqueSuiteExecutedMethodCount": 3
         },
         "acceptanceRule": "A green HTTP suite is execution evidence only. A method is not fully accepted until its applicable route catch/internal-failure and DB/audit failure/rollback branches have HTTP-level assertions; service tests are complementary."
       }
@@ -17874,6 +17896,6 @@
       ]
     }
   },
-  "auditedHead": "2aa407d63734374b366ec0d795e33770c1402c55",
+  "auditedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
   "auditedAt": "2026-12-28"
 }

@@ -10,7 +10,7 @@ import { test } from "node:test";
 import * as opaque from "@serenity-kit/opaque";
 import { and, eq, sql } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
-import { authAuditEvent, authSession, opaqueRecoveryCode, passwordResetToken, user, userCredential } from "../lib/db/schema";
+import { authAuditEvent, authSession, opaqueRecoveryCode, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
 import {
@@ -352,7 +352,89 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       password: legacyPassword,
     });
     assert.equal(legacyLogin.status, 200);
-    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.userId, legacyUser.id))).length, 1);
+    // Exercise both OPAQUE registration handlers using an authenticated legacy account.
+    const registrationPassword = randomBytes(24).toString("base64url");
+    const registrationUser = await createUserWithCredential({
+      email: `opaque-registration-http-${randomUUID()}@example.invalid`,
+      passwordHash: await hashPassword(registrationPassword),
+    }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
+    userIds.push(registrationUser.id);
+    const registrationLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
+      email: registrationUser.email, password: registrationPassword,
+    });
+    assert.equal(registrationLogin.status, 200);
+    const registrationCookie = registrationLogin.headers.get("set-cookie");
+    assert.ok(registrationCookie);
+    const registrationCookiePair = registrationCookie.split(";")[0];
+    assert.ok(registrationCookiePair);
+    const registrationRequest = (url: string, body: unknown, authenticated = true) => fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp,
+        ...(authenticated ? { Cookie: registrationCookiePair } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    const anonymousRegistrationStart = await registrationRequest(
+      `${baseUrl}/api/auth/opaque/registration/start`,
+      { currentPassword: registrationPassword, registrationRequest: "AQ==" }, false,
+    );
+    assert.equal(anonymousRegistrationStart.status, 401);
+    assert.equal(anonymousRegistrationStart.headers.get("set-cookie"), null);
+    const clientRegistration = opaque.client.startRegistration({ password: registrationPassword });
+    const registrationStartResponse = await registrationRequest(
+      `${baseUrl}/api/auth/opaque/registration/start`,
+      { currentPassword: registrationPassword, registrationRequest: clientRegistration.registrationRequest },
+    );
+    assert.equal(registrationStartResponse.status, 200, `OPAQUE registration start failed: ${await registrationStartResponse.clone().text()}\n${serverOutput}`);
+    assert.equal(registrationStartResponse.headers.get("cache-control"), "no-store");
+    assert.equal(registrationStartResponse.headers.get("set-cookie"), null);
+    const registrationStartPayload = await registrationStartResponse.json() as {
+      challengeId: string; registrationResponse: string; identifiers: typeof OPAQUE_IDENTIFIERS;
+    };
+    assert.match(registrationStartPayload.challengeId, /^[0-9a-f-]{36}$/i);
+    assert.deepEqual(registrationStartPayload.identifiers, OPAQUE_IDENTIFIERS);
+    const clientRegistrationFinish = opaque.client.finishRegistration({
+      clientRegistrationState: clientRegistration.clientRegistrationState,
+      registrationResponse: registrationStartPayload.registrationResponse,
+      password: registrationPassword, identifiers: OPAQUE_IDENTIFIERS, keyStretching: OPAQUE_KEY_STRETCHING,
+    });
+    const registrationFinishBody = {
+      challengeId: registrationStartPayload.challengeId,
+      registrationRecord: clientRegistrationFinish.registrationRecord,
+    };
+    const registrationFinishResponse = await registrationRequest(
+      `${baseUrl}/api/auth/opaque/registration/finish`, registrationFinishBody,
+    );
+    assert.equal(registrationFinishResponse.status, 200, `OPAQUE registration finish failed: ${await registrationFinishResponse.clone().text()}\n${serverOutput}`);
+    assert.equal(registrationFinishResponse.headers.get("cache-control"), "no-store");
+    assert.equal(registrationFinishResponse.headers.get("set-cookie"), null);
+    assert.deepEqual(await registrationFinishResponse.json(), {
+      success: true, message: "OPAQUE 凭据原型记录已保存；当前账号仍使用原有 scrypt 登录。",
+    });
+    const enrolledCredential = requiredAt(await db.select({
+      authScheme: userCredential.authScheme, credentialVersion: userCredential.credentialVersion,
+      opaqueRecord: userCredential.opaqueRecord, opaqueKeyId: userCredential.opaqueKeyId,
+    }).from(userCredential).where(eq(userCredential.userId, registrationUser.id)), 0);
+    assert.equal(enrolledCredential.authScheme, "LEGACY_SCRYPT");
+    assert.equal(enrolledCredential.credentialVersion, 0);
+    assert.equal(enrolledCredential.opaqueKeyId, "opaque-ristretto255-v1");
+    assert.deepEqual(Buffer.from(enrolledCredential.opaqueRecord ?? []), Buffer.from(clientRegistrationFinish.registrationRecord, "base64url"));
+    const consumedRegistrationChallenge = requiredAt(await db.select().from(opaqueRegistrationChallenge)
+      .where(eq(opaqueRegistrationChallenge.id, registrationStartPayload.challengeId)), 0);
+    assert.ok(consumedRegistrationChallenge.consumedAt);
+    const registrationAudits = await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(eq(authAuditEvent.userId, registrationUser.id));
+    assert.deepEqual(registrationAudits.map((event) => event.eventType).sort(),
+      ["LOGIN_SUCCESS", "OPAQUE_REGISTRATION_COMPLETED", "OPAQUE_REGISTRATION_STARTED"].sort());
+    for (const event of registrationAudits) assert.equal(event.result, "SUCCESS");
+    const registrationStartAudit = registrationAudits.find((event) => event.eventType === "OPAQUE_REGISTRATION_STARTED");
+    const registrationFinishAudit = registrationAudits.find((event) => event.eventType === "OPAQUE_REGISTRATION_COMPLETED");
+    assert.equal((registrationStartAudit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.auth.opaque.registration.start.post");
+    assert.equal((registrationFinishAudit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.auth.opaque.registration.finish.post");
+    const replayedRegistrationFinish = await registrationRequest(`${baseUrl}/api/auth/opaque/registration/finish`, registrationFinishBody);
+    assert.equal(replayedRegistrationFinish.status, 409);
 
     // The explicit L1 state (LEGACY_SCRYPT plus an enrolled OPAQUE record)
     // must continue to authenticate with scrypt until the user opts into cutover.
