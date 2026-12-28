@@ -6548,3 +6548,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 首次HTTP验收提交的PR Shared CI在Monorepo package/import/browser/server/change-impact boundary检查失败：新增 tests/account-management-http.integration.test.ts 尚未登记到Stage1 G4 asset ownership manifest，trackedBlobCount与entries数量不一致。
 - 已将该文件按现有account-profile/account-devices测试归属登记为owner=sso、domain=identity-test、runtime=test、target=apps/sso/tests/account-management-http.integration.test.ts、disposition=PROPOSED；entries、source.trackedBlobCount、summary.trackedBlobCount同步+1。没有改变测试逻辑或运行时代码。
 - 这是同一GOV-API-001首批HTTP验收工作包的CI修正提交；不重写历史，等待新的精确PR Shared CI验证边界检查及后续typecheck/tests。
+
+
+## 2026-12-28 — GOV-API-001 资产归属汇总计数二次修复（Run 52252659816）
+
+- 首次补入新HTTP集成测试资产后，第二次PR Shared CI仍在monorepo boundary检查失败：entries、trackedBlobCount已一致，但summary.ownerCounts.sso仍为旧值126；实际SSO owner entries为127。
+- 已按manifest entries自动重算全部ownerCounts（root-tooling 184、sso 127、calendar 157、platform-shared 11），总计479；同步source.commit为修复前准确HEAD c2819f6be7321b2e6c83e79c8ee263858775d214。测试代码与CI workflow未改。

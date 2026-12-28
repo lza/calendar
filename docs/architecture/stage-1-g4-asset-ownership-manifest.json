@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "3f6a3ec5ec829e6dbd16f54a6388ed2fa16cb6d9",
+    "commit": "c2819f6be7321b2e6c83e79c8ee263858775d214",
     "trackedBlobCount": 479,
     "generatedAt": "2026-12-28",
     "treeTruncated": false
@@ -34,7 +34,7 @@
     "trackedBlobCount": 479,
     "ownerCounts": {
       "root-tooling": 184,
-      "sso": 126,
+      "sso": 127,
       "calendar": 157,
       "platform-shared": 11
     },
