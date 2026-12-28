@@ -1,6 +1,6 @@
 import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, webcrypto } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { chmod, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
@@ -10,7 +10,7 @@ import { test } from "node:test";
 import * as opaque from "@serenity-kit/opaque";
 import { and, eq, sql } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
-import { authAuditEvent, authSession, opaqueRecoveryCode, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
+import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, opaqueRecoveryCode, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
 import {
@@ -435,6 +435,186 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal((registrationFinishAudit?.metadata as Record<string, unknown> | null)?.["operationKey"], "calendar.auth.opaque.registration.finish.post");
     const replayedRegistrationFinish = await registrationRequest(`${baseUrl}/api/auth/opaque/registration/finish`, registrationFinishBody);
     assert.equal(replayedRegistrationFinish.status, 409);
+    // Exercise the actual device-enrollment start/finish handlers with the
+    // authenticated legacy session created above. The proof is bound to the
+    // exact challenge, user, session, credential version and browser origin.
+    const enrollmentRequest = (
+      url: string,
+      options?: { body?: string; contentType?: string; authenticated?: boolean; origin?: string | null },
+    ) => {
+      const headers: Record<string, string> = {
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp,
+      };
+      if (options?.contentType) headers["Content-Type"] = options.contentType;
+      if (options?.origin !== null) headers.Origin = options?.origin ?? baseUrl;
+      if (options?.authenticated !== false) headers.Cookie = registrationCookiePair;
+      return fetch(url, {
+        method: "POST",
+        headers,
+        ...(options?.body !== undefined ? { body: options.body } : {}),
+      });
+    };
+    const enrollmentStartUrl = \`\${baseUrl}/api/auth/device-enrollment/start\`;
+    const enrollmentFinishUrl = \`\${baseUrl}/api/auth/device-enrollment/finish\`;
+    const anonymousEnrollment = await enrollmentRequest(enrollmentStartUrl, { authenticated: false });
+    assert.equal(anonymousEnrollment.status, 401);
+    const crossOriginEnrollment = await enrollmentRequest(enrollmentStartUrl, { origin: "https://attacker.example" });
+    assert.equal(crossOriginEnrollment.status, 403);
+    assert.equal(crossOriginEnrollment.headers.get("cache-control"), "no-store");
+
+    // Exactly ten starts are allowed for this account in the test window;
+    // each reissue revokes the prior pending challenge.
+    let enrollmentChallenge: {
+      challengeId: string; nonce: string; expiresAt: string; proofMessage: string;
+    } | undefined;
+    for (let index = 0; index < 10; index += 1) {
+      const response = await enrollmentRequest(enrollmentStartUrl);
+      const responseText = await response.clone().text();
+      assert.equal(response.status, 200, \`device enrollment start failed: \${responseText}\n\${serverOutput}\`);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.equal(response.headers.get("pragma"), "no-cache");
+      assert.equal(response.headers.get("set-cookie"), null);
+      enrollmentChallenge = await response.json() as {
+        challengeId: string; nonce: string; expiresAt: string; proofMessage: string;
+      };
+    }
+    const limitedEnrollmentStart = await enrollmentRequest(enrollmentStartUrl);
+    assert.equal(limitedEnrollmentStart.status, 429);
+    assert.ok(limitedEnrollmentStart.headers.get("retry-after"));
+    assert.equal(limitedEnrollmentStart.headers.get("cache-control"), "no-store");
+    assert.ok(enrollmentChallenge);
+    assert.match(enrollmentChallenge.challengeId, /^[0-9a-f-]{36}$/i);
+    assert.match(enrollmentChallenge.nonce, /^[A-Za-z0-9_-]{43}$/);
+    assert.ok(Number.isFinite(Date.parse(enrollmentChallenge.expiresAt)));
+    assert.ok(enrollmentChallenge.proofMessage.includes(enrollmentChallenge.challengeId));
+
+    const storedEnrollmentChallenge = requiredAt(await db.select().from(deviceEnrollmentChallenge)
+      .where(eq(deviceEnrollmentChallenge.id, enrollmentChallenge.challengeId)), 0);
+    assert.equal(storedEnrollmentChallenge.userId, registrationUser.id);
+    assert.equal(storedEnrollmentChallenge.status, "PENDING");
+    assert.equal(storedEnrollmentChallenge.origin, baseUrl);
+    assert.equal(storedEnrollmentChallenge.nonceHash, createHash("sha256").update(enrollmentChallenge.nonce).digest("hex"));
+    const enrollmentStartAudits = await db.select({
+      eventType: authAuditEvent.eventType, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, registrationUser.id),
+      eq(authAuditEvent.eventType, "DEVICE_ENROLLMENT_CHALLENGE_ISSUED"),
+    ));
+    assert.equal(enrollmentStartAudits.length, 10);
+    for (const event of enrollmentStartAudits) {
+      assert.equal((event.metadata as Record<string, unknown> | null)?.["operationKey"],
+        "calendar.auth.deviceenrollment.start.post");
+    }
+    const revokedEnrollmentChallenges = await db.select().from(deviceEnrollmentChallenge).where(and(
+      eq(deviceEnrollmentChallenge.userId, registrationUser.id),
+      eq(deviceEnrollmentChallenge.status, "REVOKED"),
+    ));
+    assert.equal(revokedEnrollmentChallenges.length, 9);
+
+    const enrollmentKeyPair = await webcrypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"],
+    ) as CryptoKeyPair;
+    const enrollmentPublicKey = Buffer.from(await webcrypto.subtle.exportKey("spki", enrollmentKeyPair.publicKey));
+    const enrollmentSignature = Buffer.from(await webcrypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" }, enrollmentKeyPair.privateKey,
+      new TextEncoder().encode(enrollmentChallenge.proofMessage),
+    ));
+    assert.ok(enrollmentPublicKey.byteLength >= 80 && enrollmentPublicKey.byteLength <= 128);
+    assert.equal(enrollmentSignature.byteLength, 64);
+    const enrollmentFinishBody = {
+      challengeId: enrollmentChallenge.challengeId,
+      nonce: enrollmentChallenge.nonce,
+      publicKeySpki: enrollmentPublicKey.toString("base64url"),
+      signature: enrollmentSignature.toString("base64url"),
+      label: "HTTP integration test device",
+    };
+    const invalidEnrollmentProof = await enrollmentRequest(enrollmentFinishUrl, {
+      body: JSON.stringify({ ...enrollmentFinishBody, signature: Buffer.alloc(64).toString("base64url") }),
+      contentType: "application/json",
+    });
+    assert.equal(invalidEnrollmentProof.status, 409);
+    const invalidEnrollmentContentType = await enrollmentRequest(enrollmentFinishUrl, {
+      body: "{}", contentType: "text/plain",
+    });
+    assert.equal(invalidEnrollmentContentType.status, 415);
+    const invalidEnrollmentOrigin = await enrollmentRequest(enrollmentFinishUrl, {
+      body: JSON.stringify(enrollmentFinishBody), contentType: "application/json",
+      origin: "https://attacker.example",
+    });
+    assert.equal(invalidEnrollmentOrigin.status, 403);
+    const malformedEnrollment = await enrollmentRequest(enrollmentFinishUrl, {
+      body: JSON.stringify({ challengeId: enrollmentChallenge.challengeId }),
+      contentType: "application/json",
+    });
+    assert.equal(malformedEnrollment.status, 422);
+    const oversizedEnrollment = await enrollmentRequest(enrollmentFinishUrl, {
+      body: JSON.stringify({ padding: "x".repeat(5 * 1024) }),
+      contentType: "application/json",
+    });
+    assert.equal(oversizedEnrollment.status, 413);
+    const enrollmentFinishResponse = await enrollmentRequest(enrollmentFinishUrl, {
+      body: JSON.stringify(enrollmentFinishBody), contentType: "application/json",
+    });
+    const enrollmentFinishText = await enrollmentFinishResponse.clone().text();
+    assert.equal(enrollmentFinishResponse.status, 200,
+      \`device enrollment finish failed: \${enrollmentFinishText}\n\${serverOutput}\`);
+    assert.equal(enrollmentFinishResponse.headers.get("cache-control"), "no-store");
+    assert.equal(enrollmentFinishResponse.headers.get("pragma"), "no-cache");
+    assert.equal(enrollmentFinishResponse.headers.get("set-cookie"), null);
+    const enrollmentFinishPayload = await enrollmentFinishResponse.json() as { deviceId: string; status: string };
+    assert.match(enrollmentFinishPayload.deviceId, /^[0-9a-f-]{36}$/i);
+    assert.equal(enrollmentFinishPayload.status, "ACTIVE");
+
+    const enrolledDevice = requiredAt(await db.select().from(authDevice)
+      .where(eq(authDevice.id, enrollmentFinishPayload.deviceId)), 0);
+    assert.equal(enrolledDevice.userId, registrationUser.id);
+    assert.equal(enrolledDevice.status, "ACTIVE");
+    assert.equal(enrolledDevice.algorithm, "ECDSA_P256_SHA256");
+    assert.equal(enrolledDevice.label, "HTTP integration test device");
+    assert.deepEqual(Buffer.from(enrolledDevice.publicKeySpki), enrollmentPublicKey);
+    const consumedEnrollmentChallenge = requiredAt(await db.select().from(deviceEnrollmentChallenge)
+      .where(eq(deviceEnrollmentChallenge.id, enrollmentChallenge.challengeId)), 0);
+    assert.equal(consumedEnrollmentChallenge.status, "CONSUMED");
+    assert.ok(consumedEnrollmentChallenge.consumedAt);
+    const registrationSessionToken = registrationCookiePair.split("=")[1];
+    assert.ok(registrationSessionToken);
+    const boundEnrollmentSession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(registrationSessionToken))), 0);
+    assert.equal(boundEnrollmentSession.userId, registrationUser.id);
+    assert.equal(boundEnrollmentSession.deviceId, enrolledDevice.id);
+    assert.equal(boundEnrollmentSession.deviceOwnerId, registrationUser.id);
+    const enrollmentFinishAudits = await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, deviceId: authAuditEvent.deviceId,
+      metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, registrationUser.id),
+      eq(authAuditEvent.eventType, "DEVICE_ENROLLED"),
+    ));
+    assert.equal(enrollmentFinishAudits.length, 1);
+    assert.equal(enrollmentFinishAudits[0]?.result, "SUCCESS");
+    assert.equal(enrollmentFinishAudits[0]?.deviceId, enrolledDevice.id);
+    assert.equal((enrollmentFinishAudits[0]?.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.deviceenrollment.finish.post");
+    const replayedEnrollmentFinish = await enrollmentRequest(enrollmentFinishUrl, {
+      body: JSON.stringify(enrollmentFinishBody), contentType: "application/json",
+    });
+    assert.equal(replayedEnrollmentFinish.status, 409);
+
+    // Fill the remaining per-user finish budget with schema-rejected requests;
+    // the eleventh request must be rate-limited before body parsing.
+    for (let index = 0; index < 5; index += 1) {
+      const response = await enrollmentRequest(enrollmentFinishUrl, {
+        body: "{}", contentType: "application/json",
+      });
+      assert.equal(response.status, 422);
+    }
+    const limitedEnrollmentFinish = await enrollmentRequest(enrollmentFinishUrl, {
+      body: "{}", contentType: "application/json",
+    });
+    assert.equal(limitedEnrollmentFinish.status, 429);
+    assert.ok(limitedEnrollmentFinish.headers.get("retry-after"));
+
 
     // The explicit L1 state (LEGACY_SCRYPT plus an enrolled OPAQUE record)
     // must continue to authenticate with scrypt until the user opts into cutover.
