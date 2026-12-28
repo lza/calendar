@@ -447,8 +447,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         "X-Real-IP": testIp,
       };
       if (options?.contentType) headers["Content-Type"] = options.contentType;
-      if (options?.origin !== null) headers.Origin = options?.origin ?? baseUrl;
-      if (options?.authenticated !== false) headers.Cookie = registrationCookiePair;
+      if (options?.origin !== null) headers["Origin"] = options?.origin ?? baseUrl;
+      if (options?.authenticated !== false) headers["Cookie"] = registrationCookiePair;
       return fetch(url, {
         method: "POST",
         headers,
