@@ -6590,3 +6590,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 纠正验收语义：两批合计11/39个唯一方法仅登记为HTTP suite执行成功，不标记完整HTTP acceptance。当前0/39方法完整接受，因为HTTP audit/database失败注入与适用catch/internalFailure分支仍未覆盖；service-level rollback tests不替代HTTP验收。
 - 重新核对31路径/39方法清单：旧remainingMethods重复包含devices GET/DELETE且遗漏OPAQUE login start/finish；现已按behaviorCrosswalk校正为六个唯一方法（avatar GET/POST/DELETE、profile PATCH、OPAQUE login start/finish）。剩余28个方法尚无HTTP suite。
 - 当前唯一活动子批次为Calendar admin 10方法；随后SSO core与OPAQUE login start/finish；全39方法suite执行后再统一补齐失败/回滚分支。
+
+
+
+### GOV-API-001 — Calendar admin HTTP acceptance batch (2026-12-28)
+
+- 本批覆盖六个现有Route Handler文件中的十个真实HTTP方法：ChinaFestival GET/POST/PATCH/DELETE四个方法；年度安排导入POST、版本PATCH/DELETE；法定规则导入POST、版本PATCH/DELETE。
+- 新增 `tests/calendar-admin-http.integration.test.ts`：独立Next.js dev server、唯一ADMIN/USER/session fixtures、显式 `AUTH_PERSISTENCE_TEST_DATABASE_URL`；覆盖匿名拒绝、持久化USER角色拒绝、query/body/YAML校验、ChinaFestival分页/创建/冲突/更新/启停/删除、两类版本导入/启停/删除、响应DTO、数据库读回及成功审计event/operationKey。
+- 默认PR Shared CI启用 `CALENDAR_ADMIN_HTTP_TEST_ENABLED=true`；复用既有integration runner自动发现机制。测试不创建或重置本地数据库。
+- Manifest登记新增测试资产；tracked blob总数与Calendar owner计数同步更新；蓝图§86、中央矩阵与执行台账同步更新。
+- 本工作包提交的精确PR Shared CI待验；十方法暂为IMPLEMENTED_PENDING_PR_SHARED_CI。HTTP层数据库/审计失败注入及每路由catch/rollback/fail-closed分支仍PENDING，不将service-level rollback测试计作HTTP证据。
+- 前11方法已分别由精确PR Shared CI验证：账号管理6方法（Run 52253892300）与Calendar user 5方法（Run 52255469406）。本批CI通过后唯一下一子批次为SSO core十八方法。

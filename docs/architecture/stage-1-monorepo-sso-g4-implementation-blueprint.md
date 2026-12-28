@@ -2988,3 +2988,31 @@ The first actual-handler HTTP batch covers six methods across four existing rout
 
 - The 31-path / 39-method inventory is unique and rechecked against routeHandlerAudit.behaviorCrosswalk. The previous detailed-group remainingMethods list double-counted GET/DELETE /api/account/devices already present in the SSO method crosswalk and omitted POST /api/auth/opaque/login/start and /finish. It is corrected to six unique methods: avatar GET/POST/DELETE, profile PATCH and OPAQUE login start/finish.
 - Account-management six methods plus Calendar user five methods give 11 unique actual-handler HTTP suites executed in default Shared CI; 28 methods remain without an HTTP suite. Zero methods are fully accepted yet because failure-injection/catch-branch HTTP evidence remains open.
+
+
+## 86. GOV-API-001 third HTTP acceptance batch — Calendar admin routes (2026-12-28)
+
+### 86.1 Scope and actual methods
+
+This bounded sub-batch covers the ten existing Calendar admin HTTP methods across six Route Handler files:
+- GET/POST `/api/admin/china-festivals`;
+- PATCH/DELETE `/api/admin/china-festivals/[id]`;
+- POST `/api/admin/annual-schedules/import`;
+- PATCH/DELETE `/api/admin/annual-schedules/[id]`;
+- POST `/api/admin/holiday-rules/import`;
+- PATCH/DELETE `/api/admin/holiday-rules/[id]`.
+
+It remains inside the sole active GOV-API-001 work item. No production handler, service, schema, migration, or database behavior is changed.
+
+### 86.2 HTTP harness and assertions
+
+- New suite `tests/calendar-admin-http.integration.test.ts` starts an isolated Next.js dev server with a unique `NEXT_DIST_DIR`, uses only the explicitly configured `AUTH_PERSISTENCE_TEST_DATABASE_URL`, and creates unique ADMIN/USER/session fixtures.
+- All ten methods are invoked over HTTP. The suite asserts anonymous rejection and persisted USER-role denial; ChinaFestival duplicate-query and Zod validation, paging DTO, create/conflict/update/activation/delete and PostgreSQL readback; both YAML imports' malformed-document rejection, successful response and persisted source/document fields; annual/statutory activation/deactivation, deletion, not-found behavior and DB absence.
+- Successful handler outcomes are checked against persisted AuthAuditEvent event types and exact operationKey metadata. Test-owned festival/version/audit/user fixtures are removed in cleanup.
+- Default PR Shared CI enables `CALENDAR_ADMIN_HTTP_TEST_ENABLED=true`; the existing integration runner discovers the suite without a parallel workflow or runner.
+
+### 86.3 Acceptance limits
+
+- The suite does not yet inject HTTP-path database/audit failures for every route/method, nor prove every Route Handler catch/rollback/fail-closed branch. Existing service-level rollback tests are not substituted for HTTP failure-branch evidence; these remain PENDING.
+- The ten methods remain IMPLEMENTED_PENDING_PR_SHARED_CI until the exact PR Shared CI for the implementation commit succeeds. No local database was created or used; no local test execution is claimed.
+- The preceding 11 methods (six account-management and five Calendar user) are CI_VERIFIED by their exact commit/run evidence. After this sub-batch's exact CI verification, the next and only sub-batch is the existing SSO core HTTP group; no parallel work item is opened.

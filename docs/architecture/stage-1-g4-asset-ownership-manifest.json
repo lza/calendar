@@ -3,8 +3,8 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
-    "trackedBlobCount": 480,
+    "commit": "351c4f804945595db141cca9f2e8165f8fbc7077",
+    "trackedBlobCount": 481,
     "generatedAt": "2026-12-28",
     "treeTruncated": false
   },
@@ -31,11 +31,11 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 480,
+    "trackedBlobCount": 481,
     "ownerCounts": {
       "root-tooling": 184,
       "sso": 127,
-      "calendar": 158,
+      "calendar": 159,
       "platform-shared": 11
     },
     "reviewRequiredCount": 13,
@@ -5387,6 +5387,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar用户侧Festival与Settings五个Route Handler方法的实际HTTP验收；断言请求/响应、角色可见性、所有权、数据库持久化与审计结果。"
+    },
+    {
+      "path": "tests/calendar-admin-http.integration.test.ts",
+      "owner": "calendar",
+      "domain": "calendar-test",
+      "runtime": "test",
+      "target": "apps/calendar/tests/calendar-admin-http.integration.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Calendar管理员ChinaFestival、年度安排与法定规则十个Route Handler HTTP方法的实际验收；断言认证授权、请求/响应、数据库持久化和审计operationKey。"
     }
   ],
   "reviewAudit": {
