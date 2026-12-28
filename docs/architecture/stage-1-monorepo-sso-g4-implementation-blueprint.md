@@ -2295,3 +2295,36 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - `AuthDevice.lastSeenAt` has no production writer established in this bounded scan and remains PENDING. No separate device label/key update or un-revoke path was established; do not infer these are unused or required CRUD without broader callsite evidence.
 - This batch does not close AuthSession, SecureChannel, RecoveryChallenge, or the remaining OPAQUE recovery tables. It does not establish complete route-level HTTP outcomes or every catalog outcome branch.
 - No local test or database command was run; no schema/runtime/migration/test behavior/CI/workspace/key/deployment changes were made. GOV-DB-006 remains the sole ACTIVE item.
+
+
+## 69. AuthSession field lifecycle, caller, transaction and test crosswalk (2026-12-28)
+
+**Audited source baseline:** `0dd5ebc745b31bec97ebf271f8f35d0e67eaadca`. This is a bounded continuation of GOV-DB-006; it does not close all 24 tables or the Operation/Audit Catalog outcome branches.
+
+### 69.1 AuthSession — 9 columns
+
+- Schema: `lib/db/schema/auth-core.ts`. Production persistence and cookie/session resolution are in `lib/session.ts`; revocation and dependent authorization-artifact cleanup are in `lib/security/auth-persistence.ts`.
+- `id`: generated UUID on legacy/OPAQUE login persistence and device enrollment binding; used in audit correlation, session lookup and dependent challenge/channel predicates.
+- `tokenHash`: SHA-256 digest of the random cookie token, inserted uniquely; current-session lookup and logout hash the presented cookie and filter by this value. Raw cookie token is not persisted.
+- `userId`: persisted owner on login; session resolution joins User; credential/session revocation and recovery predicates scope by owner. User-row lock serializes session creation against credential mutation.
+- `expiresAt`: generated using PostgreSQL clock plus the 30-day session lifetime; insert helpers reject already-expired values using PostgreSQL time; session resolution checks expiry and revokes expired sessions. Recovery completion rechecks session expiry in its conditional challenge-consume statement.
+- `createdAt`: database CURRENT_TIMESTAMP default; no application-supplied timestamp in the inspected login insert paths. Keep DB-default semantics explicit.
+- `deviceId`: nullable on ordinary login insert; device enrollment binds it to the enrolled device in the enrollment transaction; device revocation traverses sessions by device ID. Recovery requires exact session/device binding.
+- `credentialVersion`: legacy insert captures current UserCredential version (historical absence means zero); OPAQUE insert requires exact current version; session resolution compares stored/current version and revokes stale sessions. Device enrollment/recovery also rechecks it.
+- `revokedAt`: null on creation; PostgreSQL-clock timestamp set by single-session logout/revocation, user-wide revocation, device revocation and dependent recovery flows. Current-session resolution rejects revoked rows.
+- `deviceOwnerId`: nullable for legacy sessions; enrollment binds it to the authenticated owner; schema check requires it null when deviceId is null or equal to userId when deviceId is present. Recovery checks exact owner binding. Tests preserve legacy ownerless-device metadata behavior while rejecting cross-owner mismatches.
+
+### 69.2 Transaction and test evidence
+
+- Legacy and OPAQUE session persistence both lock User before reading credential state, validate the expected credential version and expiry, then insert AuthSession plus LOGIN_SUCCESS audit in one transaction. Injected audit failure tests assert session and audit writes both roll back.
+- `revokeAuthSession` locks by tokenHash, sets revokedAt from PostgreSQL clock, locks and revokes session-bound enrollment challenges, secure channels and recovery challenges; LOGOUT audit is inserted in the same transaction when requested. `revokeUserAuthSessions` locks User then sessions in stable ID order and clears user-owned dependent artifacts. Device revocation locks device then dependent sessions in stable order and revokes every session bound to the device, including legacy rows with incomplete deviceOwnerId metadata.
+- Session resolution is a read path using tokenHash, joins User and optional UserCredential, and projects session ID/revocation/version/expiry/device binding plus user identity/profile fields. Stale-version or expired sessions are revoked through the shared helper. No session listing, archival or expiry-sweeper path was established in this bounded review.
+- Named tests: `tests/auth-session-version.integration.test.ts`, `tests/opaque-auth-session.integration.test.ts`, `tests/auth-persistence.integration.test.ts`, plus device enrollment/revocation and recovery completion suites. Assertions cover current/stale credential versions, historical version-zero compatibility, invalid expiry, serialization with credential changes, OPAQUE credential presence, LOGIN_SUCCESS audit correlation, audit-failure rollback, single-session isolation, user-wide/device-wide dependent cleanup, and owner metadata constraints.
+- PostgreSQL integration suites are gated by `AUTH_PERSISTENCE_TEST_DATABASE_URL`; this evidence review did not connect to a database or execute local tests.
+
+### 69.3 Remaining evidence boundary
+
+- This section establishes the principal login, resolve, logout, user-wide/device-wide revocation and recovery consumers; it is not proof of every indirect caller or every catalog outcome. Session cleanup/retention policy and any expiry sweeper remain PENDING unless separately evidenced.
+- AuthSession has production INSERT, SELECT, UPDATE and predicate/filter evidence; nullable device metadata and DB-default createdAt are intentional semantics, not unused fields. No physical foreign keys are introduced.
+- Operation/Audit Catalog remains 39 entries / 31 route paths: 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING. Do not equate service/DB assertions with Route Handler HTTP acceptance.
+- No runtime, schema, migration, test behavior, CI workflow, workspace, database, key or deployment changes were made. GOV-DB-006 remains the sole ACTIVE item; do not start 31 Route Handler HTTP acceptance.

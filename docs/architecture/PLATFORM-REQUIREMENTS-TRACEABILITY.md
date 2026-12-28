@@ -519,3 +519,12 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 恢复注册start先提交挑战和STARTED审计，再在事务外调用OPAQUE server生成registrationResponse。事务外执行密码学工作符合边界要求，但若响应生成/传输失败，挑战与STARTED审计仍已持久化；事件语义应明确为challenge issuance，而不是客户端已收到响应。此项作为待确认语义与失败清理/重试证据，不定性为已确认缺陷。
 - 现有集成测试覆盖单次消费、过期/版本失效、并发确认/并发start、challenge替换、跨owner逻辑引用、并发完成单赢家、锁序及审计失败回滚。未定位五个恢复Route Handler的直接HTTP验收套件；HTTP状态/响应/no-store/rate-limit/网络失败和response delivery语义仍OPEN。
 - 本轮仅源码审查并更新既有四份治理文件；无运行时代码、schema、migration、测试行为、CI、workspace、数据库、密钥或部署变更。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED及logger owner blocker保持OPEN。
+
+
+### Stage 1 G4 — AuthSession 9-column lifecycle crosswalk (§69)
+
+- 在精确源码基线 `0dd5ebc745b31bec97ebf271f8f35d0e67eaadca` 审查 AuthSession 9列：legacy/OPAQUE登录写入、tokenHash读取/登出、当前会话解析、credentialVersion校验、设备绑定、单会话/用户级/设备级撤销与恢复流程。
+- 确认User行锁串行化凭据变更与session创建；AuthSession + LOGIN_SUCCESS审计原子写入；登出/撤销按PostgreSQL clock写revokedAt，并清理会话绑定的challenge/channel；设备撤销覆盖绑定设备的session，包括历史owner metadata不完整记录。
+- deviceId/deviceOwnerId保留legacy nullable语义；schema check与恢复谓词约束owner一致性。createdAt由DB默认。tokenHash仅保存随机cookie token的SHA-256摘要。未证明session清单、归档、过期清扫/保留路径，继续PENDING。
+- 命名测试：auth-session-version、opaque-auth-session、auth-persistence、device enrollment/revocation、OPAQUE recovery completion integration suites；覆盖版本失效、legacy version 0、expiry、并发锁序、审计回滚、撤销隔离与owner约束。测试需AUTH_PERSISTENCE_TEST_DATABASE_URL；本轮未执行。
+- 新增蓝图§69及manifest `reviewAudit.authSessionLifecycleCrosswalk`。Catalog仍39/39 implementation、39/39 operation key persisted、39/39 outcome coverage PENDING；不启动31 Route Handler HTTP acceptance。无runtime/schema/migration/test behavior/CI/workspace/DB/key/deployment变更。

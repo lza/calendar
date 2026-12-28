@@ -6365,3 +6365,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 命名测试：device-enrollment-challenge、issuance、finish、account-devices-audit，以及相关auth-persistence/session-version integration suites。覆盖owner/session隔离、唯一性、过期、签名与origin绑定、重放、并发单赢家、审计结果和失败回滚。测试需AUTH_PERSISTENCE_TEST_DATABASE_URL；本轮未执行测试或数据库命令。
 - 本轮未关闭AuthSession、SecureChannel、RecoveryChallenge及其他OPAQUE recovery表；未完成HTTP route acceptance或目录outcome分支验收。无runtime/schema/migration/test behavior/CI workflow/workspace/key/deployment变更。GOV-DB-006仍是唯一ACTIVE。
 - 下一步：继续同一GOV-DB-006中尚未闭合表的字段/调用方/事务/测试crosswalk；保留lastSeenAt及未观测路径为PENDING，不启动31路由HTTP acceptance。
+
+
+## 2026-12-28 — GOV-DB-006：AuthSession 字段、调用方、事务与测试证据（§69）
+
+- 精确审查基线 `0dd5ebc745b31bec97ebf271f8f35d0e67eaadca`。新增蓝图§69与manifest `reviewAudit.authSessionLifecycleCrosswalk`，更新中央矩阵与执行台账。
+- 完成AuthSession（9列）首轮字段crosswalk：legacy/OPAQUE登录INSERT、tokenHash摘要查找、当前session解析、credentialVersion比较、expiresAt PostgreSQL时钟校验、device enrollment绑定、单会话/用户级/设备级撤销及Recovery路径owner校验。createdAt为DB默认；deviceId/deviceOwnerId保留nullable legacy语义并受owner一致性约束。
+- 事务证据：session创建锁User后读取凭据版本，AuthSession与LOGIN_SUCCESS审计同事务；登出/撤销使用PostgreSQL clock写revokedAt并清理关联challenge/channel；设备撤销涵盖设备绑定的历史owner metadata不完整session。当前会话读取对版本失效/过期session调用共享撤销helper。
+- 命名测试：auth-session-version、opaque-auth-session、auth-persistence及device enrollment/revocation、OPAQUE recovery completion集成测试。覆盖版本/expiry/锁序/审计回滚/撤销范围/owner约束。集成测试需AUTH_PERSISTENCE_TEST_DATABASE_URL；本轮未连接数据库、未执行本地测试。
+- 未建立session listing/archive/expiry sweeper/retention完整证据，继续PENDING。Catalog仍39条/31路由：39/39 implementation verified、39/39 operation key persisted、39/39 outcome coverage PENDING。未启动31路由HTTP验收；无runtime/schema/migration/test behavior/CI/workspace/DB/key/deployment变更。
+- GOV-DB-006仍为唯一ACTIVE。下一步继续其余表字段、SQL/Drizzle statements、调用方、事务helper与测试crosswalk，并核对Catalog结果分支；不得启动31 Route Handler HTTP acceptance。

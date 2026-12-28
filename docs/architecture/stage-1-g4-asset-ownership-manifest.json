@@ -15518,6 +15518,88 @@
         "Integration tests configured to skip without AUTH_PERSISTENCE_TEST_DATABASE_URL; not executed in this review.",
         "No route-level HTTP or full catalog outcome branch closure."
       ]
+    },
+    "authSessionLifecycleCrosswalk": {
+      "auditedSourceHead": "0dd5ebc745b31bec97ebf271f8f35d0e67eaadca",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_FIELD_CALLER_TRANSACTION_TEST_CROSSWALK",
+      "method": "Read-only inspection of Drizzle schema, session persistence/resolution, revocation SQL/Drizzle statements and named PostgreSQL integration tests; no database connection or local test execution.",
+      "table": {
+        "name": "AuthSession",
+        "declaredColumns": 9,
+        "fields": [
+          [
+            "id",
+            "UUID inserted on legacy/OPAQUE login and device enrollment binding; used for session/audit/dependent-artifact identity.",
+            "INSERT_READ_FILTER"
+          ],
+          [
+            "tokenHash",
+            "SHA-256 cookie-token digest inserted uniquely; current-session lookup and logout predicate; raw token not stored.",
+            "INSERT_UNIQUE_FILTER"
+          ],
+          [
+            "userId",
+            "Owner inserted on login; User join and owner-scoped revocation/recovery predicates.",
+            "INSERT_JOIN_FILTER"
+          ],
+          [
+            "expiresAt",
+            "PostgreSQL-clock 30-day expiry; insertion validation, session resolution and recovery recheck.",
+            "INSERT_FILTER_UPDATE_CONDITIONAL"
+          ],
+          [
+            "createdAt",
+            "Database CURRENT_TIMESTAMP default in inspected session inserts.",
+            "DATABASE_DEFAULT"
+          ],
+          [
+            "deviceId",
+            "Nullable on ordinary login; device enrollment binds it; device-wide revocation and recovery predicates.",
+            "OPTIONAL_INSERT_UPDATE_FILTER"
+          ],
+          [
+            "credentialVersion",
+            "Captured/rechecked against current credential; stale sessions rejected/revoked; version-zero legacy compatibility tested.",
+            "INSERT_COMPARE_FILTER"
+          ],
+          [
+            "revokedAt",
+            "Null on insert; PostgreSQL-clock updates across logout/user/device/recovery revocation; read rejects revoked.",
+            "INSERT_UPDATE_FILTER"
+          ],
+          [
+            "deviceOwnerId",
+            "Nullable legacy metadata; enrollment binds to user; schema check and recovery predicates enforce owner match.",
+            "OPTIONAL_INSERT_UPDATE_CONSTRAINT_FILTER"
+          ]
+        ]
+      },
+      "productionCallsites": [
+        "lib/session.ts",
+        "lib/security/auth-persistence.ts",
+        "lib/security/device-enrollment.ts",
+        "lib/security/opaque-account-recovery-completion.ts"
+      ],
+      "namedTests": [
+        "tests/auth-session-version.integration.test.ts",
+        "tests/opaque-auth-session.integration.test.ts",
+        "tests/auth-persistence.integration.test.ts",
+        "tests/device-enrollment-finish.integration.test.ts",
+        "tests/opaque-account-recovery-completion.integration.test.ts"
+      ],
+      "transactionSemantics": [
+        "Legacy/OPAQUE session insert locks User, validates credential version and expiry, then writes AuthSession + LOGIN_SUCCESS audit atomically.",
+        "Single-session logout/revoke locks session by tokenHash, stamps revokedAt using PostgreSQL clock and revokes bound enrollment challenges/channels/recovery challenges; optional LOGOUT audit is atomic.",
+        "User-wide revocation locks User then sessions in stable ID order and revokes user-owned dependent artifacts; device-wide revocation locks device/dependent sessions and revokes all sessions bound to device.",
+        "Current-session read joins User and optional UserCredential; stale version/expiry triggers shared revocation."
+      ],
+      "limitations": [
+        "No session listing/archive/expiry-sweeper or retention path established in this bounded review; keep PENDING.",
+        "No database connection or local test execution; integration tests require AUTH_PERSISTENCE_TEST_DATABASE_URL.",
+        "Catalog remains 39 entries/31 routes; implementation 39/39 and operation key persisted 39/39; outcome coverage 39/39 PENDING.",
+        "This does not close the remaining 24-table/225-column review or Route Handler HTTP acceptance."
+      ]
     }
   },
   "auditedHead": "745ab349ea04766ba984b1b78f679657fa84e2a6",
