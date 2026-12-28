@@ -1039,6 +1039,26 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       keyStretching: OPAQUE_KEY_STRETCHING,
     });
     assert.ok(recoveryRegistrationFinish.registrationRecord);
+    // Legacy password mutation endpoints must not alter an OPAQUE account,
+    // even while its historical scrypt hash is retained for a controlled rollback.
+    const opaqueHashBefore = (await db.select({ passwordHash: user.passwordHash }).from(user).where(eq(user.id, account.id)))[0]?.passwordHash;
+    const legacyPasswordChange = await fetch(`${baseUrl}/api/account/password`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp,
+        Cookie: cookieValue,
+      },
+      body: JSON.stringify({
+        currentPassword: account.password,
+        newPassword: `Aa1-${randomBytes(24).toString("base64url")}`,
+      }),
+    });
+    assert.equal(legacyPasswordChange.status, 409);
+    assert.equal((await db.select({ passwordHash: user.passwordHash }).from(user).where(eq(user.id, account.id)))[0]?.passwordHash, opaqueHashBefore);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(and(eq(authSession.userId, account.id), sql`"revokedAt" IS NULL`))).length, 1);
+
     const finishRecovery = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/registration/finish", {
       challengeId: recoveryRegistrationPayload.challengeId,
       registrationRecord: recoveryRegistrationFinish.registrationRecord,
@@ -1079,25 +1099,6 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(finishReplay.status, 409);
 
 
-    // Legacy password mutation endpoints must not alter an OPAQUE account,
-    // even while its historical scrypt hash is retained for a controlled rollback.
-    const opaqueHashBefore = (await db.select({ passwordHash: user.passwordHash }).from(user).where(eq(user.id, account.id)))[0]?.passwordHash;
-    const legacyPasswordChange = await fetch(`${baseUrl}/api/account/password`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "Sec-Fetch-Site": "same-origin",
-        "X-Real-IP": testIp,
-        Cookie: cookieValue,
-      },
-      body: JSON.stringify({
-        currentPassword: account.password,
-        newPassword: `Aa1-${randomBytes(24).toString("base64url")}`,
-      }),
-    });
-    assert.equal(legacyPasswordChange.status, 409);
-    assert.equal((await db.select({ passwordHash: user.passwordHash }).from(user).where(eq(user.id, account.id)))[0]?.passwordHash, opaqueHashBefore);
-    assert.equal((await db.select({ id: authSession.id }).from(authSession).where(and(eq(authSession.userId, account.id), sql`"revokedAt" IS NULL`))).length, 1);
 
     // A reset token created before a possible credential cutover is consumed
     // but cannot mutate the retained scrypt hash after the account is OPAQUE.
