@@ -242,6 +242,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         env: {
           ...process.env,
           DATABASE_URL: databaseUrl,
+          APP_URL: baseUrl,
           AUTH_KEY_FILE: keyFile,
           AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
           OPAQUE_PROTOTYPE_ENABLED: "true",
@@ -438,7 +439,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // Exercise the actual device-enrollment start/finish handlers with the
     // authenticated legacy session created above. The proof is bound to the
     // exact challenge, user, session, credential version and browser origin.
-    const enrollmentOrigin = process.env.APP_URL ? new URL(process.env.APP_URL).origin : baseUrl;
+    const enrollmentOrigin = baseUrl;
     const enrollmentRequest = (
       url: string,
       options?: { body?: string; contentType?: string; authenticated?: boolean; origin?: string | null },
