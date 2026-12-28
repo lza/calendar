@@ -22,7 +22,7 @@ export function validateSingleActiveWorkItem(markdown) {
   const requiredFields = ["目标/边界", "验收条件", "完成后的唯一下一项"];
   const errors = [];
   for (const field of requiredFields) {
-    const matches = [...section.matchAll(new RegExp("^\\s*-\\s*" + field + ":\\s*(.*?)\\s*$", "gm"))];
+    const matches = [...section.matchAll(new RegExp("^\\s*-\\s*" + field + "[:：]\\s*(.*?)\\s*$", "gm"))];
     if (matches.length !== 1) {
       errors.push("Active work item must declare exactly one '" + field + "' field.");
     } else if (!matches[0][1].trim()) {
