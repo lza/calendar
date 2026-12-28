@@ -44,7 +44,7 @@ test("rejects malformed identifiers and empty titles", () => {
 });
 
 test("requires each governance field exactly once", () => {
-  const missing = valid.replace(/^- 验收条件:.*\n/m, "");
+  const missing = valid.replace(/^- 验收条件：.*\n/m, "");
   assert.ok(validateSingleActiveWorkItem(missing).some(error => error.includes("验收条件")));
   const duplicate = valid.replace("- 目标/边界：", "- 目标/边界：\n- 目标/边界：重复声明。");
   assert.ok(validateSingleActiveWorkItem(duplicate).some(error => error.includes("exactly one '目标/边界'")));
