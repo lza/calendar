@@ -6501,3 +6501,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 生产查询API、管理审计页面、retention/export消费者仍未建立；SELECT权限不等于reader实现。读侧/保留/导出继续PENDING；管理审计查询产品归阶段9，不在阶段1 G4实现。
 - 新增蓝图§80及Manifest `reviewAudit.authAuditEventLifecycleCrosswalk.productionReadPathAudit`，更新中央追踪矩阵。本工作包仅证据审查和治理文档，无runtime/schema/migration/test behavior/CI/workspace/database变更。
 - Catalog保持39/39 implementation与operation-key persistence verified、39/39 outcome PENDING；31 Route Handler HTTP acceptance未启动。GOV-DB-006仍唯一ACTIVE。
+
+
+## 2026-12-28 — GOV-DB-006：User / UserCredential 时间戳与 authScheme 切换语义复核（§81）
+
+- 精确源码基线 `0aee623ec0585dc8735f1a0556522d259e2c6da7`。确认User.updatedAt及UserCredential.updatedAt均NOT NULL、无数据库默认；User注册写入时间，但昵称/头像/密码变更未统一维护User.updatedAt；OPAQUE recovery completion更新UserCredential凭据材料/版本但未同步updatedAt。保留路径差异，不擅自修改。
+- UserCredential.migratedAt nullable、无默认值，限定生产源码未找到writer/reader，PENDING不判unused。OPAQUE enrollment写入record/keyId但保留LEGACY_SCRYPT；OPAQUE login要求OPAQUE；recovery completion只接受并保留OPAQUE。HTTP integration测试显式验证L1状态和“待显式cutover”，隔离seed创建OPAQUE fixture不构成生产切换实现。
+- 新增蓝图§81与Manifest `reviewAudit.userAndCredentialLifecycleCrosswalk.timestampAndSchemeFollowup`，更新中央追踪矩阵。本工作包只记录字段/路径语义与测试缺口，无runtime/schema/migration/test behavior变更。
+- GOV-DB-006仍唯一ACTIVE；39/39 Catalog outcomes PENDING；31 Route Handler HTTP acceptance未启动。

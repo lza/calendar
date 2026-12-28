@@ -2888,3 +2888,27 @@ All ChinaFestival mutations recheck ADMIN under a locked User row. Create, patch
 - Keep AuthAuditEvent read-side consumer, retention and export lifecycle PENDING in GOV-DB-006. Do not add a route, UI, query service, retention job or new Operation Catalog entry in this evidence-only work package. Any admin-facing audit-query product/governance workflow remains assigned to Stage 9.
 - No column is classified unused. No runtime/schema/migration/test behavior/CI/workspace/database change was made. Catalog remains 39 entries / 31 route paths, 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING; 31 Route Handler HTTP acceptance remains unopened.
 - Limitations: bounded direct reference scan, not AST/whole-program SQL reachability; no live PostgreSQL catalog query or local integration test execution.
+
+
+## 81. User / UserCredential timestamp and authScheme transition disposition (2026-12-28)
+
+**Follow-up source baseline:** 0aee623ec0585dc8735f1a0556522d259e2c6da7. This bounded follow-up resolves the exact production write semantics behind the previously pending `User.updatedAt`, `UserCredential.updatedAt`, `UserCredential.migratedAt` and `authScheme` fields. It records current behavior only; no credential cutover or timestamp normalization is implemented.
+
+### 81.1 User.updatedAt and UserCredential.updatedAt
+
+- Drizzle schema declares both `User.updatedAt` and `UserCredential.updatedAt` NOT NULL without a database default. Registration explicitly supplies a timestamp for User; the dedicated OPAQUE test fixture also supplies it.
+- Profile nickname update does not set `User.updatedAt`; avatar save/delete updates `avatarUpdatedAt` instead. Legacy password change/reset updates `passwordHash` without updating `User.updatedAt`. OPAQUE recovery completion locks User but does not mutate its timestamp. Therefore no uniform User last-modified semantic is established.
+- `UserCredential.updatedAt` is explicitly set on legacy credential insert/upsert using PostgreSQL CURRENT_TIMESTAMP and on OPAQUE registration initialization/enrollment using a PostgreSQL clock value. The OPAQUE recovery completion raw UPDATE changes `opaqueRecord`, `opaqueKeyId` and `credentialVersion` without changing `UserCredential.updatedAt`; retain this path-specific discrepancy as PENDING rather than silently normalizing it.
+
+### 81.2 migratedAt and authScheme cutover
+
+- `UserCredential.migratedAt` is nullable with no default. No production writer or reader was found in the bounded source review; its intended migration contract remains PENDING, not unused.
+- OPAQUE registration start/finish accepts only `LEGACY_SCRYPT` and writes `opaqueRecord` / `opaqueKeyId` while retaining `authScheme = LEGACY_SCRYPT`. OPAQUE login start/finish require `authScheme = OPAQUE`. OPAQUE recovery completion requires and preserves OPAQUE; it does not perform the cutover.
+- `tests/opaque-login-http.integration.test.ts` explicitly documents the enrolled L1 state (LEGACY_SCRYPT plus an OPAQUE record) and asserts the scheme remains LEGACY_SCRYPT until an explicit cutover; the isolated `scripts/seed-opaque-test-account.ts` fixture inserts an OPAQUE account but is not a production transition path. No production authScheme transition to OPAQUE was found in the bounded services/routes.
+- Therefore OPAQUE enrollment is not equivalent to OPAQUE scheme activation. The production cutover mechanism and migratedAt semantics remain PENDING; do not infer them from test fixtures or implement a cutover within GOV-DB-006.
+
+### 81.3 Test and disposition boundary
+
+- Named source/test evidence: `opaque-login-http`, `opaque-account-recovery-completion`, `account-profile-audit`, `password-credential-audit`, and `account-registration-audit` integration suites. Their reviewed assertions cover credential outcomes and the explicit L1 scheme behavior, but do not establish consistent User/UserCredential updatedAt semantics across all mutation paths.
+- Keep these fields/path semantics PENDING; no field is classified unused. No runtime/schema/migration/test behavior change was made. Catalog remains 39 entries / 31 route paths, 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING. Route Handler HTTP acceptance remains unopened.
+- Limitations: bounded production source/test/fixture review, not a whole-program dynamic call graph; no local PostgreSQL connection or test execution.

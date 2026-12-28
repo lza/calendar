@@ -16262,7 +16262,7 @@
     "userAndCredentialLifecycleCrosswalk": {
       "auditedHead": "2aa407d63734374b366ec0d795e33770c1402c55",
       "auditedAt": "2026-12-28",
-      "status": "BOUNDED_USER_AND_CREDENTIAL_FIELD_CALLER_TRANSACTION_TEST_CROSSWALK",
+      "status": "BOUNDED_USER_AND_CREDENTIAL_CROSSWALK_WITH_TIMESTAMP_AND_CUTOVER_DISPOSITION_PENDING",
       "sourceBlobs": {
         "lib/db/schema/auth-core.ts": "623fc5dc58202c87c7dc18468c0a7765c3bee4ce",
         "lib/security/account-registration.ts": "63a27e1a0180035cd5cf6948a0e16c8f66b07966",
@@ -16462,7 +16462,68 @@
         "Service/DB tests are not HTTP acceptance; all relevant outcome branches remain pending.",
         "No local PostgreSQL connection or test execution."
       ],
-      "disposition": "Bounded production caller/transaction/test evidence recorded for both identity tables. Several fields have explicit database-default semantics; unresolved lifecycle writers remain PENDING, not unused."
+      "disposition": "Bounded production caller/transaction/test evidence recorded for both identity tables. Several fields have explicit database-default semantics; unresolved lifecycle writers remain PENDING, not unused.",
+      "timestampAndSchemeFollowup": {
+        "status": "BOUNDED_TIMESTAMP_AND_SCHEME_WRITER_REVIEW_WITH_CUTOVER_PENDING",
+        "auditedHead": "0aee623ec0585dc8735f1a0556522d259e2c6da7",
+        "auditedAt": "2026-12-28",
+        "fieldFindings": {
+          "User.updatedAt": {
+            "schema": "NOT NULL; no database default",
+            "confirmedInsert": "account-registration explicitly supplies the transaction clock; OPAQUE test-account seed also supplies a value.",
+            "confirmedUpdates": [
+              "Profile nickname update does not set updatedAt.",
+              "Avatar save/delete updates avatarUpdatedAt, not User.updatedAt.",
+              "Legacy password change and password-reset consumption update passwordHash without setting User.updatedAt.",
+              "OPAQUE recovery completion locks User but does not update User.updatedAt."
+            ],
+            "disposition": "No uniform last-modified semantic is established; keep path-specific meaning PENDING."
+          },
+          "UserCredential.migratedAt": {
+            "schema": "Nullable timestamp; no default",
+            "productionWriterOrConsumer": "None found in the bounded production service/route review.",
+            "disposition": "PENDING; do not classify unused or infer a migration completion contract."
+          },
+          "UserCredential.updatedAt": {
+            "schema": "NOT NULL; no database default",
+            "confirmedWriters": [
+              "LEGACY_SCRYPT credential insert/upsert in password-change and password-reset consumption supplies PostgreSQL CURRENT_TIMESTAMP.",
+              "Opaque registration challenge initialization supplies a PostgreSQL clock value.",
+              "OPAQUE enrollment writes clock_timestamp() while adding opaqueRecord/opaqueKeyId."
+            ],
+            "pathSpecificGap": "OPAQUE account-recovery completion updates opaqueRecord, opaqueKeyId and credentialVersion through raw SQL but does not update UserCredential.updatedAt.",
+            "disposition": "Timestamp semantics remain path-specific/PENDING; no automatic ORM update behavior is assumed."
+          },
+          "UserCredential.authScheme": {
+            "schema": "NOT NULL; default LEGACY_SCRYPT",
+            "confirmedProductionBehavior": [
+              "Opaque registration start/finish requires LEGACY_SCRYPT and writes the OPAQUE registration record/key ID while retaining authScheme LEGACY_SCRYPT.",
+              "OPAQUE login start/finish require authScheme OPAQUE.",
+              "OPAQUE account-recovery completion requires and preserves authScheme OPAQUE; the reviewed UPDATE does not perform the cutover.",
+              "Password change/reset paths create or retain LEGACY_SCRYPT credentials and reject unsupported OPAQUE credential mutations."
+            ],
+            "testAndFixtureEvidence": [
+              "tests/opaque-login-http.integration.test.ts explicitly labels the enrolled state LEGACY_SCRYPT plus an OPAQUE record (L1) and asserts the scheme remains LEGACY_SCRYPT until an explicit OPAQUE cutover; the test later verifies reset also retains LEGACY_SCRYPT.",
+              "scripts/seed-opaque-test-account.ts creates an isolated test fixture with authScheme OPAQUE; this is not a production cutover writer."
+            ],
+            "productionCutoverWriter": "No production authScheme transition to OPAQUE was found in the bounded reviewed services/routes.",
+            "disposition": "Explicit cutover remains PENDING; do not conflate OPAQUE record enrollment with authScheme activation."
+          }
+        },
+        "namedTests": [
+          "tests/opaque-login-http.integration.test.ts",
+          "tests/opaque-account-recovery-completion.integration.test.ts",
+          "tests/account-profile-audit.integration.test.ts",
+          "tests/password-credential-audit.integration.test.ts",
+          "tests/account-registration-audit.integration.test.ts"
+        ],
+        "testGap": "Named suites provide enrollment/cutover fixture and credential lifecycle outcomes, but no reviewed assertion establishes User.updatedAt or UserCredential.updatedAt consistency across the listed mutation paths, nor a production authScheme cutover.",
+        "limitations": [
+          "Bounded to the named schema, production services/routes, test suites and isolated OPAQUE fixture script; not a whole-program dynamic call graph.",
+          "No local PostgreSQL connection or test execution.",
+          "No field is classified unused; no timestamp or authScheme behavior was changed."
+        ]
+      }
     },
     "calendarSettingsCustomFestivalChinaFestivalCrosswalk": {
       "auditedHead": "fc214b6627be9680c5f2ec2ebcaf230e1d286530",

@@ -607,3 +607,11 @@ WP0 CLOSED；GOV-DB-006仍是唯一ACTIVE；31 Route Handler HTTP acceptance尚�
 - 核对 `0001_audit_ledger_runtime_acl.sql`：对PUBLIC/runtime先REVOKE，再仅向 `calendar_runtime` GRANT SELECT、INSERT。ACL assertion与 `audit-ledger-immutability.integration.test.ts` 验证运行角色可读/追加，不可UPDATE/DELETE/TRUNCATE。其他命名集成测试的读回用于断言actor/session/event/result及事务回滚，不构成生产查询入口。
 - 生产审计查询API、admin审计页面、retention/export消费者未在限定应用面建立；SELECT privilege不等于生产reader。读侧、保留和导出生命周期继续PENDING于GOV-DB-006；未来管理审计查询产品归阶段9，不在G4实现。
 - 十阶段矩阵保持：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10 G0–G4 NOT_STARTED。WP0 CLOSED；GOV-DB-006唯一ACTIVE；Catalog outcome 39/39 PENDING；31 Route Handler HTTP acceptance未启动。
+
+
+### GOV-DB-006 — §81 User / UserCredential 时间戳与 authScheme 切换语义复核（2026-12-28）
+
+- 在精确基线 `0aee623ec0585dc8735f1a0556522d259e2c6da7` 复核User.updatedAt、UserCredential.updatedAt/migratedAt/authScheme。两张表updatedAt均NOT NULL且无DB default；User注册显式写入，但昵称/头像/密码更新路径未统一更新User.updatedAt；OPAQUE recovery completion锁User但不修改该字段。UserCredential.updatedAt在legacy insert/upsert与OPAQUE注册写入时显式设置，但OPAQUE recovery completion raw UPDATE未更新该字段，继续按路径标记PENDING。
+- migratedAt为nullable且无默认值，限定生产源码未发现writer/reader；不判unused。OPAQUE注册要求LEGACY_SCRYPT并写入opaqueRecord/keyId但保留authScheme=LEGACY_SCRYPT；OPAQUE login要求authScheme=OPAQUE；恢复完成只接受并保留OPAQUE。HTTP集成测试明确L1为LEGACY_SCRYPT+OPAQUE record，直到显式cutover；测试fixture seed直接创建OPAQUE不等于生产cutover writer。限定生产服务/路由未发现authScheme切换至OPAQUE的writer。
+- 不在GOV-DB-006实施timestamp统一或credential cutover；记录为未闭合语义，等待对应架构/业务阶段。无字段判定unused，无runtime/schema/migration/test behavior改动。
+- 十阶段矩阵：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10各G0–G4 NOT_STARTED。WP0 CLOSED；GOV-DB-006唯一ACTIVE；Catalog outcome 39/39 PENDING；31 Route Handler HTTP acceptance未启动。
