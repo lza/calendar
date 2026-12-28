@@ -6280,3 +6280,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - PR Shared CI Run `52210899213` 在 `Validate global requirement traceability matrix` 失败。日志唯一错误：GOV-GOVERNANCE-004 的状态单元写入 `CI_VERIFIED/PENDING`，现有检查器按状态 token 检测到 CI_VERIFIED 后要求该行必须附带真实 commit SHA 与 Run；这是文档状态表达与既有检查器解析规则冲突，不是业务代码或测试失败。
 - 修正：将该状态改为 `G3_PENDING; IMPLEMENTATION_PENDING; CI_PENDING`，不声称 CI_VERIFIED；保留真实 G0–G2 文档映射。随后重新运行完整 PR Shared CI 验证。
+
+
+### GOV-GOVERNANCE-004 第二次文档 CI 失败处置
+
+- PR Shared CI Run `52211051623` 在 `Validate global requirement traceability matrix` 失败。日志显示：GOV-GOVERNANCE-004 未声明 implementation/verification state。原因是状态值 `G3_PENDING` / `IMPLEMENTATION_PENDING` 的下划线会使现有检查器的词边界规则无法将其识别为独立 `PENDING` token。
+- 修正：保留显式 G3_PENDING，同时增加独立 `PENDING` 状态词，并明确其含义为 G3 实现与 CI 验证尚未完成；不添加虚构 SHA/Run，不修改检查器语义。
