@@ -920,6 +920,22 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, account.id), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_CREATED"), eq(authAuditEvent.result, "SUCCESS")))).length, 1);
     assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, account.id), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_ROTATED"), eq(authAuditEvent.result, "SUCCESS")))).length, 1);
 
+    // Authenticated account JSON endpoints share the same 16 KiB streaming body limit.
+    for (const route of ["/api/account/password", "/api/account/profile"]) {
+      const accountMutationResponse: Response = await fetch(`${baseUrl}${route}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "Sec-Fetch-Site": "same-origin",
+          "X-Real-IP": testIp,
+          Cookie: cookieValue,
+        },
+        body: oversizedJson,
+      });
+      assert.equal(accountMutationResponse.status, 413, `${route} must reject request bodies over 16 KiB`);
+      assert.deepEqual(await accountMutationResponse.json(), { message: "请求内容过大" });
+    }
+
     // Recovery-start is enumeration-safe for unknown and legacy identities.
     const unknownRecoveryStart = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/start", {
       email: "unknown-recovery-" + randomUUID() + "@example.invalid",
@@ -1062,22 +1078,6 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     });
     assert.equal(finishReplay.status, 409);
 
-
-    // Authenticated account JSON endpoints share the same 16 KiB streaming body limit.
-    for (const route of ["/api/account/password", "/api/account/profile"]) {
-      const accountMutationResponse: Response = await fetch(`${baseUrl}${route}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "Sec-Fetch-Site": "same-origin",
-          "X-Real-IP": testIp,
-          Cookie: cookieValue,
-        },
-        body: oversizedJson,
-      });
-      assert.equal(accountMutationResponse.status, 413, `${route} must reject request bodies over 16 KiB`);
-      assert.deepEqual(await accountMutationResponse.json(), { message: "请求内容过大" });
-    }
 
     // Legacy password mutation endpoints must not alter an OPAQUE account,
     // even while its historical scrypt hash is retained for a controlled rollback.
