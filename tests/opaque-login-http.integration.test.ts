@@ -42,7 +42,7 @@ function decodeQuotedPrintable(value: string): string {
       }
       const high = input[index + 1];
       const low = input[index + 2];
-      if (isHexDigit(high) && isHexDigit(low)) {
+      if (high !== undefined && low !== undefined && isHexDigit(high) && isHexDigit(low)) {
         output.push(Number.parseInt(String.fromCharCode(high, low), 16));
         index += 2;
         continue;
