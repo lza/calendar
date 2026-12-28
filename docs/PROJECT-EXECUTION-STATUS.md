@@ -6292,3 +6292,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - PR Shared CI Run `52211195627` 的 `Enforce monorepo package/import/browser/server/change-impact boundaries` 失败。日志显示新增 `docs/architecture/ADR-034-single-active-work-item-governance.md` 未登记在 G4 asset ownership manifest，且 source/summary trackedBlobCount 仍为475。
 - 修正：将新增 ADR 归类为 root-tooling / documentation，更新 manifest trackedBlobCount 为476、root-tooling owner count 为182，并记录本次清单基线。该更新只反映新增治理文档路径，不改变任何业务资产归属、workspace 或运行时边界。
+
+
+## 2026-12-28 — GOV-GOVERNANCE-004 G3 实现与 CI 验收关闭
+
+- G3 实现提交：`e7f56801d83d6400b3a4bd1a556e1cfad25c29de`。新增纯确定性单一活动项策略检查器及其单元测试，接入现有 `scripts/check-requirements-traceability.mjs`、`test:unit`、专用 100% 覆盖率脚本和现有 Shared CI；未创建平行 workflow。
+- 策略验证：唯一活动项章节与声明唯一性、GOV ID/标题格式、声明必须位于指定章节、`目标/边界` / `验收条件` / `完成后的唯一下一项` 各自唯一且非空；覆盖 ASCII/全角冒号、缺失/重复/格式错误、空白标题、章节末尾及跨行匹配回归。
+- 覆盖率：单一活动项策略测试的行、分支、函数覆盖率均达到 100%（由 CI 专项覆盖率门禁验证）。
+- 精确 CI 证据：PR Shared CI Run `52213175620`，Job `161461586425`，completed / success；46 个步骤成功、0 个失败；Run head SHA 与实现提交完全一致。此前失败的审计操作目录登记缺口已由 `config/audit-operation-catalog.json` 补齐，并在本次成功 CI 中验证。
+- GOV-GOVERNANCE-004：G0/G1/G2/G3 全部完成；G4 不适用（执行治理约束，不授权业务运行时代码）。本工作项关闭，不再保持 ACTIVE。
+- 下一唯一活动项：`STAGE1-G4-24TABLE-CRUD-PARITY`，仅处理既有 G4 清单中的 24 张表 / 225 列 CRUD 与 Operation/Audit Catalog 一致性；验收前不得启动 31 Route Handler HTTP acceptance 或其他队列事项。
+- 阶段视图：WP0 CLOSED；阶段 1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段 2–10 的 G0–G4 均 NOT_STARTED。PR #72 仍 Open / Draft / Unmerged，分支 HEAD 为 `e7f56801d83d6400b3a4bd1a556e1cfad25c29de`。
