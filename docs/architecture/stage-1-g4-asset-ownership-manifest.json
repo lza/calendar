@@ -14268,6 +14268,56 @@
         "No fresh PostgreSQL catalog was queried and no exhaustive 24-table/225-column parity conclusion is made.",
         "No application/runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution."
       ]
+    },
+    "drizzleZodProductionCallSiteAudit": {
+      "auditedHead": "a48198a984e0a274b0f39ad82dca8d7ccd7a4ce3",
+      "treeSha": "fcf83c7aa34b085b052615dd7a34ec812f364fd1",
+      "trackedBlobCount": 475,
+      "treeTruncated": false,
+      "auditedAt": "2026-12-28",
+      "status": "NO_PRODUCTION_CALL_SITES_FOUND_IN_AUDITED_SCOPE",
+      "inspectedScope": {
+        "routeHandlers": {
+          "directory": "app/api/**/route.ts",
+          "count": 31
+        },
+        "librarySources": {
+          "directory": "lib/**/*.ts and lib/**/*.tsx",
+          "count": 71
+        },
+        "testInventory": "Inspected TypeScript test sources for imports of lib/db/schema/validators.ts and generated validator exports."
+      },
+      "findings": [
+        "No audited Route Handler or lib TypeScript/TSX production source imports or references lib/db/schema/validators.ts or its generated schemas.",
+        "The only confirmed importer in the inspected test inventory is tests/drizzle-zod-schema.test.ts; it verifies export counts and representative parse/strip behavior.",
+        "package.json includes tests/drizzle-zod-schema.test.ts in test:unit and declares drizzle-zod 0.8.3; no package export for the validators module was found in package.json.",
+        "The 72 schemas are currently a standalone/test-consumed persistence-validator module. No evidence shows they participate in production persistence reads/writes in the audited route/library source."
+      ],
+      "sourceBlobs": [
+        {
+          "path": "lib/db/schema/validators.ts",
+          "sha": "cf1d3cfb971f8691b5fb6aedd2b95eb14b8d9e70"
+        },
+        {
+          "path": "tests/drizzle-zod-schema.test.ts",
+          "sha": "58c680b4c4859c4a4ed2e1d98d00ff4e147ffa52"
+        },
+        {
+          "path": "package.json",
+          "sha": "55ae5b81855dd8bf0b916fed8596ee6da22f1a17"
+        }
+      ],
+      "acceptance": [
+        "Classify the validators module as standalone/test-consumed until deliberate production integration is reviewed.",
+        "Do not mechanically use generic drizzle-zod schemas for Route Handler request parsing or generic DB writes.",
+        "Any future persistence integration must identify the owning service, preserve server-owned field derivation and domain invariants, and keep strict HTTP DTO schemas separate.",
+        "Keep table-by-table validator tests and live PostgreSQL catalog parity as separate acceptance items."
+      ],
+      "limitations": [
+        "Negative call-site result is scoped to 31 Route Handler files and 71 lib TypeScript/TSX files at the audited commit, plus the inspected test inventory.",
+        "Not a whole-repository semantic proof against computed/dynamic loading or non-TypeScript entrypoints.",
+        "No code/runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution."
+      ]
     }
   },
   "auditedHead": "4b27fbbb359cd0b00f3869e5ad2b1023f7f82e63",

@@ -465,3 +465,12 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 当前测试验证24×3导出数量和少量代表性行为，尚未逐表证明字段allowlist、严格性、跨字段不变量或业务语义；validator生产import/call-site图未审查。不能将schema导出完整等同于验证覆盖完整。
 - 本轮为源码证据，不是fresh PostgreSQL catalog parity；24表/225列完整CRUD图、catalog manifest、31路由HTTP验收仍OPEN。无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更。
 - WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker保持OPEN。
+
+
+### Stage 1 G4 — Drizzle-zod production call-site audit (2026-12-28)
+
+- 在完整、未截断的475 tracked-blob Git tree（commit `a48198a984e0a274b0f39ad82dca8d7ccd7a4ce3`）上，逐项检查31个 `app/api/**/route.ts` 与71个 `lib/**/*.ts(x)` 源文件的 drizzle-zod validator import/reference。
+- 审查范围内没有 Route Handler 或 `lib/` 生产源文件导入/引用 `lib/db/schema/validators.ts` 或其72个生成schema。已检查的测试源码中，唯一确认的importer是 `tests/drizzle-zod-schema.test.ts`；package.json将该测试纳入 `test:unit`，声明依赖 `drizzle-zod@0.8.3`。
+- 结论：当前72个schema是独立定义并由测试消费的持久化validator模块；没有证据证明它们已参与生产读写路径。不得称其为全局生产验证层，也不得机械接入HTTP body或通用DB写入。生产HTTP DTO与服务层校验继续独立审查。
+- 负向调用点结论仅限上述31个Route Handler、71个lib TS/TSX文件及已检查测试清单，不是对computed/dynamic loading或非TS入口的全仓语义证明。新增蓝图§59和manifest `reviewAudit.drizzleZodProductionCallSiteAudit`。
+- 无代码/runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED及logger owner blocker仍OPEN。

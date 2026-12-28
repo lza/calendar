@@ -6218,3 +6218,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 测试只检查导出数量及五类代表性schema；未逐表验证allowlist、strictness、cross-field invariants和业务语义。生产validator import/call-site图仍未审查；live PostgreSQL catalog parity也未由本轮证明。
 - 后续：追踪validator生产调用点；逐表补充正/负向字段边界断言；独立完成fresh catalog的列/默认值/index/predicate/check及无物理FK/无用户trigger核验。不得把validator导出数量等同于完整验证覆盖。
 - 仅更新既有G4蓝图、资产清单、中央矩阵、执行台账；无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+## 2026-12-28 — Stage 1 G4: Drizzle-zod production call-site audit
+
+- 在提交 `a48198a984e0a274b0f39ad82dca8d7ccd7a4ce3` 的完整Git tree（tree `fcf83c7aa34b085b052615dd7a34ec812f364fd1`，475 blobs，未截断）中审查31个API Route Handler和71个lib TS/TSX文件，查找 drizzle-zod persistence validators 的生产import/reference。
+- 在该审查范围内没有发现生产调用点。测试源码中唯一确认的importer为 `tests/drizzle-zod-schema.test.ts`；该文件验证导出数量及User、CalendarSettings、CustomFestival、PasswordResetToken、AuthAuditEvent的代表性行为。package.json将其纳入unit tests并声明drizzle-zod 0.8.3。
+- 结论限定为：72个schema当前是standalone/test-consumed模块；不能声称其已构成生产持久化验证层。也不能因此推断生产输入校验缺失，HTTP DTO和服务层现有校验仍需单独盘点。
+- 后续处置：先确定是否确有生产持久化层统一校验需求，再由具体owner设计集成；不将通用drizzle-zod insert/update schema直接用作HTTP body schema或泛化写库入口。任何接入必须保留服务端owner/identity/lifecycle字段派生和领域不变量。
+- 本轮仅更新既有蓝图§59、资产清单、中央矩阵和执行台账；无代码/runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
