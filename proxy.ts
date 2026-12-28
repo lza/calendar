@@ -6,19 +6,7 @@ function isSameOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (origin) {
     try {
-      const originMatches = new URL(origin).origin === request.nextUrl.origin;
-      if (!originMatches && process.env.NODE_ENV !== "production") {
-        console.error("Same-origin diagnostic", JSON.stringify({
-          pathname: request.nextUrl.pathname,
-          origin,
-          requestOrigin: request.nextUrl.origin,
-          requestUrl: request.url,
-          host: request.headers.get("host"),
-          forwardedHost: request.headers.get("x-forwarded-host"),
-          forwardedProto: request.headers.get("x-forwarded-proto"),
-        }));
-      }
-      return originMatches;
+      return new URL(origin).origin === request.nextUrl.origin;
     } catch {
       return false;
     }

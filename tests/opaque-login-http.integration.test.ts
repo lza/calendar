@@ -92,7 +92,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
   const keyFile = path.join(keyDirectory, "auth-keys.json");
   const distDir = ".next-opaque-http-" + randomUUID();
   const port = await reservePort();
-  const baseUrl = `http://127.0.0.1:${port}`;
+  const baseUrl = `http://localhost:${port}`;
   const testIp = `198.51.100.${1 + Math.floor(Math.random() * 253)}`;
   let child: ChildProcess | undefined;
   let serverOutput = "";
