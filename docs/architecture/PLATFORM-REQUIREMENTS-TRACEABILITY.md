@@ -599,3 +599,11 @@ WP0 CLOSED；GOV-DB-006仍是唯一ACTIVE；31 Route Handler HTTP acceptance尚�
 - 现有恢复码 HTTP 集成测试覆盖签发、轮换、重放、持久化 hash 与审计/DB 结果，但未覆盖 fresh-process + empty-provider-cache 的事务/文件系统调用顺序。直接将 DB executor 传给 state consumer 的测试不等价于本路由的 transaction-passed callback。
 - 处置仍 UNDECIDED / PENDING；本工作包不修改 runtime、transaction、schema、migration 或测试行为。关闭前须明确是否允许 key-file filesystem I/O 位于 PostgreSQL transaction 内；如不允许，须在保留一次性证明、credentialVersion、原子替换、重放拒绝及审计回滚语义的前提下，将 provider/key access 移至事务前，并以冷进程集成测试证明。
 - 十阶段 × G0–G4 矩阵：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10 各 G0–G4 NOT_STARTED。WP0 CLOSED；GOV-DB-006 仍为唯一 ACTIVE；transaction/helper graph 保持 PARTIAL_OPEN；Catalog outcome 39/39 PENDING；31 Route Handler HTTP acceptance 未启动。
+
+
+### GOV-DB-006 — §80 AuthAuditEvent 生产读路径与不可变 Ledger ACL 复核（2026-12-28）
+
+- 在精确基线 `18e7a9ee27e05f3c045a429535a25e87511feb56` 对31个API Route Handler、13个应用页面和21个库服务/schema文件进行有界直接引用审查；未发现生产页面/路由直接读取 `AuthAuditEvent`，已审查服务路径为写入型 INSERT，未发现直接 SELECT reader 或 UPDATE/DELETE writer。
+- 核对 `0001_audit_ledger_runtime_acl.sql`：对PUBLIC/runtime先REVOKE，再仅向 `calendar_runtime` GRANT SELECT、INSERT。ACL assertion与 `audit-ledger-immutability.integration.test.ts` 验证运行角色可读/追加，不可UPDATE/DELETE/TRUNCATE。其他命名集成测试的读回用于断言actor/session/event/result及事务回滚，不构成生产查询入口。
+- 生产审计查询API、admin审计页面、retention/export消费者未在限定应用面建立；SELECT privilege不等于生产reader。读侧、保留和导出生命周期继续PENDING于GOV-DB-006；未来管理审计查询产品归阶段9，不在G4实现。
+- 十阶段矩阵保持：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10 G0–G4 NOT_STARTED。WP0 CLOSED；GOV-DB-006唯一ACTIVE；Catalog outcome 39/39 PENDING；31 Route Handler HTTP acceptance未启动。

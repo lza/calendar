@@ -2864,3 +2864,27 @@ All ChinaFestival mutations recheck ADMIN under a locked User row. Create, patch
 - Before closing this boundary, record whether filesystem key-provider initialization is permitted inside a PostgreSQL transaction. If it is not permitted, any remediation must load the provider/key material before opening the transaction while preserving one-time proof consumption, credential-version validation, atomic recovery-code replacement, replay rejection and audit rollback behavior.
 - Required evidence: a fresh-process/cold-cache integration test proving the selected ordering; assertions for proof replay, rollback and persisted audit/database outcomes; and a renewed indirect callback review. Until then, keep the global transaction/helper graph `PARTIAL_OPEN` and do not classify this path as DB-only.
 - Catalog remains 39 entries / 31 route paths: 39/39 implementation verified, 39/39 operation-key persisted, 39/39 outcome coverage PENDING. The 31 Route Handler HTTP acceptance queue remains unopened.
+
+
+## 80. AuthAuditEvent production read-side and immutable-ledger ACL crosswalk (2026-12-28)
+
+**Follow-up source baseline:** 18e7a9ee27e05f3c045a429535a25e87511feb56. This bounded continuation focuses on production read callers, query/UI surfaces, runtime ACL and named test readbacks for the existing eight-column AuthAuditEvent table. It remains within GOV-DB-006; it does not create an audit-query feature or alter the ledger.
+
+### 80.1 Production read/write surface review
+
+- Reviewed all 31 `app/api/**/route.ts` Route Handler files and 13 application page files. No direct `AuthAuditEvent` read/query reference was found in those route or page surfaces.
+- Reviewed 21 bounded library service/schema files, including the existing audit helpers and SSO persistence callers. The observed production audit interactions are insert surfaces; no production `.from(authAuditEvent)` reader or UPDATE/DELETE writer was established in this set.
+- Existing writer surfaces remain those listed in `reviewAudit.authAuditEventLifecycleCrosswalk.productionWriteSurfaces` and the OPAQUE/device/recovery/password persistence services. Do not interpret absence of a read path in this bounded scan as proof that no indirect/dynamic consumer exists.
+
+### 80.2 Runtime ACL and immutable-ledger test evidence
+
+- `drizzle/migrations/0001_audit_ledger_runtime_acl.sql` revokes all privileges on `AuthAuditEvent` from PUBLIC and `calendar_runtime`, then grants only SELECT and INSERT to `calendar_runtime`.
+- `scripts/assert-audit-ledger-privileges.mjs` checks the runtime identity/table owner and the SELECT/INSERT versus UPDATE/DELETE privilege boundary. `tests/audit-ledger-immutability.integration.test.ts` verifies the runtime role can append/read audit events but cannot update, delete or truncate the ledger.
+- Named audit integration tests read back rows to assert event IDs, actor/session binding, event type/result and atomic rollback behavior. Those are test readbacks and do not establish a production audit query API or UI.
+
+### 80.3 Read-side disposition and stage boundary
+
+- Production audit query route, admin audit page, retention/export consumer and their caller/test crosswalk were not established in the reviewed application surfaces. The runtime SELECT grant is permission evidence only; it is not proof of a production reader.
+- Keep AuthAuditEvent read-side consumer, retention and export lifecycle PENDING in GOV-DB-006. Do not add a route, UI, query service, retention job or new Operation Catalog entry in this evidence-only work package. Any admin-facing audit-query product/governance workflow remains assigned to Stage 9.
+- No column is classified unused. No runtime/schema/migration/test behavior/CI/workspace/database change was made. Catalog remains 39 entries / 31 route paths, 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING; 31 Route Handler HTTP acceptance remains unopened.
+- Limitations: bounded direct reference scan, not AST/whole-program SQL reachability; no live PostgreSQL catalog query or local integration test execution.

@@ -15426,7 +15426,7 @@
     "authAuditEventLifecycleCrosswalk": {
       "auditedSourceHead": "13ffa281bdaae17345aa9b3b75f831fdfbf9e084",
       "auditedAt": "2026-12-28",
-      "status": "PARTIAL_FIELD_AND_WRITE_PATH_CROSSWALK",
+      "status": "PARTIAL_FIELD_AND_WRITE_PATH_CROSSWALK_WITH_READ_SIDE_PENDING",
       "method": "Read-only source/schema/test inspection; no database connection or local test execution.",
       "table": "AuthAuditEvent",
       "declaredColumns": 8,
@@ -15517,7 +15517,38 @@
         "Continue the remaining table/column caller, transaction and test crosswalk within GOV-DB-006.",
         "Reconcile catalog outcome branches without promoting pending coverage.",
         "Do not start the queued 31 Route Handler HTTP acceptance."
-      ]
+      ],
+      "productionReadPathAudit": {
+        "status": "BOUNDED_NO_PRODUCTION_READ_CALLER_FOUND_READ_SIDE_REMAINS_PENDING",
+        "auditedHead": "18e7a9ee27e05f3c045a429535a25e87511feb56",
+        "auditedAt": "2026-12-28",
+        "scope": {
+          "apiRouteHandlersReviewed": 31,
+          "serverPageFilesReviewed": 13,
+          "libraryServiceAndSchemaFilesReviewed": 21,
+          "aclMigrationAndAssertionFilesReviewed": 2
+        },
+        "productionFindings": [
+          "No direct AuthAuditEvent read/query reference was found in the 31 Route Handler files or 13 application page files reviewed.",
+          "The bounded library audit helpers and persistence services use AuthAuditEvent inserts; no direct .from(authAuditEvent) production reader was found in the 21 reviewed library files.",
+          "The runtime ACL migration explicitly grants SELECT and INSERT on AuthAuditEvent while revoking all privileges from PUBLIC and calendar_runtime before re-granting those two privileges.",
+          "The audit-ledger privilege assertion checks calendar_runtime SELECT/INSERT and denies UPDATE/DELETE/TRUNCATE; the immutability integration test verifies the runtime role can append/read but cannot mutate or truncate the ledger.",
+          "Named integration tests read audit rows to assert actor/session/event/result and rollback outcomes; these are test readbacks, not a production audit-query endpoint."
+        ],
+        "writerDisposition": "Existing production writer surfaces remain those listed in productionWriteSurfaces and the OPAQUE/device/recovery/password persistence services; no UPDATE or DELETE writer was found in the bounded review.",
+        "readSideDisposition": {
+          "productionQueryApi": "NOT_ESTABLISHED_IN_REVIEWED_ROUTES_OR_PAGES",
+          "adminAuditQueryUi": "NOT_ESTABLISHED_IN_REVIEWED_APP_PAGES",
+          "retentionOrExportConsumer": "NOT_ESTABLISHED",
+          "runtimeSelectPrivilege": "GRANTED_BUT_NO_PRODUCTION_READER_FOUND",
+          "stageAssignment": "Keep database read/consumer evidence PENDING in GOV-DB-006; any admin-facing audit query product and governance workflow remains for Stage 9, not implemented in this G4 evidence package."
+        },
+        "limitations": [
+          "Bounded direct source-reference review, not a TypeScript AST or whole-program query graph.",
+          "Does not prove absence of dynamically assembled SQL, indirect helper-generated queries, external operational consumers or future readers.",
+          "No live PostgreSQL catalog query or local integration test execution was performed."
+        ]
+      }
     },
     "authDeviceAndEnrollmentChallengeCrosswalk": {
       "auditedSourceHead": "745ab349ea04766ba984b1b78f679657fa84e2a6",

@@ -6492,3 +6492,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增蓝图§79及 Manifest `reviewAudit.transactionCallbackBodyAudit.coldProviderBoundaryDispositionAudit`；更新中央追踪矩阵。本次仅完成证据与处置门槛记录，不修改 runtime、事务语义、schema、migration 或测试行为。
 - 处置状态 UNDECIDED / PENDING。关闭前须明确文件系统 key-provider 初始化是否允许发生在数据库事务内；若不允许，后续变更必须在事务前完成 provider/key access，保持一次性证明消费、credentialVersion 校验、恢复码原子替换、重放拒绝及审计回滚，并提供冷进程集成测试证据。
 - GOV-DB-006 仍唯一 ACTIVE；transaction/helper graph 保持 PARTIAL_OPEN。Catalog 39/39 implementation 与 operation-key persistence verified，39/39 outcome PENDING；31 Route Handler HTTP acceptance 未启动。PR #72 维持 Open / Draft / Unmerged。
+
+
+## 2026-12-28 — GOV-DB-006：AuthAuditEvent 生产读路径与不可变 Ledger ACL 复核（§80）
+
+- 精确源码基线 `18e7a9ee27e05f3c045a429535a25e87511feb56`。审查31个Route Handler、13个app页面、21个库服务/schema文件及ACL迁移/断言；未发现限定应用面的生产AuthAuditEvent直接读取者，已审查生产服务交互为INSERT，未发现UPDATE/DELETE writer。
+- `0001_audit_ledger_runtime_acl.sql` 对PUBLIC/runtime撤销后仅授予 `calendar_runtime` SELECT、INSERT；ACL脚本和不可变Ledger集成测试验证不能UPDATE/DELETE/TRUNCATE。命名集成测试的SELECT仅作为事件/actor/session/result/rollback readback，不是生产审计查询功能。
+- 生产查询API、管理审计页面、retention/export消费者仍未建立；SELECT权限不等于reader实现。读侧/保留/导出继续PENDING；管理审计查询产品归阶段9，不在阶段1 G4实现。
+- 新增蓝图§80及Manifest `reviewAudit.authAuditEventLifecycleCrosswalk.productionReadPathAudit`，更新中央追踪矩阵。本工作包仅证据审查和治理文档，无runtime/schema/migration/test behavior/CI/workspace/database变更。
+- Catalog保持39/39 implementation与operation-key persistence verified、39/39 outcome PENDING；31 Route Handler HTTP acceptance未启动。GOV-DB-006仍唯一ACTIVE。
