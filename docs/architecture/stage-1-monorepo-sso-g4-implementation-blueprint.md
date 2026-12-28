@@ -3063,3 +3063,20 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - Strengthen the HTTP assertion to require the returned id to equal the exact statutory rule-set id created by the test, rather than dropping the response field or weakening response validation.
 - Preserve the subsequent database readback assertion proving the row is absent.
 - No production source, schema, migration, authorization, or audit behavior changes. Exact PR Shared CI for this test-contract correction must pass before Calendar admin methods are marked CI_VERIFIED.
+
+
+## 90. GOV-API-001 Calendar admin HTTP suite CI reconciliation and OPAQUE route suite activation (2026-12-28)
+
+### 90.1 Calendar admin exact CI evidence
+
+- The Calendar admin HTTP suite covers ten unique actual-handler methods across ChinaFestival, annual schedule and statutory rule endpoints. Exact PR Shared CI Run `52260547145`, Job `161613055172`, verified commit `64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3`; conclusion `success`.
+- The job completed all 46 steps successfully, including monorepo boundary checks, strict TypeScript, PostgreSQL integration tests and production build. The ten methods are recorded as `SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN`, not fully accepted.
+- HTTP DB/audit failure injection and applicable route catch/rollback/fail-closed branches remain PENDING. Service-level rollback tests do not substitute for HTTP evidence.
+
+### 90.2 Next bounded SSO HTTP suite activation
+
+- Enable existing `tests/opaque-login-http.integration.test.ts` in default PR Shared CI with `OPAQUE_HTTP_TEST_ENABLED=true`; its isolated Next.js process explicitly sets `OPAQUE_PROTOTYPE_ENABLED=true`, uses a unique key file and the configured test PostgreSQL database.
+- The three methods counted for this suite are POST `/api/auth/opaque/login/start`, POST `/api/auth/opaque/login/finish`, and POST `/api/account/opaque-recovery-codes`. The suite exercises challenge creation/finish, one-time concurrent finish, session cookie and token-hash persistence, recovery-code issue/rotation/replay and persisted hash outcomes.
+- The same suite contains bounded-body probes and adjacent legacy-auth checks; these are not used to inflate the counted method set.
+- At this commit: 21/39 unique methods have exact default-PR-CI HTTP suite evidence; three additional methods are enabled and pending this commit's exact PR Shared CI; 15 methods have no HTTP suite. Zero methods are fully accepted while HTTP failure-injection/catch-branch evidence remains open.
+- Do not begin other SSO methods until the exact PR Shared CI for this activation commit passes. No local PostgreSQL database was created or used; no local test execution is claimed.

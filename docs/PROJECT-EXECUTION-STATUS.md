@@ -6631,3 +6631,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 路由实现明确返回删除资源 id，且该响应契约与其他 Calendar DELETE endpoint 一致；这是测试断言不完整，不是生产路由缺陷。
 - 修正：断言 success 与 id 精确匹配本次创建的 statutoryBody.id，并保留 DB readback 断言验证行已删除。仅修改测试及对应文档追踪。
 - Calendar admin 十个方法继续IMPLEMENTED_PENDING_PR_SHARED_CI；不启动SSO批次，直到修正提交的精确PR Shared CI成功。
+
+
+## 2026-12-28 — GOV-API-001 Calendar admin CI closeout and OPAQUE HTTP suite activation
+
+- Calendar admin ten-method suite `tests/calendar-admin-http.integration.test.ts` is verified by exact PR Shared CI Run `52260547145` / Job `161613055172` on commit `64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3`; all 46 steps passed. PR #72 remains Open / Draft / Unmerged.
+- Updated the existing Calendar admin acceptance audit to `SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN`. The ten methods are not fully accepted: HTTP-path database/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
+- Activated existing `tests/opaque-login-http.integration.test.ts` in default PR Shared CI with `OPAQUE_HTTP_TEST_ENABLED=true`. It is intended to cover three unique methods: OPAQUE login start, OPAQUE login finish and OPAQUE recovery-code issuance/rotation. Adjacent oversized-body/legacy-auth probes are not counted as full method acceptance.
+- This activation commit has 21/39 previously CI-verified methods, 3/39 pending this commit's exact PR Shared CI, 15/39 without HTTP suite, and 0/39 fully accepted. No local database was created or tests run.
+- GOV-API-001 remains the sole ACTIVE work item. The only next sub-batch after this exact CI succeeds is the remaining SSO core HTTP methods; failure-injection/catch branch work remains a later bounded acceptance pass within GOV-API-001.

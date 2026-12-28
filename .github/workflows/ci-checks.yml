@@ -184,6 +184,7 @@ jobs:
           ACCOUNT_HTTP_TEST_ENABLED: "true"
           CALENDAR_USER_HTTP_TEST_ENABLED: "true"
           CALENDAR_ADMIN_HTTP_TEST_ENABLED: "true"
+          OPAQUE_HTTP_TEST_ENABLED: "true"
         run: pnpm test
 
       - name: Verify audit ACL and test-trigger cleanup after integration tests

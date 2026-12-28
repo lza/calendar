@@ -6267,7 +6267,7 @@
           "/api/account/profile"
         ],
         "optInFlag": "OPAQUE_HTTP_TEST_ENABLED=true",
-        "currentSharedCi": "ACCOUNT_HTTP_TEST_ENABLED=true; CALENDAR_USER_HTTP_TEST_ENABLED=true",
+        "currentSharedCi": "ACCOUNT_HTTP_TEST_ENABLED=true; CALENDAR_USER_HTTP_TEST_ENABLED=true; CALENDAR_ADMIN_HTTP_TEST_ENABLED=true; OPAQUE_HTTP_TEST_ENABLED=true",
         "disabledRouteSuite": {
           "source": "tests/opaque-login-routes.test.ts",
           "paths": [
@@ -6293,6 +6293,40 @@
             "methods": 5,
             "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
             "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f"
+          },
+          {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "flag": "CALENDAR_ADMIN_HTTP_TEST_ENABLED=true",
+            "methods": 10,
+            "status": "CI_VERIFIED",
+            "verifiedHead": "64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3",
+            "sharedCiRun": 52260547145,
+            "sharedCiJob": 161613055172
+          },
+          {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "flag": "OPAQUE_HTTP_TEST_ENABLED=true",
+            "methods": 3,
+            "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+            "implementedAgainstHead": "64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3",
+            "routeMethods": [
+              [
+                "POST",
+                "/api/auth/opaque/login/start"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/login/finish"
+              ],
+              [
+                "POST",
+                "/api/account/opaque-recovery-codes"
+              ]
+            ],
+            "knownGaps": [
+              "Adjacent oversized-body/legacy-auth probes are not counted as full method acceptance.",
+              "HTTP DB/audit failure injection and applicable catch/internal-failure branches remain PENDING."
+            ]
           }
         ]
       },
@@ -6334,7 +6368,7 @@
             ]
           ]
         },
-        "currentAcceptance": "11 of 39 unique HTTP methods have actual-handler suites executed successfully in default PR Shared CI; 0 of 39 are fully accepted because HTTP audit/database failure injection and applicable catch/internal-failure branches remain PENDING. 28 methods have no HTTP suite yet.",
+        "currentAcceptance": "21 of 39 unique HTTP methods have actual-handler suites executed successfully in default PR Shared CI; 3 additional methods are enabled in the current commit and await its exact PR Shared CI; 0 of 39 are fully accepted because HTTP audit/database failure injection and applicable catch/internal-failure branches remain PENDING. 15 methods have no HTTP suite yet.",
         "requiredEvidence": [
           "Invoke the actual exported Route Handler method.",
           "Assert status, response body/DTO, headers, cookies and cache behavior.",
@@ -6401,55 +6435,11 @@
           "fullyAcceptedMethodCount": 0
         },
         "completedMethodCount": 0,
-        "implementedPendingCiMethodCount": 0,
+        "implementedPendingCiMethodCount": 3,
         "pendingMethods": [
-          [
-            "POST",
-            "/api/account/opaque-recovery-codes"
-          ],
           [
             "PATCH",
             "/api/account/password"
-          ],
-          [
-            "PATCH",
-            "/api/admin/annual-schedules/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/annual-schedules/[id]"
-          ],
-          [
-            "POST",
-            "/api/admin/annual-schedules/import"
-          ],
-          [
-            "PATCH",
-            "/api/admin/china-festivals/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/china-festivals/[id]"
-          ],
-          [
-            "GET",
-            "/api/admin/china-festivals"
-          ],
-          [
-            "POST",
-            "/api/admin/china-festivals"
-          ],
-          [
-            "PATCH",
-            "/api/admin/holiday-rules/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/holiday-rules/[id]"
-          ],
-          [
-            "POST",
-            "/api/admin/holiday-rules/import"
           ],
           [
             "POST",
@@ -6470,14 +6460,6 @@
           [
             "POST",
             "/api/auth/logout"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/login/finish"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/login/start"
           ],
           [
             "POST",
@@ -6564,10 +6546,10 @@
           "httpSuiteExecutedMethodCount": 5,
           "fullyAcceptedMethodCount": 0
         },
-        "httpSuiteExecutedMethodCount": 11,
-        "partiallyCoveredMethodCount": 11,
+        "httpSuiteExecutedMethodCount": 21,
+        "partiallyCoveredMethodCount": 21,
         "fullyAcceptedMethodCount": 0,
-        "methodsWithoutHttpSuite": 28,
+        "methodsWithoutHttpSuite": 15,
         "methodsWithOpenAcceptanceGaps": 39,
         "methodsWithPartialHttpEvidence": [
           [
@@ -6613,13 +6595,53 @@
           [
             "PATCH",
             "/api/settings"
+          ],
+          [
+            "GET",
+            "/api/admin/china-festivals"
+          ],
+          [
+            "POST",
+            "/api/admin/china-festivals"
+          ],
+          [
+            "PATCH",
+            "/api/admin/china-festivals/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/admin/china-festivals/[id]"
+          ],
+          [
+            "POST",
+            "/api/admin/annual-schedules/import"
+          ],
+          [
+            "PATCH",
+            "/api/admin/annual-schedules/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/admin/annual-schedules/[id]"
+          ],
+          [
+            "POST",
+            "/api/admin/holiday-rules/import"
+          ],
+          [
+            "PATCH",
+            "/api/admin/holiday-rules/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/admin/holiday-rules/[id]"
           ]
         ],
         "routeInventoryReconciliation": {
           "routeInventoryUniqueMethodCount": 39,
           "detailedGroupsUniqueMethodCount": 39,
-          "accountAndCalendarSuitesExecutedMethodCount": 11,
-          "pendingWithoutHttpSuiteMethodCount": 28,
+          "accountAndCalendarSuitesExecutedMethodCount": 21,
+          "pendingWithoutHttpSuiteMethodCount": 15,
           "correction": "The prior remainingMethods list double-counted account devices GET/DELETE already present in SSO methods and omitted OPAQUE login start/finish. It is corrected to six unique methods: avatar GET/POST/DELETE, profile PATCH, OPAQUE login start/finish."
         },
         "acceptanceRule": "A green HTTP suite is execution evidence only. A method is not fully accepted until its applicable route catch/internal-failure and DB/audit failure/rollback branches have HTTP-level assertions; service tests are complementary."
@@ -8472,7 +8494,7 @@
     "calendarAdminRouteAcceptanceAudit": {
       "auditedHead": "4b1240ef195d3e0dd37a53ef3710e4b9489755d7",
       "auditedAt": "2026-12-27",
-      "status": "SOURCE_SERVICE_TEST_CROSSWALK_COMPLETE_HTTP_ACCEPTANCE_OPEN",
+      "status": "HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
       "methods": [
         {
           "route": "/api/admin/china-festivals",
@@ -8489,7 +8511,10 @@
             "pagination/search response DTO and item schema",
             "read-only DB before/after and expected audit metadata",
             "audit persistence failure fail-closed semantics"
-          ]
+          ],
+          "httpAccepted": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
         },
         {
           "route": "/api/admin/china-festivals",
@@ -8510,7 +8535,10 @@
             "201 response schema and persisted ChinaFestival fields",
             "duplicate key conflict and no partial write",
             "audit event atomicity and failure rollback"
-          ]
+          ],
+          "httpAccepted": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
         },
         {
           "route": "/api/admin/china-festivals/[id]",
@@ -8533,7 +8561,10 @@
             "response schemas for both branches",
             "row before/after and missing-target behavior",
             "audit atomicity and injected audit failure rollback"
-          ]
+          ],
+          "httpAccepted": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
         },
         {
           "route": "/api/admin/china-festivals/[id]",
@@ -8552,7 +8583,10 @@
             "successful delete response and row removal",
             "missing target leaves DB unchanged",
             "audit event metadata and failure rollback"
-          ]
+          ],
+          "httpAccepted": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
         },
         {
           "route": "/api/admin/holiday-rules/import",
@@ -8575,7 +8609,10 @@
             "201 result DTO and persisted statutory rule set",
             "version conflict and no partial writes",
             "audit atomicity, rollback and actor/session/device metadata"
-          ]
+          ],
+          "httpAccepted": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
         },
         {
           "route": "/api/admin/holiday-rules/[id]",
@@ -8597,7 +8634,10 @@
             "active-state response and DB before/after",
             "missing version no mutation",
             "audit metadata and audit failure rollback"
-          ]
+          ],
+          "httpAccepted": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
         },
         {
           "route": "/api/admin/holiday-rules/[id]",
@@ -8615,7 +8655,10 @@
             "auth/role and ID rejection",
             "successful delete and missing-target no-op",
             "audit event and rollback on audit persistence failure"
-          ]
+          ],
+          "httpAccepted": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
         },
         {
           "route": "/api/admin/annual-schedules/import",
@@ -8638,7 +8681,10 @@
             "201 response DTO and persisted annual schedule",
             "version conflict/no partial write",
             "audit event metadata and atomic rollback"
-          ]
+          ],
+          "httpAccepted": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
         },
         {
           "route": "/api/admin/annual-schedules/[id]",
@@ -8660,7 +8706,10 @@
             "response schema and persisted isActive transition",
             "missing version no mutation",
             "audit event and failure rollback"
-          ]
+          ],
+          "httpAccepted": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
         },
         {
           "route": "/api/admin/annual-schedules/[id]",
@@ -8679,7 +8728,10 @@
             "success DTO and DB row deletion",
             "missing target no-op",
             "audit metadata and rollback on audit failure"
-          ]
+          ],
+          "httpAccepted": false,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
         }
       ],
       "existingEvidence": {
@@ -8688,7 +8740,7 @@
         "adminSchemaSuite": "tests/admin-api-schemas.test.ts tests schemas only.",
         "httpHandlerCoverage": "No dedicated HTTP invocation of these six Admin Route Handler files was identified in tracked tests at audited HEAD."
       },
-      "sharedCiHttpCoverage": false,
+      "sharedCiHttpCoverage": true,
       "disposition": "G4 source evidence only. No HTTP acceptance implementation or runtime behavior changed.",
       "handlerServiceTestCrosswalk": {
         "auditedHead": "4b1240ef195d3e0dd37a53ef3710e4b9489755d7",
@@ -8874,6 +8926,15 @@
           "Service/DB tests cover concurrency, country boundaries, role rechecks, audit facts and selected rollback/fail-closed paths; they do not invoke these six Route Handler modules."
         ],
         "disposition": "Source/service/test crosswalk complete for six files and ten HTTP methods; HTTP acceptance remains OPEN."
+      },
+      "sharedCiEvidence": {
+        "testFile": "tests/calendar-admin-http.integration.test.ts",
+        "verifiedCommit": "64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3",
+        "prSharedCiRunId": 52260547145,
+        "prSharedCiJobId": 161613055172,
+        "conclusion": "success",
+        "methods": 10,
+        "interpretation": "All ten actual-handler methods executed in default PR Shared CI. Partial HTTP evidence only; route-specific DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING."
       }
     },
     "ssoRouteAcceptanceAudit": {
