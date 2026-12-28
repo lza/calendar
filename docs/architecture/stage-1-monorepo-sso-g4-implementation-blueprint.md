@@ -2328,3 +2328,38 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - AuthSession has production INSERT, SELECT, UPDATE and predicate/filter evidence; nullable device metadata and DB-default createdAt are intentional semantics, not unused fields. No physical foreign keys are introduced.
 - Operation/Audit Catalog remains 39 entries / 31 route paths: 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING. Do not equate service/DB assertions with Route Handler HTTP acceptance.
 - No runtime, schema, migration, test behavior, CI workflow, workspace, database, key or deployment changes were made. GOV-DB-006 remains the sole ACTIVE item; do not start 31 Route Handler HTTP acceptance.
+
+
+## 70. RecoveryChallenge persistence lifecycle and revocation crosswalk (2026-12-28)
+
+**Audited source baseline:** `5c7a33c6555f1753163ef5a6c36e30ba77f785c2`. This is a bounded follow-up within GOV-DB-006, not a claim that the challenge-issuance lifecycle is fully implemented or that all 24 tables are closed.
+
+### 70.1 RecoveryChallenge — 10 columns
+
+Schema: `lib/db/schema/auth-security.ts`; persistence consumers in `lib/security/auth-persistence.ts`; named DB assertions in `tests/auth-persistence.integration.test.ts`.
+
+- `id`: UUID primary key; completion selects and conditionally updates by challenge ID; revocation tests read back by ID. Production issuance writer was not located in the inspected production source set; test fixtures generate IDs.
+- `userId`: owner binding checked during completion and used by user-wide pending-challenge cleanup; device revocation uses device scope. Test fixtures include same-owner, cross-owner and dangling logical references.
+- `sessionId`: completion requires exact session binding and checks the live session in the conditional consume statement; logout locks/revokes pending challenges by session. Test assertions verify single-session isolation.
+- `deviceId`: completion requires exact active device binding; device revocation locks and revokes pending challenges by device. Cross-owner dangling references are invalidated when the referenced device is revoked.
+- `nonceHash`: completion requires exact supplied digest; schema varchar(64), unique index; tests use SHA-256 hex digests. No raw nonce is stored in these fixtures or helper inputs.
+- `purpose`: schema default `DEVICE_RECOVERY`; completion predicate explicitly requires this purpose. No alternate-purpose producer or consumer established in this bounded scan.
+- `status`: schema default `PENDING`; completion atomically changes PENDING → CONSUMED; logout, user-wide and device-wide revocation change pending rows to REVOKED. Tests assert single-use, isolation and cleanup. No reactivation transition located.
+- `expiresAt`: required timestamp; completion's conditional UPDATE compares against PostgreSQL `clock_timestamp()` after lock acquisition; tests force expiry while waiting for a challenge lock and assert no consumption.
+- `consumedAt`: nullable timestamp; completion writes it from the same PostgreSQL clock sample as CONSUMED. Tests assert it is set on success and remains null after expiry/failure. No schema CHECK tying it to status is declared in the inspected Drizzle table definition.
+- `createdAt`: database CURRENT_TIMESTAMP default in schema; test fixtures omit it. No production insert path located in the bounded scan.
+
+### 70.2 Transaction and test evidence
+
+- `completeRecoveryWithChallenge` runs one transaction: locks User → UserCredential → device → session → challenge; checks active device, session owner/device binding and credential version; claims the challenge with a conditional PostgreSQL-clock UPDATE that rechecks challenge and session expiry; then invokes the caller callback in the same transaction. Callback failure rolls challenge consumption back.
+- Session logout, user-wide credential revocation and device revocation lock pending challenge rows in stable ID order before updating status to REVOKED. Their surrounding session/device/user state transitions and audit behavior are documented in the adjacent lifecycle sections; this section records RecoveryChallenge's participation only.
+- Named assertions in `tests/auth-persistence.integration.test.ts`: concurrent recovery has exactly one winner; challenge expiry while waiting for lock leaves PENDING/unconsumed; session expiry while waiting leaves PENDING/unconsumed; single-session logout revokes only its own challenge; user-wide revocation clears pending and dangling user-owned challenges; device revocation clears same-device and cross-owner dangling challenge references; failed callback rolls consumption back.
+- The tests create challenge fixtures directly. They establish consumer/transition behavior, not production issuance, challenge delivery, HTTP response semantics or a complete lifecycle owner.
+- Integration tests are gated by `AUTH_PERSISTENCE_TEST_DATABASE_URL`; no database connection or local test execution occurred in this evidence pass.
+
+### 70.3 Open evidence and classification
+
+- **PENDING:** production challenge creation/issuance owner and call path; whether any route or service writes RecoveryChallenge; createdAt/purpose insert semantics in production; cleanup/retention/expiry-sweeper policy; complete catalog outcome linkage.
+- Do not infer the table is unused: production completion and revocation SQL demonstrably read/update it. Do not infer a missing feature solely from the bounded negative writer search. Keep the issuance lifecycle open for evidence.
+- The current schema declares no consumedAt/status equivalence CHECK; tests establish application transition assertions only. Do not silently treat application tests as database constraint evidence.
+- No runtime, schema, migration, test behavior, CI workflow, workspace, database, key or deployment changes. Catalog remains 39 entries / 31 route paths: implementation 39/39 verified, operation-key persistence 39/39, outcome coverage 39/39 PENDING. GOV-DB-006 remains sole ACTIVE; do not start HTTP acceptance.

@@ -15600,6 +15600,96 @@
         "Catalog remains 39 entries/31 routes; implementation 39/39 and operation key persisted 39/39; outcome coverage 39/39 PENDING.",
         "This does not close the remaining 24-table/225-column review or Route Handler HTTP acceptance."
       ]
+    },
+    "recoveryChallengeLifecycleCrosswalk": {
+      "auditedSourceHead": "5c7a33c6555f1753163ef5a6c36e30ba77f785c2",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_CONSUME_AND_REVOCATION_ONLY_ISSUANCE_PENDING",
+      "method": "Read-only inspection of Drizzle schema, auth-persistence SQL/Drizzle consumers and named PostgreSQL integration test source; no database connection or local test execution.",
+      "table": {
+        "name": "RecoveryChallenge",
+        "declaredColumns": 10,
+        "fields": [
+          [
+            "id",
+            "Primary key; completion SELECT/conditional UPDATE and revocation test readback; production issuance writer not located in bounded source set.",
+            "READ_FILTER_UPDATE; INSERT_OWNER_PENDING"
+          ],
+          [
+            "userId",
+            "Completion owner predicate; user-wide pending cleanup; same/cross-owner fixtures.",
+            "READ_FILTER_UPDATE"
+          ],
+          [
+            "sessionId",
+            "Exact completion binding/live-session predicate; logout cleanup by session; isolation assertions.",
+            "READ_FILTER_UPDATE"
+          ],
+          [
+            "deviceId",
+            "Exact active-device binding; device-wide pending cleanup; dangling cross-owner reference cleanup.",
+            "READ_FILTER_UPDATE"
+          ],
+          [
+            "nonceHash",
+            "Exact completion digest predicate; unique index; fixtures use SHA-256 hex; raw nonce absent from helper input.",
+            "READ_FILTER_UNIQUE"
+          ],
+          [
+            "purpose",
+            "Default DEVICE_RECOVERY; completion requires exact purpose; no alternate purpose path established.",
+            "DEFAULT_FILTER"
+          ],
+          [
+            "status",
+            "Default PENDING; completion PENDING→CONSUMED; logout/user/device cleanup PENDING→REVOKED.",
+            "DEFAULT_UPDATE_FILTER"
+          ],
+          [
+            "expiresAt",
+            "Required timestamp; PostgreSQL clock conditional consume; lock-wait expiry tests.",
+            "INSERT_PENDING_UPDATE_FILTER"
+          ],
+          [
+            "consumedAt",
+            "Nullable; set from same PostgreSQL clock sample on consume; remains null on expiry/callback failure; no status equivalence CHECK in inspected schema.",
+            "UPDATE_TEST_ASSERTION"
+          ],
+          [
+            "createdAt",
+            "CURRENT_TIMESTAMP database default; omitted by fixtures; production insert path not located.",
+            "DATABASE_DEFAULT_INSERT_OWNER_PENDING"
+          ]
+        ]
+      },
+      "productionConsumers": [
+        "lib/security/auth-persistence.ts::completeRecoveryWithChallenge",
+        "lib/security/auth-persistence.ts::revokeAuthDevice",
+        "lib/security/auth-persistence.ts::revokeUserAuthSessions",
+        "lib/security/auth-persistence.ts::revokeAuthSession"
+      ],
+      "namedTests": [
+        "tests/auth-persistence.integration.test.ts"
+      ],
+      "testAssertions": [
+        "Concurrent completion exactly one winner",
+        "Challenge expiry while waiting for lock leaves PENDING and consumedAt null",
+        "Session expiry while waiting leaves challenge PENDING and unconsumed",
+        "Logout revokes only the challenge bound to the selected session",
+        "User-wide and device-wide revocation clear pending/dangling logical references",
+        "Failed completion callback rolls challenge consumption back"
+      ],
+      "transactionSemantics": [
+        "Completion locks User→UserCredential→device→session→challenge, validates owner/device/session/credentialVersion, conditionally consumes using PostgreSQL clock with expiry recheck, then invokes completion callback in same transaction.",
+        "Logout, user-wide and device-wide revocation lock pending challenge rows in stable ID order before PENDING→REVOKED update."
+      ],
+      "limitations": [
+        "Production issuance/insert owner not located in bounded scan; do not infer unused because production completion/revocation consumers exist.",
+        "No createdAt/purpose production insert semantics, cleanup/retention/sweeper owner or complete catalog outcome linkage established; PENDING.",
+        "No consumedAt/status CHECK in inspected Drizzle schema; test assertions are not DB constraint evidence.",
+        "Tests are gated by AUTH_PERSISTENCE_TEST_DATABASE_URL; no local test/database execution.",
+        "Catalog outcome coverage 39/39 PENDING; no Route Handler HTTP acceptance."
+      ]
     }
   },
   "auditedHead": "745ab349ea04766ba984b1b78f679657fa84e2a6",

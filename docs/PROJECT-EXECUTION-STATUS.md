@@ -6375,3 +6375,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 命名测试：auth-session-version、opaque-auth-session、auth-persistence及device enrollment/revocation、OPAQUE recovery completion集成测试。覆盖版本/expiry/锁序/审计回滚/撤销范围/owner约束。集成测试需AUTH_PERSISTENCE_TEST_DATABASE_URL；本轮未连接数据库、未执行本地测试。
 - 未建立session listing/archive/expiry sweeper/retention完整证据，继续PENDING。Catalog仍39条/31路由：39/39 implementation verified、39/39 operation key persisted、39/39 outcome coverage PENDING。未启动31路由HTTP验收；无runtime/schema/migration/test behavior/CI/workspace/DB/key/deployment变更。
 - GOV-DB-006仍为唯一ACTIVE。下一步继续其余表字段、SQL/Drizzle statements、调用方、事务helper与测试crosswalk，并核对Catalog结果分支；不得启动31 Route Handler HTTP acceptance。
+
+
+## 2026-12-28 — GOV-DB-006：RecoveryChallenge 消费与撤销证据（§70）
+
+- 在精确源码基线 `5c7a33c6555f1753163ef5a6c36e30ba77f785c2` 审查RecoveryChallenge 10列及生产消费/撤销路径。新增蓝图§70、manifest `reviewAudit.recoveryChallengeLifecycleCrosswalk`，更新中央矩阵与执行台账。
+- 已确认生产完成路径按User→UserCredential→device→session→challenge锁序；检查owner/device/session/credentialVersion，使用PostgreSQL clock与expiry/session条件原子消费，完成回调失败会回滚challenge消费。单会话登出、用户级/设备级撤销按稳定ID顺序锁定pending记录并置为REVOKED。
+- 命名测试覆盖并发单赢家、锁等待过期、session过期、单会话隔离、用户/设备撤销、跨owner dangling reference清理和回调失败回滚。测试直接构造challenge，不能证明生产签发与delivery。
+- 生产INSERT/签发owner、createdAt/purpose生产写入语义、清理/保留/过期清扫策略继续PENDING。不得判定unused；生产completion/revocation消费者已确证。schema未声明consumedAt/status CHECK，不将测试断言冒充DB约束。测试需AUTH_PERSISTENCE_TEST_DATABASE_URL；本轮未连接数据库或执行本地测试。
+- Catalog 39/39 implementation、39/39 operation key persisted、39/39 outcome coverage PENDING。GOV-DB-006仍唯一ACTIVE；不启动31路由HTTP acceptance。无runtime/schema/migration/test behavior/CI/workspace/DB/key/deployment变更。

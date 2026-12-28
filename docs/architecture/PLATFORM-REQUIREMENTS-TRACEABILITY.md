@@ -528,3 +528,11 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - deviceId/deviceOwnerId保留legacy nullable语义；schema check与恢复谓词约束owner一致性。createdAt由DB默认。tokenHash仅保存随机cookie token的SHA-256摘要。未证明session清单、归档、过期清扫/保留路径，继续PENDING。
 - 命名测试：auth-session-version、opaque-auth-session、auth-persistence、device enrollment/revocation、OPAQUE recovery completion integration suites；覆盖版本失效、legacy version 0、expiry、并发锁序、审计回滚、撤销隔离与owner约束。测试需AUTH_PERSISTENCE_TEST_DATABASE_URL；本轮未执行。
 - 新增蓝图§69及manifest `reviewAudit.authSessionLifecycleCrosswalk`。Catalog仍39/39 implementation、39/39 operation key persisted、39/39 outcome coverage PENDING；不启动31 Route Handler HTTP acceptance。无runtime/schema/migration/test behavior/CI/workspace/DB/key/deployment变更。
+
+
+### Stage 1 G4 — RecoveryChallenge 10-column consume/revocation crosswalk (§70)
+
+- 审查 `RecoveryChallenge` schema、`auth-persistence.ts` 生产消费路径和 `auth-persistence.integration.test.ts` 命名集成测试。完成路径按User→UserCredential→device→session→challenge锁序，校验owner/device/session/credentialVersion，并以PostgreSQL clock条件更新将PENDING一次性置为CONSUMED；回调与消费同事务，失败回滚。
+- 单会话登出、用户级凭据撤销、设备撤销会按稳定ID顺序锁定pending challenge并置为REVOKED。测试覆盖并发单赢家、challenge/session锁等待过期、会话隔离、跨owner悬空引用清理及回调失败回滚。
+- 生产challenge签发/INSERT owner在有限源码审查中未定位；createdAt生产写入、清理/保留/过期清扫策略仍PENDING。不能据此判unused：已有生产完成与撤销读写路径。Drizzle schema未声明consumedAt/status等价CHECK；测试断言不能替代数据库约束证据。
+- 新增蓝图§70和manifest `reviewAudit.recoveryChallengeLifecycleCrosswalk`。测试依赖AUTH_PERSISTENCE_TEST_DATABASE_URL，本轮未执行。Catalog outcome仍39/39 PENDING；未启动Route Handler HTTP acceptance，无runtime/schema/migration/test behavior/CI/workspace/DB/key/deployment变更。
