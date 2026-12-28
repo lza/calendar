@@ -6471,3 +6471,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 运维文档明确自动 prepare/switch/reconcile、crash recovery、reference scan、rewrap、zero-reference retirement 尚未实现；runbook 是目标流程，不是实现证据。未发现对应 API operation，不增加 Operation Catalog entry。
 - 所有未确证生命周期保持 PENDING；不判 unused，不实施密钥轮换或任何运行时/Schema/Migration/测试行为修改；GOV-DB-006 仍唯一 ACTIVE，31 Route Handler HTTP acceptance 未启动。
 - 当前分支 HEAD 的治理文档增补和本节证据已提交；精确 SHA 的 PR Shared CI 尚待完成。为遵守禁止改写历史的约束，前一提交之后发现中央矩阵/执行台账未被实际更新，故以独立的文档完整性补正提交补齐；后续工作包恢复严格单包单提交流程。
+
+
+## 2026-12-28 — GOV-DB-006：23个事务拥有模块 / 50个事务回调函数体与间接 provider 边界审查（§78）
+
+- 在当前基线 33c4312f2df1ff212064f7bf863d12936a5b9b7d 复核既有词法盘点中的23个事务拥有模块、50个 literal transaction callback 函数体。逐模块计数已写入 Manifest reviewAudit.transactionCallbackBodyAudit。
+- 50个回调函数体中未发现直接 HTTP/SMTP/网络、文件系统、Cookie 或 key-provider API 调用。该结论仅限直接函数体，不代表间接 helper/callback 图闭合。
+- 发现并追踪生产间接路径：POST /api/account/opaque-recovery-codes → replaceOpaqueRecoveryCodeSet transaction → consumeFreshAuthorization(tx) → consumeOpaqueLoginState(tx) / withOpaqueServer → getKeyProvider()。provider cache 为空时，惰性 FileKeyProvider.create() 执行 realpath/lstat/open/read/close，因此密钥文件 I/O 可能发生在数据库事务内。OPAQUE finishLogin 同时在事务回调内执行，但属于进程内协议运算，不是 HTTP。
+- tests/opaque-login-http.integration.test.ts 覆盖恢复码签发/轮换/重放与数据库/审计结果，但未验证该路由在 provider 冷缓存/进程重启后的事务边界；tests/opaque-login-completion.integration.test.ts 使用 DB executor 调用 consumeOpaqueLoginState，不等价于 transaction-passed 路径。未执行本地 PostgreSQL 测试或冷启动运行实验。
+- 将冷 provider 文件系统边界登记为现有 GOV-DB-006 的未闭合证据/处置项；不创建平行工作项，不在本次证据审查中改动 runtime、事务语义或 provider 初始化。全局 transaction/helper graph 保持 PARTIAL_OPEN。
+- Catalog 仍39 entries / 31 routes，39/39 implementation verified、39/39 operation-key persisted、39/39 outcome PENDING；31 Route Handler HTTP acceptance 未启动。无字段判定 unused。
+- 本工作包一次性更新蓝图§78、Manifest、中央追踪矩阵和执行台账；内部核对后统一提交。

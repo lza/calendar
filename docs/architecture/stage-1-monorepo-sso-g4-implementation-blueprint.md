@@ -2809,3 +2809,32 @@ All ChinaFestival mutations recheck ADMIN under a locked User row. Create, patch
 - AuthKeyRotation has only initial PREPARING intent creation established. All subsequent state transitions, failureCode/completedAt writers, crash reconciliation, cross-process rotation lock, prepare/switch, selector synchronization, persisted-envelope reference model/scan, rewrap, zero-reference retirement and operational audit remain PENDING.
 - The schema's indexes/CHECKs and the serializable intent-creation transaction do not constitute the complete rotation protocol. Do not implement key rotation or modify key lifecycle behavior within this evidence-only work package.
 - No field is classified unused. No runtime/schema/migration/test behavior/CI/workspace/database/key/deployment change was made. GOV-DB-006 remains the sole ACTIVE work item; the 31 Route Handler HTTP acceptance queue remains unopened.
+
+
+## 78. Transaction callback body and indirect provider-I/O boundary audit (2026-12-28)
+
+**Audited source baseline:** 33c4312f2df1ff212064f7bf863d12936a5b9b7d. This is a bounded continuation of GOV-DB-006; it does not close the repository-wide dynamic call graph or start Route Handler HTTP acceptance.
+
+### 78.1 Literal transaction callback inventory
+
+- Re-reviewed all 23 transaction-owning library modules and all 50 literal transaction callback bodies already recorded by the lexical inventory. Module/callback counts: lib/auth-rate-limit.ts 0 (atomic UPSERT, no transaction callback); lib/calendar-drizzle.ts 13; lib/calendar-version-drizzle.ts 7; lib/security/account-devices.ts 1; lib/security/account-profile-audit.ts 4; lib/security/account-registration.ts 1; lib/security/auth-key-rotation.ts 1; lib/security/auth-persistence.ts 3; lib/security/device-enrollment.ts 2; lib/security/login-audit.ts 1; lib/security/opaque-account-recovery-completion.ts 1; lib/security/opaque-account-recovery-email.ts 2; lib/security/opaque-login-state.ts 1; lib/security/opaque-recovery-code-consumption.ts 1; lib/security/opaque-recovery-code-store.ts 1; lib/security/opaque-recovery-registration.ts 1; lib/security/opaque-registration.ts 2; lib/security/password-change.ts 1; lib/security/password-reset-consumption.ts 1; lib/security/password-reset-email-control.ts 2; lib/security/password-reset-request-audit.ts 0 (direct insert, no transaction callback); lib/security/password-reset.ts 2; lib/session.ts 2.
+- No direct HTTP/SMTP/network, filesystem, cookie, or key-provider API invocation was found in the 50 callback bodies. This is a source-body finding, not a proof that indirectly invoked callbacks/helpers cannot perform such work.
+- Reviewed helper calls include Calendar row/admin locks, transaction-passed list/audit helpers, database-clock reads, auth audit metadata construction, session revocation, device proof-message serialization, and password-reset revocation. The known password-reset revokeSessions production default is the DB-only revokeUserAuthSessions(tx, userId); the throwing override is test fault injection. completeRecoveryWithChallenge retains a generic callback contract whose reviewed callers are test-only; no production route caller was established in the bounded direct-entry inventory.
+
+### 78.2 Confirmed indirect cold-provider filesystem path
+
+- Production entry: app/api/account/opaque-recovery-codes/route.ts calls replaceOpaqueRecoveryCodeSet(db, ..., consumeFreshAuthorization).
+- lib/security/opaque-recovery-code-store.ts invokes consumeFreshAuthorization(tx, ...) while its PostgreSQL transaction is open.
+- The production callback calls consumeOpaqueLoginState(tx, ...), then withOpaqueServer(... server.finishLogin(...)). Both helpers call getKeyProvider().
+- lib/security/key-provider-factory.ts lazily initializes providerPromise with FileKeyProvider.create(configuredPath) when the process has no cached provider. FileKeyProvider.create performs filesystem operations including realpath, lstat, open, bounded file reads and handle close.
+- Therefore, if the process/provider cache is cold on this route, key-file filesystem I/O can occur while the recovery-code replacement transaction is open. A warm cache avoids the file load, but does not eliminate the code-path possibility after process restart. The subsequent OPAQUE finishLogin is in-process protocol computation, not an HTTP request; it is also awaited inside the transaction callback.
+- The normal OPAQUE login-finish route passes the application database to consumeOpaqueLoginState before invoking withOpaqueServer, so its reviewed sequence does not establish the same caller-owned transaction boundary. Do not generalize that normal login path to the recovery-code route.
+
+### 78.3 Test and disposition boundary
+
+- tests/opaque-login-http.integration.test.ts covers recovery-code issue/rotation, one-time proof replay rejection, persisted code hashes and audit events. Its reviewed flow does not establish a cold-provider restart between proof creation and recovery-code completion.
+- tests/opaque-login-completion.integration.test.ts passes the database directly to consumeOpaqueLoginState; this does not test the transaction-passed consumer path used by recovery-code replacement.
+- tests/opaque-login-state.integration.test.ts covers encryption, identity binding, expiry, single consumption, concurrency and tamper behavior; it does not prove the recovery-code route's cold-provider filesystem boundary is absent.
+- Keep transactionHelperAudit / global helper graph PARTIAL_OPEN. Record the cold-provider filesystem edge as an explicit unresolved boundary for disposition in the existing GOV-DB-006 queue. Do not change runtime code, move provider initialization, alter transaction semantics, or claim the path is DB-only in this evidence-only batch.
+- No direct external HTTP/SMTP call was identified in the reviewed transaction callbacks. The finding above is filesystem I/O via a lazy provider, not an HTTP call. Catalog remains 39 entries / 31 routes, 39/39 implementation verified, 39/39 operation-key persisted, and 39/39 outcome coverage PENDING. The 31 Route Handler HTTP acceptance work remains unstarted.
+- Limitations: this review is bounded to the 23 inventoried modules, 50 literal callback bodies, and the named production callback path. It does not prove all computed/dynamic dispatch, every transitive helper or every provider adapter. No local PostgreSQL tests or runtime cold-start experiment was executed; no field is classified unused.

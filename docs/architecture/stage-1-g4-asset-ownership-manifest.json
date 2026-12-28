@@ -7440,6 +7440,19 @@
           "unresolved": [
             "Repository-wide dynamic/computed call graph and exhaustive provider/filesystem caller traversal remain open; table maps are not a complete every-column/every-route proof."
           ]
+        },
+        {
+          "source": "app/api/account/opaque-recovery-codes/route.ts -> lib/security/opaque-recovery-code-store.ts -> lib/security/opaque-login-state.ts / lib/security/opaque-server.ts",
+          "helpers": [
+            "consumeFreshAuthorization(tx)",
+            "consumeOpaqueLoginState(tx)",
+            "withOpaqueServer(server.finishLogin)",
+            "getKeyProvider()"
+          ],
+          "result": "The production authorization callback runs inside replaceOpaqueRecoveryCodeSet's PostgreSQL transaction. consumeOpaqueLoginState and withOpaqueServer call the lazy key-provider factory. When providerPromise is empty, FileKeyProvider.create performs realpath/lstat/open/read/close while the transaction is open. OPAQUE finishLogin is local protocol computation, not HTTP.",
+          "unresolved": [
+            "Decide and evidence the cold-provider filesystem boundary before declaring this transaction path DB-only; no runtime fix was made in this evidence-only review."
+          ]
         }
       ],
       "explicitLimitations": [
@@ -7567,7 +7580,8 @@
       "limitations": [
         "The transaction/helper graph remains partial; no claim of exhaustive dynamic/computed call coverage.",
         "Provider implementations and filesystem/key-file internals were not exhaustively traversed.",
-        "Remaining table statement/column mapping and route-level HTTP assertions are separate open work."
+        "Remaining table statement/column mapping and route-level HTTP assertions are separate open work.",
+        "§78 traced all 50 literal callback bodies and found a production cold-provider filesystem path through the OPAQUE recovery-code authorization callback; the global graph remains PARTIAL_OPEN."
       ],
       "runtimeChanges": false,
       "lexicalInventory": {
@@ -7656,7 +7670,8 @@
         "Password-reset consumption invokes revokeSessions(tx,userId); the reviewed production route uses the default DB-only revokeUserAuthSessions helper. The throwing override is confined to the reviewed rollback test.",
         "Session cookie operations occur outside the persistence transaction; session expiry is resolved before the persistence callback.",
         "SMTP, OPAQUE key/provider work, cryptographic verification, password/token hashing and key-file filesystem operations remain outside reviewed database callbacks.",
-        "Login-failure and forgot-password request audit are explicit best-effort failed/anonymous request telemetry exceptions; protected successful mutations retain transactional audit behavior in reviewed paths."
+        "Login-failure and forgot-password request audit are explicit best-effort failed/anonymous request telemetry exceptions; protected successful mutations retain transactional audit behavior in reviewed paths.",
+        "§78: no direct external-I/O calls were found in the 50 literal transaction callback bodies, but POST /api/account/opaque-recovery-codes can lazily initialize FileKeyProvider and read the key file inside replaceOpaqueRecoveryCodeSet's transaction when the process cache is cold. This remains an unresolved filesystem boundary, not an HTTP call."
       ],
       "limitations": [
         "This is targeted helper-edge evidence for named production paths, not a whole-program proof of computed/dynamic imports, reflective dispatch, all provider implementations or future callbacks.",
@@ -16746,6 +16761,204 @@
         "Runbook documents target operations but does not prove their implementation.",
         "Unit tests cover key registry comparison and file provider behavior, not PostgreSQL rotation state transitions.",
         "No field is classified unused; unresolved lifecycle paths remain PENDING."
+      ]
+    },
+    "transactionCallbackBodyAudit": {
+      "status": "BOUNDED_CALLBACK_BODY_REVIEW_COMPLETE_WITH_INDIRECT_PROVIDER_IO_OPEN",
+      "auditedHead": "33c4312f2df1ff212064f7bf863d12936a5b9b7d",
+      "auditedAt": "2026-12-28",
+      "scope": [
+        "23 transaction-owning library modules from the existing transaction-helper inventory.",
+        "All 50 literal transaction callback bodies in those modules.",
+        "Named indirect callback/helper edges reached from those bodies, including the production OPAQUE recovery-code authorization callback."
+      ],
+      "transactionOwningModuleCount": 23,
+      "literalTransactionCallbackCount": 50,
+      "moduleCallbackCounts": [
+        {
+          "path": "lib/auth-rate-limit.ts",
+          "count": 0
+        },
+        {
+          "path": "lib/calendar-drizzle.ts",
+          "count": 13
+        },
+        {
+          "path": "lib/calendar-version-drizzle.ts",
+          "count": 7
+        },
+        {
+          "path": "lib/security/account-devices.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/account-profile-audit.ts",
+          "count": 4
+        },
+        {
+          "path": "lib/security/account-registration.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/auth-key-rotation.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/auth-persistence.ts",
+          "count": 3
+        },
+        {
+          "path": "lib/security/device-enrollment.ts",
+          "count": 2
+        },
+        {
+          "path": "lib/security/login-audit.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/opaque-account-recovery-completion.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/opaque-account-recovery-email.ts",
+          "count": 2
+        },
+        {
+          "path": "lib/security/opaque-login-state.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/opaque-recovery-code-consumption.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/opaque-recovery-code-store.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/opaque-recovery-registration.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/opaque-registration.ts",
+          "count": 2
+        },
+        {
+          "path": "lib/security/password-change.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/password-reset-consumption.ts",
+          "count": 1
+        },
+        {
+          "path": "lib/security/password-reset-email-control.ts",
+          "count": 2
+        },
+        {
+          "path": "lib/security/password-reset-request-audit.ts",
+          "count": 0
+        },
+        {
+          "path": "lib/security/password-reset.ts",
+          "count": 2
+        },
+        {
+          "path": "lib/session.ts",
+          "count": 2
+        }
+      ],
+      "directCallbackBodyFinding": {
+        "status": "NO_DIRECT_EXTERNAL_IO_CALL_FOUND",
+        "categoriesReviewed": [
+          "HTTP/network",
+          "SMTP/email delivery",
+          "filesystem",
+          "cookie/session browser API",
+          "key-provider API"
+        ],
+        "note": "Bounded source-body inspection only; does not establish absence of indirect helper/callback I/O."
+      },
+      "indirectBoundaryFindings": [
+        {
+          "status": "PENDING_COLD_PROVIDER_FILESYSTEM_IO_CAN_OCCUR_INSIDE_TRANSACTION",
+          "route": "app/api/account/opaque-recovery-codes/route.ts",
+          "callChain": [
+            "replaceOpaqueRecoveryCodeSet(db, ..., consumeFreshAuthorization)",
+            "consumeFreshAuthorization(tx, ...)",
+            "consumeOpaqueLoginState(tx, ...)",
+            "getKeyProvider()",
+            "FileKeyProvider.create(configuredPath) when providerPromise is empty",
+            "withOpaqueServer(... server.finishLogin(...))"
+          ],
+          "evidencePaths": [
+            "app/api/account/opaque-recovery-codes/route.ts",
+            "lib/security/opaque-recovery-code-store.ts",
+            "lib/security/opaque-login-state.ts",
+            "lib/security/opaque-server.ts",
+            "lib/security/key-provider-factory.ts",
+            "lib/security/file-key-provider.ts"
+          ],
+          "condition": "The key provider is lazily initialized in the current process. If this route reaches the callback with providerPromise unset (for example after a process restart), FileKeyProvider.create runs while the replacement transaction is open.",
+          "filesystemOperations": [
+            "realpath",
+            "lstat",
+            "open",
+            "fileHandle.stat",
+            "fileHandle.read",
+            "fileHandle.close"
+          ],
+          "protocolBoundary": "OPAQUE finishLogin is awaited in the same callback but is in-process protocol computation, not an HTTP request.",
+          "classification": "Filesystem boundary remains unresolved; do not classify this transaction path as DB-only.",
+          "implementationDisposition": "Evidence-only; no runtime change or transaction redesign in this work package."
+        }
+      ],
+      "reviewedIndirectHelpers": [
+        {
+          "symbol": "buildAuthAuditMetadata",
+          "classification": "pure validation/metadata construction"
+        },
+        {
+          "symbol": "createDeviceEnrollmentProofMessage",
+          "classification": "pure deterministic serialization"
+        },
+        {
+          "symbol": "revokeUserAuthSessions",
+          "classification": "DB-only helper using supplied transaction"
+        },
+        {
+          "symbol": "Calendar lock/list/audit helpers",
+          "classification": "DB-only helpers using supplied transaction"
+        },
+        {
+          "symbol": "generateOpaqueRecoveryCodeSet/hashOpaqueRecoveryCode",
+          "classification": "local CSPRNG/hash computation inside callback; no external I/O"
+        },
+        {
+          "symbol": "consumeFreshAuthorization",
+          "classification": "production callback traced; contains OPAQUE state unwrap and protocol verification under transaction"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/opaque-login-http.integration.test.ts",
+          "finding": "Covers recovery-code issue/rotation/replay and audit/database outcomes; does not establish cold-provider restart during this route."
+        },
+        {
+          "path": "tests/opaque-login-completion.integration.test.ts",
+          "finding": "Passes database directly to consumeOpaqueLoginState; not equivalent to transaction-passed recovery-code consumer."
+        },
+        {
+          "path": "tests/opaque-login-state.integration.test.ts",
+          "finding": "Covers encrypted state lifecycle and replay/tamper behavior; does not prove cold-provider filesystem boundary absent."
+        }
+      ],
+      "limitations": [
+        "Bounded to the 23 inventoried modules and 50 literal callback bodies plus the named production callback path.",
+        "No TypeScript AST or whole-program computed/dynamic call graph proof.",
+        "No runtime cold-provider experiment or local PostgreSQL test executed.",
+        "No direct HTTP/SMTP call was found in the 50 callback bodies; the unresolved finding is lazy key-file filesystem I/O through an indirect callback.",
+        "Does not close all provider adapters, all external-I/O callers, or route-level HTTP acceptance."
       ]
     }
   },
