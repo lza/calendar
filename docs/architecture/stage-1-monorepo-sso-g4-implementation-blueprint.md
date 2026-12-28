@@ -3048,3 +3048,18 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - Preserve the existing HTTP assertion that `PATCH {}` returns 422; do not weaken the test to match incorrect behavior.
 - This is a production route input-validation fix. No database schema, migration, audit ACL or authorization policy is changed.
 - The exact PR Shared CI for the correction must pass before Calendar admin methods can be marked CI_VERIFIED. HTTP DB/audit failure injection and route rollback/fail-closed evidence remain separately PENDING.
+
+
+## 89. GOV-API-001 statutory rule DELETE response contract correction (2026-12-28)
+
+### 89.1 Exact CI failure evidence
+
+- The empty PATCH correction commit `7ceb8741b4a2167010e36741e7c288a4d7b6c907` passed the prior empty-PATCH validation path, but exact PR Shared CI Run `52258747128` failed the Calendar admin HTTP test at line 274.
+- Runner result: 154 tests, 152 passed, one skipped, one failed. The sole assertion mismatch was the successful statutory rule DELETE response: actual `{ success: true, id: <deleted rule-set id> }`; test expected only `{ success: true }`.
+- Route source `app/api/admin/holiday-rules/[id]/route.ts` returns the deleted resource identifier. This is an intentional and useful response contract, consistent with other Calendar DELETE endpoints. No production route defect was demonstrated.
+
+### 89.2 Correction
+
+- Strengthen the HTTP assertion to require the returned id to equal the exact statutory rule-set id created by the test, rather than dropping the response field or weakening response validation.
+- Preserve the subsequent database readback assertion proving the row is absent.
+- No production source, schema, migration, authorization, or audit behavior changes. Exact PR Shared CI for this test-contract correction must pass before Calendar admin methods are marked CI_VERIFIED.

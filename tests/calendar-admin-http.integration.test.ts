@@ -271,7 +271,7 @@ rules:
     assert.deepEqual(statutoryRow, { isActive: false, version: statutoryVersion });
     const statutoryDelete = await send("/api/admin/holiday-rules/" + statutoryBody.id, { method: "DELETE" }, adminToken);
     assert.equal(statutoryDelete.status, 200, output);
-    assert.deepEqual(await statutoryDelete.json(), { success: true });
+    assert.deepEqual(await statutoryDelete.json(), { success: true, id: statutoryBody.id });
     const [missingStatutory] = await db.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutoryBody.id));
     assert.equal(missingStatutory, undefined);
     assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), { method: "DELETE" }, adminToken)).status, 404);

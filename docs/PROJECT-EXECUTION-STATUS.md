@@ -6621,3 +6621,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Root cause confirmed by route/schema source: `chinaFestivalInputSchema.partial()` inherited the `sortOrder` default, allowing an empty object to become a non-empty parsed patch.
 - Fix: reject non-object, array, null and empty object bodies before schema parsing; retain the 422 HTTP acceptance assertion. No production database/audit policy change.
 - Calendar admin 10 methods remain IMPLEMENTED_PENDING_PR_SHARED_CI until the exact PR Shared CI for the fix passes. No SSO batch is opened while this single work item remains active.
+
+
+
+### GOV-API-001 — Statutory rule DELETE response assertion correction (2026-12-28)
+
+- 精确PR Shared CI Run `52258747128` / Job `161607146098` 失败。Integration runner 154 tests：152 pass、1 skipped、1 fail。
+- 唯一失败：`tests/calendar-admin-http.integration.test.ts:274`。实际 DELETE 响应为 `{ success: true, id: <rule-set id> }`，测试错误地只期待 `{ success: true }`。
+- 路由实现明确返回删除资源 id，且该响应契约与其他 Calendar DELETE endpoint 一致；这是测试断言不完整，不是生产路由缺陷。
+- 修正：断言 success 与 id 精确匹配本次创建的 statutoryBody.id，并保留 DB readback 断言验证行已删除。仅修改测试及对应文档追踪。
+- Calendar admin 十个方法继续IMPLEMENTED_PENDING_PR_SHARED_CI；不启动SSO批次，直到修正提交的精确PR Shared CI成功。
