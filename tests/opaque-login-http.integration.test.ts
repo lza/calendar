@@ -13,7 +13,6 @@ import { db as drizzleDb } from "../lib/db/client";
 import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, opaqueAccountRecovery, opaqueAccountRecoveryToken, opaqueRecoveryCode, opaqueRecoveryRegistrationChallenge, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
-import { startOpaqueAccountRecovery } from "../lib/security/opaque-account-recovery-email";
 import {
   OPAQUE_DUMMY_USER_IDENTIFIER,
   OPAQUE_IDENTIFIERS,
@@ -69,6 +68,90 @@ async function stopServer(child: ChildProcess) {
     });
     child.kill("SIGTERM");
   });
+}
+
+
+async function startSmtpSink(): Promise<{ port: number; messages: string[]; close: () => Promise<void> }> {
+  const messages: string[] = [];
+  const server = createServer((socket) => {
+    let buffer = "";
+    let dataMode = false;
+    let authLoginStep = 0;
+    let messageLines: string[] = [];
+    socket.write("220 localhost ESMTP ready\r\n");
+    socket.on("data", (chunk) => {
+      buffer += chunk.toString("utf8");
+      let boundary = buffer.indexOf("\r\n");
+      while (boundary >= 0) {
+        const line = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        if (dataMode) {
+          if (line === ".") {
+            messages.push(messageLines.join("\r\n"));
+            messageLines = [];
+            dataMode = false;
+            socket.write("250 2.0.0 message accepted\r\n");
+          } else {
+            messageLines.push(line.startsWith("..") ? line.slice(1) : line);
+          }
+          boundary = buffer.indexOf("\r\n");
+          continue;
+        }
+        if (authLoginStep === 1) {
+          authLoginStep = 2;
+          socket.write("334 UGFzc3dvcmQ6\r\n");
+        } else if (authLoginStep === 2) {
+          authLoginStep = 0;
+          socket.write("235 2.7.0 authentication successful\r\n");
+        } else if (/^EHLO\s/i.test(line) || /^HELO\s/i.test(line)) {
+          socket.write("250-localhost\r\n250-AUTH PLAIN LOGIN\r\n250 SIZE 10485760\r\n");
+        } else if (/^AUTH PLAIN(?:\s|$)/i.test(line)) {
+          socket.write("235 2.7.0 authentication successful\r\n");
+        } else if (/^AUTH LOGIN$/i.test(line)) {
+          authLoginStep = 1;
+          socket.write("334 VXNlcm5hbWU6\r\n");
+        } else if (/^MAIL FROM:/i.test(line) || /^RCPT TO:/i.test(line)) {
+          socket.write("250 2.1.0 ok\r\n");
+        } else if (/^DATA$/i.test(line)) {
+          dataMode = true;
+          messageLines = [];
+          socket.write("354 end with <CRLF>.<CRLF>\r\n");
+        } else if (/^RSET$/i.test(line) || /^NOOP$/i.test(line)) {
+          socket.write("250 2.0.0 ok\r\n");
+        } else if (/^QUIT$/i.test(line)) {
+          socket.write("221 2.0.0 bye\r\n");
+          socket.end();
+        } else if (/^STARTTLS$/i.test(line)) {
+          socket.write("454 4.7.0 TLS unavailable in isolated test sink\r\n");
+        } else {
+          socket.write("250 2.0.0 ok\r\n");
+        }
+        boundary = buffer.indexOf("\r\n");
+      }
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Unable to start isolated SMTP sink");
+  return {
+    port: address.port,
+    messages,
+    close: () => new Promise<void>((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    }),
+  };
+}
+
+async function waitForCondition(condition: () => Promise<boolean>, description: string) {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    if (await condition()) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("Timed out waiting for " + description);
 }
 
 test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challenge", {
@@ -200,6 +283,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     return { challengeId: payload.challengeId, finishLoginRequest: finish.finishLoginRequest };
   };
 
+  const smtpSink = await startSmtpSink();
+
   try {
     await writeFile(keyFile, JSON.stringify({
       version: 1,
@@ -249,6 +334,12 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
           OPAQUE_PROTOTYPE_ENABLED: "true",
           NEXT_DIST_DIR: distDir,
           NEXT_TELEMETRY_DISABLED: "1",
+          SMTP_HOST: "127.0.0.1",
+          SMTP_PORT: String(smtpSink.port),
+          SMTP_SECURE: "false",
+          SMTP_USER: "opaque-http-test",
+          SMTP_PASS: "opaque-http-test-secret",
+          SMTP_FROM: "no-reply@example.invalid",
         },
         stdio: ["ignore", "pipe", "pipe"],
       });
@@ -374,6 +465,128 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(legacyLoginAudit.result, "SUCCESS");
     assert.equal((legacyLoginAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
       "calendar.auth.login.post");
+
+
+    // Exercise the legacy password-change handler with a real cookie-backed session.
+    const legacyCookieValue = legacyLoginCookie.split(";")[0];
+    const passwordHashBeforeChange = requiredAt(await db.select({ passwordHash: user.passwordHash })
+      .from(user).where(eq(user.id, legacyUser.id)), 0).passwordHash;
+    const wrongCurrentPassword = await fetch(baseUrl + "/api/account/password", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp,
+        Cookie: legacyCookieValue,
+      },
+      body: JSON.stringify({
+        currentPassword: randomBytes(24).toString("base64url"),
+        newPassword: "Aa1-" + randomBytes(24).toString("base64url"),
+      }),
+    });
+    assert.equal(wrongCurrentPassword.status, 400);
+    assert.equal(requiredAt(await db.select({ passwordHash: user.passwordHash })
+      .from(user).where(eq(user.id, legacyUser.id)), 0).passwordHash, passwordHashBeforeChange);
+
+    const changedPassword = "Aa1-" + randomBytes(24).toString("base64url");
+    const passwordChangeResponse = await fetch(baseUrl + "/api/account/password", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp,
+        Cookie: legacyCookieValue,
+      },
+      body: JSON.stringify({ currentPassword: legacyPassword, newPassword: changedPassword }),
+    });
+    assert.equal(passwordChangeResponse.status, 200, "legacy password change failed: " + await passwordChangeResponse.clone().text());
+    assert.deepEqual(await passwordChangeResponse.json(), { success: true });
+    const changedCookie = passwordChangeResponse.headers.get("set-cookie");
+    assert.ok(changedCookie, "successful password change must issue a replacement session cookie");
+    const changedToken = changedCookie.match(/(?:^|[,; ])calendar_auth=([a-f0-9]{64})(?:;|$)/i)?.[1];
+    assert.ok(changedToken);
+    const priorLegacySession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(legacyLoginToken))), 0);
+    assert.ok(priorLegacySession.revokedAt);
+    const replacementSession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(changedToken))), 0);
+    assert.equal(replacementSession.userId, legacyUser.id);
+    assert.equal(replacementSession.credentialVersion, 1);
+    assert.equal(replacementSession.revokedAt, null);
+    const changedCredential = requiredAt(await db.select().from(userCredential)
+      .where(eq(userCredential.userId, legacyUser.id)), 0);
+    assert.equal(changedCredential.authScheme, "LEGACY_SCRYPT");
+    assert.equal(changedCredential.credentialVersion, 1);
+    assert.notEqual(requiredAt(await db.select({ passwordHash: user.passwordHash })
+      .from(user).where(eq(user.id, legacyUser.id)), 0).passwordHash, passwordHashBeforeChange);
+    const passwordChangedAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, legacyUser.id),
+      eq(authAuditEvent.eventType, "PASSWORD_CHANGED"),
+    )), 0);
+    assert.equal(passwordChangedAudit.result, "SUCCESS");
+    assert.equal((passwordChangedAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.account.password.patch");
+
+    // Exercise successful password-reset mail delivery and consume its bearer token over HTTP.
+    const forgotPasswordResponse = await jsonRequest(baseUrl + "/api/auth/forgot-password", {
+      email: legacyUser.email,
+    });
+    assert.equal(forgotPasswordResponse.status, 200);
+    assert.deepEqual(await forgotPasswordResponse.json(), {
+      message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。",
+    });
+    await waitForCondition(async () => smtpSink.messages.some((message) => message.includes("/reset-password?token=")),
+      "legacy password-reset email delivery");
+    const passwordResetMessage = smtpSink.messages.find((message) => message.includes("/reset-password?token="));
+    assert.ok(passwordResetMessage);
+    const resetToken = passwordResetMessage.match(/reset-password\?token=([a-f0-9]{64})/i)?.[1];
+    assert.ok(resetToken, "password-reset email must contain a 256-bit bearer token");
+    const storedResetToken = requiredAt(await db.select().from(passwordResetToken)
+      .where(eq(passwordResetToken.userId, legacyUser.id)), 0);
+    assert.equal(storedResetToken.tokenHash, hashToken(resetToken));
+    const resetRequestAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, legacyUser.id),
+      eq(authAuditEvent.eventType, "PASSWORD_RESET_REQUESTED"),
+    )), 0);
+    assert.equal(resetRequestAudit.result, "SUCCESS");
+    assert.equal((resetRequestAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.forgotpassword.post");
+
+    const resetPassword = "Bb2-" + randomBytes(24).toString("base64url");
+    const resetPasswordResponse = await jsonRequest(baseUrl + "/api/auth/reset-password", {
+      token: resetToken,
+      password: resetPassword,
+    });
+    assert.equal(resetPasswordResponse.status, 200, "password reset failed: " + await resetPasswordResponse.clone().text());
+    assert.deepEqual(await resetPasswordResponse.json(), { message: "密码已重置，请使用新密码登录。" });
+    assert.equal((await db.select({ id: passwordResetToken.id }).from(passwordResetToken)
+      .where(eq(passwordResetToken.userId, legacyUser.id))).length, 0);
+    const resetCredential = requiredAt(await db.select().from(userCredential)
+      .where(eq(userCredential.userId, legacyUser.id)), 0);
+    assert.equal(resetCredential.credentialVersion, 2);
+    const resetSession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(changedToken))), 0);
+    assert.ok(resetSession.revokedAt);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession)
+      .where(and(eq(authSession.userId, legacyUser.id), sql`"revokedAt" IS NULL`))).length, 0);
+    const resetCompletedAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, legacyUser.id),
+      eq(authAuditEvent.eventType, "PASSWORD_RESET_COMPLETED"),
+    )), 0);
+    assert.equal(resetCompletedAudit.result, "SUCCESS");
+    assert.equal((resetCompletedAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.resetpassword.post");
+    const resetReplay = await jsonRequest(baseUrl + "/api/auth/reset-password", {
+      token: resetToken,
+      password: resetPassword,
+    });
+    assert.equal(resetReplay.status, 400);
 
     const badLegacyLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
       email: legacyUser.email,
@@ -954,14 +1167,33 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal((await db.select({ id: opaqueAccountRecovery.id }).from(opaqueAccountRecovery)
       .where(eq(opaqueAccountRecovery.userId, legacyUser.id))).length, 0);
 
-    // Exercise the confirmation, recovery-code and registration HTTP handlers
-    // as one stateful account-recovery flow. A service-created token is used
-    // only as the test email bearer secret; every subsequent step is HTTP.
-    const recoveryStart = await startOpaqueAccountRecovery(db, {
-      userId: account.id,
-      operationKey: "calendar.auth.opaque.recovery.start.post",
+    // Exercise the actual OPAQUE recovery-start HTTP handler, including its deferred SMTP work.
+    const recoveryStartResponse = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/start", {
+      email: account.email,
     });
-    assert.ok(recoveryStart);
+    assert.equal(recoveryStartResponse.status, 200);
+    assert.equal(recoveryStartResponse.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await recoveryStartResponse.json(), unknownRecoveryPayload);
+    await waitForCondition(async () => (await db.select({ id: opaqueAccountRecovery.id })
+      .from(opaqueAccountRecovery).where(and(
+        eq(opaqueAccountRecovery.userId, account.id),
+        eq(opaqueAccountRecovery.status, "PENDING_EMAIL"),
+      ))).length === 1, "OPAQUE recovery start transaction");
+    await waitForCondition(async () => smtpSink.messages.some((message) => message.includes("/opaque-recovery/confirm#token=")),
+      "OPAQUE recovery confirmation email delivery");
+    const opaqueRecoveryMessage = smtpSink.messages.find((message) => message.includes("/opaque-recovery/confirm#token="));
+    assert.ok(opaqueRecoveryMessage);
+    const recoveryTokenMatch = opaqueRecoveryMessage.match(/opaque-recovery\/confirm#token=([a-f0-9]{64})/i);
+    assert.ok(recoveryTokenMatch, "OPAQUE recovery email must contain its fragment-only bearer token");
+    const recoveryToken = recoveryTokenMatch[1];
+    const recoveryRow = requiredAt(await db.select({
+      id: opaqueAccountRecovery.id,
+      credentialVersion: opaqueAccountRecovery.credentialVersion,
+    }).from(opaqueAccountRecovery).where(and(
+      eq(opaqueAccountRecovery.userId, account.id),
+      eq(opaqueAccountRecovery.status, "PENDING_EMAIL"),
+    )), 0);
+    const recoveryStart = { recoveryId: recoveryRow.id, token: recoveryToken };
     const recoveryTokenHash = createHash("sha256")
       .update("carve-time:opaque-account-recovery-email:v1:", "utf8")
       .update(recoveryStart.token, "ascii")
@@ -972,6 +1204,15 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       .where(eq(opaqueAccountRecoveryToken.recoveryId, recoveryStart.recoveryId)), 0);
     assert.equal(storedRecoveryToken.tokenHash, recoveryTokenHash);
     assert.equal(storedRecoveryToken.consumedAt, null);
+    const recoveryStartedAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, account.id),
+      eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_STARTED"),
+    )), 0);
+    assert.equal(recoveryStartedAudit.result, "SUCCESS");
+    assert.equal((recoveryStartedAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.opaque.recovery.start.post");
 
     const confirmRecovery = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/confirm-email", { token: recoveryStart.token });
     assert.equal(confirmRecovery.status, 200, "email confirmation failed: " + await confirmRecovery.clone().text() + "\n" + serverOutput);
@@ -982,6 +1223,15 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       .where(eq(opaqueAccountRecovery.id, recoveryStart.recoveryId)), 0).status, "EMAIL_VERIFIED");
     assert.ok(requiredAt(await db.select().from(opaqueAccountRecoveryToken)
       .where(eq(opaqueAccountRecoveryToken.recoveryId, recoveryStart.recoveryId)), 0).consumedAt);
+    const recoveryEmailAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, account.id),
+      eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED"),
+    )), 0);
+    assert.equal(recoveryEmailAudit.result, "SUCCESS");
+    assert.equal((recoveryEmailAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.opaque.recovery.confirmemail.post");
     const confirmReplay = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/confirm-email", { token: recoveryStart.token });
     assert.equal(confirmReplay.status, 400);
 
@@ -1013,6 +1263,15 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     )), 0);
     assert.ok(consumedRecoveryCode.consumedAt);
     assert.equal(consumedRecoveryCode.consumedByRecoveryId, recoveryStart.recoveryId);
+    const recoveryCodeAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, account.id),
+      eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODE_CONSUMED"),
+    )), 0);
+    assert.equal(recoveryCodeAudit.result, "SUCCESS");
+    assert.equal((recoveryCodeAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.opaque.recovery.verifycode.post");
     const recoveryCodeReplay = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/verify-code", {
       recoveryId: recoveryStart.recoveryId, code: recoveryCode,
     });
@@ -1031,6 +1290,15 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     };
     assert.match(recoveryRegistrationPayload.challengeId, /^[0-9a-f-]{36}$/i);
     assert.deepEqual(recoveryRegistrationPayload.identifiers, OPAQUE_IDENTIFIERS);
+    const recoveryRegistrationStartedAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, account.id),
+      eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_REGISTRATION_STARTED"),
+    )), 0);
+    assert.equal(recoveryRegistrationStartedAudit.result, "SUCCESS");
+    assert.equal((recoveryRegistrationStartedAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.opaque.recovery.registration.start.post");
     const recoveryRegistrationFinish = opaque.client.finishRegistration({
       clientRegistrationState: recoveryRegistration.clientRegistrationState,
       registrationResponse: recoveryRegistrationPayload.registrationResponse,
@@ -1229,6 +1497,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
 
   } finally {
     if (child) await stopServer(child);
+    await smtpSink.close();
     await deleteUserFixtures( userIds);
     await rm(keyDirectory, { recursive: true, force: true });
     await rm(path.join(process.cwd(), distDir), { recursive: true, force: true });
