@@ -10,9 +10,10 @@ import { test } from "node:test";
 import * as opaque from "@serenity-kit/opaque";
 import { and, eq, sql } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
-import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, opaqueRecoveryCode, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
+import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, opaqueAccountRecovery, opaqueAccountRecoveryToken, opaqueRecoveryCode, opaqueRecoveryRegistrationChallenge, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
+import { startOpaqueAccountRecovery } from "../lib/security/opaque-account-recovery-email";
 import {
   OPAQUE_DUMMY_USER_IDENTIFIER,
   OPAQUE_IDENTIFIERS,
@@ -918,6 +919,149 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     );
     assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, account.id), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_CREATED"), eq(authAuditEvent.result, "SUCCESS")))).length, 1);
     assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, account.id), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_ROTATED"), eq(authAuditEvent.result, "SUCCESS")))).length, 1);
+
+    // Recovery-start is enumeration-safe for unknown and legacy identities.
+    const unknownRecoveryStart = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/start", {
+      email: "unknown-recovery-" + randomUUID() + "@example.invalid",
+    });
+    const legacyRecoveryStart = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/start", {
+      email: legacyUser.email,
+    });
+    assert.equal(unknownRecoveryStart.status, 200);
+    assert.equal(legacyRecoveryStart.status, 200);
+    assert.equal(unknownRecoveryStart.headers.get("cache-control"), "no-store");
+    const unknownRecoveryPayload = await unknownRecoveryStart.json();
+    assert.deepEqual(unknownRecoveryPayload, await legacyRecoveryStart.json());
+    assert.deepEqual(unknownRecoveryPayload, {
+      message: "如果该邮箱对应可用的 OPAQUE 账号，你将收到一封账号恢复确认邮件。请检查收件箱。",
+    });
+    assert.equal((await db.select({ id: opaqueAccountRecovery.id }).from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.userId, legacyUser.id))).length, 0);
+
+    // Exercise the confirmation, recovery-code and registration HTTP handlers
+    // as one stateful account-recovery flow. A service-created token is used
+    // only as the test email bearer secret; every subsequent step is HTTP.
+    const recoveryStart = await startOpaqueAccountRecovery(db, {
+      userId: account.id,
+      operationKey: "calendar.auth.opaque.recovery.start.post",
+    });
+    assert.ok(recoveryStart);
+    const recoveryTokenHash = createHash("sha256")
+      .update("carve-time:opaque-account-recovery-email:v1:", "utf8")
+      .update(recoveryStart.token, "ascii")
+      .digest("hex");
+    assert.equal(requiredAt(await db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, recoveryStart.recoveryId)), 0).status, "PENDING_EMAIL");
+    const storedRecoveryToken = requiredAt(await db.select().from(opaqueAccountRecoveryToken)
+      .where(eq(opaqueAccountRecoveryToken.recoveryId, recoveryStart.recoveryId)), 0);
+    assert.equal(storedRecoveryToken.tokenHash, recoveryTokenHash);
+    assert.equal(storedRecoveryToken.consumedAt, null);
+
+    const confirmRecovery = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/confirm-email", { token: recoveryStart.token });
+    assert.equal(confirmRecovery.status, 200, "email confirmation failed: " + await confirmRecovery.clone().text() + "\n" + serverOutput);
+    assert.equal(confirmRecovery.headers.get("cache-control"), "no-store");
+    const confirmPayload = await confirmRecovery.json() as { recoveryId: string };
+    assert.equal(confirmPayload.recoveryId, recoveryStart.recoveryId);
+    assert.equal(requiredAt(await db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, recoveryStart.recoveryId)), 0).status, "EMAIL_VERIFIED");
+    assert.ok(requiredAt(await db.select().from(opaqueAccountRecoveryToken)
+      .where(eq(opaqueAccountRecoveryToken.recoveryId, recoveryStart.recoveryId)), 0).consumedAt);
+    const confirmReplay = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/confirm-email", { token: recoveryStart.token });
+    assert.equal(confirmReplay.status, 400);
+
+    const invalidRecoveryCode = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/verify-code", {
+      recoveryId: recoveryStart.recoveryId, code: "Z".repeat(26),
+    });
+    assert.equal(invalidRecoveryCode.status, 400);
+    assert.equal(requiredAt(await db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, recoveryStart.recoveryId)), 0).status, "EMAIL_VERIFIED");
+
+    const recoveryCode = rotatedPayload.codes[0];
+    assert.ok(recoveryCode);
+    const verifyRecoveryCode = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/verify-code", {
+      recoveryId: recoveryStart.recoveryId, code: recoveryCode,
+    });
+    assert.equal(verifyRecoveryCode.status, 200, "recovery-code verification failed: " + await verifyRecoveryCode.clone().text() + "\n" + serverOutput);
+    assert.equal(verifyRecoveryCode.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await verifyRecoveryCode.json(), {
+      message: "恢复码验证成功。下一步将创建新的 OPAQUE 凭据；当前凭据和登录会话尚未改变。",
+      recoveryId: recoveryStart.recoveryId,
+    });
+    const verifiedRecovery = requiredAt(await db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, recoveryStart.recoveryId)), 0);
+    assert.equal(verifiedRecovery.status, "FACTOR_VERIFIED");
+    assert.ok(verifiedRecovery.factorVerifiedAt);
+    const consumedRecoveryCode = requiredAt(await db.select().from(opaqueRecoveryCode).where(and(
+      eq(opaqueRecoveryCode.userId, account.id),
+      eq(opaqueRecoveryCode.codeHash, hashOpaqueRecoveryCode(recoveryCode)),
+    )), 0);
+    assert.ok(consumedRecoveryCode.consumedAt);
+    assert.equal(consumedRecoveryCode.consumedByRecoveryId, recoveryStart.recoveryId);
+    const recoveryCodeReplay = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/verify-code", {
+      recoveryId: recoveryStart.recoveryId, code: recoveryCode,
+    });
+    assert.equal(recoveryCodeReplay.status, 400);
+
+    const nextOpaquePassword = randomBytes(24).toString("base64url");
+    const recoveryRegistration = opaque.client.startRegistration({ password: nextOpaquePassword });
+    const recoveryRegistrationStart = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/registration/start", {
+      recoveryId: recoveryStart.recoveryId,
+      registrationRequest: recoveryRegistration.registrationRequest,
+    });
+    assert.equal(recoveryRegistrationStart.status, 200, "recovery registration start failed: " + await recoveryRegistrationStart.clone().text() + "\n" + serverOutput);
+    assert.equal(recoveryRegistrationStart.headers.get("cache-control"), "no-store");
+    const recoveryRegistrationPayload = await recoveryRegistrationStart.json() as {
+      challengeId: string; registrationResponse: string; identifiers: typeof OPAQUE_IDENTIFIERS;
+    };
+    assert.match(recoveryRegistrationPayload.challengeId, /^[0-9a-f-]{36}$/i);
+    assert.deepEqual(recoveryRegistrationPayload.identifiers, OPAQUE_IDENTIFIERS);
+    const recoveryRegistrationFinish = opaque.client.finishRegistration({
+      clientRegistrationState: recoveryRegistration.clientRegistrationState,
+      registrationResponse: recoveryRegistrationPayload.registrationResponse,
+      password: nextOpaquePassword,
+      identifiers: OPAQUE_IDENTIFIERS,
+      keyStretching: OPAQUE_KEY_STRETCHING,
+    });
+    assert.ok(recoveryRegistrationFinish.registrationRecord);
+    const finishRecovery = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/registration/finish", {
+      challengeId: recoveryRegistrationPayload.challengeId,
+      registrationRecord: recoveryRegistrationFinish.registrationRecord,
+    });
+    assert.equal(finishRecovery.status, 200, "recovery registration finish failed: " + await finishRecovery.clone().text() + "\n" + serverOutput);
+    assert.equal(finishRecovery.headers.get("cache-control"), "no-store");
+    assert.equal(finishRecovery.headers.get("set-cookie"), null);
+    assert.deepEqual(await finishRecovery.json(), {
+      success: true,
+      message: "账号凭据已更新。请使用新凭据重新登录。",
+      credentialVersion: 5,
+    });
+    const recoveredCredential = requiredAt(await db.select().from(userCredential)
+      .where(eq(userCredential.userId, account.id)), 0);
+    assert.equal(recoveredCredential.authScheme, "OPAQUE");
+    assert.equal(recoveredCredential.credentialVersion, 5);
+    assert.deepEqual(Buffer.from(recoveredCredential.opaqueRecord ?? []),
+      Buffer.from(recoveryRegistrationFinish.registrationRecord, "base64url"));
+    const recoverySessions = await db.select({ revokedAt: authSession.revokedAt }).from(authSession)
+      .where(eq(authSession.userId, account.id));
+    assert.equal(recoverySessions.filter((session) => session.revokedAt === null).length, 0);
+    assert.equal(recoverySessions.length, 1);
+    const completedRecovery = requiredAt(await db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, recoveryStart.recoveryId)), 0);
+    assert.equal(completedRecovery.status, "COMPLETED");
+    assert.ok(completedRecovery.completedAt);
+    const completionAudit = requiredAt(await db.select().from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, account.id),
+      eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_COMPLETED"),
+      eq(authAuditEvent.result, "SUCCESS"),
+    )), 0);
+    assert.equal((completionAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.opaque.recovery.registration.finish.post");
+    const finishReplay = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/registration/finish", {
+      challengeId: recoveryRegistrationPayload.challengeId,
+      registrationRecord: recoveryRegistrationFinish.registrationRecord,
+    });
+    assert.equal(finishReplay.status, 409);
+
 
     // Authenticated account JSON endpoints share the same 16 KiB streaming body limit.
     for (const route of ["/api/account/password", "/api/account/profile"]) {
