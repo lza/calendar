@@ -1059,6 +1059,45 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal((await db.select({ passwordHash: user.passwordHash }).from(user).where(eq(user.id, account.id)))[0]?.passwordHash, opaqueHashBefore);
     assert.equal((await db.select({ id: authSession.id }).from(authSession).where(and(eq(authSession.userId, account.id), sql`"revokedAt" IS NULL`))).length, 1);
 
+    // Logout is a real HTTP operation: it revokes the exact cookie-backed
+    // session, writes its audit event, and expires the browser cookie.
+    const logoutResponse = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: "POST",
+      headers: {
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp,
+        Cookie: cookieValue,
+      },
+    });
+    assert.equal(logoutResponse.status, 200);
+    assert.deepEqual(await logoutResponse.json(), { success: true });
+    const logoutCookie = logoutResponse.headers.get("set-cookie");
+    assert.ok(logoutCookie, "logout must expire the authentication cookie");
+    assert.match(logoutCookie, /calendar_auth=/i);
+    assert.match(logoutCookie, /Expires=Thu, 01 Jan 1970 00:00:00 GMT/i);
+    const loggedOutSession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(token))), 0);
+    assert.ok(loggedOutSession.revokedAt);
+    const logoutAudit = requiredAt(await db.select({
+      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
+    }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, account.id),
+      eq(authAuditEvent.eventType, "LOGOUT"),
+    )), 0);
+    assert.equal(logoutAudit.result, "SUCCESS");
+    assert.equal((logoutAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
+      "calendar.auth.logout.post");
+    const replayedLogout = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: "POST",
+      headers: { "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp, Cookie: cookieValue },
+    });
+    assert.equal(replayedLogout.status, 200);
+    assert.deepEqual(await replayedLogout.json(), { success: true });
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, account.id),
+      eq(authAuditEvent.eventType, "LOGOUT"),
+    ))).length, 1);
+
     const finishRecovery = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/registration/finish", {
       challengeId: recoveryRegistrationPayload.challengeId,
       registrationRecord: recoveryRegistrationFinish.registrationRecord,
@@ -1187,44 +1226,6 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(unknownStart.status, 200);
     const unknownPayload = await unknownStart.json() as Record<string, unknown>;
     assert.deepEqual(Object.keys(unknownPayload).sort(), ["challengeId", "identifiers", "loginResponse"]);
-    // Logout is a real HTTP operation: it revokes the exact cookie-backed
-    // session, writes its audit event, and expires the browser cookie.
-    const logoutResponse = await fetch(`${baseUrl}/api/auth/logout`, {
-      method: "POST",
-      headers: {
-        "Sec-Fetch-Site": "same-origin",
-        "X-Real-IP": testIp,
-        Cookie: cookieValue,
-      },
-    });
-    assert.equal(logoutResponse.status, 200);
-    assert.deepEqual(await logoutResponse.json(), { success: true });
-    const logoutCookie = logoutResponse.headers.get("set-cookie");
-    assert.ok(logoutCookie, "logout must expire the authentication cookie");
-    assert.match(logoutCookie, /calendar_auth=/i);
-    assert.match(logoutCookie, /Expires=Thu, 01 Jan 1970 00:00:00 GMT/i);
-    const loggedOutSession = requiredAt(await db.select().from(authSession)
-      .where(eq(authSession.tokenHash, hashToken(token))), 0);
-    assert.ok(loggedOutSession.revokedAt);
-    const logoutAudit = requiredAt(await db.select({
-      eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
-    }).from(authAuditEvent).where(and(
-      eq(authAuditEvent.userId, account.id),
-      eq(authAuditEvent.eventType, "LOGOUT"),
-    )), 0);
-    assert.equal(logoutAudit.result, "SUCCESS");
-    assert.equal((logoutAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
-      "calendar.auth.logout.post");
-    const replayedLogout = await fetch(`${baseUrl}/api/auth/logout`, {
-      method: "POST",
-      headers: { "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp, Cookie: cookieValue },
-    });
-    assert.equal(replayedLogout.status, 200);
-    assert.deepEqual(await replayedLogout.json(), { success: true });
-    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
-      eq(authAuditEvent.userId, account.id),
-      eq(authAuditEvent.eventType, "LOGOUT"),
-    ))).length, 1);
 
   } finally {
     if (child) await stopServer(child);
