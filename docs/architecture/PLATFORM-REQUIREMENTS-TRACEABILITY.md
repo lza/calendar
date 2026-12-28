@@ -490,3 +490,12 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 集成测试构造包含keyVersion、wrappedTrafficKeys、nonce前缀和expiresAt的记录，并验证撤销范围/状态/回滚；这证明测试夹具与撤销路径，不证明生产加密通道生命周期已实现。
 - key创建与wrap、nonce分配/重放语义、policyVersion协商、request/byte计数、lastActivityAt、expiry清理和key rotation/re-wrap的生产owner/caller仍未定位。此为证据问题，不是已确认缺失功能或unused字段。不得删列或修改schema。
 - 新增蓝图§61及manifest `reviewAudit.secureChannelLifecycleAudit`。维持G4 PARTIAL_OPEN；继续完整生产调用链、24表/225列CRUD图、catalog parity、事务helper图和HTTP验收。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10 G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
+
+
+### 阶段 1 G4 — Calendar 版本历史表字段生命周期补充（§62）
+
+- 完成 `AnnualHolidaySchedule` 与 `StatutoryRuleSet` 各13列的生产写入、版本激活/停用/删除、日历读取、管理历史映射及现有PostgreSQL集成测试交叉审查。导入均在事务内完成管理员重检、advisory lock、版本状态转换与审计；拒绝/不存在结果在独立事务写失败审计。
+- 年度安排按country/year串行化；法定规则按country串行化并维护effective date timeline。Calendar读路径读取CN历史记录后按有效状态/日期过滤并验证schema，管理历史读取sourceYaml。createdAt由数据库默认并用于排序/导入时间展示。
+- 两表importedById在导入时写入认证管理员ID，但本轮未定位历史读取投影对该字段的消费；其逻辑引用用途/保留要求仍需确认，不据此删除。
+- 现有测试证明并发导入/激活、国家范围、管理员服务层重检、失败审计和审计事实；不是Route Handler HTTP验收。完整24表/225列、catalog parity、HTTP逐路由验收、历史数据规模性能基线仍OPEN。
+- 新增蓝图§62与manifest `reviewAudit.calendarVersionHistoryLifecycleAudit`；无运行时代码、schema、migration、测试行为或CI变化。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10 NOT_STARTED；13项REVIEW_REQUIRED及logger owner blocker不变。

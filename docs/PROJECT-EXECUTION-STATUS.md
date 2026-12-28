@@ -6244,3 +6244,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 尚未定位key wrapping/rotation、nonce分配、policyVersion、request/byte counters、lastActivityAt和expiry cleanup的生产owner/caller。此为有界证据缺口，不是确认功能缺失或字段无用。禁止据此删除字段或改写schema。
 - 仅更新既有四份G4治理文件；无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker保持OPEN。
 - 下一步：继续追踪SecureChannel的全仓生产caller与原生SQL，并继续24表字段分类及事务helper传递图；不提前创建workspace、迁移源码或拆分数据库。
+
+
+## 2026-12-28 — 阶段 1 G4：Calendar 版本历史表生命周期审查
+
+- 在基线 `aae283cd04ba69a21396e38baa0c4d86c046bcb8` 审查AnnualHolidaySchedule与StatutoryRuleSet各13列声明、Drizzle版本服务、Calendar读取/历史映射及PostgreSQL集成测试，新增蓝图§62和manifest `reviewAudit.calendarVersionHistoryLifecycleAudit`。
+- 两表生产导入、激活/停用/删除、查询和审计链均已形成字段映射证据；并发版本锁分别按country/year与country工作。Calendar读取仍是全历史行读取后在应用层过滤，属于待量化的历史增长风险，不能未经基准测试直接改写。
+- `importedById` 在写入时绑定认证管理员，但未定位历史读取投影消费；需确认逻辑引用和保留目的，不得据此删除。现有测试为服务/DB层证据，不替代HTTP路由验收。
+- 本轮仅更新既有四份治理文件；无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署变更或执行。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED及logger owner blocker保持OPEN。
+- 下一步：继续核对AnnualHolidaySchedule/StatutoryRuleSet的真实HTTP入口和逐方法断言，再转向OpaqueAccountRecovery/RecoveryRegistrationChallenge字段生命周期；继续维护24表/225列和事务helper图。

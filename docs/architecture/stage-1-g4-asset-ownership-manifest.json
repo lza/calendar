@@ -14695,8 +14695,132 @@
         "No fresh PostgreSQL catalog query or runtime measurement.",
         "No runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution."
       ]
+    },
+    "calendarVersionHistoryLifecycleAudit": {
+      "auditedHead": "aae283cd04ba69a21396e38baa0c4d86c046bcb8",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_OPEN",
+      "sourceBlobs": {
+        "lib/db/schema/calendar.ts": "265a74c174d80f53e2e0f1833abb035991380800",
+        "lib/calendar-version-drizzle.ts": "b911aa90709714b6f1adf989951d9f1333cd3b6c",
+        "lib/holiday-data.ts": "609039c024fe9b7a54bf9bb1f20de5ffa4d375bd",
+        "lib/holiday-history.ts": "27de7f762bea55056f03cebbe522ae4c1946c981",
+        "tests/calendar-data.integration.test.ts": "3650948ead3cdc8be11d67d7d1b4a2771afc4fb7"
+      },
+      "tables": {
+        "AnnualHolidaySchedule": {
+          "declaredColumnCount": 13,
+          "insertFields": [
+            "id",
+            "country",
+            "schemaVersion",
+            "year",
+            "version",
+            "title",
+            "notice",
+            "holidayPeriods",
+            "makeupWorkdays",
+            "sourceYaml",
+            "isActive",
+            "importedById"
+          ],
+          "databaseDefaultFields": [
+            "createdAt"
+          ],
+          "productionRead": "full CN history ordered by createdAt; active row selected by year; validated document fields projected to calendar response",
+          "adminHistoryFields": [
+            "id",
+            "title",
+            "version",
+            "createdAt",
+            "isActive",
+            "country",
+            "schemaVersion",
+            "year",
+            "notice",
+            "holidayPeriods",
+            "makeupWorkdays",
+            "sourceYaml"
+          ],
+          "actorReference": "importedById is written from authenticated admin; no history projection of actor located in bounded review",
+          "lifecycle": [
+            "import",
+            "activate",
+            "deactivate",
+            "delete",
+            "audit",
+            "country/year advisory lock"
+          ]
+        },
+        "StatutoryRuleSet": {
+          "declaredColumnCount": 13,
+          "insertFields": [
+            "id",
+            "country",
+            "schemaVersion",
+            "version",
+            "title",
+            "legalBasis",
+            "effectiveFrom",
+            "effectiveTo",
+            "rules",
+            "sourceYaml",
+            "isActive",
+            "importedById"
+          ],
+          "databaseDefaultFields": [
+            "createdAt"
+          ],
+          "productionRead": "full CN history ordered by effectiveFrom/createdAt; active rows filtered by effective-date overlap; validated and projected to calendar response",
+          "adminHistoryFields": [
+            "id",
+            "title",
+            "version",
+            "createdAt",
+            "isActive",
+            "country",
+            "schemaVersion",
+            "effectiveFrom",
+            "legalBasis",
+            "rules",
+            "sourceYaml"
+          ],
+          "actorReference": "importedById is written from authenticated admin; no history projection of actor located in bounded review",
+          "lifecycle": [
+            "import",
+            "timeline interval adjustment",
+            "activate",
+            "deactivate",
+            "delete",
+            "audit",
+            "country advisory lock"
+          ]
+        }
+      },
+      "testEvidence": {
+        "concurrency": [
+          "annual imports",
+          "statutory imports",
+          "annual activation",
+          "statutory activation"
+        ],
+        "boundaries": [
+          "foreign-country mutation rejection",
+          "non-admin service rejection",
+          "not-found failure audit"
+        ],
+        "audit": "same-transaction event types and actor session/device metadata",
+        "limitation": "named service/DB tests; not direct HTTP handler tests or complete per-method audit failure injection"
+      },
+      "unresolved": [
+        "Purpose and product/retention treatment of write-only importedById references",
+        "24-table/225-column complete CRUD and catalog parity",
+        "Route Handler HTTP outcomes and per-method audit-failure acceptance",
+        "Historical-volume performance baseline before query projection/predicate optimization"
+      ],
+      "disposition": "Both 13-column tables have production insert, lifecycle, read and admin-history mapping evidence. Prior scan gaps mostly resolve through whole-row reads and mapped document fields; importedById is written but not surfaced by the reviewed read projection. Do not delete fields or change query semantics during Stage 1 G4."
     }
   },
-  "auditedHead": "02d0edb5e545bcb79ec88bd5213b17d517fbf5e6",
+  "auditedHead": "aae283cd04ba69a21396e38baa0c4d86c046bcb8",
   "auditedAt": "2026-12-28"
 }
