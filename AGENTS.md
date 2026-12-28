@@ -35,3 +35,13 @@
 - 用户确认纳入后，必须按 [用户需求受理与全局规范治理生命周期](docs/architecture/requirement-intake-and-governance-lifecycle.md) 自动完成 G0–G3；先提交规范、ADR、文档登记和追踪矩阵，再实现治理 CI 门禁，最后才进入业务代码实现。
 - 任何新要求必须获得唯一 GOV ID；未完成的 G0–G3 项保持 PENDING，不得虚报。该受理流程自身也必须受相同 CI 门禁约束。
 - 跨对话恢复必须读取上述权威规范；不得因聊天上下文切换、执行者变化或仓库拆分而跳过。
+
+
+# 单一主线与工作项串行执行（强制）
+
+- 任一时点只允许一个 ACTIVE 工作项；必须读取并更新 docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md 的唯一活动项字段，并与 docs/PROJECT-EXECUTION-STATUS.md 同步。
+- 当前事项完成验收并更新现有矩阵/台账后，才可启动下一事项。不能因一个子项部分完成就宣告整体关闭。
+- 新发现先登记为 QUEUED / BLOCKED / DEFERRED，记录证据、依赖、风险、优先级和验收条件；不得自动扩展当前主线。
+- 并行和批量只允许发生在同一工作项内部，且目标、依赖边界和验收条件一致；不捆绑无关事项，不为减少 CI 扩大范围。
+- 多个待办存在时，按当前阶段既有顺序处理最靠前的未完成项。例外暂停必须记录原因、影响、责任角色和恢复条件。
+- 遵循 ADR-034、GOV-GOVERNANCE-004 与 docs/architecture/ten-stage-g0-g4-governance.md；不得建立第二套任务矩阵或状态系统。

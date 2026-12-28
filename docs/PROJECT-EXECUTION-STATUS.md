@@ -6264,3 +6264,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 直接HTTP Route Handler验收未定位，现有证据是服务/DB集成测试。五条路径的HTTP状态/响应/no-store/rate-limit/异常与网络失败验收仍OPEN；完整跨服务锁序/事务helper调用图仍需继续审查。
 - 仅更新既有蓝图、manifest、中央矩阵和执行台账；无runtime/schema/migration/test behavior/CI/workspace/数据库/密钥/部署改动或执行。PR #72继续Open / Draft / Unmerged。WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED；13项REVIEW_REQUIRED与logger owner blocker不变。
 - 下一步：补齐恢复五路由HTTP验收的现有测试映射/缺口，并继续全仓事务锁序图与24表/225列CRUD/catalog parity审查；不创建workspace、不迁移源码、不拆分数据库。
+
+
+## 2026-12-28 — GOV-GOVERNANCE-004：单一主线、工作项串行推进与同项批量交付（G0–G2 文档基线）
+
+- 用户明确指出此前阶段 1 G4 在前一开放事项未完成时又开启新的审查主题，导致多个未完成事项并行堆积；用户明确要求将“专注一个事项、完成验收后再做下一个；效率优先体现在同一事项内合并相关工作与提交”纳入全局治理规范。本要求视为用户已批准全局化，不重复询问。
+- G0 完成：冻结全项目唯一 ACTIVE 工作项、完成/正式分流后切换、同项内安全并行/批量、非当前发现排队、既有阶段顺序优先、唯一状态源和验收条件。
+- G1 完成：新增 ADR-034；更新十阶段 G0–G4 规范、需求受理生命周期、研发交付规范、全局架构索引、ADR-028补充条款、全局决策登记册、文档登记册和 AGENTS.md。先提交文档基线，未把门禁实现混入文档提交。
+- G2 完成：分配唯一 GOV-GOVERNANCE-004，加入现有中央追踪矩阵；声明唯一 ACTIVE 工作项为本规则的 G3 CI 门禁建设。其他 PARTIAL_OPEN / REVIEW_REQUIRED 继续作为队列中的未解决证据项，不再同时展开。
+- G3 PENDING：下一步只实现 scripts/lib/single-active-work-item-policy.mjs、策略测试并扩展现有 scripts/check-requirements-traceability.mjs / Shared CI；验证缺失、重复、无效格式和必填字段缺失均阻断。该门禁完成前不切换到 G4 其他审查事项。
+- 当前阶段总状态不变：WP0 CLOSED；阶段1 G0–G3 COMPLETE、G4 IN_PROGRESS；阶段2–10所有G0–G4 NOT_STARTED。PR #72 保持 Open / Draft / Unmerged。当前活动项只有 GOV-GOVERNANCE-004；门禁通过后再回到 G4 既有待办顺序中的第一个未完成事项，不新开 §64 或其他主题。

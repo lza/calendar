@@ -59,3 +59,5 @@
 
 | ADR-032 | Web 应用统一采用 shadcn/ui 组件源码与设计体系，Radix UI Primitives 作为底层交互原语；Tailwind CSS 4 与 Lucide React 保留；媒体专业编辑器/工作区独立模块化 | 所有 Web 应用及其基础 UI；不要求纯共享库、SDK、CLI、Worker 或无 Web UI 的服务采用 Web 组件体系 | APPROVED、DOCUMENTED；尚未安装/实施统一 packages/ui、design tokens 或专业媒体模块；库级候选需专项验证 |
 | ADR-033 | 全局架构职责边界：仅将平台 3A、通用技术底座及经评审批准的统一技术路线纳入全局；业务领域模型/流程/专业技术栈归模块自治；保留 TypeScript + Next.js Web 应用路线及 PostgreSQL + Drizzle + drizzle-zod + PgBouncer 关系型数据路线 | 全平台；Next.js 适用于 Web 应用，数据库技术栈适用于关系型数据库及生产连接池 | APPROVED；本次文档提交后 DOCUMENTED；IMPLEMENTED / CI_VERIFIED / RELEASE_ACCEPTED 待后续证据 |
+
+| ADR-034 | 全项目任一时点只允许一个 ACTIVE 工作项；当前项完成验收或正式分流后才切换；同一目标/依赖/验收边界内允许批量与安全并行；新发现先进入现有待办队列 | 全项目十阶段、全部 G0–G4、SSO、Calendar、现有及未来模块和所有执行者 | APPROVED；G0/G1/G2 文档与追踪基线本批建立；G3 自动门禁待单独实现并经 CI 验收；见 GOV-GOVERNANCE-004 |

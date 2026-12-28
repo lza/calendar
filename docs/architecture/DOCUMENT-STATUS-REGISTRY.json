@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "policy": "Every tracked Markdown document has one lifecycle classification. Historical documents are retained, must carry an explicit HISTORICAL / SUPERSEDED marker, and must link to current replacement authority. Registry classification never overrides the global architecture index. Ten-stage progress is recorded in the existing central requirement traceability matrix and execution ledger; every project continuation reports all 50 stage/G0-G4 cells. No parallel matrix or state store is permitted. WP0 is evidence-only: unresolved remediation is assigned to its target stage backlog; later-stage implementation must not be pulled forward to clear WP0.",
+  "policy": "Every tracked Markdown document has one lifecycle classification. Historical documents are retained, must carry an explicit HISTORICAL / SUPERSEDED marker, and must link to current replacement authority. Registry classification never overrides the global architecture index. Ten-stage progress is recorded in the existing central requirement traceability matrix and execution ledger; every project continuation reports all 50 stage/G0-G4 cells. No parallel matrix or state store is permitted. WP0 is evidence-only: unresolved remediation is assigned to its target stage backlog; later-stage implementation must not be pulled forward to clear WP0. Single-active-work-item governance uses one active declaration in the existing traceability matrix; unresolved findings may remain queued but do not become parallel active work.",
   "documents": [
     {
       "path": "AGENTS.md",
@@ -19,6 +19,11 @@
     },
     {
       "path": "docs/architecture/ADR-033-global-architecture-boundary-and-platform-technology-stack.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/ADR-034-single-active-work-item-governance.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []
     },
