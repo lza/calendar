@@ -584,7 +584,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal((resetCompletedAudit.metadata as Record<string, unknown> | null)?.["operationKey"],
       "calendar.auth.resetpassword.post");
     const resetReplay = await jsonRequest(baseUrl + "/api/auth/reset-password", {
-      token: resetToken,
+      token: resetEmailToken,
       password: resetPassword,
     });
     assert.equal(resetReplay.status, 400);
