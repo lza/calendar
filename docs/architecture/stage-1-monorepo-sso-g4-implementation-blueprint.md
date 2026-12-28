@@ -2363,3 +2363,51 @@ Schema: `lib/db/schema/auth-security.ts`; persistence consumers in `lib/security
 - Do not infer the table is unused: production completion and revocation SQL demonstrably read/update it. Do not infer a missing feature solely from the bounded negative writer search. Keep the issuance lifecycle open for evidence.
 - The current schema declares no consumedAt/status equivalence CHECK; tests establish application transition assertions only. Do not silently treat application tests as database constraint evidence.
 - No runtime, schema, migration, test behavior, CI workflow, workspace, database, key or deployment changes. Catalog remains 39 entries / 31 route paths: implementation 39/39 verified, operation-key persistence 39/39, outcome coverage 39/39 PENDING. GOV-DB-006 remains sole ACTIVE; do not start HTTP acceptance.
+
+
+
+## 71. SecureChannel field lifecycle, production revocation consumers and catalog crosswalk (2026-12-28)
+
+**Audited source baseline:** `3c7e690e7b53effc97399099882553b1fee8f47a`. This is a bounded continuation of GOV-DB-006 within the existing 24-table / 225-column review. It does not create a separate SecureChannel work item and does not claim the channel-creation or cryptographic-use lifecycle is implemented.
+
+### 71.1 SecureChannel — 17 columns
+
+Schema: `lib/db/schema/auth-security.ts`. Production consumers inspected: `lib/security/auth-persistence.ts` and `lib/security/opaque-account-recovery-completion.ts`. Named PostgreSQL integration evidence: `tests/auth-persistence.integration.test.ts` and `tests/opaque-account-recovery-completion.integration.test.ts`.
+
+- `id`: primary key; production revocation paths select IDs and lock matching rows in stable ID order. Test readbacks identify fixture rows.
+- `userId`: production predicate for user-wide revocation and OPAQUE account-recovery revocation; test fixtures include ordinary and dangling owner-scoped rows.
+- `sessionId`: production predicate for single-session logout/revocation; named tests assert only the selected session's channel is revoked while another session's channel remains ACTIVE.
+- `deviceId`: production predicate for device-wide revocation; tests cover same-device and cross-owner dangling references.
+- `keyVersion`: test fixture insert only in the inspected tests; no production channel creation, key-version resolution, read or update path established. PENDING.
+- `wrappedTrafficKeys`: test fixture insert only; no production wrapping, unwrapping, read or update path established. PENDING. No key material was read.
+- `noncePrefixClient` / `noncePrefixServer`: test fixture insert only; no production allocation, uniqueness/replay validation or consumption path established. PENDING.
+- `status`: production revocation predicates select ACTIVE / ROTATION_REQUIRED channels (device/session/user revocation) and update status to REVOKED. OPAQUE account recovery updates all user-owned rows with null revokedAt to REVOKED. No production transition to ROTATION_REQUIRED or EXPIRED was established.
+- `policyVersion`: schema default 1 only; no production negotiation/read/update path established. PENDING.
+- `requestCount`, `bytesClientToServer`, `bytesServerToClient`: schema defaults 0 only; no production counter read/update path established. PENDING.
+- `lastActivityAt`: schema CURRENT_TIMESTAMP default only; no production activity update path established. PENDING.
+- `expiresAt`: required schema timestamp and indexed by owner/session/device status+expiry; no production expiry enforcement, state transition or cleanup path established. PENDING.
+- `revokedAt`: production predicates require null and revocation writes a shared PostgreSQL-clock timestamp; OPAQUE account recovery samples PostgreSQL clock once and applies it to the user-wide revocation batch.
+- `createdAt`: schema CURRENT_TIMESTAMP default; test fixtures omit it. No production channel INSERT path established.
+
+No field is classified unused. Absence of a production creation/cryptographic-use path in this bounded inspection is recorded as PENDING, not as proof that the feature is unnecessary.
+
+### 71.2 Production transaction and revocation evidence
+
+- `revokeAuthSession`: locks the AuthSession by tokenHash, then locks matching SecureChannel rows by sessionId in SecureChannel.id order; updates ACTIVE / ROTATION_REQUIRED rows with null revokedAt to REVOKED and stamps the same PostgreSQL clock value. When explicitly requested, LOGOUT audit is written in the same transaction.
+- `revokeUserAuthSessions`: after locking User and sessions, locks active/rotation-required channels by userId in stable ID order; user-wide revocation updates them to REVOKED with the shared PostgreSQL timestamp.
+- `revokeAuthDevice`: locks device-bound channels by deviceId in stable ID order, then updates ACTIVE / ROTATION_REQUIRED rows with null revokedAt to REVOKED and stamps the device-revocation clock value. DEVICE_REVOKED audit and dependent-state changes commit atomically.
+- `completeOpaqueAccountRecovery`: locks all SecureChannel rows for the user in ID order before mutation; updates rows with null revokedAt to REVOKED using the transaction's single PostgreSQL clock sample. Credential replacement, recovery completion, session/device/channel revocation and OPAQUE_ACCOUNT_RECOVERY_COMPLETED audit share one transaction.
+- These paths establish production SELECT/lock predicates and UPDATE/revocation behavior only. They do not establish production INSERT, channel-key cryptography, channel request handling, counters, activity updates, expiry handling, rotation/re-wrap or retirement.
+
+### 71.3 Named test evidence and limits
+
+- `tests/auth-persistence.integration.test.ts`: fixture inserts establish test-only row construction; assertions cover single-session logout isolation, user-wide cleanup including dangling owner references, device revocation including cross-owner dangling references, revocation/recovery lock ordering and resulting status/revokedAt readback, and user-wide session revocation.
+- `tests/opaque-account-recovery-completion.integration.test.ts`: fixture inserts a SecureChannel; successful recovery asserts the channel is REVOKED and the recovery audit reports one revoked channel. The lock-order test checks device-before-session acquisition. These assertions validate revocation participation, not production channel issuance or cryptographic use.
+- Tests require `AUTH_PERSISTENCE_TEST_DATABASE_URL`. This evidence pass did not connect to a database or execute local tests.
+
+### 71.4 Operation/Audit Catalog crosswalk and open evidence
+
+- Related catalog operations are `calendar.auth.logout.post` (`/api/auth/logout`), `calendar.account.devices.deviceid.delete` (`/api/account/devices/[deviceId]`) and `calendar.auth.opaque.recovery.registration.finish.post` (`/api/auth/opaque/recovery/registration/finish`). SecureChannel is a dependent persistence effect of these flows, not a separately established route operation.
+- The catalog remains 39 entries / 31 route paths: implementation 39/39 verified and operation-key persistence 39/39; outcome coverage remains 39/39 PENDING. The existing operation entries do not thereby establish exhaustive HTTP outcome coverage.
+- **PENDING:** production channel creation/INSERT owner and caller; key wrapping/unwrapping and keyVersion ownership; nonce allocation and replay semantics; policy negotiation; request/byte counter writers; lastActivityAt writer; expiry enforcement/cleanup; rotation/re-wrap/retirement; complete field-to-operation outcome evidence.
+- No schema/runtime/migration/test behavior/CI/workspace/database/key-file/deployment change was made. GOV-DB-006 remains the sole ACTIVE work item; no separate SecureChannel work item or Route Handler HTTP acceptance was started.

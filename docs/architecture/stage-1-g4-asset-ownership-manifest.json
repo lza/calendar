@@ -14656,13 +14656,15 @@
       ]
     },
     "secureChannelLifecycleAudit": {
-      "auditedHead": "02d0edb5e545bcb79ec88bd5213b17d517fbf5e6",
+      "auditedHead": "3c7e690e7b53effc97399099882553b1fee8f47a",
       "auditedAt": "2026-12-28",
-      "status": "PARTIAL_OPEN",
+      "status": "PARTIAL_PRODUCTION_REVOCATION_ONLY_CREATION_AND_USAGE_PENDING",
       "sourceBlobs": {
         "lib/db/schema/auth-security.ts": "2459624d3769b4dbf888100ac9012f14cf8169f2",
         "lib/security/auth-persistence.ts": "17ba2e6b0cb064f8a77ad8eed224719b8f578148",
-        "tests/auth-persistence.integration.test.ts": "1679b1ed51b4c3149ead0f156610daba5ac3ffa6"
+        "lib/security/opaque-account-recovery-completion.ts": "11142292b9d800aea021b7254ed35178d99c8289",
+        "tests/auth-persistence.integration.test.ts": "1679b1ed51b4c3149ead0f156610daba5ac3ffa6",
+        "tests/opaque-account-recovery-completion.integration.test.ts": "1d56a8bce9986fa5c4ede8860b0550617418c0d2"
       },
       "declaredColumnCount": 17,
       "declaredColumns": [
@@ -14684,25 +14686,129 @@
         "revokedAt",
         "createdAt"
       ],
+      "productionCallsites": [
+        "lib/security/auth-persistence.ts",
+        "lib/security/opaque-account-recovery-completion.ts"
+      ],
       "productionEvidence": {
-        "revocationPredicates": [
+        "selectedFields": [
+          "id"
+        ],
+        "readAndLockPredicates": [
           "userId",
           "sessionId",
           "deviceId",
           "status",
           "revokedAt"
         ],
-        "selectedFields": [
-          "id"
-        ],
         "updatedFields": [
           "status",
           "revokedAt"
         ],
-        "lockOrdering": "matching rows selected FOR UPDATE in SecureChannel.id order before update",
-        "separatelyNamedModulePathFound": false
+        "insertPath": "No production SecureChannel INSERT path established in the bounded source inspection.",
+        "lockOrdering": "SecureChannel rows selected FOR UPDATE in SecureChannel.id order before mutation in logout/session, user-wide, device-wide and OPAQUE account-recovery revocation paths.",
+        "clockSemantics": "auth-persistence revocation uses a PostgreSQL clock sample shared by dependent updates; OPAQUE account recovery samples clock_timestamp once and reuses it for channel revocation.",
+        "stateTransitions": [
+          "ACTIVE -> REVOKED",
+          "ROTATION_REQUIRED -> REVOKED"
+        ],
+        "unobservedTransitions": [
+          "ROTATION_REQUIRED producer",
+          "EXPIRED transition/expiry cleanup"
+        ]
       },
+      "columnEvidence": [
+        [
+          "id",
+          "Primary key; selected/locked as stable-order revocation identity; fixture readback.",
+          "SELECT_LOCK"
+        ],
+        [
+          "userId",
+          "User-wide and OPAQUE recovery revocation predicate.",
+          "FILTER"
+        ],
+        [
+          "sessionId",
+          "Single-session logout/revocation predicate; isolation assertions.",
+          "FILTER_TEST"
+        ],
+        [
+          "deviceId",
+          "Device-wide revocation predicate; dangling-reference assertions.",
+          "FILTER_TEST"
+        ],
+        [
+          "keyVersion",
+          "Test fixture only; production key-version owner/consumer not established.",
+          "PENDING"
+        ],
+        [
+          "wrappedTrafficKeys",
+          "Test fixture only; production wrap/unwrap/read path not established.",
+          "PENDING"
+        ],
+        [
+          "noncePrefixClient",
+          "Test fixture only; production allocation/replay semantics not established.",
+          "PENDING"
+        ],
+        [
+          "noncePrefixServer",
+          "Test fixture only; production allocation/replay semantics not established.",
+          "PENDING"
+        ],
+        [
+          "status",
+          "Production ACTIVE/ROTATION_REQUIRED filters and REVOKED updates.",
+          "FILTER_UPDATE"
+        ],
+        [
+          "policyVersion",
+          "Schema default only; production negotiation/read/write not established.",
+          "PENDING"
+        ],
+        [
+          "requestCount",
+          "Schema default only; production counter path not established.",
+          "PENDING"
+        ],
+        [
+          "bytesClientToServer",
+          "Schema default only; production counter path not established.",
+          "PENDING"
+        ],
+        [
+          "bytesServerToClient",
+          "Schema default only; production counter path not established.",
+          "PENDING"
+        ],
+        [
+          "lastActivityAt",
+          "Database CURRENT_TIMESTAMP default only; no production update path established.",
+          "DATABASE_DEFAULT_PENDING_WRITER"
+        ],
+        [
+          "expiresAt",
+          "Required schema field and index component; production expiry enforcement not established.",
+          "PENDING"
+        ],
+        [
+          "revokedAt",
+          "Null predicate and PostgreSQL-clock production updates.",
+          "FILTER_UPDATE"
+        ],
+        [
+          "createdAt",
+          "Database CURRENT_TIMESTAMP default; fixture omits value; production insert path not established.",
+          "DATABASE_DEFAULT_PENDING_INSERT"
+        ]
+      ],
       "testEvidence": {
+        "namedTests": [
+          "tests/auth-persistence.integration.test.ts",
+          "tests/opaque-account-recovery-completion.integration.test.ts"
+        ],
         "fixtureFields": [
           "keyVersion",
           "wrappedTrafficKeys",
@@ -14710,23 +14816,47 @@
           "noncePrefixServer",
           "expiresAt"
         ],
-        "assertions": "row readback for revocation scope/state and rollback",
-        "limitation": "fixture creation and revocation assertions do not prove production cryptographic channel lifecycle"
+        "assertions": [
+          "single-session logout isolation",
+          "user-wide revocation and dangling owner reference cleanup",
+          "device revocation and cross-owner dangling reference cleanup",
+          "revocation/recovery lock ordering",
+          "OPAQUE account recovery revokes channel and records channel count in audit"
+        ],
+        "limitation": "Fixture inserts and revocation assertions do not prove production channel creation, cryptographic channel use, counters, expiry or rotation."
+      },
+      "catalogCrosswalk": {
+        "relatedOperationKeys": [
+          "calendar.auth.logout.post",
+          "calendar.account.devices.deviceid.delete",
+          "calendar.auth.opaque.recovery.registration.finish.post"
+        ],
+        "routePaths": [
+          "/api/auth/logout",
+          "/api/account/devices/[deviceId]",
+          "/api/auth/opaque/recovery/registration/finish"
+        ],
+        "implementationStatus": "verified for the existing operation entries",
+        "operationKeyPersisted": true,
+        "outcomeCoverageStatus": "pending",
+        "interpretation": "SecureChannel is a dependent persistence effect; no independent route operation is established."
       },
       "lifecycleQuestionsOpen": [
-        "key creation/wrapping and keyVersion ownership",
+        "production channel INSERT owner/caller",
+        "key creation/wrapping/unwrapping and keyVersion ownership",
         "nonce allocation, uniqueness and replay semantics",
         "policyVersion negotiation and compatibility",
         "requestCount and directional byte-counter updates",
         "lastActivityAt updates",
-        "expiry enforcement and cleanup",
-        "key rotation/re-wrap and retirement"
+        "expiresAt enforcement, EXPIRED transition and cleanup",
+        "key rotation/re-wrap and retirement",
+        "complete field-to-operation outcome linkage"
       ],
-      "disposition": "No column classified unused. Schema and fixture evidence exist, but reviewed production revocation paths only consume ownership/status predicates and update status/revokedAt. Locate all production callers and determine feature ownership before any schema or behavior change.",
+      "disposition": "Production revocation consumer evidence is verified. Channel creation and cryptographic-use lifecycle remain PENDING; no column is classified unused and no schema/runtime repair is authorized by this evidence review.",
       "limitations": [
-        "Bounded review of schema, auth-persistence revocation paths and named integration suite; not a whole-program semantic proof.",
+        "Bounded direct inspection of the Drizzle schema, auth-persistence revocation helpers, OPAQUE account-recovery completion and named integration tests; not a whole-program semantic proof.",
         "No fresh PostgreSQL catalog query or runtime measurement.",
-        "No runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution."
+        "No database connection or local test execution."
       ]
     },
     "calendarVersionHistoryLifecycleAudit": {

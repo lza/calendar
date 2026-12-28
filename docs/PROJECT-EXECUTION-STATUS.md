@@ -6384,3 +6384,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 命名测试覆盖并发单赢家、锁等待过期、session过期、单会话隔离、用户/设备撤销、跨owner dangling reference清理和回调失败回滚。测试直接构造challenge，不能证明生产签发与delivery。
 - 生产INSERT/签发owner、createdAt/purpose生产写入语义、清理/保留/过期清扫策略继续PENDING。不得判定unused；生产completion/revocation消费者已确证。schema未声明consumedAt/status CHECK，不将测试断言冒充DB约束。测试需AUTH_PERSISTENCE_TEST_DATABASE_URL；本轮未连接数据库或执行本地测试。
 - Catalog 39/39 implementation、39/39 operation key persisted、39/39 outcome coverage PENDING。GOV-DB-006仍唯一ACTIVE；不启动31路由HTTP acceptance。无runtime/schema/migration/test behavior/CI/workspace/DB/key/deployment变更。
+
+
+
+## 2026-12-28 — GOV-DB-006：SecureChannel 生产撤销消费者与字段证据（§71）
+
+- 精确审查基线 `3c7e690e7b53effc97399099882553b1fee8f47a`；最新该 SHA 的 Push CI Run 52229038282 success，PR Shared CI Run 52229042926 success；PR Agent Review Run 52229042902 skipped（非 CI 失败）。PR #72 保持 Open / Draft / Unmerged。
+- 新增蓝图 §71，并更新既有 manifest `reviewAudit.secureChannelLifecycleAudit`，未建立新追踪项或平行状态体系。SecureChannel 共17列：确认 id/userId/sessionId/deviceId/status/revokedAt 的生产锁定、过滤与撤销更新；createdAt/lastActivityAt 等数据库默认语义明确记录。
+- 生产消费者包括单会话 logout、用户级 session/credential revoke、设备撤销及 OPAQUE account recovery completion。它们按 SecureChannel.id 稳定顺序锁行并以 PostgreSQL clock 写入 REVOKED/revokedAt；OPAQUE recovery 与凭据替换、会话/设备/渠道撤销及审计同事务。
+- 没有在本轮限定源码中建立生产 SecureChannel INSERT/密钥包裹/解包/nonce 分配/策略协商/计数更新/lastActivityAt 更新/过期清扫/轮换重包路径。测试中的 SecureChannel INSERT 是 fixture；测试验证撤销范围、状态、锁顺序和审计计数，不构成生产创建或密码学使用证据。所有未观察字段保持 PENDING，不判 unused。
+- Catalog 关联 logout、device delete、OPAQUE recovery registration finish 三个既有 operation entries；39/39 implementation 与 operation-key persistence 保持 verified，39/39 outcome coverage 仍 PENDING。测试依赖 `AUTH_PERSISTENCE_TEST_DATABASE_URL`，本轮未连接数据库或运行本地测试。
+- 仅更新既有蓝图、manifest、中央矩阵和执行台账；无 runtime/schema/migration/test behavior/CI workflow/workspace/database/key/deployment 变更。GOV-DB-006 仍唯一 ACTIVE；未启动独立 SecureChannel 工作项或 31 Route Handler HTTP acceptance。
+- 下一步：继续 GOV-DB-006 剩余表/列的生产 SQL/Drizzle statements、caller、事务/helper 与命名测试 crosswalk，并持续核对 Catalog outcome 分支。
