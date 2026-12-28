@@ -6566,3 +6566,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - 首次启用账号管理HTTP测试后，PR Shared CI已通过边界检查与Typecheck，并实际执行新集成测试。失败点仅为avatar GET响应的Content-Length断言：Next.js dev HTTP fetch Response未暴露该header（actual null），而响应body的8字节内容与持久化字节尚未到达后续断言。
 - 已移除Content-Length header强断言，继续断言Content-Type、Cache-Control、X-Content-Type-Options以及响应body与数据库保存的精确字节相等；文档同步说明不把未暴露的传输header作为验收条件。未修改业务路由。
+
+
+## 2026-12-28 — GOV-API-001：Calendar user 五个Route Handler HTTP验收批次
+
+- 基线HEAD：`4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f`；前一账号管理六方法的PR Shared CI Run `52253892300` 已success（46/46）。
+- 新增 `tests/calendar-user-http.integration.test.ts`，覆盖GET/POST `/api/festivals`、PATCH/DELETE `/api/festivals/[id]`、PATCH `/api/settings` 五个真实HTTP方法。测试通过隔离Next dev server执行，只使用显式 `AUTH_PERSISTENCE_TEST_DATABASE_URL`，不创建或重置本地DB。
+- 覆盖匿名拒绝、query/body/Zod校验、ADMIN/USER派生scope、个人/公共可见性、跨用户所有权、创建/更新/删除、settings响应和DB读回、成功审计事件与operationKey。
+- 默认PR Shared CI新增 `CALENDAR_USER_HTTP_TEST_ENABLED=true`，runner自动发现测试文件。当前工作包提交的精确PR Shared CI待验；在成功前五个方法保持IMPLEMENTED_PENDING_PR_SHARED_CI。
+- HTTP层audit/database failure injection及路由rollback/catch分支仍PENDING；不将service-level rollback测试替代HTTP证据。下一唯一子批次为既有Calendar admin十个HTTP方法。

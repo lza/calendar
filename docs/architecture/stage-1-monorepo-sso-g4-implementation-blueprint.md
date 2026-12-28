@@ -2971,3 +2971,14 @@ The first actual-handler HTTP batch covers six methods across four existing rout
 
 - This batch does not accept all 39 HTTP methods; it covers six. HTTP database/audit failure-injection branches need a safe cross-process injection design and remain PENDING; existing service-level rollback tests are not substituted for HTTP acceptance.
 - The batch is not accepted until the exact PR Shared CI run for its commit succeeds. GOV-API-001 remains the only active item; next sub-batch is the existing Calendar user/admin route acceptance group, not a parallel work item.
+
+
+## 85. GOV-API-001 second HTTP acceptance batch — Calendar user routes (2026-12-28)
+
+- 本工作包覆盖五个实际HTTP方法：GET/POST `/api/festivals`、PATCH/DELETE `/api/festivals/[id]`、PATCH `/api/settings`。仍属于唯一活动项GOV-API-001，不新建并行事项。
+- 新增 `tests/calendar-user-http.integration.test.ts`，启动隔离Next.js dev server，仅使用显式 `AUTH_PERSISTENCE_TEST_DATABASE_URL`；创建唯一ADMIN/USER/session fixtures并清理用户拥有的数据。
+- GET覆盖query校验、匿名拒绝、USER个人+公共可见性、foreign personal隔离、ADMIN分页DTO及read audit。POST覆盖malformed/oversized/schema-invalid、匿名拒绝、ADMIN创建PUBLIC与USER创建PERSONAL。PATCH/DELETE覆盖ID/body/date/owner边界、成功DTO及数据库更新/删除。Settings PATCH覆盖400/413/422、响应DTO/ISO updatedAt、DB读回及审计operationKey。
+- 默认PR Shared CI新增 `CALENDAR_USER_HTTP_TEST_ENABLED=true`；集成runner自动发现测试文件。本地仍需显式启用并使用用户配置的测试数据库。
+- 当前提交的精确PR Shared CI待验，五个方法保持IMPLEMENTED_PENDING_PR_SHARED_CI。HTTP audit/database failure injection与route rollback/catch分支仍PENDING；不得用service-level rollback替代HTTP证据。
+- 前一账号管理六方法已由PR Shared CI Run `52253892300`（46/46）验证。当前批次CI通过后，唯一下一子批次为既有Calendar admin十个方法；SSO十八个方法继续留在同一工作项队列。
+- 未修改生产Route Handler、service、schema、migration或数据库行为。

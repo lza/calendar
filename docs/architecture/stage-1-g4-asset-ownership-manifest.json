@@ -3,8 +3,8 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "c2819f6be7321b2e6c83e79c8ee263858775d214",
-    "trackedBlobCount": 479,
+    "commit": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+    "trackedBlobCount": 480,
     "generatedAt": "2026-12-28",
     "treeTruncated": false
   },
@@ -31,11 +31,11 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 479,
+    "trackedBlobCount": 480,
     "ownerCounts": {
       "root-tooling": 184,
       "sso": 127,
-      "calendar": 157,
+      "calendar": 158,
       "platform-shared": 11
     },
     "reviewRequiredCount": 13,
@@ -5376,6 +5376,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、构建或维护资产。"
+    },
+    {
+      "path": "tests/calendar-user-http.integration.test.ts",
+      "owner": "calendar",
+      "domain": "calendar-test",
+      "runtime": "test",
+      "target": "apps/calendar/tests/calendar-user-http.integration.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Calendar用户侧Festival与Settings五个Route Handler方法的实际HTTP验收；断言请求/响应、角色可见性、所有权、数据库持久化与审计结果。"
     }
   ],
   "reviewAudit": {
@@ -5807,7 +5818,7 @@
             "415",
             "500"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED",
           "directServiceBoundary": "account-profile-audit; session; rate-limit; bounded form/avatar parsing"
         },
         {
@@ -5821,7 +5832,7 @@
             "404",
             "503"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED",
           "directServiceBoundary": "session; rate-limit; auth-persistence"
         },
         {
@@ -5832,7 +5843,7 @@
           "explicitStatusCodes": [
             "401"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED",
           "directServiceBoundary": "session; rate-limit; account-devices"
         },
         {
@@ -5876,7 +5887,7 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED",
           "directServiceBoundary": "session; rate-limit; account-profile-audit; auth schemas"
         },
         {
@@ -6198,7 +6209,7 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
           "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas"
         },
         {
@@ -6213,7 +6224,7 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
           "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas"
         },
         {
@@ -6226,7 +6237,7 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
+          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
           "directServiceBoundary": "session; calendar schemas; calendar-drizzle"
         }
       ],
@@ -6245,7 +6256,7 @@
           "/api/account/profile"
         ],
         "optInFlag": "OPAQUE_HTTP_TEST_ENABLED=true",
-        "currentSharedCi": "NOT_EXECUTED_OPT_IN_FLAG_NOT_SET",
+        "currentSharedCi": "ACCOUNT_HTTP_TEST_ENABLED=true; CALENDAR_USER_HTTP_TEST_ENABLED=true",
         "disabledRouteSuite": {
           "source": "tests/opaque-login-routes.test.ts",
           "paths": [
@@ -6255,7 +6266,24 @@
           "evidence": "Feature-disabled 404 handler behavior only."
         },
         "serviceIntegrationLimitation": "Service/DB integration suites are not counted as Route Handler HTTP coverage.",
-        "draftPrGate": "The PR test-layer mapping gate defers Draft PRs; Draft status is not a passing test-layer mapping result."
+        "draftPrGate": "The PR test-layer mapping gate defers Draft PRs; Draft status is not a passing test-layer mapping result.",
+        "sharedHttpSuites": [
+          {
+            "testFile": "tests/account-management-http.integration.test.ts",
+            "flag": "ACCOUNT_HTTP_TEST_ENABLED=true",
+            "methods": 6,
+            "status": "CI_VERIFIED",
+            "verifiedHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+            "sharedCiRun": 52253892300
+          },
+          {
+            "testFile": "tests/calendar-user-http.integration.test.ts",
+            "flag": "CALENDAR_USER_HTTP_TEST_ENABLED=true",
+            "methods": 5,
+            "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+            "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f"
+          }
+        ]
       },
       "activeAcceptancePlan": {
         "status": "ACTIVE_GOV_API_001",
@@ -6295,7 +6323,7 @@
             ]
           ]
         },
-        "currentAcceptance": "0 of 39 HTTP methods accepted; source/service crosswalk is not HTTP acceptance.",
+        "currentAcceptance": "6 of 39 HTTP methods CI_VERIFIED; the next 5 Calendar user methods are implemented and pending exact PR Shared CI; 28 methods remain unimplemented.",
         "requiredEvidence": [
           "Invoke the actual exported Route Handler method.",
           "Assert status, response body/DTO, headers, cookies and cache behavior.",
@@ -6307,8 +6335,8 @@
         ],
         "gate": "All 39 HTTP methods require explicit acceptance evidence before closing this work item; do not infer coverage from service/DB tests.",
         "firstBatchAccountManagement": {
-          "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "auditedHead": "3c6ed1104b9323b8c19493134d810eec54b2bd45",
+          "status": "CI_VERIFIED",
+          "auditedHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
           "testFile": "tests/account-management-http.integration.test.ts",
           "routePaths": [
             "app/api/account/profile/route.ts",
@@ -6354,6 +6382,73 @@
             "HTTP failure-injection branches for database/audit write failures are not covered in this first batch; existing service integration tests continue to cover atomic rollback. A safe cross-process HTTP failure injection design is still required.",
             "The test is enabled in default PR Shared CI via ACCOUNT_HTTP_TEST_ENABLED=true; it remains opt-in for local runs and requires the user-provided AUTH_PERSISTENCE_TEST_DATABASE_URL.",
             "Next.js dev HTTP fetch did not expose Content-Length in the observed Response headers; the suite verifies the exact persisted/read-back avatar byte sequence and byte length instead of treating Content-Length exposure as a route contract."
+          ]
+        },
+        "completedMethodCount": 6,
+        "implementedPendingCiMethodCount": 5,
+        "pendingMethods": [
+          [
+            "GET",
+            "/api/festivals"
+          ],
+          [
+            "POST",
+            "/api/festivals"
+          ],
+          [
+            "PATCH",
+            "/api/festivals/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/festivals/[id]"
+          ],
+          [
+            "PATCH",
+            "/api/settings"
+          ]
+        ],
+        "secondBatchCalendarUser": {
+          "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+          "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+          "testFile": "tests/calendar-user-http.integration.test.ts",
+          "routePaths": [
+            "app/api/festivals/route.ts",
+            "app/api/festivals/[id]/route.ts",
+            "app/api/settings/route.ts"
+          ],
+          "httpMethods": [
+            [
+              "GET",
+              "/api/festivals"
+            ],
+            [
+              "POST",
+              "/api/festivals"
+            ],
+            [
+              "PATCH",
+              "/api/festivals/[id]"
+            ],
+            [
+              "DELETE",
+              "/api/festivals/[id]"
+            ],
+            [
+              "PATCH",
+              "/api/settings"
+            ]
+          ],
+          "acceptanceEvidence": [
+            "Actual Next.js Route Handler HTTP requests against an isolated Next dev server and explicitly configured test PostgreSQL.",
+            "Anonymous rejection; query/body/schema validation; role-derived PUBLIC/PERSONAL scope; personal/public visibility and foreign-owner isolation.",
+            "Festival create/update/delete response DTOs and persisted DB state.",
+            "Settings strict JSON schema, bounded-body outcomes, response DTO/ISO timestamp and persisted settings.",
+            "Successful AuthAuditEvent outcomes and operation-key metadata readback."
+          ],
+          "knownGaps": [
+            "HTTP-level audit/database failure injection and route rollback/catch-branch assertions are not included; service-level rollback tests are not substituted for HTTP evidence.",
+            "Exact PR Shared CI for this implementation commit is pending."
           ]
         }
       }
@@ -7868,7 +7963,7 @@
     "calendarRouteAcceptanceAudit": {
       "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
       "auditedAt": "2026-12-27",
-      "status": "SOURCE_SERVICE_TEST_CROSSWALK_COMPLETE_HTTP_ACCEPTANCE_OPEN",
+      "status": "SECOND_BATCH_HTTP_IMPLEMENTED_PENDING_PR_SHARED_CI",
       "sources": [
         "app/api/festivals/route.ts",
         "app/api/festivals/[id]/route.ts",
@@ -7892,7 +7987,9 @@
             "PUBLIC custom festivals remain visible after their creator is no longer an administrator",
             "admin custom-festival list read rechecks the role under lock and appends its audit event"
           ],
-          "httpAccepted": false
+          "httpAccepted": false,
+          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+          "httpTestFile": "tests/calendar-user-http.integration.test.ts"
         },
         {
           "route": "/api/festivals",
@@ -7911,7 +8008,9 @@
             "custom festival scope is derived from the locked current database role",
             "calendar mutation rolls back when its audit event cannot be appended"
           ],
-          "httpAccepted": false
+          "httpAccepted": false,
+          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+          "httpTestFile": "tests/calendar-user-http.integration.test.ts"
         },
         {
           "route": "/api/festivals/[id]",
@@ -7933,7 +8032,9 @@
             "custom festival scope is derived from the locked current database role",
             "calendar mutation rolls back when its audit event cannot be appended"
           ],
-          "httpAccepted": false
+          "httpAccepted": false,
+          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+          "httpTestFile": "tests/calendar-user-http.integration.test.ts"
         },
         {
           "route": "/api/festivals/[id]",
@@ -7951,7 +8052,9 @@
             "calendar and administrator mutations append audit facts in the same transaction",
             "calendar mutation rolls back when its audit event cannot be appended"
           ],
-          "httpAccepted": false
+          "httpAccepted": false,
+          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+          "httpTestFile": "tests/calendar-user-http.integration.test.ts"
         },
         {
           "route": "/api/settings",
@@ -7971,17 +8074,19 @@
             "calendar and administrator mutations append audit facts in the same transaction",
             "sensitive Calendar Server Component reads fail closed when their audit append fails"
           ],
-          "httpAccepted": false
+          "httpAccepted": false,
+          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+          "httpTestFile": "tests/calendar-user-http.integration.test.ts"
         }
       ],
-      "sharedCiHttpCoverage": false,
+      "sharedCiHttpCoverage": true,
       "gapSummary": [
-        "No dedicated HTTP test suite directly invokes the three Calendar user Route Handler files.",
-        "calendar-data.integration.test.ts verifies domain/service and PostgreSQL behavior but does not establish Route Handler status/body/header/cookie/authentication or catch-branch behavior.",
-        "HTTP acceptance must assert bounded-body and Zod outcomes, role-dependent visibility/ownership, response DTOs, database before/after, audit metadata and fail-closed rollback through actual handlers.",
-        "These five methods remain unaccepted; Admin and SSO route crosswalks remain separately open."
+        "Five Calendar user Route Handler methods have a dedicated actual-HTTP suite implemented and enabled in default PR Shared CI; exact implementation commit CI is pending.",
+        "The suite covers GET/POST festivals, PATCH/DELETE festival by ID and PATCH settings, including authentication, bounded parsing, DTOs, role-derived scope, visibility, ownership, DB state and audit metadata.",
+        "HTTP audit/database failure-injection branches remain PENDING; service-level rollback tests are not treated as route-level failure acceptance.",
+        "Ten Calendar admin methods and eighteen SSO core methods remain without dedicated actual-handler HTTP acceptance."
       ],
-      "disposition": "Source/service/test crosswalk complete for three Calendar user Route Handler files and five HTTP methods; HTTP acceptance remains OPEN.",
+      "disposition": "Five-method actual-handler suite implemented and enabled in default Shared CI; acceptance pending exact PR CI and HTTP failure-injection follow-up.",
       "handlerServiceTestCrosswalk": {
         "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
         "sourceBlobs": [
@@ -8122,6 +8227,28 @@
           "Existing tests establish service/DB behavior, including ownership, role-derived scope, settings preservation/defaults, audit facts and selected fail-closed rollback; they do not invoke the handlers."
         ],
         "disposition": "Source/service/test crosswalk complete; no HTTP acceptance claimed."
+      },
+      "implementationHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+      "testBoundary": {
+        "dedicatedRouteHttpSuiteFound": true,
+        "dedicatedSuite": "tests/calendar-user-http.integration.test.ts",
+        "calendarUserRouteHttpMethods": 5,
+        "serviceAndDatabaseAssertions": true,
+        "routeStatusBodyHeaderCookieAssertions": true,
+        "routeAuthAndRequestParsingAssertions": true,
+        "handlerCatchBranchAssertions": false,
+        "auditFailureInjectedPerHttpMethod": false,
+        "exactPrSharedCiPending": true
+      },
+      "secondBatch": {
+        "testFile": "tests/calendar-user-http.integration.test.ts",
+        "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+        "methods": 5,
+        "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+        "knownGaps": [
+          "HTTP audit/database failure injection and route rollback/catch-branch assertions remain PENDING.",
+          "Exact PR Shared CI must pass before these methods are marked accepted."
+        ]
       }
     },
     "calendarAdminRouteAcceptanceAudit": {

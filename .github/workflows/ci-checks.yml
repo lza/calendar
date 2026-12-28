@@ -182,6 +182,7 @@ jobs:
       - name: Unit and PostgreSQL integration tests
         env:
           ACCOUNT_HTTP_TEST_ENABLED: "true"
+          CALENDAR_USER_HTTP_TEST_ENABLED: "true"
         run: pnpm test
 
       - name: Verify audit ACL and test-trigger cleanup after integration tests
