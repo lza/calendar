@@ -6286,3 +6286,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - PR Shared CI Run `52211051623` 在 `Validate global requirement traceability matrix` 失败。日志显示：GOV-GOVERNANCE-004 未声明 implementation/verification state。原因是状态值 `G3_PENDING` / `IMPLEMENTATION_PENDING` 的下划线会使现有检查器的词边界规则无法将其识别为独立 `PENDING` token。
 - 修正：保留显式 G3_PENDING，同时增加独立 `PENDING` 状态词，并明确其含义为 G3 实现与 CI 验证尚未完成；不添加虚构 SHA/Run，不修改检查器语义。
+
+
+### GOV-GOVERNANCE-004 G3 文档基线资产清单门禁失败处置
+
+- PR Shared CI Run `52211195627` 的 `Enforce monorepo package/import/browser/server/change-impact boundaries` 失败。日志显示新增 `docs/architecture/ADR-034-single-active-work-item-governance.md` 未登记在 G4 asset ownership manifest，且 source/summary trackedBlobCount 仍为475。
+- 修正：将新增 ADR 归类为 root-tooling / documentation，更新 manifest trackedBlobCount 为476、root-tooling owner count 为182，并记录本次清单基线。该更新只反映新增治理文档路径，不改变任何业务资产归属、workspace 或运行时边界。

@@ -3,9 +3,9 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "915ddefdb7c9f2285f2a607008ebed98ddc21517",
-    "trackedBlobCount": 475,
-    "generatedAt": "2026-12-27",
+    "commit": "1037b1a62b1a2cda9af77cb2612f732c6d16ec58",
+    "trackedBlobCount": 476,
+    "generatedAt": "2026-12-28",
     "treeTruncated": false
   },
   "purpose": "Stage 1 G4 Batch 0 path-level ownership inventory; initial proposal, not a completed importer/runtime audit.",
@@ -31,9 +31,9 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 475,
+    "trackedBlobCount": 476,
     "ownerCounts": {
-      "root-tooling": 181,
+      "root-tooling": 182,
       "sso": 126,
       "calendar": 157,
       "platform-shared": 11
@@ -1405,6 +1405,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/architecture/ADR-034-single-active-work-item-governance.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/ADR-034-single-active-work-item-governance.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全项目研发执行顺序与批次治理决策文档；由 ADR-034 规范化，不是业务模块运行时资产。"
     },
     {
       "path": "docs/architecture/DOCUMENT-STATUS-REGISTRY.json",
@@ -14907,6 +14918,6 @@
       "disposition": "Production lifecycle and service/DB concurrency evidence is located for both tables. The challenge response is generated after the challenge transaction commits, correctly keeping cryptographic work outside DB transactions; a subsequent response-generation/delivery failure leaves the challenge and STARTED audit persisted. Treat this as an event-semantics and retry/cleanup review item, not a confirmed defect. Direct HTTP route acceptance remains open."
     }
   },
-  "auditedHead": "de627acb75a1bb0f535d801e97441efd52005d8",
+  "auditedHead": "1037b1a62b1a2cda9af77cb2612f732c6d16ec58",
   "auditedAt": "2026-12-28"
 }
