@@ -658,6 +658,11 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     });
     assert.equal(resetReplay.status, 400);
 
+    const sessionsBeforeBadLogin = await db.select({ id: authSession.id }).from(authSession)
+      .where(eq(authSession.userId, legacyUser.id));
+    const activeSessionsBeforeBadLogin = await db.select({ id: authSession.id }).from(authSession)
+      .where(and(eq(authSession.userId, legacyUser.id), sql`"revokedAt" IS NULL`));
+    assert.equal(activeSessionsBeforeBadLogin.length, 0);
     const badLegacyLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
       email: legacyUser.email,
       password: randomBytes(24).toString("base64url"),
@@ -665,8 +670,14 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(badLegacyLogin.status, 401);
     assert.deepEqual(await badLegacyLogin.json(), { message: "邮箱或密码不正确" });
     assert.equal(badLegacyLogin.headers.get("set-cookie"), null);
-    assert.equal((await db.select({ id: authSession.id }).from(authSession)
-      .where(eq(authSession.userId, legacyUser.id))).length, 1);
+    const sessionsAfterBadLogin = await db.select({ id: authSession.id }).from(authSession)
+      .where(eq(authSession.userId, legacyUser.id));
+    const activeSessionsAfterBadLogin = await db.select({ id: authSession.id }).from(authSession)
+      .where(and(eq(authSession.userId, legacyUser.id), sql`"revokedAt" IS NULL`));
+    assert.equal(sessionsAfterBadLogin.length, sessionsBeforeBadLogin.length,
+      "failed login must not create a session");
+    assert.equal(activeSessionsAfterBadLogin.length, 0,
+      "failed login must not restore or create an active session");
     const failedLoginAudit = requiredAt(await db.select({
       eventType: authAuditEvent.eventType, result: authAuditEvent.result, metadata: authAuditEvent.metadata,
     }).from(authAuditEvent).where(and(
