@@ -3146,3 +3146,12 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - Corrected the single GOV-API-001 evidence cell to enumerate all four exact successful batch pairs: account management `4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f` / Run `52253892300` / Job `161591331610`; Calendar user `b96ab17927c0f002fb310d0624f9e60ba63d5ac3` / Run `52255469406` / Job `161596407145`; Calendar admin `64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3` / Run `52260547145` / Job `161613055172`; OPAQUE login and recovery-code `dc34a2fbc9d2a6867692c12dae0881969663d421` / Run `52264821941` / Job `161627192537`.
 - Kept the executed count at 24/39, registration at 2/39 pending exact CI, 13/39 without suites, and 0/39 fully accepted. HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
 - No test or production code changed. GOV-API-001 remains the sole ACTIVE item; PR #72 remains Open / Draft / Unmerged.
+
+
+## 96. GOV-API-001 — OPAQUE registration HTTP suite exact CI closeout (2026-12-28)
+
+- The corrective commit `9c8cacb1fc6d19338feb76a8b4e408f1aa478f81` passed exact PR Shared CI Run `52274057354` / Job `161657845382`; workflow conclusion `success`. The Typecheck, PostgreSQL integration suite, and production build were part of the shared quality-gate job.
+- This validates actual HTTP-suite execution for POST `/api/auth/opaque/registration/start` and POST `/api/auth/opaque/registration/finish` in `tests/opaque-login-http.integration.test.ts`. The fixture password correction preserves the intended 409 OPAQUE-scheme conflict assertion and database/session readbacks.
+- GOV-API-001 execution count is now 26/39 unique methods with exact PR Shared CI HTTP-suite evidence; 13/39 methods still have no HTTP suite. Zero of 39 methods are fully accepted because HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
+- Push Run `52274049613` completed successfully for the same SHA; its duplicate Shared CI job was skipped because PR #72 exists. PR Shared CI is the authoritative executed Shared CI evidence for this commit.
+- GOV-API-001 remains the sole ACTIVE work item. PR #72 remains Open / Draft / Unmerged. The next bounded sub-batch is remaining SSO core HTTP methods; do not activate the queued 13 REVIEW_REQUIRED asset/logger-owner disposition work.

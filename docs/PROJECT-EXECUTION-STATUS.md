@@ -6696,3 +6696,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Corrected the matrix evidence cell with exact successful commit/PR Shared CI Run/Job pairs for account management (6), Calendar user (5), Calendar admin (10), and OPAQUE login/recovery-code (3), totaling 24/39 executed HTTP suite methods. Kept 2 registration methods pending current exact CI, 13 methods without suites, and 0 fully accepted.
 - This was a documentation traceability-gate failure, not a test/runtime failure. No test or production code changed. No local tests/database were run.
 - GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.
+
+
+### GOV-API-001 — OPAQUE registration HTTP suite exact CI closeout (2026-12-28)
+
+- Corrective commit `9c8cacb1fc6d19338feb76a8b4e408f1aa478f81` passed exact PR Shared CI Run `52274057354` / Job `161657845382` with conclusion `success`; the Shared CI quality-gate job completed successfully.
+- The two actual-handler methods POST `/api/auth/opaque/registration/start` and POST `/api/auth/opaque/registration/finish` are now counted as HTTP-suite executed. The deterministic `Aa1-` fixture prefix resolves the earlier password-policy 422 without weakening the expected OPAQUE 409 conflict, DB hash, or active-session assertions.
+- Updated total: 26/39 unique methods have exact PR Shared CI HTTP-suite execution evidence; 13/39 still have no suite; 0/39 are fully accepted. HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
+- Push Run `52274049613` succeeded for this SHA; its Shared CI job was skipped because an open PR exists. PR Shared CI Run `52274057354` is the authoritative execution evidence.
+- GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged. Next bounded sub-batch: remaining SSO core HTTP methods; the 13 REVIEW_REQUIRED asset/logger-owner disposition stays queued.
