@@ -6312,3 +6312,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 活动工作项声明使用 `STAGE1-G4-24TABLE-CRUD-PARITY`，不符合既有活动项策略要求的 GOV ID + em dash + title。已将其登记到现有中央追踪矩阵为 `GOV-DB-006`，关联 ADR-003 / ADR-004；未新建任务系统。范围仍严格限定 24 张表 / 225 列 CRUD 与 Operation/Audit Catalog 一致性。
 - ADR-034、中央矩阵和执行台账同步为 `GOV-DB-006` 唯一 ACTIVE；31 Route Handler HTTP acceptance 仍是唯一下一项。其他 G4 事项不启动。
 - 本次为校验器合同驱动的文档修复；未修改运行时代码、schema、migration、测试行为或 CI workflow。等待修复后精确 SHA 的 PR Shared CI 验收。
+
+
+## 2026-12-28 — GOV-DB-006：密码重置、邮件控制与请求限流持久化证据批次
+
+- 精确审查基线：`d35289e61b849ab460696170f2a698dab39efade`。新增蓝图 §64 与既有 G4 asset manifest 的 `reviewAudit.passwordResetRateLimitCrudCatalogAudit`；未建立新追踪系统。
+- 完成 AuthRateLimit（4列）、PasswordResetEmailControl（8列）、PasswordResetToken（5列）的生产语句/字段/事务/测试 crosswalk，并映射 User、UserCredential、AuthAuditEvent 的依赖写入。AuthRateLimit 4/4列、PasswordResetEmailControl 8/8列均有生产读写/筛选证据；PasswordResetToken 的4列由服务显式读写/筛选，createdAt 使用数据库默认值，不视为 unused。
+- 已核对对应 PostgreSQL 集成证据：限流并发原子递增/窗口重置；SMTP预算并发预留、单一half-open probe、generation防旧结果覆盖；密码重置单次消费、跨owner拒绝、凭据版本递增、撤权/审计失败回滚。SMTP发送位于独立数据库事务之间，不在事务回调内。
+- Catalog crosswalk：当前39条operation entry覆盖31个route path；39/39 implementationStatus=verified，39/39 operationKeyPersisted=true；39/39 outcomeCoverageStatus仍为pending。不得把目录存在/operation key持久化误报为所有成功、拒绝、失败、回滚和重放结果均已验收。
+- 当前 Shared CI 未启用 opt-in 多路由 HTTP 测试；服务/DB集成测试不计作 Route Handler HTTP acceptance。31路由验收仍为后续独立队列项。71列 bounded property scan gap 仍只是扫描信号；其他表逐字段证据与新鲜 PostgreSQL catalog parity 仍未关闭。
+- 本批仅更新既有蓝图、manifest和执行台账；无运行时代码、schema、migration、测试行为、CI workflow、workspace、数据库、密钥文件或部署变更/执行。GOV-DB-006 仍是唯一 ACTIVE，状态保持 G4_IN_PROGRESS。
+- 下一步仍在 GOV-DB-006 内：继续剩余表的 SQL/Drizzle statement、字段、caller、事务和测试 crosswalk，优先核对 key registry / key rotation persistence 及其未实现的生命周期边界；不启动31路由HTTP acceptance。

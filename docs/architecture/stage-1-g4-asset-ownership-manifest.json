@@ -14938,6 +14938,153 @@
         "Complete transaction/helper caller graph and fresh PostgreSQL catalog parity remain outside this bounded review"
       ],
       "disposition": "Production lifecycle and service/DB concurrency evidence is located for both tables. The challenge response is generated after the challenge transaction commits, correctly keeping cryptographic work outside DB transactions; a subsequent response-generation/delivery failure leaves the challenge and STARTED audit persisted. Treat this as an event-semantics and retry/cleanup review item, not a confirmed defect. Direct HTTP route acceptance remains open."
+    },
+    "passwordResetRateLimitCrudCatalogAudit": {
+      "auditedHead": "d35289e61b849ab460696170f2a698dab39efade",
+      "auditedAt": "2026-12-28",
+      "status": "PARTIAL_TARGETED_CRUD_STATEMENT_TEST_AND_CATALOG_CROSSWALK",
+      "scope": "AuthRateLimit, PasswordResetEmailControl and PasswordResetToken with User/UserCredential/AuthAuditEvent dependencies; bounded to named production services, two reset routes, catalog entries and named PostgreSQL integration tests.",
+      "sourceBlobs": {
+        "authRateLimitService": "411c1fb03fe15f3fd687ae57919124d8f662b9f7",
+        "passwordResetEmailControlService": "ad8e432998d37417ac141b37043cfa4e8cac0967",
+        "passwordResetService": "58165b320f13d3f93741ed1e907c9e15efc98c74",
+        "passwordResetConsumptionService": "a3e6fb8e81af2470c8cc61879cfb2514df334ef4",
+        "forgotPasswordRoute": "c5f43371e5e47b7fc5e903c676a8432f5ae29040",
+        "resetPasswordRoute": "099aa3bea8049c6514e82cdf09c175c27eaf03e5",
+        "authPersistenceIntegrationTest": "1679b1ed51b4c3149ead0f156610daba5ac3ffa6",
+        "passwordResetEmailControlIntegrationTest": "0d691e1aaa13158f0e258db4f6152987bafa4c60",
+        "passwordCredentialAuditIntegrationTest": "b2774b343656905f027f17c78f9e1c5ca7766e12",
+        "passwordResetRequestAuditIntegrationTest": "a2c7656198a46c93cf4d3ff5e24f9769a4f9b5bb"
+      },
+      "tables": [
+        {
+          "table": "AuthRateLimit",
+          "declaredColumns": 4,
+          "read": [
+            "count",
+            "windowStartedAt"
+          ],
+          "insert": [
+            "key",
+            "count",
+            "windowStartedAt",
+            "updatedAt"
+          ],
+          "update": [
+            "count",
+            "windowStartedAt",
+            "updatedAt"
+          ],
+          "deleteFilter": [
+            "updatedAt"
+          ],
+          "testEvidence": [
+            "atomic concurrent increment",
+            "window expiry/reset",
+            "request rate-limit decision"
+          ],
+          "fieldDisposition": "ALL_4_COLUMNS_MAPPED"
+        },
+        {
+          "table": "PasswordResetEmailControl",
+          "declaredColumns": 8,
+          "read": [
+            "id",
+            "budgetWindowStartedAt",
+            "budgetCount",
+            "consecutiveFailures",
+            "circuitOpenedUntil",
+            "probeLeaseUntil",
+            "generation"
+          ],
+          "update": [
+            "budgetWindowStartedAt",
+            "budgetCount",
+            "consecutiveFailures",
+            "circuitOpenedUntil",
+            "probeLeaseUntil",
+            "generation",
+            "updatedAt"
+          ],
+          "testEvidence": [
+            "concurrent global budget reservation",
+            "single half-open probe",
+            "late outcome generation fence",
+            "database unavailable fail-closed"
+          ],
+          "fieldDisposition": "ALL_8_COLUMNS_MAPPED"
+        },
+        {
+          "table": "PasswordResetToken",
+          "declaredColumns": 5,
+          "read": [
+            "id",
+            "userId",
+            "tokenHash",
+            "expiresAt"
+          ],
+          "insert": [
+            "id",
+            "userId",
+            "tokenHash",
+            "expiresAt"
+          ],
+          "deleteFilter": [
+            "id",
+            "userId",
+            "tokenHash",
+            "expiresAt"
+          ],
+          "testEvidence": [
+            "owner-scoped cleanup",
+            "single-use consume",
+            "cross-owner transplant rejection",
+            "rollback after revocation failure",
+            "concurrent cooldown reservation"
+          ],
+          "fieldDisposition": "4_EXPLICIT_COLUMNS_PLUS_CREATEDAT_DATABASE_DEFAULT"
+        }
+      ],
+      "transactionBoundaries": {
+        "rateLimit": "Single PostgreSQL UPSERT for increment/reset; periodic stale-row cleanup is best-effort and asynchronous outside the request transaction.",
+        "emailControl": "Reservation and SMTP outcome each use separate singleton-row-locked transactions; SMTP delivery occurs between them outside DB transactions.",
+        "passwordReset": "User cooldown update and token reservation are transactional; consumption locks User → UserCredential → PasswordResetToken, conditionally consumes, mutates credential, revokes sessions and appends completion audit atomically."
+      },
+      "auditCatalog": {
+        "totalEntries": 39,
+        "distinctRoutePaths": 31,
+        "verifiedEntries": 39,
+        "operationKeyPersistedEntries": 39,
+        "outcomeCoveragePendingEntries": 39,
+        "mappedOperations": [
+          {
+            "route": "POST /api/auth/forgot-password",
+            "operationKey": "calendar.auth.forgotpassword.post",
+            "eventTypes": [
+              "PASSWORD_RESET_REQUESTED"
+            ]
+          },
+          {
+            "route": "POST /api/auth/reset-password",
+            "operationKey": "calendar.auth.resetpassword.post",
+            "eventTypes": [
+              "PASSWORD_RESET_COMPLETED"
+            ]
+          }
+        ],
+        "limitation": "Catalog presence and persisted operation key are verified; exhaustive outcome coverage remains pending for all 39 entries."
+      },
+      "limitations": [
+        "This is a targeted subset and does not close all 24 tables / 225 columns.",
+        "PasswordResetToken.createdAt is database-defaulted; absence from explicit service writes is not unused evidence.",
+        "Current Shared CI does not enable the opt-in multi-route HTTP suite; service/DB tests are not Route Handler HTTP acceptance.",
+        "No fresh PostgreSQL catalog parity was performed.",
+        "The 71-column bounded property-scan gap remains a scan signal only."
+      ],
+      "nextSteps": [
+        "Continue table-by-table SQL/Drizzle statement, field, caller, transaction and test crosswalk for remaining tables; prioritize key-registry/key-rotation persistence and its incomplete lifecycle boundary.",
+        "Reconcile every catalog operation with route method, persistence tables and named test outcomes without promoting pending outcomes."
+      ]
     }
   },
   "auditedHead": "1037b1a62b1a2cda9af77cb2612f732c6d16ec58",

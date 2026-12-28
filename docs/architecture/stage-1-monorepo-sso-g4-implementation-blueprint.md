@@ -2117,3 +2117,46 @@ Continue remaining SSO maintenance/operational persistence entrypoints and any u
 - Challenge issuance audit is committed before OPAQUE response generation in the route. Decide whether the event name/meaning intentionally represents durable challenge issuance, or whether a separate response-generation/delivery outcome is required; do not move OPAQUE cryptographic/network work inside the transaction.
 - Bounded source review does not establish complete cross-service lock-order proof against every password-reset, device-revocation and credential mutation path, nor a full transaction-helper call graph. Continue lock-order and caller crosswalk review before G4 closure.
 - Evidence-only: no runtime/schema/migration/test behavior/CI/workspace/database/key-file/deployment changes or execution. Does not close full 24-table/225-column CRUD map, fresh catalog parity, 31 Route Handler HTTP acceptance, 13 REVIEW_REQUIRED assets or logger-owner blocker.
+
+
+## 64. Password reset, email-control and request-rate persistence CRUD/catalog crosswalk (2026-12-28)
+
+**Audited source baseline:** `d35289e61b849ab460696170f2a698dab39efade`. This is a bounded continuation of GOV-DB-006. It closes a named statement/test crosswalk for the three operational-control/token tables below and their User/UserCredential/AuthAuditEvent dependencies; it does not close all 24 tables or promote audit outcome coverage.
+
+### 64.1 AuthRateLimit — 4 columns
+
+- Schema: `lib/db/schema/auth-security.ts` (schema inventory blob `2459624d3769b4dbf888100ac9012f14cf8169f2`); production service: `lib/auth-rate-limit.ts` blob `411c1fb03fe15f3fd687ae57919124d8f662b9f7`.
+- The service hashes scope + normalized identifier into `key`; UPSERT inserts `key/count/windowStartedAt/updatedAt`, and conflict-update atomically increments or resets `count`, conditionally advances `windowStartedAt`, and updates `updatedAt`. RETURNING reads `count/windowStartedAt` for the allow/deny and retry calculation. A best-effort cleanup deletes rows selected by stale `updatedAt` only on the application DB every 100 consumed buckets.
+- Field disposition: all four declared columns have production write/read/filter evidence. The cleanup is deliberately asynchronous and outside any caller-supplied transaction; failure is swallowed and does not change the request's atomic bucket result.
+- Tests: `tests/auth-persistence.integration.test.ts` blob `1679b1ed51b4c3149ead0f156610daba5ac3ffa6` covers concurrent atomic increments, window expiry/reset and account-write rate limiting. The tests assert committed bucket count and request decisions.
+
+### 64.2 PasswordResetEmailControl — 8 columns
+
+- Schema: `lib/db/schema/password-reset.ts` blob `2357a4261a98e6412617f5495b63feecc756c2b5`; service: `lib/security/password-reset-email-control.ts` blob `ad8e432998d37417ac141b37043cfa4e8cac0967`.
+- Both reservation and SMTP-outcome recording use a transaction that locks singleton `id=1`. Reservation reads `budgetWindowStartedAt/budgetCount/consecutiveFailures/circuitOpenedUntil/probeLeaseUntil/generation`; writes window/count/probe lease/updatedAt. Outcome recording reads generation/failure count and writes failure count, circuit-open deadline, probe lease, generation and updatedAt. `id` is the singleton selector; the database clock is read inside the transaction. The schema/database defaults provide the initial row timestamps and singleton/counter constraints.
+- Field disposition: all eight columns have a located service lifecycle role; `id` is the singleton key, the six state fields are read/written by the locked state machine, and `updatedAt` is advanced on mutations.
+- Tests: `tests/password-reset-email-control.integration.test.ts` blob `0d691e1aaa13158f0e258db4f6152987bafa4c60` verifies concurrent global budget reservation, one half-open probe, generation fencing against late SMTP outcomes, and fail-closed behavior when PostgreSQL is unavailable.
+- External-I/O boundary: SMTP delivery is called by the Route Handler after reservation commits; delivery outcome is persisted in a separate transaction. No SMTP call is inside the reviewed DB transaction callbacks.
+
+### 64.3 PasswordResetToken — 5 columns and credential dependencies
+
+- Schema: `lib/db/schema/password-reset.ts` blob `2357a4261a98e6412617f5495b63feecc756c2b5`; reservation/cleanup service: `lib/security/password-reset.ts` blob `58165b320f13d3f93741ed1e907c9e15efc98c74`; consumption service: `lib/security/password-reset-consumption.ts` blob `a3e6fb8e81af2470c8cc61879cfb2514df334ef4`.
+- Reservation conditionally updates `User.passwordResetRequestedAt` using PostgreSQL `clock_timestamp()` as the per-user cooldown serialization point, reads `UserCredential.authScheme`, deletes prior owner tokens, and inserts `PasswordResetToken(id,userId,tokenHash,expiresAt)`. The raw token is never stored. The `createdAt` column is supplied by its database default and has no explicit service write.
+- Consumption locks `User → UserCredential → PasswordResetToken`, conditionally deletes by token id, owner, digest and database expiry, then either rejects unsupported OPAQUE scheme or updates `User.passwordHash`, upserts/increments `UserCredential.credentialVersion`, revokes dependent sessions in the caller transaction, deletes remaining owner tokens and inserts `PASSWORD_RESET_COMPLETED` in `AuthAuditEvent`. The candidate lookup in the HTTP handler is not the authorization boundary; the transactional conditional delete is.
+- Field disposition: `id/userId/tokenHash/expiresAt` have production insert/read/filter/delete evidence; `createdAt` is database-defaulted. This is not a basis for classifying the field as unused.
+- Tests: `tests/auth-persistence.integration.test.ts` blob `1679b1ed51b4c3149ead0f156610daba5ac3ffa6` covers owner-scoped cleanup, single-use consumption, cross-owner token transplant rejection, rollback after revocation failure, OPAQUE credential handling and concurrent cooldown reservation. `tests/password-credential-audit.integration.test.ts` blob `b2774b343656905f027f17c78f9e1c5ca7766e12` verifies reset audit success/version increment and rollback when audit persistence fails.
+
+### 64.4 Operation/Audit Catalog crosswalk
+
+- `POST /api/auth/forgot-password` maps to `calendar.auth.forgotpassword.post` and `PASSWORD_RESET_REQUESTED`; catalog evidence names the handler, request-audit helper and request-audit tests. The handler preserves a generic response for known/unknown accounts and records request audit separately from token/email reservation.
+- `POST /api/auth/reset-password` maps to `calendar.auth.resetpassword.post` and `PASSWORD_RESET_COMPLETED`; the operation key is passed into audit metadata by the transactional consumption service.
+- The current catalog contains 39 entries over 31 route paths. All 39 entries have `implementationStatus=verified` and `operationKeyPersisted=true`; all 39 still have `outcomeCoverageStatus=pending`. These are separate states: catalog presence/persisted operation keys are evidenced, but exhaustive success/denial/failure/rollback/replay outcome closure is not claimed.
+- Route Handler source blobs: forgot-password `c5f43371e5e47b7fc5e903c676a8432f5ae29040`; reset-password `099aa3bea8049c6514e82cdf09c175c27eaf03e5`. Request audit test blob: `a2c7656198a46c93cf4d3ff5e24f9769a4f9b5bb`.
+
+### 64.5 Disposition and remaining boundary
+
+- This batch establishes statement, column, transaction, named integration-test and catalog crosswalk evidence for AuthRateLimit, PasswordResetEmailControl and PasswordResetToken plus their credential/audit dependencies.
+- The opt-in multi-route HTTP test is not enabled by the current Shared CI; service/DB tests do not satisfy direct Route Handler HTTP acceptance. The 31-route acceptance work remains a later, separately queued item.
+- The 39 catalog entries remain outcome-pending. This batch does not close all-operation audit branch completeness or infer that every event outcome is covered.
+- The 71-column bounded property-scan gap from §60 remains a scan signal, not an unused-field list. Other tables and fields still require statement/caller/test crosswalk; fresh PostgreSQL catalog parity remains separate.
+- Evidence-only: no runtime, schema, migration, test behavior, CI workflow, workspace, database, key-file or deployment changes or execution. GOV-DB-006 remains the sole ACTIVE item and remains open.
