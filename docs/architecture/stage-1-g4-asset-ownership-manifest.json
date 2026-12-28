@@ -3,8 +3,8 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "1037b1a62b1a2cda9af77cb2612f732c6d16ec58",
-    "trackedBlobCount": 476,
+    "commit": "3f6a3ec5ec829e6dbd16f54a6388ed2fa16cb6d9",
+    "trackedBlobCount": 478,
     "generatedAt": "2026-12-28",
     "treeTruncated": false
   },
@@ -31,9 +31,9 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 476,
+    "trackedBlobCount": 478,
     "ownerCounts": {
-      "root-tooling": 182,
+      "root-tooling": 184,
       "sso": 126,
       "calendar": 157,
       "platform-shared": 11
@@ -257,39 +257,6 @@
       "domain": "repository-governance",
       "runtime": "build",
       "target": "AGENTS.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "根级仓库治理或CI入口。"
-    },
-    {
-      "path": "Dockerfile",
-      "owner": "root-tooling",
-      "domain": "deployment",
-      "runtime": "maintenance",
-      "target": "Dockerfile",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "部署资产；生产部署分离留阶段10。"
-    },
-    {
-      "path": "PRODUCT_ANALYSIS.md",
-      "owner": "root-tooling",
-      "domain": "repository-governance",
-      "runtime": "build",
-      "target": "PRODUCT_ANALYSIS.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "根级仓库治理或CI入口。"
-    },
-    {
-      "path": "README.md",
-      "owner": "root-tooling",
-      "domain": "repository-governance",
-      "runtime": "build",
-      "target": "README.md",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -1253,22 +1220,22 @@
       "note": "平台审计操作目录由SSO审计权威拥有。"
     },
     {
-      "path": "data/holiday-standards/FORMAT-SPEC.md",
+      "path": "data/holiday-standards/annual-schedule.cn.2027.yaml",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/data/holiday-standards/FORMAT-SPEC.md",
+      "target": "apps/calendar/data/holiday-standards/annual-schedule.cn.2027.yaml",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar参考数据或静态资源。"
     },
     {
-      "path": "data/holiday-standards/annual-schedule.cn.2027.yaml",
+      "path": "data/holiday-standards/FORMAT-SPEC.md",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/data/holiday-standards/annual-schedule.cn.2027.yaml",
+      "target": "apps/calendar/data/holiday-standards/FORMAT-SPEC.md",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -1319,59 +1286,15 @@
       "note": "部署资产；生产部署分离留阶段10。"
     },
     {
-      "path": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
+      "path": "Dockerfile",
       "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
+      "domain": "deployment",
+      "runtime": "maintenance",
+      "target": "Dockerfile",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/DRIZZLE-MIGRATION-PLAN.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/DRIZZLE-MIGRATION-PLAN.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/DRIZZLE-SCHEMA-PARITY.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/DRIZZLE-SCHEMA-PARITY.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/LOGICAL-REFERENCE-INVENTORY.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/LOGICAL-REFERENCE-INVENTORY.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/PROJECT-EXECUTION-STATUS.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/PROJECT-EXECUTION-STATUS.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
+      "note": "部署资产；生产部署分离留阶段10。"
     },
     {
       "path": "docs/architecture/ADR-028-ten-stage-g0-g4-sequential-governance.md",
@@ -1416,61 +1339,6 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "全项目研发执行顺序与批次治理决策文档；由 ADR-034 规范化，不是业务模块运行时资产。"
-    },
-    {
-      "path": "docs/architecture/DOCUMENT-STATUS-REGISTRY.json",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/architecture/DOCUMENT-STATUS-REGISTRY.json",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
     },
     {
       "path": "docs/architecture/data-ownership-map.md",
@@ -1533,6 +1401,17 @@
       "domain": "documentation",
       "runtime": "documentation",
       "target": "docs/architecture/document-authority-and-conflict-resolution.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/architecture/DOCUMENT-STATUS-REGISTRY.json",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/DOCUMENT-STATUS-REGISTRY.json",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -1660,6 +1539,50 @@
       "note": "全仓规范与治理文档。"
     },
     {
+      "path": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
       "path": "docs/architecture/postgresql-database-development-standard.md",
       "owner": "root-tooling",
       "domain": "documentation",
@@ -1759,6 +1682,17 @@
       "note": "全仓规范与治理文档。"
     },
     {
+      "path": "docs/architecture/stage-1-g4-asset-ownership-manifest.json",
+      "owner": "root-tooling",
+      "domain": "governance-inventory",
+      "runtime": "documentation",
+      "target": "docs/architecture/stage-1-g4-asset-ownership-manifest.json",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "G4机器可读资产所有权清单自身；仅作为治理文档维护，不属于任何应用runtime。"
+    },
+    {
       "path": "docs/architecture/stage-1-monorepo-sso-g0-scope.md",
       "owner": "root-tooling",
       "domain": "documentation",
@@ -1825,6 +1759,39 @@
       "note": "全仓规范与治理文档。"
     },
     {
+      "path": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/DRIZZLE-MIGRATION-PLAN.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/DRIZZLE-MIGRATION-PLAN.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/DRIZZLE-SCHEMA-PARITY.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/DRIZZLE-SCHEMA-PARITY.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
       "path": "docs/email-smtp-setup.md",
       "owner": "root-tooling",
       "domain": "documentation",
@@ -1841,6 +1808,28 @@
       "domain": "documentation",
       "runtime": "documentation",
       "target": "docs/fonts.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/LOGICAL-REFERENCE-INVENTORY.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/LOGICAL-REFERENCE-INVENTORY.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/PROJECT-EXECUTION-STATUS.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/PROJECT-EXECUTION-STATUS.md",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -2045,6 +2034,17 @@
       "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this migration applies runtime/migrator role and AuthAuditEvent privileges within the same PostgreSQL database, including calendar_migrator/calendar_runtime grants and restricted audit-table access. The ACL boundary therefore spans current combined SSO and Calendar persistence. Keep REVIEW_REQUIRED and immutable during G4; Stage 2/5 verify audit ownership and grants, while Stage 6/7 define independent app runtime/migrator identities and ACLs."
     },
     {
+      "path": "drizzle/migrations/meta/_journal.json",
+      "owner": "platform-shared",
+      "domain": "database-platform",
+      "runtime": "maintenance",
+      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "shared": true,
+      "splitRequired": true,
+      "disposition": "REVIEW_REQUIRED",
+      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the root Drizzle journal orders the combined 0000 schema baseline and 0001 audit/runtime ACL migration. Its ordering and snapshots form one migration authority. Keep REVIEW_REQUIRED and preserve the journal unchanged in G4; Stage 5 owns baseline integrity and Stage 6/7 own the future SSO/Calendar migration-history split."
+    },
+    {
       "path": "drizzle/migrations/meta/0000_snapshot.json",
       "owner": "platform-shared",
       "domain": "database-platform",
@@ -2065,17 +2065,6 @@
       "splitRequired": true,
       "disposition": "REVIEW_REQUIRED",
       "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): Drizzle Kit snapshot metadata for 0001_audit_ledger_runtime_acl.sql belongs to the same combined schema/ACL migration stream. Keep REVIEW_REQUIRED with its migration and journal; do not move or regenerate independently during G4. Stage 5 verifies snapshot and ACL migration integrity; Stage 6/7 establish separate app-specific histories."
-    },
-    {
-      "path": "drizzle/migrations/meta/_journal.json",
-      "owner": "platform-shared",
-      "domain": "database-platform",
-      "runtime": "maintenance",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-      "shared": true,
-      "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the root Drizzle journal orders the combined 0000 schema baseline and 0001 audit/runtime ACL migration. Its ordering and snapshots form one migration authority. Keep REVIEW_REQUIRED and preserve the journal unchanged in G4; Stage 5 owns baseline integrity and Stage 6/7 own the future SSO/Calendar migration-history split."
     },
     {
       "path": "install.sh",
@@ -2936,6 +2925,17 @@
       "note": "根级工具链/过渡配置，后续按workspace边界收敛。"
     },
     {
+      "path": "PRODUCT_ANALYSIS.md",
+      "owner": "root-tooling",
+      "domain": "repository-governance",
+      "runtime": "build",
+      "target": "PRODUCT_ANALYSIS.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "根级仓库治理或CI入口。"
+    },
+    {
       "path": "proxy.ts",
       "owner": "root-tooling",
       "domain": "governance",
@@ -2958,22 +2958,22 @@
       "note": "Calendar参考数据或静态资源。"
     },
     {
-      "path": "public/fonts/noto-sans-sc/OFL.txt",
+      "path": "public/fonts/noto-sans-sc/manifest.json",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/public/fonts/noto-sans-sc/OFL.txt",
+      "target": "apps/calendar/public/fonts/noto-sans-sc/manifest.json",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar参考数据或静态资源。"
     },
     {
-      "path": "public/fonts/noto-sans-sc/manifest.json",
+      "path": "public/fonts/noto-sans-sc/OFL.txt",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/public/fonts/noto-sans-sc/manifest.json",
+      "target": "apps/calendar/public/fonts/noto-sans-sc/OFL.txt",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -4091,22 +4091,22 @@
       "note": "Calendar参考数据或静态资源。"
     },
     {
-      "path": "public/holiday-standards/FORMAT-SPEC.md",
+      "path": "public/holiday-standards/annual-schedule.cn.2027.yaml",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/public/holiday-standards/FORMAT-SPEC.md",
+      "target": "apps/calendar/public/holiday-standards/annual-schedule.cn.2027.yaml",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar参考数据或静态资源。"
     },
     {
-      "path": "public/holiday-standards/annual-schedule.cn.2027.yaml",
+      "path": "public/holiday-standards/FORMAT-SPEC.md",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/public/holiday-standards/annual-schedule.cn.2027.yaml",
+      "target": "apps/calendar/public/holiday-standards/FORMAT-SPEC.md",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -4133,6 +4133,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar参考数据或静态资源。"
+    },
+    {
+      "path": "README.md",
+      "owner": "root-tooling",
+      "domain": "repository-governance",
+      "runtime": "build",
+      "target": "README.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "根级仓库治理或CI入口。"
     },
     {
       "path": "scripts/assert-audit-ledger-privileges.mjs",
@@ -4470,6 +4481,17 @@
       "domain": "repository-maintenance",
       "runtime": "maintenance",
       "target": "scripts/lib/requirement-governance-policy.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "根级治理、数据库维护/迁移或仓库工具脚本。"
+    },
+    {
+      "path": "scripts/lib/single-active-work-item-policy.mjs",
+      "owner": "root-tooling",
+      "domain": "repository-maintenance",
+      "runtime": "maintenance",
+      "target": "scripts/lib/single-active-work-item-policy.mjs",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -5268,6 +5290,17 @@
       "note": "跨域测试基础设施或仓库治理测试，需复核实际依赖。"
     },
     {
+      "path": "tests/single-active-work-item-policy.test.mjs",
+      "owner": "root-tooling",
+      "domain": "test-infrastructure",
+      "runtime": "test",
+      "target": "tests/single-active-work-item-policy.test.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "跨域测试基础设施或仓库治理测试，需复核实际依赖。"
+    },
+    {
       "path": "tests/stage-progress-matrix-policy.test.mjs",
       "owner": "root-tooling",
       "domain": "test-infrastructure",
@@ -5332,17 +5365,6 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、构建或维护资产。"
-    },
-    {
-      "path": "docs/architecture/stage-1-g4-asset-ownership-manifest.json",
-      "owner": "root-tooling",
-      "domain": "governance-inventory",
-      "runtime": "documentation",
-      "target": "docs/architecture/stage-1-g4-asset-ownership-manifest.json",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "G4机器可读资产所有权清单自身；仅作为治理文档维护，不属于任何应用runtime。"
     }
   ],
   "reviewAudit": {
