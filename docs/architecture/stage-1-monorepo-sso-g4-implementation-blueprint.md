@@ -3631,3 +3631,11 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - Existing branch-level proofs remain 42 CI_VERIFIED (Account Management 7, Auth/OPAQUE 15, Calendar admin 15, Calendar user 5). The two new branches `OPAQUE_RECOVERY_CODES_CREATED` and `OPAQUE_RECOVERY_CODES_ROTATED` are IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI and must not be added to the verified count until the exact PR Shared CI logs show both injected PostgreSQL failures and all actual HTTP/database assertions passing.
 - Canonical HTTP inventory remains 31 route files / 39 unique methods; 39/39 mapped to default PR Shared CI suite execution, 0/39 without a suite, and 0/39 fully accepted. This package adds branch-level evidence only; full method acceptance still requires the remaining HTTP contract dimensions and source-backed non-applicability dispositions.
 - GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.
+
+
+### CI correction — recovery-code fixture format (2026-12-29)
+
+- Initial implementation commit `ad6ed4eccc8977043ecd2c03efe9e4888ef1a330`; PR Shared CI Run `52541785786` / Job `162561207060` failed in the OPAQUE HTTP suite setup before the isolated Next.js server launched.
+- Exact error: `OPAQUE recovery code has an invalid format` at the ROTATE fixture seed, because the fixture passed arbitrary hex strings to `hashOpaqueRecoveryCode`; production normalization requires canonical 26-character Crockford Base32 values.
+- Correction: generate fixture values with the existing production `generateOpaqueRecoveryCode()` helper, then hash them. This is test-only fixture construction; no production behavior changes.
+- The failed run provides no evidence for either new HTTP audit-failure branch. Keep the verified branch count at 42 and both new branches pending until a corrected exact PR Shared CI succeeds.

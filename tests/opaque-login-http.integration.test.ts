@@ -12,7 +12,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
 import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, opaqueAccountRecovery, opaqueAccountRecoveryToken, opaqueLoginState, opaqueRecoveryCode, opaqueRecoveryRegistrationChallenge, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
-import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
+import { generateOpaqueRecoveryCode, hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
 import "./helpers/install-audit-failure-trigger";
 import {
   OPAQUE_DUMMY_USER_IDENTIFIER,
@@ -418,7 +418,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     );
     const recoveryCodeRotateExistingHashes = Array.from(
       { length: 10 },
-      () => hashOpaqueRecoveryCode(randomBytes(16).toString("hex")),
+      () => hashOpaqueRecoveryCode(generateOpaqueRecoveryCode()),
     );
     await db.insert(opaqueRecoveryCode).values(recoveryCodeRotateExistingHashes.map((codeHash) => ({
       id: randomUUID(),

@@ -19101,8 +19101,13 @@
     "pendingEvidence": {
       "commit": "PENDING_COMMIT_SHA",
       "testFile": "tests/opaque-login-http.integration.test.ts",
-      "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-      "assertions": "INITIAL and ROTATE audit failures must roll back recovery-code rows and one-time OPAQUE login-state consumption."
+      "status": "FIXTURE_CORRECTION_PENDING_EXACT_PR_SHARED_CI",
+      "assertions": "INITIAL and ROTATE audit failures must roll back recovery-code rows and one-time OPAQUE login-state consumption.",
+      "failedRunId": 52541785786,
+      "failedJobId": 162561207060,
+      "failure": "OPAQUE HTTP suite setup failed before server launch: random hex fixture strings are not canonical 26-character Crockford Base32 recovery codes.",
+      "correction": "Use the production generateOpaqueRecoveryCode() helper before hashOpaqueRecoveryCode() when seeding the ROTATE fixture.",
+      "acceptance": "No new HTTP branch is CI_VERIFIED by the failed run; the two events remain pending."
     }
   }
 }

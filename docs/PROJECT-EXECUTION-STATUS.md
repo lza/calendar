@@ -7178,3 +7178,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Added two pending HTTP branches: `OPAQUE_RECOVERY_CODES_CREATED` and `OPAQUE_RECOVERY_CODES_ROTATED`. Verified branch count remains 42 until exact PR Shared CI proves both actual HTTP injections and all assertions. Canonical method counters remain 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted.
 - No production route/service/schema/migration/runtime change, new runner, database, workflow, workspace, local DB/test run, or deployment. Only the existing OPAQUE HTTP suite and G4 Manifest/blueprint/traceability/ledger were changed.
 - Package status: IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI. The next work item cannot start until this exact commit's PR Shared CI passes; failures must be diagnosed and fixed within GOV-API-001.
+
+
+### GOV-API-001 OPAQUE recovery-code package — CI fixture correction
+
+- PR Shared CI Run `52541785786` / Job `162561207060` failed in `tests/opaque-login-http.integration.test.ts` setup before the isolated Next.js server launched. The failure was `OPAQUE recovery code has an invalid format` at the ROTATE fixture seed.
+- Root cause: the test generated arbitrary hex strings and passed them to the production recovery-code hash normalizer, which correctly enforces canonical 26-character Crockford Base32 format.
+- Test-only correction: import and use the existing `generateOpaqueRecoveryCode()` helper to generate valid fixture codes before hashing. No production code or package scope changes.
+- The failed run does not verify the two new HTTP branches; verified count remains 42, with `OPAQUE_RECOVERY_CODES_CREATED` and `OPAQUE_RECOVERY_CODES_ROTATED` pending the next exact PR Shared CI.
