@@ -3778,11 +3778,15 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - Global proxy same-origin gate applies to profile PATCH, avatar POST/DELETE and device DELETE. Cross-site requests must be 403/no-store before authentication/body parsing and must leave DB state unchanged.
 - Existing HTTP suite already injects and verifies audit-append failures for all six methods. The current extension additionally covers expired/revoked sessions, all mutation CSRF guards, per-user rate-limit thresholds for profile/avatar POST+DELETE/device list/device revoke, multipart request ceiling, concurrent device-revoke replay, and success audit actor/session/device metadata.
 
-- Existing evidence is partial only. Reconcile source and HTTP tests method by method, including remaining failure injection, catch branches and route-level audit/DB failure outcomes. Do not infer full acceptance from an existing green suite.
+- Exact implementation HEAD `838b932285cd2f037b07584e0444e81393ff4dc6`; PR Shared CI Run `52569431397` / Job `162657507499`: completed / success, 46/46 steps completed and zero failed.
+- The default isolated Account Management HTTP suite passed 1/1. All four isolated HTTP suites passed in the same Shared CI (Account Management, Calendar admin, Calendar user, Auth/OPAQUE); governance/unit tests 279/279; core PostgreSQL integration tests 153/153; Typecheck, Drizzle lifecycle/baseline/idempotency, database/physical-reference policy, AuthAuditEvent ACL and Next.js production build passed.
+- The six methods are now 6/6 FULLY_ACCEPTED. HTTP evidence includes expired/revoked session rejection, four mutation CSRF guards, profile/avatar POST+DELETE/device-list/device-revoke per-user 429/Retry-After/no-store, multipart request cap, owner-scoped devices, device/session cascade and current-session cookie clearing, concurrent revoke replay, and all six HTTP audit-failure injection rollback branches.
+- The 44 audit-failure branches remain unchanged. GOV-API-001 total is **34/39 fully accepted**, five Calendar user methods remain. All 39 have default Shared CI suite execution evidence; none lacks a suite.
+- Final PostgreSQL catalog checks reported zero physical foreign keys and zero user-defined triggers.
 - Account Management is one package; do not split profile/avatar/device into separate commits. Calendar user 5 methods remain the following serial package.
 
 ### 117.2 Acceptance boundary
 
-- Preserve the existing 44 CI-verified audit-failure branches and all previously accepted 28 methods.
+- Preserve the existing 44 CI-verified audit-failure branches and all previously accepted 34 methods.
 - Include source evidence review, HTTP tests, manifest method dispositions, blueprint, central traceability matrix and execution ledger in one package. Wait for the exact implementation HEAD's PR Shared CI before proceeding.
 - GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.

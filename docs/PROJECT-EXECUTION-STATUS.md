@@ -7308,3 +7308,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - The six-method suite now includes expired/revoked session checks, four mutation CSRF guards, per-user 429/Retry-After/no-store for profile PATCH, avatar shared POST/DELETE, devices GET and device revoke DELETE; multipart request ceiling; and concurrent device-revoke replay with a single state-changing winner.
 - Existing HTTP audit-failure injection remains for all six methods. The package is not accepted until the exact extended HEAD passes PR Shared CI.
+
+
+## 2026-12-30 — GOV-API-001 Account Management 6-method full HTTP contract acceptance CLOSED
+
+- Exact implementation HEAD `838b932285cd2f037b07584e0444e81393ff4dc6`; PR Shared CI Run `52569431397` / Job `162657507499`: completed / success, 46/46 steps completed and zero failed.
+- `tests/account-management-http.integration.test.ts` passed 1/1 through the isolated Next.js HTTP server. Four HTTP suites all passed: Account Management, Calendar admin, Calendar user and Auth/OPAQUE. Governance/unit tests 279/279; core PostgreSQL integration tests 153/153; Typecheck, Drizzle lifecycle/baseline/idempotency, database policy, AuthAuditEvent ACL and Next.js production build all passed.
+- Account Management 6/6 methods are FULLY_ACCEPTED. Evidence covers expired/revoked sessions, all four mutation CSRF guards, per-user rate limits across profile/avatar POST+DELETE/device list/device revoke, multipart request cap, concurrent device-revoke replay, owner isolation, session/device revocation and cookie clearing, actor session/device audit metadata, and all six HTTP audit-failure injection rollback branches.
+- The suite's Content-Length header observation is documented as a Next.js dev fetch harness limitation; exact avatar persisted/read-back bytes and byte length are verified. No unsupported header contract is inferred.
+- GOV-API-001 counters: **34/39 fully accepted**, five remain; 39/39 have default PR Shared CI HTTP suite execution evidence, 0/39 lack a suite; 44 audit-failure branches CI_VERIFIED (Account 7 + Auth/OPAQUE 17 + Calendar admin 15 + Calendar user 5).
+- Final PostgreSQL catalog checks reported zero physical foreign keys and zero user-defined triggers; temporary test-only audit triggers were removed.
+- Account Management package CLOSED. GOV-API-001 remains the sole ACTIVE Stage 1 G4 item; next package is Calendar user 5-method complete HTTP contract acceptance. The 13 REVIEW_REQUIRED asset/logger-owner items remain blocked until 39/39 methods are fully accepted.
+- PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.

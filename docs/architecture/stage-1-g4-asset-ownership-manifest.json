@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+    "commit": "838b932285cd2f037b07584e0444e81393ff4dc6",
     "trackedBlobCount": 481,
     "generatedAt": "2026-12-29",
     "treeTruncated": false
@@ -5827,15 +5827,18 @@
             "404",
             "413",
             "415",
-            "500"
+            "500",
+            "429",
+            "403",
+            "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_TEST_CI_VERIFIED_FULLY_ACCEPTED",
           "directServiceBoundary": "account-profile-audit; session; rate-limit; bounded form/avatar parsing",
           "httpEvidence": {
             "testFile": "tests/account-management-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+            "prSharedCiRunId": 52569431397,
+            "prSharedCiJobId": 162657507499,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -5843,10 +5846,10 @@
               "fail": 0,
               "skipped": 0
             },
-            "uniqueMethodsInRoute": 3,
             "suiteUniqueMethodCount": 6,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
-          }
+            "acceptance": "All mapped methods exercised through actual Next.js HTTP with auth/session, applicable rate-limit, parsing/file validation, owner-scoped DB before/after, audit outcome/rollback, cookie/cache/security headers and applicable concurrency."
+          },
+          "fullyAccepted": true
         },
         {
           "route": "/api/account/devices/[deviceId]",
@@ -5857,15 +5860,20 @@
             "400",
             "401",
             "404",
-            "503"
+            "503",
+            "429",
+            "403",
+            "500",
+            "413",
+            "415"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_TEST_CI_VERIFIED_FULLY_ACCEPTED",
           "directServiceBoundary": "session; rate-limit; auth-persistence",
           "httpEvidence": {
             "testFile": "tests/account-management-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+            "prSharedCiRunId": 52569431397,
+            "prSharedCiJobId": 162657507499,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -5873,10 +5881,10 @@
               "fail": 0,
               "skipped": 0
             },
-            "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 6,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
-          }
+            "acceptance": "All mapped methods exercised through actual Next.js HTTP with auth/session, applicable rate-limit, parsing/file validation, owner-scoped DB before/after, audit outcome/rollback, cookie/cache/security headers and applicable concurrency."
+          },
+          "fullyAccepted": true
         },
         {
           "route": "/api/account/devices",
@@ -5884,15 +5892,23 @@
             "GET"
           ],
           "explicitStatusCodes": [
-            "401"
+            "401",
+            "429",
+            "403",
+            "500",
+            "503",
+            "400",
+            "413",
+            "415",
+            "404"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_TEST_CI_VERIFIED_FULLY_ACCEPTED",
           "directServiceBoundary": "session; rate-limit; account-devices",
           "httpEvidence": {
             "testFile": "tests/account-management-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+            "prSharedCiRunId": 52569431397,
+            "prSharedCiJobId": 162657507499,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -5900,10 +5916,10 @@
               "fail": 0,
               "skipped": 0
             },
-            "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 6,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
-          }
+            "acceptance": "All mapped methods exercised through actual Next.js HTTP with auth/session, applicable rate-limit, parsing/file validation, owner-scoped DB before/after, audit outcome/rollback, cookie/cache/security headers and applicable concurrency."
+          },
+          "fullyAccepted": true
         },
         {
           "route": "/api/account/opaque-recovery-codes",
@@ -6033,15 +6049,21 @@
             "401",
             "404",
             "422",
-            "500"
+            "500",
+            "429",
+            "403",
+            "503",
+            "400",
+            "413",
+            "415"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_TEST_CI_VERIFIED_FULLY_ACCEPTED",
           "directServiceBoundary": "session; rate-limit; account-profile-audit; auth schemas",
           "httpEvidence": {
             "testFile": "tests/account-management-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+            "prSharedCiRunId": 52569431397,
+            "prSharedCiJobId": 162657507499,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6049,10 +6071,10 @@
               "fail": 0,
               "skipped": 0
             },
-            "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 6,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
-          }
+            "acceptance": "All mapped methods exercised through actual Next.js HTTP with auth/session, applicable rate-limit, parsing/file validation, owner-scoped DB before/after, audit outcome/rollback, cookie/cache/security headers and applicable concurrency."
+          },
+          "fullyAccepted": true
         },
         {
           "route": "/api/admin/annual-schedules/[id]",
@@ -7331,7 +7353,7 @@
           "ssoCoreMethods": 18,
           "remainingMethods": []
         },
-        "currentAcceptance": "28 of 39 unique HTTP methods are fully accepted (Auth/OPAQUE 18 + Calendar admin 10); 11 remain open (Account Management 6 + Calendar user 5). All 39 have default PR Shared CI HTTP suite execution evidence; 0 lack a suite.",
+        "currentAcceptance": "34 of 39 unique HTTP methods are fully accepted (Auth/OPAQUE 18 + Calendar admin 10 + Account Management 6); five Calendar user methods remain. All 39 have default PR Shared CI HTTP suite execution evidence; 0 lack a suite.",
         "requiredEvidence": [
           "Invoke the actual exported Route Handler method.",
           "Assert status, response body/DTO, headers, cookies and cache behavior.",
@@ -7343,8 +7365,8 @@
         ],
         "gate": "All 39 HTTP methods require explicit acceptance evidence before closing this work item; do not infer coverage from service/DB tests.",
         "firstBatchAccountManagement": {
-          "status": "NEXT_ACTIVE_SUBPACKAGE",
-          "auditedHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+          "status": "CI_VERIFIED_FULLY_ACCEPTED",
+          "auditedHead": "838b932285cd2f037b07584e0444e81393ff4dc6",
           "testFile": "tests/account-management-http.integration.test.ts",
           "routePaths": [
             "app/api/account/profile/route.ts",
@@ -7384,18 +7406,17 @@
             "Avatar missing/invalid form, invalid file, zero-size and oversize file rejection; successful upload/read/delete, Content-Type, Cache-Control and nosniff response headers, persisted bytes and AVATAR_* audit events.",
             "Avatar per-user rate limit reaches 429 with Retry-After and no-store.",
             "Device owner-scoped list DTO, DEVICES_LISTED audit event, invalid/missing/foreign IDs, secondary-device revocation and current-session revocation/cookie deletion.",
-            "Database state assertions for profile, avatar bytes, device state, session revocation and audit rows."
+            "Database state assertions for profile, avatar bytes, device state, session revocation and audit rows.",
+            "Expired/revoked session responses for all six methods; cross-site rejection for all four mutation methods; profile/avatar/device per-user 429/Retry-After/no-store; multipart request byte ceiling; concurrent device-revoke replay with one state-changing winner; audit actor session/device metadata; all six HTTP audit-failure rollback injections."
           ],
           "knownGaps": [
-            "HTTP failure-injection branches for database/audit write failures are not covered in this first batch; existing service integration tests continue to cover atomic rollback. A safe cross-process HTTP failure injection design is still required.",
-            "The test is enabled in default PR Shared CI via ACCOUNT_HTTP_TEST_ENABLED=true; it remains opt-in for local runs and requires the user-provided AUTH_PERSISTENCE_TEST_DATABASE_URL.",
-            "Next.js dev HTTP fetch did not expose Content-Length in the observed Response headers; the suite verifies the exact persisted/read-back avatar byte sequence and byte length instead of treating Content-Length exposure as a route contract."
+            "Content-Length was not exposed by the Next.js dev HTTP fetch harness; exact avatar persisted/read-back bytes and byte length are asserted instead. This is a harness observation, not a missing content-integrity contract."
           ],
-          "verifiedCommit": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
-          "prSharedCiRunId": 52253892300,
-          "prSharedCiJobId": 161591331610,
+          "verifiedCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+          "prSharedCiRunId": 52569431397,
+          "prSharedCiJobId": 162657507499,
           "httpSuiteExecutedMethodCount": 6,
-          "fullyAcceptedMethodCount": 0,
+          "fullyAcceptedMethodCount": 6,
           "sourceReview": {
             "routeMethods": 6,
             "routeFiles": 4,
@@ -7437,7 +7458,7 @@
             "responseContract": "Profile PATCH JSON; avatar GET private no-store raw bytes, avatar POST/DELETE JSON; devices GET and device DELETE no-store. Do not invent Cache-Control for profile or avatar mutation."
           },
           "pendingImplementation": {
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+            "status": "CI_VERIFIED_FULLY_ACCEPTED",
             "testFile": "tests/account-management-http.integration.test.ts",
             "methods": 6,
             "additions": [
@@ -7448,36 +7469,43 @@
               "Concurrent replay of one device-revoke request yields one state-changing winner and one 404, with one audit row.",
               "Success audit rows assert session/device actor context; failure-injection rollback remains for all six methods."
             ],
-            "outstanding": "Exact PR Shared CI for the extended HTTP suite; check Typecheck, formatting, 240-second suite timeout and all four suites."
+            "outstanding": "Exact PR Shared CI for the extended HTTP suite; check Typecheck, formatting, 240-second suite timeout and all four suites.",
+            "verifiedCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+            "prSharedCiRunId": 52569431397,
+            "prSharedCiJobId": 162657507499,
+            "conclusion": "success"
+          },
+          "executionNotes": [
+            "Enabled in default PR Shared CI via ACCOUNT_HTTP_TEST_ENABLED=true; local execution remains opt-in and requires user-provided AUTH_PERSISTENCE_TEST_DATABASE_URL."
+          ],
+          "sharedCiEvidence": {
+            "testFile": "tests/account-management-http.integration.test.ts",
+            "verifiedCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+            "prSharedCiRunId": 52569431397,
+            "prSharedCiJobId": 162657507499,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "allFourHttpSuites": "success",
+            "governanceUnitTests": 279,
+            "corePostgresIntegrationTests": 153,
+            "typecheck": "success",
+            "drizzleLifecycleBaselineIdempotency": "success",
+            "authAuditAclAndCleanup": "success",
+            "nextProductionBuild": "success",
+            "catalog": {
+              "physicalForeignKeyConstraints": 0,
+              "userDefinedTriggers": 0
+            }
           }
         },
-        "completedMethodCount": 28,
+        "completedMethodCount": 34,
         "implementedPendingCiMethodCount": 0,
         "pendingMethods": [
-          [
-            "GET",
-            "/api/account/avatar"
-          ],
-          [
-            "POST",
-            "/api/account/avatar"
-          ],
-          [
-            "DELETE",
-            "/api/account/avatar"
-          ],
-          [
-            "DELETE",
-            "/api/account/devices/[deviceId]"
-          ],
-          [
-            "GET",
-            "/api/account/devices"
-          ],
-          [
-            "PATCH",
-            "/api/account/profile"
-          ],
           [
             "PATCH",
             "/api/festivals/[id]"
@@ -7500,7 +7528,7 @@
           ]
         ],
         "secondBatchCalendarUser": {
-          "status": "SERIAL_QUEUE_AFTER_ACCOUNT_MANAGEMENT",
+          "status": "NEXT_ACTIVE_SUBPACKAGE",
           "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
           "testFile": "tests/calendar-user-http.integration.test.ts",
           "routePaths": [
@@ -7548,35 +7576,11 @@
           "fullyAcceptedMethodCount": 0
         },
         "httpSuiteExecutedMethodCount": 39,
-        "partiallyCoveredMethodCount": 11,
-        "fullyAcceptedMethodCount": 28,
+        "partiallyCoveredMethodCount": 5,
+        "fullyAcceptedMethodCount": 34,
         "methodsWithoutHttpSuite": 0,
-        "methodsWithOpenAcceptanceGaps": 11,
+        "methodsWithOpenAcceptanceGaps": 5,
         "methodsWithPartialHttpEvidence": [
-          [
-            "GET",
-            "/api/account/avatar"
-          ],
-          [
-            "POST",
-            "/api/account/avatar"
-          ],
-          [
-            "DELETE",
-            "/api/account/avatar"
-          ],
-          [
-            "DELETE",
-            "/api/account/devices/[deviceId]"
-          ],
-          [
-            "GET",
-            "/api/account/devices"
-          ],
-          [
-            "PATCH",
-            "/api/account/profile"
-          ],
           [
             "PATCH",
             "/api/festivals/[id]"
@@ -7757,23 +7761,54 @@
             "verifiedCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
             "prSharedCiRunId": 52565164971,
             "prSharedCiJobId": 162642375822
+          },
+          {
+            "status": "CI_VERIFIED_FULLY_ACCEPTED",
+            "name": "Account Management 6-method complete HTTP contract",
+            "methods": [
+              [
+                "PATCH",
+                "/api/account/profile"
+              ],
+              [
+                "GET",
+                "/api/account/avatar"
+              ],
+              [
+                "POST",
+                "/api/account/avatar"
+              ],
+              [
+                "DELETE",
+                "/api/account/avatar"
+              ],
+              [
+                "GET",
+                "/api/account/devices"
+              ],
+              [
+                "DELETE",
+                "/api/account/devices/[deviceId]"
+              ]
+            ],
+            "verifiedCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+            "prSharedCiRunId": 52569431397,
+            "prSharedCiJobId": 162657507499
           }
         ],
         "nextAcceptancePackage": {
           "status": "NEXT_ACTIVE_SUBPACKAGE",
-          "name": "Account Management 6-method complete HTTP contract acceptance",
-          "methods": 6,
-          "testFile": "tests/account-management-http.integration.test.ts",
+          "name": "Calendar user 5-method complete HTTP contract acceptance",
+          "methods": 5,
+          "testFile": "tests/calendar-user-http.integration.test.ts",
           "routes": [
-            "PATCH /api/account/profile",
-            "GET /api/account/avatar",
-            "POST /api/account/avatar",
-            "DELETE /api/account/avatar",
-            "GET /api/account/devices",
-            "DELETE /api/account/devices/[deviceId]"
+            "GET /api/festivals",
+            "POST /api/festivals",
+            "PATCH /api/festivals/[id]",
+            "DELETE /api/festivals/[id]",
+            "PATCH /api/settings"
           ],
-          "aggregation": "One existing account-management HTTP suite and shared profile/avatar/device/session ownership and audit boundary; one complete package.",
-          "queueAfter": "Calendar user 5 methods; serial only."
+          "aggregation": "One Calendar user HTTP suite, shared ownership/visibility/DTO/holiday-settings and audit transaction boundary; one complete package."
         }
       },
       "reconciledAtHead": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
@@ -20283,7 +20318,7 @@
       ]
     }
   },
-  "auditedHead": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+  "auditedHead": "838b932285cd2f037b07584e0444e81393ff4dc6",
   "auditedAt": "2026-12-30",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",
@@ -20421,12 +20456,12 @@
   },
   "httpAcceptanceEvidence": {
     "workItem": "GOV-API-001",
-    "sourceCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+    "sourceCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
     "pullRequest": 72,
     "workflow": {
       "event": "pull_request",
-      "runId": 52565164971,
-      "jobId": 162642375822,
+      "runId": 52569431397,
+      "jobId": 162657507499,
       "conclusion": "success"
     },
     "suite": "Four isolated Route Handler HTTP suites: Account Management, Auth/OPAQUE, Calendar admin, Calendar user.",
@@ -20437,15 +20472,15 @@
       "httpMethods": 39,
       "methodsWithDefaultPrSharedCiHttpSuiteExecutionEvidence": 39,
       "methodsWithoutHttpSuite": 0,
-      "fullyAcceptedMethods": 28
+      "fullyAcceptedMethods": 34
     },
     "suiteEvidence": [
       {
         "testFile": "tests/account-management-http.integration.test.ts",
         "methods": 6,
-        "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-        "runId": 52535333312,
-        "jobId": 162539054893,
+        "commit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+        "runId": 52569431397,
+        "jobId": 162657507499,
         "conclusion": "success",
         "testSummary": {
           "tests": 1,
@@ -20498,25 +20533,24 @@
       }
     ],
     "latestBatch": {
-      "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
-      "runId": 52565164971,
-      "jobId": 162642375822,
+      "commit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+      "runId": 52569431397,
+      "jobId": 162657507499,
       "conclusion": "success",
-      "testFile": "tests/calendar-admin-http.integration.test.ts",
+      "testFile": "tests/account-management-http.integration.test.ts",
       "testSummary": {
         "tests": 1,
         "pass": 1,
         "fail": 0,
         "skipped": 0
       },
-      "methods": 10,
-      "fullyAcceptedMethods": 10,
+      "methods": 6,
+      "fullyAcceptedMethods": 6,
       "assertions": [
-        "All nine mutation methods rejected cross-site HTTP with no-store/security headers and no DB change.",
-        "Six JSON-consuming methods exercised malformed JSON and configured body limits.",
-        "Anonymous/USER/expired/revoked session ordering, semantic YAML validation and invalid/missing IDs.",
-        "Annual import and activation transitions; statutory effective-window import adjustments; concurrent activation.",
-        "Success and rejected-operation audit metadata; prior 15 audit-failure rollback branches retained."
+        "Expired/revoked sessions; all four mutation CSRF guards; per-user 429/Retry-After/no-store for profile, avatar POST/DELETE, devices GET and device DELETE.",
+        "Multipart request ceiling distinct from file-size ceiling; byte-exact avatar readback.",
+        "Owner-scoped devices; secondary/current device/session revocation and cookie clearing; concurrent revoke replay has one winner.",
+        "All six HTTP audit-failure injection cases verify fail-closed/rollback; success audit rows include actor session/device metadata."
       ],
       "qualityGates": {
         "governanceUnitTests": 279,
@@ -20526,6 +20560,7 @@
         "authAuditAclAndCleanup": "success",
         "nextProductionBuild": "success"
       },
+      "allFourHttpSuites": "success",
       "catalog": {
         "physicalForeignKeyConstraints": 0,
         "userDefinedTriggers": 0
