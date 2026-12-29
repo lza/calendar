@@ -800,3 +800,11 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 
 
 **CI correction record (2026-12-29):** PR Shared CI Run `52502740162` / Job `162428518050` failed in the Calendar user test fixture setup, before the HTTP suite ran. The fixture name exceeded `CustomFestival.name VARCHAR(50)` because its 15-character prefix plus UUID exceeded the column bound. The test-only fixture was shortened to `Rollback ` + UUID (45 characters). This run does not verify any of the five new HTTP failure cases; keep status pending and the verified counter at 37 until a subsequent exact PR Shared CI succeeds.
+
+
+### GOV-API-001 — Calendar user exact PR Shared CI closeout (2026-12-29)
+
+- Exact HEAD `891969fe45a5fecb920201ba5b159669bc956860`; PR Shared CI Run `52534300879` / Job `162535467270`: success. The isolated Calendar user HTTP suite passed and CI PostgreSQL logs show all five targeted audit-failure injections.
+- The five cases verify HTTP fail-closed behavior and database rollback for custom festival list/create/update/delete and calendar settings save. Calendar user adds five CI-verified branches; GOV-API-001 total is **42** (7 Account Management + 15 Auth/OPAQUE + 15 Calendar admin + 5 Calendar user).
+- Canonical inventory remains 31 route files / 39 unique methods; 39/39 suite-executed; 0/39 without suite; 0/39 fully accepted. Branch-level failure proof does not constitute full method acceptance.
+- Calendar user package CLOSED. GOV-API-001 remains the sole ACTIVE Stage 1 G4 item. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local database/tests are claimed.

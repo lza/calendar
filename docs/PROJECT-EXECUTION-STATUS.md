@@ -7119,3 +7119,30 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Corrected the test-only fixture name to the bounded `Rollback ` prefix plus UUID (45 characters). No production behavior, schema, migration, workflow, or acceptance scope changed.
 - This failed run is not acceptance evidence: the five Calendar user audit-failure HTTP cases were not reached. Keep the package `IMPLEMENTED_PENDING_PR_SHARED_CI`, verified audit-failure count at **37**, and do not close or start another work package until a new exact PR Shared CI passes and confirms all five injected failures and assertions.
 - PR #72 remains Open / Draft / Unmerged. No local database or local tests are claimed.
+
+
+## 2026-12-29 — GOV-API-001 Calendar user consolidated HTTP audit-failure package exact PR Shared CI closeout
+
+- Exact implementation HEAD `891969fe45a5fecb920201ba5b159669bc956860`; PR Shared CI Run `52534300879`, Job `162535467270`: completed / success. Branch and PR head were verified at this commit. PR #72 remains Open / Draft / Unmerged.
+- The isolated `tests/calendar-user-http.integration.test.ts` suite passed. CI log explicitly reports: `Calendar user Route Handlers expose HTTP, ownership, persistence and audit outcomes` passed. PostgreSQL logs from the isolated Next.js process contain all five exact injected failures: CUSTOM_FESTIVALS_LISTED, CUSTOM_FESTIVAL_CREATED, CUSTOM_FESTIVAL_UPDATED, CUSTOM_FESTIVAL_DELETED and CALENDAR_SETTINGS_SAVED.
+- HTTP/database assertions in the suite cover list fail-closed behavior, create rollback/no inserted festival, update rollback/preserved original fields, delete rollback/preserved row, settings-save rollback/no partial row, and absence of the corresponding successful audit events. Existing USER/ADMIN success, authentication, scope, ownership, DTO and validation controls remain in the passing suite.
+- The fixture-only correction from the preceding failed run shortened the generated name to 45 characters, within `CustomFestival.name VARCHAR(50)`. No production route/service/schema/migration/workflow changes were made for the correction.
+- Exact Shared CI passed Typecheck, 279 governance/unit tests, 153 core PostgreSQL integration tests, the Calendar user HTTP suite, Drizzle lifecycle/baseline/idempotency and database policy gates, and Next.js production build. Temporary test-only audit triggers were removed; final PostgreSQL catalog checks passed with zero user-defined triggers and zero physical foreign keys.
+- Calendar user adds five new CI-verified audit-failure branches. GOV-API-001 total is now **42** (7 Account Management + 15 Auth/OPAQUE + 15 Calendar admin + 5 Calendar user). Canonical inventory remains 31 route files / 39 unique methods; 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted. Branch-level failure evidence is not full HTTP-method acceptance.
+- Calendar user package CLOSED. GOV-API-001 remains the sole ACTIVE item in Stage 1 G4; do not activate another work item until the next complete serial work-package boundary is selected from the existing source inventory/backlog and documented. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED.
+- No local PostgreSQL database or local test execution is claimed. PR #72 remains Open / Draft / Unmerged.
+
+### 十阶段 × G0–G4 状态
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO 架构 | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 身份 / 授权 / 审计 / 多租户 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL 无物理外键 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 逻辑引用 / 应用层完整性 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM 权威切换 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO 分离 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar 应用 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |

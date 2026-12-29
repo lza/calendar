@@ -3542,3 +3542,15 @@ No local PostgreSQL database or local tests are claimed. PR #72 remains Open / D
 
 
 **CI correction record (2026-12-29):** PR Shared CI Run `52502740162` / Job `162428518050` failed in the Calendar user test fixture setup, before the HTTP suite ran. The fixture name exceeded `CustomFestival.name VARCHAR(50)` because its 15-character prefix plus UUID exceeded the column bound. The test-only fixture was shortened to `Rollback ` + UUID (45 characters). This run does not verify any of the five new HTTP failure cases; keep status pending and the verified counter at 37 until a subsequent exact PR Shared CI succeeds.
+
+
+### 112.4 Exact PR Shared CI acceptance and closeout
+
+- Exact implementation HEAD `891969fe45a5fecb920201ba5b159669bc956860`; PR Shared CI Run `52534300879`, Job `162535467270`: completed / success.
+- The default isolated `tests/calendar-user-http.integration.test.ts` suite passed. CI output explicitly records `Calendar user Route Handlers expose HTTP, ownership, persistence and audit outcomes` as passed. PostgreSQL logs from the isolated Next.js process contain all five targeted injected failures: CUSTOM_FESTIVALS_LISTED, CUSTOM_FESTIVAL_CREATED, CUSTOM_FESTIVAL_UPDATED, CUSTOM_FESTIVAL_DELETED and CALENDAR_SETTINGS_SAVED.
+- The suite's actual HTTP and database assertions cover list fail-closed behavior, create rollback, update rollback preserving original fields, delete rollback preserving the row, settings-save rollback with no partial row, and no corresponding successful audit event. Existing success/authorization/ownership/DTO/validation controls also passed.
+- Shared CI passed Typecheck, 279 governance/unit tests, 153 core PostgreSQL integration tests, Drizzle lifecycle/baseline/idempotency and database policy gates, and Next.js production build. Temporary test-only triggers were removed; final catalog checks passed with zero user-defined triggers and zero physical foreign keys.
+- The fixture-only correction changed the overlength test name to `Rollback ` + UUID (45 characters), within `CustomFestival.name VARCHAR(50)`; no production code or schema changed.
+- Five new branches are CI_VERIFIED. GOV-API-001 total: **42** (7 Account Management + 15 Auth/OPAQUE + 15 Calendar admin + 5 Calendar user). Canonical inventory remains 31 route files / 39 methods, 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted. Branch-level failure evidence is not full method acceptance.
+- Calendar user package CLOSED. GOV-API-001 remains the sole ACTIVE item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.
+- This exact CI closeout supersedes the preceding pending-acceptance and fixture-correction status notes; those notes remain as historical records of the initial implementation and failed attempt.
