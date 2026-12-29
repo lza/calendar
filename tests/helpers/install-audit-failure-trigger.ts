@@ -21,7 +21,10 @@ before(async () => {
       CREATE OR REPLACE FUNCTION public."${auditFunction}"() RETURNS trigger LANGUAGE plpgsql AS $body$
       DECLARE spec jsonb;
       BEGIN
-        spec := nullif(current_setting('carve_time.audit_failure', true), '')::jsonb;
+        spec := COALESCE(
+          NULLIF(current_setting('carve_time.audit_failure', true), '')::jsonb,
+          NULLIF(convert_from(decode(current_setting('carve_time.audit_failure_b64', true), 'base64'), 'UTF8'), '')::jsonb
+        );
         IF spec IS NOT NULL AND spec ->> 'table' = 'AuthAuditEvent'
           AND to_jsonb(NEW) ->> 'userId' = spec ->> 'userId'
           AND to_jsonb(NEW) ->> 'eventType' = spec ->> 'eventType' THEN
@@ -35,7 +38,10 @@ before(async () => {
       CREATE OR REPLACE FUNCTION public."${auditFunction}_session"() RETURNS trigger LANGUAGE plpgsql AS $body$
       DECLARE spec jsonb;
       BEGIN
-        spec := nullif(current_setting('carve_time.audit_failure', true), '')::jsonb;
+        spec := COALESCE(
+          NULLIF(current_setting('carve_time.audit_failure', true), '')::jsonb,
+          NULLIF(convert_from(decode(current_setting('carve_time.audit_failure_b64', true), 'base64'), 'UTF8'), '')::jsonb
+        );
         IF spec IS NOT NULL AND spec ->> 'table' = 'AuthSession'
           AND to_jsonb(NEW) ->> 'userId' = spec ->> 'userId'
           AND to_jsonb(NEW) ->> 'revokedAt' IS NOT NULL THEN

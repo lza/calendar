@@ -5,11 +5,12 @@ import { createServer } from "node:net";
 import { rm } from "node:fs/promises";
 import { test } from "node:test";
 import path from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "../lib/db/client";
 import { authAuditEvent, authDevice, authSession, user } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import "./helpers/install-audit-failure-trigger";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const explicitlyEnabled = process.env["ACCOUNT_HTTP_TEST_ENABLED"] === "true";
@@ -148,6 +149,15 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     const currentSession = await createSession(ownerId, deviceA);
     const secondarySession = await createSession(ownerId, deviceB);
     const rateLimitSession = await createSession(rateLimitUserId, null);
+    const auditFailureUserId = await createAccount("account-http-audit-failure");
+    const auditFailureSession = await createSession(auditFailureUserId, null);
+    const auditFailureSpec = Buffer.from(JSON.stringify({
+      table: "AuthAuditEvent",
+      userId: auditFailureUserId,
+      eventType: "PROFILE_UPDATED",
+      message: "injected HTTP profile audit failure",
+    }), "utf8").toString("base64");
+    const auditFailurePgOptions = "-c carve_time.audit_failure_b64=" + auditFailureSpec;
 
     child = spawn(process.execPath, [
       path.join(process.cwd(), "node_modules/next/dist/bin/next"),
@@ -160,6 +170,7 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
         ...process.env,
         DATABASE_URL: databaseUrl,
         DATABASE_ENVIRONMENT: "test",
+        PGOPTIONS: [process.env.PGOPTIONS?.trim(), auditFailurePgOptions].filter(Boolean).join(" "),
         AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
         NEXT_DIST_DIR: distDir,
         NEXT_TELEMETRY_DISABLED: "1",
@@ -216,6 +227,29 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.equal(profileBody.user.role, "USER");
     const [storedProfile] = await db.select({ nickname: user.nickname }).from(user).where(eq(user.id, ownerId));
     assert.equal(storedProfile?.nickname, "HTTP验收昵称");
+
+    // A separate HTTP-process PostgreSQL startup GUC injects an audit append
+    // failure after the profile UPDATE. The handler must fail closed and the
+    // service transaction must roll back the nickname mutation.
+    const [profileBeforeInjectedFailure] = await db.select({ nickname: user.nickname })
+      .from(user).where(eq(user.id, auditFailureUserId));
+    assert.ok(profileBeforeInjectedFailure);
+    const injectedProfileFailure = await send("/api/account/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nickname: "不得持久化" }),
+    }, auditFailureSession.token);
+    assert.equal(injectedProfileFailure.status, 500, serverOutput);
+    assert.deepEqual(await injectedProfileFailure.json(), { message: "个人信息保存失败，请稍后重试" });
+    const [profileAfterInjectedFailure] = await db.select({ nickname: user.nickname })
+      .from(user).where(eq(user.id, auditFailureUserId));
+    assert.equal(profileAfterInjectedFailure?.nickname, profileBeforeInjectedFailure.nickname);
+    const failedProfileAuditRows = await db.select({ id: authAuditEvent.id })
+      .from(authAuditEvent).where(and(
+        eq(authAuditEvent.userId, auditFailureUserId),
+        eq(authAuditEvent.eventType, "PROFILE_UPDATED"),
+      ));
+    assert.equal(failedProfileAuditRows.length, 0);
 
     // Avatar GET is audited even when no avatar exists.
     const missingAvatar = await send("/api/account/avatar", {}, currentSession.token);

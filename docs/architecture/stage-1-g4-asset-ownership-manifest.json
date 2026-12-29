@@ -18438,5 +18438,24 @@
       ]
     },
     "acceptanceBoundary": "Suite execution evidence only. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending for all 39 methods."
+  },
+  "httpFailureInjection": {
+    "workItem": "GOV-API-001",
+    "state": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+    "transport": "Test-only PostgreSQL startup GUC passed only to the isolated Next.js HTTP process as PGOPTIONS=-c carve_time.audit_failure_b64=<base64-json>.",
+    "matching": "Temporary AuthAuditEvent trigger decodes the setting and matches fixture userId plus canonical eventType; existing transaction-local carve_time.audit_failure remains supported for service-level tests.",
+    "cleanup": "Existing tests/helpers/install-audit-failure-trigger.ts bootstrap and scripts/cleanup-test-audit-triggers.mjs cleanup; no persistent control table or production schema/runtime change.",
+    "firstSlice": {
+      "method": "PATCH /api/account/profile",
+      "eventType": "PROFILE_UPDATED",
+      "expectedHttpStatus": 500,
+      "assertions": [
+        "stable route error body",
+        "nickname remains unchanged after transaction rollback",
+        "no PROFILE_UPDATED success audit row persists",
+        "existing successful profile update remains the control path"
+      ]
+    },
+    "acceptanceBoundary": "One implemented HTTP failure slice only; exact PR Shared CI pending. The 39/39 suite-execution count is unchanged and 0/39 methods are fully accepted. Other applicable route failure/catch/rollback/fail-closed branches remain pending."
   }
 }

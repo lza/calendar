@@ -3213,3 +3213,23 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - The six methods reconciled from stale per-method records are `PATCH /api/account/password` and the five OPAQUE recovery routes: recovery registration start/finish, recovery start, confirm-email and verify-code. Their actual HTTP calls are present in the current OPAQUE suite and the suite ran successfully in the exact current-head PR Shared CI.
 - Updated the existing Manifest, route crosswalks, active acceptance plan, execution ledger and central traceability row. No parallel matrix was created. Counters are now 39/39 with suite execution evidence, 0/39 without a suite, and 0/39 fully accepted.
 - Acceptance remains open: HTTP-level DB/audit failure injection and applicable route catch/internal-failure/rollback/fail-closed assertions remain pending for all applicable methods. This reconciliation does not close GOV-API-001 or activate the next G4 queue item. PR #72 remains Open / Draft / Unmerged.
+
+
+## 100. GOV-API-001 — cross-process HTTP audit-failure injection and first rollback assertion (2026-12-29)
+
+### 100.1 Evidence and design
+
+- The existing `installAuditFailureTrigger` test helper configures `carve_time.audit_failure` with transaction-local `set_config(..., true)`. That mechanism correctly tests service transactions on the same PostgreSQL connection, but it cannot control a Route Handler running in a separate Next.js process with an independent PostgreSQL pool.
+- The HTTP failure-injection transport is test-only PostgreSQL connection startup configuration: the isolated Next.js process receives `PGOPTIONS=-c carve_time.audit_failure_b64=<base64-json>`. The existing temporary audit trigger decodes this setting and matches both the fixture `userId` and canonical `eventType`. The trigger remains installed only by the existing test bootstrap and is removed by `scripts/cleanup-test-audit-triggers.mjs`.
+- The mechanism adds no production route behavior, production schema, persistent test-control table, or new database authority. Existing transaction-local GUC injection remains supported for service-level tests; HTTP injection is isolated to the spawned server process.
+
+### 100.2 First bounded HTTP failure slice
+
+- Extend `tests/account-management-http.integration.test.ts` for actual `PATCH /api/account/profile`: target one dedicated fixture account and `PROFILE_UPDATED` audit event; send a real authenticated HTTP request while the Next.js server's PostgreSQL connections carry the injected setting.
+- Acceptance assertions: HTTP 500 and the route's stable error body; the pre-request nickname remains unchanged because the profile update and audit append share one transaction; no `PROFILE_UPDATED` row persists. Existing successful profile update assertions remain as the unaffected control path.
+- This closes only the first applicable HTTP audit-failure slice after its exact PR Shared CI passes. It does not close the other 38 methods or imply that every route has an audit event; method-specific applicability and catch/rollback/fail-closed branches remain individually pending.
+
+### 100.3 Verification boundary
+
+- The default integration runner already installs temporary triggers for the core integration group and runs the isolated account/OPAQUE HTTP suites under Shared CI; its existing cleanup stage removes the temporary triggers and the final ACL/no-trigger checks remain mandatory.
+- The current commit records implementation pending exact PR Shared CI. No local PostgreSQL database or local tests are assumed or reported.

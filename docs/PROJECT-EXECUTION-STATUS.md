@@ -6777,3 +6777,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - 文档提交 `6521b0fad118d76f5baa0b5fc8981ca7af67f32b` 的 PR Shared CI Run `52432776636` / Job `162196221946` 在 `Validate global requirement traceability matrix` 失败；诊断为 GOV-API-001 的 CI_VERIFIED 证据栏缺少可识别的 commit SHA（此前误写成字面占位符 `${head}`）。
 - 当前修复仅将该证据栏替换为真实测试证据 commit `9ef0f013ca2b8be2004d643dcf40f82f6f8919c4` 和 PR Shared CI Run `52428984504` / Job `162183441441`（success）。不改变 39/39 suite-execution 计数；失败注入与适用分支仍 PENDING。等待本修复提交的 PR Shared CI。
+
+
+## 2026-12-29 — GOV-API-001 cross-process HTTP audit-failure injection, first slice
+
+- Source review identified why the existing service-level failure injector could not prove Route Handler failure behavior: `set_config('carve_time.audit_failure', ..., true)` is transaction-local to the test connection, while actual HTTP calls execute in a separate Next.js process and PostgreSQL pool.
+- Implemented a test-only cross-process transport using a base64-encoded JSON PostgreSQL startup GUC passed only to the isolated Next.js child process through `PGOPTIONS`. The existing temporary audit trigger decodes and matches the fixture user and event type; no production schema/runtime behavior or persistent control table is added.
+- Added the first actual-handler failure case to `PATCH /api/account/profile`: injected `PROFILE_UPDATED` audit append failure must return HTTP 500, preserve the original nickname through transaction rollback, and leave no success audit row. Existing successful profile mutation remains the control case.
+- The test uses the existing trigger bootstrap and cleanup lifecycle. Exact PR Shared CI for this commit is pending; no local database or local test run is claimed.
+- GOV-API-001 counters remain 39/39 methods with default PR Shared CI HTTP-suite execution evidence, 0/39 without a suite, and 0/39 fully accepted. This commit adds one HTTP failure-branch assertion but does not mark the method fully accepted until its exact CI passes and all other applicable branches are reconciled. The remaining methods' applicable failure/catch/rollback/fail-closed coverage remains PENDING.
+- GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
