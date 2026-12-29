@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
+    "commit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
     "trackedBlobCount": 481,
     "generatedAt": "2026-12-29",
     "treeTruncated": false
@@ -5583,7 +5583,7 @@
       ]
     },
     "routeHandlerAudit": {
-      "auditedHead": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
+      "auditedHead": "a072c19fc8c63233a37450bdf6b803544f97ead3",
       "trackedRouteHandlerCount": 31,
       "methodAndDirectServiceInventory": [
         {
@@ -5917,13 +5917,13 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "session; rate-limit; opaque-recovery-code-store; opaque-login-state; opaque-server",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -5933,7 +5933,7 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
           },
           "auditFailureEvidence": {
             "status": "CI_VERIFIED",
@@ -5954,6 +5954,25 @@
               "ROTATE preserves ten original hashes unconsumed/unrevoked and proof-consumption rollback",
               "no corresponding SUCCESS audit row"
             ]
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "feature-disabled 404 and unauthenticated 401",
+              "invalid request shape 422",
+              "INITIAL issuance and ROTATE with ten digest-only codes",
+              "invalid fresh proof returns 409, consumes only one-time login state and preserves all prior codes",
+              "proof replay rejection",
+              "both OPAQUE_RECOVERY_CODES_CREATED and OPAQUE_RECOVERY_CODES_ROTATED audit failures roll back code rows and proof consumption",
+              "configured body limit and IP/user rate limits"
+            ],
+            "nonApplicable": [
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -5968,13 +5987,13 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "session; rate-limit; password-change; auth schemas",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -5984,7 +6003,25 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "PATCH",
+            "scenarios": [
+              "unauthenticated rejection",
+              "Zod and 16 KiB body validation",
+              "wrong current password and OPAQUE credential-scheme conflict",
+              "successful password update, credential-version increment and prior-session revocation",
+              "PASSWORD_CHANGED audit failure rolls back hash/version/reset-token/session state",
+              "IP/user rate limits"
+            ],
+            "nonApplicable": [
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6221,13 +6258,13 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "session; rate-limit; device-enrollment",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6237,7 +6274,25 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "authentication/origin/content-type checks",
+              "bounded-body and Zod validation including 413/415/422",
+              "invalid, stale, replayed and concurrent proof outcomes",
+              "successful device creation and Session binding",
+              "DEVICE_ENROLLED audit failure rolls back challenge/device/session state",
+              "IP/user rate limits"
+            ],
+            "nonApplicable": [
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6250,13 +6305,13 @@
             "403",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "session; rate-limit; device-enrollment",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6266,7 +6321,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "unauthenticated and cross-origin rejection",
+              "challenge issuance/replacement and persisted one-time challenge state",
+              "DEVICE_ENROLLMENT_CHALLENGE_ISSUED audit failure rolls back challenge",
+              "IP/user rate limits"
+            ],
+            "nonApplicable": [
+              "request body parsing: route is bodyless",
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6277,13 +6349,13 @@
           "explicitStatusCodes": [
             "422"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "password-reset; password-reset-request-audit; email-control; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6293,7 +6365,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "same generic response for unknown, legacy and OPAQUE identities",
+              "successful SMTP delivery and rejected-recipient failure",
+              "digest-only reset token persistence and generic public response",
+              "PASSWORD_RESET_REQUESTED audit failure preserves transactional state boundary",
+              "bounded-body/schema and IP/email rate limits"
+            ],
+            "nonApplicable": [
+              "authenticated session: public recovery request"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6306,13 +6395,13 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "password verification; session; login-audit; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6322,7 +6411,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "legacy credential success and invalid credential rejection",
+              "OPAQUE-only credential is not accepted by legacy password flow",
+              "cookie/session creation only after credential-version checks",
+              "bounded-body/schema and IP/email rate limits",
+              "LOGIN_SUCCESS audit failure rolls back session creation and cookie issuance"
+            ],
+            "nonApplicable": [
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6333,13 +6439,13 @@
           "explicitStatusCodes": [
             "200"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "session",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6349,7 +6455,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "authenticated session revocation and cookie clearing",
+              "repeated logout is idempotent",
+              "LOGOUT audit failure preserves the original active session and does not clear cookie"
+            ],
+            "nonApplicable": [
+              "request body parsing: no request body contract",
+              "rate limit: route declares no bucket",
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6362,13 +6485,13 @@
             "404",
             "422"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "opaque-login-state; opaque-server; opaque-login; session; login-audit; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6378,7 +6501,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "feature-disabled 404",
+              "invalid, stale, replayed and concurrent challenge/proof outcomes",
+              "session cookie only for one valid single-use challenge",
+              "audit failure leaves no session/cookie",
+              "configured body limit and IP/challenge rate limits"
+            ],
+            "nonApplicable": [
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6392,13 +6532,13 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "opaque-server; opaque-dummy-record; opaque-identifiers; opaque-login-state; login-audit; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6408,7 +6548,26 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "feature-disabled 404",
+              "unknown-account dummy response and legacy/OPAQUE identity behavior",
+              "malformed schema and configured body limit",
+              "challenge persistence and no credential disclosure",
+              "OPAQUE_LOGIN_CHALLENGE_ISSUED audit failure rolls back challenge",
+              "IP/email rate limits"
+            ],
+            "nonApplicable": [
+              "authenticated session: public login start",
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6421,13 +6580,13 @@
             "404",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "opaque-account-recovery-email; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6437,7 +6596,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "feature-disabled 404",
+              "invalid/expired/replayed token rejection and successful EMAIL_VERIFIED transition",
+              "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED audit failure rollback",
+              "default body limit and IP/token rate limits"
+            ],
+            "nonApplicable": [
+              "authenticated session: bearer-token flow",
+              "SMTP delivery: consumes email token"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6451,13 +6627,13 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "opaque-account-recovery-completion; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6467,7 +6643,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "feature-disabled 404",
+              "invalid/missing challenge rejection",
+              "successful credential replacement and one-time challenge consumption",
+              "OPAQUE_ACCOUNT_RECOVERY_COMPLETED audit failure rolls back credential/challenge/session state",
+              "configured 40 KiB body limit and IP/challenge rate limits"
+            ],
+            "nonApplicable": [
+              "authenticated session: recovery challenge authorizes flow"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6481,13 +6674,13 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "opaque-recovery-registration; opaque-server; opaque-identifiers; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6497,7 +6690,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "feature-disabled 404",
+              "invalid/missing recovery transaction rejection",
+              "successful recovery registration challenge",
+              "OPAQUE_RECOVERY_REGISTRATION_STARTED audit failure rollback",
+              "configured 12 KiB body limit and IP/transaction rate limits"
+            ],
+            "nonApplicable": [
+              "authenticated session: email/code recovery transaction authorizes flow"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6509,13 +6719,13 @@
             "404",
             "422"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "opaque-account-recovery-email; password-reset-email-control; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6525,7 +6735,25 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "feature-disabled 404 and invalid-email 422",
+              "same enumeration-safe response for unknown, legacy and OPAQUE identities",
+              "deferred SMTP success and recipient rejection",
+              "pending recovery/token digest persistence with no bearer token in HTTP response",
+              "OPAQUE_ACCOUNT_RECOVERY_STARTED audit failure and asynchronous failure behavior",
+              "default body limit and IP/email rate limits"
+            ],
+            "nonApplicable": [
+              "authenticated session: public recovery start"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6538,13 +6766,13 @@
             "404",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "opaque-recovery-code-consumption; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6554,7 +6782,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "feature-disabled 404",
+              "invalid code, successful one-time consumption and replay rejection",
+              "OPAQUE_RECOVERY_CODE_CONSUMED audit failure rollback",
+              "default body limit and IP/transaction rate limits"
+            ],
+            "nonApplicable": [
+              "authenticated session: recovery transaction/code flow",
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6569,13 +6814,13 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "opaque-registration; session; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6585,7 +6830,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "feature-disabled 404 and anonymous 401",
+              "invalid schema 422",
+              "successful credential registration and replay rejection",
+              "OPAQUE_REGISTRATION_COMPLETED audit failure rolls back challenge/credential",
+              "configured body limit and IP/user rate limits"
+            ],
+            "nonApplicable": [
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6600,13 +6862,13 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "opaque-registration; opaque-server; session; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6616,7 +6878,24 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "feature-disabled 404 and anonymous 401",
+              "wrong current password returns 401 without challenge/audit side effects",
+              "successful challenge issuance and stale/duplicate-state handling",
+              "OPAQUE_REGISTRATION_STARTED audit failure rolls back challenge",
+              "configured body limit and IP/user rate limits"
+            ],
+            "nonApplicable": [
+              "SMTP delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6629,13 +6908,13 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "account-registration; password; auth schemas; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6645,7 +6924,26 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "successful account/credential creation",
+              "duplicate identity and enumeration-safe response",
+              "malformed JSON and Zod rejection",
+              "bounded-body 413",
+              "IP and email rate limits with Retry-After/no-store",
+              "USER_REGISTERED audit failure returns fail-closed HTTP and rolls back User/Credential/audit state"
+            ],
+            "nonApplicable": [
+              "authentication required: public registration",
+              "SMTP deferred delivery"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6658,13 +6956,13 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "password-reset-consumption; password; auth schemas; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6674,7 +6972,23 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "acceptance": "Exact default PR Shared CI proves the complete applicable HTTP method contract, persisted-state outcomes and source-backed non-applicability disposition."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "valid token consumption and credential/session revocation",
+              "expired/replayed token and unsupported OPAQUE reset token rejection",
+              "PASSWORD_RESET_COMPLETED audit failure rolls back token/credential/session mutation",
+              "bounded-body/schema and IP/email rate limits"
+            ],
+            "nonApplicable": [
+              "SMTP delivery: token consumption does not send mail"
+            ],
+            "evidenceCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
           }
         },
         {
@@ -6771,7 +7085,7 @@
         }
       ],
       "httpTestExecution": {
-        "auditedHead": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+        "auditedHead": "a072c19fc8c63233a37450bdf6b803544f97ead3",
         "optInSuite": "tests/opaque-login-http.integration.test.ts",
         "optInPaths": [
           "/api/auth/opaque/login/start",
@@ -6790,12 +7104,20 @@
         "optInFlag": "OPAQUE_HTTP_TEST_ENABLED=true",
         "currentSharedCi": "ACCOUNT_HTTP_TEST_ENABLED=true; CALENDAR_USER_HTTP_TEST_ENABLED=true; CALENDAR_ADMIN_HTTP_TEST_ENABLED=true; OPAQUE_HTTP_TEST_ENABLED=true",
         "disabledRouteSuite": {
-          "source": "tests/opaque-login-routes.test.ts",
+          "source": "tests/opaque-login-http.integration.test.ts",
           "paths": [
             "/api/auth/opaque/login/start",
-            "/api/auth/opaque/login/finish"
+            "/api/auth/opaque/login/finish",
+            "/api/auth/opaque/registration/start",
+            "/api/auth/opaque/registration/finish",
+            "/api/auth/opaque/recovery/start",
+            "/api/auth/opaque/recovery/confirm-email",
+            "/api/auth/opaque/recovery/verify-code",
+            "/api/auth/opaque/recovery/registration/start",
+            "/api/auth/opaque/recovery/registration/finish",
+            "/api/account/opaque-recovery-codes"
           ],
-          "evidence": "Feature-disabled 404 handler behavior only."
+          "evidence": "Actual isolated Next.js HTTP process restarted with OPAQUE_PROTOTYPE_ENABLED=false; all ten methods return their exact 404 contract before rate-limit/auth/body side effects, proven with each IP bucket pre-seeded at its ceiling."
         },
         "serviceIntegrationLimitation": "Service/DB integration suites are not counted as Route Handler HTTP coverage.",
         "draftPrGate": "The PR test-layer mapping gate defers Draft PRs; Draft status is not a passing test-layer mapping result.",
@@ -6831,10 +7153,10 @@
             "testFile": "tests/opaque-login-http.integration.test.ts",
             "flag": "OPAQUE_HTTP_TEST_ENABLED=true",
             "methods": 19,
-            "status": "CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
-            "verifiedHead": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
-            "sharedCiRun": 52428984504,
-            "sharedCiJob": 162183441441,
+            "status": "CI_VERIFIED_FULLY_ACCEPTED",
+            "verifiedHead": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "sharedCiRun": 52555518775,
+            "sharedCiJob": 162608786771,
             "routeMethods": [
               [
                 "POST",
@@ -6921,7 +7243,9 @@
               "pass": 1,
               "fail": 0,
               "skipped": 0
-            }
+            },
+            "acceptedUniqueMethods": 18,
+            "acceptance": "18 Auth/OPAQUE unique methods fully accepted; one additional PATCH /api/account/profile call overlaps the Account Management suite and is counted once."
           }
         ],
         "runnerIsolation": {
@@ -6949,21 +7273,33 @@
           "uniqueMethodsWithExactDefaultPrSharedCiEvidence": 39,
           "totalMethods": 39,
           "methodsWithoutHttpSuite": 0,
-          "fullyAcceptedMethods": 0,
+          "fullyAcceptedMethods": 18,
           "latestBatch": {
-            "methods": 6,
+            "methods": 18,
             "routes": [
-              "PATCH /api/account/password",
-              "POST /api/auth/opaque/recovery/registration/start",
-              "POST /api/auth/opaque/recovery/registration/finish",
+              "POST /api/auth/register",
+              "POST /api/auth/login",
+              "POST /api/auth/logout",
+              "POST /api/auth/forgot-password",
+              "POST /api/auth/reset-password",
+              "POST /api/auth/device-enrollment/start",
+              "POST /api/auth/device-enrollment/finish",
+              "POST /api/auth/opaque/login/start",
+              "POST /api/auth/opaque/login/finish",
+              "POST /api/auth/opaque/registration/start",
+              "POST /api/auth/opaque/registration/finish",
               "POST /api/auth/opaque/recovery/start",
               "POST /api/auth/opaque/recovery/confirm-email",
-              "POST /api/auth/opaque/recovery/verify-code"
+              "POST /api/auth/opaque/recovery/verify-code",
+              "POST /api/auth/opaque/recovery/registration/start",
+              "POST /api/auth/opaque/recovery/registration/finish",
+              "PATCH /api/account/password",
+              "POST /api/account/opaque-recovery-codes"
             ],
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
-            "prSharedCiRunId": 52428984504,
-            "prSharedCiJobId": 162183441441,
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771,
             "jobConclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6971,9 +7307,9 @@
               "fail": 0,
               "skipped": 0
             },
-            "evidenceType": "Exact-current-head Shared CI re-execution reconciled previously stale per-method manifest flags; test calls already existed in the suite."
+            "evidenceType": "Method-level full contract acceptance: status/body/headers/cookies/cache, auth ordering, all applicable rate limits and Retry-After, body/Zod parsing, persisted before/after state, audit rollback, replay/concurrency, feature-disabled gates and deferred SMTP outcomes."
           },
-          "partialAcceptanceLimit": "HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending for every method."
+          "partialAcceptanceLimit": "21 of 39 methods remain open for full method-level acceptance; the 18 Auth/OPAQUE methods below are fully accepted."
         }
       },
       "activeAcceptancePlan": {
@@ -6989,7 +7325,7 @@
           "ssoCoreMethods": 18,
           "remainingMethods": []
         },
-        "currentAcceptance": "39 of 39 unique HTTP methods have actual-handler suites executed successfully in default PR Shared CI; 0 methods lack an HTTP suite; 0 of 39 are fully accepted because HTTP audit/database failure injection and applicable catch/internal-failure branches remain PENDING.",
+        "currentAcceptance": "18 of 39 unique HTTP methods are fully accepted (Auth/OPAQUE 18); 21 remain open. All 39 have default PR Shared CI HTTP suite execution evidence; 0 lack a suite.",
         "requiredEvidence": [
           "Invoke the actual exported Route Handler method.",
           "Assert status, response body/DTO, headers, cookies and cache behavior.",
@@ -7055,9 +7391,94 @@
           "httpSuiteExecutedMethodCount": 6,
           "fullyAcceptedMethodCount": 0
         },
-        "completedMethodCount": 0,
+        "completedMethodCount": 18,
         "implementedPendingCiMethodCount": 0,
-        "pendingMethods": [],
+        "pendingMethods": [
+          [
+            "GET",
+            "/api/account/avatar"
+          ],
+          [
+            "POST",
+            "/api/account/avatar"
+          ],
+          [
+            "DELETE",
+            "/api/account/avatar"
+          ],
+          [
+            "DELETE",
+            "/api/account/devices/[deviceId]"
+          ],
+          [
+            "GET",
+            "/api/account/devices"
+          ],
+          [
+            "PATCH",
+            "/api/account/profile"
+          ],
+          [
+            "PATCH",
+            "/api/admin/annual-schedules/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/admin/annual-schedules/[id]"
+          ],
+          [
+            "POST",
+            "/api/admin/annual-schedules/import"
+          ],
+          [
+            "PATCH",
+            "/api/admin/china-festivals/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/admin/china-festivals/[id]"
+          ],
+          [
+            "GET",
+            "/api/admin/china-festivals"
+          ],
+          [
+            "POST",
+            "/api/admin/china-festivals"
+          ],
+          [
+            "PATCH",
+            "/api/admin/holiday-rules/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/admin/holiday-rules/[id]"
+          ],
+          [
+            "POST",
+            "/api/admin/holiday-rules/import"
+          ],
+          [
+            "PATCH",
+            "/api/festivals/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/festivals/[id]"
+          ],
+          [
+            "GET",
+            "/api/festivals"
+          ],
+          [
+            "POST",
+            "/api/festivals"
+          ],
+          [
+            "PATCH",
+            "/api/settings"
+          ]
+        ],
         "secondBatchCalendarUser": {
           "status": "CI_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
@@ -7107,10 +7528,10 @@
           "fullyAcceptedMethodCount": 0
         },
         "httpSuiteExecutedMethodCount": 39,
-        "partiallyCoveredMethodCount": 31,
-        "fullyAcceptedMethodCount": 0,
+        "partiallyCoveredMethodCount": 21,
+        "fullyAcceptedMethodCount": 18,
         "methodsWithoutHttpSuite": 0,
-        "methodsWithOpenAcceptanceGaps": 39,
+        "methodsWithOpenAcceptanceGaps": 21,
         "methodsWithPartialHttpEvidence": [
           [
             "GET",
@@ -7131,14 +7552,6 @@
           [
             "GET",
             "/api/account/devices"
-          ],
-          [
-            "POST",
-            "/api/account/opaque-recovery-codes"
-          ],
-          [
-            "PATCH",
-            "/api/account/password"
           ],
           [
             "PATCH",
@@ -7183,70 +7596,6 @@
           [
             "POST",
             "/api/admin/holiday-rules/import"
-          ],
-          [
-            "POST",
-            "/api/auth/device-enrollment/finish"
-          ],
-          [
-            "POST",
-            "/api/auth/device-enrollment/start"
-          ],
-          [
-            "POST",
-            "/api/auth/forgot-password"
-          ],
-          [
-            "POST",
-            "/api/auth/login"
-          ],
-          [
-            "POST",
-            "/api/auth/logout"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/login/finish"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/login/start"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/recovery/confirm-email"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/recovery/registration/finish"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/recovery/registration/start"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/recovery/start"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/recovery/verify-code"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/registration/finish"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/registration/start"
-          ],
-          [
-            "POST",
-            "/api/auth/register"
-          ],
-          [
-            "POST",
-            "/api/auth/reset-password"
           ],
           [
             "PATCH",
@@ -7297,9 +7646,112 @@
             "skipped": 0
           }
         },
-        "ssoCoreMethodsExecuted": 3
+        "ssoCoreMethodsExecuted": 3,
+        "completedBatches": [
+          {
+            "status": "CI_VERIFIED_FULLY_ACCEPTED",
+            "name": "Auth / OPAQUE 18-method complete HTTP contract",
+            "methods": [
+              [
+                "POST",
+                "/api/auth/register"
+              ],
+              [
+                "POST",
+                "/api/auth/login"
+              ],
+              [
+                "POST",
+                "/api/auth/logout"
+              ],
+              [
+                "POST",
+                "/api/auth/forgot-password"
+              ],
+              [
+                "POST",
+                "/api/auth/reset-password"
+              ],
+              [
+                "POST",
+                "/api/auth/device-enrollment/start"
+              ],
+              [
+                "POST",
+                "/api/auth/device-enrollment/finish"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/login/start"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/login/finish"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/registration/start"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/registration/finish"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/recovery/start"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/recovery/confirm-email"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/recovery/verify-code"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/recovery/registration/start"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/recovery/registration/finish"
+              ],
+              [
+                "PATCH",
+                "/api/account/password"
+              ],
+              [
+                "POST",
+                "/api/account/opaque-recovery-codes"
+              ]
+            ],
+            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+            "prSharedCiRunId": 52555518775,
+            "prSharedCiJobId": 162608786771
+          }
+        ],
+        "nextAcceptancePackage": {
+          "status": "NEXT_ACTIVE_SUBPACKAGE",
+          "name": "Calendar admin 10-method complete HTTP contract acceptance",
+          "methods": 10,
+          "testFile": "tests/calendar-admin-http.integration.test.ts",
+          "routes": [
+            "/api/admin/china-festivals GET",
+            "/api/admin/china-festivals POST",
+            "/api/admin/china-festivals/[id] PATCH",
+            "/api/admin/china-festivals/[id] DELETE",
+            "/api/admin/annual-schedules/import POST",
+            "/api/admin/annual-schedules/[id] PATCH",
+            "/api/admin/annual-schedules/[id] DELETE",
+            "/api/admin/holiday-rules/import POST",
+            "/api/admin/holiday-rules/[id] PATCH",
+            "/api/admin/holiday-rules/[id] DELETE"
+          ],
+          "aggregation": "Largest remaining independent HTTP/service/test boundary (10 methods) with one existing Calendar admin harness; do not split by route, resource or audit event.",
+          "queueAfter": "Account Management 6 methods, then Calendar user 5 methods; serial only."
+        }
       },
-      "reconciledAtHead": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+      "reconciledAtHead": "a072c19fc8c63233a37450bdf6b803544f97ead3",
       "sourceContinuity": {
         "baselineHead": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
         "currentHead": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
@@ -7319,6 +7771,777 @@
         "methodsWithoutHttpSuite": 0,
         "fullyAcceptedMethods": 0,
         "note": "All 31 route-handler source blobs are unchanged from the audited source baseline; four current isolated suites execute all 39 unique methods in default PR Shared CI."
+      },
+      "authOpaque18MethodAcceptance": {
+        "status": "CI_VERIFIED_FULLY_ACCEPTED",
+        "auditedHead": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+        "testFile": "tests/opaque-login-http.integration.test.ts",
+        "prSharedCiRunId": 52555518775,
+        "prSharedCiJobId": 162608786771,
+        "conclusion": "success",
+        "testSummary": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "skipped": 0
+        },
+        "uniqueMethods": 18,
+        "suiteActualMethodCalls": 19,
+        "overlap": "PATCH /api/account/profile is also exercised by Account Management; count it once in the canonical 39-method inventory.",
+        "rateLimitCoverage": {
+          "status": "CI_VERIFIED",
+          "totalBuckets": 32,
+          "ipBuckets": 17,
+          "secondaryBuckets": 15,
+          "retryAfter": "positive integer",
+          "cacheControl": "no-store"
+        },
+        "featureDisabledCoverage": {
+          "status": "CI_VERIFIED",
+          "methods": 10,
+          "assertions": "all ten OPAQUE routes return documented 404 before pre-seeded IP rate limits/auth/body parsing; no Set-Cookie; rate-limit rows unchanged"
+        },
+        "bodyParsingCoverage": {
+          "status": "CI_VERIFIED",
+          "assertions": "malformed JSON HTTP 400; all existing legacy/device/custom OPAQUE body budgets; OPAQUE login-finish 12 KiB and recovery start/confirm/verify default 16 KiB 413"
+        },
+        "smtpCoverage": {
+          "status": "CI_VERIFIED",
+          "workflows": [
+            "legacy forgot-password recipient rejection",
+            "deferred OPAQUE recovery recipient rejection"
+          ],
+          "assertions": "generic anti-enumeration HTTP response, digest-only token persistence, no raw token disclosure, pending recovery state preserved"
+        },
+        "auditFailureBranches": {
+          "status": "CI_VERIFIED",
+          "count": 17,
+          "events": [
+            "USER_REGISTERED",
+            "LOGIN_SUCCESS",
+            "LOGOUT",
+            "DEVICE_ENROLLMENT_CHALLENGE_ISSUED",
+            "DEVICE_ENROLLED",
+            "OPAQUE_LOGIN_CHALLENGE_ISSUED",
+            "OPAQUE_REGISTRATION_STARTED",
+            "OPAQUE_REGISTRATION_COMPLETED",
+            "OPAQUE_ACCOUNT_RECOVERY_STARTED",
+            "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED",
+            "OPAQUE_RECOVERY_CODE_CONSUMED",
+            "OPAQUE_RECOVERY_REGISTRATION_STARTED",
+            "OPAQUE_ACCOUNT_RECOVERY_COMPLETED",
+            "PASSWORD_RESET_REQUESTED",
+            "PASSWORD_RESET_COMPLETED",
+            "OPAQUE_RECOVERY_CODES_CREATED",
+            "OPAQUE_RECOVERY_CODES_ROTATED"
+          ]
+        },
+        "catchFinallyInventory": {
+          "status": "SOURCE_REVIEWED_AND_CLASSIFIED",
+          "totalSites": 31,
+          "catchSites": 28,
+          "finallySites": 3,
+          "sites": [
+            {
+              "file": "app/api/auth/register/route.ts",
+              "line": 55,
+              "kind": "catch",
+              "classification": "unique-constraint race normalization",
+              "disposition": "Source-reviewed concurrency guard; duplicate identity has the same enumeration-safe public result; no partial account write may persist."
+            },
+            {
+              "file": "app/api/auth/register/route.ts",
+              "line": 64,
+              "kind": "catch",
+              "classification": "transactional failure / fail-closed HTTP 500",
+              "disposition": "USER_REGISTERED audit failure is injected over HTTP; User/Credential and success audit state roll back."
+            },
+            {
+              "file": "app/api/auth/login/route.ts",
+              "line": 72,
+              "kind": "catch",
+              "classification": "credential-version race and internal failure normalization",
+              "disposition": "HTTP invalid-credential/session outcomes plus auth-session-version PostgreSQL concurrency tests; LOGIN_SUCCESS audit failure proves no partial session."
+            },
+            {
+              "file": "app/api/auth/forgot-password/route.ts",
+              "line": 65,
+              "kind": "catch",
+              "classification": "best-effort external SMTP delivery",
+              "disposition": "Actual HTTP SMTP recipient rejection preserves enumeration-safe 200 and digest-only token state."
+            },
+            {
+              "file": "app/api/auth/forgot-password/route.ts",
+              "line": 67,
+              "kind": "catch",
+              "classification": "best-effort email-breaker failure accounting",
+              "disposition": "Non-transactional accounting fallback; it does not change public HTTP response or request-token transaction."
+            },
+            {
+              "file": "app/api/auth/forgot-password/route.ts",
+              "line": 72,
+              "kind": "catch",
+              "classification": "best-effort email-breaker success accounting",
+              "disposition": "Non-transactional accounting fallback; no request-state rollback is required."
+            },
+            {
+              "file": "app/api/auth/forgot-password/route.ts",
+              "line": 79,
+              "kind": "catch",
+              "classification": "enumeration-safe request/deferred-work failure",
+              "disposition": "Actual HTTP generic response and PASSWORD_RESET_REQUESTED audit-failure behavior are asserted."
+            },
+            {
+              "file": "app/api/auth/forgot-password/route.ts",
+              "line": 82,
+              "kind": "catch",
+              "classification": "best-effort failure-audit append",
+              "disposition": "Secondary audit failure is intentionally swallowed to preserve the enumeration-safe public response; no separate DB mutation is claimed."
+            },
+            {
+              "file": "app/api/auth/reset-password/route.ts",
+              "line": 51,
+              "kind": "catch",
+              "classification": "transactional failure / fail-closed HTTP 500",
+              "disposition": "PASSWORD_RESET_COMPLETED audit failure proves token, credential and session changes roll back."
+            },
+            {
+              "file": "app/api/auth/device-enrollment/start/route.ts",
+              "line": 36,
+              "kind": "catch",
+              "classification": "transactional failure / fail-closed HTTP 503",
+              "disposition": "DEVICE_ENROLLMENT_CHALLENGE_ISSUED audit failure proves challenge issuance rollback."
+            },
+            {
+              "file": "app/api/auth/device-enrollment/finish/route.ts",
+              "line": 19,
+              "kind": "catch",
+              "classification": "local canonical-base64 decoding normalization",
+              "disposition": "Input normalization only; it does not mutate database state or require transaction rollback."
+            },
+            {
+              "file": "app/api/auth/device-enrollment/finish/route.ts",
+              "line": 60,
+              "kind": "catch",
+              "classification": "transactional failure / fail-closed HTTP 503",
+              "disposition": "DEVICE_ENROLLED audit failure proves challenge/device/session-binding rollback."
+            },
+            {
+              "file": "app/api/auth/opaque/login/start/route.ts",
+              "line": 108,
+              "kind": "finally",
+              "classification": "secret-buffer zeroization",
+              "disposition": "Cleanup-only guarantee verified by direct source review; no HTTP status or rollback branch."
+            },
+            {
+              "file": "app/api/auth/opaque/login/start/route.ts",
+              "line": 163,
+              "kind": "catch",
+              "classification": "stale-credential normalization / transactional fail-closed",
+              "disposition": "HTTP challenge failure and OPAQUE_LOGIN_CHALLENGE_ISSUED audit rollback are asserted; concurrency guard is source-reviewed."
+            },
+            {
+              "file": "app/api/auth/opaque/login/finish/route.ts",
+              "line": 122,
+              "kind": "catch",
+              "classification": "invalid proof/replay/stale challenge normalization",
+              "disposition": "Actual HTTP invalid, stale and replayed proofs fail closed without issuing a session cookie."
+            },
+            {
+              "file": "app/api/auth/opaque/registration/start/route.ts",
+              "line": 91,
+              "kind": "catch",
+              "classification": "known registration conflict normalization / infrastructure fail-closed",
+              "disposition": "Wrong-password, existing-state and OPAQUE_REGISTRATION_STARTED audit failure outcomes are covered at HTTP boundary."
+            },
+            {
+              "file": "app/api/auth/opaque/registration/finish/route.ts",
+              "line": 70,
+              "kind": "catch",
+              "classification": "replay/version conflict normalization / transactional fail-closed",
+              "disposition": "Actual HTTP replay and OPAQUE_REGISTRATION_COMPLETED audit rollback are asserted."
+            },
+            {
+              "file": "app/api/auth/opaque/registration/finish/route.ts",
+              "line": 79,
+              "kind": "finally",
+              "classification": "secret-buffer zeroization",
+              "disposition": "Cleanup-only guarantee verified by direct source review; no HTTP status or rollback branch."
+            },
+            {
+              "file": "app/api/auth/opaque/recovery/start/route.ts",
+              "line": 84,
+              "kind": "catch",
+              "classification": "best-effort external SMTP delivery",
+              "disposition": "Actual deferred HTTP recovery-start SMTP recipient rejection preserves PENDING_EMAIL token digest and generic response."
+            },
+            {
+              "file": "app/api/auth/opaque/recovery/start/route.ts",
+              "line": 87,
+              "kind": "catch",
+              "classification": "best-effort email-breaker failure accounting",
+              "disposition": "Non-transactional external-side-effect accounting; public response and committed recovery row remain unchanged."
+            },
+            {
+              "file": "app/api/auth/opaque/recovery/start/route.ts",
+              "line": 96,
+              "kind": "catch",
+              "classification": "best-effort email-breaker success accounting",
+              "disposition": "Non-transactional external-side-effect accounting; no transaction rollback is applicable."
+            },
+            {
+              "file": "app/api/auth/opaque/recovery/start/route.ts",
+              "line": 100,
+              "kind": "catch",
+              "classification": "deferred after() failure / enumeration-safe HTTP response",
+              "disposition": "Actual HTTP response, deferred SMTP success/rejection and OPAQUE_ACCOUNT_RECOVERY_STARTED audit rollback are asserted."
+            },
+            {
+              "file": "app/api/auth/opaque/recovery/confirm-email/route.ts",
+              "line": 39,
+              "kind": "catch",
+              "classification": "transactional failure / fail-closed HTTP 503",
+              "disposition": "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED audit failure proves token/recovery state rollback."
+            },
+            {
+              "file": "app/api/auth/opaque/recovery/verify-code/route.ts",
+              "line": 75,
+              "kind": "catch",
+              "classification": "transactional failure / fail-closed HTTP 503",
+              "disposition": "OPAQUE_RECOVERY_CODE_CONSUMED audit failure proves code/recovery transaction rollback."
+            },
+            {
+              "file": "app/api/auth/opaque/recovery/registration/start/route.ts",
+              "line": 69,
+              "kind": "catch",
+              "classification": "transactional failure / fail-closed HTTP 503",
+              "disposition": "OPAQUE_RECOVERY_REGISTRATION_STARTED audit failure proves challenge/state rollback."
+            },
+            {
+              "file": "app/api/auth/opaque/recovery/registration/finish/route.ts",
+              "line": 66,
+              "kind": "catch",
+              "classification": "transactional failure / fail-closed HTTP 503",
+              "disposition": "OPAQUE_ACCOUNT_RECOVERY_COMPLETED audit failure proves credential/challenge/session rollback."
+            },
+            {
+              "file": "app/api/auth/opaque/recovery/registration/finish/route.ts",
+              "line": 69,
+              "kind": "finally",
+              "classification": "secret-buffer zeroization",
+              "disposition": "Cleanup-only guarantee verified by direct source review; no HTTP status or rollback branch."
+            },
+            {
+              "file": "app/api/account/password/route.ts",
+              "line": 60,
+              "kind": "catch",
+              "classification": "credential-scheme/concurrency normalization and fail-closed persistence",
+              "disposition": "Actual HTTP OPAQUE-scheme conflict and PASSWORD_CHANGED audit failure rollback are asserted; service tests cover session/credential concurrency."
+            },
+            {
+              "file": "app/api/account/opaque-recovery-codes/route.ts",
+              "line": 86,
+              "kind": "catch",
+              "classification": "corrupt stored OPAQUE-state normalization",
+              "disposition": "Invalid stored serialized state is a persistence-integrity guard, not client-controlled parsing; no code-row mutation is permitted."
+            },
+            {
+              "file": "app/api/account/opaque-recovery-codes/route.ts",
+              "line": 107,
+              "kind": "catch",
+              "classification": "OPAQUE proof rejection normalization",
+              "disposition": "Actual HTTP invalid fresh proof returns 409, consumes only the one-time proof state and preserves the existing ten-code set."
+            },
+            {
+              "file": "app/api/account/opaque-recovery-codes/route.ts",
+              "line": 127,
+              "kind": "catch",
+              "classification": "transactional failure / fail-closed HTTP 503",
+              "disposition": "Both INITIAL and ROTATE audit failures roll back recovery-code rows and fresh-proof consumption."
+            }
+          ]
+        },
+        "methods": [
+          {
+            "method": "POST",
+            "route": "/api/auth/register",
+            "scenarios": [
+              "successful account/credential creation",
+              "duplicate identity and enumeration-safe response",
+              "malformed JSON and Zod rejection",
+              "bounded-body 413",
+              "IP and email rate limits with Retry-After/no-store",
+              "USER_REGISTERED audit failure returns fail-closed HTTP and rolls back User/Credential/audit state"
+            ],
+            "notApplicable": [
+              "authentication required: public registration",
+              "SMTP deferred delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/login",
+            "scenarios": [
+              "legacy credential success and invalid credential rejection",
+              "OPAQUE-only credential is not accepted by legacy password flow",
+              "cookie/session creation only after credential-version checks",
+              "bounded-body/schema and IP/email rate limits",
+              "LOGIN_SUCCESS audit failure rolls back session creation and cookie issuance"
+            ],
+            "notApplicable": [
+              "SMTP delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/logout",
+            "scenarios": [
+              "authenticated session revocation and cookie clearing",
+              "repeated logout is idempotent",
+              "LOGOUT audit failure preserves the original active session and does not clear cookie"
+            ],
+            "notApplicable": [
+              "request body parsing: no request body contract",
+              "rate limit: route declares no bucket",
+              "SMTP delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/forgot-password",
+            "scenarios": [
+              "same generic response for unknown, legacy and OPAQUE identities",
+              "successful SMTP delivery and rejected-recipient failure",
+              "digest-only reset token persistence and generic public response",
+              "PASSWORD_RESET_REQUESTED audit failure preserves transactional state boundary",
+              "bounded-body/schema and IP/email rate limits"
+            ],
+            "notApplicable": [
+              "authenticated session: public recovery request"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/reset-password",
+            "scenarios": [
+              "valid token consumption and credential/session revocation",
+              "expired/replayed token and unsupported OPAQUE reset token rejection",
+              "PASSWORD_RESET_COMPLETED audit failure rolls back token/credential/session mutation",
+              "bounded-body/schema and IP/email rate limits"
+            ],
+            "notApplicable": [
+              "SMTP delivery: token consumption does not send mail"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/device-enrollment/start",
+            "scenarios": [
+              "unauthenticated and cross-origin rejection",
+              "challenge issuance/replacement and persisted one-time challenge state",
+              "DEVICE_ENROLLMENT_CHALLENGE_ISSUED audit failure rolls back challenge",
+              "IP/user rate limits"
+            ],
+            "notApplicable": [
+              "request body parsing: route is bodyless",
+              "SMTP delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/device-enrollment/finish",
+            "scenarios": [
+              "authentication/origin/content-type checks",
+              "bounded-body and Zod validation including 413/415/422",
+              "invalid, stale, replayed and concurrent proof outcomes",
+              "successful device creation and Session binding",
+              "DEVICE_ENROLLED audit failure rolls back challenge/device/session state",
+              "IP/user rate limits"
+            ],
+            "notApplicable": [
+              "SMTP delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/opaque/login/start",
+            "scenarios": [
+              "feature-disabled 404",
+              "unknown-account dummy response and legacy/OPAQUE identity behavior",
+              "malformed schema and configured body limit",
+              "challenge persistence and no credential disclosure",
+              "OPAQUE_LOGIN_CHALLENGE_ISSUED audit failure rolls back challenge",
+              "IP/email rate limits"
+            ],
+            "notApplicable": [
+              "authenticated session: public login start",
+              "SMTP delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/opaque/login/finish",
+            "scenarios": [
+              "feature-disabled 404",
+              "invalid, stale, replayed and concurrent challenge/proof outcomes",
+              "session cookie only for one valid single-use challenge",
+              "audit failure leaves no session/cookie",
+              "configured body limit and IP/challenge rate limits"
+            ],
+            "notApplicable": [
+              "SMTP delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/opaque/registration/start",
+            "scenarios": [
+              "feature-disabled 404 and anonymous 401",
+              "wrong current password returns 401 without challenge/audit side effects",
+              "successful challenge issuance and stale/duplicate-state handling",
+              "OPAQUE_REGISTRATION_STARTED audit failure rolls back challenge",
+              "configured body limit and IP/user rate limits"
+            ],
+            "notApplicable": [
+              "SMTP delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/opaque/registration/finish",
+            "scenarios": [
+              "feature-disabled 404 and anonymous 401",
+              "invalid schema 422",
+              "successful credential registration and replay rejection",
+              "OPAQUE_REGISTRATION_COMPLETED audit failure rolls back challenge/credential",
+              "configured body limit and IP/user rate limits"
+            ],
+            "notApplicable": [
+              "SMTP delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/opaque/recovery/start",
+            "scenarios": [
+              "feature-disabled 404 and invalid-email 422",
+              "same enumeration-safe response for unknown, legacy and OPAQUE identities",
+              "deferred SMTP success and recipient rejection",
+              "pending recovery/token digest persistence with no bearer token in HTTP response",
+              "OPAQUE_ACCOUNT_RECOVERY_STARTED audit failure and asynchronous failure behavior",
+              "default body limit and IP/email rate limits"
+            ],
+            "notApplicable": [
+              "authenticated session: public recovery start"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/opaque/recovery/confirm-email",
+            "scenarios": [
+              "feature-disabled 404",
+              "invalid/expired/replayed token rejection and successful EMAIL_VERIFIED transition",
+              "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED audit failure rollback",
+              "default body limit and IP/token rate limits"
+            ],
+            "notApplicable": [
+              "authenticated session: bearer-token flow",
+              "SMTP delivery: consumes email token"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/opaque/recovery/verify-code",
+            "scenarios": [
+              "feature-disabled 404",
+              "invalid code, successful one-time consumption and replay rejection",
+              "OPAQUE_RECOVERY_CODE_CONSUMED audit failure rollback",
+              "default body limit and IP/transaction rate limits"
+            ],
+            "notApplicable": [
+              "authenticated session: recovery transaction/code flow",
+              "SMTP delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/opaque/recovery/registration/start",
+            "scenarios": [
+              "feature-disabled 404",
+              "invalid/missing recovery transaction rejection",
+              "successful recovery registration challenge",
+              "OPAQUE_RECOVERY_REGISTRATION_STARTED audit failure rollback",
+              "configured 12 KiB body limit and IP/transaction rate limits"
+            ],
+            "notApplicable": [
+              "authenticated session: email/code recovery transaction authorizes flow"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/auth/opaque/recovery/registration/finish",
+            "scenarios": [
+              "feature-disabled 404",
+              "invalid/missing challenge rejection",
+              "successful credential replacement and one-time challenge consumption",
+              "OPAQUE_ACCOUNT_RECOVERY_COMPLETED audit failure rolls back credential/challenge/session state",
+              "configured 40 KiB body limit and IP/challenge rate limits"
+            ],
+            "notApplicable": [
+              "authenticated session: recovery challenge authorizes flow"
+            ]
+          },
+          {
+            "method": "PATCH",
+            "route": "/api/account/password",
+            "scenarios": [
+              "unauthenticated rejection",
+              "Zod and 16 KiB body validation",
+              "wrong current password and OPAQUE credential-scheme conflict",
+              "successful password update, credential-version increment and prior-session revocation",
+              "PASSWORD_CHANGED audit failure rolls back hash/version/reset-token/session state",
+              "IP/user rate limits"
+            ],
+            "notApplicable": [
+              "SMTP delivery"
+            ]
+          },
+          {
+            "method": "POST",
+            "route": "/api/account/opaque-recovery-codes",
+            "scenarios": [
+              "feature-disabled 404 and unauthenticated 401",
+              "invalid request shape 422",
+              "INITIAL issuance and ROTATE with ten digest-only codes",
+              "invalid fresh proof returns 409, consumes only one-time login state and preserves all prior codes",
+              "proof replay rejection",
+              "both OPAQUE_RECOVERY_CODES_CREATED and OPAQUE_RECOVERY_CODES_ROTATED audit failures roll back code rows and proof consumption",
+              "configured body limit and IP/user rate limits"
+            ],
+            "notApplicable": [
+              "SMTP delivery"
+            ]
+          }
+        ],
+        "catchFinallySites": [
+          {
+            "file": "app/api/auth/register/route.ts",
+            "line": 55,
+            "kind": "catch",
+            "classification": "unique-constraint race normalization",
+            "disposition": "Source-reviewed concurrency guard; duplicate identity has the same enumeration-safe public result; no partial account write may persist."
+          },
+          {
+            "file": "app/api/auth/register/route.ts",
+            "line": 64,
+            "kind": "catch",
+            "classification": "transactional failure / fail-closed HTTP 500",
+            "disposition": "USER_REGISTERED audit failure is injected over HTTP; User/Credential and success audit state roll back."
+          },
+          {
+            "file": "app/api/auth/login/route.ts",
+            "line": 72,
+            "kind": "catch",
+            "classification": "credential-version race and internal failure normalization",
+            "disposition": "HTTP invalid-credential/session outcomes plus auth-session-version PostgreSQL concurrency tests; LOGIN_SUCCESS audit failure proves no partial session."
+          },
+          {
+            "file": "app/api/auth/forgot-password/route.ts",
+            "line": 65,
+            "kind": "catch",
+            "classification": "best-effort external SMTP delivery",
+            "disposition": "Actual HTTP SMTP recipient rejection preserves enumeration-safe 200 and digest-only token state."
+          },
+          {
+            "file": "app/api/auth/forgot-password/route.ts",
+            "line": 67,
+            "kind": "catch",
+            "classification": "best-effort email-breaker failure accounting",
+            "disposition": "Non-transactional accounting fallback; it does not change public HTTP response or request-token transaction."
+          },
+          {
+            "file": "app/api/auth/forgot-password/route.ts",
+            "line": 72,
+            "kind": "catch",
+            "classification": "best-effort email-breaker success accounting",
+            "disposition": "Non-transactional accounting fallback; no request-state rollback is required."
+          },
+          {
+            "file": "app/api/auth/forgot-password/route.ts",
+            "line": 79,
+            "kind": "catch",
+            "classification": "enumeration-safe request/deferred-work failure",
+            "disposition": "Actual HTTP generic response and PASSWORD_RESET_REQUESTED audit-failure behavior are asserted."
+          },
+          {
+            "file": "app/api/auth/forgot-password/route.ts",
+            "line": 82,
+            "kind": "catch",
+            "classification": "best-effort failure-audit append",
+            "disposition": "Secondary audit failure is intentionally swallowed to preserve the enumeration-safe public response; no separate DB mutation is claimed."
+          },
+          {
+            "file": "app/api/auth/reset-password/route.ts",
+            "line": 51,
+            "kind": "catch",
+            "classification": "transactional failure / fail-closed HTTP 500",
+            "disposition": "PASSWORD_RESET_COMPLETED audit failure proves token, credential and session changes roll back."
+          },
+          {
+            "file": "app/api/auth/device-enrollment/start/route.ts",
+            "line": 36,
+            "kind": "catch",
+            "classification": "transactional failure / fail-closed HTTP 503",
+            "disposition": "DEVICE_ENROLLMENT_CHALLENGE_ISSUED audit failure proves challenge issuance rollback."
+          },
+          {
+            "file": "app/api/auth/device-enrollment/finish/route.ts",
+            "line": 19,
+            "kind": "catch",
+            "classification": "local canonical-base64 decoding normalization",
+            "disposition": "Input normalization only; it does not mutate database state or require transaction rollback."
+          },
+          {
+            "file": "app/api/auth/device-enrollment/finish/route.ts",
+            "line": 60,
+            "kind": "catch",
+            "classification": "transactional failure / fail-closed HTTP 503",
+            "disposition": "DEVICE_ENROLLED audit failure proves challenge/device/session-binding rollback."
+          },
+          {
+            "file": "app/api/auth/opaque/login/start/route.ts",
+            "line": 108,
+            "kind": "finally",
+            "classification": "secret-buffer zeroization",
+            "disposition": "Cleanup-only guarantee verified by direct source review; no HTTP status or rollback branch."
+          },
+          {
+            "file": "app/api/auth/opaque/login/start/route.ts",
+            "line": 163,
+            "kind": "catch",
+            "classification": "stale-credential normalization / transactional fail-closed",
+            "disposition": "HTTP challenge failure and OPAQUE_LOGIN_CHALLENGE_ISSUED audit rollback are asserted; concurrency guard is source-reviewed."
+          },
+          {
+            "file": "app/api/auth/opaque/login/finish/route.ts",
+            "line": 122,
+            "kind": "catch",
+            "classification": "invalid proof/replay/stale challenge normalization",
+            "disposition": "Actual HTTP invalid, stale and replayed proofs fail closed without issuing a session cookie."
+          },
+          {
+            "file": "app/api/auth/opaque/registration/start/route.ts",
+            "line": 91,
+            "kind": "catch",
+            "classification": "known registration conflict normalization / infrastructure fail-closed",
+            "disposition": "Wrong-password, existing-state and OPAQUE_REGISTRATION_STARTED audit failure outcomes are covered at HTTP boundary."
+          },
+          {
+            "file": "app/api/auth/opaque/registration/finish/route.ts",
+            "line": 70,
+            "kind": "catch",
+            "classification": "replay/version conflict normalization / transactional fail-closed",
+            "disposition": "Actual HTTP replay and OPAQUE_REGISTRATION_COMPLETED audit rollback are asserted."
+          },
+          {
+            "file": "app/api/auth/opaque/registration/finish/route.ts",
+            "line": 79,
+            "kind": "finally",
+            "classification": "secret-buffer zeroization",
+            "disposition": "Cleanup-only guarantee verified by direct source review; no HTTP status or rollback branch."
+          },
+          {
+            "file": "app/api/auth/opaque/recovery/start/route.ts",
+            "line": 84,
+            "kind": "catch",
+            "classification": "best-effort external SMTP delivery",
+            "disposition": "Actual deferred HTTP recovery-start SMTP recipient rejection preserves PENDING_EMAIL token digest and generic response."
+          },
+          {
+            "file": "app/api/auth/opaque/recovery/start/route.ts",
+            "line": 87,
+            "kind": "catch",
+            "classification": "best-effort email-breaker failure accounting",
+            "disposition": "Non-transactional external-side-effect accounting; public response and committed recovery row remain unchanged."
+          },
+          {
+            "file": "app/api/auth/opaque/recovery/start/route.ts",
+            "line": 96,
+            "kind": "catch",
+            "classification": "best-effort email-breaker success accounting",
+            "disposition": "Non-transactional external-side-effect accounting; no transaction rollback is applicable."
+          },
+          {
+            "file": "app/api/auth/opaque/recovery/start/route.ts",
+            "line": 100,
+            "kind": "catch",
+            "classification": "deferred after() failure / enumeration-safe HTTP response",
+            "disposition": "Actual HTTP response, deferred SMTP success/rejection and OPAQUE_ACCOUNT_RECOVERY_STARTED audit rollback are asserted."
+          },
+          {
+            "file": "app/api/auth/opaque/recovery/confirm-email/route.ts",
+            "line": 39,
+            "kind": "catch",
+            "classification": "transactional failure / fail-closed HTTP 503",
+            "disposition": "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED audit failure proves token/recovery state rollback."
+          },
+          {
+            "file": "app/api/auth/opaque/recovery/verify-code/route.ts",
+            "line": 75,
+            "kind": "catch",
+            "classification": "transactional failure / fail-closed HTTP 503",
+            "disposition": "OPAQUE_RECOVERY_CODE_CONSUMED audit failure proves code/recovery transaction rollback."
+          },
+          {
+            "file": "app/api/auth/opaque/recovery/registration/start/route.ts",
+            "line": 69,
+            "kind": "catch",
+            "classification": "transactional failure / fail-closed HTTP 503",
+            "disposition": "OPAQUE_RECOVERY_REGISTRATION_STARTED audit failure proves challenge/state rollback."
+          },
+          {
+            "file": "app/api/auth/opaque/recovery/registration/finish/route.ts",
+            "line": 66,
+            "kind": "catch",
+            "classification": "transactional failure / fail-closed HTTP 503",
+            "disposition": "OPAQUE_ACCOUNT_RECOVERY_COMPLETED audit failure proves credential/challenge/session rollback."
+          },
+          {
+            "file": "app/api/auth/opaque/recovery/registration/finish/route.ts",
+            "line": 69,
+            "kind": "finally",
+            "classification": "secret-buffer zeroization",
+            "disposition": "Cleanup-only guarantee verified by direct source review; no HTTP status or rollback branch."
+          },
+          {
+            "file": "app/api/account/password/route.ts",
+            "line": 60,
+            "kind": "catch",
+            "classification": "credential-scheme/concurrency normalization and fail-closed persistence",
+            "disposition": "Actual HTTP OPAQUE-scheme conflict and PASSWORD_CHANGED audit failure rollback are asserted; service tests cover session/credential concurrency."
+          },
+          {
+            "file": "app/api/account/opaque-recovery-codes/route.ts",
+            "line": 86,
+            "kind": "catch",
+            "classification": "corrupt stored OPAQUE-state normalization",
+            "disposition": "Invalid stored serialized state is a persistence-integrity guard, not client-controlled parsing; no code-row mutation is permitted."
+          },
+          {
+            "file": "app/api/account/opaque-recovery-codes/route.ts",
+            "line": 107,
+            "kind": "catch",
+            "classification": "OPAQUE proof rejection normalization",
+            "disposition": "Actual HTTP invalid fresh proof returns 409, consumes only the one-time proof state and preserves the existing ten-code set."
+          },
+          {
+            "file": "app/api/account/opaque-recovery-codes/route.ts",
+            "line": 127,
+            "kind": "catch",
+            "classification": "transactional failure / fail-closed HTTP 503",
+            "disposition": "Both INITIAL and ROTATE audit failures roll back recovery-code rows and fresh-proof consumption."
+          }
+        ]
       }
     },
     "tableServiceAccessAudit": {
@@ -18745,8 +19968,8 @@
       ]
     }
   },
-  "auditedHead": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
-  "auditedAt": "2026-12-28",
+  "auditedHead": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+  "auditedAt": "2026-12-29",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",
     "failedRunId": 52273173798,
@@ -19055,6 +20278,19 @@
         "physicalForeignKeyConstraints": 0,
         "userDefinedTriggers": 0
       }
+    },
+    "authOpaque18MethodAcceptance": {
+      "commit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+      "prSharedCiRunId": 52555518775,
+      "prSharedCiJobId": 162608786771,
+      "conclusion": "success",
+      "methods": 18,
+      "rateLimitBuckets": 32,
+      "featureDisabledRoutes": 10,
+      "catchFinallySites": 31,
+      "smtpFailureWorkflows": 2,
+      "fullyAcceptedMethodCount": 18,
+      "overallFullyAccepted": "18/39"
     }
   },
   "httpFailureInjection": {

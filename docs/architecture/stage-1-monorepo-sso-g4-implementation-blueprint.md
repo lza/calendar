@@ -3658,7 +3658,7 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 ### 115.1 Selection and boundary
 
 - Selected from the corrected 39-method crosswalk because Auth/OPAQUE is the largest single HTTP test/service boundary: 16 Auth/OPAQUE Route Handler files / 16 methods plus `PATCH /api/account/password` and `POST /api/account/opaque-recovery-codes`, for 18 unique methods in the same default isolated `tests/opaque-login-http.integration.test.ts` suite.
-- The boundary contains the shared OPAQUE ceremonies, cookie-backed session and credential-version lifecycle, device enrollment, password reset, email recovery, recovery-code lifecycle, SMTP sink and isolated key-file provider. The existing source inventory classifies 27 catch/finally syntax sites; those are not automatically 27 independent failure branches.
+- The boundary contains the shared OPAQUE ceremonies, cookie-backed session and credential-version lifecycle, device enrollment, password reset, email recovery, recovery-code lifecycle, SMTP sink and isolated key-file provider. The existing source inventory classifies 31 catch/finally syntax sites; those are not automatically 27 independent failure branches.
 - This remains a sub-package of the sole ACTIVE GOV-API-001 item. It does not create another GOV ID or activate any other stage.
 
 ### 115.2 Complete package scope
@@ -3709,3 +3709,34 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - Added actual HTTP checks for OPAQUE registration finish without a session (401), wrong current password at registration start (401 with no challenge/audit side effects), and malformed registration-finish payload (422). These make authentication-before-body/service ordering explicit for both registration methods.
 - Added actual HTTP checks for unauthenticated recovery-code issuance (401), invalid request shape (422), and a fresh but cryptographically invalid OPAQUE proof during ROTATE (409). The invalid proof consumes only its one-time login state; all ten original recovery-code hashes remain unchanged, unconsumed and unrevoked.
 - Added invalid-email validation for OPAQUE recovery start (422). These cases complete the method-specific authentication, Zod, and proof-rejection branches that were not explicit in the prior broad lifecycle scenario.
+
+
+### 115.9 Exact PR Shared CI closeout — Auth / OPAQUE 18-method package
+
+- Exact implementation HEAD `a072c19fc8c63233a37450bdf6b803544f97ead3`; PR Shared CI Run `52555518775` / Job `162608786771`: completed / success, 46/46 steps completed and zero failed.
+- The default isolated Auth/OPAQUE HTTP test passed 1/1. The same Shared CI passed the Account Management, Calendar admin and Calendar user HTTP suites; 279 governance/unit tests; 153 core PostgreSQL integration tests; Typecheck; Drizzle lifecycle/baseline/idempotency and database-policy gates; AuthAuditEvent ACL; and Next.js production build. Temporary test-only audit triggers were removed; final catalog checks reported zero user-defined triggers and zero physical foreign keys.
+- The 32 HTTP rate-limit buckets passed: 17 IP buckets and 15 secondary email/user/transaction/challenge buckets. Every applicable rejection returned 429, a positive integer Retry-After and Cache-Control no-store.
+- All ten OPAQUE feature-disabled methods were exercised against a fresh isolated Next.js process with the feature disabled and each IP bucket pre-seeded at its ceiling. Every method returned its documented 404, no cookie, and no rate-limit bucket consumption.
+- HTTP body-contract additions passed: malformed JSON 400; the 12 KiB OPAQUE login-finish budget; default 16 KiB recovery-start/confirm/verify budgets; and the existing legacy, device-enrollment and custom OPAQUE body limits.
+- Actual SMTP recipient-rejection tests passed for legacy password-reset and deferred OPAQUE recovery email. The generic public responses remain enumeration-safe; reset/recovery token digests and pending recovery state remain committed as designed, with no bearer token returned to HTTP.
+- Added actual HTTP request-order and proof-failure checks: unauthenticated OPAQUE registration finish 401; wrong current password at registration start 401 with no challenge/audit; invalid registration-finish shape 422; unauthenticated recovery-code issuance 401; invalid recovery-code request shape 422; invalid fresh OPAQUE proof 409 with only proof-state consumption and all ten existing recovery-code hashes unchanged.
+- All 31 route-file catch/finally sites were classified in the Manifest (28 catches, 3 finally). Transactional/audit fail-closed sites are linked to the 17 CI-verified Auth/OPAQUE audit-failure branches; SMTP/accounting catches are documented as best-effort external side effects; local parsing and corrupt stored-state normalization do not imply database rollback; finally sites are secret-buffer zeroization.
+- The 18 Auth/OPAQUE methods are now FULLY_ACCEPTED. Overall GOV-API-001: **18/39 fully accepted**, 21 remaining; all 39/39 have default Shared CI HTTP suite execution evidence, 0/39 without a suite. Audit-failure branch count remains **44** (Account 7, Auth/OPAQUE 17, Calendar admin 15, Calendar user 5). Branch count and method count remain separate measures.
+- The failed Runs `52546802769` and `52549319538` were test-only fixture/assertion defects (trusted-IP key mismatch, then over-escaped Retry-After regex); both were corrected without production rate-limit changes. Run `52550406483` verified all 32 buckets. The final implementation Run above verifies the complete consolidated package.
+- Auth/OPAQUE 18-method package CLOSED. GOV-API-001 remains the sole ACTIVE item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local database or local tests are claimed.
+
+## 116. GOV-API-001 — Calendar admin 10-method complete HTTP contract acceptance (next ACTIVE sub-package)
+
+### 116.1 Selection and complete boundary
+
+- Selected as the largest remaining independent HTTP/service/test boundary after Auth/OPAQUE 18-method closeout: ten unique methods in the existing `tests/calendar-admin-http.integration.test.ts` suite.
+- Scope: `GET/POST /api/admin/china-festivals`; `PATCH/DELETE /api/admin/china-festivals/[id]`; `POST /api/admin/annual-schedules/import`; `PATCH/DELETE /api/admin/annual-schedules/[id]`; `POST /api/admin/holiday-rules/import`; and `PATCH/DELETE /api/admin/holiday-rules/[id]`.
+- Complete method-by-method review covers HTTP status/body/DTO, headers/cache, authentication and admin authorization ordering, role/scope policy, rate limits and Retry-After, bounded YAML/JSON parsing, schema/semantic validation, version activation/deactivation and overlap behavior, persisted before/after state, audit metadata/outcomes, transaction rollback, idempotency and applicable replay/concurrency.
+- Reuse the existing Calendar admin isolated Next.js HTTP harness, PostgreSQL startup-GUC audit-failure transport, existing dedicated fixtures, and default Shared CI runner. Preserve the 15 already CI-verified Calendar admin audit-failure branches; do not count them as full method acceptance by themselves.
+
+### 116.2 Aggregation and acceptance
+
+- All ten methods share the Calendar admin resource/version lifecycle, authorization policy, audit pipeline, PostgreSQL transaction boundary and one existing HTTP test harness. They form one maximum independently reviewable and verifiable package; do not split by route file, resource family, YAML parser, individual audit event or test case.
+- Include all source evidence review, test gap remediation, method-level Manifest evidence, blueprint, central traceability matrix and execution ledger in one package-level commit. Wait for that exact SHA's PR Shared CI before proceeding.
+- Account Management's six methods and Calendar user's five methods remain serially queued within GOV-API-001. No parallel ACTIVE item or new GOV ID is created. After Calendar admin, select Account Management 6 methods, then Calendar user 5 methods, unless direct source evidence justifies a different independently verifiable boundary.
+- GOV-API-001 closes only when all 39 methods are fully accepted. The 13 REVIEW_REQUIRED asset/logger-owner disposition items remain queued until then. PR #72 remains Open / Draft / Unmerged.
