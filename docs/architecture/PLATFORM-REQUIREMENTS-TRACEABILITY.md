@@ -760,3 +760,6 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - First PR Shared CI Run `52474136165` stopped at Typecheck before PostgreSQL/HTTP tests. Four TS2345 diagnostics came from passing nullable `user.email` values returned by the existing `createUserWithCredential` helper into SMTP-message `String.includes` predicates.
 - Corrected the test by binding the two fixture email values to local constants and asserting non-null before using them in asynchronous predicates. No production code, database behavior or test semantics changed.
 - The failed run is not acceptance evidence. The corrected commit's exact PR Shared CI remains pending; keep all 16 Auth/OPAQUE event cases IMPLEMENTED_PENDING_PR_SHARED_CI and keep the verified branch counter at seven until the injected PostgreSQL errors and actual HTTP assertions pass.
+
+
+- Follow-up Typecheck Run `52474501026` exposed two remaining `String.includes` predicates in the corresponding `.find` callbacks that still referenced nullable model properties directly. Updated those predicates to use the already asserted local email constants. This is the same test-only nullability correction; no production behavior or acceptance count changes. The next exact PR Shared CI is pending.

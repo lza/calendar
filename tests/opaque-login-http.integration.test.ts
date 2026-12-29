@@ -735,7 +735,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       message.includes("/reset-password?token=") && message.includes(passwordResetRequestEmail)),
     "password reset request audit-failure email delivery");
     const failedPasswordResetRequestMessage = smtpSink.messages.find((message) =>
-      message.includes("/reset-password?token=") && message.includes(passwordResetRequestAuditFailureUser.email));
+      message.includes("/reset-password?token=") && message.includes(passwordResetRequestEmail));
     assert.ok(failedPasswordResetRequestMessage);
     const failedPasswordResetRequestToken = failedPasswordResetRequestMessage.match(/reset-password\?token=([a-f0-9]{64})/i)?.[1];
     assert.ok(failedPasswordResetRequestToken);
@@ -1151,7 +1151,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       ].join("\n"));
     }
     const passwordResetMessage = smtpSink.messages.find((message) =>
-      message.includes("/reset-password?token=") && message.includes(legacyUser.email));
+      message.includes("/reset-password?token=") && message.includes(legacyUserEmail));
     assert.ok(passwordResetMessage);
     const resetEmailToken = passwordResetMessage.match(/reset-password\?token=([a-f0-9]{64})/i)?.[1];
     assert.ok(resetEmailToken, "password-reset email must contain a 256-bit bearer token");
