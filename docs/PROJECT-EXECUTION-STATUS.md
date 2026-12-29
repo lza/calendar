@@ -3,10 +3,10 @@
 > **本文件是“雕刻时光 / Monorepo + 独立 SSO 平台”项目的跨对话恢复基线。**
 > 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。聊天记录不是唯一计划载体。
 >
-> 最后核对：2026-12-28  
+> 最后核对：2026-12-29  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新已验收基线 SHA `fc34ebd03b140f64249d83d6eb5093bc630a35fe`：PR Shared CI Run `52093930125` success，Job `161078968130` 45/45 steps success；Push workflow `52093925566` 的共享门禁因已有开放PR按规则跳过）。本轮完成31路由直接入口清单、24表/7模块声明核验及选定服务表引用审查；逐路由HTTP assertions与失败分支验收仍在进行；当前GOV-API-001已有31/39方法的默认PR Shared CI HTTP suite执行证据，8/39尚无HTTP suite，0/39完整接受。全量query/write/raw SQL/transaction helper graph、shell/SDK契约与13项资产处置仍在既有G4队列；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新已验收基线 SHA `fc34ebd03b140f64249d83d6eb5093bc630a35fe`：PR Shared CI Run `52093930125` success，Job `161078968130` 45/45 steps success；Push workflow `52093925566` 的共享门禁因已有开放PR按规则跳过）。本轮完成31路由直接入口清单、24表/7模块声明核验及选定服务表引用审查；逐路由HTTP assertions与失败分支验收仍在进行；当前GOV-API-001的39/39个唯一HTTP方法均已有默认PR Shared CI HTTP suite执行证据，0/39无suite，0/39完整接受；HTTP DB/audit failure injection及适用catch/rollback/fail-closed分支仍待验收。全量query/write/raw SQL/transaction helper graph、shell/SDK契约与13项资产处置仍在既有G4队列；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -6761,3 +6761,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The test also verifies that failed legacy login creates no new session and leaves no active session while preserving revoked historical Session records.
 - Updated unique method count: **33/39** methods have exact default PR Shared CI HTTP-suite execution evidence; **6/39** have no HTTP suite; **0/39** are fully accepted. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
 - GOV-API-001 remains the sole ACTIVE work item. Stage 1 G4 remains IN_PROGRESS; Stage 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests were used.
+
+
+## 2026-12-29 — GOV-API-001 39-method HTTP suite inventory reconciliation
+
+- 在唯一的31路由/39方法清单中逐项核对实际HTTP调用与默认PR Shared CI执行证据。旧Manifest和SSO crosswalk的字段标记滞后于后续对既有OPAQUE HTTP suite的扩展；本次只校准证据与计数，不新增测试或修改运行时代码。
+- 精确当前HEAD `9ef0f013ca2b8be2004d643dcf40f82f6f8919c4` 的PR Shared CI Run `52428984504` / Job `162183441441`：success。日志确认core integration group 153/153通过，隔离的 `tests/opaque-login-http.integration.test.ts` 1/1通过、0失败、0跳过；Typecheck、治理/数据库门禁和production build均通过。
+- 四个默认CI HTTP suite：account management 6方法、Calendar user 5方法、Calendar admin 10方法、OPAQUE suite 19个实际HTTP方法调用。OPAQUE suite与account suite的 `PATCH /api/account/profile` 重叠；devices GET/DELETE由account suite覆盖。按canonical inventory去重后为39/39，不重复计数。
+- 纠正的六个过期缺口为 `PATCH /api/account/password` 和五个OPAQUE recovery POST方法（recovery registration start/finish、recovery start、confirm-email、verify-code）。这些调用已存在于OPAQUE suite，并随当前HEAD的默认PR Shared CI成功执行。
+- 当前计数：**39/39** 有默认PR Shared CI实际HTTP suite执行证据；**0/39** 无HTTP suite；**0/39** 完整接受。HTTP层DB/audit failure injection及适用catch/internal-failure/rollback/fail-closed断言仍PENDING，因此GOV-API-001继续ACTIVE。
+- 十阶段矩阵不变：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10所有G0–G4 NOT_STARTED。WP0 CLOSED；PR #72仍Open / Draft / Unmerged。未连接本地数据库，未运行本地测试。

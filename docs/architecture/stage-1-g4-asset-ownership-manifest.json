@@ -6297,7 +6297,7 @@
         }
       ],
       "httpTestExecution": {
-        "auditedHead": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
+        "auditedHead": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
         "optInSuite": "tests/opaque-login-http.integration.test.ts",
         "optInPaths": [
           "/api/auth/opaque/login/start",
@@ -6330,22 +6330,25 @@
             "testFile": "tests/account-management-http.integration.test.ts",
             "flag": "ACCOUNT_HTTP_TEST_ENABLED=true",
             "methods": 6,
-            "status": "CI_VERIFIED",
+            "status": "CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
             "verifiedHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
-            "sharedCiRun": 52253892300
+            "sharedCiRun": 52253892300,
+            "sharedCiJob": 161591331610
           },
           {
             "testFile": "tests/calendar-user-http.integration.test.ts",
             "flag": "CALENDAR_USER_HTTP_TEST_ENABLED=true",
             "methods": 5,
-            "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-            "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f"
+            "status": "CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+            "verifiedHead": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
+            "sharedCiRun": 52255469406,
+            "sharedCiJob": 161596407145
           },
           {
             "testFile": "tests/calendar-admin-http.integration.test.ts",
             "flag": "CALENDAR_ADMIN_HTTP_TEST_ENABLED=true",
             "methods": 10,
-            "status": "CI_VERIFIED",
+            "status": "CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
             "verifiedHead": "64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3",
             "sharedCiRun": 52260547145,
             "sharedCiJob": 161613055172
@@ -6353,9 +6356,11 @@
           {
             "testFile": "tests/opaque-login-http.integration.test.ts",
             "flag": "OPAQUE_HTTP_TEST_ENABLED=true",
-            "methods": 10,
+            "methods": 19,
             "status": "CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
-            "implementedAgainstHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
+            "verifiedHead": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "sharedCiRun": 52428984504,
+            "sharedCiJob": 162183441441,
             "routeMethods": [
               [
                 "POST",
@@ -6367,7 +6372,27 @@
               ],
               [
                 "POST",
-                "/api/account/opaque-recovery-codes"
+                "/api/auth/login"
+              ],
+              [
+                "POST",
+                "/api/auth/register"
+              ],
+              [
+                "POST",
+                "/api/auth/forgot-password"
+              ],
+              [
+                "POST",
+                "/api/auth/reset-password"
+              ],
+              [
+                "PATCH",
+                "/api/account/password"
+              ],
+              [
+                "PATCH",
+                "/api/account/profile"
               ],
               [
                 "POST",
@@ -6387,11 +6412,27 @@
               ],
               [
                 "POST",
-                "/api/auth/login"
+                "/api/account/opaque-recovery-codes"
               ],
               [
                 "POST",
-                "/api/auth/register"
+                "/api/auth/opaque/recovery/start"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/recovery/confirm-email"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/recovery/verify-code"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/recovery/registration/start"
+              ],
+              [
+                "POST",
+                "/api/auth/opaque/recovery/registration/finish"
               ],
               [
                 "POST",
@@ -6399,16 +6440,14 @@
               ]
             ],
             "knownGaps": [
-              "Adjacent oversized-body/legacy-auth probes are not counted as full method acceptance.",
               "HTTP DB/audit failure injection and applicable catch/internal-failure branches remain PENDING."
             ],
-            "previouslyVerifiedMethods": 3,
-            "previouslyVerifiedHead": "dc34a2fbc9d2a6867692c12dae0881969663d421",
-            "previouslyVerifiedSharedCiRun": 52264821941,
-            "previouslyVerifiedSharedCiJob": 161627192537,
-            "verifiedHead": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
-            "sharedCiRun": 52316887326,
-            "sharedCiJob": 161801311614
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            }
           }
         ],
         "runnerIsolation": {
@@ -6433,28 +6472,32 @@
           "status": "CORRECTED_PENDING_PR_SHARED_CI"
         },
         "actualHandlerAcceptance": {
-          "uniqueMethodsWithExactDefaultPrSharedCiEvidence": 31,
+          "uniqueMethodsWithExactDefaultPrSharedCiEvidence": 39,
           "totalMethods": 39,
-          "methodsWithoutHttpSuite": 8,
+          "methodsWithoutHttpSuite": 0,
           "fullyAcceptedMethods": 0,
           "latestBatch": {
-            "methods": 3,
+            "methods": 6,
             "routes": [
-              "POST /api/auth/login",
-              "POST /api/auth/register",
-              "POST /api/auth/logout"
+              "PATCH /api/account/password",
+              "POST /api/auth/opaque/recovery/registration/start",
+              "POST /api/auth/opaque/recovery/registration/finish",
+              "POST /api/auth/opaque/recovery/start",
+              "POST /api/auth/opaque/recovery/confirm-email",
+              "POST /api/auth/opaque/recovery/verify-code"
             ],
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
-            "prSharedCiRunId": 52316887326,
-            "prSharedCiJobId": 161801311614,
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
             "jobConclusion": "success",
             "testSummary": {
               "tests": 1,
               "pass": 1,
               "fail": 0,
               "skipped": 0
-            }
+            },
+            "evidenceType": "Exact-current-head Shared CI re-execution reconciled previously stale per-method manifest flags; test calls already existed in the suite."
           },
           "partialAcceptanceLimit": "HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending for every method."
         }
@@ -6470,34 +6513,9 @@
           "calendarUserMethods": 5,
           "calendarAdminMethods": 10,
           "ssoCoreMethods": 18,
-          "remainingMethods": [
-            [
-              "GET",
-              "/api/account/avatar"
-            ],
-            [
-              "POST",
-              "/api/account/avatar"
-            ],
-            [
-              "DELETE",
-              "/api/account/avatar"
-            ],
-            [
-              "PATCH",
-              "/api/account/profile"
-            ],
-            [
-              "POST",
-              "/api/auth/opaque/login/finish"
-            ],
-            [
-              "POST",
-              "/api/auth/opaque/login/start"
-            ]
-          ]
+          "remainingMethods": []
         },
-        "currentAcceptance": "31 of 39 unique HTTP methods have actual-handler suites executed successfully in default PR Shared CI; 8 methods have no HTTP suite; 0 of 39 are fully accepted because HTTP audit/database failure injection and applicable catch/internal-failure branches remain PENDING.",
+        "currentAcceptance": "39 of 39 unique HTTP methods have actual-handler suites executed successfully in default PR Shared CI; 0 methods lack an HTTP suite; 0 of 39 are fully accepted because HTTP audit/database failure injection and applicable catch/internal-failure branches remain PENDING.",
         "requiredEvidence": [
           "Invoke the actual exported Route Handler method.",
           "Assert status, response body/DTO, headers, cookies and cache behavior.",
@@ -6565,40 +6583,7 @@
         },
         "completedMethodCount": 0,
         "implementedPendingCiMethodCount": 0,
-        "pendingMethods": [
-          [
-            "PATCH",
-            "/api/account/password"
-          ],
-          [
-            "POST",
-            "/api/auth/forgot-password"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/recovery/confirm-email"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/recovery/registration/finish"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/recovery/registration/start"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/recovery/start"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/recovery/verify-code"
-          ],
-          [
-            "POST",
-            "/api/auth/reset-password"
-          ]
-        ],
+        "pendingMethods": [],
         "secondBatchCalendarUser": {
           "status": "CI_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
@@ -6647,16 +6632,12 @@
           "httpSuiteExecutedMethodCount": 5,
           "fullyAcceptedMethodCount": 0
         },
-        "httpSuiteExecutedMethodCount": 31,
+        "httpSuiteExecutedMethodCount": 39,
         "partiallyCoveredMethodCount": 31,
         "fullyAcceptedMethodCount": 0,
-        "methodsWithoutHttpSuite": 8,
+        "methodsWithoutHttpSuite": 0,
         "methodsWithOpenAcceptanceGaps": 39,
         "methodsWithPartialHttpEvidence": [
-          [
-            "PATCH",
-            "/api/account/profile"
-          ],
           [
             "GET",
             "/api/account/avatar"
@@ -6668,10 +6649,6 @@
           [
             "DELETE",
             "/api/account/avatar"
-          ],
-          [
-            "GET",
-            "/api/account/devices"
           ],
           [
             "DELETE",
@@ -6679,23 +6656,39 @@
           ],
           [
             "GET",
-            "/api/festivals"
+            "/api/account/devices"
           ],
           [
             "POST",
-            "/api/festivals"
+            "/api/account/opaque-recovery-codes"
           ],
           [
             "PATCH",
-            "/api/festivals/[id]"
+            "/api/account/password"
+          ],
+          [
+            "PATCH",
+            "/api/account/profile"
+          ],
+          [
+            "PATCH",
+            "/api/admin/annual-schedules/[id]"
           ],
           [
             "DELETE",
-            "/api/festivals/[id]"
+            "/api/admin/annual-schedules/[id]"
+          ],
+          [
+            "POST",
+            "/api/admin/annual-schedules/import"
           ],
           [
             "PATCH",
-            "/api/settings"
+            "/api/admin/china-festivals/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/admin/china-festivals/[id]"
           ],
           [
             "GET",
@@ -6707,51 +6700,15 @@
           ],
           [
             "PATCH",
-            "/api/admin/china-festivals/[id]"
+            "/api/admin/holiday-rules/[id]"
           ],
           [
             "DELETE",
-            "/api/admin/china-festivals/[id]"
-          ],
-          [
-            "POST",
-            "/api/admin/annual-schedules/import"
-          ],
-          [
-            "PATCH",
-            "/api/admin/annual-schedules/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/annual-schedules/[id]"
+            "/api/admin/holiday-rules/[id]"
           ],
           [
             "POST",
             "/api/admin/holiday-rules/import"
-          ],
-          [
-            "PATCH",
-            "/api/admin/holiday-rules/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/holiday-rules/[id]"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/login/start"
-          ],
-          [
-            "POST",
-            "/api/auth/opaque/login/finish"
-          ],
-          [
-            "POST",
-            "/api/account/opaque-recovery-codes"
-          ],
-          [
-            "POST",
-            "/api/auth/device-enrollment/start"
           ],
           [
             "POST",
@@ -6759,7 +6716,55 @@
           ],
           [
             "POST",
+            "/api/auth/device-enrollment/start"
+          ],
+          [
+            "POST",
+            "/api/auth/forgot-password"
+          ],
+          [
+            "POST",
             "/api/auth/login"
+          ],
+          [
+            "POST",
+            "/api/auth/logout"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/login/finish"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/login/start"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/recovery/confirm-email"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/recovery/registration/finish"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/recovery/registration/start"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/recovery/start"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/recovery/verify-code"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/registration/finish"
+          ],
+          [
+            "POST",
+            "/api/auth/opaque/registration/start"
           ],
           [
             "POST",
@@ -6767,16 +6772,36 @@
           ],
           [
             "POST",
-            "/api/auth/logout"
+            "/api/auth/reset-password"
+          ],
+          [
+            "PATCH",
+            "/api/festivals/[id]"
+          ],
+          [
+            "DELETE",
+            "/api/festivals/[id]"
+          ],
+          [
+            "GET",
+            "/api/festivals"
+          ],
+          [
+            "POST",
+            "/api/festivals"
+          ],
+          [
+            "PATCH",
+            "/api/settings"
           ]
         ],
         "routeInventoryReconciliation": {
           "routeInventoryUniqueMethodCount": 39,
           "detailedGroupsUniqueMethodCount": 39,
           "accountAndCalendarSuitesExecutedMethodCount": 21,
-          "pendingWithoutHttpSuiteMethodCount": 8,
-          "correction": "The prior remainingMethods list double-counted account devices GET/DELETE already present in SSO methods and omitted OPAQUE login start/finish. It is corrected to six unique methods: avatar GET/POST/DELETE, profile PATCH, OPAQUE login start/finish.",
-          "opaqueSuiteExecutedMethodCount": 10
+          "pendingWithoutHttpSuiteMethodCount": 0,
+          "correction": "Exact 39-method union reconciled: Calendar user 5 + Calendar admin 10 + account/avatar/device methods + 19 methods exercised by the isolated OPAQUE HTTP suite. The OPAQUE suite overlaps PATCH /api/account/profile with the account-management suite; device GET/DELETE are counted once and evidenced by the account-management suite. All 39 unique inventory methods have default PR Shared CI execution evidence.",
+          "opaqueSuiteExecutedMethodCount": 19
         },
         "acceptanceRule": "A green HTTP suite is execution evidence only. A method is not fully accepted until its applicable route catch/internal-failure and DB/audit failure/rollback branches have HTTP-level assertions; service tests are complementary.",
         "latestBatch": {
@@ -9092,9 +9117,9 @@
       }
     },
     "ssoRouteAcceptanceAudit": {
-      "auditedHead": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
+      "auditedHead": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
       "auditedAt": "2026-12-28",
-      "status": "SOURCE_SERVICE_TEST_CROSSWALK_PARTIAL_HTTP_ACCEPTANCE_OPEN",
+      "status": "ALL_18_CATALOG_METHODS_HAVE_DEFAULT_PR_SHARED_CI_HTTP_EXECUTION_PARTIAL_ACCEPTANCE_OPEN",
       "handlerCount": 18,
       "methodCount": 18,
       "sourceBlobs": [
@@ -9180,7 +9205,17 @@
             "opaque recovery-code persistence/consumption integration coverage (service/DB layer)"
           ],
           "observed": "Prototype gate 404; IP limit; auth 401; user limit; body 413/400/422; missing or stale OPAQUE credential 409; invalid/replayed proof 409; success 200 with no-store/no-cache; failure 503.",
-          "http": false
+          "http": true,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+          }
         },
         {
           "method": "PATCH",
@@ -9191,7 +9226,17 @@
             "auth-session-version integration coverage"
           ],
           "observed": "Auth 401; rate limits; body 413/400/422; OPAQUE scheme 409; wrong current password 400; concurrent credential change 409; success 200 with session rotation; catch 500.",
-          "http": false
+          "http": true,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+          }
         },
         {
           "method": "GET",
@@ -9201,7 +9246,7 @@
             "account-devices-audit.integration.test.ts"
           ],
           "observed": "Auth 401; rate limit; success 200 no-store/no-cache; service tests cover projection/current-device marker/empty-result audit/fail-closed audit.",
-          "http": false,
+          "http": true,
           "httpSuiteExecuted": true,
           "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "httpEvidence": {
@@ -9221,7 +9266,7 @@
             "account-devices-audit.integration.test.ts"
           ],
           "observed": "Auth 401; rate limit; UUID 400; missing/already revoked 404; current session revocation clears cookie; success 200; catch 503.",
-          "http": false,
+          "http": true,
           "httpSuiteExecuted": true,
           "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "httpEvidence": {
@@ -9240,15 +9285,16 @@
             "device-enrollment service/DB integration coverage"
           ],
           "observed": "Auth 401; invalid origin 403; rate limit; stale/bound session 401/409; success challenge 200; catch 503.",
-          "http": false,
+          "http": true,
           "httpSuiteExecuted": true,
           "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
-            "prSharedCiRunId": 52313146893,
-            "prSharedCiJobId": 161788523801,
-            "conclusion": "success"
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
           }
         },
         {
@@ -9259,15 +9305,16 @@
             "device-enrollment service/DB integration coverage"
           ],
           "observed": "Auth 401; origin 403; content type 415; rate limit; body 413/400/422; proof/challenge failure 409; success 200; catch 503.",
-          "http": false,
+          "http": true,
           "httpSuiteExecuted": true,
           "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
-            "prSharedCiRunId": 52313146893,
-            "prSharedCiJobId": 161788523801,
-            "conclusion": "success"
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
           }
         },
         {
@@ -9279,15 +9326,16 @@
             "opaque-login-http.integration.test.ts actual HTTP request and DB/audit assertions"
           ],
           "observed": "IP/email rate limits; body 413/400/422; invalid credentials 401 with audit; credential-version race 401; success 200 user DTO/session cookie; catch 500.",
-          "http": false,
+          "http": true,
           "httpSuiteExecuted": true,
           "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
-            "prSharedCiRunId": 52316887326,
-            "prSharedCiJobId": 161801311614,
-            "conclusion": "success"
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
           }
         },
         {
@@ -9299,15 +9347,16 @@
             "opaque-login-http.integration.test.ts actual HTTP request and DB/audit assertions"
           ],
           "observed": "IP/email rate limits; body 413/400/422; duplicate registration returns generic 200; create 200; catch 500.",
-          "http": false,
+          "http": true,
           "httpSuiteExecuted": true,
           "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
-            "prSharedCiRunId": 52316887326,
-            "prSharedCiJobId": 161801311614,
-            "conclusion": "success"
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
           }
         },
         {
@@ -9319,15 +9368,16 @@
             "opaque-login-http.integration.test.ts actual HTTP request and DB/audit assertions"
           ],
           "observed": "Success 200 {success:true}; persistence test verifies revocation/audit/idempotence/rollback, but client does not inspect response.ok/body and has no explicit network-failure state.",
-          "http": false,
+          "http": true,
           "httpSuiteExecuted": true,
           "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
-            "prSharedCiRunId": 52316887326,
-            "prSharedCiJobId": 161801311614,
-            "conclusion": "success"
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
           }
         },
         {
@@ -9338,15 +9388,16 @@
             "opaque-registration service/DB integration coverage"
           ],
           "observed": "Prototype gate 404; IP/auth/user limits; auth 401; body 413/400/422; wrong password 401; already registered/unavailable 409; success 200; catch 503.",
-          "http": false,
+          "http": true,
           "httpSuiteExecuted": true,
           "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "9c8cacb1fc6d19338feb76a8b4e408f1aa478f81",
-            "prSharedCiRunId": 52274057354,
-            "prSharedCiJobId": 161657845382,
-            "conclusion": "success"
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
           }
         },
         {
@@ -9357,15 +9408,16 @@
             "opaque-registration service/DB integration coverage"
           ],
           "observed": "Prototype gate 404; IP/auth/user limits; auth 401; body 413/400/422; already registered/challenge or credential changed 409; success 200; catch 503; record buffer zeroed in finally.",
-          "http": false,
+          "http": true,
           "httpSuiteExecuted": true,
           "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "9c8cacb1fc6d19338feb76a8b4e408f1aa478f81",
-            "prSharedCiRunId": 52274057354,
-            "prSharedCiJobId": 161657845382,
-            "conclusion": "success"
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
           }
         },
         {
@@ -9376,7 +9428,17 @@
             "opaque-recovery-registration service/DB integration coverage"
           ],
           "observed": "Prototype gate 404; IP limit; body 413/400/422; transaction rate limit; invalid/expired recovery 409; success 200; catch 503.",
-          "http": false
+          "http": true,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+          }
         },
         {
           "method": "POST",
@@ -9386,7 +9448,17 @@
             "opaque-account-recovery-completion service/DB integration coverage"
           ],
           "observed": "Prototype gate 404; IP limit; body 413/400/422; challenge rate limit; invalid/expired challenge 409; success 200; catch 503; record buffer zeroed in finally.",
-          "http": false
+          "http": true,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+          }
         },
         {
           "method": "POST",
@@ -9397,7 +9469,17 @@
             "password-reset-email-control.integration.test.ts"
           ],
           "observed": "Prototype gate 404; IP/body/email limits; generic public 200; account lookup, recovery creation and SMTP deferred via after(); email outcome recorded separately.",
-          "http": false
+          "http": true,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+          }
         },
         {
           "method": "POST",
@@ -9407,7 +9489,17 @@
             "opaque-account-recovery-email.integration.test.ts"
           ],
           "observed": "Prototype gate 404; IP/body limits; malformed/expired/replayed token 400; success 200 no-store; failure 503 with bounded diagnostic metadata.",
-          "http": false
+          "http": true,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+          }
         },
         {
           "method": "POST",
@@ -9417,7 +9509,17 @@
             "opaque recovery-code consumption integration coverage"
           ],
           "observed": "Prototype gate 404; IP/body/transaction limits; malformed/invalid/expired/replayed code 400; success 200 no-store; failure 503.",
-          "http": false
+          "http": true,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+          }
         },
         {
           "method": "POST",
@@ -9428,7 +9530,17 @@
             "password-reset-email-control.integration.test.ts"
           ],
           "observed": "IP/body/email limits; malformed 413/400/422; generic public 200 for both known/unknown and success/failure paths; SMTP outside DB transaction; audit result recorded.",
-          "http": false
+          "http": true,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+          }
         },
         {
           "method": "POST",
@@ -9439,16 +9551,27 @@
             "auth-session-version.integration.test.ts"
           ],
           "observed": "IP/body limits; malformed 413/400/422; missing/expired/replayed token 400; unsupported scheme 400; success 200; catch 500.",
-          "http": false
+          "http": true,
+          "httpSuiteExecuted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+            "prSharedCiRunId": 52428984504,
+            "prSharedCiJobId": 162183441441,
+            "conclusion": "success",
+            "acceptance": "HTTP suite execution only; HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+          }
         }
       ],
       "testBoundary": {
-        "dedicatedRouteHttpSuiteFound": false,
+        "dedicatedRouteHttpSuiteFound": true,
         "serviceAndDatabaseTestEvidence": true,
-        "routeStatusBodyHeaderCookieAssertions": false,
+        "routeStatusBodyHeaderCookieAssertions": true,
         "handlerCatchBranchAssertions": false,
         "afterCallbackAndSmtpHttpAssertions": false,
-        "auditFailureInjectedPerRoute": false
+        "auditFailureInjectedPerRoute": false,
+        "routeAuthAndRequestParsingAssertions": true
       },
       "gaps": [
         "No dedicated HTTP suite was found that directly invokes these 18 SSO Route Handler methods.",
@@ -9457,37 +9580,20 @@
         "Auth rate-limit PostgreSQL concurrency/window/cleanup behavior remains separately open.",
         "Logout client behavior still treats any resolved HTTP response as success and lacks an explicit network-failure outcome."
       ],
-      "disposition": "18 SSO methods have source/service/test crosswalks. Seven SSO methods (OPAQUE login start/finish, recovery-code issue, OPAQUE registration start/finish, and device-enrollment start/finish) have exact PR Shared CI HTTP-suite execution evidence with partial acceptance only; the remaining SSO methods retain HTTP_ACCEPTANCE_OPEN. Service/DB tests do not substitute for actual-handler HTTP acceptance or failure-injection coverage.",
+      "disposition": "All 18 methods in this SSO crosswalk now have actual-handler HTTP suite execution evidence in default PR Shared CI (device list/revoke via account-management suite; remaining methods via isolated OPAQUE HTTP suite). This remains partial acceptance only: per-route HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending.",
       "httpSuiteExecutionEvidence": [
         {
-          "suite": "OPAQUE legacy-account registration start/finish",
-          "methods": 2,
-          "testFile": "tests/opaque-login-http.integration.test.ts",
-          "verifiedCommit": "9c8cacb1fc6d19338feb76a8b4e408f1aa478f81",
-          "prSharedCiRunId": 52274057354,
-          "prSharedCiJobId": 161657845382,
+          "suite": "SSO/account HTTP methods in account-management and OPAQUE suites",
+          "methods": 18,
+          "testFiles": [
+            "tests/account-management-http.integration.test.ts",
+            "tests/opaque-login-http.integration.test.ts"
+          ],
+          "verifiedHead": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+          "prSharedCiRunId": 52428984504,
+          "prSharedCiJobId": 162183441441,
           "conclusion": "success",
-          "acceptance": "HTTP suite execution only; failure-injection/catch/rollback branches remain pending"
-        },
-        {
-          "suite": "Device enrollment start/finish",
-          "methods": 2,
-          "testFile": "tests/opaque-login-http.integration.test.ts",
-          "verifiedCommit": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
-          "prSharedCiRunId": 52313146893,
-          "prSharedCiJobId": 161788523801,
-          "conclusion": "success",
-          "acceptance": "HTTP suite execution only; failure-injection/catch/rollback branches remain pending"
-        },
-        {
-          "suite": "SSO core legacy login/register/logout",
-          "methods": 3,
-          "testFile": "tests/opaque-login-http.integration.test.ts",
-          "verifiedCommit": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
-          "prSharedCiRunId": 52316887326,
-          "prSharedCiJobId": 161801311614,
-          "conclusion": "success",
-          "acceptance": "HTTP suite execution only; failure-injection/catch/rollback branches remain pending"
+          "acceptance": "Suite execution only; failure-injection/catch/rollback branches remain pending."
         }
       ]
     },
@@ -18258,42 +18364,79 @@
   },
   "httpAcceptanceEvidence": {
     "workItem": "GOV-API-001",
-    "sourceCommit": "8eec9678a17734cefab6b0421b2e7a87d8a19b00",
+    "sourceCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
     "pullRequest": 72,
     "workflow": {
       "event": "pull_request",
-      "runId": 52335599373,
-      "jobId": 161865474208,
+      "runId": 52428984504,
+      "jobId": 162183441441,
       "conclusion": "success"
     },
-    "suite": "tests/opaque-login-http.integration.test.ts",
+    "suite": "tests/*.integration.test.ts (core integration group) plus isolated tests/opaque-login-http.integration.test.ts",
     "runner": "scripts/run-integration-tests.mjs",
-    "executionContract": "pnpm test:all -> pnpm test:integration -> run-integration-tests.mjs; OPAQUE_HTTP_TEST_ENABLED=true in Shared CI; isolated suite is invoked after core integration files when present.",
+    "executionContract": "pnpm test:all -> pnpm test:integration -> run-integration-tests.mjs; Shared CI sets ACCOUNT_HTTP_TEST_ENABLED=true, CALENDAR_USER_HTTP_TEST_ENABLED=true, CALENDAR_ADMIN_HTTP_TEST_ENABLED=true and OPAQUE_HTTP_TEST_ENABLED=true; core integration files run first, then isolated OPAQUE HTTP suite.",
     "counters": {
       "routeHandlerPaths": 31,
       "httpMethods": 39,
-      "methodsWithDefaultPrSharedCiHttpSuiteExecutionEvidence": 33,
-      "methodsWithoutHttpSuite": 6,
+      "methodsWithDefaultPrSharedCiHttpSuiteExecutionEvidence": 39,
+      "methodsWithoutHttpSuite": 0,
       "fullyAcceptedMethods": 0
     },
+    "suiteEvidence": [
+      {
+        "testFile": "tests/account-management-http.integration.test.ts",
+        "methods": 6,
+        "commit": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+        "runId": 52253892300,
+        "jobId": 161591331610,
+        "conclusion": "success"
+      },
+      {
+        "testFile": "tests/calendar-user-http.integration.test.ts",
+        "methods": 5,
+        "commit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
+        "runId": 52255469406,
+        "jobId": 161596407145,
+        "conclusion": "success"
+      },
+      {
+        "testFile": "tests/calendar-admin-http.integration.test.ts",
+        "methods": 10,
+        "commit": "64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3",
+        "runId": 52260547145,
+        "jobId": 161613055172,
+        "conclusion": "success"
+      },
+      {
+        "testFile": "tests/opaque-login-http.integration.test.ts",
+        "methods": 19,
+        "commit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+        "runId": 52428984504,
+        "jobId": 162183441441,
+        "conclusion": "success"
+      }
+    ],
     "latestBatch": {
-      "commit": "8eec9678a17734cefab6b0421b2e7a87d8a19b00",
-      "runId": 52335599373,
-      "jobId": 161865474208,
+      "commit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+      "runId": 52428984504,
+      "jobId": 162183441441,
       "conclusion": "success",
       "testFile": "tests/opaque-login-http.integration.test.ts",
-      "testSummary": { "tests": 1, "pass": 1, "fail": 0, "skipped": 0 },
-      "newlyCoveredMethods": [
-        "POST /api/auth/forgot-password",
-        "POST /api/auth/reset-password"
-      ],
-      "additionalAssertions": [
-        "SMTP quoted-printable message decoding and reset URL/token extraction",
-        "reset token digest persistence and successful HTTP consumption",
-        "single-use replay rejection and credential/session/audit state",
-        "failed legacy login creates no new session and leaves no active session"
+      "testSummary": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0
+      },
+      "reconciledMethods": [
+        "PATCH /api/account/password",
+        "POST /api/auth/opaque/recovery/registration/start",
+        "POST /api/auth/opaque/recovery/registration/finish",
+        "POST /api/auth/opaque/recovery/start",
+        "POST /api/auth/opaque/recovery/confirm-email",
+        "POST /api/auth/opaque/recovery/verify-code"
       ]
     },
-    "acceptanceBoundary": "Suite execution evidence only. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+    "acceptanceBoundary": "Suite execution evidence only. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending for all 39 methods."
   }
 }

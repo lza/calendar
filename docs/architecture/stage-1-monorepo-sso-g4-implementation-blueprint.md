@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；当前唯一 ACTIVE 工作项 GOV-API-001 为 31 Route Handler paths / 39 HTTP methods 的实际 HTTP acceptance。当前已有 31/39 方法的默认 PR Shared CI HTTP suite 执行证据，8/39 尚无 suite，0/39 完整接受。13 项 REVIEW_REQUIRED 和 logger runtime ownership 留在既有队列；workspace skeleton 尚未授权创建。
+> 当前阶段：G4 IN_PROGRESS；当前唯一 ACTIVE 工作项 GOV-API-001 为 31 Route Handler paths / 39 HTTP methods 的实际 HTTP acceptance。当前 39/39 方法均已有默认 PR Shared CI HTTP suite 执行证据，0/39 尚无 suite，0/39 完整接受。HTTP DB/audit failure injection 与适用 catch/rollback/fail-closed 分支仍待验收。13 项 REVIEW_REQUIRED 和 logger runtime ownership 留在既有队列；workspace skeleton 尚未授权创建。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -3203,3 +3203,13 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - The two password-reset methods are newly added to the unique actual-handler execution evidence. Current count: 33/39 methods with exact default PR Shared CI HTTP-suite execution evidence; 6/39 without an HTTP suite; 0/39 fully accepted.
 - This remains suite execution evidence, not full acceptance. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending. PostgreSQL integration logs also show the existing audit-failure injection tests executing; they do not substitute for missing per-route HTTP failure assertions.
 - GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS. PR #72 remains Open / Draft / Unmerged. No local database or local tests were used.
+
+
+## 99. GOV-API-001 — 39-method HTTP suite inventory reconciliation (2026-12-29)
+
+- Reconciled the canonical 31-route / 39-method inventory against actual HTTP calls in the four default-PR-Shared-CI suites. The stale manifest counters and per-method flags had lagged behind later additions to the existing OPAQUE suite; no new runtime or test behavior was needed for this reconciliation.
+- Exact current-head PR Shared CI: commit `9ef0f013ca2b8be2004d643dcf40f82f6f8919c4`, Run `52428984504`, Job `162183441441`, conclusion `success`. Job logs show the core integration group passed 153 tests and the isolated `tests/opaque-login-http.integration.test.ts` passed 1 test with 0 failures and 0 skips. The same job passed Typecheck, governance/database checks and production build.
+- The default runner executes account management (6 methods), Calendar user (5), Calendar admin (10), and the isolated OPAQUE suite (19 actual method calls). The OPAQUE suite overlaps account-management `PATCH /api/account/profile`; account device GET/DELETE are evidenced by the account-management suite. Deduplicating against the canonical inventory yields exactly 39/39 unique methods with default Shared CI execution evidence.
+- The six methods reconciled from stale per-method records are `PATCH /api/account/password` and the five OPAQUE recovery routes: recovery registration start/finish, recovery start, confirm-email and verify-code. Their actual HTTP calls are present in the current OPAQUE suite and the suite ran successfully in the exact current-head PR Shared CI.
+- Updated the existing Manifest, route crosswalks, active acceptance plan, execution ledger and central traceability row. No parallel matrix was created. Counters are now 39/39 with suite execution evidence, 0/39 without a suite, and 0/39 fully accepted.
+- Acceptance remains open: HTTP-level DB/audit failure injection and applicable route catch/internal-failure/rollback/fail-closed assertions remain pending for all applicable methods. This reconciliation does not close GOV-API-001 or activate the next G4 queue item. PR #72 remains Open / Draft / Unmerged.
