@@ -7206,3 +7206,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Reuse existing OPAQUE ceremonies, SMTP sink, key-file lifecycle, PostgreSQL audit-failure transport and sequential runner. Add tests only for demonstrated gaps; do not create another runner/database/workflow or alter production behavior without a source-backed defect.
 - Aggregation: one shared security state-machine/test/transaction boundary, maximum independently reviewable package. Account Management's remaining six methods, Calendar admin ten and Calendar user five remain serially queued under the same GOV-API-001 item; no parallel ACTIVE item.
 - PR #72 remains Open / Draft / Unmerged. GOV-API-001 remains sole ACTIVE; Stage 1 G4 IN_PROGRESS; Stages 2–10 NOT_STARTED.
+
+
+### GOV-API-001 Auth/OPAQUE 18-method package — Shared CI rate-limit fixture correction
+
+- PR Shared CI Run `52546802769` / Job `162578534876` failed in the isolated Auth/OPAQUE HTTP test at the first IP bucket assertion (`register:ip` expected 429 but received 422). All earlier quality gates and PostgreSQL/service checks reached completion; the failure is in test-side rate-limit bucket seeding.
+- Root cause: the Next.js child process is deliberately launched with `AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip`, while the parent Node test process calculated the seed key using its own unconfigured environment. The request was correctly bucketed by the child using the trusted X-Real-IP value, but the test seeded a different fallback identifier.
+- Correction: temporarily mirror the child process's exact trusted-header setting only while synchronously deriving the expected identifier through the production `getClientIp` helper, then restore the parent environment in `finally`. No production rate-limit code or policy changes.
+- The 32-bucket HTTP assertions remain pending exact PR Shared CI: 17 IP buckets plus 15 secondary email/user/transaction/challenge buckets. The failed run is not acceptance evidence. Keep the current package ACTIVE and do not advance until a new exact PR Shared CI passes.
+- Source review also counted 31 route-file catch/finally syntax sites across the 18-method boundary (not 27 as previously recorded); the final method matrix will classify each site and distinguish handler failures from local parsing, best-effort SMTP, and zeroization cleanup. This is an inventory correction, not 31 independent required failure tests.
+- No local database or local tests are claimed. PR #72 remains Open / Draft / Unmerged.

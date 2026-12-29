@@ -2391,7 +2391,18 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       request: (ip: string) => Promise<Response>,
     ) => {
       const ip = nextRateLimitIp();
-      const identifier = getClientIp(new Request(baseUrl, { headers: { "X-Real-IP": ip } }));
+      // The isolated Next.js child is launched with AUTH_TRUSTED_CLIENT_IP_HEADER=x-real-ip.
+      // Mirror that exact trust configuration while deriving the bucket key in
+      // this parent test process; its environment is otherwise independent.
+      const previousTrustedHeader = process.env.AUTH_TRUSTED_CLIENT_IP_HEADER;
+      process.env.AUTH_TRUSTED_CLIENT_IP_HEADER = "x-real-ip";
+      let identifier: string;
+      try {
+        identifier = getClientIp(new Request(baseUrl, { headers: { "X-Real-IP": ip } }));
+      } finally {
+        if (previousTrustedHeader === undefined) delete process.env.AUTH_TRUSTED_CLIENT_IP_HEADER;
+        else process.env.AUTH_TRUSTED_CLIENT_IP_HEADER = previousTrustedHeader;
+      }
       await expectRateLimited(scope, identifier, limit, () => request(ip));
     };
 
