@@ -3232,4 +3232,12 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 ### 100.3 Verification boundary
 
 - The default integration runner already installs temporary triggers for the core integration group and runs the isolated account/OPAQUE HTTP suites under Shared CI; its existing cleanup stage removes the temporary triggers and the final ACL/no-trigger checks remain mandatory.
-- The current commit records implementation pending exact PR Shared CI. No local PostgreSQL database or local tests are assumed or reported.
+- Exact implementation HEAD `ad7bada73c80e990d596dcbce2923f6802cba5d3` passed PR Shared CI Run `52436673204` / Job `162209369083`. The account-management HTTP test group passed; PostgreSQL logs confirm the targeted injected HTTP profile audit failure. The test's HTTP failure, nickname rollback and absent `PROFILE_UPDATED` event assertions therefore have exact CI execution evidence. Temporary trigger cleanup and final ACL/no-trigger checks also passed. No local PostgreSQL database or local tests are assumed or reported.
+
+
+## 101. GOV-API-001 — first HTTP audit-failure slice exact CI closeout (2026-12-29)
+
+- Commit `ad7bada73c80e990d596dcbce2923f6802cba5d3`; PR Shared CI Run `52436673204` / Job `162209369083`: success. PR #72 remains Open / Draft / Unmerged.
+- Job logs show the account profile/avatar/device HTTP test group passed and PostgreSQL recorded the injected `HTTP profile audit failure` from the isolated HTTP process. The new test asserts the failure response, transaction rollback (nickname unchanged), and absence of a persisted `PROFILE_UPDATED` event; the success path is retained as a control.
+- Typecheck, Unit/PostgreSQL integration tests, Next.js production build, Drizzle migration lifecycle checks, audit ownership/ACL checks, temporary trigger cleanup and final no-trigger checks passed.
+- This verifies one applicable HTTP failure branch for `PATCH /api/account/profile`; it does not fully accept the method or any of the other 38 methods. The 39/39 suite-execution count and 0/39 fully accepted count remain unchanged.

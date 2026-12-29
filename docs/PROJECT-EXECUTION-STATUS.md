@@ -6793,5 +6793,18 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - PR Shared CI Run `52436338416` / Job `162208239560` failed only at Typecheck with TS4111 on `process.env.PGOPTIONS`; repository policy `noPropertyAccessFromIndexSignature` requires indexed environment access.
 - Corrected the test-only child-process environment lookup to `process.env["PGOPTIONS"]`. No HTTP behavior, injection design, schema, or acceptance assertions changed.
-- The failed CI run did not execute the database/HTTP integration suites because Typecheck stopped the quality-gate job. The cross-process HTTP audit-failure slice remains implemented but NOT CI-verified; 39/39 suite-execution evidence and 0/39 full acceptance remain unchanged.
-- This is a repair within the same GOV-API-001 work package. Awaiting exact PR Shared CI for the repair commit; no local PostgreSQL database or local tests are claimed.
+- The failed CI run did not execute the database/HTTP integration suites because Typecheck stopped the quality-gate job. The indexed-access correction was subsequently verified by exact PR Shared CI Run `52436673204` / Job `162209369083` on commit `ad7bada73c80e990d596dcbce2923f6802cba5d3`.
+- The exact job passed Typecheck, Unit and PostgreSQL integration tests, Next.js production build, temporary audit-trigger cleanup, final audit ACL/no-trigger checks, and all other required quality gates. Logs include the actual HTTP test's `injected HTTP profile audit failure` PostgreSQL error and the passing account profile/avatar/device Route Handler HTTP test group.
+- The first `PATCH /api/account/profile` HTTP audit-failure slice is now CI-verified: the injected `PROFILE_UPDATED` append failure returned the asserted failure response, the profile mutation rolled back, and no success audit event persisted. Existing successful mutation remains the control path. No local PostgreSQL database or local tests are claimed.
+- This closes only the first bounded HTTP failure slice. GOV-API-001 remains 39/39 suite-executed, 0/39 without suite, and 0/39 fully accepted; method-specific applicable failure/catch/rollback/fail-closed branches remain PENDING.
+
+
+## 2026-12-29 — GOV-API-001 first cross-process HTTP audit-failure slice CI acceptance
+
+- Exact HEAD `ad7bada73c80e990d596dcbce2923f6802cba5d3`; PR Shared CI Run `52436673204` / Job `162209369083`: completed / success. PR #72 remains Open / Draft / Unmerged; PR head and branch HEAD match.
+- Typecheck, PostgreSQL Unit/Integration tests, Next.js production build, Drizzle lifecycle/baseline/idempotency checks, AuthAuditEvent ownership/ACL checks, temporary trigger cleanup and final no-trigger catalog checks all passed.
+- HTTP evidence: the account profile/avatar/device Route Handler HTTP group passed; PostgreSQL logs show the targeted `injected HTTP profile audit failure` was raised in the HTTP server process. The new profile failure assertion verifies the HTTP failure response, unchanged nickname after transaction rollback, and absence of a persisted `PROFILE_UPDATED` event; the existing success path remains the control.
+- The prior TS4111 Typecheck failure was corrected with indexed environment access `process.env["PGOPTIONS"]`; the corrected exact SHA passed the complete Shared CI job.
+- The first bounded HTTP failure slice is verified, not the whole method: counters remain 39/39 with default HTTP suite execution evidence, 0/39 without suite, 0/39 fully accepted. Remaining applicable per-method failure/catch/rollback/fail-closed assertions stay PENDING.
+- The Stage 1 G4 asset ownership manifest was reviewed and intentionally left unchanged: this evidence-only acceptance update adds no tracked runtime/test asset path and does not change ownership/runtime/disposition counts. The route/method acceptance manifest and crosswalk remain in the authoritative G4 blueprint; their acceptance state is updated there and in the central matrix.
+- GOV-API-001 remains the sole ACTIVE work item. No next G4 queue item is activated; no local database/test execution is claimed.

@@ -688,3 +688,12 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - Reconciled the canonical inventory with four default-Shared-CI suites: account management 6, Calendar user 5, Calendar admin 10, and OPAQUE HTTP suite 19 actual method calls. The OPAQUE suite overlaps account profile PATCH; device GET/DELETE are evidenced by the account suite. Unique union = 39 methods.
 - Six stale per-method gaps corrected: account password PATCH plus five OPAQUE recovery routes. All have real HTTP calls in the current OPAQUE suite and exact current-head CI execution evidence.
 - Current state: 39/39 suite-executed; 0/39 without suite; 0/39 fully accepted. HTTP DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING. GOV-API-001 remains the sole ACTIVE item; no next G4 item is activated.
+
+
+### GOV-API-001 — first cross-process HTTP audit-failure slice verified (2026-12-29)
+
+- Exact current-head PR Shared CI commit `ad7bada73c80e990d596dcbce2923f6802cba5d3`, Run `52436673204`, Job `162209369083`: completed / success. PR #72 remains Open / Draft / Unmerged.
+- The default account-management HTTP group passed. PostgreSQL logs confirm the isolated Next.js HTTP process reached the targeted `injected HTTP profile audit failure`; the test asserts the failure response, profile nickname rollback, and no persisted `PROFILE_UPDATED` success event. The successful profile mutation remains the control case.
+- Typecheck, PostgreSQL Unit/Integration, production build, Drizzle baseline/deploy checks, audit ownership/ACL checks, temporary trigger cleanup and final no-trigger checks passed.
+- Acceptance update: the `PATCH /api/account/profile` audit-failure slice is verified. This is a branch-level result only and does not make the entire method fully accepted while other applicable HTTP assertions remain outstanding.
+- Counters remain **39/39** methods with default PR Shared CI HTTP-suite execution evidence, **0/39** without a suite, **0/39** fully accepted. GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED.
