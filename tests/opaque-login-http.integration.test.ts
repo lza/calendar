@@ -100,10 +100,11 @@ async function stopServer(child: ChildProcess) {
 }
 
 
-async function startSmtpSink(): Promise<{ port: number; messages: string[]; commands: string[]; connections: number; diagnostics: () => string; close: () => Promise<void> }> {
+async function startSmtpSink(): Promise<{ port: number; messages: string[]; commands: string[]; connections: number; diagnostics: () => string; rejectNextDelivery: () => void; close: () => Promise<void> }> {
   const messages: string[] = [];
   const commands: string[] = [];
   let connections = 0;
+  let rejectNextRecipient = false;
   let dataModeEverEntered = false;
   let dataChunkCount = 0;
   let maxDataBufferLength = 0;
@@ -167,8 +168,15 @@ async function startSmtpSink(): Promise<{ port: number; messages: string[]; comm
         } else if (/^AUTH LOGIN$/i.test(line)) {
           authLoginStep = 1;
           socket.write("334 VXNlcm5hbWU6\r\n");
-        } else if (/^MAIL FROM:/i.test(line) || /^RCPT TO:/i.test(line)) {
+        } else if (/^MAIL FROM:/i.test(line)) {
           socket.write("250 2.1.0 ok\r\n");
+        } else if (/^RCPT TO:/i.test(line)) {
+          if (rejectNextRecipient) {
+            rejectNextRecipient = false;
+            socket.write("550 5.1.1 rejected by isolated HTTP test sink\r\n");
+          } else {
+            socket.write("250 2.1.0 ok\r\n");
+          }
         } else if (/^DATA$/i.test(line)) {
           dataMode = true;
           dataModeEverEntered = true;
@@ -200,6 +208,7 @@ async function startSmtpSink(): Promise<{ port: number; messages: string[]; comm
     commands,
     get connections() { return connections; },
     diagnostics: () => JSON.stringify({ dataModeEverEntered, dataChunkCount, maxDataBufferLength, lastDataTailHex, terminatorDetected, socketEnded, socketClosed }),
+    rejectNextDelivery: () => { rejectNextRecipient = true; },
     close: () => new Promise<void>((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
     }),
@@ -1996,6 +2005,76 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     });
     assert.equal((await db.select({ id: opaqueAccountRecovery.id }).from(opaqueAccountRecovery)
       .where(eq(opaqueAccountRecovery.userId, legacyUser.id))).length, 0);
+
+    // SMTP rejection is a deferred external side effect, not a database
+    // transaction failure. The public password-reset response stays generic,
+    // while the reserved token remains digest-only until its bounded expiry.
+    const smtpFailurePassword = randomBytes(24).toString("base64url");
+    const smtpFailureUser = await createUserWithCredential({
+      email: `smtp-failure-${randomUUID()}@example.invalid`,
+      passwordHash: await hashPassword(smtpFailurePassword),
+    }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
+    userIds.push(smtpFailureUser.id);
+    const resetMessagesBeforeFailure = smtpSink.messages.length;
+    smtpSink.rejectNextDelivery();
+    const rejectedResetEmail = await jsonRequest(
+      `${baseUrl}/api/auth/forgot-password`,
+      { email: smtpFailureUser.email },
+      "192.0.2.180",
+    );
+    assert.equal(rejectedResetEmail.status, 200);
+    assert.deepEqual(await rejectedResetEmail.json(), {
+      message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。",
+    });
+    assert.equal(smtpSink.messages.length, resetMessagesBeforeFailure);
+    const rejectedResetTokens = await db.select().from(passwordResetToken)
+      .where(eq(passwordResetToken.userId, smtpFailureUser.id));
+    assert.equal(rejectedResetTokens.length, 1);
+    assert.match(rejectedResetTokens[0]?.tokenHash ?? "", /^[a-f0-9]{64}$/);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, smtpFailureUser.id),
+      eq(authAuditEvent.eventType, "PASSWORD_RESET_REQUESTED"),
+      eq(authAuditEvent.result, "SUCCESS"),
+    ))).length, 1);
+
+    // OPAQUE recovery uses Next.js after(): the same public response is
+    // returned before SMTP completes. A rejected recipient must leave the
+    // pending recovery/token transaction intact and expose no token to HTTP.
+    const recoveryFailureMessagesBefore = smtpSink.messages.length;
+    const recoveryFailureConnectionsBefore = smtpSink.connections;
+    smtpSink.rejectNextDelivery();
+    const rejectedRecoveryEmail = await jsonRequest(
+      `${baseUrl}/api/auth/opaque/recovery/start`,
+      { email: account.email },
+      "192.0.2.181",
+    );
+    assert.equal(rejectedRecoveryEmail.status, 200);
+    assert.deepEqual(await rejectedRecoveryEmail.json(), {
+      message: "如果该邮箱对应可用的 OPAQUE 账号，你将收到一封账号恢复确认邮件。请检查收件箱。",
+    });
+    await waitForCondition(async () => smtpSink.connections > recoveryFailureConnectionsBefore,
+      "rejected OPAQUE recovery SMTP delivery attempt");
+    await waitForCondition(async () => (await db.select({ id: opaqueAccountRecovery.id })
+      .from(opaqueAccountRecovery).where(and(
+        eq(opaqueAccountRecovery.userId, account.id),
+        eq(opaqueAccountRecovery.status, "PENDING_EMAIL"),
+      ))).length === 1, "pending OPAQUE recovery transaction after SMTP rejection");
+    assert.equal(smtpSink.messages.length, recoveryFailureMessagesBefore);
+    const rejectedRecoveryRow = requiredAt(await db.select({
+      id: opaqueAccountRecovery.id,
+    }).from(opaqueAccountRecovery).where(and(
+      eq(opaqueAccountRecovery.userId, account.id),
+      eq(opaqueAccountRecovery.status, "PENDING_EMAIL"),
+    )), 0);
+    const rejectedRecoveryToken = requiredAt(await db.select().from(opaqueAccountRecoveryToken)
+      .where(eq(opaqueAccountRecoveryToken.recoveryId, rejectedRecoveryRow.id)), 0);
+    assert.match(rejectedRecoveryToken.tokenHash, /^[a-f0-9]{64}$/);
+    assert.equal(rejectedRecoveryToken.consumedAt, null);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, account.id),
+      eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_STARTED"),
+      eq(authAuditEvent.result, "SUCCESS"),
+    ))).length, 1);
 
     // Exercise the actual OPAQUE recovery-start HTTP handler, including its deferred SMTP work.
     const recoveryStartResponse = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/start", {

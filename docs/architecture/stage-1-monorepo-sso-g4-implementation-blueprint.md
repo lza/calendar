@@ -3694,3 +3694,11 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - The raw malformed-JSON `readLimitedJson` result is now asserted through an actual registration HTTP request (400 with the stable public body).
 - The feature-disabled route suite previously covered only OPAQUE login start/finish. The actual isolated Next.js HTTP process is now restarted with `OPAQUE_PROTOTYPE_ENABLED=false`; all ten OPAQUE login, registration, recovery, and recovery-code methods are called with their per-route IP buckets pre-seeded at the configured ceiling. Each must still return its documented 404 body, issue no cookie, and leave the bucket unchanged. This proves the feature gate executes before rate limiting, authentication, parsing and service side effects.
 - These additions remain within the same 18-method Auth/OPAQUE state-machine and HTTP harness boundary. They do not create a new runner, database, workflow, or production behavior change.
+
+
+### 115.7 Deferred SMTP failure semantics
+
+- The shared SMTP sink now supports one-shot recipient rejection. Actual HTTP tests exercise both legacy password-reset email delivery and OPAQUE account-recovery email delivery failures without changing production mail code.
+- Legacy forgot-password still returns the enumeration-safe generic HTTP 200, persists only a SHA-256 reset-token digest, and commits the request audit event; an uncertain SMTP outcome retains the reserved token until expiry. No raw token is returned to the HTTP caller or test response.
+- OPAQUE recovery start returns the same public HTTP 200 before its Next.js `after()` task finishes. A rejected SMTP recipient leaves the PENDING_EMAIL recovery transaction and token digest intact, writes the successful start audit, and does not expose the bearer token in the HTTP response. The following successful recovery-start control supersedes this pending transaction.
+- SMTP failures remain outside database transaction callbacks. The nested breaker-accounting catches are classified as best-effort external-side-effect accounting; they do not imply rollback of the already committed request/recovery state.
