@@ -722,6 +722,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // PASSWORD_RESET_REQUESTED is a non-atomic request audit around an
     // external email side effect. Its failure must retain the anti-enumeration
     // response; delivery/token state is inspected separately, not called rollback.
+    const passwordResetRequestEmail = passwordResetRequestAuditFailureUser.email;
+    assert.ok(passwordResetRequestEmail);
     const failedPasswordResetRequest = await jsonRequest(`${baseUrl}/api/auth/forgot-password`, {
       email: passwordResetRequestAuditFailureUser.email,
     });
@@ -730,7 +732,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。",
     });
     await waitForCondition(async () => smtpSink.messages.some((message) =>
-      message.includes("/reset-password?token=") && message.includes(passwordResetRequestAuditFailureUser.email)),
+      message.includes("/reset-password?token=") && message.includes(passwordResetRequestEmail)),
     "password reset request audit-failure email delivery");
     const failedPasswordResetRequestMessage = smtpSink.messages.find((message) =>
       message.includes("/reset-password?token=") && message.includes(passwordResetRequestAuditFailureUser.email));
@@ -1133,9 +1135,11 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.deepEqual(await forgotPasswordResponse.json(), {
       message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。",
     });
+    const legacyUserEmail = legacyUser.email;
+    assert.ok(legacyUserEmail);
     try {
       await waitForCondition(async () => smtpSink.messages.some((message) =>
-        message.includes("/reset-password?token=") && message.includes(legacyUser.email)),
+        message.includes("/reset-password?token=") && message.includes(legacyUserEmail)),
         "legacy password-reset email delivery");
     } catch (error) {
       throw new Error([

@@ -3475,3 +3475,10 @@ No local PostgreSQL database or local tests are claimed. PR #72 remains Open / D
 - Local decoding catches, secret-zeroization `finally` blocks, duplicate-registration SQLSTATE 23505 normalization and best-effort `LOGIN_FAILURE` audit persistence remain excluded from transactional failure counts.
 - No local database or local test execution is claimed. The G4 asset ownership Manifest remains unchanged. The canonical 39-method counters remain 39/39 suite-executed, 0/39 without a suite, 0/39 fully accepted until the exact CI evidence is reviewed. Seven previously completed Account Management failure branches remain the only CI-verified count at this point.
 - GOV-API-001 remains the sole ACTIVE item. Auth/OPAQUE remains the current sub-package; Calendar admin and Calendar user remain queued serially. PR #72 remains Open / Draft / Unmerged.
+
+
+### CI correction — nullable test fixture email narrowing (2026-12-29)
+
+- First PR Shared CI Run `52474136165` stopped at Typecheck before PostgreSQL/HTTP tests. Four TS2345 diagnostics came from passing nullable `user.email` values returned by the existing `createUserWithCredential` helper into SMTP-message `String.includes` predicates.
+- Corrected the test by binding the two fixture email values to local constants and asserting non-null before using them in asynchronous predicates. No production code, database behavior or test semantics changed.
+- The failed run is not acceptance evidence. The corrected commit's exact PR Shared CI remains pending; keep all 16 Auth/OPAQUE event cases IMPLEMENTED_PENDING_PR_SHARED_CI and keep the verified branch counter at seven until the injected PostgreSQL errors and actual HTTP assertions pass.
