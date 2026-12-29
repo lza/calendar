@@ -10,7 +10,8 @@ import { test } from "node:test";
 import * as opaque from "@serenity-kit/opaque";
 import { and, eq, sql } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
-import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, opaqueAccountRecovery, opaqueAccountRecoveryToken, opaqueLoginState, opaqueRecoveryCode, opaqueRecoveryRegistrationChallenge, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
+import { getClientIp } from "../lib/auth-rate-limit";
+import { authAuditEvent, authDevice, authRateLimit, authSession, deviceEnrollmentChallenge, opaqueAccountRecovery, opaqueAccountRecoveryToken, opaqueLoginState, opaqueRecoveryCode, opaqueRecoveryRegistrationChallenge, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { generateOpaqueRecoveryCode, hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
 import "./helpers/install-audit-failure-trigger";
@@ -2326,6 +2327,178 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(unknownStart.status, 200);
     const unknownPayload = await unknownStart.json() as Record<string, unknown>;
     assert.deepEqual(Object.keys(unknownPayload).sort(), ["challengeId", "identifiers", "loginResponse"]);
+
+    // Exercise every Auth/OPAQUE HTTP rate-limit bucket through the real
+    // Route Handlers. Seed each bucket at its configured ceiling, then prove
+    // the next request is rejected before parsing/service side effects. IP
+    // identifiers are derived through the same trusted-proxy helper used by
+    // production, so this remains deterministic with or without a trusted
+    // X-Real-IP deployment setting.
+    let rateLimitIpSequence = 40;
+    const nextRateLimitIp = () => `192.0.2.${rateLimitIpSequence++}`;
+    const rateLimitRequest = (
+      url: string,
+      options: { ip: string; method?: "POST" | "PATCH"; body?: unknown; cookie?: string; origin?: string },
+    ) => {
+      const headers = new Headers({
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": options.ip,
+      });
+      if (options.body !== undefined) headers.set("Content-Type", "application/json");
+      if (options.cookie) headers.set("Cookie", options.cookie);
+      if (options.origin) headers.set("Origin", options.origin);
+      return fetch(url, {
+        method: options.method ?? "POST",
+        headers,
+        ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      });
+    };
+    let rateLimitAssertions = 0;
+    const expectRateLimited = async (
+      scope: string,
+      identifier: string,
+      limit: number,
+      request: () => Promise<Response>,
+    ) => {
+      const key = createHash("sha256")
+        .update(`${scope}:${identifier.trim().toLowerCase()}`)
+        .digest("hex");
+      const now = new Date();
+      await db.insert(authRateLimit).values({
+        key,
+        count: limit,
+        windowStartedAt: now,
+        updatedAt: now,
+      }).onConflictDoUpdate({
+        target: authRateLimit.key,
+        set: { count: limit, windowStartedAt: now, updatedAt: now },
+      });
+      try {
+        const response = await request();
+        assert.equal(response.status, 429, `${scope} did not enforce its HTTP rate limit: ${await response.clone().text()}\\n${serverOutput}`);
+        assert.deepEqual(await response.json(), { message: "请求过于频繁，请稍后再试。" });
+        const retryAfter = response.headers.get("retry-after");
+        assert.ok(retryAfter && /^[1-9]\\d*$/.test(retryAfter), `${scope} must return a positive Retry-After value`);
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        rateLimitAssertions += 1;
+      } finally {
+        await db.delete(authRateLimit).where(eq(authRateLimit.key, key));
+      }
+    };
+    const expectIpRateLimited = async (
+      scope: string,
+      limit: number,
+      request: (ip: string) => Promise<Response>,
+    ) => {
+      const ip = nextRateLimitIp();
+      const identifier = getClientIp(new Request(baseUrl, { headers: { "X-Real-IP": ip } }));
+      await expectRateLimited(scope, identifier, limit, () => request(ip));
+    };
+
+    // IP buckets: every method that declares an IP bucket must fail closed
+    // before body parsing or service execution when that bucket is exhausted.
+    await expectIpRateLimited("register:ip", 8, (ip) => jsonRequest(`${baseUrl}/api/auth/register`, {}, ip));
+    await expectIpRateLimited("login:ip", 30, (ip) => jsonRequest(`${baseUrl}/api/auth/login`, {}, ip));
+    await expectIpRateLimited("forgot-password:ip", 10, (ip) => jsonRequest(`${baseUrl}/api/auth/forgot-password`, {}, ip));
+    await expectIpRateLimited("reset-password:ip", 10, (ip) => jsonRequest(`${baseUrl}/api/auth/reset-password`, {}, ip));
+    await expectIpRateLimited("device-enrollment-start:ip", 30, (ip) =>
+      rateLimitRequest(`${baseUrl}/api/auth/device-enrollment/start`, { ip, cookie: registrationCookiePair, origin: baseUrl }));
+    await expectIpRateLimited("device-enrollment-finish:ip", 20, (ip) =>
+      rateLimitRequest(`${baseUrl}/api/auth/device-enrollment/finish`, { ip, cookie: registrationCookiePair, origin: baseUrl, body: {} }));
+    await expectIpRateLimited("opaque-login-start:ip", 20, (ip) => jsonRequest(`${baseUrl}/api/auth/opaque/login/start`, {}, ip));
+    await expectIpRateLimited("opaque-login-finish:ip", 20, (ip) => jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, {}, ip));
+    await expectIpRateLimited("opaque-register-start:ip", 5, (ip) =>
+      rateLimitRequest(`${baseUrl}/api/auth/opaque/registration/start`, { ip, cookie: registrationCookiePair, origin: baseUrl, body: {} }));
+    await expectIpRateLimited("opaque-register-finish:ip", 5, (ip) =>
+      rateLimitRequest(`${baseUrl}/api/auth/opaque/registration/finish`, { ip, cookie: registrationCookiePair, origin: baseUrl, body: {} }));
+    await expectIpRateLimited("opaque-recovery-start:ip", 10, (ip) => jsonRequest(`${baseUrl}/api/auth/opaque/recovery/start`, {}, ip));
+    await expectIpRateLimited("opaque-recovery-confirm:ip", 20, (ip) => jsonRequest(`${baseUrl}/api/auth/opaque/recovery/confirm-email`, {}, ip));
+    await expectIpRateLimited("opaque-recovery-code:ip", 20, (ip) => jsonRequest(`${baseUrl}/api/auth/opaque/recovery/verify-code`, {}, ip));
+    await expectIpRateLimited("opaque-recovery-registration-start:ip", 5, (ip) => jsonRequest(`${baseUrl}/api/auth/opaque/recovery/registration/start`, {}, ip));
+    await expectIpRateLimited("opaque-recovery-registration-finish:ip", 5, (ip) => jsonRequest(`${baseUrl}/api/auth/opaque/recovery/registration/finish`, {}, ip));
+    await expectIpRateLimited("change-password:ip", 30, (ip) =>
+      rateLimitRequest(`${baseUrl}/api/account/password`, { ip, method: "PATCH", cookie: registrationCookiePair, body: {} }));
+    await expectIpRateLimited("opaque-recovery-codes:ip", 5, (ip) =>
+      rateLimitRequest(`${baseUrl}/api/account/opaque-recovery-codes`, { ip, cookie: registrationCookiePair, body: {} }));
+
+    // Secondary buckets: exercise email, user, recovery-transaction and
+    // challenge identifiers independently of their preceding IP buckets.
+    const registerLimitEmail = `rate-limit-register-${randomUUID()}@example.invalid`;
+    await expectRateLimited("register:email", registerLimitEmail, 5, () =>
+      jsonRequest(`${baseUrl}/api/auth/register`, { email: registerLimitEmail, password: randomBytes(24).toString("base64url"), nickname: "Rate limit" }, nextRateLimitIp()));
+    const loginLimitEmail = `rate-limit-login-${randomUUID()}@example.invalid`;
+    await expectRateLimited("login:email", loginLimitEmail, 10, () =>
+      jsonRequest(`${baseUrl}/api/auth/login`, { email: loginLimitEmail, password: randomBytes(24).toString("base64url") }, nextRateLimitIp()));
+    const forgotLimitEmail = `rate-limit-forgot-${randomUUID()}@example.invalid`;
+    await expectRateLimited("forgot-password:email", forgotLimitEmail, 3, () =>
+      jsonRequest(`${baseUrl}/api/auth/forgot-password`, { email: forgotLimitEmail }, nextRateLimitIp()));
+    const opaqueLoginStartLimitEmail = `rate-limit-opaque-start-${randomUUID()}@example.invalid`;
+    const opaqueLoginStartLimitClient = opaque.client.startLogin({ password: randomBytes(24).toString("base64url") });
+    await expectRateLimited("opaque-login-start:email", opaqueLoginStartLimitEmail, 8, () =>
+      jsonRequest(`${baseUrl}/api/auth/opaque/login/start`, { email: opaqueLoginStartLimitEmail, startLoginRequest: opaqueLoginStartLimitClient.startLoginRequest }, nextRateLimitIp()));
+    const opaqueLoginFinishLimitEmail = `rate-limit-opaque-finish-${randomUUID()}@example.invalid`;
+    await expectRateLimited("opaque-login-finish:email", opaqueLoginFinishLimitEmail, 8, () =>
+      jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, { email: opaqueLoginFinishLimitEmail, challengeId: randomUUID(), finishLoginRequest: Buffer.alloc(32, 7).toString("base64url") }, nextRateLimitIp()));
+    const opaqueRecoveryLimitEmail = `rate-limit-opaque-recovery-${randomUUID()}@example.invalid`;
+    await expectRateLimited("opaque-recovery-start:email", opaqueRecoveryLimitEmail, 3, () =>
+      jsonRequest(`${baseUrl}/api/auth/opaque/recovery/start`, { email: opaqueRecoveryLimitEmail }, nextRateLimitIp()));
+
+    await expectRateLimited("device-enrollment-start:user", registrationUser.id, 10, () =>
+      rateLimitRequest(`${baseUrl}/api/auth/device-enrollment/start`, { ip: nextRateLimitIp(), cookie: registrationCookiePair, origin: baseUrl }));
+    await expectRateLimited("device-enrollment-finish:user", registrationUser.id, 10, () =>
+      rateLimitRequest(`${baseUrl}/api/auth/device-enrollment/finish`, { ip: nextRateLimitIp(), cookie: registrationCookiePair, origin: baseUrl, body: {} }));
+    await expectRateLimited("opaque-register-start:user", registrationUser.id, 5, () =>
+      rateLimitRequest(`${baseUrl}/api/auth/opaque/registration/start`, { ip: nextRateLimitIp(), cookie: registrationCookiePair, origin: baseUrl, body: {} }));
+    await expectRateLimited("opaque-register-finish:user", registrationUser.id, 5, () =>
+      rateLimitRequest(`${baseUrl}/api/auth/opaque/registration/finish`, { ip: nextRateLimitIp(), cookie: registrationCookiePair, origin: baseUrl, body: {} }));
+    const transactionLimitRecoveryId = randomUUID();
+    await expectRateLimited("opaque-recovery-code:transaction", transactionLimitRecoveryId, 10, () =>
+      jsonRequest(`${baseUrl}/api/auth/opaque/recovery/verify-code`, { recoveryId: transactionLimitRecoveryId, code: generateOpaqueRecoveryCode() }, nextRateLimitIp()));
+    const registrationStartLimitRecoveryId = randomUUID();
+    const registrationStartLimitClient = opaque.client.startRegistration({ password: randomBytes(24).toString("base64url") });
+    await expectRateLimited("opaque-recovery-registration-start:transaction", registrationStartLimitRecoveryId, 5, () =>
+      jsonRequest(`${baseUrl}/api/auth/opaque/recovery/registration/start`, { recoveryId: registrationStartLimitRecoveryId, registrationRequest: registrationStartLimitClient.registrationRequest }, nextRateLimitIp()));
+    const registrationFinishLimitChallengeId = randomUUID();
+    await expectRateLimited("opaque-recovery-registration-finish:challenge", registrationFinishLimitChallengeId, 5, () =>
+      jsonRequest(`${baseUrl}/api/auth/opaque/recovery/registration/finish`, { challengeId: registrationFinishLimitChallengeId, registrationRecord: Buffer.from("rate-limit-registration-record").toString("base64url") }, nextRateLimitIp()));
+    await expectRateLimited("change-password:user", registrationUser.id, 10, () =>
+      rateLimitRequest(`${baseUrl}/api/account/password`, { ip: nextRateLimitIp(), method: "PATCH", cookie: registrationCookiePair, body: {} }));
+    await expectRateLimited("opaque-recovery-codes:user", registrationUser.id, 5, () =>
+      rateLimitRequest(`${baseUrl}/api/account/opaque-recovery-codes`, { ip: nextRateLimitIp(), cookie: registrationCookiePair, body: {} }));
+    assert.equal(rateLimitAssertions, 32, "all 17 IP and 15 secondary Auth/OPAQUE HTTP rate-limit buckets must be exercised");
+
+    // Distinct OPAQUE parser budgets are asserted at the real HTTP boundary.
+    const opaqueLoginOversized = await jsonRequest(`${baseUrl}/api/auth/opaque/login/start`, {
+      email: `oversized-opaque-login-${randomUUID()}@example.invalid`,
+      startLoginRequest: "A".repeat(13 * 1024),
+    }, nextRateLimitIp());
+    assert.equal(opaqueLoginOversized.status, 413);
+    const opaqueRegistrationStartOversized = await rateLimitRequest(`${baseUrl}/api/auth/opaque/registration/start`, {
+      ip: nextRateLimitIp(), cookie: registrationCookiePair, origin: baseUrl,
+      body: { currentPassword: "x", registrationRequest: "A".repeat(13 * 1024) },
+    });
+    assert.equal(opaqueRegistrationStartOversized.status, 413);
+    const opaqueRecoveryRegistrationStartOversized = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/registration/start`, {
+      recoveryId: randomUUID(), registrationRequest: "A".repeat(13 * 1024),
+    }, nextRateLimitIp());
+    assert.equal(opaqueRecoveryRegistrationStartOversized.status, 413);
+    const opaqueRecoveryCodesOversized = await rateLimitRequest(`${baseUrl}/api/account/opaque-recovery-codes`, {
+      ip: nextRateLimitIp(), cookie: registrationCookiePair,
+      body: { mode: "INITIAL", challengeId: randomUUID(), finishLoginRequest: "A".repeat(13 * 1024) },
+    });
+    assert.equal(opaqueRecoveryCodesOversized.status, 413);
+    const opaqueRegistrationFinishOversized = await rateLimitRequest(`${baseUrl}/api/auth/opaque/registration/finish`, {
+      ip: nextRateLimitIp(), cookie: registrationCookiePair, origin: baseUrl,
+      body: { challengeId: randomUUID(), registrationRecord: "A".repeat(41 * 1024) },
+    });
+    assert.equal(opaqueRegistrationFinishOversized.status, 413);
+    const opaqueRecoveryRegistrationFinishOversized = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/registration/finish`, {
+      challengeId: randomUUID(), registrationRecord: "A".repeat(41 * 1024),
+    }, nextRateLimitIp());
+    assert.equal(opaqueRecoveryRegistrationFinishOversized.status, 413);
+
+    // /api/auth/logout intentionally declares no rate-limit bucket; its
+    // authentication/session and immutable-audit outcomes are asserted above.
 
   } finally {
     if (child) await stopServer(child);
