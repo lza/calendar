@@ -6771,3 +6771,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 纠正的六个过期缺口为 `PATCH /api/account/password` 和五个OPAQUE recovery POST方法（recovery registration start/finish、recovery start、confirm-email、verify-code）。这些调用已存在于OPAQUE suite，并随当前HEAD的默认PR Shared CI成功执行。
 - 当前计数：**39/39** 有默认PR Shared CI实际HTTP suite执行证据；**0/39** 无HTTP suite；**0/39** 完整接受。HTTP层DB/audit failure injection及适用catch/internal-failure/rollback/fail-closed断言仍PENDING，因此GOV-API-001继续ACTIVE。
 - 十阶段矩阵不变：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10所有G0–G4 NOT_STARTED。WP0 CLOSED；PR #72仍Open / Draft / Unmerged。未连接本地数据库，未运行本地测试。
+
+
+## 2026-12-29 — GOV-API-001 traceability evidence-gate repair
+
+- 文档提交 `6521b0fad118d76f5baa0b5fc8981ca7af67f32b` 的 PR Shared CI Run `52432776636` / Job `162196221946` 在 `Validate global requirement traceability matrix` 失败；诊断为 GOV-API-001 的 CI_VERIFIED 证据栏缺少可识别的 commit SHA（此前误写成字面占位符 `${head}`）。
+- 当前修复仅将该证据栏替换为真实测试证据 commit `9ef0f013ca2b8be2004d643dcf40f82f6f8919c4` 和 PR Shared CI Run `52428984504` / Job `162183441441`（success）。不改变 39/39 suite-execution 计数；失败注入与适用分支仍 PENDING。等待本修复提交的 PR Shared CI。
