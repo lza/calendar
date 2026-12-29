@@ -1409,10 +1409,10 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.ok(registrationCookie);
     const registrationCookiePair = registrationCookie.split(";")[0];
     assert.ok(registrationCookiePair);
-    const registrationRequest = (url: string, body: unknown, authenticated = true) => fetch(url, {
+    const registrationRequest = (url: string, body: unknown, authenticated = true, ip = testIp) => fetch(url, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp,
+        "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin", "X-Real-IP": ip,
         ...(authenticated ? { Cookie: registrationCookiePair } : {}),
       },
       body: JSON.stringify(body),
@@ -1423,6 +1423,30 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     );
     assert.equal(anonymousRegistrationStart.status, 401);
     assert.equal(anonymousRegistrationStart.headers.get("set-cookie"), null);
+    const anonymousRegistrationFinish = await registrationRequest(
+      `${baseUrl}/api/auth/opaque/registration/finish`,
+      { challengeId: randomUUID(), registrationRecord: "AQ==" },
+      false,
+      "192.0.2.190",
+    );
+    assert.equal(anonymousRegistrationFinish.status, 401);
+    assert.equal(anonymousRegistrationFinish.headers.get("set-cookie"), null);
+
+    const wrongCurrentPasswordClient = opaque.client.startRegistration({ password: registrationPassword });
+    const wrongCurrentPasswordStart = await registrationRequest(
+      `${baseUrl}/api/auth/opaque/registration/start`,
+      { currentPassword: "not-the-current-password", registrationRequest: wrongCurrentPasswordClient.registrationRequest },
+      true,
+      "192.0.2.191",
+    );
+    assert.equal(wrongCurrentPasswordStart.status, 401);
+    assert.equal((await db.select({ id: opaqueRegistrationChallenge.id }).from(opaqueRegistrationChallenge)
+      .where(eq(opaqueRegistrationChallenge.userId, registrationUser.id))).length, 0);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, registrationUser.id),
+      eq(authAuditEvent.eventType, "OPAQUE_REGISTRATION_STARTED"),
+    ))).length, 0);
+
     const clientRegistration = opaque.client.startRegistration({ password: registrationPassword });
     const registrationStartResponse = await registrationRequest(
       `${baseUrl}/api/auth/opaque/registration/start`,
@@ -1445,6 +1469,13 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       challengeId: registrationStartPayload.challengeId,
       registrationRecord: clientRegistrationFinish.registrationRecord,
     };
+    const invalidRegistrationFinish = await registrationRequest(
+      `${baseUrl}/api/auth/opaque/registration/finish`,
+      { challengeId: randomUUID(), registrationRecord: "!" },
+      true,
+      "192.0.2.192",
+    );
+    assert.equal(invalidRegistrationFinish.status, 422);
     const registrationFinishResponse = await registrationRequest(
       `${baseUrl}/api/auth/opaque/registration/finish`, registrationFinishBody,
     );
@@ -1826,6 +1857,25 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       },
       body: JSON.stringify(body),
     });
+    const anonymousRecoveryCodes = await fetch(`${baseUrl}/api/account/opaque-recovery-codes`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": "192.0.2.193",
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(anonymousRecoveryCodes.status, 401);
+    assert.equal(anonymousRecoveryCodes.headers.get("set-cookie"), null);
+    const invalidRecoveryCodesShape = await authenticatedJsonRequest(
+      `${baseUrl}/api/account/opaque-recovery-codes`,
+      { mode: "INVALID", challengeId: randomUUID(), finishLoginRequest: "AQ==" },
+      cookieValue,
+      "192.0.2.194",
+    );
+    assert.equal(invalidRecoveryCodesShape.status, 422);
+
     const initialRecoveryProof = await startLogin(account);
     const initialRecoveryResponse = await authenticatedJsonRequest(
       `${baseUrl}/api/account/opaque-recovery-codes`,
@@ -1854,6 +1904,33 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       !initialRecoveryPayload.codes.includes(row.codeHash) &&
       row.consumedAt === null && row.revokedAt === null
     ));
+
+    // A syntactically valid but cryptographically invalid fresh proof is
+    // consumed once, rejected with 409, and cannot revoke the existing code set.
+    const invalidFreshRecoveryProof = await startLogin(account);
+    const invalidFreshProofBytes = Buffer.from(invalidFreshRecoveryProof.finishLoginRequest, "base64");
+    const firstProofByte = invalidFreshProofBytes[0];
+    assert.notEqual(firstProofByte, undefined);
+    invalidFreshProofBytes[0] = firstProofByte! ^ 1;
+    const invalidFreshProofResponse = await authenticatedJsonRequest(
+      `${baseUrl}/api/account/opaque-recovery-codes`,
+      {
+        mode: "ROTATE",
+        challengeId: invalidFreshRecoveryProof.challengeId,
+        finishLoginRequest: invalidFreshProofBytes.toString("base64"),
+      },
+      cookieValue,
+      "192.0.2.195",
+    );
+    assert.equal(invalidFreshProofResponse.status, 409);
+    const [invalidFreshProofState] = await db.select({ consumedAt: opaqueLoginState.consumedAt })
+      .from(opaqueLoginState).where(eq(opaqueLoginState.id, invalidFreshRecoveryProof.challengeId));
+    assert.ok(invalidFreshProofState?.consumedAt);
+    const codesAfterInvalidProof = await db.select().from(opaqueRecoveryCode)
+      .where(eq(opaqueRecoveryCode.userId, account.id));
+    assert.deepEqual(codesAfterInvalidProof.map((row) => row.codeHash).sort(),
+      initialRecoveryRows.map((row) => row.codeHash).sort());
+    assert.ok(codesAfterInvalidProof.every((row) => row.revokedAt === null && row.consumedAt === null));
 
     // Replaying the same OPAQUE proof must not create or rotate another set.
     const recoveryProofReplay = await authenticatedJsonRequest(
@@ -2075,6 +2152,13 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_STARTED"),
       eq(authAuditEvent.result, "SUCCESS"),
     ))).length, 1);
+
+    const invalidRecoveryStartEmail = await jsonRequest(
+      `${baseUrl}/api/auth/opaque/recovery/start`,
+      { email: "not-an-email" },
+      "192.0.2.196",
+    );
+    assert.equal(invalidRecoveryStartEmail.status, 422);
 
     // Exercise the actual OPAQUE recovery-start HTTP handler, including its deferred SMTP work.
     const recoveryStartResponse = await jsonRequest(baseUrl + "/api/auth/opaque/recovery/start", {

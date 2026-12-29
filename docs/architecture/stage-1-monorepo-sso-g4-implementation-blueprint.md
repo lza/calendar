@@ -3702,3 +3702,10 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - Legacy forgot-password still returns the enumeration-safe generic HTTP 200, persists only a SHA-256 reset-token digest, and commits the request audit event; an uncertain SMTP outcome retains the reserved token until expiry. No raw token is returned to the HTTP caller or test response.
 - OPAQUE recovery start returns the same public HTTP 200 before its Next.js `after()` task finishes. A rejected SMTP recipient leaves the PENDING_EMAIL recovery transaction and token digest intact, writes the successful start audit, and does not expose the bearer token in the HTTP response. The following successful recovery-start control supersedes this pending transaction.
 - SMTP failures remain outside database transaction callbacks. The nested breaker-accounting catches are classified as best-effort external-side-effect accounting; they do not imply rollback of the already committed request/recovery state.
+
+
+### 115.8 Final request-order and proof-rejection controls
+
+- Added actual HTTP checks for OPAQUE registration finish without a session (401), wrong current password at registration start (401 with no challenge/audit side effects), and malformed registration-finish payload (422). These make authentication-before-body/service ordering explicit for both registration methods.
+- Added actual HTTP checks for unauthenticated recovery-code issuance (401), invalid request shape (422), and a fresh but cryptographically invalid OPAQUE proof during ROTATE (409). The invalid proof consumes only its one-time login state; all ten original recovery-code hashes remain unchanged, unconsumed and unrevoked.
+- Added invalid-email validation for OPAQUE recovery start (422). These cases complete the method-specific authentication, Zod, and proof-rejection branches that were not explicit in the prior broad lifecycle scenario.
