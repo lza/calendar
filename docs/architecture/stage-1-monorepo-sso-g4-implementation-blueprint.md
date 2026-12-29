@@ -3790,3 +3790,51 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - Preserve the existing 44 CI-verified audit-failure branches and all previously accepted 34 methods.
 - Include source evidence review, HTTP tests, manifest method dispositions, blueprint, central traceability matrix and execution ledger in one package. Wait for the exact implementation HEAD's PR Shared CI before proceeding.
 - GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.
+
+
+## 118. GOV-API-001 — Calendar user 5-method complete HTTP contract acceptance
+
+### 118.1 Selection and complete boundary
+
+- Activated only after Account Management 6/6 methods were formally accepted by Run `52569431397` and the documentation closeout commit's PR Shared CI Run `52570984195` passed.
+- The package contains the five remaining unique HTTP methods: GET/POST `/api/festivals`, PATCH/DELETE `/api/festivals/[id]`, and PATCH `/api/settings`, implemented by three Route Handler files and one existing isolated Next.js HTTP suite `tests/calendar-user-http.integration.test.ts`.
+- These methods share Calendar user domain state, PUBLIC/PERSONAL festival visibility, logical user ownership, settings upsert, the same `User` row lock, PostgreSQL transaction boundary, Calendar audit append pipeline and a single test harness. They are one maximum independently reviewable package; do not split festivals from settings or split by route/method/audit event/test case.
+- Existing five CI-verified audit-failure branches are preserved: `CUSTOM_FESTIVALS_LISTED`, `CUSTOM_FESTIVAL_CREATED`, `CUSTOM_FESTIVAL_UPDATED`, `CUSTOM_FESTIVAL_DELETED`, `CALENDAR_SETTINGS_SAVED`. Branch-level evidence remains separate from full method acceptance.
+
+### 118.2 Direct source evidence and error/side-effect classification
+
+- Route source:
+  - `GET /api/festivals`: validates query first (422), then resolves the cookie session (401); persisted ADMIN uses audited paginated PUBLIC listing, USER uses audited PUBLIC + own PERSONAL visibility, optional year overlap filtering and response DTO Zod validation; unexpected query/service/DTO/audit failure maps to stable 500.
+  - `POST /api/festivals`: reads the default 16 KiB bounded JSON body (400/413), strict input Zod validation (422), then session lookup (401); creation transaction locks the user row and derives PUBLIC for persisted ADMIN or PERSONAL for USER; returns 201 DTO; unexpected transaction/audit failure maps to stable 500.
+  - `PATCH /api/festivals/[id]`: UUID validation first (400), bounded JSON (400/413), strict patch Zod (422), then session lookup (401); service locks user and target festival, conceals foreign/cross-scope resources as 404, validates merged date range (422), commits row update + success audit atomically and returns DTO 200; unexpected failure maps to stable 500.
+  - `DELETE /api/festivals/[id]`: UUID validation first (400), then session lookup (401); service locks user and target, returns indistinguishable 404 for absent/foreign/cross-scope resources, deletes + appends audit in one transaction and returns `{success:true,id}`; unexpected failure maps to stable 500.
+  - `PATCH /api/settings`: bounded JSON (400/413), strict complete settings schema (422), then session lookup (401); upsert inserts or conflict-updates the one row keyed by logical user ID, preserving row identity, and appends `CALENDAR_SETTINGS_SAVED` in the same transaction; returns the validated settings DTO with ISO timestamp; unexpected failure maps to stable 500.
+- Shared service behavior: `lockUser` serializes role-derived policy and per-user writes; festival PATCH/DELETE additionally lock the target row. Every successful write and corresponding audit append shares one transaction. An audit failure propagates to the handler catch and rolls back business state. The existing isolated test's five PostgreSQL startup-GUC injections prove HTTP fail-closed behavior and rollback for all five methods.
+- Catch/finally inventory:
+  - Five Route Handler catch blocks: fail-closed HTTP 500 for list/create/update/delete/settings service or audit failures; all five are covered by actual HTTP audit-failure injection.
+  - `readLimitedJson`: two catches (stream read failure and UTF-8/JSON parse failure) normalize to invalid JSON; one finally releases the reader lock; two `.catch()` cleanup calls suppress reader-cancel failures; byte buffers are zeroized. These are parser/cleanup outcomes, not DB rollback branches.
+  - Global proxy: two catches normalize malformed Origin and Referer parsing to same-origin rejection. Actual HTTP tests cover valid hostile Origin, malformed Origin, malformed Referer and cross-site Fetch Metadata.
+  - Calendar service transaction callbacks contain no local catch/finally; DB transaction rollback owns failure atomicity.
+- Source-backed non-applicability:
+  - No Calendar user route calls `enforceAuthRateLimit`; the central rate-limit policy does not assign these routes a bucket. No 429/Retry-After contract applies.
+  - No route inspects Content-Type; `readLimitedJson` parses bounded request bytes without media-type dispatch. Do not invent a 415/media-type contract.
+  - No route-specific Cache-Control policy is declared; the global proxy security headers still apply. Do not infer no-store for same-origin Calendar user responses.
+  - No SMTP, deferred `after()`, external HTTP/object storage, session issuance, cookie mutation or device side effect exists in this boundary. DELETE has no request body.
+- The proxy enforces same-origin for every mutating method before authentication, body parsing or database work; cross-origin returns 403/no-store and global nosniff/frame/referrer/permissions headers.
+
+### 118.3 Complete HTTP test additions
+
+- Expired and explicitly revoked session cookies are rejected by all five actual methods with 401 and no business-state mutation. Anonymous validation-order checks preserve source order: GET query, POST JSON, PATCH ID/body, DELETE ID and settings JSON validation occur before session lookup where the route source dictates.
+- Cross-origin requests are rejected for all four mutation methods. Additional cases exercise malformed Origin, malformed Referer and `Sec-Fetch-Site: cross-site`; assertions include 403, stable body, no-store, global security headers, no Set-Cookie and unchanged festival/settings state.
+- GET covers query year/page/pageSize/search constraints, ADMIN paginated/searchable PUBLIC-only results, USER PUBLIC + own PERSONAL results and foreign PERSONAL exclusion. Mutation cases cover ADMIN PUBLIC-only and USER PERSONAL/owner-only update/delete boundaries, with indistinguishable 404 responses for foreign/cross-scope targets.
+- POST and PATCH cover malformed JSON, 16 KiB body ceiling, strict Zod fields, invalid date range, status/DTO and persisted state. DELETE covers malformed UUID, foreign/missing targets, stable success DTO and persisted deletion.
+- Concurrent duplicate DELETE requests produce exactly one 200 state-changing winner and one 404 loser, with exactly one success audit event.
+- Settings covers malformed/oversized/invalid JSON, full response DTO/ISO timestamp, first insert and conflict-upsert update while preserving the original settings row ID and replacing requested fields.
+- Success audit evidence covers all five event types and operation keys, with persisted actor session ID and nullable device ID for USER and ADMIN. Existing five HTTP audit-failure injections remain and assert no SUCCESS audit row and the corresponding DB rollback.
+
+### 118.4 Acceptance and CI boundary
+
+- Implementation is limited to the existing Calendar user HTTP test suite and governance evidence. No production runtime, service, schema, migration, database policy or deployment behavior is changed.
+- The exact implementation commit's default PR Shared CI must pass Typecheck, all four isolated HTTP suites, governance/unit tests, core PostgreSQL integration tests, Drizzle lifecycle/baseline/idempotency and DB policy, AuthAuditEvent ACL/trigger cleanup and Next.js production build.
+- Do not increment full method acceptance from 34/39 until the exact PR Shared CI succeeds and logs prove the Calendar user suite passed with the extended scenarios. Preserve all 44 audit-failure branch proofs.
+- On success, mark the five Calendar user methods FULLY_ACCEPTED and GOV-API-001 39/39, then close GOV-API-001. Only after that closeout may the existing 13 REVIEW_REQUIRED asset/logger-owner dispositions be activated serially. PR #72 remains Open / Draft / Unmerged.
