@@ -6787,3 +6787,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The test uses the existing trigger bootstrap and cleanup lifecycle. Exact PR Shared CI for this commit is pending; no local database or local test run is claimed.
 - GOV-API-001 counters remain 39/39 methods with default PR Shared CI HTTP-suite execution evidence, 0/39 without a suite, and 0/39 fully accepted. This commit adds one HTTP failure-branch assertion but does not mark the method fully accepted until its exact CI passes and all other applicable branches are reconciled. The remaining methods' applicable failure/catch/rollback/fail-closed coverage remains PENDING.
 - GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
+
+
+## 2026-12-29 — GOV-API-001 TypeScript CI correction for HTTP failure injection
+
+- PR Shared CI Run `52436338416` / Job `162208239560` failed only at Typecheck with TS4111 on `process.env.PGOPTIONS`; repository policy `noPropertyAccessFromIndexSignature` requires indexed environment access.
+- Corrected the test-only child-process environment lookup to `process.env["PGOPTIONS"]`. No HTTP behavior, injection design, schema, or acceptance assertions changed.
+- The failed CI run did not execute the database/HTTP integration suites because Typecheck stopped the quality-gate job. The cross-process HTTP audit-failure slice remains implemented but NOT CI-verified; 39/39 suite-execution evidence and 0/39 full acceptance remain unchanged.
+- This is a repair within the same GOV-API-001 work package. Awaiting exact PR Shared CI for the repair commit; no local PostgreSQL database or local tests are claimed.

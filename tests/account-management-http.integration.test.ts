@@ -170,7 +170,7 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
         ...process.env,
         DATABASE_URL: databaseUrl,
         DATABASE_ENVIRONMENT: "test",
-        PGOPTIONS: [process.env.PGOPTIONS?.trim(), auditFailurePgOptions].filter(Boolean).join(" "),
+        PGOPTIONS: [process.env["PGOPTIONS"]?.trim(), auditFailurePgOptions].filter(Boolean).join(" "),
         AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
         NEXT_DIST_DIR: distDir,
         NEXT_TELEMETRY_DISABLED: "1",
