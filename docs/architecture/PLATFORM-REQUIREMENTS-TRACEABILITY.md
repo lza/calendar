@@ -789,3 +789,11 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - Shared CI passed 279 governance/unit tests, 153 core PostgreSQL integration tests, Calendar admin HTTP 1/1, OPAQUE HTTP 1/1, Typecheck, governance/database/Drizzle lifecycle checks and production build. Temporary test-only triggers removed; final catalog: zero user-defined triggers and zero physical foreign keys.
 - Calendar admin adds 15 CI-verified branches. Total verified audit-failure branches: 37. Canonical inventory remains 31 route files / 39 methods; 39/39 suite-executed; 0/39 without suite; 0/39 fully accepted.
 - Calendar admin CLOSED. The sole ACTIVE GOV-API-001 item advances serially to Calendar user. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
+
+
+## 2026-12-29 — GOV-API-001 Calendar user consolidated HTTP failure package implementation pending exact PR Shared CI
+
+- Source scope: three Route Handler files / five unique methods: GET+POST `/api/festivals`, PATCH+DELETE `/api/festivals/[id]`, PATCH `/api/settings`. Five applicable transactional success events: CUSTOM_FESTIVALS_LISTED, CUSTOM_FESTIVAL_CREATED, CUSTOM_FESTIVAL_UPDATED, CUSTOM_FESTIVAL_DELETED and CALENDAR_SETTINGS_SAVED. CALENDAR_SETTINGS_ACCESSED is a separate service read not exposed by these five HTTP methods.
+- Extended only the existing `tests/calendar-user-http.integration.test.ts` isolated Next.js suite. Reused the existing PostgreSQL startup-GUC audit-failure trigger, dedicated USER fixture and cookie-backed session. No new runner, workflow, database, production route/service/schema change or Docker Compose use.
+- Added five exact event-targeted failures and actual HTTP assertions: list fails closed; create rolls back its row; update preserves original fields; delete preserves the row; settings save creates no partial row. Existing successful USER/ADMIN, ownership, DTO and validation controls remain.
+- Status: IMPLEMENTED_PENDING_PR_SHARED_CI. Do not increment verified branches until exact CI logs prove all five injections and assertions. Existing verified total remains 37; canonical inventory 31 route files / 39 methods, 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted. GOV-API-001 remains sole ACTIVE; Calendar user is current sub-package. PR #72 remains Open / Draft / Unmerged. No local database/tests are claimed.

@@ -7102,3 +7102,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+
+## 2026-12-29 — GOV-API-001 Calendar user consolidated HTTP failure package implementation pending exact PR Shared CI
+
+- Source scope: three Route Handler files / five unique methods: GET+POST `/api/festivals`, PATCH+DELETE `/api/festivals/[id]`, PATCH `/api/settings`. Five applicable transactional success events: CUSTOM_FESTIVALS_LISTED, CUSTOM_FESTIVAL_CREATED, CUSTOM_FESTIVAL_UPDATED, CUSTOM_FESTIVAL_DELETED and CALENDAR_SETTINGS_SAVED. CALENDAR_SETTINGS_ACCESSED is a separate service read not exposed by these five HTTP methods.
+- Extended only the existing `tests/calendar-user-http.integration.test.ts` isolated Next.js suite. Reused the existing PostgreSQL startup-GUC audit-failure trigger, dedicated USER fixture and cookie-backed session. No new runner, workflow, database, production route/service/schema change or Docker Compose use.
+- Added five exact event-targeted failures and actual HTTP assertions: list fails closed; create rolls back its row; update preserves original fields; delete preserves the row; settings save creates no partial row. Existing successful USER/ADMIN, ownership, DTO and validation controls remain.
+- Status: IMPLEMENTED_PENDING_PR_SHARED_CI. Do not increment verified branches until exact CI logs prove all five injections and assertions. Existing verified total remains 37; canonical inventory 31 route files / 39 methods, 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted. GOV-API-001 remains sole ACTIVE; Calendar user is current sub-package. PR #72 remains Open / Draft / Unmerged. No local database/tests are claimed.

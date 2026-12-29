@@ -3519,3 +3519,23 @@ No local PostgreSQL database or local tests are claimed. PR #72 remains Open / D
 - Shared CI also passed 279 governance/unit tests, 153 core PostgreSQL integration tests, OPAQUE HTTP 1/1, Calendar admin HTTP 1/1, Typecheck, governance/database/Drizzle lifecycle checks and Next.js production build. Temporary test-only triggers were removed; final catalog checks reported zero user-defined triggers and zero physical foreign keys.
 - Canonical inventory remains 31 Route Handler files / 39 unique methods; 39/39 have default PR Shared CI suite execution evidence, 0/39 lack a suite, and 0/39 are fully accepted. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. GOV-API-001 is the sole ACTIVE item. Calendar admin package is CLOSED; the next serial sub-package is Calendar user. PR #72 remains Open / Draft / Unmerged.
 - No local PostgreSQL database or local tests are claimed. G4 asset ownership Manifest remains unchanged.
+
+
+## 112. GOV-API-001 — Calendar user consolidated HTTP audit-failure package (2026-12-29)
+
+### 112.1 Scope and source disposition
+
+- Three Route Handler files / five methods: GET and POST `/api/festivals`; PATCH and DELETE `/api/festivals/[id]`; PATCH `/api/settings`.
+- Transactional audit events in these handlers are CUSTOM_FESTIVALS_LISTED, CUSTOM_FESTIVAL_CREATED, CUSTOM_FESTIVAL_UPDATED, CUSTOM_FESTIVAL_DELETED and CALENDAR_SETTINGS_SAVED. CALENDAR_SETTINGS_ACCESSED belongs to a separate service read path and is not attributed to these five handlers.
+- Existing HTTP suite covers authentication, role-derived public/personal scope, owner isolation, validation, DTOs, successful persistence and audit metadata, but did not inject audit failure through the handlers.
+
+### 112.2 Consolidated failure package
+
+- Reuse only `tests/calendar-user-http.integration.test.ts`, its isolated Next.js process, temporary PostgreSQL audit trigger and startup-GUC transport. A dedicated USER principal scopes five exact event specs; existing USER/ADMIN fixtures remain successful controls.
+- Actual HTTP failure assertions: list returns its existing 500 contract; create returns 500 and inserted festival is absent; update returns 500 and original name/date remain; delete returns 500 and row remains; settings PATCH returns 500 and no settings row is partially created. No targeted success audit row may persist.
+- No production behavior, schema, migration, runner, workflow, database or asset ownership changes.
+
+### 112.3 Acceptance status
+
+- Status: IMPLEMENTED_PENDING_PR_SHARED_CI. Exact CI must show all five PostgreSQL injections and the isolated Calendar user HTTP suite passing before branch counters increase or this package closes.
+- Verified branch count remains 37; canonical inventory 31 route files / 39 methods, 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted. GOV-API-001 is sole ACTIVE; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 NOT_STARTED. PR #72 remains Open / Draft / Unmerged.

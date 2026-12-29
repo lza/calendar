@@ -10,6 +10,7 @@ import { db } from "../lib/db/client";
 import { authAuditEvent, authSession, calendarSettings, customFestival } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import "./helpers/install-audit-failure-trigger";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const enabled = process.env["CALENDAR_USER_HTTP_TEST_ENABLED"] === "true";
@@ -103,8 +104,25 @@ test("Calendar user Route Handlers expose HTTP, ownership, persistence and audit
     const adminId = await account("ADMIN");
     const ownerId = await account();
     const foreignId = await account();
+    const failureUserId = await account();
     const adminToken = await session(adminId);
     const ownerToken = await session(ownerId);
+    const failureToken = await session(failureUserId);
+    const failureFestivalId = randomUUID();
+    const failureFestivalName = "Audit rollback festival " + randomUUID();
+    await db.insert(customFestival).values({
+      id: failureFestivalId, userId: failureUserId, name: failureFestivalName,
+      startDate: new Date("2027-08-01T00:00:00.000Z"),
+      endDate: new Date("2027-08-02T00:00:00.000Z"),
+      scope: "PERSONAL", createdAt: new Date(), updatedAt: new Date(),
+    });
+    const auditFailureSpec = Buffer.from(JSON.stringify([
+      { table: "AuthAuditEvent", userId: failureUserId, eventType: "CUSTOM_FESTIVALS_LISTED", message: "injected HTTP custom festival list audit failure" },
+      { table: "AuthAuditEvent", userId: failureUserId, eventType: "CUSTOM_FESTIVAL_CREATED", message: "injected HTTP custom festival create audit failure" },
+      { table: "AuthAuditEvent", userId: failureUserId, eventType: "CUSTOM_FESTIVAL_UPDATED", message: "injected HTTP custom festival update audit failure" },
+      { table: "AuthAuditEvent", userId: failureUserId, eventType: "CUSTOM_FESTIVAL_DELETED", message: "injected HTTP custom festival delete audit failure" },
+      { table: "AuthAuditEvent", userId: failureUserId, eventType: "CALENDAR_SETTINGS_SAVED", message: "injected HTTP calendar settings save audit failure" },
+    ]), "utf8").toString("base64");
 
     child = spawn(process.execPath, [
       path.join(process.cwd(), "node_modules/next/dist/bin/next"),
@@ -114,6 +132,7 @@ test("Calendar user Route Handlers expose HTTP, ownership, persistence and audit
       env: {
         ...process.env, DATABASE_URL: databaseUrl, DATABASE_ENVIRONMENT: "test",
         AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip", NEXT_DIST_DIR: dist, NEXT_TELEMETRY_DISABLED: "1",
+        PGOPTIONS: [process.env["PGOPTIONS"]?.trim(), "-c carve_time.audit_failure_b64=" + auditFailureSpec].filter(Boolean).join(" "),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -132,6 +151,50 @@ test("Calendar user Route Handlers expose HTTP, ownership, persistence and audit
       showChinaHolidays: true, showCustomFestivals: false, themeColor: "#123abc",
     };
     assert.equal((await send("/api/settings", json("PATCH", settingsInput))).status, 401);
+
+    // Dedicated principal: five exact audit failures must fail closed and roll back.
+    const failedList = await send("/api/festivals?year=2027", {}, failureToken);
+    assert.equal(failedList.status, 500, output);
+    assert.deepEqual(await failedList.json(), { message: "自定义节日读取失败" });
+    const failedCreateName = "Must rollback " + randomUUID();
+    const failedCreate = await send("/api/festivals", json("POST", {
+      name: failedCreateName, startDate: "2027-09-01", endDate: "2027-09-02",
+    }), failureToken);
+    assert.equal(failedCreate.status, 500, output);
+    assert.deepEqual(await failedCreate.json(), { message: "自定义节日创建失败" });
+    const [createdAfterFailure] = await db.select({ id: customFestival.id }).from(customFestival)
+      .where(eq(customFestival.name, failedCreateName));
+    assert.equal(createdAfterFailure, undefined);
+    const failedPatch = await send("/api/festivals/" + failureFestivalId, json("PATCH", { name: "Must not update" }), failureToken);
+    assert.equal(failedPatch.status, 500, output);
+    assert.deepEqual(await failedPatch.json(), { message: "自定义节日更新失败" });
+    const [festivalAfterFailedPatch] = await db.select({
+      name: customFestival.name, startDate: customFestival.startDate, endDate: customFestival.endDate,
+    }).from(customFestival).where(eq(customFestival.id, failureFestivalId));
+    assert.equal(festivalAfterFailedPatch?.name, failureFestivalName);
+    assert.equal(festivalAfterFailedPatch?.startDate.toISOString(), "2027-08-01T00:00:00.000Z");
+    assert.equal(festivalAfterFailedPatch?.endDate.toISOString(), "2027-08-02T00:00:00.000Z");
+    const failedDelete = await send("/api/festivals/" + failureFestivalId, { method: "DELETE" }, failureToken);
+    assert.equal(failedDelete.status, 500, output);
+    assert.deepEqual(await failedDelete.json(), { message: "自定义节日删除失败" });
+    const [festivalAfterFailedDelete] = await db.select({ id: customFestival.id, name: customFestival.name })
+      .from(customFestival).where(eq(customFestival.id, failureFestivalId));
+    assert.deepEqual(festivalAfterFailedDelete, { id: failureFestivalId, name: failureFestivalName });
+    const failedSettings = await send("/api/settings", json("PATCH", {
+      year: 2028, paperSize: "A3", orientation: "portrait", weekStart: "sunday",
+      lunarFormat: "full", showLunar: false, showSolarTerms: false, showFestivals: false,
+      showChinaHolidays: false, showCustomFestivals: false, themeColor: "#654321",
+    }), failureToken);
+    assert.equal(failedSettings.status, 500, output);
+    assert.deepEqual(await failedSettings.json(), { message: "设置保存失败，请检查数据库连接后重试" });
+    const [settingsAfterFailure] = await db.select({ userId: calendarSettings.userId })
+      .from(calendarSettings).where(eq(calendarSettings.userId, failureUserId));
+    assert.equal(settingsAfterFailure, undefined);
+    const failureEvents = await db.select().from(authAuditEvent).where(eq(authAuditEvent.userId, failureUserId));
+    assert.equal(failureEvents.some((item) => [
+      "CUSTOM_FESTIVALS_LISTED", "CUSTOM_FESTIVAL_CREATED", "CUSTOM_FESTIVAL_UPDATED",
+      "CUSTOM_FESTIVAL_DELETED", "CALENDAR_SETTINGS_SAVED",
+    ].includes(item.eventType)), false);
 
     // GET query validation and persisted-role visibility.
     assert.equal((await send("/api/festivals?year=1800", {}, ownerToken)).status, 422);
