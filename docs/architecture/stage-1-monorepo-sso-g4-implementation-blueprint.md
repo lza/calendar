@@ -3261,3 +3261,13 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 
 - This verifies one applicable HTTP failure branch for POST /api/account/avatar; it does not fully accept the method or any other method. The canonical count remains 39/39 methods with default HTTP suite execution evidence, 0/39 without a suite, and 0/39 fully accepted until all applicable per-method assertions are reconciled and CI-verified.
 - Existing trigger bootstrap/cleanup and final ACL/no-trigger catalog gates remain mandatory. No local PostgreSQL database or local tests are assumed or reported.
+
+
+### 102.4 Exact PR Shared CI acceptance closeout
+
+- Exact implementation HEAD `b7e8b7a4d38d4b1d2e4c6908a36ae2fd08bd20aa`; PR Shared CI Run `52443319921` / Job `162231471440`: success. PR #72 remains Open / Draft / Unmerged and branch/PR head match.
+- The default account profile/avatar/device Route Handler HTTP group passed. PostgreSQL logs explicitly record `injected HTTP avatar upload audit failure` in the isolated Next.js HTTP process, confirming the targeted AVATAR_UPLOADED failure injection executed.
+- The actual POST `/api/account/avatar` assertions passed: stable HTTP 500 response, avatar bytes/MIME/timestamp remain null after transaction rollback, and no AVATAR_UPLOADED success audit row persists. Existing successful avatar upload remains the control path.
+- The same Shared CI job passed Typecheck, 278 governance/unit tests, 153 core PostgreSQL integration tests, the isolated OPAQUE HTTP test (1/1), Drizzle lifecycle/baseline/idempotency checks, audit ownership/ACL checks, Next.js production build, temporary trigger cleanup and final catalog checks (0 user-defined triggers, 0 physical foreign keys).
+- The test-only multi-spec startup-GUC trigger helper remains compatible with transaction-local object-form service tests. No production route/service/schema behavior changed.
+- Acceptance is limited to this POST avatar failure branch; it does not fully accept POST avatar or any other method. Canonical counters remain 39/39 suite-executed, 0/39 without a suite, 0/39 fully accepted. The G4 asset ownership Manifest was reviewed and intentionally unchanged because this evidence-only work package changes no asset ownership/runtime/path disposition.

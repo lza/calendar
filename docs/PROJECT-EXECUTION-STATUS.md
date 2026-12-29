@@ -6,7 +6,7 @@
 > 最后核对：2026-12-29  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新已验收基线 SHA `fc34ebd03b140f64249d83d6eb5093bc630a35fe`：PR Shared CI Run `52093930125` success，Job `161078968130` 45/45 steps success；Push workflow `52093925566` 的共享门禁因已有开放PR按规则跳过）。本轮完成31路由直接入口清单、24表/7模块声明核验及选定服务表引用审查；逐路由HTTP assertions与失败分支验收仍在进行；当前GOV-API-001的39/39个唯一HTTP方法均已有默认PR Shared CI HTTP suite执行证据，0/39无suite，0/39完整接受；HTTP DB/audit failure injection及适用catch/rollback/fail-closed分支仍待验收。全量query/write/raw SQL/transaction helper graph、shell/SDK契约与13项资产处置仍在既有G4队列；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新已验收源码基线 SHA `b7e8b7a4d38d4b1d2e4c6908a36ae2fd08bd20aa`（PR Shared CI Run `52443319921` / Job `162231471440` success）：PR Shared CI Run `52093930125` success，Job `161078968130` 45/45 steps success；Push workflow `52093925566` 的共享门禁因已有开放PR按规则跳过）。本轮完成31路由直接入口清单、24表/7模块声明核验及选定服务表引用审查；逐路由HTTP assertions与失败分支验收仍在进行；当前GOV-API-001的39/39个唯一HTTP方法均已有默认PR Shared CI HTTP suite执行证据，0/39无suite，0/39完整接受；PATCH /api/account/profile 与 POST /api/account/avatar 的定向HTTP审计失败回滚切片已分别通过精确PR Shared CI，其他适用failure/catch/rollback/fail-closed分支仍待验收。全量query/write/raw SQL/transaction helper graph、shell/SDK契约与13项资产处置仍在既有G4队列；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -6817,3 +6817,28 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Documentation-first acceptance contract is recorded in G4 blueprint section 102. The implementation extends the existing test-only cross-process PostgreSQL startup-GUC failure injector to support multiple targeted specs without changing production code or breaking object-form transaction-local tests.
 - Required HTTP assertions: dedicated authenticated fixture, valid PNG request, injected AVATAR_UPLOADED append failure, stable HTTP 500 response, avatar fields remain null after rollback, and no success audit row persists. Existing successful avatar upload remains the control.
 - This is a sub-slice of the sole ACTIVE GOV-API-001 item; no new work item or stage is opened. Counters remain 39/39 HTTP-suite executed, 0/39 without a suite, 0/39 fully accepted. No local database/tests are claimed.
+
+
+## 2026-12-29 — GOV-API-001 HTTP avatar-upload audit-failure rollback exact CI closeout
+
+- Exact implementation HEAD `b7e8b7a4d38d4b1d2e4c6908a36ae2fd08bd20aa`; PR Shared CI Run `52443319921` / Job `162231471440`: completed / success. PR #72 remains Open / Draft / Unmerged; branch HEAD and PR head match.
+- Job logs confirm the default account profile/avatar/device Route Handler HTTP group passed. PostgreSQL recorded the targeted `injected HTTP avatar upload audit failure` in the isolated Next.js HTTP process after the profile failure injection, proving the AVATAR_UPLOADED failure path executed.
+- The new actual HTTP POST `/api/account/avatar` assertion verifies the stable HTTP 500 response, rollback of avatar bytes/MIME/timestamp to null, and absence of a persisted `AVATAR_UPLOADED` success audit row. Existing successful avatar upload remains the control path. This verifies one applicable failure branch, not full acceptance of the method.
+- Core PostgreSQL integration group: 153/153 passed; governance/unit group: 278/278 passed; isolated OPAQUE HTTP suite: 1/1 passed. Typecheck, Next.js production build, Drizzle baseline/deploy/idempotency checks, audit ownership/ACL, trigger cleanup and final no-trigger catalog checks passed. The final PostgreSQL catalog check reports 0 user-defined triggers and 0 physical foreign keys.
+- The test-only trigger helper's multi-spec JSON support preserves the transaction-local object form and supports targeted HTTP startup-GUC specs. No production route/service/schema change was introduced.
+- The G4 asset ownership manifest was reviewed and intentionally left unchanged: this evidence-only work package changes no tracked asset path, owner, runtime, consumer, or disposition.
+- GOV-API-001 counters remain **39/39** methods with default PR Shared CI HTTP-suite execution evidence, **0/39** without a suite, and **0/39** fully accepted. HTTP failure/catch/rollback/fail-closed branches remain open per method; neither profile nor avatar slice alone makes its entire method fully accepted.
+- GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS. No local PostgreSQL database or local tests are claimed. Next step: update the existing route/method crosswalk acceptance evidence for this bounded slice, then select the next applicable failure branch only after this documentation commit's exact PR Shared CI passes.
+
+| Stage | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO architecture | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 Identity / authz / audit / multitenancy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL no physical FKs | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 Logical references / app-layer integrity | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM authority | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO separation | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar app | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP multitenant authorization | NOT_STARTED | NOT_STARTED | NOT STARTED | NOT_STARTED | NOT_STARTED |
+| 9 Admin governance | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 Integration / security acceptance / deploy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
