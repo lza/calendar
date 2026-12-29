@@ -3313,3 +3313,24 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - This closes only the `AVATAR_DELETED` audit-append failure branch for DELETE avatar. It does not fully accept DELETE `/api/account/avatar` or any other HTTP method.
 - Canonical GOV-API-001 counters remain 39/39 methods with default PR Shared CI HTTP-suite execution evidence, 0/39 without a suite, and 0/39 fully accepted. Other applicable method-specific DB/audit failure, catch, rollback and fail-closed branches remain PENDING.
 - GOV-API-001 remains the sole ACTIVE work item. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. Do not activate the next G4 queue item before the documentation closeout commit's exact PR Shared CI succeeds.
+
+
+## 105. GOV-API-001 — PATCH account password audit-failure rollback slice (2026-12-29)
+
+### 105.1 Source evidence and failure boundary
+
+- `app/api/account/password/route.ts` obtains the authenticated session context, applies IP/user rate limits, parses bounded JSON, validates the current/new password, and verifies the current hash before calling `changeLegacyPassword`.
+- `lib/security/password-change.ts` performs the password-hash update, credential-version insert/increment, password-reset-token deletion, prior-session revocation and `PASSWORD_CHANGED` success audit append in one Drizzle transaction. The audit append is the final transactional write. If it fails, all preceding mutations must roll back together.
+- The route destroys the old session and creates a replacement session only after `changeLegacyPassword` returns. An audit failure must therefore return the stable HTTP 500 response `{ message: "密码修改失败，请稍后重试" }` without issuing a replacement cookie or revoking the original session.
+
+### 105.2 Bounded HTTP acceptance assertions
+
+- Extend the existing default `tests/opaque-login-http.integration.test.ts` actual-handler suite. Seed a dedicated historical legacy account (no `UserCredential` row), valid password, an outstanding password-reset token and a real cookie-backed login session.
+- Use the existing temporary audit-trigger bootstrap and cross-process PostgreSQL startup GUC transport. Target only this fixture user's `PASSWORD_CHANGED` event in the isolated Next.js server; do not affect login-success or the existing successful password-change control fixture.
+- Issue actual authenticated HTTP PATCH `/api/account/password` with the correct current password and a policy-valid new password. Assert HTTP 500 and stable error body; no replacement `Set-Cookie`; unchanged password hash; no inserted/updated `UserCredential` row; outstanding reset token remains; original session remains unrevoked; and no successful `PASSWORD_CHANGED` audit row exists.
+- Preserve the existing successful password-change control flow and its assertions for replacement session, credential version, password hash and success audit.
+
+### 105.3 Scope and acceptance boundary
+
+- This is one applicable failure branch for PATCH `/api/account/password`; it does not fully accept the method. Exact PR Shared CI must show the named HTTP suite/test execution and the targeted PostgreSQL injection error before the branch can be marked CI_VERIFIED.
+- No production route, service, schema, migration or runtime behavior change is intended. This remains within the sole ACTIVE GOV-API-001 item; canonical counters remain 39/39 methods with default HTTP-suite execution evidence, 0/39 without a suite, and 0/39 fully accepted. The three previously verified profile/avatar failure slices remain independently accepted; all other applicable failure/catch/rollback/fail-closed branches remain PENDING.

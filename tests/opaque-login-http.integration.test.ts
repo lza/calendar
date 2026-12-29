@@ -13,6 +13,7 @@ import { db as drizzleDb } from "../lib/db/client";
 import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, opaqueAccountRecovery, opaqueAccountRecoveryToken, opaqueRecoveryCode, opaqueRecoveryRegistrationChallenge, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
+import "./helpers/install-audit-failure-trigger";
 import {
   OPAQUE_DUMMY_USER_IDENTIFIER,
   OPAQUE_IDENTIFIERS,
@@ -375,6 +376,28 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       `opaque-http-${randomUUID()}@example.invalid`,
       password,
     );
+    const passwordAuditFailurePassword = randomBytes(24).toString("base64url");
+    const passwordAuditFailureUser = requiredAt(await db.insert(user).values({
+      id: randomUUID(),
+      email: `legacy-password-audit-failure-${randomUUID()}@example.invalid`,
+      passwordHash: await hashPassword(passwordAuditFailurePassword),
+      updatedAt: new Date(),
+    }).returning({ id: user.id, email: user.email }), 0);
+    userIds.push(passwordAuditFailureUser.id);
+    const passwordAuditFailureToken = randomBytes(32).toString("hex");
+    const passwordAuditFailureTokenHash = hashToken(passwordAuditFailureToken);
+    await db.insert(passwordResetToken).values({
+      id: randomUUID(),
+      userId: passwordAuditFailureUser.id,
+      tokenHash: passwordAuditFailureTokenHash,
+      expiresAt: await databaseFutureDate(),
+    });
+    const passwordAuditFailureSpec = Buffer.from(JSON.stringify([{
+      table: "AuthAuditEvent",
+      userId: passwordAuditFailureUser.id,
+      eventType: "PASSWORD_CHANGED",
+      message: "injected HTTP password change audit failure",
+    }]), "utf8").toString("base64");
 
     const launchServer = () => {
       const server = spawn(process.execPath, [
@@ -390,6 +413,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
           APP_URL: baseUrl,
           AUTH_KEY_FILE: keyFile,
           AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
+          PGOPTIONS: [process.env["PGOPTIONS"]?.trim(), "-c carve_time.audit_failure_b64=" + passwordAuditFailureSpec].filter(Boolean).join(" "),
           OPAQUE_PROTOTYPE_ENABLED: "true",
           NEXT_DIST_DIR: distDir,
           NEXT_TELEMETRY_DISABLED: "1",
@@ -409,6 +433,55 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
 
     child = launchServer();
     await waitForServer(child, baseUrl);
+
+    // An actual HTTP password change must fail closed when PASSWORD_CHANGED
+    // cannot be appended: every credential/session/reset-token mutation shares
+    // the service transaction with that immutable audit event.
+    const failedPasswordLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
+      email: passwordAuditFailureUser.email,
+      password: passwordAuditFailurePassword,
+    });
+    assert.equal(failedPasswordLogin.status, 200);
+    const failedPasswordCookie = failedPasswordLogin.headers.get("set-cookie");
+    assert.ok(failedPasswordCookie);
+    const failedPasswordCookiePair = failedPasswordCookie.split(";")[0];
+    assert.ok(failedPasswordCookiePair);
+    assert.match(failedPasswordCookiePair, /^calendar_auth=[a-f0-9]{64}$/i);
+    const failedPasswordSessionToken = failedPasswordCookiePair.slice("calendar_auth=".length);
+    const failedPasswordSession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(failedPasswordSessionToken))), 0);
+    assert.equal(failedPasswordSession.revokedAt, null);
+    const passwordHashBeforeAuditFailure = requiredAt(await db.select({ passwordHash: user.passwordHash })
+      .from(user).where(eq(user.id, passwordAuditFailureUser.id)), 0).passwordHash;
+    const passwordFailureResponse = await fetch(`${baseUrl}/api/account/password`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp,
+        Cookie: failedPasswordCookiePair,
+      },
+      body: JSON.stringify({
+        currentPassword: passwordAuditFailurePassword,
+        newPassword: "Aa1-" + randomBytes(24).toString("base64url"),
+      }),
+    });
+    assert.equal(passwordFailureResponse.status, 500);
+    assert.deepEqual(await passwordFailureResponse.json(), { message: "密码修改失败，请稍后重试" });
+    assert.equal(passwordFailureResponse.headers.get("set-cookie"), null);
+    assert.equal(requiredAt(await db.select({ passwordHash: user.passwordHash })
+      .from(user).where(eq(user.id, passwordAuditFailureUser.id)), 0).passwordHash, passwordHashBeforeAuditFailure);
+    assert.equal((await db.select({ id: userCredential.id }).from(userCredential)
+      .where(eq(userCredential.userId, passwordAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: passwordResetToken.id }).from(passwordResetToken)
+      .where(eq(passwordResetToken.tokenHash, passwordAuditFailureTokenHash))).length, 1);
+    const preservedFailedPasswordSession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.id, failedPasswordSession.id)), 0);
+    assert.equal(preservedFailedPasswordSession.revokedAt, null);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, passwordAuditFailureUser.id),
+      eq(authAuditEvent.eventType, "PASSWORD_CHANGED"),
+    ))).length, 0);
 
     // All four public password-auth endpoints must enforce the shared 16 KiB
     // body limit before schema parsing or password/database work.
