@@ -3554,3 +3554,42 @@ No local PostgreSQL database or local tests are claimed. PR #72 remains Open / D
 - Five new branches are CI_VERIFIED. GOV-API-001 total: **42** (7 Account Management + 15 Auth/OPAQUE + 15 Calendar admin + 5 Calendar user). Canonical inventory remains 31 route files / 39 methods, 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted. Branch-level failure evidence is not full method acceptance.
 - Calendar user package CLOSED. GOV-API-001 remains the sole ACTIVE item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.
 - This exact CI closeout supersedes the preceding pending-acceptance and fixture-correction status notes; those notes remain as historical records of the initial implementation and failed attempt.
+
+
+## 113. GOV-API-001 — 39-method HTTP evidence crosswalk reconciliation (2026-12-29)
+
+### 113.1 Source continuity and evidence correction
+
+- The existing `reviewAudit.routeHandlerAudit` inventory covers all 31 `app/api/**/route.ts` files and 39 unique methods. Git tree blob-SHA comparison between audited source baseline `d89ec90b224b87e2404db96159c7e0911c4acd9d` and pre-reconciliation HEAD `0e75ef7e6a39aa0ca282f11bf534aaf63b809955` confirms all 31 route-handler files are unchanged (31/31 identical, 0 changed). The original direct-source inventory remains valid; the test/crosswalk evidence did not.
+- The Manifest's route behavior crosswalk was stale: it still classified multiple Calendar admin, Calendar user, recovery and account routes as having no dedicated HTTP suite or only opt-in source evidence, while current default PR Shared CI runs all four isolated HTTP suites.
+- Exact PR Shared CI Run `52535333312`, Job `162539054893`, at `0e75ef7e6a39aa0ca282f11bf534aaf63b809955` completed successfully. Logs show all four top-level isolated HTTP tests passed: Account Management, Auth/OPAQUE, Calendar admin, and Calendar user (4/4, 0 failures, 0 skips).
+- The same run confirms 279 governance/unit tests and 153 core PostgreSQL integration tests; Typecheck, Drizzle lifecycle/baseline/idempotency and database policy gates, and Next.js production build passed.
+
+### 113.2 Canonical method and suite mapping
+
+| HTTP suite boundary | Unique methods | Route mapping |
+|---|---:|---|
+| Account Management | 6 | `/api/account/avatar` GET/POST/DELETE; `/api/account/devices` GET; `/api/account/devices/[deviceId]` DELETE; `/api/account/profile` PATCH |
+| Auth / OPAQUE | 18 | 16 Auth/OPAQUE methods plus `/api/account/password` PATCH and `/api/account/opaque-recovery-codes` POST |
+| Calendar admin | 10 | Six admin route files / ten methods |
+| Calendar user | 5 | `/api/festivals` GET/POST; `/api/festivals/[id]` PATCH/DELETE; `/api/settings` PATCH |
+| **Total** | **39** | **31 route files / 39 unique HTTP methods** |
+
+- Every route entry in the Manifest behavior crosswalk now points to its current default-PR-Shared-CI suite, exact commit, Run `52535333312`, Job `162539054893`, and successful suite result.
+- Canonical counters remain 39/39 methods with default HTTP suite execution evidence, 0/39 without a suite, and 0/39 fully accepted. Suite execution is not method acceptance.
+
+### 113.3 HTTP audit-failure branch evidence
+
+The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 unique CI-verified audit-failure branches:
+
+- Account Management: 7 — PROFILE_UPDATED, AVATAR_UPLOADED, AVATAR_DELETED, PASSWORD_CHANGED, AVATAR_ACCESSED, DEVICES_LISTED, DEVICE_REVOKED.
+- Auth/OPAQUE: 15 new branches — USER_REGISTERED, LOGIN_SUCCESS, LOGOUT, DEVICE_ENROLLMENT_CHALLENGE_ISSUED, DEVICE_ENROLLED, OPAQUE_LOGIN_CHALLENGE_ISSUED, OPAQUE_REGISTRATION_STARTED, OPAQUE_REGISTRATION_COMPLETED, OPAQUE_ACCOUNT_RECOVERY_STARTED, OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED, OPAQUE_RECOVERY_CODE_CONSUMED, OPAQUE_RECOVERY_REGISTRATION_STARTED, OPAQUE_ACCOUNT_RECOVERY_COMPLETED, PASSWORD_RESET_REQUESTED, PASSWORD_RESET_COMPLETED. PASSWORD_CHANGED also appears in this suite but is counted once.
+- Calendar admin: 15 — ADMIN_CHINA_FESTIVALS_LISTED, CHINA_FESTIVAL_CREATED/UPDATED/ACTIVATED/DEACTIVATED/DELETED, ANNUAL_SCHEDULE_IMPORTED/ACTIVATED/DEACTIVATED/DELETED, STATUTORY_RULE_SET_IMPORTED/ACTIVATED/DEACTIVATED/DELETED, CALENDAR_OPERATION_REJECTED.
+- Calendar user: 5 — CUSTOM_FESTIVALS_LISTED, CUSTOM_FESTIVAL_CREATED/UPDATED/DELETED, CALENDAR_SETTINGS_SAVED.
+
+### 113.4 Remaining acceptance boundary and next step
+
+- This package reconciles evidence authority; it does not claim that all 39 methods are fully accepted. Every method still requires a method-level disposition of its full HTTP contract: success and applicable failure status/body, headers and cookies, authentication/authorization ordering, rate-limit and request parsing behavior, persisted before/after state, audit and rollback, and applicable retry/replay/deferred SMTP outcomes. Non-applicable catch/finally sites must be excluded only with source evidence and an explicit rationale.
+- No production route, service, schema, migration, runtime or test behavior changed. The four existing HTTP harnesses and current Shared CI were reused; no new runner or database was introduced.
+- The next action remains within the sole ACTIVE GOV-API-001 item: use this corrected 39-method crosswalk to inventory residual method-level gaps and select the largest independently reviewable complete package. Do not activate the queued 13 REVIEW_REQUIRED asset/logger-owner disposition work until GOV-API-001 reaches 39/39 fully accepted.
+- PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.

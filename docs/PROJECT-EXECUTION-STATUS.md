@@ -6,7 +6,7 @@
 > 最后核对：2026-12-29  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（最新已验收源码基线 SHA `b7e8b7a4d38d4b1d2e4c6908a36ae2fd08bd20aa`（PR Shared CI Run `52443319921` / Job `162231471440` success）：PR Shared CI Run `52093930125` success，Job `161078968130` 45/45 steps success；Push workflow `52093925566` 的共享门禁因已有开放PR按规则跳过）。本轮完成31路由直接入口清单、24表/7模块声明核验及选定服务表引用审查；逐路由HTTP assertions与失败分支验收仍在进行；当前GOV-API-001的39/39个唯一HTTP方法均已有默认PR Shared CI HTTP suite执行证据，0/39无suite，0/39完整接受；PATCH /api/account/profile 与 POST /api/account/avatar 的定向HTTP审计失败回滚切片已分别通过精确PR Shared CI，其他适用failure/catch/rollback/fail-closed分支仍待验收。全量query/write/raw SQL/transaction helper graph、shell/SDK契约与13项资产处置仍在既有G4队列；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。最新 PR Shared CI 验收 HEAD `0e75ef7e6a39aa0ca282f11bf534aaf63b809955` / Run `52535333312` / Job `162539054893` success：四套隔离 HTTP suites 全部通过；31 路由文件 / 39 唯一 HTTP 方法，39/39 默认 PR Shared CI suite 执行、0/39 无 suite、0/39 fully accepted；42 个 HTTP audit-failure branches CI_VERIFIED（Account 7、Auth/OPAQUE 15、Calendar admin 15、Calendar user 5）。当前 GOV-API-001 仍 ACTIVE，下一完整工作包为 39-method HTTP evidence crosswalk reconciliation / residual acceptance disposition；不将 branch-level proof 误报为 method acceptance。G4 Manifest 旧 routeHandlerAudit / httpAcceptanceEvidence / httpFailureInjection 已识别为陈旧并在本轮统一更新。13 项 REVIEW_REQUIRED 资产与 logger owner 仍排队；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -7146,3 +7146,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+
+## 2026-12-29 — GOV-API-001 39-method HTTP evidence crosswalk reconciliation package
+
+- 选定依据：四个独立服务/HTTP harness 子包均已关闭，精确 Shared CI 已验证 42 个 audit-failure branches；但 G4 Manifest 的 `routeHandlerAudit.behaviorCrosswalk`、`httpAcceptanceEvidence` 和 `httpFailureInjection` 仍停留在早期提交，存在“无专用测试/仅 opt-in/仅首个 failure slice”的陈旧状态，不能作为后续工作包选择依据。
+- Source continuity：比较 `d89ec90b224b87e2404db96159c7e0911c4acd9d` 与前置 HEAD `0e75ef7e6a39aa0ca282f11bf534aaf63b809955` 的 Git tree，31/31 个 `app/api/**/route.ts` blob SHA 完全一致；原 Route Handler 直接入口盘点有效，本包只更新测试证据与行为 crosswalk。
+- Exact evidence：PR Shared CI Run `52535333312` / Job `162539054893` at `0e75ef7e6a39aa0ca282f11bf534aaf63b809955` success。日志明确显示 Account Management、Auth/OPAQUE、Calendar admin、Calendar user 四个隔离 HTTP 顶层测试均通过；Core PostgreSQL integration 153/153、governance/unit 279/279、Typecheck、Drizzle lifecycle/baseline/idempotency、database policy 和 Next.js production build 均通过。
+- Reconciled suite mapping：Account Management 6 unique methods；Auth/OPAQUE 18 unique methods（16 Auth/OPAQUE + account password/recovery-code methods）；Calendar admin 10；Calendar user 5；合计 39。每条 Manifest route behavior entry 绑定当前 suite、commit、run、job 和 pass evidence。
+- 42 unique CI-verified HTTP audit-failure branches：Account 7；Auth/OPAQUE 新增 15（PASSWORD_CHANGED 重复计数一次）；Calendar admin 15；Calendar user 5。具体事件列表已写入 Manifest `httpFailureInjection.verifiedBranches` 与蓝图 §113。
+- Canonical counters remain 31 route files / 39 methods; 39/39 suite-executed; 0/39 without suite; **0/39 fully accepted**. 本包只纠正证据权威，不将 suite execution 或 branch-level failure proof升级为 method-level acceptance。
+- 本包仅更新 Manifest、蓝图、中央追踪矩阵和本执行台账；没有生产源码、测试行为、schema、migration、runtime 或 workflow 变化。PR #72 保持 Open / Draft / Unmerged；未运行或声称本地 DB/测试。
+- Package status: DOCUMENTATION_COMPLETE_PENDING_EXACT_PR_SHARED_CI. CI 通过后继续在 GOV-API-001 内基于 39-method crosswalk 盘点 residual acceptance gaps；13 项 REVIEW_REQUIRED asset/logger-owner disposition 仍不得提前激活。

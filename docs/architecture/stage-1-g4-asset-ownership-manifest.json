@@ -3,9 +3,9 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "351c4f804945595db141cca9f2e8165f8fbc7077",
+    "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
     "trackedBlobCount": 481,
-    "generatedAt": "2026-12-28",
+    "generatedAt": "2026-12-29",
     "treeTruncated": false
   },
   "purpose": "Stage 1 G4 Batch 0 path-level ownership inventory; initial proposal, not a completed importer/runtime audit.",
@@ -5829,8 +5829,24 @@
             "415",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED",
-          "directServiceBoundary": "account-profile-audit; session; rate-limit; bounded form/avatar parsing"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "account-profile-audit; session; rate-limit; bounded form/avatar parsing",
+          "httpEvidence": {
+            "testFile": "tests/account-management-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 3,
+            "suiteUniqueMethodCount": 6,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/account/devices/[deviceId]",
@@ -5843,8 +5859,24 @@
             "404",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED",
-          "directServiceBoundary": "session; rate-limit; auth-persistence"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; rate-limit; auth-persistence",
+          "httpEvidence": {
+            "testFile": "tests/account-management-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 6,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/account/devices",
@@ -5854,8 +5886,24 @@
           "explicitStatusCodes": [
             "401"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED",
-          "directServiceBoundary": "session; rate-limit; account-devices"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; rate-limit; account-devices",
+          "httpEvidence": {
+            "testFile": "tests/account-management-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 6,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/account/opaque-recovery-codes",
@@ -5869,8 +5917,24 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "directServiceBoundary": "session; rate-limit; opaque-recovery-code-store; opaque-login-state; opaque-server"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; rate-limit; opaque-recovery-code-store; opaque-login-state; opaque-server",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/account/password",
@@ -5884,8 +5948,24 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "directServiceBoundary": "session; rate-limit; password-change; auth schemas"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; rate-limit; password-change; auth schemas",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/account/profile",
@@ -5898,8 +5978,24 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED",
-          "directServiceBoundary": "session; rate-limit; account-profile-audit; auth schemas"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; rate-limit; account-profile-audit; auth schemas",
+          "httpEvidence": {
+            "testFile": "tests/account-management-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 6,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/admin/annual-schedules/[id]",
@@ -5914,8 +6010,24 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "admin schemas; session; calendar-version-drizzle"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "admin schemas; session; calendar-version-drizzle",
+          "httpEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 2,
+            "suiteUniqueMethodCount": 10,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/admin/annual-schedules/import",
@@ -5929,8 +6041,24 @@
             "409",
             "422"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "session; holiday-import parser/service; calendar-version-drizzle"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; holiday-import parser/service; calendar-version-drizzle",
+          "httpEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 10,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/admin/china-festivals/[id]",
@@ -5945,8 +6073,24 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "admin schemas; session; calendar-drizzle; China festival schemas"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "admin schemas; session; calendar-drizzle; China festival schemas",
+          "httpEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 2,
+            "suiteUniqueMethodCount": 10,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/admin/china-festivals",
@@ -5962,8 +6106,24 @@
             "409",
             "422"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "admin schemas; session; calendar-drizzle; China festival schemas"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "admin schemas; session; calendar-drizzle; China festival schemas",
+          "httpEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 2,
+            "suiteUniqueMethodCount": 10,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/admin/holiday-rules/[id]",
@@ -5978,8 +6138,24 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "admin schemas; session; calendar-version-drizzle"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "admin schemas; session; calendar-version-drizzle",
+          "httpEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 2,
+            "suiteUniqueMethodCount": 10,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/admin/holiday-rules/import",
@@ -5993,8 +6169,24 @@
             "409",
             "422"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "session; holiday-import parser/service; calendar-version-drizzle"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; holiday-import parser/service; calendar-version-drizzle",
+          "httpEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 10,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/device-enrollment/finish",
@@ -6009,8 +6201,24 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
-          "directServiceBoundary": "session; rate-limit; device-enrollment"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; rate-limit; device-enrollment",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/device-enrollment/start",
@@ -6022,8 +6230,24 @@
             "403",
             "503"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
-          "directServiceBoundary": "session; rate-limit; device-enrollment"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; rate-limit; device-enrollment",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/forgot-password",
@@ -6033,8 +6257,24 @@
           "explicitStatusCodes": [
             "422"
           ],
-          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "directServiceBoundary": "password-reset; password-reset-request-audit; email-control; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "password-reset; password-reset-request-audit; email-control; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/login",
@@ -6046,13 +6286,13 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
           "directServiceBoundary": "password verification; session; login-audit; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
-            "prSharedCiRunId": 52316887326,
-            "prSharedCiJobId": 161801311614,
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6060,7 +6300,9 @@
               "fail": 0,
               "skipped": 0
             },
-            "acceptance": "HTTP suite execution only; HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
           }
         },
         {
@@ -6071,13 +6313,13 @@
           "explicitStatusCodes": [
             "200"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
           "directServiceBoundary": "session",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
-            "prSharedCiRunId": 52316887326,
-            "prSharedCiJobId": 161801311614,
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6085,7 +6327,9 @@
               "fail": 0,
               "skipped": 0
             },
-            "acceptance": "HTTP suite execution only; HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
           }
         },
         {
@@ -6098,8 +6342,24 @@
             "404",
             "422"
           ],
-          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI;DISABLED_ROUTE_404_UNIT_TEST",
-          "directServiceBoundary": "opaque-login-state; opaque-server; opaque-login; session; login-audit; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "opaque-login-state; opaque-server; opaque-login; session; login-audit; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/opaque/login/start",
@@ -6112,8 +6372,24 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI;DISABLED_ROUTE_404_UNIT_TEST",
-          "directServiceBoundary": "opaque-server; opaque-dummy-record; opaque-identifiers; opaque-login-state; login-audit; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "opaque-server; opaque-dummy-record; opaque-identifiers; opaque-login-state; login-audit; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/opaque/recovery/confirm-email",
@@ -6125,8 +6401,24 @@
             "404",
             "503"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "opaque-account-recovery-email; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "opaque-account-recovery-email; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/opaque/recovery/registration/finish",
@@ -6139,8 +6431,24 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "opaque-account-recovery-completion; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "opaque-account-recovery-completion; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/opaque/recovery/registration/start",
@@ -6153,8 +6461,24 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "opaque-recovery-registration; opaque-server; opaque-identifiers; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "opaque-recovery-registration; opaque-server; opaque-identifiers; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/opaque/recovery/start",
@@ -6165,8 +6489,24 @@
             "404",
             "422"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "opaque-account-recovery-email; password-reset-email-control; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "opaque-account-recovery-email; password-reset-email-control; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/opaque/recovery/verify-code",
@@ -6178,8 +6518,24 @@
             "404",
             "503"
           ],
-          "httpTestDisposition": "NO_DEDICATED_ROUTE_HTTP_TEST_IDENTIFIED",
-          "directServiceBoundary": "opaque-recovery-code-consumption; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "opaque-recovery-code-consumption; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/opaque/registration/finish",
@@ -6193,8 +6549,24 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "directServiceBoundary": "opaque-registration; session; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "opaque-registration; session; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/opaque/registration/start",
@@ -6208,8 +6580,24 @@
             "422",
             "503"
           ],
-          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "directServiceBoundary": "opaque-registration; opaque-server; session; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "opaque-registration; opaque-server; session; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/auth/register",
@@ -6221,13 +6609,13 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
           "directServiceBoundary": "account-registration; password; auth schemas; rate-limit",
           "httpEvidence": {
             "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
-            "prSharedCiRunId": 52316887326,
-            "prSharedCiJobId": 161801311614,
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6235,7 +6623,9 @@
               "fail": 0,
               "skipped": 0
             },
-            "acceptance": "HTTP suite execution only; HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
           }
         },
         {
@@ -6248,8 +6638,24 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "OPT_IN_HTTP_SOURCE_ONLY_NOT_RUN_IN_CURRENT_SHARED_CI",
-          "directServiceBoundary": "password-reset-consumption; password; auth schemas; rate-limit"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "password-reset-consumption; password; auth schemas; rate-limit",
+          "httpEvidence": {
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 18,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/festivals/[id]",
@@ -6264,8 +6670,24 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas",
+          "httpEvidence": {
+            "testFile": "tests/calendar-user-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 2,
+            "suiteUniqueMethodCount": 5,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/festivals",
@@ -6279,8 +6701,24 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas",
+          "httpEvidence": {
+            "testFile": "tests/calendar-user-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 2,
+            "suiteUniqueMethodCount": 5,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         },
         {
           "route": "/api/settings",
@@ -6292,8 +6730,24 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "IMPLEMENTED_PENDING_PR_SHARED_CI",
-          "directServiceBoundary": "session; calendar schemas; calendar-drizzle"
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "directServiceBoundary": "session; calendar schemas; calendar-drizzle",
+          "httpEvidence": {
+            "testFile": "tests/calendar-user-http.integration.test.ts",
+            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+            "prSharedCiRunId": 52535333312,
+            "prSharedCiJobId": 162539054893,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
+            },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 5,
+            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          }
         }
       ],
       "httpTestExecution": {
@@ -6824,6 +7278,27 @@
           }
         },
         "ssoCoreMethodsExecuted": 3
+      },
+      "reconciledAtHead": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+      "sourceContinuity": {
+        "baselineHead": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
+        "currentHead": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+        "routeHandlerFilesCompared": 31,
+        "unchangedRouteHandlerFiles": 31,
+        "changedRouteHandlerFiles": 0,
+        "method": "Git tree blob SHA comparison across all app/api/**/route.ts paths; all 31 route-handler blobs are identical."
+      },
+      "latestReconciliation": {
+        "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+        "prSharedCiRunId": 52535333312,
+        "prSharedCiJobId": 162539054893,
+        "conclusion": "success",
+        "routeFiles": 31,
+        "uniqueHttpMethods": 39,
+        "methodsWithDefaultPrSharedCiSuiteExecutionEvidence": 39,
+        "methodsWithoutHttpSuite": 0,
+        "fullyAcceptedMethods": 0,
+        "note": "All 31 route-handler source blobs are unchanged from the audited source baseline; four current isolated suites execute all 39 unique methods in default PR Shared CI."
       }
     },
     "tableServiceAccessAudit": {
@@ -18364,17 +18839,17 @@
   },
   "httpAcceptanceEvidence": {
     "workItem": "GOV-API-001",
-    "sourceCommit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
+    "sourceCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
     "pullRequest": 72,
     "workflow": {
       "event": "pull_request",
-      "runId": 52428984504,
-      "jobId": 162183441441,
+      "runId": 52535333312,
+      "jobId": 162539054893,
       "conclusion": "success"
     },
-    "suite": "tests/*.integration.test.ts (core integration group) plus isolated tests/opaque-login-http.integration.test.ts",
+    "suite": "Four isolated Route Handler HTTP suites: Account Management, Auth/OPAQUE, Calendar admin, Calendar user.",
     "runner": "scripts/run-integration-tests.mjs",
-    "executionContract": "pnpm test:all -> pnpm test:integration -> run-integration-tests.mjs; Shared CI sets ACCOUNT_HTTP_TEST_ENABLED=true, CALENDAR_USER_HTTP_TEST_ENABLED=true, CALENDAR_ADMIN_HTTP_TEST_ENABLED=true and OPAQUE_HTTP_TEST_ENABLED=true; core integration files run first, then isolated OPAQUE HTTP suite.",
+    "executionContract": "pnpm test:all -> pnpm test:integration -> scripts/run-integration-tests.mjs; default PR Shared CI sets ACCOUNT_HTTP_TEST_ENABLED=true, CALENDAR_USER_HTTP_TEST_ENABLED=true, CALENDAR_ADMIN_HTTP_TEST_ENABLED=true and OPAQUE_HTTP_TEST_ENABLED=true; all four isolated HTTP suites run after the core PostgreSQL integration group.",
     "counters": {
       "routeHandlerPaths": 31,
       "httpMethods": 39,
@@ -18386,62 +18861,131 @@
       {
         "testFile": "tests/account-management-http.integration.test.ts",
         "methods": 6,
-        "commit": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
-        "runId": 52253892300,
-        "jobId": 161591331610,
-        "conclusion": "success"
+        "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+        "runId": 52535333312,
+        "jobId": 162539054893,
+        "conclusion": "success",
+        "testSummary": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "skipped": 0
+        }
       },
       {
-        "testFile": "tests/calendar-user-http.integration.test.ts",
-        "methods": 5,
-        "commit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
-        "runId": 52255469406,
-        "jobId": 161596407145,
-        "conclusion": "success"
+        "testFile": "tests/opaque-login-http.integration.test.ts",
+        "methods": 18,
+        "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+        "runId": 52535333312,
+        "jobId": 162539054893,
+        "conclusion": "success",
+        "testSummary": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "skipped": 0
+        }
       },
       {
         "testFile": "tests/calendar-admin-http.integration.test.ts",
         "methods": 10,
-        "commit": "64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3",
-        "runId": 52260547145,
-        "jobId": 161613055172,
-        "conclusion": "success"
+        "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+        "runId": 52535333312,
+        "jobId": 162539054893,
+        "conclusion": "success",
+        "testSummary": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "skipped": 0
+        }
       },
       {
-        "testFile": "tests/opaque-login-http.integration.test.ts",
-        "methods": 19,
-        "commit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
-        "runId": 52428984504,
-        "jobId": 162183441441,
-        "conclusion": "success"
+        "testFile": "tests/calendar-user-http.integration.test.ts",
+        "methods": 5,
+        "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+        "runId": 52535333312,
+        "jobId": 162539054893,
+        "conclusion": "success",
+        "testSummary": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "skipped": 0
+        }
       }
     ],
     "latestBatch": {
-      "commit": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
-      "runId": 52428984504,
-      "jobId": 162183441441,
+      "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+      "runId": 52535333312,
+      "jobId": 162539054893,
       "conclusion": "success",
-      "testFile": "tests/opaque-login-http.integration.test.ts",
+      "testFile": "four isolated Route Handler HTTP suites",
       "testSummary": {
-        "tests": 1,
-        "pass": 1,
+        "tests": 4,
+        "pass": 4,
         "fail": 0,
         "skipped": 0
       },
+      "suiteFiles": [
+        "tests/account-management-http.integration.test.ts",
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/calendar-admin-http.integration.test.ts",
+        "tests/calendar-user-http.integration.test.ts"
+      ],
+      "suiteUniqueMethodCounts": {
+        "accountManagement": 6,
+        "authOpaque": 18,
+        "calendarAdmin": 10,
+        "calendarUser": 5
+      },
       "reconciledMethods": [
+        "GET /api/account/avatar",
+        "POST /api/account/avatar",
+        "DELETE /api/account/avatar",
+        "DELETE /api/account/devices/[deviceId]",
+        "GET /api/account/devices",
+        "POST /api/account/opaque-recovery-codes",
         "PATCH /api/account/password",
-        "POST /api/auth/opaque/recovery/registration/start",
-        "POST /api/auth/opaque/recovery/registration/finish",
-        "POST /api/auth/opaque/recovery/start",
+        "PATCH /api/account/profile",
+        "PATCH /api/admin/annual-schedules/[id]",
+        "DELETE /api/admin/annual-schedules/[id]",
+        "POST /api/admin/annual-schedules/import",
+        "PATCH /api/admin/china-festivals/[id]",
+        "DELETE /api/admin/china-festivals/[id]",
+        "GET /api/admin/china-festivals",
+        "POST /api/admin/china-festivals",
+        "PATCH /api/admin/holiday-rules/[id]",
+        "DELETE /api/admin/holiday-rules/[id]",
+        "POST /api/admin/holiday-rules/import",
+        "POST /api/auth/device-enrollment/finish",
+        "POST /api/auth/device-enrollment/start",
+        "POST /api/auth/forgot-password",
+        "POST /api/auth/login",
+        "POST /api/auth/logout",
+        "POST /api/auth/opaque/login/finish",
+        "POST /api/auth/opaque/login/start",
         "POST /api/auth/opaque/recovery/confirm-email",
-        "POST /api/auth/opaque/recovery/verify-code"
+        "POST /api/auth/opaque/recovery/registration/finish",
+        "POST /api/auth/opaque/recovery/registration/start",
+        "POST /api/auth/opaque/recovery/start",
+        "POST /api/auth/opaque/recovery/verify-code",
+        "POST /api/auth/opaque/registration/finish",
+        "POST /api/auth/opaque/registration/start",
+        "POST /api/auth/register",
+        "POST /api/auth/reset-password",
+        "PATCH /api/festivals/[id]",
+        "DELETE /api/festivals/[id]",
+        "GET /api/festivals",
+        "POST /api/festivals",
+        "PATCH /api/settings"
       ]
     },
-    "acceptanceBoundary": "Suite execution evidence only. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending for all 39 methods."
+    "acceptanceBoundary": "39/39 unique methods have default PR Shared CI HTTP-suite execution evidence; 0/39 lack a suite. All 42 targeted HTTP audit-failure branches are CI_VERIFIED. This remains branch-level evidence: 0/39 methods are fully accepted until each method's complete applicable HTTP contract, authorization/rate-limit/request parsing, headers/cookies, DB before/after, audit/rollback, and retry/replay/deferred external-side-effect outcomes are reconciled; inapplicable branches require source evidence and an explicit reason."
   },
   "httpFailureInjection": {
     "workItem": "GOV-API-001",
-    "state": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+    "state": "CI_VERIFIED_PARTIAL_METHOD_ACCEPTANCE_OPEN",
     "transport": "Test-only PostgreSQL startup GUC passed only to the isolated Next.js HTTP process as PGOPTIONS=-c carve_time.audit_failure_b64=<base64-json>.",
     "matching": "Temporary AuthAuditEvent trigger decodes the setting and matches fixture userId plus canonical eventType; existing transaction-local carve_time.audit_failure remains supported for service-level tests.",
     "cleanup": "Existing tests/helpers/install-audit-failure-trigger.ts bootstrap and scripts/cleanup-test-audit-triggers.mjs cleanup; no persistent control table or production schema/runtime change.",
@@ -18456,6 +19000,71 @@
         "existing successful profile update remains the control path"
       ]
     },
-    "acceptanceBoundary": "One implemented HTTP failure slice only; exact PR Shared CI pending. The 39/39 suite-execution count is unchanged and 0/39 methods are fully accepted. Other applicable route failure/catch/rollback/fail-closed branches remain pending."
+    "acceptanceBoundary": "42 unique HTTP audit-failure branches are CI_VERIFIED (7 Account Management + 15 Auth/OPAQUE + 15 Calendar admin + 5 Calendar user). PASSWORD_CHANGED also appears in Auth/OPAQUE but is counted once. PostgreSQL logs from isolated Next.js processes confirm targeted injections; all four suites passed in the latest exact PR Shared CI. Branch-level proof is not full HTTP-method acceptance; 0/39 methods remain fully accepted pending per-method contract reconciliation.",
+    "latestEvidence": {
+      "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+      "prSharedCiRunId": 52535333312,
+      "prSharedCiJobId": 162539054893,
+      "conclusion": "success",
+      "testSuites": [
+        "tests/account-management-http.integration.test.ts",
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/calendar-admin-http.integration.test.ts",
+        "tests/calendar-user-http.integration.test.ts"
+      ]
+    },
+    "verifiedBranchCount": 42,
+    "verifiedBranches": {
+      "accountManagement": [
+        "PROFILE_UPDATED",
+        "AVATAR_UPLOADED",
+        "AVATAR_DELETED",
+        "PASSWORD_CHANGED",
+        "AVATAR_ACCESSED",
+        "DEVICES_LISTED",
+        "DEVICE_REVOKED"
+      ],
+      "authOpaque": [
+        "USER_REGISTERED",
+        "LOGIN_SUCCESS",
+        "LOGOUT",
+        "DEVICE_ENROLLMENT_CHALLENGE_ISSUED",
+        "DEVICE_ENROLLED",
+        "OPAQUE_LOGIN_CHALLENGE_ISSUED",
+        "OPAQUE_REGISTRATION_STARTED",
+        "OPAQUE_REGISTRATION_COMPLETED",
+        "OPAQUE_ACCOUNT_RECOVERY_STARTED",
+        "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED",
+        "OPAQUE_RECOVERY_CODE_CONSUMED",
+        "OPAQUE_RECOVERY_REGISTRATION_STARTED",
+        "OPAQUE_ACCOUNT_RECOVERY_COMPLETED",
+        "PASSWORD_RESET_REQUESTED",
+        "PASSWORD_RESET_COMPLETED"
+      ],
+      "calendarAdmin": [
+        "ADMIN_CHINA_FESTIVALS_LISTED",
+        "CHINA_FESTIVAL_CREATED",
+        "CHINA_FESTIVAL_UPDATED",
+        "CHINA_FESTIVAL_ACTIVATED",
+        "CHINA_FESTIVAL_DEACTIVATED",
+        "CHINA_FESTIVAL_DELETED",
+        "ANNUAL_SCHEDULE_IMPORTED",
+        "ANNUAL_SCHEDULE_ACTIVATED",
+        "ANNUAL_SCHEDULE_DEACTIVATED",
+        "ANNUAL_SCHEDULE_DELETED",
+        "STATUTORY_RULE_SET_IMPORTED",
+        "STATUTORY_RULE_SET_ACTIVATED",
+        "STATUTORY_RULE_SET_DEACTIVATED",
+        "STATUTORY_RULE_SET_DELETED",
+        "CALENDAR_OPERATION_REJECTED"
+      ],
+      "calendarUser": [
+        "CUSTOM_FESTIVALS_LISTED",
+        "CUSTOM_FESTIVAL_CREATED",
+        "CUSTOM_FESTIVAL_UPDATED",
+        "CUSTOM_FESTIVAL_DELETED",
+        "CALENDAR_SETTINGS_SAVED"
+      ]
+    }
   }
 }
