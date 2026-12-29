@@ -3849,3 +3849,21 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 ### 118.6 CI correction — evidence column is the validator input
 
 - Run `52575599808` / Job `162678812117` confirmed the first correction was insufficient: the validator reads only the matrix's dedicated evidence column (column 8), not the adjacent test/check column. Exact SHA and `Run <id>` pointers are now present in the evidence cell itself. No implementation or test change and no acceptance count change.
+
+
+### 118.7 Exact PR Shared CI closeout — Calendar user five-method package
+
+- Implementation commit `76270d4ab473bc60468937a4265d9f9aee51c1b6`; final exact PR Shared CI HEAD `313880ad2e8bffad8798762d5cc6e649478821d5` / Run `52575971313` / Job `162680113811`: completed / success, 46/46 steps completed, zero failed.
+- The isolated Calendar user HTTP suite passed 1/1. All four default isolated HTTP suites passed in the same run: Account Management, Calendar admin, Calendar user and Auth/OPAQUE. Governance/unit tests 279/279; core PostgreSQL integration tests 153/153; Typecheck, Drizzle lifecycle/baseline/idempotency, database policy, AuthAuditEvent ACL/cleanup and Next.js production build passed.
+- The five Calendar user methods are now 5/5 FULLY_ACCEPTED. All five existing audit-failure injections were observed in PostgreSQL logs and all HTTP rollback assertions passed. The expanded method-level assertions cover expired/revoked sessions, all four CSRF mutations and malformed origin metadata, request validation order, bounded body and Zod/query schemas, PUBLIC/PERSONAL role and owner boundaries, admin search/pagination, settings upsert row identity, concurrent DELETE replay and audit actor metadata.
+- Source-backed non-applicability is explicit: no auth rate limit or Retry-After; no Content-Type rejection; no route-specific cache contract; no SMTP/deferred/external side effects; no session issuance or cookie mutation.
+- GOV-API-001 is now 39/39 FULLY_ACCEPTED and CLOSED; all 39 methods have default PR Shared CI execution evidence, 0 lack a suite. The 44 CI-verified audit-failure branches remain unchanged.
+- The first two doc-gate attempts (Runs `52575190068`, `52575599808`) exposed a validator requirement that CI_VERIFIED claims must carry exact SHA/Run in the dedicated evidence column. This was corrected without test/runtime changes; final acceptance is Run `52575971313`.
+- Stage 1 G4 remains IN_PROGRESS because 13 existing asset/logger-owner entries remain REVIEW_REQUIRED. Select the next package only after the closeout documentation commit itself passes PR Shared CI; do not activate any parallel work item. PR #72 remains Open / Draft / Unmerged.
+
+
+### 118.8 Next work-item transition boundary
+
+- GOV-API-001 is CLOSED at 39/39 FULLY_ACCEPTED. No new work item is activated in this closeout commit.
+- The next serial selection must be made from the existing 13 `summary.reviewRequired` Manifest entries only. Their distinct apparent boundaries (Calendar shell files, shared Drizzle/schema/migration authority, shared logger runtime) must be checked against the approved future SSO/Calendar physical DB separation and platform package ownership before grouping; do not bundle unrelated ownership decisions or make implementation changes during selection.
+- The exact PR Shared CI for this closeout commit must succeed before activating the next package. Stage 1 G4 remains IN_PROGRESS until all 13 entries have evidence-backed dispositions.

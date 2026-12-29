@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
+    "commit": "313880ad2e8bffad8798762d5cc6e649478821d5",
     "trackedBlobCount": 481,
     "generatedAt": "2026-12-30",
     "treeTruncated": false
@@ -5401,8 +5401,8 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "05d7e5a54a8e21ef81f7e6b66aabfd8db97ca5a2",
-    "auditedAt": "2026-12-28",
+    "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
+    "auditedAt": "2026-12-30",
     "status": "PARTIAL_OPEN",
     "method": [
       "Recursive Git tree inspection at audited HEAD 915ddefdb7c9f2285f2a607008ebed98ddc21517; tree is not truncated and contains 475 tracked blobs.",
@@ -5583,7 +5583,7 @@
       ]
     },
     "routeHandlerAudit": {
-      "auditedHead": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
+      "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
       "trackedRouteHandlerCount": 31,
       "methodAndDirectServiceInventory": [
         {
@@ -7026,19 +7026,23 @@
             "DELETE"
           ],
           "explicitStatusCodes": [
+            "200",
             "400",
             "401",
+            "403",
             "404",
+            "413",
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas",
           "httpEvidence": {
             "testFile": "tests/calendar-user-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -7046,31 +7050,59 @@
               "fail": 0,
               "skipped": 0
             },
+            "status": "FULLY_ACCEPTED",
+            "acceptance": "Exact default PR Shared CI proves the complete applicable actual HTTP method contract, persisted-state outcomes, audit rollback, replay/concurrency and source-backed non-applicability.",
             "uniqueMethodsInRoute": 2,
-            "suiteUniqueMethodCount": 5,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "suiteUniqueMethodCount": 5
           },
-          "pendingMethodAcceptance": {
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-            "implementationBase": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
-            "testFile": "tests/calendar-user-http.integration.test.ts",
-            "routeMethods": [
-              "PATCH",
-              "DELETE"
-            ],
-            "dimensions": [
-              "Expired and revoked cookie sessions rejected by all five actual methods.",
-              "All four mutations rejected by the shared same-origin proxy before auth/body/DB; valid hostile Origin, malformed Origin, malformed Referer and Sec-Fetch-Site cross-site paths are covered with 403/no-store/security headers and unchanged persisted state.",
-              "Anonymous validation-order assertions: GET query, POST JSON, PATCH UUID/body, DELETE UUID and settings JSON are validated before session lookup where source ordering dictates.",
-              "GET query page/pageSize/search bounds; POST and PATCH 16 KiB bounded JSON; strict Zod input and DTO responses.",
-              "Admin-only PUBLIC listing/mutation and USER-only PERSONAL ownership, foreign-owner and cross-scope indistinguishability.",
-              "Admin pagination/search and USER visibility filtering.",
-              "Calendar settings first insert and conflict-upsert update preserve row identity.",
-              "Concurrent duplicate festival DELETE yields one 200, one 404 and one success audit row.",
-              "Success audit operationKey plus sessionId/deviceId actor fields for USER and ADMIN.",
-              "Existing five real HTTP audit-append failure injections and transaction rollback assertions preserved."
-            ]
-          }
+          "methodAcceptanceEvidence": [
+            {
+              "method": "PATCH",
+              "route": "/api/festivals/[id]",
+              "status": "FULLY_ACCEPTED",
+              "scenarios": [
+                "invalid UUID 400 before auth, malformed JSON 400, bounded 16 KiB body 413, strict patch schema 422",
+                "anonymous/expired/revoked session 401; cross-origin 403 before auth/body/DB",
+                "USER can update only own PERSONAL festival; ADMIN can update PUBLIC only; foreign and cross-scope targets are indistinguishable 404",
+                "merged invalid date range 422; valid update returns 200 DTO and persists fields",
+                "CUSTOM_FESTIVAL_UPDATED audit operationKey and session/device actor metadata",
+                "audit append failure returns stable 500 and preserves original row fields with no SUCCESS audit"
+              ],
+              "nonApplicable": [
+                "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+                "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+                "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+                "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+                "DELETE has no request body."
+              ],
+              "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+              "prSharedCiRunId": 52575971313,
+              "prSharedCiJobId": 162680113811
+            },
+            {
+              "method": "DELETE",
+              "route": "/api/festivals/[id]",
+              "status": "FULLY_ACCEPTED",
+              "scenarios": [
+                "invalid UUID 400 before auth; anonymous/expired/revoked session 401; cross-origin 403 before auth/DB",
+                "USER can delete only own PERSONAL festival; ADMIN can delete PUBLIC only; missing/foreign/cross-scope targets are indistinguishable 404",
+                "success returns stable {success,id} DTO and deletes the persisted row",
+                "concurrent duplicate DELETE yields exactly one 200 winner, one 404 loser and one success audit row",
+                "CUSTOM_FESTIVAL_DELETED audit operationKey and session/device actor metadata",
+                "audit append failure returns stable 500 and preserves the original festival row with no SUCCESS audit"
+              ],
+              "nonApplicable": [
+                "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+                "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+                "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+                "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+                "DELETE has no request body."
+              ],
+              "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+              "prSharedCiRunId": 52575971313,
+              "prSharedCiJobId": 162680113811
+            }
+          ]
         },
         {
           "route": "/api/festivals",
@@ -7080,17 +7112,21 @@
           ],
           "explicitStatusCodes": [
             "201",
+            "400",
             "401",
+            "403",
+            "413",
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "session; festival DTO; calendar-drizzle; calendar schemas",
           "httpEvidence": {
             "testFile": "tests/calendar-user-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -7098,31 +7134,57 @@
               "fail": 0,
               "skipped": 0
             },
+            "status": "FULLY_ACCEPTED",
+            "acceptance": "Exact default PR Shared CI proves the complete applicable actual HTTP method contract, persisted-state outcomes, audit rollback, replay/concurrency and source-backed non-applicability.",
             "uniqueMethodsInRoute": 2,
-            "suiteUniqueMethodCount": 5,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "suiteUniqueMethodCount": 5
           },
-          "pendingMethodAcceptance": {
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-            "implementationBase": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
-            "testFile": "tests/calendar-user-http.integration.test.ts",
-            "routeMethods": [
-              "GET",
-              "POST"
-            ],
-            "dimensions": [
-              "Expired and revoked cookie sessions rejected by all five actual methods.",
-              "All four mutations rejected by the shared same-origin proxy before auth/body/DB; valid hostile Origin, malformed Origin, malformed Referer and Sec-Fetch-Site cross-site paths are covered with 403/no-store/security headers and unchanged persisted state.",
-              "Anonymous validation-order assertions: GET query, POST JSON, PATCH UUID/body, DELETE UUID and settings JSON are validated before session lookup where source ordering dictates.",
-              "GET query page/pageSize/search bounds; POST and PATCH 16 KiB bounded JSON; strict Zod input and DTO responses.",
-              "Admin-only PUBLIC listing/mutation and USER-only PERSONAL ownership, foreign-owner and cross-scope indistinguishability.",
-              "Admin pagination/search and USER visibility filtering.",
-              "Calendar settings first insert and conflict-upsert update preserve row identity.",
-              "Concurrent duplicate festival DELETE yields one 200, one 404 and one success audit row.",
-              "Success audit operationKey plus sessionId/deviceId actor fields for USER and ADMIN.",
-              "Existing five real HTTP audit-append failure injections and transaction rollback assertions preserved."
-            ]
-          }
+          "methodAcceptanceEvidence": [
+            {
+              "method": "GET",
+              "route": "/api/festivals",
+              "status": "FULLY_ACCEPTED",
+              "scenarios": [
+                "query year/page/pageSize/search validation returns 422 before session lookup",
+                "anonymous, expired and revoked session rejection; valid session returns role-specific result",
+                "ADMIN gets paginated/searchable PUBLIC-only DTO; USER gets PUBLIC plus own PERSONAL, excluding foreign PERSONAL, with year-overlap filtering",
+                "CUSTOM_FESTIVALS_LISTED success audit operationKey and session/device actor metadata",
+                "audit append failure returns stable 500, discloses no list data and persists no SUCCESS audit"
+              ],
+              "nonApplicable": [
+                "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+                "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+                "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+                "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+                "DELETE has no request body."
+              ],
+              "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+              "prSharedCiRunId": 52575971313,
+              "prSharedCiJobId": 162680113811
+            },
+            {
+              "method": "POST",
+              "route": "/api/festivals",
+              "status": "FULLY_ACCEPTED",
+              "scenarios": [
+                "malformed JSON 400, bounded 16 KiB body 413, strict Zod/date schema 422 and anonymous 401 in source order",
+                "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+                "ADMIN derives PUBLIC scope and USER derives PERSONAL scope from the locked persisted role; success returns 201 validated DTO and persisted row",
+                "CUSTOM_FESTIVAL_CREATED audit operationKey and session/device actor metadata",
+                "audit append failure returns stable 500 and rolls back the created festival and SUCCESS audit"
+              ],
+              "nonApplicable": [
+                "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+                "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+                "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+                "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+                "DELETE has no request body."
+              ],
+              "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+              "prSharedCiRunId": 52575971313,
+              "prSharedCiJobId": 162680113811
+            }
+          ]
         },
         {
           "route": "/api/settings",
@@ -7130,17 +7192,22 @@
             "PATCH"
           ],
           "explicitStatusCodes": [
+            "200",
+            "400",
             "401",
+            "403",
+            "413",
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "directServiceBoundary": "session; calendar schemas; calendar-drizzle",
           "httpEvidence": {
             "testFile": "tests/calendar-user-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -7148,30 +7215,36 @@
               "fail": 0,
               "skipped": 0
             },
+            "status": "FULLY_ACCEPTED",
+            "acceptance": "Exact default PR Shared CI proves the complete applicable actual HTTP method contract, persisted-state outcomes, audit rollback, replay/concurrency and source-backed non-applicability.",
             "uniqueMethodsInRoute": 1,
-            "suiteUniqueMethodCount": 5,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+            "suiteUniqueMethodCount": 5
           },
-          "pendingMethodAcceptance": {
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-            "implementationBase": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
-            "testFile": "tests/calendar-user-http.integration.test.ts",
-            "routeMethods": [
-              "PATCH"
-            ],
-            "dimensions": [
-              "Expired and revoked cookie sessions rejected by all five actual methods.",
-              "All four mutations rejected by the shared same-origin proxy before auth/body/DB; valid hostile Origin, malformed Origin, malformed Referer and Sec-Fetch-Site cross-site paths are covered with 403/no-store/security headers and unchanged persisted state.",
-              "Anonymous validation-order assertions: GET query, POST JSON, PATCH UUID/body, DELETE UUID and settings JSON are validated before session lookup where source ordering dictates.",
-              "GET query page/pageSize/search bounds; POST and PATCH 16 KiB bounded JSON; strict Zod input and DTO responses.",
-              "Admin-only PUBLIC listing/mutation and USER-only PERSONAL ownership, foreign-owner and cross-scope indistinguishability.",
-              "Admin pagination/search and USER visibility filtering.",
-              "Calendar settings first insert and conflict-upsert update preserve row identity.",
-              "Concurrent duplicate festival DELETE yields one 200, one 404 and one success audit row.",
-              "Success audit operationKey plus sessionId/deviceId actor fields for USER and ADMIN.",
-              "Existing five real HTTP audit-append failure injections and transaction rollback assertions preserved."
-            ]
-          }
+          "methodAcceptanceEvidence": [
+            {
+              "method": "PATCH",
+              "route": "/api/settings",
+              "status": "FULLY_ACCEPTED",
+              "scenarios": [
+                "malformed JSON 400, bounded 16 KiB body 413, strict complete settings Zod schema 422 and anonymous 401 in source order",
+                "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+                "first save inserts one per-user settings row; conflict-upsert updates values while preserving row ID",
+                "success returns complete validated DTO with ISO updatedAt and persists settings",
+                "CALENDAR_SETTINGS_SAVED operationKey and session/device actor metadata",
+                "audit append failure returns stable 500 and creates no partial settings row or SUCCESS audit"
+              ],
+              "nonApplicable": [
+                "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+                "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+                "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+                "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+                "DELETE has no request body."
+              ],
+              "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+              "prSharedCiRunId": 52575971313,
+              "prSharedCiJobId": 162680113811
+            }
+          ]
         }
       ],
       "httpTestExecution": {
@@ -7225,10 +7298,10 @@
             "testFile": "tests/calendar-user-http.integration.test.ts",
             "flag": "CALENDAR_USER_HTTP_TEST_ENABLED=true",
             "methods": 5,
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-            "verifiedHead": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
-            "sharedCiRun": 52255469406,
-            "sharedCiJob": 161596407145,
+            "status": "CI_VERIFIED_FULLY_ACCEPTED",
+            "verifiedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "sharedCiRun": 52575971313,
+            "sharedCiJob": 162680113811,
             "previousVerifiedHead": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
             "previousSharedCiRun": 52255469406,
             "previousSharedCiJob": 161596407145,
@@ -7368,33 +7441,21 @@
           "uniqueMethodsWithExactDefaultPrSharedCiEvidence": 39,
           "totalMethods": 39,
           "methodsWithoutHttpSuite": 0,
-          "fullyAcceptedMethods": 18,
+          "fullyAcceptedMethods": 39,
           "latestBatch": {
-            "methods": 18,
+            "methods": 5,
             "routes": [
-              "POST /api/auth/register",
-              "POST /api/auth/login",
-              "POST /api/auth/logout",
-              "POST /api/auth/forgot-password",
-              "POST /api/auth/reset-password",
-              "POST /api/auth/device-enrollment/start",
-              "POST /api/auth/device-enrollment/finish",
-              "POST /api/auth/opaque/login/start",
-              "POST /api/auth/opaque/login/finish",
-              "POST /api/auth/opaque/registration/start",
-              "POST /api/auth/opaque/registration/finish",
-              "POST /api/auth/opaque/recovery/start",
-              "POST /api/auth/opaque/recovery/confirm-email",
-              "POST /api/auth/opaque/recovery/verify-code",
-              "POST /api/auth/opaque/recovery/registration/start",
-              "POST /api/auth/opaque/recovery/registration/finish",
-              "PATCH /api/account/password",
-              "POST /api/account/opaque-recovery-codes"
+              "GET /api/festivals",
+              "POST /api/festivals",
+              "PATCH /api/festivals/[id]",
+              "DELETE /api/festivals/[id]",
+              "PATCH /api/settings"
             ],
-            "testFile": "tests/opaque-login-http.integration.test.ts",
-            "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
-            "prSharedCiRunId": 52555518775,
-            "prSharedCiJobId": 162608786771,
+            "testFile": "tests/calendar-user-http.integration.test.ts",
+            "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811,
             "jobConclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -7402,13 +7463,13 @@
               "fail": 0,
               "skipped": 0
             },
-            "evidenceType": "Method-level full contract acceptance: status/body/headers/cookies/cache, auth ordering, all applicable rate limits and Retry-After, body/Zod parsing, persisted before/after state, audit rollback, replay/concurrency, feature-disabled gates and deferred SMTP outcomes."
+            "evidenceType": "Five Calendar user methods fully accepted by actual HTTP status/body/headers/cookies, auth/session/CSRF ordering, bounded JSON/Zod/query validation, PUBLIC/PERSONAL ownership, persisted before/after state, audit metadata/rollback, concurrent replay and source-backed non-applicability."
           },
-          "partialAcceptanceLimit": "21 of 39 methods remain open for full method-level acceptance; the 18 Auth/OPAQUE methods below are fully accepted."
+          "partialAcceptanceLimit": "All 39 of 39 unique HTTP methods are FULLY_ACCEPTED. All four dedicated HTTP suites have exact default PR Shared CI evidence; 0 methods lack a suite and 0 remain open for method-level HTTP acceptance."
         }
       },
       "activeAcceptancePlan": {
-        "status": "ACTIVE_GOV_API_001",
+        "status": "CLOSED_GOV_API_001",
         "activatedAfter": "GOV-DB-006",
         "routePathCount": 31,
         "httpMethodCount": 39,
@@ -7420,7 +7481,7 @@
           "ssoCoreMethods": 18,
           "remainingMethods": []
         },
-        "currentAcceptance": "34 of 39 unique HTTP methods are FULLY_ACCEPTED (Auth/OPAQUE 18 + Calendar admin 10 + Account Management 6); Calendar user five-method complete HTTP contract is implemented and pending exact PR Shared CI. All 39 have default PR Shared CI suite execution evidence; 0 lack a suite.",
+        "currentAcceptance": "All 39 of 39 unique HTTP methods are FULLY_ACCEPTED: Auth/OPAQUE 18 + Calendar admin 10 + Account Management 6 + Calendar user 5. All 39 have default PR Shared CI HTTP suite execution evidence; 0 lack a suite.",
         "requiredEvidence": [
           "Invoke the actual exported Route Handler method.",
           "Assert status, response body/DTO, headers, cookies and cache behavior.",
@@ -7430,7 +7491,7 @@
           "Cover deferred after() work and SMTP outcomes where the route uses them.",
           "Run as part of default PR Shared CI; an opt-in suite not enabled in Shared CI does not count."
         ],
-        "gate": "All 39 HTTP methods require explicit acceptance evidence before closing this work item; do not infer coverage from service/DB tests.",
+        "gate": "GOV-API-001 is CLOSED at 39/39 fully accepted. The 13 existing REVIEW_REQUIRED asset/logger-owner dispositions remain in the Stage 1 G4 queue; select the next largest independently reviewable package only after this closeout commit's exact PR Shared CI succeeds.",
         "firstBatchAccountManagement": {
           "status": "CI_VERIFIED_FULLY_ACCEPTED",
           "auditedHead": "838b932285cd2f037b07584e0444e81393ff4dc6",
@@ -7570,32 +7631,11 @@
             }
           }
         },
-        "completedMethodCount": 34,
+        "completedMethodCount": 39,
         "implementedPendingCiMethodCount": 0,
-        "pendingMethods": [
-          [
-            "PATCH",
-            "/api/festivals/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/festivals/[id]"
-          ],
-          [
-            "GET",
-            "/api/festivals"
-          ],
-          [
-            "POST",
-            "/api/festivals"
-          ],
-          [
-            "PATCH",
-            "/api/settings"
-          ]
-        ],
+        "pendingMethods": [],
         "secondBatchCalendarUser": {
-          "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+          "status": "CI_VERIFIED_FULLY_ACCEPTED",
           "implementedAgainstHead": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
           "testFile": "tests/calendar-user-http.integration.test.ts",
           "routePaths": [
@@ -7625,21 +7665,52 @@
               "/api/settings"
             ]
           ],
-          "acceptanceEvidence": [
-            "Actual Next.js Route Handler HTTP requests against an isolated Next dev server and explicitly configured test PostgreSQL.",
-            "Anonymous rejection; query/body/schema validation; role-derived PUBLIC/PERSONAL scope; personal/public visibility and foreign-owner isolation.",
-            "Festival create/update/delete response DTOs and persisted DB state.",
-            "Settings strict JSON schema, bounded-body outcomes, response DTO/ISO timestamp and persisted settings.",
-            "Successful AuthAuditEvent outcomes and operation-key metadata readback."
-          ],
-          "knownGaps": [
-            "Exact PR Shared CI for the complete extended five-method HTTP contract is pending; do not mark methods accepted until the exact run succeeds."
-          ],
-          "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
-          "prSharedCiRunId": 52255469406,
-          "prSharedCiJobId": 161596407145,
+          "acceptanceEvidence": {
+            "GET /api/festivals": [
+              "query year/page/pageSize/search validation returns 422 before session lookup",
+              "anonymous, expired and revoked session rejection; valid session returns role-specific result",
+              "ADMIN gets paginated/searchable PUBLIC-only DTO; USER gets PUBLIC plus own PERSONAL, excluding foreign PERSONAL, with year-overlap filtering",
+              "CUSTOM_FESTIVALS_LISTED success audit operationKey and session/device actor metadata",
+              "audit append failure returns stable 500, discloses no list data and persists no SUCCESS audit"
+            ],
+            "POST /api/festivals": [
+              "malformed JSON 400, bounded 16 KiB body 413, strict Zod/date schema 422 and anonymous 401 in source order",
+              "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+              "ADMIN derives PUBLIC scope and USER derives PERSONAL scope from the locked persisted role; success returns 201 validated DTO and persisted row",
+              "CUSTOM_FESTIVAL_CREATED audit operationKey and session/device actor metadata",
+              "audit append failure returns stable 500 and rolls back the created festival and SUCCESS audit"
+            ],
+            "PATCH /api/festivals/[id]": [
+              "invalid UUID 400 before auth, malformed JSON 400, bounded 16 KiB body 413, strict patch schema 422",
+              "anonymous/expired/revoked session 401; cross-origin 403 before auth/body/DB",
+              "USER can update only own PERSONAL festival; ADMIN can update PUBLIC only; foreign and cross-scope targets are indistinguishable 404",
+              "merged invalid date range 422; valid update returns 200 DTO and persists fields",
+              "CUSTOM_FESTIVAL_UPDATED audit operationKey and session/device actor metadata",
+              "audit append failure returns stable 500 and preserves original row fields with no SUCCESS audit"
+            ],
+            "DELETE /api/festivals/[id]": [
+              "invalid UUID 400 before auth; anonymous/expired/revoked session 401; cross-origin 403 before auth/DB",
+              "USER can delete only own PERSONAL festival; ADMIN can delete PUBLIC only; missing/foreign/cross-scope targets are indistinguishable 404",
+              "success returns stable {success,id} DTO and deletes the persisted row",
+              "concurrent duplicate DELETE yields exactly one 200 winner, one 404 loser and one success audit row",
+              "CUSTOM_FESTIVAL_DELETED audit operationKey and session/device actor metadata",
+              "audit append failure returns stable 500 and preserves the original festival row with no SUCCESS audit"
+            ],
+            "PATCH /api/settings": [
+              "malformed JSON 400, bounded 16 KiB body 413, strict complete settings Zod schema 422 and anonymous 401 in source order",
+              "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+              "first save inserts one per-user settings row; conflict-upsert updates values while preserving row ID",
+              "success returns complete validated DTO with ISO updatedAt and persists settings",
+              "CALENDAR_SETTINGS_SAVED operationKey and session/device actor metadata",
+              "audit append failure returns stable 500 and creates no partial settings row or SUCCESS audit"
+            ]
+          },
+          "knownGaps": [],
+          "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+          "prSharedCiRunId": 52575971313,
+          "prSharedCiJobId": 162680113811,
           "httpSuiteExecutedMethodCount": 5,
-          "fullyAcceptedMethodCount": 0,
+          "fullyAcceptedMethodCount": 5,
           "additions": [
             "Expired and revoked cookie sessions rejected by all five actual methods.",
             "All four mutations rejected by the shared same-origin proxy before auth/body/DB; valid hostile Origin, malformed Origin, malformed Referer and Sec-Fetch-Site cross-site paths are covered with 403/no-store/security headers and unchanged persisted state.",
@@ -7676,40 +7747,20 @@
             }
           },
           "nonApplicable": [
-            "No route calls enforceAuthRateLimit; no 429 or Retry-After contract applies.",
-            "No handler checks Content-Type; bounded byte reader parses JSON independent of the header, so no unsupported media-type rejection is asserted.",
-            "No route-specific Cache-Control contract is specified; global proxy security headers apply.",
-            "No SMTP, deferred after(), external HTTP/object storage, session issuance or cookie mutation exists in this service boundary.",
-            "DELETE has no request body; no body parsing expectation applies."
-          ]
+            "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+            "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+            "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+            "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+            "DELETE has no request body."
+          ],
+          "conclusion": "success"
         },
         "httpSuiteExecutedMethodCount": 39,
-        "partiallyCoveredMethodCount": 5,
-        "fullyAcceptedMethodCount": 34,
+        "partiallyCoveredMethodCount": 0,
+        "fullyAcceptedMethodCount": 39,
         "methodsWithoutHttpSuite": 0,
-        "methodsWithOpenAcceptanceGaps": 5,
-        "methodsWithPartialHttpEvidence": [
-          [
-            "PATCH",
-            "/api/festivals/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/festivals/[id]"
-          ],
-          [
-            "GET",
-            "/api/festivals"
-          ],
-          [
-            "POST",
-            "/api/festivals"
-          ],
-          [
-            "PATCH",
-            "/api/settings"
-          ]
-        ],
+        "methodsWithOpenAcceptanceGaps": 0,
+        "methodsWithPartialHttpEvidence": [],
         "routeInventoryReconciliation": {
           "routeInventoryUniqueMethodCount": 39,
           "detailedGroupsUniqueMethodCount": 39,
@@ -7902,24 +7953,46 @@
             "verifiedCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
             "prSharedCiRunId": 52569431397,
             "prSharedCiJobId": 162657507499
+          },
+          {
+            "status": "CI_VERIFIED_FULLY_ACCEPTED",
+            "name": "Calendar user 5-method complete HTTP contract",
+            "methods": [
+              [
+                "GET",
+                "/api/festivals"
+              ],
+              [
+                "POST",
+                "/api/festivals"
+              ],
+              [
+                "PATCH",
+                "/api/festivals/[id]"
+              ],
+              [
+                "DELETE",
+                "/api/festivals/[id]"
+              ],
+              [
+                "PATCH",
+                "/api/settings"
+              ]
+            ],
+            "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811
           }
         ],
         "nextAcceptancePackage": {
-          "status": "NEXT_ACTIVE_SUBPACKAGE",
-          "name": "Calendar user 5-method complete HTTP contract acceptance",
-          "methods": 5,
-          "testFile": "tests/calendar-user-http.integration.test.ts",
-          "routes": [
-            "GET /api/festivals",
-            "POST /api/festivals",
-            "PATCH /api/festivals/[id]",
-            "DELETE /api/festivals/[id]",
-            "PATCH /api/settings"
-          ],
-          "aggregation": "One Calendar user HTTP suite, shared ownership/visibility/DTO/holiday-settings and audit transaction boundary; one complete package."
+          "status": "WAITING_FOR_GOV_API_001_CLOSEOUT_CI_THEN_SELECT_FROM_EXISTING_13_REVIEW_REQUIRED_DISPOSITIONS",
+          "name": "Stage 1 G4 remaining asset/logger-owner disposition",
+          "reviewRequiredCount": 13,
+          "selectionRule": "After this exact closeout commit's PR Shared CI succeeds, inspect the existing 13 manifest entries and choose the largest independently reviewable work package; do not activate or implement one before closeout CI."
         }
       },
-      "reconciledAtHead": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
+      "reconciledAtHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
       "sourceContinuity": {
         "baselineHead": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
         "currentHead": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
@@ -10289,9 +10362,9 @@
       ]
     },
     "calendarRouteAcceptanceAudit": {
-      "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
-      "auditedAt": "2026-12-27",
-      "status": "FIVE_METHOD_COMPLETE_HTTP_CONTRACT_IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+      "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
+      "auditedAt": "2026-12-30",
+      "status": "CI_VERIFIED_FULLY_ACCEPTED",
       "sources": [
         "app/api/festivals/route.ts",
         "app/api/festivals/[id]/route.ts",
@@ -10309,69 +10382,67 @@
             "unauthenticated": 401,
             "admin": "200 paginated audited result",
             "user": "200 schema-validated visible list",
-            "internalFailure": 500
+            "internalFailure": 500,
+            "csrf": 403,
+            "expiredOrRevokedSession": 401,
+            "rateLimit": "not applicable",
+            "auditFailure": 500,
+            "fullyAccepted": true,
+            "explicitStatuses": [
+              401,
+              403,
+              422,
+              500
+            ]
           },
           "tests": [
-            "PUBLIC custom festivals remain visible after their creator is no longer an administrator",
-            "admin custom-festival list read rechecks the role under lock and appends its audit event"
+            "query year/page/pageSize/search validation returns 422 before session lookup",
+            "anonymous, expired and revoked session rejection; valid session returns role-specific result",
+            "ADMIN gets paginated/searchable PUBLIC-only DTO; USER gets PUBLIC plus own PERSONAL, excluding foreign PERSONAL, with year-overlap filtering",
+            "CUSTOM_FESTIVALS_LISTED success audit operationKey and session/device actor metadata",
+            "audit append failure returns stable 500, discloses no list data and persists no SUCCESS audit"
           ],
-          "httpAccepted": false,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpAccepted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "httpTestFile": "tests/calendar-user-http.integration.test.ts",
           "httpSuiteExecuted": true,
           "httpEvidence": {
             "testFile": "tests/calendar-user-http.integration.test.ts",
-            "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
-            "prSharedCiRunId": 52255469406,
-            "prSharedCiJobId": 161596407145,
-            "conclusion": "success"
-          },
-          "pendingMethodAcceptance": {
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-            "implementationBase": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
-            "testFile": "tests/calendar-user-http.integration.test.ts",
-            "dimensions": [
-              "Expired and revoked cookie sessions rejected by all five actual methods.",
-              "All four mutations rejected by the shared same-origin proxy before auth/body/DB; valid hostile Origin, malformed Origin, malformed Referer and Sec-Fetch-Site cross-site paths are covered with 403/no-store/security headers and unchanged persisted state.",
-              "Anonymous validation-order assertions: GET query, POST JSON, PATCH UUID/body, DELETE UUID and settings JSON are validated before session lookup where source ordering dictates.",
-              "GET query page/pageSize/search bounds; POST and PATCH 16 KiB bounded JSON; strict Zod input and DTO responses.",
-              "Admin-only PUBLIC listing/mutation and USER-only PERSONAL ownership, foreign-owner and cross-scope indistinguishability.",
-              "Admin pagination/search and USER visibility filtering.",
-              "Calendar settings first insert and conflict-upsert update preserve row identity.",
-              "Concurrent duplicate festival DELETE yields one 200, one 404 and one success audit row.",
-              "Success audit operationKey plus sessionId/deviceId actor fields for USER and ADMIN.",
-              "Existing five real HTTP audit-append failure injections and transaction rollback assertions preserved."
-            ],
-            "sourceDisposition": {
-              "routeHandlers": {
-                "catchBlocks": 5,
-                "finallyBlocks": 0,
-                "meaning": "All five route catches return stable HTTP 500 and fail closed; each corresponding final audit-append failure is injected through the isolated Next.js process and asserts database rollback/no success audit."
-              },
-              "boundedJsonReader": {
-                "catchBlocks": 2,
-                "finallyBlocks": 1,
-                "additionalBestEffortCancelCatchCalls": 2,
-                "meaning": "Stream read and UTF-8/JSON parse failures map to invalid_json; finally releases reader lock and byte buffers are zeroized; cancel catches are best-effort cleanup, not DB rollback."
-              },
-              "proxy": {
-                "catchBlocks": 2,
-                "finallyBlocks": 0,
-                "meaning": "Malformed Origin and Referer URL parsing both fail closed; tested through actual HTTP."
-              },
-              "serviceTransactions": {
-                "catchBlocks": 0,
-                "finallyBlocks": 0,
-                "meaning": "All five business/audit operations use one transaction; thrown audit append errors propagate to route catch and rollback all transaction writes."
-              }
+            "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
             },
+            "uniqueMethodsInRoute": 2,
+            "suiteUniqueMethodCount": 5,
+            "acceptance": "Exact default PR Shared CI proves the complete applicable actual HTTP method contract, persisted-state outcomes, audit rollback, replay/concurrency and source-backed non-applicability."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "GET",
+            "scenarios": [
+              "query year/page/pageSize/search validation returns 422 before session lookup",
+              "anonymous, expired and revoked session rejection; valid session returns role-specific result",
+              "ADMIN gets paginated/searchable PUBLIC-only DTO; USER gets PUBLIC plus own PERSONAL, excluding foreign PERSONAL, with year-overlap filtering",
+              "CUSTOM_FESTIVALS_LISTED success audit operationKey and session/device actor metadata",
+              "audit append failure returns stable 500, discloses no list data and persists no SUCCESS audit"
+            ],
             "nonApplicable": [
-              "No route calls enforceAuthRateLimit; no 429 or Retry-After contract applies.",
-              "No handler checks Content-Type; bounded byte reader parses JSON independent of the header, so no unsupported media-type rejection is asserted.",
-              "No route-specific Cache-Control contract is specified; global proxy security headers apply.",
-              "No SMTP, deferred after(), external HTTP/object storage, session issuance or cookie mutation exists in this service boundary.",
-              "DELETE has no request body; no body parsing expectation applies."
-            ]
+              "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+              "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+              "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+              "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+              "DELETE has no request body."
+            ],
+            "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811
           }
         },
         {
@@ -10384,70 +10455,70 @@
             "invalidInput": 422,
             "unauthenticated": 401,
             "created": 201,
-            "internalFailure": 500
+            "internalFailure": 500,
+            "csrf": 403,
+            "expiredOrRevokedSession": 401,
+            "rateLimit": "not applicable",
+            "auditFailure": 500,
+            "fullyAccepted": true,
+            "explicitStatuses": [
+              201,
+              400,
+              401,
+              403,
+              413,
+              422,
+              500
+            ]
           },
           "tests": [
-            "custom festival ownership is enforced inside the mutation transaction",
-            "custom festival scope is derived from the locked current database role",
-            "calendar mutation rolls back when its audit event cannot be appended"
+            "malformed JSON 400, bounded 16 KiB body 413, strict Zod/date schema 422 and anonymous 401 in source order",
+            "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+            "ADMIN derives PUBLIC scope and USER derives PERSONAL scope from the locked persisted role; success returns 201 validated DTO and persisted row",
+            "CUSTOM_FESTIVAL_CREATED audit operationKey and session/device actor metadata",
+            "audit append failure returns stable 500 and rolls back the created festival and SUCCESS audit"
           ],
-          "httpAccepted": false,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpAccepted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "httpTestFile": "tests/calendar-user-http.integration.test.ts",
           "httpSuiteExecuted": true,
           "httpEvidence": {
             "testFile": "tests/calendar-user-http.integration.test.ts",
-            "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
-            "prSharedCiRunId": 52255469406,
-            "prSharedCiJobId": 161596407145,
-            "conclusion": "success"
-          },
-          "pendingMethodAcceptance": {
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-            "implementationBase": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
-            "testFile": "tests/calendar-user-http.integration.test.ts",
-            "dimensions": [
-              "Expired and revoked cookie sessions rejected by all five actual methods.",
-              "All four mutations rejected by the shared same-origin proxy before auth/body/DB; valid hostile Origin, malformed Origin, malformed Referer and Sec-Fetch-Site cross-site paths are covered with 403/no-store/security headers and unchanged persisted state.",
-              "Anonymous validation-order assertions: GET query, POST JSON, PATCH UUID/body, DELETE UUID and settings JSON are validated before session lookup where source ordering dictates.",
-              "GET query page/pageSize/search bounds; POST and PATCH 16 KiB bounded JSON; strict Zod input and DTO responses.",
-              "Admin-only PUBLIC listing/mutation and USER-only PERSONAL ownership, foreign-owner and cross-scope indistinguishability.",
-              "Admin pagination/search and USER visibility filtering.",
-              "Calendar settings first insert and conflict-upsert update preserve row identity.",
-              "Concurrent duplicate festival DELETE yields one 200, one 404 and one success audit row.",
-              "Success audit operationKey plus sessionId/deviceId actor fields for USER and ADMIN.",
-              "Existing five real HTTP audit-append failure injections and transaction rollback assertions preserved."
-            ],
-            "sourceDisposition": {
-              "routeHandlers": {
-                "catchBlocks": 5,
-                "finallyBlocks": 0,
-                "meaning": "All five route catches return stable HTTP 500 and fail closed; each corresponding final audit-append failure is injected through the isolated Next.js process and asserts database rollback/no success audit."
-              },
-              "boundedJsonReader": {
-                "catchBlocks": 2,
-                "finallyBlocks": 1,
-                "additionalBestEffortCancelCatchCalls": 2,
-                "meaning": "Stream read and UTF-8/JSON parse failures map to invalid_json; finally releases reader lock and byte buffers are zeroized; cancel catches are best-effort cleanup, not DB rollback."
-              },
-              "proxy": {
-                "catchBlocks": 2,
-                "finallyBlocks": 0,
-                "meaning": "Malformed Origin and Referer URL parsing both fail closed; tested through actual HTTP."
-              },
-              "serviceTransactions": {
-                "catchBlocks": 0,
-                "finallyBlocks": 0,
-                "meaning": "All five business/audit operations use one transaction; thrown audit append errors propagate to route catch and rollback all transaction writes."
-              }
+            "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
             },
+            "uniqueMethodsInRoute": 2,
+            "suiteUniqueMethodCount": 5,
+            "acceptance": "Exact default PR Shared CI proves the complete applicable actual HTTP method contract, persisted-state outcomes, audit rollback, replay/concurrency and source-backed non-applicability."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "POST",
+            "scenarios": [
+              "malformed JSON 400, bounded 16 KiB body 413, strict Zod/date schema 422 and anonymous 401 in source order",
+              "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+              "ADMIN derives PUBLIC scope and USER derives PERSONAL scope from the locked persisted role; success returns 201 validated DTO and persisted row",
+              "CUSTOM_FESTIVAL_CREATED audit operationKey and session/device actor metadata",
+              "audit append failure returns stable 500 and rolls back the created festival and SUCCESS audit"
+            ],
             "nonApplicable": [
-              "No route calls enforceAuthRateLimit; no 429 or Retry-After contract applies.",
-              "No handler checks Content-Type; bounded byte reader parses JSON independent of the header, so no unsupported media-type rejection is asserted.",
-              "No route-specific Cache-Control contract is specified; global proxy security headers apply.",
-              "No SMTP, deferred after(), external HTTP/object storage, session issuance or cookie mutation exists in this service boundary.",
-              "DELETE has no request body; no body parsing expectation applies."
-            ]
+              "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+              "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+              "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+              "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+              "DELETE has no request body."
+            ],
+            "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811
           }
         },
         {
@@ -10463,70 +10534,73 @@
             "missing": 404,
             "invalidDateRange": 422,
             "updated": 200,
-            "internalFailure": 500
+            "internalFailure": 500,
+            "csrf": 403,
+            "expiredOrRevokedSession": 401,
+            "rateLimit": "not applicable",
+            "auditFailure": 500,
+            "fullyAccepted": true,
+            "explicitStatuses": [
+              200,
+              400,
+              401,
+              403,
+              404,
+              413,
+              422,
+              500
+            ]
           },
           "tests": [
-            "custom festival ownership is enforced inside the mutation transaction",
-            "custom festival scope is derived from the locked current database role",
-            "calendar mutation rolls back when its audit event cannot be appended"
+            "invalid UUID 400 before auth, malformed JSON 400, bounded 16 KiB body 413, strict patch schema 422",
+            "anonymous/expired/revoked session 401; cross-origin 403 before auth/body/DB",
+            "USER can update only own PERSONAL festival; ADMIN can update PUBLIC only; foreign and cross-scope targets are indistinguishable 404",
+            "merged invalid date range 422; valid update returns 200 DTO and persists fields",
+            "CUSTOM_FESTIVAL_UPDATED audit operationKey and session/device actor metadata",
+            "audit append failure returns stable 500 and preserves original row fields with no SUCCESS audit"
           ],
-          "httpAccepted": false,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpAccepted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "httpTestFile": "tests/calendar-user-http.integration.test.ts",
           "httpSuiteExecuted": true,
           "httpEvidence": {
             "testFile": "tests/calendar-user-http.integration.test.ts",
-            "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
-            "prSharedCiRunId": 52255469406,
-            "prSharedCiJobId": 161596407145,
-            "conclusion": "success"
-          },
-          "pendingMethodAcceptance": {
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-            "implementationBase": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
-            "testFile": "tests/calendar-user-http.integration.test.ts",
-            "dimensions": [
-              "Expired and revoked cookie sessions rejected by all five actual methods.",
-              "All four mutations rejected by the shared same-origin proxy before auth/body/DB; valid hostile Origin, malformed Origin, malformed Referer and Sec-Fetch-Site cross-site paths are covered with 403/no-store/security headers and unchanged persisted state.",
-              "Anonymous validation-order assertions: GET query, POST JSON, PATCH UUID/body, DELETE UUID and settings JSON are validated before session lookup where source ordering dictates.",
-              "GET query page/pageSize/search bounds; POST and PATCH 16 KiB bounded JSON; strict Zod input and DTO responses.",
-              "Admin-only PUBLIC listing/mutation and USER-only PERSONAL ownership, foreign-owner and cross-scope indistinguishability.",
-              "Admin pagination/search and USER visibility filtering.",
-              "Calendar settings first insert and conflict-upsert update preserve row identity.",
-              "Concurrent duplicate festival DELETE yields one 200, one 404 and one success audit row.",
-              "Success audit operationKey plus sessionId/deviceId actor fields for USER and ADMIN.",
-              "Existing five real HTTP audit-append failure injections and transaction rollback assertions preserved."
-            ],
-            "sourceDisposition": {
-              "routeHandlers": {
-                "catchBlocks": 5,
-                "finallyBlocks": 0,
-                "meaning": "All five route catches return stable HTTP 500 and fail closed; each corresponding final audit-append failure is injected through the isolated Next.js process and asserts database rollback/no success audit."
-              },
-              "boundedJsonReader": {
-                "catchBlocks": 2,
-                "finallyBlocks": 1,
-                "additionalBestEffortCancelCatchCalls": 2,
-                "meaning": "Stream read and UTF-8/JSON parse failures map to invalid_json; finally releases reader lock and byte buffers are zeroized; cancel catches are best-effort cleanup, not DB rollback."
-              },
-              "proxy": {
-                "catchBlocks": 2,
-                "finallyBlocks": 0,
-                "meaning": "Malformed Origin and Referer URL parsing both fail closed; tested through actual HTTP."
-              },
-              "serviceTransactions": {
-                "catchBlocks": 0,
-                "finallyBlocks": 0,
-                "meaning": "All five business/audit operations use one transaction; thrown audit append errors propagate to route catch and rollback all transaction writes."
-              }
+            "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
             },
+            "uniqueMethodsInRoute": 2,
+            "suiteUniqueMethodCount": 5,
+            "acceptance": "Exact default PR Shared CI proves the complete applicable actual HTTP method contract, persisted-state outcomes, audit rollback, replay/concurrency and source-backed non-applicability."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "PATCH",
+            "scenarios": [
+              "invalid UUID 400 before auth, malformed JSON 400, bounded 16 KiB body 413, strict patch schema 422",
+              "anonymous/expired/revoked session 401; cross-origin 403 before auth/body/DB",
+              "USER can update only own PERSONAL festival; ADMIN can update PUBLIC only; foreign and cross-scope targets are indistinguishable 404",
+              "merged invalid date range 422; valid update returns 200 DTO and persists fields",
+              "CUSTOM_FESTIVAL_UPDATED audit operationKey and session/device actor metadata",
+              "audit append failure returns stable 500 and preserves original row fields with no SUCCESS audit"
+            ],
             "nonApplicable": [
-              "No route calls enforceAuthRateLimit; no 429 or Retry-After contract applies.",
-              "No handler checks Content-Type; bounded byte reader parses JSON independent of the header, so no unsupported media-type rejection is asserted.",
-              "No route-specific Cache-Control contract is specified; global proxy security headers apply.",
-              "No SMTP, deferred after(), external HTTP/object storage, session issuance or cookie mutation exists in this service boundary.",
-              "DELETE has no request body; no body parsing expectation applies."
-            ]
+              "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+              "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+              "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+              "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+              "DELETE has no request body."
+            ],
+            "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811
           }
         },
         {
@@ -10538,70 +10612,71 @@
             "unauthenticated": 401,
             "missingOrNotOwned": 404,
             "deleted": 200,
-            "internalFailure": 500
+            "internalFailure": 500,
+            "csrf": 403,
+            "expiredOrRevokedSession": 401,
+            "rateLimit": "not applicable",
+            "auditFailure": 500,
+            "fullyAccepted": true,
+            "explicitStatuses": [
+              200,
+              400,
+              401,
+              403,
+              404,
+              500
+            ]
           },
           "tests": [
-            "custom festival ownership is enforced inside the mutation transaction",
-            "calendar and administrator mutations append audit facts in the same transaction",
-            "calendar mutation rolls back when its audit event cannot be appended"
+            "invalid UUID 400 before auth; anonymous/expired/revoked session 401; cross-origin 403 before auth/DB",
+            "USER can delete only own PERSONAL festival; ADMIN can delete PUBLIC only; missing/foreign/cross-scope targets are indistinguishable 404",
+            "success returns stable {success,id} DTO and deletes the persisted row",
+            "concurrent duplicate DELETE yields exactly one 200 winner, one 404 loser and one success audit row",
+            "CUSTOM_FESTIVAL_DELETED audit operationKey and session/device actor metadata",
+            "audit append failure returns stable 500 and preserves the original festival row with no SUCCESS audit"
           ],
-          "httpAccepted": false,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpAccepted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "httpTestFile": "tests/calendar-user-http.integration.test.ts",
           "httpSuiteExecuted": true,
           "httpEvidence": {
             "testFile": "tests/calendar-user-http.integration.test.ts",
-            "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
-            "prSharedCiRunId": 52255469406,
-            "prSharedCiJobId": 161596407145,
-            "conclusion": "success"
-          },
-          "pendingMethodAcceptance": {
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-            "implementationBase": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
-            "testFile": "tests/calendar-user-http.integration.test.ts",
-            "dimensions": [
-              "Expired and revoked cookie sessions rejected by all five actual methods.",
-              "All four mutations rejected by the shared same-origin proxy before auth/body/DB; valid hostile Origin, malformed Origin, malformed Referer and Sec-Fetch-Site cross-site paths are covered with 403/no-store/security headers and unchanged persisted state.",
-              "Anonymous validation-order assertions: GET query, POST JSON, PATCH UUID/body, DELETE UUID and settings JSON are validated before session lookup where source ordering dictates.",
-              "GET query page/pageSize/search bounds; POST and PATCH 16 KiB bounded JSON; strict Zod input and DTO responses.",
-              "Admin-only PUBLIC listing/mutation and USER-only PERSONAL ownership, foreign-owner and cross-scope indistinguishability.",
-              "Admin pagination/search and USER visibility filtering.",
-              "Calendar settings first insert and conflict-upsert update preserve row identity.",
-              "Concurrent duplicate festival DELETE yields one 200, one 404 and one success audit row.",
-              "Success audit operationKey plus sessionId/deviceId actor fields for USER and ADMIN.",
-              "Existing five real HTTP audit-append failure injections and transaction rollback assertions preserved."
-            ],
-            "sourceDisposition": {
-              "routeHandlers": {
-                "catchBlocks": 5,
-                "finallyBlocks": 0,
-                "meaning": "All five route catches return stable HTTP 500 and fail closed; each corresponding final audit-append failure is injected through the isolated Next.js process and asserts database rollback/no success audit."
-              },
-              "boundedJsonReader": {
-                "catchBlocks": 2,
-                "finallyBlocks": 1,
-                "additionalBestEffortCancelCatchCalls": 2,
-                "meaning": "Stream read and UTF-8/JSON parse failures map to invalid_json; finally releases reader lock and byte buffers are zeroized; cancel catches are best-effort cleanup, not DB rollback."
-              },
-              "proxy": {
-                "catchBlocks": 2,
-                "finallyBlocks": 0,
-                "meaning": "Malformed Origin and Referer URL parsing both fail closed; tested through actual HTTP."
-              },
-              "serviceTransactions": {
-                "catchBlocks": 0,
-                "finallyBlocks": 0,
-                "meaning": "All five business/audit operations use one transaction; thrown audit append errors propagate to route catch and rollback all transaction writes."
-              }
+            "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
             },
+            "uniqueMethodsInRoute": 2,
+            "suiteUniqueMethodCount": 5,
+            "acceptance": "Exact default PR Shared CI proves the complete applicable actual HTTP method contract, persisted-state outcomes, audit rollback, replay/concurrency and source-backed non-applicability."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "DELETE",
+            "scenarios": [
+              "invalid UUID 400 before auth; anonymous/expired/revoked session 401; cross-origin 403 before auth/DB",
+              "USER can delete only own PERSONAL festival; ADMIN can delete PUBLIC only; missing/foreign/cross-scope targets are indistinguishable 404",
+              "success returns stable {success,id} DTO and deletes the persisted row",
+              "concurrent duplicate DELETE yields exactly one 200 winner, one 404 loser and one success audit row",
+              "CUSTOM_FESTIVAL_DELETED audit operationKey and session/device actor metadata",
+              "audit append failure returns stable 500 and preserves the original festival row with no SUCCESS audit"
+            ],
             "nonApplicable": [
-              "No route calls enforceAuthRateLimit; no 429 or Retry-After contract applies.",
-              "No handler checks Content-Type; bounded byte reader parses JSON independent of the header, so no unsupported media-type rejection is asserted.",
-              "No route-specific Cache-Control contract is specified; global proxy security headers apply.",
-              "No SMTP, deferred after(), external HTTP/object storage, session issuance or cookie mutation exists in this service boundary.",
-              "DELETE has no request body; no body parsing expectation applies."
-            ]
+              "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+              "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+              "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+              "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+              "DELETE has no request body."
+            ],
+            "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811
           }
         },
         {
@@ -10614,83 +10689,80 @@
             "invalidInput": 422,
             "unauthenticated": 401,
             "updated": 200,
-            "internalFailure": 500
+            "internalFailure": 500,
+            "csrf": 403,
+            "expiredOrRevokedSession": 401,
+            "rateLimit": "not applicable",
+            "auditFailure": 500,
+            "fullyAccepted": true,
+            "explicitStatuses": [
+              200,
+              400,
+              401,
+              403,
+              413,
+              422,
+              500
+            ]
           },
           "tests": [
-            "calendar settings read appends an access event without creating or rewriting settings",
-            "calendar settings writes reject a missing logical user reference",
-            "calendar and administrator mutations append audit facts in the same transaction",
-            "sensitive Calendar Server Component reads fail closed when their audit append fails"
+            "malformed JSON 400, bounded 16 KiB body 413, strict complete settings Zod schema 422 and anonymous 401 in source order",
+            "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+            "first save inserts one per-user settings row; conflict-upsert updates values while preserving row ID",
+            "success returns complete validated DTO with ISO updatedAt and persists settings",
+            "CALENDAR_SETTINGS_SAVED operationKey and session/device actor metadata",
+            "audit append failure returns stable 500 and creates no partial settings row or SUCCESS audit"
           ],
-          "httpAccepted": false,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpAccepted": true,
+          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_FULL_METHOD_ACCEPTANCE",
           "httpTestFile": "tests/calendar-user-http.integration.test.ts",
           "httpSuiteExecuted": true,
           "httpEvidence": {
             "testFile": "tests/calendar-user-http.integration.test.ts",
-            "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
-            "prSharedCiRunId": 52255469406,
-            "prSharedCiJobId": 161596407145,
-            "conclusion": "success"
-          },
-          "pendingMethodAcceptance": {
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-            "implementationBase": "a996db02bb3291bfeb2b16d929d496cd60188ed5",
-            "testFile": "tests/calendar-user-http.integration.test.ts",
-            "dimensions": [
-              "Expired and revoked cookie sessions rejected by all five actual methods.",
-              "All four mutations rejected by the shared same-origin proxy before auth/body/DB; valid hostile Origin, malformed Origin, malformed Referer and Sec-Fetch-Site cross-site paths are covered with 403/no-store/security headers and unchanged persisted state.",
-              "Anonymous validation-order assertions: GET query, POST JSON, PATCH UUID/body, DELETE UUID and settings JSON are validated before session lookup where source ordering dictates.",
-              "GET query page/pageSize/search bounds; POST and PATCH 16 KiB bounded JSON; strict Zod input and DTO responses.",
-              "Admin-only PUBLIC listing/mutation and USER-only PERSONAL ownership, foreign-owner and cross-scope indistinguishability.",
-              "Admin pagination/search and USER visibility filtering.",
-              "Calendar settings first insert and conflict-upsert update preserve row identity.",
-              "Concurrent duplicate festival DELETE yields one 200, one 404 and one success audit row.",
-              "Success audit operationKey plus sessionId/deviceId actor fields for USER and ADMIN.",
-              "Existing five real HTTP audit-append failure injections and transaction rollback assertions preserved."
-            ],
-            "sourceDisposition": {
-              "routeHandlers": {
-                "catchBlocks": 5,
-                "finallyBlocks": 0,
-                "meaning": "All five route catches return stable HTTP 500 and fail closed; each corresponding final audit-append failure is injected through the isolated Next.js process and asserts database rollback/no success audit."
-              },
-              "boundedJsonReader": {
-                "catchBlocks": 2,
-                "finallyBlocks": 1,
-                "additionalBestEffortCancelCatchCalls": 2,
-                "meaning": "Stream read and UTF-8/JSON parse failures map to invalid_json; finally releases reader lock and byte buffers are zeroized; cancel catches are best-effort cleanup, not DB rollback."
-              },
-              "proxy": {
-                "catchBlocks": 2,
-                "finallyBlocks": 0,
-                "meaning": "Malformed Origin and Referer URL parsing both fail closed; tested through actual HTTP."
-              },
-              "serviceTransactions": {
-                "catchBlocks": 0,
-                "finallyBlocks": 0,
-                "meaning": "All five business/audit operations use one transaction; thrown audit append errors propagate to route catch and rollback all transaction writes."
-              }
+            "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811,
+            "conclusion": "success",
+            "testSummary": {
+              "tests": 1,
+              "pass": 1,
+              "fail": 0,
+              "skipped": 0
             },
+            "uniqueMethodsInRoute": 1,
+            "suiteUniqueMethodCount": 5,
+            "acceptance": "Exact default PR Shared CI proves the complete applicable actual HTTP method contract, persisted-state outcomes, audit rollback, replay/concurrency and source-backed non-applicability."
+          },
+          "methodAcceptanceEvidence": {
+            "status": "FULLY_ACCEPTED",
+            "method": "PATCH",
+            "scenarios": [
+              "malformed JSON 400, bounded 16 KiB body 413, strict complete settings Zod schema 422 and anonymous 401 in source order",
+              "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+              "first save inserts one per-user settings row; conflict-upsert updates values while preserving row ID",
+              "success returns complete validated DTO with ISO updatedAt and persists settings",
+              "CALENDAR_SETTINGS_SAVED operationKey and session/device actor metadata",
+              "audit append failure returns stable 500 and creates no partial settings row or SUCCESS audit"
+            ],
             "nonApplicable": [
-              "No route calls enforceAuthRateLimit; no 429 or Retry-After contract applies.",
-              "No handler checks Content-Type; bounded byte reader parses JSON independent of the header, so no unsupported media-type rejection is asserted.",
-              "No route-specific Cache-Control contract is specified; global proxy security headers apply.",
-              "No SMTP, deferred after(), external HTTP/object storage, session issuance or cookie mutation exists in this service boundary.",
-              "DELETE has no request body; no body parsing expectation applies."
-            ]
+              "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+              "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+              "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+              "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+              "DELETE has no request body."
+            ],
+            "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+            "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+            "prSharedCiRunId": 52575971313,
+            "prSharedCiJobId": 162680113811
           }
         }
       ],
       "sharedCiHttpCoverage": true,
-      "gapSummary": [
-        "All five Calendar user methods now have a consolidated method-by-method actual HTTP contract extension; exact PR Shared CI is pending.",
-        "The five existing event-targeted HTTP audit-failure injections remain in place and must pass with rollback/no-success-audit assertions.",
-        "No rate limit, Content-Type rejection, route-specific cache policy, SMTP/deferred work or session/cookie issuance exists in this boundary; these are source-backed non-applicability dispositions."
-      ],
-      "disposition": "Complete five-method Calendar user HTTP contract implemented in the existing isolated suite; await exact default PR Shared CI before method acceptance.",
+      "gapSummary": [],
+      "disposition": "All five Calendar user Route Handler methods are FULLY_ACCEPTED by exact default PR Shared CI; no remaining method-level HTTP contract gaps in this service boundary.",
       "handlerServiceTestCrosswalk": {
-        "auditedHead": "72c876a9471ad213fb80e0259b919da999e3a1c2",
+        "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
         "sourceBlobs": [
           {
             "path": "app/api/festivals/route.ts",
@@ -10711,6 +10783,10 @@
           {
             "path": "tests/calendar-data.integration.test.ts",
             "sha": "3650948ead3cdc8be11d67d7d1b4a2771afc4fb7"
+          },
+          {
+            "path": "tests/calendar-user-http.integration.test.ts",
+            "sha": "d14e03350abb3d9a88ac870e4161467a6a4453f9"
           }
         ],
         "methods": [
@@ -10729,7 +10805,28 @@
               "PUBLIC custom festivals remain visible after their creator is no longer an administrator",
               "admin custom-festival list read rechecks the role under lock and appends its audit event"
             ],
-            "httpAccepted": false
+            "httpAccepted": true,
+            "methodAcceptanceEvidence": {
+              "status": "FULLY_ACCEPTED",
+              "scenarios": [
+                "query year/page/pageSize/search validation returns 422 before session lookup",
+                "anonymous, expired and revoked session rejection; valid session returns role-specific result",
+                "ADMIN gets paginated/searchable PUBLIC-only DTO; USER gets PUBLIC plus own PERSONAL, excluding foreign PERSONAL, with year-overlap filtering",
+                "CUSTOM_FESTIVALS_LISTED success audit operationKey and session/device actor metadata",
+                "audit append failure returns stable 500, discloses no list data and persists no SUCCESS audit"
+              ],
+              "nonApplicable": [
+                "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+                "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+                "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+                "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+                "DELETE has no request body."
+              ],
+              "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+              "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+              "prSharedCiRunId": 52575971313,
+              "prSharedCiJobId": 162680113811
+            }
           },
           {
             "route": "/api/festivals",
@@ -10748,7 +10845,28 @@
               "custom festival scope is derived from the locked current database role",
               "calendar mutation rolls back when its audit event cannot be appended"
             ],
-            "httpAccepted": false
+            "httpAccepted": true,
+            "methodAcceptanceEvidence": {
+              "status": "FULLY_ACCEPTED",
+              "scenarios": [
+                "malformed JSON 400, bounded 16 KiB body 413, strict Zod/date schema 422 and anonymous 401 in source order",
+                "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+                "ADMIN derives PUBLIC scope and USER derives PERSONAL scope from the locked persisted role; success returns 201 validated DTO and persisted row",
+                "CUSTOM_FESTIVAL_CREATED audit operationKey and session/device actor metadata",
+                "audit append failure returns stable 500 and rolls back the created festival and SUCCESS audit"
+              ],
+              "nonApplicable": [
+                "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+                "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+                "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+                "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+                "DELETE has no request body."
+              ],
+              "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+              "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+              "prSharedCiRunId": 52575971313,
+              "prSharedCiJobId": 162680113811
+            }
           },
           {
             "route": "/api/festivals/[id]",
@@ -10770,7 +10888,29 @@
               "custom festival scope is derived from the locked current database role",
               "calendar mutation rolls back when its audit event cannot be appended"
             ],
-            "httpAccepted": false
+            "httpAccepted": true,
+            "methodAcceptanceEvidence": {
+              "status": "FULLY_ACCEPTED",
+              "scenarios": [
+                "invalid UUID 400 before auth, malformed JSON 400, bounded 16 KiB body 413, strict patch schema 422",
+                "anonymous/expired/revoked session 401; cross-origin 403 before auth/body/DB",
+                "USER can update only own PERSONAL festival; ADMIN can update PUBLIC only; foreign and cross-scope targets are indistinguishable 404",
+                "merged invalid date range 422; valid update returns 200 DTO and persists fields",
+                "CUSTOM_FESTIVAL_UPDATED audit operationKey and session/device actor metadata",
+                "audit append failure returns stable 500 and preserves original row fields with no SUCCESS audit"
+              ],
+              "nonApplicable": [
+                "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+                "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+                "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+                "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+                "DELETE has no request body."
+              ],
+              "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+              "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+              "prSharedCiRunId": 52575971313,
+              "prSharedCiJobId": 162680113811
+            }
           },
           {
             "route": "/api/festivals/[id]",
@@ -10788,7 +10928,29 @@
               "calendar and administrator mutations append audit facts in the same transaction",
               "calendar mutation rolls back when its audit event cannot be appended"
             ],
-            "httpAccepted": false
+            "httpAccepted": true,
+            "methodAcceptanceEvidence": {
+              "status": "FULLY_ACCEPTED",
+              "scenarios": [
+                "invalid UUID 400 before auth; anonymous/expired/revoked session 401; cross-origin 403 before auth/DB",
+                "USER can delete only own PERSONAL festival; ADMIN can delete PUBLIC only; missing/foreign/cross-scope targets are indistinguishable 404",
+                "success returns stable {success,id} DTO and deletes the persisted row",
+                "concurrent duplicate DELETE yields exactly one 200 winner, one 404 loser and one success audit row",
+                "CUSTOM_FESTIVAL_DELETED audit operationKey and session/device actor metadata",
+                "audit append failure returns stable 500 and preserves the original festival row with no SUCCESS audit"
+              ],
+              "nonApplicable": [
+                "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+                "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+                "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+                "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+                "DELETE has no request body."
+              ],
+              "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+              "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+              "prSharedCiRunId": 52575971313,
+              "prSharedCiJobId": 162680113811
+            }
           },
           {
             "route": "/api/settings",
@@ -10808,17 +10970,41 @@
               "calendar and administrator mutations append audit facts in the same transaction",
               "sensitive Calendar Server Component reads fail closed when their audit append fails"
             ],
-            "httpAccepted": false
+            "httpAccepted": true,
+            "methodAcceptanceEvidence": {
+              "status": "FULLY_ACCEPTED",
+              "scenarios": [
+                "malformed JSON 400, bounded 16 KiB body 413, strict complete settings Zod schema 422 and anonymous 401 in source order",
+                "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+                "first save inserts one per-user settings row; conflict-upsert updates values while preserving row ID",
+                "success returns complete validated DTO with ISO updatedAt and persists settings",
+                "CALENDAR_SETTINGS_SAVED operationKey and session/device actor metadata",
+                "audit append failure returns stable 500 and creates no partial settings row or SUCCESS audit"
+              ],
+              "nonApplicable": [
+                "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+                "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+                "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+                "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+                "DELETE has no request body."
+              ],
+              "evidenceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+              "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+              "prSharedCiRunId": 52575971313,
+              "prSharedCiJobId": 162680113811
+            }
           }
         ],
         "testBoundary": {
-          "dedicatedRouteHttpSuiteFound": false,
-          "calendarIntegrationNamedScenarios": 26,
+          "dedicatedRouteHttpSuiteFound": true,
+          "dedicatedSuite": "tests/calendar-user-http.integration.test.ts",
+          "calendarUserRouteHttpMethods": 5,
           "serviceAndDatabaseAssertions": true,
-          "routeStatusBodyHeaderCookieAssertions": false,
-          "routeAuthAndRequestParsingAssertions": false,
-          "handlerCatchBranchAssertions": false,
-          "auditFailureInjectedPerHttpMethod": false
+          "routeStatusBodyHeaderCookieAssertions": true,
+          "routeAuthAndRequestParsingAssertions": true,
+          "handlerCatchBranchAssertions": true,
+          "auditFailureInjectedPerHttpMethod": true,
+          "exactPrSharedCiPending": false
         },
         "findings": [
           "GET /api/festivals validates query before authentication, returns 422 for invalid query and 401 for anonymous callers; admins use audited paginated listing while users use visibility-filtered listing.",
@@ -10828,9 +11014,9 @@
           "PATCH /api/settings applies bounded JSON 413/400, schema 422, anonymous 401, and returns the settings DTO with updatedAt serialized as ISO.",
           "Existing tests establish service/DB behavior, including ownership, role-derived scope, settings preservation/defaults, audit facts and selected fail-closed rollback; they do not invoke the handlers."
         ],
-        "disposition": "Source/service/test crosswalk complete; no HTTP acceptance claimed."
+        "disposition": "All five Calendar user methods are FULLY_ACCEPTED by the exact default PR Shared CI run; service and database assertions are complemented by actual Route Handler HTTP, session, CSRF, parsing, audit rollback, ownership, replay and persisted-state assertions."
       },
-      "implementationHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
+      "implementationHead": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
       "testBoundary": {
         "dedicatedRouteHttpSuiteFound": true,
         "dedicatedSuite": "tests/calendar-user-http.integration.test.ts",
@@ -10838,25 +11024,76 @@
         "serviceAndDatabaseAssertions": true,
         "routeStatusBodyHeaderCookieAssertions": true,
         "routeAuthAndRequestParsingAssertions": true,
-        "handlerCatchBranchAssertions": false,
-        "auditFailureInjectedPerHttpMethod": false,
+        "handlerCatchBranchAssertions": true,
+        "auditFailureInjectedPerHttpMethod": true,
         "exactPrSharedCiPending": false,
-        "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
-        "prSharedCiRunId": 52255469406,
-        "prSharedCiJobId": 161596407145
+        "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+        "prSharedCiRunId": 52575971313,
+        "prSharedCiJobId": 162680113811
       },
       "secondBatch": {
+        "status": "CI_VERIFIED_FULLY_ACCEPTED",
         "testFile": "tests/calendar-user-http.integration.test.ts",
-        "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
         "methods": 5,
-        "status": "CI_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
-        "knownGaps": [
-          "HTTP audit/database failure injection and route rollback/catch-branch assertions remain PENDING.",
-          "Exact PR Shared CI must pass before these methods are marked accepted."
+        "verifiedCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+        "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+        "prSharedCiRunId": 52575971313,
+        "prSharedCiJobId": 162680113811,
+        "conclusion": "success",
+        "testSummary": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "skipped": 0
+        },
+        "methodAcceptanceEvidence": {
+          "GET /api/festivals": [
+            "query year/page/pageSize/search validation returns 422 before session lookup",
+            "anonymous, expired and revoked session rejection; valid session returns role-specific result",
+            "ADMIN gets paginated/searchable PUBLIC-only DTO; USER gets PUBLIC plus own PERSONAL, excluding foreign PERSONAL, with year-overlap filtering",
+            "CUSTOM_FESTIVALS_LISTED success audit operationKey and session/device actor metadata",
+            "audit append failure returns stable 500, discloses no list data and persists no SUCCESS audit"
+          ],
+          "POST /api/festivals": [
+            "malformed JSON 400, bounded 16 KiB body 413, strict Zod/date schema 422 and anonymous 401 in source order",
+            "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+            "ADMIN derives PUBLIC scope and USER derives PERSONAL scope from the locked persisted role; success returns 201 validated DTO and persisted row",
+            "CUSTOM_FESTIVAL_CREATED audit operationKey and session/device actor metadata",
+            "audit append failure returns stable 500 and rolls back the created festival and SUCCESS audit"
+          ],
+          "PATCH /api/festivals/[id]": [
+            "invalid UUID 400 before auth, malformed JSON 400, bounded 16 KiB body 413, strict patch schema 422",
+            "anonymous/expired/revoked session 401; cross-origin 403 before auth/body/DB",
+            "USER can update only own PERSONAL festival; ADMIN can update PUBLIC only; foreign and cross-scope targets are indistinguishable 404",
+            "merged invalid date range 422; valid update returns 200 DTO and persists fields",
+            "CUSTOM_FESTIVAL_UPDATED audit operationKey and session/device actor metadata",
+            "audit append failure returns stable 500 and preserves original row fields with no SUCCESS audit"
+          ],
+          "DELETE /api/festivals/[id]": [
+            "invalid UUID 400 before auth; anonymous/expired/revoked session 401; cross-origin 403 before auth/DB",
+            "USER can delete only own PERSONAL festival; ADMIN can delete PUBLIC only; missing/foreign/cross-scope targets are indistinguishable 404",
+            "success returns stable {success,id} DTO and deletes the persisted row",
+            "concurrent duplicate DELETE yields exactly one 200 winner, one 404 loser and one success audit row",
+            "CUSTOM_FESTIVAL_DELETED audit operationKey and session/device actor metadata",
+            "audit append failure returns stable 500 and preserves the original festival row with no SUCCESS audit"
+          ],
+          "PATCH /api/settings": [
+            "malformed JSON 400, bounded 16 KiB body 413, strict complete settings Zod schema 422 and anonymous 401 in source order",
+            "expired/revoked session 401 and cross-origin 403 before auth/body/DB",
+            "first save inserts one per-user settings row; conflict-upsert updates values while preserving row ID",
+            "success returns complete validated DTO with ISO updatedAt and persists settings",
+            "CALENDAR_SETTINGS_SAVED operationKey and session/device actor metadata",
+            "audit append failure returns stable 500 and creates no partial settings row or SUCCESS audit"
+          ]
+        },
+        "nonApplicable": [
+          "No route calls enforceAuthRateLimit and no policy bucket exists: no 429 or Retry-After contract.",
+          "No handler checks Content-Type; readLimitedJson parses bounded bytes independently of media-type header, so no 415 contract is inferred.",
+          "No route-specific Cache-Control contract is specified; only global proxy security headers are asserted.",
+          "No SMTP, deferred after(), external HTTP/object storage, session issuance, cookie mutation or device side effect exists.",
+          "DELETE has no request body."
         ],
-        "verifiedCommit": "b96ab17927c0f002fb310d0624f9e60ba63d5ac3",
-        "prSharedCiRunId": 52255469406,
-        "prSharedCiJobId": 161596407145
+        "knownGaps": []
       }
     },
     "calendarAdminRouteAcceptanceAudit": {
@@ -20729,7 +20966,7 @@
       ]
     }
   },
-  "auditedHead": "838b932285cd2f037b07584e0444e81393ff4dc6",
+  "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
   "auditedAt": "2026-12-30",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",
@@ -20867,12 +21104,12 @@
   },
   "httpAcceptanceEvidence": {
     "workItem": "GOV-API-001",
-    "sourceCommit": "838b932285cd2f037b07584e0444e81393ff4dc6",
+    "sourceCommit": "313880ad2e8bffad8798762d5cc6e649478821d5",
     "pullRequest": 72,
     "workflow": {
       "event": "pull_request",
-      "runId": 52569431397,
-      "jobId": 162657507499,
+      "runId": 52575971313,
+      "jobId": 162680113811,
       "conclusion": "success"
     },
     "suite": "Four isolated Route Handler HTTP suites: Account Management, Auth/OPAQUE, Calendar admin, Calendar user.",
@@ -20883,7 +21120,7 @@
       "httpMethods": 39,
       "methodsWithDefaultPrSharedCiHttpSuiteExecutionEvidence": 39,
       "methodsWithoutHttpSuite": 0,
-      "fullyAcceptedMethods": 34
+      "fullyAcceptedMethods": 39
     },
     "suiteEvidence": [
       {
@@ -20944,40 +21181,45 @@
       }
     ],
     "latestBatch": {
-      "commit": "838b932285cd2f037b07584e0444e81393ff4dc6",
-      "runId": 52569431397,
-      "jobId": 162657507499,
+      "commit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+      "implementationCommit": "76270d4ab473bc60468937a4265d9f9aee51c1b6",
+      "runId": 52575971313,
+      "jobId": 162680113811,
       "conclusion": "success",
-      "testFile": "tests/account-management-http.integration.test.ts",
+      "testFile": "tests/calendar-user-http.integration.test.ts",
       "testSummary": {
         "tests": 1,
         "pass": 1,
         "fail": 0,
         "skipped": 0
       },
-      "methods": 6,
-      "fullyAcceptedMethods": 6,
+      "methods": 5,
+      "fullyAcceptedMethods": 5,
       "assertions": [
-        "Expired/revoked sessions; all four mutation CSRF guards; per-user 429/Retry-After/no-store for profile, avatar POST/DELETE, devices GET and device DELETE.",
-        "Multipart request ceiling distinct from file-size ceiling; byte-exact avatar readback.",
-        "Owner-scoped devices; secondary/current device/session revocation and cookie clearing; concurrent revoke replay has one winner.",
-        "All six HTTP audit-failure injection cases verify fail-closed/rollback; success audit rows include actor session/device metadata."
+        "All five methods passed actual HTTP session/validation/ownership/DTO/persistence contracts.",
+        "Expired and revoked sessions rejected across all five methods; all four mutation methods plus malformed Origin/Referer and cross-site Fetch Metadata rejected before DB work.",
+        "Admin PUBLIC-only and USER PERSONAL/owner-only scopes; admin pagination/search; settings upsert preserves row identity.",
+        "Concurrent duplicate DELETE has one 200 winner, one 404 loser and one success audit row.",
+        "All five existing audit-failure injections were observed in PostgreSQL logs and each route rollback/fail-closed assertion passed.",
+        "No rate limit, Content-Type rejection, route-specific Cache-Control, SMTP/deferred, session issuance or cookie mutation is applicable."
       ],
+      "allFourHttpSuites": "success",
       "qualityGates": {
         "governanceUnitTests": 279,
         "corePostgresIntegrationTests": 153,
         "typecheck": "success",
         "drizzleLifecycleBaselineIdempotency": "success",
         "authAuditAclAndCleanup": "success",
-        "nextProductionBuild": "success"
+        "nextProductionBuild": "success",
+        "sharedCiStepsCompleted": 46,
+        "failedSteps": 0
       },
-      "allFourHttpSuites": "success",
       "catalog": {
         "physicalForeignKeyConstraints": 0,
         "userDefinedTriggers": 0
       }
     },
-    "acceptanceBoundary": "39/39 unique methods have default PR Shared CI HTTP-suite execution evidence; 0/39 lack a suite. All 42 targeted HTTP audit-failure branches are CI_VERIFIED. This remains branch-level evidence: 0/39 methods are fully accepted until each method's complete applicable HTTP contract, authorization/rate-limit/request parsing, headers/cookies, DB before/after, audit/rollback, and retry/replay/deferred external-side-effect outcomes are reconciled; inapplicable branches require source evidence and an explicit reason.",
+    "acceptanceBoundary": "All 39 unique HTTP methods are FULLY_ACCEPTED by exact default PR Shared CI evidence. The 44 unique HTTP audit-failure branches remain CI_VERIFIED (7 Account Management + 17 Auth/OPAQUE + 15 Calendar admin + 5 Calendar user); branch and method counts are distinct.",
     "latestFailureBatch": {
       "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
       "prSharedCiRunId": 52542623584,
@@ -21039,7 +21281,7 @@
         "existing successful profile update remains the control path"
       ]
     },
-    "acceptanceBoundary": "44 unique HTTP audit-failure branches are CI_VERIFIED (7 Account Management + 17 Auth/OPAQUE + 15 Calendar admin + 5 Calendar user). Branch-level proof is not full HTTP-method acceptance. Canonical inventory remains 31 route files / 39 unique methods; 39/39 suite-executed; 0/39 without a suite; 34/39 fully accepted until Calendar user exact method-level CI closeout.",
+    "acceptanceBoundary": "44 unique HTTP audit-failure branches are CI_VERIFIED (7 Account Management + 17 Auth/OPAQUE + 15 Calendar admin + 5 Calendar user). All 39 unique HTTP methods are now FULLY_ACCEPTED by exact default PR Shared CI; branch-level proofs remain a separate measure.",
     "latestEvidence": {
       "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
       "prSharedCiRunId": 52542623584,
