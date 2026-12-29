@@ -3844,3 +3844,8 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 
 - Initial Run `52575190068` / Job `162677419078` stopped at the first traceability validator because the GOV-API-001 matrix row claimed the 44 CI-verified audit-failure branches without carrying the exact branch-evidence commit SHA and workflow Run in the same evidence cell.
 - Corrected the matrix row to point to commit `adcee4373d845ae494f52f23e326245f6198b0b0` / Run `52542623584` for the 44 branch proofs, and commit `838b932285cd2f037b07584e0444e81393ff4dc6` / Run `52569431397` for the previously accepted 34 methods. No test or production code changed; the five Calendar user methods remain pending until a full exact PR Shared CI succeeds.
+
+
+### 118.6 CI correction — evidence column is the validator input
+
+- Run `52575599808` / Job `162678812117` confirmed the first correction was insufficient: the validator reads only the matrix's dedicated evidence column (column 8), not the adjacent test/check column. Exact SHA and `Run <id>` pointers are now present in the evidence cell itself. No implementation or test change and no acceptance count change.

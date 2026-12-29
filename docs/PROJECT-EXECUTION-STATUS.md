@@ -7339,3 +7339,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Initial implementation HEAD `76270d4ab473bc60468937a4265d9f9aee51c1b6` PR Shared CI Run `52575190068` / Job `162677419078` failed at the first `Validate global requirement traceability matrix` gate. The validator requires any matrix row claiming `CI_VERIFIED` to carry its exact commit SHA and workflow Run in the same evidence cell.
 - The GOV-API-001 row now explicitly binds the 44 audit-failure branches to commit `adcee4373d845ae494f52f23e326245f6198b0b0` / Run `52542623584`, and the 34 fully accepted methods to commit `838b932285cd2f037b07584e0444e81393ff4dc6` / Run `52569431397`. No acceptance count changes; Calendar user five-method extension remains pending exact Shared CI.
 - This was a documentation-evidence validator failure only; downstream Typecheck, PostgreSQL, HTTP suites and build were not run in that attempt. Re-run the exact PR Shared CI after this correction.
+
+
+## CI correction — GOV-API-001 evidence column binding
+
+- Follow-up PR Shared CI Run `52575599808` / Job `162678812117` repeated the same first-gate traceability error. The previous correction had placed exact SHA/Run pointers in the test/check column; the validator specifically reads the dedicated evidence column (column 8) when the status column claims `CI_VERIFIED`.
+- Moved both required exact pointers into that evidence cell: audit-failure branch evidence commit `adcee4373d845ae494f52f23e326245f6198b0b0` / Run `52542623584`; previous 34-method acceptance commit `838b932285cd2f037b07584e0444e81393ff4dc6` / Run `52569431397`. Also records current implementation commit `76270d4ab473bc60468937a4265d9f9aee51c1b6` pending CI. No acceptance count changes; downstream gates were not run.
