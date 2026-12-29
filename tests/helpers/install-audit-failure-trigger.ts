@@ -19,34 +19,42 @@ before(async () => {
     await client.query("SELECT pg_advisory_lock($1, $2)", [lockKey1, lockKey2]);
     await client.query(`
       CREATE OR REPLACE FUNCTION public."${auditFunction}"() RETURNS trigger LANGUAGE plpgsql AS $body$
-      DECLARE spec jsonb;
+      DECLARE specs jsonb; spec jsonb;
       BEGIN
-        spec := COALESCE(
+        specs := COALESCE(
           NULLIF(current_setting('carve_time.audit_failure', true), '')::jsonb,
           NULLIF(convert_from(decode(current_setting('carve_time.audit_failure_b64', true), 'base64'), 'UTF8'), '')::jsonb
         );
-        IF spec IS NOT NULL AND spec ->> 'table' = 'AuthAuditEvent'
-          AND to_jsonb(NEW) ->> 'userId' = spec ->> 'userId'
-          AND to_jsonb(NEW) ->> 'eventType' = spec ->> 'eventType' THEN
-          RAISE EXCEPTION '%', spec ->> 'message';
-        END IF;
+        IF specs IS NULL THEN RETURN NEW; END IF;
+        IF jsonb_typeof(specs) <> 'array' THEN specs := jsonb_build_array(specs); END IF;
+        FOR spec IN SELECT value FROM jsonb_array_elements(specs) AS entries(value) LOOP
+          IF spec ->> 'table' = 'AuthAuditEvent'
+            AND to_jsonb(NEW) ->> 'userId' = spec ->> 'userId'
+            AND to_jsonb(NEW) ->> 'eventType' = spec ->> 'eventType' THEN
+            RAISE EXCEPTION '%', spec ->> 'message';
+          END IF;
+        END LOOP;
         RETURN NEW;
       END;
       $body$
     `);
     await client.query(`
       CREATE OR REPLACE FUNCTION public."${auditFunction}_session"() RETURNS trigger LANGUAGE plpgsql AS $body$
-      DECLARE spec jsonb;
+      DECLARE specs jsonb; spec jsonb;
       BEGIN
-        spec := COALESCE(
+        specs := COALESCE(
           NULLIF(current_setting('carve_time.audit_failure', true), '')::jsonb,
           NULLIF(convert_from(decode(current_setting('carve_time.audit_failure_b64', true), 'base64'), 'UTF8'), '')::jsonb
         );
-        IF spec IS NOT NULL AND spec ->> 'table' = 'AuthSession'
-          AND to_jsonb(NEW) ->> 'userId' = spec ->> 'userId'
-          AND to_jsonb(NEW) ->> 'revokedAt' IS NOT NULL THEN
-          RAISE EXCEPTION '%', spec ->> 'message';
-        END IF;
+        IF specs IS NULL THEN RETURN NEW; END IF;
+        IF jsonb_typeof(specs) <> 'array' THEN specs := jsonb_build_array(specs); END IF;
+        FOR spec IN SELECT value FROM jsonb_array_elements(specs) AS entries(value) LOOP
+          IF spec ->> 'table' = 'AuthSession'
+            AND to_jsonb(NEW) ->> 'userId' = spec ->> 'userId'
+            AND to_jsonb(NEW) ->> 'revokedAt' IS NOT NULL THEN
+            RAISE EXCEPTION '%', spec ->> 'message';
+          END IF;
+        END LOOP;
         RETURN NEW;
       END;
       $body$

@@ -151,13 +151,24 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     const rateLimitSession = await createSession(rateLimitUserId, null);
     const auditFailureUserId = await createAccount("account-http-audit-failure");
     const auditFailureSession = await createSession(auditFailureUserId, null);
-    const auditFailureSpec = Buffer.from(JSON.stringify({
-      table: "AuthAuditEvent",
-      userId: auditFailureUserId,
-      eventType: "PROFILE_UPDATED",
-      message: "injected HTTP profile audit failure",
-    }), "utf8").toString("base64");
-    const auditFailurePgOptions = "-c carve_time.audit_failure_b64=" + auditFailureSpec;
+    const avatarAuditFailureUserId = await createAccount("account-http-avatar-audit-failure");
+    const avatarAuditFailureSession = await createSession(avatarAuditFailureUserId, null);
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const auditFailureSpecs = Buffer.from(JSON.stringify([
+      {
+        table: "AuthAuditEvent",
+        userId: auditFailureUserId,
+        eventType: "PROFILE_UPDATED",
+        message: "injected HTTP profile audit failure",
+      },
+      {
+        table: "AuthAuditEvent",
+        userId: avatarAuditFailureUserId,
+        eventType: "AVATAR_UPLOADED",
+        message: "injected HTTP avatar upload audit failure",
+      },
+    ]), "utf8").toString("base64");
+    const auditFailurePgOptions = "-c carve_time.audit_failure_b64=" + auditFailureSpecs;
 
     child = spawn(process.execPath, [
       path.join(process.cwd(), "node_modules/next/dist/bin/next"),
@@ -251,6 +262,31 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
       ));
     assert.equal(failedProfileAuditRows.length, 0);
 
+    // The upload handler must not persist avatar bytes when its success audit
+    // cannot be appended. The database transaction must roll back both fields.
+    const failedAvatarForm = new FormData();
+    failedAvatarForm.append("avatar", new Blob([pngBytes], { type: "image/png" }), "failed-avatar.png");
+    const failedAvatarUpload = await send("/api/account/avatar", {
+      method: "POST",
+      body: failedAvatarForm,
+    }, avatarAuditFailureSession.token);
+    assert.equal(failedAvatarUpload.status, 500, serverOutput);
+    assert.deepEqual(await failedAvatarUpload.json(), { message: "头像上传失败，请稍后重试" });
+    const [avatarAfterInjectedFailure] = await db.select({
+      avatarData: user.avatarData,
+      avatarMimeType: user.avatarMimeType,
+      avatarUpdatedAt: user.avatarUpdatedAt,
+    }).from(user).where(eq(user.id, avatarAuditFailureUserId));
+    assert.equal(avatarAfterInjectedFailure?.avatarData, null);
+    assert.equal(avatarAfterInjectedFailure?.avatarMimeType, null);
+    assert.equal(avatarAfterInjectedFailure?.avatarUpdatedAt, null);
+    const failedAvatarAuditRows = await db.select({ id: authAuditEvent.id })
+      .from(authAuditEvent).where(and(
+        eq(authAuditEvent.userId, avatarAuditFailureUserId),
+        eq(authAuditEvent.eventType, "AVATAR_UPLOADED"),
+      ));
+    assert.equal(failedAvatarAuditRows.length, 0);
+
     // Avatar GET is audited even when no avatar exists.
     const missingAvatar = await send("/api/account/avatar", {}, currentSession.token);
     assert.equal(missingAvatar.status, 404);
@@ -295,7 +331,6 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     const oversizedAvatar = await send("/api/account/avatar", { method: "POST", body: oversizedForm }, currentSession.token);
     assert.equal(oversizedAvatar.status, 413);
 
-    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const uploadForm = new FormData();
     uploadForm.append("avatar", new Blob([pngBytes], { type: "image/png" }), "avatar.png");
     const avatarUpload = await send("/api/account/avatar", { method: "POST", body: uploadForm }, currentSession.token);

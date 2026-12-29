@@ -697,3 +697,11 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - Typecheck, PostgreSQL Unit/Integration, production build, Drizzle baseline/deploy checks, audit ownership/ACL checks, temporary trigger cleanup and final no-trigger checks passed.
 - Acceptance update: the `PATCH /api/account/profile` audit-failure slice is verified. This is a branch-level result only and does not make the entire method fully accepted while other applicable HTTP assertions remain outstanding.
 - Counters remain **39/39** methods with default PR Shared CI HTTP-suite execution evidence, **0/39** without a suite, **0/39** fully accepted. GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED.
+
+
+### GOV-API-001 — next bounded HTTP avatar-upload audit-failure slice (2026-12-29)
+
+- Previous exact PR Shared CI closeout: documentation commit d94f7c8f987c869192dc1028ad61dd45fe877899, Run 52442235595, Job 162227853012, success; PR #72 remains Open / Draft / Unmerged.
+- Source review confirms POST /api/account/avatar catches persistence/audit errors with HTTP 500, while saveUserAvatarWithAudit updates avatar bytes/MIME/timestamp and appends AVATAR_UPLOADED in one transaction.
+- The next bounded slice is documented in blueprint section 102: inject only the dedicated fixture's AVATAR_UPLOADED append failure in the isolated Next.js process; assert stable HTTP 500, all avatar fields rolled back to null, and no success audit row. Preserve existing success-path control.
+- This implementation remains within GOV-API-001; no additional ACTIVE item. Counters remain 39/39 suite-executed, 0/39 without a suite, 0/39 fully accepted until exact CI evidence and all applicable branches are complete.

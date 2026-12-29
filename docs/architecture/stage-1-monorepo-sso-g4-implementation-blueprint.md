@@ -3241,3 +3241,23 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - Job logs show the account profile/avatar/device HTTP test group passed and PostgreSQL recorded the injected `HTTP profile audit failure` from the isolated HTTP process. The new test asserts the failure response, transaction rollback (nickname unchanged), and absence of a persisted `PROFILE_UPDATED` event; the success path is retained as a control.
 - Typecheck, Unit/PostgreSQL integration tests, Next.js production build, Drizzle migration lifecycle checks, audit ownership/ACL checks, temporary trigger cleanup and final no-trigger checks passed.
 - This verifies one applicable HTTP failure branch for `PATCH /api/account/profile`; it does not fully accept the method or any of the other 38 methods. The 39/39 suite-execution count and 0/39 fully accepted count remain unchanged.
+
+
+## 102. GOV-API-001 — HTTP avatar-upload audit-failure rollback slice (2026-12-29)
+
+### 102.1 Documentation-first scope and source evidence
+
+- The preceding PATCH /api/account/profile audit-failure slice is CI-verified by commit ad7bada73c80e990d596dcbce2923f6802cba5d3, PR Shared CI Run 52436673204 / Job 162209369083. The documentation-only evidence closeout d94f7c8f987c869192dc1028ad61dd45fe877899 passed PR Shared CI Run 52442235595 / Job 162227853012.
+- Source review of app/api/account/avatar/route.ts and lib/security/account-profile-audit.ts confirms POST performs avatar validation, then calls saveUserAvatarWithAudit; that service updates avatar bytes/MIME/timestamp and inserts AVATAR_UPLOADED in one database transaction. The handler catches failures and returns HTTP 500 with the stable upload error response.
+- The current isolated HTTP server startup GUC accepts one failure specification. Extend the test-only trigger transport to accept either the existing object form (preserving transaction-local service tests) or an array of independent specifications, then target a dedicated fixture account and AVATAR_UPLOADED event alongside the already verified profile case.
+
+### 102.2 Bounded HTTP acceptance assertions
+
+- Exercise actual authenticated POST /api/account/avatar with a valid PNG fixture while the isolated Next.js server uses the startup-GUC injection.
+- Inject only that fixture user's AVATAR_UPLOADED audit append failure. Assert HTTP 500 and the route's stable error body; assert avatar bytes, MIME type and updated timestamp remain null after transaction rollback; assert no AVATAR_UPLOADED success audit row persists.
+- Preserve the existing successful avatar upload/read/delete flow as the unaffected control path. Do not change production route or service behavior.
+
+### 102.3 Scope boundary
+
+- This verifies one applicable HTTP failure branch for POST /api/account/avatar; it does not fully accept the method or any other method. The canonical count remains 39/39 methods with default HTTP suite execution evidence, 0/39 without a suite, and 0/39 fully accepted until all applicable per-method assertions are reconciled and CI-verified.
+- Existing trigger bootstrap/cleanup and final ACL/no-trigger catalog gates remain mandatory. No local PostgreSQL database or local tests are assumed or reported.

@@ -6808,3 +6808,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The first bounded HTTP failure slice is verified, not the whole method: counters remain 39/39 with default HTTP suite execution evidence, 0/39 without suite, 0/39 fully accepted. Remaining applicable per-method failure/catch/rollback/fail-closed assertions stay PENDING.
 - The Stage 1 G4 asset ownership manifest was reviewed and intentionally left unchanged: this evidence-only acceptance update adds no tracked runtime/test asset path and does not change ownership/runtime/disposition counts. The route/method acceptance manifest and crosswalk remain in the authoritative G4 blueprint; their acceptance state is updated there and in the central matrix.
 - GOV-API-001 remains the sole ACTIVE work item. No next G4 queue item is activated; no local database/test execution is claimed.
+
+
+## 2026-12-29 — GOV-API-001 next bounded slice selected: avatar upload audit rollback
+
+- The preceding documentation closeout commit d94f7c8f987c869192dc1028ad61dd45fe877899 passed exact PR Shared CI Run 52442235595 / Job 162227853012: Typecheck, all governance/database checks, Unit/PostgreSQL integration tests, temporary trigger cleanup and Next.js production build succeeded. PR #72 remains Open / Draft / Unmerged at that SHA.
+- Source evidence review selected POST /api/account/avatar as the next bounded failure slice. The Route Handler catches persistence/audit failures and returns HTTP 500; saveUserAvatarWithAudit updates avatar data/MIME/timestamp and appends AVATAR_UPLOADED within one transaction.
+- Documentation-first acceptance contract is recorded in G4 blueprint section 102. The implementation extends the existing test-only cross-process PostgreSQL startup-GUC failure injector to support multiple targeted specs without changing production code or breaking object-form transaction-local tests.
+- Required HTTP assertions: dedicated authenticated fixture, valid PNG request, injected AVATAR_UPLOADED append failure, stable HTTP 500 response, avatar fields remain null after rollback, and no success audit row persists. Existing successful avatar upload remains the control.
+- This is a sub-slice of the sole ACTIVE GOV-API-001 item; no new work item or stage is opened. Counters remain 39/39 HTTP-suite executed, 0/39 without a suite, 0/39 fully accepted. No local database/tests are claimed.
