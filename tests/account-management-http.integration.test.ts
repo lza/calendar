@@ -153,7 +153,12 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     const auditFailureSession = await createSession(auditFailureUserId, null);
     const avatarAuditFailureUserId = await createAccount("account-http-avatar-audit-failure");
     const avatarAuditFailureSession = await createSession(avatarAuditFailureUserId, null);
+    const avatarDeleteAuditFailureUserId = await createAccount("account-http-avatar-delete-audit-failure");
+    const avatarDeleteAuditFailureSession = await createSession(avatarDeleteAuditFailureUserId, null);
     const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const seededAvatarUpdatedAt = new Date("2026-12-29T00:00:00.000Z");
+    await db.update(user).set({ avatarData: pngBytes, avatarMimeType: "image/png", avatarUpdatedAt: seededAvatarUpdatedAt })
+      .where(eq(user.id, avatarDeleteAuditFailureUserId));
     const auditFailureSpecs = Buffer.from(JSON.stringify([
       {
         table: "AuthAuditEvent",
@@ -166,6 +171,12 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
         userId: avatarAuditFailureUserId,
         eventType: "AVATAR_UPLOADED",
         message: "injected HTTP avatar upload audit failure",
+      },
+      {
+        table: "AuthAuditEvent",
+        userId: avatarDeleteAuditFailureUserId,
+        eventType: "AVATAR_DELETED",
+        message: "injected HTTP avatar deletion audit failure",
       },
     ]), "utf8").toString("base64");
     const auditFailurePgOptions = "-c carve_time.audit_failure_b64=" + auditFailureSpecs;
@@ -286,6 +297,36 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
         eq(authAuditEvent.eventType, "AVATAR_UPLOADED"),
       ));
     assert.equal(failedAvatarAuditRows.length, 0);
+
+    // The delete handler must preserve the existing avatar when its success
+    // audit cannot be appended. The avatar update and audit share one transaction.
+    const [avatarBeforeInjectedDeleteFailure] = await db.select({
+      avatarData: user.avatarData,
+      avatarMimeType: user.avatarMimeType,
+      avatarUpdatedAt: user.avatarUpdatedAt,
+    }).from(user).where(eq(user.id, avatarDeleteAuditFailureUserId));
+    assert.deepEqual(Buffer.from(avatarBeforeInjectedDeleteFailure?.avatarData ?? []), pngBytes);
+    assert.equal(avatarBeforeInjectedDeleteFailure?.avatarMimeType, "image/png");
+    assert.equal(avatarBeforeInjectedDeleteFailure?.avatarUpdatedAt?.getTime(), seededAvatarUpdatedAt.getTime());
+    const failedAvatarDelete = await send("/api/account/avatar", {
+      method: "DELETE",
+    }, avatarDeleteAuditFailureSession.token);
+    assert.equal(failedAvatarDelete.status, 500, serverOutput);
+    assert.deepEqual(await failedAvatarDelete.json(), { message: "头像删除失败，请稍后重试" });
+    const [avatarAfterInjectedDeleteFailure] = await db.select({
+      avatarData: user.avatarData,
+      avatarMimeType: user.avatarMimeType,
+      avatarUpdatedAt: user.avatarUpdatedAt,
+    }).from(user).where(eq(user.id, avatarDeleteAuditFailureUserId));
+    assert.deepEqual(Buffer.from(avatarAfterInjectedDeleteFailure?.avatarData ?? []), pngBytes);
+    assert.equal(avatarAfterInjectedDeleteFailure?.avatarMimeType, "image/png");
+    assert.equal(avatarAfterInjectedDeleteFailure?.avatarUpdatedAt?.getTime(), seededAvatarUpdatedAt.getTime());
+    const failedAvatarDeleteAuditRows = await db.select({ id: authAuditEvent.id })
+      .from(authAuditEvent).where(and(
+        eq(authAuditEvent.userId, avatarDeleteAuditFailureUserId),
+        eq(authAuditEvent.eventType, "AVATAR_DELETED"),
+      ));
+    assert.equal(failedAvatarDeleteAuditRows.length, 0);
 
     // Avatar GET is audited even when no avatar exists.
     const missingAvatar = await send("/api/account/avatar", {}, currentSession.token);

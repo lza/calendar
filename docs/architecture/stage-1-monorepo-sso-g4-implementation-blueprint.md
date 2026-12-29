@@ -3271,3 +3271,22 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - The same Shared CI job passed Typecheck, 278 governance/unit tests, 153 core PostgreSQL integration tests, the isolated OPAQUE HTTP test (1/1), Drizzle lifecycle/baseline/idempotency checks, audit ownership/ACL checks, Next.js production build, temporary trigger cleanup and final catalog checks (0 user-defined triggers, 0 physical foreign keys).
 - The test-only multi-spec startup-GUC trigger helper remains compatible with transaction-local object-form service tests. No production route/service/schema behavior changed.
 - Acceptance is limited to this POST avatar failure branch; it does not fully accept POST avatar or any other method. Canonical counters remain 39/39 suite-executed, 0/39 without a suite, 0/39 fully accepted. The G4 asset ownership Manifest was reviewed and intentionally unchanged because this evidence-only work package changes no asset ownership/runtime/path disposition.
+
+
+## 103. GOV-API-001 — HTTP avatar-deletion audit-failure rollback slice (2026-12-29)
+
+### 103.1 Documentation-first scope and source evidence
+
+- The preceding documentation closeout commit `fb2cf3f923a6a3d3319839e932f571350dbea531` passed PR Shared CI Run `52444591655` / Job `162235677629`: success. PR #72 remains Open / Draft / Unmerged.
+- Source review of `app/api/account/avatar/route.ts` and `lib/security/account-profile-audit.ts` confirms DELETE calls `deleteUserAvatarWithAudit`; the service clears avatar bytes/MIME/timestamp and appends `AVATAR_DELETED` inside one database transaction. The handler catches persistence/audit failures and returns HTTP 500 with stable response `{ message: "头像删除失败，请稍后重试" }`.
+
+### 103.2 Bounded HTTP acceptance assertions
+
+- Seed a dedicated authenticated fixture with known PNG bytes, MIME type and timestamp before issuing a real HTTP DELETE.
+- Inject only that fixture user's `AVATAR_DELETED` audit append failure in the isolated Next.js HTTP process. Assert HTTP 500 and the stable error body; assert avatar bytes, MIME type and timestamp remain unchanged after transaction rollback; assert no `AVATAR_DELETED` success audit row persists.
+- Preserve the existing successful avatar deletion control path. No production route/service/schema behavior change is intended.
+
+### 103.3 Scope boundary
+
+- This is one applicable HTTP failure branch for DELETE /api/account/avatar; it does not fully accept the method or any other method. Canonical counters remain 39/39 methods with default HTTP suite execution evidence, 0/39 without a suite, and 0/39 fully accepted until all applicable per-method assertions are reconciled and exact CI-verified.
+- Existing trigger bootstrap/cleanup and final ACL/no-trigger catalog gates remain mandatory. No local PostgreSQL database or local tests are assumed or reported.

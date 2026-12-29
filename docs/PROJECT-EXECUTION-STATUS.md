@@ -6842,3 +6842,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP multitenant authorization | NOT_STARTED | NOT_STARTED | NOT STARTED | NOT_STARTED | NOT_STARTED |
 | 9 Admin governance | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 Integration / security acceptance / deploy | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+
+## 2026-12-29 — GOV-API-001 next bounded slice selected: avatar deletion audit rollback
+
+- The previous documentation closeout commit `fb2cf3f923a6a3d3319839e932f571350dbea531` passed PR Shared CI Run `52444591655` / Job `162235677629`: success. PR #72 remains Open / Draft / Unmerged and branch/PR HEAD match.
+- Source review of `app/api/account/avatar/route.ts` and `lib/security/account-profile-audit.ts` confirms DELETE calls `deleteUserAvatarWithAudit`; the service clears avatar bytes/MIME/timestamp and inserts `AVATAR_DELETED` inside one database transaction. The handler catches persistence/audit failures and returns HTTP 500 with the stable response `{ message: "头像删除失败，请稍后重试" }`.
+- Documentation-first bounded acceptance: seed a dedicated authenticated fixture with a known PNG avatar, inject only that fixture's `AVATAR_DELETED` append failure through the existing isolated Next.js PostgreSQL startup-GUC transport, issue a real HTTP DELETE, and assert HTTP 500, unchanged avatar bytes/MIME/timestamp, and no persisted `AVATAR_DELETED` success event. Preserve the existing successful DELETE control path.
+- No production route/service/schema change is planned. This remains a branch-level sub-slice of sole ACTIVE GOV-API-001; counters remain 39/39 methods with default HTTP suite evidence, 0/39 without suite, and 0/39 fully accepted. No local database/tests are claimed.
