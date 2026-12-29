@@ -57,7 +57,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - 完成后的唯一下一项：GOV-API-001 达到 39/39 fully accepted 并正式关闭后，才激活既有 G4 队列中的 13 项 REVIEW_REQUIRED asset/logger-owner disposition；不得提前或并行激活。
 - 完整工作包范围（含纳入项/排除项）：当前子包为 Calendar admin 10-method complete HTTP contract acceptance。纳入 GET/POST /api/admin/china-festivals、PATCH/DELETE /api/admin/china-festivals/[id]、POST /api/admin/annual-schedules/import、PATCH/DELETE /api/admin/annual-schedules/[id]、POST /api/admin/holiday-rules/import、PATCH/DELETE /api/admin/holiday-rules/[id]；逐方法核对 status/body/DTO/headers/cookies、认证授权顺序、bounded JSON/YAML/Zod、版本生命周期/并发、DB before-after、审计元数据/结果/rollback。限流不适用（源码无 enforcement）；代理跨站保护适用。排除 Account Management 6 方法与 Calendar user 5 方法（后续串行包），不新增生产 runtime/schema/migration/部署行为。
 - 聚合依据（共同目标/服务边界/测试边界/验收依赖）：10 个方法共享 Calendar admin 资源与版本生命周期、授权策略、审计管线、PostgreSQL 事务边界和既有单一 HTTP suite；是最大且可独立验收的单元。
-- 必要拆分说明：无。本工作包不按 route file、资源类型、YAML parser、audit event 或单个测试拆分；Account Management 与 Calendar user 因服务/状态模型和测试边界不同，作为后续串行工作包，不并行 ACTIVE。
+- 必要拆分说明（无则明确写无；有则写客观理由、边界和依赖）：无。本工作包不按 route file、资源类型、YAML parser、audit event 或单个测试拆分；Account Management 与 Calendar user 因服务/状态模型和测试边界不同，作为后续串行工作包，不并行 ACTIVE。
 
 ## 十阶段 × G0–G4 逐项追踪矩阵（现有中央矩阵的阶段视图）
 

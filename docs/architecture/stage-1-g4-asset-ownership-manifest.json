@@ -10857,7 +10857,16 @@
           "Annual same-year and statutory overlapping-version activation are exercised concurrently through HTTP and final DB state is checked.",
           "Successful audit rows assert SUCCESS, sessionId, deviceId and operationKey; missing version mutations assert FAILURE rejection audit metadata."
         ],
-        "outstanding": "Exact PR Shared CI result and any fixture/format corrections; retain all ten methods as not fully accepted until exact HEAD Shared CI succeeds."
+        "outstanding": "Exact PR Shared CI result and any fixture/format corrections; retain all ten methods as not fully accepted until exact HEAD Shared CI succeeds.",
+        "previousCiAttempt": {
+          "commit": "dbdafe914339493f13af7078f7dc3d6cd55acc56",
+          "prSharedCiRunId": 52562498766,
+          "jobId": 162633114003,
+          "conclusion": "failure",
+          "failedStep": "Validate global requirement traceability matrix",
+          "cause": "Active work item split-disposition field used a shortened label; exact repository-required heading was not present.",
+          "downstream": "Typecheck, database tests, HTTP suites and build were skipped; no runtime/test result is inferred."
+        }
       }
     },
     "ssoRouteAcceptanceAudit": {
