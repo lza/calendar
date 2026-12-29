@@ -10,7 +10,7 @@ import { test } from "node:test";
 import * as opaque from "@serenity-kit/opaque";
 import { and, eq, sql } from "drizzle-orm";
 import { db as drizzleDb } from "../lib/db/client";
-import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, opaqueAccountRecovery, opaqueAccountRecoveryToken, opaqueRecoveryCode, opaqueRecoveryRegistrationChallenge, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
+import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, opaqueAccountRecovery, opaqueAccountRecoveryToken, opaqueLoginState, opaqueRecoveryCode, opaqueRecoveryRegistrationChallenge, opaqueRegistrationChallenge, passwordResetToken, user, userCredential } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { hashOpaqueRecoveryCode } from "../lib/security/opaque-recovery-code";
 import "./helpers/install-audit-failure-trigger";
@@ -392,12 +392,131 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       tokenHash: passwordAuditFailureTokenHash,
       expiresAt: await databaseFutureDate(),
     });
-    const passwordAuditFailureSpec = Buffer.from(JSON.stringify([{
-      table: "AuthAuditEvent",
-      userId: passwordAuditFailureUser.id,
-      eventType: "PASSWORD_CHANGED",
-      message: "injected HTTP password change audit failure",
-    }]), "utf8").toString("base64");
+    const opaqueLoginAuditFailureUser = await createOpaqueUser(
+      `opaque-login-audit-failure-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const opaqueLoginFinishAuditFailureUser = await createOpaqueUser(
+      `opaque-login-finish-audit-failure-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const recoveryStartAuditFailureUser = await createOpaqueUser(
+      `opaque-recovery-start-audit-failure-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const recoveryCodeAuditFailureUser = await createOpaqueUser(
+      `opaque-recovery-code-audit-failure-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const recoveryRegistrationStartAuditFailureUser = await createOpaqueUser(
+      `opaque-recovery-registration-start-audit-failure-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const recoveryFinishAuditFailureUser = await createOpaqueUser(
+      `opaque-recovery-finish-audit-failure-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const recoveryConfirmAuditFailureUser = await createOpaqueUser(
+      `opaque-recovery-confirm-audit-failure-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const failedRegistrationEmail = `audit-failure-register-${randomUUID()}@example.invalid`;
+    const passwordResetRequestAuditFailureUser = await createUserWithCredential({
+      email: `password-reset-request-audit-failure-${randomUUID()}@example.invalid`,
+      passwordHash: await hashPassword(randomBytes(24).toString("base64url")),
+    }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
+    userIds.push(passwordResetRequestAuditFailureUser.id);
+    const passwordResetAuditFailurePassword = randomBytes(24).toString("base64url");
+    const passwordResetAuditFailureUser = requiredAt(await db.insert(user).values({
+      id: randomUUID(),
+      email: `password-reset-audit-failure-${randomUUID()}@example.invalid`,
+      passwordHash: await hashPassword(passwordResetAuditFailurePassword),
+      updatedAt: new Date(),
+    }).returning({ id: user.id, email: user.email }), 0);
+    userIds.push(passwordResetAuditFailureUser.id);
+    const passwordResetAuditFailureToken = randomBytes(32).toString("hex");
+    const passwordResetAuditFailureTokenHash = hashToken(passwordResetAuditFailureToken);
+    await db.insert(passwordResetToken).values({
+      id: randomUUID(), userId: passwordResetAuditFailureUser.id,
+      tokenHash: passwordResetAuditFailureTokenHash, expiresAt: await databaseFutureDate(),
+    });
+    const registrationStartAuditFailurePassword = randomBytes(24).toString("base64url");
+    const registrationStartAuditFailureUser = requiredAt(await db.insert(user).values({
+      id: randomUUID(),
+      email: `opaque-registration-start-audit-failure-${randomUUID()}@example.invalid`,
+      passwordHash: await hashPassword(registrationStartAuditFailurePassword),
+      updatedAt: new Date(),
+    }).returning({ id: user.id, email: user.email }), 0);
+    userIds.push(registrationStartAuditFailureUser.id);
+    const deviceFinishAuditFailurePassword = randomBytes(24).toString("base64url");
+    const deviceFinishAuditFailureUser = await createUserWithCredential({
+      email: `device-finish-audit-failure-${randomUUID()}@example.invalid`,
+      passwordHash: await hashPassword(deviceFinishAuditFailurePassword),
+    }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
+    userIds.push(deviceFinishAuditFailureUser.id);
+    const registrationFinishAuditFailurePassword = randomBytes(24).toString("base64url");
+    const registrationFinishAuditFailureUser = await createUserWithCredential({
+      email: `opaque-registration-finish-audit-failure-${randomUUID()}@example.invalid`,
+      passwordHash: await hashPassword(registrationFinishAuditFailurePassword),
+    }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
+    userIds.push(registrationFinishAuditFailureUser.id);
+    const recoveryFixtureNow = new Date();
+    const recoveryFixtureExpiry = await databaseFutureDate();
+    const recoveryRegistrationStartFixtureId = randomUUID();
+    const recoveryFinishFixtureId = randomUUID();
+    await db.insert(opaqueAccountRecovery).values([
+      {
+        id: recoveryRegistrationStartFixtureId,
+        userId: recoveryRegistrationStartAuditFailureUser.id,
+        credentialVersion: 4,
+        status: "FACTOR_VERIFIED",
+        expiresAt: recoveryFixtureExpiry,
+        emailVerifiedAt: recoveryFixtureNow,
+        factorVerifiedAt: recoveryFixtureNow,
+        updatedAt: recoveryFixtureNow,
+      },
+      {
+        id: recoveryFinishFixtureId,
+        userId: recoveryFinishAuditFailureUser.id,
+        credentialVersion: 4,
+        status: "FACTOR_VERIFIED",
+        expiresAt: recoveryFixtureExpiry,
+        emailVerifiedAt: recoveryFixtureNow,
+        factorVerifiedAt: recoveryFixtureNow,
+        updatedAt: recoveryFixtureNow,
+      },
+    ]);
+    const recoveryFinishChallengeId = randomUUID();
+    await db.insert(opaqueRecoveryRegistrationChallenge).values({
+      id: recoveryFinishChallengeId,
+      userId: recoveryFinishAuditFailureUser.id,
+      recoveryId: recoveryFinishFixtureId,
+      credentialVersion: 4,
+      expiresAt: recoveryFixtureExpiry,
+    });
+    const recoveryFinishCredentialBefore = requiredAt(await db.select({
+      credentialVersion: userCredential.credentialVersion,
+      opaqueRecord: userCredential.opaqueRecord,
+      opaqueKeyId: userCredential.opaqueKeyId,
+    }).from(userCredential).where(eq(userCredential.userId, recoveryFinishAuditFailureUser.id)), 0);
+    const passwordAuditFailureSpec = Buffer.from(JSON.stringify([
+      { table: "AuthAuditEvent", userId: passwordAuditFailureUser.id, eventType: "PASSWORD_CHANGED", message: "injected HTTP password change audit failure" },
+      { table: "AuthAuditEvent", userId: passwordResetAuditFailureUser.id, eventType: "PASSWORD_RESET_COMPLETED", message: "injected HTTP password reset completion audit failure" },
+      { table: "AuthAuditEvent", userId: passwordResetRequestAuditFailureUser.id, eventType: "PASSWORD_RESET_REQUESTED", message: "injected HTTP password reset request audit failure" },
+      { table: "AuthAuditEvent", userId: opaqueLoginAuditFailureUser.id, eventType: "OPAQUE_LOGIN_CHALLENGE_ISSUED", message: "injected HTTP OPAQUE login challenge audit failure" },
+      { table: "AuthAuditEvent", userId: opaqueLoginFinishAuditFailureUser.id, eventType: "LOGIN_SUCCESS", message: "injected HTTP OPAQUE login completion audit failure" },
+      { table: "AuthAuditEvent", userId: recoveryStartAuditFailureUser.id, eventType: "OPAQUE_ACCOUNT_RECOVERY_STARTED", message: "injected HTTP OPAQUE recovery start audit failure" },
+      { table: "AuthAuditEvent", userId: recoveryCodeAuditFailureUser.id, eventType: "OPAQUE_RECOVERY_CODE_CONSUMED", message: "injected HTTP OPAQUE recovery-code audit failure" },
+      { table: "AuthAuditEvent", userId: recoveryRegistrationStartAuditFailureUser.id, eventType: "OPAQUE_RECOVERY_REGISTRATION_STARTED", message: "injected HTTP OPAQUE recovery registration start audit failure" },
+      { table: "AuthAuditEvent", userId: recoveryFinishAuditFailureUser.id, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED", message: "injected HTTP OPAQUE recovery completion audit failure" },
+      { table: "AuthAuditEvent", userId: recoveryConfirmAuditFailureUser.id, eventType: "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED", message: "injected HTTP OPAQUE recovery confirmation audit failure" },
+      { table: "AuthAuditEvent", email: failedRegistrationEmail, eventType: "USER_REGISTERED", message: "injected HTTP user registration audit failure" },
+      { table: "AuthAuditEvent", userId: registrationStartAuditFailureUser.id, eventType: "OPAQUE_REGISTRATION_STARTED", message: "injected HTTP OPAQUE registration start audit failure" },
+      { table: "AuthAuditEvent", userId: registrationFinishAuditFailureUser.id, eventType: "OPAQUE_REGISTRATION_COMPLETED", message: "injected HTTP OPAQUE registration finish audit failure" },
+      { table: "AuthAuditEvent", userId: registrationFinishAuditFailureUser.id, eventType: "DEVICE_ENROLLMENT_CHALLENGE_ISSUED", message: "injected HTTP device enrollment challenge audit failure" },
+      { table: "AuthAuditEvent", userId: deviceFinishAuditFailureUser.id, eventType: "DEVICE_ENROLLED", message: "injected HTTP device enrollment completion audit failure" },
+      { table: "AuthAuditEvent", userId: registrationFinishAuditFailureUser.id, eventType: "LOGOUT", message: "injected HTTP logout audit failure" },
+    ]), "utf8").toString("base64");
 
     const launchServer = () => {
       const server = spawn(process.execPath, [
@@ -433,6 +552,350 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
 
     child = launchServer();
     await waitForServer(child, baseUrl);
+
+    // Recovery-code consumption must atomically advance the recovery state,
+    // consume the digest-only code, and append its audit event.
+    const recoveryCodeStart = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/start`, {
+      email: recoveryCodeAuditFailureUser.email,
+    });
+    assert.equal(recoveryCodeStart.status, 200);
+    await waitForCondition(async () => smtpSink.messages.some((message) =>
+      message.includes("/opaque-recovery/confirm#token=") && message.includes(recoveryCodeAuditFailureUser.email)),
+    "recovery-code failure fixture email");
+    const recoveryCodeEmail = smtpSink.messages.find((message) =>
+      message.includes("/opaque-recovery/confirm#token=") && message.includes(recoveryCodeAuditFailureUser.email));
+    assert.ok(recoveryCodeEmail);
+    const recoveryCodeEmailToken = recoveryCodeEmail.match(/opaque-recovery\/confirm#token=([a-f0-9]{64})/i)?.[1];
+    assert.ok(recoveryCodeEmailToken);
+    const recoveryCodeConfirm = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/confirm-email`, {
+      token: recoveryCodeEmailToken,
+    });
+    assert.equal(recoveryCodeConfirm.status, 200);
+    const recoveryCodeConfirmPayload = await recoveryCodeConfirm.json() as { recoveryId: string };
+    const knownRecoveryCode = "2BCD2345".repeat(3) + "2B";
+    await db.insert(opaqueRecoveryCode).values({
+      id: randomUUID(),
+      userId: recoveryCodeAuditFailureUser.id,
+      credentialVersion: 4,
+      codeHash: hashOpaqueRecoveryCode(knownRecoveryCode),
+    });
+    const failedRecoveryCodeConsume = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/verify-code`, {
+      recoveryId: recoveryCodeConfirmPayload.recoveryId, code: knownRecoveryCode,
+    });
+    assert.equal(failedRecoveryCodeConsume.status, 503);
+    assert.deepEqual(await failedRecoveryCodeConsume.json(), { message: "暂时无法验证恢复码，请稍后重试。" });
+    const preservedRecoveryCodeState = requiredAt(await db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, recoveryCodeConfirmPayload.recoveryId)), 0);
+    assert.equal(preservedRecoveryCodeState.status, "EMAIL_VERIFIED");
+    assert.equal(preservedRecoveryCodeState.factorVerifiedAt, null);
+    const preservedRecoveryCode = requiredAt(await db.select().from(opaqueRecoveryCode).where(and(
+      eq(opaqueRecoveryCode.userId, recoveryCodeAuditFailureUser.id),
+      eq(opaqueRecoveryCode.codeHash, hashOpaqueRecoveryCode(knownRecoveryCode)),
+    )), 0);
+    assert.equal(preservedRecoveryCode.consumedAt, null);
+    assert.equal(preservedRecoveryCode.consumedByRecoveryId, null);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, recoveryCodeAuditFailureUser.id), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODE_CONSUMED"),
+    ))).length, 0);
+
+    // Recovery-registration start failure must preserve FACTOR_VERIFIED state
+    // and must not leave a pending challenge.
+    const failedRecoveryRegistrationStart = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/registration/start`, {
+      recoveryId: recoveryRegistrationStartFixtureId,
+      registrationRequest: opaque.client.startRegistration({ password: "recovery-registration-start-failure" }).registrationRequest,
+    });
+    assert.equal(failedRecoveryRegistrationStart.status, 503);
+    assert.deepEqual(await failedRecoveryRegistrationStart.json(), { message: "暂时无法开始恢复注册，请稍后重试。" });
+    assert.equal(failedRecoveryRegistrationStart.headers.get("cache-control"), "no-store");
+    assert.equal((await db.select({ id: opaqueRecoveryRegistrationChallenge.id }).from(opaqueRecoveryRegistrationChallenge)
+      .where(eq(opaqueRecoveryRegistrationChallenge.recoveryId, recoveryRegistrationStartFixtureId))).length, 0);
+    assert.equal(requiredAt(await db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, recoveryRegistrationStartFixtureId)), 0).status, "FACTOR_VERIFIED");
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, recoveryRegistrationStartAuditFailureUser.id),
+      eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_REGISTRATION_STARTED"),
+    ))).length, 0);
+
+    // Recovery completion replaces the credential and revokes dependent
+    // sessions/challenges only if its audit event commits in the same transaction.
+    const recoveryFinishProof = await startLogin(recoveryFinishAuditFailureUser);
+    const recoveryFinishLogin = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, {
+      email: recoveryFinishAuditFailureUser.email,
+      challengeId: recoveryFinishProof.challengeId,
+      finishLoginRequest: recoveryFinishProof.finishLoginRequest,
+    });
+    assert.equal(recoveryFinishLogin.status, 200);
+    const recoveryFinishCookie = recoveryFinishLogin.headers.get("set-cookie");
+    assert.ok(recoveryFinishCookie);
+    const recoveryFinishCookiePair = recoveryFinishCookie.split(";")[0];
+    assert.ok(recoveryFinishCookiePair);
+    const recoveryFinishSessionToken = recoveryFinishCookiePair.slice("calendar_auth=".length);
+    const failedRecoveryCompletion = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/registration/finish`, {
+      challengeId: recoveryFinishChallengeId,
+      registrationRecord: Buffer.from("recovery-failure-test-record", "utf8").toString("base64url"),
+    });
+    assert.equal(failedRecoveryCompletion.status, 503);
+    assert.deepEqual(await failedRecoveryCompletion.json(), { message: "暂时无法完成账号恢复，请稍后重试。" });
+    const preservedRecoveryFinish = requiredAt(await db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, recoveryFinishFixtureId)), 0);
+    assert.equal(preservedRecoveryFinish.status, "FACTOR_VERIFIED");
+    assert.equal(preservedRecoveryFinish.completedAt, null);
+    const preservedRecoveryFinishChallenge = requiredAt(await db.select().from(opaqueRecoveryRegistrationChallenge)
+      .where(eq(opaqueRecoveryRegistrationChallenge.id, recoveryFinishChallengeId)), 0);
+    assert.equal(preservedRecoveryFinishChallenge.consumedAt, null);
+    const preservedRecoveryFinishCredential = requiredAt(await db.select({
+      credentialVersion: userCredential.credentialVersion,
+      opaqueRecord: userCredential.opaqueRecord,
+      opaqueKeyId: userCredential.opaqueKeyId,
+    }).from(userCredential).where(eq(userCredential.userId, recoveryFinishAuditFailureUser.id)), 0);
+    assert.equal(preservedRecoveryFinishCredential.credentialVersion, recoveryFinishCredentialBefore.credentialVersion);
+    assert.deepEqual(Buffer.from(preservedRecoveryFinishCredential.opaqueRecord ?? []),
+      Buffer.from(recoveryFinishCredentialBefore.opaqueRecord ?? []));
+    assert.equal(preservedRecoveryFinishCredential.opaqueKeyId, recoveryFinishCredentialBefore.opaqueKeyId);
+    const preservedRecoveryFinishSession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(recoveryFinishSessionToken))), 0);
+    assert.equal(preservedRecoveryFinishSession.revokedAt, null);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, recoveryFinishAuditFailureUser.id),
+      eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_COMPLETED"),
+    ))).length, 0);
+
+    // Recovery-start audit failure remains enumeration-safe: the public
+    // response is identical, while the recovery transaction and bearer token
+    // are not persisted and no email is queued.
+    const recoveryStartFailureMessagesBefore = smtpSink.messages.length;
+    const failedRecoveryStart = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/start`, {
+      email: recoveryStartAuditFailureUser.email,
+    });
+    assert.equal(failedRecoveryStart.status, 200);
+    assert.equal(failedRecoveryStart.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await failedRecoveryStart.json(), {
+      message: "如果该邮箱对应可用的 OPAQUE 账号，你将收到一封账号恢复确认邮件。请检查收件箱。",
+    });
+    assert.equal((await db.select({ id: opaqueAccountRecovery.id }).from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.userId, recoveryStartAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: opaqueAccountRecoveryToken.id }).from(opaqueAccountRecoveryToken)
+      .innerJoin(opaqueAccountRecovery, eq(opaqueAccountRecoveryToken.recoveryId, opaqueAccountRecovery.id))
+      .where(eq(opaqueAccountRecovery.userId, recoveryStartAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, recoveryStartAuditFailureUser.id), eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_STARTED"),
+    ))).length, 0);
+    assert.equal(smtpSink.messages.length, recoveryStartFailureMessagesBefore);
+
+    // Email-token consumption and EMAIL_VERIFIED transition must roll back
+    // together when the confirmation audit cannot be committed.
+    const recoveryConfirmStart = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/start`, {
+      email: recoveryConfirmAuditFailureUser.email,
+    });
+    assert.equal(recoveryConfirmStart.status, 200);
+    await waitForCondition(async () => smtpSink.messages.some((message) =>
+      message.includes(`/opaque-recovery/confirm#token=`) &&
+      message.includes(recoveryConfirmAuditFailureUser.email)),
+    "recovery confirmation email for audit-failure fixture");
+    const recoveryConfirmMessage = smtpSink.messages.find((message) =>
+      message.includes("/opaque-recovery/confirm#token=") &&
+      message.includes(recoveryConfirmAuditFailureUser.email));
+    assert.ok(recoveryConfirmMessage);
+    const recoveryConfirmToken = recoveryConfirmMessage.match(/opaque-recovery\/confirm#token=([a-f0-9]{64})/i)?.[1];
+    assert.ok(recoveryConfirmToken);
+    const recoveryConfirmRow = requiredAt(await db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.userId, recoveryConfirmAuditFailureUser.id)), 0);
+    assert.equal(recoveryConfirmRow.status, "PENDING_EMAIL");
+    const recoveryConfirmStoredToken = requiredAt(await db.select().from(opaqueAccountRecoveryToken)
+      .where(eq(opaqueAccountRecoveryToken.recoveryId, recoveryConfirmRow.id)), 0);
+    const failedRecoveryConfirm = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/confirm-email`, {
+      token: recoveryConfirmToken,
+    });
+    assert.equal(failedRecoveryConfirm.status, 503);
+    assert.deepEqual(await failedRecoveryConfirm.json(), { message: "暂时无法确认恢复请求，请稍后重试" });
+    const preservedRecoveryConfirm = requiredAt(await db.select().from(opaqueAccountRecovery)
+      .where(eq(opaqueAccountRecovery.id, recoveryConfirmRow.id)), 0);
+    assert.equal(preservedRecoveryConfirm.status, "PENDING_EMAIL");
+    const preservedRecoveryConfirmToken = requiredAt(await db.select().from(opaqueAccountRecoveryToken)
+      .where(eq(opaqueAccountRecoveryToken.id, recoveryConfirmStoredToken.id)), 0);
+    assert.equal(preservedRecoveryConfirmToken.consumedAt, null);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, recoveryConfirmAuditFailureUser.id),
+      eq(authAuditEvent.eventType, "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED"),
+    ))).length, 0);
+
+    // PASSWORD_RESET_REQUESTED is a non-atomic request audit around an
+    // external email side effect. Its failure must retain the anti-enumeration
+    // response; delivery/token state is inspected separately, not called rollback.
+    const failedPasswordResetRequest = await jsonRequest(`${baseUrl}/api/auth/forgot-password`, {
+      email: passwordResetRequestAuditFailureUser.email,
+    });
+    assert.equal(failedPasswordResetRequest.status, 200);
+    assert.deepEqual(await failedPasswordResetRequest.json(), {
+      message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。",
+    });
+    await waitForCondition(async () => smtpSink.messages.some((message) =>
+      message.includes("/reset-password?token=") && message.includes(passwordResetRequestAuditFailureUser.email)),
+    "password reset request audit-failure email delivery");
+    const failedPasswordResetRequestMessage = smtpSink.messages.find((message) =>
+      message.includes("/reset-password?token=") && message.includes(passwordResetRequestAuditFailureUser.email));
+    assert.ok(failedPasswordResetRequestMessage);
+    const failedPasswordResetRequestToken = failedPasswordResetRequestMessage.match(/reset-password\?token=([a-f0-9]{64})/i)?.[1];
+    assert.ok(failedPasswordResetRequestToken);
+    assert.equal((await db.select({ id: passwordResetToken.id }).from(passwordResetToken)
+      .where(eq(passwordResetToken.userId, passwordResetRequestAuditFailureUser.id))).length, 1);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, passwordResetRequestAuditFailureUser.id),
+      eq(authAuditEvent.eventType, "PASSWORD_RESET_REQUESTED"),
+    ))).length, 0);
+
+    // Password reset must preserve the original password, bearer token and
+    // credential/session state when PASSWORD_RESET_COMPLETED cannot be audited.
+    const passwordResetAuditFailureHashBefore = requiredAt(await db.select({ passwordHash: user.passwordHash })
+      .from(user).where(eq(user.id, passwordResetAuditFailureUser.id)), 0).passwordHash;
+    const failedPasswordReset = await jsonRequest(`${baseUrl}/api/auth/reset-password`, {
+      token: passwordResetAuditFailureToken,
+      password: "Dd4-" + randomBytes(24).toString("base64url"),
+    });
+    assert.equal(failedPasswordReset.status, 500);
+    assert.deepEqual(await failedPasswordReset.json(), { message: "密码重置失败，请稍后重试" });
+    assert.equal(failedPasswordReset.headers.get("set-cookie"), null);
+    assert.equal(requiredAt(await db.select({ passwordHash: user.passwordHash })
+      .from(user).where(eq(user.id, passwordResetAuditFailureUser.id)), 0).passwordHash,
+    passwordResetAuditFailureHashBefore);
+    assert.equal((await db.select({ id: passwordResetToken.id }).from(passwordResetToken)
+      .where(eq(passwordResetToken.tokenHash, passwordResetAuditFailureTokenHash))).length, 1);
+    assert.equal((await db.select({ id: userCredential.id }).from(userCredential)
+      .where(eq(userCredential.userId, passwordResetAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession)
+      .where(eq(authSession.userId, passwordResetAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, passwordResetAuditFailureUser.id),
+      eq(authAuditEvent.eventType, "PASSWORD_RESET_COMPLETED"),
+    ))).length, 0);
+
+    // OPAQUE login challenge issuance must fail closed if its immutable audit
+    // event cannot be appended. The encrypted protocol state must not survive.
+    const failedOpaqueLoginClient = opaque.client.startLogin({ password: opaqueLoginAuditFailureUser.password });
+    const failedOpaqueLoginStart = await jsonRequest(`${baseUrl}/api/auth/opaque/login/start`, {
+      email: opaqueLoginAuditFailureUser.email, startLoginRequest: failedOpaqueLoginClient.startLoginRequest,
+    });
+    assert.equal(failedOpaqueLoginStart.status, 503);
+    assert.deepEqual(await failedOpaqueLoginStart.json(), { message: "暂时无法登录，请稍后重试" });
+    assert.equal(failedOpaqueLoginStart.headers.get("cache-control"), "no-store");
+    assert.equal(failedOpaqueLoginStart.headers.get("set-cookie"), null);
+    assert.equal((await db.select({ id: opaqueLoginState.id }).from(opaqueLoginState)
+      .where(eq(opaqueLoginState.userId, opaqueLoginAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, opaqueLoginAuditFailureUser.id), eq(authAuditEvent.eventType, "OPAQUE_LOGIN_CHALLENGE_ISSUED"),
+    ))).length, 0);
+
+    // OPAQUE login completion must not issue a session cookie when LOGIN_SUCCESS
+    // cannot be persisted. The single-use challenge is consumed, but no session
+    // or successful audit event may survive the failed session transaction.
+    const failedOpaqueLoginFinishClient = opaque.client.startLogin({ password: opaqueLoginFinishAuditFailureUser.password });
+    const failedOpaqueLoginFinishStart = await jsonRequest(`${baseUrl}/api/auth/opaque/login/start`, {
+      email: opaqueLoginFinishAuditFailureUser.email,
+      startLoginRequest: failedOpaqueLoginFinishClient.startLoginRequest,
+    });
+    assert.equal(failedOpaqueLoginFinishStart.status, 200);
+    const failedOpaqueLoginFinishStartPayload = await failedOpaqueLoginFinishStart.json() as { challengeId: string; loginResponse: string };
+    const failedOpaqueLoginFinishProof = opaque.client.finishLogin({
+      clientLoginState: failedOpaqueLoginFinishClient.clientLoginState,
+      loginResponse: failedOpaqueLoginFinishStartPayload.loginResponse,
+      password: opaqueLoginFinishAuditFailureUser.password,
+      identifiers: OPAQUE_IDENTIFIERS,
+      keyStretching: OPAQUE_KEY_STRETCHING,
+    });
+    assert.ok(failedOpaqueLoginFinishProof);
+    const failedOpaqueLoginFinish = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, {
+      email: opaqueLoginFinishAuditFailureUser.email,
+      challengeId: failedOpaqueLoginFinishStartPayload.challengeId,
+      finishLoginRequest: failedOpaqueLoginFinishProof.finishLoginRequest,
+    });
+    assert.equal(failedOpaqueLoginFinish.status, 401);
+    assert.deepEqual(await failedOpaqueLoginFinish.json(), { message: "邮箱或密码不正确" });
+    assert.equal(failedOpaqueLoginFinish.headers.get("cache-control"), "no-store");
+    assert.equal(failedOpaqueLoginFinish.headers.get("set-cookie"), null);
+    const consumedFailedOpaqueLoginState = requiredAt(await db.select().from(opaqueLoginState)
+      .where(eq(opaqueLoginState.id, failedOpaqueLoginFinishStartPayload.challengeId)), 0);
+    assert.ok(consumedFailedOpaqueLoginState.consumedAt);
+    assert.equal((await db.select({ id: authSession.id }).from(authSession)
+      .where(eq(authSession.userId, opaqueLoginFinishAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, opaqueLoginFinishAuditFailureUser.id), eq(authAuditEvent.eventType, "LOGIN_SUCCESS"),
+    ))).length, 0);
+
+    // Device enrollment finish must roll challenge consumption, device
+    // creation, session binding and DEVICE_ENROLLED audit into one transaction.
+    const failedDeviceLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
+      email: deviceFinishAuditFailureUser.email, password: deviceFinishAuditFailurePassword,
+    });
+    assert.equal(failedDeviceLogin.status, 200);
+    const failedDeviceCookie = failedDeviceLogin.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(failedDeviceCookie);
+    const failedDeviceStart = await fetch(`${baseUrl}/api/auth/device-enrollment/start`, {
+      method: "POST",
+      headers: { "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp, Origin: baseUrl, Cookie: failedDeviceCookie },
+    });
+    assert.equal(failedDeviceStart.status, 200);
+    const failedDeviceChallenge = await failedDeviceStart.json() as { challengeId: string; nonce: string; proofMessage: string };
+    const failedDeviceKeyPair = await webcrypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"],
+    ) as CryptoKeyPair;
+    const failedDevicePublicKey = Buffer.from(await webcrypto.subtle.exportKey("spki", failedDeviceKeyPair.publicKey));
+    const failedDeviceSignature = Buffer.from(await webcrypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" }, failedDeviceKeyPair.privateKey,
+      new TextEncoder().encode(failedDeviceChallenge.proofMessage),
+    ));
+    const failedDeviceFinish = await fetch(`${baseUrl}/api/auth/device-enrollment/finish`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": testIp, Origin: baseUrl, Cookie: failedDeviceCookie,
+      },
+      body: JSON.stringify({
+        challengeId: failedDeviceChallenge.challengeId,
+        nonce: failedDeviceChallenge.nonce,
+        publicKeySpki: failedDevicePublicKey.toString("base64url"),
+        signature: failedDeviceSignature.toString("base64url"),
+        label: "Audit failure device",
+      }),
+    });
+    assert.equal(failedDeviceFinish.status, 503);
+    assert.deepEqual(await failedDeviceFinish.json(), { message: "设备登记暂时不可用，请稍后重试。" });
+    assert.equal(failedDeviceFinish.headers.get("cache-control"), "no-store");
+    assert.equal(failedDeviceFinish.headers.get("set-cookie"), null);
+    const preservedFailedDeviceChallenge = requiredAt(await db.select().from(deviceEnrollmentChallenge)
+      .where(eq(deviceEnrollmentChallenge.id, failedDeviceChallenge.challengeId)), 0);
+    assert.equal(preservedFailedDeviceChallenge.status, "PENDING");
+    assert.equal(preservedFailedDeviceChallenge.consumedAt, null);
+    assert.equal((await db.select({ id: authDevice.id }).from(authDevice)
+      .where(eq(authDevice.userId, deviceFinishAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, deviceFinishAuditFailureUser.id), eq(authAuditEvent.eventType, "DEVICE_ENROLLED"),
+    ))).length, 0);
+    const failedDeviceSessionToken = failedDeviceCookie.slice("calendar_auth=".length);
+    assert.equal((await db.select({ deviceId: authSession.deviceId }).from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(failedDeviceSessionToken)))).at(0)?.deviceId, null);
+
+    // OPAQUE registration start creates a missing credential row and a
+    // challenge in one transaction. An audit failure must roll both back.
+    const failedRegistrationStartLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
+      email: registrationStartAuditFailureUser.email, password: registrationStartAuditFailurePassword,
+    });
+    assert.equal(failedRegistrationStartLogin.status, 200);
+    const failedRegistrationStartCookie = failedRegistrationStartLogin.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(failedRegistrationStartCookie);
+    const failedRegistrationStartClient = opaque.client.startRegistration({ password: registrationStartAuditFailurePassword });
+    const failedRegistrationStart = await fetch(`${baseUrl}/api/auth/opaque/registration/start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp, Cookie: failedRegistrationStartCookie },
+      body: JSON.stringify({ currentPassword: registrationStartAuditFailurePassword, registrationRequest: failedRegistrationStartClient.registrationRequest }),
+    });
+    assert.equal(failedRegistrationStart.status, 503);
+    assert.deepEqual(await failedRegistrationStart.json(), { message: "暂时无法开始 OPAQUE 注册，请稍后重试" });
+    assert.equal(failedRegistrationStart.headers.get("set-cookie"), null);
+    assert.equal((await db.select({ id: userCredential.id }).from(userCredential).where(eq(userCredential.userId, registrationStartAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: opaqueRegistrationChallenge.id }).from(opaqueRegistrationChallenge).where(eq(opaqueRegistrationChallenge.userId, registrationStartAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, registrationStartAuditFailureUser.id), eq(authAuditEvent.eventType, "OPAQUE_REGISTRATION_STARTED"),
+    ))).length, 0);
 
     // An actual HTTP password change must fail closed when PASSWORD_CHANGED
     // cannot be appended: every credential/session/reset-token mutation shares
@@ -671,7 +1134,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       message: "如果该邮箱已注册，你将收到一封密码重置邮件。请检查收件箱。",
     });
     try {
-      await waitForCondition(async () => smtpSink.messages.some((message) => message.includes("/reset-password?token=")),
+      await waitForCondition(async () => smtpSink.messages.some((message) =>
+        message.includes("/reset-password?token=") && message.includes(legacyUser.email)),
         "legacy password-reset email delivery");
     } catch (error) {
       throw new Error([
@@ -682,7 +1146,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         "Next.js server output: " + serverOutput,
       ].join("\n"));
     }
-    const passwordResetMessage = smtpSink.messages.find((message) => message.includes("/reset-password?token="));
+    const passwordResetMessage = smtpSink.messages.find((message) =>
+      message.includes("/reset-password?token=") && message.includes(legacyUser.email));
     assert.ok(passwordResetMessage);
     const resetEmailToken = passwordResetMessage.match(/reset-password\?token=([a-f0-9]{64})/i)?.[1];
     assert.ok(resetEmailToken, "password-reset email must contain a 256-bit bearer token");
@@ -801,6 +1266,100 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       eq(authAuditEvent.userId, registeredUser.id),
       eq(authAuditEvent.eventType, "USER_REGISTERED"),
     ))).length, 1);
+
+    // A USER_REGISTERED audit failure must roll back account creation while
+    // retaining the endpoint's generic infrastructure-error response.
+    const failedRegistration = await jsonRequest(`${baseUrl}/api/auth/register`, {
+      email: failedRegistrationEmail,
+      password: randomBytes(24).toString("base64url"),
+      nickname: "Audit failure fixture",
+    });
+    assert.equal(failedRegistration.status, 500);
+    assert.deepEqual(await failedRegistration.json(), { message: "注册失败，请检查数据库配置后重试" });
+    assert.equal((await db.select({ id: user.id }).from(user).where(eq(user.email, failedRegistrationEmail))).length, 0);
+    // A successful registration-start challenge followed by an injected
+    // completion-audit failure must leave the challenge pending and credential
+    // unchanged; challenge consumption and credential replacement are atomic
+    // with OPAQUE_REGISTRATION_COMPLETED.
+    const failedRegistrationFinishLogin = await jsonRequest(`${baseUrl}/api/auth/login`, {
+      email: registrationFinishAuditFailureUser.email, password: registrationFinishAuditFailurePassword,
+    });
+    assert.equal(failedRegistrationFinishLogin.status, 200);
+    const failedRegistrationFinishCookie = failedRegistrationFinishLogin.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(failedRegistrationFinishCookie);
+    // Logout must not revoke the persisted session if its LOGOUT audit event
+    // cannot be committed. The route must fail before clearing the browser cookie.
+    const failedLogoutSessionToken = failedRegistrationFinishCookie.slice("calendar_auth=".length);
+    const failedLogout = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: "POST",
+      headers: { "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp, Cookie: failedRegistrationFinishCookie },
+    });
+    assert.equal(failedLogout.status, 500);
+    assert.equal(failedLogout.headers.get("set-cookie"), null);
+    const preservedLogoutSession = requiredAt(await db.select().from(authSession)
+      .where(eq(authSession.tokenHash, hashToken(failedLogoutSessionToken))), 0);
+    assert.equal(preservedLogoutSession.revokedAt, null);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, registrationFinishAuditFailureUser.id), eq(authAuditEvent.eventType, "LOGOUT"),
+    ))).length, 0);
+
+    // Device enrollment challenge issuance shares the audit transaction.
+    // A rejected audit insert must not leave a pending challenge.
+    const failedDeviceEnrollmentStart = await fetch(`${baseUrl}/api/auth/device-enrollment/start`, {
+      method: "POST",
+      headers: {
+        "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp,
+        Origin: baseUrl, Cookie: failedRegistrationFinishCookie,
+      },
+    });
+    assert.equal(failedDeviceEnrollmentStart.status, 503);
+    assert.deepEqual(await failedDeviceEnrollmentStart.json(), { message: "设备登记暂时不可用，请稍后重试。" });
+    assert.equal(failedDeviceEnrollmentStart.headers.get("cache-control"), "no-store");
+    assert.equal(failedDeviceEnrollmentStart.headers.get("set-cookie"), null);
+    assert.equal((await db.select({ id: deviceEnrollmentChallenge.id }).from(deviceEnrollmentChallenge)
+      .where(eq(deviceEnrollmentChallenge.userId, registrationFinishAuditFailureUser.id))).length, 0);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, registrationFinishAuditFailureUser.id),
+      eq(authAuditEvent.eventType, "DEVICE_ENROLLMENT_CHALLENGE_ISSUED"),
+    ))).length, 0);
+
+    const failedRegistrationFinishClient = opaque.client.startRegistration({ password: registrationFinishAuditFailurePassword });
+    const failedRegistrationFinishStart = await fetch(`${baseUrl}/api/auth/opaque/registration/start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp, Cookie: failedRegistrationFinishCookie },
+      body: JSON.stringify({ currentPassword: registrationFinishAuditFailurePassword, registrationRequest: failedRegistrationFinishClient.registrationRequest }),
+    });
+    assert.equal(failedRegistrationFinishStart.status, 200);
+    const failedRegistrationFinishStartPayload = await failedRegistrationFinishStart.json() as { challengeId: string; registrationResponse: string };
+    const failedRegistrationFinishRecord = opaque.client.finishRegistration({
+      clientRegistrationState: failedRegistrationFinishClient.clientRegistrationState,
+      registrationResponse: failedRegistrationFinishStartPayload.registrationResponse,
+      password: registrationFinishAuditFailurePassword, identifiers: OPAQUE_IDENTIFIERS, keyStretching: OPAQUE_KEY_STRETCHING,
+    }).registrationRecord;
+    const failedRegistrationFinish = await fetch(`${baseUrl}/api/auth/opaque/registration/finish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp, Cookie: failedRegistrationFinishCookie },
+      body: JSON.stringify({ challengeId: failedRegistrationFinishStartPayload.challengeId, registrationRecord: failedRegistrationFinishRecord }),
+    });
+    assert.equal(failedRegistrationFinish.status, 503);
+    assert.deepEqual(await failedRegistrationFinish.json(), { message: "暂时无法保存 OPAQUE 注册结果" });
+    assert.equal(failedRegistrationFinish.headers.get("cache-control"), "no-store");
+    assert.equal(failedRegistrationFinish.headers.get("set-cookie"), null);
+    const preservedRegistrationFinishChallenge = requiredAt(await db.select().from(opaqueRegistrationChallenge)
+      .where(eq(opaqueRegistrationChallenge.id, failedRegistrationFinishStartPayload.challengeId)), 0);
+    assert.equal(preservedRegistrationFinishChallenge.consumedAt, null);
+    const preservedRegistrationFinishCredential = requiredAt(await db.select({
+      authScheme: userCredential.authScheme, credentialVersion: userCredential.credentialVersion,
+      opaqueRecord: userCredential.opaqueRecord, opaqueKeyId: userCredential.opaqueKeyId,
+    }).from(userCredential).where(eq(userCredential.userId, registrationFinishAuditFailureUser.id)), 0);
+    assert.equal(preservedRegistrationFinishCredential.authScheme, "LEGACY_SCRYPT");
+    assert.equal(preservedRegistrationFinishCredential.credentialVersion, 0);
+    assert.equal(preservedRegistrationFinishCredential.opaqueRecord, null);
+    assert.equal(preservedRegistrationFinishCredential.opaqueKeyId, null);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, registrationFinishAuditFailureUser.id), eq(authAuditEvent.eventType, "OPAQUE_REGISTRATION_COMPLETED"),
+    ))).length, 0);
+
     // Exercise both OPAQUE registration handlers using an authenticated legacy account.
     const registrationPassword = randomBytes(24).toString("base64url");
     const registrationUser = await createUserWithCredential({
@@ -1341,9 +1900,11 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         eq(opaqueAccountRecovery.userId, account.id),
         eq(opaqueAccountRecovery.status, "PENDING_EMAIL"),
       ))).length === 1, "OPAQUE recovery start transaction");
-    await waitForCondition(async () => smtpSink.messages.some((message) => message.includes("/opaque-recovery/confirm#token=")),
+    await waitForCondition(async () => smtpSink.messages.some((message) =>
+      message.includes("/opaque-recovery/confirm#token=") && message.includes(account.email)),
       "OPAQUE recovery confirmation email delivery");
-    const opaqueRecoveryMessage = smtpSink.messages.find((message) => message.includes("/opaque-recovery/confirm#token="));
+    const opaqueRecoveryMessage = smtpSink.messages.find((message) =>
+      message.includes("/opaque-recovery/confirm#token=") && message.includes(account.email));
     assert.ok(opaqueRecoveryMessage);
     const recoveryTokenMatch = opaqueRecoveryMessage.match(/opaque-recovery\/confirm#token=([a-f0-9]{64})/i);
     assert.ok(recoveryTokenMatch, "OPAQUE recovery email must contain its fragment-only bearer token");

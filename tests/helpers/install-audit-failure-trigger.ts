@@ -29,7 +29,18 @@ before(async () => {
         IF jsonb_typeof(specs) <> 'array' THEN specs := jsonb_build_array(specs); END IF;
         FOR spec IN SELECT value FROM jsonb_array_elements(specs) AS entries(value) LOOP
           IF spec ->> 'table' = 'AuthAuditEvent'
-            AND to_jsonb(NEW) ->> 'userId' = spec ->> 'userId'
+            AND (
+              spec ->> 'userId' IS NULL
+              OR to_jsonb(NEW) ->> 'userId' = spec ->> 'userId'
+            )
+            AND (
+              spec ->> 'email' IS NULL
+              OR EXISTS (
+                SELECT 1 FROM public."User" AS account_row
+                WHERE account_row."id" = (to_jsonb(NEW) ->> 'userId')::uuid
+                  AND account_row."email" = spec ->> 'email'
+              )
+            )
             AND to_jsonb(NEW) ->> 'eventType' = spec ->> 'eventType' THEN
             RAISE EXCEPTION '%', spec ->> 'message';
           END IF;

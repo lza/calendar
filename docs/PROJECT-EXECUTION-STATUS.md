@@ -6993,3 +6993,27 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+## 2026-12-29 — GOV-API-001 Auth / OPAQUE consolidated HTTP failure package prepared for exact PR Shared CI
+
+- Extended the existing isolated OPAQUE HTTP integration suite with 16 event-targeted PostgreSQL audit-failure specifications spanning account registration, login/session creation, logout, device enrollment, OPAQUE login/registration, OPAQUE account recovery and password reset.
+- Added real HTTP failure assertions for account creation rollback, password reset rollback, OPAQUE challenge/session behavior, registration challenge/credential rollback, device challenge/device/session-binding rollback, logout session preservation, recovery email-token/code/challenge/credential/session rollback, and the deliberately non-atomic enumeration-safe password-reset/recovery request side effects.
+- The existing test-only PostgreSQL trigger now supports an exact email selector for the single USER_REGISTERED case because the route generates its own UUID; it resolves the email against the User row inserted in the same transaction. All other event injections remain scoped to dedicated fixture UUIDs and exact event types. Production code is unchanged.
+- Reused the existing SMTP sink, OPAQUE client/server ceremonies, key-file lifecycle, cookie-backed sessions, isolated Next.js process and sequential CI runner. No new runner, database, workflow or Docker Compose usage.
+- The 16 cases are IMPLEMENTED_PENDING_PR_SHARED_CI, not CI_VERIFIED. No local database/tests are claimed and no counters are increased. The seven previously CI-verified Account Management branches remain the verified total until exact CI logs prove these injections and assertions.
+- The package is one Auth/OPAQUE service-boundary work package. Calendar admin and Calendar user remain queued; GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged. G4 asset ownership Manifest remains unchanged.
+
+### 十阶段 × G0–G4 状态
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO 架构 | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 身份 / 授权 / 审计 / 多租户 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL 无物理外键 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 逻辑引用 / 应用层完整性 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM 权威切换 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO 分离 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar 应用 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
