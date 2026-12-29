@@ -3334,3 +3334,27 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 
 - This is one applicable failure branch for PATCH `/api/account/password`; it does not fully accept the method. Exact PR Shared CI must show the named HTTP suite/test execution and the targeted PostgreSQL injection error before the branch can be marked CI_VERIFIED.
 - No production route, service, schema, migration or runtime behavior change is intended. This remains within the sole ACTIVE GOV-API-001 item; canonical counters remain 39/39 methods with default HTTP-suite execution evidence, 0/39 without a suite, and 0/39 fully accepted. The three previously verified profile/avatar failure slices remain independently accepted; all other applicable failure/catch/rollback/fail-closed branches remain PENDING.
+
+
+## 106. GOV-API-001 — PATCH account password audit-failure rollback exact CI closeout (2026-12-29)
+
+### 106.1 Exact CI evidence
+
+- Implementation commit: `2b601db6eb89ce4784898a7b553cd5cbc1f7e9e6`.
+- PR Shared CI Run `52454430434`, Job `162268063178`: completed / success. PR #72 remains Open / Draft / Unmerged; branch HEAD and PR head match.
+- The default isolated OPAQUE/password HTTP suite executed the actual-handler path. PostgreSQL logs explicitly record `injected HTTP password change audit failure` from the isolated Next.js process.
+- HTTP PATCH `/api/account/password` assertions passed: HTTP 500 with stable body; no replacement Set-Cookie; unchanged password hash; no new UserCredential row/version; outstanding reset token preserved; original session remains unrevoked; and no successful `PASSWORD_CHANGED` audit row. Existing successful password-change control path remains passing.
+
+### 106.2 Shared CI quality gates
+
+- Core PostgreSQL integration: 153/153 passed. Governance/unit tests: 278/278 passed.
+- Typecheck, governance/database checks, Drizzle lifecycle/baseline/idempotency, AuthAuditEvent ownership/ACL, Next.js production build, temporary audit-trigger cleanup and final PostgreSQL catalog checks passed.
+- Final catalog: zero user-defined triggers and zero physical foreign-key constraints.
+- This is a test-only change; no production route, service, schema, migration or runtime behavior changed.
+
+### 106.3 Acceptance boundary and remaining work
+
+- This closes only the `PASSWORD_CHANGED` audit-append failure branch for PATCH `/api/account/password`; it does not fully accept the method.
+- Four failure branches are now CI-verified: `PROFILE_UPDATED`, `AVATAR_UPLOADED`, `AVATAR_DELETED`, and `PASSWORD_CHANGED`. Canonical GOV-API-001 counters remain 39/39 methods with default PR Shared CI HTTP-suite execution evidence, 0/39 without a suite, and 0/39 fully accepted.
+- GOV-API-001 remains the sole ACTIVE work item. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED.
+- Work-package sizing rule for the remaining scope: perform one consolidated inventory of remaining applicable HTTP failure/catch/rollback/fail-closed branches, then group related branches sharing a coherent service boundary and test harness into the largest independently reviewable package. Do not default to one endpoint or one failure branch per package. Complete source evidence, tests, blueprint, traceability/crosswalk and execution-ledger updates before creating exactly one commit for that package. Wait for that commit's exact PR Shared CI before proceeding; do not create a second ACTIVE item.
