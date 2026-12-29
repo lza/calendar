@@ -7216,3 +7216,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The 32-bucket HTTP assertions remain pending exact PR Shared CI: 17 IP buckets plus 15 secondary email/user/transaction/challenge buckets. The failed run is not acceptance evidence. Keep the current package ACTIVE and do not advance until a new exact PR Shared CI passes.
 - Source review also counted 31 route-file catch/finally syntax sites across the 18-method boundary (not 27 as previously recorded); the final method matrix will classify each site and distinguish handler failures from local parsing, best-effort SMTP, and zeroization cleanup. This is an inventory correction, not 31 independent required failure tests.
 - No local database or local tests are claimed. PR #72 remains Open / Draft / Unmerged.
+
+
+### GOV-API-001 Auth/OPAQUE 18-method package — Retry-After assertion correction
+
+- Follow-up PR Shared CI Run `52549319538` / Job `162587193719` passed the previous IP-key mismatch point: the `register:ip` request returned the expected HTTP 429 and stable rate-limit body.
+- The run then failed in the test assertion because the regular expression was over-escaped in the TypeScript source (`/^[1-9]\\d*$/`), which searched for a literal backslash plus `d` rather than decimal digits. This was a test assertion defect; the production `Retry-After` header was present and the route correctly rate-limited.
+- Corrected the expression to `/^[1-9]\d*$/`. No production rate-limit behavior or policy changed. The full 32-bucket suite remains pending exact PR Shared CI because the failing assertion stopped execution at the first IP bucket.
+- Keep the 44 audit-failure branches CI_VERIFIED at their prior exact evidence; rate-limit assertions are a separate HTTP-contract dimension and are not included in that branch count.

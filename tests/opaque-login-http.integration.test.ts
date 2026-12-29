@@ -2378,7 +2378,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
         assert.equal(response.status, 429, `${scope} did not enforce its HTTP rate limit: ${await response.clone().text()}\\n${serverOutput}`);
         assert.deepEqual(await response.json(), { message: "请求过于频繁，请稍后再试。" });
         const retryAfter = response.headers.get("retry-after");
-        assert.ok(retryAfter && /^[1-9]\\d*$/.test(retryAfter), `${scope} must return a positive Retry-After value`);
+        assert.ok(retryAfter && /^[1-9]\d*$/.test(retryAfter), `${scope} must return a positive Retry-After value`);
         assert.equal(response.headers.get("cache-control"), "no-store");
         rateLimitAssertions += 1;
       } finally {
