@@ -6752,3 +6752,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The raw job log returned by GitHub was truncated at the provider response limit before the isolated suite's individual TAP summary. The runner source and CI environment establish that the isolated suite is part of the successful test command; no per-test TAP count is asserted from the truncated log.
 - Stage 1 G4 remains IN_PROGRESS; GOV-API-001 remains the sole ACTIVE work item. PR #72 remains Open / Draft / Unmerged. No local database or local tests were used.
 
+
+
+## 2026-12-29 — GOV-API-001 legacy password-reset HTTP suite CI closeout
+
+- Exact test correction commit: `8eec9678a17734cefab6b0421b2e7a87d8a19b00`; PR Shared CI Run `52335599373` / Job `161865474208` completed successfully.
+- The isolated `tests/opaque-login-http.integration.test.ts` reported 1/1 passed, 0 failed and 0 skipped. Actual HTTP POST `/api/auth/forgot-password` and POST `/api/auth/reset-password` now have default PR Shared CI execution evidence, including SMTP quoted-printable decoding, reset link/token extraction, token digest persistence, successful consumption, replay rejection, credential/session state and audit outcome.
+- The test also verifies that failed legacy login creates no new session and leaves no active session while preserving revoked historical Session records.
+- Updated unique method count: **33/39** methods have exact default PR Shared CI HTTP-suite execution evidence; **6/39** have no HTTP suite; **0/39** are fully accepted. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
+- GOV-API-001 remains the sole ACTIVE work item. Stage 1 G4 remains IN_PROGRESS; Stage 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests were used.

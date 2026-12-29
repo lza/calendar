@@ -18258,12 +18258,12 @@
   },
   "httpAcceptanceEvidence": {
     "workItem": "GOV-API-001",
-    "sourceCommit": "36ef963b72631aceeb24b2d5aef5ce408434532d",
+    "sourceCommit": "8eec9678a17734cefab6b0421b2e7a87d8a19b00",
     "pullRequest": 72,
     "workflow": {
       "event": "pull_request",
-      "runId": 52324177897,
-      "jobId": 161826250985,
+      "runId": 52335599373,
+      "jobId": 161865474208,
       "conclusion": "success"
     },
     "suite": "tests/opaque-login-http.integration.test.ts",
@@ -18272,9 +18272,27 @@
     "counters": {
       "routeHandlerPaths": 31,
       "httpMethods": 39,
-      "methodsWithDefaultPrSharedCiHttpSuiteExecutionEvidence": 31,
-      "methodsWithoutHttpSuite": 8,
+      "methodsWithDefaultPrSharedCiHttpSuiteExecutionEvidence": 33,
+      "methodsWithoutHttpSuite": 6,
       "fullyAcceptedMethods": 0
+    },
+    "latestBatch": {
+      "commit": "8eec9678a17734cefab6b0421b2e7a87d8a19b00",
+      "runId": 52335599373,
+      "jobId": 161865474208,
+      "conclusion": "success",
+      "testFile": "tests/opaque-login-http.integration.test.ts",
+      "testSummary": { "tests": 1, "pass": 1, "fail": 0, "skipped": 0 },
+      "newlyCoveredMethods": [
+        "POST /api/auth/forgot-password",
+        "POST /api/auth/reset-password"
+      ],
+      "additionalAssertions": [
+        "SMTP quoted-printable message decoding and reset URL/token extraction",
+        "reset token digest persistence and successful HTTP consumption",
+        "single-use replay rejection and credential/session/audit state",
+        "failed legacy login creates no new session and leaves no active session"
+      ]
     },
     "acceptanceBoundary": "Suite execution evidence only. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending."
   }

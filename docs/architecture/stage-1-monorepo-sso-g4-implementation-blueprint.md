@@ -3193,3 +3193,13 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - Execution evidence remains 31/39 unique methods; 8/39 have no HTTP suite; 0/39 are fully accepted. This is not full route acceptance: HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING.
 - The CI job log retrieval was capped before the isolated suite's individual TAP summary; the invocation is established by the checked-in runner and CI environment, while the exact job success establishes that the runner exited successfully. No unsupported per-test count is asserted here.
 - GOV-API-001 remains the sole ACTIVE work item. No other queued G4 work item is activated. PR #72 remains Open / Draft / Unmerged.
+
+
+## 98. GOV-API-001 — Legacy password-reset email HTTP coverage and exact CI closeout (2026-12-29)
+
+- The exact corrective test commit is `8eec9678a17734cefab6b0421b2e7a87d8a19b00`. PR Shared CI Run `52335599373`, Job `161865474208`, completed with conclusion `success`; TypeScript checks, PostgreSQL integration tests and production build completed in the same quality-gate job.
+- The isolated `tests/opaque-login-http.integration.test.ts` reported 1 test, 1 pass, 0 failures and 0 skipped. The actual-handler flow now exercises POST `/api/auth/forgot-password` and POST `/api/auth/reset-password`: it verifies SMTP delivery, quoted-printable decoding, reset URL/token extraction, digest-only token persistence, HTTP token consumption, replay rejection, credential/session changes and audit outcome.
+- The same test verifies the failed legacy login does not create a session and leaves no active session. Historical revoked Session rows are intentionally retained; the assertion compares before/after row counts rather than incorrectly requiring the table to contain one row.
+- The two password-reset methods are newly added to the unique actual-handler execution evidence. Current count: 33/39 methods with exact default PR Shared CI HTTP-suite execution evidence; 6/39 without an HTTP suite; 0/39 fully accepted.
+- This remains suite execution evidence, not full acceptance. HTTP-layer DB/audit failure injection and applicable catch/rollback/fail-closed branches remain pending. PostgreSQL integration logs also show the existing audit-failure injection tests executing; they do not substitute for missing per-route HTTP failure assertions.
+- GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS. PR #72 remains Open / Draft / Unmerged. No local database or local tests were used.
