@@ -3838,3 +3838,9 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - The exact implementation commit's default PR Shared CI must pass Typecheck, all four isolated HTTP suites, governance/unit tests, core PostgreSQL integration tests, Drizzle lifecycle/baseline/idempotency and DB policy, AuthAuditEvent ACL/trigger cleanup and Next.js production build.
 - Do not increment full method acceptance from 34/39 until the exact PR Shared CI succeeds and logs prove the Calendar user suite passed with the extended scenarios. Preserve all 44 audit-failure branch proofs.
 - On success, mark the five Calendar user methods FULLY_ACCEPTED and GOV-API-001 39/39, then close GOV-API-001. Only after that closeout may the existing 13 REVIEW_REQUIRED asset/logger-owner dispositions be activated serially. PR #72 remains Open / Draft / Unmerged.
+
+
+### 118.5 CI correction — exact matrix evidence pointers
+
+- Initial Run `52575190068` / Job `162677419078` stopped at the first traceability validator because the GOV-API-001 matrix row claimed the 44 CI-verified audit-failure branches without carrying the exact branch-evidence commit SHA and workflow Run in the same evidence cell.
+- Corrected the matrix row to point to commit `adcee4373d845ae494f52f23e326245f6198b0b0` / Run `52542623584` for the 44 branch proofs, and commit `838b932285cd2f037b07584e0444e81393ff4dc6` / Run `52569431397` for the previously accepted 34 methods. No test or production code changed; the five Calendar user methods remain pending until a full exact PR Shared CI succeeds.

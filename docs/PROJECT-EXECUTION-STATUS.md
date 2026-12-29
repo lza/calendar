@@ -7332,3 +7332,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Catch/finally classification: five Route Handler catches are transactional fail-closed; shared bounded JSON reader has two catches and one cleanup finally plus two best-effort reader-cancel catches; proxy has two malformed Origin/Referer parse catches that fail closed. Service transaction callbacks contain no local catches; thrown audit failures roll back all business/audit writes.
 - No production route/service/schema/migration/runtime behavior changed. Existing 44 audit-failure branches remain CI_VERIFIED; counters remain 34/39 fully accepted until exact PR Shared CI succeeds. Canonical inventory remains 31 route files / 39 methods, 39/39 suite-executed, 0/39 without suite, 5 methods awaiting full acceptance.
 - This remains the sole ACTIVE sub-package within GOV-API-001. The 13 REVIEW_REQUIRED asset/logger-owner dispositions remain blocked until 39/39 methods are accepted. PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.
+
+
+## CI correction — Calendar user package traceability evidence pointer
+
+- Initial implementation HEAD `76270d4ab473bc60468937a4265d9f9aee51c1b6` PR Shared CI Run `52575190068` / Job `162677419078` failed at the first `Validate global requirement traceability matrix` gate. The validator requires any matrix row claiming `CI_VERIFIED` to carry its exact commit SHA and workflow Run in the same evidence cell.
+- The GOV-API-001 row now explicitly binds the 44 audit-failure branches to commit `adcee4373d845ae494f52f23e326245f6198b0b0` / Run `52542623584`, and the 34 fully accepted methods to commit `838b932285cd2f037b07584e0444e81393ff4dc6` / Run `52569431397`. No acceptance count changes; Calendar user five-method extension remains pending exact Shared CI.
+- This was a documentation-evidence validator failure only; downstream Typecheck, PostgreSQL, HTTP suites and build were not run in that attempt. Re-run the exact PR Shared CI after this correction.
