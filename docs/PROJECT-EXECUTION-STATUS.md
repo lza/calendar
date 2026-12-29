@@ -6918,3 +6918,28 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 当前 GOV-GOVERNANCE-004 强化条款 G0/G1/G2 已完成；G3 实现已提交，精确 SHA 的 PR Shared CI 待验收。不得在 CI 成功前关闭本项或恢复 GOV-API-001。
 - 文档登记册 `DOCUMENT-STATUS-REGISTRY.json` 已包含 ADR-034 的 AUTHORITATIVE 条目，且 registry policy 已载明完整工作包规则；本次无需新增登记条目。
 - 当前唯一 ACTIVE 仍为 GOV-GOVERNANCE-004；GOV-API-001 继续 BLOCKED。Stage 1 G4 保持 IN_PROGRESS；Stages 2–10 保持 NOT_STARTED。
+
+
+## 2026-12-29 — GOV-GOVERNANCE-004 G3 CI closeout and GOV-API-001 reactivation
+
+- GOV-GOVERNANCE-004 complete-work-package amendment G0–G3 is COMPLETE. Exact G3 commit `e5953c9452b1a7c94724529236c1c870010140d9`, PR Shared CI Run `52464907293` / Job `162302434937`: completed / success, no failed steps. The six required active-work-item fields and the new missing/duplicate/empty negative tests passed the existing policy 100% line/branch/function coverage gate.
+- GOV-API-001 is reactivated as the sole ACTIVE work item. A consolidated source inventory reviewed all 31 Route Handler files: Account management 6 files / 8 methods / 8 catch-finally sites; Calendar admin 6 / 10 / 12; Auth/OPAQUE 16 / 16 / 27; Calendar user 3 / 5 / 5; total 31 files / 39 methods / 52 catch-finally syntax sites. These syntax sites are not automatically 52 applicable failure branches.
+- Canonical HTTP counters remain 39/39 methods with default PR Shared CI suite execution evidence, 0/39 without suite, 0/39 fully accepted. Four audit-failure branches are CI-verified: PROFILE_UPDATED, AVATAR_UPLOADED, AVATAR_DELETED, PASSWORD_CHANGED.
+- Current complete Account Management package: add HTTP failure/fail-closed assertions for AVATAR_ACCESSED (avatar GET), DEVICES_LISTED (devices GET), and DEVICE_REVOKED (device DELETE) to the existing `tests/account-management-http.integration.test.ts` harness. The package includes source/service evidence, failure transport, response and database/session rollback assertions, success controls, blueprint/matrix/ledger updates, and exactly one commit.
+- Auth/OPAQUE, Calendar admin, and Calendar user remain queued inside GOV-API-001, serially ordered by the existing G4 plan; no parallel ACTIVE item. Do not start the next service group before the current package's exact PR Shared CI succeeds.
+- PR #72 remains Open / Draft / Unmerged. No local DB or local tests are claimed.
+
+### 十阶段 × G0–G4 状态
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO 架构 | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 身份 / 授权 / 审计 / 多租户 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL 无物理外键 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 逻辑引用 / 应用层完整性 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM 权威切换 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO 分离 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar 应用 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |

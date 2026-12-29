@@ -76,4 +76,13 @@
 
 - 现有 `scripts/lib/single-active-work-item-policy.mjs` 已扩展为强制验证六项唯一且非空字段：原有目标/边界、验收条件、完成后的唯一下一项，以及完整工作包范围、聚合依据、必要拆分说明。
 - `tests/single-active-work-item-policy.test.mjs` 为新增三项字段逐项增加缺失、重复、空值负向断言；原有正向、结构、GOV ID、章节边界和跨行误匹配测试保留。
-- 复用现有 `pnpm governance:test-single-active-work-item` 与 Shared CI job，不新增 workflow 或平行检查器。该提交精确 SHA 的 PR Shared CI 尚待运行；在 CI 通过前 G3 不得标记完成。
+- 复用现有 `pnpm governance:test-single-active-work-item` 与 Shared CI job，不新增 workflow 或平行检查器。精确提交 `e5953c9452b1a7c94724529236c1c870010140d9` 的 PR Shared CI Run `52464907293` / Job `162302434937` 于 2026-12-29 completed / success；G3 验收通过。
+
+
+### 本次强化条款 G3 精确 CI 收口（2026-12-29）
+
+- G3 强化实现提交：`e5953c9452b1a7c94724529236c1c870010140d9`。
+- PR Shared CI Run `52464907293` / Job `162302434937`：completed / success；无失败步骤。
+- 检查器对六项活动工作项字段的唯一性和非空性校验已在精确 SHA 上通过现有 Shared CI；三个新增工作包字段的缺失、重复、空值负向测试及既有策略测试均通过 100% line/branch/function coverage 门槛。
+- 本次强化 amendment G0/G1/G2/G3：COMPLETE；GOV-GOVERNANCE-004 关闭。既有 ADR-034 G0–G3 治理基线持续有效。
+- PR #72 继续保持 Open / Draft / Unmerged；本收口不改变 PR 生命周期。

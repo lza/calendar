@@ -3358,3 +3358,42 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 - Four failure branches are now CI-verified: `PROFILE_UPDATED`, `AVATAR_UPLOADED`, `AVATAR_DELETED`, and `PASSWORD_CHANGED`. Canonical GOV-API-001 counters remain 39/39 methods with default PR Shared CI HTTP-suite execution evidence, 0/39 without a suite, and 0/39 fully accepted.
 - GOV-API-001 remains the sole ACTIVE work item. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED.
 - Work-package sizing rule for the remaining scope: perform one consolidated inventory of remaining applicable HTTP failure/catch/rollback/fail-closed branches, then group related branches sharing a coherent service boundary and test harness into the largest independently reviewable package. Do not default to one endpoint or one failure branch per package. Complete source evidence, tests, blueprint, traceability/crosswalk and execution-ledger updates before creating exactly one commit for that package. Wait for that commit's exact PR Shared CI before proceeding; do not create a second ACTIVE item.
+
+
+## 107. GOV-API-001 — consolidated 31-route source inventory and next complete package (2026-12-29)
+
+### 107.1 GOV-GOVERNANCE-004 dependency closeout
+
+- GOV-GOVERNANCE-004 complete-work-package amendment G0–G3 is complete. Exact commit `e5953c9452b1a7c94724529236c1c870010140d9`, PR Shared CI Run `52464907293`, Job `162302434937`: completed / success, no failed steps.
+- The complete-work-package declaration fields are now enforced by the existing single-active-work-item policy and Shared CI. GOV-API-001 is reactivated as the sole ACTIVE item; no second GOV item is opened.
+
+### 107.2 Consolidated Route Handler source inventory
+
+All 31 `app/api/**/route.ts` source files were inspected on the current branch. The actual HTTP method inventory remains 39 unique methods and reconciles to the existing four default HTTP integration suites:
+
+| Service / test boundary | Route files | HTTP methods | catch/finally syntax sites | Existing HTTP suite |
+|---|---:|---:|---:|---|
+| Account management | 6 | 8 | 8 | `tests/account-management-http.integration.test.ts` |
+| Calendar admin | 6 | 10 | 12 | `tests/calendar-admin-http.integration.test.ts` |
+| Auth / OPAQUE | 16 | 16 | 27 | `tests/opaque-login-http.integration.test.ts` plus existing auth integration suites |
+| Calendar user | 3 | 5 | 5 | `tests/calendar-user-http.integration.test.ts` |
+| **Total** | **31** | **39** | **52** | Four existing HTTP suite boundaries |
+
+The 52 count is a source-level count of `catch` / `finally` syntax sites, not a claim that every site is a distinct applicable failure branch. Each site must be classified by whether it affects an HTTP outcome, database state, audit outcome, session/credential state, or a fail-closed boundary. Local parsing/cleanup catches and finally blocks must not be misclassified as database rollback gaps.
+
+Canonical suite execution evidence remains 39/39 unique methods executed in default PR Shared CI, 0/39 without a suite, and 0/39 fully accepted. Four real HTTP audit-append failure branches are already CI-verified: `PROFILE_UPDATED` (Run `52436673204`), `AVATAR_UPLOADED` (Run `52443319921`), `AVATAR_DELETED` (Run `52445815250`), and `PASSWORD_CHANGED` (Run `52454430434`). These branch-level proofs do not imply full method acceptance.
+
+### 107.3 Account management source evidence and next complete package
+
+- `app/api/account/avatar/route.ts` GET calls `readUserAvatarWithAudit` and has no local catch. `lib/security/account-profile-audit.ts` reads avatar state and appends `AVATAR_ACCESSED` in the same transaction. If the append fails, the handler must fail closed and must not return avatar bytes; the actual HTTP suite should assert HTTP 500 and no response payload disclosure.
+- `app/api/account/devices/route.ts` GET calls `listAuthDevicesWithAudit`. `lib/security/account-devices.ts` reads the owner-scoped device DTO and appends `DEVICES_LISTED` in one transaction. An audit append failure must prevent the device list from being returned; the HTTP suite should assert the failure response and absence of a successful `DEVICES_LISTED` row.
+- `app/api/account/devices/[deviceId]/route.ts` DELETE calls `revokeAuthDevice`, then destroys the current session only after the transaction succeeds. `lib/security/auth-persistence.ts` updates the device, sessions, secure channels, enrollment challenges and recovery challenges, then appends `DEVICE_REVOKED` within the same transaction. The route maps failure to HTTP 503. Injected audit failure must roll back every state transition, preserve the actor session, and leave no successful `DEVICE_REVOKED` row.
+- Existing `tests/account-management-http.integration.test.ts` already starts an isolated Next.js process, uses PostgreSQL startup-GUC audit-failure injection scoped by fixture user/event type, and covers profile/avatar audit rollback branches plus device list and device ownership behavior. Extend this same suite and its existing fixture/trigger transport; do not create a new runner or test harness.
+
+**Current complete package:** add the three HTTP failure/fail-closed cases above—`AVATAR_ACCESSED`, `DEVICES_LISTED`, and `DEVICE_REVOKED`—to the existing Account Management HTTP suite. Include all related source evidence, isolated failure injection, response assertions, database/session rollback assertions, success controls, this blueprint update, central matrix update and execution-ledger closeout in one package and one commit. No production route/service/schema behavior change is planned unless source evidence reveals a correctness defect that must be separately documented before implementation.
+
+### 107.4 Objective package boundaries and queued groups
+
+The remaining source inventory is grouped only at genuine independent service and HTTP-test boundaries: Account Management (currently ACTIVE), Auth/OPAQUE, Calendar admin, and Calendar user. These groups use different service/state models and isolated HTTP suite fixtures; combining all of them into one test package would prevent common failure diagnosis and coherent acceptance. They remain serial packages under the single GOV-API-001 work item, not parallel ACTIVE items. The next group cannot be activated until the current Account Management package's exact PR Shared CI succeeds and its matrix/ledger evidence is closed.
+
+No local PostgreSQL database or local tests are claimed. PR #72 remains Open / Draft / Unmerged.
