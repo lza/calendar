@@ -3593,3 +3593,10 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - No production route, service, schema, migration, runtime or test behavior changed. The four existing HTTP harnesses and current Shared CI were reused; no new runner or database was introduced.
 - The next action remains within the sole ACTIVE GOV-API-001 item: use this corrected 39-method crosswalk to inventory residual method-level gaps and select the largest independently reviewable complete package. Do not activate the queued 13 REVIEW_REQUIRED asset/logger-owner disposition work until GOV-API-001 reaches 39/39 fully accepted.
 - PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.
+
+
+### CI correction — GOV-API-001 evidence crosswalk validator contract (2026-12-29)
+
+- Exact PR Shared CI Run `52538251630` / Job `162549014213` failed only at `Validate global requirement traceability matrix`.
+- The checker did not recognize Markdown-backticked SHA/Run tokens in the GOV-API-001 evidence cell and requires the exact ACTIVE work-item labels `完整工作包范围（含纳入项/排除项）`, `聚合依据（共同目标/服务边界/测试边界/验收依赖）`, and `必要拆分说明（无则明确写无；有则写客观理由、边界和依赖）`.
+- Corrected only the traceability document field syntax; no project status, evidence count, runtime, tests, or package scope changed. Wait for the corrected exact PR Shared CI before proceeding.

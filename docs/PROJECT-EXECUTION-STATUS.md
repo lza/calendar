@@ -7158,3 +7158,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Canonical counters remain 31 route files / 39 methods; 39/39 suite-executed; 0/39 without suite; **0/39 fully accepted**. 本包只纠正证据权威，不将 suite execution 或 branch-level failure proof升级为 method-level acceptance。
 - 本包仅更新 Manifest、蓝图、中央追踪矩阵和本执行台账；没有生产源码、测试行为、schema、migration、runtime 或 workflow 变化。PR #72 保持 Open / Draft / Unmerged；未运行或声称本地 DB/测试。
 - Package status: DOCUMENTATION_COMPLETE_PENDING_EXACT_PR_SHARED_CI. CI 通过后继续在 GOV-API-001 内基于 39-method crosswalk 盘点 residual acceptance gaps；13 项 REVIEW_REQUIRED asset/logger-owner disposition 仍不得提前激活。
+
+
+## 2026-12-29 — GOV-API-001 evidence-crosswalk CI validator correction
+
+- The first documentation reconciliation commit `51664e71b9b32354ac36627c9ef12119ded66a11` was evaluated by PR Shared CI Run `52538251630`, Job `162549014213`, which failed only at `Validate global requirement traceability matrix`.
+- Validator diagnostics: GOV-API-001 evidence cell did not recognize the commit SHA / workflow Run because the values were Markdown-backticked; the ACTIVE work-item block used descriptive labels rather than the exact required field labels for package scope, aggregation basis, and split rationale.
+- Corrected the evidence cell to plain SHA and Run/Job tokens and restored the exact governance field labels. No source code, test behavior, manifest evidence, requirement status, or package scope changed.
+- The failed run is not acceptance evidence. The corrected documentation commit must pass its exact PR Shared CI before this evidence-reconciliation package is closed or another package is selected.
