@@ -3686,3 +3686,11 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 
 - After aligning the parent test's trusted IP header with the isolated Next.js child, Run `52549319538` / Job `162587193719` returned the expected 429 and stable body for `register:ip`. It then failed because the test regex was over-escaped as `/^[1-9]\\d*$/`, matching a literal backslash instead of decimal digits.
 - The assertion is corrected to `/^[1-9]\d*$/`. This is test-only; production `Retry-After` generation is unchanged. Exact PR Shared CI must still execute all 32 bucket assertions before they are marked verified.
+
+
+### 115.6 Additional HTTP contract gaps consolidated into the same package
+
+- Source/test reconciliation found that the default-budget body parser's HTTP 413 mapping was not yet asserted for OPAQUE login finish and the three OPAQUE email/code-recovery endpoints. The shared helper is already unit-tested; this package adds actual HTTP requests for the 12 KiB login-finish limit and the default 16 KiB recovery limits, without duplicating route-specific parser implementations.
+- The raw malformed-JSON `readLimitedJson` result is now asserted through an actual registration HTTP request (400 with the stable public body).
+- The feature-disabled route suite previously covered only OPAQUE login start/finish. The actual isolated Next.js HTTP process is now restarted with `OPAQUE_PROTOTYPE_ENABLED=false`; all ten OPAQUE login, registration, recovery, and recovery-code methods are called with their per-route IP buckets pre-seeded at the configured ceiling. Each must still return its documented 404 body, issue no cookie, and leave the bucket unchanged. This proves the feature gate executes before rate limiting, authentication, parsing and service side effects.
+- These additions remain within the same 18-method Auth/OPAQUE state-machine and HTTP harness boundary. They do not create a new runner, database, workflow, or production behavior change.

@@ -539,7 +539,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       { table: "AuthAuditEvent", userId: registrationFinishAuditFailureUser.id, eventType: "LOGOUT", message: "injected HTTP logout audit failure" },
     ]), "utf8").toString("base64");
 
-    const launchServer = () => {
+    const launchServer = (opaquePrototypeEnabled = true) => {
       const server = spawn(process.execPath, [
         path.join(process.cwd(), "node_modules/next/dist/bin/next"),
         "dev",
@@ -554,7 +554,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
           AUTH_KEY_FILE: keyFile,
           AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
           PGOPTIONS: [process.env["PGOPTIONS"]?.trim(), "-c carve_time.audit_failure_b64=" + passwordAuditFailureSpec].filter(Boolean).join(" "),
-          OPAQUE_PROTOTYPE_ENABLED: "true",
+          OPAQUE_PROTOTYPE_ENABLED: opaquePrototypeEnabled ? "true" : "false",
           NEXT_DIST_DIR: distDir,
           NEXT_TELEMETRY_DISABLED: "1",
           SMTP_HOST: "127.0.0.1",
@@ -2507,6 +2507,106 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       challengeId: randomUUID(), registrationRecord: "A".repeat(41 * 1024),
     }, nextRateLimitIp());
     assert.equal(opaqueRecoveryRegistrationFinishOversized.status, 413);
+
+    // The 12 KiB OPAQUE login-finish budget and the default 16 KiB
+    // OPAQUE email/code-recovery budgets are asserted at the real HTTP boundary.
+    const opaqueDefaultLimitCases = [
+      { path: "/api/auth/opaque/login/finish", maxBytes: 12 * 1024 },
+      { path: "/api/auth/opaque/recovery/start", maxBytes: 16 * 1024 },
+      { path: "/api/auth/opaque/recovery/confirm-email", maxBytes: 16 * 1024 },
+      { path: "/api/auth/opaque/recovery/verify-code", maxBytes: 16 * 1024 },
+    ];
+    for (const item of opaqueDefaultLimitCases) {
+      const response = await jsonRequest(
+        `${baseUrl}${item.path}`,
+        { payload: "x".repeat(item.maxBytes) },
+        nextRateLimitIp(),
+      );
+      assert.equal(response.status, 413, `${item.path} must enforce its configured streaming body limit`);
+      assert.deepEqual(await response.json(), { message: "请求内容过大" });
+    }
+
+    // The shared bounded JSON reader maps malformed UTF-8/JSON input to HTTP 400.
+    const malformedJsonResponse = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "same-origin",
+        "X-Real-IP": nextRateLimitIp(),
+      },
+      body: "{",
+    });
+    assert.equal(malformedJsonResponse.status, 400);
+    assert.deepEqual(await malformedJsonResponse.json(), { message: "请求内容必须是合法 JSON" });
+
+    // Reboot the actual Next.js process with the prototype disabled. Seed every
+    // OPAQUE IP bucket at its ceiling first: the feature gate must win before
+    // rate limiting, authentication, parsing, SMTP or database side effects.
+    if (child) await stopServer(child);
+    child = launchServer(false);
+    await waitForServer(child, baseUrl);
+
+    const disabledOpaqueIp = "192.0.2.250";
+    const previousTrustedHeader = process.env.AUTH_TRUSTED_CLIENT_IP_HEADER;
+    process.env.AUTH_TRUSTED_CLIENT_IP_HEADER = "x-real-ip";
+    let disabledOpaqueIpIdentifier: string;
+    try {
+      disabledOpaqueIpIdentifier = getClientIp(new Request(baseUrl, {
+        headers: { "X-Real-IP": disabledOpaqueIp },
+      }));
+    } finally {
+      if (previousTrustedHeader === undefined) delete process.env.AUTH_TRUSTED_CLIENT_IP_HEADER;
+      else process.env.AUTH_TRUSTED_CLIENT_IP_HEADER = previousTrustedHeader;
+    }
+
+    const disabledOpaqueRoutes = [
+      { path: "/api/auth/opaque/login/start", scope: "opaque-login-start:ip", limit: 20, message: "OPAQUE 原型接口尚未启用" },
+      { path: "/api/auth/opaque/login/finish", scope: "opaque-login-finish:ip", limit: 20, message: "OPAQUE 原型接口尚未启用" },
+      { path: "/api/auth/opaque/registration/start", scope: "opaque-register-start:ip", limit: 5, message: "OPAQUE 原型接口尚未启用" },
+      { path: "/api/auth/opaque/registration/finish", scope: "opaque-register-finish:ip", limit: 5, message: "OPAQUE 原型接口尚未启用" },
+      { path: "/api/auth/opaque/recovery/start", scope: "opaque-recovery-start:ip", limit: 10, message: "Not found" },
+      { path: "/api/auth/opaque/recovery/confirm-email", scope: "opaque-recovery-confirm:ip", limit: 20, message: "Not found" },
+      { path: "/api/auth/opaque/recovery/verify-code", scope: "opaque-recovery-code:ip", limit: 20, message: "Not found" },
+      { path: "/api/auth/opaque/recovery/registration/start", scope: "opaque-recovery-registration-start:ip", limit: 5, message: "OPAQUE 原型接口尚未启用" },
+      { path: "/api/auth/opaque/recovery/registration/finish", scope: "opaque-recovery-registration-finish:ip", limit: 5, message: "OPAQUE 原型接口尚未启用" },
+      { path: "/api/account/opaque-recovery-codes", scope: "opaque-recovery-codes:ip", limit: 5, message: "Not found" },
+    ] as const;
+    const disabledBucketKeys: string[] = [];
+    const disabledBucketTime = new Date();
+    try {
+      for (const route of disabledOpaqueRoutes) {
+        const key = createHash("sha256")
+          .update(`${route.scope}:${disabledOpaqueIpIdentifier.trim().toLowerCase()}`)
+          .digest("hex");
+        disabledBucketKeys.push(key);
+        await db.insert(authRateLimit).values({
+          key,
+          count: route.limit,
+          windowStartedAt: disabledBucketTime,
+          updatedAt: disabledBucketTime,
+        }).onConflictDoUpdate({
+          target: authRateLimit.key,
+          set: { count: route.limit, windowStartedAt: disabledBucketTime, updatedAt: disabledBucketTime },
+        });
+      }
+
+      for (const route of disabledOpaqueRoutes) {
+        const response = await jsonRequest(`${baseUrl}${route.path}`, {}, disabledOpaqueIp);
+        assert.equal(response.status, 404, `${route.path} must remain unavailable when OPAQUE is disabled`);
+        assert.deepEqual(await response.json(), { message: route.message });
+        assert.equal(response.headers.get("set-cookie"), null);
+        const key = createHash("sha256")
+          .update(`${route.scope}:${disabledOpaqueIpIdentifier.trim().toLowerCase()}`)
+          .digest("hex");
+        const bucket = requiredAt(await db.select({ count: authRateLimit.count })
+          .from(authRateLimit).where(eq(authRateLimit.key, key)), 0);
+        assert.equal(bucket.count, route.limit, `${route.path} must return before consuming its rate-limit bucket`);
+      }
+    } finally {
+      for (const key of disabledBucketKeys) {
+        await db.delete(authRateLimit).where(eq(authRateLimit.key, key));
+      }
+    }
 
     // /api/auth/logout intentionally declares no rate-limit bucket; its
     // authentication/session and immutable-audit outcomes are asserted above.
