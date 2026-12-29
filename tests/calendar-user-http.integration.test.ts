@@ -109,7 +109,7 @@ test("Calendar user Route Handlers expose HTTP, ownership, persistence and audit
     const ownerToken = await session(ownerId);
     const failureToken = await session(failureUserId);
     const failureFestivalId = randomUUID();
-    const failureFestivalName = "Audit rollback festival " + randomUUID();
+    const failureFestivalName = "Rollback " + randomUUID();
     await db.insert(customFestival).values({
       id: failureFestivalId, userId: failureUserId, name: failureFestivalName,
       startDate: new Date("2027-08-01T00:00:00.000Z"),

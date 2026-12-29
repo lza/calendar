@@ -7110,3 +7110,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Extended only the existing `tests/calendar-user-http.integration.test.ts` isolated Next.js suite. Reused the existing PostgreSQL startup-GUC audit-failure trigger, dedicated USER fixture and cookie-backed session. No new runner, workflow, database, production route/service/schema change or Docker Compose use.
 - Added five exact event-targeted failures and actual HTTP assertions: list fails closed; create rolls back its row; update preserves original fields; delete preserves the row; settings save creates no partial row. Existing successful USER/ADMIN, ownership, DTO and validation controls remain.
 - Status: IMPLEMENTED_PENDING_PR_SHARED_CI. Do not increment verified branches until exact CI logs prove all five injections and assertions. Existing verified total remains 37; canonical inventory 31 route files / 39 methods, 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted. GOV-API-001 remains sole ACTIVE; Calendar user is current sub-package. PR #72 remains Open / Draft / Unmerged. No local database/tests are claimed.
+
+
+## 2026-12-29 — GOV-API-001 Calendar user HTTP fixture correction after Shared CI failure
+
+- Exact PR Shared CI Run `52502740162`, Job `162428518050`, completed / failure at commit `423b76103a7403c7651a0b9f67457fbfa80d9824`.
+- Typecheck and all preceding governance/database/Drizzle gates passed. Core PostgreSQL integration reported 152 passed / 1 failed. The sole failure occurred during Calendar user HTTP test fixture setup, before the isolated Next.js HTTP assertions: `failureFestivalName` used the 15-character prefix `Audit rollback festival ` plus a 36-character UUID, exceeding the existing `CustomFestival.name VARCHAR(50)` limit.
+- Corrected the test-only fixture name to the bounded `Rollback ` prefix plus UUID (45 characters). No production behavior, schema, migration, workflow, or acceptance scope changed.
+- This failed run is not acceptance evidence: the five Calendar user audit-failure HTTP cases were not reached. Keep the package `IMPLEMENTED_PENDING_PR_SHARED_CI`, verified audit-failure count at **37**, and do not close or start another work package until a new exact PR Shared CI passes and confirms all five injected failures and assertions.
+- PR #72 remains Open / Draft / Unmerged. No local database or local tests are claimed.

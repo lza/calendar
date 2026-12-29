@@ -3539,3 +3539,6 @@ No local PostgreSQL database or local tests are claimed. PR #72 remains Open / D
 
 - Status: IMPLEMENTED_PENDING_PR_SHARED_CI. Exact CI must show all five PostgreSQL injections and the isolated Calendar user HTTP suite passing before branch counters increase or this package closes.
 - Verified branch count remains 37; canonical inventory 31 route files / 39 methods, 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted. GOV-API-001 is sole ACTIVE; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
+
+
+**CI correction record (2026-12-29):** PR Shared CI Run `52502740162` / Job `162428518050` failed in the Calendar user test fixture setup, before the HTTP suite ran. The fixture name exceeded `CustomFestival.name VARCHAR(50)` because its 15-character prefix plus UUID exceeded the column bound. The test-only fixture was shortened to `Rollback ` + UUID (45 characters). This run does not verify any of the five new HTTP failure cases; keep status pending and the verified counter at 37 until a subsequent exact PR Shared CI succeeds.
