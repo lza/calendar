@@ -7294,3 +7294,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - CI corrections in Runs 52562498766 (traceability split-heading label), 52562948589 (UUID Set typing), and 52564748122 (duplicate annual fixture variable) were test/documentation-only; final exact acceptance is Run `52565164971`. No production/runtime behavior changed.
 - Calendar admin package CLOSED. GOV-API-001 remains the sole ACTIVE Stage 1 G4 item; next package is Account Management 6-method full HTTP contract acceptance, followed by Calendar user 5 methods. The 13 REVIEW_REQUIRED asset/logger-owner items remain blocked until 39/39 methods are fully accepted.
 - PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.
+
+
+## 2026-12-30 — GOV-API-001 Account Management 6-method full HTTP contract implementation pending CI
+
+- Activated only after Calendar admin 10/10 methods were formally closed and its exact documentation-closeout PR Shared CI Run 52566840461 passed.
+- Source review reconciled six methods across profile PATCH, avatar GET/POST/DELETE, devices GET and device DELETE. Four route catch blocks / zero finally blocks; multipart parser and rate-limit cleanup catch/finally behavior is classified in blueprint §117.
+- HTTP suite extension adds expired/revoked sessions, all four mutation CSRF guards, per-user rate-limit outcomes for profile/avatar POST+DELETE/device list/device revoke, multipart request ceiling distinct from file ceiling, concurrent device-revoke replay, and audit actor/session/device metadata.
+- Existing six audit-failure injection cases remain part of the suite. Package is not accepted until exact PR Shared CI succeeds; GOV-API-001 remains the sole ACTIVE item and counts remain 28/39.

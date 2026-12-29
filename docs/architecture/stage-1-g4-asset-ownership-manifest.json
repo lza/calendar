@@ -7395,7 +7395,61 @@
           "prSharedCiRunId": 52253892300,
           "prSharedCiJobId": 161591331610,
           "httpSuiteExecutedMethodCount": 6,
-          "fullyAcceptedMethodCount": 0
+          "fullyAcceptedMethodCount": 0,
+          "sourceReview": {
+            "routeMethods": 6,
+            "routeFiles": 4,
+            "routeCatchBlocks": 4,
+            "routeFinallyBlocks": 0,
+            "multipartReaderCatchBlocks": 2,
+            "multipartReaderFinallyBlocks": 2,
+            "avatarParserCatchBlocks": 0,
+            "avatarParserFinallyBlocks": 0,
+            "rateLimitCleanupBestEffortCatchBlocks": 1,
+            "rateLimitPolicy": {
+              "profilePatch": {
+                "ip": 30,
+                "user": 20,
+                "window": "1h"
+              },
+              "avatarWrite": {
+                "ip": 30,
+                "user": 10,
+                "window": "1h",
+                "sharedBy": [
+                  "POST",
+                  "DELETE"
+                ]
+              },
+              "deviceList": {
+                "ip": 120,
+                "user": 120,
+                "window": "1h"
+              },
+              "deviceRevoke": {
+                "ip": 30,
+                "user": 10,
+                "window": "1h"
+              },
+              "avatarGet": "none"
+            },
+            "sideEffects": "All profile/avatar/device state and audit writes are PostgreSQL transactions; no SMTP/external HTTP/deferred work/object storage. Device revocation transaction cascades to sessions, secure channels, recovery challenges and pending enrollment challenges; current-session cookie is cleared after device transaction.",
+            "responseContract": "Profile PATCH JSON; avatar GET private no-store raw bytes, avatar POST/DELETE JSON; devices GET and device DELETE no-store. Do not invent Cache-Control for profile or avatar mutation."
+          },
+          "pendingImplementation": {
+            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+            "testFile": "tests/account-management-http.integration.test.ts",
+            "methods": 6,
+            "additions": [
+              "Expired/revoked session responses for all six methods.",
+              "Cross-site proxy rejection for all four mutation methods with no-store/security headers and unchanged DB state.",
+              "Profile 20/user rate limit, avatar shared POST/DELETE 10/user limit, devices GET 120/user limit, device DELETE 10/user limit; Retry-After/no-store and no mutation on blocked request.",
+              "Multipart request byte ceiling distinct from 2 MiB file-size ceiling.",
+              "Concurrent replay of one device-revoke request yields one state-changing winner and one 404, with one audit row.",
+              "Success audit rows assert session/device actor context; failure-injection rollback remains for all six methods."
+            ],
+            "outstanding": "Exact PR Shared CI for the extended HTTP suite; check Typecheck, formatting, 240-second suite timeout and all four suites."
+          }
         },
         "completedMethodCount": 28,
         "implementedPendingCiMethodCount": 0,

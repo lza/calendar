@@ -399,6 +399,7 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     uploadForm.append("avatar", new Blob([pngBytes], { type: "image/png" }), "avatar.png");
     const avatarUpload = await send("/api/account/avatar", { method: "POST", body: uploadForm }, currentSession.token);
     assert.equal(avatarUpload.status, 200, serverOutput);
+    assert.equal(avatarUpload.headers.get("set-cookie"), null);
     assert.deepEqual(await avatarUpload.json(), { success: true });
 
     const [storedAvatar] = await db.select({
@@ -417,6 +418,7 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
 
     const avatarDelete = await send("/api/account/avatar", { method: "DELETE" }, currentSession.token);
     assert.equal(avatarDelete.status, 200);
+    assert.equal(avatarDelete.headers.get("set-cookie"), null);
     assert.deepEqual(await avatarDelete.json(), { success: true });
     const [deletedAvatar] = await db.select({
       avatarData: user.avatarData,
@@ -472,6 +474,7 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.equal(failedDeviceRevoke.status, 503, serverOutput);
     assert.deepEqual(await failedDeviceRevoke.json(), { message: "设备撤销暂时不可用，请稍后重试。" });
     assert.equal(failedDeviceRevoke.headers.get("set-cookie"), null);
+    assert.equal(failedDeviceRevoke.headers.get("Cache-Control"), "no-store");
     const [deviceAfterFailedRevoke] = await db.select({ status: authDevice.status, revokedAt: authDevice.revokedAt })
       .from(authDevice).where(eq(authDevice.id, deviceRevokeTargetDevice));
     assert.equal(deviceAfterFailedRevoke?.status, "ACTIVE");
@@ -512,6 +515,8 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.equal(currentBody.revoked, true);
     assert.equal(currentBody.currentSessionRevoked, true);
     assert.ok((revokeCurrent.headers.get("set-cookie") ?? "").includes("calendar_auth="));
+    assert.equal(revokeCurrent.headers.get("Cache-Control"), "no-store");
+    assert.equal(revokeCurrent.headers.get("Pragma"), "no-cache");
     const [currentSessionRow] = await db.select({ revokedAt: authSession.revokedAt })
       .from(authSession).where(eq(authSession.id, currentSession.id));
     assert.ok(currentSessionRow?.revokedAt);
@@ -527,7 +532,12 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.equal(avatarAccessEvents.length, 3);
     assert.equal(avatarAccessEvents.some((event) => (event.metadata as Record<string, unknown>)["found"] === true), true);
     assert.equal(avatarAccessEvents.some((event) => (event.metadata as Record<string, unknown>)["found"] === false), true);
-    assert.equal(events.filter((event) => event.eventType === "AVATAR_DELETED").length, 1);
+    assert.equal(avatarAccessEvents.every((event) => event.result === "SUCCESS" && event.sessionId === currentSession.id && event.deviceId === deviceA), true);
+    const avatarDeleteEvent = events.find((event) => event.eventType === "AVATAR_DELETED");
+    assert.ok(avatarDeleteEvent);
+    assert.equal(avatarDeleteEvent.result, "SUCCESS");
+    assert.equal(avatarDeleteEvent.sessionId, currentSession.id);
+    assert.equal(avatarDeleteEvent.deviceId, deviceA);
     const listedEvent = events.find((event) => event.eventType === "DEVICES_LISTED");
     assert.ok(listedEvent);
     assert.equal((listedEvent.metadata as Record<string, unknown>)["deviceCount"], 2);
