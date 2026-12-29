@@ -6967,3 +6967,29 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+## 2026-12-29 — GOV-API-001 Account Management package exact CI closeout
+
+- Exact implementation commit `fffce4dd50a383e05db38ec7121db730365f70ec`; PR Shared CI Run `52469853971` / Job `162318603382`: completed / success. Push CI Run `52469846734`: success. PR #72 remains Open / Draft / Unmerged; branch and PR head match.
+- The actual Account Management HTTP test passed. PostgreSQL logs explicitly contain `injected HTTP avatar access audit failure`, `injected HTTP device list audit failure`, and `injected HTTP device revoke audit failure` from the isolated Next.js process.
+- Assertions passed: avatar GET HTTP 500/no PNG disclosure/no AVATAR_ACCESSED row; device-list GET HTTP 500/no fixture DTO disclosure/no DEVICES_LISTED row; device DELETE HTTP 503/stable body/no replacement cookie/device ACTIVE/target and actor sessions unrevoked/no DEVICE_REVOKED row. Existing success controls passed.
+- Shared CI passed 279 governance/unit tests, 153 core PostgreSQL integration tests, isolated OPAQUE HTTP suite 1/1, Typecheck, governance/database checks, Drizzle lifecycle/baseline/idempotency, AuthAuditEvent ownership/ACL, Next.js production build, temporary trigger cleanup and final catalog checks (zero user-defined triggers; zero physical foreign keys).
+- Seven HTTP audit-failure branches are now CI-verified: PROFILE_UPDATED, AVATAR_UPLOADED, AVATAR_DELETED, PASSWORD_CHANGED, AVATAR_ACCESSED, DEVICES_LISTED and DEVICE_REVOKED. Canonical counters remain 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted; branch-level evidence is not full method acceptance.
+- The Account Management package is CLOSED. GOV-API-001 remains the sole ACTIVE work item; the next complete sub-package is Auth/OPAQUE, using the existing isolated `tests/opaque-login-http.integration.test.ts` harness. Its 16 routes / 16 methods / 27 catch-finally syntax sites have been source-reviewed and classified in G4 blueprint §109; syntax sites are not assumed to be independent rollback branches.
+- Auth/OPAQUE package scope: actual HTTP failure/fail-closed acceptance for applicable transactional audit events and state transitions; reuse the existing multi-spec PostgreSQL startup-GUC transport, SMTP sink, OPAQUE ceremony fixtures, key-file lifecycle and isolated Next.js server. Local parsing, secret-zeroization finally blocks, expected unique-race normalization and best-effort SMTP/breaker catches are excluded from transactional rollback classification unless further evidence shows a correctness gap.
+- Calendar admin and Calendar user remain queued serially after Auth/OPAQUE. No local database or local tests are claimed. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
+
+### 十阶段 × G0–G4 状态
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO 架构 | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 身份 / 授权 / 审计 / 多租户 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL 无物理外键 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 逻辑引用 / 应用层完整性 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM 权威切换 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO 分离 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar 应用 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
