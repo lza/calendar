@@ -10832,6 +10832,32 @@
         "conclusion": "success",
         "methods": 10,
         "interpretation": "All ten actual-handler methods executed in default PR Shared CI. Partial HTTP evidence only; route-specific DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING."
+      },
+      "pendingImplementation": {
+        "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+        "testFile": "tests/calendar-admin-http.integration.test.ts",
+        "methodCount": 10,
+        "sourceReview": {
+          "routeMethods": 10,
+          "routeCatchBlocks": 12,
+          "versionServiceCatchBlocks": 2,
+          "readLimitedJsonCatchBlocks": 3,
+          "readLimitedJsonFinallyBlocks": 2,
+          "proxyOriginParsingCatchBlocks": 2,
+          "rateLimit": "NOT_APPLICABLE: none of the ten Calendar admin handlers calls enforceAuthRateLimit; the repository auth-rate-limit policy table excludes these routes. Do not expect 429 or Retry-After.",
+          "bodyParsing": "Six JSON-consuming methods use readLimitedJson: ChinaFestival POST/PATCH and annual/statutory import/PATCH; imports use 1 MiB byte limits, other mutations use 16 KiB. YAML request schema additionally caps yamlText at 250,000 characters.",
+          "sideEffects": "Business mutation and success audit append share a DB transaction; version not-found/concurrent rejections append CALENDAR_OPERATION_REJECTED in a separate follow-up transaction. External SMTP/deferred work is not used.",
+          "csrf": "proxy.ts rejects cross-site POST/PATCH/DELETE before route authentication/body parsing with 403, Cache-Control no-store; security headers apply globally."
+        },
+        "addedHttpAssertions": [
+          "All nine mutating methods reject cross-site requests before state changes; proxy security headers, no-store and no Set-Cookie verified.",
+          "All six JSON-consuming methods exercise malformed JSON 400 and configured byte-limit 413 over actual HTTP.",
+          "Anonymous and USER requests are rejected before malformed body parsing.",
+          "Annual and statutory duplicate version conflicts, invalid semantic YAML and identifier rejection are asserted.",
+          "Annual same-year and statutory overlapping-version activation are exercised concurrently through HTTP and final DB state is checked.",
+          "Successful audit rows assert SUCCESS, sessionId, deviceId and operationKey; missing version mutations assert FAILURE rejection audit metadata."
+        ],
+        "outstanding": "Exact PR Shared CI result and any fixture/format corrections; retain all ten methods as not fully accepted until exact HEAD Shared CI succeeds."
       }
     },
     "ssoRouteAcceptanceAudit": {

@@ -7247,3 +7247,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Reuse the existing isolated Calendar admin HTTP suite, PostgreSQL startup-GUC audit-failure transport and fixtures. Preserve 15 CI-verified audit-failure branches but do not treat them as full method acceptance.
 - One complete package across all ten methods; no split by route, resource family, parser, audit event or test case. Account Management 6 methods and Calendar user 5 methods remain serially queued.
 - GOV-API-001 remains sole ACTIVE; Stage 1 G4 IN_PROGRESS; Stages 2–10 NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
+
+
+## 2026-12-30 — GOV-API-001 Calendar admin 10-method full HTTP contract implementation pending exact Shared CI
+
+- Reconciled all ten methods across six Route Handler files, the Calendar domain services, YAML/Zod schemas, bounded JSON reader, global proxy and existing audit-failure injection harness.
+- Added actual HTTP assertions for cross-site POST/PATCH/DELETE rejection across all nine mutation methods, security headers/no-store/no-cookie behavior, malformed JSON and byte limits across all six JSON-consuming methods, auth/role-before-body ordering, duplicate-version conflict and semantic YAML validation, annual same-year and statutory overlapping-window concurrent activation, and SUCCESS/FAILURE audit metadata including session/device/operationKey.
+- Source-backed non-applicability: no Calendar admin method invokes the auth rate limiter; no 429/Retry-After contract applies. No SMTP/deferred side effect, session issuance or cookie mutation exists in this service boundary. Cache behavior is not given an invented route-specific contract.
+- Existing 15 Calendar admin audit-failure branches remain CI_VERIFIED; this package adds no new audit-failure branch count. GOV-API-001 remains 18/39 fully accepted until the exact PR Shared CI for this implementation succeeds.
+- Route/service source classification: 12 route catch blocks, two version-service concurrency-normalization catch blocks, three bounded-reader catch blocks/two cleanup finally blocks, and two proxy Origin/Referer parse catches. All are classified in blueprint §116.2; no production behavior change is currently intended.
+- Calendar admin remains the sole ACTIVE sub-package under GOV-API-001. Account Management six methods and Calendar user five methods remain serially queued. PR #72 remains Open / Draft / Unmerged; no local database or local tests are claimed.

@@ -89,11 +89,20 @@ test("Calendar admin Route Handlers expose HTTP, authorization, persistence and 
   };
   const send = (route: string, init: RequestInit = {}, token?: string) => {
     const headers = new Headers(init.headers);
-    headers.set("Sec-Fetch-Site", "same-origin");
+    if (!headers.has("Sec-Fetch-Site")) headers.set("Sec-Fetch-Site", "same-origin");
     headers.set("X-Real-IP", ip);
     if (token) headers.set("Cookie", "calendar_auth=" + token);
     return fetch(base + route, { ...init, headers });
   };
+  const sendCrossSite = (route: string, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+    headers.set("Sec-Fetch-Site", "cross-site");
+    headers.set("X-Real-IP", ip);
+    return fetch(base + route, { ...init, headers });
+  };
+  const rawJson = (method: string, body: string): RequestInit => ({
+    method, headers: { "Content-Type": "application/json" }, body,
+  });
   const json = (method: string, body: unknown): RequestInit => ({
     method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
@@ -115,7 +124,7 @@ holidayPeriods:
 makeupWorkdays:
   - "${year}-01-31"
 `;
-  const statutoryYaml = (version: string) => `kind: cn.statutory-holiday-rules
+  const statutoryYaml = (version: string, effectiveFrom = "1900-01-01", effectiveTo = "1900-12-31") => `kind: cn.statutory-holiday-rules
 schemaVersion: 1
 country: CN
 version: "${version}"
@@ -124,8 +133,8 @@ legalBasis:
   authority: "国务院"
   documentNo: "HTTP-TEST-STATUTORY"
   issuedAt: "1899-11-10"
-  effectiveFrom: "1900-01-01"
-  effectiveTo: "1900-12-31"
+  effectiveFrom: "${effectiveFrom}"
+  effectiveTo: "${effectiveTo}"
   sourceUrl: "https://example.gov.cn/statutory"
 rules:
   - id: new-year
@@ -261,6 +270,67 @@ rules:
     assert.equal((await send("/api/admin/holiday-rules/import", json("POST", {}), userToken)).status, 403);
     assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), json("PATCH", {}), userToken)).status, 403);
     assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), { method: "DELETE" }, userToken)).status, 403);
+
+    // Global proxy security contract: all nine mutating admin methods reject cross-site requests before auth/body/DB work.
+    const crossFestivalId = await seedFestival("cross-site-" + randomUUID().slice(0, 8), "Cross-site fixture", true);
+    const crossAnnualId = await seedAnnual(adminId, 1980, "cross-annual-" + randomUUID().slice(0, 8), true);
+    const crossStatutoryId = await seedStatutory(adminId, "cross-statutory-" + randomUUID().slice(0, 8), "1981-01-01", "1981-12-31", true);
+    const blockedFestivalKey = "blocked-" + randomUUID().slice(0, 8);
+    const blockedAnnualVersion = "blocked-" + randomUUID().slice(0, 8);
+    const blockedStatutoryVersion = "blocked-" + randomUUID().slice(0, 8);
+    const crossSiteResponses = await Promise.all([
+      sendCrossSite("/api/admin/china-festivals", json("POST", { key: blockedFestivalKey, name: "Blocked", dateRule: { type: "solar-fixed", month: 1, day: 1 }, sortOrder: 1 })),
+      sendCrossSite("/api/admin/china-festivals/" + crossFestivalId, json("PATCH", { name: "Blocked" })),
+      sendCrossSite("/api/admin/china-festivals/" + crossFestivalId, { method: "DELETE" }),
+      sendCrossSite("/api/admin/annual-schedules/import", json("POST", { yamlText: annualYaml(blockedAnnualVersion, 1982) })),
+      sendCrossSite("/api/admin/annual-schedules/" + crossAnnualId, json("PATCH", { isActive: false })),
+      sendCrossSite("/api/admin/annual-schedules/" + crossAnnualId, { method: "DELETE" }),
+      sendCrossSite("/api/admin/holiday-rules/import", json("POST", { yamlText: statutoryYaml(blockedStatutoryVersion, "1983-01-01", "1983-12-31") })),
+      sendCrossSite("/api/admin/holiday-rules/" + crossStatutoryId, json("PATCH", { isActive: false })),
+      sendCrossSite("/api/admin/holiday-rules/" + crossStatutoryId, { method: "DELETE" }),
+    ]);
+    for (const response of crossSiteResponses) {
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(response.headers.get("x-frame-options"), "DENY");
+      assert.equal(response.headers.get("set-cookie"), null);
+    }
+    assert.equal((await db.select({ id: chinaFestival.id }).from(chinaFestival).where(eq(chinaFestival.key, blockedFestivalKey))).length, 0);
+    assert.equal((await db.select({ id: annualHolidaySchedule.id }).from(annualHolidaySchedule).where(eq(annualHolidaySchedule.version, blockedAnnualVersion))).length, 0);
+    assert.equal((await db.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet).where(eq(statutoryRuleSet.version, blockedStatutoryVersion))).length, 0);
+    const [crossAnnual] = await db.select({ isActive: annualHolidaySchedule.isActive }).from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, crossAnnualId));
+    const [crossStatutory] = await db.select({ isActive: statutoryRuleSet.isActive }).from(statutoryRuleSet).where(eq(statutoryRuleSet.id, crossStatutoryId));
+    assert.equal(crossAnnual?.isActive, true);
+    assert.equal(crossStatutory?.isActive, true);
+
+    // Malformed JSON and byte ceilings are exercised through the real HTTP handlers.
+    const tooLargeDefault = JSON.stringify({ payload: "x".repeat(16 * 1024) });
+    const tooLargeImport = JSON.stringify({ yamlText: "x".repeat(1024 * 1024) });
+    const parserCases: Array<[string, RequestInit, number]> = [
+      ["/api/admin/china-festivals", rawJson("POST", "{"), 400],
+      ["/api/admin/china-festivals", rawJson("POST", tooLargeDefault), 413],
+      ["/api/admin/china-festivals/" + crossFestivalId, rawJson("PATCH", "{"), 400],
+      ["/api/admin/china-festivals/" + crossFestivalId, rawJson("PATCH", tooLargeDefault), 413],
+      ["/api/admin/annual-schedules/import", rawJson("POST", "{"), 400],
+      ["/api/admin/annual-schedules/import", rawJson("POST", tooLargeImport), 413],
+      ["/api/admin/annual-schedules/" + crossAnnualId, rawJson("PATCH", "{"), 400],
+      ["/api/admin/annual-schedules/" + crossAnnualId, rawJson("PATCH", tooLargeDefault), 413],
+      ["/api/admin/holiday-rules/import", rawJson("POST", "{"), 400],
+      ["/api/admin/holiday-rules/import", rawJson("POST", tooLargeImport), 413],
+      ["/api/admin/holiday-rules/" + crossStatutoryId, rawJson("PATCH", "{"), 400],
+      ["/api/admin/holiday-rules/" + crossStatutoryId, rawJson("PATCH", tooLargeDefault), 413],
+    ];
+    for (const [route, init, expected] of parserCases) {
+      const response = await send(route, init, adminToken);
+      assert.equal(response.status, expected, route);
+      assert.match(response.headers.get("content-type") ?? "", /^application\/json/i);
+      assert.equal(response.headers.get("set-cookie"), null);
+    }
+    assert.equal((await send("/api/admin/china-festivals", rawJson("POST", "{"))).status, 401);
+    assert.equal((await send("/api/admin/china-festivals", rawJson("POST", "{"), userToken)).status, 403);
+    assert.equal((await send("/api/admin/annual-schedules/import", rawJson("POST", "{"), userToken)).status, 403);
+    assert.equal((await send("/api/admin/holiday-rules/import", rawJson("POST", "{"), userToken)).status, 403);
 
     // Targeted audit-append failures run under a separate ADMIN principal.
     // Each actual HTTP request must preserve the pre-call business state.
@@ -471,6 +541,8 @@ rules:
     // Both YAML import methods are invoked over HTTP and read back from PostgreSQL.
     const annualVersion = "http-" + randomUUID().slice(0, 12);
     assert.equal((await send("/api/admin/annual-schedules/import", json("POST", { yamlText: "kind: [" }), adminToken)).status, 422);
+    const invalidAnnual = annualYaml("invalid-" + randomUUID().slice(0, 8), 1908).replace('startDate: "1908-01-01"', 'startDate: "1908-01-04"');
+    assert.equal((await send("/api/admin/annual-schedules/import", json("POST", { yamlText: invalidAnnual }), adminToken)).status, 422);
     const annualImport = await send("/api/admin/annual-schedules/import", json("POST", { yamlText: annualYaml(annualVersion) }), adminToken);
     assert.equal(annualImport.status, 201, output);
     const annualBody = await annualImport.json() as { id: string; version: string; year: number; holidayCount: number; makeupCount: number };
@@ -478,10 +550,14 @@ rules:
     assert.equal(annualBody.year, 1900);
     assert.equal(annualBody.holidayCount, 1);
     assert.equal(annualBody.makeupCount, 1);
+    assert.equal((await send("/api/admin/annual-schedules/import", json("POST", { yamlText: annualYaml(annualVersion) }), adminToken)).status, 409);
+    const priorAnnualId = await seedAnnual(adminId, 1900, "prior-" + randomUUID().slice(0, 8), true);
     const annualActivation = await send("/api/admin/annual-schedules/" + annualBody.id,
       json("PATCH", { isActive: true }), adminToken);
     assert.equal(annualActivation.status, 200, output);
     assert.deepEqual(await annualActivation.json(), { id: annualBody.id, isActive: true });
+    const [priorAnnual] = await db.select({ isActive: annualHolidaySchedule.isActive }).from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, priorAnnualId));
+    assert.equal(priorAnnual?.isActive, false);
     assert.equal((await send("/api/admin/annual-schedules/" + annualBody.id, json("PATCH", { isActive: "false" }), adminToken)).status, 422);
     const annualPatch = await send("/api/admin/annual-schedules/" + annualBody.id, json("PATCH", { isActive: false }), adminToken);
     assert.equal(annualPatch.status, 200, output);
@@ -495,20 +571,36 @@ rules:
     assert.deepEqual(await annualDelete.json(), { success: true, id: annualBody.id });
     const [missingAnnual] = await db.select({ id: annualHolidaySchedule.id }).from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annualBody.id));
     assert.equal(missingAnnual, undefined);
+    assert.equal((await send("/api/admin/annual-schedules/not-a-uuid", { method: "DELETE" }, adminToken)).status, 422);
+    assert.equal((await send("/api/admin/annual-schedules/" + randomUUID(), json("PATCH", { isActive: true }), adminToken)).status, 404);
     assert.equal((await send("/api/admin/annual-schedules/" + randomUUID(), { method: "DELETE" }, adminToken)).status, 404);
+    const concurrentAnnualA = await seedAnnual(adminId, 1906, "concurrent-a-" + randomUUID().slice(0, 8), false);
+    const concurrentAnnualB = await seedAnnual(adminId, 1906, "concurrent-b-" + randomUUID().slice(0, 8), false);
+    const annualConcurrent = await Promise.all([
+      send("/api/admin/annual-schedules/" + concurrentAnnualA, json("PATCH", { isActive: true }), adminToken),
+      send("/api/admin/annual-schedules/" + concurrentAnnualB, json("PATCH", { isActive: true }), adminToken),
+    ]);
+    assert.deepEqual(annualConcurrent.map((response) => response.status), [200, 200]);
+    const annualConcurrentRows = await db.select({ isActive: annualHolidaySchedule.isActive }).from(annualHolidaySchedule).where(eq(annualHolidaySchedule.year, 1906));
+    assert.equal(annualConcurrentRows.filter((row) => row.isActive).length, 1);
 
     const statutoryVersion = "http-" + randomUUID().slice(0, 12);
     assert.equal((await send("/api/admin/holiday-rules/import", json("POST", { yamlText: "kind: [" }), adminToken)).status, 422);
+    assert.equal((await send("/api/admin/holiday-rules/import", json("POST", { yamlText: statutoryYaml("invalid-" + randomUUID().slice(0, 8), "1900-12-31", "1900-01-01") }), adminToken)).status, 422);
     const statutoryImport = await send("/api/admin/holiday-rules/import", json("POST", { yamlText: statutoryYaml(statutoryVersion) }), adminToken);
     assert.equal(statutoryImport.status, 201, output);
     const statutoryBody = await statutoryImport.json() as { id: string; version: string; effectiveFrom: string; count: number };
     assert.equal(statutoryBody.version, statutoryVersion);
     assert.equal(statutoryBody.effectiveFrom, "1900-01-01");
     assert.equal(statutoryBody.count, 1);
+    assert.equal((await send("/api/admin/holiday-rules/import", json("POST", { yamlText: statutoryYaml(statutoryVersion) }), adminToken)).status, 409);
+    const priorStatutoryId = await seedStatutory(adminId, "prior-" + randomUUID().slice(0, 8), "1900-01-01", "1900-12-31", true);
     const statutoryActivation = await send("/api/admin/holiday-rules/" + statutoryBody.id,
       json("PATCH", { isActive: true }), adminToken);
     assert.equal(statutoryActivation.status, 200, output);
     assert.deepEqual(await statutoryActivation.json(), { id: statutoryBody.id, isActive: true });
+    const [priorStatutory] = await db.select({ isActive: statutoryRuleSet.isActive }).from(statutoryRuleSet).where(eq(statutoryRuleSet.id, priorStatutoryId));
+    assert.equal(priorStatutory?.isActive, false);
     assert.equal((await send("/api/admin/holiday-rules/" + statutoryBody.id, json("PATCH", { isActive: "false" }), adminToken)).status, 422);
     const statutoryPatch = await send("/api/admin/holiday-rules/" + statutoryBody.id, json("PATCH", { isActive: false }), adminToken);
     assert.equal(statutoryPatch.status, 200, output);
@@ -521,7 +613,19 @@ rules:
     assert.deepEqual(await statutoryDelete.json(), { success: true, id: statutoryBody.id });
     const [missingStatutory] = await db.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutoryBody.id));
     assert.equal(missingStatutory, undefined);
+    assert.equal((await send("/api/admin/holiday-rules/not-a-uuid", { method: "DELETE" }, adminToken)).status, 422);
+    assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), json("PATCH", { isActive: true }), adminToken)).status, 404);
     assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), { method: "DELETE" }, adminToken)).status, 404);
+    const concurrentStatutoryA = await seedStatutory(adminId, "concurrent-a-" + randomUUID().slice(0, 8), "1970-01-01", "1970-12-31", false);
+    const concurrentStatutoryB = await seedStatutory(adminId, "concurrent-b-" + randomUUID().slice(0, 8), "1970-06-01", "1970-09-30", false);
+    const statutoryConcurrent = await Promise.all([
+      send("/api/admin/holiday-rules/" + concurrentStatutoryA, json("PATCH", { isActive: true }), adminToken),
+      send("/api/admin/holiday-rules/" + concurrentStatutoryB, json("PATCH", { isActive: true }), adminToken),
+    ]);
+    assert.deepEqual(statutoryConcurrent.map((response) => response.status), [200, 200]);
+    const statutoryRows = await db.select({ id: statutoryRuleSet.id, isActive: statutoryRuleSet.isActive }).from(statutoryRuleSet).where(eq(statutoryRuleSet.country, "CN"));
+    const concurrentIds = new Set([concurrentStatutoryA, concurrentStatutoryB]);
+    assert.equal(statutoryRows.filter((row) => concurrentIds.has(row.id) && row.isActive).length, 1);
 
     // Every successful handler has a persisted operationKey and business event.
     const events = await db.select().from(authAuditEvent).where(eq(authAuditEvent.userId, adminId));
@@ -541,11 +645,28 @@ rules:
       ["STATUTORY_RULE_SET_DEACTIVATED", "calendar.admin.holidayrules.id.patch"],
       ["STATUTORY_RULE_SET_DELETED", "calendar.admin.holidayrules.id.delete"],
     ] as const;
+    const [adminSession] = await db.select({ id: authSession.id }).from(authSession).where(eq(authSession.tokenHash, hashToken(adminToken)));
+    assert.ok(adminSession);
     for (const [eventType, operationKey] of expected) {
       const event = events.find((item) => item.eventType === eventType);
       assert.ok(event, "missing audit event " + eventType);
+      assert.equal(event.result, "SUCCESS");
+      assert.equal(event.sessionId, adminSession.id);
+      assert.equal(event.deviceId, null);
       assert.equal((event.metadata as Record<string, unknown>)["operationKey"], operationKey);
     }
+    const rejectedEvents = events.filter((item) => item.eventType === "CALENDAR_OPERATION_REJECTED");
+    const rejectedMetadata = rejectedEvents.map((item) => item.metadata as Record<string, unknown>);
+    for (const [operationKey, resourceType] of [
+      ["calendar.admin.annualschedules.id.patch", "ANNUAL_SCHEDULE"],
+      ["calendar.admin.annualschedules.id.delete", "ANNUAL_SCHEDULE"],
+      ["calendar.admin.holidayrules.id.patch", "STATUTORY_RULE_SET"],
+      ["calendar.admin.holidayrules.id.delete", "STATUTORY_RULE_SET"],
+    ] as const) {
+      assert.ok(rejectedMetadata.some((metadata) => metadata["operationKey"] === operationKey
+        && metadata["resourceType"] === resourceType && metadata["reasonCode"] === "TARGET_NOT_FOUND"));
+    }
+    assert.equal(rejectedEvents.every((item) => item.result === "FAILURE" && item.sessionId === adminSession.id), true);
 
 
   } finally {

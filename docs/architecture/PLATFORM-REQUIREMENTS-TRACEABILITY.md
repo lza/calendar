@@ -52,12 +52,12 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 
 - ACTIVE_WORK_ITEM: GOV-API-001 — Stage 1 G4：31 个 Route Handler 路径 / 39 个唯一 HTTP 方法的完整实际 HTTP acceptance。
 - 目标/边界：完成全部 39 个方法的逐方法 HTTP 契约、适用失败/事务回滚/fail-closed/重放/并发和外部副作用验收；不得以 suite 执行或单一 branch proof 替代完整方法验收。
-- 当前证据：精确 HEAD a072c19fc8c63233a37450bdf6b803544f97ead3 的 PR Shared CI Run 52555518775 / Job 162608786771 success；Auth/OPAQUE 18/18 方法 FULLY_ACCEPTED；总计 18/39 fully accepted、21 待验收；39/39 默认 suite 执行、0/39 无 suite；44 个 audit-failure branches CI_VERIFIED（Account 7、Auth/OPAQUE 17、Calendar admin 15、Calendar user 5）。Auth/OPAQUE HTTP suite 同时验证 32 个 rate-limit buckets、10 个 feature-disabled OPAQUE methods、SMTP failure/deferred behavior 和全部 31 个 catch/finally sites 的分类。
-- 验收条件：每个方法具备真实 HTTP 成功/适用失败 status/body、headers/cookies/cache、认证授权顺序、限流与 Retry-After、请求解析/Zod、数据库/会话/凭据 before-after、审计与回滚、适用 retry/replay/concurrency/deferred SMTP 结果；不适用项需有源码证据和理由；最终 GOV-API-001 达到 39/39 fully accepted。
+- 当前证据：Auth/OPAQUE 18/18 方法 FULLY_ACCEPTED（PR Shared CI Run 52555518775 success）；Calendar admin 10-method HTTP package 已完成源码审查和测试扩展，等待精确提交的 PR Shared CI。总计仍为 18/39 fully accepted、21 待验收；39/39 默认 suite 执行、0/39 无 suite；44 个 audit-failure branches CI_VERIFIED（Account 7、Auth/OPAQUE 17、Calendar admin 15、Calendar user 5）。
+- 验收条件：每个方法具备真实 HTTP 成功/适用失败 status/body、headers/cookies/cache、认证授权顺序、适用限流、请求解析/Zod、数据库 before-after、审计与回滚、适用 retry/replay/concurrency 结果；不适用项需有源码证据和理由；最终 GOV-API-001 达到 39/39 fully accepted。
 - 完成后的唯一下一项：GOV-API-001 达到 39/39 fully accepted 并正式关闭后，才激活既有 G4 队列中的 13 项 REVIEW_REQUIRED asset/logger-owner disposition；不得提前或并行激活。
-- 完整工作包范围（含纳入项/排除项）：当前子包为 Calendar admin 10-method complete HTTP contract acceptance。纳入 GET/POST /api/admin/china-festivals、PATCH/DELETE /api/admin/china-festivals/[id]、POST /api/admin/annual-schedules/import、PATCH/DELETE /api/admin/annual-schedules/[id]、POST /api/admin/holiday-rules/import、PATCH/DELETE /api/admin/holiday-rules/[id]；逐方法核对 HTTP status/body/DTO/headers/cache、认证与管理员授权顺序、role/scope、rate limit/Retry-After、bounded YAML/JSON/Zod/语义验证、版本激活/停用与重叠、DB before-after、审计元数据/结果/rollback、idempotency/replay/concurrency。排除 Account Management 6 方法与 Calendar user 5 方法（作为后续串行包），不新增生产 runtime/schema/migration/部署行为，除非源码证据证明真实缺陷并先记录影响。
-- 聚合依据（共同目标/服务边界/测试边界/验收依赖）：10 个方法共享 Calendar admin 资源与版本生命周期、授权策略、审计管线、PostgreSQL 事务边界和既有单一 HTTP suite；是剩余边界中最大且可独立验收的单元。
-- 必要拆分说明（无则明确写无；有则写客观理由、边界和依赖）：无。本工作包不按 route file、资源类型、YAML parser、audit event 或单个测试拆分；Account Management 与 Calendar user 因服务/状态模型和测试边界不同，作为后续串行工作包，不并行 ACTIVE。
+- 完整工作包范围（含纳入项/排除项）：当前子包为 Calendar admin 10-method complete HTTP contract acceptance。纳入 GET/POST /api/admin/china-festivals、PATCH/DELETE /api/admin/china-festivals/[id]、POST /api/admin/annual-schedules/import、PATCH/DELETE /api/admin/annual-schedules/[id]、POST /api/admin/holiday-rules/import、PATCH/DELETE /api/admin/holiday-rules/[id]；逐方法核对 status/body/DTO/headers/cookies、认证授权顺序、bounded JSON/YAML/Zod、版本生命周期/并发、DB before-after、审计元数据/结果/rollback。限流不适用（源码无 enforcement）；代理跨站保护适用。排除 Account Management 6 方法与 Calendar user 5 方法（后续串行包），不新增生产 runtime/schema/migration/部署行为。
+- 聚合依据（共同目标/服务边界/测试边界/验收依赖）：10 个方法共享 Calendar admin 资源与版本生命周期、授权策略、审计管线、PostgreSQL 事务边界和既有单一 HTTP suite；是最大且可独立验收的单元。
+- 必要拆分说明：无。本工作包不按 route file、资源类型、YAML parser、audit event 或单个测试拆分；Account Management 与 Calendar user 因服务/状态模型和测试边界不同，作为后续串行工作包，不并行 ACTIVE。
 
 ## 十阶段 × G0–G4 逐项追踪矩阵（现有中央矩阵的阶段视图）
 
