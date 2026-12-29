@@ -6908,3 +6908,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+
+## 2026-12-29 — GOV-GOVERNANCE-004 完整工作包门禁 G3 实现提交（等待精确 SHA CI）
+
+- 前置文档基线提交 `4869a1fc6899137cbd997720e328fe19cbe41a39` 的 PR Shared CI Run `52463890279` / Job `162299078015`：completed / success；同一 SHA 的另一条 CI Run `52463883105`：success。PR #72 保持 Open / Draft / Unmerged。
+- 完成现有单一活动工作项策略模块扩展：强制六项字段唯一且非空，新增三个完整工作包字段校验；测试对三个新字段分别覆盖缺失、重复和空值路径。
+- 复用既有 `pnpm governance:test-single-active-work-item`，其 100% line/branch/function coverage 门槛和现有 Shared CI job 不变；没有创建新 workflow、GOV ID 或状态系统。
+- 当前 GOV-GOVERNANCE-004 强化条款 G0/G1/G2 已完成；G3 实现已提交，精确 SHA 的 PR Shared CI 待验收。不得在 CI 成功前关闭本项或恢复 GOV-API-001。
+- 文档登记册 `DOCUMENT-STATUS-REGISTRY.json` 已包含 ADR-034 的 AUTHORITATIVE 条目，且 registry policy 已载明完整工作包规则；本次无需新增登记条目。
+- 当前唯一 ACTIVE 仍为 GOV-GOVERNANCE-004；GOV-API-001 继续 BLOCKED。Stage 1 G4 保持 IN_PROGRESS；Stages 2–10 保持 NOT_STARTED。

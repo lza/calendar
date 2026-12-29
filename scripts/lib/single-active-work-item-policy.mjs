@@ -19,7 +19,7 @@ export function validateSingleActiveWorkItem(markdown) {
   }
 
   const section = markdown.slice(sectionStart, sectionEnd);
-  const requiredFields = ["目标/边界", "验收条件", "完成后的唯一下一项"];
+  const requiredFields = ["目标/边界", "验收条件", "完成后的唯一下一项", "完整工作包范围（含纳入项/排除项）", "聚合依据（共同目标/服务边界/测试边界/验收依赖）", "必要拆分说明（无则明确写无；有则写客观理由、边界和依赖）"];
   const errors = [];
   for (const field of requiredFields) {
     const matches = [...section.matchAll(new RegExp("^[\\t ]*-[\\t ]*" + field + "[:：][\\t ]*(.*?)[\\t ]*$", "gm"))];

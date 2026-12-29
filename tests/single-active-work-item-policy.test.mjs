@@ -10,6 +10,9 @@ const valid = `# Matrix
 - 目标/边界：只扩展现有 traceability CI 检查器，不实现业务功能。
 - 验收条件：正向与负向策略测试通过，Shared CI 在精确 SHA 通过。
 - 完成后的唯一下一项：恢复 G4 既有顺序中的第一个未完成事项。
+- 完整工作包范围（含纳入项/排除项）：纳入同一目标的全部相关证据、实现、测试和文档；排除无关目标。
+- 聚合依据（共同目标/服务边界/测试边界/验收依赖）：共享服务边界、测试设施和统一验收条件。
+- 必要拆分说明（无则明确写无；有则写客观理由、边界和依赖）：无。
 
 ## 十阶段矩阵
 `;
@@ -79,4 +82,23 @@ test("rejects a title containing only whitespace", () => {
 test("does not let whitespace matching consume a following field line", () => {
   const source = valid.replace("- 目标/边界：只扩展现有 traceability CI 检查器，不实现业务功能。", "- 目标/边界：   \n- 验收条件：仍然存在。");
   assert.ok(validateSingleActiveWorkItem(source).some(error => error.includes("目标/边界") && error.includes("must not be empty")));
+});
+
+
+test("requires complete work-package scope, aggregation rationale and split rationale exactly once", () => {
+  const fields = [
+    "完整工作包范围（含纳入项/排除项）",
+    "聚合依据（共同目标/服务边界/测试边界/验收依赖）",
+    "必要拆分说明（无则明确写无；有则写客观理由、边界和依赖）",
+  ];
+  for (const field of fields) {
+    const line = valid.split("\n").find(item => item.startsWith("- " + field + "："));
+    assert.ok(line, "fixture must contain " + field);
+    const missing = valid.replace(line + "\n", "");
+    assert.ok(validateSingleActiveWorkItem(missing).some(error => error.includes(field) && error.includes("exactly one")));
+    const duplicate = valid.replace(line, line + "\n" + line);
+    assert.ok(validateSingleActiveWorkItem(duplicate).some(error => error.includes(field) && error.includes("exactly one")));
+    const empty = valid.replace(line, "- " + field + "：   ");
+    assert.ok(validateSingleActiveWorkItem(empty).some(error => error.includes(field) && error.includes("must not be empty")));
+  }
 });
