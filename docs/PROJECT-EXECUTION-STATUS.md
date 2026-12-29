@@ -7302,3 +7302,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Source review reconciled six methods across profile PATCH, avatar GET/POST/DELETE, devices GET and device DELETE. Four route catch blocks / zero finally blocks; multipart parser and rate-limit cleanup catch/finally behavior is classified in blueprint §117.
 - HTTP suite extension adds expired/revoked sessions, all four mutation CSRF guards, per-user rate-limit outcomes for profile/avatar POST+DELETE/device list/device revoke, multipart request ceiling distinct from file ceiling, concurrent device-revoke replay, and audit actor/session/device metadata.
 - Existing six audit-failure injection cases remain part of the suite. Package is not accepted until exact PR Shared CI succeeds; GOV-API-001 remains the sole ACTIVE item and counts remain 28/39.
+
+
+## Account Management HTTP extension implementation
+
+- The six-method suite now includes expired/revoked session checks, four mutation CSRF guards, per-user 429/Retry-After/no-store for profile PATCH, avatar shared POST/DELETE, devices GET and device revoke DELETE; multipart request ceiling; and concurrent device-revoke replay with a single state-changing winner.
+- Existing HTTP audit-failure injection remains for all six methods. The package is not accepted until the exact extended HEAD passes PR Shared CI.

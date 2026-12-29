@@ -137,18 +137,36 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     if (token) headers.set("Cookie", "calendar_auth=" + token);
     return fetch(baseUrl + route, { ...init, headers });
   };
+  const sendCrossSite = async (route: string, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+    headers.set("Sec-Fetch-Site", "cross-site");
+    headers.set("X-Real-IP", ownerIp);
+    return fetch(baseUrl + route, { ...init, headers });
+  };
 
   try {
     const ownerId = await createAccount("account-http-owner");
     const rateLimitUserId = await createAccount("account-http-rate");
     const foreignUserId = await createAccount("account-http-foreign");
+    const profileRateLimitUserId = await createAccount("account-http-profile-rate");
+    const avatarDeleteRateLimitUserId = await createAccount("account-http-avatar-delete-rate");
+    const deviceListRateLimitUserId = await createAccount("account-http-device-list-rate");
+    const deviceRevokeRateLimitUserId = await createAccount("account-http-device-revoke-rate");
+    const raceUserId = await createAccount("account-http-device-race");
 
     const deviceA = await createDevice(ownerId);
     const deviceB = await createDevice(ownerId);
     const foreignDevice = await createDevice(foreignUserId);
+    const raceDevice = await createDevice(raceUserId);
+    const raceTargetSession = await createSession(raceUserId, raceDevice);
+    const raceActorSession = await createSession(raceUserId, null);
     const currentSession = await createSession(ownerId, deviceA);
     const secondarySession = await createSession(ownerId, deviceB);
     const rateLimitSession = await createSession(rateLimitUserId, null);
+    const profileRateLimitSession = await createSession(profileRateLimitUserId, null);
+    const avatarDeleteRateLimitSession = await createSession(avatarDeleteRateLimitUserId, null);
+    const deviceListRateLimitSession = await createSession(deviceListRateLimitUserId, null);
+    const deviceRevokeRateLimitSession = await createSession(deviceRevokeRateLimitUserId, null);
     const auditFailureUserId = await createAccount("account-http-audit-failure");
     const auditFailureSession = await createSession(auditFailureUserId, null);
     const avatarAuditFailureUserId = await createAccount("account-http-avatar-audit-failure");
@@ -164,6 +182,8 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     const deviceRevokeActorSession = await createSession(deviceRevokeAuditFailureUserId, null);
     const deviceRevokeTargetSession = await createSession(deviceRevokeAuditFailureUserId, deviceRevokeTargetDevice);
     const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    await db.update(user).set({ avatarData: pngBytes, avatarMimeType: "image/png", avatarUpdatedAt: new Date() })
+      .where(eq(user.id, avatarDeleteRateLimitUserId));
     const seededAvatarUpdatedAt = new Date("2026-12-29T00:00:00.000Z");
     await db.update(user).set({ avatarData: pngBytes, avatarMimeType: "image/png", avatarUpdatedAt: seededAvatarUpdatedAt })
       .where(eq(user.id, avatarDeleteAuditFailureUserId));
@@ -227,6 +247,39 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.equal((await send("/api/account/avatar", { method: "DELETE" })).status, 401);
     assert.equal((await send("/api/account/devices")).status, 401);
     assert.equal((await send("/api/account/devices/" + deviceA, { method: "DELETE" })).status, 401);
+    const expiredSession = await createSession(ownerId, null);
+    const revokedSession = await createSession(ownerId, null);
+    await db.update(authSession).set({ expiresAt: new Date(Date.now() - 60_000) }).where(eq(authSession.id, expiredSession.id));
+    await db.update(authSession).set({ revokedAt: new Date() }).where(eq(authSession.id, revokedSession.id));
+    for (const invalidToken of [expiredSession.token, revokedSession.token]) {
+      assert.equal((await send("/api/account/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" }, invalidToken)).status, 401);
+      assert.equal((await send("/api/account/avatar", {}, invalidToken)).status, 401);
+      assert.equal((await send("/api/account/avatar", { method: "POST", body: new FormData() }, invalidToken)).status, 401);
+      assert.equal((await send("/api/account/avatar", { method: "DELETE" }, invalidToken)).status, 401);
+      assert.equal((await send("/api/account/devices", {}, invalidToken)).status, 401);
+      assert.equal((await send("/api/account/devices/" + deviceA, { method: "DELETE" }, invalidToken)).status, 401);
+    }
+    const crossSiteAvatar = new FormData();
+    crossSiteAvatar.append("avatar", new Blob([pngBytes], { type: "image/png" }), "blocked.png");
+    const crossSiteResponses = await Promise.all([
+      sendCrossSite("/api/account/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nickname: "跨站修改" }) }),
+      sendCrossSite("/api/account/avatar", { method: "POST", body: crossSiteAvatar }),
+      sendCrossSite("/api/account/avatar", { method: "DELETE" }),
+      sendCrossSite("/api/account/devices/" + deviceB, { method: "DELETE" }),
+    ]);
+    for (const response of crossSiteResponses) {
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.get("Cache-Control"), "no-store");
+      assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+      assert.equal(response.headers.get("set-cookie"), null);
+    }
+    const [crossSiteOwner] = await db.select({ nickname: user.nickname, avatarData: user.avatarData }).from(user).where(eq(user.id, ownerId));
+    assert.equal(crossSiteOwner?.nickname, "HTTP验收用户");
+    assert.equal(crossSiteOwner?.avatarData, null);
+    const [crossSiteDevice] = await db.select({ status: authDevice.status }).from(authDevice).where(eq(authDevice.id, deviceB));
+    assert.equal(crossSiteDevice?.status, "ACTIVE");
+    const [crossSiteSession] = await db.select({ revokedAt: authSession.revokedAt }).from(authSession).where(eq(authSession.id, secondarySession.id));
+    assert.equal(crossSiteSession?.revokedAt, null);
 
     // Profile JSON parsing, bounded body, strict Zod shape and successful persistence.
     const malformedProfile = await send("/api/account/profile", {
@@ -262,6 +315,16 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.equal(profileBody.user.role, "USER");
     const [storedProfile] = await db.select({ nickname: user.nickname }).from(user).where(eq(user.id, ownerId));
     assert.equal(storedProfile?.nickname, "HTTP验收昵称");
+    for (let i = 0; i < 20; i += 1) {
+      const response = await send("/api/account/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{" },
+        profileRateLimitSession.token, "198.18.0." + (i + 1));
+      assert.equal(response.status, 400);
+    }
+    const profileRateLimited = await send("/api/account/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{" },
+      profileRateLimitSession.token, "198.18.1.1");
+    assert.equal(profileRateLimited.status, 429);
+    assert.ok(Number(profileRateLimited.headers.get("Retry-After")) > 0);
+    assert.equal(profileRateLimited.headers.get("Cache-Control"), "no-store");
 
     // A separate HTTP-process PostgreSQL startup GUC injects an audit append
     // failure after the profile UPDATE. The handler must fail closed and the
@@ -394,6 +457,10 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     oversizedForm.append("avatar", new Blob([oversizedBytes], { type: "image/png" }), "oversized.png");
     const oversizedAvatar = await send("/api/account/avatar", { method: "POST", body: oversizedForm }, currentSession.token);
     assert.equal(oversizedAvatar.status, 413);
+    const oversizedRequestForm = new FormData();
+    oversizedRequestForm.append("avatar", new Blob([pngBytes], { type: "image/png" }), "small.png");
+    oversizedRequestForm.append("extra", "x".repeat(2 * 1024 * 1024 + 64 * 1024));
+    assert.equal((await send("/api/account/avatar", { method: "POST", body: oversizedRequestForm }, currentSession.token)).status, 413);
 
     const uploadForm = new FormData();
     uploadForm.append("avatar", new Blob([pngBytes], { type: "image/png" }), "avatar.png");
@@ -444,6 +511,17 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.equal(rateLimited.status, 429);
     assert.ok(Number(rateLimited.headers.get("Retry-After")) > 0);
     assert.equal(rateLimited.headers.get("Cache-Control"), "no-store");
+    for (let i = 0; i < 10; i += 1) {
+      const form = new FormData();
+      assert.equal((await send("/api/account/avatar", { method: "POST", body: form }, avatarDeleteRateLimitSession.token,
+        "198.19.0." + (i + 1))).status, 400);
+    }
+    const blockedAvatarDelete = await send("/api/account/avatar", { method: "DELETE" }, avatarDeleteRateLimitSession.token, "198.19.1.1");
+    assert.equal(blockedAvatarDelete.status, 429);
+    assert.ok(Number(blockedAvatarDelete.headers.get("Retry-After")) > 0);
+    assert.equal(blockedAvatarDelete.headers.get("Cache-Control"), "no-store");
+    const [avatarAfterBlockedDelete] = await db.select({ avatarData: user.avatarData }).from(user).where(eq(user.id, avatarDeleteRateLimitUserId));
+    assert.deepEqual(Buffer.from(avatarAfterBlockedDelete?.avatarData ?? []), pngBytes);
 
     const failedDeviceList = await send("/api/account/devices", {}, devicesListAuditFailureSession.token);
     assert.equal(failedDeviceList.status, 500, serverOutput);
@@ -464,6 +542,38 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.equal(deviceListBody.devices.length, 2);
     assert.equal(deviceListBody.devices.find((item) => item.id === deviceA)?.isCurrentSession, true);
     assert.equal(deviceListBody.devices.find((item) => item.id === deviceB)?.isCurrentSession, false);
+    for (let i = 0; i < 120; i += 1) {
+      const ip = "198.20." + Math.floor(i / 256) + "." + (i % 256 + 1);
+      assert.equal((await send("/api/account/devices", {}, deviceListRateLimitSession.token, ip)).status, 200);
+    }
+    const deviceListRateLimited = await send("/api/account/devices", {}, deviceListRateLimitSession.token, "198.20.1.121");
+    assert.equal(deviceListRateLimited.status, 429);
+    assert.ok(Number(deviceListRateLimited.headers.get("Retry-After")) > 0);
+    assert.equal(deviceListRateLimited.headers.get("Cache-Control"), "no-store");
+
+    for (let i = 0; i < 10; i += 1) {
+      assert.equal((await send("/api/account/devices/not-a-uuid", { method: "DELETE" }, deviceRevokeRateLimitSession.token,
+        "198.21.0." + (i + 1))).status, 400);
+    }
+    const deviceRevokeRateLimited = await send("/api/account/devices/not-a-uuid", { method: "DELETE" },
+      deviceRevokeRateLimitSession.token, "198.21.1.1");
+    assert.equal(deviceRevokeRateLimited.status, 429);
+    assert.ok(Number(deviceRevokeRateLimited.headers.get("Retry-After")) > 0);
+    assert.equal(deviceRevokeRateLimited.headers.get("Cache-Control"), "no-store");
+
+    const concurrentRevokeResponses = await Promise.all([
+      send("/api/account/devices/" + raceDevice, { method: "DELETE" }, raceActorSession.token),
+      send("/api/account/devices/" + raceDevice, { method: "DELETE" }, raceActorSession.token),
+    ]);
+    assert.deepEqual(concurrentRevokeResponses.map((response) => response.status).sort(), [200, 404]);
+    const [raceDeviceAfter] = await db.select({ status: authDevice.status, revokedAt: authDevice.revokedAt }).from(authDevice).where(eq(authDevice.id, raceDevice));
+    const [raceSessionAfter] = await db.select({ revokedAt: authSession.revokedAt }).from(authSession).where(eq(authSession.id, raceTargetSession.id));
+    assert.equal(raceDeviceAfter?.status, "REVOKED");
+    assert.ok(raceDeviceAfter?.revokedAt);
+    assert.ok(raceSessionAfter?.revokedAt);
+    assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, raceUserId), eq(authAuditEvent.eventType, "DEVICE_REVOKED"),
+    ))).length, 1);
 
     // Device deletion validates IDs and does not reveal another user's device.
     assert.equal((await send("/api/account/devices/not-a-uuid", { method: "DELETE" }, currentSession.token)).status, 400);
