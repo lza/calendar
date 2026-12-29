@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+    "commit": "9fbfe72bafda39497165fa253b75fd0823fa1014",
     "trackedBlobCount": 481,
     "generatedAt": "2026-12-29",
     "treeTruncated": false
@@ -5934,6 +5934,21 @@
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 18,
             "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
+          },
+          "pendingAuditFailureEvidence": {
+            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+            "testFile": "tests/opaque-login-http.integration.test.ts",
+            "pendingEvents": [
+              "OPAQUE_RECOVERY_CODES_CREATED",
+              "OPAQUE_RECOVERY_CODES_ROTATED"
+            ],
+            "assertions": [
+              "actual authenticated HTTP POST returns stable 503 and Cache-Control no-store with no Set-Cookie",
+              "INITIAL audit failure leaves zero OpaqueRecoveryCode rows",
+              "ROTATE audit failure preserves all ten original unconsumed/unrevoked code hashes and creates no replacement rows",
+              "both failures roll back opaqueLoginState.consumedAt",
+              "no corresponding SUCCESS audit row persists"
+            ]
           }
         },
         {
@@ -17501,7 +17516,18 @@
         "Other auth-recovery tables are not closed by this section.",
         "No PostgreSQL connection or local test execution."
       ],
-      "disposition": "Production issuance, rotation and consumption CRUD paths are verified for all eight columns, with named transaction and PostgreSQL-test assertions. Catalog outcome coverage remains pending; no field is classified unused."
+      "disposition": "Production issuance, rotation and consumption CRUD paths are verified for all eight columns, with named transaction and PostgreSQL-test assertions. Catalog outcome coverage remains pending; no field is classified unused.",
+      "httpAuditFailureAcceptance": {
+        "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+        "route": "/api/account/opaque-recovery-codes",
+        "testFile": "tests/opaque-login-http.integration.test.ts",
+        "pendingEvents": [
+          "OPAQUE_RECOVERY_CODES_CREATED",
+          "OPAQUE_RECOVERY_CODES_ROTATED"
+        ],
+        "sourceBoundary": "replaceOpaqueRecoveryCodeSet: fresh proof consumption, INITIAL/ROTATE mutations, ten digest inserts and final audit append share one Drizzle transaction.",
+        "acceptanceBoundary": "Adds actual HTTP transaction-rollback evidence for the two missing issuance/rotation audit events; does not mark the route fully accepted or close the broader 39-method HTTP contract."
+      }
     },
     "opaqueAccountRecoveryTokenRegistrationLifecycleCrosswalk": {
       "auditedHead": "828e8dae55f7aa053240c2d1a3ef9b90103f627e",
@@ -19065,6 +19091,18 @@
         "CUSTOM_FESTIVAL_DELETED",
         "CALENDAR_SETTINGS_SAVED"
       ]
+    },
+    "pendingBranches": {
+      "authOpaque": [
+        "OPAQUE_RECOVERY_CODES_CREATED",
+        "OPAQUE_RECOVERY_CODES_ROTATED"
+      ]
+    },
+    "pendingEvidence": {
+      "commit": "PENDING_COMMIT_SHA",
+      "testFile": "tests/opaque-login-http.integration.test.ts",
+      "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+      "assertions": "INITIAL and ROTATE audit failures must roll back recovery-code rows and one-time OPAQUE login-state consumption."
     }
   }
 }

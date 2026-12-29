@@ -3600,3 +3600,34 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - Exact PR Shared CI Run `52538251630` / Job `162549014213` failed only at `Validate global requirement traceability matrix`.
 - The checker did not recognize Markdown-backticked SHA/Run tokens in the GOV-API-001 evidence cell and requires the exact ACTIVE work-item labels `完整工作包范围（含纳入项/排除项）`, `聚合依据（共同目标/服务边界/测试边界/验收依赖）`, and `必要拆分说明（无则明确写无；有则写客观理由、边界和依赖）`.
 - Corrected only the traceability document field syntax; no project status, evidence count, runtime, tests, or package scope changed. Wait for the corrected exact PR Shared CI before proceeding.
+
+
+## 114. GOV-API-001 — OPAQUE recovery-code issuance / rotation HTTP audit-failure package (2026-12-29)
+
+### 114.1 Source and lifecycle boundary
+
+- HTTP entry: `POST /api/account/opaque-recovery-codes`; one route exposes the `INITIAL` and `ROTATE` modes.
+- Direct service: `lib/security/opaque-recovery-code-store.ts::replaceOpaqueRecoveryCodeSet`. The service locks User then UserCredential, validates OPAQUE scheme/version/record/key ID, validates the INITIAL/ROTATE precondition, consumes a fresh single-use OPAQUE login proof inside the same transaction, and then creates or rotates ten recovery-code digests.
+- The success audit append is the final transactional write: `OPAQUE_RECOVERY_CODES_CREATED` for INITIAL or `OPAQUE_RECOVERY_CODES_ROTATED` for ROTATE. ROTATE first revokes prior unused/unrevoked rows, then inserts ten new hashes. An audit failure must roll back all of those changes and the consumed OPAQUE login state.
+- Existing HTTP controls in `tests/opaque-login-http.integration.test.ts` cover actual INITIAL issuance, ten unique returned codes, digest-only persistence, no-store/no-cookie response, single-use proof replay rejection, ROTATE, old-code revocation and the resulting ten-code set. Existing PostgreSQL service tests cover duplicate INITIAL, stale credential version, invalid fresh proof, concurrent rotation and atomic audit failure at the persistence boundary.
+- Gap found by source/test reconciliation: the default HTTP suite had no event-targeted failure injection for the two issuance/rotation audit event types. Persistence-level rollback tests do not replace the missing actual HTTP-handler proof.
+
+### 114.2 Consolidated package scope
+
+- Extend only the existing isolated `tests/opaque-login-http.integration.test.ts` process and its existing PostgreSQL startup-GUC audit-failure trigger. Add dedicated OPAQUE fixtures for INITIAL and ROTATE and exact per-user/event failure specifications.
+- INITIAL failure assertion: real authenticated HTTP POST returns the stable 503 response, no Set-Cookie and Cache-Control no-store; no OpaqueRecoveryCode row or SUCCESS audit row persists; the fresh `opaqueLoginState.consumedAt` remains null.
+- ROTATE failure assertion: the same public HTTP failure contract; all ten original code hashes remain present, unconsumed and unrevoked; no replacement rows or SUCCESS audit row persist; the fresh OPAQUE login state remains unconsumed.
+- Preserve the existing successful INITIAL/ROTATE, replay, digest-only persistence and recovery-code consumption controls. Keep fixtures isolated by user and IP so the targeted event failures cannot affect other OPAQUE ceremonies.
+- No production route, service, schema, migration, database, workflow, runner or deployment behavior change. Only the existing HTTP test suite and the G4 evidence documents change.
+
+### 114.3 Aggregation and split rationale
+
+- This is one complete OPAQUE recovery-code lifecycle package, not two event-sized tasks: INITIAL issuance and ROTATE are two modes of the same route, table, persistence function, transaction and isolated HTTP test harness. The service boundary includes proof consumption, row replacement, secret-digest persistence and audit append; both modes must be reviewed and accepted together.
+- The package remains separate from the multi-route email/factor/recovery-registration workflow because those routes have distinct challenge/token state machines and SMTP side effects; those existing HTTP failure branches remain in the same Auth/OPAQUE suite but are not changed by this package.
+- No further split is required. Do not create a new GOV ID or parallel ACTIVE item.
+
+### 114.4 Acceptance boundary
+
+- Existing branch-level proofs remain 42 CI_VERIFIED (Account Management 7, Auth/OPAQUE 15, Calendar admin 15, Calendar user 5). The two new branches `OPAQUE_RECOVERY_CODES_CREATED` and `OPAQUE_RECOVERY_CODES_ROTATED` are IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI and must not be added to the verified count until the exact PR Shared CI logs show both injected PostgreSQL failures and all actual HTTP/database assertions passing.
+- Canonical HTTP inventory remains 31 route files / 39 unique methods; 39/39 mapped to default PR Shared CI suite execution, 0/39 without a suite, and 0/39 fully accepted. This package adds branch-level evidence only; full method acceptance still requires the remaining HTTP contract dimensions and source-backed non-applicability dispositions.
+- GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.

@@ -300,7 +300,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     return { id, email, password: userPassword };
   };
 
-  const jsonRequest = (url: string, body: unknown) => fetch(url, {
+  const jsonRequest = (url: string, body: unknown, ip = testIp) => fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -308,17 +308,17 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       // Exercise the proxy's explicit same-origin metadata fallback instead
       // of assuming Next's normalized request origin matches the raw URL host.
       "Sec-Fetch-Site": "same-origin",
-      "X-Real-IP": testIp,
+      "X-Real-IP": ip,
     },
     body: JSON.stringify(body),
   });
 
-  const startLogin = async (account: { email: string; password: string }) => {
+  const startLogin = async (account: { email: string; password: string }, ip = testIp) => {
     const client = opaque.client.startLogin({ password: account.password });
     const response = await jsonRequest(`${baseUrl}/api/auth/opaque/login/start`, {
       email: account.email,
       startLoginRequest: client.startLoginRequest,
-    });
+    }, ip);
     const responseBody = await response.text();
     assert.equal(
       response.status,
@@ -408,6 +408,24 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       `opaque-recovery-code-audit-failure-${randomUUID()}@example.invalid`,
       randomBytes(24).toString("base64url"),
     );
+    const recoveryCodeCreateAuditFailureUser = await createOpaqueUser(
+      `opaque-recovery-code-create-audit-failure-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const recoveryCodeRotateAuditFailureUser = await createOpaqueUser(
+      `opaque-recovery-code-rotate-audit-failure-${randomUUID()}@example.invalid`,
+      randomBytes(24).toString("base64url"),
+    );
+    const recoveryCodeRotateExistingHashes = Array.from(
+      { length: 10 },
+      () => hashOpaqueRecoveryCode(randomBytes(16).toString("hex")),
+    );
+    await db.insert(opaqueRecoveryCode).values(recoveryCodeRotateExistingHashes.map((codeHash) => ({
+      id: randomUUID(),
+      userId: recoveryCodeRotateAuditFailureUser.id,
+      credentialVersion: 4,
+      codeHash,
+    })));
     const recoveryRegistrationStartAuditFailureUser = await createOpaqueUser(
       `opaque-recovery-registration-start-audit-failure-${randomUUID()}@example.invalid`,
       randomBytes(24).toString("base64url"),
@@ -507,6 +525,8 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       { table: "AuthAuditEvent", userId: opaqueLoginFinishAuditFailureUser.id, eventType: "LOGIN_SUCCESS", message: "injected HTTP OPAQUE login completion audit failure" },
       { table: "AuthAuditEvent", userId: recoveryStartAuditFailureUser.id, eventType: "OPAQUE_ACCOUNT_RECOVERY_STARTED", message: "injected HTTP OPAQUE recovery start audit failure" },
       { table: "AuthAuditEvent", userId: recoveryCodeAuditFailureUser.id, eventType: "OPAQUE_RECOVERY_CODE_CONSUMED", message: "injected HTTP OPAQUE recovery-code audit failure" },
+      { table: "AuthAuditEvent", userId: recoveryCodeCreateAuditFailureUser.id, eventType: "OPAQUE_RECOVERY_CODES_CREATED", message: "injected HTTP OPAQUE recovery-code creation audit failure" },
+      { table: "AuthAuditEvent", userId: recoveryCodeRotateAuditFailureUser.id, eventType: "OPAQUE_RECOVERY_CODES_ROTATED", message: "injected HTTP OPAQUE recovery-code rotation audit failure" },
       { table: "AuthAuditEvent", userId: recoveryRegistrationStartAuditFailureUser.id, eventType: "OPAQUE_RECOVERY_REGISTRATION_STARTED", message: "injected HTTP OPAQUE recovery registration start audit failure" },
       { table: "AuthAuditEvent", userId: recoveryFinishAuditFailureUser.id, eventType: "OPAQUE_ACCOUNT_RECOVERY_COMPLETED", message: "injected HTTP OPAQUE recovery completion audit failure" },
       { table: "AuthAuditEvent", userId: recoveryConfirmAuditFailureUser.id, eventType: "OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED", message: "injected HTTP OPAQUE recovery confirmation audit failure" },
@@ -1781,13 +1801,18 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // Recovery-code issuance requires a fresh OPAQUE proof, not merely the
     // authenticated application Session. The proof is consumed atomically
     // with the one-time code set and only code digests are persisted.
-    const authenticatedJsonRequest = (url: string, body: unknown) => fetch(url, {
+    const authenticatedJsonRequest = (
+      url: string,
+      body: unknown,
+      sessionCookie: string = cookieValue,
+      ip: string = testIp,
+    ) => fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Sec-Fetch-Site": "same-origin",
-        "X-Real-IP": testIp,
-        Cookie: cookieValue,
+        "X-Real-IP": ip,
+        Cookie: sessionCookie,
       },
       body: JSON.stringify(body),
     });
@@ -1857,6 +1882,85 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     );
     assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, account.id), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_CREATED"), eq(authAuditEvent.result, "SUCCESS")))).length, 1);
     assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(eq(authAuditEvent.userId, account.id), eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_ROTATED"), eq(authAuditEvent.result, "SUCCESS")))).length, 1);
+
+    // The recovery-code lifecycle is one transaction boundary: the fresh
+    // OPAQUE proof claim, INITIAL/ROTATE row mutations and success audit must
+    // either all commit or all roll back through the actual HTTP handler.
+    const establishRecoveryCodeSession = async (
+      fixture: { email: string; password: string },
+      ip: string,
+    ) => {
+      const loginProof = await startLogin(fixture, ip);
+      const loginResponse = await jsonRequest(`${baseUrl}/api/auth/opaque/login/finish`, {
+        email: fixture.email,
+        challengeId: loginProof.challengeId,
+        finishLoginRequest: loginProof.finishLoginRequest,
+      }, ip);
+      const loginBody = await loginResponse.text();
+      assert.equal(loginResponse.status, 200, `recovery-code fixture login failed: ${loginBody}\\n${serverOutput}`);
+      const sessionCookie = loginResponse.headers.get("set-cookie")?.split(";")[0];
+      assert.ok(sessionCookie, "recovery-code fixture must receive a cookie-backed session");
+      return sessionCookie;
+    };
+
+    const createFailureIp = "192.0.2.10";
+    const createFailureCookie = await establishRecoveryCodeSession(recoveryCodeCreateAuditFailureUser, createFailureIp);
+    const createFailureProof = await startLogin(recoveryCodeCreateAuditFailureUser, createFailureIp);
+    const failedRecoveryCodeCreation = await authenticatedJsonRequest(
+      `${baseUrl}/api/account/opaque-recovery-codes`,
+      { mode: "INITIAL", ...createFailureProof },
+      createFailureCookie,
+      createFailureIp,
+    );
+    assert.equal(failedRecoveryCodeCreation.status, 503, serverOutput);
+    assert.deepEqual(await failedRecoveryCodeCreation.json(), { message: "暂时无法签发恢复码，请稍后重试。" });
+    assert.equal(failedRecoveryCodeCreation.headers.get("set-cookie"), null);
+    assert.equal(failedRecoveryCodeCreation.headers.get("cache-control"), "no-store");
+    const failedCreatedCodeRows = await db.select().from(opaqueRecoveryCode)
+      .where(eq(opaqueRecoveryCode.userId, recoveryCodeCreateAuditFailureUser.id));
+    assert.equal(failedCreatedCodeRows.length, 0);
+    const [createProofAfterFailure] = await db.select({ consumedAt: opaqueLoginState.consumedAt })
+      .from(opaqueLoginState).where(eq(opaqueLoginState.id, createFailureProof.challengeId));
+    assert.ok(createProofAfterFailure);
+    assert.equal(createProofAfterFailure.consumedAt, null);
+    const failedCreatedAuditRows = await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, recoveryCodeCreateAuditFailureUser.id),
+      eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_CREATED"),
+      eq(authAuditEvent.result, "SUCCESS"),
+    ));
+    assert.equal(failedCreatedAuditRows.length, 0);
+
+    const rotateFailureIp = "192.0.2.11";
+    const rotateFailureCookie = await establishRecoveryCodeSession(recoveryCodeRotateAuditFailureUser, rotateFailureIp);
+    const rotateFailureProof = await startLogin(recoveryCodeRotateAuditFailureUser, rotateFailureIp);
+    const failedRecoveryCodeRotation = await authenticatedJsonRequest(
+      `${baseUrl}/api/account/opaque-recovery-codes`,
+      { mode: "ROTATE", ...rotateFailureProof },
+      rotateFailureCookie,
+      rotateFailureIp,
+    );
+    assert.equal(failedRecoveryCodeRotation.status, 503, serverOutput);
+    assert.deepEqual(await failedRecoveryCodeRotation.json(), { message: "暂时无法签发恢复码，请稍后重试。" });
+    assert.equal(failedRecoveryCodeRotation.headers.get("set-cookie"), null);
+    assert.equal(failedRecoveryCodeRotation.headers.get("cache-control"), "no-store");
+    const preservedRecoveryCodeRows = await db.select().from(opaqueRecoveryCode)
+      .where(eq(opaqueRecoveryCode.userId, recoveryCodeRotateAuditFailureUser.id));
+    assert.equal(preservedRecoveryCodeRows.length, 10);
+    assert.deepEqual(
+      preservedRecoveryCodeRows.map((row) => row.codeHash).sort(),
+      [...recoveryCodeRotateExistingHashes].sort(),
+    );
+    assert.ok(preservedRecoveryCodeRows.every((row) => row.revokedAt === null && row.consumedAt === null));
+    const [rotateProofAfterFailure] = await db.select({ consumedAt: opaqueLoginState.consumedAt })
+      .from(opaqueLoginState).where(eq(opaqueLoginState.id, rotateFailureProof.challengeId));
+    assert.ok(rotateProofAfterFailure);
+    assert.equal(rotateProofAfterFailure.consumedAt, null);
+    const failedRotatedAuditRows = await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, recoveryCodeRotateAuditFailureUser.id),
+      eq(authAuditEvent.eventType, "OPAQUE_RECOVERY_CODES_ROTATED"),
+      eq(authAuditEvent.result, "SUCCESS"),
+    ));
+    assert.equal(failedRotatedAuditRows.length, 0);
 
     // Authenticated account JSON endpoints share the same 16 KiB streaming body limit.
     for (const route of ["/api/account/password", "/api/account/profile"]) {
