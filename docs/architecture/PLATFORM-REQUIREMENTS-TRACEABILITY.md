@@ -780,3 +780,12 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - Real HTTP and persisted-state assertions cover no-list-disclosure, no successful audit row, rollback of created/updated/toggled/deleted festivals, rollback of annual active-version changes, rollback of statutory overlapping effective-range and active-version changes, and rejected-target audit failure.
 - Status: IMPLEMENTED_PENDING_PR_SHARED_CI. Existing CI-verified audit-failure branch count remains 22 until exact PR Shared CI verifies all 15 Calendar admin cases. Canonical inventory remains 31 route files / 39 methods; 39/39 suite-executed; 0/39 without suite; 0/39 fully accepted.
 - Calendar admin is the current sub-package within the sole ACTIVE GOV-API-001 item. Calendar user remains queued. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
+
+
+### GOV-API-001 — Calendar admin exact CI closeout (2026-12-29)
+
+- Exact HEAD `9f30b7bba3ddb45c92ff52610a36d2b08b0528de`; PR Shared CI Run `52477754264` / Job `162344547306`: success.
+- All 15 Calendar admin audit-failure injections were observed in PostgreSQL logs. Calendar admin HTTP integration test passed; it verifies the actual HTTP contracts and rollback of festival, annual schedule and statutory rule state, plus rejected-target audit failure and no list-data disclosure.
+- Shared CI passed 279 governance/unit tests, 153 core PostgreSQL integration tests, Calendar admin HTTP 1/1, OPAQUE HTTP 1/1, Typecheck, governance/database/Drizzle lifecycle checks and production build. Temporary test-only triggers removed; final catalog: zero user-defined triggers and zero physical foreign keys.
+- Calendar admin adds 15 CI-verified branches. Total verified audit-failure branches: 37. Canonical inventory remains 31 route files / 39 methods; 39/39 suite-executed; 0/39 without suite; 0/39 fully accepted.
+- Calendar admin CLOSED. The sole ACTIVE GOV-API-001 item advances serially to Calendar user. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.

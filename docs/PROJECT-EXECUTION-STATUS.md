@@ -7077,3 +7077,28 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+
+## 2026-12-29 — GOV-API-001 Calendar admin exact PR Shared CI closeout
+
+- Implementation HEAD `9f30b7bba3ddb45c92ff52610a36d2b08b0528de`; PR Shared CI Run `52477754264`, Job `162344547306`: completed / success. PR #72 remains Open / Draft / Unmerged; branch and PR head match.
+- All 15 targeted audit-failure events were confirmed in PostgreSQL logs: ADMIN_CHINA_FESTIVALS_LISTED; CHINA_FESTIVAL_CREATED/UPDATED/ACTIVATED/DEACTIVATED/DELETED; ANNUAL_SCHEDULE_IMPORTED/ACTIVATED/DEACTIVATED/DELETED; STATUTORY_RULE_SET_IMPORTED/ACTIVATED/DEACTIVATED/DELETED; CALENDAR_OPERATION_REJECTED (two rejected-target HTTP calls).
+- `Calendar admin Route Handlers expose HTTP, authorization, persistence and audit outcomes` passed. The suite verifies real HTTP status/body and rollback of festival CRUD/toggles, annual schedule import/activation/deactivation/deletion, statutory rule import/overlapping activation/deactivation/deletion, no list DTO disclosure, no successful audit row, and rejected-target audit failure. Successful activation controls for all three resource families also pass.
+- Shared CI passed Typecheck, 279 governance/unit tests, 153 core PostgreSQL integration tests, Calendar admin HTTP 1/1, OPAQUE HTTP 1/1, governance/database/Drizzle lifecycle gates and Next.js production build. Temporary test-only audit triggers were removed; final catalog checks reported zero user-defined triggers and zero physical foreign keys.
+- Calendar admin adds 15 new CI-verified branches. Total verified audit-failure branches: **37** (7 Account Management + 15 Auth/OPAQUE + 15 Calendar admin). Canonical inventory remains 31 route files / 39 unique methods; 39/39 suite-executed; 0/39 without suite; 0/39 fully accepted.
+- Calendar admin package CLOSED. GOV-API-001 remains the sole ACTIVE item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. The next serial sub-package is Calendar user. No local database/tests are claimed. PR #72 remains Open / Draft / Unmerged.
+
+### 十阶段 × G0–G4 状态
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO 架构 | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 身份 / 授权 / 审计 / 多租户 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL 无物理外键 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 逻辑引用 / 应用层完整性 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM 权威切换 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO 分离 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar 应用 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |

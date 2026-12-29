@@ -3514,7 +3514,8 @@ No local PostgreSQL database or local tests are claimed. PR #72 remains Open / D
 
 ### 111.3 Acceptance status
 
-- Current implementation is pending exact PR Shared CI. The run must prove all 15 PostgreSQL audit-failure injections from the isolated Next.js process and pass actual HTTP/database assertions before any new branch is counted as verified.
-- Existing verified count remains 22 branch-level HTTP audit-failure proofs (7 Account Management + 15 Auth/OPAQUE). Calendar admin adds 15 pending branches; do not increment the verified count until CI passes.
-- Canonical inventory remains 31 Route Handler files / 39 unique methods; 39/39 have default PR Shared CI suite execution evidence, 0/39 lack a suite, and 0/39 are fully accepted. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. GOV-API-001 is the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.
+- Exact implementation HEAD `9f30b7bba3ddb45c92ff52610a36d2b08b0528de`; PR Shared CI Run `52477754264`, Job `162344547306`: completed / success. The Calendar admin HTTP integration test passed; PostgreSQL logs contain all 15 injected event failures.
+- The Calendar admin test passed with 15 event-targeted audit failures. These are 15 new CI-verified branches; total GOV-API-001 branch-level proofs are now **37** (7 Account Management + 15 Auth/OPAQUE + 15 Calendar admin).
+- Shared CI also passed 279 governance/unit tests, 153 core PostgreSQL integration tests, OPAQUE HTTP 1/1, Calendar admin HTTP 1/1, Typecheck, governance/database/Drizzle lifecycle checks and Next.js production build. Temporary test-only triggers were removed; final catalog checks reported zero user-defined triggers and zero physical foreign keys.
+- Canonical inventory remains 31 Route Handler files / 39 unique methods; 39/39 have default PR Shared CI suite execution evidence, 0/39 lack a suite, and 0/39 are fully accepted. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. GOV-API-001 is the sole ACTIVE item. Calendar admin package is CLOSED; the next serial sub-package is Calendar user. PR #72 remains Open / Draft / Unmerged.
 - No local PostgreSQL database or local tests are claimed. G4 asset ownership Manifest remains unchanged.
