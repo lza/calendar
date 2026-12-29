@@ -6882,3 +6882,29 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - This closes one applicable audit-append failure branch for PATCH `/api/account/password`, not full method acceptance. Four failure branches are now CI-verified: profile update, avatar upload, avatar deletion, and password change. Canonical counters remain 39/39 methods with default HTTP-suite execution evidence, 0/39 without a suite, and 0/39 fully accepted.
 - No production route/service/schema/migration/runtime behavior changed. No local PostgreSQL database or local tests are claimed. GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED.
 - Work-package sizing correction for the remaining GOV-API-001 scope: do not select the next individual route or isolated failure branch by default. First complete a consolidated source-and-test evidence inventory of the remaining applicable HTTP failure/catch/rollback/fail-closed branches, group branches that share a coherent service boundary and test harness into the largest independently reviewable acceptance package, and update the existing blueprint/crosswalk/ledger together. One complete package must still produce exactly one implementation/documentation commit, followed by its exact PR Shared CI. Keep a single ACTIVE item and do not open the next package until this closeout documentation commit passes CI.
+
+
+## 2026-12-29 — 用户批准全局工作包完整性规范，GOV-GOVERNANCE-004 G0–G2 文档基线
+
+- 用户明确批准将“工作包本身要足够完整，不能把一个本应整体交付的事项拆成一串微型工作包”纳入全局治理规范，适用于所有项目、阶段、G0–G4、模块和执行者；该规则已同步长期全局记忆。
+- 当前总体阶段仍为阶段 1。密码修改 HTTP 审计失败回滚提交 2b601db6eb89ce4784898a7b553cd5cbc1f7e9e6 的 PR Shared CI Run 52454430434 / Job 162268063178 success；其文档收尾提交 5e3ba7c6925a60c2ad1871fe53a200867b6aa257 的 PR Shared CI Run 52461492447 / Job 162291223068 success。PR #72 保持 Open / Draft / Unmerged。
+- G0：冻结完整工作包定义、最大可独立验收边界、禁止按单接口/单表/单文件/单章节/单测试/单失败分支微型拆包、客观拆分例外及拆分记录要求。
+- G1：强化条款写入 ADR-034、development-and-delivery-governance、ten-stage-g0-g4-governance、platform-architecture-governance-constitution、全局索引、AGENTS、决策登记册、文档登记册、中央矩阵和治理闭环。
+- G2：复用 GOV-GOVERNANCE-004；唯一活动工作项增加“完整工作包范围”“聚合依据”“必要拆分说明”三个必填字段，计划由既有单一活动工作项策略模块和 Shared CI 检查。
+- 当前唯一 ACTIVE：GOV-GOVERNANCE-004（本次强化 G0–G2 已完成，G3 自动门禁待实施/验收）。GOV-API-001 正式 BLOCKED，原因是必须先完成用户批准的全局治理修订 G3；其 39/39 HTTP suite 证据、四个 CI 验证分支及 0/39 完整接受计数保持不变。没有并行 ACTIVE 工作项。
+- G3 下一步：在现有策略模块/测试中强制三个字段非空且唯一，新增负向测试，维持 100% line/branch/function 覆盖率，并纳入现有 PR Shared CI。此为文档先行依赖后的治理门禁实现，不是将同一工作包按微任务拆分。
+
+### 十阶段 × G0–G4 状态
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO 架构 | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 身份 / 授权 / 审计 / 多租户 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL 无物理外键 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 逻辑引用 / 应用层完整性 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM 权威切换 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO 分离 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar 应用 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
