@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+    "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
     "trackedBlobCount": 481,
     "generatedAt": "2026-12-29",
     "treeTruncated": false
@@ -5583,7 +5583,7 @@
       ]
     },
     "routeHandlerAudit": {
-      "auditedHead": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+      "auditedHead": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
       "trackedRouteHandlerCount": 31,
       "methodAndDirectServiceInventory": [
         {
@@ -6067,13 +6067,13 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_TEST_CI_VERIFIED_FULLY_ACCEPTED",
           "directServiceBoundary": "admin schemas; session; calendar-version-drizzle",
           "httpEvidence": {
             "testFile": "tests/calendar-admin-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6083,8 +6083,9 @@
             },
             "uniqueMethodsInRoute": 2,
             "suiteUniqueMethodCount": 10,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
-          }
+            "acceptance": "All mapped methods have actual HTTP request/response, authorization and validation, DB before/after, audit metadata/rollback and applicable version lifecycle/concurrency evidence."
+          },
+          "fullyAccepted": true
         },
         {
           "route": "/api/admin/annual-schedules/import",
@@ -6098,13 +6099,13 @@
             "409",
             "422"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_TEST_CI_VERIFIED_FULLY_ACCEPTED",
           "directServiceBoundary": "session; holiday-import parser/service; calendar-version-drizzle",
           "httpEvidence": {
             "testFile": "tests/calendar-admin-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6114,8 +6115,9 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 10,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
-          }
+            "acceptance": "All mapped methods have actual HTTP request/response, authorization and validation, DB before/after, audit metadata/rollback and applicable version lifecycle/concurrency evidence."
+          },
+          "fullyAccepted": true
         },
         {
           "route": "/api/admin/china-festivals/[id]",
@@ -6130,13 +6132,13 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_TEST_CI_VERIFIED_FULLY_ACCEPTED",
           "directServiceBoundary": "admin schemas; session; calendar-drizzle; China festival schemas",
           "httpEvidence": {
             "testFile": "tests/calendar-admin-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6146,8 +6148,9 @@
             },
             "uniqueMethodsInRoute": 2,
             "suiteUniqueMethodCount": 10,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
-          }
+            "acceptance": "All mapped methods have actual HTTP request/response, authorization and validation, DB before/after, audit metadata/rollback and applicable version lifecycle/concurrency evidence."
+          },
+          "fullyAccepted": true
         },
         {
           "route": "/api/admin/china-festivals",
@@ -6163,13 +6166,13 @@
             "409",
             "422"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_TEST_CI_VERIFIED_FULLY_ACCEPTED",
           "directServiceBoundary": "admin schemas; session; calendar-drizzle; China festival schemas",
           "httpEvidence": {
             "testFile": "tests/calendar-admin-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6179,8 +6182,9 @@
             },
             "uniqueMethodsInRoute": 2,
             "suiteUniqueMethodCount": 10,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
-          }
+            "acceptance": "All mapped methods have actual HTTP request/response, authorization and validation, DB before/after, audit metadata/rollback and applicable version lifecycle/concurrency evidence."
+          },
+          "fullyAccepted": true
         },
         {
           "route": "/api/admin/holiday-rules/[id]",
@@ -6195,13 +6199,13 @@
             "422",
             "500"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_TEST_CI_VERIFIED_FULLY_ACCEPTED",
           "directServiceBoundary": "admin schemas; session; calendar-version-drizzle",
           "httpEvidence": {
             "testFile": "tests/calendar-admin-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6211,8 +6215,9 @@
             },
             "uniqueMethodsInRoute": 2,
             "suiteUniqueMethodCount": 10,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
-          }
+            "acceptance": "All mapped methods have actual HTTP request/response, authorization and validation, DB before/after, audit metadata/rollback and applicable version lifecycle/concurrency evidence."
+          },
+          "fullyAccepted": true
         },
         {
           "route": "/api/admin/holiday-rules/import",
@@ -6226,13 +6231,13 @@
             "409",
             "422"
           ],
-          "httpTestDisposition": "SHARED_CI_HTTP_TEST_CI_VERIFIED_PARTIAL_ACCEPTANCE_OPEN",
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_TEST_CI_VERIFIED_FULLY_ACCEPTED",
           "directServiceBoundary": "session; holiday-import parser/service; calendar-version-drizzle",
           "httpEvidence": {
             "testFile": "tests/calendar-admin-http.integration.test.ts",
-            "verifiedCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-            "prSharedCiRunId": 52535333312,
-            "prSharedCiJobId": 162539054893,
+            "verifiedCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
             "conclusion": "success",
             "testSummary": {
               "tests": 1,
@@ -6242,8 +6247,9 @@
             },
             "uniqueMethodsInRoute": 1,
             "suiteUniqueMethodCount": 10,
-            "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
-          }
+            "acceptance": "All mapped methods have actual HTTP request/response, authorization and validation, DB before/after, audit metadata/rollback and applicable version lifecycle/concurrency evidence."
+          },
+          "fullyAccepted": true
         },
         {
           "route": "/api/auth/device-enrollment/finish",
@@ -7325,7 +7331,7 @@
           "ssoCoreMethods": 18,
           "remainingMethods": []
         },
-        "currentAcceptance": "18 of 39 unique HTTP methods are fully accepted (Auth/OPAQUE 18); 21 remain open. All 39 have default PR Shared CI HTTP suite execution evidence; 0 lack a suite.",
+        "currentAcceptance": "28 of 39 unique HTTP methods are fully accepted (Auth/OPAQUE 18 + Calendar admin 10); 11 remain open (Account Management 6 + Calendar user 5). All 39 have default PR Shared CI HTTP suite execution evidence; 0 lack a suite.",
         "requiredEvidence": [
           "Invoke the actual exported Route Handler method.",
           "Assert status, response body/DTO, headers, cookies and cache behavior.",
@@ -7337,7 +7343,7 @@
         ],
         "gate": "All 39 HTTP methods require explicit acceptance evidence before closing this work item; do not infer coverage from service/DB tests.",
         "firstBatchAccountManagement": {
-          "status": "CI_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "status": "NEXT_ACTIVE_SUBPACKAGE",
           "auditedHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
           "testFile": "tests/account-management-http.integration.test.ts",
           "routePaths": [
@@ -7391,7 +7397,7 @@
           "httpSuiteExecutedMethodCount": 6,
           "fullyAcceptedMethodCount": 0
         },
-        "completedMethodCount": 18,
+        "completedMethodCount": 28,
         "implementedPendingCiMethodCount": 0,
         "pendingMethods": [
           [
@@ -7420,46 +7426,6 @@
           ],
           [
             "PATCH",
-            "/api/admin/annual-schedules/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/annual-schedules/[id]"
-          ],
-          [
-            "POST",
-            "/api/admin/annual-schedules/import"
-          ],
-          [
-            "PATCH",
-            "/api/admin/china-festivals/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/china-festivals/[id]"
-          ],
-          [
-            "GET",
-            "/api/admin/china-festivals"
-          ],
-          [
-            "POST",
-            "/api/admin/china-festivals"
-          ],
-          [
-            "PATCH",
-            "/api/admin/holiday-rules/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/holiday-rules/[id]"
-          ],
-          [
-            "POST",
-            "/api/admin/holiday-rules/import"
-          ],
-          [
-            "PATCH",
             "/api/festivals/[id]"
           ],
           [
@@ -7480,7 +7446,7 @@
           ]
         ],
         "secondBatchCalendarUser": {
-          "status": "CI_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+          "status": "SERIAL_QUEUE_AFTER_ACCOUNT_MANAGEMENT",
           "implementedAgainstHead": "4e5208b9b7a51d35a3ea3c6f4017f2e1b34bd42f",
           "testFile": "tests/calendar-user-http.integration.test.ts",
           "routePaths": [
@@ -7528,10 +7494,10 @@
           "fullyAcceptedMethodCount": 0
         },
         "httpSuiteExecutedMethodCount": 39,
-        "partiallyCoveredMethodCount": 21,
-        "fullyAcceptedMethodCount": 18,
+        "partiallyCoveredMethodCount": 11,
+        "fullyAcceptedMethodCount": 28,
         "methodsWithoutHttpSuite": 0,
-        "methodsWithOpenAcceptanceGaps": 21,
+        "methodsWithOpenAcceptanceGaps": 11,
         "methodsWithPartialHttpEvidence": [
           [
             "GET",
@@ -7556,46 +7522,6 @@
           [
             "PATCH",
             "/api/account/profile"
-          ],
-          [
-            "PATCH",
-            "/api/admin/annual-schedules/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/annual-schedules/[id]"
-          ],
-          [
-            "POST",
-            "/api/admin/annual-schedules/import"
-          ],
-          [
-            "PATCH",
-            "/api/admin/china-festivals/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/china-festivals/[id]"
-          ],
-          [
-            "GET",
-            "/api/admin/china-festivals"
-          ],
-          [
-            "POST",
-            "/api/admin/china-festivals"
-          ],
-          [
-            "PATCH",
-            "/api/admin/holiday-rules/[id]"
-          ],
-          [
-            "DELETE",
-            "/api/admin/holiday-rules/[id]"
-          ],
-          [
-            "POST",
-            "/api/admin/holiday-rules/import"
           ],
           [
             "PATCH",
@@ -7728,30 +7654,75 @@
             "verifiedCommit": "a072c19fc8c63233a37450bdf6b803544f97ead3",
             "prSharedCiRunId": 52555518775,
             "prSharedCiJobId": 162608786771
+          },
+          {
+            "status": "CI_VERIFIED_FULLY_ACCEPTED",
+            "name": "Calendar admin 10-method complete HTTP contract",
+            "methods": [
+              [
+                "GET",
+                "/api/admin/china-festivals"
+              ],
+              [
+                "POST",
+                "/api/admin/china-festivals"
+              ],
+              [
+                "PATCH",
+                "/api/admin/china-festivals/[id]"
+              ],
+              [
+                "DELETE",
+                "/api/admin/china-festivals/[id]"
+              ],
+              [
+                "POST",
+                "/api/admin/annual-schedules/import"
+              ],
+              [
+                "PATCH",
+                "/api/admin/annual-schedules/[id]"
+              ],
+              [
+                "DELETE",
+                "/api/admin/annual-schedules/[id]"
+              ],
+              [
+                "POST",
+                "/api/admin/holiday-rules/import"
+              ],
+              [
+                "PATCH",
+                "/api/admin/holiday-rules/[id]"
+              ],
+              [
+                "DELETE",
+                "/api/admin/holiday-rules/[id]"
+              ]
+            ],
+            "verifiedCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822
           }
         ],
         "nextAcceptancePackage": {
           "status": "NEXT_ACTIVE_SUBPACKAGE",
-          "name": "Calendar admin 10-method complete HTTP contract acceptance",
-          "methods": 10,
-          "testFile": "tests/calendar-admin-http.integration.test.ts",
+          "name": "Account Management 6-method complete HTTP contract acceptance",
+          "methods": 6,
+          "testFile": "tests/account-management-http.integration.test.ts",
           "routes": [
-            "/api/admin/china-festivals GET",
-            "/api/admin/china-festivals POST",
-            "/api/admin/china-festivals/[id] PATCH",
-            "/api/admin/china-festivals/[id] DELETE",
-            "/api/admin/annual-schedules/import POST",
-            "/api/admin/annual-schedules/[id] PATCH",
-            "/api/admin/annual-schedules/[id] DELETE",
-            "/api/admin/holiday-rules/import POST",
-            "/api/admin/holiday-rules/[id] PATCH",
-            "/api/admin/holiday-rules/[id] DELETE"
+            "PATCH /api/account/profile",
+            "GET /api/account/avatar",
+            "POST /api/account/avatar",
+            "DELETE /api/account/avatar",
+            "GET /api/account/devices",
+            "DELETE /api/account/devices/[deviceId]"
           ],
-          "aggregation": "Largest remaining independent HTTP/service/test boundary (10 methods) with one existing Calendar admin harness; do not split by route, resource or audit event.",
-          "queueAfter": "Account Management 6 methods, then Calendar user 5 methods; serial only."
+          "aggregation": "One existing account-management HTTP suite and shared profile/avatar/device/session ownership and audit boundary; one complete package.",
+          "queueAfter": "Calendar user 5 methods; serial only."
         }
       },
-      "reconciledAtHead": "a072c19fc8c63233a37450bdf6b803544f97ead3",
+      "reconciledAtHead": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
       "sourceContinuity": {
         "baselineHead": "d89ec90b224b87e2404db96159c7e0911c4acd9d",
         "currentHead": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
@@ -10389,9 +10360,9 @@
       }
     },
     "calendarAdminRouteAcceptanceAudit": {
-      "auditedHead": "4b1240ef195d3e0dd37a53ef3710e4b9489755d7",
-      "auditedAt": "2026-12-27",
-      "status": "HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN",
+      "auditedHead": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+      "auditedAt": "2026-12-30",
+      "status": "HTTP_FULLY_ACCEPTED",
       "methods": [
         {
           "route": "/api/admin/china-festivals",
@@ -10409,9 +10380,29 @@
             "read-only DB before/after and expected audit metadata",
             "audit persistence failure fail-closed semantics"
           ],
-          "httpAccepted": false,
+          "httpAccepted": true,
           "httpSuiteExecuted": true,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_METHOD_FULLY_ACCEPTED",
+          "acceptanceEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
+            "conclusion": "success",
+            "assertions": [
+              "Actual Next.js HTTP request with status/body/JSON media type and no Set-Cookie.",
+              "Anonymous, persisted USER, expired and revoked session ordering; admin-only access.",
+              "Applicable malformed JSON 400, byte limit 413, Zod/YAML/domain validation 422 and missing/invalid identifier outcomes.",
+              "Cross-site mutation rejection at proxy boundary with 403, no-store, nosniff/frame headers and unchanged DB state.",
+              "Persisted business state before/after, version lifecycle and applicable concurrent activation semantics.",
+              "SUCCESS/FAILURE audit result, session/device context, operationKey/rejection metadata, and injected audit append rollback."
+            ],
+            "nonApplicable": {
+              "rateLimit": "No route-level enforcement exists and Calendar admin is absent from the repository rate-limit policy; no 429/Retry-After contract.",
+              "externalSideEffects": "No SMTP, deferred after(), session issuance or device mutation in this boundary.",
+              "cache": "No handler-specific cache contract; do not infer one."
+            }
+          }
         },
         {
           "route": "/api/admin/china-festivals",
@@ -10433,9 +10424,29 @@
             "duplicate key conflict and no partial write",
             "audit event atomicity and failure rollback"
           ],
-          "httpAccepted": false,
+          "httpAccepted": true,
           "httpSuiteExecuted": true,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_METHOD_FULLY_ACCEPTED",
+          "acceptanceEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
+            "conclusion": "success",
+            "assertions": [
+              "Actual Next.js HTTP request with status/body/JSON media type and no Set-Cookie.",
+              "Anonymous, persisted USER, expired and revoked session ordering; admin-only access.",
+              "Applicable malformed JSON 400, byte limit 413, Zod/YAML/domain validation 422 and missing/invalid identifier outcomes.",
+              "Cross-site mutation rejection at proxy boundary with 403, no-store, nosniff/frame headers and unchanged DB state.",
+              "Persisted business state before/after, version lifecycle and applicable concurrent activation semantics.",
+              "SUCCESS/FAILURE audit result, session/device context, operationKey/rejection metadata, and injected audit append rollback."
+            ],
+            "nonApplicable": {
+              "rateLimit": "No route-level enforcement exists and Calendar admin is absent from the repository rate-limit policy; no 429/Retry-After contract.",
+              "externalSideEffects": "No SMTP, deferred after(), session issuance or device mutation in this boundary.",
+              "cache": "No handler-specific cache contract; do not infer one."
+            }
+          }
         },
         {
           "route": "/api/admin/china-festivals/[id]",
@@ -10459,9 +10470,29 @@
             "row before/after and missing-target behavior",
             "audit atomicity and injected audit failure rollback"
           ],
-          "httpAccepted": false,
+          "httpAccepted": true,
           "httpSuiteExecuted": true,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_METHOD_FULLY_ACCEPTED",
+          "acceptanceEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
+            "conclusion": "success",
+            "assertions": [
+              "Actual Next.js HTTP request with status/body/JSON media type and no Set-Cookie.",
+              "Anonymous, persisted USER, expired and revoked session ordering; admin-only access.",
+              "Applicable malformed JSON 400, byte limit 413, Zod/YAML/domain validation 422 and missing/invalid identifier outcomes.",
+              "Cross-site mutation rejection at proxy boundary with 403, no-store, nosniff/frame headers and unchanged DB state.",
+              "Persisted business state before/after, version lifecycle and applicable concurrent activation semantics.",
+              "SUCCESS/FAILURE audit result, session/device context, operationKey/rejection metadata, and injected audit append rollback."
+            ],
+            "nonApplicable": {
+              "rateLimit": "No route-level enforcement exists and Calendar admin is absent from the repository rate-limit policy; no 429/Retry-After contract.",
+              "externalSideEffects": "No SMTP, deferred after(), session issuance or device mutation in this boundary.",
+              "cache": "No handler-specific cache contract; do not infer one."
+            }
+          }
         },
         {
           "route": "/api/admin/china-festivals/[id]",
@@ -10481,9 +10512,29 @@
             "missing target leaves DB unchanged",
             "audit event metadata and failure rollback"
           ],
-          "httpAccepted": false,
+          "httpAccepted": true,
           "httpSuiteExecuted": true,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_METHOD_FULLY_ACCEPTED",
+          "acceptanceEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
+            "conclusion": "success",
+            "assertions": [
+              "Actual Next.js HTTP request with status/body/JSON media type and no Set-Cookie.",
+              "Anonymous, persisted USER, expired and revoked session ordering; admin-only access.",
+              "Applicable malformed JSON 400, byte limit 413, Zod/YAML/domain validation 422 and missing/invalid identifier outcomes.",
+              "Cross-site mutation rejection at proxy boundary with 403, no-store, nosniff/frame headers and unchanged DB state.",
+              "Persisted business state before/after, version lifecycle and applicable concurrent activation semantics.",
+              "SUCCESS/FAILURE audit result, session/device context, operationKey/rejection metadata, and injected audit append rollback."
+            ],
+            "nonApplicable": {
+              "rateLimit": "No route-level enforcement exists and Calendar admin is absent from the repository rate-limit policy; no 429/Retry-After contract.",
+              "externalSideEffects": "No SMTP, deferred after(), session issuance or device mutation in this boundary.",
+              "cache": "No handler-specific cache contract; do not infer one."
+            }
+          }
         },
         {
           "route": "/api/admin/holiday-rules/import",
@@ -10507,9 +10558,29 @@
             "version conflict and no partial writes",
             "audit atomicity, rollback and actor/session/device metadata"
           ],
-          "httpAccepted": false,
+          "httpAccepted": true,
           "httpSuiteExecuted": true,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_METHOD_FULLY_ACCEPTED",
+          "acceptanceEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
+            "conclusion": "success",
+            "assertions": [
+              "Actual Next.js HTTP request with status/body/JSON media type and no Set-Cookie.",
+              "Anonymous, persisted USER, expired and revoked session ordering; admin-only access.",
+              "Applicable malformed JSON 400, byte limit 413, Zod/YAML/domain validation 422 and missing/invalid identifier outcomes.",
+              "Cross-site mutation rejection at proxy boundary with 403, no-store, nosniff/frame headers and unchanged DB state.",
+              "Persisted business state before/after, version lifecycle and applicable concurrent activation semantics.",
+              "SUCCESS/FAILURE audit result, session/device context, operationKey/rejection metadata, and injected audit append rollback."
+            ],
+            "nonApplicable": {
+              "rateLimit": "No route-level enforcement exists and Calendar admin is absent from the repository rate-limit policy; no 429/Retry-After contract.",
+              "externalSideEffects": "No SMTP, deferred after(), session issuance or device mutation in this boundary.",
+              "cache": "No handler-specific cache contract; do not infer one."
+            }
+          }
         },
         {
           "route": "/api/admin/holiday-rules/[id]",
@@ -10532,9 +10603,29 @@
             "missing version no mutation",
             "audit metadata and audit failure rollback"
           ],
-          "httpAccepted": false,
+          "httpAccepted": true,
           "httpSuiteExecuted": true,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_METHOD_FULLY_ACCEPTED",
+          "acceptanceEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
+            "conclusion": "success",
+            "assertions": [
+              "Actual Next.js HTTP request with status/body/JSON media type and no Set-Cookie.",
+              "Anonymous, persisted USER, expired and revoked session ordering; admin-only access.",
+              "Applicable malformed JSON 400, byte limit 413, Zod/YAML/domain validation 422 and missing/invalid identifier outcomes.",
+              "Cross-site mutation rejection at proxy boundary with 403, no-store, nosniff/frame headers and unchanged DB state.",
+              "Persisted business state before/after, version lifecycle and applicable concurrent activation semantics.",
+              "SUCCESS/FAILURE audit result, session/device context, operationKey/rejection metadata, and injected audit append rollback."
+            ],
+            "nonApplicable": {
+              "rateLimit": "No route-level enforcement exists and Calendar admin is absent from the repository rate-limit policy; no 429/Retry-After contract.",
+              "externalSideEffects": "No SMTP, deferred after(), session issuance or device mutation in this boundary.",
+              "cache": "No handler-specific cache contract; do not infer one."
+            }
+          }
         },
         {
           "route": "/api/admin/holiday-rules/[id]",
@@ -10553,9 +10644,29 @@
             "successful delete and missing-target no-op",
             "audit event and rollback on audit persistence failure"
           ],
-          "httpAccepted": false,
+          "httpAccepted": true,
           "httpSuiteExecuted": true,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_METHOD_FULLY_ACCEPTED",
+          "acceptanceEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
+            "conclusion": "success",
+            "assertions": [
+              "Actual Next.js HTTP request with status/body/JSON media type and no Set-Cookie.",
+              "Anonymous, persisted USER, expired and revoked session ordering; admin-only access.",
+              "Applicable malformed JSON 400, byte limit 413, Zod/YAML/domain validation 422 and missing/invalid identifier outcomes.",
+              "Cross-site mutation rejection at proxy boundary with 403, no-store, nosniff/frame headers and unchanged DB state.",
+              "Persisted business state before/after, version lifecycle and applicable concurrent activation semantics.",
+              "SUCCESS/FAILURE audit result, session/device context, operationKey/rejection metadata, and injected audit append rollback."
+            ],
+            "nonApplicable": {
+              "rateLimit": "No route-level enforcement exists and Calendar admin is absent from the repository rate-limit policy; no 429/Retry-After contract.",
+              "externalSideEffects": "No SMTP, deferred after(), session issuance or device mutation in this boundary.",
+              "cache": "No handler-specific cache contract; do not infer one."
+            }
+          }
         },
         {
           "route": "/api/admin/annual-schedules/import",
@@ -10579,9 +10690,29 @@
             "version conflict/no partial write",
             "audit event metadata and atomic rollback"
           ],
-          "httpAccepted": false,
+          "httpAccepted": true,
           "httpSuiteExecuted": true,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_METHOD_FULLY_ACCEPTED",
+          "acceptanceEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
+            "conclusion": "success",
+            "assertions": [
+              "Actual Next.js HTTP request with status/body/JSON media type and no Set-Cookie.",
+              "Anonymous, persisted USER, expired and revoked session ordering; admin-only access.",
+              "Applicable malformed JSON 400, byte limit 413, Zod/YAML/domain validation 422 and missing/invalid identifier outcomes.",
+              "Cross-site mutation rejection at proxy boundary with 403, no-store, nosniff/frame headers and unchanged DB state.",
+              "Persisted business state before/after, version lifecycle and applicable concurrent activation semantics.",
+              "SUCCESS/FAILURE audit result, session/device context, operationKey/rejection metadata, and injected audit append rollback."
+            ],
+            "nonApplicable": {
+              "rateLimit": "No route-level enforcement exists and Calendar admin is absent from the repository rate-limit policy; no 429/Retry-After contract.",
+              "externalSideEffects": "No SMTP, deferred after(), session issuance or device mutation in this boundary.",
+              "cache": "No handler-specific cache contract; do not infer one."
+            }
+          }
         },
         {
           "route": "/api/admin/annual-schedules/[id]",
@@ -10604,9 +10735,29 @@
             "missing version no mutation",
             "audit event and failure rollback"
           ],
-          "httpAccepted": false,
+          "httpAccepted": true,
           "httpSuiteExecuted": true,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_METHOD_FULLY_ACCEPTED",
+          "acceptanceEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
+            "conclusion": "success",
+            "assertions": [
+              "Actual Next.js HTTP request with status/body/JSON media type and no Set-Cookie.",
+              "Anonymous, persisted USER, expired and revoked session ordering; admin-only access.",
+              "Applicable malformed JSON 400, byte limit 413, Zod/YAML/domain validation 422 and missing/invalid identifier outcomes.",
+              "Cross-site mutation rejection at proxy boundary with 403, no-store, nosniff/frame headers and unchanged DB state.",
+              "Persisted business state before/after, version lifecycle and applicable concurrent activation semantics.",
+              "SUCCESS/FAILURE audit result, session/device context, operationKey/rejection metadata, and injected audit append rollback."
+            ],
+            "nonApplicable": {
+              "rateLimit": "No route-level enforcement exists and Calendar admin is absent from the repository rate-limit policy; no 429/Retry-After contract.",
+              "externalSideEffects": "No SMTP, deferred after(), session issuance or device mutation in this boundary.",
+              "cache": "No handler-specific cache contract; do not infer one."
+            }
+          }
         },
         {
           "route": "/api/admin/annual-schedules/[id]",
@@ -10626,19 +10777,39 @@
             "missing target no-op",
             "audit metadata and rollback on audit failure"
           ],
-          "httpAccepted": false,
+          "httpAccepted": true,
           "httpSuiteExecuted": true,
-          "httpTestDisposition": "SHARED_CI_HTTP_SUITE_EXECUTED_PARTIAL_ACCEPTANCE_OPEN"
+          "httpTestDisposition": "PR_SHARED_CI_HTTP_METHOD_FULLY_ACCEPTED",
+          "acceptanceEvidence": {
+            "testFile": "tests/calendar-admin-http.integration.test.ts",
+            "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+            "prSharedCiRunId": 52565164971,
+            "prSharedCiJobId": 162642375822,
+            "conclusion": "success",
+            "assertions": [
+              "Actual Next.js HTTP request with status/body/JSON media type and no Set-Cookie.",
+              "Anonymous, persisted USER, expired and revoked session ordering; admin-only access.",
+              "Applicable malformed JSON 400, byte limit 413, Zod/YAML/domain validation 422 and missing/invalid identifier outcomes.",
+              "Cross-site mutation rejection at proxy boundary with 403, no-store, nosniff/frame headers and unchanged DB state.",
+              "Persisted business state before/after, version lifecycle and applicable concurrent activation semantics.",
+              "SUCCESS/FAILURE audit result, session/device context, operationKey/rejection metadata, and injected audit append rollback."
+            ],
+            "nonApplicable": {
+              "rateLimit": "No route-level enforcement exists and Calendar admin is absent from the repository rate-limit policy; no 429/Retry-After contract.",
+              "externalSideEffects": "No SMTP, deferred after(), session issuance or device mutation in this boundary.",
+              "cache": "No handler-specific cache contract; do not infer one."
+            }
+          }
         }
       ],
       "existingEvidence": {
         "calendarDataIntegrationSuite": "tests/calendar-data.integration.test.ts directly invokes Calendar persistence/domain services; covers admin-only service behavior, foreign-country boundaries, imports, active-state transitions, delete outcomes and audit behavior/rollback.",
         "holidayImportUnitSuite": "tests/holiday-import.test.ts tests YAML parsing and validation only.",
         "adminSchemaSuite": "tests/admin-api-schemas.test.ts tests schemas only.",
-        "httpHandlerCoverage": "No dedicated HTTP invocation of these six Admin Route Handler files was identified in tracked tests at audited HEAD."
+        "httpHandlerCoverage": "All ten actual Calendar admin Route Handler methods are invoked by the default PR Shared CI isolated HTTP suite and fully accepted at the exact recorded commit."
       },
       "sharedCiHttpCoverage": true,
-      "disposition": "G4 source evidence only. No HTTP acceptance implementation or runtime behavior changed.",
+      "disposition": "All ten Calendar admin HTTP methods fully accepted by exact PR Shared CI; source/service and HTTP test evidence reconciled.",
       "handlerServiceTestCrosswalk": {
         "auditedHead": "4b1240ef195d3e0dd37a53ef3710e4b9489755d7",
         "sourceBlobs": [
@@ -10826,15 +10997,21 @@
       },
       "sharedCiEvidence": {
         "testFile": "tests/calendar-admin-http.integration.test.ts",
-        "verifiedCommit": "64cd00e15ba79b82cbb7d1aa2bbdfe99b10d57b3",
-        "prSharedCiRunId": 52260547145,
-        "prSharedCiJobId": 161613055172,
+        "verifiedCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+        "prSharedCiRunId": 52565164971,
+        "prSharedCiJobId": 162642375822,
         "conclusion": "success",
+        "testSummary": {
+          "tests": 1,
+          "pass": 1,
+          "fail": 0,
+          "skipped": 0
+        },
         "methods": 10,
-        "interpretation": "All ten actual-handler methods executed in default PR Shared CI. Partial HTTP evidence only; route-specific DB/audit failure injection and applicable catch/rollback/fail-closed branches remain PENDING."
+        "suiteEvidence": "Actual Next.js HTTP suite passed; all nine cross-site mutation blocks, six JSON-consuming methods' body boundaries, session ordering, annual/statutory timeline and concurrency, success/rejection audit outcomes."
       },
       "pendingImplementation": {
-        "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+        "status": "CI_VERIFIED_FULLY_ACCEPTED",
         "testFile": "tests/calendar-admin-http.integration.test.ts",
         "methodCount": 10,
         "sourceReview": {
@@ -10890,7 +11067,32 @@
           "file": "tests/calendar-admin-http.integration.test.ts",
           "cause": "Duplicate block-scoped annualImportVersion fixture name; renamed the new test variable to annualTimelineVersion.",
           "downstream": "No PostgreSQL/HTTP suite or build result is inferred."
-        }
+        },
+        "verifiedCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+        "prSharedCiRunId": 52565164971,
+        "prSharedCiJobId": 162642375822,
+        "conclusion": "success"
+      },
+      "acceptanceEvidence": {
+        "status": "CI_VERIFIED_FULLY_ACCEPTED",
+        "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+        "runId": 52565164971,
+        "jobId": 162642375822,
+        "qualityGates": {
+          "governanceUnitTests": 279,
+          "corePostgresIntegrationTests": 153,
+          "typecheck": "success",
+          "drizzleLifecycleBaselineIdempotency": "success",
+          "authAuditAclAndCleanup": "success",
+          "nextProductionBuild": "success"
+        },
+        "allFourHttpSuites": "success",
+        "catalog": {
+          "physicalForeignKeyConstraints": 0,
+          "userDefinedTriggers": 0
+        },
+        "auditFailureBranchesPreserved": 15,
+        "methodsFullyAccepted": 10
       }
     },
     "ssoRouteAcceptanceAudit": {
@@ -20027,8 +20229,8 @@
       ]
     }
   },
-  "auditedHead": "a072c19fc8c63233a37450bdf6b803544f97ead3",
-  "auditedAt": "2026-12-29",
+  "auditedHead": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+  "auditedAt": "2026-12-30",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",
     "failedRunId": 52273173798,
@@ -20165,12 +20367,12 @@
   },
   "httpAcceptanceEvidence": {
     "workItem": "GOV-API-001",
-    "sourceCommit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
+    "sourceCommit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
     "pullRequest": 72,
     "workflow": {
       "event": "pull_request",
-      "runId": 52535333312,
-      "jobId": 162539054893,
+      "runId": 52565164971,
+      "jobId": 162642375822,
       "conclusion": "success"
     },
     "suite": "Four isolated Route Handler HTTP suites: Account Management, Auth/OPAQUE, Calendar admin, Calendar user.",
@@ -20181,7 +20383,7 @@
       "httpMethods": 39,
       "methodsWithDefaultPrSharedCiHttpSuiteExecutionEvidence": 39,
       "methodsWithoutHttpSuite": 0,
-      "fullyAcceptedMethods": 0
+      "fullyAcceptedMethods": 28
     },
     "suiteEvidence": [
       {
@@ -20215,9 +20417,9 @@
       {
         "testFile": "tests/calendar-admin-http.integration.test.ts",
         "methods": 10,
-        "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-        "runId": 52535333312,
-        "jobId": 162539054893,
+        "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+        "runId": 52565164971,
+        "jobId": 162642375822,
         "conclusion": "success",
         "testSummary": {
           "tests": 1,
@@ -20242,70 +20444,38 @@
       }
     ],
     "latestBatch": {
-      "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-      "runId": 52535333312,
-      "jobId": 162539054893,
+      "commit": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+      "runId": 52565164971,
+      "jobId": 162642375822,
       "conclusion": "success",
-      "testFile": "four isolated Route Handler HTTP suites",
+      "testFile": "tests/calendar-admin-http.integration.test.ts",
       "testSummary": {
-        "tests": 4,
-        "pass": 4,
+        "tests": 1,
+        "pass": 1,
         "fail": 0,
         "skipped": 0
       },
-      "suiteFiles": [
-        "tests/account-management-http.integration.test.ts",
-        "tests/opaque-login-http.integration.test.ts",
-        "tests/calendar-admin-http.integration.test.ts",
-        "tests/calendar-user-http.integration.test.ts"
+      "methods": 10,
+      "fullyAcceptedMethods": 10,
+      "assertions": [
+        "All nine mutation methods rejected cross-site HTTP with no-store/security headers and no DB change.",
+        "Six JSON-consuming methods exercised malformed JSON and configured body limits.",
+        "Anonymous/USER/expired/revoked session ordering, semantic YAML validation and invalid/missing IDs.",
+        "Annual import and activation transitions; statutory effective-window import adjustments; concurrent activation.",
+        "Success and rejected-operation audit metadata; prior 15 audit-failure rollback branches retained."
       ],
-      "suiteUniqueMethodCounts": {
-        "accountManagement": 6,
-        "authOpaque": 18,
-        "calendarAdmin": 10,
-        "calendarUser": 5
+      "qualityGates": {
+        "governanceUnitTests": 279,
+        "corePostgresIntegrationTests": 153,
+        "typecheck": "success",
+        "drizzleLifecycleBaselineIdempotency": "success",
+        "authAuditAclAndCleanup": "success",
+        "nextProductionBuild": "success"
       },
-      "reconciledMethods": [
-        "GET /api/account/avatar",
-        "POST /api/account/avatar",
-        "DELETE /api/account/avatar",
-        "DELETE /api/account/devices/[deviceId]",
-        "GET /api/account/devices",
-        "POST /api/account/opaque-recovery-codes",
-        "PATCH /api/account/password",
-        "PATCH /api/account/profile",
-        "PATCH /api/admin/annual-schedules/[id]",
-        "DELETE /api/admin/annual-schedules/[id]",
-        "POST /api/admin/annual-schedules/import",
-        "PATCH /api/admin/china-festivals/[id]",
-        "DELETE /api/admin/china-festivals/[id]",
-        "GET /api/admin/china-festivals",
-        "POST /api/admin/china-festivals",
-        "PATCH /api/admin/holiday-rules/[id]",
-        "DELETE /api/admin/holiday-rules/[id]",
-        "POST /api/admin/holiday-rules/import",
-        "POST /api/auth/device-enrollment/finish",
-        "POST /api/auth/device-enrollment/start",
-        "POST /api/auth/forgot-password",
-        "POST /api/auth/login",
-        "POST /api/auth/logout",
-        "POST /api/auth/opaque/login/finish",
-        "POST /api/auth/opaque/login/start",
-        "POST /api/auth/opaque/recovery/confirm-email",
-        "POST /api/auth/opaque/recovery/registration/finish",
-        "POST /api/auth/opaque/recovery/registration/start",
-        "POST /api/auth/opaque/recovery/start",
-        "POST /api/auth/opaque/recovery/verify-code",
-        "POST /api/auth/opaque/registration/finish",
-        "POST /api/auth/opaque/registration/start",
-        "POST /api/auth/register",
-        "POST /api/auth/reset-password",
-        "PATCH /api/festivals/[id]",
-        "DELETE /api/festivals/[id]",
-        "GET /api/festivals",
-        "POST /api/festivals",
-        "PATCH /api/settings"
-      ]
+      "catalog": {
+        "physicalForeignKeyConstraints": 0,
+        "userDefinedTriggers": 0
+      }
     },
     "acceptanceBoundary": "39/39 unique methods have default PR Shared CI HTTP-suite execution evidence; 0/39 lack a suite. All 42 targeted HTTP audit-failure branches are CI_VERIFIED. This remains branch-level evidence: 0/39 methods are fully accepted until each method's complete applicable HTTP contract, authorization/rate-limit/request parsing, headers/cookies, DB before/after, audit/rollback, and retry/replay/deferred external-side-effect outcomes are reconciled; inapplicable branches require source evidence and an explicit reason.",
     "latestFailureBatch": {

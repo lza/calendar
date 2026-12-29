@@ -3744,11 +3744,35 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - Annual import deactivates active versions for the same country/year inside the import transaction; annual activation uses an advisory transaction lock and deactivates other active versions for that year. Statutory import adjusts intersecting effective windows (truncate predecessor, deactivate same-start/covered later versions); statutory activation serializes overlapping-window deactivation under a country advisory lock.
 - Successful business mutation and success audit append share one transaction. A failed append must roll back business state. Version mutation not-found/concurrent outcomes append `CALENDAR_OPERATION_REJECTED` in a separate follow-up transaction; assert FAILURE result, operationKey, resourceType and reasonCode.
 - No SMTP, deferred `after()` work, session issuance, cookie mutation or device side effect exists in this Calendar admin boundary. Verify JSON response media type, no Set-Cookie, DTO and persisted before/after state; do not invent cache headers where neither handler nor proxy specifies them.
-- Current test implementation exercises cross-site rejection for all nine mutation methods, malformed JSON and byte limits for all six JSON-consuming methods, import YAML schema-size boundaries, anonymous/USER/expired/revoked session ordering, version conflict/semantic validation, annual import/activation state transitions, statutory effective-window import adjustments and concurrent activation, and success/rejection audit metadata. Exact PR Shared CI is required before full acceptance.
+- Exact implementation HEAD `ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5`; PR Shared CI Run `52565164971` / Job `162642375822`: completed / success, 46/46 steps completed and zero failed.
+- The default isolated Calendar admin HTTP suite passed 1/1. All four isolated HTTP suites passed in the same Shared CI (Account Management, Calendar admin, Calendar user, Auth/OPAQUE); governance/unit tests 279/279; core PostgreSQL integration tests 153/153; Typecheck, Drizzle lifecycle/baseline/idempotency, database/physical-reference policy, AuthAuditEvent ACL and Next.js production build passed.
+- Actual HTTP assertions include all nine cross-site mutation rejections, malformed JSON and configured body-size limits across six JSON-consuming methods, 250,000-character YAML schema cap, anonymous/USER/expired/revoked session ordering, semantic YAML and ID validation, annual import and activation state transitions, statutory effective-window adjustments, concurrent annual/statutory activation, success/rejection audit metadata, and the existing 15 Calendar admin audit-failure rollback branches.
+- Calendar admin methods are now 10/10 FULLY_ACCEPTED. GOV-API-001 total is **28/39 fully accepted**, 11 remain (Account Management 6 + Calendar user 5). All 39 methods have default Shared CI HTTP suite execution evidence; 0 lack a suite. The 44 audit-failure branches remain unchanged (Account 7 + Auth/OPAQUE 17 + Calendar admin 15 + Calendar user 5).
+- Source-backed non-applicability: no Calendar admin method invokes auth rate limiting, SMTP or deferred work; no 429/Retry-After or external-side-effect contract is inferred. No route-specific Cache-Control contract is invented.
+- Final PostgreSQL catalog checks: zero physical foreign keys and zero user-defined triggers; temporary audit triggers were removed.
+- Initial failed runs were test/documentation corrections only: Run 52562498766 failed the exact active-work split-heading policy; Run 52562948589 caught a UUID Set type inference issue; Run 52564748122 caught a duplicate test fixture variable name. Corrections were applied without production/runtime changes. Exact final acceptance is Run `52565164971`.
 
-### 116.2 Aggregation and acceptance
+
+### 116.3 Aggregation and acceptance
 
 - All ten methods share the Calendar admin resource/version lifecycle, authorization policy, audit pipeline, PostgreSQL transaction boundary and one existing HTTP test harness. They form one maximum independently reviewable and verifiable package; do not split by route file, resource family, YAML parser, individual audit event or test case.
 - Include all source evidence review, test gap remediation, method-level Manifest evidence, blueprint, central traceability matrix and execution ledger in one package-level commit. Wait for that exact SHA's PR Shared CI before proceeding.
 - Account Management's six methods and Calendar user's five methods remain serially queued within GOV-API-001. No parallel ACTIVE item or new GOV ID is created. After Calendar admin, select Account Management 6 methods, then Calendar user 5 methods, unless direct source evidence justifies a different independently verifiable boundary.
 - GOV-API-001 closes only when all 39 methods are fully accepted. The 13 REVIEW_REQUIRED asset/logger-owner disposition items remain queued until then. PR #72 remains Open / Draft / Unmerged.
+
+
+## 117. GOV-API-001 — Account Management 6-method complete HTTP contract acceptance (next ACTIVE sub-package)
+
+### 117.1 Scope and aggregation
+
+- Methods: `PATCH /api/account/profile`; `GET/POST/DELETE /api/account/avatar`; `GET /api/account/devices`; `DELETE /api/account/devices/[deviceId]`.
+- Reuse the existing `tests/account-management-http.integration.test.ts` isolated Next.js HTTP suite and the default PR Shared CI runner. The six methods share account profile, avatar-byte storage, device/session ownership and audit boundaries; they form one complete independently reviewable package.
+- Complete method contract: status/body/DTO and response headers/cache/cookies; authentication/session/credential-version/device ownership; IP/user rate-limit 429, Retry-After and no-store; bounded JSON/multipart/file validation; profile/avatar/device/session persisted before/after state; audit actor/operation metadata, failures and rollback; upload/read/delete byte integrity; device/current-session revocation; applicable replay/concurrency.
+- Existing evidence is partial only. Reconcile source and HTTP tests method by method, including remaining failure injection, catch branches and route-level audit/DB failure outcomes. Do not infer full acceptance from an existing green suite.
+- Account Management is one package; do not split profile/avatar/device into separate commits. Calendar user 5 methods remain the following serial package.
+
+### 117.2 Acceptance boundary
+
+- Preserve the existing 44 CI-verified audit-failure branches and all previously accepted 28 methods.
+- Include source evidence review, HTTP tests, manifest method dispositions, blueprint, central traceability matrix and execution ledger in one package. Wait for the exact implementation HEAD's PR Shared CI before proceeding.
+- GOV-API-001 remains the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.

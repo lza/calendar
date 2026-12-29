@@ -7281,3 +7281,16 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - Extended Calendar admin PR Shared CI Run `52564748122` reached Typecheck and failed only because the new annual import timeline fixture reused the existing `annualImportVersion` block-scoped name in the same HTTP test function. Renamed the new fixture to `annualTimelineVersion`; no test behavior or runtime code changed.
 - The PostgreSQL/HTTP suites and build were skipped in this attempt. Re-run the exact PR Shared CI for the corrected HEAD.
+
+
+## 2026-12-30 — GOV-API-001 Calendar admin 10-method full HTTP contract acceptance CLOSED
+
+- Exact implementation HEAD `ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5`; PR Shared CI Run `52565164971` / Job `162642375822`: completed / success, 46/46 steps completed and zero failed.
+- `tests/calendar-admin-http.integration.test.ts` passed 1/1 through actual isolated Next.js HTTP. Four HTTP suites all passed: Account Management, Calendar admin, Calendar user and Auth/OPAQUE. Governance/unit tests 279/279; core PostgreSQL integration tests 153/153; Typecheck, Drizzle lifecycle/baseline/idempotency, database policy, AuthAuditEvent ACL and Next.js production build all passed.
+- Calendar admin 10/10 methods are FULLY_ACCEPTED. HTTP evidence covers all nine cross-site mutation blocks, six JSON-consuming methods' malformed/oversized body behavior, 1 MiB import byte limits and 250,000-character YAML cap, anonymous/USER/expired/revoked session ordering, semantic YAML and identifier validation, annual same-year import/activation state, statutory effective-window import adjustments, concurrent activation, success/rejection audit metadata and all 15 existing audit-failure rollback branches.
+- Rate limiting and Retry-After are not applicable to these routes: no route calls `enforceAuthRateLimit`, and the central policy table excludes Calendar admin. No SMTP/deferred work, session issuance or device side effect exists in this boundary. No route-specific Cache-Control contract was invented.
+- GOV-API-001 counters: **28/39 fully accepted**, 11 remain; 39/39 have default PR Shared CI HTTP suite execution evidence, 0/39 lack a suite; 44 audit-failure branches CI_VERIFIED (Account 7 + Auth/OPAQUE 17 + Calendar admin 15 + Calendar user 5).
+- Final PostgreSQL catalog checks reported zero physical foreign keys and zero user-defined triggers; temporary test-only audit triggers were removed.
+- CI corrections in Runs 52562498766 (traceability split-heading label), 52562948589 (UUID Set typing), and 52564748122 (duplicate annual fixture variable) were test/documentation-only; final exact acceptance is Run `52565164971`. No production/runtime behavior changed.
+- Calendar admin package CLOSED. GOV-API-001 remains the sole ACTIVE Stage 1 G4 item; next package is Account Management 6-method full HTTP contract acceptance, followed by Calendar user 5 methods. The 13 REVIEW_REQUIRED asset/logger-owner items remain blocked until 39/39 methods are fully accepted.
+- PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.
