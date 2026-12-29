@@ -3470,11 +3470,12 @@ No local PostgreSQL database or local tests are claimed. PR #72 remains Open / D
 
 ### 110.3 Classification and acceptance boundary
 
-- The 16 event specs are test implementation coverage, not 16 CI-verified branches. The exact PR Shared CI must execute the default isolated OPAQUE HTTP suite, log each injected PostgreSQL failure from the isolated Next.js process, and pass all persisted-state assertions before any branch is counted as verified.
+- Exact implementation HEAD `c3cc71afc55f9bbc05b92ded1e40478c1b6c3975`; PR Shared CI Run `52474832015`, Job `162334938949`: completed / success. Typecheck, governance/database gates, Drizzle lifecycle/baseline/idempotency, AuthAuditEvent ownership/ACL, 279 governance/unit tests, 153 core PostgreSQL integration tests, isolated OPAQUE HTTP suite 1/1, Next.js production build, temporary trigger cleanup and final catalog checks all passed.
 - SMTP delivery and breaker updates remain external/best-effort effects. In particular, a password-reset request may have sent an email and persisted a bearer token before its request-audit append fails; the test records that distinction and does not assert impossible cross-system rollback.
 - Local decoding catches, secret-zeroization `finally` blocks, duplicate-registration SQLSTATE 23505 normalization and best-effort `LOGIN_FAILURE` audit persistence remain excluded from transactional failure counts.
-- No local database or local test execution is claimed. The G4 asset ownership Manifest remains unchanged. The canonical 39-method counters remain 39/39 suite-executed, 0/39 without a suite, 0/39 fully accepted until the exact CI evidence is reviewed. Seven previously completed Account Management failure branches remain the only CI-verified count at this point.
-- GOV-API-001 remains the sole ACTIVE item. Auth/OPAQUE remains the current sub-package; Calendar admin and Calendar user remain queued serially. PR #72 remains Open / Draft / Unmerged.
+- PostgreSQL logs explicitly contain all 16 targeted event failures from the isolated Next.js process, including both `PASSWORD_RESET_REQUESTED` audit attempts (SUCCESS and fallback FAILURE). The actual OPAQUE HTTP integration test passed with 1 test, 0 failures and 0 skips. Temporary test triggers were removed; final catalog reported zero user-defined triggers and zero physical foreign keys.
+- The 16 event types include the previously verified `PASSWORD_CHANGED` branch, so this package adds 15 new CI-verified branches. Total GOV-API-001 branch-level proofs are now **22** (7 Account Management + 15 Auth/OPAQUE). This is not full method acceptance: canonical counters remain 39/39 suite-executed, 0/39 without a suite, 0/39 fully accepted.
+- No local database or local test execution is claimed. The G4 asset ownership Manifest remains unchanged. Auth/OPAQUE package is CLOSED; GOV-API-001 remains the sole ACTIVE work item. The next serial sub-package is Calendar admin; Calendar user remains queued after it. PR #72 remains Open / Draft / Unmerged.
 
 
 ### CI correction — nullable test fixture email narrowing (2026-12-29)
@@ -3484,4 +3485,4 @@ No local PostgreSQL database or local tests are claimed. PR #72 remains Open / D
 - The failed run is not acceptance evidence. The corrected commit's exact PR Shared CI remains pending; keep all 16 Auth/OPAQUE event cases IMPLEMENTED_PENDING_PR_SHARED_CI and keep the verified branch counter at seven until the injected PostgreSQL errors and actual HTTP assertions pass.
 
 
-- Follow-up Typecheck Run `52474501026` exposed two remaining `String.includes` predicates in the corresponding `.find` callbacks that still referenced nullable model properties directly. Updated those predicates to use the already asserted local email constants. This is the same test-only nullability correction; no production behavior or acceptance count changes. The next exact PR Shared CI is pending.
+- Follow-up Typecheck Run `52474501026` exposed two remaining `String.includes` predicates in the corresponding `.find` callbacks that still referenced nullable model properties directly. Updated those predicates to use the already asserted local email constants. The corrected commit `c3cc71a` passed exact PR Shared CI Run `52474832015` / Job `162334938949`; no production behavior changed.

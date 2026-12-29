@@ -763,3 +763,11 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 
 
 - Follow-up Typecheck Run `52474501026` exposed two remaining `String.includes` predicates in the corresponding `.find` callbacks that still referenced nullable model properties directly. Updated those predicates to use the already asserted local email constants. This is the same test-only nullability correction; no production behavior or acceptance count changes. The next exact PR Shared CI is pending.
+
+
+### GOV-API-001 — Auth / OPAQUE consolidated HTTP failure package exact CI closeout (2026-12-29)
+
+- Exact implementation HEAD `c3cc71afc55f9bbc05b92ded1e40478c1b6c3975`; PR Shared CI Run `52474832015` / Job `162334938949`: success.
+- All 16 event-targeted PostgreSQL failure injections were observed in CI logs from the isolated Next.js process; the default OPAQUE HTTP suite passed 1/1, 0 failures, 0 skips. Typecheck, 279 governance/unit tests, 153 core PostgreSQL integration tests, Drizzle lifecycle/baseline/idempotency, AuthAuditEvent owner/ACL, production build and temporary-trigger cleanup passed. Final catalog: zero user-defined triggers and zero physical foreign keys.
+- Fifteen new failure branches are CI_VERIFIED; PASSWORD_CHANGED overlaps the earlier Account Management verified branch. Total verified branch count is 22. Canonical HTTP method acceptance remains 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted.
+- Auth/OPAQUE package CLOSED. The sole ACTIVE GOV-API-001 item now advances serially to the Calendar admin sub-package; Calendar user remains queued. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.

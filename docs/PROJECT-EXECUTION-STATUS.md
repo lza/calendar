@@ -7027,3 +7027,28 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 
 - Follow-up Typecheck Run `52474501026` exposed two remaining `String.includes` predicates in the corresponding `.find` callbacks that still referenced nullable model properties directly. Updated those predicates to use the already asserted local email constants. This is the same test-only nullability correction; no production behavior or acceptance count changes. The next exact PR Shared CI is pending.
+
+
+## 2026-12-29 — GOV-API-001 Auth / OPAQUE consolidated HTTP failure package exact CI closeout
+
+- Final implementation HEAD: `c3cc71afc55f9bbc05b92ded1e40478c1b6c3975`. PR Shared CI Run `52474832015`, Job `162334938949`: completed / success. PR #72 remains Open / Draft / Unmerged; branch and PR head match.
+- The default isolated `tests/opaque-login-http.integration.test.ts` passed 1/1 with zero failures and zero skips. PostgreSQL logs explicitly show all 16 targeted audit-failure injections from the isolated Next.js process: USER_REGISTERED, LOGIN_SUCCESS, LOGOUT, DEVICE_ENROLLMENT_CHALLENGE_ISSUED, DEVICE_ENROLLED, OPAQUE_LOGIN_CHALLENGE_ISSUED, OPAQUE_REGISTRATION_STARTED, OPAQUE_REGISTRATION_COMPLETED, OPAQUE_ACCOUNT_RECOVERY_STARTED, OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED, OPAQUE_RECOVERY_CODE_CONSUMED, OPAQUE_RECOVERY_REGISTRATION_STARTED, OPAQUE_ACCOUNT_RECOVERY_COMPLETED, PASSWORD_RESET_REQUESTED, PASSWORD_RESET_COMPLETED and PASSWORD_CHANGED.
+- The HTTP/database assertions passed for account and password-reset rollback, OPAQUE challenge/session behavior, registration challenge/credential rollback, device challenge/device/session-binding rollback, logout session preservation, recovery token/code/challenge/credential/session rollback, and enumeration-safe request flows with SMTP/token side effects explicitly distinguished.
+- Shared CI passed Typecheck, 279 governance/unit tests, 153 core PostgreSQL integration tests, isolated OPAQUE HTTP 1/1, all governance/database/Drizzle lifecycle/baseline/idempotency gates, AuthAuditEvent owner/ACL checks, Next.js production build and cleanup. Temporary test triggers were removed; final PostgreSQL catalog reported zero user-defined triggers and zero physical foreign keys.
+- The 16 event specs overlap one earlier verified branch (PASSWORD_CHANGED), therefore this package adds 15 new verified branches. Total verified HTTP audit-failure branches: **22** (7 Account Management + 15 Auth/OPAQUE). This remains branch-level evidence, not full method acceptance. Canonical counters remain 31 route files / 39 unique methods; 39/39 suite-executed; 0/39 without suite; 0/39 fully accepted.
+- The Auth/OPAQUE package is CLOSED. GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. The next serial sub-package is Calendar admin; Calendar user remains queued after it. No local database/tests are claimed. PR #72 remains Open / Draft / Unmerged.
+
+### 十阶段 × G0–G4 状态
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO 架构 | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 身份 / 授权 / 审计 / 多租户 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL 无物理外键 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 逻辑引用 / 应用层完整性 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM 权威切换 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO 分离 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar 应用 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
