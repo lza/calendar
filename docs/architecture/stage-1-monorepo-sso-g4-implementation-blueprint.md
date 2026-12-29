@@ -3290,3 +3290,26 @@ It remains inside the sole active GOV-API-001 work item. No production handler, 
 
 - This is one applicable HTTP failure branch for DELETE /api/account/avatar; it does not fully accept the method or any other method. Canonical counters remain 39/39 methods with default HTTP suite execution evidence, 0/39 without a suite, and 0/39 fully accepted until all applicable per-method assertions are reconciled and exact CI-verified.
 - Existing trigger bootstrap/cleanup and final ACL/no-trigger catalog gates remain mandatory. No local PostgreSQL database or local tests are assumed or reported.
+
+
+## 104. GOV-API-001 — HTTP avatar-deletion audit-failure rollback exact CI closeout (2026-12-29)
+
+### 104.1 Exact CI evidence
+
+- Implementation commit: `b97c69eddaaa5e80b6bdc897b4d2bb5e0432c1e0`.
+- PR Shared CI Run `52445815250`, Job `162239661336`: completed / success. PR #72 remains Open / Draft / Unmerged; branch HEAD and PR head match.
+- The account-management HTTP integration suite executed the named test `avatar deletion rolls back if its immutable audit append fails` and reported it passed. PostgreSQL logs explicitly record `injected HTTP avatar deletion audit failure` from the isolated Next.js process, confirming that the actual HTTP DELETE path received the injected failure.
+- The HTTP assertions passed: DELETE `/api/account/avatar` returns HTTP 500 with the stable error body; the avatar bytes, MIME type and timestamp remain exactly as seeded after transaction rollback; no successful `AVATAR_DELETED` audit row persists. The successful DELETE control path remains in the suite.
+
+### 104.2 Shared CI quality-gate evidence
+
+- Core PostgreSQL integration group: 153/153 passed.
+- Typecheck, governance/database checks, Drizzle lifecycle/baseline/idempotency checks, AuthAuditEvent ownership/ACL checks, Next.js production build and temporary audit-trigger cleanup passed.
+- Final PostgreSQL catalog checks report zero user-defined triggers and zero physical foreign-key constraints.
+- No production route, service, schema, migration or runtime behavior changed. The asset ownership Manifest was reviewed and left unchanged because this test-only addition changes no tracked asset ownership/runtime/path disposition.
+
+### 104.3 Acceptance boundary
+
+- This closes only the `AVATAR_DELETED` audit-append failure branch for DELETE avatar. It does not fully accept DELETE `/api/account/avatar` or any other HTTP method.
+- Canonical GOV-API-001 counters remain 39/39 methods with default PR Shared CI HTTP-suite execution evidence, 0/39 without a suite, and 0/39 fully accepted. Other applicable method-specific DB/audit failure, catch, rollback and fail-closed branches remain PENDING.
+- GOV-API-001 remains the sole ACTIVE work item. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. Do not activate the next G4 queue item before the documentation closeout commit's exact PR Shared CI succeeds.

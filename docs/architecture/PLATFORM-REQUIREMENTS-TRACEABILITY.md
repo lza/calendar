@@ -53,7 +53,7 @@ APPROVED=用户批准；DOCUMENTED=权威规范已写入；IMPLEMENTED=代码/�
 - ACTIVE_WORK_ITEM: GOV-API-001 — 阶段 1 G4：31 Route Handler 路径 / 39 HTTP 方法实际处理器验收（当前39/39有默认PR Shared CI HTTP suite执行证据；0/39尚无HTTP suite；0/39完整接受；PATCH profile 与 POST avatar 两个定向HTTP审计失败回滚切片已通过精确PR Shared CI，其余适用failure/catch/rollback/fail-closed分支仍PENDING）。
 - 目标/边界：只处理既有 `reviewAudit.routeHandlerAudit.behaviorCrosswalk` 中的31条路径、39个方法；复用现有 Calendar user/admin 与 SSO acceptance crosswalk，不创建平行矩阵。必须通过实际handler验证HTTP结果与数据库/审计结果。
 - 验收条件：39/39方法均有真实handler调用；按方法适用性覆盖status/body/DTO/headers/cookies/cache、身份/角色、rate-limit、bounded JSON/form parsing、DB before/after、audit metadata/outcome/rollback、retry/replay、deferred after()/SMTP结果；测试纳入默认PR Shared CI。Opt-in suite未在默认CI执行不得计为覆盖。
-- 当前39/39方法均有默认PR Shared CI HTTP suite执行证据，0/39无suite。PATCH /api/account/profile 的 PROFILE_UPDATED 注入失败回滚已由 commit `ad7bada73c80e990d596dcbce2923f6802cba5d3` / Run `52436673204` / Job `162209369083` 验证；POST /api/account/avatar 的 AVATAR_UPLOADED 注入失败回滚已由 commit `b7e8b7a4d38d4b1d2e4c6908a36ae2fd08bd20aa` / Run `52443319921` / Job `162231471440` 验证。两者均为方法内单分支证据，不能推导为方法完整接受；其他适用failure/catch/rollback/fail-closed分支仍PENDING。
+- 当前39/39方法均有默认PR Shared CI HTTP suite执行证据，0/39无suite。PATCH /api/account/profile 的 PROFILE_UPDATED 注入失败回滚已由 commit `ad7bada73c80e990d596dcbce2923f6802cba5d3` / Run `52436673204` / Job `162209369083` 验证；POST /api/account/avatar 的 AVATAR_UPLOADED 注入失败回滚已由 commit `b7e8b7a4d38d4b1d2e4c6908a36ae2fd08bd20aa` / Run `52443319921` / Job `162231471440` 验证；DELETE /api/account/avatar 的 AVATAR_DELETED 注入失败回滚已由 commit `b97c69eddaaa5e80b6bdc897b4d2bb5e0432c1e0` / Run `52445815250` / Job `162239661336` 验证。三者均为方法内单分支证据，不能推导为方法完整接受；其他适用failure/catch/rollback/fail-closed分支仍PENDING。
 - GOV-DB-006已按有界证据验收关闭；冷Provider、User/credential lifecycle、AuthAuditEvent读侧、SecureChannel、key rotation等PENDING发现已登记未来阶段，不在本工作项中顺手实现。13项REVIEW_REQUIRED与logger owner blocker留在既有队列，不能并行激活。
 - 完成后的唯一下一项：阶段 1 G4 既有队列中的 13 项 REVIEW_REQUIRED 资产与 logger owner 归属复核，作为后续单一工作包；GOV-API-001 完成前不得启动。
 
@@ -715,3 +715,13 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - The trigger helper's multi-spec JSON support retains transaction-local object compatibility. No production route/service/schema behavior changed. The G4 asset ownership Manifest was reviewed and left unchanged because no asset path/owner/runtime/disposition changed.
 - This is one bounded failure-branch acceptance for POST avatar, not full method acceptance. Combined with the previously verified PATCH profile slice, two failure branches are now CI-verified. Counters remain 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted; remaining applicable method branches are PENDING.
 - GOV-API-001 remains the sole ACTIVE work item; no other G4 item is activated.
+
+
+### GOV-API-001 — HTTP avatar-deletion audit-failure rollback exact CI closeout (2026-12-29)
+
+- Exact implementation commit `b97c69eddaaa5e80b6bdc897b4d2bb5e0432c1e0`; PR Shared CI Run `52445815250` / Job `162239661336`: success. PR #72 remains Open / Draft / Unmerged; branch and PR head match.
+- The actual account-management HTTP suite reports `avatar deletion rolls back if its immutable audit append fails` passed. PostgreSQL logs contain `injected HTTP avatar deletion audit failure` from the isolated Next.js HTTP process.
+- Actual DELETE `/api/account/avatar` failure assertions verify HTTP 500 and the stable error body, preservation of avatar bytes/MIME/timestamp after rollback, and absence of a persisted `AVATAR_DELETED` success audit event. The existing successful DELETE control path remains.
+- The same job passed 153 core PostgreSQL integration tests, Typecheck, governance/database gates, Drizzle lifecycle/baseline/idempotency checks, audit owner/ACL checks, Next.js production build, temporary trigger cleanup and final catalog checks (0 user-defined triggers; 0 physical foreign keys).
+- This is one branch-level acceptance only. Counters remain 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted; all remaining applicable per-method failure/catch/rollback/fail-closed branches stay PENDING. The G4 asset ownership Manifest remains unchanged because no asset ownership/runtime/path disposition changed.
+- GOV-API-001 remains the sole ACTIVE item. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED.
