@@ -3628,7 +3628,7 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 
 ### 114.4 Acceptance boundary
 
-- Existing branch-level proofs remain 42 CI_VERIFIED (Account Management 7, Auth/OPAQUE 15, Calendar admin 15, Calendar user 5). The two new branches `OPAQUE_RECOVERY_CODES_CREATED` and `OPAQUE_RECOVERY_CODES_ROTATED` are IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI and must not be added to the verified count until the exact PR Shared CI logs show both injected PostgreSQL failures and all actual HTTP/database assertions passing.
+- Existing branch-level proofs are now 44 CI_VERIFIED (Account Management 7, Auth/OPAQUE 17, Calendar admin 15, Calendar user 5). The two new branches `OPAQUE_RECOVERY_CODES_CREATED` and `OPAQUE_RECOVERY_CODES_ROTATED` passed exact PR Shared CI Run `52542623584` / Job `162564063103` at commit `adcee4373d845ae494f52f23e326245f6198b0b0`.
 - Canonical HTTP inventory remains 31 route files / 39 unique methods; 39/39 mapped to default PR Shared CI suite execution, 0/39 without a suite, and 0/39 fully accepted. This package adds branch-level evidence only; full method acceptance still requires the remaining HTTP contract dimensions and source-backed non-applicability dispositions.
 - GOV-API-001 remains the sole ACTIVE work item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.
 
@@ -3639,3 +3639,37 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - Exact error: `OPAQUE recovery code has an invalid format` at the ROTATE fixture seed, because the fixture passed arbitrary hex strings to `hashOpaqueRecoveryCode`; production normalization requires canonical 26-character Crockford Base32 values.
 - Correction: generate fixture values with the existing production `generateOpaqueRecoveryCode()` helper, then hash them. This is test-only fixture construction; no production behavior changes.
 - The failed run provides no evidence for either new HTTP audit-failure branch. Keep the verified branch count at 42 and both new branches pending until a corrected exact PR Shared CI succeeds.
+
+
+### 114.5 Exact PR Shared CI acceptance and closeout
+
+- Implementation/fix HEAD: `adcee4373d845ae494f52f23e326245f6198b0b0`. PR Shared CI Run `52542623584` / Job `162564063103`: completed / success; 46/46 steps completed, zero failed steps.
+- The default isolated `tests/opaque-login-http.integration.test.ts` test passed 1/1. PostgreSQL logs from the isolated Next.js process explicitly contain both targeted errors: `injected HTTP OPAQUE recovery-code creation audit failure` and `injected HTTP OPAQUE recovery-code rotation audit failure`.
+- INITIAL failure assertions passed: HTTP 503 with the stable public body, no Set-Cookie, Cache-Control no-store, zero persisted OpaqueRecoveryCode rows, no SUCCESS `OPAQUE_RECOVERY_CODES_CREATED` row, and the OPAQUE login-state claim rolled back (`consumedAt = null`).
+- ROTATE failure assertions passed: HTTP 503 with the stable public body, no Set-Cookie, Cache-Control no-store, all ten original code hashes preserved and still unconsumed/unrevoked, no replacement rows, no SUCCESS `OPAQUE_RECOVERY_CODES_ROTATED` row, and the OPAQUE login-state claim rolled back (`consumedAt = null`).
+- Shared CI also passed Typecheck, 279 governance/unit tests, 153 core PostgreSQL integration tests, Calendar admin and Calendar user HTTP suites, Account Management HTTP suite, Drizzle lifecycle/baseline/idempotency, AuthAuditEvent ACL checks and Next.js production build. Temporary test-only audit triggers were removed; final catalog checks reported zero user-defined triggers and zero physical foreign-key constraints.
+- The ROTATE fixture correction uses the existing production `generateOpaqueRecoveryCode()` helper before hashing; no production behavior changed. The earlier failed Run `52541785786` is retained as a historical fixture-format failure and does not count as acceptance evidence.
+- Two new branches are CI_VERIFIED. GOV-API-001 total: **44** (Account Management 7 + Auth/OPAQUE 17 + Calendar admin 15 + Calendar user 5). Canonical method inventory remains 31 route files / 39 methods, 39/39 suite-executed, 0/39 without suite, **0/39 fully accepted**. Branch-level evidence does not close a whole method.
+- OPAQUE recovery-code lifecycle HTTP audit-failure package CLOSED. GOV-API-001 remains the sole ACTIVE item; Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local database or local tests are claimed.
+
+
+## 115. GOV-API-001 — Auth / OPAQUE 18-method complete HTTP contract acceptance package (next ACTIVE sub-package)
+
+### 115.1 Selection and boundary
+
+- Selected from the corrected 39-method crosswalk because Auth/OPAQUE is the largest single HTTP test/service boundary: 16 Auth/OPAQUE Route Handler files / 16 methods plus `PATCH /api/account/password` and `POST /api/account/opaque-recovery-codes`, for 18 unique methods in the same default isolated `tests/opaque-login-http.integration.test.ts` suite.
+- The boundary contains the shared OPAQUE ceremonies, cookie-backed session and credential-version lifecycle, device enrollment, password reset, email recovery, recovery-code lifecycle, SMTP sink and isolated key-file provider. The existing source inventory classifies 27 catch/finally syntax sites; those are not automatically 27 independent failure branches.
+- This remains a sub-package of the sole ACTIVE GOV-API-001 item. It does not create another GOV ID or activate any other stage.
+
+### 115.2 Complete package scope
+
+- Produce a method-by-method source-to-test acceptance matrix for all 18 methods in this boundary. For each method reconcile success and applicable failure status/body, response headers/cache/cookies, authentication and authorization order, rate-limit and Retry-After behavior, request content-type/body-size/Zod parsing, persisted user/credential/device/session/challenge/recovery-token state before/after, audit append and transaction rollback, and applicable replay/concurrency/deferred SMTP behavior.
+- Classify all 27 catch/finally sites using direct source evidence: transactional failure, fail-closed public response, enumeration-safe best-effort SMTP/accounting, local parsing, secret-zeroization cleanup, or expected concurrency normalization. Do not invent rollback requirements for local parsing/finally cleanup or best-effort external side effects.
+- Reuse the existing OPAQUE HTTP harness, PostgreSQL startup-GUC audit trigger, SMTP sink, real OPAQUE client/server ceremonies, key-file lifecycle and sequential CI runner. Add or adjust tests only where the complete contract matrix demonstrates a real evidence gap.
+- Include all source evidence review, tests, Manifest method-level evidence, blueprint, central traceability matrix and execution-ledger updates in one independently reviewable package and one implementation commit; wait for that exact SHA's PR Shared CI before selecting another package.
+
+### 115.3 Acceptance and split rationale
+
+- Acceptance requires every applicable method-level contract dimension above to have a real HTTP assertion and persisted-state outcome, with source-backed reasons for non-applicable branches. Existing 17 Auth/OPAQUE audit-failure branches are CI_VERIFIED; this package must preserve them and must not treat them as substitutes for full method acceptance.
+- Account Management avatar/profile/device methods remain a distinct six-method route/test boundary; Calendar admin (10 methods) and Calendar user (5 methods) remain distinct service and harness boundaries. They stay serially queued under GOV-API-001, not parallel ACTIVE work.
+- No further split is planned inside the 18-method Auth/OPAQUE boundary because its methods share the same security state machines, HTTP harness, fixtures, audit transport and acceptance dependencies. Split only if direct source evidence establishes an independent transaction/service or externally observable side-effect boundary that cannot be validated in the same package.

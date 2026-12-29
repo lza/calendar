@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "9fbfe72bafda39497165fa253b75fd0823fa1014",
+    "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
     "trackedBlobCount": 481,
     "generatedAt": "2026-12-29",
     "treeTruncated": false
@@ -5935,19 +5935,24 @@
             "suiteUniqueMethodCount": 18,
             "acceptance": "Default PR Shared CI executed the mapped isolated HTTP suite successfully; this is suite execution evidence, not complete per-method acceptance."
           },
-          "pendingAuditFailureEvidence": {
-            "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
-            "testFile": "tests/opaque-login-http.integration.test.ts",
-            "pendingEvents": [
+          "auditFailureEvidence": {
+            "status": "CI_VERIFIED",
+            "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
+            "prSharedCiRunId": 52542623584,
+            "prSharedCiJobId": 162564063103,
+            "conclusion": "success",
+            "events": [
               "OPAQUE_RECOVERY_CODES_CREATED",
               "OPAQUE_RECOVERY_CODES_ROTATED"
             ],
+            "testFile": "tests/opaque-login-http.integration.test.ts",
             "assertions": [
-              "actual authenticated HTTP POST returns stable 503 and Cache-Control no-store with no Set-Cookie",
-              "INITIAL audit failure leaves zero OpaqueRecoveryCode rows",
-              "ROTATE audit failure preserves all ten original unconsumed/unrevoked code hashes and creates no replacement rows",
-              "both failures roll back opaqueLoginState.consumedAt",
-              "no corresponding SUCCESS audit row persists"
+              "HTTP 503 stable response",
+              "Cache-Control no-store",
+              "no Set-Cookie",
+              "INITIAL zero recovery-code rows and proof-consumption rollback",
+              "ROTATE preserves ten original hashes unconsumed/unrevoked and proof-consumption rollback",
+              "no corresponding SUCCESS audit row"
             ]
           }
         },
@@ -17490,7 +17495,17 @@
             ],
             "implementationStatus": "verified",
             "operationKeyPersisted": true,
-            "outcomeCoverageStatus": "pending"
+            "outcomeCoverageStatus": "pending",
+            "httpAuditFailureEvidence": {
+              "status": "CI_VERIFIED",
+              "events": [
+                "OPAQUE_RECOVERY_CODES_CREATED",
+                "OPAQUE_RECOVERY_CODES_ROTATED"
+              ],
+              "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
+              "runId": 52542623584,
+              "jobId": 162564063103
+            }
           },
           {
             "operationKey": "calendar.auth.opaque.recovery.verifycode.post",
@@ -17518,15 +17533,18 @@
       ],
       "disposition": "Production issuance, rotation and consumption CRUD paths are verified for all eight columns, with named transaction and PostgreSQL-test assertions. Catalog outcome coverage remains pending; no field is classified unused.",
       "httpAuditFailureAcceptance": {
-        "status": "IMPLEMENTED_PENDING_EXACT_PR_SHARED_CI",
+        "status": "CI_VERIFIED",
+        "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
+        "prSharedCiRunId": 52542623584,
+        "prSharedCiJobId": 162564063103,
+        "conclusion": "success",
         "route": "/api/account/opaque-recovery-codes",
         "testFile": "tests/opaque-login-http.integration.test.ts",
-        "pendingEvents": [
+        "events": [
           "OPAQUE_RECOVERY_CODES_CREATED",
           "OPAQUE_RECOVERY_CODES_ROTATED"
         ],
-        "sourceBoundary": "replaceOpaqueRecoveryCodeSet: fresh proof consumption, INITIAL/ROTATE mutations, ten digest inserts and final audit append share one Drizzle transaction.",
-        "acceptanceBoundary": "Adds actual HTTP transaction-rollback evidence for the two missing issuance/rotation audit events; does not mark the route fully accepted or close the broader 39-method HTTP contract."
+        "assertionSummary": "Both INITIAL and ROTATE final audit-append failures were injected through the isolated Next.js HTTP process; database rows and the fresh OPAQUE login-state claim rolled back atomically."
       }
     },
     "opaqueAccountRecoveryTokenRegistrationLifecycleCrosswalk": {
@@ -19007,7 +19025,37 @@
         "PATCH /api/settings"
       ]
     },
-    "acceptanceBoundary": "39/39 unique methods have default PR Shared CI HTTP-suite execution evidence; 0/39 lack a suite. All 42 targeted HTTP audit-failure branches are CI_VERIFIED. This remains branch-level evidence: 0/39 methods are fully accepted until each method's complete applicable HTTP contract, authorization/rate-limit/request parsing, headers/cookies, DB before/after, audit/rollback, and retry/replay/deferred external-side-effect outcomes are reconciled; inapplicable branches require source evidence and an explicit reason."
+    "acceptanceBoundary": "39/39 unique methods have default PR Shared CI HTTP-suite execution evidence; 0/39 lack a suite. All 42 targeted HTTP audit-failure branches are CI_VERIFIED. This remains branch-level evidence: 0/39 methods are fully accepted until each method's complete applicable HTTP contract, authorization/rate-limit/request parsing, headers/cookies, DB before/after, audit/rollback, and retry/replay/deferred external-side-effect outcomes are reconciled; inapplicable branches require source evidence and an explicit reason.",
+    "latestFailureBatch": {
+      "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
+      "prSharedCiRunId": 52542623584,
+      "prSharedCiJobId": 162564063103,
+      "conclusion": "success",
+      "testFile": "tests/opaque-login-http.integration.test.ts",
+      "testSummary": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0
+      },
+      "addedBranches": [
+        "OPAQUE_RECOVERY_CODES_CREATED",
+        "OPAQUE_RECOVERY_CODES_ROTATED"
+      ],
+      "verifiedBranchCount": 44,
+      "qualityGates": {
+        "governanceUnitTests": 279,
+        "corePostgresIntegrationTests": 153,
+        "typecheck": "success",
+        "drizzleLifecycleBaselineIdempotency": "success",
+        "authAuditAclAndCleanup": "success",
+        "nextProductionBuild": "success"
+      },
+      "catalog": {
+        "physicalForeignKeyConstraints": 0,
+        "userDefinedTriggers": 0
+      }
+    }
   },
   "httpFailureInjection": {
     "workItem": "GOV-API-001",
@@ -19028,18 +19076,25 @@
     },
     "acceptanceBoundary": "42 unique HTTP audit-failure branches are CI_VERIFIED (7 Account Management + 15 Auth/OPAQUE + 15 Calendar admin + 5 Calendar user). PASSWORD_CHANGED also appears in Auth/OPAQUE but is counted once. PostgreSQL logs from isolated Next.js processes confirm targeted injections; all four suites passed in the latest exact PR Shared CI. Branch-level proof is not full HTTP-method acceptance; 0/39 methods remain fully accepted pending per-method contract reconciliation.",
     "latestEvidence": {
-      "commit": "0e75ef7e6a39aa0ca282f11bf534aaf63b809955",
-      "prSharedCiRunId": 52535333312,
-      "prSharedCiJobId": 162539054893,
+      "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
+      "prSharedCiRunId": 52542623584,
+      "prSharedCiJobId": 162564063103,
       "conclusion": "success",
-      "testSuites": [
-        "tests/account-management-http.integration.test.ts",
-        "tests/opaque-login-http.integration.test.ts",
-        "tests/calendar-admin-http.integration.test.ts",
-        "tests/calendar-user-http.integration.test.ts"
-      ]
+      "testFile": "tests/opaque-login-http.integration.test.ts",
+      "testSummary": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0
+      },
+      "verifiedBranchesAdded": [
+        "OPAQUE_RECOVERY_CODES_CREATED",
+        "OPAQUE_RECOVERY_CODES_ROTATED"
+      ],
+      "verifiedBranchCount": 44,
+      "assertions": "Actual HTTP INITIAL/ROTATE requests returned 503/no-store/no-cookie; INITIAL persisted zero code rows; ROTATE preserved all ten original unconsumed/unrevoked code hashes; both opaqueLoginState.consumedAt values remained null; neither SUCCESS audit event persisted."
     },
-    "verifiedBranchCount": 42,
+    "verifiedBranchCount": 44,
     "verifiedBranches": {
       "accountManagement": [
         "PROFILE_UPDATED",
@@ -19065,7 +19120,9 @@
         "OPAQUE_RECOVERY_REGISTRATION_STARTED",
         "OPAQUE_ACCOUNT_RECOVERY_COMPLETED",
         "PASSWORD_RESET_REQUESTED",
-        "PASSWORD_RESET_COMPLETED"
+        "PASSWORD_RESET_COMPLETED",
+        "OPAQUE_RECOVERY_CODES_CREATED",
+        "OPAQUE_RECOVERY_CODES_ROTATED"
       ],
       "calendarAdmin": [
         "ADMIN_CHINA_FESTIVALS_LISTED",
@@ -19091,23 +19148,6 @@
         "CUSTOM_FESTIVAL_DELETED",
         "CALENDAR_SETTINGS_SAVED"
       ]
-    },
-    "pendingBranches": {
-      "authOpaque": [
-        "OPAQUE_RECOVERY_CODES_CREATED",
-        "OPAQUE_RECOVERY_CODES_ROTATED"
-      ]
-    },
-    "pendingEvidence": {
-      "commit": "PENDING_COMMIT_SHA",
-      "testFile": "tests/opaque-login-http.integration.test.ts",
-      "status": "FIXTURE_CORRECTION_PENDING_EXACT_PR_SHARED_CI",
-      "assertions": "INITIAL and ROTATE audit failures must roll back recovery-code rows and one-time OPAQUE login-state consumption.",
-      "failedRunId": 52541785786,
-      "failedJobId": 162561207060,
-      "failure": "OPAQUE HTTP suite setup failed before server launch: random hex fixture strings are not canonical 26-character Crockford Base32 recovery codes.",
-      "correction": "Use the production generateOpaqueRecoveryCode() helper before hashOpaqueRecoveryCode() when seeding the ROTATE fixture.",
-      "acceptance": "No new HTTP branch is CI_VERIFIED by the failed run; the two events remain pending."
     }
   }
 }

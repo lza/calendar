@@ -6,7 +6,7 @@
 > 最后核对：2026-12-29  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。最新已通过 PR Shared CI HEAD `9fbfe72bafda39497165fa253b75fd0823fa1014` / Run `52538620422` / Job `162550284361` success：四套隔离 HTTP suites 全部通过；31 路由文件 / 39 唯一 HTTP 方法，39/39 默认 suite 执行、0/39 无 suite、0/39 fully accepted；42 个 audit-failure branches CI_VERIFIED（Account 7、Auth/OPAQUE 15、Calendar admin 15、Calendar user 5）。GOV-API-001 仍唯一 ACTIVE；当前工作包为 OPAQUE recovery-code INITIAL/ROTATE 两模式审计失败回滚验收，新增两项分支待精确 PR Shared CI，未计入 42。PR #72 保持 Open / Draft / Unmerged。13 项 REVIEW_REQUIRED 资产与 logger owner 仍排队；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。最新已通过 PR Shared CI HEAD `adcee4373d845ae494f52f23e326245f6198b0b0` / Run `52542623584` / Job `162564063103` success：四套隔离 HTTP suites 全部通过；31 路由文件 / 39 唯一 HTTP 方法，39/39 默认 suite 执行、0/39 无 suite、0/39 fully accepted；44 个 audit-failure branches CI_VERIFIED（Account 7、Auth/OPAQUE 17、Calendar admin 15、Calendar user 5）。OPAQUE recovery-code INITIAL/ROTATE HTTP rollback package CLOSED。GOV-API-001 仍唯一 ACTIVE；下一工作包为 Auth/OPAQUE 18-method full HTTP contract acceptance。PR #72 保持 Open / Draft / Unmerged。13 项 REVIEW_REQUIRED 资产与 logger owner 仍排队；workspace skeleton 与源码迁移仍禁止。阶段 2–10 尚未准入；PR #72 仍 Open / Draft / Unmerged。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -7186,3 +7186,23 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Root cause: the test generated arbitrary hex strings and passed them to the production recovery-code hash normalizer, which correctly enforces canonical 26-character Crockford Base32 format.
 - Test-only correction: import and use the existing `generateOpaqueRecoveryCode()` helper to generate valid fixture codes before hashing. No production code or package scope changes.
 - The failed run does not verify the two new HTTP branches; verified count remains 42, with `OPAQUE_RECOVERY_CODES_CREATED` and `OPAQUE_RECOVERY_CODES_ROTATED` pending the next exact PR Shared CI.
+
+
+## 2026-12-29 — GOV-API-001 OPAQUE recovery-code lifecycle HTTP audit-failure package exact CI closeout
+
+- Exact implementation/fix HEAD `adcee4373d845ae494f52f23e326245f6198b0b0`; PR Shared CI Run `52542623584` / Job `162564063103`: completed / success, 46/46 steps completed and zero failed.
+- The default isolated `tests/opaque-login-http.integration.test.ts` passed 1/1. PostgreSQL logs from the isolated Next.js process explicitly contain both `injected HTTP OPAQUE recovery-code creation audit failure` and `injected HTTP OPAQUE recovery-code rotation audit failure`.
+- INITIAL failure returned HTTP 503 with the stable body, no Set-Cookie, Cache-Control no-store; no recovery-code rows or SUCCESS audit row persisted; the fresh OPAQUE login-state claim rolled back with `consumedAt = null`.
+- ROTATE failure returned the same stable HTTP contract; all ten original code hashes remained present, unconsumed and unrevoked; no replacement rows or SUCCESS audit row persisted; fresh OPAQUE login-state claim rolled back with `consumedAt = null`.
+- Shared CI passed Typecheck, 279 governance/unit tests, 153 core PostgreSQL integration tests, Account Management / Auth-OPAQUE / Calendar admin / Calendar user HTTP suites, Drizzle lifecycle/baseline/idempotency, AuthAuditEvent ACL and cleanup, and Next.js production build. Temporary audit triggers were removed; final catalog checks reported zero user-defined triggers and zero physical foreign-key constraints.
+- Two new branches are now CI_VERIFIED. GOV-API-001 total: **44** (Account Management 7 + Auth/OPAQUE 17 + Calendar admin 15 + Calendar user 5). Canonical counters remain 31 route files / 39 unique methods, 39/39 suite-executed, 0/39 without suite, **0/39 fully accepted**.
+- The earlier failed Run `52541785786` was caused by invalid hex recovery-code fixture values before the HTTP server launched; corrected with the production `generateOpaqueRecoveryCode()` helper. The failed run is historical and not acceptance evidence.
+- OPAQUE recovery-code lifecycle package CLOSED. PR #72 remains Open / Draft / Unmerged; no local PostgreSQL database or local tests are claimed.
+
+## GOV-API-001 — next ACTIVE sub-package: Auth / OPAQUE 18-method full HTTP contract acceptance
+
+- Selection: 18 unique methods (16 Auth/OPAQUE methods plus `PATCH /api/account/password` and `POST /api/account/opaque-recovery-codes`) share the existing default isolated `tests/opaque-login-http.integration.test.ts` suite and one Auth/OPAQUE state-machine boundary.
+- Scope: method-by-method source-to-test matrix for complete status/body, headers/cookies/cache, authentication/authorization ordering, rate limits/Retry-After, request content-type/size/Zod parsing, persisted user/credential/device/session/challenge/recovery-token before/after, audit/rollback, replay/concurrency and deferred SMTP semantics; classify all 27 catch/finally sites with source evidence.
+- Reuse existing OPAQUE ceremonies, SMTP sink, key-file lifecycle, PostgreSQL audit-failure transport and sequential runner. Add tests only for demonstrated gaps; do not create another runner/database/workflow or alter production behavior without a source-backed defect.
+- Aggregation: one shared security state-machine/test/transaction boundary, maximum independently reviewable package. Account Management's remaining six methods, Calendar admin ten and Calendar user five remain serially queued under the same GOV-API-001 item; no parallel ACTIVE item.
+- PR #72 remains Open / Draft / Unmerged. GOV-API-001 remains sole ACTIVE; Stage 1 G4 IN_PROGRESS; Stages 2–10 NOT_STARTED.
