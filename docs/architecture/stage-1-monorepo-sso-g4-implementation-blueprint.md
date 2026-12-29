@@ -3867,3 +3867,9 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - GOV-API-001 is CLOSED at 39/39 FULLY_ACCEPTED. No new work item is activated in this closeout commit.
 - The next serial selection must be made from the existing 13 `summary.reviewRequired` Manifest entries only. Their distinct apparent boundaries (Calendar shell files, shared Drizzle/schema/migration authority, shared logger runtime) must be checked against the approved future SSO/Calendar physical DB separation and platform package ownership before grouping; do not bundle unrelated ownership decisions or make implementation changes during selection.
 - The exact PR Shared CI for this closeout commit must succeed before activating the next package. Stage 1 G4 remains IN_PROGRESS until all 13 entries have evidence-backed dispositions.
+
+
+### 118.9 CI correction — retain GOV-API-001 as ACTIVE through its closeout gate
+
+- Closeout Run `52577699323` / Job `162686154374` stopped at the traceability validator because `ACTIVE_WORK_ITEM: NONE` is invalid; the repository requires a valid GOV ID and non-empty title. The five Calendar user methods remain fully accepted at exact Run `52575971313`; only formal GOV-API-001 closure is pending.
+- The active block now retains GOV-API-001 with the narrow title “39/39 HTTP method acceptance documentation closeout verification”. No next asset-disposition work item is activated until this closeout commit's exact PR Shared CI succeeds.

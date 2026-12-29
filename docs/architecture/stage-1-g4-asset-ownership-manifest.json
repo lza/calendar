@@ -7469,7 +7469,7 @@
         }
       },
       "activeAcceptancePlan": {
-        "status": "CLOSED_GOV_API_001",
+        "status": "CLOSEOUT_CI_PENDING_GOV_API_001",
         "activatedAfter": "GOV-DB-006",
         "routePathCount": 31,
         "httpMethodCount": 39,
@@ -7491,7 +7491,7 @@
           "Cover deferred after() work and SMTP outcomes where the route uses them.",
           "Run as part of default PR Shared CI; an opt-in suite not enabled in Shared CI does not count."
         ],
-        "gate": "GOV-API-001 is CLOSED at 39/39 fully accepted. The 13 existing REVIEW_REQUIRED asset/logger-owner dispositions remain in the Stage 1 G4 queue; select the next largest independently reviewable package only after this closeout commit's exact PR Shared CI succeeds.",
+        "gate": "All 39 methods are FULLY_ACCEPTED. GOV-API-001 remains ACTIVE only for formal documentation closeout; close only after the exact closeout commit's PR Shared CI succeeds. The 13 existing REVIEW_REQUIRED asset/logger-owner dispositions remain queued and must not be activated before then.",
         "firstBatchAccountManagement": {
           "status": "CI_VERIFIED_FULLY_ACCEPTED",
           "auditedHead": "838b932285cd2f037b07584e0444e81393ff4dc6",
@@ -21219,7 +21219,7 @@
         "userDefinedTriggers": 0
       }
     },
-    "acceptanceBoundary": "All 39 unique HTTP methods are FULLY_ACCEPTED by exact default PR Shared CI evidence. The 44 unique HTTP audit-failure branches remain CI_VERIFIED (7 Account Management + 17 Auth/OPAQUE + 15 Calendar admin + 5 Calendar user); branch and method counts are distinct.",
+    "acceptanceBoundary": "All 39 unique HTTP methods are FULLY_ACCEPTED by exact default PR Shared CI evidence; 44 audit-failure branches remain CI_VERIFIED. GOV-API-001 formal governance closure is pending the exact documentation closeout commit's PR Shared CI success.",
     "latestFailureBatch": {
       "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
       "prSharedCiRunId": 52542623584,

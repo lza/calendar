@@ -7359,3 +7359,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Historical doc-gate failures Runs `52575190068` and `52575599808` were caused by missing exact evidence pointers in the dedicated traceability evidence column. The pointer correction is in the accepted HEAD; no test/runtime behavior changed. Exact final acceptance is Run `52575971313`.
 - Stage 1 G4 remains IN_PROGRESS because the existing 13 REVIEW_REQUIRED asset/logger-owner dispositions remain open. No next package is activated until this closeout commit's own PR Shared CI succeeds and the 13 manifest entries are reviewed for the largest independent work-package boundary.
 - PR #72 remains Open / Draft / Unmerged. No local PostgreSQL database or local tests are claimed.
+
+
+## CI correction — GOV-API-001 closeout requires a valid ACTIVE_WORK_ITEM
+
+- Closeout documentation HEAD `9bd8d8750ecaf066e59ad6830a44881ac8971113` PR Shared CI Run `52577699323` / Job `162686154374` failed at the first `Validate global requirement traceability matrix` gate. The validator requires the active-work block to contain a valid GOV ID and a non-empty title separated by an em dash; it does not accept `ACTIVE_WORK_ITEM: NONE`.
+- The 39/39 method acceptance remains valid at commit `313880ad2e8bffad8798762d5cc6e649478821d5` / Run `52575971313` / Job `162680113811` success. Only the formal GOV-API-001 closeout status remains pending until a corrected documentation commit's PR Shared CI succeeds. No Typecheck, DB, HTTP suite or build ran in the failed closeout attempt.
+- Keep GOV-API-001 as the sole ACTIVE item, explicitly titled as documentation closeout verification. Do not activate the 13 asset/logger-owner dispositions before this exact closeout gate passes.
