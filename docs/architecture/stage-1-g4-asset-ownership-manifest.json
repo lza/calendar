@@ -10881,6 +10881,15 @@
           "line": 628,
           "cause": "The inferred UUID template-literal Set type rejected Drizzle's branded UUID string; make the Set<string> element type explicit.",
           "downstream": "No unit/PostgreSQL/HTTP test or build result is inferred from this attempt."
+        },
+        "latestTypecheckFailure": {
+          "commit": "49c8d4e42c2bc5bde23c7df33f3ed9e10808cded",
+          "prSharedCiRunId": 52564748122,
+          "jobId": 162640923826,
+          "conclusion": "failure",
+          "file": "tests/calendar-admin-http.integration.test.ts",
+          "cause": "Duplicate block-scoped annualImportVersion fixture name; renamed the new test variable to annualTimelineVersion.",
+          "downstream": "No PostgreSQL/HTTP suite or build result is inferred."
         }
       }
     },

@@ -7275,3 +7275,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - Added expired/revoked session rejection, import-specific YAML schema-size caps, remaining invalid/missing PATCH/DELETE identifier cases, annual import replacing the active same-year version, and statutory import effective-window truncation/replacement/preservation through real HTTP requests.
 - These cases close source-evidence gaps found after the first green CI pass. Calendar admin remains ACTIVE until the exact extended HEAD passes PR Shared CI.
+
+
+## CI correction — Calendar admin timeline fixture identifier
+
+- Extended Calendar admin PR Shared CI Run `52564748122` reached Typecheck and failed only because the new annual import timeline fixture reused the existing `annualImportVersion` block-scoped name in the same HTTP test function. Renamed the new fixture to `annualTimelineVersion`; no test behavior or runtime code changed.
+- The PostgreSQL/HTTP suites and build were skipped in this attempt. Re-run the exact PR Shared CI for the corrected HEAD.

@@ -568,8 +568,8 @@ rules:
     assert.equal(annualBody.makeupCount, 1);
     assert.equal((await send("/api/admin/annual-schedules/import", json("POST", { yamlText: annualYaml(annualVersion) }), adminToken)).status, 409);
     const annualImportPreviousId = await seedAnnual(adminId, 1905, "import-old-" + randomUUID().slice(0, 8), true);
-    const annualImportVersion = "import-new-" + randomUUID().slice(0, 8);
-    const annualImportTransition = await send("/api/admin/annual-schedules/import", json("POST", { yamlText: annualYaml(annualImportVersion, 1905) }), adminToken);
+    const annualTimelineVersion = "import-new-" + randomUUID().slice(0, 8);
+    const annualImportTransition = await send("/api/admin/annual-schedules/import", json("POST", { yamlText: annualYaml(annualTimelineVersion, 1905) }), adminToken);
     assert.equal(annualImportTransition.status, 201);
     const annualImportTransitionBody = await annualImportTransition.json() as { id: string };
     const [annualImportPrevious] = await db.select({ isActive: annualHolidaySchedule.isActive }).from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annualImportPreviousId));
