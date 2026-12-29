@@ -7263,3 +7263,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - Initial implementation commit `dbdafe914339493f13af7078f7dc3d6cd55acc56` PR Shared CI Run `52562498766` failed at the first global traceability validation step because the active work-item field used a shortened label instead of the repository's exact required split-disposition heading. No Typecheck, DB tests, HTTP suites or build ran in that attempt because downstream gates were skipped.
 - Correct the exact required field label; no product/runtime/test assertion change is made in this correction. Re-run the full PR Shared CI against the corrected HEAD before accepting the Calendar admin package.
+
+
+## CI correction — Calendar admin HTTP test TypeScript Set typing
+
+- After restoring the exact traceability heading, PR Shared CI Run `52562948589` reached Typecheck and failed only at `tests/calendar-admin-http.integration.test.ts:628`: TypeScript inferred the concurrent UUID Set as a template-literal UUID type while the Drizzle result exposes string. The test assertion now declares `Set<string>` explicitly; no runtime or product code changes.
+- Downstream PostgreSQL tests, isolated HTTP suite and build were skipped in that attempt. Re-run exact PR Shared CI after this correction.

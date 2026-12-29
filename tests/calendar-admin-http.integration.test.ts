@@ -624,7 +624,7 @@ rules:
     ]);
     assert.deepEqual(statutoryConcurrent.map((response) => response.status), [200, 200]);
     const statutoryRows = await db.select({ id: statutoryRuleSet.id, isActive: statutoryRuleSet.isActive }).from(statutoryRuleSet).where(eq(statutoryRuleSet.country, "CN"));
-    const concurrentIds = new Set([concurrentStatutoryA, concurrentStatutoryB]);
+    const concurrentIds = new Set<string>([concurrentStatutoryA, concurrentStatutoryB]);
     assert.equal(statutoryRows.filter((row) => concurrentIds.has(row.id) && row.isActive).length, 1);
 
     // Every successful handler has a persisted operationKey and business event.
