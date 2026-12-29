@@ -7052,3 +7052,28 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+
+## 2026-12-29 — GOV-API-001 Calendar admin package implementation pending exact PR Shared CI
+
+- Source inventory: 6 Route Handler files / 10 unique HTTP methods / 12 catch sites / 0 finally blocks. Two YAML parse catches are local 422 input-validation branches, not transactional failure branches.
+- Extended the existing `tests/calendar-admin-http.integration.test.ts` suite with 15 exact event-targeted PostgreSQL audit-failure specs, using a dedicated ADMIN fixture and the existing temporary trigger/isolated Next.js server. The test covers festival list/create/update/activate/deactivate/delete; annual schedule import/activate/deactivate/delete; statutory rule import/activate/deactivate/delete; and rejected-target audit failure.
+- Assertions cover actual HTTP status/body, no list DTO disclosure, no audit row, and persisted rollback of festival data, annual active-version replacement, statutory effective-range overlap/active-version changes, and deleted records. Existing successful admin lifecycle and authorization controls remain.
+- Local parser catches remain separately classified. No production behavior or schema changed. The China-festival content PATCH currently maps generic failures to its existing 404 contract; tests record that behavior instead of changing it without a separate decision.
+- Status: IMPLEMENTED_PENDING_PR_SHARED_CI. Do not increment the 22 CI-verified audit-failure branch count until exact PR Shared CI logs prove all 15 injected events and assertions. Canonical counters remain 31 route files / 39 methods; 39/39 suite-executed; 0/39 without suite; 0/39 fully accepted.
+- GOV-API-001 remains the sole ACTIVE item; Calendar admin is the current sub-package; Calendar user remains queued. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local database/tests are claimed.
+
+### 十阶段 × G0–G4 状态
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO 架构 | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 身份 / 授权 / 审计 / 多租户 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL 无物理外键 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 逻辑引用 / 应用层完整性 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM 权威切换 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO 分离 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar 应用 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |

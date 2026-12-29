@@ -3486,3 +3486,35 @@ No local PostgreSQL database or local tests are claimed. PR #72 remains Open / D
 
 
 - Follow-up Typecheck Run `52474501026` exposed two remaining `String.includes` predicates in the corresponding `.find` callbacks that still referenced nullable model properties directly. Updated those predicates to use the already asserted local email constants. The corrected commit `c3cc71a` passed exact PR Shared CI Run `52474832015` / Job `162334938949`; no production behavior changed.
+
+
+## 111. GOV-API-001 — Calendar admin consolidated HTTP failure and fail-closed package (2026-12-29)
+
+### 111.1 Source inventory and failure semantics
+
+- Calendar admin contains six Route Handler files and ten unique HTTP methods:
+  - China festivals: `GET/POST /api/admin/china-festivals`, `PATCH/DELETE /api/admin/china-festivals/[id]` (four methods).
+  - Annual schedules: `POST /api/admin/annual-schedules/import`, `PATCH/DELETE /api/admin/annual-schedules/[id]` (three methods).
+  - Statutory rules: `POST /api/admin/holiday-rules/import`, `PATCH/DELETE /api/admin/holiday-rules/[id]` (three methods).
+- The six handlers contain 12 catch sites and no finally blocks. Two import-parser catches are local YAML parsing/schema failures returning 422; they are not transactional rollback branches. The remaining service catches map database/audit failures to each route's existing HTTP contract.
+- Transactional services were traced in `lib/calendar-drizzle.ts`, `lib/calendar-version-drizzle.ts` and `lib/security/calendar-audit.ts`. The event catalog contains 14 success event types plus `CALENDAR_OPERATION_REJECTED`: ADMIN_CHINA_FESTIVALS_LISTED; CHINA_FESTIVAL_CREATED/UPDATED/ACTIVATED/DEACTIVATED/DELETED; ANNUAL_SCHEDULE_IMPORTED/ACTIVATED/DEACTIVATED/DELETED; STATUTORY_RULE_SET_IMPORTED/ACTIVATED/DEACTIVATED/DELETED; CALENDAR_OPERATION_REJECTED.
+- Version import and activation paths include advisory locks and multi-row state changes. Audit failure must roll back the inserted version and any prior active-version changes, not merely the final row.
+- Rejected-version mutation audit is intentionally written in a separate transaction after the no-target/concurrent-change outcome. If that rejection audit append fails, the route must fail closed without claiming the operation was successfully rejected and audited.
+- The China festival content PATCH catch currently maps generic failures, including an audit append failure, to its existing 404 response; create/import catches map generic failures to 409. The acceptance suite records these actual response contracts and verifies persisted state; this package does not silently remap production HTTP behavior.
+
+### 111.2 Consolidated test package
+
+- Extend only `tests/calendar-admin-http.integration.test.ts` and reuse `tests/helpers/install-audit-failure-trigger.ts`, the existing isolated Next.js process, PostgreSQL startup-GUC transport, session fixtures and current integration runner.
+- A separate persisted ADMIN fixture scopes all event failures so existing successful controls continue to execute. No new runner, database, workflow, production route/service/schema/migration change or Docker Compose use.
+- Inject failures for all 15 event types: ADMIN_CHINA_FESTIVALS_LISTED, CHINA_FESTIVAL_CREATED, CHINA_FESTIVAL_UPDATED, CHINA_FESTIVAL_ACTIVATED, CHINA_FESTIVAL_DEACTIVATED, CHINA_FESTIVAL_DELETED, ANNUAL_SCHEDULE_IMPORTED, ANNUAL_SCHEDULE_ACTIVATED, ANNUAL_SCHEDULE_DEACTIVATED, ANNUAL_SCHEDULE_DELETED, STATUTORY_RULE_SET_IMPORTED, STATUTORY_RULE_SET_ACTIVATED, STATUTORY_RULE_SET_DEACTIVATED, STATUTORY_RULE_SET_DELETED and CALENDAR_OPERATION_REJECTED.
+- Actual HTTP assertions cover list failure/no DTO disclosure; festival create/update/activate/deactivate/delete; annual import/activate/deactivate/delete; statutory import/activate/deactivate/delete; and rejected-target PATCH/DELETE audit failure.
+- Database assertions prove festival create/update/toggle/delete rollback; annual import restores the prior active version, activation restores both prior-active and target-inactive rows, deactivation preserves active state, and delete preserves the row; statutory import restores the previous active rule, activation restores overlapping active/inactive rows, deactivation preserves active state, and delete preserves the row. No targeted successful audit row may persist.
+- Existing successful admin lifecycle calls and USER-role/anonymous authorization rejection remain control paths. The malformed YAML 422 cases continue to cover local parser failure separately.
+- The package is the largest independently reviewable Calendar admin service/test boundary. Calendar user remains queued; no parallel work item may be opened.
+
+### 111.3 Acceptance status
+
+- Current implementation is pending exact PR Shared CI. The run must prove all 15 PostgreSQL audit-failure injections from the isolated Next.js process and pass actual HTTP/database assertions before any new branch is counted as verified.
+- Existing verified count remains 22 branch-level HTTP audit-failure proofs (7 Account Management + 15 Auth/OPAQUE). Calendar admin adds 15 pending branches; do not increment the verified count until CI passes.
+- Canonical inventory remains 31 Route Handler files / 39 unique methods; 39/39 have default PR Shared CI suite execution evidence, 0/39 lack a suite, and 0/39 are fully accepted. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. GOV-API-001 is the sole ACTIVE item. PR #72 remains Open / Draft / Unmerged.
+- No local PostgreSQL database or local tests are claimed. G4 asset ownership Manifest remains unchanged.

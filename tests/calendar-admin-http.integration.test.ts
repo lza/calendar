@@ -10,6 +10,7 @@ import { db } from "../lib/db/client";
 import { annualHolidaySchedule, authAuditEvent, authSession, chinaFestival, statutoryRuleSet } from "../lib/db/schema";
 import { hashPassword } from "../lib/password";
 import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
+import "./helpers/install-audit-failure-trigger";
 
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const enabled = process.env["CALENDAR_ADMIN_HTTP_TEST_ENABLED"] === "true";
@@ -56,6 +57,7 @@ test("Calendar admin Route Handlers expose HTTP, authorization, persistence and 
   if (!databaseUrl) return;
   const userIds: string[] = [];
   const festivalIds: string[] = [];
+  const festivalKeys: string[] = [];
   const port = await reservePort();
   const base = "http://127.0.0.1:" + port;
   const dist = ".next-calendar-admin-http-" + randomUUID();
@@ -95,10 +97,10 @@ test("Calendar admin Route Handlers expose HTTP, authorization, persistence and 
   const json = (method: string, body: unknown): RequestInit => ({
     method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
-  const annualYaml = (version: string) => `kind: cn.annual-holiday-schedule
+  const annualYaml = (version: string, year = 1900) => `kind: cn.annual-holiday-schedule
 schemaVersion: 1
 country: CN
-year: 1900
+year: ${year}
 version: "${version}"
 title: "HTTP 验收年度安排"
 notice:
@@ -108,10 +110,10 @@ notice:
   sourceUrl: "https://example.gov.cn/annual"
 holidayPeriods:
   - name: "元旦"
-    startDate: "1900-01-01"
-    endDate: "1900-01-03"
+    startDate: "${year}-01-01"
+    endDate: "${year}-01-03"
 makeupWorkdays:
-  - "1900-01-31"
+  - "${year}-01-31"
 `;
   const statutoryYaml = (version: string) => `kind: cn.statutory-holiday-rules
 schemaVersion: 1
@@ -138,11 +140,87 @@ rules:
       durationDays: 1
 `;
 
+  const seedFestival = async (key: string, name: string, isActive: boolean) => {
+    const id = randomUUID();
+    await db.insert(chinaFestival).values({
+      id, country: "CN", key, name,
+      dateRule: { type: "solar-fixed", month: 1, day: 1 },
+      dateRuleSchemaVersion: 1, description: "failure fixture", isActive,
+      sortOrder: 9900, updatedAt: new Date(),
+    });
+    festivalIds.push(id);
+    festivalKeys.push(key);
+    return id;
+  };
+  const seedAnnual = async (userId: string, year: number, version: string, isActive: boolean) => {
+    const id = randomUUID();
+    await db.insert(annualHolidaySchedule).values({
+      id, country: "CN", schemaVersion: 1, year, version, title: "Calendar admin failure fixture",
+      notice: { authority: "test", documentNo: version, issuedAt: "1899-01-01", sourceUrl: "https://example.invalid" },
+      holidayPeriods: [], makeupWorkdays: [], sourceYaml: "test fixture", isActive, importedById: userId,
+    });
+    return id;
+  };
+  const seedStatutory = async (userId: string, version: string, effectiveFrom: string, effectiveTo: string | null, isActive: boolean) => {
+    const id = randomUUID();
+    await db.insert(statutoryRuleSet).values({
+      id, country: "CN", schemaVersion: 1, version, title: "Calendar admin failure fixture",
+      legalBasis: { authority: "test", documentNo: version, issuedAt: "1899-01-01", effectiveFrom, effectiveTo, sourceUrl: "https://example.invalid" },
+      effectiveFrom: new Date(effectiveFrom + "T00:00:00.000Z"),
+      effectiveTo: effectiveTo ? new Date(effectiveTo + "T00:00:00.000Z") : null,
+      rules: [], sourceYaml: "test fixture", isActive, importedById: userId,
+    });
+    return id;
+  };
+
   try {
     const adminId = await account("ADMIN");
     const userId = await account("USER");
     const adminToken = await session(adminId);
     const userToken = await session(userId);
+
+    // Dedicated admin principal for audit-failure requests. Its exact user ID
+    // scopes every injected event without affecting successful control calls.
+    const failureAdminId = await account("ADMIN");
+    const failureAdminToken = await session(failureAdminId);
+    const festivalUpdateId = await seedFestival("failure-update-" + randomUUID().slice(0, 8), "Festival before update", true);
+    const festivalActivateId = await seedFestival("failure-activate-" + randomUUID().slice(0, 8), "Festival inactive", false);
+    const festivalDeactivateId = await seedFestival("failure-deactivate-" + randomUUID().slice(0, 8), "Festival active", true);
+    const festivalDeleteId = await seedFestival("failure-delete-" + randomUUID().slice(0, 8), "Festival before delete", true);
+
+    const annualImportExistingVersion = "f-existing-" + randomUUID().slice(0, 8);
+    const annualImportVersion = "f-import-" + randomUUID().slice(0, 8);
+    const annualImportExistingId = await seedAnnual(failureAdminId, 1901, annualImportExistingVersion, true);
+    const annualActivateExistingId = await seedAnnual(failureAdminId, 1902, "f-old-" + randomUUID().slice(0, 8), true);
+    const annualActivateTargetId = await seedAnnual(failureAdminId, 1902, "f-target-" + randomUUID().slice(0, 8), false);
+    const annualDeactivateTargetId = await seedAnnual(failureAdminId, 1903, "f-deactivate-" + randomUUID().slice(0, 8), true);
+    const annualDeleteTargetId = await seedAnnual(failureAdminId, 1904, "f-delete-" + randomUUID().slice(0, 8), true);
+
+    const statutoryImportExistingVersion = "f-existing-" + randomUUID().slice(0, 8);
+    const statutoryImportVersion = "f-import-" + randomUUID().slice(0, 8);
+    const statutoryImportExistingId = await seedStatutory(failureAdminId, statutoryImportExistingVersion, "1900-01-01", "1900-12-31", true);
+    const statutoryActivateExistingId = await seedStatutory(failureAdminId, "f-old-" + randomUUID().slice(0, 8), "1901-01-01", "1901-12-31", true);
+    const statutoryActivateTargetId = await seedStatutory(failureAdminId, "f-target-" + randomUUID().slice(0, 8), "1901-06-01", "1901-09-01", false);
+    const statutoryDeactivateTargetId = await seedStatutory(failureAdminId, "f-deactivate-" + randomUUID().slice(0, 8), "1902-01-01", "1902-12-31", true);
+    const statutoryDeleteTargetId = await seedStatutory(failureAdminId, "f-delete-" + randomUUID().slice(0, 8), "1903-01-01", "1903-12-31", true);
+
+    const auditFailureSpec = Buffer.from(JSON.stringify([
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "ADMIN_CHINA_FESTIVALS_LISTED", message: "injected HTTP admin China festivals list audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "CHINA_FESTIVAL_CREATED", message: "injected HTTP China festival create audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "CHINA_FESTIVAL_UPDATED", message: "injected HTTP China festival update audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "CHINA_FESTIVAL_ACTIVATED", message: "injected HTTP China festival activation audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "CHINA_FESTIVAL_DEACTIVATED", message: "injected HTTP China festival deactivation audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "CHINA_FESTIVAL_DELETED", message: "injected HTTP China festival delete audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "ANNUAL_SCHEDULE_IMPORTED", message: "injected HTTP annual schedule import audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "ANNUAL_SCHEDULE_ACTIVATED", message: "injected HTTP annual schedule activation audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "ANNUAL_SCHEDULE_DEACTIVATED", message: "injected HTTP annual schedule deactivation audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "ANNUAL_SCHEDULE_DELETED", message: "injected HTTP annual schedule delete audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "STATUTORY_RULE_SET_IMPORTED", message: "injected HTTP statutory rule import audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "STATUTORY_RULE_SET_ACTIVATED", message: "injected HTTP statutory rule activation audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "STATUTORY_RULE_SET_DEACTIVATED", message: "injected HTTP statutory rule deactivation audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "STATUTORY_RULE_SET_DELETED", message: "injected HTTP statutory rule delete audit failure" },
+      { table: "AuthAuditEvent", userId: failureAdminId, eventType: "CALENDAR_OPERATION_REJECTED", message: "injected HTTP calendar rejected-operation audit failure" },
+    ]), "utf8").toString("base64");
 
     child = spawn(process.execPath, [
       path.join(process.cwd(), "node_modules/next/dist/bin/next"),
@@ -152,6 +230,7 @@ rules:
       env: {
         ...process.env, DATABASE_URL: databaseUrl, DATABASE_ENVIRONMENT: "test",
         AUTH_TRUSTED_CLIENT_IP_HEADER: "x-real-ip", NEXT_DIST_DIR: dist, NEXT_TELEMETRY_DISABLED: "1",
+        PGOPTIONS: [process.env["PGOPTIONS"]?.trim(), "-c carve_time.audit_failure_b64=" + auditFailureSpec].filter(Boolean).join(" "),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -183,6 +262,159 @@ rules:
     assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), json("PATCH", {}), userToken)).status, 403);
     assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), { method: "DELETE" }, userToken)).status, 403);
 
+    // Targeted audit-append failures run under a separate ADMIN principal.
+    // Each actual HTTP request must preserve the pre-call business state.
+    const assertNoFailureAdminAudit = async () => {
+      assert.equal((await db.select({ id: authAuditEvent.id }).from(authAuditEvent)
+        .where(eq(authAuditEvent.userId, failureAdminId))).length, 0);
+    };
+
+    const failedFestivalList = await send("/api/admin/china-festivals?page=1&pageSize=10", {}, failureAdminToken);
+    assert.equal(failedFestivalList.status, 500, output);
+    assert.equal(failedFestivalList.headers.get("set-cookie"), null);
+    const failedFestivalListBody = await failedFestivalList.text();
+    assert.equal(failedFestivalListBody.includes("Festival before update"), false);
+    await assertNoFailureAdminAudit();
+
+    const failedFestivalKey = "failure-create-" + randomUUID().slice(0, 8);
+    festivalKeys.push(failedFestivalKey);
+    const failedFestivalCreate = await send("/api/admin/china-festivals", json("POST", {
+      key: failedFestivalKey, name: "Festival create must roll back",
+      dateRule: { type: "solar-fixed", month: 2, day: 2 }, sortOrder: 9901,
+    }), failureAdminToken);
+    assert.equal(failedFestivalCreate.status, 409);
+    assert.deepEqual(await failedFestivalCreate.json(), { message: "节日标识已存在或保存失败" });
+    assert.equal((await db.select({ id: chinaFestival.id }).from(chinaFestival)
+      .where(eq(chinaFestival.key, failedFestivalKey))).length, 0);
+    await assertNoFailureAdminAudit();
+
+    const failedFestivalUpdate = await send("/api/admin/china-festivals/" + festivalUpdateId,
+      json("PATCH", { name: "Festival update must roll back" }), failureAdminToken);
+    assert.equal(failedFestivalUpdate.status, 404);
+    assert.deepEqual(await failedFestivalUpdate.json(), { message: "节日不存在或标识冲突" });
+    const [preservedFestivalUpdate] = await db.select({ name: chinaFestival.name })
+      .from(chinaFestival).where(eq(chinaFestival.id, festivalUpdateId));
+    assert.equal(preservedFestivalUpdate?.name, "Festival before update");
+    await assertNoFailureAdminAudit();
+
+    const failedFestivalActivate = await send("/api/admin/china-festivals/" + festivalActivateId,
+      json("PATCH", { isActive: true }), failureAdminToken);
+    assert.equal(failedFestivalActivate.status, 500);
+    assert.deepEqual(await failedFestivalActivate.json(), { message: "更新失败" });
+    const [preservedFestivalActivation] = await db.select({ isActive: chinaFestival.isActive })
+      .from(chinaFestival).where(eq(chinaFestival.id, festivalActivateId));
+    assert.equal(preservedFestivalActivation?.isActive, false);
+    await assertNoFailureAdminAudit();
+
+    const failedFestivalDeactivate = await send("/api/admin/china-festivals/" + festivalDeactivateId,
+      json("PATCH", { isActive: false }), failureAdminToken);
+    assert.equal(failedFestivalDeactivate.status, 500);
+    assert.deepEqual(await failedFestivalDeactivate.json(), { message: "更新失败" });
+    const [preservedFestivalDeactivation] = await db.select({ isActive: chinaFestival.isActive })
+      .from(chinaFestival).where(eq(chinaFestival.id, festivalDeactivateId));
+    assert.equal(preservedFestivalDeactivation?.isActive, true);
+    await assertNoFailureAdminAudit();
+
+    const failedFestivalDelete = await send("/api/admin/china-festivals/" + festivalDeleteId,
+      { method: "DELETE" }, failureAdminToken);
+    assert.equal(failedFestivalDelete.status, 500);
+    assert.deepEqual(await failedFestivalDelete.json(), { message: "删除失败" });
+    assert.equal((await db.select({ id: chinaFestival.id }).from(chinaFestival)
+      .where(eq(chinaFestival.id, festivalDeleteId))).length, 1);
+    await assertNoFailureAdminAudit();
+
+    const failedAnnualImport = await send("/api/admin/annual-schedules/import",
+      json("POST", { yamlText: annualYaml(annualImportVersion, 1901) }), failureAdminToken);
+    assert.equal(failedAnnualImport.status, 409);
+    assert.deepEqual(await failedAnnualImport.json(), { message: "导入失败，版本可能已存在，请检查版本号" });
+    const [preservedAnnualImport] = await db.select({ isActive: annualHolidaySchedule.isActive })
+      .from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annualImportExistingId));
+    assert.equal(preservedAnnualImport?.isActive, true);
+    assert.equal((await db.select({ id: annualHolidaySchedule.id }).from(annualHolidaySchedule)
+      .where(eq(annualHolidaySchedule.version, annualImportVersion))).length, 0);
+    await assertNoFailureAdminAudit();
+
+    const failedAnnualActivate = await send("/api/admin/annual-schedules/" + annualActivateTargetId,
+      json("PATCH", { isActive: true }), failureAdminToken);
+    assert.equal(failedAnnualActivate.status, 500);
+    assert.deepEqual(await failedAnnualActivate.json(), { message: "更新年度调休安排版本状态失败" });
+    const [preservedAnnualOldActive] = await db.select({ isActive: annualHolidaySchedule.isActive })
+      .from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annualActivateExistingId));
+    const [preservedAnnualTarget] = await db.select({ isActive: annualHolidaySchedule.isActive })
+      .from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annualActivateTargetId));
+    assert.equal(preservedAnnualOldActive?.isActive, true);
+    assert.equal(preservedAnnualTarget?.isActive, false);
+    await assertNoFailureAdminAudit();
+
+    const failedAnnualDeactivate = await send("/api/admin/annual-schedules/" + annualDeactivateTargetId,
+      json("PATCH", { isActive: false }), failureAdminToken);
+    assert.equal(failedAnnualDeactivate.status, 500);
+    assert.deepEqual(await failedAnnualDeactivate.json(), { message: "更新年度调休安排版本状态失败" });
+    const [preservedAnnualDeactivation] = await db.select({ isActive: annualHolidaySchedule.isActive })
+      .from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annualDeactivateTargetId));
+    assert.equal(preservedAnnualDeactivation?.isActive, true);
+    await assertNoFailureAdminAudit();
+
+    const failedAnnualDelete = await send("/api/admin/annual-schedules/" + annualDeleteTargetId,
+      { method: "DELETE" }, failureAdminToken);
+    assert.equal(failedAnnualDelete.status, 500);
+    assert.deepEqual(await failedAnnualDelete.json(), { message: "删除年度调休安排失败" });
+    assert.equal((await db.select({ id: annualHolidaySchedule.id }).from(annualHolidaySchedule)
+      .where(eq(annualHolidaySchedule.id, annualDeleteTargetId))).length, 1);
+    await assertNoFailureAdminAudit();
+
+    const failedStatutoryImport = await send("/api/admin/holiday-rules/import",
+      json("POST", { yamlText: statutoryYaml(statutoryImportVersion) }), failureAdminToken);
+    assert.equal(failedStatutoryImport.status, 409);
+    assert.deepEqual(await failedStatutoryImport.json(), { message: "导入失败，版本可能已存在，请检查版本号" });
+    const [preservedStatutoryImport] = await db.select({ isActive: statutoryRuleSet.isActive })
+      .from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutoryImportExistingId));
+    assert.equal(preservedStatutoryImport?.isActive, true);
+    assert.equal((await db.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet)
+      .where(eq(statutoryRuleSet.version, statutoryImportVersion))).length, 0);
+    await assertNoFailureAdminAudit();
+
+    const failedStatutoryActivate = await send("/api/admin/holiday-rules/" + statutoryActivateTargetId,
+      json("PATCH", { isActive: true }), failureAdminToken);
+    assert.equal(failedStatutoryActivate.status, 500);
+    assert.deepEqual(await failedStatutoryActivate.json(), { message: "更新法定节日规则版本状态失败" });
+    const [preservedStatutoryOldActive] = await db.select({ isActive: statutoryRuleSet.isActive })
+      .from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutoryActivateExistingId));
+    const [preservedStatutoryTarget] = await db.select({ isActive: statutoryRuleSet.isActive })
+      .from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutoryActivateTargetId));
+    assert.equal(preservedStatutoryOldActive?.isActive, true);
+    assert.equal(preservedStatutoryTarget?.isActive, false);
+    await assertNoFailureAdminAudit();
+
+    const failedStatutoryDeactivate = await send("/api/admin/holiday-rules/" + statutoryDeactivateTargetId,
+      json("PATCH", { isActive: false }), failureAdminToken);
+    assert.equal(failedStatutoryDeactivate.status, 500);
+    assert.deepEqual(await failedStatutoryDeactivate.json(), { message: "更新法定节日规则版本状态失败" });
+    const [preservedStatutoryDeactivation] = await db.select({ isActive: statutoryRuleSet.isActive })
+      .from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutoryDeactivateTargetId));
+    assert.equal(preservedStatutoryDeactivation?.isActive, true);
+    await assertNoFailureAdminAudit();
+
+    const failedStatutoryDelete = await send("/api/admin/holiday-rules/" + statutoryDeleteTargetId,
+      { method: "DELETE" }, failureAdminToken);
+    assert.equal(failedStatutoryDelete.status, 500);
+    assert.deepEqual(await failedStatutoryDelete.json(), { message: "删除法定节日规则失败" });
+    assert.equal((await db.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet)
+      .where(eq(statutoryRuleSet.id, statutoryDeleteTargetId))).length, 1);
+    await assertNoFailureAdminAudit();
+
+    // Rejected-target audit writes are separate from the failed business
+    // transaction; an audit failure must still surface as a server error.
+    const failedRejectedAnnualPatch = await send("/api/admin/annual-schedules/" + randomUUID(),
+      json("PATCH", { isActive: false }), failureAdminToken);
+    assert.equal(failedRejectedAnnualPatch.status, 500);
+    assert.deepEqual(await failedRejectedAnnualPatch.json(), { message: "更新年度调休安排版本状态失败" });
+    const failedRejectedStatutoryDelete = await send("/api/admin/holiday-rules/" + randomUUID(),
+      { method: "DELETE" }, failureAdminToken);
+    assert.equal(failedRejectedStatutoryDelete.status, 500);
+    assert.deepEqual(await failedRejectedStatutoryDelete.json(), { message: "删除法定节日规则失败" });
+    await assertNoFailureAdminAudit();
+
     // ChinaFestival GET query contract, duplicate rejection, DTO and audit.
     assert.equal((await send("/api/admin/china-festivals?page=1&page=2", {}, adminToken)).status, 400);
     assert.equal((await send("/api/admin/china-festivals?page=0", {}, adminToken)).status, 422);
@@ -201,6 +433,7 @@ rules:
       sortOrder: 9999,
     };
     assert.equal((await send("/api/admin/china-festivals", json("POST", { ...festivalInput, extra: true }), adminToken)).status, 422);
+    festivalKeys.push(festivalInput.key);
     const createdFestival = await send("/api/admin/china-festivals", json("POST", festivalInput), adminToken);
     assert.equal(createdFestival.status, 201, output);
     const festival = await createdFestival.json() as { id: string; country: string; key: string; name: string; dateRule: { type: string }; createdAt: string };
@@ -222,6 +455,12 @@ rules:
     const [festivalRow] = await db.select({ name: chinaFestival.name, isActive: chinaFestival.isActive })
       .from(chinaFestival).where(eq(chinaFestival.id, festival.id));
     assert.deepEqual(festivalRow, { name: "HTTP 节日已更新", isActive: false });
+    const activatedFestival = await send("/api/admin/china-festivals/" + festival.id,
+      json("PATCH", { isActive: true }), adminToken);
+    assert.equal(activatedFestival.status, 200, output);
+    const [activatedFestivalRow] = await db.select({ isActive: chinaFestival.isActive })
+      .from(chinaFestival).where(eq(chinaFestival.id, festival.id));
+    assert.equal(activatedFestivalRow?.isActive, true);
 
     const deletedFestival = await send("/api/admin/china-festivals/" + festival.id, { method: "DELETE" }, adminToken);
     assert.equal(deletedFestival.status, 200, output);
@@ -239,6 +478,10 @@ rules:
     assert.equal(annualBody.year, 1900);
     assert.equal(annualBody.holidayCount, 1);
     assert.equal(annualBody.makeupCount, 1);
+    const annualActivation = await send("/api/admin/annual-schedules/" + annualBody.id,
+      json("PATCH", { isActive: true }), adminToken);
+    assert.equal(annualActivation.status, 200, output);
+    assert.deepEqual(await annualActivation.json(), { id: annualBody.id, isActive: true });
     assert.equal((await send("/api/admin/annual-schedules/" + annualBody.id, json("PATCH", { isActive: "false" }), adminToken)).status, 422);
     const annualPatch = await send("/api/admin/annual-schedules/" + annualBody.id, json("PATCH", { isActive: false }), adminToken);
     assert.equal(annualPatch.status, 200, output);
@@ -262,6 +505,10 @@ rules:
     assert.equal(statutoryBody.version, statutoryVersion);
     assert.equal(statutoryBody.effectiveFrom, "1900-01-01");
     assert.equal(statutoryBody.count, 1);
+    const statutoryActivation = await send("/api/admin/holiday-rules/" + statutoryBody.id,
+      json("PATCH", { isActive: true }), adminToken);
+    assert.equal(statutoryActivation.status, 200, output);
+    assert.deepEqual(await statutoryActivation.json(), { id: statutoryBody.id, isActive: true });
     assert.equal((await send("/api/admin/holiday-rules/" + statutoryBody.id, json("PATCH", { isActive: "false" }), adminToken)).status, 422);
     const statutoryPatch = await send("/api/admin/holiday-rules/" + statutoryBody.id, json("PATCH", { isActive: false }), adminToken);
     assert.equal(statutoryPatch.status, 200, output);
@@ -282,12 +529,15 @@ rules:
       ["ADMIN_CHINA_FESTIVALS_LISTED", "calendar.admin.chinafestivals.get"],
       ["CHINA_FESTIVAL_CREATED", "calendar.admin.chinafestivals.post"],
       ["CHINA_FESTIVAL_UPDATED", "calendar.admin.chinafestivals.id.patch"],
+      ["CHINA_FESTIVAL_ACTIVATED", "calendar.admin.chinafestivals.id.patch"],
       ["CHINA_FESTIVAL_DEACTIVATED", "calendar.admin.chinafestivals.id.patch"],
       ["CHINA_FESTIVAL_DELETED", "calendar.admin.chinafestivals.id.delete"],
       ["ANNUAL_SCHEDULE_IMPORTED", "calendar.admin.annualschedules.import.post"],
+      ["ANNUAL_SCHEDULE_ACTIVATED", "calendar.admin.annualschedules.id.patch"],
       ["ANNUAL_SCHEDULE_DEACTIVATED", "calendar.admin.annualschedules.id.patch"],
       ["ANNUAL_SCHEDULE_DELETED", "calendar.admin.annualschedules.id.delete"],
       ["STATUTORY_RULE_SET_IMPORTED", "calendar.admin.holidayrules.import.post"],
+      ["STATUTORY_RULE_SET_ACTIVATED", "calendar.admin.holidayrules.id.patch"],
       ["STATUTORY_RULE_SET_DEACTIVATED", "calendar.admin.holidayrules.id.patch"],
       ["STATUTORY_RULE_SET_DELETED", "calendar.admin.holidayrules.id.delete"],
     ] as const;
@@ -296,13 +546,20 @@ rules:
       assert.ok(event, "missing audit event " + eventType);
       assert.equal((event.metadata as Record<string, unknown>)["operationKey"], operationKey);
     }
+
+
   } finally {
     if (child) await stopServer(child);
-    if (festivalIds.length) await db.delete(chinaFestival).where(eq(chinaFestival.id, festivalIds[0]!));
-    if (userIds.length) {
-      // AuthAuditEvent is append-only; retain these immutable test audit rows.
-      await db.delete(annualHolidaySchedule).where(eq(annualHolidaySchedule.importedById, userIds[0]!));
-      await db.delete(statutoryRuleSet).where(eq(statutoryRuleSet.importedById, userIds[0]!));
+    for (const festivalId of festivalIds) {
+      await db.delete(chinaFestival).where(eq(chinaFestival.id, festivalId));
+    }
+    for (const festivalKey of festivalKeys) {
+      await db.delete(chinaFestival).where(eq(chinaFestival.key, festivalKey));
+    }
+    for (const userId of userIds) {
+      // AuthAuditEvent is append-only; retain immutable audit rows.
+      await db.delete(annualHolidaySchedule).where(eq(annualHolidaySchedule.importedById, userId));
+      await db.delete(statutoryRuleSet).where(eq(statutoryRuleSet.importedById, userId));
     }
     await deleteUserFixtures(userIds);
     await rm(path.join(process.cwd(), dist), { recursive: true, force: true });

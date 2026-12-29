@@ -771,3 +771,12 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - All 16 event-targeted PostgreSQL failure injections were observed in CI logs from the isolated Next.js process; the default OPAQUE HTTP suite passed 1/1, 0 failures, 0 skips. Typecheck, 279 governance/unit tests, 153 core PostgreSQL integration tests, Drizzle lifecycle/baseline/idempotency, AuthAuditEvent owner/ACL, production build and temporary-trigger cleanup passed. Final catalog: zero user-defined triggers and zero physical foreign keys.
 - Fifteen new failure branches are CI_VERIFIED; PASSWORD_CHANGED overlaps the earlier Account Management verified branch. Total verified branch count is 22. Canonical HTTP method acceptance remains 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted.
 - Auth/OPAQUE package CLOSED. The sole ACTIVE GOV-API-001 item now advances serially to the Calendar admin sub-package; Calendar user remains queued. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
+
+
+### GOV-API-001 — Calendar admin consolidated HTTP failure package implementation pending CI (2026-12-29)
+
+- Six Route Handler files / ten unique methods / twelve catch sites / zero finally blocks were reviewed. The two YAML parser catches are local input-validation paths, distinct from database/audit transaction failures.
+- The existing isolated Calendar admin HTTP suite now targets 15 event types across festival CRUD/listing, annual schedule import/version activation/deactivation/deletion, statutory rule import/version activation/deactivation/deletion and CALENDAR_OPERATION_REJECTED.
+- Real HTTP and persisted-state assertions cover no-list-disclosure, no successful audit row, rollback of created/updated/toggled/deleted festivals, rollback of annual active-version changes, rollback of statutory overlapping effective-range and active-version changes, and rejected-target audit failure.
+- Status: IMPLEMENTED_PENDING_PR_SHARED_CI. Existing CI-verified audit-failure branch count remains 22 until exact PR Shared CI verifies all 15 Calendar admin cases. Canonical inventory remains 31 route files / 39 methods; 39/39 suite-executed; 0/39 without suite; 0/39 fully accepted.
+- Calendar admin is the current sub-package within the sole ACTIVE GOV-API-001 item. Calendar user remains queued. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
