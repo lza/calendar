@@ -6943,3 +6943,27 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 | 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
 | 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+
+
+## 2026-12-29 — GOV-API-001 Account Management consolidated HTTP failure package submitted for CI
+
+- Added three actual-handler failure cases to tests/account-management-http.integration.test.ts: AVATAR_ACCESSED (GET avatar), DEVICES_LISTED (GET devices), and DEVICE_REVOKED (DELETE device).
+- Source evidence is recorded in G4 blueprint §108. Avatar and device-list routes have no local catch; failed transactional audit append must return HTTP 500 without disclosing resource bytes/DTO. Device revocation updates device and dependent state before the final audit append; the route maps failure to HTTP 503 and destroys the actor session only after commit.
+- Tests reuse the isolated Next.js process and existing multi-spec PostgreSQL startup-GUC injection. Assertions cover response status/body or non-disclosure, no success audit rows, avatar payload non-disclosure, device state rollback, target-session rollback, actor-session preservation and no replacement cookie. Existing successful flows remain controls.
+- Test/governance-only package; no production route/service/schema/migration behavior is intended. G4 asset ownership Manifest unchanged because no path/owner/runtime disposition changed.
+- GOV-API-001 remains sole ACTIVE. Counters remain 39/39 suite-executed, 0/39 without suite, 0/39 fully accepted. Four prior branches remain CI-verified; these three remain PENDING until exact PR Shared CI proves injection and assertions. Other service groups remain serially queued. No local DB/tests claimed; PR #72 remains Open / Draft / Unmerged.
+
+### 十阶段 × G0–G4 状态
+
+| 阶段 | G0 | G1 | G2 | G3 | G4 |
+|---|---|---|---|---|---|
+| 1 Monorepo / SSO 架构 | COMPLETE | COMPLETE | COMPLETE | COMPLETE | IN_PROGRESS |
+| 2 身份 / 授权 / 审计 / 多租户 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 3 PostgreSQL 无物理外键 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 4 逻辑引用 / 应用层完整性 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 5 Drizzle + drizzle-zod / ORM 权威切换 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 6 SSO 分离 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 7 Calendar 应用 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 8 PDP / PEP 多租户授权 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 9 管理后台治理 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |
+| 10 集成 / 安全验收 / 部署 | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED |

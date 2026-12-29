@@ -155,10 +155,20 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     const avatarAuditFailureSession = await createSession(avatarAuditFailureUserId, null);
     const avatarDeleteAuditFailureUserId = await createAccount("account-http-avatar-delete-audit-failure");
     const avatarDeleteAuditFailureSession = await createSession(avatarDeleteAuditFailureUserId, null);
+    const avatarReadAuditFailureUserId = await createAccount("account-http-avatar-read-audit-failure");
+    const avatarReadAuditFailureSession = await createSession(avatarReadAuditFailureUserId, null);
+    const devicesListAuditFailureUserId = await createAccount("account-http-devices-list-audit-failure");
+    const devicesListAuditFailureSession = await createSession(devicesListAuditFailureUserId, null);
+    const deviceRevokeAuditFailureUserId = await createAccount("account-http-device-revoke-audit-failure");
+    const deviceRevokeTargetDevice = await createDevice(deviceRevokeAuditFailureUserId);
+    const deviceRevokeActorSession = await createSession(deviceRevokeAuditFailureUserId, null);
+    const deviceRevokeTargetSession = await createSession(deviceRevokeAuditFailureUserId, deviceRevokeTargetDevice);
     const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     const seededAvatarUpdatedAt = new Date("2026-12-29T00:00:00.000Z");
     await db.update(user).set({ avatarData: pngBytes, avatarMimeType: "image/png", avatarUpdatedAt: seededAvatarUpdatedAt })
       .where(eq(user.id, avatarDeleteAuditFailureUserId));
+    await db.update(user).set({ avatarData: pngBytes, avatarMimeType: "image/png", avatarUpdatedAt: seededAvatarUpdatedAt })
+      .where(eq(user.id, avatarReadAuditFailureUserId));
     const auditFailureSpecs = Buffer.from(JSON.stringify([
       {
         table: "AuthAuditEvent",
@@ -178,6 +188,9 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
         eventType: "AVATAR_DELETED",
         message: "injected HTTP avatar deletion audit failure",
       },
+      { table: "AuthAuditEvent", userId: avatarReadAuditFailureUserId, eventType: "AVATAR_ACCESSED", message: "injected HTTP avatar access audit failure" },
+      { table: "AuthAuditEvent", userId: devicesListAuditFailureUserId, eventType: "DEVICES_LISTED", message: "injected HTTP device list audit failure" },
+      { table: "AuthAuditEvent", userId: deviceRevokeAuditFailureUserId, eventType: "DEVICE_REVOKED", message: "injected HTTP device revoke audit failure" },
     ]), "utf8").toString("base64");
     const auditFailurePgOptions = "-c carve_time.audit_failure_b64=" + auditFailureSpecs;
 
@@ -328,6 +341,16 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
       ));
     assert.equal(failedAvatarDeleteAuditRows.length, 0);
 
+    const failedAvatarRead = await send("/api/account/avatar", {}, avatarReadAuditFailureSession.token);
+    assert.equal(failedAvatarRead.status, 500, serverOutput);
+    const failedAvatarReadBytes = Buffer.from(await failedAvatarRead.arrayBuffer());
+    assert.equal(failedAvatarReadBytes.includes(pngBytes), false);
+    assert.equal(failedAvatarReadBytes.toString("base64").includes(pngBytes.toString("base64")), false);
+    const failedAvatarReadEvents = await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, avatarReadAuditFailureUserId), eq(authAuditEvent.eventType, "AVATAR_ACCESSED"),
+    ));
+    assert.equal(failedAvatarReadEvents.length, 0);
+
     // Avatar GET is audited even when no avatar exists.
     const missingAvatar = await send("/api/account/avatar", {}, currentSession.token);
     assert.equal(missingAvatar.status, 404);
@@ -420,6 +443,16 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.ok(Number(rateLimited.headers.get("Retry-After")) > 0);
     assert.equal(rateLimited.headers.get("Cache-Control"), "no-store");
 
+    const failedDeviceList = await send("/api/account/devices", {}, devicesListAuditFailureSession.token);
+    assert.equal(failedDeviceList.status, 500, serverOutput);
+    const failedDeviceListBody = await failedDeviceList.text();
+    assert.equal(failedDeviceListBody.includes(devicesListAuditFailureUserId), false);
+    assert.equal(failedDeviceListBody.includes("HTTP acceptance device"), false);
+    const failedDeviceListEvents = await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, devicesListAuditFailureUserId), eq(authAuditEvent.eventType, "DEVICES_LISTED"),
+    ));
+    assert.equal(failedDeviceListEvents.length, 0);
+
     // Device list returns an owner-scoped DTO and atomically appends its audit event.
     const deviceList = await send("/api/account/devices", {}, currentSession.token);
     assert.equal(deviceList.status, 200, serverOutput);
@@ -434,6 +467,25 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.equal((await send("/api/account/devices/not-a-uuid", { method: "DELETE" }, currentSession.token)).status, 400);
     assert.equal((await send("/api/account/devices/" + randomUUID(), { method: "DELETE" }, currentSession.token)).status, 404);
     assert.equal((await send("/api/account/devices/" + foreignDevice, { method: "DELETE" }, currentSession.token)).status, 404);
+
+    const failedDeviceRevoke = await send("/api/account/devices/" + deviceRevokeTargetDevice, { method: "DELETE" }, deviceRevokeActorSession.token);
+    assert.equal(failedDeviceRevoke.status, 503, serverOutput);
+    assert.deepEqual(await failedDeviceRevoke.json(), { message: "设备撤销暂时不可用，请稍后重试。" });
+    assert.equal(failedDeviceRevoke.headers.get("set-cookie"), null);
+    const [deviceAfterFailedRevoke] = await db.select({ status: authDevice.status, revokedAt: authDevice.revokedAt })
+      .from(authDevice).where(eq(authDevice.id, deviceRevokeTargetDevice));
+    assert.equal(deviceAfterFailedRevoke?.status, "ACTIVE");
+    assert.equal(deviceAfterFailedRevoke?.revokedAt, null);
+    const [targetSessionAfterFailedRevoke] = await db.select({ revokedAt: authSession.revokedAt })
+      .from(authSession).where(eq(authSession.id, deviceRevokeTargetSession.id));
+    assert.equal(targetSessionAfterFailedRevoke?.revokedAt, null);
+    const [actorSessionAfterFailedRevoke] = await db.select({ revokedAt: authSession.revokedAt })
+      .from(authSession).where(eq(authSession.id, deviceRevokeActorSession.id));
+    assert.equal(actorSessionAfterFailedRevoke?.revokedAt, null);
+    const failedDeviceRevokeEvents = await db.select({ id: authAuditEvent.id }).from(authAuditEvent).where(and(
+      eq(authAuditEvent.userId, deviceRevokeAuditFailureUserId), eq(authAuditEvent.eventType, "DEVICE_REVOKED"),
+    ));
+    assert.equal(failedDeviceRevokeEvents.length, 0);
 
     const revokeSecondary = await send("/api/account/devices/" + deviceB, { method: "DELETE" }, currentSession.token);
     assert.equal(revokeSecondary.status, 200, serverOutput);

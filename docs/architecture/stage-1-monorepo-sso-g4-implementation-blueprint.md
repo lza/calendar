@@ -3397,3 +3397,26 @@ Canonical suite execution evidence remains 39/39 unique methods executed in defa
 The remaining source inventory is grouped only at genuine independent service and HTTP-test boundaries: Account Management (currently ACTIVE), Auth/OPAQUE, Calendar admin, and Calendar user. These groups use different service/state models and isolated HTTP suite fixtures; combining all of them into one test package would prevent common failure diagnosis and coherent acceptance. They remain serial packages under the single GOV-API-001 work item, not parallel ACTIVE items. The next group cannot be activated until the current Account Management package's exact PR Shared CI succeeds and its matrix/ledger evidence is closed.
 
 No local PostgreSQL database or local tests are claimed. PR #72 remains Open / Draft / Unmerged.
+
+
+## 108. GOV-API-001 — Account Management consolidated audit-failure acceptance package (2026-12-29)
+
+### 108.1 Source evidence and transactional boundaries
+
+- GET /api/account/avatar calls readUserAvatarWithAudit without a route-local catch. The service reads avatar bytes/MIME and appends AVATAR_ACCESSED in the same transaction. An append failure must surface as HTTP 500 and must not return avatar bytes.
+- GET /api/account/devices calls listAuthDevicesWithAudit after authentication and rate limiting. The service reads owner-scoped device DTOs and appends DEVICES_LISTED in one transaction. An append failure must prevent the DTO from reaching the HTTP response.
+- DELETE /api/account/devices/[deviceId] calls revokeAuthDevice. The service updates the device, dependent sessions, secure channels, device-enrollment challenges and recovery challenges, then appends DEVICE_REVOKED before commit. The route maps failure to HTTP 503 and only destroys the actor session after the transaction succeeds.
+- All three cases reuse the isolated Next.js process and existing PostgreSQL startup-GUC audit-failure specs; no new runner or production behavior is introduced.
+
+### 108.2 Consolidated HTTP/database assertions
+
+- Avatar GET: seed a known PNG, inject AVATAR_ACCESSED, issue an authenticated GET, assert HTTP 500, prove PNG bytes are absent from the response, and assert no successful AVATAR_ACCESSED row.
+- Device-list GET: inject DEVICES_LISTED, issue an authenticated GET, assert HTTP 500, prove fixture identity/device label are absent from the response, and assert no successful DEVICES_LISTED row.
+- Device DELETE: create an actor session and a separate target-device session, inject DEVICE_REVOKED, assert HTTP 503/stable body, no replacement cookie, target device remains ACTIVE, target-device session remains unrevoked, actor session remains unrevoked, and no successful DEVICE_REVOKED row. Existing successful device flows remain controls.
+- No route/service/schema/migration behavior change is intended; additions are limited to the existing Account Management HTTP suite.
+
+### 108.3 Package boundary and acceptance status
+
+- The three branches share one HTTP server, fixture lifecycle, PostgreSQL startup-GUC transport and persisted outcome assertions. They form one independently reviewable Account Management package, not endpoint-sized commits.
+- Auth/OPAQUE, Calendar admin and Calendar user remain queued inside the sole GOV-API-001 item because their service/state models and HTTP integration harnesses are distinct.
+- Until the exact package PR Shared CI succeeds and confirms all three injections plus assertions, these branches remain PENDING and GOV-API-001 remains ACTIVE.
