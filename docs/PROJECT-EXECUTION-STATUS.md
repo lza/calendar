@@ -7269,3 +7269,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 - After restoring the exact traceability heading, PR Shared CI Run `52562948589` reached Typecheck and failed only at `tests/calendar-admin-http.integration.test.ts:628`: TypeScript inferred the concurrent UUID Set as a template-literal UUID type while the Drizzle result exposes string. The test assertion now declares `Set<string>` explicitly; no runtime or product code changes.
 - Downstream PostgreSQL tests, isolated HTTP suite and build were skipped in that attempt. Re-run exact PR Shared CI after this correction.
+
+
+## Calendar admin acceptance scope extension — HTTP timeline and session cases
+
+- Added expired/revoked session rejection, import-specific YAML schema-size caps, remaining invalid/missing PATCH/DELETE identifier cases, annual import replacing the active same-year version, and statutory import effective-window truncation/replacement/preservation through real HTTP requests.
+- These cases close source-evidence gaps found after the first green CI pass. Calendar admin remains ACTIVE until the exact extended HEAD passes PR Shared CI.

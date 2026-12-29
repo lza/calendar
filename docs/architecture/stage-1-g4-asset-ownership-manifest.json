@@ -10855,7 +10855,12 @@
           "Anonymous and USER requests are rejected before malformed body parsing.",
           "Annual and statutory duplicate version conflicts, invalid semantic YAML and identifier rejection are asserted.",
           "Annual same-year and statutory overlapping-version activation are exercised concurrently through HTTP and final DB state is checked.",
-          "Successful audit rows assert SUCCESS, sessionId, deviceId and operationKey; missing version mutations assert FAILURE rejection audit metadata."
+          "Successful audit rows assert SUCCESS, sessionId, deviceId and operationKey; missing version mutations assert FAILURE rejection audit metadata.",
+          "Expired and revoked sessions are rejected before route body parsing.",
+          "Annual import deactivates the previous active version for the same year and persists the imported version as active.",
+          "Statutory import truncates an overlapping predecessor, deactivates same-start and covered active versions, and preserves a later non-overlapping active version.",
+          "The 250,000-character YAML schema cap is asserted separately from the 1 MiB transport byte limit.",
+          "Invalid and missing identifiers are covered for PATCH and DELETE handlers."
         ],
         "outstanding": "Exact PR Shared CI result and any fixture/format corrections; retain all ten methods as not fully accepted until exact HEAD Shared CI succeeds.",
         "previousCiAttempt": {

@@ -268,6 +268,17 @@ rules:
     assert.equal((await send("/api/admin/annual-schedules/" + randomUUID(), json("PATCH", {}), userToken)).status, 403);
     assert.equal((await send("/api/admin/annual-schedules/" + randomUUID(), { method: "DELETE" }, userToken)).status, 403);
     assert.equal((await send("/api/admin/holiday-rules/import", json("POST", {}), userToken)).status, 403);
+    const expiredToken = randomBytes(32).toString("hex");
+    const revokedToken = randomBytes(32).toString("hex");
+    await db.insert(authSession).values([
+      { id: randomUUID(), tokenHash: hashToken(expiredToken), userId: adminId, expiresAt: new Date(Date.now() - 60_000), credentialVersion: 0, deviceId: null, deviceOwnerId: null },
+      { id: randomUUID(), tokenHash: hashToken(revokedToken), userId: adminId, expiresAt: new Date(Date.now() + 60_000), revokedAt: new Date(), credentialVersion: 0, deviceId: null, deviceOwnerId: null },
+    ]);
+    for (const token of [expiredToken, revokedToken]) {
+      assert.equal((await send("/api/admin/china-festivals", {}, token)).status, 403);
+      assert.equal((await send("/api/admin/china-festivals", json("POST", {}), token)).status, 401);
+      assert.equal((await send("/api/admin/annual-schedules/import", json("POST", {}), token)).status, 401);
+    }
     assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), json("PATCH", {}), userToken)).status, 403);
     assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), { method: "DELETE" }, userToken)).status, 403);
 
@@ -318,6 +329,8 @@ rules:
       ["/api/admin/annual-schedules/" + crossAnnualId, rawJson("PATCH", tooLargeDefault), 413],
       ["/api/admin/holiday-rules/import", rawJson("POST", "{"), 400],
       ["/api/admin/holiday-rules/import", rawJson("POST", tooLargeImport), 413],
+      ["/api/admin/annual-schedules/import", rawJson("POST", JSON.stringify({ yamlText: "x".repeat(250_001) })), 422],
+      ["/api/admin/holiday-rules/import", rawJson("POST", JSON.stringify({ yamlText: "x".repeat(250_001) })), 422],
       ["/api/admin/holiday-rules/" + crossStatutoryId, rawJson("PATCH", "{"), 400],
       ["/api/admin/holiday-rules/" + crossStatutoryId, rawJson("PATCH", tooLargeDefault), 413],
     ];
@@ -516,6 +529,9 @@ rules:
     assert.equal((await send("/api/admin/china-festivals", json("POST", festivalInput), adminToken)).status, 409);
 
     assert.equal((await send("/api/admin/china-festivals/not-a-uuid", json("PATCH", { name: "invalid" }), adminToken)).status, 422);
+    assert.equal((await send("/api/admin/china-festivals/" + randomUUID(), json("PATCH", { name: "missing" }), adminToken)).status, 404);
+    assert.equal((await send("/api/admin/china-festivals/not-a-uuid", { method: "DELETE" }, adminToken)).status, 422);
+    assert.equal((await send("/api/admin/china-festivals/" + randomUUID(), { method: "DELETE" }, adminToken)).status, 404);
     assert.equal((await send("/api/admin/china-festivals/" + festival.id, json("PATCH", {}), adminToken)).status, 422);
     const patchedFestival = await send("/api/admin/china-festivals/" + festival.id, json("PATCH", { name: "HTTP 节日已更新" }), adminToken);
     assert.equal(patchedFestival.status, 200, output);
@@ -551,6 +567,15 @@ rules:
     assert.equal(annualBody.holidayCount, 1);
     assert.equal(annualBody.makeupCount, 1);
     assert.equal((await send("/api/admin/annual-schedules/import", json("POST", { yamlText: annualYaml(annualVersion) }), adminToken)).status, 409);
+    const annualImportPreviousId = await seedAnnual(adminId, 1905, "import-old-" + randomUUID().slice(0, 8), true);
+    const annualImportVersion = "import-new-" + randomUUID().slice(0, 8);
+    const annualImportTransition = await send("/api/admin/annual-schedules/import", json("POST", { yamlText: annualYaml(annualImportVersion, 1905) }), adminToken);
+    assert.equal(annualImportTransition.status, 201);
+    const annualImportTransitionBody = await annualImportTransition.json() as { id: string };
+    const [annualImportPrevious] = await db.select({ isActive: annualHolidaySchedule.isActive }).from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annualImportPreviousId));
+    const [annualImportCurrent] = await db.select({ isActive: annualHolidaySchedule.isActive }).from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annualImportTransitionBody.id));
+    assert.equal(annualImportPrevious?.isActive, false);
+    assert.equal(annualImportCurrent?.isActive, true);
     const priorAnnualId = await seedAnnual(adminId, 1900, "prior-" + randomUUID().slice(0, 8), true);
     const annualActivation = await send("/api/admin/annual-schedules/" + annualBody.id,
       json("PATCH", { isActive: true }), adminToken);
@@ -572,6 +597,7 @@ rules:
     const [missingAnnual] = await db.select({ id: annualHolidaySchedule.id }).from(annualHolidaySchedule).where(eq(annualHolidaySchedule.id, annualBody.id));
     assert.equal(missingAnnual, undefined);
     assert.equal((await send("/api/admin/annual-schedules/not-a-uuid", { method: "DELETE" }, adminToken)).status, 422);
+    assert.equal((await send("/api/admin/annual-schedules/not-a-uuid", json("PATCH", { isActive: true }), adminToken)).status, 422);
     assert.equal((await send("/api/admin/annual-schedules/" + randomUUID(), json("PATCH", { isActive: true }), adminToken)).status, 404);
     assert.equal((await send("/api/admin/annual-schedules/" + randomUUID(), { method: "DELETE" }, adminToken)).status, 404);
     const concurrentAnnualA = await seedAnnual(adminId, 1906, "concurrent-a-" + randomUUID().slice(0, 8), false);
@@ -594,6 +620,23 @@ rules:
     assert.equal(statutoryBody.effectiveFrom, "1900-01-01");
     assert.equal(statutoryBody.count, 1);
     assert.equal((await send("/api/admin/holiday-rules/import", json("POST", { yamlText: statutoryYaml(statutoryVersion) }), adminToken)).status, 409);
+    const statutoryPrior = await seedStatutory(adminId, "range-prior-" + randomUUID().slice(0, 8), "1949-01-01", null, true);
+    const statutorySameStart = await seedStatutory(adminId, "range-same-" + randomUUID().slice(0, 8), "1950-01-01", "1950-06-30", true);
+    const statutoryInside = await seedStatutory(adminId, "range-inside-" + randomUUID().slice(0, 8), "1950-06-01", "1950-09-30", true);
+    const statutoryFuture = await seedStatutory(adminId, "range-future-" + randomUUID().slice(0, 8), "1951-01-01", "1951-12-31", true);
+    const rangeVersion = "range-" + randomUUID().slice(0, 8);
+    const rangeImport = await send("/api/admin/holiday-rules/import", json("POST", { yamlText: statutoryYaml(rangeVersion, "1950-01-01", "1950-12-31") }), adminToken);
+    assert.equal(rangeImport.status, 201);
+    const rangeBody = await rangeImport.json() as { id: string };
+    const rangeRows = await db.select({ id: statutoryRuleSet.id, isActive: statutoryRuleSet.isActive, effectiveTo: statutoryRuleSet.effectiveTo })
+      .from(statutoryRuleSet).where(eq(statutoryRuleSet.country, "CN"));
+    const rangeById = new Map(rangeRows.map((row) => [row.id, row]));
+    assert.equal(rangeById.get(statutoryPrior)?.effectiveTo?.toISOString().slice(0, 10), "1949-12-31");
+    assert.equal(rangeById.get(statutoryPrior)?.isActive, true);
+    assert.equal(rangeById.get(statutorySameStart)?.isActive, false);
+    assert.equal(rangeById.get(statutoryInside)?.isActive, false);
+    assert.equal(rangeById.get(statutoryFuture)?.isActive, true);
+    assert.equal(rangeById.get(rangeBody.id)?.isActive, true);
     const priorStatutoryId = await seedStatutory(adminId, "prior-" + randomUUID().slice(0, 8), "1900-01-01", "1900-12-31", true);
     const statutoryActivation = await send("/api/admin/holiday-rules/" + statutoryBody.id,
       json("PATCH", { isActive: true }), adminToken);
@@ -614,6 +657,7 @@ rules:
     const [missingStatutory] = await db.select({ id: statutoryRuleSet.id }).from(statutoryRuleSet).where(eq(statutoryRuleSet.id, statutoryBody.id));
     assert.equal(missingStatutory, undefined);
     assert.equal((await send("/api/admin/holiday-rules/not-a-uuid", { method: "DELETE" }, adminToken)).status, 422);
+    assert.equal((await send("/api/admin/holiday-rules/not-a-uuid", json("PATCH", { isActive: true }), adminToken)).status, 422);
     assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), json("PATCH", { isActive: true }), adminToken)).status, 404);
     assert.equal((await send("/api/admin/holiday-rules/" + randomUUID(), { method: "DELETE" }, adminToken)).status, 404);
     const concurrentStatutoryA = await seedStatutory(adminId, "concurrent-a-" + randomUUID().slice(0, 8), "1970-01-01", "1970-12-31", false);
