@@ -31,12 +31,12 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 501,
+    "trackedBlobCount": 502,
     "ownerCounts": {
       "sso": 132,
       "calendar": 160,
       "platform-shared": 19,
-      "root-tooling": 190
+      "root-tooling": 191
     },
     "reviewRequiredCount": 0,
     "reviewRequired": []
@@ -1317,6 +1317,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Authoritative SSO SDK/compatibility boundary decision; governance documentation, not business runtime."
+    },
+    {
+      "path": "docs/architecture/ADR-036-oidc-calendar-application-session-boundary.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/ADR-036-oidc-calendar-application-session-boundary.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "OIDC identity exchange and Calendar-owned ApplicationSession architecture proposal; governance documentation, not runtime authorization."
     },
     {
       "path": "docs/architecture/data-ownership-map.md",

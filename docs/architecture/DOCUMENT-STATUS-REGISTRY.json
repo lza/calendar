@@ -33,6 +33,11 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/ADR-036-oidc-calendar-application-session-boundary.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/data-ownership-map.md",
       "status": "HISTORICAL_SUPERSEDED",
       "supersededBy": [

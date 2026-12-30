@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已 CLOSED：实现 PR Shared CI Run 52787144859 与关闭记录 PR Shared CI Run 52789015107 均 46/46。GOV-ARCH-010 Batch 3 SSO ownership migration 为唯一 ACTIVE，但因 Calendar 仍直接依赖 SSO session/DB 私有实现、SDK 只暴露 SubjectId、Calendar ApplicationSession/身份交换协议尚未批准而 BLOCKED；当前只进行证据审查，不移动源码。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership（GOV-ARCH-010，当前 BLOCKED，待会话边界决策）→ Batch 4 Calendar ownership → Batch 5 root convergence；不得以破坏 SDK 安全边界或放宽 G3 的方式强行推进。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie/DB，不提前拆分物理数据库或改变 ORM/migration 权威。
+> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已 CLOSED：实现 PR Shared CI Run 52787144859 与关闭记录 PR Shared CI Run 52789015107 均 46/46。GOV-ARCH-010 Batch 3 SSO ownership migration 为唯一 ACTIVE，但因 Calendar 仍直接依赖 SSO session/DB 私有实现而 BLOCKED；已完成 ADR-036 OIDC + Calendar ApplicationSession G0–G3 准入提案，详细参数待用户批准；当前不移动源码。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership（GOV-ARCH-010，当前 BLOCKED，待会话边界决策）→ Batch 4 Calendar ownership → Batch 5 root convergence；不得以破坏 SDK 安全边界或放宽 G3 的方式强行推进。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie/DB，不提前拆分物理数据库或改变 ORM/migration 权威。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -4299,3 +4299,38 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - GOV-ARCH-010: ACTIVE / BLOCKED; no source implementation or route/schema change.
 - Manifest: unchanged, 501 tracked blobs / 0 REVIEW_REQUIRED.
 - Next action: obtain the architecture resolution above, document it through the existing ADR/G0–G3 workflow, then resume this single work item. Calendar migration and root convergence remain inactive.
+
+
+## 127. GOV-ARCH-010 — OIDC identity exchange 与 Calendar ApplicationSession G0–G3 设计提案（2026-12-31）
+
+### 127.1 前置 CI 与设计依据
+
+- 前置文档提交 SHA `6d9f527052af669ce65e534769dc32426df15ca7` 的 Push Run `52791948586` success；精确 PR Shared CI Run `52791955455` / Job `163407224122` **46/46 steps success**，包括 Typecheck、G3 boundaries、Drizzle baseline/deploy idempotency、PostgreSQL integration、audit ACL cleanup 与 Next.js production build。
+- 用户确认：先完成 SSO identity exchange 与 Calendar-owned ApplicationSession 的 G0–G3 准入设计，再继续 SSO ownership migration。
+- 设计依据：已批准 OIDC Authorization Code + PKCE (S256)、confidential BFF、host-only application session、SSO AuthSession / ApplicationSession 分离、SDK 仅传 SubjectId（ADR-035）；不创建自定义 session-context endpoint。
+
+### 127.2 当前建议协议
+
+- Calendar confidential BFF 通过 OIDC Authorization Code + PKCE S256 登录；state/nonce/PKCE transaction 服务端保存并一次性消费；code 短时、单次、绑定 client/redirect/PKCE。
+- Calendar 后端兑换 code 并验证 ID Token 的 issuer、audience、签名/算法、exp/iat、nonce 与适用的 azp/typ。Subject claim 仅使用不可变 SubjectId；不传 role、SSO AuthSession DB ID、credentialVersion、AuthDevice ID 或账户资料快照。
+- 不增加自定义 session-context API；使用 OIDC Discovery/Authorization/Token/JWKS/RP-Initiated Logout 标准协议。
+- Calendar 自己生成 ApplicationSession ID 和高熵 bearer；持久化 bearer hash，不保存原文。Session 仅存 SubjectId、issuer/client、时间、撤销状态和必要的 OIDC 外部 session correlation。
+- 提议采用独立 opaque OIDC sid + OIDC Back-Channel Logout 精确撤销 Calendar app session；该 sid 不是 SSO AuthSession DB ID，也不进入通用 SDK identity context。
+- Calendar USER/ADMIN 作为 Calendar-owned role data 单独迁移，不进入 ID Token/ApplicationSession/SDK；缺失/未知 role fail closed。
+- Calendar local logout 先本地撤销并写本地 audit outbox；可选 federated logout 经 SSO RP-Initiated Logout；SSO Back-Channel Logout 撤销关联 Calendar sessions。
+- SSO 与 Calendar 的审计各自归属；session/outbox 同事务；外部 HTTP 不在 DB transaction 内。GOV-AUDIT-002 Outbox runtime 是实现前置，不得以跨库直写或事务内 HTTP 绕过。
+
+### 127.3 G0–G3 状态
+
+- G0：执行顺序已获用户批准；ADR-036 详细协议参数仍为 PROPOSED，待用户批准。
+- G1：ADR-036、蓝图 §127、决策登记册、文档注册、中央矩阵与执行台账已形成提案文档基线；尚非已批准规范。
+- G2：OIDC provider、Calendar BFF/ApplicationSession、role migration、logout/revocation、audit/outbox、route inventory 与 Unit/Contract/Integration/HTTP/E2E/G3 boundaries 已映射；具体 client auth method、TTL 与 endpoint inventory 待批准/实现期精确化。
+- G3：未实现；必须在源代码接入前建立 OIDC claims/replay、ApplicationSession lifecycle、Back-Channel Logout、audit rollback、真实 HTTP、E2E 与 package/browser/server negative gates。
+- G4：GOV-ARCH-010 仍 ACTIVE / BLOCKED；当前仅完成协议设计提案，无源码/route/schema/migration/cookie/runtime 改动。
+
+### 127.4 当前必须确认的协议决策
+
+1. 是否批准 OIDC Authorization Code + PKCE S256 + confidential BFF 作为 Calendar 身份交换协议。
+2. 是否批准独立 opaque OIDC `sid`（明确不等于 SSO AuthSession DB ID）+ OIDC Back-Channel Logout 作为精确 app-session 撤销机制。
+3. 是否批准 Calendar role data 从 SSO User.role 提取为 Calendar-owned role binding，并在迁移期间显式保留 USER/ADMIN 语义。
+4. Confidential client authentication method、timeout 数值和 back-channel 运维阈值留作后续参数决策；未冻结前不得硬编码。
