@@ -3873,3 +3873,13 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 
 - Closeout Run `52577699323` / Job `162686154374` stopped at the traceability validator because `ACTIVE_WORK_ITEM: NONE` is invalid; the repository requires a valid GOV ID and non-empty title. The five Calendar user methods remain fully accepted at exact Run `52575971313`; only formal GOV-API-001 closure is pending.
 - The active block now retains GOV-API-001 with the narrow title “39/39 HTTP method acceptance documentation closeout verification”. No next asset-disposition work item is activated until this closeout commit's exact PR Shared CI succeeds.
+
+
+## 119. GOV-ARCH-004 — Stage 1 G4 13 项 asset/logger-owner disposition 工作包激活（2026-12-30）
+
+- GOV-API-001 的 39/39 HTTP 方法已在精确验收 HEAD `313880ad2e8bffad8798762d5cc6e649478821d5` / PR Shared CI Run `52575971313` 完成 FULLY_ACCEPTED；44 个 audit-failure branches 由 commit `adcee4373d845ae494f52f23e326245f6198b0b0` / Run `52542623584` 验证。正式关闭提交 `2fb00c5c5fc0b2b2dcceedf3bcc8a02ca92d8367` 的 PR Shared CI Run `52578167401` completed / success，因此 GOV-API-001 CLOSED。
+- 唯一下一 ACTIVE 工作项切换为既有 GOV-ARCH-004 的 Stage 1 G4 bounded sub-package：对 Manifest 13 项 REVIEW_REQUIRED asset/logger-owner 做完整证据与 disposition 审查。不是新增 GOV ID，也不创建并行事项。
+- 范围按现有 Manifest 归为三类：shell/session composition 2 项；Drizzle config、combined migrations/snapshots/journal、跨域 client/schema/validators 10 项；server logger runtime ownership 1 项。13 项 source blob SHA 已逐项比较 audited HEAD `313880ad2e8bffad8798762d5cc6e649478821d5` 与当前 HEAD `2fb00c5c5fc0b2b2dcceedf3bcc8a02ca92d8367`，13/13 unchanged；本轮未变更 Manifest。
+- 统一验收字段：精确 source blob、直接/传递消费者、runtime、当前 owner、目标 owner/路径或暂留位置、目标阶段、依赖、风险、明确 disposition、可验证关闭条件。仅做证据审查与文档更新；不创建 workspace、不移动源码、不改代码/schema/migrations、不拆数据库、不批准第六 package。
+- 聚合依据：13 项共同属于同一 G4 asset ownership Manifest 的 REVIEW_REQUIRED 集合，且本轮无运行行为变更，统一按一套源证据/owner/runtime/target-stage/disposition 验收。若后续实施，shell、DB/schema/migration 与 logger 有独立生命周期和测试边界，届时按 Stage 5/6/7 等责任阶段分开实施，不在本次审查包内捆绑。
+- 本工作包完成后，重新核对 Stage 1 G4 其余门禁；13 项 disposition 关闭不自动等于 Stage 1 G4 COMPLETE。
