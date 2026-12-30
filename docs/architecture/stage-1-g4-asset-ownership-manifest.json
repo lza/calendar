@@ -38,58 +38,8 @@
       "calendar": 159,
       "platform-shared": 11
     },
-    "reviewRequiredCount": 11,
+    "reviewRequiredCount": 1,
     "reviewRequired": [
-      {
-        "path": "drizzle.config.ts",
-        "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-        "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。"
-      },
-      {
-        "path": "drizzle/migrations/0000_kind_madrox.sql",
-        "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-        "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。"
-      },
-      {
-        "path": "drizzle/migrations/0001_audit_ledger_runtime_acl.sql",
-        "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-        "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。"
-      },
-      {
-        "path": "drizzle/migrations/meta/0000_snapshot.json",
-        "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-        "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。"
-      },
-      {
-        "path": "drizzle/migrations/meta/0001_snapshot.json",
-        "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-        "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。"
-      },
-      {
-        "path": "drizzle/migrations/meta/_journal.json",
-        "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-        "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。"
-      },
-      {
-        "path": "lib/db/client.ts",
-        "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-        "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。"
-      },
-      {
-        "path": "lib/db/schema/enums.ts",
-        "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-        "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。"
-      },
-      {
-        "path": "lib/db/schema/index.ts",
-        "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-        "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。"
-      },
-      {
-        "path": "lib/db/schema/validators.ts",
-        "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
-        "note": "共享数据库客户端、聚合schema或单一migration authority；仅登记，不复制/拆分。"
-      },
       {
         "path": "lib/observability/logger.ts",
         "target": "BLOCKED: 跨域server logger无获批runtime共享package",
@@ -2006,66 +1956,66 @@
       "owner": "platform-shared",
       "domain": "database-platform",
       "runtime": "maintenance",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "target": "ROOT TEMPORARY MIGRATION AUTHORITY (Stage 1 G4 / Stage 5); retain one root config until Stage 6/7 establish separate physical SSO and Calendar databases and migrator identities.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the single Drizzle Kit config targets ./lib/db/schema/index.ts and ./drizzle/migrations, with MIGRATION_DATABASE_URL as the migration connection. This is one maintenance-time authority over a mixed SSO + Calendar schema, not an application runtime package. Keep REVIEW_REQUIRED and retain one root maintenance authority during Stage 1 G4; do not create per-app configs or migration streams here. Stage 5 verifies Drizzle authority/baseline; Stage 6 and Stage 7 establish independent SSO and Calendar database/migrator histories."
+      "disposition": "PROPOSED",
+      "note": "Source evidence at current review HEAD: sole Drizzle Kit config points to ./lib/db/schema/index.ts and ./drizzle/migrations and uses MIGRATION_DATABASE_URL, with an intentionally unreachable fallback. Root maintenance scripts db:init/db:reset/db:migrate/db:deploy/db:studio all use this authority. PROPOSED temporary root maintenance ownership only; no per-app config or migration stream before physical DB split. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "drizzle/migrations/0000_kind_madrox.sql",
       "owner": "platform-shared",
       "domain": "database-platform",
       "runtime": "maintenance",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "target": "ROOT TEMPORARY COMBINED BASELINE; keep indivisible through Stage 5 baseline/parity acceptance; split histories only with Stage 6/7 physical database ownership.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the initial SQL baseline creates both Calendar domain objects (CalendarSettings, CustomFestival, ChinaFestival, StatutoryRuleSet, AnnualHolidaySchedule) and SSO/authentication objects and enums. It is one combined historical baseline for the current single database. Keep REVIEW_REQUIRED as an indivisible migration artifact in Stage 1; do not split, regenerate or replay a second authority here. Stage 5 verifies the Drizzle-first empty-database baseline and parity; Stage 6/7 own separate app database histories."
+      "disposition": "PROPOSED",
+      "note": "Single 417-line SQL baseline creates the combined Calendar and SSO/auth enum/table/index set. The paired snapshots each describe 24 tables and 10 enums; CI baseline catalog gate verifies 24 tables, 225 columns, 41 enum labels, 88 indexes, 47 constraints and zero triggers. Keep this migration indivisible and immutable during G4. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "drizzle/migrations/0001_audit_ledger_runtime_acl.sql",
       "owner": "platform-shared",
       "domain": "database-platform",
       "runtime": "maintenance",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "target": "ROOT TEMPORARY COMBINED ACL MIGRATION; replace with independent SSO/Calendar runtime and migrator ACLs only in Stage 6/7.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this migration applies runtime/migrator role and AuthAuditEvent privileges within the same PostgreSQL database, including calendar_migrator/calendar_runtime grants and restricted audit-table access. The ACL boundary therefore spans current combined SSO and Calendar persistence. Keep REVIEW_REQUIRED and immutable during G4; Stage 2/5 verify audit ownership and grants, while Stage 6/7 define independent app runtime/migrator identities and ACLs."
+      "disposition": "PROPOSED",
+      "note": "40-line ACL migration requires current_user=calendar_migrator; grants calendar_runtime access to the combined schema, then restricts AuthAuditEvent to SELECT/INSERT. This is a transitional combined-database ACL, not final per-app least privilege. Stage 6/7 must establish separate migrator/runtime identities and app-specific grants. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "drizzle/migrations/meta/_journal.json",
       "owner": "platform-shared",
       "domain": "database-platform",
       "runtime": "maintenance",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "target": "ROOT TEMPORARY TWO-ENTRY MIGRATION JOURNAL; preserve ordering with both SQL files/snapshots until Stage 6/7 split.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the root Drizzle journal orders the combined 0000 schema baseline and 0001 audit/runtime ACL migration. Its ordering and snapshots form one migration authority. Keep REVIEW_REQUIRED and preserve the journal unchanged in G4; Stage 5 owns baseline integrity and Stage 6/7 own the future SSO/Calendar migration-history split."
+      "disposition": "PROPOSED",
+      "note": "Drizzle Kit v7 PostgreSQL journal has exactly two ordered entries: idx 0 0000_kind_madrox, idx 1 0001_audit_ledger_runtime_acl; both enable breakpoints. Preserve the journal and migration/snapshot pairs as one maintenance authority. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "drizzle/migrations/meta/0000_snapshot.json",
       "owner": "platform-shared",
       "domain": "database-platform",
       "runtime": "maintenance",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "target": "ROOT TEMPORARY SNAPSHOT PAIRED WITH 0000 BASELINE; do not relocate/regenerate independently before Stage 5 and Stage 6/7.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): Drizzle Kit snapshot metadata for 0000_kind_madrox.sql represents the combined Calendar and SSO/auth schema stream. It is coupled to the single root migration journal and baseline. Keep REVIEW_REQUIRED with that stream; no independent relocation or regeneration in G4. Stage 5 validates snapshot/schema parity and archive integrity before Stage 6/7 split migration histories."
+      "disposition": "PROPOSED",
+      "note": "Drizzle Kit v7 PostgreSQL snapshot paired with 0000_kind_madrox.sql; exact object set is 24 tables / 10 enums. It is not independently movable from its SQL migration and journal entry. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "drizzle/migrations/meta/0001_snapshot.json",
       "owner": "platform-shared",
       "domain": "database-platform",
       "runtime": "maintenance",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "target": "ROOT TEMPORARY SNAPSHOT PAIRED WITH 0001 ACL MIGRATION; preserve journal pairing until Stage 6/7 migration-history split.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): Drizzle Kit snapshot metadata for 0001_audit_ledger_runtime_acl.sql belongs to the same combined schema/ACL migration stream. Keep REVIEW_REQUIRED with its migration and journal; do not move or regenerate independently during G4. Stage 5 verifies snapshot and ACL migration integrity; Stage 6/7 establish separate app-specific histories."
+      "disposition": "PROPOSED",
+      "note": "Drizzle Kit v7 PostgreSQL snapshot paired with 0001_audit_ledger_runtime_acl.sql; exact table/enum sets match snapshot 0000 (24/10), because 0001 changes ACL only. Keep paired with the same root journal. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "install.sh",
@@ -2160,11 +2110,11 @@
       "owner": "platform-shared",
       "domain": "database-platform",
       "runtime": "server",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "target": "ROOT TEMPORARY MIXED SERVER DB RUNTIME; split into app-owned SSO and Calendar clients only after Stage 6/7 independent physical DBs and credentials are ready.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this module creates one node-postgres Pool and one Drizzle instance using the aggregate schema barrel. The manifest's direct-import inventory records 26 lib consumers and 26 app consumers, spanning SSO identity/credential/session/recovery/audit services and Calendar holiday/festival/settings/page/API services; this pass additionally reviewed imports across all 31 app/api Route Handler files. Direct import evidence is not a transaction or transitive call graph. Keep REVIEW_REQUIRED; do not move the mixed client unchanged into either app or a generic shared package. Complete table/query/transaction ownership and test mapping before assigning Stage 6/7 app-specific clients."
+      "disposition": "PROPOSED",
+      "note": "Creates one node-postgres Pool and one typed Drizzle instance from the aggregate schema; reads DATABASE_URL, validates pool max 3–5, rejects URL/pool changes during process lifetime, reuses global singleton and logs pool lifecycle through lib/observability/logger.ts. Manifest records 52 direct consumers (26 lib + 26 app; 8 Calendar-path and 44 SSO-path classifications); those 52 consumer blobs are unchanged from the evidence review baseline. Direct imports are not a full transaction/call graph. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "lib/db/schema/auth-core.ts",
@@ -2226,22 +2176,22 @@
       "owner": "platform-shared",
       "domain": "database-platform",
       "runtime": "server",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "target": "ROOT TEMPORARY MIXED ENUM DEFINITIONS; preserve SQL enum identity; split per owning SSO/Calendar tables in Stage 5/6/7 schema-authority work.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this module exports 10 PostgreSQL enums: eight authentication/device/key/recovery/security enums, Calendar's CustomFestivalScope, and UserRole consumed as an identity/role concept across the application boundary. The mixed module is neither a pure contracts package nor a single-domain schema. Keep REVIEW_REQUIRED; map each enum to its owning table and authorization contract, preserve SQL enum identity, and split persistence definitions only with Stage 5/6/7 schema-authority work."
+      "disposition": "PROPOSED",
+      "note": "Exports 10 PostgreSQL enums: shared UserRole; Calendar CustomFestivalScope; eight SSO/auth enums (AuthScheme, AuthDeviceStatus, AuthChallengeStatus, OpaqueAccountRecoveryStatus, SecureChannelStatus, AuthKeyPurpose, AuthKeyStatus, AuthKeyRotationStatus). Ownership must follow owning tables and cross-app contracts; do not copy enum definitions or change SQL identity during G4. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "lib/db/schema/index.ts",
       "owner": "platform-shared",
       "domain": "database-platform",
       "runtime": "server",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "target": "ROOT TEMPORARY AGGREGATE DRIZZLE SCHEMA ENTRY; keep single authority for current 24-table DB through Stage 5; split app-owned schema roots in Stage 6/7.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this is the sole Drizzle Kit schema entry point and aggregates seven persistence modules: calendar, auth-core, auth-keys, auth-security, auth-recovery, opaque-login-state and password-reset, plus enums and validators. Those modules declare 24 tables across Calendar and SSO/auth domains. Keep REVIEW_REQUIRED as the single authoritative schema barrel during G4; do not create duplicate app schema roots. Stage 5 verifies the authoritative Drizzle schema/baseline; Stage 6/7 split the app-owned schemas with physical database ownership."
+      "disposition": "PROPOSED",
+      "note": "Single Drizzle Kit schema entry aggregates seven domain modules: calendar, auth-core, auth-keys, auth-security, auth-recovery, opaque-login-state and password-reset, plus enums and validators. The aggregate schema declares 24 tables spanning Calendar and SSO/auth; keep one root authority until Stage 5 verification and Stage 6/7 physical DB ownership. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "lib/db/schema/opaque-login-state.ts",
@@ -2270,11 +2220,11 @@
       "owner": "platform-shared",
       "domain": "database-platform",
       "runtime": "server",
-      "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
+      "target": "ROOT TEMPORARY DRIZZLE-ZOD PERSISTENCE VALIDATORS; split by owning app/table with Stage 5/6/7 schema authority; never substitute for public HTTP DTO schemas.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this module uses drizzle-zod createSelectSchema/createInsertSchema/createUpdateSchema for the mixed set of 24 Calendar and SSO/auth persistence tables. These are database persistence validators, not the cross-app HTTP DTO/contract layer. Keep REVIEW_REQUIRED; assign generated validators to their owning table/service and split persistence validation with Stage 5/6/7 schema authority work, while only stable public DTOs belong in sso-contracts."
+      "disposition": "PROPOSED",
+      "note": "Uses drizzle-zod createSelectSchema/createInsertSchema/createUpdateSchema to generate 72 persistence schemas (24 tables × 3). Only confirmed importer is tests/drizzle-zod-schema.test.ts; no production call sites found. These describe persisted rows and are not public HTTP DTOs or cross-app contracts. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "lib/festival-dto.ts",
@@ -7522,7 +7472,7 @@
           "Cover deferred after() work and SMTP outcomes where the route uses them.",
           "Run as part of default PR Shared CI; an opt-in suite not enabled in Shared CI does not count."
         ],
-        "gate": "GOV-API-001 is CLOSED: all 39 unique HTTP methods are FULLY_ACCEPTED and all 44 audit-failure branches are CI_VERIFIED. The next G4 work remains under GOV-ARCH-004; no new package is activated until the shell closeout documentation commit passes its exact PR Shared CI.",
+        "gate": "GOV-API-001 is CLOSED: all 39 unique HTTP methods are FULLY_ACCEPTED and all 44 audit-failure branches are CI_VERIFIED. The sole current G4 item is GOV-ARCH-004's 10-asset Drizzle/database/runtime/schema/migration evidence and temporary-root-disposition closeout; no logger package decision is implied.",
         "firstBatchAccountManagement": {
           "status": "CI_VERIFIED_FULLY_ACCEPTED",
           "auditedHead": "838b932285cd2f037b07584e0444e81393ff4dc6",
@@ -8017,10 +7967,13 @@
           }
         ],
         "nextAcceptancePackage": {
-          "status": "WAITING_FOR_GOV_ARCH_004_SHELL_CLOSEOUT_DOC_CI",
-          "name": "GOV-ARCH-004 shell/session browser-safe contract and logout UI acceptance closeout",
-          "reviewRequiredCount": 11,
-          "selectionRule": "After the exact shell closeout documentation commit passes PR Shared CI, select the largest independently reviewable boundary among the remaining 10 Drizzle/database/migration assets. Keep the logger separately USER_ARCHITECTURE_DECISION_REQUIRED; do not create a sixth package or begin workspace/source migration."
+          "status": "WAITING_FOR_GOV_ARCH_004_DB_AUTHORITY_CLOSEOUT_CI",
+          "name": "GOV-ARCH-004 10-asset Drizzle/database/runtime/schema/migration boundary review closeout",
+          "reviewRequiredCount": 1,
+          "remainingReviewRequired": [
+            "lib/observability/logger.ts"
+          ],
+          "selectionRule": "After the exact DB-authority closeout documentation commit passes PR Shared CI, the sole remaining asset is the server logger. Do not assign a platform package or create a sixth package without the user's architecture decision."
         }
       },
       "reconciledAtHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
@@ -21014,7 +20967,7 @@
       ]
     },
     "assetDispositionReview": {
-      "status": "PARTIALLY_CI_VERIFIED",
+      "status": "12_OF_13_DISPOSITIONED; LOGGER_DECISION_REQUIRED",
       "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f",
       "comparedWithAuditedSourceHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
       "sourceTreeComplete": true,
@@ -21222,7 +21175,7 @@
             "INSERT"
           ]
         },
-        "disposition": "REVIEW_REQUIRED; preserve one root maintenance authority unchanged through Stage 1 G4; Stage 5 verifies Drizzle-first empty baseline/parity; Stage 6/7 create independent app histories only after physical database ownership is established."
+        "disposition": "PROPOSED temporary root maintenance authority through Stage 5; preserve the single combined 24-table schema and two-entry journal during G4; Stage 6/7 establish independent SSO/Calendar physical databases, migrator credentials, ACLs and migration histories."
       },
       "dbRuntimeSchema": {
         "poolCount": 1,
@@ -21266,7 +21219,7 @@
           "productionCallSitesFound": false,
           "httpDtoSubstitutionAllowed": false
         },
-        "disposition": "REVIEW_REQUIRED; retain one mixed root runtime/schema in Stage 1 G4; Stage 5 verifies ORM/schema/validator authority; Stage 6/7 assign per-app clients, tables, enums and validators after separate physical databases."
+        "disposition": "PROPOSED temporary root mixed Drizzle runtime/schema authority; Stage 5 verifies ORM and baseline parity; Stage 6/7 split clients, table/enums/validators and runtime ownership after physical DB separation."
       },
       "logger": {
         "directImporters": [
@@ -21280,7 +21233,172 @@
         "sixthPackageApproved": false,
         "disposition": "REVIEW_REQUIRED; user architecture decision required before assigning a shared server-runtime owner; do not duplicate or move into app/SDK/config and do not create a sixth package implicitly."
       },
-      "reviewDecision": "The shell/session G4 boundary is CI_VERIFIED and the two shell entries are now PROPOSED with explicit future package targets; 11 assets remain REVIEW_REQUIRED (10 Drizzle/database/migration assets plus the server logger). This does not authorize workspace creation, source movement, database splitting, migration changes or a sixth package."
+      "reviewDecision": "12 of 13 G4 asset entries now have evidence-backed PROPOSED dispositions: two shell assets (CI verified) and ten Drizzle/database/runtime/schema/migration assets (source and consumer parity verified). The sole remaining REVIEW_REQUIRED asset is lib/observability/logger.ts, whose platform runtime owner requires a user architecture decision. Workspace creation, source movement, DB splitting, migration edits and sixth-package creation remain prohibited in Stage 1 G4.",
+      "lastDispositionReviewHead": "c131e3bedd52945c31fadf5fe34a5bfb2b05271b",
+      "dbRuntimeSchemaMigration": {
+        "verifiedAtHead": "c131e3bedd52945c31fadf5fe34a5bfb2b05271b",
+        "comparedWithEvidenceReviewHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f",
+        "sourceTreeComplete": true,
+        "dbAuthorityAssetsCompared": 10,
+        "dbAuthorityAssetsUnchanged": 10,
+        "directDbClientConsumersCompared": 52,
+        "directDbClientConsumersUnchanged": 52,
+        "directDbClientConsumerGroups": {
+          "lib": 26,
+          "app": 26,
+          "calendarPathClassified": 8,
+          "ssoPathClassified": 44
+        },
+        "migrationAuthority": {
+          "config": "drizzle.config.ts",
+          "schema": "./lib/db/schema/index.ts",
+          "output": "./drizzle/migrations",
+          "credential": "MIGRATION_DATABASE_URL",
+          "rootCommands": [
+            "db:init",
+            "db:reset",
+            "db:migrate",
+            "db:deploy",
+            "db:studio"
+          ],
+          "migrations": [
+            "0000_kind_madrox.sql",
+            "0001_audit_ledger_runtime_acl.sql"
+          ],
+          "journalEntries": [
+            {
+              "idx": 0,
+              "tag": "0000_kind_madrox",
+              "breakpoints": true
+            },
+            {
+              "idx": 1,
+              "tag": "0001_audit_ledger_runtime_acl",
+              "breakpoints": true
+            }
+          ],
+          "snapshots": {
+            "eachTables": 24,
+            "eachEnums": 10,
+            "tableAndEnumSetsEqual": true
+          },
+          "acl": {
+            "migrator": "calendar_migrator",
+            "runtime": "calendar_runtime",
+            "authAuditEventRuntimePrivileges": [
+              "SELECT",
+              "INSERT"
+            ],
+            "note": "Current transitional combined DB ACL; per-app ACLs belong to Stage 6/7."
+          },
+          "targetDisposition": "PROPOSED temporary root maintenance authority through Stage 5; split independent migration histories/credentials only after Stage 6/7 physical database ownership."
+        },
+        "dbRuntimeSchema": {
+          "client": {
+            "poolCount": 1,
+            "drizzleInstanceCount": 1,
+            "connectionEnv": "DATABASE_URL",
+            "poolMaxRange": [
+              3,
+              5
+            ],
+            "aggregateSchema": "lib/db/schema/index.ts",
+            "loggerDependency": "lib/observability/logger.ts"
+          },
+          "schemaModules": [
+            "calendar.ts",
+            "auth-core.ts",
+            "auth-keys.ts",
+            "auth-security.ts",
+            "auth-recovery.ts",
+            "opaque-login-state.ts",
+            "password-reset.ts"
+          ],
+          "tableCount": 24,
+          "columnCount": 225,
+          "enumCount": 10,
+          "enumLabels": 41,
+          "indexCount": 88,
+          "constraintCount": 47,
+          "triggerCount": 0,
+          "enumOwnership": {
+            "shared": [
+              "UserRole"
+            ],
+            "calendar": [
+              "CustomFestivalScope"
+            ],
+            "sso": [
+              "AuthScheme",
+              "AuthDeviceStatus",
+              "AuthChallengeStatus",
+              "OpaqueAccountRecoveryStatus",
+              "SecureChannelStatus",
+              "AuthKeyPurpose",
+              "AuthKeyStatus",
+              "AuthKeyRotationStatus"
+            ]
+          },
+          "persistenceValidators": {
+            "generatedSchemas": 72,
+            "tableCount": 24,
+            "onlyConfirmedImporter": "tests/drizzle-zod-schema.test.ts",
+            "productionCallSitesFound": false,
+            "httpDtoSubstitutionAllowed": false
+          },
+          "targetDisposition": "PROPOSED temporary root mixed runtime/schema authority; Stage 5 verifies Drizzle schema/baseline parity, Stage 6/7 split clients, tables, enums and validators by physical database ownership."
+        },
+        "evidence": {
+          "currentSourceBlobShas": [
+            {
+              "path": "drizzle.config.ts",
+              "sha": "650813f21cc9f0cf24ca37bcd2baf0295a240d3b"
+            },
+            {
+              "path": "drizzle/migrations/0000_kind_madrox.sql",
+              "sha": "4ae8a795698bcb203690de29798ee42dc9f6433a"
+            },
+            {
+              "path": "drizzle/migrations/0001_audit_ledger_runtime_acl.sql",
+              "sha": "04992aa06d2a275529c764d870c91a86e0055b74"
+            },
+            {
+              "path": "drizzle/migrations/meta/0000_snapshot.json",
+              "sha": "5de917fba5e5ab9fed6aad3f0ac8ee1b25210331"
+            },
+            {
+              "path": "drizzle/migrations/meta/0001_snapshot.json",
+              "sha": "414668b3b4938da02697beaedc6c2456c26d7eed"
+            },
+            {
+              "path": "drizzle/migrations/meta/_journal.json",
+              "sha": "912c2f09e9ece2f5087a48e71c2a60a8af371e58"
+            },
+            {
+              "path": "lib/db/client.ts",
+              "sha": "2d7405046dd31f0ad60ba2493aff2392b912b96c"
+            },
+            {
+              "path": "lib/db/schema/enums.ts",
+              "sha": "1d2319031be08cf6a3855499b96541136042cd0b"
+            },
+            {
+              "path": "lib/db/schema/index.ts",
+              "sha": "f75adda7dcb40feae5b26ff86dc84b79e4045875"
+            },
+            {
+              "path": "lib/db/schema/validators.ts",
+              "sha": "cf1d3cfb971f8691b5fb6aedd2b95eb14b8d9e70"
+            }
+          ],
+          "directConsumerInventory": "reviewAudit.directImportScan.dbClientImporters",
+          "baselineVerifier": "scripts/verify-drizzle-baseline.mjs requires explicit disposable *_test DB, separated runtime/migration URLs, PostgreSQL 16, one SQL + one snapshot + one journal entry in generated baseline; verifies repeat migration no-op, catalog fingerprint/counts and absence of legacy Prisma migration ledger.",
+          "ciRunId": 52681471526,
+          "ciJobId": 163036320170,
+          "conclusion": "success"
+        },
+        "disposition": "PROPOSED temporary root authority for the current combined 24-table database. Stage 5 owns Drizzle-first empty-baseline/parity and ORM authority verification; Stage 6/7 own physical DB separation, app-specific runtime/schema/migration histories and ACLs. No Stage 1 G4 source movement, migration modification, DB split or package creation."
+      }
     }
   },
   "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",

@@ -6,7 +6,7 @@
 > 最后核对：2026-12-29  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已正式 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED（Account 7、Auth/OPAQUE 17、Calendar admin 15、Calendar user 5）。GOV-ARCH-004 当前唯一子包为 Shell/Session browser-safe contract 与 logout UI，HEAD `73b18c653f45af3ae4da16c8a74fb5969b06cc7d` / PR Shared CI Run `52677724430` success；2 项 shell assets 已完成 G4 boundary disposition，11 项仍 REVIEW_REQUIRED（10 DB/runtime/schema/migration + 1 logger）。PR #72 保持 Open / Draft / Unmerged；workspace skeleton 与源码迁移仍禁止；阶段 2–10 尚未准入。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 shell/session acceptance 已由 Run 52677724430 success；10 个 Drizzle/database/runtime/schema/migration assets 已完成 source/consumer review（10/10 assets、52/52 consumers unchanged），本轮正在关闭其 temporary-root disposition。12/13 Manifest entries 已有 PROPOSED disposition；唯一剩余 REVIEW_REQUIRED 为 logger，需用户架构决定。PR #72 保持 Open / Draft / Unmerged；workspace/source migration、DB split 仍禁止；阶段 2–10 尚未准入。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -48,7 +48,7 @@
 
 | 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
 |---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（GOV-ARCH-004：资产边界与所有权处置）** | GOV-API-001 39/39 HTTP 方法已关闭；shell/session browser-safe contract 与 logout UI 已由 PR Shared CI 验证。11 项资产处置仍未完成；当前仍为 root-only 单体，尚未创建 workspace 或移动业务源码。 |
+| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（GOV-ARCH-004：Drizzle/DB authority 与 logger disposition）** | GOV-API-001 39/39 HTTP 方法已关闭；shell/session contract 已 CI_VERIFIED。10 个 Drizzle/DB assets 已完成 source/consumer review 并提出 temporary-root disposition；仅 logger 仍需用户决定。当前仍为 root-only 单体，尚未创建 workspace 或移动业务源码。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
@@ -59,7 +59,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已 CLOSED（39/39 HTTP methods FULLY_ACCEPTED；44 audit-failure branches CI_VERIFIED）。GOV-ARCH-004 shell/session 子包的实现 HEAD `73b18c653f45af3ae4da16c8a74fb5969b06cc7d` / PR Shared CI Run `52677724430` success；当前仅待本次治理关闭提交的精确 PR Shared CI。两项 shell assets 已处置，11 项 REVIEW_REQUIRED；CI 通过后再激活剩余 DB/runtime/schema/migration 资产审查。workspace/source migration 仍禁止；阶段 2–10 未准入。阶段 4/5 既有成果仅作候选证据，轮到相应阶段重新核验。生产迁移与部署留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已 CLOSED（39/39 HTTP methods FULLY_ACCEPTED；44 audit-failure branches CI_VERIFIED）。Shell/session package 的精确 PR Shared CI Run `52677724430` success。当前唯一 ACTIVE 为 GOV-ARCH-004 的 10-asset Drizzle/database/runtime/schema/migration disposition closeout；10/10 asset blobs 与 52/52 direct consumer blobs unchanged，12/13 Manifest entries 已有 PROPOSED disposition，logger 为唯一用户架构决策阻塞。等待本次 exact PR Shared CI 后再激活 logger decision work. workspace/source migration 与 DB split 仍禁止；阶段 2–10 未准入。阶段 4/5 既有成果仅作候选证据，轮到相应阶段重新核验。生产迁移与部署留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -7417,3 +7417,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Browser DOM automation is not installed; keyboard/outside-click/pathname/avatar/error behavior is protected by source-contract assertions and is not claimed as browser E2E.
 - Manifest shell entries `app/layout.tsx` and `components/site-header.tsx` are now `PROPOSED` with evidence-backed Calendar ownership and future package paths; physical package separation remains deferred to Stage 6/7. Remaining REVIEW_REQUIRED count is 11: 10 DB/runtime/schema/migration assets and one logger asset. The logger remains USER_ARCHITECTURE_DECISION_REQUIRED; no sixth package is approved.
 - GOV-ARCH-004 shell/session acceptance sub-package is CI_VERIFIED. The sole ACTIVE item remains GOV-ARCH-004 only for this formal documentation closeout CI; after it succeeds, select the largest independently reviewable remaining DB/runtime/schema/migration work package. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local DB or local tests are claimed.
+
+
+## 2026-12-30 — GOV-ARCH-004 ten-asset Drizzle/database/runtime/schema/migration authority disposition
+
+- Review HEAD `c131e3bedd52945c31fadf5fe34a5bfb2b05271b`; compared with prior complete evidence-review HEAD `148bc9d4a873874ffafc2c3c0dc73c213fcc358f`. Git tree comparison confirms 10/10 DB/migration asset blobs and 52/52 direct `lib/db/client.ts` consumer blobs unchanged. The 52 consumers remain 26 lib + 26 app; path classification remains Calendar 8 / SSO 44. Direct imports are not represented as a full transaction/call graph.
+- Maintenance boundary: one Drizzle Kit config, one root schema entry, one root migration directory, one two-entry journal, two paired snapshots and root db:init/reset/migrate/deploy/studio commands. The six maintenance assets are one indivisible migration authority; SQL/snapshot/journal pairs must not be split or regenerated separately during G4.
+- Runtime/schema boundary: one pg Pool, one Drizzle instance, one DATABASE_URL, one aggregate schema barrel, seven domain modules, 24 tables, 10 enums (41 labels), 225 columns, 88 indexes and 47 constraints. The enum map is shared UserRole, Calendar CustomFestivalScope, and eight SSO/auth enums. Drizzle-zod exposes 72 persistence schemas; only tests/drizzle-zod-schema.test.ts imports them; no production call sites found.
+- ACL source evidence: 0001 migration requires calendar_migrator and grants calendar_runtime across the current combined database, then restricts AuthAuditEvent to SELECT/INSERT. This is a transitional combined-database ACL; Stage 6/7 must establish separate per-app runtime/migrator identities and least-privilege grants.
+- CI evidence for the preceding exact HEAD `c131e3bedd52945c31fadf5fe34a5bfb2b05271b` / Run `52681471526` / Job `163036320170` success includes Drizzle lifecycle, empty-baseline, deploy idempotency, ACL and static database policy. The baseline verifier enforces disposable *_test DB, PostgreSQL 16, separated runtime/migration URLs, exact catalog fingerprint (24 tables / 225 columns / 41 enum labels / 88 indexes / 47 constraints / 0 triggers), repeat migration no-op and absence of Prisma migration ledger.
+- All ten assets now receive PROPOSED temporary-root dispositions. Stage 5 verifies Drizzle-first empty baseline, schema parity and ORM authority; Stage 6/7 own independent physical databases, app clients/schema/enums/validators, migration histories and ACLs. No workspace creation, source move, SQL/schema/migration edit, DB split or generic shared DB package is authorized in G4.
+- Together with the two shell entries, 12/13 Manifest entries now have explicit evidence-backed dispositions. The only remaining REVIEW_REQUIRED asset is `lib/observability/logger.ts`: Node stdout/stderr runtime, sole direct importer `lib/db/client.ts`, two logEvent call sites, no approved generic server-runtime package. Do not duplicate it, move it into config/SDK or create a sixth package without user approval.
+- GOV-ARCH-004 remains the sole ACTIVE item only for this DB-authority disposition closeout commit's exact PR Shared CI. After it succeeds, the next item is the explicit logger runtime ownership decision. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local DB/tests are claimed.

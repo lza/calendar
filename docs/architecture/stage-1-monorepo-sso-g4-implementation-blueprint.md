@@ -3940,3 +3940,41 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - The shell/session browser-safe boundary and logout UI acceptance sub-package is CI_VERIFIED. The two shell Manifest entries are resolved to PROPOSED with physical package moves explicitly deferred; 11 Manifest entries remain REVIEW_REQUIRED (10 DB/runtime/schema/migration assets and one logger asset).
 - This package does not create a workspace, move source, split databases, alter schemas/migrations, approve a sixth package or implement Stage 2–10 work.
 - Keep GOV-ARCH-004 as the sole active governance work item only for this closeout documentation commit's exact PR Shared CI. After it passes, select the largest independently reviewable remaining DB/runtime/schema/migration boundary. Keep the logger separately USER_ARCHITECTURE_DECISION_REQUIRED until the user decides its platform runtime ownership. Stage 1 G4 remains IN_PROGRESS.
+
+
+### 120. GOV-ARCH-004 — Ten-asset Drizzle/database/runtime/schema/migration authority disposition
+
+#### 120.1 Exact source and consumer parity
+
+- Review HEAD: `c131e3bedd52945c31fadf5fe34a5bfb2b05271b`; comparison HEAD: `148bc9d4a873874ffafc2c3c0dc73c213fcc358f`. Complete Git trees confirm all 10 DB/migration asset blobs match the recorded evidence-review SHA and all 52 direct `lib/db/client.ts` consumer blobs are unchanged (26 under `lib/`, 26 under `app/`; path classification 8 Calendar / 44 SSO). The exact ten asset paths and blob SHAs are in Manifest `reviewAudit.assetDispositionReview.dbRuntimeSchemaMigration.evidence.currentSourceBlobShas`; consumer paths remain in `reviewAudit.directImportScan.dbClientImporters`.
+- This is direct-import/source parity evidence, not a complete transitive transaction/call graph or final domain ownership proof. No inference is made that every path-classified SSO consumer owns an SSO table.
+
+#### 120.2 Migration and maintenance authority — six assets
+
+- `drizzle.config.ts` is the only Drizzle Kit config. It points to `lib/db/schema/index.ts` and `drizzle/migrations`, uses `MIGRATION_DATABASE_URL`, and has an intentionally unreachable fallback rather than silently connecting to a developer or production database.
+- Root commands `db:init`, `db:reset`, `db:migrate`, `db:deploy`, `db:studio` remain the only maintenance entrypoints. `db:init/reset/deploy/studio` enforce target guards; `db:migrate` generates migration files and does not create another authority.
+- The SQL stream consists of `0000_kind_madrox.sql` (combined Calendar + SSO/auth baseline) and `0001_audit_ledger_runtime_acl.sql`. The paired Drizzle Kit v7 PostgreSQL snapshots each contain the same 24 tables and 10 enums. The v7 journal has exactly two ordered entries, idx 0 and idx 1, paired with those SQL files.
+- The ACL migration requires `current_user = calendar_migrator`, grants the current combined schema to `calendar_runtime`, then restricts `AuthAuditEvent` runtime privileges to SELECT/INSERT. This is a transitional single-database ACL, not the final per-app least-privilege model.
+- Disposition for all six files: PROPOSED temporary root maintenance authority through Stage 5. Keep SQL, snapshots and journal together and unchanged during Stage 1 G4. Stage 6/7 may create independent SSO/Calendar migration histories and migrator/runtime roles only after physical database ownership is established.
+
+#### 120.3 Runtime and schema authority — four assets
+
+- `lib/db/client.ts` creates one node-postgres Pool and one typed Drizzle instance using `DATABASE_URL`, pool max 3–5, and the aggregate schema barrel. It rejects runtime URL/pool changes and reuses a process-global singleton. It imports the Node logger for pool lifecycle events.
+- `lib/db/schema/index.ts` is the single schema entry point and aggregates seven modules: Calendar, auth-core, auth-keys, auth-security, auth-recovery, OPAQUE login state and password reset. Together they declare 24 tables across Calendar and SSO/auth domains.
+- `lib/db/schema/enums.ts` exports 10 PostgreSQL enums: shared `UserRole`; Calendar `CustomFestivalScope`; and eight SSO/auth enums (`AuthScheme`, `AuthDeviceStatus`, `AuthChallengeStatus`, `OpaqueAccountRecoveryStatus`, `SecureChannelStatus`, `AuthKeyPurpose`, `AuthKeyStatus`, `AuthKeyRotationStatus`). SQL enum identity must be preserved while Stage 5/6/7 ownership is implemented.
+- The generated Drizzle-zod module exposes 72 persistence schemas (24 × select/insert/update). The only confirmed importer is `tests/drizzle-zod-schema.test.ts`; no production call site was found. These persistence-row validators must not replace strict HTTP DTOs or public SSO contracts.
+- The accepted empty-baseline catalog contract is 24 tables, 225 columns, 41 enum labels, 88 indexes, 47 constraints and zero triggers. CI's baseline verifier requires an explicit disposable `*_test` database, separate runtime/migration URLs targeting that same test database, PostgreSQL 16, empty starting catalog, repeat-migration no-op and no legacy Prisma migration ledger.
+- Disposition for all four files: PROPOSED temporary root mixed runtime/schema authority. Stage 5 verifies Drizzle ORM authority and empty-baseline/schema parity; Stage 6/7 split per-app clients, tables, enums and persistence validators after the separate physical databases exist.
+
+#### 120.4 Dependencies, risks and non-goals
+
+- The 10 files form one bounded authority boundary: a single Drizzle config/journal/SQL/snapshot stream and the one runtime/schema barrel it consumes. Splitting this evidence review into per-file or per-table work packages would break the migration/schema pairing and duplicate the same consumer proof.
+- The 52 direct consumers are unchanged, but the existing mixed client still exposes both domains and uses one database credential. Do not move the unchanged client into either future app or create a generic shared database package. Stage 5 must verify the Drizzle-first baseline and data model; Stage 6/7 must assign app-owned schemas/clients and independent physical databases/ACLs.
+- The current root DB client imports `lib/observability/logger.ts`; logger ownership remains a separate unresolved decision. This dependency does not authorize logger duplication, a sixth package or moving it into `packages/config`.
+- This package changes only the canonical Manifest and governance records. No SQL, schema, migration, database, runtime, test behavior, workspace or source path is changed.
+
+#### 120.5 Exact CI boundary and next item
+
+- The preceding shell/session closeout HEAD `c131e3bedd52945c31fadf5fe34a5bfb2b05271b` / PR Shared CI Run `52681471526` / Job `163036320170` passed 46/46 primary steps and verified the current four HTTP suites, 284 unit tests, 153 PostgreSQL integration tests, Drizzle lifecycle/baseline/idempotency, ACL/cleanup, database policy and build. The current DB source assets and consumers were unchanged at that HEAD.
+- All ten DB/migration entries move from REVIEW_REQUIRED to PROPOSED temporary-root dispositions. Together with the two shell entries, 12/13 Manifest entries now have explicit evidence-backed dispositions. Only `lib/observability/logger.ts` remains REVIEW_REQUIRED and requires a user architecture decision.
+- Keep GOV-ARCH-004 as the sole ACTIVE work item only for this DB-authority disposition closeout commit's exact PR Shared CI. After it passes, the sole remaining open G4 asset is logger ownership; ask the user to decide its target runtime owner rather than inventing a sixth package. Stage 1 G4 remains IN_PROGRESS.
