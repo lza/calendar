@@ -4,7 +4,7 @@ import { join, relative, resolve } from "node:path";
 const catalog = JSON.parse(await readFile(resolve("config/audit-operation-catalog.json"), "utf8"));
 const strict = process.argv.includes("--strict");
 const errors = [];
-const metadataSource = await readFile(resolve("lib/security/auth-audit-metadata.ts"), "utf8");
+const metadataSource = await readFile(resolve("packages/sso-contracts/src/audit-metadata.ts"), "utf8");
 const metadataEventTypes = new Set([...metadataSource.matchAll(/^\s{2}([A-Z][A-Z0-9_]+): z\./gm)].map((match) => match[1]));
 const seenKeys = new Set();
 const seenRoutes = new Set();

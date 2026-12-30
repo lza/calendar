@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 const catalog = JSON.parse(await readFile(new URL("../config/audit-operation-catalog.json", import.meta.url), "utf8"));
+const metadataContractSource = await readFile(new URL("../packages/sso-contracts/src/audit-metadata.ts", import.meta.url), "utf8");
+const metadataEventTypes = new Set([...metadataContractSource.matchAll(/^\\s{2}([A-Z][A-Z0-9_]+): z\\./gm)].map((match) => match[1]));
 
 test("audit operation catalog has stable unique keys and route-method pairs", () => {
   assert.equal(catalog.version, 1);
@@ -63,5 +65,17 @@ test("every repository maintenance script has an explicit audit disposition", ()
     assert.ok(entry.classification);
     assert.ok(entry.reason);
     if (entry.auditRequired) assert.match(entry.operationKey, /^[a-z][a-z0-9.]+$/);
+  }
+});
+
+
+test("audit operation catalog event references resolve against the canonical shared metadata contract", () => {
+  const referencedEvents = new Set([
+    ...catalog.entries.flatMap((entry) => entry.eventTypes ?? []),
+    ...catalog.serverComponentReads.flatMap((entry) => entry.eventTypes ?? []),
+  ]);
+  assert.ok(metadataEventTypes.size > 0);
+  for (const eventType of referencedEvents) {
+    assert.equal(metadataEventTypes.has(eventType), true, `${eventType} must exist in the canonical shared metadata contract`);
   }
 });

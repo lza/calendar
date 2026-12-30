@@ -4148,12 +4148,12 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 - Move only the pure audit metadata Zod schema map, `AuthAuditEventType`, `DeviceRevocationReason` and deterministic metadata validation helper into `packages/sso-contracts/src/audit-metadata.ts`; export them through explicit package root and `./audit-metadata` subpaths.
 - Keep `normalizeDeviceRevocationReason` in the SSO-local `lib/security/auth-audit-metadata.ts`; retain that file as a compatibility facade re-exporting the shared schema map, types and builder so existing SSO/Calendar callers and test paths do not change in this package.
 - Declare Zod as a direct dependency of `@carve-time/sso-contracts`; declare the root application dependency using `workspace:*`; update the existing pnpm lockfile importers without adding or upgrading third-party packages.
-- Preserve the existing event names, metadata fields, strictness, validation bounds, operationKey handling, thrown error identifiers, null/empty semantics and normalizer outputs. Do not change audit event catalog entries, audit writes, transaction boundaries, API response shapes or persistence schema.
+- Preserve the existing event names, metadata fields, strictness, validation bounds, operationKey handling, thrown error identifiers, null/empty semantics and normalizer outputs. Do not change audit event catalog entries, audit writes, transaction boundaries, API response shapes or persistence schema. The audit-operation catalog checker must read the canonical package source, not the compatibility facade; the facade intentionally contains no event schema declarations.
 - Keep `SubjectId` and `TenantId` compile-time-only types in the contracts root entry. Do not add runtime brands, parsing formats or DB identifier assumptions.
 
 ### 124.3 Tests and acceptance
 
-- Existing audit metadata unit tests must continue to pass through the compatibility facade. Add direct contract assertions proving SSO and Calendar event schemas are exported and remain strict for unknown keys and invalid enum values.
+- Existing audit metadata unit tests must continue to pass through the compatibility facade. Add direct contract assertions proving SSO and Calendar event schemas are exported and remain strict for unknown keys and invalid enum values. Add a catalog regression assertion that every referenced API and Server Component event exists in the canonical shared metadata schema map.
 - The existing G3 scanner must verify the root package's workspace dependency, explicit package exports, package dependency direction and absence of browser/server leaks. Contracts may depend on pure external Zod but must not depend on an app, Next.js, React, Drizzle, database driver or Node runtime.
 - Run the existing Shared CI end to end: frozen pnpm workspace install, G3 gates and 100% policy coverage, Typecheck, all unit/PostgreSQL/HTTP tests, database policy/cleanup and production build. No local database or local test is authorized or claimed.
 - Update the canonical Manifest for the new contract source, close GOV-ARCH-005 with exact 46/46 CI evidence, and activate only GOV-ARCH-008 in the existing traceability matrix/ledger. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED.
@@ -4164,3 +4164,10 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 - No Calendar domain schema/DTO, database schema, Drizzle relation, query, repository, session context, OPAQUE protocol, device-enrollment runtime, audit persistence or transaction helper is moved into contracts.
 - No new audit event, metadata field, operation key, event catalog change, API behavior or audit write behavior. Any mismatch discovered by regression tests blocks this package rather than being silently normalized.
 - No sixth package, app source movement, independent database/credential/migration boundary, Stage 2–10 implementation or parallel CI workflow.
+
+
+### 124.5 Exact CI failure and in-package correction (2026-12-30)
+
+- Implementation commit `b54d42bb30ed2857f3b7163dfebd5ade8162dbb2` passed Push CI Run `52723849973` but exact PR Shared CI Run `52723857219` failed at `Enforce audit operation catalog coverage` (Job `163176095785`). The checker read `lib/security/auth-audit-metadata.ts` and extracted event names with a source regex; after the intended extraction that file became a compatibility facade and no longer declares schemas, so the checker reported all catalog events as unknown.
+- This is a migration-adjacent governance-tool source-path defect, not missing runtime event schemas or a business audit behavior failure. The checker must read `packages/sso-contracts/src/audit-metadata.ts`; add a regression test that every event referenced by API operations and Server Component reads exists in that canonical schema map. Keep the gate strict and preserve the compatibility facade for existing imports.
+- No event schema, audit payload, persistence behavior, route, transaction, DB schema or migration change is authorized. GOV-ARCH-008 remains the sole ACTIVE item and the exact correction commit must pass Push and PR Shared CI before closure.

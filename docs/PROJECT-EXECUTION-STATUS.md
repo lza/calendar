@@ -6,7 +6,7 @@
 > 最后核对：2026-12-30  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（当前 GOV-ARCH-008：Stage 1 G4 Batch 1 跨应用纯 contracts 提取（唯一 ACTIVE 工作项））。GOV-API-001 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 persistence execution-boundary package 已由 commit 929ebdd93af96929ee118f3af65400e76e48c950 / PR Shared CI Run 52713270643 成功验收；job 163140496868 44/44 steps success。13/13 Manifest entries 均有 evidence-backed disposition；Node logger 获准临时保留在根目录，作为唯一、显式登记的 root-runtime 例外，永久归属待 Stage 6/7 复核。PR #72 保持 Open / Draft / Unmerged；当前只允许 G4 Batch 0 workspace skeleton，不拆分物理 DB、不迁移业务源码；阶段 2–10 尚未准入。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（当前 GOV-ARCH-008：Stage 1 G4 Batch 1 跨应用纯 contracts 提取（唯一 ACTIVE 工作项））。GOV-API-001 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 persistence execution-boundary package 已由 commit 929ebdd93af96929ee118f3af65400e76e48c950 / PR Shared CI Run 52713270643 成功验收；job 163140496868 44/44 steps success。13/13 Manifest entries 均有 evidence-backed disposition；Node logger 获准临时保留在根目录，作为唯一、显式登记的 root-runtime 例外，永久归属待 Stage 6/7 复核。PR #72 保持 Open / Draft / Unmerged；当前唯一 ACTIVE 为 GOV-ARCH-008 Batch 1 纯 contracts 提取；GOV-ARCH-005 Batch 0 已由精确 CI 关闭。当前不拆分物理 DB、不迁移业务 runtime；阶段 2–10 尚未准入。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -7528,3 +7528,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Activated the only next work item: **GOV-ARCH-008 — Stage 1 G4 Batch 1 cross-application pure contracts extraction**. Scope: extract only audit metadata Zod schemas/types and deterministic validation into `packages/sso-contracts`; retain a root compatibility facade and SSO-local device-reason normalizer; add direct contract tests; update package dependencies/exports/lockfile and Manifest; preserve every event field and runtime outcome.
 - GOV-API-001 remains CLOSED: 31 Route Handler files / 39 unique methods; 39/39 FULLY_ACCEPTED; 0/39 without default suite; 44 audit-failure branches CI_VERIFIED. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
 - No local database or local tests were executed.
+
+
+## 2026-12-30 — GOV-ARCH-008 Batch 1 exact CI failure and catalog-source correction
+
+- Exact implementation HEAD `b54d42bb30ed2857f3b7163dfebd5ade8162dbb2`; Push CI Run `52723849973` completed / success. Exact PR Shared CI Run `52723857219` completed / failure at `Enforce audit operation catalog coverage`, Job `163176095785`.
+- The failure is caused by a stale source path in `scripts/check-audit-operation-catalog.mjs`: it extracts event names from `lib/security/auth-audit-metadata.ts`, which is now intentionally only a compatibility facade after extraction. The canonical event schema map resides in `packages/sso-contracts/src/audit-metadata.ts`; the checker therefore falsely reports every cataloged SSO/Calendar event as unknown.
+- Correct the checker to scan the canonical package source and add a unit regression asserting that every event referenced by API catalog entries and sensitive Server Component reads exists in that schema map. Do not weaken the gate, restore duplicate schemas, or change event semantics. This is part of GOV-ARCH-008, not a new work item.
+- GOV-ARCH-008 remains the sole ACTIVE Stage 1 G4 work item and IMPLEMENTED / PENDING exact corrected Push + PR Shared CI. GOV-ARCH-005 Batch 0 remains CLOSED. GOV-API-001 remains CLOSED: 31 Route Handler files / 39 methods, 39/39 FULLY_ACCEPTED, 44 audit-failure branches CI_VERIFIED. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local database or local tests were run.
