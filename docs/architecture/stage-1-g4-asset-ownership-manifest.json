@@ -9641,35 +9641,51 @@
       }
     },
     "shellContractAudit": {
-      "auditedHead": "89fa40cbb2c19b78f8fba55645b359567110f6d5",
-      "status": "PARTIAL_BLOCKED",
+      "auditedHead": "3eec07a7102d3d479b2f56ad70f166c37492162f",
+      "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
       "sources": [
         {
           "path": "app/layout.tsx",
-          "sha": "94570603be0751c8d78a416b6d59c2d7c8d8f3af"
-        },
-        {
-          "path": "components/site-header.tsx",
-          "sha": "f6b06dbac5158ac58bebceda442c443c66d2ee96"
+          "sha": "9837492628926334cefa3cc598ad70b1cce1186d"
         },
         {
           "path": "lib/schemas/auth.ts",
-          "sha": "148f89a4efc2fcb50e52c5c095af123d50e7bd5a"
+          "sha": "c867f0dcc6e736189c4c92ffd10776548431c7c7"
+        },
+        {
+          "path": "components/account-menu.tsx",
+          "sha": "eaa8a283eac5ec8a60dc15c254c7d408f563fb8a"
+        },
+        {
+          "path": "components/site-header.tsx",
+          "sha": "7dbf768577dc1259935bf95547a849eb7fec4dbe"
+        },
+        {
+          "path": "lib/logout-client.ts",
+          "sha": "953083488de2edc7b6a4aa47801e9b77f77bd34f"
         },
         {
           "path": "app/api/auth/logout/route.ts",
-          "sha": "c6a439398fc1186941e0621b3fda4424de65adda"
+          "sha": "42e08f9043fa9e9148a3de603dbe83fb1cab46c3"
         },
         {
-          "path": "tests/login-logout-audit.integration.test.ts",
-          "sha": "311f6a45011e2741e01b42f3bacb3399311a8944"
+          "path": "tests/opaque-login-http.integration.test.ts",
+          "sha": "a445ac35a57ceca5c5544cc6e627fe1a074fc717"
         },
         {
-          "path": "tests/auth-session-version.integration.test.ts",
-          "sha": "1f98118e516276d3d13e8a7fd52f0c41a27f948d"
+          "path": "tests/logout-client.test.ts",
+          "sha": "d3f6743b51a215a6bbdfb5871d6da3a2649e47fb"
+        },
+        {
+          "path": "package.json",
+          "sha": "9a3dd6ea32f62ac74ad50c90c12b6d8835976167"
+        },
+        {
+          "path": "lib/session.ts",
+          "sha": "916b01ab17c0718277a2cd35166649bf477d6a4c"
         }
       ],
-      "serverComposition": "Root Server Component calls getCurrentUser() and passes AuthUser|null to the client SiteHeader; session resolution remains server-only.",
+      "serverComposition": "Root Server Component resolves getCurrentUser() server-side, validates the exact AuthUser browser DTO using strict Zod, and passes only that plain DTO to the client shell.",
       "dtoFieldsObserved": [
         "id",
         "email",
@@ -9678,11 +9694,11 @@
         "role"
       ],
       "clientResponsibilities": [
-        "Calendar pathname/year/active-route navigation",
-        "Calendar personal/admin navigation visibility",
-        "SSO login/register/account navigation",
-        "SSO nickname/avatar presentation",
-        "SSO logout command initiation"
+        "Calendar navigation and route visibility in SiteHeader",
+        "SSO account/session presentation in AccountMenu",
+        "logout request/result state and confirmed-success navigation",
+        "avatar unavailable fallback",
+        "Escape/outside-pointer/route-change menu dismissal"
       ],
       "frameworkCoupling": [
         "next/link",
@@ -9691,10 +9707,10 @@
       ],
       "logout": {
         "route": "POST /api/auth/logout",
-        "successResponse": "{ success: true } after destroyAuthSession resolves",
-        "clientBehavior": "Client awaits fetch but ignores response.ok and JSON {success:true}; every resolved HTTP response redirects to /login. A network rejection leaves the handler rejected and has no user-visible failure state.",
-        "failureBehavior": "No typed HTTP failure presentation; network rejection prevents redirect without a defined user-visible failure state.",
-        "serverBehavior": "POST route awaits destroyAuthSession('calendar.auth.logout.post') then returns JSON {success:true}; rejection propagates as an HTTP failure. Source review does not yet prove a stable typed error contract or client handling."
+        "successResponse": "{ success: true } only after destroyAuthSession resolves.",
+        "clientBehavior": "Redirect only after HTTP success and exact JSON { success: true }; HTTP failures and malformed bodies retain the page with safe service feedback; network failures retain the page and describe the outcome as unknown.",
+        "failureBehavior": "Distinct HTTP/network failure states; pending state prevents duplicate requests; failed logout does not clear client UI or navigate.",
+        "serverBehavior": "Returns { success: false, code: LOGOUT_UNAVAILABLE } with HTTP 500 when session revocation or transactional LOGOUT audit fails; cookie deletion is not reached when destroyAuthSession rejects."
       },
       "requiredTests": [
         "anonymous shell",
@@ -9712,13 +9728,11 @@
         "logout audit failure produces no false success UI"
       ],
       "limitations": [
-        "Tree scan proves one root layout and no nested layout/loading/error/not-found/template files at the audited tree, but does not replace a full Next.js route/runtime consumer test.",
-        "Exact AuthUser fields are known from Zod schema; the approved cross-app browser contract and package owner remain unresolved.",
-        "Service-level logout/audit integration tests assert persistence, revocation and rollback, not HTTP handler/client redirect behavior.",
-        "No dedicated SiteHeader component or logout HTTP/client integration tests were identified in the reviewed test files.",
-        "Logout client currently redirects after any resolved HTTP response and has no typed failure presentation; runtime correction is deferred until the required contract is documented and approved."
+        "The strict DTO, logout fetch state machine and source-level client/server/menu contracts are in the default unit suite. Browser DOM automation is not present in the current dependency set; menu interactions are source-contract asserted, not claimed as browser-executed.",
+        "The existing default isolated Next.js OPAQUE HTTP suite proves logout success, revoked-session replay, audit-failure rollback, stable failure response and no cookie clearing.",
+        "A session resolver infrastructure outage propagates through the root Server Component rather than being silently converted to an anonymous user; a dedicated browser outage test remains outside this package's current harness."
       ],
-      "disposition": "Root layout consumer inventory and source DTO/logout behavior reviewed; both shell assets remain REVIEW_REQUIRED pending browser-safe SSO contract, logout result/error semantics and HTTP/client acceptance tests. No workspace creation or source movement authorized.",
+      "disposition": "Calendar navigation and SSO account/session UI are separated into SiteHeader and AccountMenu in the root app; strict browser-safe DTO and logout outcomes implemented. Await exact PR Shared CI before closing either shell asset disposition.",
       "layoutConsumerScan": {
         "auditedTree": "32f855a6eb1b992b0458629521a6ffa3f9ee2a8b",
         "appBlobCount": 46,
@@ -9742,7 +9756,7 @@
         "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f"
       },
       "dtoBoundaryFinding": "AuthUser Zod schema includes id/email/nickname/hasAvatar/role; SiteHeader consumes nickname/hasAvatar/role and does not render email. Server layout resolves session and passes AuthUser|null. The DTO is imported from a root lib schema module today; package ownership is not yet assigned.",
-      "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f"
+      "verifiedAtHead": "3eec07a7102d3d479b2f56ad70f166c37492162f"
     },
     "opaqueRecoveryCompletionAudit": {
       "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
@@ -20977,7 +20991,7 @@
       ]
     },
     "assetDispositionReview": {
-      "status": "EVIDENCE_RECONCILED_ACCEPTANCE_OPEN",
+      "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
       "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f",
       "comparedWithAuditedSourceHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
       "sourceTreeComplete": true,
@@ -21089,7 +21103,7 @@
           "role"
         ],
         "currentLogoutContract": "POST /api/auth/logout returns { success: true } only after destroyAuthSession resolves; SiteHeader ignores response.ok/body and redirects after any resolved HTTP response; network rejection has no user-visible failure state.",
-        "disposition": "REVIEW_REQUIRED; Calendar shell/navigation remains Calendar-owned; SSO account/session presentation must be separated behind an approved browser-safe identity contract and tested before source movement."
+        "disposition": "IMPLEMENTED_PENDING_PR_SHARED_CI; SiteHeader/AccountMenu component boundary and strict browser-safe identity/logout contract implemented without workspace creation or source movement."
       },
       "migrationAuthority": {
         "drizzleConfig": {
