@@ -14,6 +14,12 @@
       "types": "./src/audit-metadata.ts",
       "import": "./src/audit-metadata.ts",
       "default": "./src/audit-metadata.ts"
+    },
+    "./browser": {
+      "types": "./src/browser.ts",
+      "browser": "./src/browser.ts",
+      "import": "./src/browser.ts",
+      "default": "./src/browser.ts"
     }
   },
   "dependencies": {

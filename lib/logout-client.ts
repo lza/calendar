@@ -1,3 +1,4 @@
+"use client";
 import { isSsoLogoutSuccessful } from "@carve-time/sso-sdk/browser";
 export type LogoutResult = "success" | "http-failure" | "network-failure";
 type LogoutFetcher = typeof fetch;

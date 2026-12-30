@@ -1,7 +1,7 @@
 "use client";
 
 /** Browser-only, presentation-safe SSO SDK entry. */
-import { ssoAccountViewSchema, ssoLogoutResponseSchema, type SsoAccountView } from "@carve-time/sso-contracts";
+import { ssoAccountViewSchema, ssoLogoutResponseSchema, type SsoAccountView } from "@carve-time/sso-contracts/browser";
 
 export function parseSsoAccountView(value: unknown): SsoAccountView {
   return ssoAccountViewSchema.parse(value);

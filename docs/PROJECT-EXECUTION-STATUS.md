@@ -6,7 +6,7 @@
 > 最后核对：2026-12-30  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-ARCH-005 Batch 0 CLOSED（PR Shared CI Run 52721756912，46/46）；GOV-ARCH-008 Batch 1 CLOSED（PR Shared CI Run 52770384006，46/46）；GOV-ARCH-009 Batch 2 最小 SSO SDK 与兼容接入边界为唯一 ACTIVE，代码/测试/文档已提交，精确 Push/PR Shared CI 待验收。当前 Manifest 目标 499 tracked blobs、0 REVIEW_REQUIRED。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 persistence execution-boundary package CLOSED；Node logger 保持用户批准的临时 root-runtime 例外，Stage 6/7 复核。PR #72 保持 Open / Draft / Unmerged。无物理 DB 拆分、无 SSO/Calendar business source migration、Stage 2–10 尚未准入。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-ARCH-005 Batch 0 CLOSED（PR Shared CI Run 52721756912，46/46）；GOV-ARCH-008 Batch 1 CLOSED（PR Shared CI Run 52770384006，46/46）；GOV-ARCH-009 Batch 2 最小 SSO SDK 与兼容接入边界为唯一 ACTIVE，代码/测试/文档已提交，精确 Push/PR Shared CI 待验收。当前 Manifest 目标 501 tracked blobs、0 REVIEW_REQUIRED。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 persistence execution-boundary package CLOSED；Node logger 保持用户批准的临时 root-runtime 例外，Stage 6/7 复核。PR #72 保持 Open / Draft / Unmerged。无物理 DB 拆分、无 SSO/Calendar business source migration、Stage 2–10 尚未准入。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -48,7 +48,7 @@
 
 | 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
 |---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（Batch 0、Batch 1 CLOSED；Batch 2 GOV-ARCH-009 ACTIVE / implementation pending CI）** | GOV-ARCH-009 建立最小 SSO SDK 与兼容接入边界；精确 Push/PR Shared CI 通过后进入 Batch 3 SSO ownership migration。Manifest 目标 499 blobs、0 REVIEW_REQUIRED；PR #72 继续 Open / Draft / Unmerged。 |
+| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（Batch 0、Batch 1 CLOSED；Batch 2 GOV-ARCH-009 ACTIVE / implementation pending CI）** | GOV-ARCH-009 建立最小 SSO SDK 与兼容接入边界；精确 Push/PR Shared CI 通过后进入 Batch 3 SSO ownership migration。Manifest 目标 501 blobs、0 REVIEW_REQUIRED；PR #72 继续 Open / Draft / Unmerged。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
@@ -7571,3 +7571,5 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 
 - 包内核对补正：首次 Manifest 汇总遗漏同一工作包新增的 ADR-035 文档路径。未改写历史；在同一 GOV-ARCH-009 范围内追加一次受控校正提交，将 Manifest 与实际 Git tree 统一为 499 tracked blobs（root-tooling 189、sso 132、calendar 160、platform-shared 18），0 REVIEW_REQUIRED。该修正不增加工作包范围或新 ACTIVE 项。
+
+- G3 首轮失败后的同包修正：精确 PR Shared CI Run 52783497495 / Job 163378165709 在 Monorepo boundary gate 报告 Manifest 漏记 ADR-035、logout-client 缺少 client-entry 标记、server test 导入 browser export、browser SDK 未从 contracts/browser 显式入口导入。未降低门禁；按运行时边界修正并拆分 server/browser 测试入口。当前 Manifest 应为 501 tracked blobs、0 REVIEW_REQUIRED（platform-shared 19、root-tooling 190、sso 132、calendar 160）。本次修正仍属于 GOV-ARCH-009，不另开 ACTIVE。

@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已由用户批准并设为唯一 ACTIVE 工作项；本包已形成代码/测试与治理文档提交，等待精确 Push CI 与 PR Shared CI。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership → Batch 4 Calendar ownership → Batch 5 root convergence。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 499。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie/DB，不提前拆分物理数据库或改变 ORM/migration 权威。
+> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已由用户批准并设为唯一 ACTIVE 工作项；本包已形成代码/测试与治理文档提交，等待精确 Push CI 与 PR Shared CI。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership → Batch 4 Calendar ownership → Batch 5 root convergence。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie/DB，不提前拆分物理数据库或改变 ORM/migration 权威。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -4217,10 +4217,10 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 
 - packages/sso-contracts/src/identity.ts 新增严格 ssoIdentityContextSchema、ssoAccountViewSchema、ssoLogoutResponseSchema；identity context 仅含 UUID SubjectId。
 - packages/sso-sdk/src/server/index.ts 新增 SsoIdentityProvider、createSsoIdentityResolver、泛型 SsoAuthorizationProvider<Request, Decision> 与 requireSsoAuthorizationProvider。缺少 identity provider/authorization provider、身份 DTO 不合法时抛出稳定错误；provider 自身错误原样传播；没有默认 provider/默认 ALLOW。
-- packages/sso-sdk/src/browser/index.ts 作为 use client 入口，提供严格 account view parser 与 logout success predicate；browser 传递依赖只到 contracts。
+- packages/sso-sdk/src/browser/index.ts 作为 use client 入口，从 packages/sso-contracts/browser 显式 browser subpath 导入，提供严格 account view parser 与 logout success predicate；contracts/browser 本身也以 use client 标记并只重导出浏览器安全 schema。
 - lib/security/sso-sdk-compat.ts 暂时将旧 session resolver 注入 SDK，只映射 SubjectId；另提供 email/nickname/hasAvatar account view mapper。没有暴露 sessionId/deviceId/credentialVersion/deviceOwnerId/role。
 - packages/sso-sdk/package.json 显式导出 ./server 和 ./browser，仅依赖 @carve-time/sso-contracts；根 package 声明 workspace SDK dependency；pnpm lockfile 仅更新两个 workspace importer，不新增/升级第三方依赖。
-- tests/sso-sdk.test.ts 覆盖 identity schema strictness、account DTO strictness、logout body、identity null/valid/malformed/provider-failure、缺少 provider fail-closed 与授权 provider ALLOW/DENY 透传。
+- tests/sso-sdk.test.ts 与 use-client tests/sso-sdk-browser.test.ts 分别验证 server/browser runtime 边界；覆盖 identity schema strictness、account DTO strictness、logout body、identity null/valid/malformed/provider-failure、缺少 provider fail-closed 与授权 provider ALLOW/DENY 透传。
 
 ### 125.4 明确未做事项与下一步边界
 
@@ -4239,3 +4239,10 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 5. logout client 现有所有行为与 tests 保持；新 parser 只接受现有精确 success body。
 6. Manifest 与实际 tracked tree 完整一致，0 REVIEW_REQUIRED；中央矩阵/执行台账/ADR/文档注册一致。
 7. 精确 HEAD 的 Push CI 与 PR Shared CI 全部成功；PR #72 仍 Open / Draft / Unmerged。
+
+
+### 125.6 G3 boundary correction after exact PR Shared CI failure
+
+- Initial implementation SHA a58c722dfe11157c84ed5e8b2f3a5ddd2c28a6af passed Push CI Run 52783488176; exact PR Shared CI Run 52783497495 failed at the existing monorepo boundary gate. Job 163378165709 identified four issues: the newly added ADR-035 Markdown file was omitted from the canonical Manifest; root logout-client was not explicitly marked as a client entry before importing the browser SDK; the server-entry SDK test imported a browser export; and the SDK browser entry imported the contracts root instead of an explicit browser/client contracts subpath.
+- Manifest path/count parity was corrected in the in-package commit ad4f6b3f776afb728d4733e35763878f6b407b8d. The present correction marks logout-client as a client entry, adds the explicit use-client contracts/browser export, separates browser-entry tests from server-entry tests, and adds the two new tracked paths to the Manifest.
+- These are real static-boundary defects; no gate is weakened. No business behavior, API, audit, session or DB implementation changed. GOV-ARCH-009 remains the sole ACTIVE item; rerun exact Push and PR Shared CI after this correction.

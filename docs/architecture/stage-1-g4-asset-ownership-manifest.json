@@ -3,8 +3,8 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "a58c722dfe11157c84ed5e8b2f3a5ddd2c28a6af",
-    "trackedBlobCount": 499,
+    "commit": "ad4f6b3f776afb728d4733e35763878f6b407b8d",
+    "trackedBlobCount": 501,
     "generatedAt": "2026-12-30",
     "treeTruncated": false
   },
@@ -31,12 +31,12 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 499,
+    "trackedBlobCount": 501,
     "ownerCounts": {
       "sso": 132,
       "calendar": 160,
-      "platform-shared": 18,
-      "root-tooling": 189
+      "platform-shared": 19,
+      "root-tooling": 190
     },
     "reviewRequiredCount": 0,
     "reviewRequired": []
@@ -2947,6 +2947,17 @@
       "note": "Pure Zod allowlist schemas and types for SSO and Calendar audit-event metadata; no database, Node, Next.js or persistence implementation."
     },
     {
+      "path": "packages/sso-contracts/src/browser.ts",
+      "owner": "platform-shared",
+      "domain": "sso-browser-contract-entry",
+      "runtime": "browser",
+      "target": "packages/sso-contracts/src/browser.ts",
+      "shared": true,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Explicit use-client contracts export containing only browser-safe account presentation and existing logout response schemas."
+    },
+    {
       "path": "packages/sso-contracts/src/identity.ts",
       "owner": "platform-shared",
       "domain": "sso-identity-contract",
@@ -5453,6 +5464,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "跨域测试基础设施或仓库治理测试，需复核实际依赖。"
+    },
+    {
+      "path": "tests/sso-sdk-browser.test.ts",
+      "owner": "root-tooling",
+      "domain": "sso-sdk-browser-contract-tests",
+      "runtime": "test",
+      "target": "tests/sso-sdk-browser.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Client-entry unit tests for the browser SDK/account/logout contracts; separated from server-entry tests to preserve the G3 runtime graph."
     },
     {
       "path": "tests/sso-sdk.test.ts",

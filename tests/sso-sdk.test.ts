@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ssoAccountViewSchema, ssoIdentityContextSchema, ssoLogoutResponseSchema } from "@carve-time/sso-contracts";
 import { createSsoIdentityResolver, requireSsoAuthorizationProvider, type SsoAuthorizationProvider } from "@carve-time/sso-sdk/server";
-import { isSsoLogoutSuccessful, parseSsoAccountView } from "@carve-time/sso-sdk/browser";
 
 const validSubjectId = "7b4f2f20-0c87-4e0d-ae43-43f96f6f1a11";
 
