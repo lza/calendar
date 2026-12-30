@@ -6,7 +6,7 @@
 > 最后核对：2026-12-30  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（当前 GOV-ARCH-008：Stage 1 G4 Batch 1 跨应用纯 contracts 提取（唯一 ACTIVE 工作项））。GOV-API-001 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 persistence execution-boundary package 已由 commit 929ebdd93af96929ee118f3af65400e76e48c950 / PR Shared CI Run 52713270643 成功验收；job 163140496868 44/44 steps success。13/13 Manifest entries 均有 evidence-backed disposition；Node logger 获准临时保留在根目录，作为唯一、显式登记的 root-runtime 例外，永久归属待 Stage 6/7 复核。PR #72 保持 Open / Draft / Unmerged；当前唯一 ACTIVE 为 GOV-ARCH-008 Batch 1 纯 contracts 提取；GOV-ARCH-005 Batch 0 已由精确 CI 关闭。当前不拆分物理 DB、不迁移业务 runtime；阶段 2–10 尚未准入。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-ARCH-005 Batch 0 CLOSED；GOV-ARCH-008 Batch 1 跨应用纯 contracts 提取已由精确 CI 关闭（实现/修正 HEAD `80355b15f8bbec6fa6ac8cf774743abebe95931e`，Push Run `52770377765` success，PR Shared CI Run `52770384006` / Job `163333385514` 46/46 steps success）。当前没有 ACTIVE 工作项；下一候选为 Batch 2 SSO 应用所有权迁移，尚未激活，须先完成其完整源码/消费者/测试/路径证据审查并形成独立可验收工作包。GOV-API-001 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 persistence execution-boundary package 已由 commit 929ebdd93af96929ee118f3af65400e76e48c950 / PR Shared CI Run 52713270643 成功验收；job 163140496868 44/44 steps success。13/13 Manifest entries 均有 evidence-backed disposition；Node logger 获准临时保留在根目录，作为唯一、显式登记的 root-runtime 例外，永久归属待 Stage 6/7 复核。PR #72 保持 Open / Draft / Unmerged。当前不拆分物理 DB、不迁移 SSO/Calendar 业务 runtime；阶段 2–10 尚未准入。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -48,7 +48,7 @@
 
 | 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
 |---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（GOV-ARCH-005：Batch 0 workspace skeleton 与工具链）** | GOV-API-001 39/39 HTTP 方法已关闭；GOV-ARCH-004 持久化执行边界已由精确 PR Shared CI Run 52713270643 验收。13/13 Manifest entries 均有处置；logger 保持用户批准的临时根目录例外，永久归属待 Stage 6/7 复核。当前仍为 root-only 单体；Batch 0 仅建立五个 workspace 骨架和最小工具/契约边界，不迁移业务源码或拆分物理数据库。 |
+| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（Batch 0、Batch 1 已分别 CLOSED）** | GOV-ARCH-005 Batch 0 已完成五包 workspace skeleton 与工具链；GOV-ARCH-008 Batch 1 已完成纯审计 metadata contracts 抽取，精确 HEAD `80355b15f8bbec6fa6ac8cf774743abebe95931e` 的 Push CI 与 PR Shared CI 均通过（PR Shared CI 46/46）。Manifest 当前覆盖 493 tracked blobs、0 REVIEW_REQUIRED；logger 保持用户批准的临时根目录例外。下一候选 Batch 2 为 SSO 应用所有权迁移，尚未激活，须先完成独立源码证据审查与工作包定义。Stage 1 G4 尚未整体关闭；不提前拆分物理数据库或改变 ORM 权威。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
@@ -59,7 +59,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已 CLOSED（39/39 HTTP methods FULLY_ACCEPTED；44 audit-failure branches CI_VERIFIED）。GOV-ARCH-004 持久化执行边界已由 commit `929ebdd93af96929ee118f3af65400e76e48c950` / PR Shared CI Run `52713270643` / Job `163140496868`（44/44 steps success）正式关闭；24/24 tables、225/225 columns crosswalk、23 modules/50 callbacks、212-file source scan、15 scripts、39/39 HTTP evidence 与 cold-provider HTTP test 均已按有界验收条件记录。13/13 Manifest entries 已有处置；logger 临时根目录归属已获批准。当前唯一 ACTIVE 为 GOV-ARCH-005：G4 Batch 0 workspace skeleton 与工具链；只建立 `pnpm-workspace.yaml`、五个既定 workspace manifests 和最小 config/contracts 边界，完成根级命令与现有 CI 的 fail-closed 适配；本包不迁移业务 runtime、不移动源码、不拆分物理数据库、不改变 Drizzle/Prisma 权威、不新增第六 package。阶段 2–10 未准入；阶段 4/5 既有成果仍为候选证据，轮到相应阶段重新核验；生产迁移与部署留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已 CLOSED（39/39 HTTP methods FULLY_ACCEPTED；44 audit-failure branches CI_VERIFIED）。GOV-ARCH-004 持久化执行边界已由 commit `929ebdd93af96929ee118f3af65400e76e48c950` / PR Shared CI Run `52713270643` / Job `163140496868`（44/44 steps success）正式关闭；24/24 tables、225/225 columns crosswalk、23 modules/50 callbacks、212-file source scan、15 scripts、39/39 HTTP evidence 与 cold-provider HTTP test 均已按有界验收条件记录。13/13 Manifest entries 已有处置；logger 临时根目录归属已获批准。GOV-ARCH-005 Batch 0 CLOSED；GOV-ARCH-008 Batch 1 CLOSED：纯审计 metadata Zod schemas/types/helper 已迁入 `packages/sso-contracts`，旧 `lib/security/auth-audit-metadata.ts` 保留兼容 facade，operation catalog checker 与回归测试改用 canonical package source；未改变事件字段、校验语义、审计写入或事务行为。精确 HEAD `80355b15f8bbec6fa6ac8cf774743abebe95931e` 的 Push Run `52770377765` success，PR Shared CI Run `52770384006` / Job `163333385514` 46/46 steps success。当前没有 ACTIVE 工作项；下一候选 Batch 2 SSO 应用所有权迁移，必须先完成源码/消费者/测试/路径证据审查并形成独立工作包，完成准入前不得移动源码。阶段 2–10 未准入；阶段 4/5 既有成果仍为候选证据，轮到相应阶段重新核验；生产迁移与部署留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -89,17 +89,24 @@
 - [x] G4 蓝图与文档注册表已提交；修复后准入 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a` 的 PR Shared CI Run `52080890916` / Job `161037112648` success，Push CI Run `52080884561` success。
 - [x] PR #72 保持 Open / Draft / Unmerged；分支 HEAD 与 PR head SHA 一致。
 
-**Batch 0 — 当前执行**
-- [x] 从精确 HEAD `41c1eeb99a0de4cf000ff6408febfbdedc083a4b` 生成全仓资产所有权初始清单 `docs/architecture/stage-1-g4-asset-ownership-manifest.json`：覆盖 474 个 tracked blobs，owner 分布 root-tooling=180、sso=126、calendar=157、platform-shared=11。
-- [x] 复核 Manifest 全部 13 个原 REVIEW_REQUIRED 项及 SSO/Calendar 初始归属；13/13 均已有证据化处置，reviewRequiredCount=0。Logger 保持用户批准的临时 root-runtime 例外。
-- [x] 对 13 项登记当前路径、目标 owner/path、runtime、消费者、数据库归属、共享理由、阶段、依赖/风险和验收证据；相关源码/消费者 parity 已在对应证据审查中核实。
-- [x] 现有 G3 fail-closed Manifest gate 已在精确 PR Shared CI 中验证 tracked-path 完整性、唯一 owner、runtime、summary 与 reviewRequired 状态一致；root tooling/config 例外显式登记。
-- [ ] 创建 `pnpm-workspace.yaml` 与五个目标 package manifests：`apps/sso`、`apps/calendar`、`packages/sso-contracts`、`packages/sso-sdk`、`packages/config`。
-- [ ] 仅建立 workspace 骨架与最小 contracts/config 边界；本批不迁移业务 runtime、不改变 API/认证/审计/Calendar 行为。
-- [ ] 精确 SHA 的 PR Shared CI 与 Push CI 全部通过后，才进入 Batch 1。
+**Batch 0 — GOV-ARCH-005 CLOSED**
+- [x] 建立且仅建立五个 workspace packages：`apps/sso`、`apps/calendar`、`packages/sso-contracts`、`packages/sso-sdk`、`packages/config`；workspace patterns 仅为 `apps/*` 与 `packages/*`。
+- [x] G3 exact-five workspace、package/import/browser-server/change-impact、Manifest parity 与 root TypeScript baseline forwarding 已接入既有 Shared CI。
+- [x] 精确实现 SHA `52b797d7350886fd0250a5128d63d40f281943f6`：Push Run `52721748901` success；PR Shared CI Run `52721756912` / Job `163169011613` 46/46 steps success。
+
+**Batch 1 — GOV-ARCH-008 CLOSED**
+- [x] 仅将纯跨应用审计 metadata Zod schema map、事件类型、设备撤销原因类型及确定性 metadata builder 抽取到 `packages/sso-contracts/src/audit-metadata.ts`；根目录 `lib/security/auth-audit-metadata.ts` 保留 SSO-local normalizer 与兼容 re-exports。
+- [x] 更新 operation catalog checker，使其读取 canonical package source；新增回归测试验证 API 与 Server Component 引用事件均存在于 canonical schema map。
+- [x] Canonical Manifest 已覆盖新 contract path；当前 493 tracked blobs、owner 分布 root-tooling=187 / sso=131 / calendar=160 / platform-shared=15，reviewRequiredCount=0；本包未改变路径所有权清单以外的业务源码位置。
+- [x] 最终精确 HEAD `80355b15f8bbec6fa6ac8cf774743abebe95931e`：Push CI Run `52770377765` success；PR Shared CI Run `52770384006` / Job `163333385514` 46/46 steps success。中间 PR Shared CI 失败均已记录并在本包内修复；最终门禁未降级。
+
+**下一候选 — Batch 2 SSO 应用所有权迁移（尚未激活）**
+- [ ] 对 SSO 页面、Route Handlers、Server Components、服务/安全模块、静态资源、测试/fixtures、脚本与跨域共享依赖进行完整源码及消费者证据审查。
+- [ ] 证明每个迁移单元的唯一 owner、依赖图、DB/Drizzle 访问边界、测试层与验收条件；明确 root 兼容策略和最小可独立迁移边界。
+- [ ] 在完成审查后，形成 GOV ID、蓝图、Manifest 影响清单、中央矩阵与执行台账的完整工作包定义，再单独激活；在准入前不移动 SSO 业务源码。
 
 **禁止事项**
-- 不重开 WP0；本清单属于 G4 实施前置。
+- 不重开 WP0；G4 Manifest 是持续维护的所有权证据，不代表已完成所有运行时迁移。
 - 不提前拆分 SSO/Calendar 物理数据库（阶段 6/7），不提前改造 Drizzle/Prisma 权威边界（阶段 5），不重写授权/审计语义（阶段 2/8/9），不实施部署分离（阶段 10）。
 - 所有迁移必须保持 PR #72 Open / Draft / Unmerged；不得改写历史或降低既有 CI 门禁。
 
