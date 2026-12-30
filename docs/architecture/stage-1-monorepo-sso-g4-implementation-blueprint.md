@@ -4097,3 +4097,10 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 - Workspace declaration, five package manifests, minimum contracts/config boundaries, root package scripts/lockfile, G3 policy fixtures and CI required-job coverage share one package-graph/install/build/validation acceptance boundary. They must be validated together at one exact SHA; splitting by manifest or config file would create incomplete intermediate graphs.
 - No split is proposed. Later Batch 1–5 work follows the distinct contracts extraction, SSO/Calendar ownership migration and SDK boundary dependencies already documented in §§3–6.
 
+
+
+### 123.5 Traceability validator failure and correction
+
+- The first documentation activation commit `7f5a9eed0bcc710863cfed26521c716d2595fffa` failed only the traceability matrix gate in PR Shared CI Run `52717278565` / Job `163153966349`. The validator required a literal `Run <digits>` evidence token (Markdown code ticks interrupted the token), an explicit lifecycle state for GOV-ARCH-005, and planned-path markers for package paths not yet present. It also interpreted a slash-separated command description as a repository path.
+- The follow-up documentation correction preserves the checker and the truthful implementation state: CI evidence tokens are plain text; GOV-ARCH-005 declares PENDING + ACTIVE; future package paths are explicitly marked 待创建; command orchestration is no longer expressed as a path. No workspace source or package is created as a workaround.
+- The failed run does not close GOV-ARCH-005 and does not authorize Batch 0 implementation. The corrected exact SHA must pass both Push CI and PR Shared CI first.
