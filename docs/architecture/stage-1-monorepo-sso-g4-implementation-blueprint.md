@@ -3997,3 +3997,29 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - **Constraints:** Keep one implementation; do not duplicate it, create a sixth package, or move it into `apps/sso`, `apps/calendar`, `packages/sso-sdk`, or `packages/config`. Do not change logger code or runtime behavior as part of this disposition. This does not approve a permanent shared server-runtime package.
 - **Reassessment:** Revisit the canonical logger owner/path before Stage 6/7 separate SSO and Calendar physical databases and app-owned DB clients. The temporary root exception does not authorize new root business/runtime assets.
 - **G4 effect:** All 13 existing Manifest review entries now have explicit dispositions. This closes the logger ownership decision blocker only; it does not close Stage 1 G4 or authorize workspace creation/source movement. The next G4 work package must be selected serially after this documentation commit's exact PR Shared CI succeeds.
+
+
+## 2026-12-30 — GOV-ARCH-004 persistence execution-boundary closure package activated
+
+### Current evidence and gaps
+
+- The canonical schema declaration inventory contains 24 PostgreSQL tables and 225 columns. The existing field-crosswalk parity audit matches 24/24 tables and 225/225 column names, but this is manifest coverage parity, not complete runtime CRUD proof. The earlier positive property-reference scan observed 154/225 columns; the remaining 71 are scan gaps, not unused-column findings.
+- Existing source evidence covers 23 transaction-owning library modules and 50 literal transaction callback bodies. The graph remains incomplete for indirect/computed provider/helper edges, dynamic calls and operational scripts. Raw/tagged SQL and whole-row/returning projections have only bounded coverage; caller-consumed fields and test before/after assertions still need to be joined.
+- The operational script ownership crosswalk covers a bounded 15 setup/maintenance scripts and remains partial. These paths must be included because they may read/write the same current database and schema authority.
+- A concrete cold-provider boundary is confirmed: POST /api/account/opaque-recovery-codes opens the PostgreSQL replacement transaction, then its authorization callback may call getKeyProvider() through consumeOpaqueLoginState / withOpaqueServer. In a fresh process with an empty module cache, FileKeyProvider.create performs realpath/lstat/open/read/close while the transaction is open. Existing recovery-code tests do not assert cold-process filesystem ordering.
+
+### Work package scope and acceptance
+
+- Complete one coherent persistence-boundary crosswalk for all 24 tables / 225 columns, all production Drizzle/raw SQL statements and projections, every production persistence caller, 23 transaction-owning modules / 50 literal callbacks plus indirect helper/provider edges, all 15 operational/setup scripts, and the named database tests. Join the already accepted 39/39 HTTP methods to their service/table before-after outcomes; do not reopen accepted HTTP methods absent a newly evidenced gap.
+- Every column must receive a supported lifecycle classification: read/write/filter/lock/returning/default/generated/reference/intentional write-only/fixture-only/pending. Negative property-reference evidence alone cannot establish unused status. Record source blob SHA and named test evidence for each conclusion.
+- Resolve the cold-provider boundary explicitly. If filesystem I/O is disallowed inside a PostgreSQL transaction, initialize the provider before opening the transaction and add a cold-process actual-HTTP test proving ordering while preserving fresh-proof single-use, credential-version checks, atomic code replacement, rollback and audit outcomes. Do not weaken proof consumption or move it outside the atomic transaction.
+- All indirect/computed helper and provider edges must either be traced to concrete implementations/callers or remain explicit bounded exceptions with risk, owner, target stage and closure conditions. No claim of whole-program proof from lexical scans alone.
+- Exact PR Shared CI must pass. No local DB/test execution is assumed. No physical FK or persistent test trigger may be introduced.
+
+### Aggregation and exclusions
+
+This is the maximum coherent G4 persistence-boundary package: schema/column lifecycle, SQL/projection access, transaction/helper execution and maintenance-script access share the same current PostgreSQL executor, table ownership and transaction/test boundary. No split is proposed. Excluded are physical DB split, per-app clients, workspace/package creation, source movement, independent migration histories/ACLs, Stage 5 ORM-authority redesign and Stage 6/7 implementation. Existing migration authority remains unchanged.
+
+### Prior package closeout
+
+The logger temporary-root decision documentation commit 009a6865064635db18d5e422d61a3ffb0ad365c7 passed Push CI Run 52695071530 and exact PR Shared CI Run 52695077460. PR Agent Review Run 52695077471 was skipped. All 13 Manifest asset entries have explicit dispositions; the logger's temporary root-runtime exception is user-approved and its permanent owner remains deferred until Stage 6/7.

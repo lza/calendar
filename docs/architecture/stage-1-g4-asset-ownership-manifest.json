@@ -5454,8 +5454,8 @@
       {
         "path": "lib/observability/logger.ts",
         "evidence": "Node server logger writes structured records to process.stdout/process.stderr; lib/db/client.ts is a confirmed direct importer. Repository-wide complete importer proof is not yet available.",
-        "decision": "User approved temporary root ownership on 2026-12-30. Retain the single Node server logger at lib/observability/logger.ts as an explicitly registered root-runtime exception during Stage 1 G4; do not duplicate it or create a sixth package.",
-        "remaining": "Reassess the logger's canonical runtime owner and path before Stage 6/7 split the current combined database client into app-owned SSO and Calendar clients. This approval is temporary and does not approve a permanent shared runtime package or cross-app dependency."
+        "decision": "User approved temporary root ownership on 2026-12-30; retain the single Node server logger at its existing root path as an explicit Stage 1 G4 exception.",
+        "remaining": "Permanent owner/path remains deferred until Stage 6/7 physical DB/client separation. No sixth package, duplication or app/SDK/config move is approved."
       }
     ],
     "confirmedDirectDbClientConsumers": "Creates one pg Pool and one Drizzle instance over the aggregate schema and imports the shared logger. Confirmed direct importers include Calendar modules lib/calendar-drizzle.ts and lib/calendar-version-drizzle.ts, plus SSO/session/security modules lib/session.ts, lib/security/auth-persistence.ts, account-devices.ts, account-registration.ts, login-audit.ts, calendar-audit.ts, opaque-login-state.ts, opaque-account-recovery-completion.ts, password-reset.ts, password-change.ts, auth-key-rotation.ts, account-page-audit.ts, account-profile-audit.ts, password-reset-request-audit.ts, opaque-recovery-code-store.ts, and device-enrollment.ts.",
@@ -20849,12 +20849,12 @@
           "notEquivalent": "Direct-Database consumeOpaqueLoginState tests do not exercise the transaction-passed recovery-code callback."
         },
         "disposition": {
-          "status": "UNDECIDED_NO_RUNTIME_CHANGE",
+          "status": "OPEN_FOR_NEXT_G4_PERSISTENCE_BOUNDARY_PACKAGE",
           "requiredBeforeClosure": [
-            "Record an explicit architecture disposition for whether key-file filesystem I/O is permitted while a PostgreSQL transaction is open.",
-            "If disallowed, implement a narrowly scoped change that ensures provider initialization and required OPAQUE key access occur before the transaction without weakening single-use proof consumption, credential-version checks, or atomic recovery-code replacement.",
-            "Add a cold-process integration test that proves the chosen boundary and preserves replay, rollback, and audit/database outcomes.",
-            "Re-review the complete indirect callback path and update the transaction/helper graph only after source and test evidence agree."
+            "Decide and document whether protected key-file filesystem I/O is permitted while a PostgreSQL transaction is open.",
+            "If disallowed, initialize the key provider before opening the recovery-code replacement transaction while preserving single-use proof consumption, credential-version checks and atomic code replacement.",
+            "Add a cold-process HTTP integration test that proves key-file I/O completes before the DB transaction begins and preserves replay, rollback and audit outcomes.",
+            "Re-review all indirect callback paths and update the complete transaction/helper graph only after source and test evidence agree."
           ],
           "prohibitedInThisEvidenceWorkPackage": [
             "Do not move provider initialization, alter transaction semantics, change proof-consumption ordering, or modify runtime/schema/migration/test behavior.",
@@ -20961,7 +20961,7 @@
       ]
     },
     "assetDispositionReview": {
-      "status": "12_OF_13_DISPOSITIONED; LOGGER_DECISION_REQUIRED",
+      "status": "13_OF_13_DISPOSITIONED; LOGGER_TEMPORARY_ROOT_APPROVED",
       "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f",
       "comparedWithAuditedSourceHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
       "sourceTreeComplete": true,
@@ -21216,19 +21216,16 @@
         "disposition": "CI_VERIFIED_PROPOSED temporary root mixed Drizzle runtime/schema authority; Stage 5 verifies ORM and baseline parity; Stage 6/7 split clients, tables/enums/validators and runtime ownership after physical DB separation."
       },
       "logger": {
-        "directImporters": [
-          "lib/db/client.ts"
-        ],
-        "logEventCallSites": 2,
-        "runtime": "Node process.stdout/process.stderr",
-        "browserSafe": false,
-        "serviceNameDefault": "carve-time-calendar",
-        "owner": "UNRESOLVED",
+        "owner": "platform-shared",
+        "runtime": "server",
+        "target": "existing root path lib/observability/logger.ts (temporary root-runtime exception during Stage 1 G4)",
+        "status": "USER_APPROVED_TEMPORARY_ROOT",
         "sixthPackageApproved": false,
-        "disposition": "REVIEW_REQUIRED; user architecture decision required before assigning a shared server-runtime owner; do not duplicate or move into app/SDK/config and do not create a sixth package implicitly."
+        "duplicateImplementationAllowed": false,
+        "permanentOwner": "DEFERRED; reassess before Stage 6/7 physical DB/client separation"
       },
-      "reviewDecision": "12 of 13 G4 asset entries have CI-verified or source-evidence-backed PROPOSED dispositions: two shell assets and ten Drizzle/database/runtime/schema/migration assets. The sole remaining REVIEW_REQUIRED asset is lib/observability/logger.ts, whose platform runtime owner requires a user architecture decision. Workspace creation, source movement, DB splitting, migration edits and sixth-package creation remain prohibited in Stage 1 G4.",
-      "lastDispositionReviewHead": "c131e3bedd52945c31fadf5fe34a5bfb2b05271b",
+      "reviewDecision": "All 13 of 13 G4 asset entries have explicit evidence-backed dispositions: two shell entries and ten Drizzle/database/runtime/schema/migration entries have CI-verified PROPOSED temporary-root dispositions; lib/observability/logger.ts has a user-approved temporary root-runtime disposition. This does not approve a permanent shared runtime package, sixth package, duplication or source movement. Reassess permanent logger ownership before Stage 6/7 physical database/client separation.",
+      "lastDispositionReviewHead": "009a6865064635db18d5e422d61a3ffb0ad365c7",
       "dbRuntimeSchemaMigration": {
         "verifiedAtHead": "c131e3bedd52945c31fadf5fe34a5bfb2b05271b",
         "comparedWithEvidenceReviewHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f",
@@ -21396,7 +21393,9 @@
         "prSharedCiRunId": 52682769233,
         "prSharedCiJobId": 163040596126,
         "conclusion": "success"
-      }
+      },
+      "decisionRecordedAtCommit": "009a6865064635db18d5e422d61a3ffb0ad365c7",
+      "limitations": []
     }
   },
   "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",

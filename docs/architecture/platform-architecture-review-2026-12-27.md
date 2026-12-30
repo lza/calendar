@@ -117,3 +117,8 @@
 ## Addendum — temporary root ownership for the server logger (2026-12-30)
 
 The user approved a temporary root-runtime disposition for `lib/observability/logger.ts`. Keep the existing Node stdout/stderr structured logger at its current root path as one implementation during Stage 1 G4. The source scan records `lib/db/client.ts` as the sole direct importer and two pool lifecycle/error call sites. This is a temporary path/ownership exception only: it does not approve a sixth workspace package, a permanent shared-runtime package, logger duplication, or movement into either app, SDK or config. Reassess the canonical owner and path before Stage 6/7 split the current combined database client and physical databases. This decision resolves the outstanding logger ownership question but does not close Stage 1 G4 or authorize workspace creation/source movement.
+
+
+## Exact CI closeout — temporary root logger ownership (2026-12-30)
+
+The temporary root-runtime disposition was recorded in commit 009a6865064635db18d5e422d61a3ffb0ad365c7; Push CI Run 52695071530 and PR Shared CI Run 52695077460 both completed successfully. The canonical Manifest now records 13/13 dispositions. The logger remains one Node-only implementation at the existing root path during Stage 1 G4; permanent ownership is deferred until Stage 6/7 database/client separation. PR Agent Review was skipped and is not counted as an independent review. This closeout does not close Stage 1 G4.
