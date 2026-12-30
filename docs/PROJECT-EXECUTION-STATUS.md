@@ -7399,3 +7399,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Logout HTTP handler returns { success: false, code: "LOGOUT_UNAVAILABLE" } with HTTP 500 when revocation or transactional LOGOUT audit fails. Cookie deletion is not reached when destroyAuthSession rejects. Existing isolated Next.js HTTP test now asserts this stable body, no cookie clearing and unchanged session/audit state; existing success and revoked-session replay assertions remain.
 - Default unit suite adds strict DTO, HTTP/body/network state-machine and source-contract assertions. Browser DOM automation is not present in current dependencies; this limitation is explicitly recorded. No local DB or local tests are claimed.
 - Status: IMPLEMENTED_PENDING_PR_SHARED_CI. Do not close the two shell asset dispositions until exact PR Shared CI proves the unit suite, logout HTTP success/replay/failure and all default gates. GOV-API-001 remains CLOSED at 39/39 fully accepted; 44 audit-failure branches remain CI_VERIFIED. PR #72 remains Open / Draft / Unmerged.
+
+
+## CI correction — GOV-ARCH-004 asset manifest registration
+
+- The first implementation HEAD db9ee3a3e44ba27f882175f37d6880f71b1b7369 PR Shared CI Run 52677280296 / Job 163022573241 failed at the monorepo asset ownership gate. The checker identified three new tracked paths missing from the canonical manifest: components/account-menu.tsx, lib/logout-client.ts and tests/logout-client.test.ts. It also detected the corresponding tracked-blob and owner-count drift. No source/type/unit/PostgreSQL failure was reported before that gate.
+- Corrected the existing asset ownership Manifest in this same GOV-ARCH-004 work package: tracked blob count 481 → 484; SSO owner count 127 → 130; registered all three paths with SSO browser/test ownership and their future apps/sso targets. The 13 existing REVIEW_REQUIRED dispositions remain unchanged; no workspace/source move is authorized.
+- Re-run the exact PR Shared CI against the corrected manifest HEAD. GOV-ARCH-004 remains the sole ACTIVE item and IMPLEMENTED_PENDING_PR_SHARED_CI; no acceptance status or G4 stage status is advanced by the failed run.

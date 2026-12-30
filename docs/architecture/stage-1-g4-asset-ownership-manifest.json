@@ -4,7 +4,7 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "313880ad2e8bffad8798762d5cc6e649478821d5",
-    "trackedBlobCount": 481,
+    "trackedBlobCount": 484,
     "generatedAt": "2026-12-30",
     "treeTruncated": false
   },
@@ -31,10 +31,10 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 481,
+    "trackedBlobCount": 484,
     "ownerCounts": {
       "root-tooling": 184,
-      "sso": 127,
+      "sso": 130,
       "calendar": 159,
       "platform-shared": 11
     },
@@ -1097,6 +1097,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "只读历史Prisma SQL归档，不参与数据库初始化。"
+    },
+    {
+      "path": "components/account-menu.tsx",
+      "owner": "sso",
+      "domain": "identity-ui",
+      "runtime": "browser",
+      "target": "apps/sso/components/account-menu.tsx",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "SSO账户菜单组件；从Calendar SiteHeader中分离，消费严格AuthUser浏览器DTO，负责个人信息入口、头像回退与退出登录结果呈现。当前仍留在根目录，Stage 1 G4不移动源码。"
     },
     {
       "path": "components/account-settings.tsx",
@@ -2329,6 +2340,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar日期、节假日、节日或导入服务。"
+    },
+    {
+      "path": "lib/logout-client.ts",
+      "owner": "sso",
+      "domain": "identity-client",
+      "runtime": "browser",
+      "target": "apps/sso/lib/logout-client.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "浏览器端退出请求与结果状态机；仅接受HTTP成功及精确success响应，不导入server session/database模块。当前仍留在根目录，后续随SSO应用归属迁移。"
     },
     {
       "path": "lib/observability/logger.ts",
@@ -4850,6 +4872,17 @@
       "note": "跨域测试基础设施或仓库治理测试，需复核实际依赖。"
     },
     {
+      "path": "tests/calendar-admin-http.integration.test.ts",
+      "owner": "calendar",
+      "domain": "calendar-test",
+      "runtime": "test",
+      "target": "apps/calendar/tests/calendar-admin-http.integration.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Calendar管理员ChinaFestival、年度安排与法定规则十个Route Handler HTTP方法的实际验收；断言认证授权、请求/响应、数据库持久化和审计operationKey。"
+    },
+    {
       "path": "tests/calendar-data.integration.test.ts",
       "owner": "calendar",
       "domain": "calendar-test",
@@ -4859,6 +4892,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar测试，保留业务结果断言。"
+    },
+    {
+      "path": "tests/calendar-user-http.integration.test.ts",
+      "owner": "calendar",
+      "domain": "calendar-test",
+      "runtime": "test",
+      "target": "apps/calendar/tests/calendar-user-http.integration.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Calendar用户侧Festival与Settings五个Route Handler方法的实际HTTP验收；断言请求/响应、角色可见性、所有权、数据库持久化与审计结果。"
     },
     {
       "path": "tests/calendar.test.ts",
@@ -5068,6 +5112,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "跨域测试基础设施或仓库治理测试，需复核实际依赖。"
+    },
+    {
+      "path": "tests/logout-client.test.ts",
+      "owner": "sso",
+      "domain": "identity-test",
+      "runtime": "test",
+      "target": "apps/sso/tests/logout-client.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "SSO浏览器身份DTO、logout HTTP/body/network结果及SiteHeader/AccountMenu边界契约测试。"
     },
     {
       "path": "tests/maintenance-db-target.test.mjs",
@@ -5376,28 +5431,6 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、构建或维护资产。"
-    },
-    {
-      "path": "tests/calendar-user-http.integration.test.ts",
-      "owner": "calendar",
-      "domain": "calendar-test",
-      "runtime": "test",
-      "target": "apps/calendar/tests/calendar-user-http.integration.test.ts",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "Calendar用户侧Festival与Settings五个Route Handler方法的实际HTTP验收；断言请求/响应、角色可见性、所有权、数据库持久化与审计结果。"
-    },
-    {
-      "path": "tests/calendar-admin-http.integration.test.ts",
-      "owner": "calendar",
-      "domain": "calendar-test",
-      "runtime": "test",
-      "target": "apps/calendar/tests/calendar-admin-http.integration.test.ts",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "Calendar管理员ChinaFestival、年度安排与法定规则十个Route Handler HTTP方法的实际验收；断言认证授权、请求/响应、数据库持久化和审计operationKey。"
     }
   ],
   "reviewAudit": {
