@@ -7536,3 +7536,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The failure is caused by a stale source path in `scripts/check-audit-operation-catalog.mjs`: it extracts event names from `lib/security/auth-audit-metadata.ts`, which is now intentionally only a compatibility facade after extraction. The canonical event schema map resides in `packages/sso-contracts/src/audit-metadata.ts`; the checker therefore falsely reports every cataloged SSO/Calendar event as unknown.
 - Correct the checker to scan the canonical package source and add a unit regression asserting that every event referenced by API catalog entries and sensitive Server Component reads exists in that schema map. Do not weaken the gate, restore duplicate schemas, or change event semantics. This is part of GOV-ARCH-008, not a new work item.
 - GOV-ARCH-008 remains the sole ACTIVE Stage 1 G4 work item and IMPLEMENTED / PENDING exact corrected Push + PR Shared CI. GOV-ARCH-005 Batch 0 remains CLOSED. GOV-API-001 remains CLOSED: 31 Route Handler files / 39 methods, 39/39 FULLY_ACCEPTED, 44 audit-failure branches CI_VERIFIED. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local database or local tests were run.
+
+
+## 2026-12-30 — GOV-ARCH-008 traceability path-gate correction
+
+- PR Shared CI Run `52725973942` failed in the repository path-reference gate because the GOV-AUDIT-001 source-path cell included explanatory text inside a path token (`lib/security/auth-audit-metadata.ts（兼容门面）`). The actual compatibility facade exists; only the matrix path notation was invalid.
+- Correct the traceability row to keep repository paths exact and move the explanatory compatibility-facade note outside the path token. No source implementation, audit semantics, package boundaries or test policy changes.
+- GOV-ARCH-008 remains the sole ACTIVE Stage 1 G4 work item pending exact corrected PR Shared CI. No local tests/database were run. PR #72 remains Open / Draft / Unmerged.
