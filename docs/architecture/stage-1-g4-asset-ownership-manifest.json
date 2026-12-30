@@ -3,8 +3,8 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "569fff728e83f6477df3aebedb24838c4cab15fa",
-    "trackedBlobCount": 493,
+    "commit": "95f6f3a10116ffb9c57396aaf6cff60aaccdfb09",
+    "trackedBlobCount": 498,
     "generatedAt": "2026-12-30",
     "treeTruncated": false
   },
@@ -31,12 +31,12 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 493,
+    "trackedBlobCount": 498,
     "ownerCounts": {
-      "sso": 131,
+      "sso": 132,
       "calendar": 160,
-      "platform-shared": 15,
-      "root-tooling": 187
+      "platform-shared": 18,
+      "root-tooling": 188
     },
     "reviewRequiredCount": 0,
     "reviewRequired": []
@@ -2826,6 +2826,17 @@
       "note": "身份、凭据、会话、设备、恢复、密钥或平台安全服务。"
     },
     {
+      "path": "lib/security/sso-sdk-compat.ts",
+      "owner": "sso",
+      "domain": "sso-legacy-compatibility",
+      "runtime": "server",
+      "target": "apps/sso/lib/security/sso-sdk-compat.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Temporary SSO-owned adapter maps legacy authenticated user to SubjectId only and maps safe account fields; does not export SSO session/device/credential internals or Calendar role."
+    },
+    {
       "path": "lib/server/holiday-import.ts",
       "owner": "calendar",
       "domain": "calendar-domain",
@@ -2925,6 +2936,17 @@
       "note": "Pure Zod allowlist schemas and types for SSO and Calendar audit-event metadata; no database, Node, Next.js or persistence implementation."
     },
     {
+      "path": "packages/sso-contracts/src/identity.ts",
+      "owner": "platform-shared",
+      "domain": "sso-identity-contract",
+      "runtime": "build",
+      "target": "packages/sso-contracts/src/identity.ts",
+      "shared": true,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Strict cross-application SubjectId identity, browser account view and current logout response schemas; excludes app role, session/device/credential internals."
+    },
+    {
       "path": "packages/sso-contracts/src/index.ts",
       "owner": "platform-shared",
       "domain": "sso-contracts",
@@ -2944,7 +2966,29 @@
       "shared": true,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "Reserved SSO SDK workspace manifest; no SDK runtime implementation or exports introduced in Batch 0."
+      "note": "Reserved SSO SDK package now exposes explicit server/browser subpaths and depends only on the pure SSO contracts package."
+    },
+    {
+      "path": "packages/sso-sdk/src/browser/index.ts",
+      "owner": "platform-shared",
+      "domain": "sso-sdk-browser-boundary",
+      "runtime": "browser",
+      "target": "packages/sso-sdk/src/browser/index.ts",
+      "shared": true,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Browser-only strict account/logout parsers; client entry depends only on pure contracts and contains no role or server credentials."
+    },
+    {
+      "path": "packages/sso-sdk/src/server/index.ts",
+      "owner": "platform-shared",
+      "domain": "sso-sdk-server-boundary",
+      "runtime": "server",
+      "target": "packages/sso-sdk/src/server/index.ts",
+      "shared": true,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Injected identity provider resolver and generic authorization-provider seam; no default provider, DB, Cookie, Next.js or app-private dependency."
     },
     {
       "path": "pnpm-lock.yaml",
@@ -5398,6 +5442,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "跨域测试基础设施或仓库治理测试，需复核实际依赖。"
+    },
+    {
+      "path": "tests/sso-sdk.test.ts",
+      "owner": "root-tooling",
+      "domain": "sso-sdk-contract-tests",
+      "runtime": "test",
+      "target": "tests/sso-sdk.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Root unit test coverage for strict contracts, identity provider failure semantics, mandatory authorization injection and browser logout/account parsing."
     },
     {
       "path": "tests/stage-progress-matrix-policy.test.mjs",

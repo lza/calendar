@@ -28,6 +28,11 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/ADR-035-sso-sdk-compatibility-boundary.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/data-ownership-map.md",
       "status": "HISTORICAL_SUPERSEDED",
       "supersededBy": [

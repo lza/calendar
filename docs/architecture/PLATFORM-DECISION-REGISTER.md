@@ -61,3 +61,5 @@
 | ADR-033 | 全局架构职责边界：仅将平台 3A、通用技术底座及经评审批准的统一技术路线纳入全局；业务领域模型/流程/专业技术栈归模块自治；保留 TypeScript + Next.js Web 应用路线及 PostgreSQL + Drizzle + drizzle-zod + PgBouncer 关系型数据路线 | 全平台；Next.js 适用于 Web 应用，数据库技术栈适用于关系型数据库及生产连接池 | APPROVED；本次文档提交后 DOCUMENTED；IMPLEMENTED / CI_VERIFIED / RELEASE_ACCEPTED 待后续证据 |
 
 | ADR-034 | 全项目单一 ACTIVE 工作项；工作包按共同目标、服务/数据/事务/测试边界、依赖和共同验收聚合为最大可独立交付单元；禁止按单接口/文件/章节/测试/失败分支微型拆包；例外拆分须有客观证据、独立边界、依赖和跨包验收条件；一个完整工作包一个 commit 并等待精确 PR Shared CI | 全项目十阶段、全部 G0–G4、SSO、Calendar、现有及未来模块和所有执行者 | APPROVED；本次强化 G0/G1/G2 DOCUMENTED；G3 门禁字段校验及 100% 覆盖率待实现与精确 CI 验收；见 GOV-GOVERNANCE-004 |
+
+| ADR-035 | Stage 1 G4 最小 SSO SDK 与兼容接入边界：跨应用 identity 仅传 SubjectId；SSO AuthSession 与应用 ApplicationSession 分离；Calendar role 留在 Calendar；server/browser SDK exports 分离；identity/authorization provider 显式注入且缺失时 fail closed；不新增 session API 或提前实现 OIDC/PDP/PEP runtime | SSO 与所有通过 SDK 消费身份的子应用；仅定义稳定接入边界，不将 Calendar 领域角色/会话推广为全局身份模型 | 用户于 2026-12-30 批准；G0–G2 已记录，G3 复用现有边界门禁并新增契约测试；G4 implementation pending exact CI；见 GOV-ARCH-009 |

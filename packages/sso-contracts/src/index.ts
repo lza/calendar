@@ -13,3 +13,14 @@ export type {
   AuthAuditEventType,
   DeviceRevocationReason,
 } from "./audit-metadata.js";
+
+export {
+  ssoIdentityContextSchema,
+  ssoAccountViewSchema,
+  ssoLogoutResponseSchema,
+} from "./identity.js";
+export type {
+  SsoIdentityContext,
+  SsoAccountView,
+  SsoLogoutResponse,
+} from "./identity.js";

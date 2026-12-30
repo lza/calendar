@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。GOV-ARCH-008 最终精确 HEAD `80355b15f8bbec6fa6ac8cf774743abebe95931e` 的 Push CI Run 52770377765 success，PR Shared CI Run 52770384006 / Job 163333385514 46/46 steps success。当前无 ACTIVE 工作项；下一候选 Batch 2 SSO 应用所有权迁移尚未激活，须先完成完整源码/消费者/测试证据审查和工作包定义。GOV-API-001 仍为 39/39 HTTP methods FULLY_ACCEPTED、44 audit-failure branches CI_VERIFIED；GOV-ARCH-004 persistence execution-boundary package 已由精确 PR Shared CI Run 52713270643 验收。Manifest 当前 493 tracked blobs、0 REVIEW_REQUIRED；logger 保持用户批准的临时 root-runtime 例外。不得提前拆分物理数据库或改变 ORM/migration 权威。
+> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已由用户批准并设为唯一 ACTIVE 工作项；本包已形成代码/测试与治理文档提交，等待精确 Push CI 与 PR Shared CI。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership → Batch 4 Calendar ownership → Batch 5 root convergence。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 5 个 tracked blobs，目标 498。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie/DB，不提前拆分物理数据库或改变 ORM/migration 权威。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -63,24 +63,31 @@
 - config 仅承载开发配置，不携带 app runtime。
 - 为 contracts 明确 exports（如根入口及必要的显式 subpath），不使用 wildcard exports。
 
-### Batch 2 — SSO 应用所有权迁移
+### Batch 2 — 最小 SSO SDK 与兼容接入边界（GOV-ARCH-009）
 
-- 迁移身份认证、凭据、OPAQUE、session、device、recovery、tenant membership、资源注册、授权策略与平台审计的页面/API/服务端实现到 `apps/sso`。
-- 保持现有 endpoint、cookie/session、密钥、审计 operationKey 和失败语义；除迁移必需的 import/path 修复外不顺带改业务逻辑。
-- SSO 的 Drizzle schema/migrations/runtime 仍按阶段 5现状保留其既有权威，物理 DB 隔离不在本阶段。
+- 在既有 packages/sso-contracts 与预留的 packages/sso-sdk 中建立最小稳定边界；SDK 仅依赖 contracts，contracts 不依赖应用，禁止 app-to-app 依赖。
+- @carve-time/sso-sdk/server 通过显式注入的 SsoIdentityProvider 解析最小身份上下文；当前只包含不可变 SubjectId。未认证返回 null；缺少 provider、畸形身份或 provider 故障不得被解释为已认证。
+- SsoAuthorizationProvider<Request, Decision> 只定义注入式授权传输接口；缺少 provider 必须抛出配置错误。此批不定义 PDP HTTP endpoint、请求/决策 payload、token 方案、授权缓存、PDP/PEP 执行状态机或跨库 Fence；这些由已批准的协议设计和阶段 8 负责。
+- @carve-time/sso-sdk/browser 提供严格浏览器账号 DTO（email、nickname、hasAvatar）及当前 logout response 的严格解析；不包含 role、session ID、device ID、credentialVersion、Cookie、token 或服务端密钥。
+- 根目录 lib/security/sso-sdk-compat.ts 暂时作为 SSO-owned compatibility adapter：只把现有 getCurrentAuthSessionContext().user.id 映射为 SubjectId；账号视图映射仅取 email/nickname/hasAvatar。旧 session implementation 仍留在原位置，不搬入 SDK。
+- Calendar 的 USER | ADMIN 是 Calendar app role，不是 universal SSO role；当前 AuthUser 保持原样，未来随 Calendar ownership migration 转入 Calendar 域。当前旧 Calendar audit caller 依赖的 sessionId/deviceId 不通过共享 SDK 传递；Calendar ownership migration 必须建立 Calendar-owned ApplicationSession 并明确其审计关联迁移，不能把 SSO AuthSession 当作 Calendar ApplicationSession。
+- 现有 POST /api/auth/logout 路由与响应语义不变；browser helper 仅接受精确 { success: true }，网络失败、HTTP 失败或畸形响应继续 fail closed。此批不新增任何 Route Handler/API method/audit event。
+- server/browser exports 显式隔离；browser 入口带 use client 且传递图只依赖纯 contracts。SDK 不导入 Next.js、React、Drizzle、数据库驱动、Cookie、Node secrets 或任何 app 私有模块。
+- 一次性完成 contracts schema、SDK server/browser entry、SSO compatibility adapter、现有 logout client 的纯解析复用、完整单元测试、package exports/dependency/lockfile、Manifest、矩阵、执行台账和文档注册更新。
 
-### Batch 3 — Calendar 应用所有权迁移
+### Batch 3 — SSO 应用所有权迁移
 
-- 迁移 Calendar 页面/API/日期节假日节气节日模型/服务/查询/静态资产到 `apps/calendar`。
-- Calendar 不导入 SSO 数据库或 SSO 私有源码；用户/Subject 引用通过稳定 contracts/SDK 边界。
+- 在 GOV-ARCH-009 通过精确 CI 后，迁移身份认证、凭据、OPAQUE、SSO AuthSession、device、recovery、tenant membership、资源注册、授权策略与平台审计的页面/API/服务端实现到 apps/sso。
+- 保持现有 endpoint、Cookie/session、密钥、审计 operationKey 和失败语义；除迁移必需的 import/path 修复外不顺带改业务逻辑。
+- SSO 的 Drizzle schema/migrations/runtime 仍按阶段 5现状保留其既有权威，物理 DB 隔离不在此批。
+- 不将 Calendar 应用角色或 Calendar audit/session consumer 强行搬入 SSO。
+
+### Batch 4 — Calendar 应用所有权迁移
+
+- 迁移 Calendar 页面/API/日期节假日节气节日模型/服务/查询/静态资产到 apps/calendar。
+- Calendar 不导入 SSO 数据库或 SSO 私有源码；Subject identity 通过稳定 contracts/SDK，Calendar 自己维护 ApplicationSession、应用角色及业务授权接入。
+- 将现有对 SSO getCurrentAuthSessionContext 的直接依赖按已批准 BFF/SDK 协议替换；不得共享 SSO Cookie 或 SSO AuthSession 表。
 - 不在此批更改 Calendar 业务规则、农历/法定节假日口径或产品 UI 行为。
-
-### Batch 4 — SDK 与跨应用边界
-
-- 将实际需要的 SSO API client、服务端 PEP 接入和浏览器授权视图放入 `packages/sso-sdk`；稳定输入输出类型只从 contracts 引用。
-- exports 显式区分 `./server` 与 `./browser`（及必要的根入口）；server 入口标注 server-only 并隔离 DB/Node 依赖；browser 入口的传递图不得含 server-only/DB/secrets。
-- apps 仅依赖 SDK/contracts/config；SDK 仅依赖 contracts；contracts 不依赖 app；禁止 app-to-app 源码或 package 依赖。
-- 不借 G4 实施新的跨库授权 Fence/PDP 语义；保留当前行为并为阶段 8留出契约边界。
 
 ### Batch 5 — 根目录收敛与独立命令
 
@@ -4182,3 +4189,53 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 - GOV-ARCH-008 is **CLOSED** for the bounded Batch 1 pure-contract extraction. The two prior implementation/governance-tool failures and the two traceability path-annotation failures were corrected within the same package; final CI validates the corrected state. No audit event fields, strict schema semantics, persistence behavior, transaction boundary, route behavior or business source ownership changed.
 - GOV-ARCH-005 Batch 0 remains CLOSED. Stage 1 G4 remains IN_PROGRESS because SSO/Calendar source ownership migration, SDK boundaries and root convergence remain outstanding. Stages 2–10 remain NOT_STARTED. GOV-API-001 remains CLOSED at 39/39 methods and 44 CI-verified audit-failure branches. PR #72 remains Open / Draft / Unmerged.
 - The next planned sequence is Batch 2 SSO application ownership migration. It is **not activated** by this closeout. Before activation, complete a single bounded source-evidence review of SSO pages, Route Handlers, Server Components, services/security modules, static assets, tests/fixtures, scripts, consumers, package/import boundaries, DB/Drizzle dependencies, and route/test acceptance; then document its maximum coherent migration package and acceptance boundary. No SSO source movement is authorized before that review and package approval.
+
+
+## 125. GOV-ARCH-009 — Stage 1 G4 Batch 2：最小 SSO SDK 与兼容接入边界（2026-12-30）
+
+### 125.1 G0 决策与边界（用户已批准）
+
+- 在五个既定 workspace package 内完成 SDK 与兼容接入边界；不新增 package、不新增平行 workflow。
+- SSO 身份跨应用只暴露稳定 SubjectId；SSO AuthSession、Cookie、session ID、device ID、credentialVersion、密钥和 token 不进入共享 DTO。
+- Calendar 现有 USER | ADMIN 是 Calendar app-scoped role，不是 universal SSO role；不抽取到 contracts，不映射为 platform role。
+- 浏览器账号视图只含 email、nickname、hasAvatar；退出登录响应严格复用现有路由 success true / success false + LOGOUT_UNAVAILABLE。
+- SDK server/browser 入口分离；identity provider 和 authorization provider 通过显式依赖注入。provider 缺失/身份非法/调用失败不得隐式放行。
+- 不新增 session-context API，不发明 issuer/audience/token/cookie domain/endpoint，不实现 PDP/PEP runtime、授权决策 payload、跨库 Fence、OIDC provider 或 JWT/JWKS 验证；按批准架构后续工作包实施。
+- 旧 lib/session.ts 保留 SSO owner；compat adapter 只输出 SubjectId。Calendar 自有 ApplicationSession 的建立与现有 audit context 的迁移归 Batch 4 Calendar ownership migration，不把 SSO AuthSession ID 伪装成 Calendar session。
+
+### 125.2 源码证据与风险核对
+
+- lib/session.ts 直接读取 calendar_auth HttpOnly Cookie，计算 token hash，访问 Drizzle AuthSession/User/UserCredential，校验撤销、过期和 credentialVersion，并调用 session revocation；其实现不是纯契约，不能进入 SDK。
+- 当前 CurrentAuthSessionContext 含 user、sessionId、credentialVersion、deviceId、deviceOwnerId。Calendar 既有页面/API 将 user.id、sessionId、deviceId 用于领域操作与 audit context；这些内部字段不能全部照搬为跨应用 identity context。
+- Calendar AuthUser schema 包含 id/email/nickname/hasAvatar/role；role 为 USER/ADMIN，页面和路由用于 Calendar 导航/管理权限。不得把该 role 当作平台身份属性。
+- AccountMenu 只展示 nickname/hasAvatar，account view 另需 email；browser-safe DTO 可独立建模而不暴露 role。
+- 现有 logout client 的结果只有 success/http-failure/network-failure；只有 HTTP success 且 body 是唯一字段 success: true 才允许导航。当前 POST /api/auth/logout 失败时返回 LOGOUT_UNAVAILABLE 且不清 Cookie。SDK browser helper 复用同样严格语义，不改路由。
+- 已批准 SSO 安全规范要求 SSO AuthSession 与每个应用的 ApplicationSession 分离，应用维护本地服务端 Session，不共享 SSO Cookie 或 SSO 数据库；子应用通过 OIDC Authorization Code + PKCE/BFF 协议接入。现有仓库尚无独立 SSO session-context API，本包不新增。
+- 根 package.json 是当前过渡期 Next.js runtime，packages/sso-sdk 已在 Batch 0 预留但无 exports/runtime；packages/sso-contracts 已含 SubjectId、TenantId 和 audit metadata。SDK 仅依赖 contracts；根兼容 adapter 是临时 SSO-owned root source，最终随 Batch 3 迁入 apps/sso。
+
+### 125.3 实现文件与契约
+
+- packages/sso-contracts/src/identity.ts 新增严格 ssoIdentityContextSchema、ssoAccountViewSchema、ssoLogoutResponseSchema；identity context 仅含 UUID SubjectId。
+- packages/sso-sdk/src/server/index.ts 新增 SsoIdentityProvider、createSsoIdentityResolver、泛型 SsoAuthorizationProvider<Request, Decision> 与 requireSsoAuthorizationProvider。缺少 identity provider/authorization provider、身份 DTO 不合法时抛出稳定错误；provider 自身错误原样传播；没有默认 provider/默认 ALLOW。
+- packages/sso-sdk/src/browser/index.ts 作为 use client 入口，提供严格 account view parser 与 logout success predicate；browser 传递依赖只到 contracts。
+- lib/security/sso-sdk-compat.ts 暂时将旧 session resolver 注入 SDK，只映射 SubjectId；另提供 email/nickname/hasAvatar account view mapper。没有暴露 sessionId/deviceId/credentialVersion/deviceOwnerId/role。
+- packages/sso-sdk/package.json 显式导出 ./server 和 ./browser，仅依赖 @carve-time/sso-contracts；根 package 声明 workspace SDK dependency；pnpm lockfile 仅更新两个 workspace importer，不新增/升级第三方依赖。
+- tests/sso-sdk.test.ts 覆盖 identity schema strictness、account DTO strictness、logout body、identity null/valid/malformed/provider-failure、缺少 provider fail-closed 与授权 provider ALLOW/DENY 透传。
+
+### 125.4 明确未做事项与下一步边界
+
+- 没有新增 API Route Handler/HTTP method/audit catalog item/audit event，也没有改 route、Cookie 名称、Cookie domain、token、OIDC issuer/audience、JWT/JWKS、PDP endpoint 或授权决策 payload。
+- 没有移动 lib/session.ts、SSO/Calendar 页面/API/数据库/Drizzle schema/query/transaction helper 或 app runtime；没有改变 AuthUser 语义、Calendar role、审计字段或业务行为。
+- 没有实现实际 OIDC client、SSO HTTP API client、PDP/PEP 执行管线、授权状态机、cross-database fence、ALLOW cache 或 token revocation semantics。
+- 不声称本地测试或数据库测试执行；本包测试由现有 Shared CI 验证。
+- GOV-ARCH-009 精确 Push CI 与 PR Shared CI 全部成功后，唯一下一项为 GOV-ARCH-010 Batch 3 SSO app ownership migration；不得并行激活 Calendar migration。
+
+### 125.5 验收条件
+
+1. workspace 仍恰好五个 package；SDK 仅依赖 contracts，contracts 不依赖 app；无 app-to-app 依赖。
+2. SDK exports 只有显式 server/browser 子路径；browser entry 的完整传递图不含 server/Node/DB/secrets。
+3. identity context 严格只含 SubjectId；account DTO 严格只含 email/nickname/hasAvatar；role、session internals、device/credential fields 不得进入。
+4. identity provider 缺失、异常 DTO、provider failure 均不能变成 authenticated identity；authorization provider 缺失必须 fail closed，无隐式 ALLOW。
+5. logout client 现有所有行为与 tests 保持；新 parser 只接受现有精确 success body。
+6. Manifest 与实际 tracked tree 完整一致，0 REVIEW_REQUIRED；中央矩阵/执行台账/ADR/文档注册一致。
+7. 精确 HEAD 的 Push CI 与 PR Shared CI 全部成功；PR #72 仍 Open / Draft / Unmerged。

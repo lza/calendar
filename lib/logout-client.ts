@@ -1,3 +1,4 @@
+import { isSsoLogoutSuccessful } from "@carve-time/sso-sdk/browser";
 export type LogoutResult = "success" | "http-failure" | "network-failure";
 type LogoutFetcher = typeof fetch;
 /** Only a confirmed HTTP + body success may trigger logout navigation. */
@@ -15,6 +16,6 @@ export async function requestLogout(fetcher: LogoutFetcher = fetch): Promise<Log
   } catch {
     return "http-failure";
   }
-  if (typeof body === "object" && body !== null && !Array.isArray(body) && Object.keys(body).length === 1 && "success" in body && body.success === true) return "success";
+  if (isSsoLogoutSuccessful(body)) return "success";
   return "http-failure";
 }
