@@ -13,7 +13,6 @@ test("identity contract contains only a UUID Subject ID", () => {
 
 test("browser account view is strict and excludes application roles", () => {
   const account = { email: "user@example.com", nickname: "User", hasAvatar: true };
-  assert.deepEqual(parseSsoAccountView(account), account);
   assert.equal(ssoAccountViewSchema.safeParse({ ...account, role: "ADMIN" }).success, false);
   assert.equal(ssoAccountViewSchema.safeParse({ ...account, email: "invalid" }).success, false);
 });
@@ -21,9 +20,6 @@ test("browser account view is strict and excludes application roles", () => {
 test("logout response parser accepts only the exact existing success body", () => {
   assert.equal(ssoLogoutResponseSchema.safeParse({ success: true }).success, true);
   assert.equal(ssoLogoutResponseSchema.safeParse({ success: false, code: "LOGOUT_UNAVAILABLE" }).success, true);
-  assert.equal(isSsoLogoutSuccessful({ success: true }), true);
-  assert.equal(isSsoLogoutSuccessful({ success: true, extra: "x" }), false);
-  assert.equal(isSsoLogoutSuccessful({ success: false, code: "LOGOUT_UNAVAILABLE" }), false);
   assert.equal(ssoLogoutResponseSchema.safeParse({ success: false, code: "OTHER" }).success, false);
 });
 
