@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 const catalog = JSON.parse(await readFile(new URL("../config/audit-operation-catalog.json", import.meta.url), "utf8"));
 const metadataContractSource = await readFile(new URL("../packages/sso-contracts/src/audit-metadata.ts", import.meta.url), "utf8");
-const metadataEventTypes = new Set([...metadataContractSource.matchAll(/^\\s{2}([A-Z][A-Z0-9_]+): z\\./gm)].map((match) => match[1]));
+const metadataEventTypes = new Set([...metadataContractSource.matchAll(/^\s{2}([A-Z][A-Z0-9_]+): z\./gm)].map((match) => match[1]));
 
 test("audit operation catalog has stable unique keys and route-method pairs", () => {
   assert.equal(catalog.version, 1);
