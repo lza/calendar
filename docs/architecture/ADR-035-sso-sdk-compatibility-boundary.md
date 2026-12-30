@@ -1,6 +1,6 @@
 # ADR-035：最小 SSO SDK 与兼容接入边界
 
-- 状态：APPROVED（用户于 2026-12-30 明确批准）；G0/G1/G2 DOCUMENTED；G3 复用既有边界门禁并新增契约测试；G4 实现等待精确 CI。
+- 状态：APPROVED（用户于 2026-12-30 明确批准）；G0–G2 COMPLETE；G3 CI_VERIFIED；G4 CI_VERIFIED / CLOSED（实现 SHA ea396bf63bce0d00edfaee09c4dddb5139da65dc；PR Shared CI Run 52787144859 / Job 163390680178，46/46）。
 - 适用范围：Stage 1 G4 Batch 2、SSO SDK 与所有未来通过 SDK 接入身份/授权能力的子应用。
 - 关联：ADR-005、ADR-006、ADR-007、ADR-009、ADR-034；GOV-ARCH-009。
 
@@ -21,8 +21,8 @@
 - **G0 — COMPLETE：** 用户批准以上边界；明确 SDK 最小化、SSO/app session 分离、Calendar role 隔离、provider fail-closed、无新增 API。
 - **G1 — COMPLETE：** 本 ADR、Stage 1 G4 blueprint §125、全局决策登记册与唯一文档注册表记录该决策。
 - **G2 — COMPLETE：** GOV-ARCH-009 将决策映射到 contracts、SDK、legacy adapter、logout consumer、package graph、unit tests、G3 browser/server checks 与 Shared CI。
-- **G3 — IMPLEMENTED / CI PENDING：** 复用既有 package graph / explicit exports / browser-server transitive graph 门禁；新增 identity/account/logout/provider 正负向测试。必须在精确 Shared CI 上通过。
-- **G4 — IMPLEMENTED / CI PENDING：** 实现由 GOV-ARCH-009 精确 SHA 与 Push/PR Shared CI 验收；通过后方可进入 GOV-ARCH-010。
+- **G3 — COMPLETE / CI_VERIFIED：** 既有 package graph / explicit exports / browser-server transitive graph 门禁通过；identity/account/logout/provider 正负向测试由精确 Shared CI 验证。
+- **G4 — COMPLETE / CI_VERIFIED：** 实现 SHA ea396bf63bce0d00edfaee09c4dddb5139da65dc；Push Run 52787135712 success；PR Shared CI Run 52787144859 / Job 163390680178 success（46/46）。下一候选 GOV-ARCH-010 必须等待本次 closeout 文档提交精确 CI 通过后再激活。
 
 ## 禁止事项
 

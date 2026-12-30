@@ -4238,7 +4238,7 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 4. identity provider 缺失、异常 DTO、provider failure 均不能变成 authenticated identity；authorization provider 缺失必须 fail closed，无隐式 ALLOW。
 5. logout client 现有所有行为与 tests 保持；新 parser 只接受现有精确 success body。
 6. Manifest 与实际 tracked tree 完整一致，0 REVIEW_REQUIRED；中央矩阵/执行台账/ADR/文档注册一致。
-7. 精确 HEAD 的 Push CI 与 PR Shared CI 全部成功；PR #72 仍 Open / Draft / Unmerged。
+7. 精确实现 HEAD ea396bf63bce0d00edfaee09c4dddb5139da65dc 的 Push Run 52787135712 与 PR Shared CI Run 52787144859 / Job 163390680178 全部成功（46/46）；PR #72 仍 Open / Draft / Unmerged。
 
 
 ### 125.6 G3 boundary correction after exact PR Shared CI failure
@@ -4252,3 +4252,11 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 - OPAQUE HTTP integration failure reproduced on a retry of the same exact SHA: PR Shared CI Run 52784480171 attempt 2 / Job 163384830896 again failed at tests/opaque-login-http.integration.test.ts:591 with recovery-start HTTP 500 (all 153 unit tests and 295 core integration tests passed). The failure is stable across two isolated HTTP attempts, so it is not treated as a transient runner flake. The assertion previously omitted response body and captured Next.js server output; add those diagnostics only, then use the next exact CI run to identify the underlying route/runtime error. This diagnostic test-only change does not modify OPAQUE route behavior or GOV-ARCH-009 SDK scope.
 
 - Turbopack diagnostic result: PR Shared CI Run 52786176474 / Job 163387383562 showed the exact root cause. Next.js dev compilation failed in packages/sso-contracts/src/browser.ts because Turbopack could not resolve the relative ./identity.js specifier to identity.ts; the resulting root-layout compile error caused both GET / and POST /api/auth/opaque/recovery/start to return 500. This is not an OPAQUE recovery route or database defect. Change the newly added identity re-exports to extensionless relative source imports for the Next/Turbopack browser and root package entrypoints; retain the diagnostic assertion. Do not alter OPAQUE routes, recovery semantics or test gating.
+
+
+### 125.7 GOV-ARCH-009 exact CI closeout
+
+- Implementation SHA ea396bf63bce0d00edfaee09c4dddb5139da65dc: Push Run 52787135712 succeeded (PR deduplication check; duplicate Shared CI skipped by design); exact PR Shared CI Run 52787144859 / Job 163390680178 passed 46/46 steps, zero failed.
+- Job evidence: G3 package/import/browser/server/change-impact gates and Typecheck passed; unit 153/153, PostgreSQL integration 295/295, isolated OPAQUE login HTTP 1/1, and Next.js production build passed. Drizzle lifecycle/baseline/deploy idempotency, audit ACL/cleanup and static DB no-FK/no-user-trigger checks passed.
+- The OPAQUE HTTP 500 observed on earlier SHAs was caused by Turbopack failing to resolve a .js source specifier from the new contracts browser entry. The final extensionless relative imports corrected compilation; route code and OPAQUE behavior were not changed.
+- Canonical Manifest: 501 tracked blobs; root-tooling 190 / SSO 132 / Calendar 160 / platform-shared 19; 0 REVIEW_REQUIRED. GOV-ARCH-009 is CLOSED. No next item is activated until the closeout documentation commit itself passes exact Push and PR Shared CI; next candidate GOV-ARCH-010 is SSO ownership migration, followed later by Calendar migration.
