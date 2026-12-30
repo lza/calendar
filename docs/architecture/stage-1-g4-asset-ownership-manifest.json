@@ -38,18 +38,8 @@
       "calendar": 159,
       "platform-shared": 11
     },
-    "reviewRequiredCount": 13,
+    "reviewRequiredCount": 11,
     "reviewRequired": [
-      {
-        "path": "app/layout.tsx",
-        "target": "apps/calendar/app/layout.tsx",
-        "note": "全局壳主要承载Calendar导航但混合SSO会话/账户入口；迁移时保留Calendar壳并拆出SSO专属壳。"
-      },
-      {
-        "path": "components/site-header.tsx",
-        "target": "apps/calendar/components/site-header.tsx",
-        "note": "全局壳主要承载Calendar导航但混合SSO会话/账户入口；迁移时保留Calendar壳并拆出SSO专属壳。"
-      },
       {
         "path": "drizzle.config.ts",
         "target": "BLOCKED: 跨域共享Drizzle runtime/schema；G4不拆数据库或迁移权威，需确定唯一承载边界",
@@ -710,8 +700,8 @@
       "target": "apps/calendar/app/layout.tsx",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the root Server Component layout resolves the current user through lib/session and passes the AuthUser result to the client SiteHeader rendered around every route child. This is the Calendar document/root shell, but its composition currently crosses the SSO session boundary. Provisional ownership: Calendar owns document metadata, fonts, global styles and route shell; SSO owns session resolution and account identity presentation, exposed through the approved SSO SDK/contracts boundary (no app-to-app import). Keep REVIEW_REQUIRED until the root shell's loading/error/not-found/template and asset consumers are mapped and anonymous/authenticated rendering plus session-failure tests are assigned."
+      "disposition": "PROPOSED",
+      "note": "G4 shell/session contract accepted at HEAD 73b18c653f45af3ae4da16c8a74fb5969b06cc7d / PR Shared CI Run 52677724430. Calendar owns the root document/layout, metadata, global styles and route shell; server identity is reduced through strict authUserSchema to the browser-safe DTO before crossing into the client tree. Keep the physical package move deferred until Stage 6/7; no workspace or source move is authorized in G4."
     },
     {
       "path": "app/login/page.tsx",
@@ -1216,8 +1206,8 @@
       "target": "apps/calendar/components/site-header.tsx",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): the client header combines Calendar route navigation with SSO login/register entry points, authenticated profile/avatar controls and logout behavior; it consumes AuthUser and pathname state. Provisional ownership: Calendar navigation remains in apps/calendar; identity/account controls must be provided through the SSO browser-facing SDK/contract, not copied into Calendar or imported from apps/sso. Keep REVIEW_REQUIRED until the component is split at that boundary and route-role visibility, keyboard/accessibility, logout, session-expiry and anonymous/authenticated UI tests are mapped."
+      "disposition": "PROPOSED",
+      "note": "G4 shell/session contract accepted at HEAD 73b18c653f45af3ae4da16c8a74fb5969b06cc7d / PR Shared CI Run 52677724430. Calendar owns route navigation and role-specific Calendar links; SSO account presentation/logout is isolated in the SSO-owned AccountMenu using the strict browser-safe AuthUser DTO. Cross-app source imports remain forbidden; consume the future approved SSO browser contract/SDK after Stage 6/7 package separation."
     },
     {
       "path": "config/audit-operation-catalog.json",
@@ -7510,7 +7500,7 @@
         }
       },
       "activeAcceptancePlan": {
-        "status": "CLOSEOUT_CI_PENDING_GOV_API_001",
+        "status": "CLOSED_GOV_API_001",
         "activatedAfter": "GOV-DB-006",
         "routePathCount": 31,
         "httpMethodCount": 39,
@@ -7532,7 +7522,7 @@
           "Cover deferred after() work and SMTP outcomes where the route uses them.",
           "Run as part of default PR Shared CI; an opt-in suite not enabled in Shared CI does not count."
         ],
-        "gate": "All 39 methods are FULLY_ACCEPTED. GOV-API-001 remains ACTIVE only for formal documentation closeout; close only after the exact closeout commit's PR Shared CI succeeds. The 13 existing REVIEW_REQUIRED asset/logger-owner dispositions remain queued and must not be activated before then.",
+        "gate": "GOV-API-001 is CLOSED: all 39 unique HTTP methods are FULLY_ACCEPTED and all 44 audit-failure branches are CI_VERIFIED. The next G4 work remains under GOV-ARCH-004; no new package is activated until the shell closeout documentation commit passes its exact PR Shared CI.",
         "firstBatchAccountManagement": {
           "status": "CI_VERIFIED_FULLY_ACCEPTED",
           "auditedHead": "838b932285cd2f037b07584e0444e81393ff4dc6",
@@ -8027,10 +8017,10 @@
           }
         ],
         "nextAcceptancePackage": {
-          "status": "WAITING_FOR_GOV_API_001_CLOSEOUT_CI_THEN_SELECT_FROM_EXISTING_13_REVIEW_REQUIRED_DISPOSITIONS",
-          "name": "Stage 1 G4 remaining asset/logger-owner disposition",
-          "reviewRequiredCount": 13,
-          "selectionRule": "After this exact closeout commit's PR Shared CI succeeds, inspect the existing 13 manifest entries and choose the largest independently reviewable work package; do not activate or implement one before closeout CI."
+          "status": "WAITING_FOR_GOV_ARCH_004_SHELL_CLOSEOUT_DOC_CI",
+          "name": "GOV-ARCH-004 shell/session browser-safe contract and logout UI acceptance closeout",
+          "reviewRequiredCount": 11,
+          "selectionRule": "After the exact shell closeout documentation commit passes PR Shared CI, select the largest independently reviewable boundary among the remaining 10 Drizzle/database/migration assets. Keep the logger separately USER_ARCHITECTURE_DECISION_REQUIRED; do not create a sixth package or begin workspace/source migration."
         }
       },
       "reconciledAtHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
@@ -21024,7 +21014,7 @@
       ]
     },
     "assetDispositionReview": {
-      "status": "IMPLEMENTED_PENDING_PR_SHARED_CI",
+      "status": "PARTIALLY_CI_VERIFIED",
       "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f",
       "comparedWithAuditedSourceHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
       "sourceTreeComplete": true,
@@ -21135,8 +21125,69 @@
           "hasAvatar",
           "role"
         ],
-        "currentLogoutContract": "POST /api/auth/logout returns { success: true } only after destroyAuthSession resolves; SiteHeader ignores response.ok/body and redirects after any resolved HTTP response; network rejection has no user-visible failure state.",
-        "disposition": "IMPLEMENTED_PENDING_PR_SHARED_CI; SiteHeader/AccountMenu component boundary and strict browser-safe identity/logout contract implemented without workspace creation or source movement."
+        "browserDto": "authUserSchema is strict; rejects sessionId, credentialVersion, device references, token hashes and cookie values.",
+        "componentBoundary": "SiteHeader owns Calendar navigation; SSO-owned AccountMenu owns authenticated account/profile/logout presentation. Browser components import AuthUser as a type only and do not import session/database/security runtime modules.",
+        "logoutClientContract": "POST /api/auth/logout is successful only for response.ok plus exact JSON { success: true }; non-2xx, malformed JSON/body are http-failure; fetch rejection is network-failure/ambiguous. Only success redirects to /login.",
+        "logoutServerContract": "destroyAuthSession must commit before { success: true } and cookie deletion; revocation/audit failure returns HTTP 500 { success: false, code: LOGOUT_UNAVAILABLE } without clearing cookie. Previously revoked-session replay remains idempotently successful.",
+        "menuContract": "Native details/summary keyboard behavior; Escape closes and restores focus; outside pointer and pathname changes close; avatar load failure falls back to icon; pending logout disables duplicate action; HTTP/network failures render distinct accessible role=alert messages.",
+        "tests": {
+          "unit": "tests/logout-client.test.ts — 5 default unit tests for strict DTO, exact success, HTTP/body failure, ambiguous network failure and client/server component boundary.",
+          "http": "tests/opaque-login-http.integration.test.ts — actual isolated Next.js HTTP assertions for logout success/cookie expiry/audit metadata, revoked-session replay, and injected LOGOUT audit failure returning stable 500 with no Set-Cookie, unchanged session and no success audit.",
+          "domAutomation": "No browser DOM automation dependency is installed; menu behavior is protected by source-contract tests and is not represented as browser E2E coverage."
+        },
+        "implementationCommit": "db9ee3a3e44ba27f882175f37d6880f71b1b7369",
+        "verifiedCommit": "73b18c653f45af3ae4da16c8a74fb5969b06cc7d",
+        "prSharedCiRunId": 52677724430,
+        "prSharedCiJobId": 163024028091,
+        "conclusion": "success",
+        "qualityGates": {
+          "governanceUnitTests": 284,
+          "corePostgresIntegrationTests": 153,
+          "isolatedHttpSuites": [
+            "Account Management",
+            "Auth/OPAQUE",
+            "Calendar admin",
+            "Calendar user"
+          ],
+          "typecheck": "success",
+          "drizzleLifecycleBaselineIdempotency": "success",
+          "authAuditAclAndCleanup": "success",
+          "staticDatabasePolicy": "success",
+          "nextProductionBuild": "success",
+          "physicalForeignKeyConstraints": 0,
+          "userDefinedTriggers": 0
+        },
+        "implementedSourceBlobs": [
+          {
+            "path": "app/layout.tsx",
+            "sha": "9837492628926334cefa3cc598ad70b1cce1186d"
+          },
+          {
+            "path": "components/site-header.tsx",
+            "sha": "7dbf768577dc1259935bf95547a849eb7fec4dbe"
+          },
+          {
+            "path": "components/account-menu.tsx",
+            "sha": "eaa8a283eac5ec8a60dc15c254c7d408f563fb8a"
+          },
+          {
+            "path": "lib/logout-client.ts",
+            "sha": "953083488de2edc7b6a4aa47801e9b77f77bd34f"
+          },
+          {
+            "path": "lib/schemas/auth.ts",
+            "sha": "c867f0dcc6e736189c4c92ffd10776548431c7c7"
+          },
+          {
+            "path": "app/api/auth/logout/route.ts",
+            "sha": "42e08f9043fa9e9148a3de603dbe83fb1cab46c3"
+          },
+          {
+            "path": "tests/logout-client.test.ts",
+            "sha": "d3f6743b51a215a6bbdfb5871d6da3a2649e47fb"
+          }
+        ],
+        "disposition": "CI_VERIFIED_G4_BOUNDARY_ACCEPTED; physical workspace/package separation and SSO SDK contract consumption remain deferred to Stage 6/7. No source movement or workspace creation in G4."
       },
       "migrationAuthority": {
         "drizzleConfig": {
@@ -21229,7 +21280,7 @@
         "sixthPackageApproved": false,
         "disposition": "REVIEW_REQUIRED; user architecture decision required before assigning a shared server-runtime owner; do not duplicate or move into app/SDK/config and do not create a sixth package implicitly."
       },
-      "reviewDecision": "This package completes the source-evidence and scheduling reconciliation only. It does not satisfy the acceptance conditions for the 13 assets; all 13 entries remain REVIEW_REQUIRED and workspace/source migration remains blocked."
+      "reviewDecision": "The shell/session G4 boundary is CI_VERIFIED and the two shell entries are now PROPOSED with explicit future package targets; 11 assets remain REVIEW_REQUIRED (10 Drizzle/database/migration assets plus the server logger). This does not authorize workspace creation, source movement, database splitting, migration changes or a sixth package."
     }
   },
   "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
@@ -21485,7 +21536,7 @@
         "userDefinedTriggers": 0
       }
     },
-    "acceptanceBoundary": "All 39 unique HTTP methods are FULLY_ACCEPTED by exact default PR Shared CI evidence; 44 audit-failure branches remain CI_VERIFIED. GOV-API-001 formal governance closure is pending the exact documentation closeout commit's PR Shared CI success.",
+    "acceptanceBoundary": "All 39 unique HTTP methods are FULLY_ACCEPTED by exact default PR Shared CI evidence; 44 audit-failure branches remain CI_VERIFIED. GOV-API-001 is formally CLOSED.",
     "latestFailureBatch": {
       "commit": "adcee4373d845ae494f52f23e326245f6198b0b0",
       "prSharedCiRunId": 52542623584,
@@ -21527,7 +21578,7 @@
       "catchFinallySites": 31,
       "smtpFailureWorkflows": 2,
       "fullyAcceptedMethodCount": 18,
-      "overallFullyAccepted": "18/39"
+      "overallFullyAccepted": "39/39"
     }
   },
   "httpFailureInjection": {

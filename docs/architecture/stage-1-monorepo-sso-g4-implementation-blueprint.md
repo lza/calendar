@@ -3903,3 +3903,40 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - The server logout route returns { success: false, code: LOGOUT_UNAVAILABLE } with HTTP 500 if session revocation or transactional LOGOUT audit fails. Cookie deletion occurs only after revocation resolves; audit failure therefore retains the cookie and rolls back session/artifact state. A previously revoked session is idempotently successful.
 - Menu contract: native details/summary keyboard operation; Escape closes and restores focus; outside pointer and pathname changes close the menu; unavailable avatar image falls back to a user icon; pending logout is disabled; errors use an accessible alert region.
 - Verification: strict DTO and client state-machine unit tests are in the default unit script; the isolated Next.js HTTP suite proves logout success, revoked-session replay, audit-failure stable response, no cookie deletion, unchanged session and absent success audit. Static source-contract assertions protect client/server import separation and menu behavior. Browser DOM automation is not in the current dependency set and is recorded as a limitation rather than claimed.
+
+
+### 119. GOV-ARCH-004 — Shell/session browser-safe contract and logout UI acceptance
+
+#### 119.1 Boundary and ownership disposition
+
+- Scope: `app/layout.tsx`, `components/site-header.tsx`, `components/account-menu.tsx`, `lib/schemas/auth.ts`, `lib/logout-client.ts`, `app/api/auth/logout/route.ts`, and the default unit/isolated HTTP tests.
+- Calendar owns the root document/layout, metadata, global styles, route shell and Calendar navigation. The root Server Component obtains identity through the existing server-only session service and validates the strict `AuthUser` DTO before passing it to browser components.
+- The browser DTO is exactly `id`, `email`, `nickname`, `hasAvatar`, `role`; strict parsing rejects session IDs, credential versions, device references, token hashes, cookie values and other server-only state.
+- `SiteHeader` owns Calendar navigation; SSO account/profile/logout presentation is isolated in SSO-owned `AccountMenu`. Browser components import `AuthUser` as a type only and do not import session, database or security runtime modules.
+- The two existing Manifest entries `app/layout.tsx` and `components/site-header.tsx` move from `REVIEW_REQUIRED` to `PROPOSED` with explicit Calendar ownership and future target paths. This accepts the G4 boundary, not physical package separation. The files remain in the root tree; approved SSO browser contracts/SDK and actual package separation remain Stage 6/7 work.
+
+#### 119.2 Logout outcome and server contract
+
+- Client success requires both `response.ok` and the exact JSON object `{ success: true }`. Non-2xx, invalid JSON or an unexpected/extended body produce `http-failure`; fetch rejection produces `network-failure`, an ambiguous outcome. Only confirmed success redirects to `/login`.
+- Pending state prevents duplicate submissions. HTTP and network failures retain the current page and display distinct safe, accessible feedback.
+- The server route returns success only after `destroyAuthSession` resolves. If revocation or transactional LOGOUT audit persistence fails, it returns HTTP 500 with `{ success: false, code: "LOGOUT_UNAVAILABLE" }`; cookie deletion is not reached. Previously revoked-session replay remains idempotently successful.
+
+#### 119.3 Account menu behavior and test limits
+
+- Native `details/summary` provides keyboard-operable menu disclosure. Escape closes and restores focus; outside pointer and pathname changes close the menu. Avatar load failure falls back to a neutral user icon. Pending logout is disabled and failures use an accessible `role="alert"` region.
+- `tests/logout-client.test.ts` contributes five default unit tests for strict DTO allowlisting, exact logout success, HTTP/body failures, ambiguous network failure and browser/server component boundaries.
+- The default isolated Auth/OPAQUE Next.js HTTP suite proves logout success and cookie expiry, audit metadata, revoked-session replay, and injected LOGOUT audit failure with stable HTTP 500 body, no Set-Cookie, unchanged session and no SUCCESS audit.
+- Browser DOM automation is not present in the dependency set. The package does not claim browser E2E evidence; menu behavior is covered by source-contract tests and remains a limitation for later E2E acceptance.
+
+#### 119.4 Exact PR Shared CI evidence
+
+- Implementation HEAD `db9ee3a3e44ba27f882175f37d6880f71b1b7369` initially failed only the monorepo asset ownership gate because three new tracked paths were not registered. The same work package corrected the canonical Manifest (tracked blobs 481 → 484; SSO owner count 127 → 130) without changing runtime behavior.
+- Corrected HEAD `73b18c653f45af3ae4da16c8a74fb5969b06cc7d` PR Shared CI Run `52677724430` / Job `163024028091`: completed / success; all 46 primary CI steps succeeded.
+- The default suite passed 284/284 governance/unit tests and 153/153 core PostgreSQL integration tests. All four isolated HTTP suites passed: Account Management, Auth/OPAQUE, Calendar admin and Calendar user. Typecheck, Drizzle lifecycle/empty baseline/idempotency, AuthAuditEvent ACL and cleanup, static DB policy, zero physical foreign keys, zero user-defined triggers and Next.js production build all passed.
+- The isolated Auth/OPAQUE HTTP suite includes the actual logout success, replay and injected audit-failure assertions. PR Agent Review was skipped because PR #72 remains Draft; it is not represented as an executed gate.
+
+#### 119.5 Closeout boundary and next selection
+
+- The shell/session browser-safe boundary and logout UI acceptance sub-package is CI_VERIFIED. The two shell Manifest entries are resolved to PROPOSED with physical package moves explicitly deferred; 11 Manifest entries remain REVIEW_REQUIRED (10 DB/runtime/schema/migration assets and one logger asset).
+- This package does not create a workspace, move source, split databases, alter schemas/migrations, approve a sixth package or implement Stage 2–10 work.
+- Keep GOV-ARCH-004 as the sole active governance work item only for this closeout documentation commit's exact PR Shared CI. After it passes, select the largest independently reviewable remaining DB/runtime/schema/migration boundary. Keep the logger separately USER_ARCHITECTURE_DECISION_REQUIRED until the user decides its platform runtime ownership. Stage 1 G4 remains IN_PROGRESS.
