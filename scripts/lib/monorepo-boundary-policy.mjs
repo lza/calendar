@@ -559,6 +559,43 @@ export function globalChangePaths() {
 }
 
 
+const APPROVED_WORKSPACE_PATHS = [
+  "apps/sso",
+  "apps/calendar",
+  "packages/sso-contracts",
+  "packages/sso-sdk",
+  "packages/config",
+];
+
+export function validateWorkspaceSet(workspacePaths) {
+  if (!Array.isArray(workspacePaths)) {
+    return ["Workspace package paths must be an array."];
+  }
+  const normalized = workspacePaths.map(value =>
+    typeof value === "string" ? normalize(value) : "",
+  );
+  const errors = [];
+  if (normalized.some(value => value === "")) {
+    errors.push("Workspace package paths must be non-empty strings.");
+  }
+  const actual = new Set(normalized.filter(Boolean));
+  if (actual.size !== normalized.length) {
+    errors.push("Workspace package paths must be unique.");
+  }
+  const approved = new Set(APPROVED_WORKSPACE_PATHS);
+  for (const expected of APPROVED_WORKSPACE_PATHS) {
+    if (!actual.has(expected)) {
+      errors.push("Missing approved workspace package: " + expected + ".");
+    }
+  }
+  for (const item of actual) {
+    if (!approved.has(item)) {
+      errors.push("Unapproved workspace package: " + item + ".");
+    }
+  }
+  return [...new Set(errors)];
+}
+
 export { packageKind, resolveAlias, resolveLocalSpecifier, findOwner, isClientEntry, isServerOnlySpecifier, inside };
 
 export { hasExportCondition, hasExportSubpath };

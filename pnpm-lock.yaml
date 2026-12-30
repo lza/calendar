@@ -82,6 +82,11 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
+  apps/calendar: {}
+  apps/sso: {}
+  packages/config: {}
+  packages/sso-contracts: {}
+  packages/sso-sdk: {}
 packages:
 
   '@alloc/quick-lru@5.3.0':

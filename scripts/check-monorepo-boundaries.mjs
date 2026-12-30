@@ -9,6 +9,7 @@ import {
   validateRequiredJobCoverage,
   validateSourceBoundaries,
   validateAssetOwnershipManifest,
+  validateWorkspaceSet,
 } from "./lib/monorepo-boundary-policy.mjs";
 
 const root = process.cwd();
@@ -58,6 +59,15 @@ for (const pattern of workspacePatterns.filter(value => value.startsWith("!"))) 
   const excluded = new Set(await expandPattern(pattern.slice(1)));
   for (const item of excluded) workspaceSet.delete(item);
 }
+if (workspacePatterns.length > 0) {
+  const expectedPatterns = ["apps/*", "packages/*"];
+  if (workspacePatterns.length !== expectedPatterns.length ||
+      expectedPatterns.some(pattern => !workspacePatterns.includes(pattern))) {
+    errors.push("pnpm-workspace.yaml must declare exactly apps/* and packages/*.");
+  }
+  errors.push(...validateWorkspaceSet([...workspaceSet].sort()));
+}
+
 const packageManifests = [{ path: ".", manifest: rootManifest }];
 for (const packagePath of [...workspaceSet].sort()) {
   const manifest = JSON.parse(await readFile(path.join(root, packagePath, "package.json"), "utf8"));

@@ -4,11 +4,11 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "569fff728e83f6477df3aebedb24838c4cab15fa",
-    "trackedBlobCount": 484,
+    "trackedBlobCount": 492,
     "generatedAt": "2026-12-30",
     "treeTruncated": false
   },
-  "purpose": "Stage 1 G4 Batch 0 path-level ownership inventory; initial proposal, not a completed importer/runtime audit.",
+  "purpose": "Stage 1 G4 Batch 0 workspace skeleton ownership inventory; all existing tracked paths plus the eight new skeleton/config/workspace paths are registered. PROPOSED remains a target disposition, not a claim of migrated runtime ownership.",
   "ownerValues": [
     "sso",
     "calendar",
@@ -31,12 +31,12 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 484,
+    "trackedBlobCount": 492,
     "ownerCounts": {
-      "root-tooling": 184,
-      "sso": 130,
-      "calendar": 159,
-      "platform-shared": 11
+      "sso": 131,
+      "calendar": 160,
+      "platform-shared": 14,
+      "root-tooling": 187
     },
     "reviewRequiredCount": 0,
     "reviewRequired": []
@@ -701,6 +701,28 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "身份认证、账户、凭据、设备、会话与恢复入口。"
+    },
+    {
+      "path": "apps/calendar/package.json",
+      "owner": "calendar",
+      "domain": "calendar",
+      "runtime": "build",
+      "target": "apps/calendar/package.json",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Batch 0 Calendar workspace skeleton manifest only; existing root runtime remains in place."
+    },
+    {
+      "path": "apps/sso/package.json",
+      "owner": "sso",
+      "domain": "sso-platform",
+      "runtime": "build",
+      "target": "apps/sso/package.json",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Batch 0 SSO workspace skeleton manifest only; no application runtime or source moved."
     },
     {
       "path": "archive/prisma-migrations/20261203000000_init/migration.sql",
@@ -2859,6 +2881,61 @@
       "note": "根级工具链/过渡配置，后续按workspace边界收敛。"
     },
     {
+      "path": "packages/config/package.json",
+      "owner": "root-tooling",
+      "domain": "workspace-tooling",
+      "runtime": "build",
+      "target": "packages/config/package.json",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Shared development configuration package boundary only; no application runtime."
+    },
+    {
+      "path": "packages/config/tsconfig.base.json",
+      "owner": "root-tooling",
+      "domain": "workspace-tooling",
+      "runtime": "build",
+      "target": "packages/config/tsconfig.base.json",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Canonical strict TypeScript development baseline; root tsconfig.base.json forwards to this shared config."
+    },
+    {
+      "path": "packages/sso-contracts/package.json",
+      "owner": "platform-shared",
+      "domain": "sso-contracts",
+      "runtime": "build",
+      "target": "packages/sso-contracts/package.json",
+      "shared": true,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Pure cross-application SSO contract package boundary; no database or app runtime dependencies."
+    },
+    {
+      "path": "packages/sso-contracts/src/index.ts",
+      "owner": "platform-shared",
+      "domain": "sso-contracts",
+      "runtime": "build",
+      "target": "packages/sso-contracts/src/index.ts",
+      "shared": true,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Compile-time branded subject and tenant identifiers only; no runtime behavior or persistence representation."
+    },
+    {
+      "path": "packages/sso-sdk/package.json",
+      "owner": "platform-shared",
+      "domain": "sso-sdk",
+      "runtime": "build",
+      "target": "packages/sso-sdk/package.json",
+      "shared": true,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Reserved SSO SDK workspace manifest; no SDK runtime implementation or exports introduced in Batch 0."
+    },
+    {
       "path": "pnpm-lock.yaml",
       "owner": "root-tooling",
       "domain": "workspace-tooling",
@@ -2868,6 +2945,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级工具链/过渡配置，后续按workspace边界收敛。"
+    },
+    {
+      "path": "pnpm-workspace.yaml",
+      "owner": "root-tooling",
+      "domain": "workspace-tooling",
+      "runtime": "build",
+      "target": "pnpm-workspace.yaml",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Declares only apps/* and packages/*; resolves exactly the five approved workspace manifests."
     },
     {
       "path": "postcss.config.mjs",

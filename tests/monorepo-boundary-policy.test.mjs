@@ -10,6 +10,7 @@ import {
   validateRequiredJobCoverage,
   validateSourceBoundaries,
   validateAssetOwnershipManifest,
+  validateWorkspaceSet,
   packageKind,
   resolveAlias,
   resolveLocalSpecifier,
@@ -787,3 +788,21 @@ test("rejects malformed summary and missing review arrays", () => {
   assert.ok(malformedReview.some(error => error.includes("reviewRequired paths do not match entries")));
 });
 
+
+test("accepts exactly the five approved workspace package paths", () => {
+  const expected = [
+    "apps/sso",
+    "apps/calendar",
+    "packages/sso-contracts",
+    "packages/sso-sdk",
+    "packages/config",
+  ];
+  assert.deepEqual(validateWorkspaceSet(expected), []);
+  const duplicate = validateWorkspaceSet([...expected, "apps/sso"]);
+  assert.ok(duplicate.some(error => error.includes("must be unique")));
+  const invalid = validateWorkspaceSet(["apps/sso", "apps/extra", null]);
+  assert.ok(invalid.some(error => error.includes("non-empty strings")));
+  assert.ok(invalid.some(error => error.includes("Missing approved workspace package")));
+  assert.ok(invalid.some(error => error.includes("Unapproved workspace package")));
+  assert.ok(validateWorkspaceSet(null).some(error => error.includes("must be an array")));
+});

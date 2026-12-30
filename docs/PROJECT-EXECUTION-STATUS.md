@@ -6,7 +6,7 @@
 > 最后核对：2026-12-30  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（当前 GOV-ARCH-005：Batch 0 workspace skeleton 与工具链）。GOV-API-001 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 persistence execution-boundary package 已由 commit 929ebdd93af96929ee118f3af65400e76e48c950 / PR Shared CI Run 52713270643 成功验收；job 163140496868 44/44 steps success。13/13 Manifest entries 均有 evidence-backed disposition；Node logger 获准临时保留在根目录，作为唯一、显式登记的 root-runtime 例外，永久归属待 Stage 6/7 复核。PR #72 保持 Open / Draft / Unmerged；当前只允许 G4 Batch 0 workspace skeleton，不拆分物理 DB、不迁移业务源码；阶段 2–10 尚未准入。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（当前 GOV-ARCH-005：Batch 0 workspace skeleton 与工具链（代码实现完成，精确 CI 待验收））。GOV-API-001 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 persistence execution-boundary package 已由 commit 929ebdd93af96929ee118f3af65400e76e48c950 / PR Shared CI Run 52713270643 成功验收；job 163140496868 44/44 steps success。13/13 Manifest entries 均有 evidence-backed disposition；Node logger 获准临时保留在根目录，作为唯一、显式登记的 root-runtime 例外，永久归属待 Stage 6/7 复核。PR #72 保持 Open / Draft / Unmerged；当前只允许 G4 Batch 0 workspace skeleton，不拆分物理 DB、不迁移业务源码；阶段 2–10 尚未准入。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -7491,3 +7491,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The failure was limited to the matrix validator: GOV-ARCH-004's evidence cell wrapped the word `Run` and run number in Markdown backticks, so the strict `Run <digits>` recognizer did not match; GOV-ARCH-005's status lacked an explicit lifecycle state; planned package paths were written without the validator's planned-path marker; and a descriptive phrase containing `scripts/typecheck/build/test` was lexically interpreted as a repository path.
 - Corrected the matrix without creating implementation files: run identifiers are plain text; GOV-ARCH-005 explicitly declares PENDING and ACTIVE; not-yet-created paths are marked 待创建; command orchestration is described without a path-like string. No checker was weakened and no implementation status was promoted.
 - Next exact Push CI and PR Shared CI must validate this correction before GOV-ARCH-005 implementation begins. Current ACTIVE remains GOV-ARCH-005; PR #72 remains Open / Draft / Unmerged.
+
+
+## 2026-12-30 — GOV-ARCH-005 Batch 0 workspace skeleton implementation submitted; exact CI pending
+
+- The documentation correction prerequisite SHA `d44c39231325fd0557e6a2651b361fadaab1ac87` passed Push CI Run `52719188374` and exact PR Shared CI Run `52719196135`. PR #72 remained Open / Draft / Unmerged.
+- Implemented the complete Batch 0 package in one commit: exact two-pattern pnpm workspace declaration; exactly five private package manifests; compile-time-only SSO contracts; shared strict TypeScript config package with root compatibility forwarding; five empty workspace lockfile importers; exact-five workspace validation in the existing G3 scanner; positive/negative tests; and canonical Manifest path/owner/runtime parity.
+- Root package dependencies, root scripts, business source locations, Next.js runtime, Drizzle schema/migrations and database authority remain unchanged. No sixth package, app runtime, physical DB split, independent credentials/migrations, local DB or local test was introduced.
+- Canonical Manifest now covers 492 tracked blobs with zero REVIEW_REQUIRED entries; owner counts are recomputed from all entries. GOV-ARCH-005 remains the only ACTIVE work item and is IMPLEMENTED / PENDING exact Push + PR Shared CI. Do not activate Batch 1 until both exact runs succeed.
+- GOV-API-001 remains CLOSED: 31 Route Handler files / 39 unique methods; 39/39 FULLY_ACCEPTED; 0/39 without default suite; 44 audit-failure branches CI_VERIFIED. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
+- No local database or local tests were executed.
