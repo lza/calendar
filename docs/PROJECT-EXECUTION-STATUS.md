@@ -6,7 +6,7 @@
 > 最后核对：2026-12-29  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 shell/session acceptance 已由 Run 52677724430 success；10 个 Drizzle/database/runtime/schema/migration assets 已完成 source/consumer review（10/10 assets、52/52 consumers unchanged），本轮正在关闭其 temporary-root disposition。12/13 Manifest entries 已有 PROPOSED disposition；唯一剩余 REVIEW_REQUIRED 为 logger，需用户架构决定。PR #72 保持 Open / Draft / Unmerged；workspace/source migration、DB split 仍禁止；阶段 2–10 尚未准入。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 shell/session acceptance Run 52677724430 success；10 个 Drizzle/database/runtime/schema/migration assets 的 temporary-root disposition Run 52682769233 success。12/13 Manifest entries 已有 evidence-backed disposition；唯一剩余 REVIEW_REQUIRED 为 Node logger，当前 ACTIVE 等待用户架构决定。PR #72 保持 Open / Draft / Unmerged；workspace/source migration 与 DB split 仍禁止；阶段 2–10 尚未准入。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -48,7 +48,7 @@
 
 | 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
 |---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（GOV-ARCH-004：Drizzle/DB authority 与 logger disposition）** | GOV-API-001 39/39 HTTP 方法已关闭；shell/session contract 已 CI_VERIFIED。10 个 Drizzle/DB assets 已完成 source/consumer review 并提出 temporary-root disposition；仅 logger 仍需用户决定。当前仍为 root-only 单体，尚未创建 workspace 或移动业务源码。 |
+| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（GOV-ARCH-004：logger runtime ownership decision）** | GOV-API-001 39/39 HTTP 方法已关闭；shell/session 与 10 个 DB-authority disposition 子包均已通过精确 PR Shared CI。12/13 Manifest entries 已有处置；仅 logger 仍需用户决定。当前仍为 root-only 单体，尚未创建 workspace 或移动业务源码。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
@@ -59,7 +59,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已 CLOSED（39/39 HTTP methods FULLY_ACCEPTED；44 audit-failure branches CI_VERIFIED）。Shell/session package 的精确 PR Shared CI Run `52677724430` success。当前唯一 ACTIVE 为 GOV-ARCH-004 的 10-asset Drizzle/database/runtime/schema/migration disposition closeout；10/10 asset blobs 与 52/52 direct consumer blobs unchanged，12/13 Manifest entries 已有 PROPOSED disposition，logger 为唯一用户架构决策阻塞。等待本次 exact PR Shared CI 后再激活 logger decision work. workspace/source migration 与 DB split 仍禁止；阶段 2–10 未准入。阶段 4/5 既有成果仅作候选证据，轮到相应阶段重新核验。生产迁移与部署留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已 CLOSED（39/39 HTTP methods FULLY_ACCEPTED；44 audit-failure branches CI_VERIFIED）。Shell/session package Run `52677724430` success；10-asset DB-authority disposition commit `60f81ecf43711f753a911d42229b19ef013d5ed7` / Run `52682769233` success。当前唯一 ACTIVE 为 GOV-ARCH-004 logger runtime ownership decision，等待用户决定目标承载边界；12/13 Manifest entries 已有 evidence-backed disposition。不得创建第六 package、复制/移动 logger 或提前启动 workspace/source migration 与 DB split；阶段 2–10 未准入。阶段 4/5 既有成果仅作候选证据，轮到相应阶段重新核验。生产迁移与部署留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -7429,3 +7429,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - All ten assets now receive PROPOSED temporary-root dispositions. Stage 5 verifies Drizzle-first empty baseline, schema parity and ORM authority; Stage 6/7 own independent physical databases, app clients/schema/enums/validators, migration histories and ACLs. No workspace creation, source move, SQL/schema/migration edit, DB split or generic shared DB package is authorized in G4.
 - Together with the two shell entries, 12/13 Manifest entries now have explicit evidence-backed dispositions. The only remaining REVIEW_REQUIRED asset is `lib/observability/logger.ts`: Node stdout/stderr runtime, sole direct importer `lib/db/client.ts`, two logEvent call sites, no approved generic server-runtime package. Do not duplicate it, move it into config/SDK or create a sixth package without user approval.
 - GOV-ARCH-004 remains the sole ACTIVE item only for this DB-authority disposition closeout commit's exact PR Shared CI. After it succeeds, the next item is the explicit logger runtime ownership decision. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local DB/tests are claimed.
+
+
+## 2026-12-30 — GOV-ARCH-004 ten-asset Drizzle authority disposition exact PR Shared CI closeout
+
+- Exact disposition HEAD `60f81ecf43711f753a911d42229b19ef013d5ed7` / PR Shared CI Run `52682769233` / Job `163040596126`: completed / success, 46/46 primary steps succeeded.
+- The run passed 284/284 governance/unit tests, 153/153 core PostgreSQL integration tests and all four default isolated HTTP suites. Typecheck, Drizzle lifecycle/empty-baseline/deploy-idempotency, AuthAuditEvent ACL/cleanup, static DB policy and Next.js production build passed. Temporary test-only audit triggers were removed; zero physical foreign keys and zero user-defined triggers remained.
+- All ten DB/runtime/schema/migration assets now have CI-verified PROPOSED temporary-root dispositions; 10/10 source blobs and 52/52 direct DB-client consumer blobs were unchanged from the evidence review baseline. Shell/session two assets are also dispositioned, so 12/13 Manifest entries have evidence-backed dispositions.
+- Only `lib/observability/logger.ts` remains REVIEW_REQUIRED. It is Node stdout/stderr-only, has one direct importer (`lib/db/client.ts`) and two call sites. No approved generic server-runtime owner exists; no sixth package is approved.
+- GOV-ARCH-004 remains the sole ACTIVE item, now awaiting the user architecture decision on logger runtime ownership. No other work item is activated. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged. No local database/tests are claimed.

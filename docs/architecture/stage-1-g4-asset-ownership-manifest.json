@@ -7967,13 +7967,13 @@
           }
         ],
         "nextAcceptancePackage": {
-          "status": "WAITING_FOR_GOV_ARCH_004_DB_AUTHORITY_CLOSEOUT_CI",
-          "name": "GOV-ARCH-004 10-asset Drizzle/database/runtime/schema/migration boundary review closeout",
+          "status": "USER_ARCHITECTURE_DECISION_REQUIRED_LOGGER",
+          "name": "GOV-ARCH-004 server logger runtime ownership decision",
           "reviewRequiredCount": 1,
           "remainingReviewRequired": [
             "lib/observability/logger.ts"
           ],
-          "selectionRule": "After the exact DB-authority closeout documentation commit passes PR Shared CI, the sole remaining asset is the server logger. Do not assign a platform package or create a sixth package without the user's architecture decision."
+          "selectionRule": "The 10-asset Drizzle/database/runtime/schema/migration disposition package is CLOSED by exact PR Shared CI Run 52682769233. The only remaining G4 asset is the Node-only logger imported solely by lib/db/client.ts. Ask the user to decide its target owner/package before any move, duplication or new package."
         }
       },
       "reconciledAtHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
@@ -21175,7 +21175,7 @@
             "INSERT"
           ]
         },
-        "disposition": "PROPOSED temporary root maintenance authority through Stage 5; preserve the single combined 24-table schema and two-entry journal during G4; Stage 6/7 establish independent SSO/Calendar physical databases, migrator credentials, ACLs and migration histories."
+        "disposition": "CI_VERIFIED_PROPOSED temporary root maintenance authority through Stage 5; preserve the single combined schema and two-entry journal during G4; Stage 6/7 establish independent SSO/Calendar physical databases, migrator credentials, ACLs and migration histories."
       },
       "dbRuntimeSchema": {
         "poolCount": 1,
@@ -21219,7 +21219,7 @@
           "productionCallSitesFound": false,
           "httpDtoSubstitutionAllowed": false
         },
-        "disposition": "PROPOSED temporary root mixed Drizzle runtime/schema authority; Stage 5 verifies ORM and baseline parity; Stage 6/7 split clients, table/enums/validators and runtime ownership after physical DB separation."
+        "disposition": "CI_VERIFIED_PROPOSED temporary root mixed Drizzle runtime/schema authority; Stage 5 verifies ORM and baseline parity; Stage 6/7 split clients, tables/enums/validators and runtime ownership after physical DB separation."
       },
       "logger": {
         "directImporters": [
@@ -21233,7 +21233,7 @@
         "sixthPackageApproved": false,
         "disposition": "REVIEW_REQUIRED; user architecture decision required before assigning a shared server-runtime owner; do not duplicate or move into app/SDK/config and do not create a sixth package implicitly."
       },
-      "reviewDecision": "12 of 13 G4 asset entries now have evidence-backed PROPOSED dispositions: two shell assets (CI verified) and ten Drizzle/database/runtime/schema/migration assets (source and consumer parity verified). The sole remaining REVIEW_REQUIRED asset is lib/observability/logger.ts, whose platform runtime owner requires a user architecture decision. Workspace creation, source movement, DB splitting, migration edits and sixth-package creation remain prohibited in Stage 1 G4.",
+      "reviewDecision": "12 of 13 G4 asset entries have CI-verified or source-evidence-backed PROPOSED dispositions: two shell assets and ten Drizzle/database/runtime/schema/migration assets. The sole remaining REVIEW_REQUIRED asset is lib/observability/logger.ts, whose platform runtime owner requires a user architecture decision. Workspace creation, source movement, DB splitting, migration edits and sixth-package creation remain prohibited in Stage 1 G4.",
       "lastDispositionReviewHead": "c131e3bedd52945c31fadf5fe34a5bfb2b05271b",
       "dbRuntimeSchemaMigration": {
         "verifiedAtHead": "c131e3bedd52945c31fadf5fe34a5bfb2b05271b",
@@ -21397,7 +21397,11 @@
           "ciJobId": 163036320170,
           "conclusion": "success"
         },
-        "disposition": "PROPOSED temporary root authority for the current combined 24-table database. Stage 5 owns Drizzle-first empty-baseline/parity and ORM authority verification; Stage 6/7 own physical DB separation, app-specific runtime/schema/migration histories and ACLs. No Stage 1 G4 source movement, migration modification, DB split or package creation."
+        "disposition": "CI_VERIFIED_PROPOSED temporary root authority for the current combined 24-table database. Stage 5 owns Drizzle-first empty-baseline/parity and ORM authority verification; Stage 6/7 own physical DB separation, app-specific runtime/schema/migration histories and ACLs. No Stage 1 G4 source movement, migration modification, DB split or package creation.",
+        "dispositionCommit": "60f81ecf43711f753a911d42229b19ef013d5ed7",
+        "prSharedCiRunId": 52682769233,
+        "prSharedCiJobId": 163040596126,
+        "conclusion": "success"
       }
     }
   },
