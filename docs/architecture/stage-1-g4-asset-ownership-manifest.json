@@ -5580,7 +5580,15 @@
       "caveats": [
         "This was a full text-level scan of the listed source files, not a persisted TypeScript AST import graph or transitive dependency/call graph.",
         "Relative/dynamic imports and runtime behavior still require the existing G3 AST boundary gate and targeted route/transaction review."
-      ]
+      ],
+      "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f",
+      "sourceBlobParityFromAuditedHead": {
+        "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
+        "verifiedHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f",
+        "scopedCodeBlobsCompared": 233,
+        "unchanged": 233,
+        "treeTruncated": false
+      }
     },
     "routeHandlerAudit": {
       "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
@@ -9730,9 +9738,11 @@
           "app/register/page.tsx",
           "app/reset-password/page.tsx"
         ],
-        "result": "Only one root layout exists in the audited app tree; no nested layout/loading/error/not-found/template files were present. Root shell therefore wraps all 12 page entrypoints."
+        "result": "Only one root layout exists in the audited app tree; no nested layout/loading/error/not-found/template files were present. Root shell therefore wraps all 12 page entrypoints.",
+        "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f"
       },
-      "dtoBoundaryFinding": "AuthUser Zod schema includes id/email/nickname/hasAvatar/role; SiteHeader consumes nickname/hasAvatar/role and does not render email. Server layout resolves session and passes AuthUser|null. The DTO is imported from a root lib schema module today; package ownership is not yet assigned."
+      "dtoBoundaryFinding": "AuthUser Zod schema includes id/email/nickname/hasAvatar/role; SiteHeader consumes nickname/hasAvatar/role and does not render email. Server layout resolves session and passes AuthUser|null. The DTO is imported from a root lib schema module today; package ownership is not yet assigned.",
+      "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f"
     },
     "opaqueRecoveryCompletionAudit": {
       "auditedHead": "cf946902fa790d58183d4d929024414f586ad2fe",
@@ -10359,7 +10369,8 @@
         "These are evidence-backed scheduling/retention classifications, not permission to move files or change package graph.",
         "The manifest disposition remains REVIEW_REQUIRED for all 13 entries until the listed acceptance conditions are met; no blocker is silently cleared.",
         "No sixth package, workspace manifest, source move, database split, migration change or runtime behavior change is authorized."
-      ]
+      ],
+      "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f"
     },
     "calendarRouteAcceptanceAudit": {
       "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
@@ -20964,6 +20975,214 @@
         "PR Shared CI success verifies the exact documented HEAD; it does not prove production database/catalog state or opt-in HTTP suites that were not enabled.",
         "PR #72 remains Open / Draft / Unmerged."
       ]
+    },
+    "assetDispositionReview": {
+      "status": "EVIDENCE_RECONCILED_ACCEPTANCE_OPEN",
+      "verifiedAtHead": "148bc9d4a873874ffafc2c3c0dc73c213fcc358f",
+      "comparedWithAuditedSourceHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
+      "sourceTreeComplete": true,
+      "sourceBlobParity": {
+        "reviewAssetsCompared": 13,
+        "reviewAssetsUnchanged": 13,
+        "directDbClientConsumersCompared": 52,
+        "directDbClientConsumersUnchanged": 52,
+        "scopedCodeBlobsCompared": 233,
+        "scopedCodeBlobsUnchanged": 233
+      },
+      "sourceBlobs": [
+        {
+          "path": "app/layout.tsx",
+          "sha": "94570603be0751c8d78a416b6d59c2d7c8d8f3af",
+          "group": "shell"
+        },
+        {
+          "path": "components/site-header.tsx",
+          "sha": "f6b06dbac5158ac58bebceda442c443c66d2ee96",
+          "group": "shell"
+        },
+        {
+          "path": "drizzle.config.ts",
+          "sha": "650813f21cc9f0cf24ca37bcd2baf0295a240d3b",
+          "group": "migration-authority"
+        },
+        {
+          "path": "drizzle/migrations/0000_kind_madrox.sql",
+          "sha": "4ae8a795698bcb203690de29798ee42dc9f6433a",
+          "group": "migration-authority"
+        },
+        {
+          "path": "drizzle/migrations/0001_audit_ledger_runtime_acl.sql",
+          "sha": "04992aa06d2a275529c764d870c91a86e0055b74",
+          "group": "migration-authority"
+        },
+        {
+          "path": "drizzle/migrations/meta/0000_snapshot.json",
+          "sha": "5de917fba5e5ab9fed6aad3f0ac8ee1b25210331",
+          "group": "migration-authority"
+        },
+        {
+          "path": "drizzle/migrations/meta/0001_snapshot.json",
+          "sha": "414668b3b4938da02697beaedc6c2456c26d7eed",
+          "group": "migration-authority"
+        },
+        {
+          "path": "drizzle/migrations/meta/_journal.json",
+          "sha": "912c2f09e9ece2f5087a48e71c2a60a8af371e58",
+          "group": "migration-authority"
+        },
+        {
+          "path": "lib/db/client.ts",
+          "sha": "2d7405046dd31f0ad60ba2493aff2392b912b96c",
+          "group": "db-runtime-schema"
+        },
+        {
+          "path": "lib/db/schema/enums.ts",
+          "sha": "1d2319031be08cf6a3855499b96541136042cd0b",
+          "group": "db-runtime-schema"
+        },
+        {
+          "path": "lib/db/schema/index.ts",
+          "sha": "f75adda7dcb40feae5b26ff86dc84b79e4045875",
+          "group": "db-runtime-schema"
+        },
+        {
+          "path": "lib/db/schema/validators.ts",
+          "sha": "cf1d3cfb971f8691b5fb6aedd2b95eb14b8d9e70",
+          "group": "db-runtime-schema"
+        },
+        {
+          "path": "lib/observability/logger.ts",
+          "sha": "a7233f62d79dd6bfd498e193cc5093dc1175f4d7",
+          "group": "logger"
+        }
+      ],
+      "directDbClientConsumers": {
+        "libCount": 26,
+        "appCount": 26,
+        "total": 52,
+        "calendarDomainCount": 8,
+        "ssoDomainCount": 44,
+        "calendarDomainLib": [
+          "lib/calendar-drizzle.ts",
+          "lib/calendar-version-drizzle.ts",
+          "lib/holiday-data.ts",
+          "lib/security/calendar-audit.ts"
+        ],
+        "calendarDomainApp": [
+          "app/admin/festivals/page.tsx",
+          "app/admin/holidays/page.tsx",
+          "app/api/festivals/route.ts",
+          "app/calendar/[year]/page.tsx"
+        ],
+        "fullConsumerListsRemainIn": "reviewAudit.directImportScan.dbClientImporters"
+      },
+      "shell": {
+        "rootLayout": "app/layout.tsx",
+        "rootLayoutConsumers": 12,
+        "appTreeBlobCount": 46,
+        "nestedLayoutLoadingErrorNotFoundTemplateFiles": 0,
+        "identityDtoFields": [
+          "id",
+          "email",
+          "nickname",
+          "hasAvatar",
+          "role"
+        ],
+        "currentLogoutContract": "POST /api/auth/logout returns { success: true } only after destroyAuthSession resolves; SiteHeader ignores response.ok/body and redirects after any resolved HTTP response; network rejection has no user-visible failure state.",
+        "disposition": "REVIEW_REQUIRED; Calendar shell/navigation remains Calendar-owned; SSO account/session presentation must be separated behind an approved browser-safe identity contract and tested before source movement."
+      },
+      "migrationAuthority": {
+        "drizzleConfig": {
+          "schema": "./lib/db/schema/index.ts",
+          "output": "./drizzle/migrations",
+          "credential": "MIGRATION_DATABASE_URL"
+        },
+        "rootScripts": [
+          "db:init",
+          "db:reset",
+          "db:migrate",
+          "db:deploy",
+          "db:studio"
+        ],
+        "migrationFiles": [
+          "drizzle/migrations/0000_kind_madrox.sql",
+          "drizzle/migrations/0001_audit_ledger_runtime_acl.sql"
+        ],
+        "snapshotParity": {
+          "snapshot0000Tables": 24,
+          "snapshot0000Enums": 10,
+          "snapshot0001Tables": 24,
+          "snapshot0001Enums": 10,
+          "tableAndEnumSetsEqual": true
+        },
+        "journalEntryCount": 2,
+        "aclRoles": {
+          "migrator": "calendar_migrator",
+          "runtime": "calendar_runtime",
+          "authAuditEventRuntimePrivileges": [
+            "SELECT",
+            "INSERT"
+          ]
+        },
+        "disposition": "REVIEW_REQUIRED; preserve one root maintenance authority unchanged through Stage 1 G4; Stage 5 verifies Drizzle-first empty baseline/parity; Stage 6/7 create independent app histories only after physical database ownership is established."
+      },
+      "dbRuntimeSchema": {
+        "poolCount": 1,
+        "drizzleInstanceCount": 1,
+        "connectionEnv": "DATABASE_URL",
+        "schemaEntry": "lib/db/schema/index.ts",
+        "schemaModules": [
+          "calendar.ts",
+          "auth-core.ts",
+          "auth-keys.ts",
+          "auth-security.ts",
+          "auth-recovery.ts",
+          "opaque-login-state.ts",
+          "password-reset.ts",
+          "validators.ts"
+        ],
+        "tableCount": 24,
+        "enumCount": 10,
+        "enumOwnership": {
+          "shared": [
+            "UserRole"
+          ],
+          "calendar": [
+            "CustomFestivalScope"
+          ],
+          "sso": [
+            "AuthChallengeStatus",
+            "AuthDeviceStatus",
+            "AuthKeyPurpose",
+            "AuthKeyRotationStatus",
+            "AuthKeyStatus",
+            "AuthScheme",
+            "OpaqueAccountRecoveryStatus",
+            "SecureChannelStatus"
+          ]
+        },
+        "persistenceValidators": {
+          "generatedSchemaCount": 72,
+          "tableCount": 24,
+          "onlyConfirmedImporter": "tests/drizzle-zod-schema.test.ts",
+          "productionCallSitesFound": false,
+          "httpDtoSubstitutionAllowed": false
+        },
+        "disposition": "REVIEW_REQUIRED; retain one mixed root runtime/schema in Stage 1 G4; Stage 5 verifies ORM/schema/validator authority; Stage 6/7 assign per-app clients, tables, enums and validators after separate physical databases."
+      },
+      "logger": {
+        "directImporters": [
+          "lib/db/client.ts"
+        ],
+        "logEventCallSites": 2,
+        "runtime": "Node process.stdout/process.stderr",
+        "browserSafe": false,
+        "serviceNameDefault": "carve-time-calendar",
+        "owner": "UNRESOLVED",
+        "sixthPackageApproved": false,
+        "disposition": "REVIEW_REQUIRED; user architecture decision required before assigning a shared server-runtime owner; do not duplicate or move into app/SDK/config and do not create a sixth package implicitly."
+      },
+      "reviewDecision": "This package completes the source-evidence and scheduling reconciliation only. It does not satisfy the acceptance conditions for the 13 assets; all 13 entries remain REVIEW_REQUIRED and workspace/source migration remains blocked."
     }
   },
   "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
