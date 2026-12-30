@@ -3,8 +3,8 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "95f6f3a10116ffb9c57396aaf6cff60aaccdfb09",
-    "trackedBlobCount": 498,
+    "commit": "a58c722dfe11157c84ed5e8b2f3a5ddd2c28a6af",
+    "trackedBlobCount": 499,
     "generatedAt": "2026-12-30",
     "treeTruncated": false
   },
@@ -31,12 +31,12 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 498,
+    "trackedBlobCount": 499,
     "ownerCounts": {
       "sso": 132,
       "calendar": 160,
       "platform-shared": 18,
-      "root-tooling": 188
+      "root-tooling": 189
     },
     "reviewRequiredCount": 0,
     "reviewRequired": []
@@ -1306,6 +1306,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "全项目研发执行顺序与批次治理决策文档；由 ADR-034 规范化，不是业务模块运行时资产。"
+    },
+    {
+      "path": "docs/architecture/ADR-035-sso-sdk-compatibility-boundary.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/ADR-035-sso-sdk-compatibility-boundary.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Authoritative SSO SDK/compatibility boundary decision; governance documentation, not business runtime."
     },
     {
       "path": "docs/architecture/data-ownership-map.md",
