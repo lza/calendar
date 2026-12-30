@@ -2900,7 +2900,7 @@
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "Canonical strict TypeScript development baseline; root tsconfig.base.json forwards to this shared config."
+      "note": "Shared TypeScript configuration entry point; it extends the sole canonical root tsconfig.base.json baseline, preserving repository TypeScript policy."
     },
     {
       "path": "packages/sso-contracts/package.json",

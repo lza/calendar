@@ -7509,3 +7509,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Failure evidence from Job `163166588630`: `ReferenceError: Cannot access 'errors' before initialization` at the new workspace validation block. Frozen workspace install and all preceding document/governance checks passed. The scanner did not reach its package/manifest/typecheck/test/build stages.
 - Correction moves workspace validation after package graph error-array initialization and explicitly distinguishes a missing workspace file (legacy root-only G3 mode) from a present-but-empty workspace declaration (invalid). The exact-five path and pattern rules remain fail closed.
 - This correction remains inside GOV-ARCH-005 Batch 0; no new ACTIVE item is opened. The corrected commit's exact Push and PR Shared CI must both be checked before closure or Batch 1 activation. No local database or local tests were run.
+
+
+## 2026-12-30 — GOV-ARCH-005 TypeScript baseline ownership correction
+
+- Exact PR Shared CI Run `52721385866` passed frozen workspace installation, all document/governance gates, the exact-five G3 boundary scan and its 100% policy coverage test. Typecheck then failed because `packages/config/tsconfig.base.json` did not extend the repository's canonical root TypeScript baseline.
+- Corrected the authority direction: restore root `tsconfig.base.json` to its original strict compiler settings; make `packages/config/tsconfig.base.json` a thin forwarder extending `../../tsconfig.base.json`. The config package continues to expose the forwarder through its explicit `./typescript` export.
+- This preserves the existing repository TypeScript policy and prevents duplicate compiler-option authorities. No package count, dependency edge, business source path, lockfile dependency, DB schema/migration or runtime behavior changed.
+- The correction remains within GOV-ARCH-005 Batch 0. The new exact Push and PR Shared CI results are required before closure or Batch 1 activation. No local database or local tests were run.
