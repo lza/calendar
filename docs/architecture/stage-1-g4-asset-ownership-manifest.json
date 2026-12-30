@@ -38,14 +38,8 @@
       "calendar": 159,
       "platform-shared": 11
     },
-    "reviewRequiredCount": 1,
-    "reviewRequired": [
-      {
-        "path": "lib/observability/logger.ts",
-        "target": "BLOCKED: 跨域server logger无获批runtime共享package",
-        "note": "共享观测runtime不得复制，需确认承载边界。"
-      }
-    ]
+    "reviewRequiredCount": 0,
+    "reviewRequired": []
   },
   "entries": [
     {
@@ -2297,11 +2291,11 @@
       "owner": "platform-shared",
       "domain": "observability",
       "runtime": "server",
-      "target": "BLOCKED: 跨域server logger无获批runtime共享package",
+      "target": "ROOT TEMPORARY PLATFORM SERVER OBSERVABILITY RUNTIME; retain the existing lib/observability/logger.ts path as an explicitly approved temporary root-runtime exception through Stage 1 G4; reassess ownership before Stage 6/7 database/client separation.",
       "shared": true,
       "splitRequired": true,
-      "disposition": "REVIEW_REQUIRED",
-      "note": "Evidence review (HEAD 8609f2200734ddda39071016f42c894aaea066e3): this is a Node server stdout/stderr logEvent implementation. The recorded 228-source scan found lib/db/client.ts as its only direct importer and the database pool initialization/error paths as its only call sites. The logger is therefore not a browser SDK, app UI component or development config. Keep REVIEW_REQUIRED because the approved five-package G4 target has no generic server-runtime package and placing this platform observability primitive in apps/sso, apps/calendar, sso-sdk or config would violate ownership/dependency semantics or force app coupling. Do not duplicate it or create an unapproved sixth package; record the platform runtime ownership decision as a G4 blocker."
+      "disposition": "PROPOSED",
+      "note": "User-approved temporary root ownership (2026-12-30). Source evidence: Node-only structured logger writes to process.stdout/process.stderr; the complete 228-source text scan records lib/db/client.ts as the sole direct importer and two pool lifecycle/error call sites, with no other logEvent references. Keep one implementation at the existing root path; do not duplicate, move into apps/sso/apps/calendar/sso-sdk/config, or create a sixth package. This is a temporary G4 disposition, not a permanent shared-runtime/package decision. Reassess before Stage 6/7 physical DB/client separation."
     },
     {
       "path": "lib/opaque-account-recovery-email.ts",
@@ -5460,15 +5454,15 @@
       {
         "path": "lib/observability/logger.ts",
         "evidence": "Node server logger writes structured records to process.stdout/process.stderr; lib/db/client.ts is a confirmed direct importer. Repository-wide complete importer proof is not yet available.",
-        "decision": "Keep REVIEW_REQUIRED; do not duplicate the server logger or move it into sso-sdk/config. No approved generic runtime package currently exists in the five-package G4 target.",
-        "remaining": "Complete exhaustive importer scan and resolve canonical platform observability runtime ownership/contract without expanding the approved workspace package set implicitly."
+        "decision": "User approved temporary root ownership on 2026-12-30. Retain the single Node server logger at lib/observability/logger.ts as an explicitly registered root-runtime exception during Stage 1 G4; do not duplicate it or create a sixth package.",
+        "remaining": "Reassess the logger's canonical runtime owner and path before Stage 6/7 split the current combined database client into app-owned SSO and Calendar clients. This approval is temporary and does not approve a permanent shared runtime package or cross-app dependency."
       }
     ],
     "confirmedDirectDbClientConsumers": "Creates one pg Pool and one Drizzle instance over the aggregate schema and imports the shared logger. Confirmed direct importers include Calendar modules lib/calendar-drizzle.ts and lib/calendar-version-drizzle.ts, plus SSO/session/security modules lib/session.ts, lib/security/auth-persistence.ts, account-devices.ts, account-registration.ts, login-audit.ts, calendar-audit.ts, opaque-login-state.ts, opaque-account-recovery-completion.ts, password-reset.ts, password-change.ts, auth-key-rotation.ts, account-page-audit.ts, account-profile-audit.ts, password-reset-request-audit.ts, opaque-recovery-code-store.ts, and device-enrollment.ts.",
     "limitations": [
       "The 228-file scan establishes direct path-alias importer evidence but is not a transitive import graph or database transaction call graph.",
-      "All 13 REVIEW_REQUIRED dispositions remain blocking; no workspace/package creation or source movement is authorized.",
-      "Canonical observability runtime ownership remains unresolved.",
+      "All 13 asset ownership dispositions are now recorded; no workspace/package creation or source movement is authorized until the remaining Stage 1 G4 gates are satisfied.",
+      "The logger has a user-approved temporary root-runtime disposition; its permanent owner remains deferred for reassessment before Stage 6/7.",
       "All 31 Route Handler methods/direct service imports are inventoried, but per-route HTTP behavior assertions remain incomplete.",
       "The 24-table first-pass table→service map is not a statement-level SQL read/write map or transitive transaction/helper graph.",
       "Current Shared CI skips the opt-in OPAQUE HTTP integration scenario; only feature-disabled OPAQUE login handler tests execute in the unit suite.",

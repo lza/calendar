@@ -112,3 +112,8 @@
 - 本文件为阶段 1 G1 的只读证据与差距分流产物，不表示任何后续阶段设计/实现/CI/发布验收完成。
 - 本文件提交后，必须登记在 `DOCUMENT-STATUS-REGISTRY.json` 和全局架构规范索引；ADR-031 / GOV-ARCH-004 / 中央矩阵 / 项目执行台账须同步。
 - 状态：APPROVED（用户确认复审建议）；DOCUMENTED（本文件提交后）；IMPLEMENTED / CI_VERIFIED / RELEASE_ACCEPTED：PENDING。
+
+
+## Addendum — temporary root ownership for the server logger (2026-12-30)
+
+The user approved a temporary root-runtime disposition for `lib/observability/logger.ts`. Keep the existing Node stdout/stderr structured logger at its current root path as one implementation during Stage 1 G4. The source scan records `lib/db/client.ts` as the sole direct importer and two pool lifecycle/error call sites. This is a temporary path/ownership exception only: it does not approve a sixth workspace package, a permanent shared-runtime package, logger duplication, or movement into either app, SDK or config. Reassess the canonical owner and path before Stage 6/7 split the current combined database client and physical databases. This decision resolves the outstanding logger ownership question but does not close Stage 1 G4 or authorize workspace creation/source movement.

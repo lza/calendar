@@ -3988,3 +3988,12 @@ The exact CI run's isolated PostgreSQL logs and HTTP assertions support 42 uniqu
 - Together with the two shell assets, 12/13 Manifest review entries now have evidence-backed dispositions. The sole remaining `REVIEW_REQUIRED` entry is `lib/observability/logger.ts`.
 - The logger is a Node stdout/stderr runtime, imported directly only by `lib/db/client.ts`, with two `logEvent` call sites. There is no approved generic server-runtime owner and no sixth package is approved. Do not duplicate it, move it into `packages/config` or `packages/sso-sdk`, or assign it to either app without an explicit architecture decision.
 - GOV-ARCH-004 remains the sole ACTIVE work item, now blocked on the user architecture decision for logger ownership. No other package is activated. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
+
+
+## Logger temporary-root ownership decision (2026-12-30)
+
+- **Decision:** User approved retaining the existing `lib/observability/logger.ts` at its current root path as an explicitly registered temporary root-runtime exception during Stage 1 G4.
+- **Evidence:** The logger is Node-only and writes structured records to process stdout/stderr. The repository-wide 228-source text scan identifies `lib/db/client.ts` as its sole direct importer and two pool lifecycle/error call sites; no other `logEvent` references were found in that scan. The scan is direct text evidence, not a transitive AST/runtime graph proof.
+- **Constraints:** Keep one implementation; do not duplicate it, create a sixth package, or move it into `apps/sso`, `apps/calendar`, `packages/sso-sdk`, or `packages/config`. Do not change logger code or runtime behavior as part of this disposition. This does not approve a permanent shared server-runtime package.
+- **Reassessment:** Revisit the canonical logger owner/path before Stage 6/7 separate SSO and Calendar physical databases and app-owned DB clients. The temporary root exception does not authorize new root business/runtime assets.
+- **G4 effect:** All 13 existing Manifest review entries now have explicit dispositions. This closes the logger ownership decision blocker only; it does not close Stage 1 G4 or authorize workspace creation/source movement. The next G4 work package must be selected serially after this documentation commit's exact PR Shared CI succeeds.
