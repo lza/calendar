@@ -16,8 +16,10 @@ const root = process.cwd();
 const rootManifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const workspacePath = path.join(root, "pnpm-workspace.yaml");
 let workspacePatterns = [];
+let workspaceManifestPresent = false;
 try {
   const workspace = parseYaml(await readFile(workspacePath, "utf8"));
+  workspaceManifestPresent = true;
   if (!Array.isArray(workspace?.packages)) throw new Error("pnpm-workspace.yaml must declare a packages array.");
   workspacePatterns = workspace.packages.filter(pattern => typeof pattern === "string");
 } catch (error) {
@@ -59,15 +61,6 @@ for (const pattern of workspacePatterns.filter(value => value.startsWith("!"))) 
   const excluded = new Set(await expandPattern(pattern.slice(1)));
   for (const item of excluded) workspaceSet.delete(item);
 }
-if (workspacePatterns.length > 0) {
-  const expectedPatterns = ["apps/*", "packages/*"];
-  if (workspacePatterns.length !== expectedPatterns.length ||
-      expectedPatterns.some(pattern => !workspacePatterns.includes(pattern))) {
-    errors.push("pnpm-workspace.yaml must declare exactly apps/* and packages/*.");
-  }
-  errors.push(...validateWorkspaceSet([...workspaceSet].sort()));
-}
-
 const packageManifests = [{ path: ".", manifest: rootManifest }];
 for (const packagePath of [...workspaceSet].sort()) {
   const manifest = JSON.parse(await readFile(path.join(root, packagePath, "package.json"), "utf8"));
@@ -75,6 +68,14 @@ for (const packagePath of [...workspaceSet].sort()) {
 }
 
 const errors = validatePackageGraph(packageManifests);
+if (workspaceManifestPresent) {
+  const expectedPatterns = ["apps/*", "packages/*"];
+  if (workspacePatterns.length !== expectedPatterns.length ||
+      expectedPatterns.some(pattern => !workspacePatterns.includes(pattern))) {
+    errors.push("pnpm-workspace.yaml must declare exactly apps/* and packages/*.");
+  }
+  errors.push(...validateWorkspaceSet([...workspaceSet].sort()));
+}
 const assetManifestPath = path.join(root, "docs/architecture/stage-1-g4-asset-ownership-manifest.json");
 let assetManifest;
 try {

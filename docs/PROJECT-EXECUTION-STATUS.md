@@ -7501,3 +7501,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Canonical Manifest now covers 492 tracked blobs with zero REVIEW_REQUIRED entries; owner counts are recomputed from all entries. GOV-ARCH-005 remains the only ACTIVE work item and is IMPLEMENTED / PENDING exact Push + PR Shared CI. Do not activate Batch 1 until both exact runs succeed.
 - GOV-API-001 remains CLOSED: 31 Route Handler files / 39 unique methods; 39/39 FULLY_ACCEPTED; 0/39 without default suite; 44 audit-failure branches CI_VERIFIED. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. PR #72 remains Open / Draft / Unmerged.
 - No local database or local tests were executed.
+
+
+## 2026-12-30 — GOV-ARCH-005 Batch 0 G3 scanner CI failure and in-package correction
+
+- Initial implementation commit `3ba60f792629289477ccc33f944e8ff1b81485f7`: Push workflow Run `52721027440` succeeded only for the branch/PR deduplication check and skipped the duplicate Shared CI job; exact PR Shared CI Run `52721034275` failed at the existing Monorepo G3 boundary step.
+- Failure evidence from Job `163166588630`: `ReferenceError: Cannot access 'errors' before initialization` at the new workspace validation block. Frozen workspace install and all preceding document/governance checks passed. The scanner did not reach its package/manifest/typecheck/test/build stages.
+- Correction moves workspace validation after package graph error-array initialization and explicitly distinguishes a missing workspace file (legacy root-only G3 mode) from a present-but-empty workspace declaration (invalid). The exact-five path and pattern rules remain fail closed.
+- This correction remains inside GOV-ARCH-005 Batch 0; no new ACTIVE item is opened. The corrected commit's exact Push and PR Shared CI must both be checked before closure or Batch 1 activation. No local database or local tests were run.
