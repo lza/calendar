@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "313880ad2e8bffad8798762d5cc6e649478821d5",
+    "commit": "569fff728e83f6477df3aebedb24838c4cab15fa",
     "trackedBlobCount": 484,
     "generatedAt": "2026-12-30",
     "treeTruncated": false
@@ -9640,7 +9640,7 @@
         },
         {
           "path": "tests/opaque-login-http.integration.test.ts",
-          "sha": "a445ac35a57ceca5c5544cc6e627fe1a074fc717"
+          "sha": "751ee00a56a7420425b5085259275e986310c503"
         },
         {
           "path": "tests/logout-client.test.ts",
@@ -11092,7 +11092,7 @@
       }
     },
     "calendarAdminRouteAcceptanceAudit": {
-      "auditedHead": "ca0f32a2534a21e1e42b93fcbbcdf4a444b03ef5",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
       "auditedAt": "2026-12-30",
       "status": "HTTP_FULLY_ACCEPTED",
       "methods": [
@@ -11551,7 +11551,7 @@
           },
           {
             "path": "app/api/admin/china-festivals/[id]/route.ts",
-            "sha": "bab7d76a462db8bc3848e89ee0d6972a4bb8dab5"
+            "sha": "b90df6507d501303b42bb8cbca96f2d202e038a3"
           },
           {
             "path": "app/api/admin/holiday-rules/[id]/route.ts",
@@ -11825,18 +11825,24 @@
         },
         "auditFailureBranchesPreserved": 15,
         "methodsFullyAccepted": 10
+      },
+      "sourceDriftReview": {
+        "route": "app/api/admin/china-festivals/[id]/route.ts",
+        "sourceSha": "b90df6507d501303b42bb8cbca96f2d202e038a3",
+        "change": "Reject empty PATCH objects with HTTP 422 before persistence; no new DB statement.",
+        "test": "tests/calendar-admin-http.integration.test.ts asserts empty PATCH returns 422."
       }
     },
     "ssoRouteAcceptanceAudit": {
-      "auditedHead": "9ef0f013ca2b8be2004d643dcf40f82f6f8919c4",
-      "auditedAt": "2026-12-28",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+      "auditedAt": "2026-12-30",
       "status": "ALL_18_CATALOG_METHODS_HAVE_DEFAULT_PR_SHARED_CI_HTTP_EXECUTION_PARTIAL_ACCEPTANCE_OPEN",
       "handlerCount": 18,
       "methodCount": 18,
       "sourceBlobs": [
         {
           "path": "app/api/account/opaque-recovery-codes/route.ts",
-          "sha": "ccd59428fd50c7fe065e5c313482a1bba46fd85b"
+          "sha": "3573a5b006f9ba3917067ac42c67c25f75b52195"
         },
         {
           "path": "app/api/account/password/route.ts",
@@ -11868,7 +11874,7 @@
         },
         {
           "path": "app/api/auth/logout/route.ts",
-          "sha": "c6a439398fc1186941e0621b3fda4424de65adda"
+          "sha": "42e08f9043fa9e9148a3de603dbe83fb1cab46c3"
         },
         {
           "path": "app/api/auth/opaque/registration/start/route.ts",
@@ -12306,7 +12312,13 @@
           "conclusion": "success",
           "acceptance": "Suite execution only; failure-injection/catch/rollback branches remain pending."
         }
-      ]
+      ],
+      "sourceDriftReview": {
+        "route": "app/api/auth/logout/route.ts",
+        "sourceSha": "42e08f9043fa9e9148a3de603dbe83fb1cab46c3",
+        "change": "Return HTTP 500 LOGOUT_UNAVAILABLE on revocation/audit failure; do not report success or clear cookie.",
+        "test": "tests/opaque-login-http.integration.test.ts asserts failed logout returns 500, no Set-Cookie, and persisted session remains unrevoked."
+      }
     },
     "schemaColumnInventory": {
       "auditedHead": "8eb377896aa95a41715fae08e4398c228259f0fa",
@@ -14283,8 +14295,8 @@
       ]
     },
     "passwordResetTransactionAndRouteFollowup": {
-      "auditedHead": "6c1cbc0d36818c0454ae42c1d8deb8b3f0346825",
-      "auditedAt": "2026-12-27",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+      "auditedAt": "2026-12-30",
       "status": "PARTIAL_PASSWORD_RESET_TRANSACTION_AND_ROUTE_EVIDENCE",
       "sourceFiles": [
         {
@@ -14317,7 +14329,7 @@
         },
         {
           "path": "tests/opaque-login-http.integration.test.ts",
-          "sha": "21683ab1e9990c2202717060f3568cd183386344"
+          "sha": "751ee00a56a7420425b5085259275e986310c503"
         },
         {
           "path": "tests/password-credential-audit.integration.test.ts",
@@ -14325,7 +14337,7 @@
         },
         {
           "path": "config/audit-operation-catalog.json",
-          "sha": "1e23396ac2543b4f6b1ad657da82cafa5640eaef"
+          "sha": "ee802304f3781def27a21fa4942464b7343c361d"
         },
         {
           "path": "lib/security/auth-audit-metadata.ts",
@@ -14602,15 +14614,15 @@
       ]
     },
     "repositoryQueryPatternScan": {
-      "auditedHead": "07d80baf11514464bda434998d278d842fa633a3",
-      "auditedAt": "2026-12-27",
-      "status": "PARTIAL_REPOSITORY_WIDE_LINE_PATTERN_SCAN",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+      "auditedAt": "2026-12-30",
+      "status": "CURRENT_HEAD_RECONCILED_PARTIAL_REPOSITORY_WIDE_LINE_PATTERN_SCAN",
       "scope": {
-        "lib": 72,
+        "lib": 73,
         "appApiRouteHandlers": 31,
-        "scripts": 44,
-        "tests": 58,
-        "total": 205,
+        "scripts": 45,
+        "tests": 63,
+        "total": 212,
         "additionalServerComponentFilesInspected": 1
       },
       "matchedFiles": {
@@ -14711,13 +14723,16 @@
         "The tests scan found whole-row read or SQL pattern matches in 26 test/helper files; these are test read sets and not production query evidence.",
         "No literal SELECT * pattern matched in the scanned lines; this is not a proof of absence for dynamically assembled, split or helper-generated SQL.",
         "The §35 follow-up maps all declared columns versus caller-consumed/serialized fields for the two newly discovered holiday-data reads and the Calendar year page ChinaFestival read; no projection narrowing was made.",
-        "§35.2 traces additional admin history, ChinaFestival response, and version mutation consumers; admin DTOs intentionally consume most/all row fields, while version mutation helpers have caller-local projection candidates."
+        "§35.2 traces additional admin history, ChinaFestival response, and version mutation consumers; admin DTOs intentionally consume most/all row fields, while version mutation helpers have caller-local projection candidates.",
+        "The prior 205-file scan was reconciled against the current 212-file source scope: one added lib file, one added script, and five added test files. The new lib/script files contain no persistence statements; the five added HTTP/policy tests contain test-only DB fixtures/readbacks and do not add production query owners.",
+        "Current diffs to the two changed Route Handlers add empty PATCH-body rejection and fail-closed logout response handling; neither adds a production SQL/Drizzle statement. The new HTTP integration suites assert database before/after state and are separate from production query evidence."
       ],
       "limitations": [
         "This is a line-pattern scan, not TypeScript AST analysis or a SQL parser; multiline/computed/dynamic query assembly and reflective dispatch may be missed.",
         "It does not close transitive caller reachability, transaction/helper call graphs, object spreads, computed property access or per-column CRUD.",
         "Schema-module sql template expressions include DDL/check constraints and must not be counted as runtime query statements.",
-        "The additional Server Component review is targeted to the Calendar year page, not a complete scan of every app page/layout."
+        "The additional Server Component review is targeted to the Calendar year page, not a complete scan of every app page/layout.",
+        "The 212-file scan remains lexical/source-pattern evidence, not a SQL parser or whole-program AST/call graph proof."
       ],
       "nextSteps": [
         "Map caller-consumed fields for lib/holiday-data.ts and app/calendar/[year]/page.tsx, including DTO serialization and all table columns read.",
@@ -14776,7 +14791,7 @@
         },
         {
           "path": "app/api/admin/china-festivals/[id]/route.ts",
-          "sha": "bab7d76a462db8bc3848e89ee0d6972a4bb8dab5"
+          "sha": "b90df6507d501303b42bb8cbca96f2d202e038a3"
         },
         {
           "path": "app/api/admin/annual-schedules/[id]/route.ts",
@@ -15337,8 +15352,8 @@
       }
     },
     "ssoPersistenceFollowup": {
-      "auditedHead": "d0c75d819d5e829c87009dfd7f80d94f2fd63a24",
-      "auditedAt": "2026-12-27",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+      "auditedAt": "2026-12-30",
       "status": "PARTIAL_TARGETED_SOURCE_REVIEW",
       "sourceFiles": [
         {
@@ -15475,7 +15490,7 @@
           },
           {
             "path": "docs/security/kek-rotation-runbook.md",
-            "sha": "86a74a11e4b6c405309fa90abf7c0b410e4696d7"
+            "sha": "f7c6073516847da385714fe871de11b030cae63b"
           }
         ],
         "routeFindings": [
@@ -15573,11 +15588,11 @@
           "sourceFiles": [
             {
               "path": "tests/opaque-login-http.integration.test.ts",
-              "sha": "21683ab1e9990c2202717060f3568cd183386344"
+              "sha": "751ee00a56a7420425b5085259275e986310c503"
             },
             {
               "path": ".github/workflows/ci-checks.yml",
-              "sha": "20ce4a1b3b49bdaa89e078e74db6da91d68aef1e"
+              "sha": "9a0c1202fa3be6e0813d6803c119ff3409b88ca5"
             },
             {
               "path": ".github/workflows/ci-pr.yml",
@@ -16024,7 +16039,7 @@
         },
         {
           "path": "app/api/auth/logout/route.ts",
-          "sha": "c6a439398fc1186941e0621b3fda4424de65adda"
+          "sha": "42e08f9043fa9e9148a3de603dbe83fb1cab46c3"
         },
         {
           "path": "app/api/auth/device-enrollment/start/route.ts",
@@ -17386,8 +17401,8 @@
       ]
     },
     "operationalScriptOwnershipCrosswalk": {
-      "status": "PARTIAL_REMAINING_OPERATIONAL_SCRIPT_OWNERSHIP_CROSSWALK",
-      "auditedHead": "f0783bdc62fdc86a5aaac859f238676914f3f322",
+      "status": "PARTIAL_CURRENT_SHA_RECONCILED",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
       "scope": "Fifteen remaining operational/setup scripts and their package.json entrypoints; read-only source inspection only.",
       "sourceBlobs": [
         {
@@ -17432,7 +17447,7 @@
         },
         {
           "path": "scripts/run-integration-tests.mjs",
-          "sha": "2c325a91887b4aa2ed8be8424831fc5ec02d0086"
+          "sha": "0ad7b94e44f79dc9b8ae2ab109d976c23cb07e6e"
         },
         {
           "path": "scripts/seed-opaque-test-account.ts",
@@ -17459,7 +17474,8 @@
         "OPAQUE malformed-input stress uses seven isolated child processes and 5,000 malformed calls per entrypoint with memory/timeout guards and valid recovery handshake; it is not part of always-on Shared CI.",
         "Integration runner executes audit-trigger cleanup after the integration process and reports cleanup failure independently.",
         "Legacy Ubuntu deployment assumes one Next.js app, one Docker Compose PostgreSQL service and one combined database; Stage 10 must replace or retire it.",
-        "Font sync is Calendar Web build-time asset generation and deletes the prior output directory before remote downloads complete."
+        "Font sync is Calendar Web build-time asset generation and deletes the prior output directory before remote downloads complete.",
+        "Current scripts/run-integration-tests.mjs runs core integration files first, then tests/opaque-login-http.integration.test.ts as a separate child process, then test audit-trigger cleanup. CI sets OPAQUE_HTTP_TEST_ENABLED=true. The isolated HTTP suite therefore runs in default Shared CI, not merely as a manual/opt-in test."
       ],
       "ownership": {
         "rootTooling": [
@@ -17488,8 +17504,10 @@
         "No script was executed; no local database, key file, container stack or deployment target was created or modified.",
         "The OPAQUE stress harness is manual and does not establish that malformed-input stress is part of Shared CI.",
         "The role provisioning sequence has partial-application risk if an intermediate DDL statement fails.",
-        "The font synchronization script can leave a partial asset directory after a failed remote download."
-      ]
+        "The font synchronization script can leave a partial asset directory after a failed remote download.",
+        "Role provisioning still applies sequential DDL without one encompassing transaction; font sync can leave a partial generated asset directory; legacy backup/restore/deploy scripts remain Stage 10 review items."
+      ],
+      "auditedAt": "2026-12-30"
     },
     "calendarQueryGrowthAndVersionLockCrosswalk": {
       "status": "PARTIAL_STAGE_7_QUERY_GROWTH_FOLLOWUP",
@@ -17583,7 +17601,7 @@
         },
         {
           "path": "app/api/account/opaque-recovery-codes/route.ts",
-          "sha": "ccd59428fd50c7fe065e5c313482a1bba46fd85b"
+          "sha": "3573a5b006f9ba3917067ac42c67c25f75b52195"
         },
         {
           "path": "tests/account-page-audit.integration.test.ts",
@@ -17922,11 +17940,11 @@
       ]
     },
     "drizzleZodProductionCallSiteAudit": {
-      "auditedHead": "a48198a984e0a274b0f39ad82dca8d7ccd7a4ce3",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
       "treeSha": "fcf83c7aa34b085b052615dd7a34ec812f364fd1",
       "trackedBlobCount": 475,
       "treeTruncated": false,
-      "auditedAt": "2026-12-28",
+      "auditedAt": "2026-12-30",
       "status": "NO_PRODUCTION_CALL_SITES_FOUND_IN_AUDITED_SCOPE",
       "inspectedScope": {
         "routeHandlers": {
@@ -17956,7 +17974,7 @@
         },
         {
           "path": "package.json",
-          "sha": "55ae5b81855dd8bf0b916fed8596ee6da22f1a17"
+          "sha": "9a3dd6ea32f62ac74ad50c90c12b6d8835976167"
         }
       ],
       "acceptance": [
@@ -17972,9 +17990,9 @@
       ]
     },
     "schemaUsageGapTriage": {
-      "auditedHead": "b7c789de098d1c3121165e4790f223f2f025cf3c",
-      "auditedAt": "2026-12-28",
-      "status": "PARTIAL_MECHANICAL_RECONCILIATION",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+      "auditedAt": "2026-12-30",
+      "status": "CROSSWALK_PARITY_COMPLETE_WITH_EXPLICIT_PENDING_LIFECYCLES",
       "basis": {
         "schemaColumnInventoryHead": "8eb377896aa95a41715fae08e4398c228259f0fa",
         "serviceFieldUsageAuditHead": "8eb377896aa95a41715fae08e4398c228259f0fa",
@@ -18275,8 +18293,8 @@
       ],
       "fieldCrosswalkParityAudit": {
         "status": "EXACT_24_TABLE_225_COLUMN_CROSSWALK_MATCH",
-        "auditedHead": "ecab155d4997ac1c6e4cf714cb373f1350f68623",
-        "auditedAt": "2026-12-28",
+        "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+        "auditedAt": "2026-12-30",
         "method": "Programmatically compare every table/column in schemaColumnInventory against the existing domain-specific per-table field evidence arrays, declared/mapped column inventories, SecureChannel columnEvidence, and calendar version insert/database-default field sets.",
         "totals": {
           "schemaTableCount": 24,
@@ -18404,12 +18422,119 @@
         "interpretation": [
           "All 225 schema columns have an exact corresponding field-level or declared lifecycle entry in an existing table-specific crosswalk; the comparison found no missing or extra table/column names.",
           "This is coverage parity, not a claim that all lifecycle paths are implemented or fully proven. Explicit PENDING dispositions remain for fields with no established writer/reader, incomplete lifecycle, database-default-only evidence, fixture-only use, or unresolved transaction/caller behavior.",
-          "The 71 unobserved entries in the earlier positive property-reference scan remain scan signals, not unused-column findings. The per-table crosswalk supplies additional evidence paths or preserves explicit PENDING status."
+          "The 71 unobserved entries in the earlier positive property-reference scan remain scan signals, not unused-column findings. The per-table crosswalk supplies additional evidence paths or preserves explicit PENDING status.",
+          "Reconciliation at the current source baseline re-confirmed exact 24/24 table and 225/225 column-name coverage across the existing domain-specific crosswalks. This does not promote any PENDING lifecycle entry to complete."
         ],
         "limitations": [
           "The comparison validates manifest-to-manifest column identity and coverage, not runtime database catalog parity.",
           "It does not resolve all transitive/dynamic caller paths, prove all CRUD operations exist, or replace named integration-test assertions.",
           "No schema, runtime, migration, test behavior, local database, or deployment was changed or executed."
+        ]
+      },
+      "lifecycleDispositionAudit": {
+        "status": "ALL_225_COLUMNS_HAVE_EVIDENCE_ENTRY; EXPLICIT_PENDING_LIFECYCLES_RETAINED",
+        "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+        "totals": {
+          "tableCount": 24,
+          "columnCount": 225,
+          "positivePropertyScanObserved": 154,
+          "positivePropertyScanUnobserved": 71,
+          "unobservedAreUnused": false
+        },
+        "explicitPending": [
+          {
+            "table": "User",
+            "columns": [
+              "updatedAt"
+            ],
+            "reason": "General production update semantics not established."
+          },
+          {
+            "table": "UserCredential",
+            "columns": [
+              "authScheme",
+              "migratedAt"
+            ],
+            "reason": "Complete scheme transition writer and migratedAt lifecycle not established."
+          },
+          {
+            "table": "AuthDevice",
+            "columns": [
+              "lastSeenAt"
+            ],
+            "reason": "Production writer not established."
+          },
+          {
+            "table": "OpaqueServerKeyVersion",
+            "columns": [
+              "retiredAt"
+            ],
+            "reason": "Retirement writer not established."
+          },
+          {
+            "table": "AuthKeyRotation",
+            "columns": [
+              "failureCode",
+              "completedAt"
+            ],
+            "reason": "Rotation execution/terminal lifecycle remains incomplete."
+          },
+          {
+            "table": "RecoveryChallenge",
+            "columns": [
+              "id",
+              "expiresAt",
+              "createdAt"
+            ],
+            "reason": "Production issuance owner/insert lifecycle not established in bounded review."
+          },
+          {
+            "table": "SecureChannel",
+            "columns": [
+              "keyVersion",
+              "wrappedTrafficKeys",
+              "noncePrefixClient",
+              "noncePrefixServer",
+              "policyVersion",
+              "requestCount",
+              "bytesClientToServer",
+              "bytesServerToClient",
+              "lastActivityAt",
+              "expiresAt",
+              "createdAt"
+            ],
+            "reason": "Production creation, negotiation, counters and expiry enforcement remain unestablished; revocation path is mapped."
+          }
+        ],
+        "explicitNonPending": [
+          {
+            "table": "OpaqueRegistrationChallenge",
+            "column": "createdAt",
+            "classification": "DATABASE_DEFAULT"
+          },
+          {
+            "table": "PasswordResetToken",
+            "column": "createdAt",
+            "classification": "DATABASE_DEFAULT"
+          },
+          {
+            "table": "AnnualHolidaySchedule",
+            "column": "importedById",
+            "classification": "WRITE_ONLY_LOGICAL_ACTOR_REFERENCE; no admin-history read projection found in bounded review"
+          }
+        ],
+        "readSidePending": [
+          {
+            "table": "AuthAuditEvent",
+            "area": "production query/admin UI/retention/export",
+            "targetStage": 9,
+            "owner": "platform audit governance"
+          }
+        ],
+        "limitations": [
+          "Field crosswalk coverage is not proof every CRUD path exists.",
+          "No live PostgreSQL catalog was queried in this source review.",
+          "Dynamic/computed SQL and reflective dispatch remain bounded exceptions; no unused-column inference is permitted."
         ]
       }
     },
@@ -19611,9 +19736,9 @@
       ]
     },
     "opaqueRecoveryCodeLifecycleCrosswalk": {
-      "auditedHead": "d78b094b60311b09539ac9dc94a7799ee7235a19",
-      "auditedAt": "2026-12-28",
-      "status": "PRODUCTION_ISSUANCE_ROTATION_AND_CONSUMPTION_FIELD_TRANSACTION_TEST_CROSSWALK",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+      "auditedAt": "2026-12-30",
+      "status": "PRODUCTION_ISSUANCE_ROTATION_CONSUMPTION_AND_COLD_PROCESS_HTTP_CROSSWALK_PENDING_CI",
       "sourceBlobs": {
         "lib/db/schema/auth-recovery.ts": "b44b5c13b06e2a1da538e6edece69419a75f22c6",
         "lib/security/opaque-recovery-code-store.ts": "909ae319046db3bc4770507f9b8b6410afc58cfc",
@@ -19761,7 +19886,8 @@
           "OPAQUE_RECOVERY_CODES_ROTATED"
         ],
         "assertionSummary": "Both INITIAL and ROTATE final audit-append failures were injected through the isolated Next.js HTTP process; database rows and the fresh OPAQUE login-state claim rolled back atomically."
-      }
+      },
+      "coldProcessTest": "tests/opaque-login-http.integration.test.ts restarts the actual Next.js process between proof persistence and recovery-code HTTP issuance; existing replay/rotation/audit rollback assertions retained."
     },
     "opaqueAccountRecoveryTokenRegistrationLifecycleCrosswalk": {
       "auditedHead": "828e8dae55f7aa053240c2d1a3ef9b90103f627e",
@@ -20623,9 +20749,9 @@
       ]
     },
     "transactionCallbackBodyAudit": {
-      "status": "BOUNDED_CALLBACK_BODY_REVIEW_COMPLETE_WITH_INDIRECT_PROVIDER_IO_OPEN",
-      "auditedHead": "33c4312f2df1ff212064f7bf863d12936a5b9b7d",
-      "auditedAt": "2026-12-28",
+      "status": "BOUNDED_CALLBACK_BODY_REVIEW_COMPLETE_WITH_COLD_PROVIDER_PREINITIALIZATION_PENDING_CI",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+      "auditedAt": "2026-12-30",
       "scope": [
         "23 transaction-owning library modules from the existing transaction-helper inventory.",
         "All 50 literal transaction callback bodies in those modules.",
@@ -20736,11 +20862,11 @@
           "cookie/session browser API",
           "key-provider API"
         ],
-        "note": "Bounded source-body inspection only; does not establish absence of indirect helper/callback I/O."
+        "note": "No direct external I/O was found in the 50 literal callback bodies. The only confirmed indirect filesystem path is now preinitialized before the recovery-code transaction; exact cold-process HTTP test is added and awaits CI."
       },
       "indirectBoundaryFindings": [
         {
-          "status": "PENDING_COLD_PROVIDER_FILESYSTEM_IO_CAN_OCCUR_INSIDE_TRANSACTION",
+          "status": "PREINITIALIZATION_ADDED_OUTSIDE_TRANSACTION_PENDING_CI",
           "route": "app/api/account/opaque-recovery-codes/route.ts",
           "callChain": [
             "replaceOpaqueRecoveryCodeSet(db, ..., consumeFreshAuthorization)",
@@ -20758,7 +20884,7 @@
             "lib/security/key-provider-factory.ts",
             "lib/security/file-key-provider.ts"
           ],
-          "condition": "The key provider is lazily initialized in the current process. If this route reaches the callback with providerPromise unset (for example after a process restart), FileKeyProvider.create runs while the replacement transaction is open.",
+          "condition": "The route now awaits getKeyProvider() after credential validation and before replaceOpaqueRecoveryCodeSet opens its PostgreSQL transaction. The transaction callback's consumeOpaqueLoginState and withOpaqueServer calls reuse the already initialized process-local provider; a failed preinitialization aborts before the transaction.",
           "filesystemOperations": [
             "realpath",
             "lstat",
@@ -20768,8 +20894,8 @@
             "fileHandle.close"
           ],
           "protocolBoundary": "OPAQUE finishLogin is awaited in the same callback but is in-process protocol computation, not an HTTP request.",
-          "classification": "Filesystem boundary remains unresolved; do not classify this transaction path as DB-only.",
-          "implementationDisposition": "Evidence-only; no runtime change or transaction redesign in this work package."
+          "classification": "No protected key-file filesystem initialization is expected inside this transaction after the prewarm; OPAQUE finishLogin remains local protocol computation.",
+          "implementationDisposition": "Route-level provider preinitialization added; exact cold-process HTTP CI remains pending."
         }
       ],
       "reviewedIndirectHelpers": [
@@ -20801,7 +20927,7 @@
       "tests": [
         {
           "path": "tests/opaque-login-http.integration.test.ts",
-          "finding": "Covers recovery-code issue/rotation/replay and audit/database outcomes; does not establish cold-provider restart during this route."
+          "finding": "Existing HTTP suite now restarts the Next.js process after persisting a fresh recovery proof and before the first recovery-code issuance request, exercising the endpoint with an empty provider cache; existing replay, atomic rotation and injected audit-failure rollback assertions remain in the same suite."
         },
         {
           "path": "tests/opaque-login-completion.integration.test.ts",
@@ -20817,17 +20943,19 @@
         "No TypeScript AST or whole-program computed/dynamic call graph proof.",
         "No runtime cold-provider experiment or local PostgreSQL test executed.",
         "No direct HTTP/SMTP call was found in the 50 callback bodies; the unresolved finding is lazy key-file filesystem I/O through an indirect callback.",
-        "Does not close all provider adapters, all external-I/O callers, or route-level HTTP acceptance."
+        "Does not close all provider adapters, all external-I/O callers, or route-level HTTP acceptance.",
+        "The cold-process HTTP test has been authored but is not CI-verified until the package commit's exact PR Shared CI completes."
       ],
       "coldProviderBoundaryDispositionAudit": {
-        "status": "SOURCE_CALL_CHAIN_CONFIRMED_DISPOSITION_PENDING",
-        "auditedHead": "2fbf83c11f9459c5884d18d6abdd28a49b1f3030",
-        "auditedAt": "2026-12-28",
+        "status": "LOCAL_ROUTE_BOUNDARY_DECIDED_AND_PREINITIALIZATION_ADDED_PENDING_CI",
+        "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+        "auditedAt": "2026-12-30",
         "routeOrdering": [
           "POST /api/account/opaque-recovery-codes performs its credential lookup before calling replaceOpaqueRecoveryCodeSet.",
           "replaceOpaqueRecoveryCodeSet opens database.transaction before invoking consumeFreshAuthorization(tx, ...).",
           "The callback calls consumeOpaqueLoginState(tx, ...); after claiming/reading the state, it calls getKeyProvider() for unwrapDek.",
-          "The same callback then calls withOpaqueServer(), which calls getKeyProvider() again before OPAQUE finishLogin."
+          "The same callback then calls withOpaqueServer(), which calls getKeyProvider() again before OPAQUE finishLogin.",
+          "The route now awaits getKeyProvider() after the credential lookup and before calling replaceOpaqueRecoveryCodeSet; the transaction callback reuses the initialized provider."
         ],
         "cacheLifecycle": {
           "cacheOwner": "module-scoped providerPromise in lib/security/key-provider-factory.ts",
@@ -20844,21 +20972,35 @@
           "fileHandle.close()"
         ],
         "testGap": {
-          "existingCoverage": "Recovery-code HTTP integration covers issue, rotation, proof replay rejection, persisted hashes and audit/database outcomes.",
-          "missingCoverage": "No reviewed test launches a fresh process with an empty provider cache and asserts the ordering of provider file I/O relative to the replacement transaction.",
-          "notEquivalent": "Direct-Database consumeOpaqueLoginState tests do not exercise the transaction-passed recovery-code callback."
+          "status": "COLD_PROCESS_HTTP_TEST_ADDED_PENDING_CI",
+          "existingCoverage": "The same isolated HTTP suite asserts issuance, invalid-proof consumption, replay rejection, atomic rotation, and injected audit-failure rollback/database/audit outcomes.",
+          "newCoverage": "After generating and persisting the fresh proof in one server process, the test stops that process, launches a fresh Next.js process with an empty provider cache, and makes the recovery-code HTTP request first.",
+          "orderingEvidence": "The route source orders await getKeyProvider() before replaceOpaqueRecoveryCodeSet; the cold-process request exercises that order.",
+          "ci": "OPAQUE_HTTP_TEST_ENABLED=true in Shared CI; run-integration-tests executes the OPAQUE HTTP suite as an isolated child process after core rollback-transaction tests and before test-trigger cleanup."
         },
         "disposition": {
-          "status": "OPEN_FOR_NEXT_G4_PERSISTENCE_BOUNDARY_PACKAGE",
+          "status": "PREINITIALIZATION_IMPLEMENTED_COLD_PROCESS_HTTP_TEST_ADDED_PENDING_CI",
           "requiredBeforeClosure": [
-            "Decide and document whether protected key-file filesystem I/O is permitted while a PostgreSQL transaction is open.",
-            "If disallowed, initialize the key provider before opening the recovery-code replacement transaction while preserving single-use proof consumption, credential-version checks and atomic code replacement.",
-            "Add a cold-process HTTP integration test that proves key-file I/O completes before the DB transaction begins and preserves replay, rollback and audit outcomes.",
-            "Re-review all indirect callback paths and update the complete transaction/helper graph only after source and test evidence agree."
+            "Exact Push CI and PR Shared CI must pass for the package commit.",
+            "Confirm the isolated OPAQUE HTTP suite executes in Shared CI and its cold-process request plus replay/rollback/audit assertions pass.",
+            "Re-review source refs and ensure no physical FK or persistent test trigger is introduced."
           ],
           "prohibitedInThisEvidenceWorkPackage": [
             "Do not move provider initialization, alter transaction semantics, change proof-consumption ordering, or modify runtime/schema/migration/test behavior.",
             "Do not classify the path DB-only or mark the finding resolved based on warm-cache behavior."
+          ]
+        },
+        "decision": {
+          "scope": "POST /api/account/opaque-recovery-codes only; not a platform-wide transaction policy",
+          "rule": "Protected key-file filesystem initialization must complete before this route opens the PostgreSQL recovery-code replacement transaction.",
+          "rationale": "Avoid file metadata/read I/O while holding database locks or a transaction; retain proof consumption and all recovery-code state transitions in the same transaction.",
+          "implementation": "await getKeyProvider() after credential validation and before replaceOpaqueRecoveryCodeSet(...). The callback reuses the module-cached provider.",
+          "invariants": [
+            "single-use proof claim remains inside the replacement transaction",
+            "credential-version and OPAQUE credential checks remain transactionally revalidated",
+            "code rotation/revocation/insertion and success audit remain atomic",
+            "failed audit persistence rolls back proof consumption and code mutations",
+            "no proof-consumption weakening or transaction split"
           ]
         }
       }
@@ -20976,12 +21118,12 @@
       "sourceBlobs": [
         {
           "path": "app/layout.tsx",
-          "sha": "94570603be0751c8d78a416b6d59c2d7c8d8f3af",
+          "sha": "9837492628926334cefa3cc598ad70b1cce1186d",
           "group": "shell"
         },
         {
           "path": "components/site-header.tsx",
-          "sha": "f6b06dbac5158ac58bebceda442c443c66d2ee96",
+          "sha": "7dbf768577dc1259935bf95547a849eb7fec4dbe",
           "group": "shell"
         },
         {
@@ -21395,10 +21537,308 @@
         "conclusion": "success"
       },
       "decisionRecordedAtCommit": "009a6865064635db18d5e422d61a3ffb0ad365c7",
-      "limitations": []
+      "limitations": [],
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+      "auditedAt": "2026-12-30"
+    },
+    "sourceDriftReconciliation": {
+      "status": "ALL_STALE_MANIFEST_SOURCE_REFERENCES_RECONCILED",
+      "auditedBaseHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+      "currentTree": "52474b9b5362f05745a41f2649ecec5f0ade69a3",
+      "staleReferenceCount": 10,
+      "staleReferences": [
+        {
+          "path": "tests/opaque-login-http.integration.test.ts",
+          "oldSha": "21683ab1e9990c2202717060f3568cd183386344",
+          "currentSha": "751ee00a56a7420425b5085259275e986310c503",
+          "review": "Current source diff reviewed; no unrecorded production persistence statement was introduced."
+        },
+        {
+          "path": "app/api/admin/china-festivals/[id]/route.ts",
+          "oldSha": "bab7d76a462db8bc3848e89ee0d6972a4bb8dab5",
+          "currentSha": "b90df6507d501303b42bb8cbca96f2d202e038a3",
+          "review": "Current source diff reviewed; no unrecorded production persistence statement was introduced."
+        },
+        {
+          "path": "app/api/auth/logout/route.ts",
+          "oldSha": "c6a439398fc1186941e0621b3fda4424de65adda",
+          "currentSha": "42e08f9043fa9e9148a3de603dbe83fb1cab46c3",
+          "review": "Current source diff reviewed; no unrecorded production persistence statement was introduced."
+        },
+        {
+          "path": "config/audit-operation-catalog.json",
+          "oldSha": "1e23396ac2543b4f6b1ad657da82cafa5640eaef",
+          "currentSha": "ee802304f3781def27a21fa4942464b7343c361d",
+          "review": "Current source diff reviewed; no unrecorded production persistence statement was introduced."
+        },
+        {
+          "path": "docs/security/kek-rotation-runbook.md",
+          "oldSha": "86a74a11e4b6c405309fa90abf7c0b410e4696d7",
+          "currentSha": "f7c6073516847da385714fe871de11b030cae63b",
+          "review": "Current source diff reviewed; no unrecorded production persistence statement was introduced."
+        },
+        {
+          "path": ".github/workflows/ci-checks.yml",
+          "oldSha": "20ce4a1b3b49bdaa89e078e74db6da91d68aef1e",
+          "currentSha": "9a0c1202fa3be6e0813d6803c119ff3409b88ca5",
+          "review": "Current source diff reviewed; no unrecorded production persistence statement was introduced."
+        },
+        {
+          "path": "scripts/run-integration-tests.mjs",
+          "oldSha": "2c325a91887b4aa2ed8be8424831fc5ec02d0086",
+          "currentSha": "0ad7b94e44f79dc9b8ae2ab109d976c23cb07e6e",
+          "review": "Current source diff reviewed; no unrecorded production persistence statement was introduced."
+        },
+        {
+          "path": "package.json",
+          "oldSha": "55ae5b81855dd8bf0b916fed8596ee6da22f1a17",
+          "currentSha": "9a3dd6ea32f62ac74ad50c90c12b6d8835976167",
+          "review": "Current source diff reviewed; no unrecorded production persistence statement was introduced."
+        },
+        {
+          "path": "app/layout.tsx",
+          "oldSha": "94570603be0751c8d78a416b6d59c2d7c8d8f3af",
+          "currentSha": "9837492628926334cefa3cc598ad70b1cce1186d",
+          "review": "Current source diff reviewed; no unrecorded production persistence statement was introduced."
+        },
+        {
+          "path": "components/site-header.tsx",
+          "oldSha": "f6b06dbac5158ac58bebceda442c443c66d2ee96",
+          "currentSha": "7dbf768577dc1259935bf95547a849eb7fec4dbe",
+          "review": "Current source diff reviewed; no unrecorded production persistence statement was introduced."
+        }
+      ],
+      "newSourceFilesReviewed": [
+        {
+          "path": "lib/logout-client.ts",
+          "sha": "953083488de2edc7b6a4aa47801e9b77f77bd34f",
+          "finding": "Client fetch/navigation helper only; no database access."
+        },
+        {
+          "path": "scripts/lib/single-active-work-item-policy.mjs",
+          "sha": "0090c449a0c06e2cc75b51d79b05aa52310f48e3",
+          "finding": "Governance policy helper; no database access."
+        },
+        {
+          "path": "tests/account-management-http.integration.test.ts",
+          "sha": "535331909ec95bfe76e625c253b161e3536f9310",
+          "finding": "HTTP integration test fixtures/readbacks only; not production query owners."
+        },
+        {
+          "path": "tests/calendar-admin-http.integration.test.ts",
+          "sha": "f8593316030ac860283335dc1c4dc5fb3d6052ce",
+          "finding": "HTTP integration test fixtures/readbacks only; not production query owners."
+        },
+        {
+          "path": "tests/calendar-user-http.integration.test.ts",
+          "sha": "d14e03350abb3d9a88ac870e4161467a6a4453f9",
+          "finding": "HTTP integration test fixtures/readbacks only; not production query owners."
+        },
+        {
+          "path": "tests/logout-client.test.ts",
+          "sha": "d3f6743b51a215a6bbdfb5871d6da3a2649e47fb",
+          "finding": "Client unit tests; no database access."
+        },
+        {
+          "path": "tests/single-active-work-item-policy.test.mjs",
+          "sha": "bf1754771a5cb2f77194c5b6c63f6b5290220562",
+          "finding": "Governance policy tests; no database access."
+        }
+      ],
+      "httpChanges": [
+        {
+          "path": "app/api/admin/china-festivals/[id]/route.ts",
+          "finding": "Empty PATCH body now rejected with 422; service persistence calls unchanged."
+        },
+        {
+          "path": "app/api/auth/logout/route.ts",
+          "finding": "Logout failure now returns 500 without claiming success or clearing cookie; revocation/audit transaction semantics unchanged."
+        }
+      ],
+      "limitations": [
+        "Only current source references present in the canonical Manifest and the seven newly added scan-scope files were reconciled; this does not claim whole-program AST analysis.",
+        "No local database, local integration suite, key file, container, or deployment was created or executed."
+      ],
+      "staleReferenceOccurrenceCount": 14,
+      "uniquePathCount": 10,
+      "packageModifiedSourceCount": 2,
+      "packageModifiedSources": [
+        {
+          "path": "app/api/account/opaque-recovery-codes/route.ts",
+          "sha": "3573a5b006f9ba3917067ac42c67c25f75b52195",
+          "change": "Provider preinitialization moved before recovery-code transaction."
+        },
+        {
+          "path": "tests/opaque-login-http.integration.test.ts",
+          "sha": "751ee00a56a7420425b5085259275e986310c503",
+          "change": "Cold-process restart inserted before first recovery-code HTTP issuance."
+        }
+      ]
+    },
+    "persistenceExecutionBoundaryAudit": {
+      "status": "SOURCE_EVIDENCE_RECONCILED; COLD_PROVIDER_FIX_AND_TEST_PENDING_CI",
+      "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
+      "schema": {
+        "tables": 24,
+        "columns": 225,
+        "fieldCrosswalkParity": "24/24 tables; 225/225 columns",
+        "positivePropertyScanObserved": 154,
+        "positivePropertyScanUnobserved": 71,
+        "unobservedAreUnused": false
+      },
+      "sqlAndProjection": {
+        "priorPatternScanFiles": 205,
+        "currentPatternScanFiles": 212,
+        "productionWholeRowReadSites": 5,
+        "routeRawSqlFindingCount": 1,
+        "rawSqlBoundedSourceFiles": 25,
+        "limitation": "Lexical pattern scan plus direct source/caller review; no SQL parser or whole-program dynamic-call proof."
+      },
+      "transactions": {
+        "owningModules": 23,
+        "literalCallbacks": 50,
+        "indirectProviderEdgesReviewed": true,
+        "confirmedColdProviderEdge": "POST /api/account/opaque-recovery-codes",
+        "resolution": "getKeyProvider preinitialized before transaction; cold-process HTTP test added pending CI."
+      },
+      "scripts": {
+        "operationalSetupCrosswalk": 15,
+        "packageScriptEntrypointsReviewed": true,
+        "runner": "Core DB integration suite then isolated OPAQUE HTTP suite then audit-trigger cleanup."
+      },
+      "http": {
+        "routeHandlerFiles": 31,
+        "uniqueMethods": 39,
+        "fullyAccepted": 39,
+        "auditFailureBranchesCiVerified": 44,
+        "defaultCiOpaqueHttpEnabled": true
+      },
+      "boundedExceptions": [
+        {
+          "item": "SecureChannel creation/key/counter/expiry lifecycle",
+          "owner": "SSO",
+          "targetStage": 6,
+          "status": "PENDING",
+          "closure": "Identify production creation/usage/expiry owner and add named lifecycle/HTTP assertions before SSO separation."
+        },
+        {
+          "item": "RecoveryChallenge production issuance",
+          "owner": "SSO",
+          "targetStage": 6,
+          "status": "PENDING",
+          "closure": "Locate or explicitly retire issuance contract; preserve current completion/revocation evidence."
+        },
+        {
+          "item": "AuthKeyRotation execution and terminal transitions",
+          "owner": "SSO",
+          "targetStage": 6,
+          "status": "PENDING",
+          "closure": "Implement only in its approved SSO lifecycle work; process-restart failure/reconciliation tests and reference inventory required."
+        },
+        {
+          "item": "UserCredential scheme transition/migratedAt and AuthDevice.lastSeenAt",
+          "owner": "SSO",
+          "targetStage": 6,
+          "status": "PENDING",
+          "closure": "Map authoritative transition/writer and named tests; do not infer unused."
+        },
+        {
+          "item": "AuthAuditEvent production read/query/retention/export",
+          "owner": "Platform audit governance",
+          "targetStage": 9,
+          "status": "PENDING",
+          "closure": "Define approved admin/query and retention/export owner; runtime SELECT privilege alone is not a production reader."
+        },
+        {
+          "item": "Calendar history importedById read projection",
+          "owner": "Calendar",
+          "targetStage": 7,
+          "status": "WRITE_ONLY_LOGICAL_REFERENCE",
+          "closure": "Decide whether admin history exposes actor identity; keep logical reference and no physical FK."
+        },
+        {
+          "item": "Role provisioning partial application and backup/restore/legacy deployment topology",
+          "owner": "Platform operations",
+          "targetStage": 10,
+          "status": "DEFERRED",
+          "closure": "Define production topology, atomic/retry-safe provisioning, backup encryption/retention and restore rehearsal."
+        },
+        {
+          "item": "Font sync partial output after remote failure",
+          "owner": "Calendar build tooling",
+          "targetStage": 7,
+          "status": "DEFERRED",
+          "closure": "Use staged output/atomic promotion or document acceptable build cleanup behavior during Calendar build governance."
+        },
+        {
+          "item": "Computed/dynamic helper and SQL call graph beyond lexical scan",
+          "owner": "Platform architecture",
+          "targetStage": 6,
+          "status": "BOUNDED_EXCEPTION",
+          "closure": "Re-run AST/call graph review as service/package boundaries are split; current direct helper/provider edges are source-traced and unresolved semantics remain explicitly listed."
+        }
+      ],
+      "acceptance": [
+        "All 225 columns have explicit crosswalk entries; pending lifecycle items remain named, owned and stage-assigned.",
+        "All current production persistence owners/statements identified by existing source maps and current 212-file query-pattern reconciliation; dynamic SQL remains a bounded exception.",
+        "23 transaction modules / 50 callbacks and the cold provider edge are traced; preinitialization/test awaits exact CI.",
+        "15 operational/setup scripts and package entrypoints are crosswalked; known risks have owner/target stage.",
+        "39/39 HTTP methods remain FULLY_ACCEPTED; 44 audit-failure branches CI_VERIFIED.",
+        "No schema/migration/physical-FK/persistent-trigger change; no local DB/test execution."
+      ],
+      "tableLevelLifecyclePending": [
+        {
+          "table": "AuthSession",
+          "owner": "SSO",
+          "targetStage": 6,
+          "reason": "No session expiry/archive sweeper or retention consumer established in bounded review."
+        },
+        {
+          "table": "OpaqueLoginState",
+          "owner": "SSO",
+          "targetStage": 6,
+          "reason": "Per-user cleanup is mapped; no global expiry/retention sweeper established."
+        },
+        {
+          "table": "OpaqueAccountRecovery and OpaqueAccountRecoveryToken",
+          "owner": "SSO",
+          "targetStage": 6,
+          "reason": "Core recovery transitions are mapped; global expiry/retention cleanup remains unestablished."
+        },
+        {
+          "table": "PasswordResetToken",
+          "owner": "SSO",
+          "targetStage": 6,
+          "reason": "Owner-scoped replacement and single-use consumption are mapped; global expiry retention cleanup remains unestablished."
+        },
+        {
+          "table": "RecoveryChallenge",
+          "owner": "SSO",
+          "targetStage": 6,
+          "reason": "Completion/revocation consumers are mapped; production issuance owner remains unlocated."
+        },
+        {
+          "table": "SecureChannel",
+          "owner": "SSO",
+          "targetStage": 6,
+          "reason": "Revocation paths are mapped; creation, negotiation, counters and expiry enforcement remain unestablished."
+        },
+        {
+          "table": "AuthKeyRotation",
+          "owner": "SSO",
+          "targetStage": 6,
+          "reason": "Persistence schema and initial record are mapped; operation execution, crash recovery and terminal transitions remain unimplemented."
+        },
+        {
+          "table": "AuthAuditEvent",
+          "owner": "Platform audit governance",
+          "targetStage": 9,
+          "reason": "Immutable append/read ACL and test readbacks are mapped; production query, retention and export consumers remain unestablished."
+        }
+      ]
     }
   },
-  "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
+  "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
   "auditedAt": "2026-12-30",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",

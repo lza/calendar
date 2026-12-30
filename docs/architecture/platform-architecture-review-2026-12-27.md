@@ -122,3 +122,8 @@ The user approved a temporary root-runtime disposition for `lib/observability/lo
 ## Exact CI closeout — temporary root logger ownership (2026-12-30)
 
 The temporary root-runtime disposition was recorded in commit 009a6865064635db18d5e422d61a3ffb0ad365c7; Push CI Run 52695071530 and PR Shared CI Run 52695077460 both completed successfully. The canonical Manifest now records 13/13 dispositions. The logger remains one Node-only implementation at the existing root path during Stage 1 G4; permanent ownership is deferred until Stage 6/7 database/client separation. PR Agent Review was skipped and is not counted as an independent review. This closeout does not close Stage 1 G4.
+
+
+## Stage 1 G4 implementation note — local OPAQUE key-provider transaction boundary (2026-12-30)
+
+The persistence-boundary source review found that the recovery-code route could lazily initialize the file-backed OPAQUE key provider from inside its PostgreSQL transaction. The route now preinitializes the provider before opening that transaction, and the isolated HTTP suite restarts the Next.js process between proof creation and recovery-code issuance to exercise a cold provider cache. Proof consumption, credential-version checks, recovery-code changes and success audit remain atomic. This is a route-scoped implementation disposition under GOV-ARCH-004, not a new platform-wide rule for all filesystem or database operations. Exact package CI is pending.

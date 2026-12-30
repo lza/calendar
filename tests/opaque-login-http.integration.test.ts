@@ -1878,6 +1878,13 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.equal(invalidRecoveryCodesShape.status, 422);
 
     const initialRecoveryProof = await startLogin(account);
+
+    // Persist the proof in this process, then exercise recovery-code issuance
+    // in a fresh process with an empty key-provider cache.
+    if (child) await stopServer(child);
+    child = launchServer();
+    await waitForServer(child, baseUrl);
+
     const initialRecoveryResponse = await authenticatedJsonRequest(
       `${baseUrl}/api/account/opaque-recovery-codes`,
       { mode: "INITIAL", ...initialRecoveryProof },

@@ -9,6 +9,7 @@ import { readLimitedJson, isCanonicalBase64 } from "@/lib/security/read-limited-
 import { replaceOpaqueRecoveryCodeSet } from "@/lib/security/opaque-recovery-code-store";
 import { consumeOpaqueLoginState } from "@/lib/security/opaque-login-state";
 import { withOpaqueServer } from "@/lib/security/opaque-server";
+import { getKeyProvider } from "@/lib/security/key-provider-factory";
 
 export const runtime = "nodejs";
 
@@ -63,6 +64,10 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json({ message: "当前账号尚无可用的 OPAQUE 主凭据" }, { status: 409 });
     }
+
+    // Ensure file-backed key loading finishes before the recovery-code transaction opens.
+    // consumeOpaqueLoginState and withOpaqueServer reuse this process-local provider.
+    await getKeyProvider();
 
     const result = await replaceOpaqueRecoveryCodeSet(
       db,

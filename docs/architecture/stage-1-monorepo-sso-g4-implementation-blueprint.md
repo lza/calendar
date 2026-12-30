@@ -4023,3 +4023,43 @@ This is the maximum coherent G4 persistence-boundary package: schema/column life
 ### Prior package closeout
 
 The logger temporary-root decision documentation commit 009a6865064635db18d5e422d61a3ffb0ad365c7 passed Push CI Run 52695071530 and exact PR Shared CI Run 52695077460. PR Agent Review Run 52695077471 was skipped. All 13 Manifest asset entries have explicit dispositions; the logger's temporary root-runtime exception is user-approved and its permanent owner remains deferred until Stage 6/7.
+
+
+### 122. GOV-ARCH-004 — Persistence execution-boundary source reconciliation and cold-provider disposition
+
+#### 122.1 Current evidence baseline
+
+- Source baseline: `569fff728e83f6477df3aebedb24838c4cab15fa`; the canonical Manifest's stale source references were reconciled to the current source tree. Ten stale references were reviewed and seven newly added source files were inspected.
+- The repository query-pattern inventory now covers 212 files: 73 `lib`, 31 Route Handler, 45 `scripts`, and 63 `tests`. New integration tests contain test-only DB setup/readbacks; they are not production persistence owners. The two changed Route Handlers add input/failure behavior only and introduce no new SQL statement.
+- Schema coverage is 24/24 tables and 225/225 columns in the existing table-specific crosswalks. The positive property scan remains 154/225; the 71 unobserved fields are not unused. Explicit PENDING lifecycle entries remain recorded for SecureChannel, RecoveryChallenge issuance, key rotation execution, credential scheme/migration metadata and device last-seen semantics.
+- Existing raw/tagged SQL and whole-row maps remain the source of truth for query evidence: 25 bounded SQL/projection source files, five production whole-row read/return sites, and the reset-password Route Handler's tagged clock predicate. This is not a SQL parser or whole-program AST proof; computed/dynamic call paths remain explicit bounded exceptions.
+- Transaction map: 23 owning modules and 50 literal callback bodies. The indirect production provider edge is now traced and corrected below.
+
+#### 122.2 Local transaction-boundary decision — OPAQUE recovery-code endpoint
+
+- **Local disposition:** For `POST /api/account/opaque-recovery-codes`, protected key-file filesystem initialization must complete before the PostgreSQL recovery-code replacement transaction opens. This decision is scoped to the confirmed route and is not a new platform-wide transaction policy.
+- The route now awaits `getKeyProvider()` after credential validation and before `replaceOpaqueRecoveryCodeSet(...)`. The callback's `consumeOpaqueLoginState(tx, ...)` and `withOpaqueServer(...)` reuse the initialized process-local provider. A failed preinitialization aborts before the replacement transaction.
+- The fresh-proof claim, credential-version revalidation, code revocation/insertion and success audit remain in the same PostgreSQL transaction. Invalid proof remains single-use; audit failure still rolls back proof consumption and code mutations. No proof consumption was moved outside the transaction.
+- The HTTP integration suite now persists a fresh proof in one process, stops that process, launches a new Next.js process with a cold provider cache, and submits the recovery-code request as the new process's first provider-dependent operation.
+- The same suite retains replay rejection, atomic rotation and injected audit-failure rollback assertions. CI enables `OPAQUE_HTTP_TEST_ENABLED=true`; the integration runner executes this suite in isolation after core rollback tests and before audit-trigger cleanup.
+
+#### 122.3 Script and HTTP acceptance reconciliation
+
+- The 15-script operational/setup crosswalk has current source blob references. The current integration runner executes core integration tests, then the isolated OPAQUE HTTP suite, then test-trigger cleanup. It does not use a persistent trigger.
+- Shared CI currently includes the isolated OPAQUE HTTP suite. The prior statement that it was only opt-in/manual is superseded by the current workflow's explicit environment setting.
+- The two changed Route Handlers were re-reviewed: empty ChinaFestival PATCH bodies return 422; logout audit/revocation failure returns 500 without clearing the cookie or claiming success, and the HTTP test verifies the session remains unrevoked.
+- GOV-API-001 remains closed at 31 route files / 39 unique HTTP methods, 39/39 FULLY_ACCEPTED and 44 audit-failure branches CI_VERIFIED.
+
+#### 122.4 Explicitly deferred lifecycle and source-analysis boundaries
+
+- Stage 6 / SSO: SecureChannel production creation/key/counter/expiry lifecycle; RecoveryChallenge issuance; AuthKeyRotation execution/terminal reconciliation; UserCredential scheme transition and migratedAt; AuthDevice.lastSeenAt.
+- Stage 7 / Calendar: whether AnnualHolidaySchedule.importedById should be exposed in admin history; font-sync atomic output behavior.
+- Stage 9 / audit governance: production AuthAuditEvent query, admin UI, retention and export consumers. Runtime SELECT privilege does not prove a production reader.
+- Stage 10 / platform operations: sequential role-provisioning partial-application risk; legacy Docker Compose deployment and backup/restore topology.
+- The repository scan is lexical/source-pattern evidence. Dynamic SQL, computed helper dispatch and reflective call edges remain bounded exceptions with the owners and closure conditions recorded in the Manifest. No column is classified unused from a negative scan.
+
+#### 122.5 Acceptance and current status
+
+- The current source evidence and the local cold-provider correction are consolidated in one GOV-ARCH-004 work package. No split is proposed.
+- No physical foreign key, schema/migration change, persistent test trigger, local database, local test run, workspace, source movement or DB split was introduced.
+- The preceding baseline commit `569fff728e83f6477df3aebedb24838c4cab15fa` has Push CI Run `52699175315` success and exact PR Shared CI Run `52699185846` success. The new package commit and its exact CI remain pending.
