@@ -1329,6 +1329,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       headers: { "Sec-Fetch-Site": "same-origin", "X-Real-IP": testIp, Cookie: failedRegistrationFinishCookie },
     });
     assert.equal(failedLogout.status, 500);
+    assert.deepEqual(await failedLogout.json(), { success: false, code: "LOGOUT_UNAVAILABLE" });
     assert.equal(failedLogout.headers.get("set-cookie"), null);
     const preservedLogoutSession = requiredAt(await db.select().from(authSession)
       .where(eq(authSession.tokenHash, hashToken(failedLogoutSessionToken))), 0);

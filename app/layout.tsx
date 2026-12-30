@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import SiteHeader from "@/components/site-header";
 import { getCurrentUser } from "@/lib/session";
+import { authUserSchema } from "@/lib/schemas/auth";
 
 export const metadata: Metadata = {
   title: "雕刻时光 · 可打印日历",
@@ -12,7 +13,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const user = await getCurrentUser();
+  const resolvedUser = await getCurrentUser();
+  const user = resolvedUser === null ? null : authUserSchema.parse(resolvedUser);
   return (
     <html lang="zh-CN">
       <body><SiteHeader user={user} />{children}</body>
