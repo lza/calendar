@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已由用户批准并设为唯一 ACTIVE 工作项；本包已形成代码/测试与治理文档提交，等待精确 Push CI 与 PR Shared CI。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership → Batch 4 Calendar ownership → Batch 5 root convergence。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie/DB，不提前拆分物理数据库或改变 ORM/migration 权威。
+> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已 CLOSED：实现 PR Shared CI Run 52787144859 与关闭记录 PR Shared CI Run 52789015107 均 46/46。GOV-ARCH-010 Batch 3 SSO ownership migration 为唯一 ACTIVE，但因 Calendar 仍直接依赖 SSO session/DB 私有实现、SDK 只暴露 SubjectId、Calendar ApplicationSession/身份交换协议尚未批准而 BLOCKED；当前只进行证据审查，不移动源码。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership（GOV-ARCH-010，当前 BLOCKED，待会话边界决策）→ Batch 4 Calendar ownership → Batch 5 root convergence；不得以破坏 SDK 安全边界或放宽 G3 的方式强行推进。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie/DB，不提前拆分物理数据库或改变 ORM/migration 权威。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -4260,3 +4260,42 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 - Job evidence: G3 package/import/browser/server/change-impact gates and Typecheck passed; unit 153/153, PostgreSQL integration 295/295, isolated OPAQUE login HTTP 1/1, and Next.js production build passed. Drizzle lifecycle/baseline/deploy idempotency, audit ACL/cleanup and static DB no-FK/no-user-trigger checks passed.
 - The OPAQUE HTTP 500 observed on earlier SHAs was caused by Turbopack failing to resolve a .js source specifier from the new contracts browser entry. The final extensionless relative imports corrected compilation; route code and OPAQUE behavior were not changed.
 - Canonical Manifest: 501 tracked blobs; root-tooling 190 / SSO 132 / Calendar 160 / platform-shared 19; 0 REVIEW_REQUIRED. GOV-ARCH-009 is CLOSED. No next item is activated until the closeout documentation commit itself passes exact Push and PR Shared CI; next candidate GOV-ARCH-010 is SSO ownership migration, followed later by Calendar migration.
+
+## 126. GOV-ARCH-010 — Batch 3 SSO ownership migration entry audit (2026-12-31)
+
+### 126.1 Exact predecessor acceptance
+
+- GOV-ARCH-009 implementation SHA `ea396bf63bce0d00edfaee09c4dddb5139da65dc`: PR Shared CI Run `52787144859` / Job `163390680178`, 46/46 successful.
+- GOV-ARCH-009 closeout SHA `b321db869b816b4f072853816607bf978f6b86d8`: PR Shared CI Run `52789015107` / Job `163397087735`, 46/46 successful.
+- PR #72 remains Open / Draft / Unmerged. GOV-ARCH-010 is the sole ACTIVE item; implementation status is BLOCKED.
+
+### 126.2 Source ownership evidence
+
+- The canonical 501-entry asset Manifest assigns SSO-owned auth/account/API/UI/schema/security/script/test assets to `apps/sso`. The Manifest is an intended ownership map, not proof that all runtime consumers are ready to move.
+- The current session implementation `lib/session.ts` is SSO-owned and reads the aggregate Drizzle database. Its context contains Subject identity/profile, Calendar's legacy `user.role`, SSO `sessionId`, `credentialVersion`, `deviceId` and device-owner state.
+- Calendar page/API entry points still call the legacy session resolver. Calendar consumers require `user.id`, Calendar app role, `sessionId` and `deviceId`; the approved SDK identity contract exposes only immutable `SubjectId`. The SDK must not be expanded with SSO AuthSession internals or Calendar roles.
+- Calendar-owned `ApplicationSession` and the protocol that establishes it from an SSO-authenticated subject are not implemented or approved. Moving `lib/session.ts` now would break Calendar authorization and audit correlation; keeping a root adapter that imports SSO private implementation or shared DB would violate the package boundary.
+- The current root Drizzle client is one `pg.Pool` and one Drizzle instance over the aggregate schema. `lib/db/schema/index.ts` exports Calendar and SSO tables together; SSO auth schema modules are consumed through this aggregate. There is one current migration authority. G4 forbids physical DB separation; Stage 6/7 own the later database split.
+- `apps/sso/package.json` is only a minimal private package manifest. It has no independently runnable app entrypoint/config/runtime yet. This is an additional implementation dependency, not permission to invent new database or auth protocols.
+
+### 126.3 Hard stop / non-goals
+
+Until the session boundary is approved and its dependency work is completed:
+1. Do not move `lib/session.ts`, auth schema/client dependencies, or any SSO source still imported by Calendar.
+2. Do not add a session-context HTTP endpoint, token exchange, cookie/domain behavior, client credential, OIDC flow, or audit operation by assumption.
+3. Do not pass SSO AuthSession ID, device ID, credentialVersion, cookie/token or Calendar role through the shared SDK.
+4. Do not duplicate session logic, retain a hidden cross-app import, or relax G3 package/import/browser/server gates.
+5. Do not split the aggregate Drizzle migration authority or physical PostgreSQL databases in G4.
+
+### 126.4 Required architecture resolution before implementation
+
+The approved G4 sequence (SSO ownership before Calendar ownership) currently has an unresolved dependency. Before source movement, the platform must approve a concrete SSO identity exchange and Calendar ApplicationSession establishment boundary, including the trusted server-to-server/browser flow, authentication and replay protections, failure semantics, audit correlation, test ownership, and route/API inventory impact. The protocol must preserve the rule that Calendar owns its ApplicationSession and app role while SSO remains the authority for Subject identity and authentication.
+
+If that contract cannot be implemented within the approved G4 boundaries without advancing OIDC/database separation prematurely, formally revise the G4 batch dependency and defer SSO ownership movement until the prerequisite session boundary is ready. This is a decision point; no implementation choice is inferred here.
+
+### 126.5 Status
+
+- Evidence audit: COMPLETE for the currently identified blocking dependency.
+- GOV-ARCH-010: ACTIVE / BLOCKED; no source implementation or route/schema change.
+- Manifest: unchanged, 501 tracked blobs / 0 REVIEW_REQUIRED.
+- Next action: obtain the architecture resolution above, document it through the existing ADR/G0–G3 workflow, then resume this single work item. Calendar migration and root convergence remain inactive.
