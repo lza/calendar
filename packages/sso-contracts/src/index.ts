@@ -18,9 +18,9 @@ export {
   ssoIdentityContextSchema,
   ssoAccountViewSchema,
   ssoLogoutResponseSchema,
-} from "./identity.js";
+} from "./identity";
 export type {
   SsoIdentityContext,
   SsoAccountView,
   SsoLogoutResponse,
-} from "./identity.js";
+} from "./identity";

@@ -4,8 +4,8 @@
 export {
   ssoAccountViewSchema,
   ssoLogoutResponseSchema,
-} from "./identity.js";
+} from "./identity";
 export type {
   SsoAccountView,
   SsoLogoutResponse,
-} from "./identity.js";
+} from "./identity";
