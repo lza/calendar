@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；当前唯一 ACTIVE 工作项 GOV-API-001 为 31 Route Handler paths / 39 HTTP methods 的实际 HTTP acceptance。当前 39/39 方法均已有默认 PR Shared CI HTTP suite 执行证据，0/39 尚无 suite，0/39 完整接受。HTTP DB/audit failure injection 与适用 catch/rollback/fail-closed 分支仍待验收。13 项 REVIEW_REQUIRED 和 logger runtime ownership 留在既有队列；workspace skeleton 尚未授权创建。
+> 当前阶段：G4 IN_PROGRESS；当前唯一 ACTIVE 工作项 GOV-ARCH-005 为 Batch 0 workspace skeleton 与工具链。GOV-API-001 已 CLOSED（39/39 HTTP methods FULLY_ACCEPTED；44 audit-failure branches CI_VERIFIED）；GOV-ARCH-004 persistence execution-boundary package 已由精确 PR Shared CI Run 52713270643 验收。13/13 Manifest entries 均有证据化处置，reviewRequiredCount=0；logger 保持用户批准的临时 root-runtime 例外。当前准许启动 Batch 0，但不得迁移业务源码、拆分物理数据库或改变 ORM/migration 权威。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -4060,6 +4060,40 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 
 #### 122.5 Acceptance and current status
 
-- The current source evidence and the local cold-provider correction are consolidated in one GOV-ARCH-004 work package. No split is proposed.
-- No physical foreign key, schema/migration change, persistent test trigger, local database, local test run, workspace, source movement or DB split was introduced.
-- The preceding baseline commit `569fff728e83f6477df3aebedb24838c4cab15fa` has Push CI Run `52699175315` success and exact PR Shared CI Run `52699185846` success. The new package commit and its exact CI remain pending.
+- The complete persistence-boundary evidence and route-scoped cold-provider correction are consolidated in one GOV-ARCH-004 work package; no split was proposed.
+- Exact implementation commit `929ebdd93af96929ee118f3af65400e76e48c950`; Push CI Run `52713264950` success; exact PR Shared CI Run `52713270643` / Job `163140496868` completed success with 44/44 steps. The cold-process OPAQUE HTTP suite, core PostgreSQL integration tests, Typecheck, Drizzle lifecycle/baseline/idempotency, AuthAuditEvent ACL/cleanup, static database policy and Next.js production build all passed.
+- The bounded acceptance is closed without overstating whole-program completeness: 71 scan-unobserved columns are not unused; indirect/dynamic SQL/helper edges and explicitly deferred Stage 6/7/9/10 lifecycles remain documented exceptions with owners and closure conditions. No physical FK, schema/migration change or persistent test trigger was introduced.
+- No local database or local test was executed. PR #72 remains Open / Draft / Unmerged.
+
+
+### 123. GOV-ARCH-005 — Stage 1 G4 Batch 0 workspace skeleton and toolchain activation
+
+#### 123.1 Selection and prerequisite closeout
+
+- GOV-ARCH-004 closed only after exact commit `929ebdd93af96929ee118f3af65400e76e48c950` passed Push CI Run `52713264950` and PR Shared CI Run `52713270643` / Job `163140496868` (44/44 steps success). GOV-API-001 remains closed at 39/39 fully accepted methods and 44 CI-verified audit-failure branches.
+- The canonical asset Manifest has 13/13 evidence-backed dispositions and `reviewRequiredCount=0`; the Node logger remains a user-approved temporary root-runtime exception, not a permanent package or sixth package. Existing G3 package/import/browser/server/change-impact gates are active and passed on the preceding source commits.
+- This activation is the next Stage 1 G4 package defined by Batch 0 in §§1–6. It does not close G4 and does not admit Stage 2–10.
+
+#### 123.2 Complete package boundary
+
+- Create `pnpm-workspace.yaml` for only `apps/*` and `packages/*`; convert the root package to a private workspace orchestrator while retaining root governance/quality commands and lockfile integrity.
+- Create exactly five target manifests: `apps/sso`, `apps/calendar`, `packages/sso-contracts`, `packages/sso-sdk`, and `packages/config`. No sixth package or UI/runtime shared package.
+- Establish only the minimum pure contracts and development-config boundaries required for a valid workspace graph. Contracts must not import Next.js, React, Drizzle, database drivers or Node-only runtime; config must not contain application runtime. Do not prematurely extract business schemas or implementations beyond the documented minimum.
+- Use `workspace:` for every internal dependency. Keep exports explicit; prohibit wildcard exports, app-to-app dependencies, cycles, alias/relative bypasses and browser/server transitive leaks.
+- Adapt the existing root scripts, lockfile and existing G3/Shared CI only as required for workspace install and fail-closed package selection. Do not add a parallel workflow or weaken any required gate.
+- Update the canonical asset Manifest for every new tracked path and maintain one owner/runtime per path. Preserve all current business source paths and the combined Drizzle authority unchanged in Batch 0.
+
+#### 123.3 Acceptance and exclusions
+
+- Workspace graph contains exactly the five approved packages; all package manifests and internal workspace references resolve from a clean locked install.
+- Existing root-only compatibility is retained for all business source and runtime entrypoints; no route/page/service/database source is moved or behavior changed.
+- G3 positive/negative fixtures verify dependency direction, package graph, explicit exports, browser/server transitive boundaries, changed-path impact and required-job coverage fail closed.
+- Root orchestration selects and executes all required package quality gates; missing/unknown package targets fail closed. Typecheck, existing unit/PostgreSQL/HTTP suites and production build pass on the exact commit.
+- Canonical Manifest path/owner/runtime parity is exact; all five package paths and workspace files are registered. Exact Push CI and PR Shared CI both succeed; PR #72 remains Open / Draft / Unmerged.
+- Explicit exclusions: business source movement; app runtime migration; independent SSO/Calendar databases, credentials, migrations or ACLs; Drizzle/Prisma authority redesign; Stage 2–10 implementation; additional packages; local database creation or local test execution.
+
+#### 123.4 Aggregation rationale and split decision
+
+- Workspace declaration, five package manifests, minimum contracts/config boundaries, root package scripts/lockfile, G3 policy fixtures and CI required-job coverage share one package-graph/install/build/validation acceptance boundary. They must be validated together at one exact SHA; splitting by manifest or config file would create incomplete intermediate graphs.
+- No split is proposed. Later Batch 1–5 work follows the distinct contracts extraction, SSO/Calendar ownership migration and SDK boundary dependencies already documented in §§3–6.
+

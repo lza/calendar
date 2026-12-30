@@ -6,7 +6,7 @@
 > 最后核对：2026-12-30  
 > 当前工作分支：`feat/opaque-rfc9807-prototype`  
 > 当前 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Draft / 未合并；base 为 `feat/auth-key-infrastructure`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。未经用户明确授权不得合并、关闭或将 PR #72 转 Ready。  
-> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 shell/session acceptance Run 52677724430 success；10 个 Drizzle/database/runtime/schema/migration assets 的 temporary-root disposition Run 52682769233 success。13/13 Manifest entries 已有 evidence-backed disposition；Node logger 获准临时保留在根目录，作为唯一、显式登记的 root-runtime 例外，永久归属待 Stage 6/7 复核。PR #72 保持 Open / Draft / Unmerged；workspace/source migration 与 DB split 仍禁止；阶段 2–10 尚未准入。
+> WP0 CLOSED；ADR-033 / GOV-ARCH-007 增量复核 COMPLETE；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS（当前 GOV-ARCH-005：Batch 0 workspace skeleton 与工具链）。GOV-API-001 CLOSED：31 路由文件 / 39 唯一 HTTP 方法，39/39 FULLY_ACCEPTED，0/39 无 suite；44 audit-failure branches CI_VERIFIED。GOV-ARCH-004 persistence execution-boundary package 已由 commit 929ebdd93af96929ee118f3af65400e76e48c950 / PR Shared CI Run 52713270643 成功验收；job 163140496868 44/44 steps success。13/13 Manifest entries 均有 evidence-backed disposition；Node logger 获准临时保留在根目录，作为唯一、显式登记的 root-runtime 例外，永久归属待 Stage 6/7 复核。PR #72 保持 Open / Draft / Unmerged；当前只允许 G4 Batch 0 workspace skeleton，不拆分物理 DB、不迁移业务源码；阶段 2–10 尚未准入。
 > 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
 
 ## 0. 执行规则与恢复协议
@@ -48,7 +48,7 @@
 
 | 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
 |---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（GOV-ARCH-004：database execution boundary / 24-table × 225-column lifecycle + transaction/helper graph closure）** | GOV-API-001 39/39 HTTP 方法已关闭；shell/session 与 10 个 DB-authority disposition 子包均已通过精确 PR Shared CI。13/13 Manifest entries 已有处置；logger 已批准临时根目录归属，永久归属待 Stage 6/7 复核。当前仍为 root-only 单体，尚未创建 workspace 或移动业务源码。 |
+| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（GOV-ARCH-005：Batch 0 workspace skeleton 与工具链）** | GOV-API-001 39/39 HTTP 方法已关闭；GOV-ARCH-004 持久化执行边界已由精确 PR Shared CI Run 52713270643 验收。13/13 Manifest entries 均有处置；logger 保持用户批准的临时根目录例外，永久归属待 Stage 6/7 复核。当前仍为 root-only 单体；Batch 0 仅建立五个 workspace 骨架和最小工具/契约边界，不迁移业务源码或拆分物理数据库。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
@@ -59,7 +59,7 @@
 | 9 | 管理后台治理 | **设计基线已形成；实现未开始** | 应用/租户/角色/资源/用户/设备/审计/风险策略等管理能力按权限边界实施。 |
 | 10 | 集成、安全验收与部署 | **未开始（部分 CI 基础设施已存在）** | 完成跨应用契约、E2E、安全与恢复演练、生产迁移、部署和运维验收。 |
 
-**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已 CLOSED（39/39 HTTP methods FULLY_ACCEPTED；44 audit-failure branches CI_VERIFIED）。Shell/session package Run `52677724430` success；10-asset DB-authority disposition commit `60f81ecf43711f753a911d42229b19ef013d5ed7` / Run `52682769233` success。当前唯一 ACTIVE 为 GOV-ARCH-004 persistence execution-boundary closure：完成 24 表/225 列生命周期证据、生产 SQL/Drizzle 调用图、23 个事务拥有模块/50 个事务回调及间接 helper/provider 边界，并核实 15 个维护脚本。13/13 Manifest entries 已有 disposition；logger 临时根目录归属已获批准。不得创建第六 package、复制 logger 或提前启动 workspace/source migration 与 DB split；阶段 2–10 未准入。阶段 4/5 既有成果仅作候选证据，轮到相应阶段重新核验。生产迁移与部署留到阶段 10。**
+**当前执行顺序：WP0 CLOSED；阶段 1 G0/G1/G2/G3 COMPLETE；阶段 1 G4 IN_PROGRESS。GOV-API-001 已 CLOSED（39/39 HTTP methods FULLY_ACCEPTED；44 audit-failure branches CI_VERIFIED）。GOV-ARCH-004 持久化执行边界已由 commit `929ebdd93af96929ee118f3af65400e76e48c950` / PR Shared CI Run `52713270643` / Job `163140496868`（44/44 steps success）正式关闭；24/24 tables、225/225 columns crosswalk、23 modules/50 callbacks、212-file source scan、15 scripts、39/39 HTTP evidence 与 cold-provider HTTP test 均已按有界验收条件记录。13/13 Manifest entries 已有处置；logger 临时根目录归属已获批准。当前唯一 ACTIVE 为 GOV-ARCH-005：G4 Batch 0 workspace skeleton 与工具链；只建立 `pnpm-workspace.yaml`、五个既定 workspace manifests 和最小 config/contracts 边界，完成根级命令与现有 CI 的 fail-closed 适配；本包不迁移业务 runtime、不移动源码、不拆分物理数据库、不改变 Drizzle/Prisma 权威、不新增第六 package。阶段 2–10 未准入；阶段 4/5 既有成果仍为候选证据，轮到相应阶段重新核验；生产迁移与部署留到阶段 10。**
 
 ## 2. 当前阶段详细任务树
 
@@ -91,10 +91,10 @@
 
 **Batch 0 — 当前执行**
 - [x] 从精确 HEAD `41c1eeb99a0de4cf000ff6408febfbdedc083a4b` 生成全仓资产所有权初始清单 `docs/architecture/stage-1-g4-asset-ownership-manifest.json`：覆盖 474 个 tracked blobs，owner 分布 root-tooling=180、sso=126、calendar=157、platform-shared=11。
-- [ ] 复核 manifest 中 13 个 REVIEW_REQUIRED 项及所有 SSO/Calendar 初始归属；未完成前不得机械迁移。
-- [ ] 每项登记当前路径、目标 package/path、唯一 owner、runtime、消费者/importers、数据库归属、共享理由、迁移批次、依赖/风险、测试与验收证据。
-- [ ] 建立机器校验：资产无遗漏、无重复 owner、无未分配 runtime entry；root tooling/config 例外显式登记。
-- [ ] 清单通过独立审查后，创建 `pnpm-workspace.yaml` 与五个目标 package manifests：`apps/sso`、`apps/calendar`、`packages/sso-contracts`、`packages/sso-sdk`、`packages/config`。
+- [x] 复核 Manifest 全部 13 个原 REVIEW_REQUIRED 项及 SSO/Calendar 初始归属；13/13 均已有证据化处置，reviewRequiredCount=0。Logger 保持用户批准的临时 root-runtime 例外。
+- [x] 对 13 项登记当前路径、目标 owner/path、runtime、消费者、数据库归属、共享理由、阶段、依赖/风险和验收证据；相关源码/消费者 parity 已在对应证据审查中核实。
+- [x] 现有 G3 fail-closed Manifest gate 已在精确 PR Shared CI 中验证 tracked-path 完整性、唯一 owner、runtime、summary 与 reviewRequired 状态一致；root tooling/config 例外显式登记。
+- [ ] 创建 `pnpm-workspace.yaml` 与五个目标 package manifests：`apps/sso`、`apps/calendar`、`packages/sso-contracts`、`packages/sso-sdk`、`packages/config`。
 - [ ] 仅建立 workspace 骨架与最小 contracts/config 边界；本批不迁移业务 runtime、不改变 API/认证/审计/Calendar 行为。
 - [ ] 精确 SHA 的 PR Shared CI 与 Push CI 全部通过后，才进入 Batch 1。
 
@@ -7471,3 +7471,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The OPAQUE HTTP integration suite now restarts the Next.js process after persisting a fresh recovery proof and before the first recovery-code request, exercising the endpoint with a cold provider cache. Existing replay, atomic rotation and injected audit-failure rollback assertions remain. Shared CI explicitly sets `OPAQUE_HTTP_TEST_ENABLED=true`; the runner executes this suite separately after core rollback tests and before test-trigger cleanup.
 - Operational/setup script crosswalk remains bounded at 15 named scripts; current runner behavior and source hashes were reconciled. Sequential DB role provisioning, legacy Docker Compose backup/restore/deploy scripts and font-sync partial-output risk remain explicitly assigned to their later stages.
 - This complete package is not yet committed or CI-verified. No local database or local test was executed. The cold-provider implementation and HTTP test require the exact package commit's Push CI and PR Shared CI before closure.
+
+
+## 2026-12-30 — GOV-ARCH-004 persistence execution-boundary exact PR Shared CI closeout and GOV-ARCH-005 Batch 0 activation
+
+- Exact package commit `929ebdd93af96929ee118f3af65400e76e48c950`; Push CI Run `52713264950` completed / success; PR Shared CI Run `52713270643` / Job `163140496868` completed / success with **44/44 steps successful, zero failed**. PR Agent Review Run `52713270723` was Skipped because PR #72 remains Draft and is not counted as independent review.
+- The exact Shared CI passed the cold-process OPAQUE recovery-code HTTP test, core PostgreSQL integration tests, Typecheck, governance and monorepo boundary gates, Drizzle lifecycle/empty-baseline/deploy-idempotency, AuthAuditEvent ACL and post-test cleanup, static database policy, and Next.js production build. Final database policy gates passed with zero physical foreign keys and zero user-defined triggers.
+- GOV-ARCH-004 is CLOSED at its bounded evidence scope: 24/24 tables and 225/225 columns have crosswalk entries; 71 scan-unobserved columns remain explicitly not-unused; 23 transaction-owning modules / 50 literal callbacks and the cold-provider indirect edge are traced; 212-file query-pattern scope and 15 operational/setup scripts are reconciled; all 39 HTTP methods remain FULLY_ACCEPTED and 44 audit-failure branches remain CI_VERIFIED. Explicit lifecycle, dynamic SQL/helper and later-stage exceptions remain assigned to Stages 6/7/9/10; no whole-program proof or unused-field claim is made.
+- Route-scoped decision remains limited to `POST /api/account/opaque-recovery-codes`: provider/key-file initialization completes before its PostgreSQL replacement transaction; proof consumption, credential-version revalidation, code mutation and success audit remain atomic. This is not a platform-wide transaction policy.
+- Re-reviewed the G4 blueprint and canonical Manifest. All 13 asset entries have evidence-backed dispositions; `reviewRequiredCount=0`. The logger remains one user-approved temporary root-runtime exception; permanent owner reassessment remains before Stage 6/7.
+- Activated the next and only ACTIVE item: **GOV-ARCH-005 — Stage 1 G4 Batch 0 workspace skeleton and toolchain**. The complete package includes `pnpm-workspace.yaml`, exactly five workspace manifests, minimum pure contracts/config boundaries, root package orchestration/lockfile, G3 package/import/browser/server/change-impact fixtures and existing Shared CI adaptation, canonical Manifest path/owner/runtime parity, and tests. No micro-splitting by manifest or file.
+- Batch 0 exclusions: no business runtime/source movement, no independent SSO/Calendar physical DB, credentials, migration history or ACL, no Drizzle/Prisma authority change, no sixth package, no Stage 2–10 implementation, no local DB creation or local test execution. After Batch 0 exact Push and PR Shared CI pass, proceed to Batch 1 only.
+- GOV-API-001 remains CLOSED: 31 Route Handler files / 39 unique methods, 39/39 FULLY_ACCEPTED, 0/39 without default suite, 44 audit-failure branches CI_VERIFIED. PR #72 remains Open / Draft / Unmerged.

@@ -20749,7 +20749,7 @@
       ]
     },
     "transactionCallbackBodyAudit": {
-      "status": "BOUNDED_CALLBACK_BODY_REVIEW_COMPLETE_WITH_COLD_PROVIDER_PREINITIALIZATION_PENDING_CI",
+      "status": "BOUNDED_CALLBACK_BODY_REVIEW_COMPLETE_COLD_PROVIDER_PREINITIALIZATION_CI_VERIFIED",
       "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
       "auditedAt": "2026-12-30",
       "scope": [
@@ -20862,7 +20862,7 @@
           "cookie/session browser API",
           "key-provider API"
         ],
-        "note": "No direct external I/O was found in the 50 literal callback bodies. The only confirmed indirect filesystem path is now preinitialized before the recovery-code transaction; exact cold-process HTTP test is added and awaits CI."
+        "note": "No direct external I/O was found in the 50 literal callback bodies. The only confirmed indirect filesystem path is preinitialized before the recovery-code transaction; the exact cold-process HTTP test passed in PR Shared CI Run 52713270643."
       },
       "indirectBoundaryFindings": [
         {
@@ -20947,7 +20947,7 @@
         "The cold-process HTTP test has been authored but is not CI-verified until the package commit's exact PR Shared CI completes."
       ],
       "coldProviderBoundaryDispositionAudit": {
-        "status": "LOCAL_ROUTE_BOUNDARY_DECIDED_AND_PREINITIALIZATION_ADDED_PENDING_CI",
+        "status": "LOCAL_ROUTE_BOUNDARY_DECIDED_PREINITIALIZATION_AND_COLD_PROCESS_TEST_CI_VERIFIED",
         "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
         "auditedAt": "2026-12-30",
         "routeOrdering": [
@@ -20972,23 +20972,33 @@
           "fileHandle.close()"
         ],
         "testGap": {
-          "status": "COLD_PROCESS_HTTP_TEST_ADDED_PENDING_CI",
+          "status": "COLD_PROCESS_HTTP_TEST_CI_VERIFIED",
           "existingCoverage": "The same isolated HTTP suite asserts issuance, invalid-proof consumption, replay rejection, atomic rotation, and injected audit-failure rollback/database/audit outcomes.",
           "newCoverage": "After generating and persisting the fresh proof in one server process, the test stops that process, launches a fresh Next.js process with an empty provider cache, and makes the recovery-code HTTP request first.",
           "orderingEvidence": "The route source orders await getKeyProvider() before replaceOpaqueRecoveryCodeSet; the cold-process request exercises that order.",
-          "ci": "OPAQUE_HTTP_TEST_ENABLED=true in Shared CI; run-integration-tests executes the OPAQUE HTTP suite as an isolated child process after core rollback-transaction tests and before test-trigger cleanup."
+          "ci": {
+            "commit": "929ebdd93af96929ee118f3af65400e76e48c950",
+            "runId": 52713270643,
+            "jobId": 163140496868,
+            "conclusion": "success"
+          }
         },
         "disposition": {
-          "status": "PREINITIALIZATION_IMPLEMENTED_COLD_PROCESS_HTTP_TEST_ADDED_PENDING_CI",
+          "status": "PREINITIALIZATION_IMPLEMENTED_COLD_PROCESS_HTTP_TEST_CI_VERIFIED",
           "requiredBeforeClosure": [
-            "Exact Push CI and PR Shared CI must pass for the package commit.",
-            "Confirm the isolated OPAQUE HTTP suite executes in Shared CI and its cold-process request plus replay/rollback/audit assertions pass.",
-            "Re-review source refs and ensure no physical FK or persistent test trigger is introduced."
+            "No further closure condition remains for this bounded route-specific finding; any broader provider/transaction policy remains outside this disposition."
           ],
           "prohibitedInThisEvidenceWorkPackage": [
             "Do not move provider initialization, alter transaction semantics, change proof-consumption ordering, or modify runtime/schema/migration/test behavior.",
             "Do not classify the path DB-only or mark the finding resolved based on warm-cache behavior."
-          ]
+          ],
+          "ciEvidence": {
+            "commit": "929ebdd93af96929ee118f3af65400e76e48c950",
+            "pushRunId": 52713264950,
+            "prSharedCiRunId": 52713270643,
+            "jobId": 163140496868,
+            "conclusion": "success"
+          }
         },
         "decision": {
           "scope": "POST /api/account/opaque-recovery-codes only; not a platform-wide transaction policy",
@@ -21676,7 +21686,7 @@
       ]
     },
     "persistenceExecutionBoundaryAudit": {
-      "status": "SOURCE_EVIDENCE_RECONCILED; COLD_PROVIDER_FIX_AND_TEST_PENDING_CI",
+      "status": "BOUNDED_EXECUTION_BOUNDARY_CLOSED_CI_VERIFIED",
       "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
       "schema": {
         "tables": 24,
@@ -21699,7 +21709,7 @@
         "literalCallbacks": 50,
         "indirectProviderEdgesReviewed": true,
         "confirmedColdProviderEdge": "POST /api/account/opaque-recovery-codes",
-        "resolution": "getKeyProvider preinitialized before transaction; cold-process HTTP test added pending CI."
+        "resolution": "getKeyProvider preinitialized before transaction; cold-process HTTP test passed in exact PR Shared CI."
       },
       "scripts": {
         "operationalSetupCrosswalk": 15,
@@ -21781,7 +21791,7 @@
       "acceptance": [
         "All 225 columns have explicit crosswalk entries; pending lifecycle items remain named, owned and stage-assigned.",
         "All current production persistence owners/statements identified by existing source maps and current 212-file query-pattern reconciliation; dynamic SQL remains a bounded exception.",
-        "23 transaction modules / 50 callbacks and the cold provider edge are traced; preinitialization/test awaits exact CI.",
+        "23 transaction modules / 50 callbacks and the cold provider edge are traced; route-scoped preinitialization and cold-process HTTP test are CI_VERIFIED.",
         "15 operational/setup scripts and package entrypoints are crosswalked; known risks have owner/target stage.",
         "39/39 HTTP methods remain FULLY_ACCEPTED; 44 audit-failure branches CI_VERIFIED.",
         "No schema/migration/physical-FK/persistent-trigger change; no local DB/test execution."
@@ -21835,7 +21845,22 @@
           "targetStage": 9,
           "reason": "Immutable append/read ACL and test readbacks are mapped; production query, retention and export consumers remain unestablished."
         }
-      ]
+      ],
+      "ciEvidence": {
+        "commit": "929ebdd93af96929ee118f3af65400e76e48c950",
+        "pushRunId": 52713264950,
+        "prSharedCiRunId": 52713270643,
+        "prSharedCiJobId": 163140496868,
+        "prSharedCiConclusion": "success",
+        "completedSteps": 44,
+        "failedSteps": 0,
+        "coldProcessOpaqueHttpSuite": "success",
+        "corePostgresIntegration": "success",
+        "typecheck": "success",
+        "nextProductionBuild": "success",
+        "physicalForeignKeys": 0,
+        "userDefinedTriggers": 0
+      }
     }
   },
   "auditedHead": "569fff728e83f6477df3aebedb24838c4cab15fa",
