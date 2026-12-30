@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildAuthAuditMetadata, normalizeDeviceRevocationReason } from "../lib/security/auth-audit-metadata";
+import { authAuditMetadataSchemas } from "@carve-time/sso-contracts/audit-metadata";
 
 test("audit metadata accepts only the declared fields for each event type", () => {
   assert.deepEqual(buildAuthAuditMetadata("LOGIN_FAILURE", { method: "OPAQUE", reasonCode: "INVALID_CREDENTIALS" }), { method: "OPAQUE", reasonCode: "INVALID_CREDENTIALS" });
@@ -54,4 +55,18 @@ test("device revocation reasons are reduced to a bounded code set", () => {
   assert.equal(normalizeDeviceRevocationReason("USER_REQUEST"), "USER_REQUEST");
   assert.equal(normalizeDeviceRevocationReason("integration-test"), "OTHER");
   assert.equal(normalizeDeviceRevocationReason(undefined), "UNSPECIFIED");
+});
+
+
+test("shared audit metadata contracts cover both SSO and Calendar event payloads", () => {
+  assert.equal(authAuditMetadataSchemas.LOGIN_FAILURE.safeParse({
+    method: "OPAQUE",
+    reasonCode: "INVALID_CREDENTIALS",
+  }).success, true);
+  assert.equal(authAuditMetadataSchemas.CALENDAR_SETTINGS_SAVED.safeParse({ year: 2027 }).success, true);
+  assert.equal(authAuditMetadataSchemas.CALENDAR_SETTINGS_SAVED.safeParse({ year: 2027, extra: true }).success, false);
+  assert.equal(authAuditMetadataSchemas.LOGIN_FAILURE.safeParse({
+    method: "OPAQUE",
+    reasonCode: "user-controlled",
+  }).success, false);
 });

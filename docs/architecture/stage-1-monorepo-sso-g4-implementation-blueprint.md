@@ -4106,7 +4106,7 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 - The failed run does not close GOV-ARCH-005 and does not authorize Batch 0 implementation. The corrected exact SHA must pass both Push CI and PR Shared CI first.
 
 
-### 123.6 Batch 0 workspace skeleton implementation package (exact CI pending)
+### 123.6 Batch 0 workspace skeleton implementation package (exact CI verified)
 
 - Added `pnpm-workspace.yaml` with only `apps/*` and `packages/*`; the existing G3 scanner now rejects any declaration other than those two patterns and validates the resolved workspace path set against the exact approved five: `apps/sso`, `apps/calendar`, `packages/sso-contracts`, `packages/sso-sdk`, and `packages/config`.
 - Added the five private workspace manifests. The two app manifests and SDK manifest are skeleton-only. The contracts package exports only compile-time branded `SubjectId` and `TenantId` types; the config package exposes the shared TypeScript baseline through an explicit `./typescript` export. No app-to-app or cross-package dependency is introduced in Batch 0.
@@ -4131,3 +4131,36 @@ The logger temporary-root decision documentation commit 009a6865064635db18d5e422
 - The original Batch 0 change had inverted that authority by moving the canonical options into the config package and making the root file forward to it. This conflicts with the established repository-wide baseline policy and is not accepted.
 - Correction restores the original root `tsconfig.base.json` byte-for-byte as the canonical strict baseline. The config package's `tsconfig.base.json` becomes a minimal forwarder extending `../../tsconfig.base.json`, and its explicit `./typescript` export remains unchanged. This preserves a single authority and gives future workspace packages a shared importable config boundary.
 - No business source, package graph, workspace dependency, lockfile, database or runtime behavior changes. The exact corrected commit must rerun full Shared CI; GOV-ARCH-005 remains ACTIVE until both exact Push and PR CI evidence is complete.
+
+
+## 124. GOV-ARCH-008 — Batch 1 cross-application pure contracts extraction
+
+### 124.1 Source evidence baseline and candidate classification
+
+- Source audit baseline: exact Batch 0 CI-verified HEAD `52b797d7350886fd0250a5128d63d40f281943f6`. The existing `lib/security/auth-audit-metadata.ts` imports only Zod and contains a closed allowlist of SSO and Calendar audit-event metadata schemas, `AuthAuditEventType`, `DeviceRevocationReason`, the deterministic `buildAuthAuditMetadata` validator, and the local device-reason normalizer.
+- Confirmed consumers span both domains: SSO login, registration, OPAQUE recovery/registration, password change/reset, device enrollment/revocation, account/profile/device audit modules; Calendar `calendar-audit.ts` uses the same event-type contract and builder for Calendar settings, custom festivals, China festivals, holiday schedules and rule-set events. Existing `tests/auth-audit-metadata.test.ts` asserts both SSO and Calendar event payloads, unknown-key rejection, invalid enum/UUID/counter rejection and reason normalization.
+- The audit metadata schema map is a pure Zod contract: no Next.js, React, Drizzle, database driver, Node built-in, filesystem, environment, secret or persistence imports. It is therefore the confirmed cross-application contract candidate for `packages/sso-contracts`.
+- `lib/schemas/auth.ts` is not wholesale-shared: its register/login/profile/password schemas are SSO-local, while `AuthUser` currently includes the `USER | ADMIN` role consumed by Calendar navigation. That role is application-scoped under the approved RBAC model; extracting the entire `AuthUser` shape into SSO's universal contracts would blur platform identity and app-role ownership. Keep it at the current boundary pending a separately approved role/subject-view contract.
+- `lib/schemas/calendar.ts`, `china-festival.ts`, `holiday-import.ts`, `admin-api.ts` and Calendar DTOs are Calendar-domain contracts, not platform-wide SSO contracts. `lib/session.ts`, OPAQUE identifiers/protocol services, database schemas, queries, audit persistence wrappers and transaction helpers are runtime/implementation, not pure shared contracts.
+
+### 124.2 Approved extraction and compatibility boundary
+
+- Move only the pure audit metadata Zod schema map, `AuthAuditEventType`, `DeviceRevocationReason` and deterministic metadata validation helper into `packages/sso-contracts/src/audit-metadata.ts`; export them through explicit package root and `./audit-metadata` subpaths.
+- Keep `normalizeDeviceRevocationReason` in the SSO-local `lib/security/auth-audit-metadata.ts`; retain that file as a compatibility facade re-exporting the shared schema map, types and builder so existing SSO/Calendar callers and test paths do not change in this package.
+- Declare Zod as a direct dependency of `@carve-time/sso-contracts`; declare the root application dependency using `workspace:*`; update the existing pnpm lockfile importers without adding or upgrading third-party packages.
+- Preserve the existing event names, metadata fields, strictness, validation bounds, operationKey handling, thrown error identifiers, null/empty semantics and normalizer outputs. Do not change audit event catalog entries, audit writes, transaction boundaries, API response shapes or persistence schema.
+- Keep `SubjectId` and `TenantId` compile-time-only types in the contracts root entry. Do not add runtime brands, parsing formats or DB identifier assumptions.
+
+### 124.3 Tests and acceptance
+
+- Existing audit metadata unit tests must continue to pass through the compatibility facade. Add direct contract assertions proving SSO and Calendar event schemas are exported and remain strict for unknown keys and invalid enum values.
+- The existing G3 scanner must verify the root package's workspace dependency, explicit package exports, package dependency direction and absence of browser/server leaks. Contracts may depend on pure external Zod but must not depend on an app, Next.js, React, Drizzle, database driver or Node runtime.
+- Run the existing Shared CI end to end: frozen pnpm workspace install, G3 gates and 100% policy coverage, Typecheck, all unit/PostgreSQL/HTTP tests, database policy/cleanup and production build. No local database or local test is authorized or claimed.
+- Update the canonical Manifest for the new contract source, close GOV-ARCH-005 with exact 46/46 CI evidence, and activate only GOV-ARCH-008 in the existing traceability matrix/ledger. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED.
+
+### 124.4 Explicit exclusions and risk controls
+
+- No extraction of `AuthUser` or Calendar's `USER | ADMIN` role into a universal SSO identity contract; no change to the current role model or navigation behavior.
+- No Calendar domain schema/DTO, database schema, Drizzle relation, query, repository, session context, OPAQUE protocol, device-enrollment runtime, audit persistence or transaction helper is moved into contracts.
+- No new audit event, metadata field, operation key, event catalog change, API behavior or audit write behavior. Any mismatch discovered by regression tests blocks this package rather than being silently normalized.
+- No sixth package, app source movement, independent database/credential/migration boundary, Stage 2–10 implementation or parallel CI workflow.

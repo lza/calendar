@@ -6,7 +6,17 @@
   "types": "./src/index.ts",
   "exports": {
     ".": {
-      "types": "./src/index.ts"
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./audit-metadata": {
+      "types": "./src/audit-metadata.ts",
+      "import": "./src/audit-metadata.ts",
+      "default": "./src/audit-metadata.ts"
     }
+  },
+  "dependencies": {
+    "zod": "^4.1.12"
   }
 }

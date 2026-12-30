@@ -54,6 +54,7 @@
     "governance:test-single-active-work-item": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/single-active-work-item-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/single-active-work-item-policy.test.mjs"
   },
   "dependencies": {
+    "@carve-time/sso-contracts": "workspace:*",
     "@serenity-kit/opaque": "1.1.0",
     "dotenv": "^16.6.1",
     "drizzle-orm": "0.45.4",

@@ -4,3 +4,12 @@
  */
 export type SubjectId = string & { readonly __brand: "SubjectId" };
 export type TenantId = string & { readonly __brand: "TenantId" };
+
+export {
+  authAuditMetadataSchemas,
+  buildAuthAuditMetadata,
+} from "./audit-metadata.js";
+export type {
+  AuthAuditEventType,
+  DeviceRevocationReason,
+} from "./audit-metadata.js";

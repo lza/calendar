@@ -4,11 +4,11 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "569fff728e83f6477df3aebedb24838c4cab15fa",
-    "trackedBlobCount": 492,
+    "trackedBlobCount": 493,
     "generatedAt": "2026-12-30",
     "treeTruncated": false
   },
-  "purpose": "Stage 1 G4 Batch 0 workspace skeleton ownership inventory; all existing tracked paths plus the eight new skeleton/config/workspace paths are registered. PROPOSED remains a target disposition, not a claim of migrated runtime ownership.",
+  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton and the Batch 1 pure cross-application audit metadata contract source. PROPOSED denotes target ownership, not completed business-runtime migration.",
   "ownerValues": [
     "sso",
     "calendar",
@@ -31,11 +31,11 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 492,
+    "trackedBlobCount": 493,
     "ownerCounts": {
       "sso": 131,
       "calendar": 160,
-      "platform-shared": 14,
+      "platform-shared": 15,
       "root-tooling": 187
     },
     "reviewRequiredCount": 0,
@@ -2482,7 +2482,7 @@
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "身份、凭据、会话、设备、恢复、密钥或平台安全服务。"
+      "note": "SSO-local device revocation reason normalization plus compatibility re-exports for the shared platform audit metadata contract; no audit schema ownership."
     },
     {
       "path": "lib/security/auth-key-rotation.ts",
@@ -2912,6 +2912,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Pure cross-application SSO contract package boundary; no database or app runtime dependencies."
+    },
+    {
+      "path": "packages/sso-contracts/src/audit-metadata.ts",
+      "owner": "platform-shared",
+      "domain": "platform-audit-contract",
+      "runtime": "build",
+      "target": "packages/sso-contracts/src/audit-metadata.ts",
+      "shared": true,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Pure Zod allowlist schemas and types for SSO and Calendar audit-event metadata; no database, Node, Next.js or persistence implementation."
     },
     {
       "path": "packages/sso-contracts/src/index.ts",
