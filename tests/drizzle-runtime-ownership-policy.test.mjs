@@ -107,3 +107,16 @@ test("handles malformed import inventories and unresolved specifiers without inv
     { from: "apps/calendar/src/service.ts", specifier: "./local.js", resolvedPath: null },
   ]), []);
 });
+
+test("rejects non-array config/output inventories and safely handles absent app manifests", () => {
+  const input = validInput();
+  input.configPaths = null;
+  input.outputDirectories = null;
+  input.appManifests = [
+    { path: "apps/sso", manifest: null },
+    { path: "apps/calendar", manifest: null },
+  ];
+  const errors = validateMigrationAuthority(input);
+  assert.ok(errors.some(error => error.includes("canonical root drizzle.config.ts")));
+  assert.ok(errors.some(error => error.includes("canonical Drizzle migration output")));
+});
