@@ -7916,3 +7916,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `calendarVersionDatabase` 仍是显式 transitional root alias；未创建 SSO/Calendar App-owned Pool，未移动 schema/source，未修改 migration、ACL、HTTP methods、Operation Catalog、operationKey、Cookie/session/audit event 语义。registration saga、Calendar raw-SQL audit writer、legacy session adapter 与 App-owned pool lifecycle 仍是后续独立验收阻塞。
 - 本次未运行本地数据库或本地测试；精确 Push CI 与 PR Shared CI 待提交后执行。G4 runtime acceptance 不因源码改动自动关闭。Canonical Manifest 无路径变化，tracked blob 数不变。GOV-API-001 继续 CLOSED：39/39 HTTP methods FULLY_ACCEPTED、44 audit-failure branches CI_VERIFIED。PR #72 保持 Open / Draft / Unmerged。
 - 下一步：完成提交前全量调用点/类型/差异核对，提交一个完整工作包；通过精确 CI 后，继续 app-owned runtime/test lifecycle 实施准备，仍不得让正式 app pools 与 legacy root pool 同时承载生产业务流量。
+
+
+## 2026-12-31 — GOV-ARCH-010 explicit executor closure matrix evidence correction
+
+- Commit `f838c27abbcedcdc36f72cb62e84cb1ecff8f443` 的 PR Shared CI Run `52968291927` failed at `Enforce Legacy Calendar Role Compatibility G3 admission contract` before Typecheck/PostgreSQL tests/build.
+- Checker output identified three required exact clauses omitted when the GOV-ARCH-010 central matrix row was rewritten for the executor-closure status. The approved decision, Blueprint clauses, checker and implementation were not invalidated; the failure is a central-matrix evidence-preservation omission.
+- Restored the three exact already-verified clauses, including the accepted Legacy Calendar Role Compatibility G3 PR Shared CI Run `52948304015`. No policy/checker relaxation, source/runtime/schema/migration/route change or local DB/test execution.
+- This is a documentation correction within the same GOV-ARCH-010 work package. The corrected commit must pass its own exact PR Shared CI before proceeding. PR #72 remains Open / Draft / Unmerged.
