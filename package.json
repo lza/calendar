@@ -51,7 +51,9 @@
     "governance:test-wp0-disposition": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/wp0-remediation-disposition-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/wp0-remediation-disposition-policy.test.mjs",
     "governance:check-monorepo-boundaries": "node scripts/check-monorepo-boundaries.mjs",
     "governance:test-monorepo-boundaries": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/monorepo-boundary-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/monorepo-boundary-policy.test.mjs",
-    "governance:test-single-active-work-item": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/single-active-work-item-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/single-active-work-item-policy.test.mjs"
+    "governance:test-single-active-work-item": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/single-active-work-item-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/single-active-work-item-policy.test.mjs",
+    "governance:check-drizzle-ownership": "node scripts/check-drizzle-app-runtime-boundaries.mjs",
+    "governance:test-drizzle-ownership": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/drizzle-runtime-ownership-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/drizzle-runtime-ownership-policy.test.mjs"
   },
   "dependencies": {
     "@carve-time/sso-contracts": "workspace:*",

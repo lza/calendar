@@ -101,6 +101,12 @@ jobs:
       - name: Enforce 100% coverage for monorepo boundary policy
         run: pnpm governance:test-monorepo-boundaries
 
+      - name: Enforce ADR-037 Drizzle migration authority and app DB ownership
+        run: pnpm governance:check-drizzle-ownership
+
+      - name: Enforce 100% coverage for ADR-037 runtime ownership policy
+        run: pnpm governance:test-drizzle-ownership
+
       - name: Typecheck
         run: pnpm typecheck
 

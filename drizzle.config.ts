@@ -3,7 +3,11 @@ import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({
   dialect: "postgresql",
-  schema: "./lib/db/schema/index.ts",
+  schema: [
+    "./lib/db/schema/index.ts",
+    "./apps/sso/db/schema/**/*.ts",
+    "./apps/calendar/db/schema/**/*.ts",
+  ],
   out: "./drizzle/migrations",
   dbCredentials: {
     // Schema-changing Drizzle commands must use the isolated migration owner.

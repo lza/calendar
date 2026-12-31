@@ -3,8 +3,8 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "b85c8c77f4c61c000253823134a87bf6b491dc1a",
-    "trackedBlobCount": 495,
+    "commit": "5a9de74c2100c24eaf2b07c52d3c373cab37b2eb",
+    "trackedBlobCount": 498,
     "generatedAt": "2026-12-31",
     "treeTruncated": false
   },
@@ -31,9 +31,9 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 495,
+    "trackedBlobCount": 498,
     "ownerCounts": {
-      "root-tooling": 189,
+      "root-tooling": 192,
       "sso": 131,
       "calendar": 160,
       "platform-shared": 15
@@ -1317,6 +1317,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "GOV-ARCH-010 的 OIDC 与 Calendar ApplicationSession 边界决策文档；属于根级架构治理文档，不属于 SSO/Calendar runtime。"
+    },
+    {
+      "path": "docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "documentation",
+      "target": "docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "GOV-ARCH-010 方案 B：SSO/Calendar schema-scoped Drizzle runtime 与唯一根级 migration authority 的过渡边界决策文档。"
     },
     {
       "path": "docs/architecture/data-ownership-map.md",
@@ -4366,6 +4377,17 @@
       "note": "根级治理、数据库维护/迁移或仓库工具脚本。"
     },
     {
+      "path": "scripts/check-drizzle-app-runtime-boundaries.mjs",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "build",
+      "target": "scripts/check-drizzle-app-runtime-boundaries.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "ADR-037 G3 静态门禁：检查唯一根级 Drizzle migration authority 与 app DB import ownership。"
+    },
+    {
       "path": "scripts/check-drizzle-lifecycle-contract.mjs",
       "owner": "root-tooling",
       "domain": "repository-maintenance",
@@ -4518,6 +4540,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "SSO密钥、认证或账户维护脚本。"
+    },
+    {
+      "path": "scripts/lib/drizzle-runtime-ownership-policy.mjs",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "build",
+      "target": "scripts/lib/drizzle-runtime-ownership-policy.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "ADR-037 G3 数据库 runtime ownership / migration authority 纯策略模块。"
     },
     {
       "path": "scripts/lib/integration-test-runner.mjs",
@@ -5026,6 +5059,17 @@
       "note": "SSO/认证/安全测试，保留原测试层和业务断言。"
     },
     {
+      "path": "tests/drizzle-runtime-ownership-policy.test.mjs",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "test",
+      "target": "tests/drizzle-runtime-ownership-policy.test.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "ADR-037 G3 静态数据库边界策略的正/负向 fixtures 与 100% 覆盖率测试。"
+    },
+    {
       "path": "tests/drizzle-zod-schema.test.ts",
       "owner": "root-tooling",
       "domain": "test-infrastructure",
@@ -5475,17 +5519,6 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、构建或维护资产。"
-    },
-    {
-      "path": "docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md",
-      "owner": "root-tooling",
-      "domain": "governance",
-      "runtime": "documentation",
-      "target": "docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "GOV-ARCH-010 方案 B：SSO/Calendar schema-scoped Drizzle runtime 与唯一根级 migration authority 的过渡边界决策文档。"
     }
   ],
   "reviewAudit": {

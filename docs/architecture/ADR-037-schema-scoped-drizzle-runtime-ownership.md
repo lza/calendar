@@ -66,6 +66,6 @@ G4 实施验收还必须保留现有 131 个 SSO 资产的完整消费者/测试
 - G0：用户明确批准，COMPLETE。
 - G1：本 ADR、G4 blueprint、G3 boundary addendum、Manifest、decision register、central traceability、execution ledger 与 document registry 同步后，DOCUMENTED。
 - G2：schema ownership、runtime/import、migration authority、transaction/pool、cross-domain bootstrap、audit、test rollback 与 migration lifecycle 均已映射；IMPLEMENTATION MAPPING COMPLETE，runtime-specific exact inventory 仍须随 G4 实施包验证。
-- G3：门禁设计 COMPLETE；自动化检查器/fixtures/CI execution 尚待实现与精确 SHA 验收。未通过前不得开始本 ADR 运行时实现。
+- G3：ADR-037 静态 migration-authority / app DB import checker、正负 fixtures 与 Shared CI 集成已实现；精确 SHA CI 验收待完成。pool/transaction/test rollback 与跨域 provisioning 的真实运行时验收仍属于 G4 实施准入/验收，不由静态 checker 替代。
 - G4：GOV-ARCH-010 保持唯一 ACTIVE。DB runtime/package boundary 选择阻塞已解除；剩余迁移前置包括 G3 门禁自动化、跨域注册一致性合同、app runtime/schema/transaction/test ownership 及旧 session consumer 兼容验收。不得启动 Calendar ownership migration 并行工作包。
 

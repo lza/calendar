@@ -76,7 +76,7 @@ G3 完成条件：
 - 当前 root-only 兼容模式仅是 G3 门禁实施时对现状的识别，不是最终目标架构，也不授权将 root app 结构保留为 G4 完成状态。
 
 
-## 6. ADR-037 数据库 runtime ownership 边界门禁增补（G3 设计完成，自动化待实现）
+## 6. ADR-037 数据库 runtime ownership 边界门禁增补（静态自动化已实现，精确 CI 待验收）
 
 本节增补不改变既有 G3 已验收门禁；它为 Stage 1 G4 方案 B 增加必须通过的数据库 runtime 所有权正/负向检查。权威决策见 ADR-037，执行边界见 G4 Blueprint §130。
 

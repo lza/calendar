@@ -4439,7 +4439,8 @@ If that contract cannot be implemented within the approved G4 boundaries without
 ### 130.4 G3 自动化门禁状态
 
 - 已将 app schema ownership、package/import direction、唯一 migration authority、SQL ownership、transaction/pool lifecycle、cross-domain bootstrap、audit rollback 与 migration lifecycle 的正/负向门禁写入 G3 boundary specification §6。
-- **G3 设计完成不等于门禁实现完成。** 对应 AST/import/schema discovery/migration-config/transaction rollback/CI fixtures 尚待同一 GOV-ARCH-010 工作项内实现与精确 Shared CI 验收；通过前禁止 app-scoped runtime/source migration。
+- 已实现 ADR-037 静态 migration-authority / app DB import checker、目标 schema discovery glob、正负 fixtures 与 100% 策略覆盖率门禁，并接入现有 Shared CI；当前精确 SHA 的 PR Shared CI 待验收。
+- 静态 checker 不冒充 runtime acceptance：pool budget/lifecycle、transaction injection、逐用例 rollback、cross-domain registration/seed consistency 仍须在 G4 运行时实现前冻结合同并以真实 PostgreSQL/HTTP tests 验收；在当前静态 gate 的精确 CI 通过前禁止 app-scoped runtime/source migration。
 - 不新建 parallel workflow；扩展现有 Shared CI。禁止通过放宽既有 G3 rules 或增加第六 package 来实现。
 
 ### 130.5 当前状态
