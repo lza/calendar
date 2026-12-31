@@ -56,7 +56,9 @@
     "governance:test-drizzle-ownership": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/drizzle-runtime-ownership-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/drizzle-runtime-ownership-policy.test.mjs",
     "governance:test-registration-saga-g3": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/registration-saga-g3-contract-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/registration-saga-g3-contract.test.mjs",
     "governance:test-legacy-calendar-role-compatibility": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/legacy-calendar-role-compatibility-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/legacy-calendar-role-compatibility-policy.test.mjs",
-    "governance:check-legacy-calendar-role-compatibility": "node scripts/check-legacy-calendar-role-compatibility-contract.mjs"
+    "governance:check-legacy-calendar-role-compatibility": "node scripts/check-legacy-calendar-role-compatibility-contract.mjs",
+    "governance:test-pool-transaction-rollback-g3": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/pool-transaction-rollback-g3-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/pool-transaction-rollback-g3-policy.test.mjs",
+    "governance:check-pool-transaction-rollback-g3": "node scripts/check-pool-transaction-rollback-g3-contract.mjs"
   },
   "dependencies": {
     "@carve-time/sso-contracts": "workspace:*",

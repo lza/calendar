@@ -113,6 +113,12 @@ jobs:
       - name: Enforce Legacy Calendar Role Compatibility G3 admission contract
         run: pnpm governance:check-legacy-calendar-role-compatibility
 
+      - name: Enforce pool, transaction and rollback G3 static admission contract
+        run: pnpm governance:check-pool-transaction-rollback-g3
+
+      - name: Enforce 100% coverage for pool, transaction and rollback G3 policy
+        run: pnpm governance:test-pool-transaction-rollback-g3
+
       - name: Enforce 100% coverage for Legacy Calendar Role Compatibility policy
         run: pnpm governance:test-legacy-calendar-role-compatibility
 
