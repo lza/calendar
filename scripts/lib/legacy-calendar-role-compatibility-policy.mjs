@@ -25,7 +25,7 @@ const REQUIRED = {
     "旧角色不得进入 SSO SDK、Subject identity、OIDC claims、SSO schema projection",
     "不得与正式双 app pools 并存形成第三个业务 pool",
     "全部 28 个页面/API 模块、2 个基础设施调用点及相关 role/session/device consumers",
-    "G3 只验证已批准合同在权威文档间一致、完整",
+    "已批准合同在权威文档间一致、完整",
     "G4 runtime / migration 验收",
   ],
   blueprint: [
