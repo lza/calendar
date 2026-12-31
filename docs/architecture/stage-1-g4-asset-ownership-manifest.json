@@ -4,7 +4,7 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "839d8eb5e63d57b25e9461bcfc5a07bcaef21514",
-    "trackedBlobCount": 511,
+    "trackedBlobCount": 513,
     "generatedAt": "2027-01-01",
     "treeTruncated": false
   },
@@ -31,11 +31,11 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 511,
+    "trackedBlobCount": 513,
     "ownerCounts": {
       "root-tooling": 201,
-      "sso": 133,
-      "calendar": 162,
+      "sso": 134,
+      "calendar": 163,
       "platform-shared": 15
     },
     "reviewRequiredCount": 0,
@@ -769,6 +769,17 @@
       "note": "Batch 0 Calendar workspace skeleton manifest only; existing root runtime remains in place."
     },
     {
+      "path": "apps/calendar/tests/runtime-test-bridge.ts",
+      "owner": "calendar",
+      "domain": "calendar-test-infrastructure",
+      "runtime": "test",
+      "target": "apps/calendar/tests/runtime-test-bridge.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Calendar-local test-only bridge for exercising the Calendar-owned runtime without cross-app private imports."
+    },
+    {
       "path": "apps/sso/db/runtime.ts",
       "owner": "sso",
       "domain": "sso-platform",
@@ -800,6 +811,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Batch 0 SSO workspace skeleton manifest only; no application runtime or source moved."
+    },
+    {
+      "path": "apps/sso/tests/runtime-test-bridge.ts",
+      "owner": "sso",
+      "domain": "sso-test-infrastructure",
+      "runtime": "test",
+      "target": "apps/sso/tests/runtime-test-bridge.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "SSO-local test-only bridge for exercising the SSO-owned runtime without cross-app private imports."
     },
     {
       "path": "archive/prisma-migrations/20261203000000_init/migration.sql",

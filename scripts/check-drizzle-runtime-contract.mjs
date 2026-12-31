@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 
-const [client, ssoRuntime, calendarRuntime, appRuntimeTest, integrationRunner, schemaFiles, packageJson] = await Promise.all([
+const [client, ssoRuntime, calendarRuntime, ssoTestBridge, calendarTestBridge, appRuntimeTest, integrationRunner, schemaFiles, packageJson] = await Promise.all([
   readFile(new URL("../lib/db/client.ts", import.meta.url), "utf8"),
   readFile(new URL("../apps/sso/db/runtime.ts", import.meta.url), "utf8"),
   readFile(new URL("../apps/calendar/db/runtime.ts", import.meta.url), "utf8"),
+  readFile(new URL("../apps/sso/tests/runtime-test-bridge.ts", import.meta.url), "utf8"),
+  readFile(new URL("../apps/calendar/tests/runtime-test-bridge.ts", import.meta.url), "utf8"),
   readFile(new URL("../tests/app-owned-runtime.integration.test.ts", import.meta.url), "utf8"),
   readFile(new URL("../scripts/run-integration-tests.mjs", import.meta.url), "utf8"),
   Promise.all([
@@ -56,12 +58,23 @@ for (const [name, source] of [["SSO", ssoRuntime], ["Calendar", calendarRuntime]
 
 
 
-assert.doesNotMatch(appRuntimeTest, /from\s+["'][^"']*lib\/db\/client["']/,
-  "App-owned runtime acceptance tests must not import or initialize the legacy root database runtime");
+assert.doesNotMatch(appRuntimeTest, /from\s+["'][^"']*(?:lib\/db\/client|apps\/(?:sso|calendar)\/db\/runtime)["']/,
+  "Root App-owned runtime acceptance tests must use the explicit test bridge, not import root or App-private runtime modules");
+assert.match(ssoTestBridge, /from ["']\.\.\/db\/runtime["']/);
+assert.match(calendarTestBridge, /from ["']\.\.\/db\/runtime["']/);
+assert.doesNotMatch(ssoTestBridge, /apps\/calendar\//);
+assert.doesNotMatch(calendarTestBridge, /apps\/sso\//);
+const ssoMax = /SSO_DATABASE_POOL_MAX = (\d+) as const/.exec(ssoRuntime);
+const calendarMax = /CALENDAR_DATABASE_POOL_MAX = (\d+) as const/.exec(calendarRuntime);
+assert.ok(ssoMax && calendarMax, "both App runtime pool budgets must be source-owned constants");
+assert.equal(Number(ssoMax[1]) + Number(calendarMax[1]), 5,
+  "same-process SSO and Calendar App pool maximum must aggregate to exactly five connections");
 assert.match(integrationRunner, /file !== appRuntimeFile/,
   "App-owned runtime tests must be excluded from the legacy-root integration process");
-assert.match(integrationRunner, /spawnSync\([\s\S]*?appRuntimeFile/,
+assert.match(integrationRunner, /spawnSync\([\s\S]*?appRuntimePreloads[\s\S]*?appRuntimeFile/,
   "App-owned runtime tests must execute in their own child process");
+assert.ok(integrationRunner.includes("./apps/sso/tests/runtime-test-bridge.ts") && integrationRunner.includes("./apps/calendar/tests/runtime-test-bridge.ts"),
+  "the isolated runtime process must preload both owner-local test bridges");
 assert.ok(
   integrationRunner.indexOf("const coreResult = spawnSync") < integrationRunner.indexOf("const appRuntimeResult =") &&
   integrationRunner.indexOf("const appRuntimeResult =") < integrationRunner.indexOf("const opaqueHttpResult ="),

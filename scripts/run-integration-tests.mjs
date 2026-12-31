@@ -6,6 +6,10 @@ import { collectIntegrationRunnerFailures } from "./lib/integration-test-runner.
 
 const opaqueHttpSuite = "tests/opaque-login-http.integration.test.ts";
 const appRuntimeSuite = "tests/app-owned-runtime.integration.test.ts";
+const appRuntimePreloads = [
+  "./apps/sso/tests/runtime-test-bridge.ts",
+  "./apps/calendar/tests/runtime-test-bridge.ts",
+];
 const files = (await readdir("tests"))
   .filter((name) => name.endsWith(".integration.test.ts"))
   .sort()
@@ -27,8 +31,12 @@ const coreResult = spawnSync(
 const appRuntimeResult = files.includes(appRuntimeFile)
   ? spawnSync(
       process.execPath,
-      ["--import", "tsx", "--test", appRuntimeFile],
-      { stdio: "inherit", env: process.env },
+      [
+        "--import", "tsx",
+        ...appRuntimePreloads.flatMap((modulePath) => ["--import", modulePath]),
+        "--test", appRuntimeFile,
+      ],
+      { stdio: "inherit", env: { ...process.env, DATABASE_POOL_MAX: "1" } },
     )
   : { status: 0, signal: null, error: undefined };
 
