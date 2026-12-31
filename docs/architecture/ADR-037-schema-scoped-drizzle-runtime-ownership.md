@@ -249,3 +249,18 @@ PENDING / RECOVERY_REQUIRED → ABANDONED
 - 本决策只冻结 pool capacity / lifecycle admission，不代表两个 app runtime、事务注入或 rollback harness 已实现。G4 仍须以真实 PostgreSQL tests 验证 pool 创建数量、上限、错误关闭/释放、transaction-bound client injection、逐用例 rollback 与显式 commit 例外。
 
 本决策不改变 ADR-037 方案 B、单一根级 Drizzle Kit migration authority、同一过渡物理 PostgreSQL、五包边界或 Stage 6/7 物理数据库分离顺序。
+
+
+## 10. 2026-12-31 — Calendar AuthAuditEvent direct-append transition exception (G0 approved)
+
+用户于 2026-12-31 明确选择方案 B。该选择是 ADR-037 对全局审计 Outbox 架构的**有范围、有期限、有退出条件的过渡例外**，仅适用于 Stage 1 G4 的同一物理 PostgreSQL 运行期。
+
+1. **允许范围：** 在 SSO 与 Calendar app-scoped Drizzle clients 仍连接同一物理 PostgreSQL 的 Stage 1 G4 过渡期，Calendar owner 可以继续把已登记的 Calendar 领域审计事件直接追加到现有统一 `public."AuthAuditEvent"` 账本；审计 INSERT 必须与对应 Calendar 业务状态变更处于同一个 Calendar transaction，写入失败必须回滚该业务事务。
+2. **访问形式：** Calendar audit writer 只允许使用显式限定表名、参数化的 INSERT；不得导入根级聚合 schema、SSO 私有 Drizzle table/schema/client/service，不得通过 `search_path` 或未限定 raw SQL 扩大访问。该例外是一个明确登记的表级 raw-SQL capability，不把 AuthAuditEvent 伪装成 Calendar-owned schema，也不要求在两个 app schema projections 中重复定义该表。
+3. **最小权限：** 继续受现有 PostgreSQL AuthAuditEvent ACL 约束；Calendar runtime 仅使用允许的 SELECT/INSERT 权限中的 INSERT 能力。禁止 UPDATE、DELETE、TRUNCATE、DDL、ownership、trigger 或任何历史事件改写。不得扩大 runtime role 权限或改变 append-only/永久保留/WORM/完整性要求。
+4. **事件范围：** 只覆盖现有 Catalog 已登记的 Calendar operationKey/eventType 与严格 metadata allowlist；不允许 Calendar 写入 SSO 身份、凭据、Session、OPAQUE、设备或平台授权治理事件，不允许新增/更名 operationKey 来绕开目录治理。
+5. **不改变现有语义：** Calendar 业务写入与其审计事件仍保持同事务原子性和 audit-failure rollback；不把关键审计改为无确认的异步最终一致，不改变 HTTP response、route、session/cookie、事件名称或 metadata contract。
+6. **退出条件：** Stage 6/7 完成 SSO 与 Calendar 物理数据库分离时，必须移除 Calendar 对 `AuthAuditEvent` 的直接 INSERT，改为 Calendar-owned Outbox 与业务状态同事务提交，再由可信投递器调用 SSO 审计接收入口；接收端幂等、重试、告警、死信/恢复和审计完整性必须通过对应阶段的 G3/G4 与精确 CI。不得在直接写入和 Outbox 之间无审计地双写，也不得把本例外自动延长到 Stage 6/7。
+7. **当前实施状态：** 本节只记录批准的目标过渡边界，不代表 app runtime、raw SQL writer、ACL、Outbox 或业务源码已经迁移/实现。pool/transaction/test rollback runtime admission 通过前，不修改现有 Calendar audit writer 或其他业务源码。
+
+该例外只覆盖 Calendar → AuthAuditEvent 的直接追加路径；全局规范的长期规则仍是子应用业务状态与本地 Outbox 同事务提交、SSO 统一审计接收入口负责账本写入。

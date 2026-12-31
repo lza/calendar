@@ -8,7 +8,7 @@
     "generatedAt": "2026-12-31",
     "treeTruncated": false
   },
-  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton and the Batch 1 pure cross-application audit metadata contract source. PROPOSED denotes target ownership, not completed business-runtime migration.",
+  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton and the Batch 1 pure cross-application audit metadata contract source. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver.",
   "ownerValues": [
     "sso",
     "calendar",
@@ -1327,7 +1327,7 @@
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "GOV-ARCH-010 方案 B：SSO/Calendar schema-scoped Drizzle runtime 与唯一根级 migration authority 的过渡边界决策文档。"
+      "note": "GOV-ARCH-010 方案 B：SSO/Calendar schema-scoped Drizzle runtime、唯一根级 migration authority，以及 Stage 1 G4 Calendar→AuthAuditEvent 直接追加例外与 Stage 6/7 退出条件。"
     },
     {
       "path": "docs/architecture/data-ownership-map.md",
@@ -1712,7 +1712,7 @@
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
+      "note": "GOV-ARCH-010 G4 实施蓝图；§130.11 记录 Calendar→AuthAuditEvent 的 Stage 1 G4 直接追加例外和 Stage 6/7 Outbox 退出门槛。"
     },
     {
       "path": "docs/architecture/ten-stage-g0-g4-governance.md",
@@ -1734,7 +1734,7 @@
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
+      "note": "统一授权审计管线；长期子应用 Outbox 规则与 ADR-037 Stage 1 G4 Calendar 直接追加过渡例外并列，Stage 6/7 退出。"
     },
     {
       "path": "docs/architecture/wp0-monorepo-migration-inventory.md",
@@ -1855,7 +1855,7 @@
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
+      "note": "全局审计账本规范；Stage 1 G4 ADR-037 §10 对 Calendar 直接追加设有限期例外，Stage 6/7 必须切换 Outbox→SSO receiver。"
     },
     {
       "path": "docs/security/audit-operation-branch-coverage.md",
@@ -2196,7 +2196,7 @@
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "SSO Drizzle schema模块；不改变单库权威。"
+      "note": "SSO/platform audit schema authority，包含 AuthAuditEvent；Calendar 过渡期仅获 ADR-037 §10 限定的 INSERT capability，不得导入或复制该 Drizzle schema 定义。"
     },
     {
       "path": "lib/db/schema/calendar.ts",
@@ -2548,7 +2548,7 @@
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "Calendar领域审计封装，平台审计权威仍归SSO。"
+      "note": "Calendar-owned 审计事件生产封装；Stage 1 G4 过渡期可通过显式限定、参数化 INSERT 追加至统一 AuthAuditEvent，必须与 Calendar 业务事务原子提交；Stage 6/7 改为本地 Outbox→SSO receiver。此为目标过渡边界，不代表源码已迁移。"
     },
     {
       "path": "lib/security/client-ip.ts",

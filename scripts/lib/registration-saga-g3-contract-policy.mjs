@@ -10,6 +10,8 @@ const REQUIRED = {
     "- **SSO pool：** `max = 3`",
     "- **Calendar pool：** `max = 2`",
     "3 + 2 = 5",
+    "## 10. 2026-12-31 — Calendar AuthAuditEvent direct-append transition exception (G0 approved)",
+    "Stage 6/7 物理数据库分离时，必须移除 Calendar 对",
   ],
   gates: [
     "## 7. ADR-037 registration saga — G3 pre-runtime policy contract",
@@ -36,6 +38,8 @@ const REQUIRED = {
     "SSO `max = 3`",
     "Calendar `max = 2`",
     "per-process aggregate connection budget 为 `5`",
+    "## 130.11 GOV-ARCH-010 — Calendar audit direct-append transition exception (2026-12-31)",
+    "Stage 6/7 物理 DB 分离必须移除直接 INSERT",
   ],
 };
 

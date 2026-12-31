@@ -214,6 +214,8 @@ The schema rejects additional properties, free-form strings outside closed enums
 
 ### 9.3 各系统写入语义
 
+**Stage 1 G4 有限过渡例外（ADR-037 §10，用户 2026-12-31 选择方案 B）：** 在 SSO 与 Calendar 仍连接同一物理 PostgreSQL 的过渡期，Calendar owner 可继续通过显式限定、参数化 INSERT，将现有 Catalog 登记的 Calendar 事件直接追加到统一 `public."AuthAuditEvent"`，并与 Calendar 业务变更处于同一事务。此例外不改变 append-only ACL、永久保留、metadata allowlist 或 audit-failure rollback；不允许 Calendar 导入 SSO 私有 schema/client/service，也不授予 UPDATE/DELETE/TRUNCATE/DDL。它仅是 ADR-037 登记的表级 raw-SQL capability，不构成长期跨域访问授权。Stage 6/7 物理数据库分离时必须退出该路径，改为 Calendar-owned Outbox 与业务状态同事务提交，再由受控投递器调用 SSO 审计接收入口；未经该阶段验收不得把过渡例外延长。
+
 - **SSO**：身份、认证、会话、设备、恢复、OIDC、PDP、授权治理、平台配置和密钥操作由 SSO 服务写入；状态变更与 AuditEvent 必须同一 SSO 数据库事务提交。审计写入失败则事务回滚。
 - **子应用**：本地业务变更与本地 Outbox 事件同一业务数据库事务提交；Outbox 投递器以服务身份调用 SSO 审计接收 API。接收端校验应用身份、事件 schema/version、operation registration、租户范围和幂等键。
 - **幂等与恢复**：使用稳定 eventId/idempotencyKey；重复请求不产生重复权威事件。失败重试、退避、积压告警、死信/人工重放与投递状态必须可观测。重放保留原 eventId 和 occurredAt，另记投递/恢复事实。

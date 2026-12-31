@@ -158,6 +158,10 @@ Catalog 中的受保护操作只要存在未验证分支、未绑定 PEP、未�
 
 ## 9. 迁移策略与当前实施状态
 
+### 9.1 Stage 1 G4 的 ADR-037 过渡例外
+
+全局长期边界仍为：SSO 自身审计在 SSO 同库事务内提交；子应用业务状态与本地 Outbox 同事务提交，再由受控投递器调用 SSO 审计接收入口。仅对当前 Stage 1 G4，用户于 2026-12-31 明确选择 ADR-037 方案 B：由于 SSO 与 Calendar 暂时仍连接同一物理 PostgreSQL，Calendar 可对现有统一 `public."AuthAuditEvent"` 执行显式限定、参数化 INSERT，并与 Calendar 业务变更保持同事务原子性。该表级 raw-SQL 例外只覆盖当前 Catalog 已登记的 Calendar 事件，不允许导入 SSO 私有 schema/client/service，不允许任何历史事件修改或 DDL，也不改变 append-only ACL。Stage 6/7 物理数据库分离时必须切换到 Calendar-owned Outbox + SSO audit receiver；不得把该例外当作长期规则。权威边界与退出条件见 ADR-037 §10、审计账本架构 §9.3。
+
 这是全局目标架构，不代表仓库当前已具备完整运行时实现。采用渐进迁移，不一次性替换现有安全实现：
 
 1. 建立统一 Contract、Operation Catalog 扩展和阶段状态机 schema。

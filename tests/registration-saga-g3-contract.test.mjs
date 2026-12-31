@@ -33,8 +33,12 @@ test("rejects missing document content and continues validating other documents"
 test("rejects missing authoritative clauses across all three documents", async () => {
   const documents = await readDocuments();
   documents.adr = documents.adr.replace("pg_advisory_xact_lock", "removed_lock");
+  documents.adr = documents.adr.replace("## 10. 2026-12-31 — Calendar AuthAuditEvent direct-append transition exception (G0 approved)", "removed_transition_exception");
+  documents.adr = documents.adr.replace("Stage 6/7 物理数据库分离时，必须移除 Calendar 对", "removed_exit_condition");
   documents.gates = documents.gates.replace("Seed-admin protection", "Removed seed-admin protection");
   documents.blueprint = documents.blueprint.replace("G4 负责真实 schema/constraints/SQL", "Removed G4 runtime owner");
+  documents.blueprint = documents.blueprint.replace("## 130.11 GOV-ARCH-010 — Calendar audit direct-append transition exception (2026-12-31)", "removed_transition_exception");
+  documents.blueprint = documents.blueprint.replace("Stage 6/7 物理 DB 分离必须移除直接 INSERT", "removed_exit_condition");
   documents.adr = documents.adr.replace("- **SSO pool：** `max = 3`", "SSO pool: unspecified");
   documents.adr = documents.adr.replace("- **Calendar pool：** `max = 2`", "Calendar pool: unspecified");
   documents.adr = documents.adr.replaceAll("3 + 2 = 5", "3 + 2 = unknown");
@@ -45,7 +49,7 @@ test("rejects missing authoritative clauses across all three documents", async (
   documents.blueprint = documents.blueprint.replaceAll("Calendar `max = 2`", "Calendar pool unspecified");
   documents.blueprint = documents.blueprint.replaceAll("per-process aggregate connection budget 为 `5`", "per-process aggregate connection budget unspecified");
   const errors = validateRegistrationSagaG3Contract(documents);
-  assert.equal(errors.length, 12);
+  assert.equal(errors.length, 16);
   assert.ok(errors.some(error => error.includes("pg_advisory_xact_lock")));
   assert.ok(errors.some(error => error.includes("Seed-admin protection")));
   assert.ok(errors.some(error => error.includes("G4 负责真实 schema/constraints/SQL")));
@@ -58,6 +62,10 @@ test("rejects missing authoritative clauses across all three documents", async (
   assert.ok(errors.some(error => error.includes("SSO `max = 3`")));
   assert.ok(errors.some(error => error.includes("Calendar `max = 2`")));
   assert.ok(errors.some(error => error.includes("per-process aggregate connection budget 为 `5`")));
+  assert.ok(errors.some(error => error.includes("Calendar AuthAuditEvent direct-append transition exception")));
+  assert.ok(errors.some(error => error.includes("Stage 6/7 物理数据库分离时，必须移除 Calendar 对")));
+  assert.ok(errors.some(error => error.includes("Calendar audit direct-append transition exception")));
+  assert.ok(errors.some(error => error.includes("Stage 6/7 物理 DB 分离必须移除直接 INSERT")));
 });
 
 test("rejects a regression that assigns PostgreSQL runtime behavior to G3", async () => {

@@ -4517,3 +4517,16 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - 配置错误、超限或无法证明 pool ownership 时必须 fail closed。pool close 必须释放所有 client/连接；重复初始化不得泄漏或创建第二份 pool。
 - Runtime admission 的测试必须覆盖：每个 app 精确一个 pool、schema scope、max 3/2、同进程 aggregate 不超过 5、pool error/close/reinitialize 生命周期、显式 transaction client injection、默认逐用例 rollback，以及真实 commit/跨连接测试的隔离和清理例外。
 - G3 contract policy 只锁定本节预算文本；不得把静态合同通过描述为运行时验证。当前 G3 已在 PR Shared CI Run 52927289926 通过；pool/transaction/rollback runtime admission 仍 PENDING。G4 业务 schema、route、seed-admin 与源码 ownership migration 在该 admission 完成前仍禁止启动。
+
+
+## 130.11 GOV-ARCH-010 — Calendar audit direct-append transition exception (2026-12-31)
+
+- 用户明确选择 ADR-037 方案 B：Stage 1 G4 同一物理 PostgreSQL 过渡期，Calendar owner 可以继续向统一 `public."AuthAuditEvent"` 直接追加现有 Catalog 已登记的 Calendar 审计事件。
+- Calendar audit writer 必须使用显式限定表名、参数化 INSERT；禁止导入 SSO 私有 schema/table/client/service，禁止 search_path 或未限定 raw SQL。AuthAuditEvent 不加入 Calendar schema projection，也不得在 SSO/Calendar 两份 projection 中重复定义。
+- INSERT 必须使用所属 Calendar 业务 transaction；审计写入失败必须使对应 Calendar 业务写入 rollback。仅使用现有 ACL 授予的 INSERT 能力；禁止 UPDATE、DELETE、TRUNCATE、DDL、ownership 或 trigger。
+- 只允许现有 Catalog operationKey/eventType 与严格 metadata allowlist；不得写入 SSO identity/credential/session/OPAQUE/device/authorization governance events，不改变 event names、operationKeys、HTTP/cookie/session 语义。
+- 这是限于 Stage 1 G4 的表级 raw-SQL capability，不是 Calendar 获得统一审计账本所有权，也不是永久跨域访问许可。不得以此例外保留 root aggregate Drizzle runtime 或跨 app 私有 import。
+- Stage 6/7 物理 DB 分离必须移除直接 INSERT，改为 Calendar-owned Outbox 与 Calendar 业务状态同事务提交，再由受控投递器调用 SSO audit receiver；必须覆盖幂等、重试、告警、死信/恢复、审计完整性与 fail-closed。不得无审计双写或自动延长例外。
+- 本次仅冻结边界；pool/transaction/test rollback runtime admission 通过前，不修改 Calendar audit writer、schema、route、migration 或业务事务。G4 验收必须验证参数化/限定 INSERT、所属事务原子性、audit-failure rollback、ACL 与 metadata allowlist。
+- 本例外 APPROVED；本提交通过精确 CI 后才可记为 DOCUMENTED / CI_VERIFIED。尚未 IMPLEMENTED。
+
