@@ -7941,3 +7941,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
   - `app/calendar/[year]/festivals/page.tsx`: `getCalendarBootstrap` lacked the explicit Calendar executor.
 - Both pages already passed the explicit Session executor; the remaining Calendar-service call boundary was omitted from the first caller closure. Both now pass the same transitional root executor explicitly. No service semantics, route contract, audit event or policy checker changed.
 - This is a source-callsite correction within GOV-ARCH-010. Exact-head Push/PR Shared CI is pending; no local DB/tests are claimed. PR #72 remains Open / Draft / Unmerged.
+
+
+## 2026-12-31 — GOV-ARCH-010 explicit executor injection closure CI_VERIFIED
+
+- Final source commit: `a2dbc766c16b3f0adb543ff4d3264e0df658b5d4`. It includes the complete explicit executor injection closure across Calendar service/query APIs, session APIs and all page/Route Handler consumers, auth rate-limit callers, holiday-data/bootstrap, and test rollback/fixture helpers. The two final missing Calendar page executor arguments were corrected in this commit.
+- Push CI Run `52969314645`: Success (the shared job was skipped because the branch already has an open PR; this is expected).
+- Exact PR Shared CI Run `52969319708`: Success, 53/53 steps. Both Legacy Calendar Role Compatibility and pool/transaction/rollback G3 static admission gates passed; Typecheck passed; unit/PostgreSQL integration tests passed; audit ACL and trigger cleanup passed; Next.js production build compiled successfully.
+- CI used its isolated temporary PostgreSQL service. No local database was created or used, and no local test run is claimed. Manifest remains 506 blobs / 0 REVIEW_REQUIRED; no tracked paths were added or removed. GOV-API-001 remains CLOSED at 39/39 FULLY_ACCEPTED and 44 audit-failure branches CI_VERIFIED. PR #72 remains Open / Draft / Unmerged.
+- Executor injection closure is now IMPLEMENTED / CI_VERIFIED. This does not close overall G4 runtime admission: App-owned SSO/Calendar Pool lifecycle, explicit rate-limit cleanup ownership for future App executors, real per-app PostgreSQL rollback/HTTP/concurrency exceptions, registration saga, Calendar raw-SQL audit writer and legacy Calendar session adapter remain outstanding.
+- Next sole substep within GOV-ARCH-010: implement the isolated App-owned runtime/test lifecycle, preserving SSO max=3, Calendar max=2, same-process aggregate max=5. Do not enable production App pools alongside the legacy root pool or begin schema/source ownership migration before the required runtime and exception acceptance.

@@ -4538,7 +4538,7 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - Exact Push CI Run `52953220084` and PR Shared CI Run `52953230987` both succeeded. The G3 checker, clause-by-clause negative fixtures and 100% line/branch/function coverage are CI_VERIFIED. This proves static contract consistency only; G4 runtime acceptance remains PENDING.
 
 
-## 130.10.6 G4 — explicit executor injection closure (implementation snapshot; exact CI pending)
+## 130.10.6 G4 — explicit executor injection closure (implementation and exact CI verified)
 
 ### Required executor APIs and production callsites
 
@@ -4557,7 +4557,7 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - Preserve the approved connection budget for the next runtime step: SSO max=3, Calendar max=2, same-process aggregate max=5. Do not enable production app pools alongside the legacy root pool. The current executor arguments are explicit transitional root references, not evidence of app-owned runtime ownership.
 - Rate-limit cleanup still relies on exact root executor identity; the next app-owned runtime design must define cleanup ownership. Calendar bootstrap remains two independent transactions, not one snapshot. The Calendar version alias remains transitional.
 - Separate blockers remain: recoverable cross-domain registration saga; Calendar-owned explicitly qualified parameterized raw-SQL AuthAuditEvent INSERT on the Calendar business transaction; Legacy Calendar Role Compatibility adapter and eventual Calendar-owned ApplicationSession; App-owned SSO/Calendar pool lifecycle; and isolated app-specific rollback/HTTP/concurrency runtime acceptance.
-- Source changes are staged for the GOV-ARCH-010 work package; exact commit SHA and Push/PR Shared CI evidence are pending. No local DB or local tests are claimed. G4 runtime admission remains PENDING until exact CI and subsequent real PostgreSQL pool/transaction/rollback/exception acceptance complete.
+- Source commit `a2dbc766c16b3f0adb543ff4d3264e0df658b5d4` is CI_VERIFIED: Push CI Run `52969314645` Success (Shared CI intentionally skipped because the PR is open); exact PR Shared CI Run `52969319708` Success, 53/53 steps, including both G3 admission gates, Typecheck, unit/PostgreSQL integration tests, audit ACL/trigger cleanup and Next.js production build. CI used an isolated temporary PostgreSQL service; no local DB or local test run is claimed. Executor injection closure is IMPLEMENTED / CI_VERIFIED. Overall G4 runtime admission remains PENDING until App-owned pool lifecycle and subsequent real PostgreSQL transaction/rollback/exception acceptance complete.
 
 ## 130.11 GOV-ARCH-010 — Calendar audit direct-append transition exception (2026-12-31)
 
@@ -4656,6 +4656,6 @@ If that contract cannot be implemented within the approved G4 boundaries without
 ### Admission disposition and next implementation boundary
 
 - The 72-module library scan and 31-route scan are complete for direct imports, explicit executor arguments, default arguments and visible transaction call sites. The transitive graph remains PARTIAL_OPEN for callback-mediated calls and dynamic imports; the current findings identify the concrete root-executor escape points to close.
-- The next source package identified by this snapshot is now implemented in §130.10.6: required executor arguments are explicit across Calendar, session, rate-limit, holiday-data and rollback/fixture boundaries, while the legacy root runtime remains the explicit transitional executor. No App-owned Pool was instantiated. After the exact-head CI passes, the next substep is isolated App-owned runtime/test lifecycle implementation and real PostgreSQL acceptance; preserve SSO max=3 / Calendar max=2 / same-process aggregate max=5.
+- The next source package identified by this snapshot is now implemented in §130.10.6: required executor arguments are explicit across Calendar, session, rate-limit, holiday-data and rollback/fixture boundaries, while the legacy root runtime remains the explicit transitional executor. No App-owned Pool was instantiated. With the exact-head CI passed, the next substep is isolated App-owned runtime/test lifecycle implementation and real PostgreSQL acceptance; preserve SSO max=3 / Calendar max=2 / same-process aggregate max=5.
 - Preserve nested savepoint behavior where a service is intentionally called with an outer transaction; do not replace it with a second root connection. Keep the Calendar audit raw-SQL exception, registration saga, legacy session adapter and test cleanup as explicit separate blockers.
 - This remains an evidence-only substep: no source, schema, migration, test behavior, CI workflow or Manifest path changed. G4 runtime admission remains PENDING. Exact source baseline: `a382514e8c5fb5e6d5ac989f6f3f01b887fdcdd9`; Push CI Run `52960751219` detected the PR and skipped duplicate Shared CI; PR Shared CI Run `52960758905` passed (51/51 steps). PR #72 remains Open / Draft / Unmerged.
