@@ -63,7 +63,7 @@ test("rejects missing authoritative clauses across all three documents", async (
   assert.ok(errors.some(error => error.includes("Calendar `max = 2`")));
   assert.ok(errors.some(error => error.includes("per-process aggregate connection budget 为 `5`")));
   assert.ok(errors.some(error => error.includes("Calendar AuthAuditEvent direct-append transition exception")));
-  assert.ok(errors.some(error => error.includes("Stage 6/7 物理数据库分离时，必须移除 Calendar 对")));
+  assert.ok(errors.some(error => error.includes("必须移除 Calendar 对 `AuthAuditEvent` 的直接 INSERT")));
   assert.ok(errors.some(error => error.includes("Calendar audit direct-append transition exception")));
   assert.ok(errors.some(error => error.includes("Stage 6/7 物理 DB 分离必须移除直接 INSERT")));
 });

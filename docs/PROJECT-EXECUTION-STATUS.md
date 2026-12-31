@@ -7790,3 +7790,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Stage 6/7 物理数据库分离必须退出直接写入，切换 Calendar-owned Outbox（与业务状态同事务）→ 受控 SSO audit receiver；覆盖幂等、重试、告警、死信/恢复和 fail-closed，不得无审计双写或延长例外。
 - 已同步 ADR-037 §10、审计账本 §9.3、统一授权审计规范 §9.1、G4 blueprint §130.11、ADR-037 决策登记与中央追踪矩阵；Manifest 对相关文档及 Calendar audit writer 的责任说明同步更新。未修改业务源码、schema、route、migration、ACL 或 operation catalog。
 - 本次仅为架构决策与 G3 静态合同更新；精确 Push/PR Shared CI 待验收。pool/transaction/test rollback runtime admission 仍是 GOV-ARCH-010 唯一当前实施子步骤；无本地 DB/测试执行。PR #72 保持 Open / Draft / Unmerged。
+
+
+## 2026-12-31 — GOV-ARCH-010 G3 Calendar audit exit-clause negative-fixture correction
+
+- PR Shared CI Run `52937568173` failed in `tests/registration-saga-g3-contract.test.mjs`, test `rejects missing authoritative clauses across all three documents`. The validator correctly reported the missing required ADR clause `必须移除 Calendar 对 \`AuthAuditEvent\` 的直接 INSERT`; the test incorrectly searched for a different Stage 6/7 sentence prefix that is not the authoritative wording in ADR-037 §10.
+- Corrected only the negative-fixture error assertion to match the exact required clause reported by the validator. No architecture decision, audit transition exception, pool budget, business source, schema, migration, route, seed, or runtime behavior changed.
+- The failure occurred before Typecheck, PostgreSQL tests, and build; those steps were skipped and remain unverified for this exact HEAD. Runtime admission remains blocked until a fresh exact-head PR Shared CI passes.
+- GOV-ARCH-010 remains the sole ACTIVE item; Stage 1 G4 Batch 3 remains in progress. GOV-API-001 remains CLOSED (39/39 HTTP methods FULLY_ACCEPTED; 44 audit-failure branches CI_VERIFIED). Manifest remains 500 tracked blobs / 0 REVIEW_REQUIRED (root-tooling=194, SSO=131, Calendar=160, platform-shared=15). PR #72 remains Open / Draft / Unmerged. No local database or local tests were run.
