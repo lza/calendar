@@ -7766,3 +7766,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 当前 G3 精确前置 HEAD `6d46f42332ec97f46be0182ef0ec25725c626ffe` 的 PR Shared CI Run `52927289926` 已通过；本次文档/策略更新仍待自身精确 SHA 的 Push/PR Shared CI。
 - 当前唯一子步骤转为 pool / transaction / test rollback runtime admission。尚未创建 RegistrationIntent/Calendar receipt schema，未修改注册 route、seed-admin、业务事务或运行时源码；未运行本地数据库或本地测试。PR #72 继续 Open / Draft / Unmerged。
 - Manifest 维持 500 tracked blobs / 0 REVIEW_REQUIRED，owner counts root-tooling=194 / SSO=131 / Calendar=160 / platform-shared=15；本次没有新增/删除 tracked paths。
+
+
+## 2026-12-31 — GOV-ARCH-010 pool budget G3 negative-fixture correction
+
+- PR Shared CI Run `52932710326` 在 registration saga G3 contract policy 测试失败；失败点为负向测试夹具仅使用单次 `replace()`，而 ADR/蓝图存在重复预算条款，未完全移除全部副本，导致预期缺失条款数与实际不符。
+- 正向文档合同、其余治理门禁和本次预算配置均未显示冲突；该失败属于负向 fixture 的测试构造问题。将预算条款移除操作改为 `replaceAll()`，确保负向输入确实删除权威文档中的全部重复副本，并保持 12 个预期缺失断言。
+- 本次仅修复测试夹具并记录 CI 失败原因；不改变批准的 SSO 3 / Calendar 2 / 同进程 aggregate 5 预算，不修改任何业务 runtime/schema/migration/route。修复提交的 Push / PR Shared CI 待验收。
