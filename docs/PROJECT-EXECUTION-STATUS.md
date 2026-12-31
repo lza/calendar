@@ -7642,3 +7642,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Disposition: evidence review complete for the direct session-resolver consumer surface; no source move, endpoint, cookie, schema, migration, DB topology or runtime behavior change. Calendar adapter and role mapping must be implemented and accepted before deleting the legacy resolver. No cross-app private imports or hidden root compatibility bypass may be introduced.
 - GOV-ARCH-010 remains the sole ACTIVE item. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. GOV-API-001 remains CLOSED at 39/39 FULLY_ACCEPTED, 44 audit-failure branches CI_VERIFIED. Manifest remains 502 tracked blobs / 0 REVIEW_REQUIRED. PR #72 remains Open / Draft / Unmerged.
 - The exact source-audit documentation commit must pass its own Push CI and PR Shared CI before selecting or activating any subsequent work item. No local DB or local test execution is claimed.
+
+
+## 2026-12-31 — GOV-ARCH-010 documentation CI correction
+
+- Source-audit documentation commit b3adba758b174e62843a7fdafc9eeaf7a5dbd8af failed exact PR Shared CI Run 52883508135 / Job 163717741749 at Validate document lifecycle registry.
+- Failure was a missing lifecycle registry declaration for the newly added ADR-036 document; governance document scan passed, and failure occurred before later test/build gates. No source/runtime/test failure was reported.
+- Corrective disposition: register ADR-036 as AUTHORITATIVE in the existing DOCUMENT-STATUS-REGISTRY.json; retain the approved ADR and evidence scope unchanged. No checker relaxation or new lifecycle status is introduced.
+- This is a CI repair within the same GOV-ARCH-010 documentation package. The corrective commit must pass its own exact PR Shared CI before the work package proceeds.
