@@ -4530,12 +4530,12 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - G4 runtime tests must prove pool count/capacity/lifecycle, single-flight initialization, aggregate budget, close/reuse rejection, error behavior, transaction propagation, savepoint nesting, rollback postconditions, and exception cleanup. This contract is DOCUMENTED, not IMPLEMENTED.
 
 
-### 130.10.2 G3 static admission implementation (pending exact CI)
+### 130.10.2 G3 static admission implementation (CI_VERIFIED)
 
 - The read-only checker validates ADR-037 §9.1, this Blueprint subsection, G3 boundary gate §6.8, the central traceability matrix and the decision register.
 - Its policy tests remove every required clause independently and inject forbidden claims that G3 has implemented runtime behavior. CI enforces 100% line/branch/function coverage.
 - Initial exact PR Shared CI Run `52952188329` identified two checker wording mismatches against this canonical subsection; only the checker fragments are corrected. The contract text and required behavior remain unchanged.
-- Status stays G3 PENDING until the corrected exact CI succeeds; G4 runtime acceptance remains PENDING.
+- Exact Push CI Run `52953220084` and PR Shared CI Run `52953230987` both succeeded. The G3 checker, clause-by-clause negative fixtures and 100% line/branch/function coverage are CI_VERIFIED. This proves static contract consistency only; G4 runtime acceptance remains PENDING.
 
 
 ## 130.11 GOV-ARCH-010 — Calendar audit direct-append transition exception (2026-12-31)
@@ -4556,3 +4556,16 @@ If that contract cannot be implemented within the approved G4 boundaries without
 该兼容路径不创建新表/package/API，不复制角色，也不允许 Calendar runtime 越权读取 SSO 私有表。旧根聚合 runtime 不得与正式双 app pools 并存形成第三个 pool。双 app runtime 正式启用前，必须完成旧消费者迁移、Calendar-owned ApplicationSession/role mapping/logout/back-channel adapter，并通过实际 HTTP、PostgreSQL、授权与撤销验收。角色数据逐用户核对完成前不得移除旧路径。
 
 本决策只冻结 G0；G1/G2 文档和矩阵已同步，G3 自动化准入合同已实现并由精确 PR Shared CI Run 52948304015 CI_VERIFIED；这只验证文档/策略一致性，不代表旧 adapter 或 Calendar runtime 已实现。当前唯一 ACTIVE 仍为 GOV-ARCH-010；当前子步骤为既有 pool/transaction/rollback runtime admission，不启动业务源码迁移。
+
+### 130.10.3 G4 runtime admission — current source evidence (2026-12-31)
+
+- `lib/db/client.ts` is still the sole root aggregate runtime: one module-level `pg.Pool`, process-global singleton, aggregate schema import, and environment-configurable `DATABASE_POOL_MAX` constrained to 3–5. It does not yet expose app-owned pool factories, fixed SSO/Calendar capacities, single-flight async initialization, or an explicit idempotent awaited close lifecycle.
+- `Database` and `DatabaseTransaction` are derived from that aggregate root schema/client. They are not yet owner-specific types suitable for proving schema-scoped SSO and Calendar runtimes.
+- `apps/sso/package.json` and `apps/calendar/package.json` remain workspace shells. No app-owned schema entrypoint/runtime client has been established. `drizzle.config.ts` still includes `./lib/db/schema/index.ts` plus future app schema globs in the single root migration stream; moving table definitions must avoid duplicate exports/definitions.
+- `lib/calendar-drizzle.ts` and `lib/calendar-version-drizzle.ts` still default to root `db`; both import the aggregate schema including SSO `User`, use `User.role` for Calendar authorization, and expose aliases to the root database. The Calendar version module also uses root transaction types. These are compatibility consumers, not evidence of Calendar-owned schema/runtime.
+- `lib/session.ts` still uses root `db` and aggregate `AuthSession` / `UserCredential` / `User` data, including the transitional Calendar `User.role` read. The approved legacy compatibility boundary remains necessary until all old consumers are migrated and HTTP/DB/authorization/logout/back-channel acceptance is complete.
+- `lib/security/account-registration.ts` currently writes SSO `User`, Calendar `CalendarSettings`, and `AuthAuditEvent` within one root transaction. This is a cross-domain writer that must be replaced by the approved synchronous recoverable provisioning saga before app-owned runtimes can be independently authoritative.
+- `lib/security/calendar-audit.ts` currently inserts the shared `AuthAuditEvent` through the Drizzle table object. The approved transition contract instead requires Calendar-owned parameterized, explicitly qualified raw SQL INSERT on the Calendar business transaction; this writer has not yet been converted.
+- `tests/helpers/with-rollback-transaction.ts` imports root `db` directly and opens the outer rollback transaction against that global runtime. Existing auth, Calendar data and OPAQUE integration suites use this helper. Calendar HTTP integration suites query root `db` from the test process while exercising a separate Next.js process and therefore need explicit classification as non-rollback/isolated HTTP exceptions with deterministic cleanup.
+- Some SSO service APIs already accept `Database | DatabaseTransaction` injection, but this is only local function-level capability: the current types remain root-aggregate types and complete route-to-service transaction propagation has not been proven. `scripts/check-drizzle-runtime-contract.mjs` still asserts exactly one root shared pool, so its contract must be replaced as part of the controlled runtime cutover rather than weakened prematurely.
+- This is a targeted source evidence snapshot, not a claim that every route/service consumer has been exhaustively inventoried. No app pool was instantiated, no schema/source was moved, and no database behavior changed. The next G4 substep is to complete the transitive consumer and test-exception inventory, then design an isolated runtime factory/test harness that cannot coexist with the legacy root pool in production.
