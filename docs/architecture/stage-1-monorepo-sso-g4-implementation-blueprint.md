@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已 CLOSED：实现 PR Shared CI Run 52787144859 与关闭记录 PR Shared CI Run 52789015107 均 46/46。GOV-ARCH-010 Batch 3 SSO ownership migration 为唯一 ACTIVE；ADR-036 与 ADR-037 方案 B 均已获用户批准，131 个 SSO 资产完成逐文件源码/import 审查。方案 B 已解除 DB runtime/package boundary 阻塞：apps/sso 与 apps/calendar 分别拥有 schema-scoped Drizzle clients，过渡期共用同一物理 PostgreSQL，唯一根级 Drizzle Kit migration authority，不新增第六 package、不跨 app 私有导入，Stage 6/7 再拆物理数据库/credentials/migration history。当前已实现 ADR-037 静态 migration-authority/app DB import G3 gate 与目标 schema discovery，精确 CI 验收中；pool/transaction/test rollback 运行时验收和跨域 registration consistency contract 仍待完成，未开始业务源码/runtime 迁移。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership（GOV-ARCH-010）→ Batch 4 Calendar ownership → Batch 5 root convergence；不得以破坏 SDK 安全边界或放宽 G3 的方式强行推进。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie 或跨 app 私有 runtime；过渡期共用同一物理 PostgreSQL 与唯一根级 migration authority，物理数据库分离留待 Stage 6/7。
+> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已 CLOSED：实现 PR Shared CI Run 52787144859 与关闭记录 PR Shared CI Run 52789015107 均 46/46。GOV-ARCH-010 Batch 3 SSO ownership migration 为唯一 ACTIVE；ADR-036 与 ADR-037 方案 B 均已获用户批准，131 个 SSO 资产完成逐文件源码/import 审查。方案 B 已解除 DB runtime/package boundary 阻塞：apps/sso 与 apps/calendar 分别拥有 schema-scoped Drizzle clients，过渡期共用同一物理 PostgreSQL，唯一根级 Drizzle Kit migration authority，不新增第六 package、不跨 app 私有导入，Stage 6/7 再拆物理数据库/credentials/migration history。ADR-037 migration-authority/app DB import G3 gate 与 registration saga G3 contract 均已在最新精确 PR Shared CI Run 52927289926 通过；用户已批准 SSO pool max=3、Calendar pool max=2、同进程 aggregate max=5。pool/transaction/test rollback 运行时验收仍待完成，未开始业务源码/runtime 迁移。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership（GOV-ARCH-010）→ Batch 4 Calendar ownership → Batch 5 root convergence；不得以破坏 SDK 安全边界或放宽 G3 的方式强行推进。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie 或跨 app 私有 runtime；过渡期共用同一物理 PostgreSQL 与唯一根级 migration authority，物理数据库分离留待 Stage 6/7。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -4491,8 +4491,8 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - G0：方案 B 与同步、可恢复 saga 均已明确批准，COMPLETE。
 - G1：RegistrationIntent 安全/生命周期合同冻结，DOCUMENTED / COMPLETE（ADR-037 §8.6）；24h 是公开凭据重试窗口而非 TTL，RECOVERY_REQUIRED 不释放 reservation；terminal erasure/tombstone、Calendar close fence、trusted operator reconciliation 与独立运维审计均已记录。
 - G2：SSO identity writer/consumer inventory 与邮箱仲裁合同 DOCUMENTED / COMPLETE（ADR-037 §8.7）；覆盖 register、seed-admin、test-only fixture、凭据变更、login/OPAQUE/Session/reset/recovery/Calendar consumers；冻结 canonical email normalizer、advisory lock、锁序、lease/fencing 与 recovery scan order。
-- G3：saga-specific pre-runtime policy contract automation 正在实施；仅验证 G1/G2 权威合同完整性及 G3/G4 边界，不声称 PostgreSQL runtime behavior 已实现。
-- G4：尚未创建 RegistrationIntent、Calendar receipt/role schema；未修改注册 route、seed-admin、事务或运行时源码。G3 CI 与 pool/transaction/test rollback runtime admission 全部通过前不得开始。
+- G3：saga-specific pre-runtime policy contract automation 已在精确 HEAD ``6d46f42332ec97f46be0182ef0ec25725c626ffe` 的 PR Shared CI Run 52927289926 通过；本次批准的 pool budget（SSO 3 / Calendar 2 / aggregate 5）已加入权威合同并由本提交 G3 policy gate 强制校验，不声称 PostgreSQL runtime behavior 已实现。
+- G4：尚未创建 RegistrationIntent、Calendar receipt/role schema；未修改注册 route、seed-admin、事务或运行时源码。G3 CI 已通过；已批准连接预算为 SSO 3 / Calendar 2 / 同进程 aggregate 5；pool/transaction/test rollback runtime admission 尚未通过前不得开始业务 runtime/schema/source migration。
 
 ## 130.8 G2 — SSO identity writer / email arbitration / authentication consumer inventory
 
@@ -4507,3 +4507,13 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - G3 不执行真实 PostgreSQL 并发，不声称已验证 advisory lock、CAS、Calendar ensure/close 或 Session/cookie 运行行为。
 - G4 负责真实 schema/constraints/SQL、独立 PostgreSQL connections、lease fencing、Calendar ensure/close、audit rollback、HTTP/DB postconditions、pool lifecycle、连接预算及逐用例 rollback 测试准入。
 - G3/G4 分界与完整准入条件见 ADR-037 §8.7.5、G3 boundary gates §7；任何 G3 静态检查通过都不得将 G4 runtime 标记为 IMPLEMENTED/CI_VERIFIED。
+
+
+## 130.10 G4 pool / transaction / rollback runtime admission — approved connection budget
+
+- 2026-12-31 用户批准 app-scoped PostgreSQL pool allocation：SSO `max = 3`，Calendar `max = 2`；两个 runtime 在同一 Node.js 进程共存时，per-process aggregate connection budget 为 `5`。
+- 每个 app owner 独立创建并关闭自己的 pool；两个 pool 在 Stage 1 G4 仍连接同一物理 PostgreSQL。不得创建 root shared business pool，不得为两个 pool 各配置 5，不得存在绕过预算的额外 pool。
+- 仅 SSO runtime 的进程上限 3；仅 Calendar runtime 的进程上限 2；两者同进程时总和 5。此为 per-process ceiling，不是跨副本总连接上限；Stage 10 根据进程/副本数核算数据库总体连接预算。
+- 配置错误、超限或无法证明 pool ownership 时必须 fail closed。pool close 必须释放所有 client/连接；重复初始化不得泄漏或创建第二份 pool。
+- Runtime admission 的测试必须覆盖：每个 app 精确一个 pool、schema scope、max 3/2、同进程 aggregate 不超过 5、pool error/close/reinitialize 生命周期、显式 transaction client injection、默认逐用例 rollback，以及真实 commit/跨连接测试的隔离和清理例外。
+- G3 contract policy 只锁定本节预算文本；不得把静态合同通过描述为运行时验证。当前 G3 已在 PR Shared CI Run 52927289926 通过；pool/transaction/rollback runtime admission 仍 PENDING。G4 业务 schema、route、seed-admin 与源码 ownership migration 在该 admission 完成前仍禁止启动。

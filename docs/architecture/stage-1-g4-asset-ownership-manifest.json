@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "48729db3578bcc0d50f140acf4a5293c5563f8ca",
+    "commit": "6d46f42332ec97f46be0182ef0ec25725c626ffe",
     "trackedBlobCount": 500,
     "generatedAt": "2026-12-31",
     "treeTruncated": false

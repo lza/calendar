@@ -7,6 +7,9 @@ const REQUIRED = {
     "只有正式 SSO User 是可登录身份与 Session subject",
     "G3 只负责可在 schema/runtime 实施前验证的策略合同",
     "G4 运行时验收负责",
+    "- **SSO pool：** `max = 3`",
+    "- **Calendar pool：** `max = 2`",
+    "3 + 2 = 5",
   ],
   gates: [
     "## 7. ADR-037 registration saga — G3 pre-runtime policy contract",
@@ -20,6 +23,9 @@ const REQUIRED = {
     "Reconciliation security",
     "G4 runtime acceptance — explicitly deferred",
     "Independent-connection registration/seed-admin race tests",
+    "SSO runtime pool 必须显式配置 `max = 3`",
+    "Calendar runtime pool 必须显式配置 `max = 2`",
+    "per-process PostgreSQL connection budget 必须为 `5`",
   ],
   blueprint: [
     "#### 130.7 G1/G2 冻结后的准入状态",
@@ -27,6 +33,9 @@ const REQUIRED = {
     "G2：SSO identity writer/consumer inventory 与邮箱仲裁合同",
     "## 130.9 G3 — registration saga pre-runtime policy automation",
     "G4 负责真实 schema/constraints/SQL",
+    "SSO `max = 3`",
+    "Calendar `max = 2`",
+    "per-process aggregate connection budget 为 `5`",
   ],
 };
 

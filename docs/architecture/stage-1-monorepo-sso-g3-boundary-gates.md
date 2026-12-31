@@ -171,3 +171,12 @@ The following are mandatory G4 runtime acceptance, not G3 implementation or evid
 - Pool/client lifecycle, aggregate connection budget, transaction client injection, no external HTTP inside transactions, and test rollback harness admission.
 
 G3 completion cannot be used to mark any of these G4 runtime requirements implemented or verified. G4 remains blocked until this static policy gate and its exact PR Shared CI pass, then the remaining pool/transaction/test rollback admission is independently accepted.
+
+
+### 7.4 已批准的 app-scoped pool budget（2026-12-31）
+
+- SSO runtime pool 必须显式配置 `max = 3`。
+- Calendar runtime pool 必须显式配置 `max = 2`。
+- 当两个 app runtimes 在同一 Node.js 进程共存时，per-process PostgreSQL connection budget 必须为 `5`（SSO 3 + Calendar 2）；禁止两个 pool 各自取 5 或另建未计入预算的 pool。
+- 单 app 进程分别不得超过该 app 的 allocation（SSO 3 / Calendar 2）。该值是进程内预算，不是跨副本数据库总预算；部署副本数的乘数在 Stage 10 核算。
+- G3 只验证以上批准值存在于权威 ADR/蓝图，不能声称运行时 pool 已实现。G4 必须通过实际 pool 实例数量、max、连接释放/close、transaction injection 与逐测试 rollback 验收。

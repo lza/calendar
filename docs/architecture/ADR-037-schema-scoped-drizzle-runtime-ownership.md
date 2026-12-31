@@ -64,10 +64,10 @@ G4 实施验收还必须保留现有 131 个 SSO 资产的完整消费者/测试
 ## 7. 当前状态与后续顺序
 
 - G0：方案 B 与本 ADR §8 同步、可恢复 provisioning saga 均已获用户明确批准，COMPLETE。
-- G1：RegistrationIntent 敏感字段最小化与擦除、24 小时公开重试窗口、pending recovery 保留与终态处置、凭据重试校验、Calendar close fence、reconciliation trusted-operator 权限/独立审计与运行手册已在本 ADR §8.6、G4 blueprint §130.7、maintenance inventory 中冻结，DOCUMENTED / COMPLETE；精确数据库锁与 writer 竞争实现仍归 G2。
-- G2：已有注册/seed-admin 源码证据完成定点复核；完整 User identity writers、邮箱规范化/唯一性/并发路径、seed-admin 竞争和所有 login/OPAQUE/session consumers 的系统盘点仍待完成，PENDING。
-- G3：ADR-037 静态 migration-authority / app DB import checker、正负 fixtures、100% 策略覆盖率与 Shared CI 集成已在精确 SHA b4f3106252fdce1eaa1c3f8f841a6ee3244f29bd 的 PR Shared CI Run 52897460168 通过；本轮批准文档提交的 PR Shared CI Run 52904915594 亦 success。静态 G3 子门禁 CI_VERIFIED；registration saga 的自动化正负向门禁与完整策略覆盖仍待 G1/G2 冻结后实现。
-- G4：GOV-ARCH-010 保持唯一 ACTIVE。方案 B 与 saga G0 决策已解除架构决策阻塞；尚未开始 app runtime/schema/source 迁移。必须先完成 saga G1/G2/G3 与 pool/transaction/test rollback 的实施准入，再执行 G4 runtime/source migration；不得启动 Calendar ownership migration 并行工作包。
+- G1：RegistrationIntent 敏感字段最小化与擦除、24 小时公开重试窗口、pending recovery 保留与终态处置、凭据重试校验、Calendar close fence、reconciliation trusted-operator 权限/独立审计与运行手册已在本 ADR §8.6、G4 blueprint §130.7、maintenance inventory 中冻结，DOCUMENTED / COMPLETE；advisory-lock、独立连接竞争与 lease/fencing 的运行时实现及验证归 G4。
+- G2：SSO identity writer/consumer inventory 与邮箱仲裁合同已完成并冻结（ADR-037 §8.7、Blueprint §130.8），DOCUMENTED / COMPLETE。
+- G3：registration saga 正/负向合同门禁、100% 策略覆盖率及 Shared CI 集成已在精确 HEAD ``6d46f42332ec97f46be0182ef0ec25725c626ffe` 的 PR Shared CI Run 52927289926 全部通过；本次连接预算条款已纳入 G3 policy contract，待本提交 CI 再验收。
+- G4：GOV-ARCH-010 保持唯一 ACTIVE。方案 B、saga G0 与 pool allocation（SSO 3 / Calendar 2 / same-process aggregate 5）均已批准；pool/transaction/test rollback 的真实运行时准入仍 PENDING。不得在该准入通过前创建 saga schema、修改 route/seed-admin 或启动 SSO runtime/source migration；不得并行启动 Calendar ownership migration。
 
 
 
@@ -234,3 +234,18 @@ PENDING / RECOVERY_REQUIRED → ABANDONED
 - 必须验证注册与 seed-admin 同 email 竞争只有一个合法终态；两个不同 email 不互相阻塞（除 hash collision 可允许偶发额外串行）；intent retry 不创建新 subjectId；错误凭据不触发 Calendar；stale lease 无法 finalize；Calendar ensure/close 只能一个终态胜出；未知 receipt 保留 reservation。
 - 必须验证全部认证消费者仅接受 User principal，且 intent 状态变化不会创建 Session/cookie、不会被登录查询命中。
 - G2 文档冻结不等于 runtime 实现。G3 saga policy tests、pool/transaction/test rollback admission 和精确 PR Shared CI 通过前，禁止创建 RegistrationIntent/Calendar receipt schema 或修改生产 writer/consumer。
+
+
+## 9. 2026-12-31 — app-scoped Drizzle connection budget（G0 已批准）
+
+用户已明确批准以下连接预算，作为 ADR-037 §4.2 的具体化配置：
+
+- **SSO pool：** `max = 3`。
+- **Calendar pool：** `max = 2`。
+- **两个 app runtime 在同一 Node.js 进程共存时的合计上限：** `3 + 2 = 5`；不得为两个 pool 各自配置 `max = 5`，不得因 runtime 拆分将原有进程级连接预算翻倍。
+- 每个 pool 必须由其 app owner 显式创建、持有、关闭；两个 pool 生命周期独立，均连接 Stage 1 G4 过渡期的同一物理 PostgreSQL。不得重新引入根级共享业务 pool，也不得通过懒加载/重试路径额外创建未计入预算的 pool。
+- 只有 SSO runtime 的进程，其 pool 上限为 3；只有 Calendar runtime 的进程，其 pool 上限为 2；当两者同进程运行时，进程内两个 pool 总上限为 5。该预算是每个 Node.js 进程的上限，不是跨副本/集群的数据库全局上限；部署副本总连接数仍须按实际进程数乘以各进程所承载的 pool 上限计算，并在 Stage 10 部署验收中核算。
+- 配置必须拒绝非整数、负数、超出各自批准上限或导致同进程 aggregate budget 超过 5 的值；不得静默回退到旧根级 pool 或默认扩大容量。
+- 本决策只冻结 pool capacity / lifecycle admission，不代表两个 app runtime、事务注入或 rollback harness 已实现。G4 仍须以真实 PostgreSQL tests 验证 pool 创建数量、上限、错误关闭/释放、transaction-bound client injection、逐用例 rollback 与显式 commit 例外。
+
+本决策不改变 ADR-037 方案 B、单一根级 Drizzle Kit migration authority、同一过渡物理 PostgreSQL、五包边界或 Stage 6/7 物理数据库分离顺序。

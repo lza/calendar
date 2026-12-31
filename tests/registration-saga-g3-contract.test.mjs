@@ -24,7 +24,7 @@ test("rejects malformed top-level document input", () => {
 
 test("rejects missing document content and continues validating other documents", () => {
   const errors = validateRegistrationSagaG3Contract({ adr: 1, gates: null, blueprint: undefined });
-  assert.equal(errors.length, 3);
+  assert.equal(errors.length, 12);
   assert.ok(errors.some(error => error.includes("adr.")));
   assert.ok(errors.some(error => error.includes("gates.")));
   assert.ok(errors.some(error => error.includes("blueprint.")));
@@ -35,11 +35,29 @@ test("rejects missing authoritative clauses across all three documents", async (
   documents.adr = documents.adr.replace("pg_advisory_xact_lock", "removed_lock");
   documents.gates = documents.gates.replace("Seed-admin protection", "Removed seed-admin protection");
   documents.blueprint = documents.blueprint.replace("G4 负责真实 schema/constraints/SQL", "Removed G4 runtime owner");
+  documents.adr = documents.adr.replace("- **SSO pool：** `max = 3`", "SSO pool: unspecified");
+  documents.adr = documents.adr.replace("- **Calendar pool：** `max = 2`", "Calendar pool: unspecified");
+  documents.adr = documents.adr.replace("3 + 2 = 5", "3 + 2 = unknown");
+  documents.gates = documents.gates.replace("SSO runtime pool 必须显式配置 `max = 3`", "SSO runtime pool unspecified");
+  documents.gates = documents.gates.replace("Calendar runtime pool 必须显式配置 `max = 2`", "Calendar runtime pool unspecified");
+  documents.gates = documents.gates.replace("per-process PostgreSQL connection budget 必须为 `5`", "per-process PostgreSQL connection budget unspecified");
+  documents.blueprint = documents.blueprint.replace("SSO `max = 3`", "SSO pool unspecified");
+  documents.blueprint = documents.blueprint.replace("Calendar `max = 2`", "Calendar pool unspecified");
+  documents.blueprint = documents.blueprint.replace("per-process aggregate connection budget 为 `5`", "per-process aggregate connection budget unspecified");
   const errors = validateRegistrationSagaG3Contract(documents);
   assert.equal(errors.length, 3);
   assert.ok(errors.some(error => error.includes("pg_advisory_xact_lock")));
   assert.ok(errors.some(error => error.includes("Seed-admin protection")));
   assert.ok(errors.some(error => error.includes("G4 负责真实 schema/constraints/SQL")));
+  assert.ok(errors.some(error => error.includes("- **SSO pool：** `max = 3`")));
+  assert.ok(errors.some(error => error.includes("- **Calendar pool：** `max = 2`")));
+  assert.ok(errors.some(error => error.includes("3 + 2 = 5")));
+  assert.ok(errors.some(error => error.includes("SSO runtime pool 必须显式配置 `max = 3`")));
+  assert.ok(errors.some(error => error.includes("Calendar runtime pool 必须显式配置 `max = 2`")));
+  assert.ok(errors.some(error => error.includes("per-process PostgreSQL connection budget 必须为 `5`")));
+  assert.ok(errors.some(error => error.includes("SSO `max = 3`")));
+  assert.ok(errors.some(error => error.includes("Calendar `max = 2`")));
+  assert.ok(errors.some(error => error.includes("per-process aggregate connection budget 为 `5`")));
 });
 
 test("rejects a regression that assigns PostgreSQL runtime behavior to G3", async () => {
