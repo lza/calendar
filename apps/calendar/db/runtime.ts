@@ -33,7 +33,7 @@ type RuntimeGlobal = typeof globalThis & {
 const globalForCalendar = globalThis as RuntimeGlobal;
 
 function requireTestDatabaseUrl(): string {
-  if (process.env.DATABASE_ENVIRONMENT !== "test") {
+  if (process.env["DATABASE_ENVIRONMENT"] !== "test") {
     throw new Error("Calendar App-owned database runtime is restricted to isolated test environments during the legacy-root transition.");
   }
   const databaseUrl = process.env.DATABASE_URL?.trim();

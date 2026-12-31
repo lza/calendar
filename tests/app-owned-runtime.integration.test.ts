@@ -36,26 +36,26 @@ test("isolated App-owned pools enforce ownership, budget, transaction rollback a
   assert.ok(ssoBridge);
   assert.ok(calendarBridge);
 
-  const originalEnvironment = process.env.DATABASE_ENVIRONMENT;
-  const originalPoolMax = process.env.DATABASE_POOL_MAX;
+  const originalEnvironment = process.env["DATABASE_ENVIRONMENT"];
+  const originalPoolMax = process.env["DATABASE_POOL_MAX"];
   const originalDatabaseUrl = process.env.DATABASE_URL;
   let ssoRuntime: RuntimeContract | undefined;
   let calendarRuntime: RuntimeContract | undefined;
 
   try {
-    process.env.DATABASE_ENVIRONMENT = "development";
+    process.env["DATABASE_ENVIRONMENT"] = "development";
     assert.throws(() => ssoBridge.getRuntime(), /restricted to isolated test environments/);
     assert.throws(() => calendarBridge.getRuntime(), /restricted to isolated test environments/);
-    if (originalEnvironment === undefined) delete process.env.DATABASE_ENVIRONMENT;
-    else process.env.DATABASE_ENVIRONMENT = originalEnvironment;
+    if (originalEnvironment === undefined) delete process.env["DATABASE_ENVIRONMENT"];
+    else process.env["DATABASE_ENVIRONMENT"] = originalEnvironment;
 
-    process.env.DATABASE_POOL_MAX = "1";
+    process.env["DATABASE_POOL_MAX"] = "1";
     const sso = ssoBridge.getRuntime();
     ssoRuntime = sso;
     const calendar = calendarBridge.getRuntime();
     calendarRuntime = calendar;
-    if (originalPoolMax === undefined) delete process.env.DATABASE_POOL_MAX;
-    else process.env.DATABASE_POOL_MAX = originalPoolMax;
+    if (originalPoolMax === undefined) delete process.env["DATABASE_POOL_MAX"];
+    else process.env["DATABASE_POOL_MAX"] = originalPoolMax;
 
     assert.strictEqual(ssoBridge.getRuntime(), sso);
     assert.strictEqual(calendarBridge.getRuntime(), calendar);
@@ -105,10 +105,10 @@ test("isolated App-owned pools enforce ownership, budget, transaction rollback a
     if (ssoRuntime) closes.push(ssoRuntime.close());
     if (calendarRuntime) closes.push(calendarRuntime.close());
     await Promise.allSettled(closes);
-    if (originalEnvironment === undefined) delete process.env.DATABASE_ENVIRONMENT;
-    else process.env.DATABASE_ENVIRONMENT = originalEnvironment;
-    if (originalPoolMax === undefined) delete process.env.DATABASE_POOL_MAX;
-    else process.env.DATABASE_POOL_MAX = originalPoolMax;
+    if (originalEnvironment === undefined) delete process.env["DATABASE_ENVIRONMENT"];
+    else process.env["DATABASE_ENVIRONMENT"] = originalEnvironment;
+    if (originalPoolMax === undefined) delete process.env["DATABASE_POOL_MAX"];
+    else process.env["DATABASE_POOL_MAX"] = originalPoolMax;
     if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = originalDatabaseUrl;
   }

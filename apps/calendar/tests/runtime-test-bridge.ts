@@ -26,7 +26,7 @@ async function databaseName(): Promise<string | null> {
   const result = await getRuntime().database.execute(
     sql`SELECT current_database() AS database_name`,
   );
-  const name = result.rows[0]?.database_name;
+  const name = result.rows[0]?.["database_name"];
   return typeof name === "string" ? name : null;
 }
 
@@ -43,7 +43,7 @@ async function verifyRollback(): Promise<boolean> {
       const rows = await transaction.execute(
         sql`SELECT count(*)::integer AS count FROM carve_time_calendar_rollback_probe`,
       );
-      if (Number(rows.rows[0]?.count) !== 2) {
+      if (Number(rows.rows[0]?.["count"]) !== 2) {
         throw new Error("Calendar nested savepoint probe did not persist both writes inside the outer transaction.");
       }
       throw rollback;
@@ -54,7 +54,7 @@ async function verifyRollback(): Promise<boolean> {
   const probe = await database.execute(
     sql`SELECT to_regclass('pg_temp.carve_time_calendar_rollback_probe')::text AS relation`,
   );
-  const relation = probe.rows[0]?.relation;
+  const relation = probe.rows[0]?.["relation"];
   return relation === null || relation === undefined;
 }
 

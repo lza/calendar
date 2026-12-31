@@ -5,8 +5,11 @@ class RollbackAfterTest extends Error {
   }
 }
 
-type TransactionOf<Database extends { transaction: (operation: never) => Promise<unknown> }> =
-  Parameters<Parameters<Database["transaction"]>[0]>[0];
+interface TransactionalDatabase<Transaction> {
+  transaction<Result>(
+    operation: (transaction: Transaction) => Promise<Result>,
+  ): Promise<Result>;
+}
 
 /**
  * Runs an ordinary PostgreSQL integration test in one outer transaction.
@@ -19,17 +22,14 @@ type TransactionOf<Database extends { transaction: (operation: never) => Promise
  * Do not use for tests that assert cross-connection concurrency, lock waits,
  * commit visibility, or HTTP routes running in a separate process.
  */
-export async function withRollbackTransaction<
-  Database extends { transaction: (...args: never[]) => Promise<unknown> },
-  Result,
->(
-  database: Database,
-  operation: (transaction: TransactionOf<Database>) => Promise<Result>,
+export async function withRollbackTransaction<Transaction, Result>(
+  database: TransactionalDatabase<Transaction>,
+  operation: (transaction: Transaction) => Promise<Result>,
 ): Promise<Result> {
   const rollback = new RollbackAfterTest();
   let result!: Result;
   try {
-    await database.transaction(async (transaction: TransactionOf<Database>) => {
+    await database.transaction(async (transaction) => {
       result = await operation(transaction);
       throw rollback;
     });
