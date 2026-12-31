@@ -7857,3 +7857,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Corrective CI Run `52952707659` again reached the new pool/transaction/rollback checker and failed on one stale expected matrix status fragment. The matrix had already been updated to explicitly say `G3 CI_VERIFIED pending`, while the policy expected `G3 acceptance PENDING`; the decision-register fragment was valid.
 - Corrected the matrix status to the unambiguous `G3 static admission CI_PENDING` and aligned the policy's required fragment. This is a documentation/status wording correction; no normative pool/transaction/rollback clause is relaxed.
 - Prior checker canonical wording corrections remain in place. G3 acceptance remains PENDING until the next exact Shared CI succeeds; G4 runtime remains PENDING.
+
+## 2026-12-31 — GOV-ARCH-010 pool lifecycle G3 gate passed; catalog inventory correction
+
+- Exact PR Shared CI Run `52952961625` verified the pool/transaction/rollback G3 static admission checker and its 100% line/branch/function coverage successfully. Typecheck and all preceding governance checks also passed.
+- The same full Shared CI run then failed at the existing audit operation catalog gate because the newly added pure policy module `scripts/lib/pool-transaction-rollback-g3-policy.mjs` had not been registered as a maintenance script. This is an inventory omission, not a policy/test failure.
+- Added the missing read-only maintenance script inventory entry. The G3 status remains CI_PENDING until the complete corrected Shared CI run passes; G4 runtime acceptance remains PENDING.

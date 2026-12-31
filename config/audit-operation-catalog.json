@@ -1242,6 +1242,13 @@
       "reason": "Pure deterministic policy functions used by the repository boundary scanner; no runtime data access."
     },
     {
+      "script": "scripts/lib/pool-transaction-rollback-g3-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure read-only policy module used by the pool/transaction/rollback G3 contract checker; validates repository documentation only and has no runtime data access."
+    },
+    {
       "script": "scripts/lib/registration-saga-g3-contract-policy.mjs",
       "classification": "repository-validation",
       "auditRequired": false,
