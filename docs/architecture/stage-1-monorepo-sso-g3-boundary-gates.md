@@ -229,3 +229,9 @@ The normative contract is ADR-037 §9.1 and G4 Blueprint §130.10.1. G3 must rej
 - Explicit commit exceptions are limited to separately connected concurrency/lock-wait, commit-visibility, pool-lifecycle and isolated HTTP-process tests; each requires a declared reason, isolation boundary and cleanup/postcondition.
 - G3 validates the normative clauses and negative fixtures only. Real pool behavior, transaction propagation, rollback and cleanup remain G4 PostgreSQL/runtime acceptance.
 
+### 6.8.1 G3 checker implementation and first CI correction (2026-12-31)
+
+- Added `scripts/check-pool-transaction-rollback-g3-contract.mjs` and its policy module to validate the normative ADR-037 §9.1, Blueprint §130.10.1, this gate, traceability matrix and decision register.
+- Added independent removal fixtures for every required clause and forbidden-claim fixtures; the coverage command enforces 100% line, branch and function coverage.
+- The first exact PR Shared CI Run `52952188329` failed only because two Blueprint fragments in the checker used paraphrases instead of the canonical wording: “nested services” vs “nested service calls”, and a reordered outer-transaction phrase. The authoritative contract was not changed and no gate was weakened; checker fragments are being corrected to match the canonical Blueprint text.
+- G3 remains PENDING until the corrected exact PR Shared CI passes. G4 pool behavior, transaction propagation and rollback remain unimplemented and unverified.

@@ -7844,3 +7844,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 本轮仅冻结 G1 合同与同步中央矩阵/决策登记/Blueprint/执行台账；没有实现 app pool、移动 schema/source、修改 route/seed-admin、创建 schema/migration 或更改 DB 行为。G3 static admission 尚待实现；G4 runtime acceptance 尚未开始。没有本地 DB 或本地测试声明。
 - Canonical Manifest 不变：503 tracked blobs / 0 REVIEW_REQUIRED（root-tooling=197 / SSO=131 / Calendar=160 / platform-shared=15）；本次无新增/删除 tracked path。
 - GOV-ARCH-010 仍为唯一 ACTIVE；GOV-API-001 CLOSED：39/39 HTTP methods FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。下一步是 G3 pool lifecycle contract checker、逐条正负 fixtures 与 100% coverage，然后精确 Shared CI；通过后才开始 G4 runtime implementation。
+
+## 2026-12-31 — GOV-ARCH-010 pool lifecycle G3 checker first CI correction
+
+- Added the read-only pool/transaction/rollback G3 checker, policy module, clause-by-clause negative fixtures and 100% coverage command; wired package scripts, Shared CI and maintenance script catalog. Manifest now records 506 tracked blobs / 0 REVIEW_REQUIRED (root-tooling=200, SSO=131, Calendar=160, platform-shared=15).
+- Exact PR Shared CI Run `52952188329` failed at the new checker only. The failure was two non-canonical paraphrases in checker expected fragments: Blueprint says “nested service calls” rather than “nested services”; Blueprint says “wraps each ordinary PostgreSQL test in one outer transaction” rather than the checker’s reordered wording. Existing earlier governance checks passed. Coverage test and downstream tests were skipped because the checker is a required preceding step.
+- Corrective action is limited to aligning those two checker fragments to the unchanged normative Blueprint text. No policy requirement was relaxed, no runtime/source/schema/route/migration was changed, and no local tests or local DB are claimed.
+- G3 remains PENDING until the corrected exact PR Shared CI passes. G4 runtime acceptance remains PENDING. GOV-ARCH-010 is still the only ACTIVE work item; PR #72 remains Open / Draft / Unmerged.

@@ -4530,6 +4530,14 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - G4 runtime tests must prove pool count/capacity/lifecycle, single-flight initialization, aggregate budget, close/reuse rejection, error behavior, transaction propagation, savepoint nesting, rollback postconditions, and exception cleanup. This contract is DOCUMENTED, not IMPLEMENTED.
 
 
+### 130.10.2 G3 static admission implementation (pending exact CI)
+
+- The read-only checker validates ADR-037 §9.1, this Blueprint subsection, G3 boundary gate §6.8, the central traceability matrix and the decision register.
+- Its policy tests remove every required clause independently and inject forbidden claims that G3 has implemented runtime behavior. CI enforces 100% line/branch/function coverage.
+- Initial exact PR Shared CI Run `52952188329` identified two checker wording mismatches against this canonical subsection; only the checker fragments are corrected. The contract text and required behavior remain unchanged.
+- Status stays G3 PENDING until the corrected exact CI succeeds; G4 runtime acceptance remains PENDING.
+
+
 ## 130.11 GOV-ARCH-010 — Calendar audit direct-append transition exception (2026-12-31)
 
 - 用户明确选择 ADR-037 方案 B：Stage 1 G4 同一物理 PostgreSQL 过渡期，Calendar owner 可以继续向统一 `public."AuthAuditEvent"` 直接追加现有 Catalog 已登记的 Calendar 审计事件。
