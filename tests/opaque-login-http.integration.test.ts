@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID, webcrypto } from "node:crypto";
@@ -289,7 +290,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.match(record, /^[A-Za-z0-9_-]+$/);
     const recordBytes = Buffer.from(record, "base64url");
     assert.equal(recordBytes.toString("base64url"), record);
-    await createUserWithCredential( {
+    await createUserWithCredential(testDb, {
       id,
       email,
       // Simulate the controlled rollback window: an OPAQUE account may
@@ -449,7 +450,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       randomBytes(24).toString("base64url"),
     );
     const failedRegistrationEmail = `audit-failure-register-${randomUUID()}@example.invalid`;
-    const passwordResetRequestAuditFailureUser = await createUserWithCredential({
+    const passwordResetRequestAuditFailureUser = await createUserWithCredential(testDb, {
       email: `password-reset-request-audit-failure-${randomUUID()}@example.invalid`,
       passwordHash: await hashPassword(randomBytes(24).toString("base64url")),
     }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
@@ -477,13 +478,13 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     }).returning({ id: user.id, email: user.email }), 0);
     userIds.push(registrationStartAuditFailureUser.id);
     const deviceFinishAuditFailurePassword = randomBytes(24).toString("base64url");
-    const deviceFinishAuditFailureUser = await createUserWithCredential({
+    const deviceFinishAuditFailureUser = await createUserWithCredential(testDb, {
       email: `device-finish-audit-failure-${randomUUID()}@example.invalid`,
       passwordHash: await hashPassword(deviceFinishAuditFailurePassword),
     }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
     userIds.push(deviceFinishAuditFailureUser.id);
     const registrationFinishAuditFailurePassword = randomBytes(24).toString("base64url");
-    const registrationFinishAuditFailureUser = await createUserWithCredential({
+    const registrationFinishAuditFailureUser = await createUserWithCredential(testDb, {
       email: `opaque-registration-finish-audit-failure-${randomUUID()}@example.invalid`,
       passwordHash: await hashPassword(registrationFinishAuditFailurePassword),
     }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
@@ -1397,7 +1398,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
 
     // Exercise both OPAQUE registration handlers using an authenticated legacy account.
     const registrationPassword = randomBytes(24).toString("base64url");
-    const registrationUser = await createUserWithCredential({
+    const registrationUser = await createUserWithCredential(testDb, {
       email: `opaque-registration-http-${randomUUID()}@example.invalid`,
       passwordHash: await hashPassword(registrationPassword),
     }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
@@ -1694,7 +1695,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // The explicit L1 state (LEGACY_SCRYPT plus an enrolled OPAQUE record)
     // must continue to authenticate with scrypt until the user opts into cutover.
     const enrolledLegacyPassword = randomBytes(24).toString("base64url");
-    const enrolledLegacyUser = await createUserWithCredential( {
+    const enrolledLegacyUser = await createUserWithCredential(testDb, {
       email: `legacy-enrolled-${randomUUID()}@example.invalid`,
       passwordHash: await hashPassword(enrolledLegacyPassword),
     }, {
@@ -2095,7 +2096,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // transaction failure. The public password-reset response stays generic,
     // while the reserved token remains digest-only until its bounded expiry.
     const smtpFailurePassword = randomBytes(24).toString("base64url");
-    const smtpFailureUser = await createUserWithCredential({
+    const smtpFailureUser = await createUserWithCredential(testDb, {
       email: `smtp-failure-${randomUUID()}@example.invalid`,
       passwordHash: await hashPassword(smtpFailurePassword),
     }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
@@ -2785,7 +2786,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
   } finally {
     if (child) await stopServer(child);
     await smtpSink.close();
-    await deleteUserFixtures( userIds);
+    await deleteUserFixtures(testDb, userIds);
     await rm(keyDirectory, { recursive: true, force: true });
     await rm(path.join(process.cwd(), distDir), { recursive: true, force: true });
   }

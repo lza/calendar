@@ -24,7 +24,7 @@ export async function POST(request: Request) {
 
   const ipLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-recovery-code:ip", identifier: "$ip", limit: 20, windowMs: 60 * 60 * 1000 },
-  ]);
+  ], db);
   if (ipLimit) return ipLimit;
 
   const bodyResult = await readLimitedJson(request);
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       limit: 10,
       windowMs: 60 * 60 * 1000,
     },
-  ]);
+  ], db);
   if (transactionLimit) return transactionLimit;
 
   try {

@@ -1,3 +1,4 @@
+import { db } from "@/lib/db/client";
 import { NextResponse } from "next/server";
 
 import { chinaFestivalAdminQuerySchema } from "@/lib/schemas/admin-api";
@@ -13,7 +14,7 @@ import {
 export const runtime = "nodejs";
 
 async function admin() {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   return context?.user.role === "ADMIN" ? context : null;
 }
 
@@ -41,12 +42,12 @@ export async function GET(req: Request) {
   }
   const parsed = chinaFestivalAdminQuerySchema.safeParse(Object.fromEntries(entries));
   if (!parsed.success) return NextResponse.json({ message: "分页或搜索参数不合法", issues: parsed.error.issues }, { status: 422 });
-  const result = await listChinaFestivalsAdminWithAudit(current.id, parsed.data.page, parsed.data.pageSize, parsed.data.search, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
+  const result = await listChinaFestivalsAdminWithAudit(current.id, parsed.data.page, parsed.data.pageSize, parsed.data.search, db, { sessionId: context.sessionId, deviceId: context.deviceId });
   return NextResponse.json({ ...result, items: result.items.map(toResponse) });
 }
 
 export async function POST(req: Request) {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   const current = context.user;
   if (current.role !== "ADMIN") return NextResponse.json({ message: "无权访问" }, { status: 403 });
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
   const parsed = chinaFestivalInputSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: "节日数据不合法", issues: parsed.error.issues }, { status: 422 });
   try {
-    const row = await createChinaFestival(current.id, parsed.data, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
+    const row = await createChinaFestival(current.id, parsed.data, db, { sessionId: context.sessionId, deviceId: context.deviceId });
     return NextResponse.json(toResponse(row), { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === "CALENDAR_ADMIN_REQUIRED") return NextResponse.json({ message: "无权访问" }, { status: 403 });

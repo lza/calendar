@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import { createUserWithCredentialInTransaction, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import type { Database, DatabaseTransaction } from "../lib/db/client";
@@ -47,19 +48,19 @@ async function createRecoveryFixture(transaction?: DatabaseTransaction) {
     assert.ok(issued);
     return { db, userId, recoveryId, credentialVersion, codes: issued.codes, transactional: Boolean(transaction) };
   } catch (error) {
-    if (!transaction) await deleteUserFixtures(userId);
+    if (!transaction) await deleteUserFixtures(testDb, userId);
     
     throw error;
   }
 }
 
 async function closeFixture(fixture: Awaited<ReturnType<typeof createRecoveryFixture>>) {
-  if (!fixture.transactional) await deleteUserFixtures(fixture.userId);
+  if (!fixture.transactional) await deleteUserFixtures(testDb, fixture.userId);
   
 }
 
 test("valid recovery code is consumed once and advances the recovery transaction", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const fixture = await createRecoveryFixture(tx);
 
     // Assert each persisted precondition independently before exercising the
@@ -105,7 +106,7 @@ test("valid recovery code is consumed once and advances the recovery transaction
 });
 
 test("a consumed recovery code cannot be replayed", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const fixture = await createRecoveryFixture(tx);
 
     const input = {
@@ -122,7 +123,7 @@ test("a consumed recovery code cannot be replayed", integrationOptions, async ()
 });
 
 test("wrong-user, malformed, and stale-version recovery codes are rejected", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const fixture = await createRecoveryFixture(tx);
   const otherUserId = randomUUID();
   const otherRecoveryId = randomUUID();
@@ -171,7 +172,7 @@ test("wrong-user, malformed, and stale-version recovery codes are rejected", int
   });
 });
 test("expired or non-email-verified recovery transactions cannot consume a code", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const fixture = await createRecoveryFixture(tx);
 
     await fixture.db.update(opaqueAccountRecovery).set({ expiresAt: sql<Date>`clock_timestamp() - interval '1 minute'` }).where(eq(opaqueAccountRecovery.id, fixture.recoveryId));
@@ -217,7 +218,7 @@ test("concurrent attempts to consume the same recovery code have one winner", in
   }
 });
 test("recovery code transaction lookup derives its owner and version server-side", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const fixture = await createRecoveryFixture(tx);
 
     assert.equal(await consumeOpaqueRecoveryCodeForTransaction(fixture.db, {
@@ -247,7 +248,7 @@ async function installAuditFailure(db: Database | DatabaseTransaction, userId: s
   await installAuditFailureTrigger(db, { userId, eventType, message: "injected recovery-code audit persistence failure" });
 }
 test("recovery code consumption rolls back code consumption and factor transition when audit persistence fails", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const fixture = await createRecoveryFixture(tx);
     await installAuditFailure(fixture.db, fixture.userId, "OPAQUE_RECOVERY_CODE_CONSUMED");
     await assert.rejects(consumeOpaqueRecoveryCode(fixture.db, {

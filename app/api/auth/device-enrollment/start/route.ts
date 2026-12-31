@@ -8,14 +8,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   const origin = getValidatedDeviceEnrollmentOrigin(request);
   if (!origin) return NextResponse.json({ message: "请求来源无效" }, { status: 403, headers: { "Cache-Control": "no-store" } });
   const limited = await enforceAuthRateLimit(request, [
     { scope: "device-enrollment-start:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
     { scope: "device-enrollment-start:user", identifier: context.user.id, limit: 10, windowMs: 60 * 60 * 1000 },
-  ]);
+  ], db);
   if (limited) return limited;
   try {
     const result = await issueDeviceEnrollmentChallenge(db, {

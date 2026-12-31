@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql, type SQL } from "drizzle-orm";
@@ -12,7 +13,7 @@ function hasPermissionDenied(error: unknown): boolean {
   return false;
 }
 test("calendar_runtime can append/read audit events but cannot mutate or truncate the ledger", options, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const identity = await tx.execute(sql`
       SELECT current_user AS runtime_role, pg_get_userbyid(audit.relowner) AS table_owner,
         runtime.rolsuper AS runtime_superuser, runtime.rolbypassrls AS runtime_bypassrls, runtime.rolinherit AS runtime_inherit,

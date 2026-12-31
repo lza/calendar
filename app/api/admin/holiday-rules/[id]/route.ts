@@ -1,3 +1,4 @@
+import { db } from "@/lib/db/client";
 import { NextResponse } from "next/server";
 import { adminActivePatchSchema, adminRecordIdSchema } from "@/lib/schemas/admin-api";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
@@ -7,7 +8,7 @@ import { deleteStatutoryRuleSet, setStatutoryRuleActive, calendarVersionDatabase
 type Context = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, routeContext: Context) {
-  const authContext = await getCurrentAuthSessionContext();
+  const authContext = await getCurrentAuthSessionContext(db);
   if (!authContext) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   const user = authContext.user;
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以管理法定节日规则" }, { status: 403 });
@@ -35,7 +36,7 @@ export async function PATCH(request: Request, routeContext: Context) {
 }
 
 export async function DELETE(_request: Request, routeContext: Context) {
-  const authContext = await getCurrentAuthSessionContext();
+  const authContext = await getCurrentAuthSessionContext(db);
   if (!authContext) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   const user = authContext.user;
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以删除法定节日规则" }, { status: 403 });

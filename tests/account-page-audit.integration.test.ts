@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -13,7 +14,7 @@ const options = { skip: !databaseUrl, timeout: 30_000 };
 
 async function withUser(run: (tx: DatabaseTransaction, userId: string) => Promise<void>) {
   if (!databaseUrl) return;
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const userId = randomUUID();
     await tx.insert(user).values({ id: userId, email: `${userId}@account-page-audit-test.invalid`, updatedAt: new Date() });
     await run(tx, userId);
@@ -44,7 +45,7 @@ test("account page read appends session- and device-bound operation audit", opti
 
 test("account page rejects a missing user without appending a success audit event", options, async () => {
   if (!databaseUrl) return;
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const userId = randomUUID();
     const sessionId = randomUUID();
     await assert.rejects(() => recordAccountPageAccess(tx, {

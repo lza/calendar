@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -14,7 +15,7 @@ const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
 
 async function withUser(run: (tx: DatabaseTransaction, userId: string) => Promise<void>) {
   if (!databaseUrl) return;
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const userId = randomUUID();
     await tx.insert(user).values({
       id: userId,

@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -27,7 +28,7 @@ async function withUsers(run: (db: typeof drizzleDb, userId: string, otherUserId
     ]);
     await run(db, userId, otherUserId);
   } finally {
-    await deleteUserFixtures([userId, otherUserId]);
+    await deleteUserFixtures(testDb, [userId, otherUserId]);
   }
 }
 
@@ -36,7 +37,7 @@ async function withRollbackUsers(
   run: (tx: DatabaseTransaction, userId: string, otherUserId: string) => Promise<void>,
 ) {
   if (!databaseUrl) return;
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const userId = randomUUID();
     const otherUserId = randomUUID();
     const now = new Date();

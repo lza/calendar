@@ -11,14 +11,14 @@ import { changeLegacyPassword } from "@/lib/security/password-change";
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   const current = context.user;
 
   const rateLimit = await enforceAuthRateLimit(request, [
     { scope: "change-password:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
     { scope: "change-password:user", identifier: current.id, limit: 10, windowMs: 60 * 60 * 1000 },
-  ]);
+  ], db);
   if (rateLimit) return rateLimit;
 
   const bodyResult = await readLimitedJson(request);
@@ -54,8 +54,8 @@ export async function PATCH(request: Request) {
     });
     // The old cookie now points to a revoked row; clear it before issuing a
     // fresh session for this browser.
-    await destroyAuthSession("calendar.account.password.patch");
-    await createAuthSession(current.id, credentialVersion, "calendar.account.password.patch");
+    await destroyAuthSession(db, "calendar.account.password.patch");
+    await createAuthSession(db, current.id, credentialVersion, "calendar.account.password.patch");
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Error && error.message === "PASSWORD_SCHEME_UNSUPPORTED") {

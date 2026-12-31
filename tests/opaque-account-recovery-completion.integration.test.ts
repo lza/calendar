@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import { createUserWithCredentialInTransaction, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import assert from "node:assert/strict";
@@ -110,17 +111,17 @@ async function fixture(transaction?: DatabaseTransaction) {
       deviceId, sessionId, credentialVersion, transactional: Boolean(transaction),
     };
   } catch (error) {
-    if (!transaction) await deleteUserFixtures(userId);
+    if (!transaction) await deleteUserFixtures(testDb, userId);
     throw error;
   }
 }
 
 async function close(f: Awaited<ReturnType<typeof fixture>>) {
-  if (!f.transactional) await deleteUserFixtures(f.userId);
+  if (!f.transactional) await deleteUserFixtures(testDb, f.userId);
 }
 
 test("recovery finish atomically replaces the credential and revokes prior authorization state without creating a session", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     {
     const nextRecord = Buffer.from("new-opaque-registration-record");
@@ -231,7 +232,7 @@ test("recovery finish is single-use under concurrent submissions", integrationOp
 });
 
 test("recovery finish rejects cross-owner recovery references and missing logical parents", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     const foreignUserId = randomUUID();
     const foreignRecoveryId = randomUUID();
@@ -313,7 +314,7 @@ test("recovery finish rejects cross-owner recovery references and missing logica
 });
 
 test("recovery finish rejects expired challenges, stale credentials, and unsupported key identifiers without mutation", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     {
     await f.db.execute(sql`UPDATE "OpaqueRecoveryRegistrationChallenge" SET "expiresAt" = clock_timestamp() - INTERVAL '1 second' WHERE "id" = ${f.challengeId}::uuid`);
@@ -352,7 +353,7 @@ async function installRecoveryFinishFailureTrigger(
 
 for (const failureTable of ["AuthAuditEvent", "AuthSession"] as const) {
   test(`recovery finish rolls back every mutation when ${failureTable} persistence fails`, integrationOptions, async () => {
-    await withRollbackTransaction(async (tx) => {
+    await withRollbackTransaction(testDb, async (tx) => {
       const f = await fixture(tx);
       await installRecoveryFinishFailureTrigger(f.db, failureTable, f.userId);
       await assert.rejects(completeOpaqueAccountRecovery(f.db, {

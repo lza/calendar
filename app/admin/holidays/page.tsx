@@ -7,7 +7,7 @@ import { toAdminAnnualScheduleHistory, toAdminStatutoryRuleHistory } from "@/lib
 
 export const dynamic = "force-dynamic";
 export default async function AdminHolidaysPage() {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) redirect("/login?next=%2Fadmin%2Fholidays");
   const user = context.user;
   if (user.role !== "ADMIN") redirect("/calendar/2027");

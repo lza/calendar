@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -21,7 +22,7 @@ async function withFixture(run: (ids: { userId: string; sessionId: string; token
     await db.insert(user).values({ id: userId, email: userId + "@device-enrollment-service-test.invalid", updatedAt: new Date() });
     await db.insert(authSession).values({ id: sessionId, userId, tokenHash, expiresAt: new Date(Date.now() + 60_000) });
     await run({ userId, sessionId, tokenHash });
-  } finally { await deleteUserFixtures( userId); }
+  } finally { await deleteUserFixtures(testDb, userId); }
 }
 
 test("issuance returns a one-time nonce while persisting only its digest", options, async () => {
@@ -46,7 +47,7 @@ async function withRollbackFixture(
   if (!databaseUrl) return;
   const userId = randomUUID(); const sessionId = randomUUID();
   const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     await tx.insert(user).values({ id: userId, email: userId + "@device-enrollment-service-test.invalid", updatedAt: new Date() });
     await tx.insert(authSession).values({ id: sessionId, userId, tokenHash, expiresAt: new Date(Date.now() + 60_000) });
     await run(tx, { userId, sessionId, tokenHash });

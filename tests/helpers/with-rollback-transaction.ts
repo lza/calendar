@@ -1,4 +1,4 @@
-import { db, type DatabaseTransaction } from "../../lib/db/client";
+import type { Database, DatabaseTransaction } from "../../lib/db/client";
 
 class RollbackAfterTest extends Error {
   constructor() {
@@ -16,12 +16,13 @@ class RollbackAfterTest extends Error {
  * commit visibility, or HTTP routes running in a separate process.
  */
 export async function withRollbackTransaction<T>(
+  database: Database,
   operation: (tx: DatabaseTransaction) => Promise<T>,
 ): Promise<T> {
   const rollback = new RollbackAfterTest();
   let result!: T;
   try {
-    await db.transaction(async (tx) => {
+    await database.transaction(async (tx) => {
       result = await operation(tx);
       throw rollback;
     });

@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     const ipLimit = await enforceAuthRateLimit(request, [
       { scope: "login:ip", identifier: "$ip", limit: 30, windowMs: 15 * 60 * 1000 },
-    ]);
+    ], drizzleDb);
     if (ipLimit) return ipLimit;
 
     const bodyResult = await readLimitedJson(request);
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
     const emailLimit = await enforceAuthRateLimit(request, [
       { scope: "login:email", identifier: parsed.data.email, limit: 10, windowMs: 15 * 60 * 1000 },
-    ]);
+    ], drizzleDb);
     if (emailLimit) return emailLimit;
 
     const rows = await drizzleDb
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "邮箱或密码不正确" }, { status: 401 });
     }
 
-    await createAuthSession(account.id, account.credentialVersion ?? 0, "calendar.auth.login.post");
+    await createAuthSession(drizzleDb, account.id, account.credentialVersion ?? 0, "calendar.auth.login.post");
     return NextResponse.json({ user: { id: account.id, email: account.email, nickname: account.nickname, hasAvatar: Boolean(account.avatarMimeType), role: account.role } });
   } catch (error) {
     if (error instanceof Error && error.message === "AUTH_CREDENTIAL_CHANGED") {

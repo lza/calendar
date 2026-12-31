@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import { createUserWithCredentialInTransaction } from "./helpers/delete-user-fixtures";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import assert from "node:assert/strict";
@@ -16,7 +17,7 @@ const integrationOptions = { skip: !databaseUrl, timeout: 45_000 };
 
 async function withLegacyCredential(run: (tx: DatabaseTransaction, userId: string) => Promise<void>) {
   if (!databaseUrl) return;
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const userId = randomUUID();
     await createUserWithCredentialInTransaction(tx, {
       id: userId,

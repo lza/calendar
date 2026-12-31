@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -11,7 +12,7 @@ const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !databaseUrl, timeout: 30_000 };
 
 test("account registration, default calendar settings and audit event commit together", options, async () => {
-  await withRollbackTransaction(async (tx: DatabaseTransaction) => {
+  await withRollbackTransaction(testDb, async (tx: DatabaseTransaction) => {
     const userId = randomUUID();
     const email = `${userId}@account-registration-audit-test.invalid`;
     await createRegisteredAccountWithAudit(tx, {

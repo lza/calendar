@@ -20,7 +20,7 @@ function decodeCanonicalBase64Url(value: string): Buffer | null {
 }
 
 export async function POST(request: Request) {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   const origin = getValidatedDeviceEnrollmentOrigin(request);
   if (!origin) return NextResponse.json({ message: "请求来源无效" }, { status: 403, headers: { "Cache-Control": "no-store" } });
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   const limited = await enforceAuthRateLimit(request, [
     { scope: "device-enrollment-finish:ip", identifier: "$ip", limit: 20, windowMs: 60 * 60 * 1000 },
     { scope: "device-enrollment-finish:user", identifier: context.user.id, limit: 10, windowMs: 60 * 60 * 1000 },
-  ]);
+  ], db);
   if (limited) return limited;
   const body = await readLimitedJson(request, 4 * 1024);
   if (!body.ok) return NextResponse.json({ message: body.reason === "too_large" ? "请求内容过大" : "请求内容必须是合法 JSON" }, {

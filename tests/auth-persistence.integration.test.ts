@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import { deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
@@ -28,7 +29,7 @@ async function withRollbackDrizzleFixture(run: (tx: import("../lib/db/client").D
     nonceHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
     tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
   };
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     await tx.insert(user).values({
       id: ids.userId, email: `${ids.userId}@auth-persistence-test.invalid`, updatedAt: new Date(),
     });
@@ -99,7 +100,7 @@ async function withDrizzleFixture(run: (ids: {
     });
     await run({ userId, deviceId, sessionId, challengeId, enrollmentChallengeId, nonceHash, tokenHash });
   } finally {
-    await deleteUserFixtures( userId);
+    await deleteUserFixtures(testDb, userId);
   }
 }
 
@@ -679,7 +680,7 @@ test("database permits at most one ACTIVE key version per purpose", integrationO
     { purpose: "KEK" as const, code: "kek", algorithm: "AES-256-GCM" },
   ];
 
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     for (const { purpose, code, algorithm } of purposes) {
       const existingActive = await tx.select({ id: opaqueServerKeyVersion.id })
         .from(opaqueServerKeyVersion)
@@ -875,7 +876,7 @@ test("rate limit bucket resets atomically after its database window expires", in
 test("password reset token cleanup is owner-scoped and uses the application service", integrationOptions, async () => {
   const userId = randomUUID();
   const tokenHash = createHash("sha256").update(randomBytes(32)).digest("hex");
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     await tx.insert(user).values({
       id: userId, email: `${userId}@password-reset-cleanup-test.invalid`, updatedAt: new Date(),
     });

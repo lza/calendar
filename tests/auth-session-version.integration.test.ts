@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -25,7 +26,7 @@ async function databaseExpiry(tx: DatabaseTransaction, offsetMs: number): Promis
 
 test("legacy sessions capture and enforce the current credential version", options, async () => {
   if (!databaseUrl) return;
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const userId = randomUUID();
     const tokenHash = () => randomBytes(32).toString("hex");
     const expiresAt = await databaseExpiry(tx, 60_000);
@@ -98,7 +99,7 @@ test("legacy session persistence serializes with credential changes on the User 
   const expiresAt = await db.transaction((tx) => databaseExpiry(tx, 60_000));
 
   try {
-    await createUserWithCredential( {
+    await createUserWithCredential(testDb, {
       id: userId,
       email: `${userId}@legacy-session-race.invalid`,
     }, { authScheme: "LEGACY_SCRYPT", credentialVersion: 0 });
@@ -130,6 +131,6 @@ test("legacy session persistence serializes with credential changes on the User 
       .where(eq(authSession.userId, userId)).limit(1);
     assert.equal(remaining, undefined);
   } finally {
-    await deleteUserFixtures( userId);
+    await deleteUserFixtures(testDb, userId);
   }
 });

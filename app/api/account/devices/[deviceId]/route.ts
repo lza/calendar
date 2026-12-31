@@ -13,12 +13,12 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ deviceId: string }> },
 ) {
-  const auth = await getCurrentAuthSessionContext();
+  const auth = await getCurrentAuthSessionContext(db);
   if (!auth) return NextResponse.json({ message: "请先登录" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   const limited = await enforceAuthRateLimit(request, [
     { scope: "account-device-revoke:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
     { scope: "account-device-revoke:user", identifier: auth.user.id, limit: 10, windowMs: 60 * 60 * 1000 },
-  ]);
+  ], db);
   if (limited) return limited;
   const params = await context.params;
   const parsed = deviceIdSchema.safeParse(params.deviceId);
@@ -35,7 +35,7 @@ export async function DELETE(
       status: 404, headers: { "Cache-Control": "no-store" },
     });
     const currentSessionRevoked = auth.deviceId === parsed.data && auth.deviceOwnerId === auth.user.id;
-    if (currentSessionRevoked) await destroyAuthSession("calendar.account.devices.deviceid.delete");
+    if (currentSessionRevoked) await destroyAuthSession(db, "calendar.account.devices.deviceid.delete");
     return NextResponse.json({ ...result, currentSessionRevoked }, {
       headers: { "Cache-Control": "no-store", Pragma: "no-cache" },
     });

@@ -19,7 +19,7 @@ export default async function AdminFestivalsPage({ searchParams }: Props) {
   const query = await searchParams;
   const parsed = calendarYearSchema.safeParse(query.year ?? "2027");
   const year = parsed.success ? parsed.data : 2027;
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) redirect(`/login?next=${encodeURIComponent("/admin/festivals")}`);
   const user = context.user;
   if (user.role !== "ADMIN") redirect(`/calendar/${year}`);

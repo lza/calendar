@@ -1,3 +1,4 @@
+import { db } from "@/lib/db/client";
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentAuthSessionContext } from "@/lib/session";
@@ -16,9 +17,9 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: "日历设置参数不合法", issues: parsed.error.issues }, { status: 422 });
   }
   try {
-    const context = await getCurrentAuthSessionContext();
+    const context = await getCurrentAuthSessionContext(db);
     if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
-    const settings = await upsertCalendarSettings(context.user.id, parsed.data, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
+    const settings = await upsertCalendarSettings(context.user.id, parsed.data, db, { sessionId: context.sessionId, deviceId: context.deviceId });
     return NextResponse.json(calendarSettingsResponseSchema.parse({
       ...parsed.data,
       updatedAt: settings.updatedAt.toISOString(),

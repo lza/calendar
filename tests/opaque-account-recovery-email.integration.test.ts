@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
@@ -64,7 +65,7 @@ async function cleanup(f: Awaited<ReturnType<typeof committedFixture>>) {
 }
 
 test("recovery start stores only a token digest and creates a pending email transaction", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     const started = await startOpaqueAccountRecovery(tx, { userId: f.userId });
     assert.ok(started);
@@ -97,7 +98,7 @@ test("recovery start stores only a token digest and creates a pending email tran
 });
 
 test("recovery start rolls back when audit persistence fails", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     await installAuditFailureTrigger(tx, {
       userId: f.userId,
@@ -119,7 +120,7 @@ test("recovery start rolls back when audit persistence fails", integrationOption
 });
 
 test("email confirmation is single-use and advances only to EMAIL_VERIFIED", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     const started = await startOpaqueAccountRecovery(tx, { userId: f.userId });
     assert.ok(started);
@@ -141,7 +142,7 @@ test("email confirmation is single-use and advances only to EMAIL_VERIFIED", int
 });
 
 test("a new recovery request revokes the previous pending transaction", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     const first = await startOpaqueAccountRecovery(tx, { userId: f.userId });
     const second = await startOpaqueAccountRecovery(tx, { userId: f.userId });
@@ -157,7 +158,7 @@ test("a new recovery request revokes the previous pending transaction", integrat
 });
 
 test("email confirmation rejects expired tokens and stale credential versions", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     const expired = await startOpaqueAccountRecovery(tx, { userId: f.userId });
     assert.ok(expired);

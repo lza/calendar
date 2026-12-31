@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, webcrypto } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -18,7 +19,7 @@ const origin = "https://calendar.example.test";
 
 async function withRollbackFixture(run: (tx: DatabaseTransaction, ids: { userId: string; sessionId: string }) => Promise<void>) {
   if (!databaseUrl) return;
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const userId = randomUUID();
     const sessionId = randomUUID();
     await tx.insert(user).values({ id: userId, email: userId + "@device-enrollment-finish-test.invalid", updatedAt: new Date() });
@@ -44,7 +45,7 @@ async function withCommittedFixture(run: (ids: { userId: string; sessionId: stri
     });
     await run({ userId, sessionId });
   } finally {
-    await deleteUserFixtures(userId);
+    await deleteUserFixtures(testDb, userId);
   }
 }
 

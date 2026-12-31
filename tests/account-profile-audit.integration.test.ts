@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -27,7 +28,7 @@ const options = { skip: !databaseUrl, timeout: 30_000 };
 
 async function withUser(run: (tx: DatabaseTransaction, userId: string, context: { user: { id: string }; sessionId: string; deviceId: string }) => Promise<void>) {
   if (!databaseUrl) return;
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const userId = randomUUID();
     await tx.insert(user).values({
       id: userId,
@@ -100,7 +101,7 @@ test("avatar mutation rolls back if its immutable audit append fails", options, 
 });
 
 test("profile and avatar mutations return not-found without appending success audit events", options, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const missingUserId = randomUUID();
     const context = { user: { id: missingUserId }, sessionId: randomUUID(), deviceId: null };
     assert.equal(await updateUserProfileWithAudit(tx, context, "不可写入"), null);

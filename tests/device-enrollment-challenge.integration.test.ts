@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { test } from "node:test";
@@ -11,7 +12,7 @@ const integrationOptions = { skip: !databaseUrl, timeout: 30_000 };
 
 async function withFixture(run: (tx: DatabaseTransaction, ids: { userId: string; sessionId: string }) => Promise<void>) {
   if (!databaseUrl) return;
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const userId = randomUUID();
     const sessionId = randomUUID();
     await tx.insert(user).values({ id: userId, email: userId + "@device-enrollment-test.invalid", updatedAt: new Date() });

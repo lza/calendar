@@ -1,3 +1,4 @@
+import { db } from "@/lib/db/client";
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentAuthSessionContext } from "@/lib/session";
@@ -8,7 +9,7 @@ import { importAnnualSchedule, calendarVersionDatabase } from "@/lib/calendar-ve
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   const user = context.user;
   if (user.role !== "ADMIN") return NextResponse.json({ message: "只有系统管理员可以导入国务院年度安排" }, { status: 403 });

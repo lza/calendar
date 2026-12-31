@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import { createUserWithCredential, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -45,7 +46,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     }), { mode: 0o600 });
     process.env.AUTH_KEY_FILE = keyFile;
 
-    await createUserWithCredential( {
+    await createUserWithCredential(testDb, {
       id: userId,
       email: `${userId}@opaque-state-test.invalid`,
     }, {
@@ -54,7 +55,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       opaqueKeyId: "opaque-ristretto255-v1",
       credentialVersion: 3,
     });
-    await createUserWithCredential( {
+    await createUserWithCredential(testDb, {
       id: otherUserId,
       email: `${otherUserId}@opaque-state-test.invalid`,
     }, {
@@ -64,7 +65,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
       credentialVersion: 3,
     });
 
-    await withRollbackTransaction(async (tx) => {
+    await withRollbackTransaction(testDb, async (tx) => {
       // The database must contain only ciphertext and a wrapped DEK, never the
       // serverLoginState plaintext.
       const roundTrip = await persistOpaqueLoginState(tx, { userId, expectedCredentialVersion: 3, expectedOpaqueKeyId: "opaque-ristretto255-v1", serverLoginState: marker, operationKey: "calendar.auth.opaque.login.start.post" });
@@ -188,7 +189,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
     assert.equal(results.filter((value) => value === `concurrent-${suffix}`).length, 1);
     assert.equal(results.filter((value) => value === null).length, 1);
 
-    await withRollbackTransaction(async (tx) => {
+    await withRollbackTransaction(testDb, async (tx) => {
       // Authentication failure after claim must not make a tampered state
       // reusable: the first consume rejects and the second returns null.
       const tampered = await persistOpaqueLoginState(tx, {
@@ -264,7 +265,7 @@ test("OPAQUE login state is encrypted, identity-bound, short-lived, and consumed
 
 
   } finally {
-    await deleteUserFixtures( [userId, otherUserId]);
+    await deleteUserFixtures(testDb, [userId, otherUserId]);
     if (previousKeyFile === undefined) delete process.env.AUTH_KEY_FILE;
     else process.env.AUTH_KEY_FILE = previousKeyFile;
     await rm(keyDirectory, { recursive: true, force: true });

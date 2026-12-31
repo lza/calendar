@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -11,7 +12,7 @@ const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !databaseUrl, timeout: 30_000 };
 
 test("password reset request audit is generic and does not retain submitted identity or token material", options, async () => {
-  await withRollbackTransaction(async (tx: DatabaseTransaction) => {
+  await withRollbackTransaction(testDb, async (tx: DatabaseTransaction) => {
     const userId = randomUUID();
     await tx.insert(user).values({ id: userId, email: `${userId}@password-reset-audit-test.invalid`, updatedAt: new Date() });
     await recordPasswordResetRequestAudit(tx, userId, "SUCCESS");

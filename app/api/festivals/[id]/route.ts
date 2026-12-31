@@ -1,3 +1,4 @@
+import { db } from "@/lib/db/client";
 import { NextResponse } from "next/server";
 import { readLimitedJson } from "@/lib/security/read-limited-json";
 import { getCurrentAuthSessionContext } from "@/lib/session";
@@ -21,7 +22,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   const patch = customFestivalPatchSchema.safeParse(bodyResult.value);
   if (!patch.success) return NextResponse.json({ message: "更新参数不合法", issues: patch.error.issues }, { status: 422 });
   try {
-    const context = await getCurrentAuthSessionContext();
+    const context = await getCurrentAuthSessionContext(db);
     if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
     const current = context.user;
     const normalizedPatch = {
@@ -29,7 +30,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       ...(patch.data.startDate !== undefined ? { startDate: patch.data.startDate } : {}),
       ...(patch.data.endDate !== undefined ? { endDate: patch.data.endDate } : {}),
     };
-    const result = await patchCustomFestival(current.id, idResult.data, normalizedPatch, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
+    const result = await patchCustomFestival(current.id, idResult.data, normalizedPatch, db, { sessionId: context.sessionId, deviceId: context.deviceId });
     if (result.kind === "not-found") return NextResponse.json({ message: "节日不存在或无权修改" }, { status: 404 });
     if (result.kind === "invalid") return NextResponse.json({ message: "节日日期范围不合法", issues: result.issues }, { status: 422 });
     return NextResponse.json(customFestivalSchema.parse(toFestivalDto(result.row, true)));
@@ -43,10 +44,10 @@ export async function DELETE(_request: Request, context: RouteContext) {
   const idResult = await resolveId(context);
   if (!idResult.success) return NextResponse.json({ message: "节日 ID 格式不合法" }, { status: 400 });
   try {
-    const context = await getCurrentAuthSessionContext();
+    const context = await getCurrentAuthSessionContext(db);
     if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
     const current = context.user;
-    const deleted = await deleteCustomFestival(current.id, idResult.data, undefined, { sessionId: context.sessionId, deviceId: context.deviceId });
+    const deleted = await deleteCustomFestival(current.id, idResult.data, db, { sessionId: context.sessionId, deviceId: context.deviceId });
     if (!deleted) return NextResponse.json({ message: "节日不存在或无权删除" }, { status: 404 });
     return NextResponse.json(festivalDeleteResponseSchema.parse({ success: true, id: idResult.data }));
   } catch (error) {

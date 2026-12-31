@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const query = customFestivalQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams.entries()));
   if (!query.success) return NextResponse.json({ message: "查询参数不合法", issues: query.error.issues }, { status: 422 });
   try {
-    const context = await getCurrentAuthSessionContext();
+    const context = await getCurrentAuthSessionContext(db);
     if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
     const current = context.user;
     if (current.role === "ADMIN") {
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   const parsed = customFestivalInputSchema.safeParse(bodyResult.value);
   if (!parsed.success) return NextResponse.json({ message: "节日信息不合法", issues: parsed.error.issues }, { status: 422 });
   try {
-    const context = await getCurrentAuthSessionContext();
+    const context = await getCurrentAuthSessionContext(db);
     if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
     const current = context.user;
     const created = await createCustomFestival(current.id, parsed.data, db, { sessionId: context.sessionId, deviceId: context.deviceId });

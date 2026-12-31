@@ -79,7 +79,7 @@ export async function consumeAuthRateLimitBucket(database: Database | DatabaseTr
 export async function enforceAuthRateLimit(
   request: Request,
   buckets: RateLimitBucket[],
-  database: Database | DatabaseTransaction = applicationDb,
+  database: Database | DatabaseTransaction,
 ) {
   const ip = getClientIp(request);
   for (const bucket of buckets) {

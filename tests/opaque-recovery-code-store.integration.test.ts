@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import { createUserWithCredential, createUserWithCredentialInTransaction, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import type { DatabaseTransaction } from "../lib/db/client";
@@ -26,7 +27,7 @@ async function withOpaqueCredential(
   const credentialVersion = 7;
 
   try {
-    await createUserWithCredential( {
+    await createUserWithCredential(testDb, {
       id: userId,
       email: `${userId}@opaque-recovery-code-test.invalid`,
     }, {
@@ -37,7 +38,7 @@ async function withOpaqueCredential(
     });
     await run({ userId, credentialVersion });
   } finally {
-    await deleteUserFixtures( userId);
+    await deleteUserFixtures(testDb, userId);
   }
 }
 
@@ -57,7 +58,7 @@ async function createOpaqueCredentialInTransaction(tx: DatabaseTransaction) {
 }
 
 test("initial recovery code issuance persists only ten digests", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const ids = await createOpaqueCredentialInTransaction(tx);
     const sessionId = randomUUID();
     const deviceId = randomUUID();
@@ -105,7 +106,7 @@ test("initial recovery code issuance persists only ten digests", integrationOpti
 });
 
 test("initial issuance cannot silently recreate an existing recovery code set", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const ids = await createOpaqueCredentialInTransaction(tx);
     await replaceOpaqueRecoveryCodeSet(tx, { ...ids, mode: "INITIAL" }, async () => true);
     let authorizationCalled = false;
@@ -129,7 +130,7 @@ test("initial issuance cannot silently recreate an existing recovery code set", 
 });
 
 test("rotation revokes the previous set and stores a fresh set atomically", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const ids = await createOpaqueCredentialInTransaction(tx);
     const initial = await replaceOpaqueRecoveryCodeSet(
       tx, { ...ids, mode: "INITIAL" }, async () => true,
@@ -163,7 +164,7 @@ test("rotation revokes the previous set and stores a fresh set atomically", inte
 });
 
 test("stale credential versions and failed fresh proofs cannot issue recovery codes", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const ids = await createOpaqueCredentialInTransaction(tx);
     let staleAuthorizationCalled = false;
     const stale = await replaceOpaqueRecoveryCodeSet(
@@ -222,7 +223,7 @@ async function installAuditFailure(db: DatabaseTransaction, userId: string, even
 }
 
 test("recovery code issuance rolls back code digests when audit persistence fails", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const ids = await createOpaqueCredentialInTransaction(tx);
     await installAuditFailure(tx, ids.userId, "OPAQUE_RECOVERY_CODES_CREATED");
     await assert.rejects(replaceOpaqueRecoveryCodeSet(tx, { ...ids, mode: "INITIAL" }, async () => true));

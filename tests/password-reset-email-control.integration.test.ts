@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eq, sql } from "drizzle-orm";
@@ -69,7 +70,7 @@ test("SMTP breaker opens, permits one half-open probe, and recovers only after p
 });
 
 test("SMTP breaker ignores a late success from an older generation", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     await resetControl(tx);
     const older = await reservePasswordResetEmail(tx, policy);
     const failureOne = await reservePasswordResetEmail(tx, policy);

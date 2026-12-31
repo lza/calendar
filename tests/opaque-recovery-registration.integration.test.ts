@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import { createUserWithCredentialInTransaction, deleteUserFixtures } from "./helpers/delete-user-fixtures";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import assert from "node:assert/strict";
@@ -45,17 +46,17 @@ async function fixture(database: Database | DatabaseTransaction, cleanupOnError 
     assert.equal(accepted, true);
     return { db: database, userId, recoveryId, credentialVersion };
   } catch (error) {
-    if (cleanupOnError) await deleteUserFixtures(userId);
+    if (cleanupOnError) await deleteUserFixtures(testDb, userId);
     throw error;
   }
 }
 
 async function close(f: Awaited<ReturnType<typeof fixture>>) {
-  await deleteUserFixtures(f.userId);
+  await deleteUserFixtures(testDb, f.userId);
 }
 
 test("recovery registration challenge is bound to the factor-verified owner and credential version", integrationOptions, async () => {
-  const userId = await withRollbackTransaction(async (tx) => {
+  const userId = await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     const started = await startOpaqueRecoveryRegistration(tx, { recoveryId: f.recoveryId, operationKey: "calendar.auth.opaque.recovery.registration.start.post" });
     assert.equal(started.ok, true);
@@ -81,7 +82,7 @@ test("recovery registration challenge is bound to the factor-verified owner and 
 });
 
 test("starting again revokes the prior outstanding recovery registration challenge", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     const first = await startOpaqueRecoveryRegistration(tx, { recoveryId: f.recoveryId });
     const second = await startOpaqueRecoveryRegistration(tx, { recoveryId: f.recoveryId });
@@ -102,7 +103,7 @@ test("starting again revokes the prior outstanding recovery registration challen
 });
 
 test("registration challenge cannot start before recovery factor verification or after expiry/version change", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const f = await fixture(tx);
     await tx.update(opaqueAccountRecovery)
       .set({ status: "EMAIL_VERIFIED", factorVerifiedAt: null })

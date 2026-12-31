@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   try {
     const ipLimit = await enforceAuthRateLimit(request, [
       { scope: "register:ip", identifier: "$ip", limit: 8, windowMs: 60 * 60 * 1000 },
-    ]);
+    ], db);
     if (ipLimit) return ipLimit;
 
     const bodyResult = await readLimitedJson(request);
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
 
     const emailLimit = await enforceAuthRateLimit(request, [
       { scope: "register:email", identifier: parsed.data.email, limit: 5, windowMs: 60 * 60 * 1000 },
-    ]);
+    ], db);
     if (emailLimit) return emailLimit;
 
     // Keep duplicate and new-account paths comparable by doing the password KDF first.

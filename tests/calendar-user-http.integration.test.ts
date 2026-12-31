@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -65,7 +66,7 @@ test("Calendar user Route Handlers expose HTTP, ownership, persistence and audit
   const append = (chunk: Buffer | string) => { output = (output + chunk.toString()).slice(-24_000); };
 
   const account = async (role: "USER" | "ADMIN" = "USER") => {
-    const created = await createUserWithCredential({
+    const created = await createUserWithCredential(testDb, {
       id: randomUUID(),
       email: "calendar-http-" + randomUUID() + "@example.invalid",
       passwordHash: await hashPassword(randomBytes(24).toString("base64url")),
@@ -450,7 +451,7 @@ test("Calendar user Route Handlers expose HTTP, ownership, persistence and audit
     }
   } finally {
     if (child) await stopServer(child);
-    await deleteUserFixtures(userIds);
+    await deleteUserFixtures(testDb, userIds);
     await rm(path.join(process.cwd(), dist), { recursive: true, force: true });
   }
 });

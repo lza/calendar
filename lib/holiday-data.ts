@@ -1,22 +1,22 @@
 import { asc, eq } from "drizzle-orm";
-import { db } from "@/lib/db/client";
+import type { Database } from "@/lib/db/client";
 import { annualHolidaySchedule, statutoryRuleSet } from "@/lib/db/schema";
 import { DEFAULT_STATUTORY_RULES } from "@/lib/holiday-defaults";
 import type { ChinaHolidaySchedule, StatutoryRuleSetData } from "@/lib/holiday-types";
 import { annualScheduleDocumentSchema } from "@/lib/schemas/holiday-import";
 import { parseStatutoryRuleSetDocument } from "@/lib/holiday-history";
 
-export async function getHolidayDataForYear(year: number): Promise<{
+export async function getHolidayDataForYear(year: number, database: Database): Promise<{
   ruleSets: StatutoryRuleSetData[];
   schedule: ChinaHolidaySchedule | null;
 }> {
   const from = new Date(Date.UTC(year, 0, 1));
   const to = new Date(Date.UTC(year, 11, 31));
   const [activeRuleRows, scheduleRows] = await Promise.all([
-    db.select().from(statutoryRuleSet)
+    database.select().from(statutoryRuleSet)
       .where(eq(statutoryRuleSet.country, "CN"))
       .orderBy(asc(statutoryRuleSet.effectiveFrom), asc(statutoryRuleSet.createdAt)),
-    db.select().from(annualHolidaySchedule)
+    database.select().from(annualHolidaySchedule)
       .where(eq(annualHolidaySchedule.country, "CN"))
       .orderBy(asc(annualHolidaySchedule.createdAt)),
   ]);

@@ -1,3 +1,4 @@
+import { db } from "@/lib/db/client";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { listChinaFestivalsAdminWithAudit } from "@/lib/calendar-drizzle";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 const PAGE_SIZE = 10;
 
 export default async function Page() {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(db);
   if (!user) redirect("/login?next=%2Fadmin%2Fchina-festivals");
   if (user.role !== "ADMIN") redirect("/calendar/2027");
 

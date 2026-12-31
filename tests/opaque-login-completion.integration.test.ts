@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile, realpath } from "node:fs/promises";
@@ -59,7 +60,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
 
   const createUser = async (fixture: ProtocolFixture, userId: string) => {
     userIds.push(userId);
-    await createUserWithCredential( {
+    await createUserWithCredential(testDb, {
       id: userId, email: `${userId}@opaque-login-test.invalid`, updatedAt: new Date(),
     }, {
       authScheme: "OPAQUE", opaqueRecord: Buffer.from(fixture.registrationRecord, "utf8"),
@@ -185,7 +186,7 @@ test("OPAQUE login completion consumes challenges once and persists sessions onl
     }));
     assert.equal((await db.select().from(authSession).where(eq(authSession.userId, raceUserId))).length, 0);
   } finally {
-    await deleteUserFixtures( userIds);
+    await deleteUserFixtures(testDb, userIds);
     if (previousKeyFile === undefined) delete process.env.AUTH_KEY_FILE;
     else process.env.AUTH_KEY_FILE = previousKeyFile;
     await rm(keyDirectory, { recursive: true, force: true });

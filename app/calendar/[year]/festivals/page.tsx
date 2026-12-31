@@ -1,3 +1,4 @@
+import { db } from "@/lib/db/client";
 import { redirect } from "next/navigation";
 import FestivalManager from "@/components/festival-manager";
 import { getCalendarBootstrap } from "@/lib/calendar-bootstrap";
@@ -14,7 +15,7 @@ export default async function FestivalManagementPage({ params }: Props) {
   const { year: yearParam } = await params;
   const parsed = calendarYearSchema.safeParse(yearParam);
   const year = parsed.success ? parsed.data : 2027;
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) redirect(`/login?next=${encodeURIComponent(`/calendar/${year}/festivals`)}`);
   const user = context.user;
   if (user.role !== "USER") redirect("/admin/festivals");

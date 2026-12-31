@@ -19,12 +19,12 @@ export default async function CalendarPage({ params }: Props) {
   const { year: yearParam } = await params;
   const parsed = calendarYearSchema.safeParse(yearParam);
   const year = parsed.success ? parsed.data : 2027;
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) redirect(`/login?next=${encodeURIComponent(`/calendar/${year}`)}`);
   const user = context.user;
   const [bootstrap, holidayData, chinaFestivals] = await Promise.all([
-    getCalendarBootstrap(year, user, { sessionId: context.sessionId, deviceId: context.deviceId }),
-    getHolidayDataForYear(year),
+    getCalendarBootstrap(year, user, db, { sessionId: context.sessionId, deviceId: context.deviceId }),
+    getHolidayDataForYear(year, db),
     db.select().from(chinaFestival)
       .where(and(eq(chinaFestival.country, "CN"), eq(chinaFestival.isActive, true)))
       .orderBy(asc(chinaFestival.sortOrder), asc(chinaFestival.name)),

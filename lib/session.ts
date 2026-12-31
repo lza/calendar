@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { eq, sql } from "drizzle-orm";
-import { db, type Database, type DatabaseTransaction } from "@/lib/db/client";
+import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { authAuditEvent, authSession, userCredential } from "@/lib/db/schema";
 import type { AuthUser } from "@/lib/schemas/auth";
 import { revokeAuthSession } from "@/lib/security/auth-persistence";
@@ -14,8 +14,8 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-async function getDatabaseSessionExpiry(): Promise<Date> {
-  const result = await db.execute<{ expiresAt: Date }>(
+async function getDatabaseSessionExpiry(database: Database): Promise<Date> {
+  const result = await database.execute<{ expiresAt: Date }>(
     sql`SELECT clock_timestamp() + (${SESSION_MAX_AGE_SECONDS} * INTERVAL '1 second') AS "expiresAt"`,
   );
   const rawExpiry = result.rows[0]?.expiresAt;
@@ -35,7 +35,7 @@ export type CurrentAuthSessionContext = {
 };
 
 /** Resolve the authenticated user and exact server-side session behind the HttpOnly cookie. */
-export async function getCurrentAuthSessionContext(): Promise<CurrentAuthSessionContext | null> {
+export async function getCurrentAuthSessionContext(database: Database): Promise<CurrentAuthSessionContext | null> {
   const store = await cookies();
   const token = store.get(AUTH_COOKIE)?.value;
   if (!token || !/^[a-f0-9]{64}$/i.test(token)) return null;
@@ -56,7 +56,7 @@ export async function getCurrentAuthSessionContext(): Promise<CurrentAuthSession
   };
 
   const tokenHash = hashToken(token);
-  const result = await db.execute<CurrentSessionRow>(sql`
+  const result = await database.execute<CurrentSessionRow>(sql`
     SELECT s."id" AS "sessionId", s."revokedAt" AS "sessionRevokedAt",
       s."credentialVersion" AS "sessionCredentialVersion", s."deviceId" AS "deviceId",
       s."deviceOwnerId" AS "deviceOwnerId", u."id" AS "userId",
@@ -72,11 +72,11 @@ export async function getCurrentAuthSessionContext(): Promise<CurrentAuthSession
   const session = result.rows[0];
   if (!session || session.sessionRevokedAt) return null;
   if (session.sessionCredentialVersion !== session.currentCredentialVersion) {
-    await revokeAuthSession(db, tokenHash);
+    await revokeAuthSession(database, tokenHash);
     return null;
   }
   if (!session.isUnexpired || !session.email) {
-    await revokeAuthSession(db, tokenHash);
+    await revokeAuthSession(database, tokenHash);
     return null;
   }
 
@@ -95,8 +95,8 @@ export async function getCurrentAuthSessionContext(): Promise<CurrentAuthSession
   };
 }
 
-export async function getCurrentUser(): Promise<AuthUser | null> {
-  return (await getCurrentAuthSessionContext())?.user ?? null;
+export async function getCurrentUser(database: Database): Promise<AuthUser | null> {
+  return (await getCurrentAuthSessionContext(database))?.user ?? null;
 }
 
 /**
@@ -160,10 +160,10 @@ export async function persistAuthSession(
   });
 }
 
-export async function createAuthSession(userId: string, expectedCredentialVersion?: number, operationKey?: string) {
+export async function createAuthSession(database: Database, userId: string, expectedCredentialVersion?: number, operationKey?: string) {
   const token = randomBytes(32).toString("hex");
-  const expiresAt = await getDatabaseSessionExpiry();
-  await persistAuthSession(db, {
+  const expiresAt = await getDatabaseSessionExpiry(database);
+  await persistAuthSession(database, {
     userId,
     ...(expectedCredentialVersion !== undefined ? { expectedCredentialVersion } : {}),
     tokenHash: hashToken(token),
@@ -245,10 +245,10 @@ export async function persistOpaqueAuthSession(
   });
 }
 
-export async function createOpaqueAuthSession(userId: string, expectedCredentialVersion: number, operationKey?: string) {
+export async function createOpaqueAuthSession(database: Database, userId: string, expectedCredentialVersion: number, operationKey?: string) {
   const token = randomBytes(32).toString("hex");
-  const expiresAt = await getDatabaseSessionExpiry();
-  await persistOpaqueAuthSession(db, {
+  const expiresAt = await getDatabaseSessionExpiry(database);
+  await persistOpaqueAuthSession(database, {
     userId,
     expectedCredentialVersion,
     tokenHash: hashToken(token),
@@ -265,11 +265,11 @@ export async function createOpaqueAuthSession(userId: string, expectedCredential
   });
 }
 
-export async function destroyAuthSession(operationKey?: string) {
+export async function destroyAuthSession(database: Database, operationKey?: string) {
   const store = await cookies();
   const token = store.get(AUTH_COOKIE)?.value;
   if (token && /^[a-f0-9]{64}$/i.test(token)) {
-    await revokeAuthSession(db, hashToken(token), "LOGOUT", operationKey);
+    await revokeAuthSession(database, hashToken(token), "LOGOUT", operationKey);
   }
   store.delete(AUTH_COOKIE);
 }

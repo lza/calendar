@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -82,7 +83,7 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
   };
 
   const createAccount = async (prefix: string) => {
-    const created = await createUserWithCredential({
+    const created = await createUserWithCredential(testDb, {
       id: randomUUID(),
       email: prefix + "-" + randomUUID() + "@example.invalid",
       passwordHash: await hashPassword(randomBytes(24).toString("base64url")),
@@ -656,7 +657,7 @@ test("account profile, avatar and device routes expose their HTTP and persisted 
     assert.equal(revokedEvents.every((event) => (event.metadata as Record<string, unknown>)["operationKey"] === "calendar.account.devices.deviceid.delete"), true);
   } finally {
     if (child) await stopServer(child);
-    await deleteUserFixtures(userIds);
+    await deleteUserFixtures(testDb, userIds);
     await rm(path.join(process.cwd(), distDir), { recursive: true, force: true });
   }
 });

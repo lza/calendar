@@ -1,3 +1,4 @@
+import { db } from "@/lib/db/client";
 import type { Metadata } from "next";
 import "./globals.css";
 import SiteHeader from "@/components/site-header";
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const resolvedUser = await getCurrentUser();
+  const resolvedUser = await getCurrentUser(db);
   const user = resolvedUser === null ? null : authUserSchema.parse(resolvedUser);
   return (
     <html lang="zh-CN">

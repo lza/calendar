@@ -15,7 +15,7 @@ async function enforceAvatarWriteLimit(request: Request, userId: string) {
   return enforceAuthRateLimit(request, [
     { scope: "avatar-write:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
     { scope: "avatar-write:user", identifier: userId, limit: 10, windowMs: 60 * 60 * 1000 },
-  ]);
+  ], db);
 }
 
 function detectImageMime(bytes: Uint8Array): string | null {
@@ -26,7 +26,7 @@ function detectImageMime(bytes: Uint8Array): string | null {
 }
 
 export async function GET() {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   const avatar = await readUserAvatarWithAudit(db, context);
   if (!avatar?.avatarData || !avatar.avatarMimeType) return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
@@ -36,7 +36,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   const rateLimit = await enforceAvatarWriteLimit(request, context.user.id);
   if (rateLimit) return rateLimit;
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
   const rateLimit = await enforceAvatarWriteLimit(request, context.user.id);
   if (rateLimit) return rateLimit;

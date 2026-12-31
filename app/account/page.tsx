@@ -6,7 +6,7 @@ import { recordAccountPageAccess } from "@/lib/security/account-page-audit";
 
 export const dynamic = "force-dynamic";
 export default async function AccountPage() {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) redirect("/login?next=%2Faccount");
   const currentSessionDeviceStatus = context.deviceId === null && context.deviceOwnerId === null
     ? "UNBOUND"

@@ -1,3 +1,4 @@
+import { db as testDb } from "../lib/db/client";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -45,7 +46,7 @@ async function withUsers(
     ]);
     await run(db, ids);
   } finally {
-    await deleteUserFixtures( [ids.adminId, ids.secondAdminId, ids.userId, ids.otherUserId]);
+    await deleteUserFixtures(testDb, [ids.adminId, ids.secondAdminId, ids.userId, ids.otherUserId]);
   }
 }
 
@@ -54,7 +55,7 @@ async function withRollbackUsers(
 ) {
   if (!databaseUrl) return;
   const ids = { adminId: randomUUID(), secondAdminId: randomUUID(), userId: randomUUID(), otherUserId: randomUUID() };
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const now = new Date();
     await tx.insert(user).values([
       { id: ids.adminId, email: `${ids.adminId}@calendar-test.invalid`, role: "ADMIN", createdAt: now, updatedAt: now },
@@ -490,7 +491,7 @@ test("calendar rejected-operation audit failure fails closed for version mutatio
   });
 });
 test("ChinaFestival JSON data fails closed for unknown schema versions and malformed version 1 values", integrationOptions, async () => {
-  await withRollbackTransaction(async (tx) => {
+  await withRollbackTransaction(testDb, async (tx) => {
     const unknownKey = `schema-unknown-${randomUUID()}`; const malformedKey = `schema-malformed-${randomUUID()}`;
     const [unknown] = await tx.insert(chinaFestival).values({ id: randomUUID(), country: "CN", key: unknownKey, name: "未知版本", dateRule: { type: "solar-fixed", month: 1, day: 1, offsetDays: 0, durationDays: 1 }, dateRuleSchemaVersion: 99, updatedAt: new Date() }).returning();
     assert.ok(unknown);

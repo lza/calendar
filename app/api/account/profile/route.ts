@@ -8,13 +8,13 @@ import { profilePatchSchema } from "@/lib/schemas/auth";
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
-  const context = await getCurrentAuthSessionContext();
+  const context = await getCurrentAuthSessionContext(db);
   if (!context) return NextResponse.json({ message: "请先登录" }, { status: 401 });
 
   const rateLimit = await enforceAuthRateLimit(request, [
     { scope: "profile-patch:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
     { scope: "profile-patch:user", identifier: context.user.id, limit: 20, windowMs: 60 * 60 * 1000 },
-  ]);
+  ], db);
   if (rateLimit) return rateLimit;
 
   const bodyResult = await readLimitedJson(request);
