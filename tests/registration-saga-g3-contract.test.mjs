@@ -34,7 +34,7 @@ test("rejects missing authoritative clauses across all three documents", async (
   const documents = await readDocuments();
   documents.adr = documents.adr.replace("pg_advisory_xact_lock", "removed_lock");
   documents.adr = documents.adr.replace("## 10. 2026-12-31 — Calendar AuthAuditEvent direct-append transition exception (G0 approved)", "removed_transition_exception");
-  documents.adr = documents.adr.replace("Stage 6/7 物理数据库分离时，必须移除 Calendar 对", "removed_exit_condition");
+  documents.adr = documents.adr.replace("必须移除 Calendar 对 `AuthAuditEvent` 的直接 INSERT", "removed_exit_condition");
   documents.gates = documents.gates.replace("Seed-admin protection", "Removed seed-admin protection");
   documents.blueprint = documents.blueprint.replace("G4 负责真实 schema/constraints/SQL", "Removed G4 runtime owner");
   documents.blueprint = documents.blueprint.replace("## 130.11 GOV-ARCH-010 — Calendar audit direct-append transition exception (2026-12-31)", "removed_transition_exception");

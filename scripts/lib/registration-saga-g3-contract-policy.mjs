@@ -11,7 +11,7 @@ const REQUIRED = {
     "- **Calendar pool：** `max = 2`",
     "3 + 2 = 5",
     "## 10. 2026-12-31 — Calendar AuthAuditEvent direct-append transition exception (G0 approved)",
-    "Stage 6/7 物理数据库分离时，必须移除 Calendar 对",
+    "必须移除 Calendar 对 `AuthAuditEvent` 的直接 INSERT",
   ],
   gates: [
     "## 7. ADR-037 registration saga — G3 pre-runtime policy contract",
