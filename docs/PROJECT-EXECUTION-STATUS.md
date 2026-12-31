@@ -7749,3 +7749,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - This is an asset registration omission, not a policy test failure. Both new files are classified root-tooling: policy module runtime=build; contract test runtime=test. No existing asset ownership changed.
 - Manifest reconciled to 500 tracked blobs; owner counts root-tooling=194, sso=131, calendar=160, platform-shared=15; REVIEW_REQUIRED=0. The source snapshot is commit `48729db3578bcc0d50f140acf4a5293c5563f8ca`.
 - G3 remains the sole ACTIVE substep. Push CI for `48729db` passed; PR Shared CI failed before G3 policy tests ran. This remediation commit must pass exact PR Shared CI before G3 can be accepted. No local DB or local tests were run.
+
+
+## 2026-12-31 — GOV-ARCH-010 G3 audit script-inventory parity remediation
+
+- PR Shared CI Run `52926466804` passed Manifest ownership validation, monorepo boundary policy, Drizzle ownership policy, and registration saga G3/G4 contract policy with 100% coverage. It then failed at the existing audit operation catalog parity gate because the newly added pure helper `scripts/lib/registration-saga-g3-contract-policy.mjs` is discovered by the strict all-`scripts/` inventory scan but absent from `maintenanceScripts`.
+- The helper is not an operational maintenance command and must not receive an operator operation key. It is explicitly classified as `repository-validation`, `auditRequired=false`, `implementationStatus=read-only`, with its pure/no-runtime-side-effect rationale. The maintenance inventory document now clarifies this distinction.
+- No API route, audit event, protected data access, maintenance behavior, schema, migration, or runtime code changed. Manifest tracked count remains 500 / REVIEW_REQUIRED=0.
+- G3 remains the sole ACTIVE substep. This parity fix requires a fresh exact-head PR Shared CI; no G4 runtime work begins until it passes and runtime admission is separately completed. No local DB or local tests were run.

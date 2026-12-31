@@ -1221,6 +1221,13 @@
       "reason": "Pure deterministic policy functions used by the repository boundary scanner; no runtime data access."
     },
     {
+      "script": "scripts/lib/registration-saga-g3-contract-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure deterministic validation of ADR-037 registration saga G3/G4 policy clauses and pre-runtime boundary; no database access, external side effects or protected business-data access."
+    },
+    {
       "script": "scripts/lib/requirement-governance-policy.mjs",
       "classification": "repository-validation",
       "auditRequired": false,

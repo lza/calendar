@@ -50,7 +50,7 @@ Their test-only classification is valid only while exact disposable-target guard
 
 ## Repository validation and local tooling
 
-The remaining scripts are classified in the JSON inventory as read-only repository validation, database policy inspection, or local tooling: database-target guard, TypeScript policy checks, Drizzle lifecycle/runtime checks, legacy migration archive verification, audit source-policy checks, static database-policy checks, the PostgreSQL target-identity helper, the WP0 remediation-disposition policy helper (`scripts/lib/wp0-remediation-disposition-policy.mjs`), and font synchronization.
+The remaining scripts are classified in the JSON inventory as read-only repository validation, database policy inspection, or local tooling: database-target guard, TypeScript policy checks, Drizzle lifecycle/runtime checks, legacy migration archive verification, audit source-policy checks, static database-policy checks, the PostgreSQL target-identity helper, the WP0 remediation-disposition policy helper (`scripts/lib/wp0-remediation-disposition-policy.mjs`), the registration saga G3 contract policy helper (`scripts/lib/registration-saga-g3-contract-policy.mjs`), and font synchronization.
 
 If one of these scripts gains access to production data, performs a privileged mutation, reads key material, or changes deployed state, its classification must be upgraded before the code is accepted.
 
@@ -119,4 +119,4 @@ ADR-037 §8.6 defines a future root orchestration command for recovering SSO Reg
 
 ## Registration saga G3 policy gate clarification — 2026-12-31
 
-G1 and G2 are documented and complete. G3 is limited to automated integrity checks over ADR-037 §8.7, G3 boundary gates §7 and Blueprint §130.7–§130.9. It does not claim runtime verification and does not add a maintenance command/catalog entry. Real PostgreSQL concurrency, schema/index/SQL, lease fencing, Calendar ensure/close, audit rollback, HTTP/DB postconditions, pool/transaction lifecycle and per-test rollback remain G4 acceptance. The reconciliation command remains planned only; no script or operation catalog entry exists.
+G1 and G2 are documented and complete. G3 is limited to automated integrity checks over ADR-037 §8.7, G3 boundary gates §7 and Blueprint §130.7–§130.9. It does not claim runtime verification and does not add an operational maintenance command. Its pure static policy helper is inventoried as read-only repository validation in the machine-readable script-tree catalog; this is inventory parity, not an operator-audited maintenance operation. Real PostgreSQL concurrency, schema/index/SQL, lease fencing, Calendar ensure/close, audit rollback, HTTP/DB postconditions, pool/transaction lifecycle and per-test rollback remain G4 acceptance. The reconciliation command remains planned only; no script or operation catalog entry exists.
