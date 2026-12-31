@@ -38,7 +38,7 @@ GOV-ARCH-010 对 131 个 SSO-owned Manifest assets 的逐文件源码/import 审
 
 ## 5. G3 自动化门禁与 G4 验收条件
 
-以下门禁是本 ADR 的强制准入条件。G3 设计已记录；自动化实现及精确 CI 验收仍为 PENDING，在其通过前不得实施 app-scoped runtime/source migration。
+以下门禁是本 ADR 的强制准入条件。静态 migration-authority / app DB import checker、正负 fixtures 与 100% 策略覆盖率门禁已实现，并在提交 b4f3106252fdce1eaa1c3f8f841a6ee3244f29bd 的 PR Shared CI Run 52897460168 全部通过；pool/transaction lifecycle、app transaction injection、逐用例 rollback 与跨域 provisioning 的真实运行时验收仍为 G4 PENDING。静态门禁通过不授权提前迁移 runtime/source。
 
 | Gate | 正向断言 | 负向断言 / 必须拒绝 |
 |---|---|---|
@@ -66,6 +66,50 @@ G4 实施验收还必须保留现有 131 个 SSO 资产的完整消费者/测试
 - G0：用户明确批准，COMPLETE。
 - G1：本 ADR、G4 blueprint、G3 boundary addendum、Manifest、decision register、central traceability、execution ledger 与 document registry 同步后，DOCUMENTED。
 - G2：schema ownership、runtime/import、migration authority、transaction/pool、cross-domain bootstrap、audit、test rollback 与 migration lifecycle 均已映射；IMPLEMENTATION MAPPING COMPLETE，runtime-specific exact inventory 仍须随 G4 实施包验证。
-- G3：ADR-037 静态 migration-authority / app DB import checker、正负 fixtures 与 Shared CI 集成已实现；精确 SHA CI 验收待完成。pool/transaction/test rollback 与跨域 provisioning 的真实运行时验收仍属于 G4 实施准入/验收，不由静态 checker 替代。
-- G4：GOV-ARCH-010 保持唯一 ACTIVE。DB runtime/package boundary 选择阻塞已解除；剩余迁移前置包括 G3 门禁自动化、跨域注册一致性合同、app runtime/schema/transaction/test ownership 及旧 session consumer 兼容验收。不得启动 Calendar ownership migration 并行工作包。
+- G3：ADR-037 静态 migration-authority / app DB import checker、正负 fixtures、100% 策略覆盖率与 Shared CI 集成已在精确 SHA b4f3106252fdce1eaa1c3f8f841a6ee3244f29bd 的 PR Shared CI Run 52897460168 通过；该静态 G3 子门禁 CI_VERIFIED。pool/transaction/test rollback 与跨域 provisioning 的真实运行时验收仍属于 G4，不由静态 checker 替代。
+- G4：GOV-ARCH-010 保持唯一 ACTIVE。DB runtime/package boundary 与静态 G3 阻塞已解除；当前唯一开放决策为跨域注册同步可恢复编排合同（本 ADR §8 G0 proposal）。用户批准后再完成 G1/G2/G3 精确实施准入，然后验收 app runtime/schema/transaction/test ownership 与旧 session consumer 兼容性。不得启动 Calendar ownership migration 并行工作包。
 
+
+
+## 8. 跨域账户注册与 Calendar provisioning 合同（G0 提案，待用户批准）
+
+### 8.1 源码证据与现有外部行为
+
+- app/api/auth/register/route.ts 先执行 IP rate limit、limited JSON parsing、Zod validation、email rate limit 与密码 KDF；已存在邮箱与新账号均返回相同的通用 HTTP 200 body。新账号成功时不签发 session/cookie。
+- lib/security/account-registration.ts 当前在一个 Drizzle transaction 中写入 SSO User（含 passwordHash、nickname 与旧 Calendar USER role）、Calendar CalendarSettings，以及 AuthAuditEvent(USER_REGISTERED, SUCCESS)。审计 metadata 保留 operationKey calendar.auth.register.post。
+- 现有 actual HTTP integration test 验证 422、200、通用重复响应、无 cookie/session、USER 默认角色、USER_REGISTERED 单次持久化；注入 USER_REGISTERED audit failure 时要求 HTTP 500 且 User 行不存在。另有 PostgreSQL rollback integration test 验证 User、CalendarSettings、AuthAuditEvent 同一事务。
+- scripts/seed-admin.ts 当前在同一事务 upsert SSO User、写入 Calendar ADMIN role 并确保 CalendarSettings；该脚本无独立的审计 event。
+- CalendarSettings.userId 有唯一索引；当前 User.role 使用 UserRole(USER, ADMIN)，但该 role 是 Calendar application role，不应继续留在 SSO identity ownership。现有 root audit catalog 为 calendar-api scope，calendar.auth.register.post 是已存在的 39 个 operation entries 之一；不得更名或删除该 operationKey。
+
+### 8.2 推荐方案：同步、可恢复的跨域 provisioning saga
+
+为遵守 ADR-037 的 app-scoped runtime ownership，同时避免把注册改成“先返回成功、以后异步补齐”的最终一致模式，建议采用同步完成后才成功响应、失败后可重试恢复的编排合同：
+
+1. **SSO Begin / reserve：** SSO-owned transaction 创建持久化 RegistrationIntent，至少绑定稳定 subjectId、规范化 email、password hash、nickname 和状态/时间元数据。此时不创建可登录的 SSO User，不写 USER_REGISTERED 成功审计。不得保存明文密码。
+2. **Calendar ensure provisioning：** orchestration 在任何数据库事务之外调用 Calendar public command。Calendar-owned transaction 幂等创建默认 USER role binding、默认 CalendarSettings 与可核验的 provisioning receipt。该事务失败时，以上 Calendar 写入整体 rollback；重复调用不得重置用户已修改的设置。
+3. **SSO finalize：** Calendar command 成功返回后，orchestration 调用 SSO public command。SSO-owned transaction 创建正式 SSO User（不含 Calendar role），写入既有 USER_REGISTERED / SUCCESS 审计事件并消费/完成 RegistrationIntent。User 与该成功审计仍必须同一事务提交。
+4. **HTTP response：** 只有 Calendar provisioning 与 SSO finalize 均成功后，POST /api/auth/register 才返回现有通用 HTTP 200 body；不新增 Cookie/session。既有 413/400/422、rate-limit、重复邮箱通用响应和基础设施失败 HTTP 500 body 均保持。
+5. **Retry / recovery：** 相同 email 的未完成 intent 保留同一 subjectId。相同凭据的重试复用 intent，重复执行 Calendar ensure（receipt 使其幂等）后继续 SSO finalize。不同凭据不得覆盖 pending intent；为防邮箱枚举，外部响应仍采用既有通用响应且不执行 provisioning。增加受控 root maintenance reconciliation command，按公开 SSO/Calendar commands 恢复 pending intents；不跨 app 读取对方数据库。
+6. **Audit failure：** 若 SSO finalize 的 USER_REGISTERED audit insert 失败，SSO transaction 必须 rollback，正式 User 与成功审计均不存在，RegistrationIntent 保留；此前已提交的 Calendar settings/role/receipt 作为不可访问的待完成 provisioning 数据保留，并通过相同 subjectId 重试，不做跨 app 私有删除或补偿性 SQL。HTTP 返回既有 500。重试成功后只存在一个 User、一个 USER_REGISTERED event 和一套 Calendar provisioning。
+7. **Concurrency / email uniqueness：** pending intent 与正式 User 的 email uniqueness 必须由同一个 SSO-owned reservation/serialization contract 保护；registration 与 seed/admin identity writers 共用该原语，防止跨表、并发请求或管理员种子产生双重身份。具体数据库约束/锁实现由 G2 源码 writer inventory 后冻结。
+8. **No false success / no cross-domain transaction：** 两个 app commands 顺序调用，均在各自 runtime 与事务内写入本域表；orchestration 不持有跨 app Drizzle transaction，不导入另一 app 私有 client/schema/service，不在数据库事务中执行 HTTP/外部 I/O。不采用无确认的异步最终一致，不删除 SSO profile，也不以跨 app compensation 破坏永久 profile 规则。
+
+### 8.3 管理员种子合同
+
+- scripts/seed-admin.ts 转为 root orchestration：先调用 SSO-owned identity upsert，再调用 Calendar-owned ensureAdminProvisioning（ADMIN role binding + CalendarSettings），两者各自事务、顺序执行、幂等重跑。
+- Calendar admin provisioning 失败时脚本必须非零退出，不得打印成功；SSO identity 可以保留，但缺少 Calendar ADMIN binding 时 Calendar 授权必须 fail closed。重新运行同一命令完成缺失步骤，不允许 SSO 写入 Calendar role。
+- 不新增或改写该脚本既有的 audit event（当前无独立 event）；不得将 ADMIN 变成 SSO platform role。
+
+### 8.4 迁移前必须冻结的 G1/G2/G3 与验收
+
+- G1：RegistrationIntent 的敏感字段保护、pending retention/expiry、重试身份校验、reconciliation 的权限/审计与操作手册；默认 Calendar role/settings 与 receipt 的 owner contract。
+- G2：完整枚举所有 SSO User identity writers、邮箱规范化/唯一性/并发路径、seed-admin 与 registration 竞争、所有 login/OPAQUE/session consumers；确认 pending intent 不会被任何认证入口当成正式 User。
+- G3/G4 tests：成功路径、已有邮箱重复路径、pending 同凭据重试、pending 不同凭据拒绝且不泄露、并发重复注册、Calendar 写入中途失败 rollback、Calendar commit 后 SSO finalize 失败、USER_REGISTERED audit failure rollback、进程在每个跨域步骤崩溃后的 reconciliation、seed-admin 部分成功与重跑。每个 case 都断言 HTTP status/body/cookie、SSO User/Intent/Audit、Calendar role/settings/receipt 的真实 PostgreSQL postconditions；测试按各 app transaction-bound client 逐用例 rollback，跨连接/HTTP 测试明确登记例外。
+- 保留 calendar.auth.register.post、USER_REGISTERED、既有 rate-limit scopes/limits、通用 response body、无 session/cookie 语义；Catalog 只调整 ownership/evidence，不更名既有 key。
+- 在用户批准本节前，本方案仅为 G0 提案；不授权创建 RegistrationIntent、Calendar receipt/role schema、修改注册路由、改变事务语义或移动任何业务源码。
+
+### 8.5 需要用户明确批准的 G0 决策
+
+**请批准或修改 §8.2–§8.4 的“同步、可恢复 saga”方案。** 它是与 ADR-037 方案 B 最一致的选择：用户请求仍等待两个域都完成后才得到成功；失败不会留下可登录但未 provision 的 SSO 用户；跨域部分提交通过稳定 subjectId、持久 intent、幂等 Calendar receipt 与受控 reconciliation 恢复，而不是假装两个独立 app transactions 是一个原子事务。
+
+若要求数据库层严格 all-or-nothing 原子性，则必须另行修改 ADR-037，批准一个受限的跨域 transaction coordinator / shared connection exception；这会重新引入共享事务 runtime 边界，不能在当前方案 B 下暗中实现。无确认的异步最终一致方案不作为默认选项。
