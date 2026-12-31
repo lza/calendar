@@ -210,3 +210,9 @@ G3 completion cannot be used to mark any of these G4 runtime requirements implem
 - 双 app runtime 正式启用必须满足旧消费者不再依赖根聚合 runtime，且不得形成第三个业务 pool 或 Calendar 对 SSO 私有表的越权读取。
 
 G3 通过不代表上述 G4 行为已实现或验收；当前旧根 resolver、根级聚合 Drizzle runtime 和业务消费者保持不变。
+
+### 8.4 精确 CI 验收证据
+
+- 本 G3 policy checker、正/负向 fixtures、100% line/branch/function coverage 与 Typecheck 已在精确 PR Shared CI Run `52948304015`（HEAD `4de74f40fdc93350fb552412365e4fa1a318246d`）通过。
+- 该状态只代表 Legacy Calendar Role Compatibility G3 静态合同 CI_VERIFIED；不代表 root compatibility adapter、Calendar ApplicationSession、角色迁移、pool lifecycle、transaction injection 或 rollback harness 已实现/验收。
+- 下一项仍是 GOV-ARCH-010 内既有 pool/transaction/test rollback runtime admission；业务 schema/route/source migration 继续禁止提前启动。
