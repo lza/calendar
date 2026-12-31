@@ -7834,3 +7834,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Updated the G3 policy checker to require the verified state across the decision register, traceability matrix and Blueprint, preventing stale PENDING status from silently reappearing after acceptance.
 - The same exact PR Shared CI Run `52948304015` passed the AuthAuditEvent PostgreSQL ownership/ACL static policy gate; the Calendar direct-append transition exception is now documented and static-policy CI_VERIFIED, but is not runtime-implemented.
 - No business runtime, schema, migration, route, ACL, audit operation catalog semantics or database behavior changed.
+
+## 2026-12-31 — GOV-ARCH-010 pool / transaction / rollback G1 contract freeze
+
+- 本轮先完成上一精确 HEAD `ce51f78e64e6493f7e22c667455df1934db7b4ca` 的 CI closeout：Push Run `52949397631` success；PR Shared CI Run `52949404674` success。PR #72 保持 Open / Draft / Unmerged。
+- 对源码作定点证据复核：`lib/db/client.ts` 仍是 root aggregate singleton pool；`tests/helpers/with-rollback-transaction.ts` 仍绑定 root `db`；两个 app package manifest 仍为空壳 workspace；app-owned runtime/schema entrypoints 尚不存在。若干服务支持 transaction injection，但不能据此认定全调用图已迁移。
+- 在 ADR-037 §9.1、G4 Blueprint §130.10.1 与 G3 boundary gates §6.8 冻结 pool lifecycle、transaction injection、rollback helper 与 commit exception 合同。关键约束：固定 SSO 3 / Calendar 2 / 同进程合计 5；单 app 单进程单 pool；single-flight/immutable config/idempotent awaited close；不得自动重建或隐式 root fallback；事务 client 必须沿调用图显式传播；普通 DB test 默认逐例外层 transaction rollback；真实并发/commit/HTTP 例外必须登记并清理。
+- 旧 root aggregate runtime 只作为限期 legacy runtime 存在；在旧消费者、Calendar ApplicationSession/role mapping/logout/back-channel 与 HTTP/DB/授权验收完成前，两个 app pools 仅允许隔离 CI/test 使用，不得与旧 root pool 一同启用生产业务流量，避免第三 pool。
+- 本轮仅冻结 G1 合同与同步中央矩阵/决策登记/Blueprint/执行台账；没有实现 app pool、移动 schema/source、修改 route/seed-admin、创建 schema/migration 或更改 DB 行为。G3 static admission 尚待实现；G4 runtime acceptance 尚未开始。没有本地 DB 或本地测试声明。
+- Canonical Manifest 不变：503 tracked blobs / 0 REVIEW_REQUIRED（root-tooling=197 / SSO=131 / Calendar=160 / platform-shared=15）；本次无新增/删除 tracked path。
+- GOV-ARCH-010 仍为唯一 ACTIVE；GOV-API-001 CLOSED：39/39 HTTP methods FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。下一步是 G3 pool lifecycle contract checker、逐条正负 fixtures 与 100% coverage，然后精确 Shared CI；通过后才开始 G4 runtime implementation。

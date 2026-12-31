@@ -216,3 +216,16 @@ G3 通过不代表上述 G4 行为已实现或验收；当前旧根 resolver、�
 - 本 G3 policy checker、正/负向 fixtures、100% line/branch/function coverage 与 Typecheck 已在精确 PR Shared CI Run `52948304015`（HEAD `4de74f40fdc93350fb552412365e4fa1a318246d`）通过。
 - 该状态只代表 Legacy Calendar Role Compatibility G3 静态合同 CI_VERIFIED；不代表 root compatibility adapter、Calendar ApplicationSession、角色迁移、pool lifecycle、transaction injection 或 rollback harness 已实现/验收。
 - 下一项仍是 GOV-ARCH-010 内既有 pool/transaction/test rollback runtime admission；业务 schema/route/source migration 继续禁止提前启动。
+
+### 6.8 G1 pool / transaction / rollback contract — static admission requirements
+
+The normative contract is ADR-037 §9.1 and G4 Blueprint §130.10.1. G3 must reject drift in both documents and validate the following clauses independently:
+
+- Exactly one owner-created pool per app process; fixed SSO max=3 and Calendar max=2; same-process aggregate max=5; no environment override, per-request pool, retry-created pool or hidden root fallback.
+- Single-flight initialization; immutable runtime configuration; idempotent awaited close; no post-close use, automatic recreation or replacement pool; sanitized pool-error logging.
+- Legacy root pool is transitional only. App runtimes are isolated-test/CI-only until all legacy consumers and role/session activation conditions pass. A root pool plus two active app pools is forbidden.
+- Owner-specific transaction types; caller-supplied transaction is authoritative across nested services; no singleton fallback, cross-app transaction or external network inside a transaction.
+- Rollback helper receives the exact owner runtime; one outer transaction per ordinary integration test; transaction client propagated through the call graph; nested savepoints; sentinel rollback; rollback errors are not masked.
+- Explicit commit exceptions are limited to separately connected concurrency/lock-wait, commit-visibility, pool-lifecycle and isolated HTTP-process tests; each requires a declared reason, isolation boundary and cleanup/postcondition.
+- G3 validates the normative clauses and negative fixtures only. Real pool behavior, transaction propagation, rollback and cleanup remain G4 PostgreSQL/runtime acceptance.
+

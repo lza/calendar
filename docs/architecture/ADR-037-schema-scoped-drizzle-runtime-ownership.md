@@ -276,3 +276,40 @@ ADR-036 §10 的旧单体角色兼容读取契约是 GOV-ARCH-010 双 app runtim
 - G4 自动化合同必须检查：旧 role adapter 的显式临时标识、fail-closed 分支、无 SSO SDK/OIDC/SSO schema projection 泄漏、无 Calendar→SSO 私有 DB import、无第三 pool，以及正式 runtime activation gate 与旧消费者清单的对应关系。
 
 本节只补充 runtime admission，不改变 ADR-037 的连接预算、唯一 migration authority、audit transition exception、saga 或五 package 边界。
+
+### 9.1 G1 runtime lifecycle, transaction injection and rollback harness contract (2026-12-31)
+
+This subsection freezes the implementation contract for the approved §9 pool allocation. It does not create app runtime code or authorize production activation.
+
+**Pool ownership and configuration**
+
+1. Each app owns exactly one PostgreSQL `Pool` per Node.js process: SSO `max=3`; Calendar `max=2`. Both point to the existing transition-period `DATABASE_URL`. The same-process maximum is therefore 5, not 5 per app.
+2. The approved max values are constants owned by each app runtime. They are not independently configurable through `DATABASE_POOL_MAX`, app-local environment overrides, per-request options, retry paths or test defaults. Invalid/missing database configuration fails closed; production code must never silently fall back to a root client or a sentinel database.
+3. Pool construction is app-owned and process-singleton. Concurrent first access must share one initialization; repeated imports/HMR must not create another pool. Runtime configuration (database URL, max, application name) is immutable for the lifetime of that instance.
+4. Each owner exposes an explicit idempotent asynchronous close operation that awaits `pool.end()`. Closing prevents new work through that instance; no hidden replacement pool or automatic pool recreation is allowed. A later explicit test/runtime instance is a new lifecycle and must be independently owned and closed.
+5. Pool errors are observed and logged without connection strings, credentials or query parameters. An error is not permission to construct a replacement pool. Process shutdown must invoke each loaded app runtime's close operation once and await completion.
+6. No root shared business pool may coexist with the two production app pools. Until all legacy root consumers have migrated and the Legacy Calendar Role Compatibility activation gate passes, app runtimes may be exercised only in isolated CI/test contexts; they must not be activated for production business traffic. This avoids a third pool and preserves the approved compatibility exception.
+7. Stage 1 G4 uses the existing shared database role/credentials and physical PostgreSQL instance. Separate grants/credentials and physical isolation are not implied by two Drizzle clients and remain Stage 6/7 work.
+
+**Transaction ownership and injection**
+
+1. Each app exposes a typed transaction entrypoint derived from its own Drizzle database type. Every database service must accept its owner transaction client explicitly when called inside a larger business transaction.
+2. A supplied transaction client is authoritative: nested services must use it for every query and must not fall back to the app singleton, root aggregate client or a newly opened connection.
+3. Only the owning app runtime may begin/commit/rollback its transaction. Cross-domain registration and seed flows call the public owner commands sequentially under the already approved recoverable saga; they do not share a Drizzle transaction or connection.
+4. Calendar's approved `AuthAuditEvent` direct-append exception uses the caller's Calendar transaction and a parameterized, schema-qualified INSERT. It must not obtain an SSO client or import an SSO table definition.
+5. No external HTTP/SMTP/third-party network call may occur while an app transaction is open.
+
+**Per-test rollback and explicit exceptions**
+
+1. Ordinary PostgreSQL integration tests receive the owning app database runtime and run the entire test body inside one outer transaction. The transaction-bound client is passed through all service calls; nested Drizzle transactions are savepoints; a private sentinel forces rollback after successful assertions.
+2. The rollback helper is app-neutral only at the test utility level: the caller must pass the exact SSO or Calendar runtime. It must never import a default/root `db`, select an app implicitly, or silently open another pool.
+3. Rollback is awaited before the test completes. The helper rethrows every error except its own sentinel, preserves the callback result, and does not mask rollback/connection errors.
+4. Explicit non-rollback tests are limited to documented cases that require separate connections or real commit visibility: concurrency/lock-wait races, cross-connection isolation, commit visibility, pool lifecycle, and actual HTTP handlers running in a separate process. Each exception must declare its reason, target isolation, and cleanup/verification strategy.
+5. Tests must prove that ordinary test writes are absent after rollback, that no transaction escapes to the pool singleton, and that test cleanup leaves no checked-out clients or open pools.
+
+**G1 source evidence and G4 acceptance**
+
+- Current source evidence: `lib/db/client.ts` still owns the legacy root aggregate pool; `tests/helpers/with-rollback-transaction.ts` still imports that root `db`; the two app manifests are workspace-only; app-owned schema/runtime entrypoints do not yet exist. Several services already accept injected `Database | DatabaseTransaction`, but this is not a complete owner-scoped injection graph.
+- The current root pool is a transitional legacy runtime, not a third pool authorized to coexist with the two app pools. No app runtime may be enabled for production until old root consumers and role/session compatibility conditions have passed their own activation gate.
+- G4 tests must verify exact pool count, immutable max 3/2, aggregate max 5 when both are loaded in one process, single-flight initialization, idempotent close, no post-close use, error handling without replacement, explicit transaction injection, nested savepoints, per-test rollback, and each registered commit/concurrency/HTTP exception.
+- This G1 contract is DOCUMENTED only. It does not mean either app runtime, transaction adapter, rollback helper or production activation gate is IMPLEMENTED.

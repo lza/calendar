@@ -4537,3 +4537,13 @@ If that contract cannot be implemented within the approved G4 boundaries without
 该兼容路径不创建新表/package/API，不复制角色，也不允许 Calendar runtime 越权读取 SSO 私有表。旧根聚合 runtime 不得与正式双 app pools 并存形成第三个 pool。双 app runtime 正式启用前，必须完成旧消费者迁移、Calendar-owned ApplicationSession/role mapping/logout/back-channel adapter，并通过实际 HTTP、PostgreSQL、授权与撤销验收。角色数据逐用户核对完成前不得移除旧路径。
 
 本决策只冻结 G0；G1/G2 文档和矩阵已同步，G3 自动化准入合同已实现并由精确 PR Shared CI Run 52948304015 CI_VERIFIED；这只验证文档/策略一致性，不代表旧 adapter 或 Calendar runtime 已实现。当前唯一 ACTIVE 仍为 GOV-ARCH-010；当前子步骤为既有 pool/transaction/rollback runtime admission，不启动业务源码迁移。
+
+### 130.10.1 G1 — pool lifecycle, transaction injection and rollback harness contract
+
+- Pool ownership is one process-singleton pool per app runtime, with fixed app-owned capacities SSO=3 and Calendar=2. Both use the existing transition `DATABASE_URL`; same-process aggregate is 5. No runtime env override, per-request pool, retry-created pool or implicit root fallback is allowed.
+- First initialization is single-flight and immutable; repeated imports/HMR reuse the same owner instance. Each owner exposes idempotent async close and awaits `pool.end()`. Close errors propagate; no hidden replacement pool or automatic recreation is allowed. Pool error logs must not contain credentials/connection strings.
+- The old root aggregate pool remains a legacy-only transitional runtime. Until all old root consumers and the Legacy Calendar Role Compatibility activation conditions pass, app pools may run only in isolated tests/CI and must not be enabled for production business traffic. Root pool plus two active app pools is forbidden.
+- Every app service uses the owner-specific transaction type. A supplied transaction is authoritative through nested service calls; no singleton fallback, cross-app transaction, hidden connection or external network call inside a transaction.
+- The rollback helper receives the exact owner runtime, wraps each ordinary PostgreSQL test in one outer transaction, passes the transaction-bound client through the complete call graph, uses nested savepoints where needed, and rolls back with a private sentinel. It must not import root `db` or infer the owner.
+- Explicit commit exceptions are restricted to actual separate-connection concurrency/lock-wait tests, commit-visibility tests, pool lifecycle tests and isolated HTTP handlers running in another process. Every exception needs explicit isolation and cleanup/postcondition assertions.
+- G4 runtime tests must prove pool count/capacity/lifecycle, single-flight initialization, aggregate budget, close/reuse rejection, error behavior, transaction propagation, savepoint nesting, rollback postconditions, and exception cleanup. This contract is DOCUMENTED, not IMPLEMENTED.
