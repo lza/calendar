@@ -110,6 +110,12 @@ jobs:
       - name: Enforce 100% coverage for ADR-037 registration saga G3/G4 contract policy
         run: pnpm governance:test-registration-saga-g3
 
+      - name: Enforce Legacy Calendar Role Compatibility G3 admission contract
+        run: pnpm governance:check-legacy-calendar-role-compatibility
+
+      - name: Enforce 100% coverage for Legacy Calendar Role Compatibility policy
+        run: pnpm governance:test-legacy-calendar-role-compatibility
+
       - name: Typecheck
         run: pnpm typecheck
 

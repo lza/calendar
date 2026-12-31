@@ -180,3 +180,33 @@ G3 completion cannot be used to mark any of these G4 runtime requirements implem
 - 当两个 app runtimes 在同一 Node.js 进程共存时，per-process PostgreSQL connection budget 必须为 `5`（SSO 3 + Calendar 2）；禁止两个 pool 各自取 5 或另建未计入预算的 pool。
 - 单 app 进程分别不得超过该 app 的 allocation（SSO 3 / Calendar 2）。该值是进程内预算，不是跨副本数据库总预算；部署副本数的乘数在 Stage 10 核算。
 - G3 只验证以上批准值存在于权威 ADR/蓝图，不能声称运行时 pool 已实现。G4 必须通过实际 pool 实例数量、max、连接释放/close、transaction injection 与逐测试 rollback 验收。
+
+## 8. Legacy Calendar Role Compatibility — G3 pre-runtime admission contract
+
+本节将 ADR-036 §10 已批准的 Legacy Calendar Role Compatibility 决策转化为可自动验证的 G3 文档/策略合同。G3 不实现兼容 adapter，不改变 session resolver、角色数据、schema、runtime、route 或业务授权行为。
+
+### 8.1 必须保持的架构合同
+
+- 现有 User.role 是旧根目录单体应用唯一兼容角色事实来源；只允许经显式标记的 root compatibility adapter 读取。
+- 缺失、未知、不一致、读取失败或 adapter 不可用均必须 fail closed；不得默认 USER，不得在无法确认角色时放行 ADMIN。
+- 旧角色不得进入 SSO SDK、Subject identity、OIDC claims、SSO schema projection、平台角色模型或新跨 app 契约。
+- 不新增角色表、schema、package、API，不复制/转换角色，不建立永久共享 session。
+- Calendar app runtime 不得读取 SSO 私有 User 表；旧根聚合 runtime 不得与正式双 app pools 并存形成第三个业务 pool。
+- 双 app runtime 正式生产启用前，必须迁移全部 28 个页面/API 模块、2 个基础设施调用点及相关 role/session/device consumers，并完成逐用户角色核对。
+
+### 8.2 G3 静态策略门禁
+
+- 检查 ADR-036 §10、ADR-037 §11、本文件 §8、Blueprint §130.12、中央矩阵 GOV-ARCH-010 行及 Decision Register 对同一决策的双向映射。
+- 正向 fixture 必须接受当前权威文档；负向 fixture 必须逐项删除必需条款、传入 malformed document inventory，并拒绝把 G3 写成 runtime 已实现。
+- 纯策略模块必须达到 100% line / branch / function coverage，并接入现有 Shared CI reusable workflow；不得新建平行 workflow/package。
+- 该门禁只验证已批准合同在权威文档间一致、完整，不以关键词存在声称源码 adapter、runtime、授权或数据库行为已实现。
+
+### 8.3 G4 runtime / migration 验收（不得由 G3 替代）
+
+- 明确标记并实现 root compatibility adapter，证明所有仍在使用的旧消费者只能经此边界读取旧 role；所有异常分支 fail closed。
+- 完成 28 个页面/API 模块、2 个基础设施调用点及相关 session/device/role consumers 的逐项迁移映射与 HTTP/DB/授权验收。
+- 对角色数据逐用户核对总量、角色分布、缺失、重复、未知和不一致项；任何异常未解决前不得移除旧读取路径。
+- Calendar-owned ApplicationSession、role mapping、local logout 与 Back-Channel Logout adapter 完成并通过实际 PostgreSQL/HTTP/撤销验收后，方可退出旧 resolver/adapter。
+- 双 app runtime 正式启用必须满足旧消费者不再依赖根聚合 runtime，且不得形成第三个业务 pool 或 Calendar 对 SSO 私有表的越权读取。
+
+G3 通过不代表上述 G4 行为已实现或验收；当前旧根 resolver、根级聚合 Drizzle runtime 和业务消费者保持不变。
