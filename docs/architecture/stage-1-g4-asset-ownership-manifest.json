@@ -3,8 +3,8 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "5a9de74c2100c24eaf2b07c52d3c373cab37b2eb",
-    "trackedBlobCount": 498,
+    "commit": "48729db3578bcc0d50f140acf4a5293c5563f8ca",
+    "trackedBlobCount": 500,
     "generatedAt": "2026-12-31",
     "treeTruncated": false
   },
@@ -31,9 +31,9 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 498,
+    "trackedBlobCount": 500,
     "ownerCounts": {
-      "root-tooling": 192,
+      "root-tooling": 194,
       "sso": 131,
       "calendar": 160,
       "platform-shared": 15
@@ -4575,6 +4575,17 @@
       "note": "根级治理、数据库维护/迁移或仓库工具脚本。"
     },
     {
+      "path": "scripts/lib/registration-saga-g3-contract-policy.mjs",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "build",
+      "target": "scripts/lib/registration-saga-g3-contract-policy.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "G3 registration saga 权威文档合同完整性策略；不执行业务运行时。"
+    },
+    {
       "path": "scripts/lib/requirement-governance-policy.mjs",
       "owner": "root-tooling",
       "domain": "repository-maintenance",
@@ -5431,6 +5442,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "跨域测试基础设施或仓库治理测试，需复核实际依赖。"
+    },
+    {
+      "path": "tests/registration-saga-g3-contract.test.mjs",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "test",
+      "target": "tests/registration-saga-g3-contract.test.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "G3 registration saga 策略合同正/负向 CI 测试。"
     },
     {
       "path": "tests/requirement-governance-policy.test.mjs",

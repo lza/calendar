@@ -7741,3 +7741,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - G4 保留真实 schema/unique constraints/advisory-lock SQL、独立连接注册/seed-admin race、lease CAS/stale worker fencing、Calendar ensure/close serialization、unknown receipt recovery、audit rollback、HTTP/DB postconditions、pool/transaction lifecycle、连接预算与逐用例 rollback。
 - 当前 G3 实现包括纯策略合同验证、正/负向文档 fixtures、100% line/branch/function coverage，并复用现有 Shared CI；不新增 package/workflow/script/catalog entry，不修改业务源码、schema、migration、runtime 或 Manifest ownership。
 - GOV-ARCH-010 仍为唯一 ACTIVE；Stage 1 G4 IN_PROGRESS；G1/G2 COMPLETE；G3 当前实施；GOV-API-001 CLOSED（39/39 HTTP methods FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED）；PR #72 Open / Draft / Unmerged。无本地 DB 或本地测试。
+
+
+## 2026-12-31 — GOV-ARCH-010 G3 Shared CI Manifest remediation
+
+- PR Shared CI Run `52926051354` / Job `163857306409` failed at the existing monorepo boundary gate before the new G3 policy coverage step. Exact errors: trackedBlobCount mismatch and two newly tracked G3 governance paths missing from `stage-1-g4-asset-ownership-manifest.json`.
+- This is an asset registration omission, not a policy test failure. Both new files are classified root-tooling: policy module runtime=build; contract test runtime=test. No existing asset ownership changed.
+- Manifest reconciled to 500 tracked blobs; owner counts root-tooling=194, sso=131, calendar=160, platform-shared=15; REVIEW_REQUIRED=0. The source snapshot is commit `48729db3578bcc0d50f140acf4a5293c5563f8ca`.
+- G3 remains the sole ACTIVE substep. Push CI for `48729db` passed; PR Shared CI failed before G3 policy tests ran. This remediation commit must pass exact PR Shared CI before G3 can be accepted. No local DB or local tests were run.
