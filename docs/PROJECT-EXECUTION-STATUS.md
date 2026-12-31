@@ -7951,3 +7951,16 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - CI used its isolated temporary PostgreSQL service. No local database was created or used, and no local test run is claimed. Manifest remains 506 blobs / 0 REVIEW_REQUIRED; no tracked paths were added or removed. GOV-API-001 remains CLOSED at 39/39 FULLY_ACCEPTED and 44 audit-failure branches CI_VERIFIED. PR #72 remains Open / Draft / Unmerged.
 - Executor injection closure is now IMPLEMENTED / CI_VERIFIED. This does not close overall G4 runtime admission: App-owned SSO/Calendar Pool lifecycle, explicit rate-limit cleanup ownership for future App executors, real per-app PostgreSQL rollback/HTTP/concurrency exceptions, registration saga, Calendar raw-SQL audit writer and legacy Calendar session adapter remain outstanding.
 - Next sole substep within GOV-ARCH-010: implement the isolated App-owned runtime/test lifecycle, preserving SSO max=3, Calendar max=2, same-process aggregate max=5. Do not enable production App pools alongside the legacy root pool or begin schema/source ownership migration before the required runtime and exception acceptance.
+
+
+## 2027-01-01 — GOV-ARCH-010 isolated App-owned runtime / test lifecycle implementation (exact CI pending)
+
+- 在既有 GOV-ARCH-010 唯一 ACTIVE 工作项内，开始 G4 isolated App-owned runtime/test lifecycle 子步骤。新增 `apps/sso/db/runtime.ts` 与 `apps/calendar/db/runtime.ts`，分别固定 Pool max=3/2，使用同一过渡期 `DATABASE_URL`，每个 App 通过独立 globalThis process singleton 持有唯一 Pool。
+- 两个 runtime 当前强制 `DATABASE_ENVIRONMENT=test` 才能初始化；不读取 `DATABASE_POOL_MAX` 覆盖容量；校验 DATABASE_URL 存在、为 PostgreSQL 且初始化后不可改变。Pool error 日志只记录 error code/name，不输出连接串、凭据或查询参数。
+- 每个 runtime 提供显式幂等 `close()`，等待 `pool.end()`；关闭/关闭中状态拒绝再次取得 runtime 或通过 runtime getter 取得 database。新增 SSO/Calendar 空 schema projection，仅用于验证 Drizzle schema-scoped client 装配；本包没有移动任何业务表、创建 schema/migration 或启用 App 生产业务消费者。
+- `withRollbackTransaction` 改为 app-neutral generic test helper，不再 import root Database 类型；调用方必须显式传入其 owner database。新增独立 App runtime PostgreSQL integration suite，验证每个 runtime singleton、真实 Pool max 3/2、同进程合计 max 5、两个 Pool 指向同一测试数据库、每个 Pool 各自仅建立一个连接、outer rollback 与两个 owner 的 nested savepoint、temp-table 写入在 rollback 后不可见、close 幂等/await 与关闭后拒绝复用。
+- 集成测试 runner 将 legacy-root integration suites、App-owned runtime suite、OPAQUE HTTP suite 串行放入不同子进程。App runtime suite 仅在 legacy-root 测试进程退出后运行，确保 CI 中 root Pool 不与两个 App Pools 同进程/并行存活；该 suite 完成后进程退出并关闭 App pools，再启动 OPAQUE HTTP process。
+- 扩展 Drizzle runtime contract checker，验证两个 App runtime 的 Pool 数量、固定 max、schema-scoped Drizzle 构造、test-only guard、awaited idempotent close、不可配置容量及不泄漏连接信息的错误日志；Prisma-free source scan 纳入 apps/。Canonical asset manifest 已登记新增 5 个 blob，预期 511 blobs，owner counts root-tooling=201 / SSO=133 / Calendar=162 / platform-shared=15，0 REVIEW_REQUIRED。
+- 本包尚未提交；精确 Push CI / PR Shared CI pending。未运行本地 DB 或本地测试，不声称本地验收。真实生产 runtime 激活、业务 schema ownership、HTTP/session/rate-limit cleanup ownership、registration saga、Calendar raw-SQL audit writer、legacy Calendar session adapter 与跨连接并发验收仍未完成。PR #72 必须保持 Open / Draft / Unmerged。
+- 下一步：完成当前 package 的差异、静态合同、测试 runner 隔离与 manifest/矩阵一致性核对；提交单一完整工作包并运行精确 CI。CI 通过后再根据实际 PostgreSQL 证据关闭本子步骤，未通过则在当前工作项修复。
+

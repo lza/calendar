@@ -5,18 +5,32 @@ import { resolve } from "node:path";
 import { collectIntegrationRunnerFailures } from "./lib/integration-test-runner.mjs";
 
 const opaqueHttpSuite = "tests/opaque-login-http.integration.test.ts";
+const appRuntimeSuite = "tests/app-owned-runtime.integration.test.ts";
 const files = (await readdir("tests"))
   .filter((name) => name.endsWith(".integration.test.ts"))
   .sort()
   .map((name) => resolve("tests", name));
 
 const opaqueHttpFile = resolve(opaqueHttpSuite);
-const coreFiles = files.filter((file) => file !== opaqueHttpFile);
+const appRuntimeFile = resolve(appRuntimeSuite);
+const coreFiles = files.filter((file) => file !== opaqueHttpFile && file !== appRuntimeFile);
 const coreResult = spawnSync(
   process.execPath,
   ["--import", "tsx", "--test", ...coreFiles],
   { stdio: "inherit", env: process.env },
 );
+
+
+// App-owned pools are admitted only in an isolated process after legacy-root
+// integration tests have exited. This prevents the transitional root pool
+// from coexisting with the two App-owned pools even in CI.
+const appRuntimeResult = files.includes(appRuntimeFile)
+  ? spawnSync(
+      process.execPath,
+      ["--import", "tsx", "--test", appRuntimeFile],
+      { stdio: "inherit", env: process.env },
+    )
+  : { status: 0, signal: null, error: undefined };
 
 // This suite starts a separate Next.js process and commits real HTTP audit rows.
 // Run it only after rollback-transaction integration tests finish so its
@@ -39,6 +53,7 @@ const cleanup = spawnSync(
 const failures = collectIntegrationRunnerFailures(
   [
     ["integration tests", coreResult],
+    ["isolated App-owned runtime tests", appRuntimeResult],
     ["isolated OPAQUE HTTP tests", opaqueHttpResult],
   ],
   cleanup,

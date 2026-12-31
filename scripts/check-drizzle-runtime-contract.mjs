@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 
-const [client, schemaFiles, packageJson] = await Promise.all([
+const [client, ssoRuntime, calendarRuntime, appRuntimeTest, integrationRunner, schemaFiles, packageJson] = await Promise.all([
   readFile(new URL("../lib/db/client.ts", import.meta.url), "utf8"),
+  readFile(new URL("../apps/sso/db/runtime.ts", import.meta.url), "utf8"),
+  readFile(new URL("../apps/calendar/db/runtime.ts", import.meta.url), "utf8"),
+  readFile(new URL("../tests/app-owned-runtime.integration.test.ts", import.meta.url), "utf8"),
+  readFile(new URL("../scripts/run-integration-tests.mjs", import.meta.url), "utf8"),
   Promise.all([
     "index.ts",
     "calendar.ts",
@@ -12,7 +16,11 @@ const [client, schemaFiles, packageJson] = await Promise.all([
     "auth-recovery.ts",
     "opaque-login-state.ts",
     "password-reset.ts",
-  ].map((file) => readFile(new URL("../lib/db/schema/" + file, import.meta.url), "utf8"))),
+  ].map((file) => readFile(new URL("../lib/db/schema/" + file, import.meta.url), "utf8"))
+    .concat([
+      readFile(new URL("../apps/sso/db/schema/index.ts", import.meta.url), "utf8"),
+      readFile(new URL("../apps/calendar/db/schema/index.ts", import.meta.url), "utf8"),
+    ])),
   readFile(new URL("../package.json", import.meta.url), "utf8"),
 ]);
 
@@ -24,6 +32,41 @@ assert.match(client, /globalForDatabase\.pgPool\s*=\s*pool/,
   "the shared pool must be retained in the process-global runtime");
 assert.doesNotMatch(client, /Prisma|@prisma/,
   "the database runtime must not retain a Prisma compatibility layer");
+
+assert.equal((ssoRuntime.match(/new Pool\s*\(/g) ?? []).length, 1,
+  "the SSO App runtime must own exactly one PostgreSQL pool");
+assert.equal((calendarRuntime.match(/new Pool\s*\(/g) ?? []).length, 1,
+  "the Calendar App runtime must own exactly one PostgreSQL pool");
+assert.match(ssoRuntime, /export const SSO_DATABASE_POOL_MAX = 3 as const/);
+assert.match(calendarRuntime, /export const CALENDAR_DATABASE_POOL_MAX = 2 as const/);
+assert.match(ssoRuntime, /max:\s*SSO_DATABASE_POOL_MAX/);
+assert.match(calendarRuntime, /max:\s*CALENDAR_DATABASE_POOL_MAX/);
+assert.match(ssoRuntime, /drizzle\(pool, \{ schema: ssoSchema \}\)/);
+assert.match(calendarRuntime, /drizzle\(pool, \{ schema: calendarSchema \}\)/);
+for (const [name, source] of [["SSO", ssoRuntime], ["Calendar", calendarRuntime]]) {
+  assert.match(source, /process\.env\.DATABASE_ENVIRONMENT !== "test"/,
+    name + " App pool must remain isolated from production while the legacy root runtime exists");
+  assert.match(source, /closePromise = Promise\.resolve\(\)\.then\(\(\) => pool\.end\(\)\)\.finally/,
+    name + " App pool close must await pool.end() and remain idempotent");
+  assert.doesNotMatch(source, /process\.env\.DATABASE_POOL_MAX/,
+    name + " App pool capacity must not be environment-overridable");
+  assert.match(source, /errorCode: error\.code \?\? error\.name/,
+    name + " App pool error logging must exclude connection strings and credentials");
+}
+
+
+
+assert.doesNotMatch(appRuntimeTest, /from\s+["'][^"']*lib\/db\/client["']/,
+  "App-owned runtime acceptance tests must not import or initialize the legacy root database runtime");
+assert.match(integrationRunner, /file !== appRuntimeFile/,
+  "App-owned runtime tests must be excluded from the legacy-root integration process");
+assert.match(integrationRunner, /spawnSync\([\s\S]*?appRuntimeFile/,
+  "App-owned runtime tests must execute in their own child process");
+assert.ok(
+  integrationRunner.indexOf("const coreResult = spawnSync") < integrationRunner.indexOf("const appRuntimeResult =") &&
+  integrationRunner.indexOf("const appRuntimeResult =") < integrationRunner.indexOf("const opaqueHttpResult ="),
+  "Legacy-root, App-owned runtime, and OPAQUE HTTP test processes must run sequentially",
+);
 
 for (const source of schemaFiles) {
   assert.doesNotMatch(
@@ -49,7 +92,7 @@ const excludedNonRuntimeChecks = new Set([
   "scripts/export-legacy-prisma-migration-sha256.mjs",
 ]);
 const sourceExtensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
-const sourceRoots = ["app", "components", "lib", "scripts", "tests"];
+const sourceRoots = ["app", "apps", "components", "lib", "scripts", "tests"];
 
 async function collectSourceFiles(directory) {
   const entries = await readdir(new URL("../" + directory + "/", import.meta.url), { withFileTypes: true });
@@ -89,4 +132,4 @@ assert.equal(
   "Prisma packages must not return to the project dependency graph",
 );
 
-console.log("Drizzle-only PostgreSQL runtime, schema resolution, and Prisma-free source contracts passed.");
+console.log("Legacy and App-owned Drizzle PostgreSQL pool lifecycles, schema resolution, and Prisma-free source contracts passed.");

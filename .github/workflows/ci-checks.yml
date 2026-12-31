@@ -143,7 +143,7 @@ jobs:
       - name: Verify Drizzle database lifecycle command contract
         run: node scripts/check-drizzle-lifecycle-contract.mjs
 
-      - name: Verify shared Drizzle PostgreSQL pool contract
+      - name: Verify legacy and App-owned Drizzle PostgreSQL pool contracts
         run: node scripts/check-drizzle-runtime-contract.mjs
 
 
