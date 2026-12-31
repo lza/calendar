@@ -34,7 +34,7 @@
     },
     {
       "path": "docs/architecture/ADR-036-oidc-calendar-application-session-boundary.md",
-      "status": "APPROVED",
+      "status": "AUTHORITATIVE",
       "supersededBy": []
     },
     {
