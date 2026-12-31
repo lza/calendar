@@ -7773,3 +7773,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - PR Shared CI Run `52932710326` 在 registration saga G3 contract policy 测试失败；失败点为负向测试夹具仅使用单次 `replace()`，而 ADR/蓝图存在重复预算条款，未完全移除全部副本，导致预期缺失条款数与实际不符。
 - 正向文档合同、其余治理门禁和本次预算配置均未显示冲突；该失败属于负向 fixture 的测试构造问题。将预算条款移除操作改为 `replaceAll()`，确保负向输入确实删除权威文档中的全部重复副本，并保持 12 个预期缺失断言。
 - 本次仅修复测试夹具并记录 CI 失败原因；不改变批准的 SSO 3 / Calendar 2 / 同进程 aggregate 5 预算，不修改任何业务 runtime/schema/migration/route。修复提交的 Push / PR Shared CI 待验收。
+
+
+## 2026-12-31 — GOV-ARCH-010 pool budget negative-fixture assertion correction
+
+- 修复后的 PR Shared CI Run `52932957961` 仍在同一 G3 测试文件失败：批量更新期望数量时，第一次出现的 `errors.length === 3` 属于“缺失文档内容”测试，而不是“删除全部权威预算条款”测试；误将前者改成 12、后者仍保留 3。
+- 已按测试用例边界修正：缺失文档内容仍期望 3 个错误；删除 ADR/G3 gate/Blueprint 中全部 9 个预算条款副本，加上原有 3 个负向条款，共期望 12 个错误。预算合同与实现边界不变。
+- 本次仅修正测试断言归属；业务 runtime/schema/migration/route 未改变。新提交的精确 PR Shared CI 待验收。

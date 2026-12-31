@@ -24,7 +24,7 @@ test("rejects malformed top-level document input", () => {
 
 test("rejects missing document content and continues validating other documents", () => {
   const errors = validateRegistrationSagaG3Contract({ adr: 1, gates: null, blueprint: undefined });
-  assert.equal(errors.length, 12);
+  assert.equal(errors.length, 3);
   assert.ok(errors.some(error => error.includes("adr.")));
   assert.ok(errors.some(error => error.includes("gates.")));
   assert.ok(errors.some(error => error.includes("blueprint.")));
@@ -45,7 +45,7 @@ test("rejects missing authoritative clauses across all three documents", async (
   documents.blueprint = documents.blueprint.replaceAll("Calendar `max = 2`", "Calendar pool unspecified");
   documents.blueprint = documents.blueprint.replaceAll("per-process aggregate connection budget 为 `5`", "per-process aggregate connection budget unspecified");
   const errors = validateRegistrationSagaG3Contract(documents);
-  assert.equal(errors.length, 3);
+  assert.equal(errors.length, 12);
   assert.ok(errors.some(error => error.includes("pg_advisory_xact_lock")));
   assert.ok(errors.some(error => error.includes("Seed-admin protection")));
   assert.ok(errors.some(error => error.includes("G4 负责真实 schema/constraints/SQL")));
