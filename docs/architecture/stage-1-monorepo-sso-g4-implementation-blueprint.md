@@ -4297,7 +4297,7 @@ If that contract cannot be implemented within the approved G4 boundaries without
 
 - Evidence audit: COMPLETE for the then-unresolved session-boundary dependency.
 - GOV-ARCH-010 was ACTIVE / BLOCKED at that point; no source implementation or route/schema change had been made.
-- The dependency was resolved through ADR-036 §127; current status and approved protocol are recorded below. Historical Manifest count in the original audit was 501; current repository Manifest is 502 tracked blobs / 0 REVIEW_REQUIRED.
+- The dependency was resolved through ADR-036 §127; current status and approved protocol are recorded below. Historical Manifest count in the original audit was 501; current repository Manifest is 494 tracked blobs / 0 REVIEW_REQUIRED at the exact CI checkout for commit 32c449f; the 502 figure in earlier status narrative is superseded by the exact tracked-tree count.
 
 
 ## 127. GOV-ARCH-010 — OIDC identity exchange 与 Calendar ApplicationSession G0–G3 准入决策（2026-12-31）

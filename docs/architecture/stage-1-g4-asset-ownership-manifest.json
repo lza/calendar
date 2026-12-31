@@ -4,7 +4,7 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "569fff728e83f6477df3aebedb24838c4cab15fa",
-    "trackedBlobCount": 493,
+    "trackedBlobCount": 494,
     "generatedAt": "2026-12-30",
     "treeTruncated": false
   },
@@ -31,12 +31,12 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 493,
+    "trackedBlobCount": 494,
     "ownerCounts": {
       "sso": 131,
       "calendar": 160,
       "platform-shared": 15,
-      "root-tooling": 187
+      "root-tooling": 188
     },
     "reviewRequiredCount": 0,
     "reviewRequired": []
@@ -1306,6 +1306,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "全项目研发执行顺序与批次治理决策文档；由 ADR-034 规范化，不是业务模块运行时资产。"
+    },
+    {
+      "path": "docs/architecture/ADR-036-oidc-calendar-application-session-boundary.md",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "documentation",
+      "target": "docs/architecture/ADR-036-oidc-calendar-application-session-boundary.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "GOV-ARCH-010 的 OIDC 与 Calendar ApplicationSession 边界决策文档；属于根级架构治理文档，不属于 SSO/Calendar runtime。"
     },
     {
       "path": "docs/architecture/data-ownership-map.md",
