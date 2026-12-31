@@ -19,6 +19,6 @@ export default async function FestivalManagementPage({ params }: Props) {
   if (!context) redirect(`/login?next=${encodeURIComponent(`/calendar/${year}/festivals`)}`);
   const user = context.user;
   if (user.role !== "USER") redirect("/admin/festivals");
-  const bootstrap = await getCalendarBootstrap(year, user, { sessionId: context.sessionId, deviceId: context.deviceId });
+  const bootstrap = await getCalendarBootstrap(year, user, db, { sessionId: context.sessionId, deviceId: context.deviceId });
   return <FestivalManager year={year} initialFestivals={bootstrap.festivals} themeColor={bootstrap.settings.themeColor} mode="personal" />;
 }

@@ -7932,3 +7932,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The checker identified four exact pool/transaction/rollback evidence clauses missing from the rewritten GOV-ARCH-010 central matrix row and one exact `G4 runtime acceptance PENDING` status missing from ADR-037's Decision Register row. The underlying approved G1/G3 contract, checker and implementation were unchanged.
 - Restored the exact canonical phrases from ADR-037 §9.1, Blueprint §130.10.1 and the previously CI-verified pool G3 checker record. Preserved the Legacy Calendar Role Compatibility clauses restored in the preceding correction. No checker/policy relaxation, runtime/source/schema/migration/route changes or local DB/tests.
 - This is a second documentation-only correction within the same GOV-ARCH-010 work package. The corrected exact-head PR Shared CI must pass before any further implementation proceeds. PR #72 remains Open / Draft / Unmerged.
+
+
+## 2026-12-31 — GOV-ARCH-010 executor closure Typecheck correction
+
+- After restoring the required Legacy Calendar Role Compatibility and pool/transaction/rollback matrix evidence, the next exact PR Shared CI Run `52968926882` passed both G3 admission gates and failed Typecheck with two missing required executor arguments:
+  - `app/admin/china-festivals/page.tsx`: `listChinaFestivalsAdminWithAudit` lacked the explicit Calendar executor.
+  - `app/calendar/[year]/festivals/page.tsx`: `getCalendarBootstrap` lacked the explicit Calendar executor.
+- Both pages already passed the explicit Session executor; the remaining Calendar-service call boundary was omitted from the first caller closure. Both now pass the same transitional root executor explicitly. No service semantics, route contract, audit event or policy checker changed.
+- This is a source-callsite correction within GOV-ARCH-010. Exact-head Push/PR Shared CI is pending; no local DB/tests are claimed. PR #72 remains Open / Draft / Unmerged.
