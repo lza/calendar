@@ -251,32 +251,6 @@ PENDING / RECOVERY_REQUIRED → ABANDONED
 本决策不改变 ADR-037 方案 B、单一根级 Drizzle Kit migration authority、同一过渡物理 PostgreSQL、五包边界或 Stage 6/7 物理数据库分离顺序。
 
 
-## 10. 2026-12-31 — Calendar AuthAuditEvent direct-append transition exception (G0 approved)
-
-用户于 2026-12-31 明确选择方案 B。该选择是 ADR-037 对全局审计 Outbox 架构的**有范围、有期限、有退出条件的过渡例外**，仅适用于 Stage 1 G4 的同一物理 PostgreSQL 运行期。
-
-1. **允许范围：** 在 SSO 与 Calendar app-scoped Drizzle clients 仍连接同一物理 PostgreSQL 的 Stage 1 G4 过渡期，Calendar owner 可以继续把已登记的 Calendar 领域审计事件直接追加到现有统一 `public."AuthAuditEvent"` 账本；审计 INSERT 必须与对应 Calendar 业务状态变更处于同一个 Calendar transaction，写入失败必须回滚该业务事务。
-2. **访问形式：** Calendar audit writer 只允许使用显式限定表名、参数化的 INSERT；不得导入根级聚合 schema、SSO 私有 Drizzle table/schema/client/service，不得通过 `search_path` 或未限定 raw SQL 扩大访问。该例外是一个明确登记的表级 raw-SQL capability，不把 AuthAuditEvent 伪装成 Calendar-owned schema，也不要求在两个 app schema projections 中重复定义该表。
-3. **最小权限：** 继续受现有 PostgreSQL AuthAuditEvent ACL 约束；Calendar runtime 仅使用允许的 SELECT/INSERT 权限中的 INSERT 能力。禁止 UPDATE、DELETE、TRUNCATE、DDL、ownership、trigger 或任何历史事件改写。不得扩大 runtime role 权限或改变 append-only/永久保留/WORM/完整性要求。
-4. **事件范围：** 只覆盖现有 Catalog 已登记的 Calendar operationKey/eventType 与严格 metadata allowlist；不允许 Calendar 写入 SSO 身份、凭据、Session、OPAQUE、设备或平台授权治理事件，不允许新增/更名 operationKey 来绕开目录治理。
-5. **不改变现有语义：** Calendar 业务写入与其审计事件仍保持同事务原子性和 audit-failure rollback；不把关键审计改为无确认的异步最终一致，不改变 HTTP response、route、session/cookie、事件名称或 metadata contract。
-6. **退出条件：** Stage 6/7 完成 SSO 与 Calendar 物理数据库分离时，必须移除 Calendar 对 `AuthAuditEvent` 的直接 INSERT，改为 Calendar-owned Outbox 与业务状态同事务提交，再由可信投递器调用 SSO 审计接收入口；接收端幂等、重试、告警、死信/恢复和审计完整性必须通过对应阶段的 G3/G4 与精确 CI。不得在直接写入和 Outbox 之间无审计地双写，也不得把本例外自动延长到 Stage 6/7。
-7. **当前实施状态：** 本节只记录批准的目标过渡边界，不代表 app runtime、raw SQL writer、ACL、Outbox 或业务源码已经迁移/实现。pool/transaction/test rollback runtime admission 通过前，不修改现有 Calendar audit writer 或其他业务源码。
-
-该例外只覆盖 Calendar → AuthAuditEvent 的直接追加路径；全局规范的长期规则仍是子应用业务状态与本地 Outbox 同事务提交、SSO 统一审计接收入口负责账本写入。
-
-## 11. 2026-12-31 — Legacy Calendar Role Compatibility runtime admission
-
-ADR-036 §10 的旧单体角色兼容读取契约是 GOV-ARCH-010 双 app runtime 正式启用的前置准入条件：
-
-- 根目录旧 resolver/adapter 在旧消费者迁移完成前可以作为限期兼容路径保留，但不得与两个正式 app-scoped pools 并存形成第三个业务 pool。
-- 旧兼容路径不得通过 Calendar runtime 直接读取 SSO schema/table 来替代；Calendar app runtime 不得承载旧 User.role 读取。
-- 双 app runtime 的正式生产流量启用必须等待旧 resolver 的全部 28 个页面/API 消费模块、2 个基础设施调用点及相关 role/session/device consumers 完成所有权迁移与实际 HTTP/DB/授权验收。
-- 该条件不禁止在独立测试中验证 app-scoped pool 的容量、生命周期和 transaction-bound client；但隔离验证不得被解释为旧单体与双 app runtime 可同时投入生产流量。
-- G4 自动化合同必须检查：旧 role adapter 的显式临时标识、fail-closed 分支、无 SSO SDK/OIDC/SSO schema projection 泄漏、无 Calendar→SSO 私有 DB import、无第三 pool，以及正式 runtime activation gate 与旧消费者清单的对应关系。
-
-本节只补充 runtime admission，不改变 ADR-037 的连接预算、唯一 migration authority、audit transition exception、saga 或五 package 边界。
-
 ### 9.1 G1 runtime lifecycle, transaction injection and rollback harness contract (2026-12-31)
 
 This subsection freezes the implementation contract for the approved §9 pool allocation. It does not create app runtime code or authorize production activation.
@@ -313,3 +287,30 @@ This subsection freezes the implementation contract for the approved §9 pool al
 - The current root pool is a transitional legacy runtime, not a third pool authorized to coexist with the two app pools. No app runtime may be enabled for production until old root consumers and role/session compatibility conditions have passed their own activation gate.
 - G4 tests must verify exact pool count, immutable max 3/2, aggregate max 5 when both are loaded in one process, single-flight initialization, idempotent close, no post-close use, error handling without replacement, explicit transaction injection, nested savepoints, per-test rollback, and each registered commit/concurrency/HTTP exception.
 - This G1 contract is DOCUMENTED only. It does not mean either app runtime, transaction adapter, rollback helper or production activation gate is IMPLEMENTED.
+
+
+## 10. 2026-12-31 — Calendar AuthAuditEvent direct-append transition exception (G0 approved)
+
+用户于 2026-12-31 明确选择方案 B。该选择是 ADR-037 对全局审计 Outbox 架构的**有范围、有期限、有退出条件的过渡例外**，仅适用于 Stage 1 G4 的同一物理 PostgreSQL 运行期。
+
+1. **允许范围：** 在 SSO 与 Calendar app-scoped Drizzle clients 仍连接同一物理 PostgreSQL 的 Stage 1 G4 过渡期，Calendar owner 可以继续把已登记的 Calendar 领域审计事件直接追加到现有统一 `public."AuthAuditEvent"` 账本；审计 INSERT 必须与对应 Calendar 业务状态变更处于同一个 Calendar transaction，写入失败必须回滚该业务事务。
+2. **访问形式：** Calendar audit writer 只允许使用显式限定表名、参数化的 INSERT；不得导入根级聚合 schema、SSO 私有 Drizzle table/schema/client/service，不得通过 `search_path` 或未限定 raw SQL 扩大访问。该例外是一个明确登记的表级 raw-SQL capability，不把 AuthAuditEvent 伪装成 Calendar-owned schema，也不要求在两个 app schema projections 中重复定义该表。
+3. **最小权限：** 继续受现有 PostgreSQL AuthAuditEvent ACL 约束；Calendar runtime 仅使用允许的 SELECT/INSERT 权限中的 INSERT 能力。禁止 UPDATE、DELETE、TRUNCATE、DDL、ownership、trigger 或任何历史事件改写。不得扩大 runtime role 权限或改变 append-only/永久保留/WORM/完整性要求。
+4. **事件范围：** 只覆盖现有 Catalog 已登记的 Calendar operationKey/eventType 与严格 metadata allowlist；不允许 Calendar 写入 SSO 身份、凭据、Session、OPAQUE、设备或平台授权治理事件，不允许新增/更名 operationKey 来绕开目录治理。
+5. **不改变现有语义：** Calendar 业务写入与其审计事件仍保持同事务原子性和 audit-failure rollback；不把关键审计改为无确认的异步最终一致，不改变 HTTP response、route、session/cookie、事件名称或 metadata contract。
+6. **退出条件：** Stage 6/7 完成 SSO 与 Calendar 物理数据库分离时，必须移除 Calendar 对 `AuthAuditEvent` 的直接 INSERT，改为 Calendar-owned Outbox 与业务状态同事务提交，再由可信投递器调用 SSO 审计接收入口；接收端幂等、重试、告警、死信/恢复和审计完整性必须通过对应阶段的 G3/G4 与精确 CI。不得在直接写入和 Outbox 之间无审计地双写，也不得把本例外自动延长到 Stage 6/7。
+7. **当前实施状态：** 本节只记录批准的目标过渡边界，不代表 app runtime、raw SQL writer、ACL、Outbox 或业务源码已经迁移/实现。pool/transaction/test rollback runtime admission 通过前，不修改现有 Calendar audit writer 或其他业务源码。
+
+该例外只覆盖 Calendar → AuthAuditEvent 的直接追加路径；全局规范的长期规则仍是子应用业务状态与本地 Outbox 同事务提交、SSO 统一审计接收入口负责账本写入。
+
+## 11. 2026-12-31 — Legacy Calendar Role Compatibility runtime admission
+
+ADR-036 §10 的旧单体角色兼容读取契约是 GOV-ARCH-010 双 app runtime 正式启用的前置准入条件：
+
+- 根目录旧 resolver/adapter 在旧消费者迁移完成前可以作为限期兼容路径保留，但不得与两个正式 app-scoped pools 并存形成第三个业务 pool。
+- 旧兼容路径不得通过 Calendar runtime 直接读取 SSO schema/table 来替代；Calendar app runtime 不得承载旧 User.role 读取。
+- 双 app runtime 的正式生产流量启用必须等待旧 resolver 的全部 28 个页面/API 消费模块、2 个基础设施调用点及相关 role/session/device consumers 完成所有权迁移与实际 HTTP/DB/授权验收。
+- 该条件不禁止在独立测试中验证 app-scoped pool 的容量、生命周期和 transaction-bound client；但隔离验证不得被解释为旧单体与双 app runtime 可同时投入生产流量。
+- G4 自动化合同必须检查：旧 role adapter 的显式临时标识、fail-closed 分支、无 SSO SDK/OIDC/SSO schema projection 泄漏、无 Calendar→SSO 私有 DB import、无第三 pool，以及正式 runtime activation gate 与旧消费者清单的对应关系。
+
+本节只补充 runtime admission，不改变 ADR-037 的连接预算、唯一 migration authority、audit transition exception、saga 或五 package 边界。
