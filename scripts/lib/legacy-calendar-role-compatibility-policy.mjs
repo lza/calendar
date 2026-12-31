@@ -36,7 +36,7 @@ export const REQUIRED = {
     "G3 自动化准入合同已实现并由精确 PR Shared CI Run 52948304015 CI_VERIFIED",
   ],
   matrix: [
-    "Legacy Calendar Role Compatibility G3 admission contract",
+    "Legacy Calendar Role Compatibility G3 admission 已由精确 PR Shared CI Run 52948304015 验证通过",
     "Legacy Calendar Role Compatibility admission CI_VERIFIED",
     "G3 saga policy CI_VERIFIED / role compatibility admission CI_VERIFIED",
   ],
