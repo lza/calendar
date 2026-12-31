@@ -136,19 +136,38 @@ G3 完成条件：
 - account registration 的 SSO identity + CalendarSettings 跨域一致性、失败恢复、幂等、审计 rollback，以及 seed-admin 根级 orchestration，仍须先形成明确合同并用 HTTP + PostgreSQL 断言；本次静态门禁不声称覆盖这些运行时语义。
 
 
-## 7. ADR-037 registration saga — G2 evidence and G3 mandatory gates
+## 7. ADR-037 registration saga — G3 pre-runtime policy contract
 
-G2 source inventory and cross-table arbitration design are frozen in ADR-037 §8.7 / Blueprint §130.8. The following are mandatory G3 gates before any RegistrationIntent or Calendar receipt schema/runtime implementation:
+G2 source inventory and cross-table arbitration design are frozen in ADR-037 §8.7 / Blueprint §130.8. This G3 gate validates the completeness and consistency of that frozen contract before any RegistrationIntent or Calendar receipt schema/runtime implementation.
 
-1. **Canonical identity normalization:** all production identity writers use one SSO-owned `trim().toLowerCase()` email normalizer with 254-character bound; negative fixtures prove alternate route-specific normalization cannot be introduced.
-2. **Cross-table uniqueness:** User.email unique index, active RegistrationIntent.normalizedEmail unique index, and RegistrationIntent.subjectId unique constraint are all present in the proposed schema; PostgreSQL transaction-scoped advisory lock serializes User ↔ intent ↔ seed-admin arbitration. A deliberately bypassing writer fixture must fail the static/policy gate.
-3. **Global lock order:** email advisory lock → intent row → User row → UserCredential → dependent auth state. Negative concurrency fixtures attempt inverse acquisition and prove the implementation does not introduce an inverse lock path.
-4. **Registration/seed-admin race:** use independent PostgreSQL connections to prove exactly one of registration reserve/finalize or seed-admin upsert owns the same email; seed-admin must fail closed while an active intent exists and must not replace its credential or subjectId.
-5. **Lease/fencing:** claim increments leaseEpoch and rotates leaseToken; expired/stale workers cannot finalize, mark recovery, abandon, or erase intent. PostgreSQL clock is authoritative.
-6. **Recovery scanner:** bounded candidate discovery is read-only; each candidate acquires email lock before intent row lock and revalidates before claim. Do not lock rows with SKIP LOCKED before acquiring the email lock.
-7. **Calendar fence:** ensureProvisioning and closeProvisioningReservation race on Calendar-owned serialization; only PROVISIONED or ABANDONED can win. Unknown outcomes retain SSO reservation.
-8. **Authentication principal isolation:** legacy/OPAQUE login, Session, reset/recovery, device and protected API resolvers must query formal User only. Intent/receipt identifiers must never authenticate or issue cookie/session.
-9. **Failure/audit semantics:** retain USER_REGISTERED atomicity with User finalization; audit failure rolls back User and terminal intent update. Calendar partial success is recoverable through stable subjectId/receipt; no cross-domain delete.
-10. **Test quality:** true multi-connection PostgreSQL concurrency tests, transaction rollback for ordinary DB tests, explicit committed tests only for races; full line/branch/function coverage and exact PR Shared CI.
+### 7.1 G3 static policy scope
 
-G2 is DOCUMENTED / COMPLETE only for source inventory and contract design. No schema, runtime, script, route or catalog entry has been implemented by this document update.
+1. **Canonical identity normalization:** one SSO-owned canonical normalizer; exact current semantics `trim().toLowerCase()`; 254-character maximum; register, login, reset/recovery, OPAQUE and seed-admin must share it.
+2. **Cross-table arbitration:** every production identity writer (register reserve/finalize, seed-admin upsert and future email create/change writers) must acquire the canonical-email PostgreSQL transaction-scoped advisory lock before touching intent/User rows. User.email, active intent email and intent subjectId retain their respective table-local uniqueness constraints. Hash collision may serialize unrelated emails but must not weaken correctness.
+3. **Global lock order:** email advisory transaction lock → RegistrationIntent row → User row → UserCredential row → dependent auth state. No code path may hold User/intent row locks and then request the email advisory lock.
+4. **Seed-admin protection:** an active intent for the canonical email is a hard conflict. Seed-admin must not replace its password, subjectId or reservation state; it must not perform hashing/network/Calendar calls while holding a database transaction.
+5. **Lease/fencing contract:** monotonic leaseEpoch, rotated opaque leaseToken, leaseExpiresAt and DB clock; every mutating completion/recovery/terminal transition compares intentId + status + leaseEpoch + leaseToken. Stale workers cannot mutate.
+6. **Recovery scan order:** bounded, stable, read-only candidate discovery; then email advisory lock; then intent row lock; then revalidate and claim. No pre-locking with FOR UPDATE/SKIP LOCKED.
+7. **Calendar terminal fence:** ensure and close are serialized in Calendar ownership. Only PROVISIONED or ABANDONED wins; an unknown/timeout result preserves the SSO email reservation. No cross-domain delete/compensation.
+8. **Authentication principal isolation:** only finalized SSO User is an authentication/session principal. RegistrationIntent, receipt and Calendar role binding cannot authenticate, issue cookies/sessions or satisfy login/reset/recovery lookups.
+9. **Reconciliation security:** trusted SSH principal or CI workload identity (never caller-supplied actor), dry-run default, explicit apply, bounded target, change/approval reference, independent append-only control-plane audit sink, public owner commands only, fail closed on any unverifiable prerequisite.
+10. **Audit/data minimization:** USER_REGISTERED remains atomic with User finalization; SSO audit failure rolls back User and terminal intent update. Calendar partial success is recovered by stable subjectId/receipt, never cross-domain deletion. Audit/run metadata is allowlisted and excludes credentials, email, nickname, request bodies and raw exceptions.
+
+### 7.2 G3 automation and evidence
+
+- The contract test reads the actual ADR-037 §8.7, this gate section and Blueprint §130.7–§130.9; missing or contradictory normative clauses fail CI.
+- Positive fixtures accept the complete frozen policy; negative fixtures remove each required clause, malformed document inputs, or reintroduce runtime assertions into G3.
+- The pure policy module must maintain 100% line, branch and function coverage and run in the existing Shared CI reusable workflow. No new workflow/package is permitted.
+- This is a documentation/policy integrity gate, not a keyword-based claim that runtime behavior works. It does not create schema, SQL, app owner commands, receipt, reconciliation script, audit catalog row, or runtime tests.
+
+### 7.3 G4 runtime acceptance — explicitly deferred
+
+The following are mandatory G4 runtime acceptance, not G3 implementation or evidence:
+
+- Real PostgreSQL schema, partial/unique indexes, subjectId uniqueness and advisory-lock SQL.
+- Independent-connection registration/seed-admin race tests; stale lease and fencing tests; Calendar ensure/close serialization; unknown receipt recovery.
+- HTTP and PostgreSQL assertions for successful registration, duplicate/generic response, retry, failure, audit rollback, session/cookie non-issuance before finalization and User-only authentication.
+- Ordinary DB tests rollback each test transaction. Explicit committed tests are restricted to genuine multi-connection races/commit visibility and require deterministic isolation/cleanup.
+- Pool/client lifecycle, aggregate connection budget, transaction client injection, no external HTTP inside transactions, and test rollback harness admission.
+
+G3 completion cannot be used to mark any of these G4 runtime requirements implemented or verified. G4 remains blocked until this static policy gate and its exact PR Shared CI pass, then the remaining pool/transaction/test rollback admission is independently accepted.

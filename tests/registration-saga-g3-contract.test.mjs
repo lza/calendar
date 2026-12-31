@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { validateRegistrationSagaG3Contract } from "../scripts/lib/registration-saga-g3-contract-policy.mjs";
+
+const readDocuments = async () => ({
+  adr: await readFile(new URL("../docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md", import.meta.url), "utf8"),
+  gates: await readFile(new URL("../docs/architecture/stage-1-monorepo-sso-g3-boundary-gates.md", import.meta.url), "utf8"),
+  blueprint: await readFile(new URL("../docs/architecture/stage-1-monorepo-sso-g4-implementation-blueprint.md", import.meta.url), "utf8"),
+});
+
+test("accepts the actual ADR, G3 gate and blueprint contract documents", async () => {
+  assert.deepEqual(validateRegistrationSagaG3Contract(await readDocuments()), []);
+});
+
+test("rejects malformed top-level document input", () => {
+  assert.deepEqual(validateRegistrationSagaG3Contract(null), [
+    "Registration saga G3 contract documents must be an object.",
+  ]);
+  assert.deepEqual(validateRegistrationSagaG3Contract([]), [
+    "Registration saga G3 contract documents must be an object.",
+  ]);
+});
+
+test("rejects missing document content and continues validating other documents", () => {
+  const errors = validateRegistrationSagaG3Contract({ adr: 1, gates: null, blueprint: undefined });
+  assert.equal(errors.length, 3);
+  assert.ok(errors.some(error => error.includes("adr.")));
+  assert.ok(errors.some(error => error.includes("gates.")));
+  assert.ok(errors.some(error => error.includes("blueprint.")));
+});
+
+test("rejects missing authoritative clauses across all three documents", async () => {
+  const documents = await readDocuments();
+  documents.adr = documents.adr.replace("pg_advisory_xact_lock", "removed_lock");
+  documents.gates = documents.gates.replace("Seed-admin protection", "Removed seed-admin protection");
+  documents.blueprint = documents.blueprint.replace("G4 负责真实 schema/constraints/SQL", "Removed G4 runtime owner");
+  const errors = validateRegistrationSagaG3Contract(documents);
+  assert.equal(errors.length, 3);
+  assert.ok(errors.some(error => error.includes("pg_advisory_xact_lock")));
+  assert.ok(errors.some(error => error.includes("Seed-admin protection")));
+  assert.ok(errors.some(error => error.includes("G4 负责真实 schema/constraints/SQL")));
+});
+
+test("rejects a regression that assigns PostgreSQL runtime behavior to G3", async () => {
+  const documents = await readDocuments();
+  documents.gates += "\nG3 必须实现真实 PostgreSQL 多连接并发行为";
+  const errors = validateRegistrationSagaG3Contract(documents);
+  assert.deepEqual(errors, ["G3 must not claim G4 PostgreSQL runtime behavior."]);
+});

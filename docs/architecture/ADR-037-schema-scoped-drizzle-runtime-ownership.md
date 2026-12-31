@@ -220,7 +220,14 @@ PENDING / RECOVERY_REQUIRED → ABANDONED
 
 认证主体不变量：**只有正式 SSO User 是可登录身份与 Session subject。RegistrationIntent、Calendar provisioning receipt、Calendar role binding 均不是认证主体。** 不允许任何 login、OPAQUE、password reset、session、device、recovery 或 protected API resolver 将 intentId/subjectId reservation 当作 User principal。
 
-#### 8.7.5 G2 验收与 G3 前置
+#### 8.7.5 G2 验收与 G3/G4 责任边界
+
+- G2 源码盘点与合同设计已完成：覆盖生产 User identity create/email writers、凭据变更者、test-only fixture，以及 legacy/OPAQUE login、Session、reset/recovery 与受保护资源消费者。
+- G3 只负责可在 schema/runtime 实施前验证的策略合同：canonical normalizer 单一所有权、所有 identity writer 统一 advisory-lock 仲裁、固定锁顺序、lease/fencing 与恢复扫描顺序、正式 User principal 隔离、seed-admin 不得抢占 active intent、Calendar 未知结果保留 reservation、reconciliation trusted operator/dry-run/独立审计/fail-closed。
+- G3 必须通过自动化合同完整性测试与正/负向 fixtures，并纳入现有 Shared CI；该测试只证明权威合同未漂移，不声称 PostgreSQL 并发或运行时状态机已实现。
+- G4 运行时验收负责：真实 schema/index/constraint、advisory lock SQL、独立 PostgreSQL connections 的注册/seed-admin 竞争、lease CAS/stale worker fencing、Calendar ensure/close 竞态、未知 receipt 恢复、审计失败回滚、所有认证消费者 User-only、HTTP/cookie/session 与 DB postconditions。
+- G4 普通 DB tests 必须默认 transaction rollback；只有需要观察真实 commit 或跨连接竞争的测试才允许显式 commit，并须隔离目标与清理策略。Pool/transaction lifecycle、连接预算与 test rollback runtime admission 同样是 G4 前置。
+- G2/G3 文档及静态合同门禁通过，不等于 runtime 已实现。G3 与 pool/transaction/test rollback 准入通过精确 CI 前，禁止创建 RegistrationIntent/Calendar receipt schema 或修改生产 writer/consumer。
 
 - 本节清单覆盖当前生产 User identity create/email writer、密码/OPAQUE credential mutation、test-only User fixture，以及 legacy/OPAQUE login、Session、reset/recovery 与受保护资源消费者。
 - G3 必须为 canonical email normalizer、advisory-lock key derivation、reserve/finalize/seed-admin/abandon lock order、lease CAS/fencing、恢复扫描和 active email/subject uniqueness 建立正负向 PostgreSQL tests；并发测试必须使用真实独立连接，不得用单连接事务伪造并发。

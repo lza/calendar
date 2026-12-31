@@ -7732,3 +7732,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 认证消费者盘点覆盖 legacy/OPAQUE login、Session resolution/issuance、password reset/change、OPAQUE enrollment/recovery、Calendar protected API 与 account/device surfaces；正式 User 是唯一可登录 principal。
 - 本次只更新 ADR、G4 Blueprint、G3 gates、中央追踪矩阵、决策登记册、执行台账与维护操作库存；无 schema/migration/runtime/API/audit catalog/Manifest 变更；未运行本地 DB 或本地测试。
 - G2 设计/证据范围 COMPLETE；G3 saga 自动化门禁与 pool/transaction/test rollback runtime admission 仍待完成。GOV-ARCH-010 继续是唯一 ACTIVE；Stage 1 G4 IN_PROGRESS；GOV-API-001 CLOSED：39/39 methods FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED；PR #72 Open / Draft / Unmerged。
+
+
+## 2026-12-31 — GOV-ARCH-010 G3 saga policy gate boundary freeze
+
+- G2 收口 SHA `4826a76e67da2b08a191c588e4b01df3d1aa89be` 的 PR Shared CI Run `52917070328` 与 Push CI Run `52917065374` 均 success；PR #72 Open / Draft / Unmerged。
+- G3 工作包将 saga pre-runtime static policy contract automation 与 G4 runtime acceptance 明确分离。G3 仅验证 ADR/G3 gates/Blueprint 的权威合同完整性与状态边界；不得将静态合同检查描述为 PostgreSQL/runtime 证明。
+- G4 保留真实 schema/unique constraints/advisory-lock SQL、独立连接注册/seed-admin race、lease CAS/stale worker fencing、Calendar ensure/close serialization、unknown receipt recovery、audit rollback、HTTP/DB postconditions、pool/transaction lifecycle、连接预算与逐用例 rollback。
+- 当前 G3 实现包括纯策略合同验证、正/负向文档 fixtures、100% line/branch/function coverage，并复用现有 Shared CI；不新增 package/workflow/script/catalog entry，不修改业务源码、schema、migration、runtime 或 Manifest ownership。
+- GOV-ARCH-010 仍为唯一 ACTIVE；Stage 1 G4 IN_PROGRESS；G1/G2 COMPLETE；G3 当前实施；GOV-API-001 CLOSED（39/39 HTTP methods FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED）；PR #72 Open / Draft / Unmerged。无本地 DB 或本地测试。

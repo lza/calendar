@@ -4486,21 +4486,24 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - reconciliation 仅由受信任 SSH/CI workload identity 执行；默认 dry-run，apply 需显式授权与 change/approval reference。使用独立 append-only control-plane audit sink，start/terminal run record；sink 不可用即禁止 apply。所有步骤仅调用两个域的 public commands。
 - 详细字段、状态机、并发 fencing、审计 metadata allowlist、运维手册和 G1/G2/G3 验收条件见 ADR-037 §8.6。
 
-#### 130.7 G1 冻结后的准入状态
+#### 130.7 G1/G2 冻结后的准入状态
 
 - G0：方案 B 与同步、可恢复 saga 均已明确批准，COMPLETE。
-- G1：RegistrationIntent 敏感字段、24h retry window、RECOVERY_REQUIRED 保留、终态擦除/tombstone、Calendar close fence、凭据重试、trusted operator reconciliation、独立运维审计与操作手册已冻结，DOCUMENTED / COMPLETE。
-- G2：全部 SSO User writers、email normalization/uniqueness/concurrency、seed-admin 竞争和 login/OPAQUE/session consumers 尚待完整盘点；reservation DB constraint/lock/lease 的具体实现依赖该盘点，PENDING。
-- G3：saga 状态机/凭据/close-vs-ensure/reconciliation/audit-failure 正负向 policy tests、100% coverage 与 Shared CI 尚未实现，PENDING。
-- G4：尚未创建 RegistrationIntent、Calendar receipt/role schema；未修改注册 route、seed-admin、事务或运行时源码。G2/G3 与 pool/transaction/test rollback 准入全部通过精确 CI 前不得开始。
-
+- G1：RegistrationIntent 安全/生命周期合同冻结，DOCUMENTED / COMPLETE（ADR-037 §8.6）；24h 是公开凭据重试窗口而非 TTL，RECOVERY_REQUIRED 不释放 reservation；terminal erasure/tombstone、Calendar close fence、trusted operator reconciliation 与独立运维审计均已记录。
+- G2：SSO identity writer/consumer inventory 与邮箱仲裁合同 DOCUMENTED / COMPLETE（ADR-037 §8.7）；覆盖 register、seed-admin、test-only fixture、凭据变更、login/OPAQUE/Session/reset/recovery/Calendar consumers；冻结 canonical email normalizer、advisory lock、锁序、lease/fencing 与 recovery scan order。
+- G3：saga-specific pre-runtime policy contract automation 正在实施；仅验证 G1/G2 权威合同完整性及 G3/G4 边界，不声称 PostgreSQL runtime behavior 已实现。
+- G4：尚未创建 RegistrationIntent、Calendar receipt/role schema；未修改注册 route、seed-admin、事务或运行时源码。G3 CI 与 pool/transaction/test rollback runtime admission 全部通过前不得开始。
 
 ## 130.8 G2 — SSO identity writer / email arbitration / authentication consumer inventory
 
-- G1 工作包提交 `cf24429fefcb95e6871d5d7538e8acc54b9ca9af` 的 PR Shared CI Run 52913459210 / Job 163816187335 已成功；G2 在同一 GOV-ARCH-010 ACTIVE 项下继续。
-- 本次复核生产身份创建/邮箱写入路径：`POST /api/auth/register` + `lib/security/account-registration.ts`；`scripts/seed-admin.ts`；test-only `scripts/seed-opaque-test-account.ts`。密码修改/重置和 OPAQUE recovery 是现有身份凭据变更者，不是 User/email identity create writer；profile/avatar 只更新非身份字段。
-- 注册当前先查 User.email，再在单事务写 User + CalendarSettings + USER_REGISTERED；User.email unique index 兜底并发，23505 转通用 HTTP 200。seed-admin 使用同一 registerSchema 规范化邮箱，但冲突时覆盖 passwordHash 并提升 role=ADMIN；它没有独立 audit event，且当前事务跨写 SSO User 与 Calendar 数据。测试 fixture 严格限制本机 calendar_auth_test，不属于生产 writer。
-- canonical email 规范化冻结为当前 `trim().toLowerCase()` 语义、254 字符上限；所有身份入口必须共享 SSO-owned normalizer。正式 User email unique index 保留；RegistrationIntent 增加 active normalizedEmail unique 与全状态 subjectId unique。跨表唯一性由固定 namespace 的 PostgreSQL transaction-scoped advisory lock 仲裁，所有生产 identity writers 必须遵守同一入口；hash collision 只产生额外串行。G2 锁序：email advisory lock → intent → User → UserCredential → dependent auth state。
-- reserve/finalize/seed-admin/abandon、leaseEpoch + leaseToken + leaseExpiresAt fencing、DB-clock recovery scan 与 stale worker rejection 的详细合同见 ADR-037 §8.7；不得先锁 intent 再申请 email advisory lock。
-- Auth principal consumers 已复核：legacy login、OPAQUE login start/finish、Session resolver/issuer、password reset/change、OPAQUE enrollment/recovery、Calendar protected API 与 account/device surfaces。所有认证/Session 路径只以正式 User 为主体；RegistrationIntent/receipt/role binding 不得成为登录主体。
-- G2 仍为设计/证据阶段；未创建 schema/migration/helper/script，未修改生产 routes、seed-admin、credential/session runtime 或 audit catalog。下一步 G3 建立跨独立 PostgreSQL connections 的并发、锁序、lease fencing、seed-admin competition、认证主体隔离和 Calendar ensure/close 竞争门禁；pool/transaction/test rollback runtime admission 仍是并列准入条件。
+- G2 文档收口提交 `4826a76e67da2b08a191c588e4b01df3d1aa89be` 的 PR Shared CI Run `52917070328` 与 Push CI Run `52917065374` 均成功。
+- 生产身份写入者、凭据变更者、test-only fixture、邮箱规范化与唯一性/并发缺口、seed-admin 竞争行为及认证消费者已完成源码盘点；具体合同见 ADR-037 §8.7。
+- G2 未创建 schema/migration/helper/script，未修改生产 routes、seed-admin、credential/session runtime 或 audit catalog。
+
+## 130.9 G3 — registration saga pre-runtime policy automation
+
+- G3 静态门禁读取 ADR-037 §8.7、本文件 §130.7–§130.9 与 G3 boundary gates §7，校验规范化、邮箱仲裁、锁序、lease/fencing、恢复扫描、User-only principal、Calendar close fence、reconciliation 安全和审计失败语义的权威合同。
+- G3 负向 fixtures 必须证明缺失/矛盾条款会失败；策略模块 100% line/branch/function coverage；接入现有 Shared CI reusable workflow，不新增 package/workflow。
+- G3 不执行真实 PostgreSQL 并发，不声称已验证 advisory lock、CAS、Calendar ensure/close 或 Session/cookie 运行行为。
+- G4 负责真实 schema/constraints/SQL、独立 PostgreSQL connections、lease fencing、Calendar ensure/close、audit rollback、HTTP/DB postconditions、pool lifecycle、连接预算及逐用例 rollback 测试准入。
+- G3/G4 分界与完整准入条件见 ADR-037 §8.7.5、G3 boundary gates §7；任何 G3 静态检查通过都不得将 G4 runtime 标记为 IMPLEMENTED/CI_VERIFIED。

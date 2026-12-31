@@ -107,6 +107,9 @@ jobs:
       - name: Enforce 100% coverage for ADR-037 runtime ownership policy
         run: pnpm governance:test-drizzle-ownership
 
+      - name: Enforce 100% coverage for ADR-037 registration saga G3/G4 contract policy
+        run: pnpm governance:test-registration-saga-g3
+
       - name: Typecheck
         run: pnpm typecheck
 

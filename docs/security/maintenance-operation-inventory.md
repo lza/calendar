@@ -115,3 +115,8 @@ ADR-037 §8.6 defines a future root orchestration command for recovering SSO Reg
 - The command must call only SSO/Calendar public owner commands. It must not import app-private DB clients/schemas/services, issue cross-domain SQL, or execute compensating deletes.
 - Interrupted runs remain visibly incomplete and require explicit reconciliation of the existing run/correlation. The command must report per-subject outcomes and must not report global success when any requested item failed or remained indeterminate.
 - This planned command remains absent from the machine-readable catalog until implementation; adding a catalog row before the script exists would violate the current exact inventory gate.
+
+
+## Registration saga G3 policy gate clarification — 2026-12-31
+
+G1 and G2 are documented and complete. G3 is limited to automated integrity checks over ADR-037 §8.7, G3 boundary gates §7 and Blueprint §130.7–§130.9. It does not claim runtime verification and does not add a maintenance command/catalog entry. Real PostgreSQL concurrency, schema/index/SQL, lease fencing, Calendar ensure/close, audit rollback, HTTP/DB postconditions, pool/transaction lifecycle and per-test rollback remain G4 acceptance. The reconciliation command remains planned only; no script or operation catalog entry exists.

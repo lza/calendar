@@ -63,3 +63,11 @@
 | ADR-034 | 全项目单一 ACTIVE 工作项；工作包按共同目标、服务/数据/事务/测试边界、依赖和共同验收聚合为最大可独立交付单元；禁止按单接口/文件/章节/测试/失败分支微型拆包；例外拆分须有客观证据、独立边界、依赖和跨包验收条件；一个完整工作包一个 commit 并等待精确 PR Shared CI | 全项目十阶段、全部 G0–G4、SSO、Calendar、现有及未来模块和所有执行者 | APPROVED；本次强化 G0/G1/G2 DOCUMENTED；G3 门禁字段校验及 100% 覆盖率待实现与精确 CI 验收；见 GOV-GOVERNANCE-004 |
 
 | ADR-037 | SSO 与 Calendar 分别拥有 schema-scoped Drizzle runtime clients；Stage 1 G4 过渡期仍连接同一物理 PostgreSQL，并保留唯一根级 Drizzle Kit config、migration output 与 journal；不新增第六 package、不允许跨 app 私有导入；Stage 6/7 再拆物理数据库、credentials 与 migration history。跨域注册采用同步、可恢复 provisioning saga：SSO RegistrationIntent → Calendar 幂等 provisioning/receipt → SSO User + USER_REGISTERED audit finalize；root seed-admin orchestration 顺序调用域 owner commands | Stage 1 G4 SSO/Calendar ownership transition；Stage 6/7 final database separation | APPROVED（方案 B 与 saga 均由用户 2026-12-31 明确批准）；G0 COMPLETE；G1 安全/生命周期合同 COMPLETE（ADR-037 §8.6；24h retry window、RECOVERY_REQUIRED、terminal erasure、Calendar close fence、trusted operator reconciliation/audit）；G2 identity writer/consumer inventory DOCUMENTED / COMPLETE（ADR-037 §8.7 / Blueprint §130.8）；saga-specific G3 gates PENDING；静态 ownership G3 gate CI_VERIFIED（PR Run 52897460168）；saga-specific G3 gates PENDING；pool/transaction/test rollback runtime acceptance PENDING；不代表代码已迁移 |
+
+
+### ADR-037 G3/G4 registration saga gate boundary clarification（2026-12-31）
+
+- G1 security/lifecycle contract 与 G2 identity writer/consumer inventory 已 DOCUMENTED / COMPLETE（ADR-037 §8.6–§8.7）。
+- G3 只自动验证权威文档合同完整性与 G3/G4 边界：canonical email normalizer、跨表 advisory-lock 仲裁、全局锁序、lease/fencing、recovery scan order、User-only principal、Calendar terminal fence、reconciliation trusted identity/dry-run/approval/independent audit/fail-closed、audit atomicity。
+- G3 不运行或声称验证真实 PostgreSQL 多连接竞争、schema/index/SQL、lease CAS、Calendar ensure/close、HTTP/Session/cookie 或 DB rollback 行为。
+- 上述运行时行为、pool/transaction lifecycle、连接预算和逐用例 rollback 统一属于 G4 强制验收。此澄清不改变已批准的 saga 业务合同，只纠正治理环节与证据类型的归属。
