@@ -1,6 +1,6 @@
 # ADR-036（提案）：OIDC 身份交换与 Calendar ApplicationSession 边界
 
-- 状态：**PROPOSED / G0 详细决策待用户批准**。用户已批准先完成身份交换与 Calendar-owned ApplicationSession 的 G0–G3 准入设计；本 ADR 的具体协议细节尚未获最终批准，不能作为实现授权。
+- 状态：**APPROVED（核心协议架构；用户于 2026-12-31 明确批准）**。G0 核心架构决策完成；G1/G2 文档与影响映射完成；G3 自动化门禁规范完成，具体运行时测试随对应实现工作包落地。未冻结的 client authentication method、TTL、cookie 具体参数和 back-channel 运维阈值不得擅自硬编码。
 - 日期：2026-12-31
 - 适用范围：SSO 与 Calendar；仅定义二者的认证身份交换、应用会话、角色隔离、撤销与审计边界，不将 Calendar 领域模型推广为全平台通用模型。
 - 关联：ADR-005、ADR-007、ADR-035；GOV-ARCH-010；《Monorepo 与独立 SSO 平台架构方案》Phase 2–4 / Work Package 3–4；《SSO 安全架构总纲》§2–5；Stage 1 G4 Blueprint §126–§127。
@@ -125,14 +125,29 @@ ApplicationSession 不包含 SSO AuthSession ID、SSO Cookie/token、credentialV
 7. G3：禁止 Calendar 导入 SSO 私有 session/DB/schema；禁止 browser bundle 含 server SDK/secret/DB/token；禁止 app 间 Cookie/DB/跨库 SQL；禁止 SDK 导出 Calendar role 或 SSO session/device internals。
 8. 覆盖率按全局质量门禁执行；每个受保护操作成功、拒绝、失败、回滚均有结果与数据库断言。
 
-## 6. 尚未批准、不得暗中冻结的参数
+## 6. 已批准决策与仍待冻结的实施参数
 
-- Confidential client authentication method（密钥型 client assertion 或 secret-based method）。
-- idle timeout、absolute timeout、OIDC code / transaction / logout token 的具体 TTL。
-- OIDC `sid` + Back-Channel Logout 是否作为精确 session 撤销主机制；本 ADR 推荐此方案。
-- Calendar legacy USER/ADMIN 的最终表形态、默认 USER provisioning 的精确写入点和 admin 变更入口。
-- Back-channel endpoint 的网络级附加保护、重试窗口、死信与人工恢复阈值。
-- 新增 OIDC Route Handler / Operation Catalog / audit event 的最终清单与数量。
+### 6.1 已批准的核心架构（G0 COMPLETE）
+
+- OIDC Authorization Code Flow + PKCE S256 + server-side confidential BFF。
+- 每个业务应用独立 OIDC client；SSO AuthSession 与 Calendar ApplicationSession 分离；不共享 Cookie、数据库或 SSO session internals。
+- OIDC `sid` 是独立 opaque client/session correlation identifier，绝不等同或编码 SSO AuthSession 数据库主键；采用 OIDC Back-Channel Logout 作为精确 Calendar ApplicationSession 撤销主通道。
+- Calendar 自有 ApplicationSession、角色数据与本地会话生命周期；Calendar `USER | ADMIN` 不进入 ID Token、SDK identity context 或 SSO platform role。
+- SDK identity 仍仅含不可变 SubjectId；不增加自定义 session-context API；OIDC 标准端点承担身份交换。
+- SSO 与 Calendar 各自写入权威审计事实；Calendar session/outbox 同事务；外部 OIDC HTTP 不在 DB transaction 内；GOV-AUDIT-002 可靠 Outbox 未验收前，不得以同步跨库写入绕过。
+
+### 6.2 仍待实施前冻结的参数（不阻塞核心架构批准）
+
+- Confidential client authentication method：secret-based 或 asymmetric client assertion；必须与 SSO client registration、secret storage/rotation、deployment identity 一并决定。
+- idle timeout、absolute timeout、OIDC authorization code、transaction state、logout token 的具体 TTL 与时钟偏差容忍度。
+- Cookie 的精确名称（包括是否采用 `__Host-`）、SameSite 具体值、代理/TLS 部署约束与 CSRF 策略参数；必须保持 host-only、Secure、HttpOnly、Path=/ 的安全基线。
+- Calendar ApplicationSession 最终表结构、索引/唯一性、token digest 算法与 session rotation policy。
+- Calendar USER/ADMIN 最终 role-binding schema、初始数据核对脚本、默认 USER provisioning 的显式写入点与 ADMIN 变更审计入口。
+- Back-channel endpoint 网络附加保护、重试窗口、退避、死信、告警、人工恢复阈值及 subject-wide logout 的精确规则。
+- 新增 OIDC Route Handler、HTTP method、Operation Catalog operationKey、audit event 与负向分支的精确清单；必须在任何路由实现前完成逐 method inventory。
+- ID Token/JWKS algorithm allowlist、key rotation/cache TTL、issuer/client registration 参数；不得接受动态/任意 issuer 或算法降级。
+
+上述参数必须在对应运行时工作包的 G0/G1 中冻结，并在 G2/G3 中映射到测试和自动化门禁；本 ADR 不为其提供默认值。
 
 ## 7. 非目标与禁止事项
 

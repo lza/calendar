@@ -4293,21 +4293,21 @@ The approved G4 sequence (SSO ownership before Calendar ownership) currently has
 
 If that contract cannot be implemented within the approved G4 boundaries without advancing OIDC/database separation prematurely, formally revise the G4 batch dependency and defer SSO ownership movement until the prerequisite session boundary is ready. This is a decision point; no implementation choice is inferred here.
 
-### 126.5 Status
+### 126.5 Status at the time of the original evidence audit
 
-- Evidence audit: COMPLETE for the currently identified blocking dependency.
-- GOV-ARCH-010: ACTIVE / BLOCKED; no source implementation or route/schema change.
-- Manifest: unchanged, 501 tracked blobs / 0 REVIEW_REQUIRED.
-- Next action: obtain the architecture resolution above, document it through the existing ADR/G0–G3 workflow, then resume this single work item. Calendar migration and root convergence remain inactive.
+- Evidence audit: COMPLETE for the then-unresolved session-boundary dependency.
+- GOV-ARCH-010 was ACTIVE / BLOCKED at that point; no source implementation or route/schema change had been made.
+- The dependency was resolved through ADR-036 §127; current status and approved protocol are recorded below. Historical Manifest count in the original audit was 501; current repository Manifest is 502 tracked blobs / 0 REVIEW_REQUIRED.
 
 
-## 127. GOV-ARCH-010 — OIDC identity exchange 与 Calendar ApplicationSession G0–G3 设计提案（2026-12-31）
+## 127. GOV-ARCH-010 — OIDC identity exchange 与 Calendar ApplicationSession G0–G3 准入决策（2026-12-31）
 
 ### 127.1 前置 CI 与设计依据
 
 - 前置文档提交 SHA `6d9f527052af669ce65e534769dc32426df15ca7` 的 Push Run `52791948586` success；精确 PR Shared CI Run `52791955455` / Job `163407224122` **46/46 steps success**，包括 Typecheck、G3 boundaries、Drizzle baseline/deploy idempotency、PostgreSQL integration、audit ACL cleanup 与 Next.js production build。
-- 用户确认：先完成 SSO identity exchange 与 Calendar-owned ApplicationSession 的 G0–G3 准入设计，再继续 SSO ownership migration。
-- 设计依据：已批准 OIDC Authorization Code + PKCE (S256)、confidential BFF、host-only application session、SSO AuthSession / ApplicationSession 分离、SDK 仅传 SubjectId（ADR-035）；不创建自定义 session-context endpoint。
+- 用户先批准完成身份交换与 Calendar-owned ApplicationSession 的 G0–G3 准入设计；随后于 2026-12-31 明确批准 ADR-036 核心协议架构。
+- 设计依据：OIDC Authorization Code + PKCE (S256)、confidential BFF、host-only application session、SSO AuthSession / ApplicationSession 分离、SDK 仅传 SubjectId（ADR-035）；不创建自定义 session-context endpoint。
+- 精确 ADR-036 提交 `d10b86fb517e26caf1b548491a6cf6d10980a0db` 的 Push Run `52794789527` success；PR Shared CI Run `52794798213` / Job `163417037597` success，46/46 steps，0 failed。
 
 ### 127.2 当前建议协议
 
@@ -4320,17 +4320,32 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - Calendar local logout 先本地撤销并写本地 audit outbox；可选 federated logout 经 SSO RP-Initiated Logout；SSO Back-Channel Logout 撤销关联 Calendar sessions。
 - SSO 与 Calendar 的审计各自归属；session/outbox 同事务；外部 HTTP 不在 DB transaction 内。GOV-AUDIT-002 Outbox runtime 是实现前置，不得以跨库直写或事务内 HTTP 绕过。
 
-### 127.3 G0–G3 状态
+### 127.3 G0–G3 准入状态（核心架构已批准）
 
-- G0：执行顺序已获用户批准；ADR-036 详细协议参数仍为 PROPOSED，待用户批准。
-- G1：ADR-036、蓝图 §127、决策登记册、文档注册、中央矩阵与执行台账已形成提案文档基线；尚非已批准规范。
-- G2：OIDC provider、Calendar BFF/ApplicationSession、role migration、logout/revocation、audit/outbox、route inventory 与 Unit/Contract/Integration/HTTP/E2E/G3 boundaries 已映射；具体 client auth method、TTL 与 endpoint inventory 待批准/实现期精确化。
-- G3：未实现；必须在源代码接入前建立 OIDC claims/replay、ApplicationSession lifecycle、Back-Channel Logout、audit rollback、真实 HTTP、E2E 与 package/browser/server negative gates。
-- G4：GOV-ARCH-010 仍 ACTIVE / BLOCKED；当前仅完成协议设计提案，无源码/route/schema/migration/cookie/runtime 改动。
+- **G0 — COMPLETE / APPROVED：** 用户于 2026-12-31 批准 OIDC Authorization Code + PKCE S256/confidential BFF、独立 opaque OIDC `sid` + Back-Channel Logout、Calendar-owned ApplicationSession、Calendar role data isolation、SSO 与 Calendar 审计所有权分离及无自定义 session-context API。
+- **G1 — COMPLETE / DOCUMENTED：** ADR-036 已转 APPROVED；本蓝图、全局决策登记册、唯一文档注册表、中央追踪矩阵和执行台账同步登记。
+- **G2 — COMPLETE / MAPPED：** 已覆盖 OIDC provider/client、Calendar BFF/ApplicationSession、role data migration、local/federated logout、Back-Channel Logout、audit/outbox、route-method/Operation Catalog、unit/contract/PostgreSQL integration/HTTP/E2E 与 G3 package/browser/server/database negative boundaries。
+- **G3 — DESIGN COMPLETE：** 下节定义强制正向/负向自动化门禁与证据边界。门禁规范已定义，但 runtime OIDC/HTTP/E2E 测试必须随相应实现工作包交付；本次文档 CI 不代表 runtime acceptance。
+- **G4 — NEXT IMPLEMENTATION WORK：** GOV-ARCH-010 保持唯一 ACTIVE；架构阻塞已解除，下一步进入 SSO ownership migration 的完整源码证据审查与实施。Calendar ApplicationSession adapter 必须在删除旧 session resolver 前就绪；不得直接搬迁造成 Calendar 中断。无本次源码/route/schema/migration/cookie/runtime 改动。
 
-### 127.4 当前必须确认的协议决策
+### 127.4 G3 强制自动化门禁与验收矩阵
 
-1. 是否批准 OIDC Authorization Code + PKCE S256 + confidential BFF 作为 Calendar 身份交换协议。
-2. 是否批准独立 opaque OIDC `sid`（明确不等于 SSO AuthSession DB ID）+ OIDC Back-Channel Logout 作为精确 app-session 撤销机制。
-3. 是否批准 Calendar role data 从 SSO User.role 提取为 Calendar-owned role binding，并在迁移期间显式保留 USER/ADMIN 语义。
-4. Confidential client authentication method、timeout 数值和 back-channel 运维阈值留作后续参数决策；未冻结前不得硬编码。
+| Gate | 自动化验证与负向场景 | 证据层 / 验收结果 |
+|---|---|---|
+| OIDC contract | exact issuer/client/redirect registration；state、nonce、PKCE S256、code 单次消费、并发重放拒绝；JWT signature/algorithm allowlist、aud/azp、exp/iat、nonce、unknown JWKS key、issuer substitution | Unit + Contract + actual HTTP；拒绝必须断言 status/body、无 code/token/session side effect |
+| Identity minimization | ID Token 只映射不可变 SubjectId；拒绝缺失/畸形 sub；禁止 SDK/browser DTO 出现 sessionId、deviceId、credentialVersion、AuthSession DB ID、Calendar role、token/secret | Contract + package graph + browser/server transitive import tests；正反向 fixture |
+| Calendar ApplicationSession | token hash-only、cookie host-only/Secure/HttpOnly/SameSite/Path、rotation、idle/absolute expiry、revocation、credential/subject disable propagation、concurrent logout、cross-subject isolation | Unit + PostgreSQL Integration + actual HTTP; DB state 与 cookie/header 精确断言 |
+| OIDC sid / Back-Channel Logout | issuer/audience/signature/events/iat/jti/sid/subject binding；jti replay、sid mismatch、unknown client、duplicate delivery、retry/idempotency 与 partial failure | Unit + Contract + PostgreSQL Integration + actual HTTP; 仅匹配 sid 的 app sessions 被撤销 |
+| Calendar role isolation | USER/ADMIN 完整迁移核对；未知/缺失/重复 role binding fail closed；不默认提升；admin role change 审计 | PostgreSQL Integration + HTTP + E2E; migration before/after counts and role distribution equality |
+| Audit integrity | SSO auth/code/revoke events；Calendar session/outbox same-transaction；audit failure rollback；retry/dead-letter/recovery/idempotency；无 token/secret/verifier 日志 | Unit + PostgreSQL Integration + fault injection + log assertions; GOV-AUDIT-002 runtime acceptance prerequisite |
+| Route/API inventory | 每个新增 method 精确登记 route/method/operationKey/event types；success/deny/failure/rollback/replay branches；不得把 GOV-API-001 39/39 基线改写 | route inventory + catalog diff + actual HTTP integration; 新增 delta 单独治理 |
+| End-to-end lifecycle | 未登录→SSO 登录→callback→Calendar local session→受保护资源→local logout→global logout→back-channel revoke；SSO/Calendar 网络故障均 fail closed | E2E with real HTTP + isolated PostgreSQL; browser cookie and persisted postconditions |
+| Package/security boundaries | Calendar 不导入 SSO private session/DB/schema；browser 不含 server SDK/secret/DB/token；无 app-to-app dependency、跨库 SQL、共享 cookie；SDK 不导出 Calendar role/SSO internals | G3 CI positive/negative boundary tests; exact dependency graph and forbidden-import fixtures |
+
+### 127.5 参数冻结点与执行顺序
+
+- §6.2 的 client authentication method、所有 TTL、Cookie 精确配置、ApplicationSession schema、role binding schema/provisioning、back-channel 运维阈值和 OIDC route/catalog 精确清单，必须在相应 runtime work package 的 G0/G1 冻结；未冻结前不得硬编码或创建 route。
+- SSO ownership migration 不得删除旧 Calendar session resolver，直到 Calendar OIDC callback、Calendar-owned ApplicationSession、role mapping、local logout 与 back-channel revoke 的兼容适配完成并通过实际 HTTP/DB 验收。
+- 先迁移 SSO 所有权与 OIDC Provider 能力，Calendar 继续通过稳定 OIDC 协议接入；随后完成 Calendar-owned adapter，再进入 Calendar workspace ownership migration。G4 不拆物理数据库；Stage 6/7 才执行物理隔离。
+- GOV-AUDIT-002 Outbox runtime 未验收前，Calendar ApplicationSession 与审计不能以跨库直写、事务内 HTTP 或 best-effort logging 代替可靠 Outbox。
+- GOV-API-001 保持历史 CLOSED 基线：31 Route Handler files / 39 methods、39/39 FULLY_ACCEPTED、44 audit-failure branches CI_VERIFIED；OIDC 新增 methods 作为单独 delta 登记。
