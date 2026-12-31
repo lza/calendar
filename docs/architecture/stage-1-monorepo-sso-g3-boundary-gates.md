@@ -1,6 +1,6 @@
 # 阶段 1 G3：Monorepo 边界静态门禁与变更影响验证
 
-> 状态：**G3 ACCEPTED / COMPLETE**
+> 状态：**G3 ACCEPTED / COMPLETE（原始 Monorepo 边界门禁）；ADR-037 数据库 runtime ownership addendum：设计完成，自动化实现/CI 验收待完成**
 > 适用范围：仅阶段 1 G0 冻结的 Monorepo / SSO 总体架构边界。本文定义 G3 可自动验证的边界与门禁，不创建 workspace、不移动业务代码、不建立真实 SSO/Calendar package，也不授权阶段 1 G4 运行实现。
 > 前置：阶段 1 G0、G1、G2 均已完成；G2 收口提交 1854c61539a98e8eb757070a200ca0caf8af892e 的 PR Shared CI Run 52073511071 / Job 161013491253 success。
 
@@ -74,3 +74,44 @@ G3 完成条件：
 - 阶段 3/5 负责数据库策略与 Drizzle 权威验收。
 - 阶段 6/7/10 负责独立数据库、per-app 完整 CI/deploy、跨应用 E2E 与生产验收。
 - 当前 root-only 兼容模式仅是 G3 门禁实施时对现状的识别，不是最终目标架构，也不授权将 root app 结构保留为 G4 完成状态。
+
+
+## 6. ADR-037 数据库 runtime ownership 边界门禁增补（G3 设计完成，自动化待实现）
+
+本节增补不改变既有 G3 已验收门禁；它为 Stage 1 G4 方案 B 增加必须通过的数据库 runtime 所有权正/负向检查。权威决策见 ADR-037，执行边界见 G4 Blueprint §130。
+
+### 6.1 Runtime/schema ownership
+
+- 正向：`apps/sso` 的 Drizzle runtime 仅绑定 SSO-owned schema object set；`apps/calendar` 的 Drizzle runtime 仅绑定 Calendar-owned schema object set。
+- 正向：每个 app 的业务代码仅从本 app 的 server-only DB entrypoint 获得 client/transaction API；app-specific transaction client 可显式注入。
+- 负向：app runtime 或业务模块导入根 aggregate DB client/schema，或导入另一 app 的 private schema/client/service/transaction helper。
+- 负向：通过 wildcard schema barrel、类型断言、未限定 raw SQL 或隐式 search_path 逃逸 owner scope。
+- 说明：schema-scoped 指 Drizzle schema object set，不推断 PostgreSQL namespace relocation；它不是数据库 ACL/凭据隔离的替代品。
+
+### 6.2 Single Drizzle Kit migration authority
+
+- 正向：唯一根级 Drizzle Kit configuration 通过受控 schema discovery 覆盖 SSO 与 Calendar app-owned schema source trees；唯一 migration output directory、journal/history 与 command path。
+- 负向：任何 app-local Drizzle Kit config、第二 migration output/journal/history、独立 app migrator 或绕过根级 command 的部署 migration。
+- 正向：空研发/测试数据库可以由唯一 Drizzle baseline + 后续 Drizzle migrations 初始化；重复 deploy 保持幂等。
+- 负向：初始化依赖历史 Prisma migrations，或 app schema 漏出 canonical migration schema discovery。
+
+### 6.3 Transaction / pool / test rollback
+
+- 正向：SSO 与 Calendar runtime 的 pool/driver 生命周期、总连接预算、关闭行为和 transaction injection 均显式配置并有 tests。
+- 正向：每个 PostgreSQL integration test 默认使用所属 app runtime 的 transaction-bound client，并在用例结束 rollback；真实 commit/concurrency/cross-connection 例外有登记。
+- 负向：跨 app 私有表写入、事务 callback 逃逸 client、连接泄漏、测试数据跨用例污染、未登记的真实 commit。
+- 正向：audit append-only ACL、audit failure rollback 与 cleanup 行为在 app runtime split 后继续验证。
+
+### 6.4 Cross-domain provisioning and audit
+
+- 正向：registration bootstrap 与 root maintenance seed orchestration 明确调用各自数据域 owner；验证成功、失败、重试、幂等、部分成功恢复和审计后置条件。
+- 负向：SSO 直接写 CalendarSettings/Calendar role，Calendar 直接写 SSO identity/credential/session tables，或跨 app private import。
+- 负向：因两个 app clients 使用不同 transaction contexts 而静默改变原有 registration success/failure/rollback semantics。
+- 所有既有 operationKey、audit event type 与 GOV-API-001 39/39 acceptance baseline 必须保持。
+
+### 6.5 准入状态
+
+- 本节为 ADR-037 G3 design specification；automation fixtures、checker integration 与 exact Shared CI 尚未完成。
+- 在相应 G3 automation 和 CI 通过前，GOV-ARCH-010 不得进入 app-scoped Drizzle runtime/source migration。
+- 本节不授权创建第六 package、物理 DB split、第二 migration authority、source movement 或 business behavior change。
+

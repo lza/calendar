@@ -4409,3 +4409,42 @@ If that contract cannot be implemented within the approved G4 boundaries without
 
 - 本审查完成了 131/131 Manifest SSO assets 的逐文件内容/import review，并修正 9 项 splitRequired 标记；没有新增/删除 HTTP method、operationKey、audit event、workspace package、source file、schema、migration、cookie 或 runtime behavior。
 - GOV-ARCH-010 仍是唯一 ACTIVE，Stage 1 G4 IN_PROGRESS；当前实现子项 BLOCKED 等待上述唯一 DB runtime/package boundary 决策。收到明确选择后，先更新 ADR/蓝图/Manifest/中央矩阵/执行台账，再冻结该实现包 G0–G3；不得在决策前移动源码。
+
+
+## 130. GOV-ARCH-010 — ADR-037 方案 B：app-scoped Drizzle runtime 与单一 Migration Authority（2026-12-31）
+
+### 130.1 用户批准与决策边界
+
+- 用户于 2026-12-31 明确批准方案 B，正式决策见 [ADR-037](./ADR-037-schema-scoped-drizzle-runtime-ownership.md)。
+- `apps/sso` 与 `apps/calendar` 分别拥有 schema-scoped Drizzle runtime clients / instances，分别绑定本应用 schema object set；应用业务代码只使用本应用 runtime，不导入根 aggregate runtime/schema 或另一 app 私有模块。
+- Stage 1 G4 过渡期仍连接同一物理 PostgreSQL 实例；唯一根级 Drizzle Kit config、migration output directory、journal/history 和受控 migration command path 保持不变。
+- 仍严格五个 workspace packages；不新增第六 shared database/runtime package；不允许 app-to-app private import。
+- Stage 6/7 再分别完成物理数据库、credentials、migration history 与独立部署/CI 的隔离。
+
+### 130.2 Schema scope 与安全解释
+
+- schema-scoped 是 Drizzle runtime schema object ownership，不代表 PostgreSQL namespace/table relocation；现有表的物理 namespace/identifier 保持不变，除非另有批准。
+- 两个 Drizzle clients 是代码/类型/依赖边界，不自动等于数据库 ACL 或安全隔离。Stage 1 不得宣称拥有独立 DB、凭据或权限域；连接池预算、pool lifecycle、DB role/grants 与 credentials 的过渡配置必须在 runtime implementation G0/G1 冻结。
+- 禁止用根 aggregate client、宽泛 schema exports、search_path、未限定 raw SQL 或类型断言绕过 app scope。
+
+### 130.3 迁移前置与业务语义保护
+
+1. SSO runtime 仅能访问 SSO-owned tables；Calendar runtime 仅能访问 Calendar-owned tables。跨域 orchestration 不得导入另一 app 私有 client/schema/service。
+2. 现有 account registration 在同一事务写入 SSO User 与 Calendar CalendarSettings。迁移前必须冻结跨域 bootstrap 的一致性、失败恢复、幂等、审计与实际 HTTP/DB 验收合同；不能自行改成异步最终一致或降低现有 API/rollback 语义。
+3. `scripts/seed-admin.ts` 应作为根级维护 orchestration，分别调用 SSO identity 与 Calendar role/settings owner provisioning；失败/重试/部分成功必须可观测且幂等。
+4. 合并 audit operation catalog 的分域不得更名/删除已验收 operationKey；SSO authentication audit 与 Calendar ApplicationSession audit/outbox 继续按 ADR-036 分离。
+5. 28 个页面/API 模块与 2 个基础设施调用点的旧 session resolver 消费者边界保持 ADR-036 §9 为唯一清单；Calendar ApplicationSession、role mapping、local logout 与 Back-Channel Logout 适配未通过实际 HTTP + PostgreSQL 验收前不得删除旧 resolver。
+6. app-specific DB tests 必须通过所属 runtime 的 transaction-bound client 回滚；真实 commit/concurrency/cross-connection 场景单独登记例外。不得假设两个 app clients 自动共享一个事务或连接。
+
+### 130.4 G3 自动化门禁状态
+
+- 已将 app schema ownership、package/import direction、唯一 migration authority、SQL ownership、transaction/pool lifecycle、cross-domain bootstrap、audit rollback 与 migration lifecycle 的正/负向门禁写入 G3 boundary specification §6。
+- **G3 设计完成不等于门禁实现完成。** 对应 AST/import/schema discovery/migration-config/transaction rollback/CI fixtures 尚待同一 GOV-ARCH-010 工作项内实现与精确 Shared CI 验收；通过前禁止 app-scoped runtime/source migration。
+- 不新建 parallel workflow；扩展现有 Shared CI。禁止通过放宽既有 G3 rules 或增加第六 package 来实现。
+
+### 130.5 当前状态
+
+- 方案 B 的架构选择阻塞已解除；G0 APPROVED、G1 DOCUMENTED（本次提交 CI 待验收）、G2 MAPPED、G3 DESIGN_COMPLETE / automation PENDING。
+- GOV-ARCH-010 仍是唯一 ACTIVE；当前子步骤为 G3 自动化门禁与跨域 registration consistency contract。G4 runtime/source migration 尚未开始。
+- 本节仅冻结架构和准入要求；无源码移动、无新 package、无 Route/API/Operation/Audit event、无 DB schema/migration/client/runtime 代码修改。
+

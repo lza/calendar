@@ -383,6 +383,11 @@
       "path": "README.md",
       "status": "ACTIVE",
       "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
     }
   ]
 }

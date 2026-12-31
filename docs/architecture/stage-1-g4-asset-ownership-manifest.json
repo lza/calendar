@@ -3,9 +3,9 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "022a7c72267d021f071017ce00fccc918fac7f42",
-    "trackedBlobCount": 494,
-    "generatedAt": "2026-12-30",
+    "commit": "b85c8c77f4c61c000253823134a87bf6b491dc1a",
+    "trackedBlobCount": 495,
+    "generatedAt": "2026-12-31",
     "treeTruncated": false
   },
   "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton and the Batch 1 pure cross-application audit metadata contract source. PROPOSED denotes target ownership, not completed business-runtime migration.",
@@ -31,9 +31,9 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 494,
+    "trackedBlobCount": 495,
     "ownerCounts": {
-      "root-tooling": 188,
+      "root-tooling": 189,
       "sso": 131,
       "calendar": 160,
       "platform-shared": 15
@@ -5475,6 +5475,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、构建或维护资产。"
+    },
+    {
+      "path": "docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "documentation",
+      "target": "docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "GOV-ARCH-010 方案 B：SSO/Calendar schema-scoped Drizzle runtime 与唯一根级 migration authority 的过渡边界决策文档。"
     }
   ],
   "reviewAudit": {
