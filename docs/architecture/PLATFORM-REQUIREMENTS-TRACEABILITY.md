@@ -848,3 +848,13 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - Updated 9 Manifest entries to `splitRequired=true` while retaining PROPOSED and 0 REVIEW_REQUIRED. No route/method/operationKey/audit event/source/schema/migration/cookie/runtime behavior changed.
 - Exact audit/Manifest commit is pending its own Push CI and PR Shared CI. Current branch snapshot: 494 tracked blobs; owner counts root-tooling=188 / SSO=131 / Calendar=160 / platform-shared=15. GOV-API-001 remains CLOSED: 39/39 FULLY_ACCEPTED, 44 audit-failure branches CI_VERIFIED. PR #72 remains Open / Draft / Unmerged.
 - GOV-ARCH-010 remains the sole ACTIVE item; source movement is BLOCKED pending explicit DB runtime/package boundary selection. Options and consequences are recorded in Blueprint §129.5; do not create a sixth package, cross-import app-private modules, split physical databases/migration histories, or move source before approval. No local DB or local tests are claimed.
+
+
+### GOV-ARCH-010 — G2 SSO identity writer / email arbitration / consumer inventory (2026-12-31)
+
+- 以精确 HEAD `cf24429fefcb95e6871d5d7538e8acc54b9ca9af` 审查生产 identity writers：register route/account-registration service、seed-admin、密码变更/重置、OPAQUE enrollment/recovery；并区分 test-only OPAQUE account fixture 与 profile/avatar 非身份字段更新。
+- 已核实 User.email 由 Zod `trim().toLowerCase()` 规范化并受 User_email_key 唯一索引保护；普通注册 preflight 后事务写 User + CalendarSettings + USER_REGISTERED，23505 转通用 HTTP 200；seed-admin 对 email 冲突执行密码覆盖与 ADMIN 提升，必须加入同一邮箱仲裁且不能抢占 active RegistrationIntent。
+- 已盘点 legacy/OPAQUE login、Session resolution/issuance、password reset/change、OPAQUE recovery/enrollment、Calendar protected API 与 account/device surfaces。认证主体仅为正式 User；intent/receipt/role binding 不得作为 principal。
+- G2 冻结统一 email normalizer、跨表 PostgreSQL transaction-scoped advisory lock、User/active intent 双表内唯一约束、email → intent → User → UserCredential → dependent auth state 锁序、leaseEpoch/token/expiry fencing 与数据库时间恢复扫描。完整设计见 ADR-037 §8.7、Blueprint §130.8。
+- 本次仅源码证据与治理文档；没有创建 schema/migration/helper、没有修改生产 route/seed-admin/session/credential runtime 或 audit catalog；没有运行本地数据库或本地测试。
+- G2 的文档与设计范围 COMPLETE；G3 saga 自动化门禁尚未实现。GOV-ARCH-010 仍是唯一 ACTIVE，Stage 1 G4 IN_PROGRESS；GOV-API-001 CLOSED（39/39 HTTP methods FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED）；PR #72 Open / Draft / Unmerged。

@@ -134,3 +134,21 @@ G3 完成条件：
 - pool/driver 生命周期、两个 app client 的总连接预算、事务 client 注入、连接关闭与泄漏必须在 G4 实现时用真实 runtime tests 验收。
 - app-specific PostgreSQL tests 的 transaction-bound client 与逐用例 rollback、真实 commit/concurrency/cross-connection 例外，必须在 G4 测试运行器中验收。
 - account registration 的 SSO identity + CalendarSettings 跨域一致性、失败恢复、幂等、审计 rollback，以及 seed-admin 根级 orchestration，仍须先形成明确合同并用 HTTP + PostgreSQL 断言；本次静态门禁不声称覆盖这些运行时语义。
+
+
+## 7. ADR-037 registration saga — G2 evidence and G3 mandatory gates
+
+G2 source inventory and cross-table arbitration design are frozen in ADR-037 §8.7 / Blueprint §130.8. The following are mandatory G3 gates before any RegistrationIntent or Calendar receipt schema/runtime implementation:
+
+1. **Canonical identity normalization:** all production identity writers use one SSO-owned `trim().toLowerCase()` email normalizer with 254-character bound; negative fixtures prove alternate route-specific normalization cannot be introduced.
+2. **Cross-table uniqueness:** User.email unique index, active RegistrationIntent.normalizedEmail unique index, and RegistrationIntent.subjectId unique constraint are all present in the proposed schema; PostgreSQL transaction-scoped advisory lock serializes User ↔ intent ↔ seed-admin arbitration. A deliberately bypassing writer fixture must fail the static/policy gate.
+3. **Global lock order:** email advisory lock → intent row → User row → UserCredential → dependent auth state. Negative concurrency fixtures attempt inverse acquisition and prove the implementation does not introduce an inverse lock path.
+4. **Registration/seed-admin race:** use independent PostgreSQL connections to prove exactly one of registration reserve/finalize or seed-admin upsert owns the same email; seed-admin must fail closed while an active intent exists and must not replace its credential or subjectId.
+5. **Lease/fencing:** claim increments leaseEpoch and rotates leaseToken; expired/stale workers cannot finalize, mark recovery, abandon, or erase intent. PostgreSQL clock is authoritative.
+6. **Recovery scanner:** bounded candidate discovery is read-only; each candidate acquires email lock before intent row lock and revalidates before claim. Do not lock rows with SKIP LOCKED before acquiring the email lock.
+7. **Calendar fence:** ensureProvisioning and closeProvisioningReservation race on Calendar-owned serialization; only PROVISIONED or ABANDONED can win. Unknown outcomes retain SSO reservation.
+8. **Authentication principal isolation:** legacy/OPAQUE login, Session, reset/recovery, device and protected API resolvers must query formal User only. Intent/receipt identifiers must never authenticate or issue cookie/session.
+9. **Failure/audit semantics:** retain USER_REGISTERED atomicity with User finalization; audit failure rolls back User and terminal intent update. Calendar partial success is recoverable through stable subjectId/receipt; no cross-domain delete.
+10. **Test quality:** true multi-connection PostgreSQL concurrency tests, transaction rollback for ordinary DB tests, explicit committed tests only for races; full line/branch/function coverage and exact PR Shared CI.
+
+G2 is DOCUMENTED / COMPLETE only for source inventory and contract design. No schema, runtime, script, route or catalog entry has been implemented by this document update.

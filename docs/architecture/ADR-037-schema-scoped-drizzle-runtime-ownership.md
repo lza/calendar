@@ -171,3 +171,59 @@ PENDING / RECOVERY_REQUIRED → ABANDONED
 - G2 冻结 SSO reservation 的具体唯一性/锁顺序、lease/fencing 字段和恢复扫描查询；必须证明 reserve、finalize、seed-admin、abandon 的并发不会产生重复 email/subjectId 或死锁。
 - G3 正负向门禁至少覆盖状态机非法跃迁、24h 窗口边界、正确/错误密码重试、错误凭据不调用 Calendar、敏感字段日志/审计拒绝、Calendar ensure/close 竞争、重复 receipt、terminal tombstone 清理边界、可信 operator/approval 缺失、dry-run 默认、apply fail-closed、审计 sink 故障与中断 run 恢复；100% line/branch/function coverage。
 - G1 COMPLETE 仅表示安全/生命周期合同已冻结，不代表代码/数据库/审计操作目录已实现。G2/G3 与 pool/transaction/test rollback 准入通过精确 CI 前，仍禁止创建 schema/migration、改注册/seed-admin 代码或移动源码。
+
+
+### 8.7 G2 身份写入者、邮箱仲裁与认证消费者盘点（源码证据冻结）
+
+#### 8.7.1 生产身份/凭据写入者清单
+
+| 写入路径 | 实际写入范围 | 身份/邮箱语义 | G4 迁移约束 |
+|---|---|---|---|
+| `POST /api/auth/register` → `lib/security/account-registration.ts` | 新建 `User`、CalendarSettings、USER_REGISTERED/SUCCESS | Zod email `trim().toLowerCase()`；先查 User.email，再事务插入；并发唯一冲突 23505 转通用 HTTP 200 | 改为 SSO reserve/finalize public commands；不得把 Calendar 表放入 SSO transaction；保留通用响应与成功审计原子性 |
+| `scripts/seed-admin.ts` | User email upsert、密码哈希覆盖、role=ADMIN；Calendar ADMIN/CalendarSettings | 使用同一 registerSchema；冲突时覆盖密码并提升角色；无独立审计 event | 根级 orchestration；SSO identity upsert 必须使用邮箱仲裁原语并拒绝抢占 active intent；Calendar ADMIN provisioning 由 Calendar owner command 执行；运维审计另行实现 |
+| `scripts/seed-opaque-test-account.ts` | 新建 User + UserCredential | 仅隔离测试库；要求 DATABASE_ENVIRONMENT=test、DATABASE_URL 与 AUTH_PERSISTENCE_TEST_DATABASE_URL 完全相同、本机 calendar_auth_test；邮箱规范化；拒绝覆盖已存在用户 | 明确标记 test-only fixture；未来迁移后只能通过测试专用 owner fixture API，不得成为生产 writer |
+| 密码修改/重置服务 | 更新 User.passwordHash、创建/递增 UserCredential、撤销会话与写审计 | 不创建身份、不修改 email；User 行是凭据变更串行化点 | 留在 SSO credential owner；保持 User → UserCredential → dependent auth state 锁序与 credentialVersion 语义 |
+| OPAQUE recovery completion | 更新 UserCredential OPAQUE record/version，撤销旧恢复/会话状态 | 不创建 User、不修改 email | 留在 SSO credential owner；不得把 RegistrationIntent 当成恢复主体 |
+
+账户 profile/avatar 服务只更新 User 的 nickname/avatar 字段，不创建身份、不修改 email；设备、Session、恢复码和审计 fixture 中的 User 插入属于测试夹具或既有 User 子资源，不构成额外生产身份注册入口。当前源码树未发现其他生产 User identity create/email mutation writer；本结论限定于本次审查的 HEAD 与当前仓库源码，不外推到未接入的未来 app。
+
+#### 8.7.2 邮箱规范化、唯一性与并发证据
+
+- 规范化基线：所有外部 email 输入必须复用一个 SSO-owned canonical normalizer，语义与当前 Zod `trim().toLowerCase()` 完全一致；最大长度 254；登录、注册、找回密码、OPAQUE login/recovery 与 admin seed 不得各自漂移。最终 schema 由 drizzle-zod 派生；本 G2 文档不创建代码。
+- 当前数据库只有 `User.email` 唯一索引 `User_email_key`。未来 `RegistrationIntent.normalizedEmail` 的 active-state partial unique index 只能约束 intent 表自身，PostgreSQL 不提供跨两张表的普通唯一约束；因此仅添加 intent unique index 不足以保护 User 与 intent 之间的 email 唯一性。
+- 冻结的跨表仲裁协议：所有生产 SSO identity writers（注册 reserve/finalize、seed-admin identity upsert，以及未来任何 email create/change writer）必须先在同一 SSO transaction 内获取基于 canonical email 的 PostgreSQL transaction-scoped advisory lock；推荐固定 namespace seed + `hashtextextended(normalizedEmail, seed)` 映射到 bigint，再调用 `pg_advisory_xact_lock`。Hash collision 只会造成额外串行，不影响正确性。User.email unique index 与 RegistrationIntent active-email unique index / subjectId unique constraint 作为各自表内最后防线。任何 writer 绕过共享仲裁入口都视为 G3 门禁失败。
+- 锁顺序冻结为：**email advisory xact lock → RegistrationIntent row（若存在）→ User row → UserCredential row → 依赖认证状态（reset token / OPAQUE challenge / device / session 等，按各自既有稳定顺序）**。现有密码变更与 Session issuance 从 User 开始且不反向申请 email lock；不得新增 User-row-held → email-lock 的反向路径。
+- reserve：KDF 在事务外完成；事务取得 email lock 后检查正式 User 与 active intent，再创建/复用 intent。retry 的密码 verifier 在事务外执行；事务内必须重新锁定 intent 并确认被验证的 passwordHash/intent version 未变化。错误或不同凭据不得改写 intent、不得调用 Calendar。
+- finalize：先取得 email lock，再锁 intent 并验证状态/lease fence，随后创建 User 与 USER_REGISTERED audit，并在同一 SSO transaction 中完成 intent、擦除 email/passwordHash/nickname；User.email 唯一索引仍保留。不得在 Calendar transaction 内写 User。
+- seed-admin：先取得同一 email lock，再检查并锁定 active intent；存在 active intent 时必须 fail closed，不得覆盖/接管其密码或 subjectId。无 active intent 时执行 SSO-owned identity upsert；Calendar ADMIN binding/settings 由独立 Calendar owner command 处理。哈希计算和所有网络/Calendar 调用必须在数据库事务外。
+- abandon：SSO email reservation 只能在 Calendar owner 的 close fence 明确确认 ABANDONED 后释放。Calendar ensure 与 close 在 Calendar 域串行化；任何未知/超时结果均保留 SSO reservation 并进入恢复，不得猜测成功或直接删 intent。
+
+#### 8.7.3 Lease、fencing 与恢复扫描
+
+- RegistrationIntent 的并发恢复字段冻结为：`leaseEpoch`（单调递增整数）、`leaseToken`（随机 UUID，非 operator identity）、`leaseExpiresAt`、`nextAttemptAt`、`lastAttemptAt`、`attemptCount`、`publicRetryUntil`、`correlationId`。时间判断统一使用 PostgreSQL `clock_timestamp()`。
+- claim 使用条件 UPDATE / compare-and-swap：仅允许未完成状态且 lease 未持有或已过期的 intent；原子递增 leaseEpoch、写入新 leaseToken 与 leaseExpiresAt。每次 finalize/recovery/terminal state update 都必须同时匹配 intentId、当前 status、leaseEpoch 与 leaseToken；过期 worker 不得提交状态。
+- 恢复扫描先以只读、有限批量查询候选 intentId/email（按 nextAttemptAt、createdAt、intentId 稳定排序），再逐条获取 email advisory lock、锁定 intent row、重新验证状态/lease 并 claim；禁止先 `FOR UPDATE SKIP LOCKED` 锁 intent 再获取 email advisory lock，以免违反全局锁序。
+- 公开重试窗口到期后由数据库时间判定转入 RECOVERY_REQUIRED；不得自动释放 email reservation。reconciliation 默认 dry-run；apply 仍需 trusted operator、approval/change reference、独立 append-only audit sink 与 bounded target。
+- G2 已冻结锁协议与字段语义；具体 SQL/Drizzle schema、约束、索引、claim helper、扫描脚本和运行时代码属于后续 G3/G4，不在本工作包实现。
+
+#### 8.7.4 正式认证主体与消费者清单
+
+| 消费者 | 当前证据 | 目标边界 |
+|---|---|---|
+| Legacy login | `app/api/auth/login/route.ts` 按 User.email 查 User + UserCredential；仅 LEGACY_SCRYPT 可用 retained passwordHash | 只查正式 User；不得查 RegistrationIntent |
+| OPAQUE login start/finish | 两个 OPAQUE login routes 按 User.email 查 UserCredential；真实凭据状态绑定 User ID / credentialVersion | 只查正式 User；dummy 路径不得创建正式状态或 Session |
+| Session resolution | `lib/session.ts` 通过 AuthSession.tokenHash → User inner join，并校验 expiresAt / revokedAt / credentialVersion | Session 的主体仍是 User；RegistrationIntent 不可签发 cookie/session |
+| Session issuance | legacy / OPAQUE persistence 锁 User、复核 credentialVersion，同事务写 AuthSession + LOGIN_SUCCESS；HTTP cookie 在提交后设置 | 仅在 SSO User finalization 后允许；保持 cookie 与 Session 原语不变 |
+| Password reset/change | User email lookup / User row lock；只允许 LEGACY_SCRYPT 修改；递增 credentialVersion、撤销旧 Session | 只作用于正式 User |
+| OPAQUE enrollment/recovery | User + UserCredential + recovery/challenge rows；恢复完成更新凭据版本并撤销相关旧状态 | 只作用于正式 User；RegistrationIntent 不是恢复账户 |
+| Calendar protected API / account/device surfaces | 通过当前 User/session context 获取 subjectId、email、nickname 与 Calendar role；设备/审计绑定现有 session/device | app 迁移后经批准的 OIDC ApplicationSession/SDK 边界消费身份；不得跨 app 读取 SSO 私有 DB |
+
+认证主体不变量：**只有正式 SSO User 是可登录身份与 Session subject。RegistrationIntent、Calendar provisioning receipt、Calendar role binding 均不是认证主体。** 不允许任何 login、OPAQUE、password reset、session、device、recovery 或 protected API resolver 将 intentId/subjectId reservation 当作 User principal。
+
+#### 8.7.5 G2 验收与 G3 前置
+
+- 本节清单覆盖当前生产 User identity create/email writer、密码/OPAQUE credential mutation、test-only User fixture，以及 legacy/OPAQUE login、Session、reset/recovery 与受保护资源消费者。
+- G3 必须为 canonical email normalizer、advisory-lock key derivation、reserve/finalize/seed-admin/abandon lock order、lease CAS/fencing、恢复扫描和 active email/subject uniqueness 建立正负向 PostgreSQL tests；并发测试必须使用真实独立连接，不得用单连接事务伪造并发。
+- 必须验证注册与 seed-admin 同 email 竞争只有一个合法终态；两个不同 email 不互相阻塞（除 hash collision 可允许偶发额外串行）；intent retry 不创建新 subjectId；错误凭据不触发 Calendar；stale lease 无法 finalize；Calendar ensure/close 只能一个终态胜出；未知 receipt 保留 reservation。
+- 必须验证全部认证消费者仅接受 User principal，且 intent 状态变化不会创建 Session/cookie、不会被登录查询命中。
+- G2 文档冻结不等于 runtime 实现。G3 saga policy tests、pool/transaction/test rollback admission 和精确 PR Shared CI 通过前，禁止创建 RegistrationIntent/Calendar receipt schema 或修改生产 writer/consumer。

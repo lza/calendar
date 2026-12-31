@@ -18,6 +18,8 @@ Production-capable maintenance, deployment, backup/restore, key-management, priv
 | `reset-drizzle-database.ts` | `maintenance.database.reset` | Unverified | Operator, exact target DB, explicit confirmation/change ID, pre/post schema fingerprints and outcome |
 | `deploy-ubuntu.sh` | `maintenance.deployment.execute` | Unverified | Trusted CI/SSH actor, deployment/change ID, artifact digest, environment, migration/deployment result |
 | `seed-admin.ts` | `maintenance.admin.seed` | Unverified | Actual operator actor, target environment, created/promoted subject ID, outcome; never treat the seeded admin as the actor |
+
+GOV-ARCH-010 G2 source review confirms that the current seed-admin upsert overwrites the existing password hash and forces ADMIN on email conflict, while also writing Calendar role/settings in the same transaction. Before source migration, it must become root orchestration over SSO identity upsert and Calendar ADMIN/settings provisioning. The SSO identity command must acquire the shared normalized-email advisory lock and fail closed if an active RegistrationIntent exists; it must never preempt or adopt that intent. This is a documented target contract, not an implemented behavior.
 | `seed-china-festivals.ts` | `maintenance.reference.chinafestivals.seed` | Unverified | Operator, target environment, inserted/updated counts, seed revision and outcome |
 | `seed-drizzle-system-data.ts` | `maintenance.systemdata.seed` | Unverified | Operator, target environment, initialized control-data keys and outcome |
 | `register-auth-key-metadata.ts` | `maintenance.authkeys.registry.register` | Unverified | Operator, key IDs, metadata revision and outcome; never key material |

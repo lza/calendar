@@ -7721,3 +7721,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Updated ADR-037, G4 Blueprint, G3 boundary gate status, Platform Decision Register, central traceability matrix, execution ledger and maintenance operation inventory. No Manifest path/owner changes; Manifest remains 498 blobs / 0 REVIEW_REQUIRED (root-tooling 192 / SSO 131 / Calendar 160 / platform-shared 15).
 - No schema, migration, runtime client, route, seed-admin, audit event implementation, operation catalog entry, workspace package or business source was changed. No local DB or local tests were run.
 - GOV-ARCH-010 remains the sole ACTIVE item; Stage 1 G4 IN_PROGRESS. GOV-API-001 CLOSED: 39/39 HTTP methods FULLY_ACCEPTED and 44 audit-failure branches CI_VERIFIED. Current next substep is G2 complete SSO identity writer/email uniqueness/concurrency/seed-admin/login/OPAQUE/session consumer inventory; G3 saga-specific gates follow. PR #72 remains Open / Draft / Unmerged.
+
+
+## 2026-12-31 — GOV-ARCH-010 saga G2 identity writer / consumer inventory frozen
+
+- G1 commit `cf24429fefcb95e6871d5d7538e8acc54b9ca9af` 的 PR Shared CI Run `52913459210` / Job `163816187335` success；PR head 与 branch HEAD 一致，PR #72 仍 Open / Draft / Unmerged。
+- 完成 G2 源码证据盘点：生产身份创建者为 register route/account-registration service 与 seed-admin；OPAQUE test account fixture 有严格本机测试库保护；profile/avatar 是非身份字段更新；password change/reset 与 OPAQUE recovery 是凭据变更路径。
+- 明确现有并发缺口：User.email unique index 只能约束 User 表；未来 RegistrationIntent active-email index 不能单独约束 User 与 intent 跨表唯一。seed-admin 当前冲突时覆盖 passwordHash 并提升 ADMIN，必须与注册预留共用仲裁协议并在 active intent 存在时 fail closed。
+- 冻结 canonical email normalizer（trim + lowercase，254 字符）、PostgreSQL transaction-scoped advisory lock、User/active intent 各自 unique constraints、email → intent → User → UserCredential → dependent auth state 锁序、leaseEpoch/token/expiry fencing 与 DB-clock recovery scanner。详细合同见 ADR-037 §8.7 / Blueprint §130.8。
+- 认证消费者盘点覆盖 legacy/OPAQUE login、Session resolution/issuance、password reset/change、OPAQUE enrollment/recovery、Calendar protected API 与 account/device surfaces；正式 User 是唯一可登录 principal。
+- 本次只更新 ADR、G4 Blueprint、G3 gates、中央追踪矩阵、决策登记册、执行台账与维护操作库存；无 schema/migration/runtime/API/audit catalog/Manifest 变更；未运行本地 DB 或本地测试。
+- G2 设计/证据范围 COMPLETE；G3 saga 自动化门禁与 pool/transaction/test rollback runtime admission 仍待完成。GOV-ARCH-010 继续是唯一 ACTIVE；Stage 1 G4 IN_PROGRESS；GOV-API-001 CLOSED：39/39 methods FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED；PR #72 Open / Draft / Unmerged。
