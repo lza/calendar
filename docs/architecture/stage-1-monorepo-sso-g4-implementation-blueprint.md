@@ -4464,13 +4464,32 @@ If that contract cannot be implemented within the approved G4 boundaries without
 
 #### 已批准的 G0 合同
 
-- 推荐同步、可恢复的跨域 provisioning saga：SSO 先持久化仅 SSO-owned 的 RegistrationIntent（稳定 subjectId、normalized email、password hash、nickname；不创建正式 User）；Calendar 通过 public command 在自己的事务内幂等创建默认 USER role binding、CalendarSettings 与 provisioning receipt；随后 SSO 在自己的事务内创建正式 User、写入原 USER_REGISTERED 审计并消费 intent。
+- 已批准的同步、可恢复跨域 provisioning saga：SSO 先持久化仅 SSO-owned 的 RegistrationIntent（稳定 subjectId、normalized email、password hash、nickname；不创建正式 User）；Calendar 通过 public command 在自己的事务内幂等创建默认 USER role binding、CalendarSettings 与 provisioning receipt；随后 SSO 在自己的事务内创建正式 User、写入原 USER_REGISTERED 审计并消费 intent。
 - 注册 API 只有两个 app commands 都成功后才返回原通用 HTTP 200。Calendar 失败或 SSO finalization/audit 失败均返回原 HTTP 500；失败后 intent 保留，重试复用同一 subjectId。SSO audit failure 时 User 与成功审计 rollback，Calendar provisioning receipt 留作不可访问、可幂等复用的待完成记录；不做跨 app compensation 或异步提前成功。
 - pending intent 的 email uniqueness 与正式 User email uniqueness 必须受同一 SSO-owned reservation/serialization contract 保护；所有 SSO identity writers（含 seed-admin）必须共用该原语。精确锁/约束实现待 G2 writer inventory。
 - scripts/seed-admin.ts 改为 root orchestration：SSO identity upsert 后调用 Calendar ADMIN role/settings provisioning；Calendar 失败时非零退出，缺失 ADMIN binding 必须 fail closed，安全重跑完成缺失步骤。
-- 详细步骤、重试/并发、audit failure、reconciliation、验收矩阵与替代决策见 ADR-037 §8。该方案仍是 G0 proposal，用户未批准前不实施。
+- G1 安全/生命周期合同已冻结，详见 ADR-037 §8.6 与本蓝图 §130.7；G2 writer/consumer inventory 和 G3 自动化门禁仍是实施前置。
 
 #### G0 决策与后续准入
 
 - 用户已明确批准 ADR-037 §8 的同步、可恢复 saga；G0 COMPLETE。数据库层严格 all-or-nothing 不是本次批准范围，若未来需要必须另行修订 ADR-037 并批准受限 transaction coordinator 例外。
 - 当前下一步仅为本工作包内的 G1 安全/生命周期合同冻结，然后 G2 完整 writer/consumer inventory，再完成 G3 自动化门禁与精确 CI。全部通过前，不创建 intent/receipt/role schema、不改 route/事务、不移动业务源码。
+
+
+#### G1 安全与生命周期合同冻结（ADR-037 §8.6）
+
+- RegistrationIntent 是 SSO 内部的非认证临时预留，不是 User、Subject 登录凭据记录或授权主体。唯一允许的敏感字段为规范化 email、现有 KDF passwordHash 与正式 User 创建所需 nickname；不保存明文密码、完整请求、IP/UA、token、session/cookie、OPAQUE/MFA/recovery payload。
+- Calendar owner command 只接收 subjectId、受控 USER/ADMIN provisioning intent 与 correlation/idempotency reference；不得传输 email、nickname、passwordHash 或认证材料。Calendar receipt 不包含 SSO PII/credential。
+- 状态机为 PENDING → RECOVERY_REQUIRED → COMPLETED，或 PENDING/RECOVERY_REQUIRED → ABANDONED。公开凭据重试窗口为 24 小时；窗口到期只进入 RECOVERY_REQUIRED，不自动删 intent、不释放 email reservation。终态 tombstone 仅保留 intentId/subjectId/state/timestamps/correlationId，最长 30 天；完成/放弃时立即擦除 email、nickname、passwordHash。审计事件仍永久保留。
+- 公开重试必须用现有 password verifier 校验；不同/错误凭据不覆盖 intent、不触发 Calendar，外部保持原通用响应。正确凭据复用同一 subjectId；现有 IP/email rate limit 不变。
+- 放弃 pending intent 必须先由 Calendar closeProvisioningReservation(subjectId) 写入不可逆 ABANDONED fence；Calendar ensure 与 close 在域内串行化，确保二者不能双成功。SSO 只有收到 Calendar ABANDONED 后才释放 email reservation。
+- reconciliation 仅由受信任 SSH/CI workload identity 执行；默认 dry-run，apply 需显式授权与 change/approval reference。使用独立 append-only control-plane audit sink，start/terminal run record；sink 不可用即禁止 apply。所有步骤仅调用两个域的 public commands。
+- 详细字段、状态机、并发 fencing、审计 metadata allowlist、运维手册和 G1/G2/G3 验收条件见 ADR-037 §8.6。
+
+#### 130.7 G1 冻结后的准入状态
+
+- G0：方案 B 与同步、可恢复 saga 均已明确批准，COMPLETE。
+- G1：RegistrationIntent 敏感字段、24h retry window、RECOVERY_REQUIRED 保留、终态擦除/tombstone、Calendar close fence、凭据重试、trusted operator reconciliation、独立运维审计与操作手册已冻结，DOCUMENTED / COMPLETE。
+- G2：全部 SSO User writers、email normalization/uniqueness/concurrency、seed-admin 竞争和 login/OPAQUE/session consumers 尚待完整盘点；reservation DB constraint/lock/lease 的具体实现依赖该盘点，PENDING。
+- G3：saga 状态机/凭据/close-vs-ensure/reconciliation/audit-failure 正负向 policy tests、100% coverage 与 Shared CI 尚未实现，PENDING。
+- G4：尚未创建 RegistrationIntent、Calendar receipt/role schema；未修改注册 route、seed-admin、事务或运行时源码。G2/G3 与 pool/transaction/test rollback 准入全部通过精确 CI 前不得开始。

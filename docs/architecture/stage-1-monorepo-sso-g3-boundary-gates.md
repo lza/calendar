@@ -112,8 +112,8 @@ G3 完成条件：
 ### 6.5 准入状态
 
 - ADR-037 静态 migration-authority / app DB import 检查器、正/负向 fixtures 与 Shared CI 集成已实现，并在精确 PR Shared CI Run 52897460168 通过；批准决策文档提交对应 PR Shared CI Run 52904915594 亦 success。静态 ownership G3 子门禁 CI_VERIFIED。
-- 用户已批准 ADR-037 §8 的同步、可恢复 registration/provisioning saga，G0 COMPLETE；但 saga-specific G1 安全/生命周期合同、G2 identity writer/consumer inventory 与 G3 自动化门禁仍须完成。静态 ownership gate 不替代 saga-specific gates。
-- 在 saga G1/G2/G3 与 pool/transaction/test rollback 运行时准入全部完成并通过精确 CI 前，GOV-ARCH-010 不得进入 app-scoped Drizzle runtime/source migration。
+- 用户已批准 ADR-037 §8 的同步、可恢复 registration/provisioning saga，G0 COMPLETE；G1 安全/生命周期合同已在 ADR-037 §8.6 / Blueprint §130.7 冻结并 DOCUMENTED / COMPLETE。G2 identity writer/consumer inventory 与 G3 自动化门禁仍待完成。静态 ownership gate 不替代 saga-specific gates。
+- 在 saga G2/G3 与 pool/transaction/test rollback 运行时准入全部完成并通过精确 CI 前，GOV-ARCH-010 不得进入 app-scoped Drizzle runtime/source migration。
 - 本节不授权创建第六 package、物理 DB split、第二 migration authority、提前 source movement 或未经 G1–G3 准入的 business behavior change。
 
 

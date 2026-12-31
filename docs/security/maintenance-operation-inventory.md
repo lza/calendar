@@ -1,6 +1,6 @@
 # Maintenance Operation Audit Inventory
 
-Status: inventory established; durable audit implementation is still incomplete. This document is a release-control artifact, not a claim that the listed commands already emit audit records.
+Status: inventory established; durable audit implementation is still incomplete. Registration reconciliation is a planned, not-yet-implemented maintenance operation (see final section). This document is a release-control artifact, not a claim that the listed commands already emit audit records.
 
 ## Scope and rule
 
@@ -99,3 +99,17 @@ Additional source-level evidence:
 - Static governance checks are source scanners and do not substitute for runtime/business-outcome evidence.
 
 No script was executed and no DB/key/deployment state was changed. This second pass does not promote any maintenance catalog item from unverified to verified.
+
+
+## Planned maintenance contract — registration provisioning reconciliation (G1 frozen; implementation pending)
+
+ADR-037 §8.6 defines a future root orchestration command for recovering SSO RegistrationIntent and Calendar provisioning. This is a design contract only; no command currently exists and no catalog entry is being claimed as implemented.
+
+- Planned command: reconcile-registration-provisioning.ts; stable operation key: maintenance.registration.reconcile.
+- Before implementation, add the script to config/audit-operation-catalog.json and this inventory in the same complete work package; the existing script-tree/catalog parity gate must remain strict.
+- Trusted actor must come from authenticated SSH principal or CI workload identity. Require stable run ID, target environment, change/approval reference, start and terminal outcome. Never trust a caller-supplied actor string.
+- Default mode is dry-run. Mutating apply requires explicit apply mode, a bounded target/batch, and a durable independent append-only control-plane audit sink. If the sink, trusted identity, approval reference, or exact target cannot be verified, fail closed.
+- Run records may contain operation/step, intentId, subjectId, correlationId, bounded outcome/reason codes and counts only. Never record email, nickname, passwordHash, plaintext credentials, connection strings, tokens, cookies, OPAQUE material, recovery codes, request bodies, or raw exception objects.
+- The command must call only SSO/Calendar public owner commands. It must not import app-private DB clients/schemas/services, issue cross-domain SQL, or execute compensating deletes.
+- Interrupted runs remain visibly incomplete and require explicit reconciliation of the existing run/correlation. The command must report per-subject outcomes and must not report global success when any requested item failed or remained indeterminate.
+- This planned command remains absent from the machine-readable catalog until implementation; adding a catalog row before the script exists would violate the current exact inventory gate.
