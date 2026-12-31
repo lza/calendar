@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { validateLegacyCalendarRoleCompatibilityContract } from "../scripts/lib/legacy-calendar-role-compatibility-policy.mjs";
+import { REQUIRED, validateLegacyCalendarRoleCompatibilityContract } from "../scripts/lib/legacy-calendar-role-compatibility-policy.mjs";
 
 const readDocuments = async () => ({
   adr36: await readFile(new URL("../docs/architecture/ADR-036-oidc-calendar-application-session-boundary.md", import.meta.url), "utf8"),
@@ -39,6 +39,21 @@ test("rejects every missing authoritative clause", async () => {
   assert.equal(errors.length, 34);
   assert.ok(errors.some(error => error.includes("不得默认 USER")));
   assert.ok(errors.some(error => error.includes("G4 runtime / migration 验收")));
+});
+
+
+test("rejects each required authoritative clause independently", async () => {
+  for (const [name, fragments] of Object.entries(REQUIRED)) {
+    for (const fragment of fragments) {
+      const docs = await readDocuments();
+      docs[name] = docs[name].replaceAll(fragment, "");
+      const errors = validateLegacyCalendarRoleCompatibilityContract(docs);
+      assert.ok(
+        errors.some(error => error === name + " is missing required compatibility admission clause: " + fragment),
+        "Expected removal of " + name + " clause to be rejected: " + fragment,
+      );
+    }
+  }
 });
 
 test("rejects G3 documents that claim runtime implementation", async () => {

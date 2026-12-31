@@ -1,4 +1,4 @@
-const REQUIRED = {
+export const REQUIRED = {
   adr36: [
     "## 10. 2026-12-31 — Legacy Calendar Role Compatibility（G0 approved）",
     "现有 SSO User 行中的 role 值仍是旧根应用 Calendar USER | ADMIN 的唯一兼容读取事实来源",
@@ -33,17 +33,17 @@ const REQUIRED = {
     "只能经明确标记的 root compatibility adapter 读取",
     "缺失、未知、不一致或读取失败一律 fail closed",
     "旧根聚合 runtime 不得与正式双 app pools 并存形成第三个 pool",
-    "G3 自动化准入合同仍待实现与精确 CI",
+    "G3 自动化准入合同已实现并由精确 PR Shared CI Run 52948304015 CI_VERIFIED",
   ],
   matrix: [
     "Legacy Calendar Role Compatibility G3 admission contract",
-    "Legacy Calendar Role Compatibility admission PENDING",
-    "G3 saga policy CI_VERIFIED / role compatibility admission PENDING",
+    "Legacy Calendar Role Compatibility admission CI_VERIFIED",
+    "G3 saga policy CI_VERIFIED / role compatibility admission CI_VERIFIED",
   ],
   decisionRegister: [
     "ADR-036（过渡读取补充）",
     "用户于 2026-12-31 APPROVED",
-    "G3 自动化 admission gate PENDING",
+    "G3 自动化 admission gate CI_VERIFIED（PR Shared CI Run 52948304015）",
   ],
 };
 

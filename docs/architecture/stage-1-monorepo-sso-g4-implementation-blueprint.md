@@ -4528,7 +4528,7 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - 这是限于 Stage 1 G4 的表级 raw-SQL capability，不是 Calendar 获得统一审计账本所有权，也不是永久跨域访问许可。不得以此例外保留 root aggregate Drizzle runtime 或跨 app 私有 import。
 - Stage 6/7 物理 DB 分离必须移除直接 INSERT，改为 Calendar-owned Outbox 与 Calendar 业务状态同事务提交，再由受控投递器调用 SSO audit receiver；必须覆盖幂等、重试、告警、死信/恢复、审计完整性与 fail-closed。不得无审计双写或自动延长例外。
 - 本次仅冻结边界；pool/transaction/test rollback runtime admission 通过前，不修改 Calendar audit writer、schema、route、migration 或业务事务。G4 验收必须验证参数化/限定 INSERT、所属事务原子性、audit-failure rollback、ACL 与 metadata allowlist。
-- 本例外 APPROVED；本提交通过精确 CI 后才可记为 DOCUMENTED / CI_VERIFIED。尚未 IMPLEMENTED。
+- 本例外 APPROVED / DOCUMENTED / CI_VERIFIED（PR Shared CI Run 52948304015 的 AuthAuditEvent ownership/ACL static policy gate）；尚未 IMPLEMENTED。
 
 ## 130.12 — Legacy Calendar Role Compatibility（2026-12-31，G0 approved）
 
