@@ -1112,6 +1112,13 @@
       "reason": "Static repository policy check; no runtime data access."
     },
     {
+      "script": "scripts/check-legacy-calendar-role-compatibility-contract.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only G3 validation of the approved Legacy Calendar Role Compatibility contract across ADRs, G3 gates, blueprint, traceability matrix and decision register; no runtime data access."
+    },
+    {
       "script": "scripts/check-legacy-prisma-migrations.mjs",
       "classification": "repository-validation",
       "auditRequired": false,
@@ -1212,6 +1219,13 @@
       "auditRequired": false,
       "implementationStatus": "read-only",
       "reason": "Pure aggregation of integration-test and cleanup subprocess outcomes; no database access, external side effects or protected business-data access."
+    },
+    {
+      "script": "scripts/lib/legacy-calendar-role-compatibility-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure deterministic validation of the Legacy Calendar Role Compatibility G3/G4 policy clauses and pre-runtime boundary; no database access, external side effects or protected business-data access."
     },
     {
       "script": "scripts/lib/monorepo-boundary-policy.mjs",

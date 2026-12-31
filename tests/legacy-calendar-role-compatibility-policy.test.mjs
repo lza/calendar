@@ -38,7 +38,7 @@ test("rejects every missing authoritative clause", async () => {
   const errors = validateLegacyCalendarRoleCompatibilityContract(docs);
   assert.equal(errors.length, 34);
   assert.ok(errors.some(error => error.includes("不得默认 USER")));
-  assert.ok(errors.some(error => error.includes("G4 负责实际 HTTP")));
+  assert.ok(errors.some(error => error.includes("G4 runtime / migration 验收")));
 });
 
 test("rejects G3 documents that claim runtime implementation", async () => {
