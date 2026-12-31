@@ -7632,3 +7632,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 
 - Approval-registration documentation CI attempt: commit `b4d1c827760d0145e7d513e882c607377f82c271` Push Run `52881884333` succeeded; PR Shared CI Run `52881889918` / Job `163712370043` failed at `Validate document lifecycle registry` because the registry checker intentionally permits only AUTHORITATIVE / ACTIVE / HISTORICAL_SUPERSEDED / EXECUTION_LEDGER and does not define APPROVED as a lifecycle status. ADR decision approval is recorded separately in the platform decision register and ADR body; corrected the document lifecycle classification to AUTHORITATIVE without changing the approved decision or relaxing the checker.
+
+
+## 2026-12-31 — GOV-ARCH-010 SSO session resolver consumer source audit
+
+- Audited direct imports/calls against branch SHA ddc0f42a92997d6c00d2b7349ccf1af040d33bb9. Exact inventory: **28 page/API modules** (6 pages + 22 API Route Handlers) and 2 infrastructure call sites (app/layout.tsx, lib/security/sso-sdk-compat.ts). ADR-036's earlier 14-entry estimate is superseded; the complete path inventory is in ADR-036 §9.
+- Field-level evidence: Calendar pages/API consume Subject identity and Calendar USER | ADMIN role; Calendar audit calls pass current sessionId and deviceId; account device surfaces use deviceOwnerId; device-enrollment endpoints require credentialVersion. SSO login/OPAQUE registration/logout routes invoke session issue/revoke operations.
+- lib/session.ts is not a movable leaf: it imports the aggregate root Drizzle client and AuthSession/User/UserCredential/AuthDevice schema, validates credential version, owns the current SSO cookie and writes/revokes SSO audit/session state. The root DB schema/client remains shared across SSO and Calendar at this G4 boundary.
+- Disposition: evidence review complete for the direct session-resolver consumer surface; no source move, endpoint, cookie, schema, migration, DB topology or runtime behavior change. Calendar adapter and role mapping must be implemented and accepted before deleting the legacy resolver. No cross-app private imports or hidden root compatibility bypass may be introduced.
+- GOV-ARCH-010 remains the sole ACTIVE item. Stage 1 G4 remains IN_PROGRESS; Stages 2–10 remain NOT_STARTED. GOV-API-001 remains CLOSED at 39/39 FULLY_ACCEPTED, 44 audit-failure branches CI_VERIFIED. Manifest remains 502 tracked blobs / 0 REVIEW_REQUIRED. PR #72 remains Open / Draft / Unmerged.
+- The exact source-audit documentation commit must pass its own Push CI and PR Shared CI before selecting or activating any subsequent work item. No local DB or local test execution is claimed.

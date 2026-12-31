@@ -14,9 +14,6 @@ importers:
       '@carve-time/sso-contracts':
         specifier: workspace:*
         version: link:packages/sso-contracts
-      '@carve-time/sso-sdk':
-        specifier: workspace:*
-        version: link:packages/sso-sdk
       '@serenity-kit/opaque':
         specifier: 1.1.0
         version: 1.1.0
@@ -96,11 +93,7 @@ importers:
       zod:
         specifier: ^4.1.12
         version: 4.6.7
-  packages/sso-sdk:
-    dependencies:
-      '@carve-time/sso-contracts':
-        specifier: workspace:*
-        version: link:packages/sso-contracts
+  packages/sso-sdk: {}
 packages:
 
   '@alloc/quick-lru@5.3.0':

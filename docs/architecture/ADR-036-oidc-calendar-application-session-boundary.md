@@ -7,7 +7,7 @@
 
 ## 1. 背景与必须解决的问题
 
-当前 Calendar 的 14 个页面/API 入口仍依赖根目录 `lib/session.ts`。该 resolver 从聚合 Drizzle 数据库读取 SSO AuthSession、User、UserCredential 和 AuthDevice，并返回：
+当前源码核对发现共有 **28 个页面/API 模块**直接依赖根目录 `lib/session.ts`：6 个页面与 22 个 API Route Handler（其中 7 个位于 /api/auth，其余 15 个位于 account/admin/calendar 等路径）。此外，根布局 app/layout.tsx 与 lib/security/sso-sdk-compat.ts 还有 2 个基础设施调用点。该数量以 2026-12-31 的分支源码逐文件核对为准，取代早期盘点中的 14 个入口估计。该 resolver 从聚合 Drizzle 数据库读取 SSO AuthSession、User、UserCredential 和 AuthDevice，并返回：
 
 - Subject identity/profile：`user.id`、email、nickname、avatar、Calendar 旧 `user.role`；
 - SSO 内部会话字段：`sessionId`、`credentialVersion`；
@@ -84,7 +84,7 @@ ApplicationSession 不包含 SSO AuthSession ID、SSO Cookie/token、credentialV
 
 1. **当前 GOV-ARCH-010 设计准入：** 完成并批准本 ADR；确认 OIDC claims、client authentication、sid/back-channel revocation、Calendar role migration、session lifetime、audit/route/test contract。
 2. **SSO ownership migration（当前 G4 Batch 3）：** SSO OIDC Provider、issuer/client registration、code/token/JWKS/logout 与平台审计实现随 SSO ownership 迁入；保持当前 OPAQUE 内部认证与既有 SSO AuthSession 语义。不能把 Calendar role、Calendar ApplicationSession 或 Calendar DB schema 迁入 SSO。
-3. **Calendar session compatibility adapter（Batch 3 的必要接入前置）：** 在根目录 Calendar 仍可运行的前提下，完成 Calendar BFF OIDC callback、Calendar-owned ApplicationSession、role 数据隔离、logout/back-channel handler 与旧 14 个消费者的等价替换；此适配先于删除旧 SSO resolver，且不等同于完整 Calendar workspace ownership migration。
+3. **Calendar session compatibility adapter（Batch 3 的必要接入前置）：** 在根目录 Calendar 仍可运行的前提下，完成 Calendar BFF OIDC callback、Calendar-owned ApplicationSession、role 数据隔离、logout/back-channel handler 与上述 28 个页面/API 模块及两个基础设施调用点的等价替换；此适配先于删除旧 SSO resolver，且不等同于完整 Calendar workspace ownership migration。
 4. **Calendar ownership migration（G4 Batch 4）：** 将上述已独立的 Calendar session/role/业务实现整体迁入 `apps/calendar`，不再依赖 SSO 私有实现。
 5. **物理 PostgreSQL 实例/凭据/备份/迁移器隔离仍属于 Stage 6/7。** G4 不拆物理数据库，不创建跨库 FK/FDW/dblink，不允许 Calendar 访问 SSO DB；当前聚合 DB 只是过渡研发结构，不构成最终部署架构。
 
@@ -161,6 +161,59 @@ ApplicationSession 不包含 SSO AuthSession ID、SSO Cookie/token、credentialV
 
 ## 8. 当前状态
 
-- 用户已批准“先完成身份交换与 Calendar ApplicationSession 的 G0–G3 准入设计，再进行 SSO ownership migration”的执行顺序。
-- 本 ADR 为协议设计提案；G0 详细参数仍待用户批准，G1/G2 为提案级完成，G3 自动化门禁尚未实现。
-- GOV-ARCH-010 保持唯一 ACTIVE / BLOCKED；无源代码、route、schema、migration、cookie 或 runtime 变更。
+- 用户已批准“先完成身份交换与 Calendar ApplicationSession 的 G0–G3 准入设计，再进行 SSO ownership migration”的执行顺序，并于 2026-12-31 批准本 ADR 的核心协议架构。
+- G0 核心架构 COMPLETE / APPROVED；G1 COMPLETE / DOCUMENTED；G2 COMPLETE / MAPPED；G3 自动化门禁 DESIGN_COMPLETE。G3 runtime/HTTP/E2E/PostgreSQL 测试必须随对应实现工作包完成，不因本次文档 CI 而视为通过。
+- confidential client authentication method、TTL/clock skew、Cookie 精确参数、ApplicationSession 与 role-binding schema/provisioning、Back-Channel Logout retry/dead-letter/recovery 阈值、JWKS/key rotation/cache 参数及新增 routes/catalog 仍须在对应 runtime work package 的 G0/G1 冻结；不得推断默认值。
+- GOV-ARCH-010 保持唯一 ACTIVE；下一步为完成 SSO ownership migration 的源码证据审查与实施准备。不得在 Calendar OIDC callback、Calendar-owned ApplicationSession、role mapping、local logout 与 Back-Channel Logout adapter 实现并验收前删除旧 resolver。
+- 本次源码证据快照发现 28 个页面/API 模块与 2 个基础设施调用点依赖 lib/session.ts，详见 §9。尚未移动源码或改变 route/schema/migration/cookie/runtime。
+
+## 9. 2026-12-31 源码消费者证据快照
+
+本节记录对分支 ddc0f42a92997d6c00d2b7349ccf1af040d33bb9 的直接导入核对。计数只代表源码模块直接调用/导入 lib/session.ts，不代表这些模块均应迁入同一 workspace，也不代表迁移已完成。
+
+### 9.1 页面消费者（6）
+
+- app/account/page.tsx
+- app/admin/china-festivals/page.tsx
+- app/admin/festivals/page.tsx
+- app/admin/holidays/page.tsx
+- app/calendar/[year]/festivals/page.tsx
+- app/calendar/[year]/page.tsx
+
+### 9.2 API Route Handler 消费者（22）
+
+- app/api/account/avatar/route.ts
+- app/api/account/devices/route.ts
+- app/api/account/devices/[deviceId]/route.ts
+- app/api/account/opaque-recovery-codes/route.ts
+- app/api/account/password/route.ts
+- app/api/account/profile/route.ts
+- app/api/admin/annual-schedules/[id]/route.ts
+- app/api/admin/annual-schedules/import/route.ts
+- app/api/admin/china-festivals/[id]/route.ts
+- app/api/admin/china-festivals/route.ts
+- app/api/admin/holiday-rules/[id]/route.ts
+- app/api/admin/holiday-rules/import/route.ts
+- app/api/auth/device-enrollment/finish/route.ts
+- app/api/auth/device-enrollment/start/route.ts
+- app/api/auth/login/route.ts
+- app/api/auth/logout/route.ts
+- app/api/auth/opaque/login/finish/route.ts
+- app/api/auth/opaque/registration/finish/route.ts
+- app/api/auth/opaque/registration/start/route.ts
+- app/api/festivals/[id]/route.ts
+- app/api/festivals/route.ts
+- app/api/settings/route.ts
+
+### 9.3 基础设施调用点（2）
+
+- app/layout.tsx 调用 getCurrentUser()。
+- lib/security/sso-sdk-compat.ts 调用 getCurrentAuthSessionContext()，承担现有兼容适配。
+
+### 9.4 迁移影响
+
+- Calendar 页面/API 使用 Subject ID 与 Calendar 角色进行页面/操作授权，并将当前 SSO sessionId / deviceId 传入 Calendar 审计上下文；账户设备页面与撤销路由还使用 deviceId / deviceOwnerId 判断当前会话与设备归属。
+- SSO 认证 API 直接使用 createAuthSession、createOpaqueAuthSession、destroyAuthSession 等根目录会话写入/撤销能力。
+- lib/session.ts 自身依赖根目录聚合 Drizzle client、SSO AuthSession/User/UserCredential/AuthDevice 表、认证版本校验及审计持久化。单纯移动文件会保留或制造跨应用私有依赖，不构成所有权迁移。
+- 后续必须按调用点分别确定：Calendar ApplicationSession ID 如何替代审计关联中的 SSO session ID；哪些设备关联应改为 Calendar-owned 关联、哪些应删除；SSO credentialVersion/device-owner 语义留在 SSO 内部；Calendar role 必须独立归属 Calendar。
+- 本节不授权新增 endpoint、cookie/token 方案、数据库/Drizzle 拆分、业务源码移动或跨应用私有导入。参数冻结与实现仍按本 ADR §6.2、§127 G3 及对应工作包执行。

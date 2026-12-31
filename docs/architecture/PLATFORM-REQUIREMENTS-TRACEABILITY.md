@@ -830,3 +830,11 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - The current SSO-owned `lib/session.ts` is still a direct dependency of Calendar page/API entry points. Calendar consumes Subject identity plus Calendar role, sessionId and deviceId for authorization/audit correlation. The accepted SDK deliberately exports only SubjectId and safe browser account fields; it must not carry SSO AuthSession internals or Calendar roles.
 - Calendar ApplicationSession and an approved trusted identity-exchange protocol do not yet exist. The root Drizzle pool/schema/migration stream is still aggregated across SSO and Calendar. Moving SSO session/schema/runtime now would break Calendar behavior or violate G3 through shared private imports/database access.
 - No endpoint, cookie/token scheme, route method, audit event, database migration or source file was added/moved. Manifest remains 501 blobs / 0 REVIEW_REQUIRED. The next action is an explicit architecture resolution, followed by the existing G0–G3 approval/test sequence; Calendar migration and root convergence remain inactive.
+
+
+## GOV-ARCH-010 — 2026-12-31 session resolver consumer evidence correction
+
+- Source snapshot: branch commit ddc0f42a92997d6c00d2b7349ccf1af040d33bb9.
+- Direct lib/session.ts consumers: **28 page/API modules** (6 pages + 22 Route Handlers), plus 2 infrastructure call sites (app/layout.tsx, lib/security/sso-sdk-compat.ts). The earlier 14-entry estimate in ADR-036 is superseded by the enumerated source evidence in ADR-036 §9.
+- Consumer requirements include Subject identity, Calendar role, SSO session/device audit correlation, credentialVersion for device enrollment, and deviceOwnerId for device-session revocation. These are distinct ownership concerns and must not be collapsed into the SubjectId-only SDK.
+- No source/route/schema/migration/cookie/runtime change was made. GOV-ARCH-010 remains the sole ACTIVE item; Stage 1 G4 remains IN_PROGRESS. GOV-API-001 remains CLOSED at 39/39 FULLY_ACCEPTED and 44 CI_VERIFIED audit-failure branches.

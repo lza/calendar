@@ -2,22 +2,5 @@
   "name": "@carve-time/sso-sdk",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
-  "exports": {
-    "./server": {
-      "types": "./src/server/index.ts",
-      "node": "./src/server/index.ts",
-      "import": "./src/server/index.ts",
-      "default": "./src/server/index.ts"
-    },
-    "./browser": {
-      "types": "./src/browser/index.ts",
-      "browser": "./src/browser/index.ts",
-      "import": "./src/browser/index.ts",
-      "default": "./src/browser/index.ts"
-    }
-  },
-  "dependencies": {
-    "@carve-time/sso-contracts": "workspace:*"
-  }
+  "type": "module"
 }

@@ -588,7 +588,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     const recoveryCodeStart = await jsonRequest(`${baseUrl}/api/auth/opaque/recovery/start`, {
       email: recoveryCodeAuditFailureUser.email,
     });
-    assert.equal(recoveryCodeStart.status, 200, `recovery-code start failed: ${await recoveryCodeStart.clone().text()}\nNext.js server output:\n${serverOutput}`);
+    assert.equal(recoveryCodeStart.status, 200);
     await waitForCondition(async () => smtpSink.messages.some((message) =>
       message.includes("/opaque-recovery/confirm#token=") && message.includes(recoveryCodeAuditFailureUser.email)),
     "recovery-code failure fixture email");

@@ -4349,3 +4349,14 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - 先迁移 SSO 所有权与 OIDC Provider 能力，Calendar 继续通过稳定 OIDC 协议接入；随后完成 Calendar-owned adapter，再进入 Calendar workspace ownership migration。G4 不拆物理数据库；Stage 6/7 才执行物理隔离。
 - GOV-AUDIT-002 Outbox runtime 未验收前，Calendar ApplicationSession 与审计不能以跨库直写、事务内 HTTP 或 best-effort logging 代替可靠 Outbox。
 - GOV-API-001 保持历史 CLOSED 基线：31 Route Handler files / 39 methods、39/39 FULLY_ACCEPTED、44 audit-failure branches CI_VERIFIED；OIDC 新增 methods 作为单独 delta 登记。
+
+
+## 128. GOV-ARCH-010 — SSO session resolver 源码消费者核对（2026-12-31）
+
+- 以分支 SHA ddc0f42a92997d6c00d2b7349ccf1af040d33bb9 为审查基线，逐文件核对 lib/session.ts 的直接导入与调用。
+- 实际发现 28 个页面/API 模块：6 个页面、22 个 Route Handler；另有 app/layout.tsx 与 lib/security/sso-sdk-compat.ts 两个基础设施调用点。该证据修正 ADR-036 早期“14 个页面/API 入口”的估计；不改变 GOV-API-001 已关闭基线。
+- 28 个页面/API 模块清单与字段影响映射见 ADR-036 §9；不得在蓝图另建第二套 Manifest 或平行调用点清单。
+- 调用点依赖并非单一身份字段：Calendar 页面/API 使用 Subject ID、Calendar role，并把 SSO session/device correlation 传给 Calendar audit；账户设备页面/撤销逻辑还依赖 deviceOwnerId；SSO 认证路由使用 session issue/revoke 能力。
+- lib/session.ts 依赖聚合根 Drizzle client、AuthSession/User/UserCredential/AuthDevice schema、credentialVersion 检查、session cookie 与 SSO audit persistence。SSO app 目前尚无独立可运行 runtime；不能将单文件移动视为完成迁移。
+- 处置：本次仅完成证据校正与迁移准备；不移动源码、不改 API/cookie/schema/migration、不建立第六 workspace、不拆 Stage 6/7 的物理数据库。逐调用点兼容替换必须依赖 Calendar-owned ApplicationSession/role mapping 适配通过实际 HTTP/DB 验收后，才能移除旧 resolver。
+- 当前 GOV-ARCH-010 仍是唯一 ACTIVE；Stage 1 G4 IN_PROGRESS；GOV-API-001 CLOSED（39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED）。本次文档变更不改变十阶段 × G0–G4 的完成状态。
