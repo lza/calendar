@@ -7924,3 +7924,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Checker output identified three required exact clauses omitted when the GOV-ARCH-010 central matrix row was rewritten for the executor-closure status. The approved decision, Blueprint clauses, checker and implementation were not invalidated; the failure is a central-matrix evidence-preservation omission.
 - Restored the three exact already-verified clauses, including the accepted Legacy Calendar Role Compatibility G3 PR Shared CI Run `52948304015`. No policy/checker relaxation, source/runtime/schema/migration/route change or local DB/test execution.
 - This is a documentation correction within the same GOV-ARCH-010 work package. The corrected commit must pass its own exact PR Shared CI before proceeding. PR #72 remains Open / Draft / Unmerged.
+
+
+## 2026-12-31 — GOV-ARCH-010 pool admission matrix evidence correction
+
+- The corrected HEAD after restoring Legacy Calendar Role Compatibility clauses passed that G3 checker, then PR Shared CI Run `52968623099` failed at `Enforce pool, transaction and rollback G3 static admission contract`.
+- The checker identified four exact pool/transaction/rollback evidence clauses missing from the rewritten GOV-ARCH-010 central matrix row and one exact `G4 runtime acceptance PENDING` status missing from ADR-037's Decision Register row. The underlying approved G1/G3 contract, checker and implementation were unchanged.
+- Restored the exact canonical phrases from ADR-037 §9.1, Blueprint §130.10.1 and the previously CI-verified pool G3 checker record. Preserved the Legacy Calendar Role Compatibility clauses restored in the preceding correction. No checker/policy relaxation, runtime/source/schema/migration/route changes or local DB/tests.
+- This is a second documentation-only correction within the same GOV-ARCH-010 work package. The corrected exact-head PR Shared CI must pass before any further implementation proceeds. PR #72 remains Open / Draft / Unmerged.
