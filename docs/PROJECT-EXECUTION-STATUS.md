@@ -7851,3 +7851,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Exact PR Shared CI Run `52952188329` failed at the new checker only. The failure was two non-canonical paraphrases in checker expected fragments: Blueprint says “nested service calls” rather than “nested services”; Blueprint says “wraps each ordinary PostgreSQL test in one outer transaction” rather than the checker’s reordered wording. Existing earlier governance checks passed. Coverage test and downstream tests were skipped because the checker is a required preceding step.
 - Corrective action is limited to aligning those two checker fragments to the unchanged normative Blueprint text. No policy requirement was relaxed, no runtime/source/schema/route/migration was changed, and no local tests or local DB are claimed.
 - G3 remains PENDING until the corrected exact PR Shared CI passes. G4 runtime acceptance remains PENDING. GOV-ARCH-010 is still the only ACTIVE work item; PR #72 remains Open / Draft / Unmerged.
+
+## 2026-12-31 — GOV-ARCH-010 pool lifecycle G3 checker status-fragment correction
+
+- Corrective CI Run `52952707659` again reached the new pool/transaction/rollback checker and failed on one stale expected matrix status fragment. The matrix had already been updated to explicitly say `G3 CI_VERIFIED pending`, while the policy expected `G3 acceptance PENDING`; the decision-register fragment was valid.
+- Corrected the matrix status to the unambiguous `G3 static admission CI_PENDING` and aligned the policy's required fragment. This is a documentation/status wording correction; no normative pool/transaction/rollback clause is relaxed.
+- Prior checker canonical wording corrections remain in place. G3 acceptance remains PENDING until the next exact Shared CI succeeds; G4 runtime remains PENDING.

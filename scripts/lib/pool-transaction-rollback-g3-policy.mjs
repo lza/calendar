@@ -45,7 +45,7 @@ export const REQUIRED = {
   matrix: [
     "pool lifecycle/transaction/rollback G1 contract DOCUMENTED（ADR-037 §9.1 / Blueprint §130.10.1）",
     "pool lifecycle G3 checker implemented at commit a57065b1",
-    "G3 acceptance PENDING",
+    "G3 static admission CI_PENDING",
     "G4 runtime admission 待验证 pool 数量/max/close、事务注入、逐用例 rollback",
     "pool lifecycle contract G3 PENDING",
     "G4 pool/transaction/test rollback runtime admission PENDING",
