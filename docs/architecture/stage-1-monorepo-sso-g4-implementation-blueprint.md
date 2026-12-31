@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已 CLOSED：实现 PR Shared CI Run 52787144859 与关闭记录 PR Shared CI Run 52789015107 均 46/46。GOV-ARCH-010 Batch 3 SSO ownership migration 为唯一 ACTIVE，但因 Calendar 仍直接依赖 SSO session/DB 私有实现而 BLOCKED；已完成 ADR-036 OIDC + Calendar ApplicationSession G0–G3 准入提案，详细参数待用户批准；当前不移动源码。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership（GOV-ARCH-010，当前 BLOCKED，待会话边界决策）→ Batch 4 Calendar ownership → Batch 5 root convergence；不得以破坏 SDK 安全边界或放宽 G3 的方式强行推进。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie/DB，不提前拆分物理数据库或改变 ORM/migration 权威。
+> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已 CLOSED：实现 PR Shared CI Run 52787144859 与关闭记录 PR Shared CI Run 52789015107 均 46/46。GOV-ARCH-010 Batch 3 SSO ownership migration 为唯一 ACTIVE；ADR-036 核心架构已获批准，G0/G1/G2 完成、G3 设计完成。已对 Manifest 中全部 131 个 SSO 资产完成逐文件源码/import 审查，但发现 Calendar role、CalendarSettings、safe-redirect schema、统一审计目录与聚合 Drizzle runtime 的跨域依赖；在明确 DB runtime/package 边界及拆分处置前不移动源码。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership（GOV-ARCH-010，当前 BLOCKED，待会话边界决策）→ Batch 4 Calendar ownership → Batch 5 root convergence；不得以破坏 SDK 安全边界或放宽 G3 的方式强行推进。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie/DB，不提前拆分物理数据库或改变 ORM/migration 权威。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -4360,3 +4360,52 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - lib/session.ts 依赖聚合根 Drizzle client、AuthSession/User/UserCredential/AuthDevice schema、credentialVersion 检查、session cookie 与 SSO audit persistence。SSO app 目前尚无独立可运行 runtime；不能将单文件移动视为完成迁移。
 - 处置：本次仅完成证据校正与迁移准备；不移动源码、不改 API/cookie/schema/migration、不建立第六 workspace、不拆 Stage 6/7 的物理数据库。逐调用点兼容替换必须依赖 Calendar-owned ApplicationSession/role mapping 适配通过实际 HTTP/DB 验收后，才能移除旧 resolver。
 - 当前 GOV-ARCH-010 仍是唯一 ACTIVE；Stage 1 G4 IN_PROGRESS；GOV-API-001 CLOSED（39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED）。本次文档变更不改变十阶段 × G0–G4 的完成状态。
+
+
+## 129. GOV-ARCH-010 — SSO 资产完整源码/import 审查与迁移阻塞证据（2026-12-31）
+
+### 129.1 审查范围与证据基线
+
+- 审查基线为分支精确 HEAD `022a7c72267d021f071017ce00fccc918fac7f42`。逐一读取并检查 Canonical Manifest 中全部 **131 个 owner=SSO** 路径的源码/配置/测试内容及直接 import 声明；未以目录名推断所有权。
+- 资产构成：6 个页面、22 个 Route Handler 文件、6 个 UI 组件、1 个 SSO workspace manifest、1 个 audit operation catalog、7 个其他 lib 文件、6 个 SSO schema 模块、37 个 security 模块、9 个维护脚本、36 个测试文件，共 131 项；全部原始 disposition 为 PROPOSED。
+- Manifest 当前仓库快照：494 tracked blobs；owner counts root-tooling=188 / SSO=131 / Calendar=160 / platform-shared=15；0 REVIEW_REQUIRED。将本次发现的拆分前置标记为 splitRequired=true，仍保留 PROPOSED，不伪称所有权迁移已完成。
+- 本节是逐文件直接依赖/职责审查，不声称已完成全仓 AST 传递依赖图、动态 import、完整 transaction call graph 或运行时路由部署拓扑。已有 G3 静态边界门禁仍是最终自动化证据。
+
+### 129.2 SSO 资产和消费者证据
+
+- SSO 页面/API/UI：6 pages + 22 Route Handler files + 6 components；现有 SSO 路由与页面仍位于根 Next.js App Router。登录/注册/账户/设备/OPAQUE/密码恢复的实际 HTTP 路径和行为属于既有兼容面，不得在 G4 顺带改写。
+- SSO 数据/服务：6 个 auth schema modules、37 个 security modules 和 7 个其他 lib modules。路由及服务广泛导入根 `lib/db/client.ts` 与聚合 `lib/db/schema`；`lib/session.ts` 另依赖 Next cookies、AuthSession/UserCredential/AuthDevice、credentialVersion 与 SSO audit persistence。
+- Session consumer 交叉证据沿用 ADR-036 §9：28 个页面/API 模块（6 pages + 22 Route Handlers）和 2 个基础设施调用点（`app/layout.tsx`、`lib/security/sso-sdk-compat.ts`）。Calendar 仍需要旧 context 中的 Subject identity、Calendar role、session/device audit correlation、credentialVersion 或 deviceOwnerId；不得将这些内部字段扩入 SubjectId-only SDK。
+- 维护与测试：9 个 SSO scripts、36 个 SSO tests；当前 root `package.json` 统一拥有命令、依赖和 Next.js build/test 入口，`apps/sso/package.json` 只有 private/type=module 基础声明，没有 scripts、dependencies、Next config 或独立 app runtime。HTTP 测试仍启动根 Next.js app，PostgreSQL 测试复用根 DB schema/client 与测试 helper。迁移时必须整体保留 test fixtures、rollback、isolated HTTP process、key-file fixture 和清理语义。
+
+### 129.3 已证实的跨域耦合（必须先拆分或形成显式兼容边界）
+
+1. **Calendar role 混入 SSO identity：** `lib/db/schema/auth-core.ts` 的 `User.role` 使用 `UserRole`；`lib/schemas/auth.ts` 的 `AuthUser` 暴露 USER/ADMIN；`app/login/page.tsx` 与 `app/register/page.tsx` 直接按 role 选择 Calendar redirect。该 role 是 Calendar app role，不是 SSO universal role。
+2. **Calendar schema 被 SSO 页面消费：** login/register 页面从 `lib/schemas/calendar.ts` 导入 `sessionRedirectSchema`。迁移前应将纯 safe-redirect contract 从 Calendar 业务 schema 中分离；不能把整个 Calendar schema 引入 SSO app 或 SDK。
+3. **账户创建跨域写入：** `lib/security/account-registration.ts` 在创建 SSO User 的同一事务中写入 Calendar `CalendarSettings`，并写入现有审计事件。直接移动该服务会使 SSO app 依赖 Calendar schema；拆分时必须明确一致性/失败补偿或同库事务边界，保留注册 API 的既有原子性与失败语义。
+4. **管理员种子跨域写入：** `scripts/seed-admin.ts` 同时 upsert SSO User、设置 Calendar ADMIN role 并创建 CalendarSettings。应由根维护编排分别调用 SSO identity seed 与 Calendar role/settings provisioning；不能把 Calendar provisioning 迁入 SSO。
+5. **会话 resolver 混合上下文：** `lib/session.ts` 是 SSO-owned session authority，但返回值包含 Calendar role 和 SSO session/device/credential internals。ADR-036 已批准 Calendar OIDC ApplicationSession 与 role isolation；旧 resolver 必须保留到 Calendar callback/session/role/logout/back-channel adapter 通过实际 HTTP+DB 验收。
+6. **审计目录跨域：** `config/audit-operation-catalog.json` 声明 scope=calendar-api，39 个 operation entries 中覆盖 23 个 auth/account operations 与 16 个 Calendar/admin operations。它是当前根应用的合并目录；迁移时需要明确 per-app ownership/目录分区，但不得更名、删除或重写已验收的 operationKey，GOV-API-001 仍维持 39/39 基线。
+7. **数据库运行时聚合：** 根 `lib/db/client.ts` 是单一 pg.Pool + Drizzle instance，`lib/db/schema/index.ts` 聚合 Calendar 与 SSO 表；单一 Drizzle migration authority 继续保留。G4 禁止物理数据库拆分与独立 migration histories，Stage 6/7 才处理物理 DB ownership。当前 SSO 业务源码大量直接导入该 root runtime/schema；既不能跨 app 私有 import，也不能把聚合 client/schema 原样复制到 apps/sso。
+8. **审计所有权与账户数据：** account/profile/device 服务使用 AuthAuditEvent 与旧 session correlation；其中 account/profile audit operationKey 沿用 calendar.account.* 命名。迁移必须保留 event type、operationKey、审计失败 rollback 与调用方语义，并按 ADR-036 分清 SSO authentication audit 与 Calendar ApplicationSession audit/outbox，不得仅按目录搬动。
+
+### 129.4 Manifest 处置
+
+- 对以下 9 项设置 `splitRequired=true` 并保留 PROPOSED：`app/login/page.tsx`、`app/register/page.tsx`、`lib/schemas/calendar.ts`、`lib/db/schema/auth-core.ts`、`lib/schemas/auth.ts`、`lib/security/account-registration.ts`、`scripts/seed-admin.ts`、`config/audit-operation-catalog.json`、`lib/session.ts`。
+- 原本已标记 splitRequired 的 root aggregate database client/schema/enums 继续保持；未将任何路径标记为 REVIEW_REQUIRED，因为本轮已确认这些依赖和其责任方向，剩余问题是拆分方案/实施前置而非无 owner 的资产。
+- Manifest 仍为 494 entries / 0 REVIEW_REQUIRED；splitRequired 不代表已拆分，也不授权本提交移动源码或改变 schema/runtime。
+
+### 129.5 当前阻塞与需要冻结的唯一架构决策
+
+- **阻塞核心：** SSO 资产不能按 Manifest 路径直接迁入 `apps/sso`，因为服务端代码依赖 root aggregate Drizzle client/schema；Calendar 又仍依赖共享 session resolver、Calendar role 和混合注册/审计行为。现有目标五包不允许新增第六个 shared server-runtime package，G3 不允许 app-to-app/private root import，G4 又不允许物理 DB split 或第二套 migration authority。
+- 在不改变物理 DB 与 migration authority 的前提下，需要用户明确以下实施边界之一：
+  - A. 明确允许 root aggregate DB client/schema 作为受 G3 显式 allowlist 约束的临时共享 server-runtime 例外，直到 Stage 5/6/7 完成；这需要修订“root 仅 orchestration/tooling”及 app import 边界。
+  - B. 允许 apps/sso 与 apps/calendar 分别拥有 schema-scoped Drizzle runtime clients，但仍指向同一物理 PostgreSQL 数据库、共用唯一 root Drizzle Kit migration stream；物理数据库/credentials/migration history 仍到 Stage 6/7 才分离。此方案改变当前单一 root pool/client 的过渡架构，必须重新核对连接池、transaction、test rollback、audit ACL 与 CI。
+  - C. 暂缓 Batch 3 SSO ownership source migration，直到 Stage 6/7 物理 DB ownership 准备就绪；这会正式改变已批准的 G4 Batch 3/4 先后依赖。
+- 不创建第六 package、不跨 app import、不复制数据库实现、不修改数据库/迁移/路由/cookie/session，也不默认选定 A/B/C。本次只记录证据和决策入口；源码迁移保持 BLOCKED。
+- ADR-036 未冻结的 confidential client authentication method、OIDC/code/session/logout TTL 与 clock skew、Cookie exact parameters、ApplicationSession/role-binding schema/provisioning、Back-Channel Logout retry/dead-letter/recovery thresholds、JWKS/key rotation/cache 与新增 routes/catalog 仍必须在对应 runtime work package G0/G1 冻结；本次不推断默认值。
+
+### 129.6 验收与下一步
+
+- 本审查完成了 131/131 Manifest SSO assets 的逐文件内容/import review，并修正 9 项 splitRequired 标记；没有新增/删除 HTTP method、operationKey、audit event、workspace package、source file、schema、migration、cookie 或 runtime behavior。
+- GOV-ARCH-010 仍是唯一 ACTIVE，Stage 1 G4 IN_PROGRESS；当前实现子项 BLOCKED 等待上述唯一 DB runtime/package boundary 决策。收到明确选择后，先更新 ADR/蓝图/Manifest/中央矩阵/执行台账，再冻结该实现包 G0–G3；不得在决策前移动源码。

@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "569fff728e83f6477df3aebedb24838c4cab15fa",
+    "commit": "022a7c72267d021f071017ce00fccc918fac7f42",
     "trackedBlobCount": 494,
     "generatedAt": "2026-12-30",
     "treeTruncated": false
@@ -33,10 +33,10 @@
   "summary": {
     "trackedBlobCount": 494,
     "ownerCounts": {
+      "root-tooling": 188,
       "sso": 131,
       "calendar": 160,
-      "platform-shared": 15,
-      "root-tooling": 188
+      "platform-shared": 15
     },
     "reviewRequiredCount": 0,
     "reviewRequired": []
@@ -654,9 +654,9 @@
       "runtime": "server",
       "target": "apps/sso/app/login/page.tsx",
       "shared": false,
-      "splitRequired": false,
+      "splitRequired": true,
       "disposition": "PROPOSED",
-      "note": "身份认证、账户、凭据、设备、会话与恢复入口。"
+      "note": "SSO login page also reads Calendar USER/ADMIN role for post-login redirect and imports sessionRedirectSchema from Calendar schemas; extract the redirect contract and remove Calendar role dependency before moving."
     },
     {
       "path": "app/opaque-recovery/confirm/page.tsx",
@@ -687,9 +687,9 @@
       "runtime": "server",
       "target": "apps/sso/app/register/page.tsx",
       "shared": false,
-      "splitRequired": false,
+      "splitRequired": true,
       "disposition": "PROPOSED",
-      "note": "身份认证、账户、凭据、设备、会话与恢复入口。"
+      "note": "SSO registration page also reads Calendar USER/ADMIN role for post-login redirect and imports sessionRedirectSchema from Calendar schemas; extract the redirect contract and remove Calendar role dependency before moving."
     },
     {
       "path": "app/reset-password/page.tsx",
@@ -1182,9 +1182,9 @@
       "runtime": "maintenance",
       "target": "apps/sso/config/audit-operation-catalog.json",
       "shared": false,
-      "splitRequired": false,
+      "splitRequired": true,
       "disposition": "PROPOSED",
-      "note": "平台审计操作目录由SSO审计权威拥有。"
+      "note": "Single 39-method calendar-api catalog currently covers 23 auth/account and 16 Calendar/admin operations; partition ownership/catalog scope before per-app migration while preserving all existing operation keys and GOV-API-001 evidence."
     },
     {
       "path": "data/holiday-standards/annual-schedule.cn.2027.yaml",
@@ -2150,9 +2150,9 @@
       "runtime": "server",
       "target": "apps/sso/lib/db/schema/auth-core.ts",
       "shared": false,
-      "splitRequired": false,
+      "splitRequired": true,
       "disposition": "PROPOSED",
-      "note": "SSO Drizzle schema模块；不改变单库权威。"
+      "note": "User table currently includes Calendar-owned USER/ADMIN role alongside SSO identity/credential fields; role storage must be separated before moving the schema unchanged into apps/sso."
     },
     {
       "path": "lib/db/schema/auth-keys.ts",
@@ -2381,9 +2381,9 @@
       "runtime": "build",
       "target": "apps/sso/lib/schemas/auth.ts",
       "shared": false,
-      "splitRequired": false,
+      "splitRequired": true,
       "disposition": "PROPOSED",
-      "note": "SSO输入/输出schema，跨app稳定契约需另行提取。"
+      "note": "AuthUser currently exposes Calendar USER/ADMIN role in an SSO schema; split SSO account identity DTO from Calendar role-bearing view. Never add role to the SubjectId-only SDK/browser DTO."
     },
     {
       "path": "lib/schemas/calendar.ts",
@@ -2392,9 +2392,9 @@
       "runtime": "build",
       "target": "apps/calendar/lib/schemas/calendar.ts",
       "shared": false,
-      "splitRequired": false,
+      "splitRequired": true,
       "disposition": "PROPOSED",
-      "note": "Calendar业务schema。"
+      "note": "Contains sessionRedirectSchema consumed by SSO login/register pages; extract this cross-app safe-redirect contract before Calendar ownership migration."
     },
     {
       "path": "lib/schemas/china-festival.ts",
@@ -2458,9 +2458,9 @@
       "runtime": "server",
       "target": "apps/sso/lib/security/account-registration.ts",
       "shared": false,
-      "splitRequired": false,
+      "splitRequired": true,
       "disposition": "PROPOSED",
-      "note": "身份、凭据、会话、设备、恢复、密钥或平台安全服务。"
+      "note": "Registration transaction creates SSO User and CalendarSettings together and persists the legacy combined audit event; split Calendar provisioning while preserving atomicity and existing HTTP/audit semantics."
     },
     {
       "path": "lib/security/atomic-key-file.ts",
@@ -2854,9 +2854,9 @@
       "runtime": "server",
       "target": "apps/sso/lib/session.ts",
       "shared": false,
-      "splitRequired": false,
+      "splitRequired": true,
       "disposition": "PROPOSED",
-      "note": "身份认证、会话、密码或恢复服务。"
+      "note": "Legacy SSO resolver context currently combines SSO session/device/credential data with Calendar USER/ADMIN role; retain until ADR-036 Calendar ApplicationSession/role adapter passes HTTP+DB acceptance, then split the compatibility surface."
     },
     {
       "path": "next-env.d.ts",
@@ -4658,9 +4658,9 @@
       "runtime": "maintenance",
       "target": "apps/sso/scripts/seed-admin.ts",
       "shared": false,
-      "splitRequired": false,
+      "splitRequired": true,
       "disposition": "PROPOSED",
-      "note": "SSO密钥、认证或账户维护脚本。"
+      "note": "Maintenance script creates SSO User while assigning Calendar ADMIN role and CalendarSettings; split SSO identity seeding from Calendar role/settings provisioning while preserving idempotency."
     },
     {
       "path": "scripts/seed-china-festivals.ts",
