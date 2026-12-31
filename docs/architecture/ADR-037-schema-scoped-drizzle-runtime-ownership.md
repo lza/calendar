@@ -63,15 +63,15 @@ G4 实施验收还必须保留现有 131 个 SSO 资产的完整消费者/测试
 
 ## 7. 当前状态与后续顺序
 
-- G0：用户明确批准，COMPLETE。
-- G1：本 ADR、G4 blueprint、G3 boundary addendum、Manifest、decision register、central traceability、execution ledger 与 document registry 同步后，DOCUMENTED。
-- G2：schema ownership、runtime/import、migration authority、transaction/pool、cross-domain bootstrap、audit、test rollback 与 migration lifecycle 均已映射；IMPLEMENTATION MAPPING COMPLETE，runtime-specific exact inventory 仍须随 G4 实施包验证。
-- G3：ADR-037 静态 migration-authority / app DB import checker、正负 fixtures、100% 策略覆盖率与 Shared CI 集成已在精确 SHA b4f3106252fdce1eaa1c3f8f841a6ee3244f29bd 的 PR Shared CI Run 52897460168 通过；该静态 G3 子门禁 CI_VERIFIED。pool/transaction/test rollback 与跨域 provisioning 的真实运行时验收仍属于 G4，不由静态 checker 替代。
-- G4：GOV-ARCH-010 保持唯一 ACTIVE。DB runtime/package boundary 与静态 G3 阻塞已解除；当前唯一开放决策为跨域注册同步可恢复编排合同（本 ADR §8 G0 proposal）。用户批准后再完成 G1/G2/G3 精确实施准入，然后验收 app runtime/schema/transaction/test ownership 与旧 session consumer 兼容性。不得启动 Calendar ownership migration 并行工作包。
+- G0：方案 B 与本 ADR §8 同步、可恢复 provisioning saga 均已获用户明确批准，COMPLETE。
+- G1：本 ADR、G4 blueprint、G3 boundary addendum、decision register、central traceability 与 execution ledger 已按批准决策更新；RegistrationIntent 敏感字段保护、pending retention/expiry、重试身份校验、reconciliation 权限/审计与操作手册仍需在本工作包内冻结，IN_PROGRESS。
+- G2：已有注册/seed-admin 源码证据完成定点复核；完整 User identity writers、邮箱规范化/唯一性/并发路径、seed-admin 竞争和所有 login/OPAQUE/session consumers 的系统盘点仍待完成，PENDING。
+- G3：ADR-037 静态 migration-authority / app DB import checker、正负 fixtures、100% 策略覆盖率与 Shared CI 集成已在精确 SHA b4f3106252fdce1eaa1c3f8f841a6ee3244f29bd 的 PR Shared CI Run 52897460168 通过；本轮批准文档提交的 PR Shared CI Run 52904915594 亦 success。静态 G3 子门禁 CI_VERIFIED；registration saga 的自动化正负向门禁与完整策略覆盖仍待 G1/G2 冻结后实现。
+- G4：GOV-ARCH-010 保持唯一 ACTIVE。方案 B 与 saga G0 决策已解除架构决策阻塞；尚未开始 app runtime/schema/source 迁移。必须先完成 saga G1/G2/G3 与 pool/transaction/test rollback 的实施准入，再执行 G4 runtime/source migration；不得启动 Calendar ownership migration 并行工作包。
 
 
 
-## 8. 跨域账户注册与 Calendar provisioning 合同（G0 提案，待用户批准）
+## 8. 跨域账户注册与 Calendar provisioning 合同（G0 已批准）
 
 ### 8.1 源码证据与现有外部行为
 
@@ -106,10 +106,10 @@ G4 实施验收还必须保留现有 131 个 SSO 资产的完整消费者/测试
 - G2：完整枚举所有 SSO User identity writers、邮箱规范化/唯一性/并发路径、seed-admin 与 registration 竞争、所有 login/OPAQUE/session consumers；确认 pending intent 不会被任何认证入口当成正式 User。
 - G3/G4 tests：成功路径、已有邮箱重复路径、pending 同凭据重试、pending 不同凭据拒绝且不泄露、并发重复注册、Calendar 写入中途失败 rollback、Calendar commit 后 SSO finalize 失败、USER_REGISTERED audit failure rollback、进程在每个跨域步骤崩溃后的 reconciliation、seed-admin 部分成功与重跑。每个 case 都断言 HTTP status/body/cookie、SSO User/Intent/Audit、Calendar role/settings/receipt 的真实 PostgreSQL postconditions；测试按各 app transaction-bound client 逐用例 rollback，跨连接/HTTP 测试明确登记例外。
 - 保留 calendar.auth.register.post、USER_REGISTERED、既有 rate-limit scopes/limits、通用 response body、无 session/cookie 语义；Catalog 只调整 ownership/evidence，不更名既有 key。
-- 在用户批准本节前，本方案仅为 G0 提案；不授权创建 RegistrationIntent、Calendar receipt/role schema、修改注册路由、改变事务语义或移动任何业务源码。
+- 用户已明确批准本节同步、可恢复 saga，G0 COMPLETE。批准仅冻结目标合同，不代表实现授权；在 G1 敏感数据/保留与恢复治理、G2 writer/consumer inventory、G3 自动化门禁完成并通过精确 CI 前，不得创建 RegistrationIntent、Calendar receipt/role schema，不得修改注册路由、改变事务语义或移动任何业务源码。
 
-### 8.5 需要用户明确批准的 G0 决策
+### 8.5 G0 决策批准记录
 
-**请批准或修改 §8.2–§8.4 的“同步、可恢复 saga”方案。** 它是与 ADR-037 方案 B 最一致的选择：用户请求仍等待两个域都完成后才得到成功；失败不会留下可登录但未 provision 的 SSO 用户；跨域部分提交通过稳定 subjectId、持久 intent、幂等 Calendar receipt 与受控 reconciliation 恢复，而不是假装两个独立 app transactions 是一个原子事务。
-
-若要求数据库层严格 all-or-nothing 原子性，则必须另行修改 ADR-037，批准一个受限的跨域 transaction coordinator / shared connection exception；这会重新引入共享事务 runtime 边界，不能在当前方案 B 下暗中实现。无确认的异步最终一致方案不作为默认选项。
+- 用户于 2026-12-31 明确批准 §8.2–§8.4 的“同步、可恢复 saga”方案，作为 ADR-037 方案 B 下注册与 Calendar provisioning 的唯一批准方向。用户请求仍等待两个域均完成后才返回成功；失败不产生可登录但未 provision 的 SSO User；跨域部分提交通过稳定 subjectId、持久 RegistrationIntent、幂等 Calendar receipt 与受控 reconciliation 恢复。
+- 数据库层严格 all-or-nothing 仍不是本决策的一部分。若未来要求该语义，必须另行修订 ADR-037 并明确批准受限 transaction coordinator / shared connection exception；不得在当前方案 B 下暗中实现。无确认的异步最终一致方案仍不允许。
+- G0 已完成；G1/G2/G3 是实施前置，未完成前不创建 intent/receipt/role schema、不改 route/事务、不移动业务源码。

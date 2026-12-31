@@ -4445,13 +4445,13 @@ If that contract cannot be implemented within the approved G4 boundaries without
 
 ### 130.5 当前状态
 
-- 方案 B 的架构选择阻塞已解除；ADR-037 静态 G3 gate 已在精确 PR Shared CI Run 52897460168 CI_VERIFIED。pool/transaction/test rollback 的真实 runtime acceptance 与跨域注册一致性 G0 决策仍 PENDING。
-- GOV-ARCH-010 仍是唯一 ACTIVE；当前子步骤为跨域 registration/provisioning consistency contract G0 decision。G4 runtime/source migration 尚未开始。
-- 本次源码审查证据与同步 saga 方案见 §130.6；该方案待用户批准，尚未冻结 G0/G1/G2/G3，也未授权实现。无源码移动、无新 package、无 Route/API/Operation/Audit event、无 DB schema/migration/client/runtime 代码修改。
+- 方案 B 的架构选择与同步、可恢复 registration/provisioning saga 的 G0 决策均已获用户批准；ADR-037 静态 G3 gate 已在精确 PR Shared CI Run 52897460168 CI_VERIFIED，批准决策文档提交的 PR Shared CI Run 52904915594 success。pool/transaction/test rollback 的真实 runtime acceptance 仍待 G1/G2/G3 冻结与验收。
+- GOV-ARCH-010 仍是唯一 ACTIVE；当前子步骤转为 saga G1 安全/生命周期合同冻结与 G2 identity writer/consumer 完整盘点。G4 runtime/source migration 尚未开始。
+- §130.6 已从 G0 proposal 更新为 G0 APPROVED。批准不等于实现授权；无源码移动、无新 package、无 Route/API/Operation/Audit event、无 DB schema/migration/client/runtime 代码修改。
 
 
 
-### 130.6 跨域账户注册 / Calendar provisioning 源码审查与 G0 提案
+### 130.6 跨域账户注册 / Calendar provisioning 源码审查与 G0 已批准合同
 
 #### 当前实现的精确事务与 HTTP 证据
 
@@ -4462,7 +4462,7 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - scripts/seed-admin.ts 当前一个 transaction 同时 upsert SSO User、写 Calendar ADMIN role、确保 CalendarSettings；该脚本没有独立 audit event。
 - 当前合并 audit catalog scope 为 calendar-api，共 39 entries；calendar.auth.register.post 对应 POST /api/auth/register、USER_REGISTERED，必须保留 operationKey，不得因 ownership 迁移改名。
 
-#### 推荐 G0 方案
+#### 已批准的 G0 合同
 
 - 推荐同步、可恢复的跨域 provisioning saga：SSO 先持久化仅 SSO-owned 的 RegistrationIntent（稳定 subjectId、normalized email、password hash、nickname；不创建正式 User）；Calendar 通过 public command 在自己的事务内幂等创建默认 USER role binding、CalendarSettings 与 provisioning receipt；随后 SSO 在自己的事务内创建正式 User、写入原 USER_REGISTERED 审计并消费 intent。
 - 注册 API 只有两个 app commands 都成功后才返回原通用 HTTP 200。Calendar 失败或 SSO finalization/audit 失败均返回原 HTTP 500；失败后 intent 保留，重试复用同一 subjectId。SSO audit failure 时 User 与成功审计 rollback，Calendar provisioning receipt 留作不可访问、可幂等复用的待完成记录；不做跨 app compensation 或异步提前成功。
@@ -4470,6 +4470,7 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - scripts/seed-admin.ts 改为 root orchestration：SSO identity upsert 后调用 Calendar ADMIN role/settings provisioning；Calendar 失败时非零退出，缺失 ADMIN binding 必须 fail closed，安全重跑完成缺失步骤。
 - 详细步骤、重试/并发、audit failure、reconciliation、验收矩阵与替代决策见 ADR-037 §8。该方案仍是 G0 proposal，用户未批准前不实施。
 
-#### G0 待决
+#### G0 决策与后续准入
 
-- 用户需批准 ADR-037 §8 的同步、可恢复 saga；若要求跨域数据库严格原子事务，必须明确修订 ADR-037 批准受限 transaction coordinator 例外。无确认的异步最终一致不作为默认。
+- 用户已明确批准 ADR-037 §8 的同步、可恢复 saga；G0 COMPLETE。数据库层严格 all-or-nothing 不是本次批准范围，若未来需要必须另行修订 ADR-037 并批准受限 transaction coordinator 例外。
+- 当前下一步仅为本工作包内的 G1 安全/生命周期合同冻结，然后 G2 完整 writer/consumer inventory，再完成 G3 自动化门禁与精确 CI。全部通过前，不创建 intent/receipt/role schema、不改 route/事务、不移动业务源码。

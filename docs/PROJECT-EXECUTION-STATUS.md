@@ -7700,3 +7700,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 此方案尚未获用户批准，G0 保持 PROPOSED；不得创建 RegistrationIntent/receipt/role schema、修改注册路由、移动业务源码或改变事务语义。用户若要求跨域严格 all-or-nothing，必须先修订 ADR-037 批准受限 transaction coordinator 例外；不得暗中实现。
 - 同步更新 ADR-037、G4 Blueprint、中央追踪矩阵与执行台账；Manifest 核验为 498 tracked blobs / 0 REVIEW_REQUIRED，owner counts root-tooling=192 / SSO=131 / Calendar=160 / platform-shared=15，无路径/owner 变化，故无需修改 Manifest。未修改 Operation Catalog、operationKey、HTTP method、audit event、workspace package、DB schema/migration/runtime。
 - GOV-ARCH-010 仍是唯一 ACTIVE；Stage 1 G4 IN_PROGRESS。GOV-API-001 CLOSED：39/39 HTTP methods FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。PR #72 保持 Open / Draft / Unmerged。无本地 DB 或本地测试执行声明。
+
+
+## 2026-12-31 — GOV-ARCH-010 registration/provisioning saga G0 approval
+
+- 用户明确批准 ADR-037 §8 的同步、可恢复 registration/provisioning saga；G0 COMPLETE。批准合同：SSO-owned RegistrationIntent 先预留稳定 subjectId 与必要身份资料；Calendar public command 在 Calendar-owned transaction 中幂等建立默认 USER role binding、CalendarSettings 与 provisioning receipt；随后 SSO-owned transaction 创建正式 User、写入既有 USER_REGISTERED / SUCCESS audit 并完成 intent。只有两域命令均成功才返回现有通用 HTTP 200；失败维持既有 HTTP 500、无 session/cookie 语义。pending retry/reconciliation 复用同一 subjectId；seed-admin 由 root orchestration 顺序调用两个域 owner commands。
+- 明确不批准跨 app Drizzle transaction、异步提前成功、跨域私有 DB/schema/service import、补偿性删除 profile，或数据库层 strict all-or-nothing coordinator。后者若未来需要，必须另行修订 ADR-037 并取得明确批准。
+- 本次同步更新 ADR-037 §7–§8、G4 Blueprint §130.5–§130.6、G3 boundary specification §6.5、Platform Decision Register、中央 traceability matrix 与本台账。Manifest 核验仍为 498 tracked blobs / 0 REVIEW_REQUIRED（root-tooling 192 / SSO 131 / Calendar 160 / platform-shared 15）；无路径/owner 变化，故不改 Manifest 或 Document Status Registry。
+- 批准决策文档基线提交 `032db891337d2ae9258b379a08d44b363d6b5f16` 的 PR Shared CI Run `52904915594` completed success；Typecheck、PostgreSQL integration tests、Next.js production build 与治理门禁均通过。该 CI 验证的是文档/既有代码基线，不代表 saga runtime 已实现或验收。
+- G1 尚待冻结 RegistrationIntent 敏感字段保护、pending retention/expiry、重试身份校验、reconciliation 权限/审计与操作手册；G2 尚待完整枚举 SSO User writers、email normalization/uniqueness/concurrency、seed-admin 竞争及 login/OPAQUE/session consumers；G3 saga-specific positive/negative automation 与 100% coverage 尚未实现。不得在 G1/G2/G3 准入完成前创建 intent/receipt/role schema、改 route/transaction 或移动业务源码。
+- GOV-ARCH-010 仍为唯一 ACTIVE，Stage 1 G4 IN_PROGRESS；GOV-API-001 CLOSED：39/39 HTTP methods FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Manifest 498/0 REVIEW_REQUIRED。PR #72 仍 Open / Draft / Unmerged。未运行本地 DB 或本地测试；本次未修改 Operation Catalog、operationKey、HTTP method、audit event、workspace package、DB schema/migration/runtime。
