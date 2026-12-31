@@ -1091,6 +1091,13 @@
       "reason": "Read-only CI validation of repository document lifecycle metadata / transaction network-call boundaries; it does not access or mutate protected business data."
     },
     {
+      "script": "scripts/check-drizzle-app-runtime-boundaries.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Static ADR-037 validation of the single root Drizzle migration authority and app-owned database import boundaries; no runtime data access."
+    },
+    {
       "script": "scripts/check-drizzle-lifecycle-contract.mjs",
       "classification": "repository-validation",
       "auditRequired": false,
@@ -1191,6 +1198,13 @@
       "implementationStatus": "unverified",
       "reason": "Initializes server cryptographic setup; record key IDs and outcome only, never secret material.",
       "operationKey": "maintenance.opaque.server.setup"
+    },
+    {
+      "script": "scripts/lib/drizzle-runtime-ownership-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure deterministic ADR-037 database ownership and migration-authority policy functions; no database access or external side effects."
     },
     {
       "script": "scripts/lib/integration-test-runner.mjs",

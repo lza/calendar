@@ -7685,3 +7685,6 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 静态 gate 不替代 pool budget/lifecycle、transaction injection、app-specific transaction-bound test rollback、cross-domain registration/seed consistency 与 audit rollback 的真实 G4 PostgreSQL/HTTP 验收；这些仍是下一步迁移前置。不得提前进入 SSO source/runtime migration。
 - Manifest 与 Git tree 目标为 498 tracked blobs / 0 REVIEW_REQUIRED（root-tooling 192 / SSO 131 / Calendar 160 / platform-shared 15）；本提交精确 PR Shared CI 待验收。无本地数据库或本地测试执行声明。
 - GOV-ARCH-010 仍是唯一 ACTIVE；GOV-API-001 CLOSED：39/39 HTTP methods FULLY_ACCEPTED、44 audit-failure branches CI_VERIFIED。PR #72 保持 Open / Draft / Unmerged。
+
+
+- G3 首轮 Shared CI Run \`52896824151\` 在 ADR-037 策略模块分支覆盖率 98.08% 处失败；补齐 malformed config/output inventory 与 absent app-manifest fixtures 后，第二轮 Run \`52897042642\` 的新 checker 与 100% coverage gates 均通过。该轮随后在既有 audit operation catalog gate 失败：新增的两个只读维护检查脚本尚未登记。现已将它们按 repository-validation/read-only 追加到现有 maintenanceScripts 清单，并同步 G3 规范；没有增加 audit operationKey 或降低既有门禁。

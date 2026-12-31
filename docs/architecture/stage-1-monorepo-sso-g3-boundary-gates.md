@@ -111,7 +111,25 @@ G3 完成条件：
 
 ### 6.5 准入状态
 
-- 本节为 ADR-037 G3 design specification；automation fixtures、checker integration 与 exact Shared CI 尚未完成。
+- 本节为 ADR-037 G3 静态门禁规范。检查器、正/负向 fixtures 与 Shared CI 集成已实现；当前精确 PR Shared CI 尚待验收。
 - 在相应 G3 automation 和 CI 通过前，GOV-ARCH-010 不得进入 app-scoped Drizzle runtime/source migration。
 - 本节不授权创建第六 package、物理 DB split、第二 migration authority、source movement 或 business behavior change。
 
+
+
+### 6.6 已实现的静态 G3 门禁
+
+- 检查器：\`scripts/check-drizzle-app-runtime-boundaries.mjs\`；纯策略：\`scripts/lib/drizzle-runtime-ownership-policy.mjs\`；正/负向 fixtures：\`tests/drizzle-runtime-ownership-policy.test.mjs\`。
+- 真实仓库扫描要求恰好一个根级 \`drizzle.config.ts\`、一个 \`drizzle/migrations\` output、根级 \`db:migrate\` / \`db:deploy\` command authority。
+- 唯一根级 config 同时发现当前过渡 schema entry 与未来 \`apps/sso/db/schema/**/*.ts\`、\`apps/calendar/db/schema/**/*.ts\` 两个 app-owned schema source trees；不创建 app-local config、journal 或 migrator。
+- 两个 app package manifest 不得引入 \`drizzle-kit\` 或定义独立 migration commands。
+- 对 apps 下 TS/JS 源码使用既有 TypeScript AST specifier extractor，拒绝 app 对根 aggregate \`lib/db/client\` / \`lib/db/schema\` 的导入，以及 SSO/Calendar 私有源码互导。
+- 两个新增检查脚本均登记在既有 \`config/audit-operation-catalog.json\` maintenanceScripts 清单中，分类为只读 repository-validation；未新增审计 operationKey 或运行时审计语义。
+- 策略模块要求 100% line / branch / function coverage，并由现有 Shared CI reusable workflow 执行；未新增 workflow 或 package。
+
+### 6.7 尚未由静态门禁替代的 G4 运行时验收
+
+- 当前仓库仍只有根级 aggregate runtime；本次没有创建 app-scoped client、移动 schema/source、改变业务事务或数据库对象。
+- pool/driver 生命周期、两个 app client 的总连接预算、事务 client 注入、连接关闭与泄漏必须在 G4 实现时用真实 runtime tests 验收。
+- app-specific PostgreSQL tests 的 transaction-bound client 与逐用例 rollback、真实 commit/concurrency/cross-connection 例外，必须在 G4 测试运行器中验收。
+- account registration 的 SSO identity + CalendarSettings 跨域一致性、失败恢复、幂等、审计 rollback，以及 seed-admin 根级 orchestration，仍须先形成明确合同并用 HTTP + PostgreSQL 断言；本次静态门禁不声称覆盖这些运行时语义。
