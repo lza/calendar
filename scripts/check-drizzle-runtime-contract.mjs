@@ -46,7 +46,7 @@ assert.match(calendarRuntime, /max:\s*CALENDAR_DATABASE_POOL_MAX/);
 assert.match(ssoRuntime, /drizzle\(pool, \{ schema: ssoSchema \}\)/);
 assert.match(calendarRuntime, /drizzle\(pool, \{ schema: calendarSchema \}\)/);
 for (const [name, source] of [["SSO", ssoRuntime], ["Calendar", calendarRuntime]]) {
-  assert.match(source, /process\.env\.DATABASE_ENVIRONMENT !== "test"/,
+  assert.match(source, /process\.env\["DATABASE_ENVIRONMENT"\] !== "test"/,
     name + " App pool must remain isolated from production while the legacy root runtime exists");
   assert.match(source, /closePromise = Promise\.resolve\(\)\.then\(\(\) => pool\.end\(\)\)\.finally/,
     name + " App pool close must await pool.end() and remain idempotent");
