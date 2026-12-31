@@ -1,4 +1,4 @@
-# ADR-036（提案）：OIDC 身份交换与 Calendar ApplicationSession 边界
+# ADR-036：OIDC 身份交换与 Calendar ApplicationSession 边界
 
 - 状态：**APPROVED（核心协议架构；用户于 2026-12-31 明确批准）**。G0 核心架构决策完成；G1/G2 文档与影响映射完成；G3 自动化门禁规范完成，具体运行时测试随对应实现工作包落地。未冻结的 client authentication method、TTL、cookie 具体参数和 back-channel 运维阈值不得擅自硬编码。
 - 日期：2026-12-31
@@ -217,3 +217,17 @@ ApplicationSession 不包含 SSO AuthSession ID、SSO Cookie/token、credentialV
 - lib/session.ts 自身依赖根目录聚合 Drizzle client、SSO AuthSession/User/UserCredential/AuthDevice 表、认证版本校验及审计持久化。单纯移动文件会保留或制造跨应用私有依赖，不构成所有权迁移。
 - 后续必须按调用点分别确定：Calendar ApplicationSession ID 如何替代审计关联中的 SSO session ID；哪些设备关联应改为 Calendar-owned 关联、哪些应删除；SSO credentialVersion/device-owner 语义留在 SSO 内部；Calendar role 必须独立归属 Calendar。
 - 本节不授权新增 endpoint、cookie/token 方案、数据库/Drizzle 拆分、业务源码移动或跨应用私有导入。参数冻结与实现仍按本 ADR §6.2、§127 G3 及对应工作包执行。
+
+## 10. 2026-12-31 — Legacy Calendar Role Compatibility（G0 approved）
+
+用户于 2026-12-31 明确批准本过渡读取契约。它只适用于当前根目录单体应用及尚未迁移的旧页面、Route Handler 和基础设施调用点；不改变 ADR-036 已批准的最终身份/角色所有权边界。
+
+1. **唯一旧事实来源：** 在旧消费者迁移完成前，现有 SSO User 行中的 role 值仍是旧根应用 Calendar USER | ADMIN 的唯一兼容读取事实来源。不得复制角色数据、创建临时角色表、改变角色值或在 session resolver 中隐式补默认。
+2. **唯一读取边界：** 旧角色只能由根目录明确标记为临时兼容用途的 adapter/resolver 读取。旧角色不得进入 SSO SDK、Subject identity、OIDC claims、SSO app schema projection、平台角色模型或新的跨应用契约；不得通过 Calendar app runtime 查询 SSO 私有表规避此边界。
+3. **Fail closed：** 角色缺失、未知、数据不一致、读取错误或兼容 adapter 不可用时，受保护操作必须拒绝；不得默认 USER，不得在读取失败时放行 ADMIN 操作。
+4. **有限范围与禁止扩张：** 例外只覆盖仍未迁移的旧根应用消费者；不新增 schema/table/package/API，不建立永久共享 session，不改变 HTTP、Cookie、OIDC、审计或现有业务语义。
+5. **运行时准入约束：** 旧根级聚合 Drizzle runtime 是该兼容读取路径的临时承载者，不得与正式启用的 SSO/Calendar 双 app pools 并存而形成第三个业务 pool、重复连接预算或隐性共享 runtime。双 app runtime 的正式启用必须以旧消费者不再依赖根级聚合 runtime/旧 role adapter 为准；在此之前只允许按 ADR-037 已批准预算进行不改变生产流量归属的隔离验证，不得把双 app runtime 宣称为已启用。
+6. **退出条件：** Calendar-owned ApplicationSession、Calendar role mapping、local logout 与 Back-Channel Logout adapter 完成；全部旧消费者和两个基础设施调用点完成迁移；实际 HTTP、PostgreSQL、角色授权及撤销验收通过后，才可删除旧 role adapter 与旧 resolver。角色迁移须逐用户核对数量、角色分布及异常项；任何缺失、重复、未知或不一致均须先修复并 fail closed。
+7. **与最终架构的关系：** 该例外不改变 Calendar role 最终由 Calendar 持有的决策，也不改变 SDK identity 仅含不可变 SubjectId 的合同；它是有范围、有期限、有退出条件的旧单体兼容路径，不构成双 app runtime 的永久过渡共享接口。
+
+本节批准仅冻结 G0 架构契约；文档映射与自动化准入门禁仍须按现有 G1–G3 治理流程完成。

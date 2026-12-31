@@ -48,7 +48,7 @@
 
 | 阶段 | 范围 | 当前状态 | 完成边界 / 关键下一步 |
 |---|---|---|---|
-| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（Batch 0 GOV-ARCH-005 CLOSED；Batch 1 GOV-ARCH-008 CLOSED；Batch 2 GOV-ARCH-009 CLOSED；Batch 3 GOV-ARCH-010 ACTIVE；ADR-036 / ADR-037 与 registration saga 已批准）** | ADR-037 已冻结 app-scoped Drizzle runtime clients + 同一过渡 PostgreSQL + 唯一根级 migration authority。G1/G2 完成；G3 registration saga contract 在 PR Shared CI Run 52927289926 通过。用户批准 SSO pool max=3、Calendar pool max=2、同进程 aggregate max=5。当前唯一子步骤为真实 pool/transaction/test rollback runtime admission；通过前不得开始业务 schema/route/source migration。Calendar session resolver 仍不得删除，直到 Calendar ApplicationSession adapter 完成并通过实际 HTTP/DB 验收。Manifest 500 blobs、0 REVIEW_REQUIRED；PR #72 继续 Open / Draft / Unmerged。 |
+| 1 | Monorepo / SSO 总体架构 | **G0–G3 COMPLETE；G4 IN_PROGRESS（Batch 0 GOV-ARCH-005 CLOSED；Batch 1 GOV-ARCH-008 CLOSED；Batch 2 GOV-ARCH-009 CLOSED；Batch 3 GOV-ARCH-010 ACTIVE；ADR-036 / ADR-037 与 registration saga 已批准）** | ADR-037 已冻结 app-scoped Drizzle runtime clients + 同一过渡 PostgreSQL + 唯一根级 migration authority。G1/G2 完成；G3 registration saga contract 在 PR Shared CI Run 52927289926 通过。用户批准 SSO pool max=3、Calendar pool max=2、同进程 aggregate max=5。当前唯一子步骤为 Legacy Calendar Role Compatibility G3 admission contract，并继续完成真实 pool/transaction/test rollback runtime admission；通过前不得开始业务 schema/route/source migration。Calendar session resolver 仍不得删除，直到 Calendar ApplicationSession adapter 完成并通过实际 HTTP/DB 验收。Manifest 500 blobs、0 REVIEW_REQUIRED；PR #72 继续 Open / Draft / Unmerged。 |
 | 2 | 身份认证、授权、审计与多租户模型 | **设计基线已形成；实施未完成** | 已有 SSO 安全、授权、资源注册、ER、租户与审计规范；后续需在 SSO 独立应用中实现并验收。 |
 | 3 | PostgreSQL 无物理外键规范 | **规范与 CI 门禁已建立；研发/测试环境验收持续进行** | 全局禁止物理 FK、Prisma `@relation` / navigation fields 和 `relationMode = "prisma"`；在研发/测试数据库完成 Migration 与 catalog 验收。生产环境不属于当前阶段范围，统一留到阶段 10。 |
 | 4 | 逻辑引用与应用层完整性 | **NOT_STARTED（既有实现仅为候选证据）** | 对应阶段尚未准入；既有逻辑引用实现和审计记录在轮到阶段 4 时重新核验。WP0 仅记录引用语义和调用链证据。 |
@@ -7798,3 +7798,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Corrected only the negative-fixture error assertion to match the exact required clause reported by the validator. No architecture decision, audit transition exception, pool budget, business source, schema, migration, route, seed, or runtime behavior changed.
 - The failure occurred before Typecheck, PostgreSQL tests, and build; those steps were skipped and remain unverified for this exact HEAD. Runtime admission remains blocked until a fresh exact-head PR Shared CI passes.
 - GOV-ARCH-010 remains the sole ACTIVE item; Stage 1 G4 Batch 3 remains in progress. GOV-API-001 remains CLOSED (39/39 HTTP methods FULLY_ACCEPTED; 44 audit-failure branches CI_VERIFIED). Manifest remains 500 tracked blobs / 0 REVIEW_REQUIRED (root-tooling=194, SSO=131, Calendar=160, platform-shared=15). PR #72 remains Open / Draft / Unmerged. No local database or local tests were run.
+
+## 2026-12-31 — GOV-ARCH-010 Legacy Calendar Role Compatibility approval
+
+- 用户明确批准 ADR-036 §10：旧根目录单体消费者在迁移完成前，继续以现有 User.role 为唯一旧 Calendar role 事实来源；只能通过临时、明确标记的 root compatibility adapter 读取。
+- 缺失、未知、不一致、读取失败或 adapter 不可用均 fail closed；不得默认 USER，不得放行 ADMIN；不得把 role 加入 SDK identity、OIDC claims、SSO app schema projection 或平台角色模型。
+- 旧根聚合 runtime 不得与正式双 app pools 并存形成第三个 pool；不得让 Calendar runtime 越权读取 SSO 私有表。正式启用双 app runtime 前，旧消费者与基础设施调用点必须全部迁移并通过实际 HTTP、PostgreSQL、角色授权和撤销验收。
+- ADR-036、ADR-037、Blueprint、Decision Register、中央矩阵与本台账已同步；Canonical Manifest 不变（无资产路径/owner 变化）。
+- 本轮仅做文档冻结；未改业务源码、schema、migration、route 或 runtime；未运行本地 DB/测试。
+- 当前唯一 ACTIVE：Stage 1 G4 / GOV-ARCH-010。下一子步骤：把兼容读取准入要求纳入现有 G3 自动化门禁设计，并完成既有 pool/transaction/rollback runtime admission；前置通过前不启动业务源码迁移。
+- PR #72 继续 Open / Draft / Unmerged；本次提交后的 Push CI 与 PR Shared CI 以新 HEAD 的实际 run 为准。

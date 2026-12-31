@@ -264,3 +264,15 @@ PENDING / RECOVERY_REQUIRED → ABANDONED
 7. **当前实施状态：** 本节只记录批准的目标过渡边界，不代表 app runtime、raw SQL writer、ACL、Outbox 或业务源码已经迁移/实现。pool/transaction/test rollback runtime admission 通过前，不修改现有 Calendar audit writer 或其他业务源码。
 
 该例外只覆盖 Calendar → AuthAuditEvent 的直接追加路径；全局规范的长期规则仍是子应用业务状态与本地 Outbox 同事务提交、SSO 统一审计接收入口负责账本写入。
+
+## 11. 2026-12-31 — Legacy Calendar Role Compatibility runtime admission
+
+ADR-036 §10 的旧单体角色兼容读取契约是 GOV-ARCH-010 双 app runtime 正式启用的前置准入条件：
+
+- 根目录旧 resolver/adapter 在旧消费者迁移完成前可以作为限期兼容路径保留，但不得与两个正式 app-scoped pools 并存形成第三个业务 pool。
+- 旧兼容路径不得通过 Calendar runtime 直接读取 SSO schema/table 来替代；Calendar app runtime 不得承载旧 User.role 读取。
+- 双 app runtime 的正式生产流量启用必须等待旧 resolver 的全部 28 个页面/API 消费模块、2 个基础设施调用点及相关 role/session/device consumers 完成所有权迁移与实际 HTTP/DB/授权验收。
+- 该条件不禁止在独立测试中验证 app-scoped pool 的容量、生命周期和 transaction-bound client；但隔离验证不得被解释为旧单体与双 app runtime 可同时投入生产流量。
+- G4 自动化合同必须检查：旧 role adapter 的显式临时标识、fail-closed 分支、无 SSO SDK/OIDC/SSO schema projection 泄漏、无 Calendar→SSO 私有 DB import、无第三 pool，以及正式 runtime activation gate 与旧消费者清单的对应关系。
+
+本节只补充 runtime admission，不改变 ADR-037 的连接预算、唯一 migration authority、audit transition exception、saga 或五 package 边界。
