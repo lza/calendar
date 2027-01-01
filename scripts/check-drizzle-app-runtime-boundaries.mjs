@@ -3,6 +3,7 @@ import path from "node:path";
 import { extractModuleSpecifiers } from "./lib/monorepo-boundary-policy.mjs";
 import {
   validateAppDatabaseImports,
+  validateCanonicalSchemaOwnership,
   validateMigrationAuthority,
 } from "./lib/drizzle-runtime-ownership-policy.mjs";
 
@@ -53,7 +54,16 @@ for (const file of sourceFiles) {
   }
 }
 
+const canonicalSchemaSources = {
+  rootAuthSecuritySource: await readFile(path.join(root, "lib/db/schema/auth-security.ts"), "utf8"),
+  rootSchemaIndexSource: await readFile(path.join(root, "lib/db/schema/index.ts"), "utf8"),
+  ssoAuthAuditEventSource: await readFile(path.join(root, "apps/sso/db/schema/auth-audit-event.ts"), "utf8"),
+  ssoSchemaIndexSource: await readFile(path.join(root, "apps/sso/db/schema/index.ts"), "utf8"),
+  rootCompatibilityAdapterSource: await readFile(path.join(root, "lib/db/auth-audit-event.ts"), "utf8"),
+};
+
 const errors = [
+  ...validateCanonicalSchemaOwnership(canonicalSchemaSources),
   ...validateMigrationAuthority({
     configPaths,
     outputDirectories,

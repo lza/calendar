@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   validateAppDatabaseImports,
+  validateCanonicalSchemaOwnership,
   validateMigrationAuthority,
 } from "../scripts/lib/drizzle-runtime-ownership-policy.mjs";
 
@@ -119,4 +120,53 @@ test("rejects non-array config/output inventories and safely handles absent app 
   const errors = validateMigrationAuthority(input);
   assert.ok(errors.some(error => error.includes("canonical root drizzle.config.ts")));
   assert.ok(errors.some(error => error.includes("canonical Drizzle migration output")));
+});
+
+
+const validCanonicalSchemaInput = () => ({
+  rootAuthSecuritySource: 'export const authRateLimit = pgTable("AuthRateLimit", {});',
+  rootSchemaIndexSource: 'export { authAuditEvent } from "@carve-time/sso/db-schema";',
+  ssoAuthAuditEventSource: 'export const authAuditEvent = pgTable("AuthAuditEvent", {});',
+  ssoSchemaIndexSource: 'import { authAuditEvent } from "./auth-audit-event"; export const ssoSchema = { authAuditEvent } as const;',
+  rootCompatibilityAdapterSource: 'export { authAuditEvent } from "@carve-time/sso/db-schema";',
+});
+
+test("accepts one SSO-owned AuthAuditEvent declaration and public root compatibility exports", () => {
+  assert.deepEqual(validateCanonicalSchemaOwnership(validCanonicalSchemaInput()), []);
+});
+
+test("rejects a duplicate root declaration and missing or duplicate SSO declarations", () => {
+  const duplicateRoot = validCanonicalSchemaInput();
+  duplicateRoot.rootAuthSecuritySource += '\nexport const authAuditEvent = pgTable("AuthAuditEvent", {});';
+  assert.ok(validateCanonicalSchemaOwnership(duplicateRoot).some(error => error.includes("root auth-security schema must not declare")));
+
+  const missingSso = validCanonicalSchemaInput();
+  missingSso.ssoAuthAuditEventSource = 'export const unrelated = pgTable("Other", {});';
+  assert.ok(validateCanonicalSchemaOwnership(missingSso).some(error => error.includes("exactly one AuthAuditEvent")));
+
+  const duplicateSso = validCanonicalSchemaInput();
+  duplicateSso.ssoAuthAuditEventSource += '\nexport const duplicate = pgTable("AuthAuditEvent", {});';
+  assert.ok(validateCanonicalSchemaOwnership(duplicateSso).some(error => error.includes("exactly one AuthAuditEvent")));
+});
+
+test("requires public subpath exports from the root schema and compatibility adapter", () => {
+  const rootSchema = validCanonicalSchemaInput();
+  rootSchema.rootSchemaIndexSource = 'export { authAuditEvent } from "../../apps/sso/db/schema/auth-audit-event";';
+  assert.ok(validateCanonicalSchemaOwnership(rootSchema).some(error => error.includes("root aggregate schema must re-export")));
+
+  const adapter = validCanonicalSchemaInput();
+  adapter.rootCompatibilityAdapterSource = 'export { authAuditEvent } from "../apps/sso/db/schema/auth-audit-event";';
+  assert.ok(validateCanonicalSchemaOwnership(adapter).some(error => error.includes("compatibility adapter must use")));
+});
+
+test("requires the SSO runtime projection to include the canonical audit table", () => {
+  const input = validCanonicalSchemaInput();
+  input.ssoSchemaIndexSource = 'export const ssoSchema = {} as const;';
+  assert.ok(validateCanonicalSchemaOwnership(input).some(error => error.includes("SSO runtime schema projection")));
+});
+
+test("rejects incomplete canonical ownership source evidence", () => {
+  assert.deepEqual(validateCanonicalSchemaOwnership(), [
+    "Canonical AuthAuditEvent schema ownership requires all five source files.",
+  ]);
 });

@@ -209,3 +209,10 @@ G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event sc
 Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Shared CI Run `53117160387` / Job `164483937501` completed successfully (all 103 workflow steps completed; no failed steps). Verified gates include Typecheck, migration baseline, pre-0002 legacy history seed, 0002 additive migration, historical AuthAuditEvent preservation, dual-runtime ACL catalog and PostgreSQL positive/negative tests, rollback/retry probe, unit/PostgreSQL integration tests, and Next.js production build.
 
 本次 CI 关闭 §10 所列 AuthAuditEvent ownership implementation package 的 CI_PENDING 状态。它不关闭 ADR-038 G4 全部工作：OIDC token 实际验证、advisory-lock SQL、Scheduler/Job runtime、维护任务故障注入、规模/timeout 实测和受控 cleanup cutover 仍未完成；旧 request-path cleanup 保持运行，生产 App Pool 不启用。
+
+
+### 10.2 Canonical AuthAuditEvent declaration enforcement (source correction; CI pending)
+
+A post-implementation source review found that `lib/db/schema/auth-security.ts` still contained a second legacy `pgTable("AuthAuditEvent", ...)` declaration even though the SSO-owned canonical table and public compatibility adapter had been added. This contradicted §9 item 6 and §10 items 1–2. The correction removes only that duplicate declaration, keeps the unrelated RecoveryChallenge / SecureChannel / AuthRateLimit definitions in place, and re-exports the same SSO-owned table object from the root aggregate schema through `@carve-time/sso/db-schema`. The root compatibility adapter continues to use that public subpath.
+
+The existing Drizzle ownership gate now reads the five relevant source files and enforces: zero root declarations, exactly one SSO declaration, SSO runtime projection inclusion, and public-subpath exports from both root compatibility surfaces. Positive and negative policy fixtures cover duplicate, missing, private-path, and incomplete-projection cases. This is a source/schema ownership correction only: no table, migration, ACL, route, runtime consumer, Scheduler, Worker, or production cutover behavior changes. Exact PR Shared CI is required before marking this correction CI_VERIFIED.

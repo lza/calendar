@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, customType, index, integer, jsonb, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { bigint, customType, index, integer, pgTable, primaryKey, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 import { authChallengeStatusEnum, secureChannelStatusEnum } from "./enums";
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
@@ -45,21 +45,6 @@ export const secureChannel = pgTable("SecureChannel", {
   index("SecureChannel_sessionId_status_expiresAt_idx").on(table.sessionId, table.status, table.expiresAt),
   index("SecureChannel_deviceId_status_expiresAt_idx").on(table.deviceId, table.status, table.expiresAt),
   index("SecureChannel_userId_status_expiresAt_idx").on(table.userId, table.status, table.expiresAt),
-]);
-
-export const authAuditEvent = pgTable("AuthAuditEvent", {
-  id: uuid("id").notNull(),
-  userId: uuid("userId"),
-  sessionId: uuid("sessionId"),
-  deviceId: uuid("deviceId"),
-  eventType: varchar("eventType", { length: 80 }).notNull(),
-  result: varchar("result", { length: 24 }).notNull(),
-  metadata: jsonb("metadata"),
-  createdAt: timestamp("createdAt", { withTimezone: true, precision: 3 }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-}, (table) => [
-  primaryKey({ name: "AuthAuditEvent_pkey", columns: [table.id] }),
-  index("AuthAuditEvent_userId_createdAt_idx").on(table.userId, table.createdAt),
-  index("AuthAuditEvent_eventType_createdAt_idx").on(table.eventType, table.createdAt),
 ]);
 
 export const authRateLimit = pgTable("AuthRateLimit", {

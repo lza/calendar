@@ -4870,3 +4870,11 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 
 - The package acceptance table in §130.16 is CI_VERIFIED at this exact HEAD.
 - Scope remains bounded to schema ownership, public package export, compatibility adapter, Calendar transitional writer, additive migration, dual runtime ACL, and history preservation. Full G4 runtime admission/cutover remains pending; no production Pool, Scheduler/OIDC/Job, request cleanup removal, or physical DB split is authorized.
+
+
+### 130.10.18 G4 — enforce the single canonical AuthAuditEvent Drizzle declaration (CI pending)
+
+- Source review at HEAD `21e927d76f2be40310fd4e9c54cc91acbc71f93e` found a residual duplicate declaration in `lib/db/schema/auth-security.ts`, despite the SSO canonical schema and root public compatibility adapter already being present. The root aggregate schema still exported that legacy declaration, and Drizzle Kit discovers both the root schema and SSO schema trees.
+- Correction removes only the duplicate `AuthAuditEvent` table declaration from root `auth-security.ts`; RecoveryChallenge, SecureChannel and AuthRateLimit remain unchanged. Root `schema/index.ts` re-exports the same SSO-owned object via `@carve-time/sso/db-schema`; the existing compatibility adapter remains on the same public subpath. The canonical SSO runtime projection remains owner-local.
+- Extend the existing Drizzle ownership policy/checker and 100% coverage test suite to assert zero root declarations, exactly one SSO declaration, inclusion in the SSO runtime schema, and public subpath exports from root schema/compatibility adapter. No new checker, package, migration stream or workflow is added.
+- No DB migration, ACL, Route Handler, runtime consumer, Scheduler/Worker or cleanup cutover behavior changes. The manifest inventory path set and blob count are unchanged. Exact PR Shared CI must pass before this source correction is CI_VERIFIED.
