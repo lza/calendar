@@ -44,6 +44,10 @@ const appRuntimeResult = files.includes(appRuntimeFile)
 // Run it only after rollback-transaction integration tests finish so its
 // committed PASSWORD_RESET_REQUESTED event cannot contaminate global audit
 // assertions in another concurrently executing test file.
+// This suite starts a separate Next.js process and commits real HTTP audit rows.
+// Run it only after rollback-transaction integration tests finish so its
+// committed PASSWORD_RESET_REQUESTED event cannot contaminate global audit
+// assertions in another concurrently executing test file.
 const opaqueHttpResult = files.includes(opaqueHttpFile)
   ? spawnSync(
       process.execPath,
