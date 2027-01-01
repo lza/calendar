@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { sql } from "drizzle-orm";
 import { test } from "node:test";
+import type { SsoDatabase, SsoDatabaseTransaction } from "../apps/sso/db/runtime";
+import type { CalendarDatabase, CalendarDatabaseTransaction } from "../apps/calendar/db/runtime";
+import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 
 interface PoolDiagnostics {
   readonly max: number; readonly totalCount: number; readonly idleCount: number; readonly waitingCount: number;
@@ -33,8 +37,18 @@ test("isolated App-owned pools enforce ownership, budget, transaction rollback a
     if (originalEnvironment === undefined) delete process.env["DATABASE_ENVIRONMENT"];
     else process.env["DATABASE_ENVIRONMENT"] = originalEnvironment;
     process.env["DATABASE_POOL_MAX"] = "1";
-    const sso = ssoBridge.getRuntime(); ssoRuntime = sso;
-    const calendar = calendarBridge.getRuntime(); calendarRuntime = calendar;
+    const [sso, ssoConcurrent] = await Promise.all([
+      Promise.resolve().then(() => ssoBridge.getRuntime()),
+      Promise.resolve().then(() => ssoBridge.getRuntime()),
+    ]);
+    const [calendar, calendarConcurrent] = await Promise.all([
+      Promise.resolve().then(() => calendarBridge.getRuntime()),
+      Promise.resolve().then(() => calendarBridge.getRuntime()),
+    ]);
+    ssoRuntime = sso;
+    calendarRuntime = calendar;
+    assert.strictEqual(ssoConcurrent, sso, "concurrent SSO runtime access must share one process pool");
+    assert.strictEqual(calendarConcurrent, calendar, "concurrent Calendar runtime access must share one process pool");
     if (originalPoolMax === undefined) delete process.env["DATABASE_POOL_MAX"];
     else process.env["DATABASE_POOL_MAX"] = originalPoolMax;
     assert.strictEqual(ssoBridge.getRuntime(), sso); assert.strictEqual(calendarBridge.getRuntime(), calendar);
@@ -50,6 +64,43 @@ test("isolated App-owned pools enforce ownership, budget, transaction rollback a
     assert.equal(sso.poolDiagnostics.max, 3); assert.equal(calendar.poolDiagnostics.max, 2);
     assert.equal(sso.poolDiagnostics.totalCount, 1); assert.equal(calendar.poolDiagnostics.totalCount, 1);
     assert.equal(await ssoBridge.verifyRollback(), true); assert.equal(await calendarBridge.verifyRollback(), true);
+
+    const ssoDatabase = sso.database as SsoDatabase;
+    const ssoResult = await withRollbackTransaction(ssoDatabase, async (transaction: SsoDatabaseTransaction) => {
+      await transaction.execute(sql`CREATE TEMP TABLE carve_time_sso_helper_injection_probe (id integer PRIMARY KEY)`);
+      const injectedService = async (tx: SsoDatabaseTransaction) => {
+        await tx.execute(sql`INSERT INTO carve_time_sso_helper_injection_probe (id) VALUES (1)`);
+        await tx.transaction(async (savepoint) => {
+          await savepoint.execute(sql`INSERT INTO carve_time_sso_helper_injection_probe (id) VALUES (2)`);
+        });
+      };
+      await injectedService(transaction);
+      const rows = await transaction.execute(sql`SELECT count(*)::integer AS count FROM carve_time_sso_helper_injection_probe`);
+      assert.equal(Number(rows.rows[0]?.["count"]), 2);
+      return "sso-transaction-injection";
+    });
+    assert.equal(ssoResult, "sso-transaction-injection");
+    const ssoAfterRollback = await ssoDatabase.execute(sql`SELECT to_regclass('pg_temp.carve_time_sso_helper_injection_probe')::text AS relation`);
+    assert.equal(ssoAfterRollback.rows[0]?.["relation"], null, "SSO owner transaction must be rolled back by the shared helper");
+
+    const calendarDatabase = calendar.database as CalendarDatabase;
+    const calendarResult = await withRollbackTransaction(calendarDatabase, async (transaction: CalendarDatabaseTransaction) => {
+      await transaction.execute(sql`CREATE TEMP TABLE carve_time_calendar_helper_injection_probe (id integer PRIMARY KEY)`);
+      const injectedService = async (tx: CalendarDatabaseTransaction) => {
+        await tx.execute(sql`INSERT INTO carve_time_calendar_helper_injection_probe (id) VALUES (1)`);
+        await tx.transaction(async (savepoint) => {
+          await savepoint.execute(sql`INSERT INTO carve_time_calendar_helper_injection_probe (id) VALUES (2)`);
+        });
+      };
+      await injectedService(transaction);
+      const rows = await transaction.execute(sql`SELECT count(*)::integer AS count FROM carve_time_calendar_helper_injection_probe`);
+      assert.equal(Number(rows.rows[0]?.["count"]), 2);
+      return "calendar-transaction-injection";
+    });
+    assert.equal(calendarResult, "calendar-transaction-injection");
+    const calendarAfterRollback = await calendarDatabase.execute(sql`SELECT to_regclass('pg_temp.carve_time_calendar_helper_injection_probe')::text AS relation`);
+    assert.equal(calendarAfterRollback.rows[0]?.["relation"], null, "Calendar owner transaction must be rolled back by the shared helper");
+
     assert.equal(await ssoBridge.verifyLifecycleFaultInjection(), true);
     assert.equal(await calendarBridge.verifyLifecycleFaultInjection(), true);
     const ssoClose = sso.close(); const calendarClose = calendar.close();

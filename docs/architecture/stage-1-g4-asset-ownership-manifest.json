@@ -22894,6 +22894,23 @@
         "No local database, migration execution or local tests were performed.",
         "Ownership/schema/runtime/ACL migration and actual sso_runtime positive/negative PostgreSQL acceptance remain NOT_IMPLEMENTED."
       ]
+    },
+    "appOwnedRuntimeAdmission": {
+      "status": "IMPLEMENTED_CI_PENDING",
+      "sourceBaseline": "eee9c98bcfdf9c66e43f4ff5c3ecd15f1fcc0db6",
+      "implementationFile": "tests/app-owned-runtime.integration.test.ts",
+      "assertions": [
+        "Concurrent SSO runtime access returns one process singleton.",
+        "Concurrent Calendar runtime access returns one process singleton.",
+        "SSO pool max=3; Calendar pool max=2; same-process aggregate max=5.",
+        "Shared withRollbackTransaction is exercised against the SSO-owned runtime database.",
+        "Shared withRollbackTransaction is exercised against the Calendar-owned runtime database.",
+        "Each owner injects its own transaction into a service callback; nested transaction/savepoint writes are visible inside the outer transaction.",
+        "After the helper returns, each owner's temporary table is absent, proving outer rollback.",
+        "Existing close idempotency, terminal close failure, no replacement pool, and post-close rejection assertions remain."
+      ],
+      "statusBoundary": "This is isolated test-only runtime admission; it does not migrate production services/routes, enable production App pools, establish sso_runtime ACL, or complete all G4 runtime admission.",
+      "localExecution": "No local database or local test execution."
     }
   },
   "auditedHead": "14a523a76708e1665dc353e508f8bb9cf6ffa9b8",

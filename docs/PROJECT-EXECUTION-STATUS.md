@@ -8066,3 +8066,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 测试库存 24 个 rollback-helper PostgreSQL suites + 4 个 HTTP suites；fixture cleanup 明确保留 AuthAuditEvent。当前 role provisioning 与 ACL gate 只验证 calendar_runtime/calendar_migrator；sso_runtime role/ACL/专属连接和真实 PostgreSQL acceptance 仍未实现。
 - 当前表仍为 root schema 8 列、两个索引；operationKey 只在 metadata；workload actor/runId/invocationId/attempt 列缺失。必须用唯一 root Drizzle stream 做 additive migration，保留所有历史行与既有字段值，不伪造历史 actor；无物理 FK、无平行表/重建。
 - 本次只更新证据与治理文档；没有本地 DB、迁移或本地测试执行声明，也没有源码/schema/migration/ACL/Job/Scheduler 实现变更。AuthAuditEvent owner decision APPROVED；G4 implementation PENDING。GOV-ARCH-010 仍是 Stage 1 G4 唯一 ACTIVE 工作项。
+
+
+## 2027-01-01 — GOV-ARCH-010 G4 App-owned transaction injection / rollback helper admission (CI pending)
+
+- 基于 ADR-037 §9.1 与 Blueprint §130.10.15，扩展 `tests/app-owned-runtime.integration.test.ts`：并发 SSO/Calendar runtime 访问共享各自 process singleton；固定 pool max 3/2、aggregate 5。
+- 将通用 `withRollbackTransaction` helper 分别用于 SSO 与 Calendar App-owned database。每个测试显式把 owner transaction 注入 service callback，验证 nested savepoint 写入在外层事务内可见，helper 返回后 TEMP table 不存在，证明逐测试 rollback。
+- 保留既有 lifecycle fault-injection、close idempotency、terminal close failure、不重建 Pool 和 post-close rejection 验收。
+- 当前状态 IMPLEMENTED / CI_PENDING；尚未取得本提交精确 PR Shared CI 结果。未运行本地数据库或本地测试；未改生产源码/schema/migration/ACL/route/Job/Scheduler。G4 全部 runtime admission 与 AuthAuditEvent ownership migration 仍 PENDING。

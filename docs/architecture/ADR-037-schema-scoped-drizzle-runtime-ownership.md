@@ -330,3 +330,12 @@ ADR-036 §10 的旧单体角色兼容读取契约是 GOV-ARCH-010 双 app runtim
 7. **Scope boundary**：本决策不改变 48 小时保留窗口，不授权删除其他数据，不改变 AuthAuditEvent append-only 规则，不启用生产 App-owned Pool，也不改变 ADR-037 的共享物理 PostgreSQL / 唯一根级 migration stream 过渡安排。
 
 状态：G0 APPROVED / DOCUMENTED；G1 生命周期/失败合同 APPROVED / DOCUMENTED（ADR-038 §§3–5）；G2 Scheduler / audit / overlap / retry / clock contract PENDING；G3 静态准入门禁 PENDING；G4 ownership migration / Job runtime / CI 验收 PENDING。
+
+
+## 13. 2027-01-01 — G4 App-owned transaction / rollback helper runtime acceptance (CI pending)
+
+- 本工作包在 `tests/app-owned-runtime.integration.test.ts` 中将共享 `withRollbackTransaction` helper 实际用于 SSO 与 Calendar 各自的 App-owned Drizzle database。
+- 两个 runtime 均通过并发访问断言同一进程内返回同一 runtime instance；保留 SSO max=3、Calendar max=2、aggregate max=5、single close、terminal close failure 与 post-close rejection 断言。
+- 每个 owner 的测试在外层 rollback transaction 内创建临时表，由显式注入的 owner transaction service callback 写入，并在 nested transaction/savepoint 中追加第二行；事务内断言两行可见，helper 返回后通过 owner database 验证临时表已不存在。该断言证明事务 client 由 owner runtime 提供、nested savepoint 工作且共享 helper 实际回滚。
+- 本包只补充 G4 runtime/test admission 证据，不迁移生产 writer、schema、migration、ACL、Route Handler 或 production Pool；SSO/Calendar runtime 仍仅在隔离测试环境使用。AuthAuditEvent 的 sso_runtime role/ACL 与历史行迁移仍是后续独立完整工作包。
+- 当前状态：IMPLEMENTED / CI_PENDING；必须等待本提交精确 PR Shared CI 通过后，才能把该 admission 子项标为 CI_VERIFIED。不得以此宣称 G4 全部 runtime admission 或生产激活已完成。

@@ -4816,3 +4816,12 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - 迁移边界：空库 baseline 不替代既有表的 additive migration；保持同一 public.AuthAuditEvent、PK 空间和所有历史行。旧行新增 workload columns 应保持可空且不得伪造 actor/run 值；具体字段/约束在 G4 schema design 中结合查询合同冻结。禁止物理 FK、平行表、重建表、历史复制。
 - Calendar writer 目前仍绑定 root schema/transaction；受控切换必须改为 Calendar-owned transaction 中显式限定参数化 INSERT，继续沿用临时 SELECT/INSERT ACL。account-registration 当前仍跨域 root transaction；已批准 saga 尚未实现。
 - 本审查关闭当前 AuthAuditEvent bounded consumer/ACL evidence review；不关闭 G4 runtime acceptance。下一包须一次性实现 additive migration、canonical SSO schema、sso_runtime provisioning/ACL、Calendar 过渡 writer、完整测试和历史行保留验收。不得提前启动 Job/Scheduler 或移除 legacy request cleanup。
+
+
+## 130.10.15 G4 — App-owned transaction injection and shared rollback-helper acceptance (CI pending)
+
+- 在 `tests/app-owned-runtime.integration.test.ts` 中新增 SSO / Calendar 两套 App-owned Drizzle runtime 对共享 `withRollbackTransaction` 的真实 PostgreSQL 验收。
+- 两个 runtime 的并发访问必须返回同一进程 singleton；保留固定 Pool max（SSO 3、Calendar 2）、同进程 aggregate 5、close 幂等、close failure terminal 与 post-close 禁止访问测试。
+- 对每个 owner：在 helper 的外层 transaction 中创建 TEMP table；将该 owner 的 transaction 显式注入测试 service；service 使用 transaction 执行 INSERT，并使用 nested transaction/savepoint 执行第二个 INSERT；事务内确认两行可见；helper 返回后用 owner database 确认 TEMP table 已被 rollback。该用例同时验证 transaction injection、savepoint 和 per-test rollback，而不是只手写一次 transaction sentinel。
+- 本工作包不改变生产 source、schema、migration、ACL、route、legacy root Pool 或 Scheduler/Job；两个 App runtime 仍 test-only。AuthAuditEvent ownership migration 与 sso_runtime ACL 仍未实现。
+- 状态：IMPLEMENTED / CI_PENDING；本提交精确 Shared CI 通过前不得标记 CI_VERIFIED。即使该测试通过，也只关闭 pool/transaction/rollback runtime admission 中已覆盖的测试合同，不代表旧 root consumers 已迁移、Legacy Calendar Role Compatibility 已通过生产激活门禁或 G4 全部完成。
