@@ -34,8 +34,9 @@ try {
       ) AS public_has_table_privilege,
       EXISTS (
         SELECT 1 FROM pg_attribute attribute
-        CROSS JOIN LATERAL aclexplode(COALESCE(attribute.attacl, '{}'::aclitem[])) acl
-        WHERE attribute.attrelid = rate_limit.oid
+        CROSS JOIN LATERAL aclexplode(attribute.attacl) acl
+        WHERE attribute.attacl IS NOT NULL
+          AND attribute.attrelid = rate_limit.oid
           AND attribute.attnum > 0 AND NOT attribute.attisdropped
           AND acl.grantee = 0
       ) AS public_has_column_privilege,
