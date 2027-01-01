@@ -190,6 +190,8 @@ jobs:
         run: pnpm db:assert-audit-privileges
       - name: Generate additive fixture and verify rollback/retry semantics
         run: |
+          rm -rf artifacts/drizzle-baseline
+          cp -R drizzle/migrations artifacts/drizzle-baseline
           cat > artifacts/drizzle-forward-schema.ts <<'TS'
           export * from '../lib/db/schema/index';
           import { integer, pgTable, text } from 'drizzle-orm/pg-core';
