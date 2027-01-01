@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { test } from "node:test";
-import type { SsoDatabase, SsoDatabaseTransaction } from "../apps/sso/db/runtime";
-import type { CalendarDatabase, CalendarDatabaseTransaction } from "../apps/calendar/db/runtime";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 
 interface PoolDiagnostics {
@@ -11,6 +9,14 @@ interface PoolDiagnostics {
 interface RuntimeContract {
   readonly database: object; readonly poolMax: number; readonly poolDiagnostics: PoolDiagnostics;
   assertOpen(): void; close(): Promise<void>;
+}
+interface RollbackProbeTransaction {
+  execute(query: SQL): Promise<{ rows: Record<string, unknown>[] }>;
+  transaction<Result>(operation: (transaction: RollbackProbeTransaction) => Promise<Result>): Promise<Result>;
+}
+interface RollbackProbeDatabase {
+  execute(query: SQL): Promise<{ rows: Record<string, unknown>[] }>;
+  transaction<Result>(operation: (transaction: RollbackProbeTransaction) => Promise<Result>): Promise<Result>;
 }
 interface RuntimeTestBridge {
   getRuntime(): RuntimeContract; databaseName(): Promise<string | null>; verifyRollback(): Promise<boolean>;
@@ -65,10 +71,10 @@ test("isolated App-owned pools enforce ownership, budget, transaction rollback a
     assert.equal(sso.poolDiagnostics.totalCount, 1); assert.equal(calendar.poolDiagnostics.totalCount, 1);
     assert.equal(await ssoBridge.verifyRollback(), true); assert.equal(await calendarBridge.verifyRollback(), true);
 
-    const ssoDatabase = sso.database as SsoDatabase;
-    const ssoResult = await withRollbackTransaction(ssoDatabase, async (transaction: SsoDatabaseTransaction) => {
+    const ssoDatabase = sso.database as RollbackProbeDatabase;
+    const ssoResult = await withRollbackTransaction(ssoDatabase, async (transaction: RollbackProbeTransaction) => {
       await transaction.execute(sql`CREATE TEMP TABLE carve_time_sso_helper_injection_probe (id integer PRIMARY KEY)`);
-      const injectedService = async (tx: SsoDatabaseTransaction) => {
+      const injectedService = async (tx: RollbackProbeTransaction) => {
         await tx.execute(sql`INSERT INTO carve_time_sso_helper_injection_probe (id) VALUES (1)`);
         await tx.transaction(async (savepoint) => {
           await savepoint.execute(sql`INSERT INTO carve_time_sso_helper_injection_probe (id) VALUES (2)`);
@@ -83,10 +89,10 @@ test("isolated App-owned pools enforce ownership, budget, transaction rollback a
     const ssoAfterRollback = await ssoDatabase.execute(sql`SELECT to_regclass('pg_temp.carve_time_sso_helper_injection_probe')::text AS relation`);
     assert.equal(ssoAfterRollback.rows[0]?.["relation"], null, "SSO owner transaction must be rolled back by the shared helper");
 
-    const calendarDatabase = calendar.database as CalendarDatabase;
-    const calendarResult = await withRollbackTransaction(calendarDatabase, async (transaction: CalendarDatabaseTransaction) => {
+    const calendarDatabase = calendar.database as RollbackProbeDatabase;
+    const calendarResult = await withRollbackTransaction(calendarDatabase, async (transaction: RollbackProbeTransaction) => {
       await transaction.execute(sql`CREATE TEMP TABLE carve_time_calendar_helper_injection_probe (id integer PRIMARY KEY)`);
-      const injectedService = async (tx: CalendarDatabaseTransaction) => {
+      const injectedService = async (tx: RollbackProbeTransaction) => {
         await tx.execute(sql`INSERT INTO carve_time_calendar_helper_injection_probe (id) VALUES (1)`);
         await tx.transaction(async (savepoint) => {
           await savepoint.execute(sql`INSERT INTO carve_time_calendar_helper_injection_probe (id) VALUES (2)`);
