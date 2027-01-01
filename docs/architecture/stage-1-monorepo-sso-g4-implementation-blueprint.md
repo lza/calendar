@@ -4794,7 +4794,7 @@ If that contract cannot be implemented within the approved G4 boundaries without
 
 ### 130.10.13 G4 — AuthAuditEvent SSO ownership approval and migration boundary (2027-01-01)
 
-- 状态：AuthAuditEvent 同表 SSO ownership APPROVED / implementation pending。
+- 状态：AuthAuditEvent 同表 SSO ownership 已按批准边界实现；Worker/OIDC source/static contract 正在交付；真实运行验收 DEFERRED_TO_STAGE_10。
 - 用户批准：现有 `public."AuthAuditEvent"` 保持同一物理表与全部历史行，最终由 SSO 作为唯一领域 owner；禁止复制、重建或另建平行审计表。
 - SSO 使用独立 `sso_runtime` 数据库身份；Calendar 在 Stage 1 G4 同一物理 PostgreSQL 过渡期继续保留受限 SELECT / INSERT。两种 runtime identity 均不得 UPDATE / DELETE / TRUNCATE 或获得 DDL/table-owner 权限；PUBLIC 不得访问。
 - 权威 Drizzle schema 定义归 SSO，SSO/Calendar schema projection 不得重复声明同一表。迁移保持唯一 root Drizzle Kit stream，使用 forward-only additive changes，保留既有记录和事件语义。
