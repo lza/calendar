@@ -42,7 +42,7 @@ const REQUIRED = {
   ],
   governance: [
     "DEFERRED_TO_STAGE_10",
-    "implementationStatus` 保持 `planned",
+    "implementationStatus 保持 planned",
     "真实 OIDC/JWKS"
   ]
 };

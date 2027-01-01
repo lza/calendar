@@ -23,7 +23,7 @@ test("rejects each missing required source or governance fragment", () => {
     worker: ["SSO_MAINTENANCE_WORKER_ENABLED","await verifyOidcWorkloadToken","new Pool({","max: 3","drizzle(pool, { schema: ssoSchema })","IDEMPOTENT_REPLAY","SKIPPED_OVERLAP","MAX_ATTEMPTS = 3","new AggregateError([primaryError, close]","auditValues(identity, input.runId, invocationId, input.attempt, \"STARTED\"","database.transaction(async (tx) =>","pg_try_advisory_xact_lock","clock_timestamp()","DELETE FROM public.\"AuthRateLimit\"","\"updatedAt\" <","auditValues(identity, input.runId, invocationId, input.attempt, \"SUCCEEDED\"","auditValues(identity, input.runId, invocationId, input.attempt, \"FAILED\"","await pool.end()","pathToFileURL(process.argv[1]).href","buildAuthAuditMetadata(phase, metadata)"],
     oidc: ["header.alg !== \"RS256\"","header.jku !== undefined","header.x5u !== undefined","jwksUrl.protocol !== \"https:\"","redirect: \"error\"","AbortSignal.timeout(3000)","claims.iss !== trust.issuer","claims.sub !== trust.subject","claims.exp","claims.iat","claims.aud.length === 1"],
     metadata: ["STARTED: z.object(","SUCCEEDED: z.object(","FAILED: z.object(","SKIPPED_OVERLAP: z.object("],
-    governance: ["DEFERRED_TO_STAGE_10","implementationStatus` 保持 `planned","真实 OIDC/JWKS"]
+    governance: ["DEFERRED_TO_STAGE_10","implementationStatus 保持 planned","真实 OIDC/JWKS"]
   };
   for (const [name, fragments] of Object.entries(required)) {
     for (const fragment of fragments) {
