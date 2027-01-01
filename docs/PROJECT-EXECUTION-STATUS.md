@@ -8192,3 +8192,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Successful prior combined-head Shared CI Run `53142881342` at `4b05b2a0ae1addf4977ca9d97ceffec03564b544` completed the same Next.js production build. The intervening change set contains no application source changes; it adds the request-role migration/snapshot, ACL assertion script, provisioning/config/docs, and CI ACL gate. The failure is therefore not yet attributed to the new runtime code.
 - Diagnostic next step: run `next typegen` before the standalone TypeScript gate so generated App Router route types are fresh and independently checked before `next build`. This will distinguish a generated-route-type input issue from a Next build type-checker-specific failure. No `ignoreBuildErrors`, reduced TypeScript scope, or weakened strictness is permitted.
 - G4 remains IN_PROGRESS / IMPLEMENTED_PENDING_CI. No route consumer cutover, cleanupCounter removal, production Pool/Worker/Scheduler activation, or merge action is authorized by this diagnostic.
+
+
+## CI diagnosis record — Next.js build TypeScript stack overflow after fresh route type generation (2027-01-01)
+
+- Exact HEAD `dc5430539981a747e9e62c397f4ff4c84fedb9ed`; Push CI Run `53154633953` passed, while authoritative PR Shared CI Run `53154638520` failed at Next.js production build.
+- `next typegen` completed successfully; standalone `pnpm typecheck`, TypeScript safety policy, audit/governance gates, Drizzle migration/baseline/history/ACL checks, and unit/PostgreSQL integration tests all passed. The production build compiled successfully, then its own TypeScript phase reproduced the same TypeScript 5.9.3 `RangeError: Maximum call stack size exceeded` in `checkBinaryLikeExpressionWorker` / overload applicability.
+- This rules out stale generated App Router route types as a sufficient explanation, but does not yet identify the expression/file or establish a TypeScript/Next.js defect.
+- The failed job restored `.next/cache` from the existing cache key before running `next build`. The next diagnostic deliberately removes that restored cache immediately before the build, preserving the production TypeScript check, to distinguish stale incremental/build cache state from a reproducible clean-build checker failure.
+- No TypeScript strictness, compiler scope, Next.js build type-check, or application behavior is weakened. G4 remains IN_PROGRESS / IMPLEMENTED_PENDING_CI; no route cutover, cleanupCounter removal, production App Pool/Worker/Scheduler activation, or merge action is authorized.

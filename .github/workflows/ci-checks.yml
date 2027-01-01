@@ -266,5 +266,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
 
+      - name: Clear restored Next.js cache for clean TypeScript diagnostic
+        run: rm -rf .next/cache
+
       - name: Next.js production build
         run: pnpm build
