@@ -22829,8 +22829,8 @@
       "exit": "Stage 6/7 revoke Calendar direct access only after Calendar Outbox -> SSO audit receiver is implemented and accepted.",
       "implementation": "IMPLEMENTED_CI_PENDING",
       "references": "ADR-038 §9; ADR-037 §10",
-      "evidenceReview": "Completed as bounded source/consumer/transaction/test/ACL evidence review at c88a7c164bbae0170009bad4e2b0a1542588524a; see reviewAudit.authAuditEventG4Evidence and Blueprint §130.10.14. Implementation remains NOT_IMPLEMENTED.",
-      "implementationEvidence": "Submitted package at parent HEAD 5edd9b88ea9e13594d8a12fcd5d3730db0d13fd9; exact commit and PR Shared CI result will be recorded after commit/CI. See reviewAudit.authAuditEventG4Implementation."
+      "evidenceReview": "Completed bounded source/consumer/transaction/test/ACL evidence review at c88a7c164bbae0170009bad4e2b0a1542588524a; see reviewAudit.authAuditEventG4Evidence and Blueprint §130.10.14. The approved implementation package is submitted and its first Shared CI passed migration/history/ACL/integration gates but failed the build only on generated config TS4111; correction is committed/pending fresh CI.",
+      "implementationEvidence": "Implementation committed through parent HEAD 523a3bf417351ee51825fe4c36db102a74f6da9a; first Shared CI Run 53108928447 / Job 164458266917 failed only at build TS4111 in generated pre-SSO Drizzle config. Workflow template correction is part of the next commit; await fresh Shared CI."
     },
     "authAuditEventG4Evidence": {
       "auditedHead": "c88a7c164bbae0170009bad4e2b0a1542588524a",
@@ -23001,7 +23001,7 @@
     },
     "authAuditEventG4Implementation": {
       "status": "IMPLEMENTED_CI_PENDING",
-      "parentHead": "5edd9b88ea9e13594d8a12fcd5d3730db0d13fd9",
+      "parentHead": "523a3bf417351ee51825fe4c36db102a74f6da9a",
       "canonicalSchema": "apps/sso/db/schema/auth-audit-event.ts",
       "publicExport": "@carve-time/sso/db-schema",
       "rootCompatibilityAdapter": "lib/db/auth-audit-event.ts",
@@ -23031,8 +23031,8 @@
         "Pre-migration historical-row preservation"
       ],
       "statusBoundary": "No production App Pool activation, Scheduler/OIDC/Job, request-path cleanup removal, or Stage 6/7 physical DB split.",
-      "ciRunId": null,
-      "ciJobId": null,
+      "ciRunId": 53108928447,
+      "ciJobId": 164458266917,
       "indexes": [
         "AuthAuditEvent_operationKey_runId_idx",
         "AuthAuditEvent_invocationId_idx",
@@ -23042,10 +23042,24 @@
         "workload actor identity requires non-empty issuer/subject and complete operation/run/invocation/attempt/schemaVersion",
         "execution fields are all-null for legacy rows or all present with positive attempt/schemaVersion",
         "actor issuer/subject must be paired and are valid only for workload actor"
-      ]
+      ],
+      "ciFirstAttemptConclusion": "failure",
+      "ciFirstAttemptPassedGates": [
+        "Empty baseline migration",
+        "Pre-0002 historical seed",
+        "SSO additive migration",
+        "Historical row preservation",
+        "calendar_runtime ACL catalog",
+        "sso_runtime ACL catalog",
+        "Forward migration rollback/retry",
+        "Unit and PostgreSQL integration tests",
+        "Post-test ACL cleanup"
+      ],
+      "ciFirstAttemptFailure": "Next.js build TypeScript TS4111 in CI-generated artifacts/drizzle-pre-sso.config.ts: process.env.MIGRATION_DATABASE_URL dot access.",
+      "ciCorrection": "Change generated workflow config to process.env['MIGRATION_DATABASE_URL']; pending fresh PR Shared CI."
     }
   },
-  "auditedHead": "14a523a76708e1665dc353e508f8bb9cf6ffa9b8",
+  "auditedHead": "523a3bf417351ee51825fe4c36db102a74f6da9a",
   "auditedAt": "2027-01-01",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",

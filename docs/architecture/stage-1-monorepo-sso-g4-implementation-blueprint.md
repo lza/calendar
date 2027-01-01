@@ -4857,3 +4857,9 @@ If that contract cannot be implemented within the approved G4 boundaries without
 | Pre-migration history fixture / post-migration preservation assertion | IMPLEMENTED / CI_PENDING |
 | Both runtime identities PostgreSQL positive/negative ACL tests | IMPLEMENTED / CI_PENDING |
 | Scheduler / OIDC / one-shot Job / cleanup cutover | PENDING (not part of this package) |
+
+### 130.16 G4 AuthAuditEvent ownership — first Shared CI correction
+
+- First PR Shared CI Run `53108928447` / Job `164458266917`: all migration/history/ACL/rollback/integration gates passed; Next.js build TypeScript phase failed on generated `artifacts/drizzle-pre-sso.config.ts` TS4111.
+- Root cause was generated config template dot-access to `process.env.MIGRATION_DATABASE_URL`; corrected in `.github/workflows/ci-checks.yml` to bracket access. This is a CI-generated TypeScript fixture correction, not a change to schema, migration or runtime semantics.
+- Re-run the complete PR Shared CI before promoting the G4 ownership package from IMPLEMENTED / CI_PENDING to CI_VERIFIED.

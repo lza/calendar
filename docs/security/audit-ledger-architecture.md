@@ -369,3 +369,8 @@ CI 必须证明多阶段状态机、COMMIT_GRANTED 唯一执行许可、撤权�
 - CI seeds a legacy row after 0001 and before 0002, then verifies the row through sso_runtime after migration. This is the history-preservation acceptance, not a production-data migration claim.
 - sso_runtime has SELECT/INSERT only on AuthAuditEvent and no privileges on other public business tables. calendar_runtime retains the approved temporary SELECT/INSERT exception. PUBLIC has no table privilege. Both identities have positive and negative PostgreSQL integration coverage.
 - Current status is IMPLEMENTED / CI_PENDING until the exact PR Shared CI run passes. No Scheduler, OIDC adapter, Job, production SSO Pool activation, or legacy request cleanup removal is included.
+
+### 3.7 First Shared CI result and correction (2027-01-01)
+
+- PR Shared CI Run `53108928447` / Job `164458266917` completed migration baseline, pre-migration history seeding, SSO additive migration, historical preservation, calendar_runtime and sso_runtime ACL catalog checks, rollback/retry probe, and all PostgreSQL integration tests successfully.
+- The only failed step was Next.js production build TypeScript validation: CI's generated `artifacts/drizzle-pre-sso.config.ts` used dot property access on `process.env`, triggering TS4111. The workflow-generated template is corrected to bracket access. Await a fresh Shared CI before marking the ownership package CI_VERIFIED.

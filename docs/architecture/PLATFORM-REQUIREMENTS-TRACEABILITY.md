@@ -901,3 +901,8 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - 新增 sso_runtime 独立连接身份与 SELECT/INSERT-only ACL；Calendar calendar_runtime 保留 G4 临时 SELECT/INSERT；PUBLIC 零权限；catalog gate 与 PostgreSQL 正负向测试覆盖两种 runtime identity。
 - CI 在 0002 之前 seed legacy AuthAuditEvent，再于迁移后通过 sso_runtime 验证旧字段原值与新字段 NULL，证明 additive migration 的历史保全。
 - 当前工作包状态 IMPLEMENTED / CI_PENDING，等待精确提交对应的 PR Shared CI。未执行本地数据库或本地测试。GOV-ARCH-010 仍是唯一 ACTIVE；Scheduler/OIDC/Job、生产 App Pool、旧 request-path cleanup 移除及 Stage 6/7 数据库分离仍 PENDING。
+
+## 2027-01-01 — G4 AuthAuditEvent first Shared CI failure isolated and corrected
+
+- PR Shared CI Run `53108928447` / Job `164458266917`: migration baseline, pre-0002 history fixture, additive migration, historical preservation, dual runtime ACL catalog gates, rollback/retry probe, and unit/PostgreSQL integration tests all passed.
+- Next.js build alone failed TypeScript TS4111 because CI-generated `artifacts/drizzle-pre-sso.config.ts` used dot access for `process.env.MIGRATION_DATABASE_URL`. The workflow template now uses bracket access. Implementation remains CI_PENDING until the next exact PR Shared CI succeeds.

@@ -175,7 +175,7 @@ jobs:
             dialect: 'postgresql',
             schema: './lib/db/schema/index.ts',
             out: './artifacts/drizzle-pre-sso',
-            dbCredentials: { url: process.env.MIGRATION_DATABASE_URL ?? 'postgresql://invalid:invalid@127.0.0.1:1/UNCONFIGURED_DO_NOT_CONNECT' },
+            dbCredentials: { url: process.env['MIGRATION_DATABASE_URL'] ?? 'postgresql://invalid:invalid@127.0.0.1:1/UNCONFIGURED_DO_NOT_CONNECT' },
           });
           TS
           pnpm exec drizzle-kit migrate --config artifacts/drizzle-pre-sso.config.ts

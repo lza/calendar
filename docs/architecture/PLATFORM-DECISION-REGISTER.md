@@ -81,3 +81,5 @@
 
 
 - ADR-037 G4 App-owned runtime transaction/rollback helper sub-scope: CI_VERIFIED（commit 5514a8af241307a89d8308e8351acc8c6e5c02b6；PR Shared CI Run 53100650100 / Job 164432684356，55/55；Blueprint §130.10.15–§130.10.16）；不代表完整 G4 runtime admission 或生产激活完成。
+
+- GOV-ARCH-010 G4 AuthAuditEvent implementation CI correction: first PR Shared CI Run `53108928447` / Job `164458266917` passed migration/history/ACL/integration gates and failed only Next.js build TS4111 in CI-generated pre-SSO Drizzle config. Workflow template corrected; ownership package remains IMPLEMENTED / CI_PENDING pending fresh Shared CI.

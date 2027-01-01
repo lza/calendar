@@ -8090,3 +8090,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增 sso_runtime role、SSO_DATABASE_URL、双 runtime SELECT/INSERT-only ACL catalog gate 与 PostgreSQL 正负向测试；Calendar runtime 临时权限保留，PUBLIC 零权限。
 - CI 将在 migration 0002 前写入旧格式历史行，并在迁移后通过 sso_runtime 核对原值与新增 NULL 列。当前状态 IMPLEMENTED / CI_PENDING；尚未宣称 CI_VERIFIED。
 - 不启用生产 App Pool，不实现 Scheduler/OIDC/Job，不移除旧请求路径 cleanup，不进行 Stage 6/7 物理数据库拆分。PR #72 仍 Open / Draft / Unmerged。
+
+## 2027-01-01 — G4 AuthAuditEvent ownership first Shared CI failure and correction
+
+- Exact implementation branch HEAD `523a3bf417351ee51825fe4c36db102a74f6da9a`; PR Shared CI Run `53108928447` / Job `164458266917` failed only at Next.js production build TypeScript phase.
+- All preceding gates passed: static governance and boundary checks, migration from empty baseline, pre-0002 historical row seed, 0002 deploy, historical row preservation assertion, both runtime ACL catalog gates, rollback/retry forward migration probe, no-physical-FK check, and unit/PostgreSQL integration tests.
+- Failure root cause: CI-generated `artifacts/drizzle-pre-sso.config.ts` used dot access `process.env.MIGRATION_DATABASE_URL`, violating TS4111 (`noPropertyAccessFromIndexSignature`). This is a generated-config typing defect, not a migration/schema/ACL test failure.
+- This correction changes the generated workflow template to bracket access `process.env['MIGRATION_DATABASE_URL']`. Status remains IMPLEMENTED / CI_PENDING until a new exact PR Shared CI run passes. No local database/tests were run.
