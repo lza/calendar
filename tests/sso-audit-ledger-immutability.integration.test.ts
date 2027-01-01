@@ -21,7 +21,7 @@ test(
   options,
   async () => {
     assert.ok(url);
-    assert.equal(process.env.DATABASE_ENVIRONMENT, "test");
+    assert.equal(process.env["DATABASE_ENVIRONMENT"], "test");
     assert.ok(expectedTestUrl);
     const target = new URL(url);
     const expected = new URL(expectedTestUrl);
