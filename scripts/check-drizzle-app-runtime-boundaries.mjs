@@ -5,6 +5,7 @@ import {
   validateAppDatabaseImports,
   validateCanonicalSchemaOwnership,
   validateMigrationAuthority,
+  validateSsoPublicSchemaExport,
 } from "./lib/drizzle-runtime-ownership-policy.mjs";
 
 const root = process.cwd();
@@ -64,6 +65,7 @@ const canonicalSchemaSources = {
 
 const errors = [
   ...validateCanonicalSchemaOwnership(canonicalSchemaSources),
+  ...validateSsoPublicSchemaExport(appManifests.find((app) => app.path === "apps/sso")?.manifest),
   ...validateMigrationAuthority({
     configPaths,
     outputDirectories,

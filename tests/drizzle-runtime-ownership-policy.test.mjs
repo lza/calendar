@@ -4,6 +4,7 @@ import {
   validateAppDatabaseImports,
   validateCanonicalSchemaOwnership,
   validateMigrationAuthority,
+  validateSsoPublicSchemaExport,
 } from "../scripts/lib/drizzle-runtime-ownership-policy.mjs";
 
 const validInput = () => ({
@@ -168,5 +169,31 @@ test("requires the SSO runtime projection to include the canonical audit table",
 test("rejects incomplete canonical ownership source evidence", () => {
   assert.deepEqual(validateCanonicalSchemaOwnership(), [
     "Canonical AuthAuditEvent schema ownership requires all five source files.",
+  ]);
+});
+
+
+test("accepts a public SSO db-schema export for types, ESM and CommonJS consumers", () => {
+  assert.deepEqual(validateSsoPublicSchemaExport({
+    exports: {
+      "./db-schema": {
+        types: "./db/schema/auth-audit-event.ts",
+        import: "./db/schema/auth-audit-event.ts",
+        require: "./db/schema/auth-audit-event.ts",
+      },
+    },
+  }), []);
+});
+
+test("rejects a public SSO db-schema export without a matching CommonJS require condition", () => {
+  assert.deepEqual(validateSsoPublicSchemaExport({
+    exports: {
+      "./db-schema": {
+        types: "./db/schema/auth-audit-event.ts",
+        import: "./db/schema/auth-audit-event.ts",
+      },
+    },
+  }), [
+    "The SSO public db-schema export must resolve the canonical table file for types, ESM import and CommonJS require.",
   ]);
 });

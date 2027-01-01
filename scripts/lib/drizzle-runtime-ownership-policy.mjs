@@ -129,3 +129,13 @@ export function validateCanonicalSchemaOwnership({
   }
   return errors;
 }
+
+
+export function validateSsoPublicSchemaExport(manifest) {
+  const entry = manifest?.exports?.["./db-schema"];
+  const target = "./db/schema/auth-audit-event.ts";
+  if (entry?.types !== target || entry?.import !== target || entry?.require !== target) {
+    return ["The SSO public db-schema export must resolve the canonical table file for types, ESM import and CommonJS require."];
+  }
+  return [];
+}

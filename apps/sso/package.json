@@ -6,7 +6,8 @@
   "exports": {
     "./db-schema": {
       "types": "./db/schema/auth-audit-event.ts",
-      "import": "./db/schema/auth-audit-event.ts"
+      "import": "./db/schema/auth-audit-event.ts",
+      "require": "./db/schema/auth-audit-event.ts"
     }
   }
 }
