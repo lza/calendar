@@ -1262,7 +1262,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
       "calendar.auth.login.post");
 
     const registrationEmail = `register-http-${randomUUID()}@example.invalid`;
-    const publicRegistrationPassword = randomBytes(24).toString("base64url");
+    const publicRegistrationPassword = "Aa1-" + randomBytes(24).toString("base64url");
     const registrationBody = { email: registrationEmail, password: publicRegistrationPassword, nickname: "HTTP registration" };
     const invalidRegistration = await jsonRequest(`${baseUrl}/api/auth/register`, {
       email: registrationEmail, password: "short", nickname: "HTTP registration",
@@ -1306,7 +1306,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // retaining the endpoint's generic infrastructure-error response.
     const failedRegistration = await jsonRequest(`${baseUrl}/api/auth/register`, {
       email: failedRegistrationEmail,
-      password: randomBytes(24).toString("base64url"),
+      password: "Aa1-" + randomBytes(24).toString("base64url"),
       nickname: "Audit failure fixture",
     });
     assert.equal(failedRegistration.status, 500);
@@ -2608,7 +2608,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     // challenge identifiers independently of their preceding IP buckets.
     const registerLimitEmail = `rate-limit-register-${randomUUID()}@example.invalid`;
     await expectRateLimited("register:email", registerLimitEmail, 5, () =>
-      jsonRequest(`${baseUrl}/api/auth/register`, { email: registerLimitEmail, password: randomBytes(24).toString("base64url"), nickname: "Rate limit" }, nextRateLimitIp()));
+      jsonRequest(`${baseUrl}/api/auth/register`, { email: registerLimitEmail, password: "Aa1-" + randomBytes(24).toString("base64url"), nickname: "Rate limit" }, nextRateLimitIp()));
     const loginLimitEmail = `rate-limit-login-${randomUUID()}@example.invalid`;
     await expectRateLimited("login:email", loginLimitEmail, 10, () =>
       jsonRequest(`${baseUrl}/api/auth/login`, { email: loginLimitEmail, password: randomBytes(24).toString("base64url") }, nextRateLimitIp()));
