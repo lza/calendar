@@ -900,9 +900,15 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - 新增唯一 root migration 0002_sso_auth_audit_ownership，添加 nullable workload actor / operation / run / invocation / attempt / schemaVersion 列、约束和成功终态唯一索引；不回填历史行。
 - 新增 sso_runtime 独立连接身份与 SELECT/INSERT-only ACL；Calendar calendar_runtime 保留 G4 临时 SELECT/INSERT；PUBLIC 零权限；catalog gate 与 PostgreSQL 正负向测试覆盖两种 runtime identity。
 - CI 在 0002 之前 seed legacy AuthAuditEvent，再于迁移后通过 sso_runtime 验证旧字段原值与新字段 NULL，证明 additive migration 的历史保全。
-- 当前工作包状态 IMPLEMENTED / CI_PENDING，等待精确提交对应的 PR Shared CI。未执行本地数据库或本地测试。GOV-ARCH-010 仍是唯一 ACTIVE；Scheduler/OIDC/Job、生产 App Pool、旧 request-path cleanup 移除及 Stage 6/7 数据库分离仍 PENDING。
+- AuthAuditEvent ownership implementation package 已由精确 HEAD `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3` 的 PR Shared CI Run `53117160387` / Job `164483937501` 验证通过（103 steps completed，0 failed），状态 CI_VERIFIED。GOV-ARCH-010 仍是唯一 ACTIVE；完整 G4 runtime admission、Scheduler/OIDC/Job、生产 App Pool、旧 request-path cleanup 移除及 Stage 6/7 数据库分离仍 PENDING。
 
 ## 2027-01-01 — G4 AuthAuditEvent first Shared CI failure isolated and corrected
 
 - PR Shared CI Run `53108928447` / Job `164458266917`: migration baseline, pre-0002 history fixture, additive migration, historical preservation, dual runtime ACL catalog gates, rollback/retry probe, and unit/PostgreSQL integration tests all passed.
 - Next.js build alone failed TypeScript TS4111 because CI-generated `artifacts/drizzle-pre-sso.config.ts` used dot access for `process.env.MIGRATION_DATABASE_URL`. The workflow template now uses bracket access. Implementation remains CI_PENDING until the next exact PR Shared CI succeeds.
+
+## 2027-01-01 — GOV-ARCH-010 G4 AuthAuditEvent ownership package CI_VERIFIED
+
+- Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Shared CI Run `53117160387` / Job `164483937501` completed successfully (all 103 workflow steps completed; no failed steps). Verified gates include Typecheck, migration baseline, pre-0002 legacy history seed, 0002 additive migration, historical AuthAuditEvent preservation, dual-runtime ACL catalog and PostgreSQL positive/negative tests, rollback/retry probe, unit/PostgreSQL integration tests, and Next.js production build.
+- CI_VERIFIED scope: SSO canonical schema/public export, root compatibility, Calendar parameterized same-transaction INSERT, additive migration and legacy history preservation, SSO/Calendar runtime append-only ACLs, PUBLIC deny, PostgreSQL positive/negative tests, rollback/retry semantics, typecheck, unit/integration suites and production build.
+- This evidence does not close full G4 runtime admission or authorize production activation, Scheduler/OIDC/Job, legacy cleanup removal, or Stage 6/7 DB separation. PR #72 remains Open / Draft / Unmerged.

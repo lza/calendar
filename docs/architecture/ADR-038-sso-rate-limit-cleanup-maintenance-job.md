@@ -1,6 +1,6 @@
 # ADR-038：SSO rate-limit cleanup one-shot maintenance Job
 
-- 状态：**G0 / G1 / G2 APPROVED AND DOCUMENTED；G3 IMPLEMENTED / CI_VERIFIED（SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`（49 个主步骤全部成功））；G4 AuthAuditEvent ownership implementation SUBMITTED / CI_PENDING**
+- 状态：**G0 / G1 / G2 APPROVED AND DOCUMENTED；G3 IMPLEMENTED / CI_VERIFIED（SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`）；G4 AuthAuditEvent ownership implementation CI_VERIFIED（SHA `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`；PR Shared CI Run `53117160387` / Job `164483937501`）**
 - 适用范围：Stage 1 G4 / GOV-ARCH-010；未来 SSO-owned rate-limit maintenance Job
 - 关联：ADR-037 §§4、5、12；ADR-033；ADR-005；GOV-ARCH-010；Blueprint §130.10.10–§130.10.11
 - 决策边界：本文冻结目标所有权与一次性执行生命周期；不代表 Job、SSO schema/runtime ownership、scheduler、审计操作或生产运行已实现。
@@ -191,7 +191,7 @@ G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event sc
 
 **审查结论：** 已形成 AuthAuditEvent 当前 writer、事务语义、测试保留行为、生产读侧、canonical schema、迁移 authority 与 ACL 缺口的证据基线。目标 owner APPROVED；schema projection、sso_runtime、ACL migration、writer/runtime 切换与历史行正负向验收仍 NOT_IMPLEMENTED。下一完整实现包须将 additive migration、单一 SSO schema 定义、role provisioning/ACL/catalog checks、Calendar 过渡 raw SQL writer、全部受影响测试和历史行 preservation acceptance 聚合交付；不得先拆出小型权限 PR 或先切换任何生产消费者。
 
-## 10. G4 AuthAuditEvent ownership implementation package — submitted, CI pending (2027-01-01)
+## 10. G4 AuthAuditEvent ownership implementation package — CI_VERIFIED (2027-01-01)
 
 本实现包按 §9 用户批准的同表所有权与兼容边界落地，状态为 IMPLEMENTED / CI_PENDING，不得在 Shared CI 完成前标记 CI_VERIFIED：
 
@@ -202,3 +202,10 @@ G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event sc
 5. sso_runtime 作为独立 LOGIN / NOINHERIT 角色由 role provisioning 创建；对 AuthAuditEvent 只授予 SELECT / INSERT，不授予其他 public 表权限、DDL 或 owner membership。calendar_runtime 保留 Stage 1 G4 临时 SELECT / INSERT。PUBLIC 对该表无任何权限。
 6. CI 在应用 0002 前，先应用既有 0000 / 0001，以 Calendar runtime 写入一条旧格式历史行；迁移后使用 sso_runtime 验证原字段值不变且全部新增列为 NULL。两种 runtime identity 均有 PostgreSQL 正向 INSERT/SELECT 与负向 UPDATE/DELETE/TRUNCATE/DDL 验收。
 7. 该包不启用生产 App Pool，不将现有 root SSO service 切换到生产 SSO pool，不实现 Scheduler/OIDC/Job，不移除 cleanupCounter / legacy request-path cleanup；G4 的完整 runtime admission 与受控 cutover 仍未关闭。
+
+
+### 10.1 Exact Shared CI acceptance
+
+Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Shared CI Run `53117160387` / Job `164483937501` completed successfully (all 103 workflow steps completed; no failed steps). Verified gates include Typecheck, migration baseline, pre-0002 legacy history seed, 0002 additive migration, historical AuthAuditEvent preservation, dual-runtime ACL catalog and PostgreSQL positive/negative tests, rollback/retry probe, unit/PostgreSQL integration tests, and Next.js production build.
+
+本次 CI 关闭 §10 所列 AuthAuditEvent ownership implementation package 的 CI_PENDING 状态。它不关闭 ADR-038 G4 全部工作：OIDC token 实际验证、advisory-lock SQL、Scheduler/Job runtime、维护任务故障注入、规模/timeout 实测和受控 cleanup cutover 仍未完成；旧 request-path cleanup 保持运行，生产 App Pool 不启用。

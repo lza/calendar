@@ -23450,5 +23450,29 @@
       ]
     }
   },
-  "implementation": "NOT_IMPLEMENTED"
+  "implementation": "NOT_IMPLEMENTED",
+  "authAuditEventG4ImplementationAcceptance": {
+    "status": "CI_VERIFIED",
+    "commit": "fa33eaa9f169eddd067f41e26cf4eab25da3aaf3",
+    "prNumber": 72,
+    "prState": "OPEN",
+    "prDraft": true,
+    "prMerged": false,
+    "prSharedCiRunId": 53117160387,
+    "prSharedCiJobId": 164483937501,
+    "workflowStepsCompleted": 103,
+    "failedSteps": 0,
+    "acceptedScope": [
+      "SSO canonical AuthAuditEvent schema and public db-schema export",
+      "root compatibility adapter without duplicate root table declaration",
+      "Calendar explicit parameterized INSERT within the original business transaction",
+      "forward-only additive migration 0002 with nullable workload fields",
+      "sso_runtime and transitional calendar_runtime append-only ACLs; PUBLIC denied",
+      "pre-migration legacy row preservation with original values and new columns NULL",
+      "PostgreSQL positive and negative ACL tests for both runtime identities",
+      "rollback/retry migration probe",
+      "Typecheck, unit/PostgreSQL integration tests, and Next.js production build"
+    ],
+    "remainingG4": "Full runtime admission and controlled cutover remain pending. No production App Pool, Scheduler/OIDC/Job, legacy request-path cleanup removal, or Stage 6/7 physical database split."
+  }
 }
