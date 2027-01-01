@@ -1,6 +1,7 @@
+import { authAuditEvent } from "@/lib/db/auth-audit-event";
 import { randomUUID } from "node:crypto";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
-import { authAuditEvent, calendarSettings, user } from "@/lib/db/schema";
+import { calendarSettings, user } from "@/lib/db/schema";
 import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 export async function createRegisteredAccountWithAudit(

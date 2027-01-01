@@ -1,6 +1,6 @@
 # 审计事件不可变、永久保留与规模化架构
 
-> 状态：数据库身份分离、AuthAuditEvent ACL migration、运行身份负向测试与 CI catalog gate 已进入实现；CI 已通过（Run 51947902671）。WORM 永久归档、PITR/WAL 备份流水线、历史检索扩展和恢复演练仍未实施。生产数据库角色部署仍需实际环境配置；WORM 永久备份尚未建立。
+> 状态：既有 calendar_runtime AuthAuditEvent ACL 已由历史 CI Run 51947902671 验证；G4 SSO ownership package 已提交 canonical SSO schema、0002 additive migration、sso_runtime SELECT/INSERT ACL、Calendar transitional writer、历史行保全与双身份 PostgreSQL 正负向测试，当前 IMPLEMENTED / CI_PENDING，等待本提交 Shared CI。WORM 永久归档、PITR/WAL 备份流水线、历史检索扩展和恢复演练仍未实施；生产角色与独立备份部署仍需后续配置。
 > 全项目通用的数据增长与检索演进要求见 [全项目数据增长与检索架构规范](../DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md)；审计账本必须同时满足两份规范。
 
 ## 1. 目标与强制原则
@@ -14,10 +14,10 @@
 
 ## 2. 当前实现事实与差距
 
-- 当前 Drizzle 表为 AuthAuditEvent，字段包含 id、可空 userId/sessionId/deviceId、eventType、result、metadata、createdAt；现有索引为 (userId, createdAt) 与 (eventType, createdAt)。
+- AuthAuditEvent 唯一 Drizzle 定义现归 apps/sso/db/schema/auth-audit-event.ts；字段包含原有 8 列及 nullable actorType、actorIssuer、actorSubject、operationKey、runId、invocationId、attempt、schemaVersion；保留原索引并增加 operationKey/runId lookup 与成功终态唯一索引。
 - 安全状态变更与对应审计事件在同一事务写入；审计写入失败会使相应状态变更回滚。
-- 应用运行身份与迁移 owner 已通过独立连接分离；ACL forward migration 将 AuthAuditEvent runtime 权限限制为 SELECT/INSERT，并保留迁移 owner 的 DDL 权限。
-- 应用 `DATABASE_URL` 固定使用 `calendar_runtime`；Drizzle CLI 使用独立 `MIGRATION_DATABASE_URL`（`calendar_migrator`）。运行角色不是表 owner，迁移角色不是 superuser；`DATABASE_ADMIN_URL` 仅用于一次性角色配置，不能进入 Web 进程。
+- Migration owner 仍为 calendar_migrator；Calendar transitional runtime 为 calendar_runtime，SSO-owned runtime 使用独立 sso_runtime。0001 保留 Calendar SELECT/INSERT，0002 对同一 AuthAuditEvent 追加 workload schema 并分别授予两种 runtime SELECT/INSERT。
+- Root legacy compatibility / Calendar 过渡连接 `DATABASE_URL` 使用 `calendar_runtime`；SSO App-owned runtime 使用独立 `SSO_DATABASE_URL`（`sso_runtime`）；Drizzle CLI 使用 `MIGRATION_DATABASE_URL`（`calendar_migrator`）。现阶段 root legacy SSO writers 仍经 transitional root runtime 执行，生产 SSO App Pool 未激活。`DATABASE_ADMIN_URL` 仅用于一次性角色配置，不能进入 Web 进程。
 - 当前未定义正式审计保留期限、永久归档介质、PITR/WAL 归档、异地副本、RPO/RTO、恢复演练和历史检索服务。
 - 首次 CI 通过后，可以确认应用 runtime role 的 PostgreSQL ACL 不允许修改审计表；该保证不覆盖 superuser/可信 DBA、数据库主机 root 或存储层被攻破。生产角色配置仍需部署时执行。永久备份尚未实现。
 
@@ -57,11 +57,11 @@
 
 ### 3.4 当前实施与运行时权限边界
 
-- 应用连接 `DATABASE_URL` 必须认证为 `calendar_runtime`；该角色为 NOLOGIN? 不，必须为 LOGIN，但配置为 NOSUPERUSER、NOCREATEDB、NOCREATEROLE、NOINHERIT、NOBYPASSRLS，且不属于任何其他角色。
+- Root legacy / Calendar 过渡连接 `DATABASE_URL` 必须认证为 `calendar_runtime`；SSO App-owned runtime 通过独立 `SSO_DATABASE_URL` 认证为 `sso_runtime`；该角色为 NOLOGIN? 不，必须为 LOGIN，但配置为 NOSUPERUSER、NOCREATEDB、NOCREATEROLE、NOINHERIT、NOBYPASSRLS，且不属于任何其他角色。
 - Drizzle CLI 与所有 schema-changing 命令使用 `MIGRATION_DATABASE_URL`，认证为 `calendar_migrator`。它拥有应用 schema、业务表与迁移账本，但不是 superuser；不得将该连接注入 Next.js 运行进程。
 - `DATABASE_ADMIN_URL` 只用于 `pnpm db:roles:provision` 的一次性角色与 owner 配置。CI 只在该步骤临时注入 admin URL，构建与测试步骤不接收该值。
-- `0001_audit_ledger_runtime_acl.sql` 对所有业务表授予 runtime 所需 CRUD；随后对 `AuthAuditEvent` 撤销全部权限并仅授予 SELECT、INSERT。未来 migrator 在 public schema 创建的普通业务表通过 default privileges 获得 CRUD。
-- `scripts/assert-audit-ledger-privileges.mjs` 以 runtime 身份读取 PostgreSQL catalogs，检查 AuthAuditEvent owner、runtime/migrator 角色属性、role membership、schema CREATE、PUBLIC ACL 以及 SELECT/INSERT-only 权限。CI 在迁移后和集成测试清理后各执行一次。
+- `0001_audit_ledger_runtime_acl.sql` 对 Calendar transitional runtime 授予业务表 CRUD；随后对 AuthAuditEvent 撤销全部权限并仅授予 SELECT、INSERT。`0002_sso_auth_audit_ownership.sql` 为 sso_runtime 与 calendar_runtime 显式授予同表 SELECT、INSERT，并添加 workload columns/constraints/indexes。未来 migrator 在 public schema 创建的普通业务表通过 Calendar default privileges 获得 CRUD；sso_runtime 不继承这些权限。
+- `scripts/assert-audit-ledger-privileges.mjs` 分别以 calendar_runtime 与 sso_runtime 读取 PostgreSQL catalogs，检查 AuthAuditEvent owner、runtime/migrator 角色属性、role membership、schema CREATE、PUBLIC 零权限、SELECT/INSERT-only 权限，以及 sso_runtime 对其他 public 表无访问权限。CI 在迁移后和集成测试清理后各执行一次。
 - `tests/audit-ledger-immutability.integration.test.ts` 通过真实 runtime 连接验证 INSERT/SELECT 成功，UPDATE/DELETE/TRUNCATE 均因 PostgreSQL 权限拒绝失败。
 - 为保留“应用运行身份无 DDL 权限”，故障注入测试不再由 runtime 创建 trigger。统一 runner 通过 migrator 预置两条仅测试使用的通用 trigger，测试事务用 `SET LOCAL` 风格的自定义 GUC 精确启用，测试结束后统一删除；这些 trigger 不属于产品 schema，CI 前后均验证无残留。
 - 该 ACL 保证针对应用 runtime principal。拥有表的迁移身份、PostgreSQL superuser、数据库主机 root 和存储管理员仍属于受信任高权限边界；防御这些主体需要独立 WORM/Object Lock 副本、签名 manifest 与恢复校验。
@@ -69,10 +69,10 @@
 ### 3.5 本地研发连接配置
 
 1. 在本机 PostgreSQL 创建目标数据库，准备一个有角色管理和 schema owner 配置权限的本地管理员连接。
-2. 在私有环境文件中配置 `DATABASE_URL`（calendar_runtime）、`MIGRATION_DATABASE_URL`（calendar_migrator）和临时 `DATABASE_ADMIN_URL`；三者必须指向同一数据库。
+2. 在私有环境文件中配置 `DATABASE_URL`（calendar_runtime）、`SSO_DATABASE_URL`（sso_runtime）、`MIGRATION_DATABASE_URL`（calendar_migrator）和临时 `DATABASE_ADMIN_URL`；四者必须指向同一过渡数据库。
 3. 执行 `pnpm db:roles:provision`，确认成功后立即从应用启动环境中移除 `DATABASE_ADMIN_URL`。
 4. 执行 `pnpm db:init`；后续 migration/reset 由 migrator 身份执行，seed、业务服务和测试由 runtime 身份执行。
-5. 测试环境另建 `*_test` 数据库，并为两种角色分别配置连接；`AUTH_PERSISTENCE_TEST_DATABASE_URL` 必须与 runtime URL 完全一致。
+5. 测试环境另建 `*_test` 数据库，并为 calendar_runtime 与 sso_runtime 分别配置连接；`AUTH_PERSISTENCE_TEST_DATABASE_URL` 必须与 Calendar `DATABASE_URL` 完全一致，SSO runtime tests 使用 `SSO_DATABASE_URL`。
 
 不要将管理员、迁移或运行时密码写入 Git；不要复用生产角色凭据到开发/CI。
 
@@ -360,3 +360,12 @@ PREPARE 不代表执行许可。多阶段高风险操作只有最终 COMMIT_GRAN
 事务与存储沿用本文件既有规则：SSO 同库事务；子应用业务状态与本地 Outbox/Receipt 同事务；接收端幂等、重试、告警和恢复；审计数据库 runtime 身份不可修改/删除，永久保留并具备独立可恢复副本。不得因为引入 PEP 或 Intent 而弱化既有不可修改与覆盖完整性要求。
 
 CI 必须证明多阶段状态机、COMMIT_GRANTED 唯一执行许可、撤权竞态、主体/tenant/resource 绑定、step-up、适用的审批主体分离、重放与幂等、业务事务/Outbox 原子性、事件完整性和审计故障 fail-closed 行为。该门禁是 SSO、Calendar 和未来每个模块的发布门槛。
+
+### 3.6 G4 SSO ownership migration — implementation submitted, CI pending
+
+- Canonical table definition is apps/sso/db/schema/auth-audit-event.ts. Root legacy code uses the explicit @carve-time/sso/db-schema export through lib/db/auth-audit-event.ts; no duplicate root Drizzle table declaration remains.
+- Calendar writes use explicit INSERT INTO public."AuthAuditEvent" with bound parameters inside the caller's existing transaction. This is the ADR-037 §10 temporary exception and must exit at Stage 6/7 via Calendar Outbox → SSO audit receiver.
+- Migration 0002 is additive and leaves all new columns NULL for historical rows. The workload actor identity and operation/run/invocation/attempt/schemaVersion fields have dedicated columns; operation/run and invocationId lookup, plus successful-run uniqueness, are database-enforced.
+- CI seeds a legacy row after 0001 and before 0002, then verifies the row through sso_runtime after migration. This is the history-preservation acceptance, not a production-data migration claim.
+- sso_runtime has SELECT/INSERT only on AuthAuditEvent and no privileges on other public business tables. calendar_runtime retains the approved temporary SELECT/INSERT exception. PUBLIC has no table privilege. Both identities have positive and negative PostgreSQL integration coverage.
+- Current status is IMPLEMENTED / CI_PENDING until the exact PR Shared CI run passes. No Scheduler, OIDC adapter, Job, production SSO Pool activation, or legacy request cleanup removal is included.

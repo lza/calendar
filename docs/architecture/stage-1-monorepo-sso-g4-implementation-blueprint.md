@@ -1,6 +1,6 @@
 # 阶段 1 G4：Monorepo workspace 与源码所有权迁移实施蓝图
 
-> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已 CLOSED：实现 PR Shared CI Run 52787144859 与关闭记录 PR Shared CI Run 52789015107 均 46/46。GOV-ARCH-010 Batch 3 SSO ownership migration 为唯一 ACTIVE；ADR-036 与 ADR-037 方案 B 均已获用户批准，131 个 SSO 资产完成逐文件源码/import 审查。方案 B 已解除 DB runtime/package boundary 阻塞：apps/sso 与 apps/calendar 分别拥有 schema-scoped Drizzle clients，过渡期共用同一物理 PostgreSQL，唯一根级 Drizzle Kit migration authority，不新增第六 package、不跨 app 私有导入，Stage 6/7 再拆物理数据库/credentials/migration history。ADR-037 migration-authority/app DB import G3 gate 与 registration saga G3 contract 均已在最新精确 PR Shared CI Run 52927289926 通过；用户已批准 SSO pool max=3、Calendar pool max=2、同进程 aggregate max=5。pool/transaction/test rollback 运行时验收仍待完成，未开始业务源码/runtime 迁移。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership（GOV-ARCH-010）→ Batch 4 Calendar ownership → Batch 5 root convergence；不得以破坏 SDK 安全边界或放宽 G3 的方式强行推进。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。当前最新资产清单已扩展登记本工作包新增的三个 G3 checker/policy/test 文件：截至 HEAD `fb8a56b39f96cfc45cbedad8b23c9a3e523f0512` 为 503 tracked blobs，owner counts root-tooling=197 / SSO=131 / Calendar=160 / platform-shared=15，0 REVIEW_REQUIRED；该快照随 Manifest correction commit 更新。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie 或跨 app 私有 runtime；过渡期共用同一物理 PostgreSQL 与唯一根级 migration authority，物理数据库分离留待 Stage 6/7。
+> 当前阶段：G4 IN_PROGRESS；GOV-ARCH-005 Batch 0 与 GOV-ARCH-008 Batch 1 均已 CLOSED。两批分别由精确 PR Shared CI Runs 52721756912（46/46）与 52770384006（46/46）验收。GOV-ARCH-009 Batch 2「最小 SSO SDK 与兼容接入边界」已 CLOSED：实现 PR Shared CI Run 52787144859 与关闭记录 PR Shared CI Run 52789015107 均 46/46。GOV-ARCH-010 Batch 3 SSO ownership migration 为唯一 ACTIVE；ADR-036 与 ADR-037 方案 B 均已获用户批准，131 个 SSO 资产完成逐文件源码/import 审查。方案 B 已解除 DB runtime/package boundary 阻塞：apps/sso 与 apps/calendar 分别拥有 schema-scoped Drizzle clients，过渡期共用同一物理 PostgreSQL，唯一根级 Drizzle Kit migration authority，不新增第六 package、不跨 app 私有导入，Stage 6/7 再拆物理数据库/credentials/migration history。ADR-037 migration-authority/app DB import G3 gate 与 registration saga G3 contract 均已在最新精确 PR Shared CI Run 52927289926 通过；用户已批准 SSO pool max=3、Calendar pool max=2、同进程 aggregate max=5。pool/transaction/test rollback helper/runtime injection sub-scope 已 CI_VERIFIED；当前 AuthAuditEvent ownership implementation package 已提交 / CI_PENDING，尚未启动 Scheduler/Job 或生产 runtime cutover。当前目标顺序为 Batch 0 → Batch 1 → Batch 2 SDK/adapter → Batch 3 SSO ownership（GOV-ARCH-010）→ Batch 4 Calendar ownership → Batch 5 root convergence；不得以破坏 SDK 安全边界或放宽 G3 的方式强行推进。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。Canonical Manifest 在本包前为 493 tracked blobs / 0 REVIEW_REQUIRED；本包新增 6 个 tracked blobs（含 ADR-035 决策文档），目标 501。当前最新资产清单已扩展登记本工作包新增的三个 G3 checker/policy/test 文件：当前资产清单为 524 tracked blobs，owner counts root-tooling=210 / SSO=136 / Calendar=163 / platform-shared=15，0 REVIEW_REQUIRED；已登记本次 AuthAuditEvent schema/migration/adapter/test 新增资产。PR #72 保持 Open / Draft / Unmerged；不新增 session-context API，不共享 SSO Cookie 或跨 app 私有 runtime；过渡期共用同一物理 PostgreSQL 与唯一根级 migration authority，物理数据库分离留待 Stage 6/7。
 > 准入证据：修复后 SHA `99ebff649dd7a802c29e34a75ab1f2cdd946046a`；PR Shared CI Run `52080890916` / Job `161037112648` success；Push CI Run `52080884561` success。
 > 适用范围：阶段 1 G0 冻结的 Monorepo / SSO 总体架构；本文件是 G4 的实施顺序、迁移边界与验收基线。
 > 前置：阶段 1 G0–G3 COMPLETE。G3 实现 SHA `5268d3451c079be6dad751656121feff88166554` 的 PR Shared CI Run `52079389564` / Job `161032280199` success；G3 收口 SHA `b0d3b912fb895270a5e3588775bc192720c3d424` 的 PR Shared CI Run `52079817287` success。
@@ -4832,3 +4832,28 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - Implementation commit `5514a8af241307a89d8308e8351acc8c6e5c02b6`; PR Shared CI Run `53100650100` / Job `164432684356` passed all 55 steps; Push CI Run `53100646436` succeeded.
 - `tests/app-owned-runtime.integration.test.ts` executes the shared rollback helper against both App-owned database runtimes; explicit transaction injection, nested savepoint visibility, post-helper rollback absence, concurrent singleton access and 3/2/5 pool budget are CI_VERIFIED.
 - This closes the specific shared rollback-helper/runtime injection admission item only. Production runtime activation, legacy consumer migration, role/session compatibility, AuthAuditEvent sso_runtime ACL/migration, and full G4 runtime acceptance remain PENDING.
+
+## 130.15 GOV-ARCH-010 — AuthAuditEvent SSO ownership implementation package (2027-01-01; CI pending)
+
+**状态：IMPLEMENTED / CI_PENDING。** 本节记录已提交的完整源码/迁移/ACL/测试工作包；PR Shared CI 尚未完成前不得提升为 CI_VERIFIED。
+
+- Canonical table definition：apps/sso/db/schema/auth-audit-event.ts，由 apps/sso/db/schema/index.ts 导出并绑定至 SSO runtime schema。Root compatibility 使用公开 @carve-time/sso/db-schema 子路径；lib/db/schema/auth-security.ts 不再声明第二份表定义。
+- 受影响的 17 个 TypeScript SSO writer modules 统一从 @/lib/db/auth-audit-event 读取唯一 table export；lib/security/opaque-account-recovery-completion.ts 的原参数化 SQL 写入保留，不改变事务语义。
+- Calendar 仅经 lib/security/calendar-audit.ts 的显式 schema-qualified parameterized INSERT 追加审计事件；原 DatabaseTransaction 不变，审计失败仍回滚调用方业务事务。
+- 0002_sso_auth_audit_ownership.sql 是唯一 root Drizzle stream 的前向增量迁移。新增 nullable actor/operation/run/invocation/attempt/schemaVersion 字段、workload identity / execution tuple constraints、operation/run 与 invocationId 查询索引及成功终态唯一索引；不改写 0000 baseline、0001 ACL migration 或既有历史行。
+- sso_runtime 独立连接 SSO_DATABASE_URL，只获得 AuthAuditEvent SELECT/INSERT；calendar_runtime 保留 Stage 1 G4 临时 SELECT/INSERT。CI catalog gate 同时检查两种身份、PUBLIC 零权限、owner/membership/DDL/其他表访问边界。
+- CI 历史保全夹具严格在 0002 之前写入旧格式记录，再于迁移后用 sso_runtime 检查原字段与新增 NULL 字段。新增 SSO runtime ACL 集成测试覆盖 append/read 与 mutation/DDL 拒绝。
+- Next.js 仅将 SSO workspace public schema package 纳入 transpilePackages；未暴露 SSO 私有 runtime/client/service 给 root。
+- 不包括 OIDC 验证、advisory lock、maintenance audit phase writer、Scheduler/Job、生产 SSO Pool 激活、root service cutover、旧 request cleanup 移除或 Stage 6/7 物理 DB 拆分。上述仍 PENDING。
+
+### 本工作包交付核对
+
+| 边界 | 本包状态 |
+| --- | --- |
+| 单一 SSO canonical Drizzle definition / root public compatibility | IMPLEMENTED / CI_PENDING |
+| Calendar explicit parameterized INSERT / same transaction | IMPLEMENTED / CI_PENDING |
+| Additive migration / workload columns / uniqueness | IMPLEMENTED / CI_PENDING |
+| sso_runtime + Calendar transitional ACL / PUBLIC deny | IMPLEMENTED / CI_PENDING |
+| Pre-migration history fixture / post-migration preservation assertion | IMPLEMENTED / CI_PENDING |
+| Both runtime identities PostgreSQL positive/negative ACL tests | IMPLEMENTED / CI_PENDING |
+| Scheduler / OIDC / one-shot Job / cleanup cutover | PENDING (not part of this package) |

@@ -11,6 +11,9 @@ importers:
 
   .:
     dependencies:
+      '@carve-time/sso':
+        specifier: workspace:*
+        version: link:apps/sso
       '@carve-time/sso-contracts':
         specifier: workspace:*
         version: link:packages/sso-contracts

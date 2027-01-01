@@ -1,7 +1,8 @@
+import { authAuditEvent } from "@/lib/db/auth-audit-event";
 import { randomUUID } from "node:crypto";
 import { asc, desc, eq } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
-import { authAuditEvent, authDevice } from "@/lib/db/schema";
+import { authDevice } from "@/lib/db/schema";
 import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 type Executor = Database | DatabaseTransaction;

@@ -1,14 +1,9 @@
+import { authAuditEvent } from "@/lib/db/auth-audit-event";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
-import {
-  authAuditEvent,
-  opaqueAccountRecovery,
-  opaqueAccountRecoveryToken,
-  user,
-  userCredential,
-} from "@/lib/db/schema";
+import { opaqueAccountRecovery, opaqueAccountRecoveryToken, user, userCredential } from "@/lib/db/schema";
 
 const TOKEN_BYTES = 32;
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/;

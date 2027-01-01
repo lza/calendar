@@ -1,8 +1,4 @@
-/**
- * SSO-owned Drizzle schema projection.
- *
- * The projection is intentionally empty during the runtime lifecycle admission
- * package. SSO table ownership moves here only in a separately accepted source
- * migration package; the root aggregate schema remains transitional meanwhile.
- */
-export const ssoSchema = {} as const;
+import { authAuditEvent } from "./auth-audit-event";
+
+/** Canonical SSO-owned runtime schema projection; table definitions remain in owner-local schema files. */
+export const ssoSchema = { authAuditEvent } as const;

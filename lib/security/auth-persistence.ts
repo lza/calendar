@@ -1,7 +1,8 @@
+import { authAuditEvent } from "@/lib/db/auth-audit-event";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
-import { authAuditEvent, authDevice, authSession, deviceEnrollmentChallenge, recoveryChallenge, secureChannel, user } from "@/lib/db/schema";
+import { authDevice, authSession, deviceEnrollmentChallenge, recoveryChallenge, secureChannel, user } from "@/lib/db/schema";
 import { buildAuthAuditMetadata, normalizeDeviceRevocationReason } from "@/lib/security/auth-audit-metadata";
 
 export type RecoveryChallengeInput = {

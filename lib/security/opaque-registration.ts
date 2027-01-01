@@ -1,8 +1,9 @@
+import { authAuditEvent } from "@/lib/db/auth-audit-event";
 import { randomUUID } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
-import { authAuditEvent, opaqueRegistrationChallenge, user, userCredential } from "@/lib/db/schema";
+import { opaqueRegistrationChallenge, user, userCredential } from "@/lib/db/schema";
 import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 const OPAQUE_KEY_ID = "opaque-ristretto255-v1";

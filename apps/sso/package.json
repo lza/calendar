@@ -2,5 +2,11 @@
   "name": "@carve-time/sso",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": {
+    "./db-schema": {
+      "types": "./db/schema/auth-audit-event.ts",
+      "import": "./db/schema/auth-audit-event.ts"
+    }
+  }
 }

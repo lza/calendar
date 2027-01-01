@@ -892,3 +892,12 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - Exact implementation commit `5514a8af241307a89d8308e8351acc8c6e5c02b6`; PR Shared CI Run `53100650100` / Job `164432684356` passed 55/55; Push CI Run `53100646436` succeeded.
 - SSO and Calendar App-owned runtime databases both exercise the shared rollback helper; transaction injection, nested savepoint and post-helper rollback postconditions are asserted. Concurrent singleton access and 3/2/5 pool budgets remain verified.
 - This closes only the shared rollback-helper/runtime injection sub-scope. Production activation, old root consumer migration, Legacy Calendar Role Compatibility, AuthAuditEvent sso_runtime ACL/migration and full G4 runtime admission remain PENDING.
+
+## 2027-01-01 — GOV-ARCH-010 G4 AuthAuditEvent ownership implementation submitted (CI pending)
+
+- 用户已批准 root legacy compatibility → @carve-time/sso/db-schema public export。实现将 AuthAuditEvent 唯一 Drizzle 定义迁入 SSO schema；17 个 TypeScript SSO writer modules 改用 root public compatibility adapter，OPAQUE completion 参数化 SQL 保留。
+- Calendar audit adapter 改为显式 schema-qualified parameterized INSERT，并继续复用调用方事务；无 SSO 私有 schema/client/service import。
+- 新增唯一 root migration 0002_sso_auth_audit_ownership，添加 nullable workload actor / operation / run / invocation / attempt / schemaVersion 列、约束和成功终态唯一索引；不回填历史行。
+- 新增 sso_runtime 独立连接身份与 SELECT/INSERT-only ACL；Calendar calendar_runtime 保留 G4 临时 SELECT/INSERT；PUBLIC 零权限；catalog gate 与 PostgreSQL 正负向测试覆盖两种 runtime identity。
+- CI 在 0002 之前 seed legacy AuthAuditEvent，再于迁移后通过 sso_runtime 验证旧字段原值与新字段 NULL，证明 additive migration 的历史保全。
+- 当前工作包状态 IMPLEMENTED / CI_PENDING，等待精确提交对应的 PR Shared CI。未执行本地数据库或本地测试。GOV-ARCH-010 仍是唯一 ACTIVE；Scheduler/OIDC/Job、生产 App Pool、旧 request-path cleanup 移除及 Stage 6/7 数据库分离仍 PENDING。

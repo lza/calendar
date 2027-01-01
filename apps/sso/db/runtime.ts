@@ -47,10 +47,10 @@ function requireTestDatabaseUrl(): string {
   if (process.env["DATABASE_ENVIRONMENT"] !== "test") {
     throw new Error("SSO App-owned database runtime is restricted to isolated test environments during the legacy-root transition.");
   }
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  if (!databaseUrl) throw new Error("DATABASE_URL is required for the SSO App-owned database runtime.");
+  const databaseUrl = process.env.SSO_DATABASE_URL?.trim();
+  if (!databaseUrl) throw new Error("SSO_DATABASE_URL is required for the SSO App-owned database runtime.");
   if (!databaseUrl.startsWith("postgresql://") && !databaseUrl.startsWith("postgres://")) {
-    throw new Error("SSO App-owned database runtime requires a PostgreSQL DATABASE_URL.");
+    throw new Error("SSO App-owned database runtime requires a PostgreSQL SSO_DATABASE_URL.");
   }
   return databaseUrl;
 }
@@ -108,7 +108,7 @@ export function getSsoDatabaseRuntime(): SsoDatabaseRuntime {
   const existing = globalForSso.__carveTimeSsoDatabaseRuntime;
   if (existing) {
     if (globalForSso.__carveTimeSsoDatabaseUrl !== databaseUrl) {
-      throw new Error("DATABASE_URL cannot change while the SSO App-owned runtime is initialized.");
+      throw new Error("SSO_DATABASE_URL cannot change while the SSO App-owned runtime is initialized.");
     }
     existing.assertOpen();
     return existing;

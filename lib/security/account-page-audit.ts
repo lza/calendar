@@ -1,7 +1,8 @@
+import { authAuditEvent } from "@/lib/db/auth-audit-event";
 import { randomUUID } from "node:crypto";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import { eq } from "drizzle-orm";
-import { authAuditEvent, user } from "@/lib/db/schema";
+import { user } from "@/lib/db/schema";
 import type { CurrentAuthSessionContext } from "@/lib/session";
 import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 

@@ -1,12 +1,9 @@
+import { authAuditEvent } from "@/lib/db/auth-audit-event";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
-import {
-  authAuditEvent,
-  opaqueAccountRecovery,
-  opaqueRecoveryRegistrationChallenge,
-} from "@/lib/db/schema";
+import { opaqueAccountRecovery, opaqueRecoveryRegistrationChallenge } from "@/lib/db/schema";
 import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 
 const RECOVERY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

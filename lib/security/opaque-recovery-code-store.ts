@@ -1,7 +1,8 @@
+import { authAuditEvent } from "@/lib/db/auth-audit-event";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
-import { authAuditEvent, opaqueRecoveryCode, user, userCredential } from "@/lib/db/schema";
+import { opaqueRecoveryCode, user, userCredential } from "@/lib/db/schema";
 import { buildAuthAuditMetadata } from "./auth-audit-metadata";
 import {
   generateOpaqueRecoveryCodeSet,

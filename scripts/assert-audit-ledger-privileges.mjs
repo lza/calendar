@@ -18,7 +18,9 @@ try {
       has_schema_privilege(current_user, 'public', 'CREATE') AS schema_create,
       pg_has_role(current_user, owner.oid, 'MEMBER') AS inherits_table_owner, pg_get_userbyid(db_info.datdba) AS database_owner,
       EXISTS (SELECT 1 FROM pg_auth_members membership WHERE membership.member = runtime.oid) AS has_any_role_membership, EXISTS (SELECT 1 FROM pg_auth_members membership WHERE membership.member = migration.oid) AS migration_has_membership,
-      EXISTS (SELECT 1 FROM aclexplode(COALESCE(audit.relacl, acldefault('r', audit.relowner))) acl WHERE acl.grantee = 0 AND acl.privilege_type IN ('UPDATE','DELETE','TRUNCATE')) AS public_can_mutate
+      EXISTS (SELECT 1 FROM aclexplode(COALESCE(audit.relacl, acldefault('r', audit.relowner))) acl WHERE acl.grantee = 0 AND acl.privilege_type IN ('UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER')) AS public_can_mutate,
+      EXISTS (SELECT 1 FROM aclexplode(COALESCE(audit.relacl, acldefault('r', audit.relowner))) acl WHERE acl.grantee = 0) AS public_has_any_privilege,
+      EXISTS (SELECT 1 FROM pg_class other JOIN pg_namespace other_schema ON other_schema.oid = other.relnamespace WHERE other_schema.nspname = 'public' AND other.relkind IN ('r','p') AND other.oid <> audit.oid AND (has_table_privilege(current_user, other.oid, 'SELECT') OR has_table_privilege(current_user, other.oid, 'INSERT') OR has_table_privilege(current_user, other.oid, 'UPDATE') OR has_table_privilege(current_user, other.oid, 'DELETE'))) AS runtime_has_other_table_privileges
     FROM pg_class audit JOIN pg_namespace schema ON schema.oid = audit.relnamespace
     JOIN pg_roles owner ON owner.oid = audit.relowner JOIN pg_roles runtime ON runtime.rolname = current_user
     JOIN pg_roles migration ON migration.rolname = 'calendar_migrator' JOIN pg_database db_info ON db_info.datname = current_database()
@@ -35,7 +37,8 @@ try {
     if (row.runtime_createdb || row.runtime_createrole || row.migration_createdb || row.migration_createrole) failures.push("runtime/migration role has database/role administration privileges");
     if (row.database_owner === "calendar_runtime" || row.database_owner === "calendar_migrator") failures.push("runtime/migration role must not own the database");
     if (!row.can_select || !row.can_insert) failures.push("runtime role lacks required SELECT/INSERT privileges");
-    if (row.can_update || row.can_delete || row.can_truncate || row.public_can_mutate) failures.push("runtime/PUBLIC has UPDATE, DELETE or TRUNCATE privilege");
+    if (row.can_update || row.can_delete || row.can_truncate || row.public_can_mutate || row.public_has_any_privilege) failures.push("runtime/PUBLIC has forbidden mutation or PUBLIC has any table privilege");
+    if (identity.role === "sso_runtime" && row.runtime_has_other_table_privileges) failures.push("sso_runtime has privileges on tables outside AuthAuditEvent");
     if (!row.schema_usage || row.schema_create) failures.push("runtime schema privileges are not least-privilege");
   }
   if (failures.length) { for (const failure of failures) console.error("- " + failure); throw new Error("AuthAuditEvent PostgreSQL ACL catalog gate failed."); }

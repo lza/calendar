@@ -1,6 +1,6 @@
 # ADR-038：SSO rate-limit cleanup one-shot maintenance Job
 
-- 状态：**G0 / G1 / G2 APPROVED AND DOCUMENTED；G3 IMPLEMENTED / CI_VERIFIED（SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`（49 个主步骤全部成功））；G4 AuthAuditEvent 同表 SSO 所有权 APPROVED / 实现待验收**
+- 状态：**G0 / G1 / G2 APPROVED AND DOCUMENTED；G3 IMPLEMENTED / CI_VERIFIED（SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`（49 个主步骤全部成功））；G4 AuthAuditEvent ownership implementation SUBMITTED / CI_PENDING**
 - 适用范围：Stage 1 G4 / GOV-ARCH-010；未来 SSO-owned rate-limit maintenance Job
 - 关联：ADR-037 §§4、5、12；ADR-033；ADR-005；GOV-ARCH-010；Blueprint §130.10.10–§130.10.11
 - 决策边界：本文冻结目标所有权与一次性执行生命周期；不代表 Job、SSO schema/runtime ownership、scheduler、审计操作或生产运行已实现。
@@ -155,7 +155,7 @@ G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event sc
 - G1：APPROVED / DOCUMENTED；单次 invocation、SSO Pool 生命周期、48h cleanup await、terminal failure、close error preservation、cancellation / timeout / exit semantics 已冻结。
 - G2：APPROVED / DOCUMENTED；OIDC workload identity、maintenance audit operation、transaction-scoped advisory lock、run/invocation 幂等、3 次外部尝试、PostgreSQL `clock_timestamp()`、单条 DELETE 规模验证与 timeout ordering 已冻结（§6）。
 - G3：IMPLEMENTED / CI_VERIFIED；静态准入策略、正向/逐条负向 fixtures 与现有 Shared CI 门禁已通过精确 HEAD 的 PR Shared CI（SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`（49 个主步骤全部成功））。
-- G4：PENDING；OIDC token 实际验证、SSO audit schema/migration、advisory-lock SQL、Job/Scheduler runtime、真实 PostgreSQL 故障注入与规模/timeout 实测均未实施。
+- G4：IN_PROGRESS；AuthAuditEvent canonical SSO schema、additive migration、双 runtime ACL、root compatibility adapter、Calendar raw-SQL transition writer 与历史行验收已提交，等待本提交 PR Shared CI；OIDC token 实际验证、advisory-lock SQL、Job/Scheduler runtime、真实维护任务故障注入与规模/timeout 实测仍未实施。
 
 
 ## 9. G4 ownership decision — existing AuthAuditEvent remains one SSO-owned ledger
@@ -190,3 +190,15 @@ G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event sc
 - `account-registration.ts` 当前仍在同一 root transaction 写 User、CalendarSettings 与 USER_REGISTERED；ADR-037 已批准同步可恢复 saga，但该源码仍未迁移。不得把当前跨域事务误记为已实现 saga。
 
 **审查结论：** 已形成 AuthAuditEvent 当前 writer、事务语义、测试保留行为、生产读侧、canonical schema、迁移 authority 与 ACL 缺口的证据基线。目标 owner APPROVED；schema projection、sso_runtime、ACL migration、writer/runtime 切换与历史行正负向验收仍 NOT_IMPLEMENTED。下一完整实现包须将 additive migration、单一 SSO schema 定义、role provisioning/ACL/catalog checks、Calendar 过渡 raw SQL writer、全部受影响测试和历史行 preservation acceptance 聚合交付；不得先拆出小型权限 PR 或先切换任何生产消费者。
+
+## 10. G4 AuthAuditEvent ownership implementation package — submitted, CI pending (2027-01-01)
+
+本实现包按 §9 用户批准的同表所有权与兼容边界落地，状态为 IMPLEMENTED / CI_PENDING，不得在 Shared CI 完成前标记 CI_VERIFIED：
+
+1. apps/sso/db/schema/auth-audit-event.ts 是唯一 Drizzle AuthAuditEvent 表定义；apps/sso/db/schema/index.ts 将其纳入 SSO schema。@carve-time/sso/db-schema 是明确公开的只读 workspace 子路径。
+2. Root legacy SSO writers 通过 lib/db/auth-audit-event.ts compatibility adapter 使用该公开导出；不再在 root aggregate schema 重复声明该表，不通过相对路径或 alias 导入 SSO 私有源码。根 package 对 SSO workspace package 的依赖是用户明确批准的例外边界。
+3. Calendar calendar-audit.ts 使用显式 INSERT INTO public."AuthAuditEvent" 与 Drizzle sql 参数绑定，并继续使用调用方原业务事务；不导入 SSO schema/client/service。
+4. Migration 0002_sso_auth_audit_ownership 在既有唯一 root migration stream 中仅追加 nullable workload columns：actorType、actorIssuer、actorSubject、operationKey、runId、invocationId、attempt、schemaVersion；附带 workload identity / execution tuple constraints、operation/run lookup index、invocationId lookup index 与成功终态唯一索引。历史行不回填。
+5. sso_runtime 作为独立 LOGIN / NOINHERIT 角色由 role provisioning 创建；对 AuthAuditEvent 只授予 SELECT / INSERT，不授予其他 public 表权限、DDL 或 owner membership。calendar_runtime 保留 Stage 1 G4 临时 SELECT / INSERT。PUBLIC 对该表无任何权限。
+6. CI 在应用 0002 前，先应用既有 0000 / 0001，以 Calendar runtime 写入一条旧格式历史行；迁移后使用 sso_runtime 验证原字段值不变且全部新增列为 NULL。两种 runtime identity 均有 PostgreSQL 正向 INSERT/SELECT 与负向 UPDATE/DELETE/TRUNCATE/DDL 验收。
+7. 该包不启用生产 App Pool，不将现有 root SSO service 切换到生产 SSO pool，不实现 Scheduler/OIDC/Job，不移除 cleanupCounter / legacy request-path cleanup；G4 的完整 runtime admission 与受控 cutover 仍未关闭。

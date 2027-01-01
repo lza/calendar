@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { test } from "node:test";
-import { authAuditEvent } from "../lib/db/schema";
+import { authAuditEvent } from "../lib/db/auth-audit-event";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 const databaseUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !databaseUrl, timeout: 30_000 };

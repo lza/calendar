@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import type { DatabaseTransaction } from "@/lib/db/client";
-import { authAuditEvent } from "@/lib/db/schema";
 import { buildAuthAuditMetadata, type AuthAuditEventType } from "@/lib/security/auth-audit-metadata";
 
 export type CalendarAuditActor = { sessionId: string | null; deviceId: string | null };
@@ -57,15 +57,15 @@ export async function appendCalendarAuditEvent(
   if (!operationKeysByEvent[eventType].includes(operationKey)) {
     throw new Error(`CALENDAR_AUDIT_OPERATION_KEY_MISMATCH:${eventType}`);
   }
-  await tx.insert(authAuditEvent).values({
-    id: randomUUID(),
-    userId,
-    sessionId: actor?.sessionId ?? null,
-    deviceId: actor?.deviceId ?? null,
-    eventType,
-    result: "SUCCESS",
-    metadata: buildAuthAuditMetadata(eventType, { ...metadata, operationKey }),
-  });
+  await tx.execute(sql`
+    INSERT INTO public."AuthAuditEvent"
+      ("id", "userId", "sessionId", "deviceId", "eventType", "result", "metadata")
+    VALUES (
+      ${randomUUID()}::uuid, ${userId}::uuid, ${actor?.sessionId ?? null}::uuid,
+      ${actor?.deviceId ?? null}::uuid, ${eventType}, 'SUCCESS',
+      ${JSON.stringify(buildAuthAuditMetadata(eventType, { ...metadata, operationKey }))}::jsonb
+    )
+  `);
 }
 
 
@@ -78,9 +78,13 @@ export async function appendCalendarRejectedOperationAuditEvent(
   actor: CalendarAuditActor | null = null,
 ): Promise<void> {
   if (!operationKeysByEvent.CALENDAR_OPERATION_REJECTED.includes(operationKey)) throw new Error("CALENDAR_AUDIT_OPERATION_KEY_MISMATCH:CALENDAR_OPERATION_REJECTED");
-  await tx.insert(authAuditEvent).values({
-    id: randomUUID(), userId, sessionId: actor?.sessionId ?? null, deviceId: actor?.deviceId ?? null,
-    eventType: "CALENDAR_OPERATION_REJECTED", result: "FAILURE",
-    metadata: buildAuthAuditMetadata("CALENDAR_OPERATION_REJECTED", { operationKey, resourceType, reasonCode }),
-  });
+  await tx.execute(sql`
+    INSERT INTO public."AuthAuditEvent"
+      ("id", "userId", "sessionId", "deviceId", "eventType", "result", "metadata")
+    VALUES (
+      ${randomUUID()}::uuid, ${userId}::uuid, ${actor?.sessionId ?? null}::uuid,
+      ${actor?.deviceId ?? null}::uuid, 'CALENDAR_OPERATION_REJECTED', 'FAILURE',
+      ${JSON.stringify(buildAuthAuditMetadata("CALENDAR_OPERATION_REJECTED", { operationKey, resourceType, reasonCode }))}::jsonb
+    )
+  `);
 }

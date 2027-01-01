@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  transpilePackages: ["@carve-time/sso"],
   output: "standalone",
   // Allow isolated integration tests to use a private build directory without
   // colliding with a developer's concurrently running Next.js server.

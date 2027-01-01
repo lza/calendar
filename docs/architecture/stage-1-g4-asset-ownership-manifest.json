@@ -4,10 +4,10 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "46eccfc7e897edbdb3ed73e7d9825d5676d6e207",
-    "trackedBlobCount": 517,
+    "trackedBlobCount": 524,
     "generatedAt": "2027-01-01",
     "treeTruncated": false,
-    "inventoryBaselineNote": "source.commit identifies the original recursive inventory snapshot. The original snapshot contained 513 tracked blobs; ADR-038 added one governance document, and the G3 admission package added three tracked policy/checker/test files, bringing the current inventory to 517."
+    "inventoryBaselineNote": "source.commit identifies the original recursive inventory snapshot. The original snapshot contained 513 tracked blobs; ADR-038 added one governance document, the G3 admission package added three tracked policy/checker/test files, and the G4 AuthAuditEvent ownership implementation package adds seven tracked schema/migration/adapter/test assets, bringing the current inventory to 524."
   },
   "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated test-only App-owned Drizzle Pool lifecycle scaffolding with intentionally empty schema projections. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver. ADR-038 now records the approved same-table AuthAuditEvent ownership transition: SSO is the sole domain owner, historical rows remain in place, sso_runtime receives least-privilege append/read access, and Calendar retains temporary append-only access until Stage 6/7 Outbox transition.",
   "ownerValues": [
@@ -32,10 +32,10 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 517,
+    "trackedBlobCount": 524,
     "ownerCounts": {
-      "root-tooling": 205,
-      "sso": 134,
+      "root-tooling": 210,
+      "sso": 136,
       "calendar": 163,
       "platform-shared": 15
     },
@@ -757,6 +757,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "SSO-owned Drizzle Pool lifecycle; test-environment-only during legacy-root transition, no SSO business tables moved."
+    },
+    {
+      "path": "apps/sso/db/schema/auth-audit-event.ts",
+      "owner": "sso",
+      "domain": "sso-db-schema",
+      "runtime": "server",
+      "target": "apps/sso/db/schema/auth-audit-event.ts",
+      "shared": false,
+      "splitRequired": true,
+      "disposition": "PROPOSED",
+      "note": "SSO 唯一 AuthAuditEvent Drizzle table definition；Stage 6/7 随 SSO 独立数据库保留。"
     },
     {
       "path": "apps/sso/db/schema/index.ts",
@@ -2101,6 +2112,17 @@
       "note": "40-line ACL migration requires current_user=calendar_migrator; grants calendar_runtime access to the combined schema, then restricts AuthAuditEvent to SELECT/INSERT. This is a transitional combined-database ACL, not final per-app least privilege. Stage 6/7 must establish separate migrator/runtime identities and app-specific grants. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
+      "path": "drizzle/migrations/0002_sso_auth_audit_ownership.sql",
+      "owner": "root-tooling",
+      "domain": "database-migration",
+      "runtime": "build",
+      "target": "drizzle/migrations/0002_sso_auth_audit_ownership.sql",
+      "shared": false,
+      "splitRequired": true,
+      "disposition": "PROPOSED",
+      "note": "唯一 root Drizzle migration stream 中的 SSO audit additive schema/ACL migration。"
+    },
+    {
       "path": "drizzle/migrations/meta/_journal.json",
       "owner": "platform-shared",
       "domain": "database-platform",
@@ -2132,6 +2154,17 @@
       "splitRequired": true,
       "disposition": "PROPOSED",
       "note": "Drizzle Kit v7 PostgreSQL snapshot paired with 0001_audit_ledger_runtime_acl.sql; exact table/enum sets match snapshot 0000 (24/10), because 0001 changes ACL only. Keep paired with the same root journal. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
+    },
+    {
+      "path": "drizzle/migrations/meta/0002_snapshot.json",
+      "owner": "root-tooling",
+      "domain": "database-migration-metadata",
+      "runtime": "build",
+      "target": "drizzle/migrations/meta/0002_snapshot.json",
+      "shared": false,
+      "splitRequired": true,
+      "disposition": "PROPOSED",
+      "note": "0002 SSO audit ownership migration 对应的 canonical Drizzle snapshot。"
     },
     {
       "path": "install.sh",
@@ -2220,6 +2253,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "数据库目标安全校验，复核所有调用者。"
+    },
+    {
+      "path": "lib/db/auth-audit-event.ts",
+      "owner": "root-tooling",
+      "domain": "legacy-compatibility-adapter",
+      "runtime": "server",
+      "target": "lib/db/auth-audit-event.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Root legacy writers 对 SSO public db-schema export 的显式兼容适配器；Stage 6/7 收敛 root legacy consumers 时退出。"
     },
     {
       "path": "lib/db/client.ts",
@@ -4301,6 +4345,17 @@
       "note": "根级仓库治理或CI入口。"
     },
     {
+      "path": "scripts/assert-audit-history-preserved.mjs",
+      "owner": "root-tooling",
+      "domain": "migration-acceptance",
+      "runtime": "test",
+      "target": "scripts/assert-audit-history-preserved.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "通过 sso_runtime 验证 0002 迁移前历史审计行原值及新增 nullable 字段保持 NULL。"
+    },
+    {
       "path": "scripts/assert-audit-ledger-privileges.mjs",
       "owner": "root-tooling",
       "domain": "repository-maintenance",
@@ -4849,6 +4904,17 @@
       "splitRequired": true,
       "disposition": "PROPOSED",
       "note": "Maintenance script creates SSO User while assigning Calendar ADMIN role and CalendarSettings; split SSO identity seeding from Calendar role/settings provisioning while preserving idempotency."
+    },
+    {
+      "path": "scripts/seed-audit-history-before-sso-migration.mjs",
+      "owner": "root-tooling",
+      "domain": "migration-acceptance",
+      "runtime": "test",
+      "target": "scripts/seed-audit-history-before-sso-migration.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "在 CI 仅应用 0000/0001 后、0002 前以 Calendar runtime 写入旧格式历史保全 fixture。"
     },
     {
       "path": "scripts/seed-china-festivals.ts",
@@ -5652,6 +5718,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "跨域测试基础设施或仓库治理测试，需复核实际依赖。"
+    },
+    {
+      "path": "tests/sso-audit-ledger-immutability.integration.test.ts",
+      "owner": "sso",
+      "domain": "sso-audit-acl-acceptance",
+      "runtime": "test",
+      "target": "tests/sso-audit-ledger-immutability.integration.test.ts",
+      "shared": false,
+      "splitRequired": true,
+      "disposition": "PROPOSED",
+      "note": "真实 PostgreSQL sso_runtime append/read 正向与 UPDATE/DELETE/TRUNCATE/DDL 负向 ACL 验收。"
     },
     {
       "path": "tests/sso-rate-limit-cleanup-g3-policy.test.mjs",
@@ -22696,9 +22773,9 @@
         "Calendar ownership",
         "unreviewed parallel execution with legacy root cleanup"
       ],
-      "currentState": "21 Route Handler consumers remain bound to the transitional legacy root executor; AuthAuditEvent same-table SSO ownership is approved but schema/runtime/ACL migration and controlled consumer cutover are not implemented.",
+      "currentState": "21 Route Handler consumers remain bound to the transitional legacy root executor. AuthAuditEvent same-table SSO ownership is approved; canonical schema, additive migration, sso_runtime/Calendar transitional ACL and historical-preservation tests are submitted CI_PENDING. No controlled consumer cutover or maintenance Job is implemented.",
       "pendingContracts": [
-        "G4 additive SSO-owned AuthAuditEvent schema/ACL migration preserving the existing table and all historical rows",
+        "G4 additive SSO-owned AuthAuditEvent schema/ACL migration preserving the existing table and all historical rows (implementation submitted; awaiting PR Shared CI and PostgreSQL acceptance)",
         "G4 actual OIDC verification, advisory-lock/atomic-audit/idempotency/retry/cutoff/timeout PostgreSQL acceptance",
         "G4 SSO-owned one-shot Job and Scheduler adapter after ownership migration"
       ],
@@ -22737,7 +22814,7 @@
       }
     },
     "authAuditEventOwnershipDecision": {
-      "status": "G4_TARGET_OWNERSHIP_APPROVED_IMPLEMENTATION_PENDING",
+      "status": "G4_IMPLEMENTATION_SUBMITTED_CI_PENDING",
       "decision": "ADR-038 §9 / user approval 2027-01-01",
       "table": "public.\"AuthAuditEvent\"",
       "owner": "sso",
@@ -22748,11 +22825,12 @@
       },
       "publicPrivileges": "No PUBLIC access.",
       "schemaAuthority": "One canonical SSO-owned Drizzle table definition; never duplicate AuthAuditEvent declarations in SSO and Calendar projections.",
-      "migration": "Forward-only additive migration in the single root Drizzle Kit stream; preserve historical records and add durable workload actor, operation key, runId, invocationId and attempt fields/constraints as required by ADR-038 G2.",
+      "migration": "Forward-only additive migration in the single root Drizzle Kit stream; preserve historical records and add dedicated nullable actorType, actorIssuer, actorSubject, operationKey, runId, invocationId, attempt and schemaVersion columns with workload identity/execution constraints, run lookup and successful-run uniqueness indexes.",
       "exit": "Stage 6/7 revoke Calendar direct access only after Calendar Outbox -> SSO audit receiver is implemented and accepted.",
-      "implementation": "NOT_IMPLEMENTED",
+      "implementation": "IMPLEMENTED_CI_PENDING",
       "references": "ADR-038 §9; ADR-037 §10",
-      "evidenceReview": "Completed as bounded source/consumer/transaction/test/ACL evidence review at c88a7c164bbae0170009bad4e2b0a1542588524a; see reviewAudit.authAuditEventG4Evidence and Blueprint §130.10.14. Implementation remains NOT_IMPLEMENTED."
+      "evidenceReview": "Completed as bounded source/consumer/transaction/test/ACL evidence review at c88a7c164bbae0170009bad4e2b0a1542588524a; see reviewAudit.authAuditEventG4Evidence and Blueprint §130.10.14. Implementation remains NOT_IMPLEMENTED.",
+      "implementationEvidence": "Submitted package at parent HEAD 5edd9b88ea9e13594d8a12fcd5d3730db0d13fd9; exact commit and PR Shared CI result will be recorded after commit/CI. See reviewAudit.authAuditEventG4Implementation."
     },
     "authAuditEventG4Evidence": {
       "auditedHead": "c88a7c164bbae0170009bad4e2b0a1542588524a",
@@ -22855,7 +22933,8 @@
         "aclGatePrincipal": "calendar_runtime",
         "ssoRuntimeRole": "absent",
         "ssoRuntimeAcl": "absent",
-        "ssoRuntimeConnection": "not established"
+        "ssoRuntimeConnection": "not established",
+        "historicalBaselineOnly": true
       },
       "transactionSemantics": {
         "bestEffort": [
@@ -22893,7 +22972,8 @@
         "Bounded source evidence review; does not prove external consumers outside repository or dynamically assembled SQL absent.",
         "No local database, migration execution or local tests were performed.",
         "Ownership/schema/runtime/ACL migration and actual sso_runtime positive/negative PostgreSQL acceptance remain NOT_IMPLEMENTED."
-      ]
+      ],
+      "historicalBaselineOnly": true
     },
     "appOwnedRuntimeAdmission": {
       "status": "CI_VERIFIED",
@@ -22918,6 +22998,51 @@
       "failedSteps": 0,
       "pushCiRunId": 53100646436,
       "pushConclusion": "success"
+    },
+    "authAuditEventG4Implementation": {
+      "status": "IMPLEMENTED_CI_PENDING",
+      "parentHead": "5edd9b88ea9e13594d8a12fcd5d3730db0d13fd9",
+      "canonicalSchema": "apps/sso/db/schema/auth-audit-event.ts",
+      "publicExport": "@carve-time/sso/db-schema",
+      "rootCompatibilityAdapter": "lib/db/auth-audit-event.ts",
+      "rootSsoWriterModulesMigrated": 17,
+      "calendarWriter": "lib/security/calendar-audit.ts; explicit schema-qualified parameterized INSERT in caller transaction",
+      "migration": "drizzle/migrations/0002_sso_auth_audit_ownership.sql",
+      "durableColumns": [
+        "actorType",
+        "actorIssuer",
+        "actorSubject",
+        "operationKey",
+        "runId",
+        "invocationId",
+        "attempt",
+        "schemaVersion"
+      ],
+      "runtimeIdentities": {
+        "calendar_runtime": "Temporary Stage 1 G4 SELECT/INSERT only",
+        "sso_runtime": "Independent SSO identity; AuthAuditEvent SELECT/INSERT only; no other public table privileges"
+      },
+      "publicPrivileges": "No AuthAuditEvent table privileges",
+      "historicalPreservation": "CI applies 0000/0001, seeds a legacy row, applies 0002, then verifies old fields unchanged and new fields NULL through sso_runtime.",
+      "tests": [
+        "Calendar runtime append/read + mutation/DDL denial",
+        "SSO runtime append/read + mutation/DDL denial",
+        "PostgreSQL ACL catalog checks for both runtime identities",
+        "Pre-migration historical-row preservation"
+      ],
+      "statusBoundary": "No production App Pool activation, Scheduler/OIDC/Job, request-path cleanup removal, or Stage 6/7 physical DB split.",
+      "ciRunId": null,
+      "ciJobId": null,
+      "indexes": [
+        "AuthAuditEvent_operationKey_runId_idx",
+        "AuthAuditEvent_invocationId_idx",
+        "AuthAuditEvent_operationKey_runId_succeeded_key (partial unique for eventType=SUCCEEDED)"
+      ],
+      "constraints": [
+        "workload actor identity requires non-empty issuer/subject and complete operation/run/invocation/attempt/schemaVersion",
+        "execution fields are all-null for legacy rows or all present with positive attempt/schemaVersion",
+        "actor issuer/subject must be paired and are valid only for workload actor"
+      ]
     }
   },
   "auditedHead": "14a523a76708e1665dc353e508f8bb9cf6ffa9b8",

@@ -1,7 +1,8 @@
+import { authAuditEvent } from "@/lib/db/auth-audit-event";
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import { authAuditEvent, opaqueLoginState, user, userCredential } from "@/lib/db/schema";
+import { opaqueLoginState, user, userCredential } from "@/lib/db/schema";
 import { buildAuthAuditMetadata } from "@/lib/security/auth-audit-metadata";
 import type { Database, DatabaseTransaction } from "@/lib/db/client";
 import type { WrappedKey } from "./key-provider";

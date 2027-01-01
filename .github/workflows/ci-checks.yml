@@ -14,6 +14,7 @@ jobs:
     env:
       DATABASE_ENVIRONMENT: test
       DATABASE_URL: postgresql://calendar_runtime:runtime_ci_password@localhost:5432/calendar_auth_test
+      SSO_DATABASE_URL: postgresql://sso_runtime:sso_runtime_ci_password@localhost:5432/calendar_auth_test
       MIGRATION_DATABASE_URL: postgresql://calendar_migrator:migrator_ci_password@localhost:5432/calendar_auth_test
       AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://calendar_runtime:runtime_ci_password@localhost:5432/calendar_auth_test
       CI: "true"
@@ -162,8 +163,28 @@ jobs:
           node --input-type=module -e 'import { readFile, writeFile } from "node:fs/promises"; const journal = JSON.parse(await readFile("drizzle/migrations/meta/_journal.json", "utf8")); await writeFile("artifacts/drizzle-baseline/meta/_journal.json", JSON.stringify({ ...journal, entries: journal.entries.slice(0, 1) }, null, 2) + String.fromCharCode(10));'
           test "$(node -e "const j=require('./artifacts/drizzle-baseline/meta/_journal.json'); process.stdout.write(String(j.entries.length))")" = "1"
           node scripts/verify-drizzle-baseline.mjs artifacts/drizzle-baseline artifacts/drizzle-baseline-catalog.json
+      - name: Apply legacy migrations and seed audit history before SSO ownership migration
+        run: |
+          mkdir -p artifacts/drizzle-pre-sso/meta
+          cp drizzle/migrations/0000_kind_madrox.sql drizzle/migrations/0001_audit_ledger_runtime_acl.sql artifacts/drizzle-pre-sso/
+          cp drizzle/migrations/meta/0000_snapshot.json drizzle/migrations/meta/0001_snapshot.json artifacts/drizzle-pre-sso/meta/
+          node --input-type=module -e 'import { readFile, writeFile } from "node:fs/promises"; const journal = JSON.parse(await readFile("drizzle/migrations/meta/_journal.json", "utf8")); await writeFile("artifacts/drizzle-pre-sso/meta/_journal.json", JSON.stringify({ ...journal, entries: journal.entries.slice(0, 2) }, null, 2) + String.fromCharCode(10));'
+          cat > artifacts/drizzle-pre-sso.config.ts <<'TS'
+          import { defineConfig } from 'drizzle-kit';
+          export default defineConfig({
+            dialect: 'postgresql',
+            schema: './lib/db/schema/index.ts',
+            out: './artifacts/drizzle-pre-sso',
+            dbCredentials: { url: process.env.MIGRATION_DATABASE_URL ?? 'postgresql://invalid:invalid@127.0.0.1:1/UNCONFIGURED_DO_NOT_CONNECT' },
+          });
+          TS
+          pnpm exec drizzle-kit migrate --config artifacts/drizzle-pre-sso.config.ts
+          pnpm exec tsx scripts/seed-audit-history-before-sso-migration.mjs
+
       - name: Verify the production Drizzle deploy command is idempotent
         run: pnpm db:deploy
+      - name: Verify historical AuthAuditEvent preservation through SSO migration
+        run: node scripts/assert-audit-history-preserved.mjs
 
       - name: Enforce AuthAuditEvent PostgreSQL ownership and ACL catalog policy
         run: pnpm db:assert-audit-privileges
