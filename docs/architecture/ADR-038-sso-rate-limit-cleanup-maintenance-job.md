@@ -1,6 +1,6 @@
 # ADR-038：SSO rate-limit cleanup one-shot maintenance Job
 
-- 状态：**G0 / G1 / G2 APPROVED AND DOCUMENTED（用户于 2027-01-01 批准）；G3 / G4 PENDING**
+- 状态：**G0 / G1 / G2 APPROVED AND DOCUMENTED；G3 IMPLEMENTED / CI_VERIFIED（SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`（49 个主步骤全部成功））；G4 AuthAuditEvent 同表 SSO 所有权 APPROVED / 实现待验收**
 - 适用范围：Stage 1 G4 / GOV-ARCH-010；未来 SSO-owned rate-limit maintenance Job
 - 关联：ADR-037 §§4、5、12；ADR-033；ADR-005；GOV-ARCH-010；Blueprint §130.10.10–§130.10.11
 - 决策边界：本文冻结目标所有权与一次性执行生命周期；不代表 Job、SSO schema/runtime ownership、scheduler、审计操作或生产运行已实现。
@@ -154,5 +154,20 @@ G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event sc
 - G0：APPROVED / DOCUMENTED；外部 Scheduler + SSO-owned one-shot Job 的目标所有权已批准。
 - G1：APPROVED / DOCUMENTED；单次 invocation、SSO Pool 生命周期、48h cleanup await、terminal failure、close error preservation、cancellation / timeout / exit semantics 已冻结。
 - G2：APPROVED / DOCUMENTED；OIDC workload identity、maintenance audit operation、transaction-scoped advisory lock、run/invocation 幂等、3 次外部尝试、PostgreSQL `clock_timestamp()`、单条 DELETE 规模验证与 timeout ordering 已冻结（§6）。
-- G3：IMPLEMENTED / CI_PENDING；静态准入策略、正向/逐条负向 fixtures 与现有 Shared CI 门禁已加入；精确 HEAD 的 PR Shared CI 尚待通过。
+- G3：IMPLEMENTED / CI_VERIFIED；静态准入策略、正向/逐条负向 fixtures 与现有 Shared CI 门禁已通过精确 HEAD 的 PR Shared CI（SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`（49 个主步骤全部成功））。
 - G4：PENDING；OIDC token 实际验证、SSO audit schema/migration、advisory-lock SQL、Job/Scheduler runtime、真实 PostgreSQL 故障注入与规模/timeout 实测均未实施。
+
+
+## 8. G4 ownership decision — existing AuthAuditEvent remains one SSO-owned ledger
+
+用户于 2027-01-01 批准以下 G4 所有权决策：
+
+1. **SSO 是现有 `public."AuthAuditEvent"` 的唯一领域 owner。** AuthAuditEvent 的唯一领域 owner 为 SSO。继续使用同一物理表、同一主键空间和现有历史记录；不得新建平行审计表、复制历史行、重建/替换原表或改写既有事件。
+2. **SSO runtime 使用独立数据库身份 `sso_runtime`。** 在 G4 受控迁移中，为该身份配置最小权限，使其能够查询和追加统一审计记录；runtime identity 不获得表 owner、DDL、UPDATE、DELETE 或 TRUNCATE 权限。
+3. **Calendar 仅保留 Stage 1 G4 过渡访问。** 在同一物理 PostgreSQL 过渡期，`calendar_runtime` 继续保留现有受限 `SELECT` / `INSERT` 能力，以支持 ADR-037 §10 已批准的 Calendar 业务事务内审计追加；不得获得 UPDATE、DELETE、TRUNCATE、DDL 或 ownership 权限。
+4. **审计表继续 append-only。** 对 `PUBLIC`、`sso_runtime`、`calendar_runtime` 均不得开放 UPDATE、DELETE、TRUNCATE；运行时只允许明确授权的 SELECT / INSERT。审计写入失败继续遵守调用方既定事务 rollback / fail-closed 语义。
+5. **迁移必须保留数据。** 使用唯一 root Drizzle Kit migration stream 执行前向、增量式 schema/ACL 迁移；保留全部既有行、ID、事件类型、结果、metadata 与 createdAt。G2 要求的 workload actor、operation key、runId、invocationId、attempt 必须以可约束、可查询的持久化字段表达，不能只放入 JSON metadata；具体列名、类型、索引和约束由 G4 schema implementation 根据完整消费者/查询证据确定。
+6. **Drizzle 定义只有一个 canonical owner。** AuthAuditEvent 的权威 schema 定义归 SSO；不得在 SSO 与 Calendar schema projection 中重复声明同一张表。过渡期 root compatibility 的具体引用方式必须满足现有 G3 import-boundary gate，不能通过跨 app 私有源码导入绕过边界。
+7. **过渡权限有明确退出条件。** Stage 6/7 物理数据库分离时，Calendar 必须移除对该表的直接 SELECT / INSERT，改为 Calendar-owned Outbox 与 SSO audit receiver；在 receiver、幂等投递、重试/恢复和 fail-closed 验收完成前，不得提前撤销现有过渡路径或造成审计丢失。
+
+本决策只批准领域 owner、同表保留、数据库身份与过渡 ACL 边界；**不表示** `sso_runtime` role/ACL、schema projection、migration、workload actor columns、Scheduler adapter、maintenance Job 或生产 App Pool 已实现。G4 必须先完成源码消费者与 ACL 证据审查、向前迁移及真实 PostgreSQL 正/负向验收；不得因此提前启用生产 App Pool、并行启用新 Job 或移除 legacy request-path cleanup。

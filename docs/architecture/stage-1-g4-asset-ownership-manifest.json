@@ -9,7 +9,7 @@
     "treeTruncated": false,
     "inventoryBaselineNote": "source.commit identifies the original recursive inventory snapshot. The original snapshot contained 513 tracked blobs; ADR-038 added one governance document, and the G3 admission package added three tracked policy/checker/test files, bringing the current inventory to 517."
   },
-  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated test-only App-owned Drizzle Pool lifecycle scaffolding with intentionally empty schema projections. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver.",
+  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated test-only App-owned Drizzle Pool lifecycle scaffolding with intentionally empty schema projections. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver. ADR-038 now records the approved same-table AuthAuditEvent ownership transition: SSO is the sole domain owner, historical rows remain in place, sso_runtime receives least-privilege append/read access, and Calendar retains temporary append-only access until Stage 6/7 Outbox transition.",
   "ownerValues": [
     "sso",
     "calendar",
@@ -22686,7 +22686,7 @@
       ]
     },
     "rateLimitCleanupMaintenanceJobDecision": {
-      "status": "G0_G1_G2_APPROVED_G3_POLICY_IMPLEMENTED_CI_PENDING",
+      "status": "G0_G1_G2_APPROVED_G3_CI_VERIFIED_G4_AUDIT_OWNERSHIP_APPROVED_IMPLEMENTATION_PENDING",
       "decision": "ADR-038",
       "approvedAt": "2027-01-01",
       "owner": "sso",
@@ -22696,10 +22696,9 @@
         "Calendar ownership",
         "unreviewed parallel execution with legacy root cleanup"
       ],
-      "currentState": "21 Route Handler consumers remain bound to the transitional legacy root executor; no runtime consumer migration is authorized by this decision",
+      "currentState": "21 Route Handler consumers remain bound to the transitional legacy root executor; AuthAuditEvent same-table SSO ownership is approved but schema/runtime/ACL migration and controlled consumer cutover are not implemented.",
       "pendingContracts": [
-        "G3 exact-HEAD PR Shared CI acceptance for static contract checker and 100% coverage gate",
-        "G4 SSO audit actor/operation/run/invocation/attempt schema and migration",
+        "G4 additive SSO-owned AuthAuditEvent schema/ACL migration preserving the existing table and all historical rows",
         "G4 actual OIDC verification, advisory-lock/atomic-audit/idempotency/retry/cutoff/timeout PostgreSQL acceptance",
         "G4 SSO-owned one-shot Job and Scheduler adapter after ownership migration"
       ],
@@ -22709,7 +22708,7 @@
         "status": "APPROVED_DOCUMENTED",
         "poolMax": 3,
         "invocation": "one external trigger -> one process -> one SSO Pool -> one awaited cleanup statement -> one awaited Pool close",
-        "cleanup": "single DELETE; strict older-than-48-hours predicate; cutoff captured once before statement using current UTC wall-clock semantics",
+        "cleanup": "single DELETE; strict updatedAt < cutoff predicate; cutoff captured once after transaction-scoped advisory lock using PostgreSQL clock_timestamp() - 48 hours; never application host clock",
         "failures": "single failure propagates unchanged; cleanup+close dual failure preserves both originals in AggregateError; Pool close failure terminal",
         "cancellation": "SIGTERM/SIGINT prevents a not-yet-started statement; in-flight statement settles or times out before Pool close; cancellation exits nonzero",
         "retries": "no in-process retry, Pool retry or Pool recreation",
@@ -22727,17 +22726,34 @@
         "timeouts": "finite and ordered; concrete values deferred to deployment adapter"
       },
       "g3Admission": {
-        "status": "IMPLEMENTED_CI_PENDING",
+        "status": "IMPLEMENTED_CI_VERIFIED",
         "checker": "scripts/check-sso-rate-limit-cleanup-g3-contract.mjs",
         "policy": "scripts/lib/sso-rate-limit-cleanup-g3-policy.mjs",
         "tests": "tests/sso-rate-limit-cleanup-g3-policy.test.mjs",
         "catalogField": "plannedMaintenanceOperations",
         "plannedEntrypoint": "apps/sso/maintenance/auth-rate-limit-cleanup.ts",
-        "boundary": "static document/catalog consistency only; no Job, Scheduler, schema, migration or runtime implementation"
+        "boundary": "static document/catalog consistency only; no Job, Scheduler, schema, migration or runtime implementation",
+        "evidence": "Commit 14a523a76708e1665dc353e508f8bb9cf6ffa9b8; PR Shared CI Run 53093019850; Job 164408692932; all 49 main workflow steps succeeded."
       }
+    },
+    "authAuditEventOwnershipDecision": {
+      "status": "G4_TARGET_OWNERSHIP_APPROVED_IMPLEMENTATION_PENDING",
+      "decision": "ADR-038 §8 / user approval 2027-01-01",
+      "table": "public.\"AuthAuditEvent\"",
+      "owner": "sso",
+      "history": "Preserve the existing physical table, primary key space, every historical row and existing event semantics; no copy, rebuild, replacement or parallel audit table.",
+      "runtimeIdentities": {
+        "sso_runtime": "SSO-owned SELECT and INSERT only; no UPDATE, DELETE, TRUNCATE, DDL or table ownership.",
+        "calendar_runtime": "Temporary Stage 1 G4 SELECT and INSERT only under ADR-037 §10; no UPDATE, DELETE, TRUNCATE, DDL or table ownership."
+      },
+      "publicPrivileges": "No PUBLIC access.",
+      "schemaAuthority": "One canonical SSO-owned Drizzle table definition; never duplicate AuthAuditEvent declarations in SSO and Calendar projections.",
+      "migration": "Forward-only additive migration in the single root Drizzle Kit stream; preserve historical records and add durable workload actor, operation key, runId, invocationId and attempt fields/constraints as required by ADR-038 G2.",
+      "exit": "Stage 6/7 revoke Calendar direct access only after Calendar Outbox -> SSO audit receiver is implemented and accepted.",
+      "implementation": "NOT_IMPLEMENTED"
     }
   },
-  "auditedHead": "2f72be21aff441c9eb6c08a47f33bb3ce313c52f",
+  "auditedHead": "14a523a76708e1665dc353e508f8bb9cf6ffa9b8",
   "auditedAt": "2027-01-01",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",

@@ -4766,10 +4766,10 @@ If that contract cannot be implemented within the approved G4 boundaries without
 
 ### 130.10.11 SSO rate-limit cleanup — approved one-shot maintenance ownership
 
-- 用户于 2027-01-01 批准 ADR-038：最终由 SSO-owned one-shot maintenance Job 执行 `authRateLimit.updatedAt < now - 48 hours` 清理；外部 scheduler 触发，Job 使用 SSO-owned Pool，并在 invocation 结束时关闭 Pool。禁止 Web 实例后台 timer，Calendar 不拥有该维护任务。
+- 用户于 2027-01-01 批准 ADR-038：最终由 SSO-owned one-shot maintenance Job 执行 `authRateLimit.updatedAt < cutoff` 清理；cutoff 由 PostgreSQL `clock_timestamp() - interval '48 hours'` 在取得锁后读取一次。外部 scheduler 触发，Job 使用 SSO-owned Pool，并在 invocation 结束时关闭 Pool。禁止 Web 实例后台 timer，Calendar 不拥有该维护任务。
 - 该批准解决了 §130.10.10 记录的 future SSO cleanup ownership 方向；它不改变当前 21 个 Route Handler 显式传入 legacy root executor 的现状，也不授权现在切换消费者、启用生产 App Pool 或并行运行 root cleanup 与 Job。
 - G0 决策已登记于 ADR-037 §12 / ADR-038 §2。用户于 2027-01-01 批准 G1 生命周期/失败合同：一次外部调度对应一个独立 invocation；SSO Pool max=3；单条 48h cleanup DELETE 必须 await；Pool 在所有成功/失败/取消路径 await close；close 失败 terminal、无重试/重建；cleanup 与 close 双失败以 AggregateError 保留两个原始错误；SIGTERM/SIGINT、statement/platform timeout 均以非零终态结束并尽可能完成 Pool close。完整合同见 ADR-038 §§3–5。
-- G1 保留当前严格早于 48h cutoff 的清理边界；cutoff 暂按现有 UTC wall-clock 语义在 statement 前计算一次。数据库时钟权威、Scheduler identity、audit operation/catalog/metadata、跨 invocation 单飞与重复触发、外部重试/退避、运行规模与批次策略及部署 timeout 数值留待 G2 明确。
+- G1 保留严格早于 48h cutoff 的清理边界；G2 已冻结由 PostgreSQL `clock_timestamp()` 提供唯一时间权威，在取得 advisory lock 后读取一次并计算 cutoff；禁止使用应用 host clock 或 transaction-start `NOW()`。
 - G3 尚需增加静态 admission 检查及正负向 fixtures。当前 21 个 Route Handler 仍使用 transitional root executor，root cleanup 仍保持现状；不得在 SSO schema/runtime ownership migration 与受控切换前启动 Job、移除旧 cleanup、启用生产 App Pool 或让两套 cleanup 并行。
 - 实现切换前必须证明 legacy root 触发路径已被受控停用，避免双重清理；旧 root Pool 生命周期仍由进程级生命周期管理者负责，不在本工作项中擅自增加隐式 close/retry/recreate。
 - 用户于 2027-01-01 批准 G2（ADR-038 §6）：Scheduler 使用 provider-neutral 短期 OIDC workload identity；Job 在创建 Pool 前验证签名、issuer、audience、subject allowlist 与 token 有效期；actor 从可信 issuer/subject 派生，禁止调用方自报 actor 或记录原始 token。
@@ -4778,16 +4778,27 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - 外部 Scheduler 最多 3 次总尝试（含首次），有界指数退避 + jitter；Job 内不重试。只重试暂时性基础设施故障；OIDC、配置、catalog/schema、审计权限或 metadata 拒绝属于永久失败。SKIPPED_OVERLAP 与已成功 run 的幂等重放为非失败。
 - G2 将 G1 暂定应用时钟 cutoff 明确改为 PostgreSQL `clock_timestamp()`：取得锁后读取一次，cutoff=DB time−48h；DELETE 仍严格使用 `updatedAt < cutoff`，相等值保留。单条 DELETE 保留，G4 以代表性数据量验证耗时、锁等待、连接占用和回滚。
 - connection / statement / Job hard / Scheduler deadline / shutdown grace 均必须有界；statement timeout < Job hard timeout，Job hard timeout 为审计处置与 Pool close 留足 grace，平台强制终止时限 > statement timeout + shutdown grace + 安全余量。具体数值由部署适配层给出，不在 G2 伪造统一秒数。
-- G2 已 APPROVED / DOCUMENTED；G3 admission fixtures 与 checks、G4 audit schema/migration、SSO ownership migration、Scheduler adapter 和 Job runtime 仍 PENDING。
+- G2 已 APPROVED / DOCUMENTED；G3 admission fixtures 与 checks 已 IMPLEMENTED / CI_VERIFIED（SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`（49 个主步骤全部成功））；G4 audit schema/migration、SSO ownership migration、Scheduler adapter 和 Job runtime 仍待实现与真实 PostgreSQL 验收。
 - 本节是架构决策和准入边界记录，不代表 scheduler、Job、audit operation、schema、route、runtime consumer 或生产部署已经实现。
 
 ### 130.10.12 ADR-038 G3 — SSO rate-limit cleanup static admission
 
-- ADR-038 G0/G1/G2 已 APPROVED / DOCUMENTED。当前唯一子步骤是 G3 静态准入；不得把此策略门禁混同 G4 Job runtime、schema migration 或部署验收。
+- ADR-038 G0/G1/G2 已 APPROVED / DOCUMENTED，G3 静态准入已 IMPLEMENTED / CI_VERIFIED。当前进入 G4 ownership/schema/runtime acceptance；不得把静态策略门禁混同真实 Job runtime、schema migration 或部署验收。
 - G3 checker 覆盖 ADR-038 OIDC trust/actor、maintenance audit 四阶段与事务顺序、metadata allowlist、versioned catalog + inventory 的 planned SSO entrypoint、Scheduler concurrency、transaction-scoped advisory lock、runId/invocationId 幂等、三次外部 retry 分类、PostgreSQL `clock_timestamp()` 精确 cutoff、单条 DELETE 与 timeout ordering。
 - Canonical catalog 使用独立 `plannedMaintenanceOperations` 记录 `maintenance.authratelimit.cleanup`；其 owner 为 SSO、entrypoint 为未来 `apps/sso/maintenance/auth-rate-limit-cleanup.ts`、状态为 `planned`。该记录不是可执行脚本，不加入现有 scripts tree parity，也不声称事件 schema/runtime 已实现。
 - maintenance inventory 同步记录相同 operation key、owner、entrypoint、四个 event phase 和 metadata allowlist；现有 API `entries` 与 root `maintenanceScripts` 不改变。
 - 正向/逐条负向 fixtures 验证文档和机器目录合同；纯策略模块通过 100% line/branch/function coverage 接入现有 Shared CI。该门禁不新增 workflow/package，也不运行数据库、OIDC 或 Scheduler。
 - G4 明确保留：真实 OIDC 校验、SSO audit schema/migration、advisory-lock SQL、DELETE/SUCCEEDED 原子事务、FAILED 审计、独立连接幂等/重放、实际 retry/timeout/取消/Pool close 注入、代表性规模测试。
 - 21 个 Route Handler 仍使用 transitional root executor；请求路径 cleanup 不在本包移除；SSO Job 不得在 migration 与受控切换前启用。
-- 本包 CI 状态以本提交精确 SHA 的 PR Shared CI 为准；CI 通过前为 IMPLEMENTED / CI_PENDING，不预先记为 CI_VERIFIED。
+- G3 精确验收证据：SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`（49 个主步骤全部成功）；Shared CI 中 ADR-038 checker、100% line/branch/function coverage、Typecheck、PostgreSQL tests、audit ACL 与 Next.js production build 均成功。该证据只验证静态合同及其 fixtures，不证明 G4 runtime。
+
+### 130.10.13 G4 — AuthAuditEvent SSO ownership approval and migration boundary (2027-01-01)
+
+- 状态：AuthAuditEvent 同表 SSO ownership APPROVED / implementation pending。
+- 用户批准：现有 `public."AuthAuditEvent"` 保持同一物理表与全部历史行，最终由 SSO 作为唯一领域 owner；禁止复制、重建或另建平行审计表。
+- SSO 使用独立 `sso_runtime` 数据库身份；Calendar 在 Stage 1 G4 同一物理 PostgreSQL 过渡期继续保留受限 SELECT / INSERT。两种 runtime identity 均不得 UPDATE / DELETE / TRUNCATE 或获得 DDL/table-owner 权限；PUBLIC 不得访问。
+- 权威 Drizzle schema 定义归 SSO，SSO/Calendar schema projection 不得重复声明同一表。迁移保持唯一 root Drizzle Kit stream，使用 forward-only additive changes，保留既有记录和事件语义。
+- G2 maintenance audit 所需 workload actor、operation key、runId、invocationId、attempt 必须以持久化字段表达，不得只放入 JSON metadata；字段、索引和约束须在完整查询/消费者审查后定义。
+- Calendar 直接访问是限期过渡例外；Stage 6/7 必须退出并改用 Calendar Outbox → SSO audit receiver。该决策不授权现在删除 Calendar ACL、切换 21 个 root-bound rate-limit consumers、启用生产 App Pool、启动 Scheduler/Job 或移除旧 request-path cleanup。
+- 现有源码证据：`AuthAuditEvent` 与 `AuthRateLimit` 仍在 root aggregate schema；`apps/sso/db/schema/index.ts` 仍为空；`apps/sso/db/runtime.ts` 仍仅允许隔离测试环境；当前 ACL migration 只授予 `calendar_runtime` SELECT / INSERT。以上是 G4 实施前状态，不是已迁移结果。
+- 当前 G4 准入下一步：完整审查 AuthAuditEvent 的所有写入/读取/测试/fixture/maintenance consumers 与 ACL owner；形成 additive migration、SSO schema projection、runtime identity grant/revoke、append-only catalog tests 和 historical-row preservation tests 的同一完整工作包。Pool/transaction/rollback、逐测试 rollback 与真实 HTTP/commit-visibility exceptions 仍按 GOV-ARCH-010 原有验收顺序执行。
