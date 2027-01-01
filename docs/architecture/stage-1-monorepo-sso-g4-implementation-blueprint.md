@@ -4824,7 +4824,7 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - 两个 runtime 的并发访问必须返回同一进程 singleton；保留固定 Pool max（SSO 3、Calendar 2）、同进程 aggregate 5、close 幂等、close failure terminal 与 post-close 禁止访问测试。
 - 对每个 owner：在 helper 的外层 transaction 中创建 TEMP table；将该 owner 的 transaction 显式注入测试 service；service 使用 transaction 执行 INSERT，并使用 nested transaction/savepoint 执行第二个 INSERT；事务内确认两行可见；helper 返回后用 owner database 确认 TEMP table 已被 rollback。该用例同时验证 transaction injection、savepoint 和 per-test rollback，而不是只手写一次 transaction sentinel。
 - 本工作包不改变生产 source、schema、migration、ACL、route、legacy root Pool 或 Scheduler/Job；两个 App runtime 仍 test-only。AuthAuditEvent ownership migration 与 sso_runtime ACL 仍未实现。
-- 状态：IMPLEMENTED / CI_VERIFIED；本提交精确 Shared CI 通过前不得标记 CI_VERIFIED。即使该测试通过，也只关闭 pool/transaction/rollback runtime admission 中已覆盖的测试合同，不代表旧 root consumers 已迁移、Legacy Calendar Role Compatibility 已通过生产激活门禁或 G4 全部完成。
+- 状态：IMPLEMENTED / CI_VERIFIED。该测试只关闭 pool/transaction/rollback runtime admission 中已覆盖的测试合同，不代表旧 root consumers 已迁移、Legacy Calendar Role Compatibility 已通过生产激活门禁或 G4 全部完成。
 
 
 ### 130.10.16 G4 App-owned transaction / rollback helper admission — CI verified
@@ -4833,9 +4833,9 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - `tests/app-owned-runtime.integration.test.ts` executes the shared rollback helper against both App-owned database runtimes; explicit transaction injection, nested savepoint visibility, post-helper rollback absence, concurrent singleton access and 3/2/5 pool budget are CI_VERIFIED.
 - This closes the specific shared rollback-helper/runtime injection admission item only. Production runtime activation, legacy consumer migration, role/session compatibility, AuthAuditEvent sso_runtime ACL/migration, and full G4 runtime acceptance remain PENDING.
 
-## 130.15 GOV-ARCH-010 — AuthAuditEvent SSO ownership implementation package (2027-01-01; CI pending)
+## 130.15 GOV-ARCH-010 — AuthAuditEvent SSO ownership implementation package (2027-01-01; CI verified)
 
-**状态：IMPLEMENTED / CI_VERIFIED。** 本节记录已提交的完整源码/迁移/ACL/测试工作包；PR Shared CI 尚未完成前不得提升为 CI_VERIFIED。
+**状态：IMPLEMENTED / CI_VERIFIED。** 本节记录已提交并由精确 PR Shared CI 验证通过的源码/迁移/ACL/测试工作包。
 
 - Canonical table definition：apps/sso/db/schema/auth-audit-event.ts，由 apps/sso/db/schema/index.ts 导出并绑定至 SSO runtime schema。Root compatibility 使用公开 @carve-time/sso/db-schema 子路径；lib/db/schema/auth-security.ts 不再声明第二份表定义。
 - 受影响的 17 个 TypeScript SSO writer modules 统一从 @/lib/db/auth-audit-event 读取唯一 table export；lib/security/opaque-account-recovery-completion.ts 的原参数化 SQL 写入保留，不改变事务语义。
@@ -4858,11 +4858,11 @@ If that contract cannot be implemented within the approved G4 boundaries without
 | Both runtime identities PostgreSQL positive/negative ACL tests | IMPLEMENTED / CI_VERIFIED |
 | Scheduler / OIDC / one-shot Job / cleanup cutover | PENDING (not part of this package) |
 
-### 130.16 G4 AuthAuditEvent ownership — first Shared CI correction
+### 130.16 G4 AuthAuditEvent ownership — first Shared CI correction (historical)
 
 - First PR Shared CI Run `53108928447` / Job `164458266917`: all migration/history/ACL/rollback/integration gates passed; Next.js build TypeScript phase failed on generated `artifacts/drizzle-pre-sso.config.ts` TS4111.
 - Root cause was generated config template dot-access to `process.env.MIGRATION_DATABASE_URL`; corrected in `.github/workflows/ci-checks.yml` to bracket access. This is a CI-generated TypeScript fixture correction, not a change to schema, migration or runtime semantics.
-- Re-run the complete PR Shared CI before promoting the G4 ownership package from IMPLEMENTED / CI_VERIFIED to CI_VERIFIED.
+- At the time of this first failure, a complete PR Shared CI rerun was required. The rerun subsequently passed; see §130.17.
 
 ### 130.17 G4 AuthAuditEvent ownership — exact Shared CI verified
 
