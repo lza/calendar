@@ -5,9 +5,12 @@
   "type": "module",
   "exports": {
     "./db-schema": {
-      "types": "./db/schema/auth-audit-event.ts",
-      "import": "./db/schema/auth-audit-event.ts",
-      "require": "./db/schema/auth-audit-event.ts"
+      "types": "./db/schema/index.ts",
+      "import": "./db/schema/index.ts",
+      "require": "./db/schema/index.ts"
     }
+  },
+  "dependencies": {
+    "@carve-time/sso-contracts": "workspace:*"
   }
 }

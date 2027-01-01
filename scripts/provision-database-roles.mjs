@@ -67,6 +67,13 @@ try {
     await runDdl('REVOKE ALL PRIVILEGES ON TABLE public."AuthAuditEvent" FROM PUBLIC, calendar_runtime, sso_runtime');
     await runDdl('GRANT SELECT, INSERT ON TABLE public."AuthAuditEvent" TO calendar_runtime, sso_runtime');
   }
+  const rateLimit = await client.query("SELECT to_regclass('public.\"AuthRateLimit\"') AS relation");
+  if (rateLimit.rows[0]?.relation) {
+    await runDdl('REVOKE ALL PRIVILEGES ON TABLE public."AuthRateLimit" FROM PUBLIC, sso_runtime');
+    await runDdl('REVOKE ALL PRIVILEGES ( "updatedAt" ) ON TABLE public."AuthRateLimit" FROM PUBLIC, sso_runtime');
+    await runDdl('GRANT DELETE ON TABLE public."AuthRateLimit" TO sso_runtime');
+    await runDdl('GRANT SELECT ("updatedAt") ON TABLE public."AuthRateLimit" TO sso_runtime');
+  }
   const memberships = await client.query("SELECT parent.rolname FROM pg_auth_members m JOIN pg_roles member ON member.oid = m.member JOIN pg_roles parent ON parent.oid = m.roleid WHERE member.rolname IN ('calendar_runtime','calendar_migrator','sso_runtime')");
   if (memberships.rows.length) throw new Error("calendar_runtime, sso_runtime and calendar_migrator must not inherit or be members of any other PostgreSQL role.");
   const roles = await client.query("SELECT runtime.rolsuper AS runtime_superuser, runtime.rolbypassrls AS runtime_bypassrls, migration.rolsuper AS migration_superuser, migration.rolbypassrls AS migration_bypassrls, sso.rolsuper AS sso_superuser, sso.rolbypassrls AS sso_bypassrls, sso.rolinherit AS sso_inherit, sso.rolcreatedb AS sso_createdb, sso.rolcreaterole AS sso_createrole FROM pg_roles runtime CROSS JOIN pg_roles migration CROSS JOIN pg_roles sso WHERE runtime.rolname = 'calendar_runtime' AND migration.rolname = 'calendar_migrator' AND sso.rolname = 'sso_runtime'");

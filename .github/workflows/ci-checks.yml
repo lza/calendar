@@ -105,6 +105,15 @@ jobs:
       - name: Enforce ADR-037 Drizzle migration authority and app DB ownership
         run: pnpm governance:check-drizzle-ownership
 
+      - name: Enforce SSO AuthRateLimit canonical schema ownership
+        run: pnpm governance:check-sso-rate-limit-schema-ownership
+
+      - name: Enforce SSO maintenance Worker static source and deferred runtime contract
+        run: pnpm governance:check-sso-rate-limit-maintenance-static
+
+      - name: Enforce 100% coverage for SSO maintenance Worker static policy
+        run: pnpm governance:test-sso-rate-limit-maintenance-static
+
       - name: Enforce 100% coverage for ADR-037 runtime ownership policy
         run: pnpm governance:test-drizzle-ownership
 
@@ -188,6 +197,8 @@ jobs:
 
       - name: Enforce AuthAuditEvent PostgreSQL ownership and ACL catalog policy
         run: pnpm db:assert-audit-privileges
+      - name: Enforce SSO AuthRateLimit maintenance least-privilege ACL
+        run: pnpm db:assert-sso-maintenance-privileges
       - name: Generate additive fixture and verify rollback/retry semantics
         run: |
           rm -rf artifacts/drizzle-baseline

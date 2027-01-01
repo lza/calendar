@@ -177,9 +177,9 @@ test("accepts a public SSO db-schema export for types, ESM and CommonJS consumer
   assert.deepEqual(validateSsoPublicSchemaExport({
     exports: {
       "./db-schema": {
-        types: "./db/schema/auth-audit-event.ts",
-        import: "./db/schema/auth-audit-event.ts",
-        require: "./db/schema/auth-audit-event.ts",
+        types: "./db/schema/index.ts",
+        import: "./db/schema/index.ts",
+        require: "./db/schema/index.ts",
       },
     },
   }), []);
@@ -189,11 +189,11 @@ test("rejects a public SSO db-schema export without a matching CommonJS require 
   assert.deepEqual(validateSsoPublicSchemaExport({
     exports: {
       "./db-schema": {
-        types: "./db/schema/auth-audit-event.ts",
-        import: "./db/schema/auth-audit-event.ts",
+        types: "./db/schema/index.ts",
+        import: "./db/schema/index.ts",
       },
     },
   }), [
-    "The SSO public db-schema export must resolve the canonical table file for types, ESM import and CommonJS require.",
+    "The SSO public db-schema export must resolve the canonical schema index for types, ESM import and CommonJS require.",
   ]);
 });

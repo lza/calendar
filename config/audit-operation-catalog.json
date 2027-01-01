@@ -1415,6 +1415,34 @@
       "auditRequired": false,
       "implementationStatus": "test-only",
       "reason": "Requires DATABASE_ENVIRONMENT=test and exact disposable test database identity."
+    },
+    {
+      "script": "scripts/check-sso-rate-limit-maintenance-static-contract.mjs",
+      "classification": "static-governance-check",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Reads source and governance files only; no network, database or runtime side effects."
+    },
+    {
+      "script": "scripts/lib/sso-rate-limit-maintenance-static-policy.mjs",
+      "classification": "static-governance-policy",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure deterministic source-contract policy; no network, database or runtime side effects."
+    },
+    {
+      "script": "scripts/assert-sso-maintenance-acl.mjs",
+      "classification": "database-policy-inspection",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Read-only PostgreSQL ACL catalog assertion against the disposable CI database; no business data mutation."
+    },
+    {
+      "script": "scripts/check-sso-rate-limit-schema-ownership.mjs",
+      "classification": "static-governance-check",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Checks canonical schema declaration, public export and compatibility import boundaries; no database or network side effects."
     }
   ],
   "changeReviews": [],
@@ -1441,7 +1469,7 @@
         "cutoff",
         "deletedCount"
       ],
-      "reason": "ADR-038 G2 approved SSO-owned one-shot cleanup; entrypoint, audit schema and runtime are deferred to G4."
+      "reason": "ADR-038 G2 authorizes the SSO-owned one-shot cleanup. G4 delivers source, schema/ACL and static contracts; real OIDC/JWKS, PostgreSQL concurrency, scheduler execution, fault injection, scale/timeout and deployment acceptance are DEFERRED_TO_STAGE_10. Keep implementationStatus planned until final runtime acceptance."
     }
   ]
 }

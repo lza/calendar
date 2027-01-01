@@ -47,12 +47,3 @@ export const secureChannel = pgTable("SecureChannel", {
   index("SecureChannel_userId_status_expiresAt_idx").on(table.userId, table.status, table.expiresAt),
 ]);
 
-export const authRateLimit = pgTable("AuthRateLimit", {
-  key: varchar("key", { length: 64 }).notNull(),
-  count: integer("count").default(1).notNull(),
-  windowStartedAt: timestamp("windowStartedAt", { withTimezone: true, precision: 3 }).notNull(),
-  updatedAt: timestamp("updatedAt", { withTimezone: true, precision: 3 }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-}, (table) => [
-  primaryKey({ name: "AuthRateLimit_pkey", columns: [table.key] }),
-  index("AuthRateLimit_updatedAt_idx").on(table.updatedAt),
-]);

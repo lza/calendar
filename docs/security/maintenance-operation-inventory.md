@@ -132,3 +132,12 @@ G1 and G2 are documented and complete. G3 is limited to automated integrity chec
 - Required bounded metadata: `runId`, `invocationId`, `attempt`, `result`, `cutoff`, `deletedCount`. Workload actor is derived only from validated OIDC issuer/subject; never accept caller-supplied actor or persist raw token/header/signature.
 - Audit transaction, advisory-lock, idempotency, retry, database-clock and timeout rules are authoritative in ADR-038 §6. G3 checks their documentation/catalog consistency only.
 - The entrypoint does not exist yet. No Job, Scheduler, audit schema, migration or runtime implementation is claimed. G4 must implement those only after SSO ownership migration and actual PostgreSQL acceptance.
+
+## ADR-038 G4 source delivery and Stage 10 runtime acceptance deferral (2027-01-01)
+
+The SSO-owned rate-limit cleanup Worker entrypoint and OIDC workload-token verification source are G4 source deliverables, with import-safe entrypoint admission, independent SSO Pool ownership, bounded configuration, audit metadata allowlist integration, and a static source contract. This source delivery is not a runtime acceptance claim. The operation remains planned in the canonical catalog until final real runtime acceptance.
+
+The following are DEFERRED_TO_STAGE_10: real issuer/JWKS exchange and token verification against the actual identity provider; PostgreSQL advisory-lock contention and concurrent invocations; actual cleanup DELETE/rollback and audit atomicity under database failure; scheduler retry/cancellation/hard-timeout behavior; Pool shutdown failure injection; representative-scale duration/lock-impact measurement; and deployment/runtime startup/teardown. Do not start the Worker or Scheduler in production during Stage 1 G4. The legacy request-path cleanup remains unchanged until the separately governed controlled cutover.
+
+
+The new source-only static contract checker and its pure policy module are classified as read-only governance tooling in the canonical maintenance inventory. They do not invoke the Worker, contact an identity provider, open a database connection, or establish runtime acceptance.
