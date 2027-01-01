@@ -133,9 +133,9 @@ const sourceFiles = (await Promise.all(sourceRoots.map(collectSourceFiles))).fla
 const legacyRuntimePattern = /@prisma\/|PrismaClient|\bprisma\.(?:\$|[a-z])/i;
 for (const relativePath of sourceFiles) {
   const source = await readFile(new URL("../" + relativePath, import.meta.url), "utf8");
-  const ssoTestSeamImport = /import\\s*\\{[^}]*\\bcreateSsoDatabaseRuntimeForTest\\b[^}]*\\}\\s*from\\s*["'][^"']+["']/s;
+  const ssoTestSeamImport = /import\s*\{[^}]*\bcreateSsoDatabaseRuntimeForTest\b[^}]*\}\s*from\s*["'][^"']+["']/s;
   if (ssoTestSeamImport.test(source)) assert.equal(relativePath, "apps/sso/tests/runtime-test-bridge.ts", "SSO test seam may only be imported by its owner-local bridge");
-  const calendarTestSeamImport = /import\\s*\\{[^}]*\\bcreateCalendarDatabaseRuntimeForTest\\b[^}]*\\}\\s*from\\s*["'][^"']+["']/s;
+  const calendarTestSeamImport = /import\s*\{[^}]*\bcreateCalendarDatabaseRuntimeForTest\b[^}]*\}\s*from\s*["'][^"']+["']/s;
   if (calendarTestSeamImport.test(source)) assert.equal(relativePath, "apps/calendar/tests/runtime-test-bridge.ts", "Calendar test seam may only be imported by its owner-local bridge");
   assert.doesNotMatch(source, legacyRuntimePattern,
     relativePath + " must not depend on Prisma runtime APIs");
