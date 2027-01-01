@@ -67,6 +67,7 @@ export async function runAuthRateLimitCleanup(input: {
   const createDatabase = () => drizzle(pool, { schema: ssoSchema });
   let database: ReturnType<typeof createDatabase> | undefined;
   let startedPersisted = false;
+  let cutoff: string | null = null;
   let primaryError: Error | undefined;
   let result: { status: "SUCCEEDED" | "SKIPPED_OVERLAP" | "IDEMPOTENT_REPLAY"; deletedCount: number } | undefined;
   try {
@@ -90,17 +91,18 @@ export async function runAuthRateLimitCleanup(input: {
       const databaseNow = clock.rows[0]?.now;
       if (!databaseNow) throw new Error("SSO_MAINTENANCE_DATABASE_CLOCK_MISSING");
       if (input.signal?.aborted) throw new Error("SSO_MAINTENANCE_CANCELLED_BEFORE_DELETE");
-      const cutoff = new Date(new Date(databaseNow).getTime() - RETENTION_MS);
-      const deleted = await tx.execute<{ deleted: number }>(sql`DELETE FROM public."AuthRateLimit" WHERE "updatedAt" < ${cutoff} RETURNING 1 AS deleted`);
+      const cutoffDate = new Date(new Date(databaseNow).getTime() - RETENTION_MS);
+      cutoff = cutoffDate.toISOString();
+      const deleted = await tx.execute<{ deleted: number }>(sql`DELETE FROM public."AuthRateLimit" WHERE "updatedAt" < ${cutoffDate} RETURNING 1 AS deleted`);
       const deletedCount = deleted.rows.length;
-      await tx.insert(authAuditEvent).values(auditValues(identity, input.runId, invocationId, input.attempt, "SUCCEEDED", cutoff.toISOString(), deletedCount));
+      await tx.insert(authAuditEvent).values(auditValues(identity, input.runId, invocationId, input.attempt, "SUCCEEDED", cutoff, deletedCount));
       return { status: "SUCCEEDED" as const, deletedCount };
     });
   } catch (error) {
     primaryError = asError(error);
     if (startedPersisted && database) {
       try {
-        await database.insert(authAuditEvent).values(auditValues(identity, input.runId, invocationId, input.attempt, "FAILED", null, null));
+        await database.insert(authAuditEvent).values(auditValues(identity, input.runId, invocationId, input.attempt, "FAILED", cutoff, null));
       } catch (auditError) {
         primaryError = new AggregateError([primaryError, asError(auditError)], "Maintenance cleanup and FAILED audit persistence both failed.", { cause: primaryError });
       }

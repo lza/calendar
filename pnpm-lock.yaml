@@ -93,7 +93,7 @@ importers:
     dependencies:
       '@carve-time/sso-contracts':
         specifier: workspace:*
-        version: link:../../packages/sso-contracts
+        version: link:../sso-contracts
   packages/config: {}
   packages/sso-contracts:
     dependencies:
