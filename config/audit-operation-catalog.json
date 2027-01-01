@@ -1443,6 +1443,13 @@
       "auditRequired": false,
       "implementationStatus": "read-only",
       "reason": "Checks canonical schema declaration, public export and compatibility import boundaries; no database or network side effects."
+    },
+    {
+      "script": "scripts/assert-sso-request-rate-limit-acl.mjs",
+      "classification": "database-policy-inspection",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Read-only ACL catalog assertion plus a rollback-scoped UPSERT/permission-denial probe against the disposable CI PostgreSQL database; no committed business data or production mutation."
     }
   ],
   "changeReviews": [

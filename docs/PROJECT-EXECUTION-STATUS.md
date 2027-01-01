@@ -8177,3 +8177,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Exact HEAD `85da970a0caa13ab6de47b36f6ebb973fd0aa6e8`; Push CI Run `53150585534` passed.
 - PR Shared CI Run `53150593038` failed at the monorepo asset-ownership gate before typecheck/database/build. Root cause: the 3 new tracked paths (0004 ACL migration, 0004 snapshot and ACL assertion script) were not yet registered in `stage-1-g4-asset-ownership-manifest.json`; source and summary trackedBlobCount remained 537 while Git tracked 540.
 - Corrective package updates the manifest to 540 with three root-tooling entries and strengthens the request-role ACL contract to explicitly deny privileges on all other public tables and sequences. This run does not verify the new migration or PostgreSQL ACL probe. New exact PR Shared CI is required.
+
+
+## CI correction record — request ACL gate inventory (2027-01-01)
+
+- Exact HEAD `b0e35c49c9f7417bf454b6bf71ee2328544c86a5`: Push CI Run `53151263614` passed; the asset ownership manifest now includes all 540 tracked blobs and the three new paths.
+- PR Shared CI Run `53151271110` passed monorepo ownership and TypeScript checks, then failed at `Enforce audit operation catalog coverage`: the newly added CI-only PostgreSQL ACL assertion script was absent from the canonical `maintenanceScripts` inventory.
+- The script is classified as `database-policy-inspection`, `auditRequired=false`, `implementationStatus=test-only`; its UPSERT probe is transaction-rolled-back and it performs no production/business mutation. Add the exact inventory record before rerunning Shared CI. The ACL migration/probe and downstream test/build steps remain unverified by this run.
