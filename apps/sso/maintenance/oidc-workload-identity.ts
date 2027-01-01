@@ -78,14 +78,16 @@ export async function verifyOidcWorkloadToken(
   const response = await fetcher(jwksUrl, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3000), headers: { accept: "application/json" } });
   const jwks = await readBoundedJson(response) as { keys?: unknown };
   if (!Array.isArray(jwks.keys)) throw new Error("OIDC_JWKS_RESPONSE_INVALID_KEYS");
-  const matches = jwks.keys.filter((key): key is JsonWebKey & { kid: string } =>
-    key !== null && typeof key === "object" && !Array.isArray(key)
-    && (key as JsonWebKey).kid === header.kid
-    && (key as JsonWebKey).kty === "RSA"
-    && ((key as JsonWebKey).use === undefined || (key as JsonWebKey).use === "sig")
-    && ((key as JsonWebKey).alg === undefined || (key as JsonWebKey).alg === "RS256")
-    && ((key as JsonWebKey).key_ops === undefined || (key as JsonWebKey).key_ops.includes("verify")),
-  );
+  const matches = jwks.keys.filter((key): key is JsonWebKey & { kid: string } => {
+    if (key === null || typeof key !== "object" || Array.isArray(key)) return false;
+    const candidate = key as JsonWebKey;
+    const keyOps = candidate["key_ops"];
+    return candidate["kid"] === header.kid
+      && candidate["kty"] === "RSA"
+      && (candidate["use"] === undefined || candidate["use"] === "sig")
+      && (candidate["alg"] === undefined || candidate["alg"] === "RS256")
+      && (keyOps === undefined || (Array.isArray(keyOps) && keyOps.includes("verify")));
+  });
   if (matches.length !== 1) throw new Error("OIDC_JWKS_SIGNING_KEY_NOT_UNIQUE");
   const signingKey = matches[0];
   if (!signingKey) throw new Error("OIDC_JWKS_SIGNING_KEY_NOT_UNIQUE");
