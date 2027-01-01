@@ -1161,6 +1161,13 @@
       "reason": "Read-only CI validation of the governance traceability matrix structure and ADR references; no runtime business data access."
     },
     {
+      "script": "scripts/check-sso-rate-limit-cleanup-g3-contract.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Read-only G3 static contract checker for ADR-038 and planned maintenance catalog consistency; no runtime data access."
+    },
+    {
       "script": "scripts/check-transaction-network-boundary.mjs",
       "classification": "repository-validation",
       "auditRequired": false,
@@ -1268,6 +1275,13 @@
       "auditRequired": false,
       "implementationStatus": "read-only",
       "reason": "Pure deterministic validation of the single-active-work-item declaration and required governance fields; no database access, external side effects or protected business-data access."
+    },
+    {
+      "script": "scripts/lib/sso-rate-limit-cleanup-g3-policy.mjs",
+      "classification": "repository-validation",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure deterministic ADR-038 G3 policy helper; no database access or runtime side effects."
     },
     {
       "script": "scripts/lib/stage-progress-matrix-policy.mjs",

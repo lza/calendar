@@ -131,7 +131,7 @@
 - G3 必须对静态所有权、单次 invocation、Pool max=3、无 root/Calendar fallback、await cleanup、所有路径 await close、close terminal failure、无内部 retry/recreate、错误保留、signal/timeout 与退出状态建立正向/负向门禁。
 - G3 还必须验证 Web/API 路径不再含请求驱动清理逻辑；但该门禁启用与移除旧逻辑的时点必须与真实 ownership migration 同一受控切换，不得提前破坏现有行为。
 - G4 先完成 SSO schema/runtime ownership migration 与真实 PostgreSQL lifecycle/close-failure 测试，再实施独立 Job；切换时原子地停用旧请求路径 cleanup，确认不存在双重 owner。
-- G1/G2/G3 完成前，不创建 scheduler、Job、audit operation、schema/migration 或 production runtime activation。
+- G1/G2/G3 完成前，不创建可执行 Scheduler、Job、audit event/schema、migration 或 production runtime activation；G3 允许登记明确标记为 planned 的目录记录。
 
 
 ### 7.1 G3 静态准入合同（ADR-038）
@@ -156,4 +156,3 @@ G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event sc
 - G2：APPROVED / DOCUMENTED；OIDC workload identity、maintenance audit operation、transaction-scoped advisory lock、run/invocation 幂等、3 次外部尝试、PostgreSQL `clock_timestamp()`、单条 DELETE 规模验证与 timeout ordering 已冻结（§6）。
 - G3：IMPLEMENTED / CI_PENDING；静态准入策略、正向/逐条负向 fixtures 与现有 Shared CI 门禁已加入；精确 HEAD 的 PR Shared CI 尚待通过。
 - G4：PENDING；OIDC token 实际验证、SSO audit schema/migration、advisory-lock SQL、Job/Scheduler runtime、真实 PostgreSQL 故障注入与规模/timeout 实测均未实施。
-- G4：PENDING；SSO ownership migration、Job runtime 与实际部署均未实现。
