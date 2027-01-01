@@ -8136,3 +8136,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Run `53139028581` 被取消于 Typecheck；Run `53139134216` 在 `Enforce PR test-layer mapping before review` 失败。日志根因是 PR 描述缺少固定的 Summary、GOV IDs、Unit/PostgreSQL/Contract/E2E、Authorization & audit、Migration & data retrieval、CI evidence 章节；不是源码测试失败。上述两次运行均未执行完整后续验证，不得标记为通过。
 - 已在 PR #72 描述中补齐九个必需证据章节，逐项列出当前分支已有的测试、operation key、Drizzle migrations，并明确真实运行/E2E deferred to Stage 10；本次仅更新 PR 元数据，GitHub workflow 只监听 opened/synchronize/reopened/ready_for_review，因此该 metadata edit 本身不会触发新的 Shared CI。
 - 本记录提交用于同步项目执行台账并触发 PR #72 的新 synchronize CI。新的精确 HEAD 必须重新执行完整 Shared CI；在其全部必需 jobs 成功前，PR #72 不得合并回 PR #71。PR #71 仍不合并，直到 #72 验收完成。
+
+
+## 2027-01-01 — PR #72 requirement-intake metadata correction
+
+- Shared CI Run `53140463280` passed the PR test-layer mapping check and failed the subsequent requirement-intake precondition because the PR body lacked the required heading.
+- This PR introduces no new user requirement; its scope is completion/validation of previously approved authentication infrastructure and GOV-ARCH-010 delivery. PR #72 now explicitly records `New user requirement: NO` with the concrete scope reason required by the checker.
+- The PR body metadata change does not trigger the current workflow (which listens to opened/synchronize/reopened/ready_for_review); this documentation commit intentionally triggers a fresh synchronize run on the corrected PR body. All prior cancelled/failed runs remain non-passing evidence.
+- No business implementation or runtime behavior changed in this correction. The new exact HEAD must pass the full authoritative Shared CI before #72 can be accepted or merged into #71.
