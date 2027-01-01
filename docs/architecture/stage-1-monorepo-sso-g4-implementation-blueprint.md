@@ -4683,3 +4683,13 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - The next source package identified by this snapshot is implemented and CI_VERIFIED in §130.10.6: required executor arguments are explicit across Calendar, session, rate-limit, holiday-data and rollback/fixture boundaries, while the legacy root runtime remains the explicit transitional executor. The follow-up isolated App-owned runtime/test lifecycle is also implemented and CI_VERIFIED in §130.10.7 (commit 0dc80b35e4a683c06ef0eccbea35ac52578a9bf1; Push CI 53002452357 Success; PR Shared CI 53002462115 Success, 53/53). The current next substep is remaining G4 runtime admission closure for pool fault injection, transitive executor graph, rate-limit cleanup ownership and real PostgreSQL HTTP/concurrency exceptions; preserve SSO max=3 / Calendar max=2 / same-process aggregate max=5.
 - Preserve nested savepoint behavior where a service is intentionally called with an outer transaction; do not replace it with a second root connection. Keep the Calendar audit raw-SQL exception, registration saga, legacy session adapter and test cleanup as explicit separate blockers.
 - This remains an evidence-only substep: no source, schema, migration, test behavior, CI workflow or Manifest path changed. G4 runtime admission remains PENDING. Exact source baseline: `a382514e8c5fb5e6d5ac989f6f3f01b887fdcdd9`; Push CI Run `52960751219` detected the PR and skipped duplicate Shared CI; PR Shared CI Run `52960758905` passed (51/51 steps). PR #72 remains Open / Draft / Unmerged.
+
+
+## 130.10.8 G4 — App-owned Pool lifecycle fault-injection and terminal close semantics
+
+- 用户批准：`pool.end()` 失败定义为终态失败（terminal failure）。runtime 不自动重试、不重建 Pool，向调用者传播原始失败；恢复由进程级生命周期管理者负责，而不是 runtime 自行恢复。
+- SSO 与 Calendar runtime 将 Pool 构造和 Drizzle client 构造收敛到 owner-local factory。生产路径固定使用 `pg.Pool` 和 schema-scoped Drizzle client；test-only factory 仅在 `DATABASE_ENVIRONMENT=test` 下可调用，G3 checker 限制消费方为各自 owner 的 `apps/*/tests/runtime-test-bridge.ts`。
+- lifecycle fault-injection 覆盖固定 pool budget、单次构造、Pool error event 的脱敏日志、close pending 时拒绝访问、close Promise 稳定幂等、成功关闭后终态拒绝访问、`pool.end()` rejection 原样传播、失败后不 retry、不重建 Pool。SSO max=3、Calendar max=2，aggregate=5 保持不变。
+- 当前 runtime 的 close 语义明确为 open → closing → closed；close failure 也进入 closed。失败 Promise 被缓存，后续 close 返回同一 Promise。没有自动 retry 或 hidden replacement pool。
+- 本次仅关闭 Pool lifecycle fault-injection 这一子项；rate-limit cleanup lifecycle owner、transitive executor graph 与真实 PostgreSQL HTTP/concurrency/commit-visibility exception inventory 仍保持 OPEN，不得据此宣称 G4 runtime admission 完成。
+- 本工作包的源码与文档更新统一提交，等待该精确提交的 Push CI 与 PR Shared CI；PR #72 继续 Open / Draft / Unmerged。

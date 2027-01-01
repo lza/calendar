@@ -7964,3 +7964,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 本包已提交：runtime implementation commit `74621c2a0b56afa0c6dca9910cc57721daa242c3`；package-boundary correction `a50f3a9129f3ed7e5709dc9a999b49435898081e`；strict TypeScript correction `e431bb59360629386755fed836cf4b8378253218`、`d2e228b3d6b5f205428e484613fc526f4895444d`；contract-checker correction / final tested HEAD `0dc80b35e4a683c06ef0eccbea35ac52578a9bf1`。Final Push CI Run `53002452357` Success；PR Shared CI Run `53002462115` Success（53/53）；App-owned runtime integration subtest passed. 未运行本地 DB 或本地测试，不声称本地验收。真实生产 runtime 激活、业务 schema ownership、HTTP/session/rate-limit cleanup ownership、registration saga、Calendar raw-SQL audit writer、legacy Calendar session adapter 与跨连接并发验收仍未完成。PR #72 必须保持 Open / Draft / Unmerged。
 - 下一步：在 GOV-ARCH-010 内完成剩余 G4 runtime admission closure：pool error/close-error fault injection、transitive callback/dynamic-import executor graph、rate-limit cleanup lifecycle ownership、HTTP/DB authorization 与跨连接并发/commit-visibility/cleanup exceptions 的实际 PostgreSQL 验收。保持 App runtime test-only，不启用生产 App pools，不允许 App pools 与 legacy root pool 同进程或生产并行。
 
+
+
+## 2027-01-01 — GOV-ARCH-010 App-owned Pool lifecycle fault-injection（CI pending）
+
+- 用户已批准 Pool shutdown failure 语义：`pool.end()` rejection 是 terminal failure；不自动 retry、不重建 Pool，原始错误传播；恢复责任属于进程级生命周期管理者。
+- SSO / Calendar runtime 将 Pool 与 Drizzle 构造纳入 owner-local dependency seam；生产路径仍固定 `pg.Pool` 和 schema-scoped Drizzle client。测试 factory 仅允许 `DATABASE_ENVIRONMENT=test`，G3 contract checker 限定 test seam 只能由各自 owner-local test bridge 使用。
+- App-owned runtime integration suite 增加 Pool error event 脱敏、close pending access rejection、稳定 close Promise、成功关闭终态、`pool.end()` rejection 原样传播、失败终态、不重试和不重建 Pool 的 fault-injection assertions；固定连接预算 SSO=3 / Calendar=2 / aggregate=5 不变。
+- 本次只处理 Pool lifecycle fault-injection。rate-limit cleanup lifecycle ownership、transitive executor graph、真实 PostgreSQL HTTP/DB/concurrency/commit-visibility exception acceptance 仍未完成；G4 runtime admission 保持 PENDING。
+- 当前源分支基线 `11394bfc6e4f9fc4717ba1e48dd1485910223dca`；本包尚未提交，精确 Push / PR Shared CI 待运行。没有运行本地数据库或本地测试。Manifest 路径未新增/删除；GOV-API-001 仍 CLOSED（39/39 FULLY_ACCEPTED；44 audit-failure branches CI_VERIFIED）；PR #72 保持 Open / Draft / Unmerged。

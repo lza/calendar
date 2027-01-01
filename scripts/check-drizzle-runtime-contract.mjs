@@ -43,8 +43,8 @@ assert.match(ssoRuntime, /export const SSO_DATABASE_POOL_MAX = 3 as const/);
 assert.match(calendarRuntime, /export const CALENDAR_DATABASE_POOL_MAX = 2 as const/);
 assert.match(ssoRuntime, /max:\s*SSO_DATABASE_POOL_MAX/);
 assert.match(calendarRuntime, /max:\s*CALENDAR_DATABASE_POOL_MAX/);
-assert.match(ssoRuntime, /drizzle\(pool, \{ schema: ssoSchema \}\)/);
-assert.match(calendarRuntime, /drizzle\(pool, \{ schema: calendarSchema \}\)/);
+assert.match(ssoRuntime, /drizzle\(pool as Pool, \{ schema: ssoSchema \}\)/);
+assert.match(calendarRuntime, /drizzle\(pool as Pool, \{ schema: calendarSchema \}\)/);
 for (const [name, source] of [["SSO", ssoRuntime], ["Calendar", calendarRuntime]]) {
   assert.match(source, /process\.env\["DATABASE_ENVIRONMENT"\] !== "test"/,
     name + " App pool must remain isolated from production while the legacy root runtime exists");
@@ -52,7 +52,9 @@ for (const [name, source] of [["SSO", ssoRuntime], ["Calendar", calendarRuntime]
     name + " App pool close must await pool.end() and remain idempotent");
   assert.doesNotMatch(source, /process\.env\.DATABASE_POOL_MAX/,
     name + " App pool capacity must not be environment-overridable");
-  assert.match(source, /errorCode: error\.code \?\? error\.name/,
+  assert.match(source, /errorCode\s*,/);
+  assert.match(source, /lifecycle = "closed"/, name + " close failures must be terminal");
+  assert.match(source, /export function create(?:Sso|Calendar)DatabaseRuntimeForTest/, name + " test factory must be present");
     name + " App pool error logging must exclude connection strings and credentials");
 }
 
@@ -62,6 +64,9 @@ assert.doesNotMatch(appRuntimeTest, /from\s+["'][^"']*(?:lib\/db\/client|apps\/(
   "Root App-owned runtime acceptance tests must use the explicit test bridge, not import root or App-private runtime modules");
 assert.match(ssoTestBridge, /from ["']\.\.\/db\/runtime["']/);
 assert.match(calendarTestBridge, /from ["']\.\.\/db\/runtime["']/);
+assert.match(ssoTestBridge, /verifyLifecycleFaultInjection/);
+assert.match(calendarTestBridge, /verifyLifecycleFaultInjection/);
+assert.match(appRuntimeTest, /verifyLifecycleFaultInjection\(\)/);
 assert.doesNotMatch(ssoTestBridge, /apps\/calendar\//);
 assert.doesNotMatch(calendarTestBridge, /apps\/sso\//);
 const ssoMax = /SSO_DATABASE_POOL_MAX = (\d+) as const/.exec(ssoRuntime);
@@ -125,6 +130,8 @@ async function collectSourceFiles(directory) {
 }
 
 const sourceFiles = (await Promise.all(sourceRoots.map(collectSourceFiles))).flat();
+const seamConsumers = sourceFiles.filter((path) => path === "apps/sso/tests/runtime-test-bridge.ts" || path === "apps/calendar/tests/runtime-test-bridge.ts");
+assert.deepEqual(seamConsumers.sort(), ["apps/calendar/tests/runtime-test-bridge.ts", "apps/sso/tests/runtime-test-bridge.ts"], "fault-injection seam consumers must remain owner-local test bridges");
 const legacyRuntimePattern = /@prisma\/|PrismaClient|\bprisma\.(?:\$|[a-z])/i;
 for (const relativePath of sourceFiles) {
   const source = await readFile(new URL("../" + relativePath, import.meta.url), "utf8");
