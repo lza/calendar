@@ -329,4 +329,4 @@ ADR-036 §10 的旧单体角色兼容读取契约是 GOV-ARCH-010 双 app runtim
 6. **Transition**：在 SSO-owned Job 具备对应 G3/G4 验收前，现有 legacy root cleanup 行为不变；Job 与 root cleanup 不得未经设计地双重运行。迁移时必须明确停用旧触发路径及其 48-hour best-effort 清理责任转移。
 7. **Scope boundary**：本决策不改变 48 小时保留窗口，不授权删除其他数据，不改变 AuthAuditEvent append-only 规则，不启用生产 App-owned Pool，也不改变 ADR-037 的共享物理 PostgreSQL / 唯一根级 migration stream 过渡安排。
 
-状态：G0 APPROVED / DOCUMENTED；G1、G2、G3 尚未完成；G4 实现与 CI 验收 PENDING。
+状态：G0 APPROVED / DOCUMENTED；G1 生命周期/失败合同 APPROVED / DOCUMENTED（ADR-038 §§3–5）；G2 Scheduler / audit / overlap / retry / clock contract PENDING；G3 静态准入门禁 PENDING；G4 ownership migration / Job runtime / CI 验收 PENDING。

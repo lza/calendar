@@ -4768,7 +4768,8 @@ If that contract cannot be implemented within the approved G4 boundaries without
 
 - 用户于 2027-01-01 批准 ADR-038：最终由 SSO-owned one-shot maintenance Job 执行 `authRateLimit.updatedAt < now - 48 hours` 清理；外部 scheduler 触发，Job 使用 SSO-owned Pool，并在 invocation 结束时关闭 Pool。禁止 Web 实例后台 timer，Calendar 不拥有该维护任务。
 - 该批准解决了 §130.10.10 记录的 future SSO cleanup ownership 方向；它不改变当前 21 个 Route Handler 显式传入 legacy root executor 的现状，也不授权现在切换消费者、启用生产 App Pool 或并行运行 root cleanup 与 Job。
-- G0 决策已登记于 ADR-038 / ADR-037 §12。G1 尚需冻结一次性 Job 生命周期、固定 Pool 预算、启动/关闭/取消/超时和失败终态；G2 尚需冻结 scheduler identity、maintenance operation audit record、operation catalog / metadata、并发触发和重复执行语义；G3 尚需增加静态 admission 检查及负向测试。
-- 跨 invocation 单飞/互斥、幂等、分批清理、重试、部分完成恢复、时钟来源和失败退出码均不得从 G0 批准中推断；必须在 G1/G2 明确后才实现。不得在 Web 进程内使用 timer 或 detached Promise。
+- G0 决策已登记于 ADR-037 §12 / ADR-038 §2。用户于 2027-01-01 批准 G1 生命周期/失败合同：一次外部调度对应一个独立 invocation；SSO Pool max=3；单条 48h cleanup DELETE 必须 await；Pool 在所有成功/失败/取消路径 await close；close 失败 terminal、无重试/重建；cleanup 与 close 双失败以 AggregateError 保留两个原始错误；SIGTERM/SIGINT、statement/platform timeout 均以非零终态结束并尽可能完成 Pool close。完整合同见 ADR-038 §§3–5。
+- G1 保留当前严格早于 48h cutoff 的清理边界；cutoff 暂按现有 UTC wall-clock 语义在 statement 前计算一次。数据库时钟权威、Scheduler identity、audit operation/catalog/metadata、跨 invocation 单飞与重复触发、外部重试/退避、运行规模与批次策略及部署 timeout 数值留待 G2 明确。
+- G3 尚需增加静态 admission 检查及正负向 fixtures。当前 21 个 Route Handler 仍使用 transitional root executor，root cleanup 仍保持现状；不得在 SSO schema/runtime ownership migration 与受控切换前启动 Job、移除旧 cleanup、启用生产 App Pool 或让两套 cleanup 并行。
 - 实现切换前必须证明 legacy root 触发路径已被受控停用，避免双重清理；旧 root Pool 生命周期仍由进程级生命周期管理者负责，不在本工作项中擅自增加隐式 close/retry/recreate。
 - 本节是架构决策和准入边界记录，不代表 scheduler、Job、audit operation、schema、route、runtime consumer 或生产部署已经实现。

@@ -388,6 +388,11 @@
       "path": "docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md",
       "status": "AUTHORITATIVE",
       "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/ADR-038-sso-rate-limit-cleanup-maintenance-job.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
     }
   ]
 }

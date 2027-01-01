@@ -6,7 +6,8 @@
     "commit": "46eccfc7e897edbdb3ed73e7d9825d5676d6e207",
     "trackedBlobCount": 513,
     "generatedAt": "2027-01-01",
-    "treeTruncated": false
+    "treeTruncated": false,
+    "inventoryBaselineNote": "source.commit / source.trackedBlobCount 保留原始递归审查快照；后续新增治理文档按 entries 与 summary 增量登记。ADR-038 是该快照后的一个 post-baseline governance addition。"
   },
   "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated test-only App-owned Drizzle Pool lifecycle scaffolding with intentionally empty schema projections. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver.",
   "ownerValues": [
@@ -31,9 +32,9 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 513,
+    "trackedBlobCount": 514,
     "ownerCounts": {
-      "root-tooling": 201,
+      "root-tooling": 202,
       "sso": 134,
       "calendar": 163,
       "platform-shared": 15
@@ -5684,6 +5685,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、构建或维护资产。"
+    },
+    {
+      "path": "docs/architecture/ADR-038-sso-rate-limit-cleanup-maintenance-job.md",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "documentation",
+      "target": "docs/architecture/ADR-038-sso-rate-limit-cleanup-maintenance-job.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "GOV-ARCH-010：冻结 SSO rate-limit cleanup one-shot maintenance Job 的 G0/G1 所有权、生命周期、Pool close、失败、取消与超时合同；不代表 Job 已实现。"
     }
   ],
   "reviewAudit": {
@@ -22182,7 +22194,7 @@
       }
     },
     "rateLimitCleanupAndIntegrationExceptionAudit": {
-      "status": "21_DIRECT_RATE_LIMIT_CALLERS_VERIFIED; 14_CONCURRENCY_EXCEPTION_SUITES_CASE_CROSSWALKED; FOUR_HTTP_SUITES_CLEANUP_REVIEWED; FUTURE_SSO_CLEANUP_LIFECYCLE_OPEN; PRODUCTION_APP_HTTP_ACCEPTANCE_PENDING",
+      "status": "21_DIRECT_RATE_LIMIT_CALLERS_VERIFIED; 14_CONCURRENCY_EXCEPTION_SUITES_CASE_CROSSWALKED; FOUR_HTTP_SUITES_CLEANUP_REVIEWED; G1_SSO_ONE_SHOT_LIFECYCLE_APPROVED; G2_SCHEDULER_AUDIT_CONCURRENCY_CLOCK_PENDING; PRODUCTION_APP_HTTP_ACCEPTANCE_PENDING",
       "auditedHead": "2f72be21aff441c9eb6c08a47f33bb3ce313c52f",
       "auditedAt": "2027-01-01",
       "rateLimit": {
@@ -22641,7 +22653,7 @@
       ]
     },
     "rateLimitCleanupMaintenanceJobDecision": {
-      "status": "G0_APPROVED_G1_G3_PENDING",
+      "status": "G0_G1_APPROVED_G2_G3_PENDING",
       "decision": "ADR-038",
       "approvedAt": "2027-01-01",
       "owner": "sso",
@@ -22653,13 +22665,27 @@
       ],
       "currentState": "21 Route Handler consumers remain bound to the transitional legacy root executor; no runtime consumer migration is authorized by this decision",
       "pendingContracts": [
-        "G1 Job lifecycle, pool budget, shutdown/cancellation/timeout and terminal failure semantics",
-        "G2 scheduler identity, maintenance operation audit record and operation-catalog metadata",
-        "G2 duplicate-trigger/concurrency/idempotency/retry/batch/partial-recovery semantics",
-        "G3 static admission checks and negative tests"
+        "G2 Scheduler identity/authentication and invocation authorization",
+        "G2 maintenance audit operation, actor/result/metadata and operation-catalog contract",
+        "G2 cross-invocation concurrency, duplicate-trigger and idempotency semantics",
+        "G2 external Scheduler retry/backoff/attempt policy; Job itself never retries",
+        "G2 clock authority and 48-hour cutoff boundary tests",
+        "G2 scale evidence and any reconsideration of single-statement cleanup",
+        "G2 concrete statement/connection/platform timeout and shutdown-grace configuration",
+        "G3 static admission checks and positive/negative fixtures"
       ],
       "implementation": "NOT_IMPLEMENTED",
-      "evidence": "User approval 2027-01-01; ADR-037 §12; ADR-038; Blueprint §130.10.11"
+      "evidence": "User approval 2027-01-01; ADR-037 §12; ADR-038; Blueprint §130.10.11",
+      "g1LifecycleContract": {
+        "status": "APPROVED_DOCUMENTED",
+        "poolMax": 3,
+        "invocation": "one external trigger -> one process -> one SSO Pool -> one awaited cleanup statement -> one awaited Pool close",
+        "cleanup": "single DELETE; strict older-than-48-hours predicate; cutoff captured once before statement using current UTC wall-clock semantics",
+        "failures": "single failure propagates unchanged; cleanup+close dual failure preserves both originals in AggregateError; Pool close failure terminal",
+        "cancellation": "SIGTERM/SIGINT prevents a not-yet-started statement; in-flight statement settles or times out before Pool close; cancellation exits nonzero",
+        "retries": "no in-process retry, Pool retry or Pool recreation",
+        "references": "ADR-038 §§3–5"
+      }
     }
   },
   "auditedHead": "2f72be21aff441c9eb6c08a47f33bb3ce313c52f",
@@ -23052,5 +23078,6 @@
         "CALENDAR_SETTINGS_SAVED"
       ]
     }
-  }
+  },
+  "implementation": "NOT_IMPLEMENTED"
 }
