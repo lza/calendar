@@ -4825,3 +4825,10 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - 对每个 owner：在 helper 的外层 transaction 中创建 TEMP table；将该 owner 的 transaction 显式注入测试 service；service 使用 transaction 执行 INSERT，并使用 nested transaction/savepoint 执行第二个 INSERT；事务内确认两行可见；helper 返回后用 owner database 确认 TEMP table 已被 rollback。该用例同时验证 transaction injection、savepoint 和 per-test rollback，而不是只手写一次 transaction sentinel。
 - 本工作包不改变生产 source、schema、migration、ACL、route、legacy root Pool 或 Scheduler/Job；两个 App runtime 仍 test-only。AuthAuditEvent ownership migration 与 sso_runtime ACL 仍未实现。
 - 状态：IMPLEMENTED / CI_PENDING；本提交精确 Shared CI 通过前不得标记 CI_VERIFIED。即使该测试通过，也只关闭 pool/transaction/rollback runtime admission 中已覆盖的测试合同，不代表旧 root consumers 已迁移、Legacy Calendar Role Compatibility 已通过生产激活门禁或 G4 全部完成。
+
+
+### 130.10.16 G4 App-owned transaction / rollback helper admission — CI verified
+
+- Implementation commit `5514a8af241307a89d8308e8351acc8c6e5c02b6`; PR Shared CI Run `53100650100` / Job `164432684356` passed all 55 steps; Push CI Run `53100646436` succeeded.
+- `tests/app-owned-runtime.integration.test.ts` executes the shared rollback helper against both App-owned database runtimes; explicit transaction injection, nested savepoint visibility, post-helper rollback absence, concurrent singleton access and 3/2/5 pool budget are CI_VERIFIED.
+- This closes the specific shared rollback-helper/runtime injection admission item only. Production runtime activation, legacy consumer migration, role/session compatibility, AuthAuditEvent sso_runtime ACL/migration, and full G4 runtime acceptance remain PENDING.

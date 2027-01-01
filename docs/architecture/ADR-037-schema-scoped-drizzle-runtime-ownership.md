@@ -339,3 +339,11 @@ ADR-036 §10 的旧单体角色兼容读取契约是 GOV-ARCH-010 双 app runtim
 - 每个 owner 的测试在外层 rollback transaction 内创建临时表，由显式注入的 owner transaction service callback 写入，并在 nested transaction/savepoint 中追加第二行；事务内断言两行可见，helper 返回后通过 owner database 验证临时表已不存在。该断言证明事务 client 由 owner runtime 提供、nested savepoint 工作且共享 helper 实际回滚。
 - 本包只补充 G4 runtime/test admission 证据，不迁移生产 writer、schema、migration、ACL、Route Handler 或 production Pool；SSO/Calendar runtime 仍仅在隔离测试环境使用。AuthAuditEvent 的 sso_runtime role/ACL 与历史行迁移仍是后续独立完整工作包。
 - 当前状态：IMPLEMENTED / CI_PENDING；必须等待本提交精确 PR Shared CI 通过后，才能把该 admission 子项标为 CI_VERIFIED。不得以此宣称 G4 全部 runtime admission 或生产激活已完成。
+
+
+## 14. 2027-01-01 — G4 App-owned transaction / rollback helper runtime acceptance (CI verified)
+
+- Implementation commit: `5514a8af241307a89d8308e8351acc8c6e5c02b6`.
+- PR Shared CI Run `53100650100` / Job `164432684356` completed successfully; all 55 workflow steps passed. Push CI Run `53100646436` also succeeded.
+- The exact CI-executed integration test now exercises the shared rollback helper against both SSO and Calendar App-owned database runtimes, injects each owner transaction into a service callback, verifies nested savepoint visibility, and confirms the temporary table is absent after helper rollback. Concurrent access checks preserve one singleton runtime per app and the existing 3/2/5 pool budget.
+- This closes only the tested pool/transaction/rollback helper admission sub-scope. It does not enable production App pools, complete Legacy Calendar Role Compatibility, migrate business consumers, establish sso_runtime ACL, or close all G4 runtime admission.

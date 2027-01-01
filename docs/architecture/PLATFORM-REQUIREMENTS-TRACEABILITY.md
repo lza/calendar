@@ -885,3 +885,10 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - 新增 App-owned runtime integration acceptance：在 SSO 与 Calendar 各自 runtime database 上实际执行共享 `withRollbackTransaction` helper；owner transaction 显式注入测试 service，验证 nested savepoint、事务内 postcondition 与 helper 返回后的 rollback postcondition。
 - 并发 runtime access 同时断言每个 app 只有一个 process singleton；既有 Pool max 3/2、aggregate 5、close lifecycle、terminal close failure 与 post-close rejection 断言保留。
 - 本包仅改动 integration test 与治理文档；没有迁移业务源码、schema、migration、ACL、route 或 production Pool。当前状态 IMPLEMENTED / CI_PENDING，等待精确提交 PR Shared CI；AuthAuditEvent ownership implementation 与 G4 全部 runtime admission 仍 PENDING。
+
+
+## 2027-01-01 — GOV-ARCH-010 App-owned transaction / rollback helper runtime sub-scope CI_VERIFIED
+
+- Exact implementation commit `5514a8af241307a89d8308e8351acc8c6e5c02b6`; PR Shared CI Run `53100650100` / Job `164432684356` passed 55/55; Push CI Run `53100646436` succeeded.
+- SSO and Calendar App-owned runtime databases both exercise the shared rollback helper; transaction injection, nested savepoint and post-helper rollback postconditions are asserted. Concurrent singleton access and 3/2/5 pool budgets remain verified.
+- This closes only the shared rollback-helper/runtime injection sub-scope. Production activation, old root consumer migration, Legacy Calendar Role Compatibility, AuthAuditEvent sso_runtime ACL/migration and full G4 runtime admission remain PENDING.

@@ -8074,3 +8074,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 将通用 `withRollbackTransaction` helper 分别用于 SSO 与 Calendar App-owned database。每个测试显式把 owner transaction 注入 service callback，验证 nested savepoint 写入在外层事务内可见，helper 返回后 TEMP table 不存在，证明逐测试 rollback。
 - 保留既有 lifecycle fault-injection、close idempotency、terminal close failure、不重建 Pool 和 post-close rejection 验收。
 - 当前状态 IMPLEMENTED / CI_PENDING；尚未取得本提交精确 PR Shared CI 结果。未运行本地数据库或本地测试；未改生产源码/schema/migration/ACL/route/Job/Scheduler。G4 全部 runtime admission 与 AuthAuditEvent ownership migration 仍 PENDING。
+
+
+## 2027-01-01 — GOV-ARCH-010 App-owned transaction / rollback helper runtime sub-scope CI verified
+
+- Exact implementation commit `5514a8af241307a89d8308e8351acc8c6e5c02b6`; PR Shared CI Run `53100650100` / Job `164432684356` completed successfully with 55/55 steps; Push CI Run `53100646436` succeeded.
+- SSO and Calendar App-owned runtimes both passed shared `withRollbackTransaction` helper integration: explicit owner transaction injection, nested savepoint writes visible inside transaction, and temporary table absent after rollback. Concurrent singleton access and Pool max 3/2/aggregate 5 were asserted.
+- This closes only the tested pool/transaction/rollback helper admission sub-scope. Full G4 runtime admission, production activation, legacy consumer migration, role/session compatibility and AuthAuditEvent SSO schema/runtime/ACL migration remain PENDING. PR #72 remains Open / Draft / Unmerged.

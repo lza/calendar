@@ -22896,7 +22896,7 @@
       ]
     },
     "appOwnedRuntimeAdmission": {
-      "status": "IMPLEMENTED_CI_PENDING",
+      "status": "CI_VERIFIED",
       "sourceBaseline": "eee9c98bcfdf9c66e43f4ff5c3ecd15f1fcc0db6",
       "implementationFile": "tests/app-owned-runtime.integration.test.ts",
       "assertions": [
@@ -22910,7 +22910,14 @@
         "Existing close idempotency, terminal close failure, no replacement pool, and post-close rejection assertions remain."
       ],
       "statusBoundary": "This is isolated test-only runtime admission; it does not migrate production services/routes, enable production App pools, establish sso_runtime ACL, or complete all G4 runtime admission.",
-      "localExecution": "No local database or local test execution."
+      "localExecution": "No local database or local test execution.",
+      "implementationCommit": "5514a8af241307a89d8308e8351acc8c6e5c02b6",
+      "prSharedCiRunId": 53100650100,
+      "prSharedCiJobId": 164432684356,
+      "completedSteps": 55,
+      "failedSteps": 0,
+      "pushCiRunId": 53100646436,
+      "pushConclusion": "success"
     }
   },
   "auditedHead": "14a523a76708e1665dc353e508f8bb9cf6ffa9b8",
