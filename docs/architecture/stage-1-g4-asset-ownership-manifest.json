@@ -4,7 +4,7 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "46eccfc7e897edbdb3ed73e7d9825d5676d6e207",
-    "trackedBlobCount": 524,
+    "trackedBlobCount": 536,
     "generatedAt": "2027-01-01",
     "treeTruncated": false,
     "inventoryBaselineNote": "source.commit identifies the original recursive inventory snapshot. The original snapshot contained 513 tracked blobs; ADR-038 added one governance document, the G3 admission package added three tracked policy/checker/test files, and the G4 AuthAuditEvent ownership implementation package adds seven tracked schema/migration/adapter/test assets, bringing the current inventory to 524."
