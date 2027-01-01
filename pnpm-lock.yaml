@@ -89,7 +89,11 @@ importers:
         version: 5.9.3
 
   apps/calendar: {}
-  apps/sso: {}
+  apps/sso:
+    dependencies:
+      '@carve-time/sso-contracts':
+        specifier: workspace:*
+        version: link:../../packages/sso-contracts
   packages/config: {}
   packages/sso-contracts:
     dependencies:

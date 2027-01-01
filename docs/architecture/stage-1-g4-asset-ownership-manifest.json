@@ -4,10 +4,10 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "46eccfc7e897edbdb3ed73e7d9825d5676d6e207",
-    "trackedBlobCount": 524,
+    "trackedBlobCount": 537,
     "generatedAt": "2027-01-01",
     "treeTruncated": false,
-    "inventoryBaselineNote": "source.commit identifies the original recursive inventory snapshot. The original snapshot contained 513 tracked blobs; ADR-038 added one governance document, the G3 admission package added three tracked policy/checker/test files, and the G4 AuthAuditEvent ownership implementation package adds seven tracked schema/migration/adapter/test assets, bringing the current inventory to 524."
+    "inventoryBaselineNote": "The original snapshot contained 513 tracked blobs; ADR-038 added one governance document; the G3 admission package added three policy/checker/test files; the AuthAuditEvent ownership package added seven schema/migration/adapter/test assets; the G4 Worker/OIDC source/static package adds thirteen tracked assets including Worker/OIDC source, tests, ACL/migration metadata, policy/checker and governance updates, bringing the current inventory to 537."
   },
   "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated App-owned Drizzle Pool lifecycle scaffolding; the SSO projection now contains its canonical AuthAuditEvent table, while remaining business-schema ownership migration is still pending. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver. ADR-038 now records the approved same-table AuthAuditEvent ownership transition: SSO is the sole domain owner, historical rows remain in place, sso_runtime receives least-privilege append/read access, and Calendar retains temporary append-only access until Stage 6/7 Outbox transition.",
   "ownerValues": [
@@ -32,10 +32,10 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 524,
+    "trackedBlobCount": 537,
     "ownerCounts": {
-      "root-tooling": 210,
-      "sso": 136,
+      "root-tooling": 219,
+      "sso": 140,
       "calendar": 163,
       "platform-shared": 15
     },
@@ -770,6 +770,17 @@
       "note": "SSO 唯一 AuthAuditEvent Drizzle table definition；Stage 6/7 随 SSO 独立数据库保留。"
     },
     {
+      "path": "apps/sso/db/schema/auth-rate-limit.ts",
+      "owner": "sso",
+      "domain": "sso-platform",
+      "runtime": "server",
+      "target": "apps/sso/db/schema/auth-rate-limit.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "SSO-owned canonical AuthRateLimit Drizzle table declaration."
+    },
+    {
       "path": "apps/sso/db/schema/index.ts",
       "owner": "sso",
       "domain": "sso-platform",
@@ -781,6 +792,28 @@
       "note": "SSO schema projection intentionally empty until the separately admitted SSO table-ownership migration."
     },
     {
+      "path": "apps/sso/maintenance/auth-rate-limit-cleanup.ts",
+      "owner": "sso",
+      "domain": "sso-platform",
+      "runtime": "maintenance",
+      "target": "apps/sso/maintenance/auth-rate-limit-cleanup.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "SSO one-shot maintenance Worker source; runtime acceptance deferred to Stage 10."
+    },
+    {
+      "path": "apps/sso/maintenance/oidc-workload-identity.ts",
+      "owner": "sso",
+      "domain": "sso-platform",
+      "runtime": "maintenance",
+      "target": "apps/sso/maintenance/oidc-workload-identity.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "OIDC workload identity verification source; real issuer/JWKS acceptance deferred to Stage 10."
+    },
+    {
       "path": "apps/sso/package.json",
       "owner": "sso",
       "domain": "sso-platform",
@@ -790,6 +823,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Batch 0 SSO workspace skeleton manifest only; no application runtime or source moved."
+    },
+    {
+      "path": "apps/sso/tests/oidc-workload-identity.test.ts",
+      "owner": "sso",
+      "domain": "test",
+      "runtime": "test",
+      "target": "apps/sso/tests/oidc-workload-identity.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Mocked JWKS/RS256 unit tests for SSO OIDC workload identity source; no real identity provider integration."
     },
     {
       "path": "apps/sso/tests/runtime-test-bridge.ts",
@@ -1507,6 +1551,17 @@
       "note": "全仓规范与治理文档。"
     },
     {
+      "path": "docs/architecture/final-runtime-acceptance-governance.md",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "documentation",
+      "target": "docs/architecture/final-runtime-acceptance-governance.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "User-approved global rule deferring real runtime acceptance to Stage 10."
+    },
+    {
       "path": "docs/architecture/github-actions-ci-cd.md",
       "owner": "root-tooling",
       "domain": "documentation",
@@ -2123,6 +2178,17 @@
       "note": "唯一 root Drizzle migration stream 中的 SSO audit additive schema/ACL migration。"
     },
     {
+      "path": "drizzle/migrations/0003_sso_auth_rate_limit_maintenance_acl.sql",
+      "owner": "root-tooling",
+      "domain": "database-migration",
+      "runtime": "build",
+      "target": "drizzle/migrations/0003_sso_auth_rate_limit_maintenance_acl.sql",
+      "shared": false,
+      "splitRequired": true,
+      "disposition": "PROPOSED",
+      "note": "唯一 root Drizzle migration stream 中为 SSO maintenance Worker 配置 AuthRateLimit 最小 DELETE + updatedAt SELECT ACL。"
+    },
+    {
       "path": "drizzle/migrations/meta/_journal.json",
       "owner": "platform-shared",
       "domain": "database-platform",
@@ -2165,6 +2231,17 @@
       "splitRequired": true,
       "disposition": "PROPOSED",
       "note": "0002 SSO audit ownership migration 对应的 canonical Drizzle snapshot。"
+    },
+    {
+      "path": "drizzle/migrations/meta/0003_snapshot.json",
+      "owner": "root-tooling",
+      "domain": "database-migration",
+      "runtime": "build",
+      "target": "drizzle/migrations/meta/0003_snapshot.json",
+      "shared": false,
+      "splitRequired": true,
+      "disposition": "PROPOSED",
+      "note": "ACL-only 0003 migration has no schema delta; snapshot carries the unchanged 0002 schema forward to keep Drizzle snapshot chain contiguous."
     },
     {
       "path": "install.sh",
@@ -2264,6 +2341,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Root legacy writers 对 SSO public db-schema export 的显式兼容适配器；Stage 6/7 收敛 root legacy consumers 时退出。"
+    },
+    {
+      "path": "lib/db/auth-rate-limit.ts",
+      "owner": "root-tooling",
+      "domain": "legacy-compatibility-adapter",
+      "runtime": "server",
+      "target": "lib/db/auth-rate-limit.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Root legacy rate-limit writer 对 SSO public db-schema export 的显式兼容适配器；后续 root consumer 收敛时退出。"
     },
     {
       "path": "lib/db/client.ts",
@@ -4389,6 +4477,17 @@
       "note": "根级治理、数据库维护/迁移或仓库工具脚本。"
     },
     {
+      "path": "scripts/assert-sso-maintenance-acl.mjs",
+      "owner": "root-tooling",
+      "domain": "database-governance",
+      "runtime": "build",
+      "target": "scripts/assert-sso-maintenance-acl.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Static/CI PostgreSQL ACL assertion for the SSO maintenance identity."
+    },
+    {
       "path": "scripts/assert-typescript-config-policy.ts",
       "owner": "root-tooling",
       "domain": "repository-maintenance",
@@ -4631,6 +4730,28 @@
       "note": "Read-only ADR-038 G3 static admission checker across normative documents, maintenance inventory and planned catalog entry; no runtime side effects."
     },
     {
+      "path": "scripts/check-sso-rate-limit-maintenance-static-contract.mjs",
+      "owner": "root-tooling",
+      "domain": "repository-governance",
+      "runtime": "build",
+      "target": "scripts/check-sso-rate-limit-maintenance-static-contract.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Static Worker/OIDC/audit/deferral contract checker; not runtime acceptance."
+    },
+    {
+      "path": "scripts/check-sso-rate-limit-schema-ownership.mjs",
+      "owner": "root-tooling",
+      "domain": "repository-governance",
+      "runtime": "build",
+      "target": "scripts/check-sso-rate-limit-schema-ownership.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Static canonical AuthRateLimit schema ownership and public export gate."
+    },
+    {
       "path": "scripts/check-transaction-network-boundary.mjs",
       "owner": "root-tooling",
       "domain": "repository-maintenance",
@@ -4805,6 +4926,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Pure deterministic ADR-038 G3 policy validator for OIDC, audit, catalog, idempotency, retry, DB clock and timeout contract consistency; no runtime implementation."
+    },
+    {
+      "path": "scripts/lib/sso-rate-limit-maintenance-static-policy.mjs",
+      "owner": "root-tooling",
+      "domain": "repository-governance",
+      "runtime": "build",
+      "target": "scripts/lib/sso-rate-limit-maintenance-static-policy.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Pure policy for static Worker source and Stage 10 deferral checks."
     },
     {
       "path": "scripts/lib/stage-progress-matrix-policy.mjs",
@@ -5740,6 +5872,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "ADR-038 G3 positive fixture, clause-by-clause negative fixtures, planned catalog mismatch tests and deferred-runtime claim rejection."
+    },
+    {
+      "path": "tests/sso-rate-limit-maintenance-static-policy.test.mjs",
+      "owner": "root-tooling",
+      "domain": "test",
+      "runtime": "test",
+      "target": "tests/sso-rate-limit-maintenance-static-policy.test.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Positive/negative fixtures for the static Worker contract policy."
     },
     {
       "path": "tests/stage-progress-matrix-policy.test.mjs",
@@ -22773,13 +22916,15 @@
         "Calendar ownership",
         "unreviewed parallel execution with legacy root cleanup"
       ],
-      "currentState": "21 Route Handler consumers remain bound to the transitional legacy root executor. AuthAuditEvent same-table SSO ownership is approved; canonical schema, additive migration, sso_runtime/Calendar transitional ACL and historical-preservation tests are submitted CI_PENDING. No controlled consumer cutover or maintenance Job is implemented.",
+      "currentState": "21 Route Handler consumers remain bound to the transitional legacy root executor. AuthAuditEvent same-table SSO ownership and canonical AuthRateLimit schema/ACL source are prepared. The one-shot Worker and OIDC verification source are present in the current uncommitted G4 tree with static contract checks being added; no commit, PR or new CI evidence exists yet. No Worker/Scheduler is started, no production App Pool is activated, and no request-path cleanup cutover is performed.",
       "pendingContracts": [
-        "G4 additive SSO-owned AuthAuditEvent schema/ACL migration preserving the existing table and all historical rows (implementation submitted; awaiting PR Shared CI and PostgreSQL acceptance)",
-        "G4 actual OIDC verification, advisory-lock/atomic-audit/idempotency/retry/cutoff/timeout PostgreSQL acceptance",
-        "G4 SSO-owned one-shot Job and Scheduler adapter after ownership migration"
+        "Current G4: complete Worker/OIDC source, metadata allowlist, schema/ACL static checks, governance/Manifest/traceability and static policy fixtures; await exact PR Shared CI.",
+        "DEFERRED_TO_STAGE_10: real OIDC/JWKS issuer integration and token verification.",
+        "DEFERRED_TO_STAGE_10: PostgreSQL advisory-lock contention, concurrent invocations, actual DELETE/rollback/audit atomicity and cross-process idempotency.",
+        "DEFERRED_TO_STAGE_10: Scheduler retries, cancellation, hard timeout, Pool close failure injection, representative scale/timeout measurement and deployment runtime acceptance.",
+        "Controlled request-path cleanup cutover remains a separately governed future step; do not run Worker alongside legacy cleanup."
       ],
-      "implementation": "NOT_IMPLEMENTED",
+      "implementation": "SOURCE_IMPLEMENTED_STATIC_CI_PENDING_RUNTIME_ACCEPTANCE_DEFERRED_TO_STAGE_10",
       "evidence": "User approval 2027-01-01; ADR-037 §12; ADR-038; Blueprint §130.10.11",
       "g1LifecycleContract": {
         "status": "APPROVED_DOCUMENTED",
@@ -22811,6 +22956,17 @@
         "plannedEntrypoint": "apps/sso/maintenance/auth-rate-limit-cleanup.ts",
         "boundary": "static document/catalog consistency only; no Job, Scheduler, schema, migration or runtime implementation",
         "evidence": "Commit 14a523a76708e1665dc353e508f8bb9cf6ffa9b8; PR Shared CI Run 53093019850; Job 164408692932; all 49 main workflow steps succeeded."
+      },
+      "g4StaticSource": {
+        "status": "IN_PROGRESS_UNCOMMITTED",
+        "workerEntrypoint": "apps/sso/maintenance/auth-rate-limit-cleanup.ts",
+        "oidcVerifier": "apps/sso/maintenance/oidc-workload-identity.ts",
+        "auditMetadata": "packages/sso-contracts/src/audit-metadata.ts",
+        "staticContract": "scripts/check-sso-rate-limit-maintenance-static-contract.mjs",
+        "staticPolicyTests": "tests/sso-rate-limit-maintenance-static-policy.test.mjs",
+        "operationCatalogStatus": "planned",
+        "runtimeAcceptance": "DEFERRED_TO_STAGE_10",
+        "evidence": "Current Git tree only; no commit, PR or CI run yet."
       }
     },
     "authAuditEventOwnershipDecision": {
@@ -23474,5 +23630,42 @@
       "Typecheck, unit/PostgreSQL integration tests, and Next.js production build"
     ],
     "remainingG4": "Full runtime admission and controlled cutover remain pending. No production App Pool, Scheduler/OIDC/Job, legacy request-path cleanup removal, or Stage 6/7 physical database split."
+  },
+  "maintenanceWorkerStaticContract": {
+    "status": "SOURCE_STATIC_CONTRACT_ONLY",
+    "workerEntrypoint": "apps/sso/maintenance/auth-rate-limit-cleanup.ts",
+    "oidcVerifier": "apps/sso/maintenance/oidc-workload-identity.ts",
+    "staticChecker": "scripts/check-sso-rate-limit-maintenance-static-contract.mjs",
+    "policy": "scripts/lib/sso-rate-limit-maintenance-static-policy.mjs",
+    "tests": [
+      "tests/sso-rate-limit-maintenance-static-policy.test.mjs",
+      "apps/sso/tests/oidc-workload-identity.test.ts"
+    ],
+    "operationKey": "maintenance.authratelimit.cleanup",
+    "operationCatalogStatus": "planned",
+    "realRuntimeAcceptance": "DEFERRED_TO_STAGE_10",
+    "deferredScenarios": [
+      "real OIDC/JWKS",
+      "PostgreSQL advisory-lock contention and concurrent invocations",
+      "actual DELETE/rollback/audit atomicity",
+      "Scheduler retry/cancellation/hard-timeout",
+      "Pool shutdown failure injection",
+      "representative scale and timeout measurement",
+      "deployment/runtime startup and teardown"
+    ],
+    "statusBoundary": "Static CI verifies source contracts only; it does not verify real runtime capability.",
+    "staticContractCiStatus": "CI_VERIFIED",
+    "staticContractCiCommit": "1b50baefa3205bcb0392f1dcf89d6d60846de7c3",
+    "staticContractCiRunId": "53135167200",
+    "staticContractCiJobId": "164540293046",
+    "staticContractCiSteps": 61,
+    "staticContractCiScope": [
+      "source and static contract",
+      "Typecheck",
+      "audit metadata and operation catalog",
+      "migration and ACL assertions",
+      "unit and existing PostgreSQL integration tests",
+      "Next.js production build"
+    ]
   }
 }

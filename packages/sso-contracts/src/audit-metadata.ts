@@ -9,6 +9,38 @@ const calendarScope = z.enum(["PERSONAL", "PUBLIC"]);
 const operationKeySchema = z.string().regex(/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+$/).max(160);
 
 export const authAuditMetadataSchemas = {
+  STARTED: z.object({
+    runId: z.string().min(1).max(128),
+    invocationId: z.string().uuid(),
+    attempt: z.number().int().min(1).max(3),
+    result: z.literal("STARTED"),
+    cutoff: z.string().datetime().nullable(),
+    deletedCount: nonNegativeCount.nullable(),
+  }).strict(),
+  SUCCEEDED: z.object({
+    runId: z.string().min(1).max(128),
+    invocationId: z.string().uuid(),
+    attempt: z.number().int().min(1).max(3),
+    result: z.literal("SUCCEEDED"),
+    cutoff: z.string().datetime(),
+    deletedCount: nonNegativeCount,
+  }).strict(),
+  FAILED: z.object({
+    runId: z.string().min(1).max(128),
+    invocationId: z.string().uuid(),
+    attempt: z.number().int().min(1).max(3),
+    result: z.literal("FAILED"),
+    cutoff: z.string().datetime().nullable(),
+    deletedCount: nonNegativeCount.nullable(),
+  }).strict(),
+  SKIPPED_OVERLAP: z.object({
+    runId: z.string().min(1).max(128),
+    invocationId: z.string().uuid(),
+    attempt: z.number().int().min(1).max(3),
+    result: z.literal("SKIPPED_OVERLAP"),
+    cutoff: z.string().datetime().nullable(),
+    deletedCount: z.literal(0),
+  }).strict(),
   LOGIN_SUCCESS: z.object({}).strict(),
   LOGIN_FAILURE: z.object({
     method: z.enum(["LEGACY_SCRYPT", "OPAQUE"]),

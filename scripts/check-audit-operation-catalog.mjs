@@ -141,7 +141,7 @@ for (const entry of plannedMaintenanceOperations) {
   plannedOperationKeys.add(entry.operationKey);
   if (entry.owner !== "sso") errors.push("Planned auth-rate-limit cleanup must be SSO-owned: " + entry.operationKey);
   if (!entry.entrypoint?.startsWith("apps/sso/")) errors.push("Planned SSO maintenance entrypoint must be under apps/sso/: " + entry.entrypoint);
-  if (entry.implementationStatus !== "planned") errors.push("Planned SSO maintenance operation must remain planned until G4: " + entry.operationKey);
+  if (entry.implementationStatus !== "planned") errors.push("Planned SSO maintenance operation must remain planned until Stage 10 real runtime acceptance: " + entry.operationKey);
   if (entry.auditRequired !== true) errors.push("Planned SSO maintenance operation must require audit: " + entry.operationKey);
   if (entry.actorType !== "workload") errors.push("Planned SSO maintenance actor must be workload identity: " + entry.operationKey);
   if (JSON.stringify(entry.eventTypes) !== JSON.stringify(["STARTED", "SUCCEEDED", "FAILED", "SKIPPED_OVERLAP"])) errors.push("Planned SSO maintenance operation has an invalid event phase set: " + entry.operationKey);

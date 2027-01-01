@@ -126,9 +126,9 @@ test("rejects non-array config/output inventories and safely handles absent app 
 
 const validCanonicalSchemaInput = () => ({
   rootAuthSecuritySource: 'export const authRateLimit = pgTable("AuthRateLimit", {});',
-  rootSchemaIndexSource: 'export { authAuditEvent } from "@carve-time/sso/db-schema";',
+  rootSchemaIndexSource: 'export { authAuditEvent, authRateLimit } from "@carve-time/sso/db-schema";',
   ssoAuthAuditEventSource: 'export const authAuditEvent = pgTable("AuthAuditEvent", {});',
-  ssoSchemaIndexSource: 'import { authAuditEvent } from "./auth-audit-event"; export const ssoSchema = { authAuditEvent } as const;',
+  ssoSchemaIndexSource: 'import { authAuditEvent } from "./auth-audit-event"; import { authRateLimit } from "./auth-rate-limit"; export const ssoSchema = { authAuditEvent, authRateLimit } as const;',
   rootCompatibilityAdapterSource: 'export { authAuditEvent } from "@carve-time/sso/db-schema";',
 });
 
@@ -155,6 +155,10 @@ test("requires public subpath exports from the root schema and compatibility ada
   rootSchema.rootSchemaIndexSource = 'export { authAuditEvent } from "../../apps/sso/db/schema/auth-audit-event";';
   assert.ok(validateCanonicalSchemaOwnership(rootSchema).some(error => error.includes("root aggregate schema must re-export")));
 
+  const missingRateLimit = validCanonicalSchemaInput();
+  missingRateLimit.rootSchemaIndexSource = 'export { authAuditEvent } from "@carve-time/sso/db-schema";';
+  assert.ok(validateCanonicalSchemaOwnership(missingRateLimit).some(error => error.includes("AuthAuditEvent and AuthRateLimit")));
+
   const adapter = validCanonicalSchemaInput();
   adapter.rootCompatibilityAdapterSource = 'export { authAuditEvent } from "../apps/sso/db/schema/auth-audit-event";';
   assert.ok(validateCanonicalSchemaOwnership(adapter).some(error => error.includes("compatibility adapter must use")));
@@ -162,7 +166,7 @@ test("requires public subpath exports from the root schema and compatibility ada
 
 test("requires the SSO runtime projection to include the canonical audit table", () => {
   const input = validCanonicalSchemaInput();
-  input.ssoSchemaIndexSource = 'export const ssoSchema = {} as const;';
+  input.ssoSchemaIndexSource = 'import { authAuditEvent } from "./auth-audit-event"; export const ssoSchema = { authAuditEvent } as const;';
   assert.ok(validateCanonicalSchemaOwnership(input).some(error => error.includes("SSO runtime schema projection")));
 });
 
@@ -177,9 +181,9 @@ test("accepts a public SSO db-schema export for types, ESM and CommonJS consumer
   assert.deepEqual(validateSsoPublicSchemaExport({
     exports: {
       "./db-schema": {
-        types: "./db/schema/auth-audit-event.ts",
-        import: "./db/schema/auth-audit-event.ts",
-        require: "./db/schema/auth-audit-event.ts",
+        types: "./db/schema/index.ts",
+        import: "./db/schema/index.ts",
+        require: "./db/schema/index.ts",
       },
     },
   }), []);
@@ -189,11 +193,11 @@ test("rejects a public SSO db-schema export without a matching CommonJS require 
   assert.deepEqual(validateSsoPublicSchemaExport({
     exports: {
       "./db-schema": {
-        types: "./db/schema/auth-audit-event.ts",
-        import: "./db/schema/auth-audit-event.ts",
+        types: "./db/schema/index.ts",
+        import: "./db/schema/index.ts",
       },
     },
   }), [
-    "The SSO public db-schema export must resolve the canonical table file for types, ESM import and CommonJS require.",
+    "The SSO public db-schema export must resolve the canonical schema index for types, ESM import and CommonJS require.",
   ]);
 });

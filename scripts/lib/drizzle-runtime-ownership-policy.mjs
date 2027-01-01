@@ -114,18 +114,20 @@ export function validateCanonicalSchemaOwnership({
   if (ssoDeclarations.length !== 1) {
     errors.push("The SSO-owned schema must contain exactly one AuthAuditEvent table declaration.");
   }
-  const publicExport = /export\s*\{\s*authAuditEvent\s*\}\s*from\s*["']@carve-time\/sso\/db-schema["']/;
-  if (!publicExport.test(rootSchemaIndexSource)) {
-    errors.push("The root aggregate schema must re-export AuthAuditEvent through @carve-time/sso/db-schema.");
+  const rootPublicExport = /export\s*\{\s*authAuditEvent\s*,\s*authRateLimit\s*\}\s*from\s*["']@carve-time\/sso\/db-schema["']/;
+  const compatibilityPublicExport = /export\s*\{\s*authAuditEvent\s*\}\s*from\s*["']@carve-time\/sso\/db-schema["']/;
+  if (!rootPublicExport.test(rootSchemaIndexSource)) {
+    errors.push("The root aggregate schema must re-export AuthAuditEvent and AuthRateLimit through @carve-time/sso/db-schema.");
   }
-  if (!publicExport.test(rootCompatibilityAdapterSource)) {
+  if (!compatibilityPublicExport.test(rootCompatibilityAdapterSource)) {
     errors.push("The root AuthAuditEvent compatibility adapter must use @carve-time/sso/db-schema.");
   }
   if (
     !/import\s*\{\s*authAuditEvent\s*\}\s*from\s*["']\.\/auth-audit-event["']/.test(ssoSchemaIndexSource) ||
-    !/ssoSchema\s*=\s*\{\s*authAuditEvent\s*\}/.test(ssoSchemaIndexSource)
+    !/import\s*\{\s*authRateLimit\s*\}\s*from\s*["']\.\/auth-rate-limit["']/.test(ssoSchemaIndexSource) ||
+    !/ssoSchema\s*=\s*\{[^}]*\bauthAuditEvent\b[^}]*\bauthRateLimit\b[^}]*\}/.test(ssoSchemaIndexSource)
   ) {
-    errors.push("The SSO runtime schema projection must include its canonical AuthAuditEvent declaration.");
+    errors.push("The SSO runtime schema projection must include its canonical AuthAuditEvent and AuthRateLimit declarations.");
   }
   return errors;
 }
@@ -133,9 +135,9 @@ export function validateCanonicalSchemaOwnership({
 
 export function validateSsoPublicSchemaExport(manifest) {
   const entry = manifest?.exports?.["./db-schema"];
-  const target = "./db/schema/auth-audit-event.ts";
+  const target = "./db/schema/index.ts";
   if (entry?.types !== target || entry?.import !== target || entry?.require !== target) {
-    return ["The SSO public db-schema export must resolve the canonical table file for types, ESM import and CommonJS require."];
+    return ["The SSO public db-schema export must resolve the canonical schema index for types, ESM import and CommonJS require."];
   }
   return [];
 }

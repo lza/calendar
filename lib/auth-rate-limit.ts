@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lt, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db as applicationDb, type Database, type DatabaseTransaction } from "@/lib/db/client";
-import { authRateLimit } from "@/lib/db/schema/auth-security";
+import { authRateLimit } from "@carve-time/sso/db-schema";
 import { getTrustedClientIp } from "@/lib/security/client-ip";
 
 type RateLimitBucket = {

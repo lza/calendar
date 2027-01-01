@@ -33,6 +33,16 @@
       "supersededBy": []
     },
     {
+      "path": "docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
+      "path": "docs/architecture/ADR-038-sso-rate-limit-cleanup-maintenance-job.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/architecture/data-ownership-map.md",
       "status": "HISTORICAL_SUPERSEDED",
       "supersededBy": [
@@ -77,6 +87,11 @@
       "supersededBy": [
         "docs/architecture/database-and-api-contract-standard.md"
       ]
+    },
+    {
+      "path": "docs/architecture/final-runtime-acceptance-governance.md",
+      "status": "AUTHORITATIVE",
+      "supersededBy": []
     },
     {
       "path": "docs/architecture/github-actions-ci-cd.md",
@@ -382,16 +397,6 @@
     {
       "path": "README.md",
       "status": "ACTIVE",
-      "supersededBy": []
-    },
-    {
-      "path": "docs/architecture/ADR-037-schema-scoped-drizzle-runtime-ownership.md",
-      "status": "AUTHORITATIVE",
-      "supersededBy": []
-    },
-    {
-      "path": "docs/architecture/ADR-038-sso-rate-limit-cleanup-maintenance-job.md",
-      "status": "AUTHORITATIVE",
       "supersededBy": []
     }
   ]

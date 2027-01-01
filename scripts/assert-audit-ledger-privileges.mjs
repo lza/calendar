@@ -72,6 +72,7 @@ for (const identity of identities) {
           WHERE other_schema.nspname = 'public'
             AND other.relkind IN ('r', 'p')
             AND other.oid <> audit.oid
+            AND other.relname <> 'AuthRateLimit'
             AND (
               has_table_privilege(current_user, other.oid, 'SELECT')
               OR has_table_privilege(current_user, other.oid, 'INSERT')
@@ -133,7 +134,7 @@ for (const identity of identities) {
         failures.push("runtime/PUBLIC has forbidden mutation or PUBLIC has any table privilege");
       }
       if (identity.role === "sso_runtime" && row.runtime_has_other_table_privileges) {
-        failures.push("sso_runtime has privileges on tables outside AuthAuditEvent");
+        failures.push("sso_runtime has privileges on tables outside the approved AuthAuditEvent/AuthRateLimit set");
       }
       if (!row.schema_usage || row.schema_create) failures.push("runtime schema privileges are not least-privilege");
     }
