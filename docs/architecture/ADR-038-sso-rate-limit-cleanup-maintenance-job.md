@@ -248,3 +248,17 @@ The approved `sso_request_runtime` role, migration `0004_sso_request_rate_limit_
 ### 13.2 Corrected governance-matrix and combined-head CI evidence (2027-01-01)
 
 The exact combined PR #72 HEAD `a9da47a7e0808bdfdb176dd3f028ebd378db7ac6` passed Push CI Run `53157605943` and authoritative PR Shared CI Run `53157610277` / Job `164610672147` (117 steps completed, no failures). The run verified the corrected six-cell Stage 1 G4 matrix row, governance and asset ownership gates, route type generation, TypeScript checks, Drizzle baseline/migration/history, AuthAuditEvent and rate-limit runtime ACLs, the isolated `sso_request_runtime` UPSERT / DELETE-denial contract, unit/PostgreSQL integration tests, and Next.js production build. This confirms the CI/static and isolated-test contract only. It does not authorize the 21 request routes / 33 calls to cut over, removal of legacy `cleanupCounter`, Calendar privilege revocation, production Pool/Worker/Scheduler activation, or real runtime acceptance; those remain subject to their separately approved gates and Stage 10 deferral.
+
+
+## 14. SSO request-rate-limit App-owned Runtime source admission (2027-01-01)
+
+用户批准先实现仅源码与隔离测试环境可用的 SSO request-rate-limit Runtime，不授权生产启用或消费者切换。该子任务边界如下：
+
+1. 新增 `apps/sso/db/request-rate-limit-runtime.ts`，使用 `SSO_REQUEST_DATABASE_URL`，并在连接前强制 `DATABASE_ENVIRONMENT=test` 且 URL 用户名必须为 `sso_request_runtime`。
+2. Runtime 的 Drizzle schema projection 只包含 canonical SSO-owned `authRateLimit` 表；不导入或暴露 `authAuditEvent`，不包含 DELETE/cleanup 行为。该身份只使用既有已批准的列级 SELECT/INSERT/UPDATE ACL。
+3. Runtime 拥有独立 Pool（max=1），应用名与维护 Worker Pool 区分；显式 `assertOpen()` / `close()`，关闭失败为 terminal failure，不重试、不重建 Pool，原始失败传播。
+4. 通过 `@carve-time/sso/request-rate-limit-runtime` 公开子路径导出；测试 factory 只允许由 owner-local test bridge 导入。
+5. CI 使用 `sso_request_runtime` 真实数据库角色验证 database identity、UPSERT/conflict UPDATE，并通过事务回滚清理 probe；生命周期故障注入覆盖幂等 close 与 terminal close failure。
+6. 此包不迁移 21 个 API route files / 33 次限流调用，不启用生产 Pool，不改变 `cleanupCounter`，不启用 Worker/Scheduler，也不撤销 Calendar transitional AuthRateLimit ACL。真实请求流量、连接池容量、并发/故障恢复及部署运行验收仍遵循全局规则延期至 Stage 10。
+
+状态：IMPLEMENTED_PENDING_EXACT_CI。CI 通过前不得标记 CI_VERIFIED；该 Runtime 源码存在或 CI 通过均不代表生产 admission 或 route cutover 获批。

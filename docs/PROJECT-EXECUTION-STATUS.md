@@ -8225,3 +8225,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The Shared CI run verified the corrected six-cell Stage 1 G4 progress-matrix row and all applicable governance/Manifest gates, Next.js route type generation and TypeScript checks, Drizzle empty baseline and migration/history checks, AuthAuditEvent ownership and both runtime ACL contracts, `sso_request_runtime` UPSERT / DELETE-denial PostgreSQL probes, unit/PostgreSQL integration tests, and Next.js production build.
 - This is CI evidence for the exact combined PR head and the existing request-path identity sub-scope. It does not authorize route consumer cutover, `cleanupCounter` removal, Calendar ACL revocation, production SSO App Pool / Worker / Scheduler activation, or merge/retarget actions.
 - GOV-ARCH-010 remains the sole ACTIVE Stage 1 G4 work item; Stage 1 G4 remains IN_PROGRESS. Real runtime acceptance remains DEFERRED_TO_STAGE_10. PR #72 remains Open / Ready for Review / Unmerged and retains PR #71 as its base.
+
+
+## 2027-01-01 — GOV-ARCH-010 SSO request-rate-limit Runtime source package (CI pending)
+
+- 用户批准仅实现 SSO-owned request-rate-limit Runtime 的源码与隔离测试环境支持；生产 Pool、21 个 API routes / 33 次消费者调用切换、cleanupCounter 移除、Worker/Scheduler activation、Calendar transitional ACL revocation 均不在授权范围。
+- 新增 `apps/sso/db/request-rate-limit-runtime.ts`：仅使用 `SSO_REQUEST_DATABASE_URL`，强制 `DATABASE_ENVIRONMENT=test` 和 `sso_request_runtime` URL identity；schema projection 仅含 `authRateLimit`，不含 AuthAuditEvent/maintenance cleanup；独立 Pool max=1；close failure terminal。
+- 通过 `@carve-time/sso/request-rate-limit-runtime` 公开子路径导出。owner-local bridge + 独立 integration child process 验证数据库身份、真实角色 UPSERT/conflict UPDATE（事务回滚）、Pool lifecycle / terminal close failure。
+- 该工作包状态 IMPLEMENTED_PENDING_EXACT_CI。尚未执行本地测试或本地数据库操作；以 PR #72 精确 HEAD 的 Push CI 与 PR Shared CI 为验收证据。CI 成功后只标记该 Runtime source/static + isolated PostgreSQL test sub-scope 为 CI_VERIFIED，不关闭 Stage 1 G4。
+- 所有 request routes 仍使用 transitional calendar_runtime；不移除 cleanupCounter，不启用生产 SSO App Pool/Worker/Scheduler，不撤销 Calendar ACL。真实生产 runtime acceptance 仍 DEFERRED_TO_STAGE_10。

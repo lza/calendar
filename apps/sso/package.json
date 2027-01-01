@@ -8,6 +8,11 @@
       "types": "./db/schema/index.ts",
       "import": "./db/schema/index.ts",
       "require": "./db/schema/index.ts"
+    },
+    "./request-rate-limit-runtime": {
+      "types": "./db/request-rate-limit-runtime.ts",
+      "import": "./db/request-rate-limit-runtime.ts",
+      "require": "./db/request-rate-limit-runtime.ts"
     }
   },
   "dependencies": {

@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 
-const [client, ssoRuntime, calendarRuntime, ssoTestBridge, calendarTestBridge, appRuntimeTest, integrationRunner, schemaFiles, packageJson] = await Promise.all([
+const [client, ssoRuntime, calendarRuntime, ssoRequestRuntime, ssoTestBridge, calendarTestBridge, ssoRequestTestBridge, appRuntimeTest, ssoRequestRuntimeTest, integrationRunner, schemaFiles, packageJson, ssoPackageJson] = await Promise.all([
   readFile(new URL("../lib/db/client.ts", import.meta.url), "utf8"),
   readFile(new URL("../apps/sso/db/runtime.ts", import.meta.url), "utf8"),
   readFile(new URL("../apps/calendar/db/runtime.ts", import.meta.url), "utf8"),
+  readFile(new URL("../apps/sso/db/request-rate-limit-runtime.ts", import.meta.url), "utf8"),
   readFile(new URL("../apps/sso/tests/runtime-test-bridge.ts", import.meta.url), "utf8"),
   readFile(new URL("../apps/calendar/tests/runtime-test-bridge.ts", import.meta.url), "utf8"),
+  readFile(new URL("../apps/sso/tests/request-rate-limit-runtime-test-bridge.ts", import.meta.url), "utf8"),
   readFile(new URL("../tests/app-owned-runtime.integration.test.ts", import.meta.url), "utf8"),
+  readFile(new URL("../tests/sso-request-rate-limit-runtime.integration.test.ts", import.meta.url), "utf8"),
   readFile(new URL("../scripts/run-integration-tests.mjs", import.meta.url), "utf8"),
   Promise.all([
     "index.ts",
@@ -24,6 +27,7 @@ const [client, ssoRuntime, calendarRuntime, ssoTestBridge, calendarTestBridge, a
       readFile(new URL("../apps/calendar/db/schema/index.ts", import.meta.url), "utf8"),
     ])),
   readFile(new URL("../package.json", import.meta.url), "utf8"),
+  readFile(new URL("../apps/sso/package.json", import.meta.url), "utf8"),
 ]);
 
 assert.equal((client.match(/new Pool\s*\(/g) ?? []).length, 1,
@@ -43,6 +47,25 @@ assert.match(ssoRuntime, /export const SSO_DATABASE_POOL_MAX = 3 as const/);
 assert.match(calendarRuntime, /export const CALENDAR_DATABASE_POOL_MAX = 2 as const/);
 assert.match(ssoRuntime, /max:\s*SSO_DATABASE_POOL_MAX/);
 assert.match(calendarRuntime, /max:\s*CALENDAR_DATABASE_POOL_MAX/);
+
+assert.equal((ssoRequestRuntime.match(/new Pool\s*\(/g) ?? []).length, 1,
+  "the SSO request-rate-limit runtime must own exactly one PostgreSQL pool");
+assert.match(ssoRequestRuntime, /SSO_REQUEST_RATE_LIMIT_POOL_MAX = 1 as const/);
+assert.match(ssoRequestRuntime, /drizzle\(pool as Pool, \{ schema: requestRateLimitSchema \}\)/);
+assert.match(ssoRequestRuntime, /const requestRateLimitSchema = \{ authRateLimit \} as const/);
+assert.match(ssoRequestRuntime, /DATABASE_ENVIRONMENT"\] !== "test"/);
+assert.match(ssoRequestRuntime, /decodeURIComponent\(parsed.username\) !== "sso_request_runtime"/);
+assert.doesNotMatch(ssoRequestRuntime, /authAuditEvent|AuthAuditEvent|cleanupCounter|DELETE FROM/i,
+  "request runtime must expose only AuthRateLimit and must not own cleanup or audit access");
+assert.match(ssoRequestRuntime, /closePromise = Promise.resolve\(\)\.then\(\(\) => pool\.end\(\)\)\.finally/);
+assert.match(ssoRequestRuntime, /event: "sso\.request_rate_limit\.pool\.client_error"/);
+assert.match(ssoRequestTestBridge, /createSsoRequestRateLimitRuntimeForTest/);
+assert.match(ssoRequestRuntimeTest, /sso_request_runtime/);
+assert.match(ssoRequestRuntimeTest, /verifyLifecycleFaultInjection/);
+const ssoPackage = JSON.parse(ssoPackageJson);
+assert.equal(ssoPackage.exports?.["./request-rate-limit-runtime"]?.import, "./db/request-rate-limit-runtime.ts",
+  "SSO request runtime must be exposed through its explicit public package subpath");
+
 assert.match(ssoRuntime, /drizzle\(pool as Pool, \{ schema: ssoSchema \}\)/);
 assert.match(calendarRuntime, /drizzle\(pool as Pool, \{ schema: calendarSchema \}\)/);
 for (const [name, source] of [["SSO", ssoRuntime], ["Calendar", calendarRuntime]]) {
@@ -78,6 +101,8 @@ assert.match(integrationRunner, /file !== appRuntimeFile/,
   "App-owned runtime tests must be excluded from the legacy-root integration process");
 assert.match(integrationRunner, /spawnSync\([\s\S]*?appRuntimePreloads[\s\S]*?appRuntimeFile/,
   "App-owned runtime tests must execute in their own child process");
+assert.ok(integrationRunner.includes("./apps/sso/tests/request-rate-limit-runtime-test-bridge.ts") && integrationRunner.includes("ssoRequestRuntimeFile"),
+  "the request-rate-limit runtime must run in a separate isolated process with its owner-local bridge");
 assert.ok(integrationRunner.includes("./apps/sso/tests/runtime-test-bridge.ts") && integrationRunner.includes("./apps/calendar/tests/runtime-test-bridge.ts"),
   "the isolated runtime process must preload both owner-local test bridges");
 assert.ok(
@@ -133,6 +158,8 @@ const sourceFiles = (await Promise.all(sourceRoots.map(collectSourceFiles))).fla
 const legacyRuntimePattern = /@prisma\/|PrismaClient|\bprisma\.(?:\$|[a-z])/i;
 for (const relativePath of sourceFiles) {
   const source = await readFile(new URL("../" + relativePath, import.meta.url), "utf8");
+  const ssoRequestTestSeamImport = /import\s*\{[^}]*\bcreateSsoRequestRateLimitRuntimeForTest\b[^}]*\}\s*from\s*["'][^"']+["']/s;
+  if (ssoRequestTestSeamImport.test(source)) assert.equal(relativePath, "apps/sso/tests/request-rate-limit-runtime-test-bridge.ts", "SSO request runtime test seam may only be imported by its owner-local bridge");
   const ssoTestSeamImport = /import\s*\{[^}]*\bcreateSsoDatabaseRuntimeForTest\b[^}]*\}\s*from\s*["'][^"']+["']/s;
   if (ssoTestSeamImport.test(source)) assert.equal(relativePath, "apps/sso/tests/runtime-test-bridge.ts", "SSO test seam may only be imported by its owner-local bridge");
   const calendarTestSeamImport = /import\s*\{[^}]*\bcreateCalendarDatabaseRuntimeForTest\b[^}]*\}\s*from\s*["'][^"']+["']/s;

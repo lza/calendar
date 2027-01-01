@@ -17,7 +17,7 @@ const files = (await readdir("tests"))
 
 const opaqueHttpFile = resolve(opaqueHttpSuite);
 const appRuntimeFile = resolve(appRuntimeSuite);
-const coreFiles = files.filter((file) => file !== opaqueHttpFile && file !== appRuntimeFile);
+const coreFiles = files.filter((file) => file !== opaqueHttpFile && file !== appRuntimeFile && file !== ssoRequestRuntimeFile);
 const coreResult = spawnSync(
   process.execPath,
   ["--import", "tsx", "--test", ...coreFiles],
