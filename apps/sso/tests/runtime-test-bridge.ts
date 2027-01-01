@@ -55,7 +55,7 @@ async function verifyRollback(): Promise<boolean> {
 
 async function verifyLifecycleFaultInjection(): Promise<boolean> {
   if (process.env["DATABASE_ENVIRONMENT"] !== "test") throw new Error("Lifecycle fault injection is test-environment-only.");
-  const originalUrl = process.env.SSO_DATABASE_URL;
+  const originalUrl = process.env["SSO_DATABASE_URL"];
   if (!originalUrl) throw new Error("SSO_DATABASE_URL is required for lifecycle fault injection.");
 
   let poolCreations = 0;

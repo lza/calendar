@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { test } from "node:test";
 
-const url = process.env.SSO_DATABASE_URL;
+const url = process.env["SSO_DATABASE_URL"];
 const options = { skip: !url, timeout: 30_000 };
 
 function isPermissionDenied(error: unknown): boolean {

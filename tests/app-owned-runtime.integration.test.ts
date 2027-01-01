@@ -35,7 +35,7 @@ test("isolated App-owned pools enforce ownership, budget, transaction rollback a
   const originalEnvironment = process.env["DATABASE_ENVIRONMENT"];
   const originalPoolMax = process.env["DATABASE_POOL_MAX"];
   const originalDatabaseUrl = process.env.DATABASE_URL;
-  const originalSsoDatabaseUrl = process.env.SSO_DATABASE_URL;
+  const originalSsoDatabaseUrl = process.env["SSO_DATABASE_URL"];
   let ssoRuntime: RuntimeContract | undefined; let calendarRuntime: RuntimeContract | undefined;
   try {
     process.env["DATABASE_ENVIRONMENT"] = "development";
@@ -62,9 +62,9 @@ test("isolated App-owned pools enforce ownership, budget, transaction rollback a
     assert.notStrictEqual(sso, calendar); assert.notStrictEqual(sso.database, calendar.database);
     assert.equal(sso.poolMax, 3); assert.equal(calendar.poolMax, 2); assert.equal(sso.poolMax + calendar.poolMax, 5);
     assert.ok(originalDatabaseUrl); assert.ok(originalSsoDatabaseUrl);
-    process.env.SSO_DATABASE_URL = originalSsoDatabaseUrl + "#runtime-identity-check";
+    process.env["SSO_DATABASE_URL"] = originalSsoDatabaseUrl + "#runtime-identity-check";
     assert.throws(() => ssoBridge.getRuntime(), /SSO_DATABASE_URL cannot change/);
-    process.env.SSO_DATABASE_URL = originalSsoDatabaseUrl;
+    process.env["SSO_DATABASE_URL"] = originalSsoDatabaseUrl;
     process.env.DATABASE_URL = originalDatabaseUrl + "#runtime-identity-check";
     assert.throws(() => calendarBridge.getRuntime(), /DATABASE_URL cannot change/);
     process.env.DATABASE_URL = originalDatabaseUrl;
@@ -129,7 +129,7 @@ test("isolated App-owned pools enforce ownership, budget, transaction rollback a
     else process.env["DATABASE_POOL_MAX"] = originalPoolMax;
     if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = originalDatabaseUrl;
-    if (originalSsoDatabaseUrl === undefined) delete process.env.SSO_DATABASE_URL;
-    else process.env.SSO_DATABASE_URL = originalSsoDatabaseUrl;
+    if (originalSsoDatabaseUrl === undefined) delete process.env["SSO_DATABASE_URL"];
+    else process.env["SSO_DATABASE_URL"] = originalSsoDatabaseUrl;
   }
 });

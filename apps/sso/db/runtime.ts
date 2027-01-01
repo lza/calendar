@@ -47,7 +47,7 @@ function requireTestDatabaseUrl(): string {
   if (process.env["DATABASE_ENVIRONMENT"] !== "test") {
     throw new Error("SSO App-owned database runtime is restricted to isolated test environments during the legacy-root transition.");
   }
-  const databaseUrl = process.env.SSO_DATABASE_URL?.trim();
+  const databaseUrl = process.env["SSO_DATABASE_URL"]?.trim();
   if (!databaseUrl) throw new Error("SSO_DATABASE_URL is required for the SSO App-owned database runtime.");
   if (!databaseUrl.startsWith("postgresql://") && !databaseUrl.startsWith("postgres://")) {
     throw new Error("SSO App-owned database runtime requires a PostgreSQL SSO_DATABASE_URL.");
