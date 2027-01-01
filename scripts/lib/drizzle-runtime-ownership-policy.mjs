@@ -103,7 +103,7 @@ export function validateCanonicalSchemaOwnership({
     return ["Canonical AuthAuditEvent schema ownership requires all five source files."];
   }
 
-  const declarationPattern = /pgTable\\s*\\(\\s*["']AuthAuditEvent["']/g;
+  const declarationPattern = /pgTable\s*\(\s*["']AuthAuditEvent["']/g;
   const rootDeclarations = [...rootAuthSecuritySource.matchAll(declarationPattern)];
   const ssoDeclarations = [...ssoAuthAuditEventSource.matchAll(declarationPattern)];
   const errors = [];
@@ -114,7 +114,7 @@ export function validateCanonicalSchemaOwnership({
   if (ssoDeclarations.length !== 1) {
     errors.push("The SSO-owned schema must contain exactly one AuthAuditEvent table declaration.");
   }
-  const publicExport = /export\\s*\\{\\s*authAuditEvent\\s*\\}\\s*from\\s*["']@carve-time\\/sso\\/db-schema["']/;
+  const publicExport = /export\s*\{\s*authAuditEvent\s*\}\s*from\s*["']@carve-time\/sso\/db-schema["']/;
   if (!publicExport.test(rootSchemaIndexSource)) {
     errors.push("The root aggregate schema must re-export AuthAuditEvent through @carve-time/sso/db-schema.");
   }
@@ -122,8 +122,8 @@ export function validateCanonicalSchemaOwnership({
     errors.push("The root AuthAuditEvent compatibility adapter must use @carve-time/sso/db-schema.");
   }
   if (
-    !/import\\s*\\{\\s*authAuditEvent\\s*\\}\\s*from\\s*["']\\.\\/auth-audit-event["']/.test(ssoSchemaIndexSource) ||
-    !/ssoSchema\\s*=\\s*\\{\\s*authAuditEvent\\s*\\}/.test(ssoSchemaIndexSource)
+    !/import\s*\{\s*authAuditEvent\s*\}\s*from\s*["']\.\/auth-audit-event["']/.test(ssoSchemaIndexSource) ||
+    !/ssoSchema\s*=\s*\{\s*authAuditEvent\s*\}/.test(ssoSchemaIndexSource)
   ) {
     errors.push("The SSO runtime schema projection must include its canonical AuthAuditEvent declaration.");
   }
