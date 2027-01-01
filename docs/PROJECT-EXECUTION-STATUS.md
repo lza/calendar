@@ -8217,3 +8217,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Documentation commit `6f7d8394d2e69275e2a20998682b499b2ec4667f` Push CI Run `53157306907` passed; PR Shared CI Run `53157313207` failed only at `docs:check-traceability` / `validateStageProgressMatrix`.
 - Root cause: Stage 1 G4 matrix row omitted its final Markdown pipe delimiter, so the parser observed five cells rather than six, omitted key `1:G4`, and consequently rejected the existing implementation changes as lacking an admitted G4.
 - Corrective change restores the sixth-cell delimiter only. No policy relaxation, stage-state change, business code change, or test bypass. The corrected exact commit must pass PR Shared CI before the evidence ledger is marked CI_VERIFIED.
+
+
+## 2027-01-01 — GOV-ARCH-010 G4 request-path identity evidence on corrected governance matrix
+
+- Exact PR #72 HEAD `a9da47a7e0808bdfdb176dd3f028ebd378db7ac6`; Push CI Run `53157605943` succeeded and authoritative PR Shared CI Run `53157610277` / Job `164610672147` completed successfully (117 workflow steps completed; no failed steps).
+- The Shared CI run verified the corrected six-cell Stage 1 G4 progress-matrix row and all applicable governance/Manifest gates, Next.js route type generation and TypeScript checks, Drizzle empty baseline and migration/history checks, AuthAuditEvent ownership and both runtime ACL contracts, `sso_request_runtime` UPSERT / DELETE-denial PostgreSQL probes, unit/PostgreSQL integration tests, and Next.js production build.
+- This is CI evidence for the exact combined PR head and the existing request-path identity sub-scope. It does not authorize route consumer cutover, `cleanupCounter` removal, Calendar ACL revocation, production SSO App Pool / Worker / Scheduler activation, or merge/retarget actions.
+- GOV-ARCH-010 remains the sole ACTIVE Stage 1 G4 work item; Stage 1 G4 remains IN_PROGRESS. Real runtime acceptance remains DEFERRED_TO_STAGE_10. PR #72 remains Open / Ready for Review / Unmerged and retains PR #71 as its base.

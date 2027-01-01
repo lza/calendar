@@ -939,3 +939,10 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - `sso_request_runtime` provisioning and migration `0004_sso_request_rate_limit_acl.sql` are CI_VERIFIED for exact column grants: SELECT(`key`,`count`,`windowStartedAt`), INSERT(`key`,`count`,`windowStartedAt`,`updatedAt`), UPDATE(`count`,`windowStartedAt`,`updatedAt`); DELETE and unrelated table/sequence/schema privileges are denied. PostgreSQL probe verified initial UPSERT, conflict UPDATE and DELETE denial.
 - `sso_runtime` remains maintenance-only; no request privileges were added to it. The 21 request routes / 33 calls remain on transitional `calendar_runtime`. No route cutover, cleanupCounter removal, production App Pool/Worker/Scheduler activation or Calendar ACL revocation occurred.
 - This closes only the request-path database identity / least-privilege ACL / isolated PostgreSQL UPSERT contract sub-scope. GOV-ARCH-010 and Stage 1 G4 remain IN_PROGRESS; real runtime acceptance remains DEFERRED_TO_STAGE_10.
+
+
+## 2027-01-01 — GOV-ARCH-010 corrected matrix row / request-path identity combined-head CI evidence
+
+- Exact PR #72 HEAD `a9da47a7e0808bdfdb176dd3f028ebd378db7ac6`; Push CI Run `53157605943` succeeded; authoritative PR Shared CI Run `53157610277` / Job `164610672147` succeeded with all 117 steps completed and no failed steps.
+- Verified on this exact head: six-cell Stage 1 G4 matrix parsing; governance and asset Manifest gates; Next.js route type generation and TypeScript safety; Drizzle empty baseline, migration chain and historical AuthAuditEvent preservation; SSO maintenance and request-path least-privilege ACL assertions; PostgreSQL request-role UPSERT, conflict UPDATE and DELETE denial; unit/PostgreSQL integration suites; and Next.js production build.
+- The prior matrix delimiter failure is resolved without changing or weakening policy. The run does not authorize request-route cutover, legacy cleanup removal, Calendar ACL revocation, production Pool/Worker/Scheduler activation, or merge/retarget. GOV-ARCH-010 remains the sole ACTIVE item and Stage 1 G4 remains IN_PROGRESS; real runtime acceptance remains DEFERRED_TO_STAGE_10.
