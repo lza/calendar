@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "839d8eb5e63d57b25e9461bcfc5a07bcaef21514",
+    "commit": "9ed234e52c253f35f8264db32c649a043996b664",
     "trackedBlobCount": 513,
     "generatedAt": "2027-01-01",
     "treeTruncated": false
@@ -22180,10 +22180,307 @@
         "physicalForeignKeys": 0,
         "userDefinedTriggers": 0
       }
+    },
+    "rateLimitCleanupAndIntegrationExceptionAudit": {
+      "status": "DIRECT_RATE_LIMIT_CALLERS_DOCUMENTED; CURRENT_LEGACY_ROOT_CLEANUP_OWNER_IDENTIFIED; FUTURE_SSO_CLEANUP_LIFECYCLE_OPEN; TEST_EXCEPTION_INVENTORY_DOCUMENTED; PER_CASE_MATRIX_PARTIAL_OPEN",
+      "auditedHead": "9ed234e52c253f35f8264db32c649a043996b664",
+      "auditedAt": "2027-01-01",
+      "rateLimit": {
+        "sourceFile": {
+          "path": "lib/auth-rate-limit.ts",
+          "sha": "1b6c6aa4dc0b05612a85a603cf4329d9d10c34ca"
+        },
+        "cleanup": {
+          "counter": "module-local cleanupCounter; process-local",
+          "cadence": "after every 100 consumed buckets, including denied requests",
+          "executorGuard": "strict object identity database === applicationDb",
+          "operation": "detached best-effort DELETE authRateLimit rows with updatedAt older than 48 hours",
+          "transactionBoundary": "outside the caller business transaction; transaction executors do not schedule cleanup",
+          "promiseLifecycle": "not retained or awaited; errors silently caught; no single-flight guard or drain hook",
+          "rootPoolLifecycle": "lib/db/client.ts exports the process-global root Pool but no explicit close/drain lifecycle",
+          "futureOwner": "SSO runtime must own or explicitly delegate cleanup before rate-limit consumers move to its Pool; Calendar must not own SSO authRateLimit cleanup",
+          "limitations": [
+            "No runtime behavior was changed",
+            "No test directly injects cleanup success/failure or process shutdown while cleanup is pending"
+          ]
+        },
+        "routeCallers": [
+          {
+            "path": "app/api/auth/device-enrollment/finish/route.ts",
+            "sha": "321162d50ddd8a52e7621f8d5b12739c4795fff0"
+          },
+          {
+            "path": "app/api/auth/device-enrollment/start/route.ts",
+            "sha": "ad85778fa767547e1c60922b458910a1bdb6a4ff"
+          },
+          {
+            "path": "app/api/auth/forgot-password/route.ts",
+            "sha": "780271576ec2697c90e955b419e07cb1e9415e57"
+          },
+          {
+            "path": "app/api/auth/login/route.ts",
+            "sha": "84e4ded1f64b60d1cd00f47c2fa9c79a70d69424"
+          },
+          {
+            "path": "app/api/auth/opaque/login/finish/route.ts",
+            "sha": "4462e46786f2b0591d210dca2b6678686b22cf02"
+          },
+          {
+            "path": "app/api/auth/opaque/login/start/route.ts",
+            "sha": "1f97a47f027c5d45f46a6e58f8cbfceb3b80d696"
+          },
+          {
+            "path": "app/api/auth/opaque/recovery/confirm-email/route.ts",
+            "sha": "f8942988545ec65bdea90c76ca757b4a72e0d966"
+          },
+          {
+            "path": "app/api/auth/opaque/recovery/registration/finish/route.ts",
+            "sha": "297bb18b09b53c5d826987d19c4d2d398eedd5b9"
+          },
+          {
+            "path": "app/api/auth/opaque/recovery/registration/start/route.ts",
+            "sha": "55fd98629a2d154455371fa7b4be90dfcd43245a"
+          },
+          {
+            "path": "app/api/auth/opaque/recovery/start/route.ts",
+            "sha": "ee41a65aece25143c74130f07cae897fa19482a1"
+          },
+          {
+            "path": "app/api/auth/opaque/recovery/verify-code/route.ts",
+            "sha": "c76d0e26baf2757dd64517e35a82e8e8cd2b1a07"
+          },
+          {
+            "path": "app/api/auth/opaque/registration/finish/route.ts",
+            "sha": "db7d6dd7036f1b1c260a0788f259a46eee2976a5"
+          },
+          {
+            "path": "app/api/auth/opaque/registration/start/route.ts",
+            "sha": "a24ab1fe9ad74246e533b5c87917dec63341250e"
+          },
+          {
+            "path": "app/api/auth/register/route.ts",
+            "sha": "8ddd5a49adcddc20e684e2c7efbdb5bc71cb0274"
+          },
+          {
+            "path": "app/api/auth/reset-password/route.ts",
+            "sha": "41bff1d932752a8b2a11104fec2674a02a5db959"
+          }
+        ],
+        "routeCallerCount": 15,
+        "routeCallerDisposition": "All 15 direct auth/recovery Route Handler callers explicitly pass the transitional root db singleton (some as drizzleDb); logout declares no rate-limit bucket."
+      },
+      "testInventory": {
+        "integrationSuiteCount": 31,
+        "rollbackHelperSuiteCount": 24,
+        "rollbackSuites": [
+          {
+            "path": "tests/account-devices-audit.integration.test.ts",
+            "sha": "83003b65b9408618be54aa7879d2c4fb9a8dfbd4"
+          },
+          {
+            "path": "tests/account-page-audit.integration.test.ts",
+            "sha": "a1e1d217cf4de616215a13395531e6ed1bd31ab5"
+          },
+          {
+            "path": "tests/account-profile-audit.integration.test.ts",
+            "sha": "9b4710e4c8043fccb279c4e2aa0d41eb0988ba29"
+          },
+          {
+            "path": "tests/account-registration-audit.integration.test.ts",
+            "sha": "dbca5b50e29d82bf2c0173ad45fdb541c05d7889"
+          },
+          {
+            "path": "tests/audit-ledger-immutability.integration.test.ts",
+            "sha": "101d3b1f6b820f3e94c0a4713d471fab029d6164"
+          },
+          {
+            "path": "tests/auth-persistence.integration.test.ts",
+            "sha": "83c6abe92e7e89fd1253408d66d56aa2b608ea09"
+          },
+          {
+            "path": "tests/auth-session-version.integration.test.ts",
+            "sha": "f0f752b44be910e5186c0fe2390c4bd089c0a895"
+          },
+          {
+            "path": "tests/calendar-data.integration.test.ts",
+            "sha": "3083134646048f0a2f70cd43aaa3206d3d7534e8"
+          },
+          {
+            "path": "tests/device-enrollment-challenge.integration.test.ts",
+            "sha": "e86dfa5221e3226efa6a49f0bd0421210f7ed51a"
+          },
+          {
+            "path": "tests/device-enrollment-finish.integration.test.ts",
+            "sha": "c39f67edf8d83a93bb20b8361ae3e3aef5acf95a"
+          },
+          {
+            "path": "tests/device-enrollment-issuance.integration.test.ts",
+            "sha": "219c9e34254a6c474e70d14e3554e72cf7b173b0"
+          },
+          {
+            "path": "tests/login-failure-audit.integration.test.ts",
+            "sha": "a9c337afc9555cb81cc94dae34e8854f8b31259c"
+          },
+          {
+            "path": "tests/login-logout-audit.integration.test.ts",
+            "sha": "a411409ac01cc7871dd1e521775e07fcf59dd892"
+          },
+          {
+            "path": "tests/opaque-account-recovery-completion.integration.test.ts",
+            "sha": "671bc5f846b0e1b1668299298a5d5d6a3c239798"
+          },
+          {
+            "path": "tests/opaque-account-recovery-email.integration.test.ts",
+            "sha": "de1f76110fd73285699bd2d6a9590a03df5f82f1"
+          },
+          {
+            "path": "tests/opaque-auth-session.integration.test.ts",
+            "sha": "86096a0180f0445a5953bbac9667377b8b43fe95"
+          },
+          {
+            "path": "tests/opaque-login-state.integration.test.ts",
+            "sha": "c8a5e7d9b0ace3d5b503ab4e40007c498f8ed6cd"
+          },
+          {
+            "path": "tests/opaque-recovery-code-consumption.integration.test.ts",
+            "sha": "07251fcae3e12d37ac7115cdb5b0c4e7587e7eb9"
+          },
+          {
+            "path": "tests/opaque-recovery-code-store.integration.test.ts",
+            "sha": "e88b29926e62b79bd9cc6252238074ec8153f604"
+          },
+          {
+            "path": "tests/opaque-recovery-registration.integration.test.ts",
+            "sha": "1a3e05514f18dc98582a35f46eae06976fa7717c"
+          },
+          {
+            "path": "tests/opaque-registration-challenge.integration.test.ts",
+            "sha": "c7f3e16cfec163419e32c6baef5dd79d0732156f"
+          },
+          {
+            "path": "tests/password-credential-audit.integration.test.ts",
+            "sha": "1c05702279e44f96ccff7e28d2d778d39fcabbc1"
+          },
+          {
+            "path": "tests/password-reset-email-control.integration.test.ts",
+            "sha": "4b9c0fea8dd103d70872031f966060956e2dc1d7"
+          },
+          {
+            "path": "tests/password-reset-request-audit.integration.test.ts",
+            "sha": "b52c38dd0b31809beb789a53da3524922148cb59"
+          }
+        ],
+        "httpSuites": [
+          {
+            "path": "tests/account-management-http.integration.test.ts",
+            "sha": "715e74650994e3e1c55a1081ac4490b301943ead"
+          },
+          {
+            "path": "tests/calendar-admin-http.integration.test.ts",
+            "sha": "53b7c6c6fd5cae995707855b5ca3ba05c897ecc6"
+          },
+          {
+            "path": "tests/calendar-user-http.integration.test.ts",
+            "sha": "edda3ea2dc478b01b35797c523ff5113e4e944f8"
+          },
+          {
+            "path": "tests/opaque-login-http.integration.test.ts",
+            "sha": "814787c4b0e57681cb2c9c1b5c23258eb2764b6e"
+          }
+        ],
+        "otherSuites": [
+          {
+            "path": "tests/app-owned-runtime.integration.test.ts",
+            "sha": "b87111258f2e847a80da7d12e832e94453f628c2",
+            "kind": "isolated app-owned runtime lifecycle; verifies SSO/Calendar owner-local rollback and pool close"
+          },
+          {
+            "path": "tests/opaque-login-completion.integration.test.ts",
+            "sha": "6a310b8a18474e4b761adec28d9ff05aa96fdbcb",
+            "kind": "committed fixture; cross-connection concurrent OPAQUE login completion; no outer rollback helper"
+          },
+          {
+            "path": "tests/opaque-protocol.integration.test.ts",
+            "sha": "a6405fb949327e78a49c643b9245a0b8837ee21c",
+            "kind": "protocol/cryptographic integration; no PostgreSQL executor"
+          }
+        ],
+        "concurrencyExceptionSuites": [
+          "tests/auth-persistence.integration.test.ts",
+          "tests/auth-session-version.integration.test.ts",
+          "tests/calendar-data.integration.test.ts",
+          "tests/device-enrollment-finish.integration.test.ts",
+          "tests/device-enrollment-issuance.integration.test.ts",
+          "tests/opaque-account-recovery-completion.integration.test.ts",
+          "tests/opaque-account-recovery-email.integration.test.ts",
+          "tests/opaque-login-state.integration.test.ts",
+          "tests/opaque-recovery-code-consumption.integration.test.ts",
+          "tests/opaque-recovery-code-store.integration.test.ts",
+          "tests/opaque-recovery-registration.integration.test.ts",
+          "tests/opaque-registration-challenge.integration.test.ts",
+          "tests/opaque-login-completion.integration.test.ts",
+          "tests/password-reset-email-control.integration.test.ts"
+        ],
+        "rollbackContract": "The exact owner Database is passed into a generic helper; an outer transaction is rolled back by a sentinel error after a successful callback; nested Drizzle transactions are savepoints on the same connection.",
+        "cleanupPostconditions": {
+          "userFixtures": {
+            "path": "tests/helpers/delete-user-fixtures.ts",
+            "sha": "b5ce5ab8fcedfd3f417538721df5a315b67bf3c0",
+            "behavior": "explicit owner Database; one transaction; removes SSO and Calendar user-owned rows; deliberately preserves AuthAuditEvent"
+          },
+          "rateLimitKeys": "unique authRateLimit test keys are explicitly deleted in finally",
+          "passwordResetEmailControl": "global singleton control row is restored in finally",
+          "keyRotationFixtures": "created AuthKeyRotation and OpaqueServerKeyVersion rows are deleted in finally",
+          "http": "child process stopped and user fixtures deleted in finally; OPAQUE suite also closes SMTP sink and removes temporary key directory/build output",
+          "auditTriggers": {
+            "setup": {
+              "path": "tests/helpers/install-audit-failure-trigger.ts",
+              "sha": "b9ae0709baca3f1c0fe77ef4c24cb340bdd5e110"
+            },
+            "cleanup": {
+              "path": "scripts/cleanup-test-audit-triggers.mjs",
+              "sha": "ee358cb27410bb0408536d3b10c592ca527d32cb"
+            },
+            "contract": "separate migration-role pg.Client; advisory lock during setup; runner removes test-only triggers/functions after all suites"
+          },
+          "runner": {
+            "path": "scripts/run-integration-tests.mjs",
+            "sha": "f8c5b790371694456fb3ca72c065ca2a6508a5f1",
+            "order": [
+              "core integration suites",
+              "isolated App-owned runtime suite",
+              "isolated OPAQUE HTTP suite",
+              "audit-trigger cleanup"
+            ]
+          },
+          "rollbackHelper": {
+            "path": "tests/helpers/with-rollback-transaction.ts",
+            "sha": "c9221d1104c6e017bbe45577f67ece40ae0ad4d5",
+            "contract": "app-neutral; exact owner DB required; no root import/fallback"
+          }
+        }
+      },
+      "ciEvidence": {
+        "commit": "9ed234e52c253f35f8264db32c649a043996b664",
+        "pushRunId": 53075525481,
+        "pushConclusion": "success",
+        "pushSharedCiJobConclusion": "skipped",
+        "prSharedCiRunId": 53075529818,
+        "prSharedCiJobId": 164352885266,
+        "prSharedCiConclusion": "success",
+        "completedSteps": 53,
+        "failedSteps": 0
+      },
+      "limitations": [
+        "Bounded source review; not a compiler-derived whole-program graph for computed/dynamic imports or all callback-mediated service edges.",
+        "Suite-level rollback-helper membership does not classify every individual test case; case-level concurrency/commit/cleanup crosswalk remains partial.",
+        "No production App-owned Route Handler/HTTP process is yet bound to SSO or Calendar App-owned Pool.",
+        "No local database or local test execution was performed."
+      ]
     }
   },
-  "auditedHead": "fb8a56b39f96cfc45cbedad8b23c9a3e523f0512",
-  "auditedAt": "2026-12-31",
+  "auditedHead": "9ed234e52c253f35f8264db32c649a043996b664",
+  "auditedAt": "2027-01-01",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",
     "failedRunId": 52273173798,
