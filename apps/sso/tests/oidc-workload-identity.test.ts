@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import test from "node:test";
-import { verifyOidcWorkloadToken, type OidcWorkloadTrust } from "@carve-time/sso/maintenance/oidc-workload-identity";
+import { verifyOidcWorkloadToken, type OidcWorkloadTrust } from "../maintenance/oidc-workload-identity";
 
 const now = 1_800_000_000;
 const trust: OidcWorkloadTrust = {

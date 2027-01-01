@@ -34,8 +34,8 @@
   "summary": {
     "trackedBlobCount": 536,
     "ownerCounts": {
-      "root-tooling": 219,
-      "sso": 139,
+      "root-tooling": 218,
+      "sso": 140,
       "calendar": 163,
       "platform-shared": 15
     },
@@ -823,6 +823,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Batch 0 SSO workspace skeleton manifest only; no application runtime or source moved."
+    },
+    {
+      "path": "apps/sso/tests/oidc-workload-identity.test.ts",
+      "owner": "sso",
+      "domain": "test",
+      "runtime": "test",
+      "target": "apps/sso/tests/oidc-workload-identity.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Mocked JWKS/RS256 unit tests for SSO OIDC workload identity source; no real identity provider integration."
     },
     {
       "path": "apps/sso/tests/runtime-test-bridge.ts",
@@ -5586,17 +5597,6 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "跨域测试基础设施或仓库治理测试，需复核实际依赖。"
-    },
-    {
-      "path": "tests/oidc-workload-identity.test.ts",
-      "owner": "root-tooling",
-      "domain": "test",
-      "runtime": "test",
-      "target": "tests/oidc-workload-identity.test.ts",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "Mocked JWKS/RS256 unit tests for OIDC workload identity source; no real identity provider integration."
     },
     {
       "path": "tests/opaque-account-recovery-completion.integration.test.ts",
@@ -23628,7 +23628,7 @@
     "policy": "scripts/lib/sso-rate-limit-maintenance-static-policy.mjs",
     "tests": [
       "tests/sso-rate-limit-maintenance-static-policy.test.mjs",
-      "tests/oidc-workload-identity.test.ts"
+      "apps/sso/tests/oidc-workload-identity.test.ts"
     ],
     "operationKey": "maintenance.authratelimit.cleanup",
     "operationCatalogStatus": "planned",

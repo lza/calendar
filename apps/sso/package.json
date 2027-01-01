@@ -8,11 +8,6 @@
       "types": "./db/schema/index.ts",
       "import": "./db/schema/index.ts",
       "require": "./db/schema/index.ts"
-    },
-    "./maintenance/oidc-workload-identity": {
-      "types": "./maintenance/oidc-workload-identity.ts",
-      "import": "./maintenance/oidc-workload-identity.ts",
-      "require": "./maintenance/oidc-workload-identity.ts"
     }
   },
   "dependencies": {
