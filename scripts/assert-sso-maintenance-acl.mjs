@@ -33,10 +33,10 @@ try {
         WHERE acl.grantee = 0
       ) AS public_has_table_privilege,
       EXISTS (
-        SELECT 1 FROM pg_attribute column
-        CROSS JOIN LATERAL aclexplode(COALESCE(column.attacl, '{}'::aclitem[])) acl
-        WHERE column.attrelid = rate_limit.oid
-          AND column.attnum > 0 AND NOT column.attisdropped
+        SELECT 1 FROM pg_attribute attribute
+        CROSS JOIN LATERAL aclexplode(COALESCE(attribute.attacl, '{}'::aclitem[])) acl
+        WHERE attribute.attrelid = rate_limit.oid
+          AND attribute.attnum > 0 AND NOT attribute.attisdropped
           AND acl.grantee = 0
       ) AS public_has_column_privilege,
       EXISTS (
