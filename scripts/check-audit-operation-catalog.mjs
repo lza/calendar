@@ -136,7 +136,7 @@ for (const entry of maintenanceScripts) {
 const plannedMaintenanceOperations = catalog.plannedMaintenanceOperations ?? [];
 const plannedOperationKeys = new Set(seenMaintenanceOperationKeys);
 for (const entry of plannedMaintenanceOperations) {
-  if (!/^[a-z][a-z0-9]*(?:\\.[a-z][a-z0-9]*)+$/.test(entry.operationKey ?? "")) errors.push("Invalid planned maintenance operation key: " + entry.operationKey);
+  if (!/^[a-z][a-z0-9]*(?:[.[a-z][a-z0-9]*)+$/.test(entry.operationKey ?? "")) errors.push("Invalid planned maintenance operation key: " + entry.operationKey);
   if (plannedOperationKeys.has(entry.operationKey)) errors.push("Duplicate planned maintenance operation key: " + entry.operationKey);
   plannedOperationKeys.add(entry.operationKey);
   if (entry.owner !== "sso") errors.push("Planned auth-rate-limit cleanup must be SSO-owned: " + entry.operationKey);
