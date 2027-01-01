@@ -27,7 +27,7 @@ try {
   if (identity.rows[0].db !== database || Math.floor(identity.rows[0].version_num / 10000) !== 16) throw new Error("Expected PostgreSQL 16 disposable database.");
   const db = drizzle(pool);
   const before = await pool.query("SELECT count(*)::integer AS count FROM drizzle.__drizzle_migrations");
-  if (before.rows[0].count !== 2) throw new Error("Expected baseline plus audit ACL migrations before the additive migration probe.");
+  if (before.rows[0].count !== 3) throw new Error("Expected baseline, audit ACL and SSO ownership migrations before the additive migration probe.");
   let failureObserved = false;
   try {
     await writeFile(migrationPath, originalSql + "\n--> statement-breakpoint\nSELECT 1 / 0;\n");
@@ -38,16 +38,16 @@ try {
   if (!failureObserved) throw new Error("Injected migration failure unexpectedly succeeded.");
   const afterFailure = await pool.query("SELECT count(*)::integer AS count FROM drizzle.__drizzle_migrations");
   const tableAfterFailure = await pool.query("SELECT to_regclass('public.drizzle_migration_probe') AS relation");
-  if (afterFailure.rows[0].count !== 2 || tableAfterFailure.rows[0].relation !== null) throw new Error("Failed migration left DDL or ledger side effects; rollback was not atomic.");
+  if (afterFailure.rows[0].count !== 3 || tableAfterFailure.rows[0].relation !== null) throw new Error("Failed migration left DDL or ledger side effects; rollback was not atomic.");
 
   await migrate(db, { migrationsFolder:folder });
   const afterRetry = await pool.query("SELECT count(*)::integer AS count FROM drizzle.__drizzle_migrations");
   const tableAfterRetry = await pool.query("SELECT to_regclass('public.drizzle_migration_probe') AS relation");
-  if (afterRetry.rows[0].count !== 3 || tableAfterRetry.rows[0].relation === null) throw new Error("Corrected additive migration did not apply on retry.");
+  if (afterRetry.rows[0].count !== 4 || tableAfterRetry.rows[0].relation === null) throw new Error("Corrected additive migration did not apply on retry.");
 
   await migrate(db, { migrationsFolder:folder });
   const afterNoOp = await pool.query("SELECT count(*)::integer AS count FROM drizzle.__drizzle_migrations");
-  if (afterNoOp.rows[0].count !== 3) throw new Error("Second forward migrate invocation changed the ledger.");
+  if (afterNoOp.rows[0].count !== 4) throw new Error("Second forward migrate invocation changed the ledger.");
   const appTables = ["AnnualHolidaySchedule","CalendarSettings","ChinaFestival","CustomFestival","StatutoryRuleSet","User","UserCredential","AuthDevice","AuthSession","DeviceEnrollmentChallenge","OpaqueServerKeyVersion","AuthKeyRotation","RecoveryChallenge","SecureChannel","AuthAuditEvent","AuthRateLimit","OpaqueAccountRecovery","OpaqueAccountRecoveryToken","OpaqueRecoveryCode","OpaqueRecoveryRegistrationChallenge","OpaqueLoginState","OpaqueRegistrationChallenge","PasswordResetEmailControl","PasswordResetToken"];
   const existing = await pool.query("SELECT count(*)::integer AS count FROM information_schema.tables WHERE table_schema='public' AND table_name = ANY($1::text[])", [appTables]);
   if (existing.rows[0].count !== 24) throw new Error("An original application table was removed or changed.");
