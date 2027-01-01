@@ -133,8 +133,8 @@ const sourceFiles = (await Promise.all(sourceRoots.map(collectSourceFiles))).fla
 const legacyRuntimePattern = /@prisma\/|PrismaClient|\bprisma\.(?:\$|[a-z])/i;
 for (const relativePath of sourceFiles) {
   const source = await readFile(new URL("../" + relativePath, import.meta.url), "utf8");
-  if (source.includes("createSsoDatabaseRuntimeForTest")) assert.equal(relativePath, "apps/sso/tests/runtime-test-bridge.ts", "SSO test seam may only be consumed by its owner-local bridge");
-  if (source.includes("createCalendarDatabaseRuntimeForTest")) assert.equal(relativePath, "apps/calendar/tests/runtime-test-bridge.ts", "Calendar test seam may only be consumed by its owner-local bridge");
+  if (relativePath !== "apps/sso/db/runtime.ts" && source.includes("createSsoDatabaseRuntimeForTest")) assert.equal(relativePath, "apps/sso/tests/runtime-test-bridge.ts", "SSO test seam may only be consumed by its owner-local bridge");
+  if (relativePath !== "apps/calendar/db/runtime.ts" && source.includes("createCalendarDatabaseRuntimeForTest")) assert.equal(relativePath, "apps/calendar/tests/runtime-test-bridge.ts", "Calendar test seam may only be consumed by its owner-local bridge");
   assert.doesNotMatch(source, legacyRuntimePattern,
     relativePath + " must not depend on Prisma runtime APIs");
   assert.doesNotMatch(source, /from\s+["']prisma["']|require\(["']prisma["']\)/i,
