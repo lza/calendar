@@ -52,7 +52,7 @@ for (const [name, source] of [["SSO", ssoRuntime], ["Calendar", calendarRuntime]
     name + " App pool close must await pool.end() and remain idempotent");
   assert.doesNotMatch(source, /process\.env\.DATABASE_POOL_MAX/,
     name + " App pool capacity must not be environment-overridable");
-  assert.match(source, /errorCode\s*,/);
+  assert.match(source, /JSON\.stringify\(\{\s*level:\s*"error",\s*event:\s*"[^"]+",\s*errorCode\s*\}\)/,\n    name + " pool error logging must expose only the approved error code, not error messages or connection details");
   assert.match(source, /lifecycle = "closed"/, name + " close failures must be terminal");
   assert.match(source, /export function create(?:Sso|Calendar)DatabaseRuntimeForTest/, name + " test factory must be present");
 }
