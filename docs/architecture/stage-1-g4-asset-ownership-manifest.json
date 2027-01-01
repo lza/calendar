@@ -4,7 +4,7 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "46eccfc7e897edbdb3ed73e7d9825d5676d6e207",
-    "trackedBlobCount": 536,
+    "trackedBlobCount": 537,
     "generatedAt": "2027-01-01",
     "treeTruncated": false,
     "inventoryBaselineNote": "source.commit identifies the original recursive inventory snapshot. The original snapshot contained 513 tracked blobs; ADR-038 added one governance document, the G3 admission package added three tracked policy/checker/test files, and the G4 AuthAuditEvent ownership implementation package adds seven tracked schema/migration/adapter/test assets, bringing the current inventory to 524."
@@ -32,9 +32,9 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 536,
+    "trackedBlobCount": 537,
     "ownerCounts": {
-      "root-tooling": 218,
+      "root-tooling": 219,
       "sso": 140,
       "calendar": 163,
       "platform-shared": 15
@@ -2231,6 +2231,17 @@
       "splitRequired": true,
       "disposition": "PROPOSED",
       "note": "0002 SSO audit ownership migration 对应的 canonical Drizzle snapshot。"
+    },
+    {
+      "path": "drizzle/migrations/meta/0003_snapshot.json",
+      "owner": "root-tooling",
+      "domain": "database-migration",
+      "runtime": "build",
+      "target": "drizzle/migrations/meta/0003_snapshot.json",
+      "shared": false,
+      "splitRequired": true,
+      "disposition": "PROPOSED",
+      "note": "ACL-only 0003 migration has no schema delta; snapshot carries the unchanged 0002 schema forward to keep Drizzle snapshot chain contiguous."
     },
     {
       "path": "install.sh",
