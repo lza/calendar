@@ -10,7 +10,8 @@ import { createInsertSchema, createSelectSchema, createUpdateSchema } from "driz
 import { user, userCredential, authDevice, authSession, deviceEnrollmentChallenge } from "./auth-core";
 import { opaqueServerKeyVersion, authKeyRotation } from "./auth-keys";
 import { opaqueAccountRecovery, opaqueAccountRecoveryToken, opaqueRecoveryCode, opaqueRecoveryRegistrationChallenge } from "./auth-recovery";
-import { recoveryChallenge, secureChannel, authAuditEvent, authRateLimit } from "./auth-security";
+import { recoveryChallenge, secureChannel, authRateLimit } from "./auth-security";
+import { authAuditEvent } from "../auth-audit-event";
 import { calendarSettings, customFestival, chinaFestival, statutoryRuleSet, annualHolidaySchedule } from "./calendar";
 import { opaqueLoginState, opaqueRegistrationChallenge } from "./opaque-login-state";
 import { passwordResetEmailControl, passwordResetToken } from "./password-reset";
