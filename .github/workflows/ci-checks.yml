@@ -15,6 +15,7 @@ jobs:
       DATABASE_ENVIRONMENT: test
       DATABASE_URL: postgresql://calendar_runtime:runtime_ci_password@localhost:5432/calendar_auth_test
       SSO_DATABASE_URL: postgresql://sso_runtime:sso_runtime_ci_password@localhost:5432/calendar_auth_test
+      SSO_REQUEST_DATABASE_URL: postgresql://sso_request_runtime:sso_request_ci_password@localhost:5432/calendar_auth_test
       MIGRATION_DATABASE_URL: postgresql://calendar_migrator:migrator_ci_password@localhost:5432/calendar_auth_test
       AUTH_PERSISTENCE_TEST_DATABASE_URL: postgresql://calendar_runtime:runtime_ci_password@localhost:5432/calendar_auth_test
       CI: "true"
@@ -199,6 +200,8 @@ jobs:
         run: pnpm db:assert-audit-privileges
       - name: Enforce SSO AuthRateLimit maintenance least-privilege ACL
         run: pnpm db:assert-sso-maintenance-privileges
+      - name: Enforce SSO request-path AuthRateLimit least-privilege ACL and UPSERT contract
+        run: pnpm db:assert-sso-request-rate-limit-privileges
       - name: Generate additive fixture and verify rollback/retry semantics
         run: |
           rm -rf artifacts/drizzle-baseline

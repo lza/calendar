@@ -225,3 +225,16 @@ The existing Drizzle ownership gate now reads the five relevant source files and
 ## 12. G4 source/static contract acceptance evidence (2027-01-01)
 
 PR #74 HEAD `1b50baefa3205bcb0392f1dcf89d6d60846de7c3` passed Shared CI Run `53135167200` / Job `164540293046` (61/61 steps). This verifies the Worker/OIDC source contract, strict type checks, audit metadata/catalog coverage, schema ownership, ACL/migration assertions, static policy coverage, existing unit/PostgreSQL integration tests, and production build. The maintenance operation remains `planned`; no live Worker or Scheduler was started. Real OIDC/JWKS provider exchange, Worker invocation, concurrent cleanup/advisory-lock contention, actual DELETE/rollback/audit atomicity, scheduler retry/cancellation/timeout, Pool shutdown failure injection, representative scale/timeout, and deployment/runtime acceptance remain `DEFERRED_TO_STAGE_10`.
+
+
+## 13. G4 request-path rate-limit runtime identity separation (2027-01-01)
+
+用户明确批准将请求路径与维护 Worker 使用的 PostgreSQL identity 分离：
+
+1. 新增独立 LOGIN / NOINHERIT 角色 `sso_request_runtime`，仅供请求路径原子消费 `AuthRateLimit` bucket；不得复用维护 Worker 的 `sso_runtime` 凭据。
+2. `sso_request_runtime` 仅获得当前 `consumeAuthRateLimitBucket()` UPSERT 所需列级权限：SELECT(`key`, `count`, `windowStartedAt`)、INSERT(`key`, `count`, `windowStartedAt`, `updatedAt`)、UPDATE(`count`, `windowStartedAt`, `updatedAt`)。不得授予 DELETE、TRUNCATE、REFERENCES、TRIGGER、表级 SELECT/INSERT/UPDATE、其他 public 表权限、sequence 权限、DDL、owner membership 或角色继承。
+3. 维护身份 `sso_runtime` 不扩大权限，继续仅承担已批准的 Worker 维护能力：AuthRateLimit DELETE + SELECT(`updatedAt`)；AuthAuditEvent 维持独立 append/read ACL。请求身份不得获得 AuthAuditEvent 权限。
+4. 当前 21 个请求路由（33 次 rate-limit 调用）继续由 transitional `calendar_runtime` 执行；本次仅建立请求身份与精确 ACL，不切换 route consumer、不启用生产 App-owned Pool、不移除旧 `cleanupCounter`。全部 consumer 迁移并完成单独的 runtime/cutover admission 后，才可撤销 Calendar 对 AuthRateLimit 的过渡权限。
+5. 角色 provisioning、唯一 root Drizzle ACL migration、CI PostgreSQL positive/negative privilege check 与实际 UPSERT probe 构成当前 G4 静态/隔离环境交付。真实部署凭据、生产请求池 admission、并发/故障恢复与部署运行验收仍遵循全局规则延期至 Stage 10。
+
+此决策只建立职责隔离和最小权限，不代表请求路径已经切换到新身份，也不代表维护 Worker/Scheduler 已启动。

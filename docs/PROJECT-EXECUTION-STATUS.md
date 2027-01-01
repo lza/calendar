@@ -8162,3 +8162,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The remediation records explicit audit-impact review for all 39 catalog operations across 31 changed API Route Handler files. Existing exhaustive audit outcome coverage remains `pending`; this change does not mark audit outcomes fully verified.
 - PR #72 remains Open / unmerged, base `feat/auth-key-infrastructure` (PR #71). No retarget, merge, history rewrite, production Pool/Worker/Scheduler activation, or real-runtime acceptance occurred.
 - The 50-cell matrix remains Stage 1 G0–G3 COMPLETE, Stage 1 G4 IN_PROGRESS, and Stage 2–10 (45 cells) NOT_STARTED; WP0 CLOSED. The only ACTIVE work item remains Stage 1 G4 / GOV-ARCH-010.
+
+
+## 2027-01-01 — GOV-ARCH-010 G4 SSO request-path rate-limit identity separation (implementation pending exact PR Shared CI)
+
+- 用户批准新增独立 `sso_request_runtime`，与维护 Worker 专用 `sso_runtime` 分离。请求身份仅允许 AuthRateLimit 列级 SELECT(key,count,windowStartedAt)、INSERT(key,count,windowStartedAt,updatedAt)、UPDATE(count,windowStartedAt,updatedAt)；禁止 DELETE/TRUNCATE、其他表、sequence、DDL、role membership/inheritance。
+- 本实现包新增独立 role provisioning、root Drizzle migration 0004、CI PostgreSQL ACL catalog + 原子 UPSERT / DELETE-denial probe。维护 Worker 身份权限不扩大。
+- 21 个 route files / 33 次限流调用仍使用 transitional calendar_runtime；本包不切换 consumer、不移除 cleanupCounter、不启用生产 App Pool 或 Scheduler/Worker。Calendar 过渡权限须待全部 consumer 迁移并完成 cutover admission 后撤销。
+- 当前状态 IMPLEMENTED_PENDING_CI；仅在本提交精确 SHA 的 Push CI 与 PR Shared CI 全部通过后标记 CI_VERIFIED。GOV-ARCH-010 仍为唯一 ACTIVE；50 单元矩阵与 PR 合并冻结保持不变。

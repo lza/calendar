@@ -924,3 +924,10 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - 当前工作项仍唯一为 GOV-ARCH-010；本轮只交付 SSO rate-limit cleanup Worker 的 source/static contract、schema/ACL 与治理闭环，不切换请求路径、不启动 Worker/Scheduler。
 - 当前树已包含 Worker/OIDC source、四阶段 audit metadata schema、catalog planned 状态、静态 contract checker 与 100% policy test gate；该树尚未 commit/PR/CI，因此这些源代码和测试尚未被 CI 验证。
 - 真实 OIDC/JWKS、PostgreSQL 并发与 advisory-lock 竞争、真实 DELETE/rollback/audit 原子性、Scheduler retry/cancel/timeout、Pool close failure injection、规模/性能和部署运行验收统一标记 DEFERRED_TO_STAGE_10。
+
+
+## 2027-01-01 — GOV-ARCH-010 G4 request-path AuthRateLimit runtime identity
+
+- 用户批准 `sso_request_runtime` 与 Worker-only `sso_runtime` 分离；列级权限严格对应当前 UPSERT 读写列，禁止 DELETE 和任何其他表访问。
+- 交付范围：role provisioning、0004 ACL migration、CI 精确权限目录和真实 PostgreSQL UPSERT / DELETE-denial probe；精确提交 Shared CI 通过后方可标记 CI_VERIFIED。
+- 21 路由 / 33 次调用暂时仍由 calendar_runtime 执行；consumer cutover、旧 cleanupCounter 移除、生产 Pool/Worker/Scheduler activation 不在本包范围，真实运行验收延期 Stage 10。
