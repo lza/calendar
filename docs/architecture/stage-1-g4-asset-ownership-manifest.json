@@ -3,13 +3,13 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "46eccfc7e897edbdb3ed73e7d9825d5676d6e207",
-    "trackedBlobCount": 537,
+    "commit": "3159a861a5fb8d1eb32fef29e7cd46eedd725daa",
+    "trackedBlobCount": 540,
     "generatedAt": "2027-01-01",
     "treeTruncated": false,
-    "inventoryBaselineNote": "The original snapshot contained 513 tracked blobs; ADR-038 added one governance document; the G3 admission package added three policy/checker/test files; the AuthAuditEvent ownership package added seven schema/migration/adapter/test assets; the G4 Worker/OIDC source/static package adds thirteen tracked assets including Worker/OIDC source, tests, ACL/migration metadata, policy/checker and governance updates, bringing the current inventory to 537."
+    "inventoryBaselineNote": "The original snapshot contained 513 tracked blobs; ADR-038 added one governance document; the G3 admission package added three policy/checker/test files; the AuthAuditEvent ownership package added seven schema/migration/adapter/test assets; the G4 Worker/OIDC source/static package added thirteen tracked assets, bringing the inventory to 537; the SSO request-path rate-limit identity package adds three tracked assets (ACL migration, migration snapshot and PostgreSQL ACL assertion), bringing the inventory to 540."
   },
-  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated App-owned Drizzle Pool lifecycle scaffolding; the SSO projection now contains its canonical AuthAuditEvent table, while remaining business-schema ownership migration is still pending. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver. ADR-038 now records the approved same-table AuthAuditEvent ownership transition: SSO is the sole domain owner, historical rows remain in place, sso_runtime receives least-privilege append/read access, and Calendar retains temporary append-only access until Stage 6/7 Outbox transition.",
+  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated App-owned Drizzle Pool lifecycle scaffolding; the SSO projection now contains its canonical AuthAuditEvent table, while remaining business-schema ownership migration is still pending. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver. ADR-038 now records the approved same-table AuthAuditEvent ownership transition: SSO is the sole domain owner, historical rows remain in place, sso_runtime receives least-privilege append/read access, and Calendar retains temporary append-only access until Stage 6/7 Outbox transition. The G4 request-path AuthRateLimit role/ACL contract is a root-owned database governance asset; approved SSO request and maintenance identities remain separate least-privilege roles on the transitional shared PostgreSQL database, while consumer migration remains pending.",
   "ownerValues": [
     "sso",
     "calendar",
@@ -32,9 +32,9 @@
     "G4 does not split physical databases or introduce a second migration authority; approved SSO runtime identities remain least-privilege roles on the transitional shared PostgreSQL database."
   ],
   "summary": {
-    "trackedBlobCount": 537,
+    "trackedBlobCount": 540,
     "ownerCounts": {
-      "root-tooling": 219,
+      "root-tooling": 222,
       "sso": 140,
       "calendar": 163,
       "platform-shared": 15
@@ -5949,6 +5949,39 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、构建或维护资产。"
+    },
+    {
+      "path": "drizzle/migrations/0004_sso_request_rate_limit_acl.sql",
+      "owner": "root-tooling",
+      "domain": "database-migration",
+      "runtime": "build",
+      "target": "drizzle/migrations/0004_sso_request_rate_limit_acl.sql",
+      "shared": false,
+      "splitRequired": true,
+      "disposition": "PROPOSED",
+      "note": "唯一 root Drizzle migration stream 中为 SSO request-path runtime 配置精确列级 AuthRateLimit UPSERT ACL；不授予 DELETE。"
+    },
+    {
+      "path": "drizzle/migrations/meta/0004_snapshot.json",
+      "owner": "root-tooling",
+      "domain": "database-migration",
+      "runtime": "build",
+      "target": "drizzle/migrations/meta/0004_snapshot.json",
+      "shared": false,
+      "splitRequired": true,
+      "disposition": "PROPOSED",
+      "note": "ACL-only 0004 migration has no schema delta; snapshot carries the unchanged 0003 schema forward to keep the Drizzle snapshot chain contiguous."
+    },
+    {
+      "path": "scripts/assert-sso-request-rate-limit-acl.mjs",
+      "owner": "root-tooling",
+      "domain": "database-governance",
+      "runtime": "build",
+      "target": "scripts/assert-sso-request-rate-limit-acl.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "CI PostgreSQL ACL assertion and rollback-scoped AuthRateLimit UPSERT / DELETE-denial probe for sso_request_runtime."
     }
   ],
   "reviewAudit": {
