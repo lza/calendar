@@ -39,6 +39,8 @@ The current inventory deliberately leaves these operations unverified. The Ubunt
 These scripts are explicitly classified as test-only in the machine-readable catalog:
 
 - `cleanup-test-audit-triggers.mjs` — requires `DATABASE_ENVIRONMENT=test`, separated runtime/migration roles, and exact host/port/database identity equality for runtime, migration and disposable-test URLs before any DROP statement.
+- `assert-audit-history-preserved.mjs` — requires `DATABASE_ENVIRONMENT=test`; `SSO_DATABASE_URL` must use `sso_runtime` and match the loopback host/port/database of `AUTH_PERSISTENCE_TEST_DATABASE_URL`; reads one fixed migration-preservation fixture.
+- `seed-audit-history-before-sso-migration.mjs` — requires `DATABASE_ENVIRONMENT=test`; `DATABASE_URL` must exactly equal loopback `AUTH_PERSISTENCE_TEST_DATABASE_URL` and authenticate as `calendar_runtime`; inserts one fixed legacy-format fixture before migration 0002.
 - `export-postgres-catalog.mjs`
 - `run-integration-tests.mjs`
 - `seed-opaque-test-account.ts`

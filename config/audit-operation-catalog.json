@@ -987,6 +987,13 @@
   ],
   "maintenanceScripts": [
     {
+      "script": "scripts/assert-audit-history-preserved.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Requires DATABASE_ENVIRONMENT=test and SSO_DATABASE_URL bound to the same loopback *_test database as AUTH_PERSISTENCE_TEST_DATABASE_URL; reads one fixed history fixture."
+    },
+    {
       "script": "scripts/assert-audit-ledger-privileges.mjs",
       "classification": "sensitive-read",
       "auditRequired": true,
@@ -1350,6 +1357,13 @@
       "implementationStatus": "unverified",
       "reason": "Creates or promotes an administrator; must record the real operator as actor, not the seeded account.",
       "operationKey": "maintenance.admin.seed"
+    },
+    {
+      "script": "scripts/seed-audit-history-before-sso-migration.mjs",
+      "classification": "test-only",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Requires DATABASE_ENVIRONMENT=test and exact loopback DATABASE_URL equality with AUTH_PERSISTENCE_TEST_DATABASE_URL; seeds one fixed legacy-format fixture before migration 0002."
     },
     {
       "script": "scripts/seed-china-festivals.ts",

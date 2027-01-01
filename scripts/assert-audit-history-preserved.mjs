@@ -2,9 +2,22 @@ import assert from "node:assert/strict";
 import pg from "pg";
 
 const { Client } = pg;
-const url = process.env.SSO_DATABASE_URL?.trim();
-if (!url || decodeURIComponent(new URL(url).username) !== "sso_runtime") {
-  throw new Error("Historical audit preservation must be verified through SSO_DATABASE_URL as sso_runtime.");
+const url = process.env["SSO_DATABASE_URL"]?.trim();
+const expectedTestUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL?.trim();
+const target = url ? new URL(url) : null;
+const expected = expectedTestUrl ? new URL(expectedTestUrl) : null;
+if (
+  process.env.DATABASE_ENVIRONMENT !== "test" ||
+  !target ||
+  !expected ||
+  target.hostname !== expected.hostname ||
+  target.port !== expected.port ||
+  target.pathname !== expected.pathname ||
+  !["localhost", "127.0.0.1", "::1"].includes(target.hostname) ||
+  !target.pathname.slice(1).endsWith("_test") ||
+  decodeURIComponent(target.username) !== "sso_runtime"
+) {
+  throw new Error("Historical audit preservation requires DATABASE_ENVIRONMENT=test and SSO_DATABASE_URL bound to the same loopback *_test database as AUTH_PERSISTENCE_TEST_DATABASE_URL.");
 }
 const client = new Client({ connectionString: url, connectionTimeoutMillis: 5000, application_name: "carve-time-audit-history-post-migration-verification" });
 try {

@@ -4,6 +4,7 @@ import pg from "pg";
 import { test } from "node:test";
 
 const url = process.env["SSO_DATABASE_URL"];
+const expectedTestUrl = process.env.AUTH_PERSISTENCE_TEST_DATABASE_URL;
 const options = { skip: !url, timeout: 30_000 };
 
 function isPermissionDenied(error: unknown): boolean {
@@ -20,7 +21,16 @@ test(
   options,
   async () => {
     assert.ok(url);
-    assert.equal(decodeURIComponent(new URL(url).username), "sso_runtime");
+    assert.equal(process.env.DATABASE_ENVIRONMENT, "test");
+    assert.ok(expectedTestUrl);
+    const target = new URL(url);
+    const expected = new URL(expectedTestUrl);
+    assert.equal(target.hostname, expected.hostname);
+    assert.equal(target.port, expected.port);
+    assert.equal(target.pathname, expected.pathname);
+    assert.ok(["localhost", "127.0.0.1", "::1"].includes(target.hostname));
+    assert.ok(target.pathname.slice(1).endsWith("_test"));
+    assert.equal(decodeURIComponent(target.username), "sso_runtime");
     const client = new pg.Client({
       connectionString: url,
       connectionTimeoutMillis: 5000,
