@@ -235,3 +235,32 @@ The normative contract is ADR-037 §9.1 and G4 Blueprint §130.10.1. G3 must rej
 - Added independent removal fixtures for every required clause and forbidden-claim fixtures; the coverage command enforces 100% line, branch and function coverage.
 - The first exact PR Shared CI Run `52952188329` failed only because two Blueprint fragments in the checker used paraphrases instead of the canonical wording: “nested services” vs “nested service calls”, and a reordered outer-transaction phrase. The authoritative contract was not changed and no gate was weakened; checker fragments are being corrected to match the canonical Blueprint text.
 - G3 static admission is CI_VERIFIED by exact PR Shared CI Run `52953230987` (Push CI Run `52953220084` also Success). This verifies the normative static contract and clause-by-clause negative fixtures only. G4 pool behavior, transaction propagation, rollback postconditions and cleanup remain unimplemented and unverified.
+
+## 9. ADR-038 SSO rate-limit cleanup — G3 pre-runtime admission contract
+
+### 9.1 G3 必须验证的权威合同
+
+- OIDC workload identity：签名、trusted issuer、精确 audience、subject allowlist、`exp` / `nbf` 与受控配置；actor 只能由验证后的 issuer/subject 派生，且类型为 workload。
+- Maintenance audit：固定 `maintenance.authratelimit.cleanup`；STARTED / SUCCEEDED / FAILED / SKIPPED_OVERLAP；STARTED 先提交，DELETE + SUCCEEDED 同事务，失败后独立 FAILED；审计写入失败 fail-closed；metadata 只允许 runId、invocationId、attempt、result、cutoff、deletedCount 等白名单字段。
+- Versioned catalog 与 inventory 必须具有相同的 planned SSO maintenance operation、operation key 和未来 `apps/sso` entrypoint；状态必须明确为 planned，不得要求尚不存在的 Job 文件，也不得将其计为 verified implementation。
+- Scheduler concurrency=1/no queue；数据库 transaction-scoped `pg_try_advisory_xact_lock` 是权威单飞；runId 稳定、invocationId 唯一；成功终态持久化唯一；overlap 不执行 DELETE。
+- 外部最多 3 次总尝试，只重试暂时性基础设施故障；OIDC、配置、catalog/schema 和审计策略错误永久失败；Job 内部无 retry。
+- PostgreSQL `clock_timestamp()` 在取得锁后读取一次；cutoff=DB time−48h；严格 `updatedAt < cutoff`；单条 DELETE 保留。
+- 所有连接/statement/Job/Scheduler/shutdown timeout 有界，并符合 ADR-038 §6.7 顺序；G3 不填写或臆造部署秒数。
+
+### 9.2 G3 静态自动化与证据
+
+- checker 必须读取 ADR-038、G3 boundary gates、G4 Blueprint、maintenance inventory、canonical audit operation catalog、中央 traceability matrix 和 Decision Register。
+- 正向 fixture 接受完整权威合同；负向 fixtures 对每个必需文档条款逐条删除，并分别覆盖 catalog 缺项、错误 owner/entrypoint/status/event/metadata、OIDC/audit/lock/retry/clock/timeout 关键合同缺失及 G3/G4 状态越界。
+- 纯策略模块必须达到 100% line / branch / function coverage，并接入现有 Shared CI；不得新增 workflow、package 或运行时依赖。
+- 该门禁只验证合同与登记一致性，不扫描或声称验证尚未创建的 SSO Job 源码，也不声称 OIDC、审计事务、advisory lock、DELETE、Scheduler retry 或 timeout 已在运行时实现。
+
+### 9.3 G4 runtime / migration acceptance — explicitly deferred
+
+- G4 实现真实 SSO audit actor/operation/run/invocation/attempt schema 与唯一约束、Drizzle migration 和 SSO-owned runtime；不得在 G3 添加 migration。
+- 实际 OIDC JWT 验证须覆盖签名/issuer/audience/subject/exp/nbf 和永久失败；实际 PostgreSQL 测试须覆盖 STARTED 顺序、DELETE/SUCCEEDED 原子性、FAILED 独立追加、审计故障 fail-closed、append-only ACL。
+- 使用独立连接验证 advisory lock overlap、稳定 runId 幂等、成功提交但响应丢失重放、Scheduler attempt 分类；以 PostgreSQL 精确时间边界验证 `clock_timestamp()` 与 `updatedAt < cutoff`。
+- 在代表性数据量下测量单条 DELETE 耗时/锁影响/回滚/连接占用；在部署适配层验证全部 timeout 数值关系、取消、Pool close 与错误保留。
+- 只有完成 SSO schema/runtime ownership migration、真实 PostgreSQL acceptance 和受控停用旧 root cleanup 后，才允许启用 Job；禁止双 owner 并行。
+
+G3 通过不代表 G4 runtime 已实现；当前 21 个 Route Handler、legacy root cleanup 和 App runtime 状态保持不变。

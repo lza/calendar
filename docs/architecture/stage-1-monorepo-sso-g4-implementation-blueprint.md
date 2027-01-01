@@ -4780,3 +4780,14 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - connection / statement / Job hard / Scheduler deadline / shutdown grace 均必须有界；statement timeout < Job hard timeout，Job hard timeout 为审计处置与 Pool close 留足 grace，平台强制终止时限 > statement timeout + shutdown grace + 安全余量。具体数值由部署适配层给出，不在 G2 伪造统一秒数。
 - G2 已 APPROVED / DOCUMENTED；G3 admission fixtures 与 checks、G4 audit schema/migration、SSO ownership migration、Scheduler adapter 和 Job runtime 仍 PENDING。
 - 本节是架构决策和准入边界记录，不代表 scheduler、Job、audit operation、schema、route、runtime consumer 或生产部署已经实现。
+
+### 130.10.12 ADR-038 G3 — SSO rate-limit cleanup static admission
+
+- ADR-038 G0/G1/G2 已 APPROVED / DOCUMENTED。当前唯一子步骤是 G3 静态准入；不得把此策略门禁混同 G4 Job runtime、schema migration 或部署验收。
+- G3 checker 覆盖 ADR-038 OIDC trust/actor、maintenance audit 四阶段与事务顺序、metadata allowlist、versioned catalog + inventory 的 planned SSO entrypoint、Scheduler concurrency、transaction-scoped advisory lock、runId/invocationId 幂等、三次外部 retry 分类、PostgreSQL `clock_timestamp()` 精确 cutoff、单条 DELETE 与 timeout ordering。
+- Canonical catalog 使用独立 `plannedMaintenanceOperations` 记录 `maintenance.authratelimit.cleanup`；其 owner 为 SSO、entrypoint 为未来 `apps/sso/maintenance/auth-rate-limit-cleanup.ts`、状态为 `planned`。该记录不是可执行脚本，不加入现有 scripts tree parity，也不声称事件 schema/runtime 已实现。
+- maintenance inventory 同步记录相同 operation key、owner、entrypoint、四个 event phase 和 metadata allowlist；现有 API `entries` 与 root `maintenanceScripts` 不改变。
+- 正向/逐条负向 fixtures 验证文档和机器目录合同；纯策略模块通过 100% line/branch/function coverage 接入现有 Shared CI。该门禁不新增 workflow/package，也不运行数据库、OIDC 或 Scheduler。
+- G4 明确保留：真实 OIDC 校验、SSO audit schema/migration、advisory-lock SQL、DELETE/SUCCEEDED 原子事务、FAILED 审计、独立连接幂等/重放、实际 retry/timeout/取消/Pool close 注入、代表性规模测试。
+- 21 个 Route Handler 仍使用 transitional root executor；请求路径 cleanup 不在本包移除；SSO Job 不得在 migration 与受控切换前启用。
+- 本包 CI 状态以本提交精确 SHA 的 PR Shared CI 为准；CI 通过前为 IMPLEMENTED / CI_PENDING，不预先记为 CI_VERIFIED。

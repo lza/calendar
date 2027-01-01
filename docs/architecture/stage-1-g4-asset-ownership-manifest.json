@@ -32,9 +32,9 @@
     "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
   ],
   "summary": {
-    "trackedBlobCount": 514,
+    "trackedBlobCount": 517,
     "ownerCounts": {
-      "root-tooling": 202,
+      "root-tooling": 205,
       "sso": 134,
       "calendar": 163,
       "platform-shared": 15
@@ -192,39 +192,6 @@
       "domain": "repository-governance",
       "runtime": "build",
       "target": "AGENTS.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "根级仓库治理或CI入口。"
-    },
-    {
-      "path": "Dockerfile",
-      "owner": "root-tooling",
-      "domain": "deployment",
-      "runtime": "maintenance",
-      "target": "Dockerfile",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "部署资产；生产部署分离留阶段10。"
-    },
-    {
-      "path": "PRODUCT_ANALYSIS.md",
-      "owner": "root-tooling",
-      "domain": "repository-governance",
-      "runtime": "build",
-      "target": "PRODUCT_ANALYSIS.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "根级仓库治理或CI入口。"
-    },
-    {
-      "path": "README.md",
-      "owner": "root-tooling",
-      "domain": "repository-governance",
-      "runtime": "build",
-      "target": "README.md",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -1287,22 +1254,22 @@
       "note": "Single 39-method calendar-api catalog currently covers 23 auth/account and 16 Calendar/admin operations; partition ownership/catalog scope before per-app migration while preserving all existing operation keys and GOV-API-001 evidence."
     },
     {
-      "path": "data/holiday-standards/FORMAT-SPEC.md",
+      "path": "data/holiday-standards/annual-schedule.cn.2027.yaml",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/data/holiday-standards/FORMAT-SPEC.md",
+      "target": "apps/calendar/data/holiday-standards/annual-schedule.cn.2027.yaml",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar参考数据或静态资源。"
     },
     {
-      "path": "data/holiday-standards/annual-schedule.cn.2027.yaml",
+      "path": "data/holiday-standards/FORMAT-SPEC.md",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/data/holiday-standards/annual-schedule.cn.2027.yaml",
+      "target": "apps/calendar/data/holiday-standards/FORMAT-SPEC.md",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -1353,59 +1320,15 @@
       "note": "部署资产；生产部署分离留阶段10。"
     },
     {
-      "path": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
+      "path": "Dockerfile",
       "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
+      "domain": "deployment",
+      "runtime": "maintenance",
+      "target": "Dockerfile",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/DRIZZLE-MIGRATION-PLAN.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/DRIZZLE-MIGRATION-PLAN.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/DRIZZLE-SCHEMA-PARITY.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/DRIZZLE-SCHEMA-PARITY.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/LOGICAL-REFERENCE-INVENTORY.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/LOGICAL-REFERENCE-INVENTORY.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/PROJECT-EXECUTION-STATUS.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/PROJECT-EXECUTION-STATUS.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
+      "note": "部署资产；生产部署分离留阶段10。"
     },
     {
       "path": "docs/architecture/ADR-028-ten-stage-g0-g4-sequential-governance.md",
@@ -1474,59 +1397,15 @@
       "note": "GOV-ARCH-010 方案 B：SSO/Calendar schema-scoped Drizzle runtime、唯一根级 migration authority，以及 Stage 1 G4 Calendar→AuthAuditEvent 直接追加例外与 Stage 6/7 退出条件。"
     },
     {
-      "path": "docs/architecture/DOCUMENT-STATUS-REGISTRY.json",
+      "path": "docs/architecture/ADR-038-sso-rate-limit-cleanup-maintenance-job.md",
       "owner": "root-tooling",
-      "domain": "documentation",
+      "domain": "governance",
       "runtime": "documentation",
-      "target": "docs/architecture/DOCUMENT-STATUS-REGISTRY.json",
+      "target": "docs/architecture/ADR-038-sso-rate-limit-cleanup-maintenance-job.md",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
-    },
-    {
-      "path": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
-      "owner": "root-tooling",
-      "domain": "documentation",
-      "runtime": "documentation",
-      "target": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "全仓规范与治理文档。"
+      "note": "GOV-ARCH-010：冻结 SSO rate-limit cleanup one-shot maintenance Job 的 G0/G1 生命周期与失败合同，以及 G2 OIDC workload identity、审计 fail-closed、transaction-scoped advisory lock、runId 幂等、外部重试、PostgreSQL clock_timestamp、单条 DELETE 规模和 timeout ordering；不代表 schema/migration、Job、Scheduler 或生产运行已实现。"
     },
     {
       "path": "docs/architecture/data-ownership-map.md",
@@ -1589,6 +1468,17 @@
       "domain": "documentation",
       "runtime": "documentation",
       "target": "docs/architecture/document-authority-and-conflict-resolution.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/architecture/DOCUMENT-STATUS-REGISTRY.json",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/DOCUMENT-STATUS-REGISTRY.json",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -1710,6 +1600,50 @@
       "domain": "documentation",
       "runtime": "documentation",
       "target": "docs/architecture/platform-architecture-review-2026-12-27.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/PLATFORM-ARCHITECTURE-STANDARDS.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/PLATFORM-DECISION-REGISTER.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/PLATFORM-GOVERNANCE-CLOSURE.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/architecture/PLATFORM-REQUIREMENTS-TRACEABILITY.md",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -1892,6 +1826,39 @@
       "note": "全仓规范与治理文档。"
     },
     {
+      "path": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/DATA-GROWTH-AND-RETRIEVAL-ARCHITECTURE.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/DRIZZLE-MIGRATION-PLAN.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/DRIZZLE-MIGRATION-PLAN.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/DRIZZLE-SCHEMA-PARITY.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/DRIZZLE-SCHEMA-PARITY.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
       "path": "docs/email-smtp-setup.md",
       "owner": "root-tooling",
       "domain": "documentation",
@@ -1908,6 +1875,28 @@
       "domain": "documentation",
       "runtime": "documentation",
       "target": "docs/fonts.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/LOGICAL-REFERENCE-INVENTORY.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/LOGICAL-REFERENCE-INVENTORY.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "全仓规范与治理文档。"
+    },
+    {
+      "path": "docs/PROJECT-EXECUTION-STATUS.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/PROJECT-EXECUTION-STATUS.md",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -2112,6 +2101,17 @@
       "note": "40-line ACL migration requires current_user=calendar_migrator; grants calendar_runtime access to the combined schema, then restricts AuthAuditEvent to SELECT/INSERT. This is a transitional combined-database ACL, not final per-app least privilege. Stage 6/7 must establish separate migrator/runtime identities and app-specific grants. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
+      "path": "drizzle/migrations/meta/_journal.json",
+      "owner": "platform-shared",
+      "domain": "database-platform",
+      "runtime": "maintenance",
+      "target": "ROOT TEMPORARY TWO-ENTRY MIGRATION JOURNAL; preserve ordering with both SQL files/snapshots until Stage 6/7 split.",
+      "shared": true,
+      "splitRequired": true,
+      "disposition": "PROPOSED",
+      "note": "Drizzle Kit v7 PostgreSQL journal has exactly two ordered entries: idx 0 0000_kind_madrox, idx 1 0001_audit_ledger_runtime_acl; both enable breakpoints. Preserve the journal and migration/snapshot pairs as one maintenance authority. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
+    },
+    {
       "path": "drizzle/migrations/meta/0000_snapshot.json",
       "owner": "platform-shared",
       "domain": "database-platform",
@@ -2132,17 +2132,6 @@
       "splitRequired": true,
       "disposition": "PROPOSED",
       "note": "Drizzle Kit v7 PostgreSQL snapshot paired with 0001_audit_ledger_runtime_acl.sql; exact table/enum sets match snapshot 0000 (24/10), because 0001 changes ACL only. Keep paired with the same root journal. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
-    },
-    {
-      "path": "drizzle/migrations/meta/_journal.json",
-      "owner": "platform-shared",
-      "domain": "database-platform",
-      "runtime": "maintenance",
-      "target": "ROOT TEMPORARY TWO-ENTRY MIGRATION JOURNAL; preserve ordering with both SQL files/snapshots until Stage 6/7 split.",
-      "shared": true,
-      "splitRequired": true,
-      "disposition": "PROPOSED",
-      "note": "Drizzle Kit v7 PostgreSQL journal has exactly two ordered entries: idx 0 0000_kind_madrox, idx 1 0001_audit_ledger_runtime_acl; both enable breakpoints. Preserve the journal and migration/snapshot pairs as one maintenance authority. Future app separation remains Stage 6/7; Stage 1 G4 authorizes no workspace creation, source move, DB split, migration edit or new shared package."
     },
     {
       "path": "install.sh",
@@ -3091,6 +3080,17 @@
       "note": "根级工具链/过渡配置，后续按workspace边界收敛。"
     },
     {
+      "path": "PRODUCT_ANALYSIS.md",
+      "owner": "root-tooling",
+      "domain": "repository-governance",
+      "runtime": "build",
+      "target": "PRODUCT_ANALYSIS.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "根级仓库治理或CI入口。"
+    },
+    {
       "path": "proxy.ts",
       "owner": "root-tooling",
       "domain": "governance",
@@ -3113,22 +3113,22 @@
       "note": "Calendar参考数据或静态资源。"
     },
     {
-      "path": "public/fonts/noto-sans-sc/OFL.txt",
+      "path": "public/fonts/noto-sans-sc/manifest.json",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/public/fonts/noto-sans-sc/OFL.txt",
+      "target": "apps/calendar/public/fonts/noto-sans-sc/manifest.json",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar参考数据或静态资源。"
     },
     {
-      "path": "public/fonts/noto-sans-sc/manifest.json",
+      "path": "public/fonts/noto-sans-sc/OFL.txt",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/public/fonts/noto-sans-sc/manifest.json",
+      "target": "apps/calendar/public/fonts/noto-sans-sc/OFL.txt",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -4246,22 +4246,22 @@
       "note": "Calendar参考数据或静态资源。"
     },
     {
-      "path": "public/holiday-standards/FORMAT-SPEC.md",
+      "path": "public/holiday-standards/annual-schedule.cn.2027.yaml",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/public/holiday-standards/FORMAT-SPEC.md",
+      "target": "apps/calendar/public/holiday-standards/annual-schedule.cn.2027.yaml",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar参考数据或静态资源。"
     },
     {
-      "path": "public/holiday-standards/annual-schedule.cn.2027.yaml",
+      "path": "public/holiday-standards/FORMAT-SPEC.md",
       "owner": "calendar",
       "domain": "calendar-assets",
       "runtime": "browser",
-      "target": "apps/calendar/public/holiday-standards/annual-schedule.cn.2027.yaml",
+      "target": "apps/calendar/public/holiday-standards/FORMAT-SPEC.md",
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
@@ -4288,6 +4288,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "Calendar参考数据或静态资源。"
+    },
+    {
+      "path": "README.md",
+      "owner": "root-tooling",
+      "domain": "repository-governance",
+      "runtime": "build",
+      "target": "README.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "根级仓库治理或CI入口。"
     },
     {
       "path": "scripts/assert-audit-ledger-privileges.mjs",
@@ -4554,6 +4565,17 @@
       "note": "根级治理、数据库维护/迁移或仓库工具脚本。"
     },
     {
+      "path": "scripts/check-sso-rate-limit-cleanup-g3-contract.mjs",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "maintenance",
+      "target": "scripts/check-sso-rate-limit-cleanup-g3-contract.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Read-only ADR-038 G3 static admission checker across normative documents, maintenance inventory and planned catalog entry; no runtime side effects."
+    },
+    {
       "path": "scripts/check-transaction-network-boundary.mjs",
       "owner": "root-tooling",
       "domain": "repository-maintenance",
@@ -4717,6 +4739,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、数据库维护/迁移或仓库工具脚本。"
+    },
+    {
+      "path": "scripts/lib/sso-rate-limit-cleanup-g3-policy.mjs",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "maintenance",
+      "target": "scripts/lib/sso-rate-limit-cleanup-g3-policy.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Pure deterministic ADR-038 G3 policy validator for OIDC, audit, catalog, idempotency, retry, DB clock and timeout contract consistency; no runtime implementation."
     },
     {
       "path": "scripts/lib/stage-progress-matrix-policy.mjs",
@@ -5621,6 +5654,17 @@
       "note": "跨域测试基础设施或仓库治理测试，需复核实际依赖。"
     },
     {
+      "path": "tests/sso-rate-limit-cleanup-g3-policy.test.mjs",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "test",
+      "target": "tests/sso-rate-limit-cleanup-g3-policy.test.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "ADR-038 G3 positive fixture, clause-by-clause negative fixtures, planned catalog mismatch tests and deferred-runtime claim rejection."
+    },
+    {
       "path": "tests/stage-progress-matrix-policy.test.mjs",
       "owner": "root-tooling",
       "domain": "test-infrastructure",
@@ -5685,17 +5729,6 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、构建或维护资产。"
-    },
-    {
-      "path": "docs/architecture/ADR-038-sso-rate-limit-cleanup-maintenance-job.md",
-      "owner": "root-tooling",
-      "domain": "governance",
-      "runtime": "documentation",
-      "target": "docs/architecture/ADR-038-sso-rate-limit-cleanup-maintenance-job.md",
-      "shared": false,
-      "splitRequired": false,
-      "disposition": "PROPOSED",
-      "note": "GOV-ARCH-010：冻结 SSO rate-limit cleanup one-shot maintenance Job 的 G0/G1 生命周期与失败合同，以及 G2 OIDC workload identity、审计 fail-closed、transaction-scoped advisory lock、runId 幂等、外部重试、PostgreSQL clock_timestamp、单条 DELETE 规模和 timeout ordering；不代表 schema/migration、Job、Scheduler 或生产运行已实现。"
     }
   ],
   "reviewAudit": {
@@ -22653,7 +22686,7 @@
       ]
     },
     "rateLimitCleanupMaintenanceJobDecision": {
-      "status": "G0_G1_APPROVED_G2_G3_PENDING",
+      "status": "G0_G1_G2_APPROVED_G3_POLICY_IMPLEMENTED_CI_PENDING",
       "decision": "ADR-038",
       "approvedAt": "2027-01-01",
       "owner": "sso",
@@ -22665,14 +22698,10 @@
       ],
       "currentState": "21 Route Handler consumers remain bound to the transitional legacy root executor; no runtime consumer migration is authorized by this decision",
       "pendingContracts": [
-        "G2 Scheduler identity/authentication and invocation authorization",
-        "G2 maintenance audit operation, actor/result/metadata and operation-catalog contract",
-        "G2 cross-invocation concurrency, duplicate-trigger and idempotency semantics",
-        "G2 external Scheduler retry/backoff/attempt policy; Job itself never retries",
-        "G2 clock authority and 48-hour cutoff boundary tests",
-        "G2 scale evidence and any reconsideration of single-statement cleanup",
-        "G2 concrete statement/connection/platform timeout and shutdown-grace configuration",
-        "G3 static admission checks and positive/negative fixtures"
+        "G3 exact-HEAD PR Shared CI acceptance for static contract checker and 100% coverage gate",
+        "G4 SSO audit actor/operation/run/invocation/attempt schema and migration",
+        "G4 actual OIDC verification, advisory-lock/atomic-audit/idempotency/retry/cutoff/timeout PostgreSQL acceptance",
+        "G4 SSO-owned one-shot Job and Scheduler adapter after ownership migration"
       ],
       "implementation": "NOT_IMPLEMENTED",
       "evidence": "User approval 2027-01-01; ADR-037 §12; ADR-038; Blueprint §130.10.11",
@@ -22685,6 +22714,26 @@
         "cancellation": "SIGTERM/SIGINT prevents a not-yet-started statement; in-flight statement settles or times out before Pool close; cancellation exits nonzero",
         "retries": "no in-process retry, Pool retry or Pool recreation",
         "references": "ADR-038 §§3–5"
+      },
+      "g2Contract": {
+        "status": "APPROVED_DOCUMENTED",
+        "references": "ADR-038 §6",
+        "identity": "short-lived OIDC workload identity; actor derived from verified issuer/subject",
+        "audit": "fixed operation key; STARTED/SUCCEEDED/FAILED/SKIPPED_OVERLAP; fail-closed transaction semantics",
+        "concurrency": "Scheduler concurrency=1; transaction-scoped pg_try_advisory_xact_lock; stable runId and unique invocationId",
+        "retry": "at most 3 external attempts; transient infrastructure failures only",
+        "clock": "PostgreSQL clock_timestamp(); strict updatedAt < cutoff; 48 hours",
+        "scale": "single DELETE; representative scale measurement deferred to G4",
+        "timeouts": "finite and ordered; concrete values deferred to deployment adapter"
+      },
+      "g3Admission": {
+        "status": "IMPLEMENTED_CI_PENDING",
+        "checker": "scripts/check-sso-rate-limit-cleanup-g3-contract.mjs",
+        "policy": "scripts/lib/sso-rate-limit-cleanup-g3-policy.mjs",
+        "tests": "tests/sso-rate-limit-cleanup-g3-policy.test.mjs",
+        "catalogField": "plannedMaintenanceOperations",
+        "plannedEntrypoint": "apps/sso/maintenance/auth-rate-limit-cleanup.ts",
+        "boundary": "static document/catalog consistency only; no Job, Scheduler, schema, migration or runtime implementation"
       }
     }
   },

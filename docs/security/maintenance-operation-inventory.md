@@ -120,3 +120,13 @@ ADR-037 §8.6 defines a future root orchestration command for recovering SSO Reg
 ## Registration saga G3 policy gate clarification — 2026-12-31
 
 G1 and G2 are documented and complete. G3 is limited to automated integrity checks over ADR-037 §8.7, G3 boundary gates §7 and Blueprint §130.7–§130.9. It does not claim runtime verification and does not add an operational maintenance command. Its pure static policy helper is inventoried as read-only repository validation in the machine-readable script-tree catalog; this is inventory parity, not an operator-audited maintenance operation. Real PostgreSQL concurrency, schema/index/SQL, lease fencing, Calendar ensure/close, audit rollback, HTTP/DB postconditions, pool/transaction lifecycle and per-test rollback remain G4 acceptance. The reconciliation command remains planned only; no script or operation catalog entry exists.
+
+## Planned maintenance operation — SSO auth-rate-limit cleanup (ADR-038 G2 approved; G3 admission)
+
+- Stable operation key: `maintenance.authratelimit.cleanup`.
+- Owner: SSO. Future app-owned entrypoint: `apps/sso/maintenance/auth-rate-limit-cleanup.ts`.
+- Canonical catalog location: `plannedMaintenanceOperations[]`; status: `planned`; `auditRequired=true`. This is a planned operation record, not an executable script and not part of root `maintenanceScripts[]` filesystem parity.
+- Required event phases: `STARTED`, `SUCCEEDED`, `FAILED`, `SKIPPED_OVERLAP`.
+- Required bounded metadata: `runId`, `invocationId`, `attempt`, `result`, `cutoff`, `deletedCount`. Workload actor is derived only from validated OIDC issuer/subject; never accept caller-supplied actor or persist raw token/header/signature.
+- Audit transaction, advisory-lock, idempotency, retry, database-clock and timeout rules are authoritative in ADR-038 §6. G3 checks their documentation/catalog consistency only.
+- The entrypoint does not exist yet. No Job, Scheduler, audit schema, migration or runtime implementation is claimed. G4 must implement those only after SSO ownership migration and actual PostgreSQL acceptance.

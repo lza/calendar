@@ -118,6 +118,11 @@ jobs:
 
       - name: Enforce 100% coverage for pool, transaction and rollback G3 policy
         run: pnpm governance:test-pool-transaction-rollback-g3
+      - name: Enforce ADR-038 SSO rate-limit cleanup G3 static admission contract
+        run: pnpm governance:check-sso-rate-limit-cleanup-g3
+
+      - name: Enforce 100% coverage for ADR-038 SSO rate-limit cleanup G3 policy
+        run: pnpm governance:test-sso-rate-limit-cleanup-g3
 
       - name: Enforce 100% coverage for Legacy Calendar Role Compatibility policy
         run: pnpm governance:test-legacy-calendar-role-compatibility

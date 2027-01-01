@@ -1389,5 +1389,31 @@
       "reason": "Requires DATABASE_ENVIRONMENT=test and exact disposable test database identity."
     }
   ],
-  "changeReviews": []
+  "changeReviews": [],
+  "plannedMaintenanceOperations": [
+    {
+      "operationKey": "maintenance.authratelimit.cleanup",
+      "owner": "sso",
+      "entrypoint": "apps/sso/maintenance/auth-rate-limit-cleanup.ts",
+      "classification": "sensitive-maintenance",
+      "auditRequired": true,
+      "implementationStatus": "planned",
+      "eventTypes": [
+        "STARTED",
+        "SUCCEEDED",
+        "FAILED",
+        "SKIPPED_OVERLAP"
+      ],
+      "actorType": "workload",
+      "metadataFields": [
+        "runId",
+        "invocationId",
+        "attempt",
+        "result",
+        "cutoff",
+        "deletedCount"
+      ],
+      "reason": "ADR-038 G2 approved SSO-owned one-shot cleanup; entrypoint, audit schema and runtime are deferred to G4."
+    }
+  ]
 }

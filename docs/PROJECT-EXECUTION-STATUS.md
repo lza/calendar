@@ -8037,3 +8037,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 内部一致性复核发现 ADR-038 §6.2.4 对 STARTED 审计失败路径的表述可能被误读为 Pool 创建前写审计，与 G1 的 SSO-owned Pool 生命周期不一致。
 - 已澄清顺序：先验证 OIDC workload identity，再创建唯一 SSO Pool；随后持久化并提交 STARTED，只有 STARTED 成功后才允许 DELETE。STARTED 写入失败时不执行 DELETE，并按 G1 合同 await 关闭已创建 Pool。
 - 该修正不改变已批准的 G2 安全/审计语义，也未引入额外 Pool、外部审计连接或实现代码；G2 文档包仍等待精确 HEAD 的 PR Shared CI。
+
+## 2027-01-01 — GOV-ARCH-010 ADR-038 G3 static admission implementation（CI pending）
+
+- G2 精确 HEAD `b80c2401da3c01634b30fde33cce43a2515d7456` 的 PR Shared CI Run `53090389673` 已 Success；Stage 1 G4 / GOV-ARCH-010 继续为唯一 ACTIVE 工作项。
+- 本包将 ADR-038 §6 转成 G3 静态准入：新增 checker、纯 policy module、正向及逐条负向 fixtures；覆盖 OIDC trust/actor、STARTED 与终态审计语义、metadata allowlist、transaction advisory lock、runId/invocationId 幂等、三次外部 retry 分类、PostgreSQL clock_timestamp cutoff、单条 DELETE 和 timeout ordering。
+- canonical audit catalog 新增独立 `plannedMaintenanceOperations` 记录 `maintenance.authratelimit.cleanup`，明确 SSO owner、未来 `apps/sso/maintenance/auth-rate-limit-cleanup.ts` entrypoint、workload actor、四个 event phase、metadata allowlist 和 `planned` 状态。它不加入现有 scripts filesystem parity，也不声称未来 entrypoint 已存在。maintenance inventory 同步登记。
+- 将 G3 checker 与 100% line/branch/function coverage 接入现有 Shared CI；未新增 workflow/package。G3 仅验证文档和目录合同，不执行 OIDC、PostgreSQL、Scheduler 或 Job。
+- 同步 ADR-038、G3 boundary gates、Blueprint、中央矩阵、Decision Register、Manifest 与本台账。Manifest 预计 517 tracked blobs / 0 REVIEW_REQUIRED（root-tooling=205、SSO=134、Calendar=163、platform-shared=15）。
+- 没有修改现有限流请求行为、21 个 Route Handler、AuthAuditEvent schema、Drizzle migration、SSO runtime、Scheduler 或 Job；旧 detached cleanup 保持原样。G4 实际 OIDC/审计事务/锁/重试/时钟/timeout/规模验收仍 PENDING。无本地数据库或本地测试声明。
+- 本提交状态为 IMPLEMENTED / CI_PENDING；必须等待精确 HEAD 的 Push CI 与 PR Shared CI。PR #72 继续 Open / Draft / Unmerged。

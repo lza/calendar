@@ -133,10 +133,27 @@
 - G4 先完成 SSO schema/runtime ownership migration 与真实 PostgreSQL lifecycle/close-failure 测试，再实施独立 Job；切换时原子地停用旧请求路径 cleanup，确认不存在双重 owner。
 - G1/G2/G3 完成前，不创建 scheduler、Job、audit operation、schema/migration 或 production runtime activation。
 
+
+### 7.1 G3 静态准入合同（ADR-038）
+
+G3 只验证本 ADR §6 的批准合同在权威文档、维护操作清单与机器可读 catalog 中一致、完整；不得将文档门禁描述为真实运行时证明。策略必须逐项覆盖：
+
+- OIDC：短期 workload token 的签名、trusted issuer、精确 audience、subject allowlist、`exp` / `nbf` 和可信配置来源；actor 只能从已验证 issuer/subject 派生为 workload actor，禁止调用方自报 User/admin actor。
+- Audit：固定 operation key `maintenance.authratelimit.cleanup`；四种阶段 `STARTED`、`SUCCEEDED`、`FAILED`、`SKIPPED_OVERLAP`；STARTED 在 DELETE 前提交；DELETE 与 SUCCEEDED 同事务；失败回滚后独立写 FAILED；审计失败 fail-closed；只允许 runId、invocationId、attempt、result、cutoff、deletedCount 等明确白名单字段。
+- Catalog：版本化 canonical catalog 必须有独立 planned SSO maintenance operation 记录，标记 `owner=sso`、`implementationStatus=planned` 和未来 `apps/sso` entrypoint；该记录不得伪装成已存在的脚本或已验证运行实现。maintenance inventory 必须与之同键、同入口、同状态。
+- 并发与幂等：Scheduler concurrency=1/no queue；transaction-scoped `pg_try_advisory_xact_lock`；同一 runId 跨重试稳定、invocationId 每次唯一；同一 operation/run 成功终态唯一；overlap 不执行 DELETE。
+- Retry：最多三次总尝试、仅暂时性基础设施故障重试；OIDC/config/catalog/schema/audit-policy 永久错误不重试；Job 内无重试。
+- 时间与规模：取得锁后只读取一次 PostgreSQL `clock_timestamp()`；48h cutoff 严格 `updatedAt < cutoff`；保留单条 DELETE，规模测量属于 G4。
+- Timeout：connection、statement、Job hard timeout、Scheduler deadline、shutdown grace 均有界；校验 ADR §6.7 的顺序关系；具体数值只由 G4 部署适配提供。
+- G3 fixtures 必须包括完整合同正向样本、每条必需条款独立删除、catalog/inventory 缺失或错配、OIDC/audit/lock/retry/cutoff/timeout 条款缺失，以及把 G4 行为错误标记为 G3 已实现的负向样本；策略模块 100% line/branch/function coverage，接入现有 Shared CI。
+
+G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event schema、migration 或运行配置；不执行 OIDC 验证、PostgreSQL 锁/DELETE、实际重试或 timeout 注入。G4 仍必须完成真实 schema/runtime ownership migration 和运行时验收后，才能部署并受控切换。
+
 ## 8. 状态
 
 - G0：APPROVED / DOCUMENTED；外部 Scheduler + SSO-owned one-shot Job 的目标所有权已批准。
 - G1：APPROVED / DOCUMENTED；单次 invocation、SSO Pool 生命周期、48h cleanup await、terminal failure、close error preservation、cancellation / timeout / exit semantics 已冻结。
 - G2：APPROVED / DOCUMENTED；OIDC workload identity、maintenance audit operation、transaction-scoped advisory lock、run/invocation 幂等、3 次外部尝试、PostgreSQL `clock_timestamp()`、单条 DELETE 规模验证与 timeout ordering 已冻结（§6）。
-- G3：PENDING；静态 admission checks 与负向 fixtures 尚未实现/验证。
+- G3：IMPLEMENTED / CI_PENDING；静态准入策略、正向/逐条负向 fixtures 与现有 Shared CI 门禁已加入；精确 HEAD 的 PR Shared CI 尚待通过。
+- G4：PENDING；OIDC token 实际验证、SSO audit schema/migration、advisory-lock SQL、Job/Scheduler runtime、真实 PostgreSQL 故障注入与规模/timeout 实测均未实施。
 - G4：PENDING；SSO ownership migration、Job runtime 与实际部署均未实现。

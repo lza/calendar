@@ -133,6 +133,21 @@ for (const entry of maintenanceScripts) {
     errors.push("Strict audit release gate blocked by maintenance operation: " + entry.script);
   }
 }
+const plannedMaintenanceOperations = catalog.plannedMaintenanceOperations ?? [];
+const plannedOperationKeys = new Set(seenMaintenanceOperationKeys);
+for (const entry of plannedMaintenanceOperations) {
+  if (!/^[a-z][a-z0-9]*(?:\\.[a-z][a-z0-9]*)+$/.test(entry.operationKey ?? "")) errors.push("Invalid planned maintenance operation key: " + entry.operationKey);
+  if (plannedOperationKeys.has(entry.operationKey)) errors.push("Duplicate planned maintenance operation key: " + entry.operationKey);
+  plannedOperationKeys.add(entry.operationKey);
+  if (entry.owner !== "sso") errors.push("Planned auth-rate-limit cleanup must be SSO-owned: " + entry.operationKey);
+  if (!entry.entrypoint?.startsWith("apps/sso/")) errors.push("Planned SSO maintenance entrypoint must be under apps/sso/: " + entry.entrypoint);
+  if (entry.implementationStatus !== "planned") errors.push("Planned SSO maintenance operation must remain planned until G4: " + entry.operationKey);
+  if (entry.auditRequired !== true) errors.push("Planned SSO maintenance operation must require audit: " + entry.operationKey);
+  if (entry.actorType !== "workload") errors.push("Planned SSO maintenance actor must be workload identity: " + entry.operationKey);
+  if (JSON.stringify(entry.eventTypes) !== JSON.stringify(["STARTED", "SUCCEEDED", "FAILED", "SKIPPED_OVERLAP"])) errors.push("Planned SSO maintenance operation has an invalid event phase set: " + entry.operationKey);
+  if (JSON.stringify(entry.metadataFields) !== JSON.stringify(["runId", "invocationId", "attempt", "result", "cutoff", "deletedCount"])) errors.push("Planned SSO maintenance operation has an invalid metadata allowlist: " + entry.operationKey);
+  if (!entry.reason) errors.push("Planned SSO maintenance operation requires a G4 deferral reason: " + entry.operationKey);
+}
 const discoveredScripts = new Set((await walk(resolve("scripts"))).map((path) => relative(resolve("."), path).replaceAll("\\", "/")));
 for (const script of discoveredScripts) if (!seenMaintenanceScripts.has(script)) errors.push("Maintenance script missing from inventory: " + script);
 for (const script of seenMaintenanceScripts) if (!discoveredScripts.has(script)) errors.push("Stale maintenance script inventory entry: " + script);
@@ -156,5 +171,5 @@ if (errors.length) {
   for (const error of errors) console.error("- " + error);
   throw new Error("Audit operation catalog contract failed.");
 }
-console.log(`Audit operation catalog passed: ${discovered.size} API operations and ${pageReads.length} sensitive Server Component reads plus ${maintenanceScripts.length} maintenance scripts inventoried; ${maintenanceScripts.filter((entry) => entry.auditRequired && entry.implementationStatus !== "verified").length} privileged maintenance operation(s) still require audit implementation; ${unverified.length} API implementation(s) still require evidence; ${pendingOutcomes.length} operation/page outcome matrix/matrices still require branch evidence.`);
+console.log(`Audit operation catalog passed: ${discovered.size} API operations and ${pageReads.length} sensitive Server Component reads plus ${maintenanceScripts.length} maintenance scripts and ${plannedMaintenanceOperations.length} planned SSO maintenance operation(s) inventoried; ${maintenanceScripts.filter((entry) => entry.auditRequired && entry.implementationStatus !== "verified").length} privileged maintenance operation(s) still require audit implementation; ${unverified.length} API implementation(s) still require evidence; ${pendingOutcomes.length} operation/page outcome matrix/matrices still require branch evidence.`);
 if (strict && unverified.length) throw new Error("Strict audit release gate blocked by unverified operations.");
