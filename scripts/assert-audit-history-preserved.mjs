@@ -24,7 +24,7 @@ try {
   await client.connect();
   const result = await client.query(`
     SELECT "id", "userId", "sessionId", "deviceId", "eventType", "result", "metadata",
-      "createdAt", "actorType", "actorIssuer", "actorSubject", "operationKey", "runId",
+      "createdAt", "metadata" IS NULL AS "metadataIsSqlNull", "actorType", "actorIssuer", "actorSubject", "operationKey", "runId",
       "invocationId", "attempt", "schemaVersion"
     FROM public."AuthAuditEvent"
     WHERE "id" = $1::uuid
@@ -35,7 +35,8 @@ try {
   assert.equal(row.userId, null); assert.equal(row.sessionId, null); assert.equal(row.deviceId, null);
   assert.equal(row.eventType, "LOGIN_SUCCESS");
   assert.equal(row.result, "SUCCESS");
-  assert.deepEqual(row.metadata, {});
+  assert.equal(row.metadata, null);
+  assert.equal(row.metadataIsSqlNull, true);
   assert.equal(new Date(row.createdAt).toISOString(), "2027-01-01T00:00:00.123Z");
   for (const field of ["actorType", "actorIssuer", "actorSubject", "operationKey", "runId", "invocationId", "attempt", "schemaVersion"]) {
     assert.equal(row[field], null, "legacy row must not receive fabricated " + field);
