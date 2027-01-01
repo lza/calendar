@@ -6,6 +6,7 @@ import { collectIntegrationRunnerFailures } from "./lib/integration-test-runner.
 
 const opaqueHttpSuite = "tests/opaque-login-http.integration.test.ts";
 const appRuntimeSuite = "tests/app-owned-runtime.integration.test.ts";
+const ssoRequestRuntimeSuite = "tests/sso-request-rate-limit-runtime.integration.test.ts";
 const appRuntimePreloads = [
   "./apps/sso/tests/runtime-test-bridge.ts",
   "./apps/calendar/tests/runtime-test-bridge.ts",
@@ -17,17 +18,18 @@ const files = (await readdir("tests"))
 
 const opaqueHttpFile = resolve(opaqueHttpSuite);
 const appRuntimeFile = resolve(appRuntimeSuite);
-const coreFiles = files.filter((file) => file !== opaqueHttpFile && file !== appRuntimeFile && file !== ssoRequestRuntimeFile);
+const ssoRequestRuntimeFile = resolve(ssoRequestRuntimeSuite);
+const coreFiles = files.filter((file) =>
+  file !== opaqueHttpFile && file !== appRuntimeFile && file !== ssoRequestRuntimeFile
+);
 const coreResult = spawnSync(
   process.execPath,
   ["--import", "tsx", "--test", ...coreFiles],
   { stdio: "inherit", env: process.env },
 );
 
-
-// App-owned pools are admitted only in an isolated process after legacy-root
-// integration tests have exited. This prevents the transitional root pool
-// from coexisting with the two App-owned pools even in CI.
+// App-owned SSO and Calendar pools run in a dedicated child process after
+// legacy-root integration tests have exited.
 const appRuntimeResult = files.includes(appRuntimeFile)
   ? spawnSync(
       process.execPath,
@@ -40,14 +42,23 @@ const appRuntimeResult = files.includes(appRuntimeFile)
     )
   : { status: 0, signal: null, error: undefined };
 
+// The request-rate-limit runtime uses its own one-connection Pool and dedicated
+// database role; isolate it from both legacy and App-owned runtime processes.
+const ssoRequestRuntimeResult = files.includes(ssoRequestRuntimeFile)
+  ? spawnSync(
+      process.execPath,
+      [
+        "--import", "tsx",
+        "--import", "./apps/sso/tests/request-rate-limit-runtime-test-bridge.ts",
+        "--test", ssoRequestRuntimeFile,
+      ],
+      { stdio: "inherit", env: process.env },
+    )
+  : { status: 0, signal: null, error: undefined };
+
 // This suite starts a separate Next.js process and commits real HTTP audit rows.
-// Run it only after rollback-transaction integration tests finish so its
-// committed PASSWORD_RESET_REQUESTED event cannot contaminate global audit
-// assertions in another concurrently executing test file.
-// This suite starts a separate Next.js process and commits real HTTP audit rows.
-// Run it only after rollback-transaction integration tests finish so its
-// committed PASSWORD_RESET_REQUESTED event cannot contaminate global audit
-// assertions in another concurrently executing test file.
+// Run it after rollback-transaction integration tests to avoid contaminating
+// global audit assertions in concurrently executing test files.
 const opaqueHttpResult = files.includes(opaqueHttpFile)
   ? spawnSync(
       process.execPath,
@@ -66,6 +77,7 @@ const failures = collectIntegrationRunnerFailures(
   [
     ["integration tests", coreResult],
     ["isolated App-owned runtime tests", appRuntimeResult],
+    ["isolated SSO request-rate-limit runtime tests", ssoRequestRuntimeResult],
     ["isolated OPAQUE HTTP tests", opaqueHttpResult],
   ],
   cleanup,
