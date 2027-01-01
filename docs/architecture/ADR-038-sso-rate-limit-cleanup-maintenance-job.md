@@ -238,3 +238,8 @@ PR #74 HEAD `1b50baefa3205bcb0392f1dcf89d6d60846de7c3` passed Shared CI Run `531
 5. 角色 provisioning、唯一 root Drizzle ACL migration、CI PostgreSQL positive/negative privilege check 与实际 UPSERT probe 构成当前 G4 静态/隔离环境交付。真实部署凭据、生产请求池 admission、并发/故障恢复与部署运行验收仍遵循全局规则延期至 Stage 10。
 
 此决策只建立职责隔离和最小权限，不代表请求路径已经切换到新身份，也不代表维护 Worker/Scheduler 已启动。
+
+
+### 13.1 Request-path identity implementation evidence (2027-01-01)
+
+The approved `sso_request_runtime` role, migration `0004_sso_request_rate_limit_acl.sql`, exact column-level ACL catalog assertions, and rollback-contained PostgreSQL UPSERT / DELETE-denial probe passed on combined PR #72 HEAD `e2bbb18e7fd33c4c4b56cf645419bbc4614e9e5f`. Push CI Run `53156158041` succeeded; authoritative PR Shared CI Run `53156165366` / Job `164606125898` completed successfully, including TypeScript, Drizzle migration/baseline/history, ACL checks, Unit/PostgreSQL integration tests, and production build. This evidence verifies the static and isolated PostgreSQL contract only. The 21 request routes / 33 calls remain on transitional `calendar_runtime`; no route cutover, Calendar privilege revocation, production SSO App Pool, Worker or Scheduler activation is authorized. Real deployment and runtime acceptance remains `DEFERRED_TO_STAGE_10`.
