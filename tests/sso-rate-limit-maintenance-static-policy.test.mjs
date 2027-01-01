@@ -27,7 +27,7 @@ test("rejects each missing required source or governance fragment", () => {
   };
   for (const [name, fragments] of Object.entries(required)) {
     for (const fragment of fragments) {
-      const mutated = { ...validInput, [name]: validInput[name].replace(fragment, "") };
+      const mutated = { ...validInput, [name]: validInput[name].replaceAll(fragment, "") };
       assert.ok(validateSsoRateLimitMaintenanceStaticContract(mutated).length > 0, name + ": " + fragment);
     }
   }
