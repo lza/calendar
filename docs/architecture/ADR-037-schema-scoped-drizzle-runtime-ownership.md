@@ -314,3 +314,19 @@ ADR-036 §10 的旧单体角色兼容读取契约是 GOV-ARCH-010 双 app runtim
 - G4 自动化合同必须检查：旧 role adapter 的显式临时标识、fail-closed 分支、无 SSO SDK/OIDC/SSO schema projection 泄漏、无 Calendar→SSO 私有 DB import、无第三 pool，以及正式 runtime activation gate 与旧消费者清单的对应关系。
 
 本节只补充 runtime admission，不改变 ADR-037 的连接预算、唯一 migration authority、audit transition exception、saga 或五 package 边界。
+
+## 12. 2027-01-01 — SSO-owned rate-limit cleanup maintenance Job (G0 approved)
+
+用户明确批准：未来 `authRateLimit` 过期桶清理由 **SSO-owned one-shot maintenance Job** 承担，由外部调度器触发，使用 SSO-owned Pool 执行清理，并在任务完成后关闭该 Pool。不得在 Web 实例中运行后台 timer；不得把 SSO-owned `authRateLimit` 表的最终维护责任交给 Calendar。
+
+本决策确定目标 ownership 与执行形态，不授权当前迁移或实现：
+
+1. **Owner**：`authRateLimit` 及其 retention cleanup 属于 SSO。当前 21 个 legacy Route Handler 调用方仍显式使用 root executor；在后续 G4 ownership / runtime admission 完成前，保持现状，不提前切换。
+2. **Trigger / lifecycle**：由 Web 进程之外的外部调度器触发一次性 Job。Job 完成或失败后必须关闭本次 invocation 使用的 SSO Pool；不得依赖 Web 容器常驻、请求流量或进程内 timer。
+3. **Isolation**：Job 只能使用 SSO-owned runtime / Pool，不创建 root Pool、Calendar Pool 或额外长期运行的 worker Pool；遵守 SSO 固定 Pool 预算及 PgBouncer 路由约束。
+4. **Auditability**：每次维护执行必须有可追溯的操作记录。具体 operation key、actor / scheduler identity、结果字段、失败语义及写入方式须在 G1/G2 合同中对齐现有 maintenance inventory 与 audit operation catalog；未经治理不得自行增加事件或扩大 metadata。
+5. **Failure / overlap**：跨 invocation 的并发防护、重复触发语义、部分批次恢复、超时 / 取消、失败退出码及调度重试边界尚未在本 G0 决策中定案，必须在 G1/G2 冻结并由 G3 检查后才能实现。不得把本决策解释为允许无界重试或并发清理。
+6. **Transition**：在 SSO-owned Job 具备对应 G3/G4 验收前，现有 legacy root cleanup 行为不变；Job 与 root cleanup 不得未经设计地双重运行。迁移时必须明确停用旧触发路径及其 48-hour best-effort 清理责任转移。
+7. **Scope boundary**：本决策不改变 48 小时保留窗口，不授权删除其他数据，不改变 AuthAuditEvent append-only 规则，不启用生产 App-owned Pool，也不改变 ADR-037 的共享物理 PostgreSQL / 唯一根级 migration stream 过渡安排。
+
+状态：G0 APPROVED / DOCUMENTED；G1、G2、G3 尚未完成；G4 实现与 CI 验收 PENDING。

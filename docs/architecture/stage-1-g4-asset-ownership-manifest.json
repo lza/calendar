@@ -3,7 +3,7 @@
   "source": {
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
-    "commit": "9ed234e52c253f35f8264db32c649a043996b664",
+    "commit": "46eccfc7e897edbdb3ed73e7d9825d5676d6e207",
     "trackedBlobCount": 513,
     "generatedAt": "2027-01-01",
     "treeTruncated": false
@@ -5687,7 +5687,7 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "2f72be21aff441c9eb6c08a47f33bb3ce313c52f",
+    "auditedHead": "46eccfc7e897edbdb3ed73e7d9825d5676d6e207",
     "auditedAt": "2027-01-01",
     "status": "PARTIAL_OPEN",
     "method": [
@@ -22639,6 +22639,27 @@
         "No production App-owned Route Handler/HTTP process is yet bound to SSO or Calendar App-owned Pool.",
         "No local database or local test execution was performed."
       ]
+    },
+    "rateLimitCleanupMaintenanceJobDecision": {
+      "status": "G0_APPROVED_G1_G3_PENDING",
+      "decision": "ADR-038",
+      "approvedAt": "2027-01-01",
+      "owner": "sso",
+      "execution": "externally scheduled one-shot maintenance Job using the SSO-owned Pool; close the Pool at invocation completion",
+      "prohibited": [
+        "web-instance background timer",
+        "Calendar ownership",
+        "unreviewed parallel execution with legacy root cleanup"
+      ],
+      "currentState": "21 Route Handler consumers remain bound to the transitional legacy root executor; no runtime consumer migration is authorized by this decision",
+      "pendingContracts": [
+        "G1 Job lifecycle, pool budget, shutdown/cancellation/timeout and terminal failure semantics",
+        "G2 scheduler identity, maintenance operation audit record and operation-catalog metadata",
+        "G2 duplicate-trigger/concurrency/idempotency/retry/batch/partial-recovery semantics",
+        "G3 static admission checks and negative tests"
+      ],
+      "implementation": "NOT_IMPLEMENTED",
+      "evidence": "User approval 2027-01-01; ADR-037 §12; ADR-038; Blueprint §130.10.11"
     }
   },
   "auditedHead": "2f72be21aff441c9eb6c08a47f33bb3ce313c52f",

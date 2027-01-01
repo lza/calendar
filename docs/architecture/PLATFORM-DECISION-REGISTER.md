@@ -75,3 +75,6 @@
 
 
 - ADR-037 历史状态词汇：`G3 acceptance PENDING` 曾适用于 PR Shared CI Run 52952188329 / 52952707659 / 52952961625 的前序失败与修复过程；已由精确 PR Shared CI Run `52953230987` 的完整成功取代。G4 runtime acceptance 仍 PENDING。
+
+
+| ADR-038 | SSO 的 `authRateLimit` 过期桶清理由 SSO-owned one-shot maintenance Job 承担，由外部调度器触发，使用 SSO-owned Pool 执行并在任务结束后关闭；禁止在 Web 实例内运行后台 timer，禁止 Calendar 或 legacy root runtime 成为最终 owner | Stage 1 G4 的限流清理 ownership transition；未来 SSO 独立运行环境 | 用户于 2027-01-01 APPROVED 架构方向；G0 DOCUMENTED；G1 生命周期/安全合同、G2 维护操作与审计记录合同、G3 自动化 admission 均 PENDING；不代表 Job、调度器、审计 operation 或生产 App runtime 已实现 |

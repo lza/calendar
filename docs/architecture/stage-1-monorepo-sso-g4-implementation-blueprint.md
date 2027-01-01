@@ -4762,3 +4762,13 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - Committed concurrency/lock/commit-visibility exceptions and four HTTP suites are cross-referenced with DB assertions and fixture cleanup. Recent rate-limit bucket residue in Account Management and OPAQUE HTTP is explicitly recorded as a 48-hour TTL cleanup exception.
 - Whole-program Route → Service → callback → nested helper → DB tracing remains PARTIAL_OPEN outside this bounded caller set, especially computed/dynamic imports and callback-mediated paths. Production App-owned HTTP/authorization acceptance remains PENDING. App-owned runtimes remain test-only.
 - Exact source baseline \`2f72be21aff441c9eb6c08a47f33bb3ce313c52f\`: Push CI Run \`53078017733\` Success (duplicate Shared CI skipped); PR Shared CI Run \`53078021372\` / Job \`164360870051\` Success, 53/53. No local DB or tests were run. PR #72 remains Open / Draft / Unmerged. G4 runtime admission remains PENDING.
+
+
+### 130.10.11 SSO rate-limit cleanup — approved one-shot maintenance ownership
+
+- 用户于 2027-01-01 批准 ADR-038：最终由 SSO-owned one-shot maintenance Job 执行 `authRateLimit.updatedAt < now - 48 hours` 清理；外部 scheduler 触发，Job 使用 SSO-owned Pool，并在 invocation 结束时关闭 Pool。禁止 Web 实例后台 timer，Calendar 不拥有该维护任务。
+- 该批准解决了 §130.10.10 记录的 future SSO cleanup ownership 方向；它不改变当前 21 个 Route Handler 显式传入 legacy root executor 的现状，也不授权现在切换消费者、启用生产 App Pool 或并行运行 root cleanup 与 Job。
+- G0 决策已登记于 ADR-038 / ADR-037 §12。G1 尚需冻结一次性 Job 生命周期、固定 Pool 预算、启动/关闭/取消/超时和失败终态；G2 尚需冻结 scheduler identity、maintenance operation audit record、operation catalog / metadata、并发触发和重复执行语义；G3 尚需增加静态 admission 检查及负向测试。
+- 跨 invocation 单飞/互斥、幂等、分批清理、重试、部分完成恢复、时钟来源和失败退出码均不得从 G0 批准中推断；必须在 G1/G2 明确后才实现。不得在 Web 进程内使用 timer 或 detached Promise。
+- 实现切换前必须证明 legacy root 触发路径已被受控停用，避免双重清理；旧 root Pool 生命周期仍由进程级生命周期管理者负责，不在本工作项中擅自增加隐式 close/retry/recreate。
+- 本节是架构决策和准入边界记录，不代表 scheduler、Job、audit operation、schema、route、runtime consumer 或生产部署已经实现。
