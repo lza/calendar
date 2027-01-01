@@ -220,3 +220,8 @@ The existing Drizzle ownership gate now reads the five relevant source files and
 ## 11. 全项目真实运行验收统一后置的适用修订（2027-01-01）
 
 用户批准将真实运行验收统一留到阶段 10。故本 ADR 原 §§6.6、6.7、6.8、§7 与 §8 中要求在当前 G4 完成真实 PostgreSQL 并发/锁竞争、OIDC/JWKS 实际联调、故障注入、规模/timeout 实测或部署运行验收的条款，均调整为最终验收债务，不再作为当前 G4 阶段关闭的前置条件。当前 G4 必须交付 Worker/OIDC 源码、schema/ACL 与静态契约、审计 metadata allowlist、操作目录和治理追踪；允许静态、类型、unit/fixture 等非真实环境检查。真实 OIDC/JWKS、数据库并发与 advisory-lock 竞争、真实 DELETE/回滚、运行时故障注入、规模/timeout 实测、Scheduler 调度与部署运行验证均标记 DEFERRED_TO_STAGE_10。Worker operation catalog 的 implementationStatus 保持 planned，直到最终真实运行验收全部完成；源码存在或静态 CI 通过均不得提升状态。旧 request-path cleanup 与生产 App Pool 仍按既有受控切换边界保持不变。
+
+
+## 12. G4 source/static contract acceptance evidence (2027-01-01)
+
+PR #74 HEAD `1b50baefa3205bcb0392f1dcf89d6d60846de7c3` passed Shared CI Run `53135167200` / Job `164540293046` (61/61 steps). This verifies the Worker/OIDC source contract, strict type checks, audit metadata/catalog coverage, schema ownership, ACL/migration assertions, static policy coverage, existing unit/PostgreSQL integration tests, and production build. The maintenance operation remains `planned`; no live Worker or Scheduler was started. Real OIDC/JWKS provider exchange, Worker invocation, concurrent cleanup/advisory-lock contention, actual DELETE/rollback/audit atomicity, scheduler retry/cancellation/timeout, Pool shutdown failure injection, representative scale/timeout, and deployment/runtime acceptance remain `DEFERRED_TO_STAGE_10`.

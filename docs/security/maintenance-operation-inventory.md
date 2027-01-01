@@ -141,3 +141,8 @@ The following are DEFERRED_TO_STAGE_10: real issuer/JWKS exchange and token veri
 
 
 The new source-only static contract checker and its pure policy module are classified as read-only governance tooling in the canonical maintenance inventory. They do not invoke the Worker, contact an identity provider, open a database connection, or establish runtime acceptance.
+
+
+## GOV-ARCH-010 G4 Worker/OIDC source/static contract CI evidence (2027-01-01)
+
+PR #74 HEAD `1b50baefa3205bcb0392f1dcf89d6d60846de7c3` passed Shared CI Run `53135167200` / Job `164540293046` (61/61 steps). This verifies source/static contracts, type safety, audit metadata/catalog, migration and ACL assertions, unit and existing PostgreSQL integration suites, and Next.js production build. It does not verify live OIDC/JWKS, Worker invocation, scheduler behavior, PostgreSQL cleanup concurrency, rollback/audit atomicity under Worker failures, shutdown failure injection, scale/timeout, or deployment. These remain DEFERRED_TO_STAGE_10; operation status remains planned.
