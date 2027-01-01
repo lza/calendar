@@ -22738,7 +22738,7 @@
     },
     "authAuditEventOwnershipDecision": {
       "status": "G4_TARGET_OWNERSHIP_APPROVED_IMPLEMENTATION_PENDING",
-      "decision": "ADR-038 §8 / user approval 2027-01-01",
+      "decision": "ADR-038 §9 / user approval 2027-01-01",
       "table": "public.\"AuthAuditEvent\"",
       "owner": "sso",
       "history": "Preserve the existing physical table, primary key space, every historical row and existing event semantics; no copy, rebuild, replacement or parallel audit table.",
@@ -22750,7 +22750,8 @@
       "schemaAuthority": "One canonical SSO-owned Drizzle table definition; never duplicate AuthAuditEvent declarations in SSO and Calendar projections.",
       "migration": "Forward-only additive migration in the single root Drizzle Kit stream; preserve historical records and add durable workload actor, operation key, runId, invocationId and attempt fields/constraints as required by ADR-038 G2.",
       "exit": "Stage 6/7 revoke Calendar direct access only after Calendar Outbox -> SSO audit receiver is implemented and accepted.",
-      "implementation": "NOT_IMPLEMENTED"
+      "implementation": "NOT_IMPLEMENTED",
+      "references": "ADR-038 §9; ADR-037 §10"
     }
   },
   "auditedHead": "14a523a76708e1665dc353e508f8bb9cf6ffa9b8",

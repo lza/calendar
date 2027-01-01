@@ -34,7 +34,7 @@
 
 - 每次 invocation 执行且等待一个有界、单条 PostgreSQL DELETE statement；不使用 detached Promise，不把清理错误降级为 best-effort 成功。
 - 保留现有 48 小时 retention 语义：仅删除 `updatedAt` **严格早于**本次 invocation cutoff 的桶；恰好等于 cutoff 的记录不得删除。
-- 为兼容当前实现，cutoff 在执行该 DELETE 前仅计算一次，采用 UTC wall-clock `Date.now() - 48h`；不得在批次/行之间重新计算。当前 `updatedAt` 由 PostgreSQL `NOW()` 写入，应用时钟与数据库时钟偏差是已知差异。将来改为数据库时钟必须作为明确的 G2 决策并增加边界测试，不能在实现时静默改变。
+- G1 初始合同曾暂定使用应用 UTC wall-clock `Date.now() - 48h`；该临时约定已被用户批准的 G2 §6.5 明确取代。最终实现必须在已取得 transaction-scoped advisory lock 的清理事务中读取一次 PostgreSQL `clock_timestamp()`，以 DB time − 48h 形成 cutoff；不得使用应用 host clock 或 transaction-start `NOW()`，同一 DELETE 只使用该 cutoff。
 - G1 保留单条 DELETE，不做分批、分页或跨批次 checkpoint；该 statement 的失败不得报告成功。若未来规模证据要求分批，必须在 G2 重新评估原子性、恢复和审计语义。
 - 清理不是授权判定。Job 失败不得改变限流请求的 fail-closed 行为，也不得删除 48 小时以内的桶或其他数据。
 
@@ -158,7 +158,7 @@ G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event sc
 - G4：PENDING；OIDC token 实际验证、SSO audit schema/migration、advisory-lock SQL、Job/Scheduler runtime、真实 PostgreSQL 故障注入与规模/timeout 实测均未实施。
 
 
-## 8. G4 ownership decision — existing AuthAuditEvent remains one SSO-owned ledger
+## 9. G4 ownership decision — existing AuthAuditEvent remains one SSO-owned ledger
 
 用户于 2027-01-01 批准以下 G4 所有权决策：
 
