@@ -4,10 +4,10 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "46eccfc7e897edbdb3ed73e7d9825d5676d6e207",
-    "trackedBlobCount": 513,
+    "trackedBlobCount": 514,
     "generatedAt": "2027-01-01",
     "treeTruncated": false,
-    "inventoryBaselineNote": "source.commit / source.trackedBlobCount 保留原始递归审查快照；后续新增治理文档按 entries 与 summary 增量登记。ADR-038 是该快照后的一个 post-baseline governance addition。"
+    "inventoryBaselineNote": "source.commit identifies the original recursive inventory snapshot; source.trackedBlobCount and summary.trackedBlobCount both reflect the current tracked-path inventory. The original snapshot contained 513 tracked blobs; ADR-038 is the single post-baseline governance addition now included in the 514-entry inventory."
   },
   "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated test-only App-owned Drizzle Pool lifecycle scaffolding with intentionally empty schema projections. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver.",
   "ownerValues": [
