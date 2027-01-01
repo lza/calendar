@@ -81,7 +81,7 @@
 1. 固定 operation key：`maintenance.authratelimit.cleanup`。该操作必须登记在版本化 maintenance operation inventory 和 canonical audit operation catalog；目录发现/检查范围必须覆盖 `apps/sso` 中的 app-owned maintenance entrypoint，不能只发现 root `scripts/`。
 2. 定义受控事件阶段：`STARTED`、`SUCCEEDED`、`FAILED`、`SKIPPED_OVERLAP`。它们是同一 operation 的受控事件语义；具体 canonical eventType 常量、schema version 与 migration 在后续实现准入中按本合同落地，不得由实现者临时拼写或绕过 catalog。
 3. 每个 Scheduler run 有稳定 `runId`；每次实际进程尝试有唯一 `invocationId` 与单调 attempt number。actor、operation、run、invocation、attempt、结果码、cutoff 和删除数量必须可追溯。审计字段采用显式 schema/列与 metadata allowlist，不允许任意 JSON。
-4. `STARTED` 事件必须先持久化并提交；写入失败时不创建 Pool、不执行 DELETE。后续清理事务必须先取得数据库单飞锁，再执行删除；`SUCCEEDED` 事件与 DELETE 在同一 PostgreSQL 事务中提交，审计写入失败必须回滚 DELETE。
+4. `STARTED` 事件必须在 OIDC identity validation 与 SSO Pool 成功创建后、DELETE 之前持久化并提交；写入失败时不得执行 DELETE，并按 G1 生命周期合同 await 关闭已创建 Pool。后续清理事务必须先取得数据库单飞锁，再执行删除；`SUCCEEDED` 事件与 DELETE 在同一 PostgreSQL 事务中提交，审计写入失败必须回滚 DELETE。
 5. 若取得锁后清理失败，回滚清理事务，再用独立事务追加 `FAILED` 终态事件。若无法写入失败事件，原始业务失败仍必须传播，且该 run 保留可见的未完成 `STARTED` 记录；审计失败不能覆盖原始错误。若清理、失败审计和 Pool close 同时失败，必须以确定顺序的 AggregateError 保留全部原始错误。
 6. 无法取得单飞锁时，不执行 DELETE；追加 `SKIPPED_OVERLAP` 终态记录并正常关闭 Pool，返回非失败的 skipped 结果。若该事件写入失败，invocation 失败。
 7. 审计事件必须追加写入；runtime 不得 UPDATE / DELETE / TRUNCATE 审计记录。成功终态与清理同事务；审计故障不得被吞掉或以普通日志替代。

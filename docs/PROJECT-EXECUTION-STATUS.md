@@ -8031,3 +8031,9 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 同步更新 ADR-038 §6、Blueprint §130.10.11、PLATFORM-DECISION-REGISTER、中央追踪矩阵、Manifest 与本台账；Manifest 保持 514 tracked blobs / 0 REVIEW_REQUIRED。Document Status Registry 中 ADR-038 继续 AUTHORITATIVE。
 - 本工作包仅更新架构/治理文档；没有修改源码、schema、migration、route、tests、Scheduler、Worker、operation catalog 或生产配置。21 个 Route Handler 仍使用 transitional root executor；legacy cleanup 保持原样；没有启用新 Job。
 - G2 APPROVED / DOCUMENTED；G3 admission fixtures / checks PENDING；G4 SSO audit schema/runtime ownership migration、Scheduler adapter 与 Job runtime PENDING。PR #72 保持 Open / Draft / Unmerged；本次提交必须等待精确 SHA 的 Push CI 与 PR Shared CI。
+
+## 2027-01-01 — GOV-ARCH-010 G2 audit-start ordering clarification
+
+- 内部一致性复核发现 ADR-038 §6.2.4 对 STARTED 审计失败路径的表述可能被误读为 Pool 创建前写审计，与 G1 的 SSO-owned Pool 生命周期不一致。
+- 已澄清顺序：先验证 OIDC workload identity，再创建唯一 SSO Pool；随后持久化并提交 STARTED，只有 STARTED 成功后才允许 DELETE。STARTED 写入失败时不执行 DELETE，并按 G1 合同 await 关闭已创建 Pool。
+- 该修正不改变已批准的 G2 安全/审计语义，也未引入额外 Pool、外部审计连接或实现代码；G2 文档包仍等待精确 HEAD 的 PR Shared CI。
