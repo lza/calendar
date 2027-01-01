@@ -5687,8 +5687,8 @@
     }
   ],
   "reviewAudit": {
-    "auditedHead": "313880ad2e8bffad8798762d5cc6e649478821d5",
-    "auditedAt": "2026-12-30",
+    "auditedHead": "2f72be21aff441c9eb6c08a47f33bb3ce313c52f",
+    "auditedAt": "2027-01-01",
     "status": "PARTIAL_OPEN",
     "method": [
       "Recursive Git tree inspection at audited HEAD 915ddefdb7c9f2285f2a607008ebed98ddc21517; tree is not truncated and contains 475 tracked blobs.",
@@ -22182,8 +22182,8 @@
       }
     },
     "rateLimitCleanupAndIntegrationExceptionAudit": {
-      "status": "DIRECT_RATE_LIMIT_CALLERS_DOCUMENTED; CURRENT_LEGACY_ROOT_CLEANUP_OWNER_IDENTIFIED; FUTURE_SSO_CLEANUP_LIFECYCLE_OPEN; TEST_EXCEPTION_INVENTORY_DOCUMENTED; PER_CASE_MATRIX_PARTIAL_OPEN",
-      "auditedHead": "9ed234e52c253f35f8264db32c649a043996b664",
+      "status": "21_DIRECT_RATE_LIMIT_CALLERS_VERIFIED; 14_CONCURRENCY_EXCEPTION_SUITES_CASE_CROSSWALKED; FOUR_HTTP_SUITES_CLEANUP_REVIEWED; FUTURE_SSO_CLEANUP_LIFECYCLE_OPEN; PRODUCTION_APP_HTTP_ACCEPTANCE_PENDING",
+      "auditedHead": "2f72be21aff441c9eb6c08a47f33bb3ce313c52f",
       "auditedAt": "2027-01-01",
       "rateLimit": {
         "sourceFile": {
@@ -22192,19 +22192,43 @@
         },
         "cleanup": {
           "counter": "module-local cleanupCounter; process-local",
-          "cadence": "after every 100 consumed buckets, including denied requests",
+          "cadence": "module-local process counter increments after every consumed bucket, including denied requests and transaction-executor calls; cleanup launches only when counter % 100 === 0 and the current executor is exactly applicationDb",
           "executorGuard": "strict object identity database === applicationDb",
           "operation": "detached best-effort DELETE authRateLimit rows with updatedAt older than 48 hours",
           "transactionBoundary": "outside the caller business transaction; transaction executors do not schedule cleanup",
-          "promiseLifecycle": "not retained or awaited; errors silently caught; no single-flight guard or drain hook",
+          "promiseLifecycle": "detached Promise is neither retained nor awaited; failures are silently caught; no single-flight guard or drain hook",
           "rootPoolLifecycle": "lib/db/client.ts exports the process-global root Pool but no explicit close/drain lifecycle",
-          "futureOwner": "SSO runtime must own or explicitly delegate cleanup before rate-limit consumers move to its Pool; Calendar must not own SSO authRateLimit cleanup",
+          "futureOwner": "OPEN: before callers move to the SSO Pool, choose an SSO-owned drainable runtime task or an externally scheduled one-shot SSO maintenance Job with auditable operation record; Calendar must not own AuthRateLimit cleanup",
           "limitations": [
             "No runtime behavior was changed",
             "No test directly injects cleanup success/failure or process shutdown while cleanup is pending"
           ]
         },
         "routeCallers": [
+          {
+            "path": "app/api/account/avatar/route.ts",
+            "sha": "612e8659feb57d97d9ad69fb261b39dc7e92d8e9"
+          },
+          {
+            "path": "app/api/account/devices/[deviceId]/route.ts",
+            "sha": "44c17deab4d937bb202cd2ea8977c0bca364adec"
+          },
+          {
+            "path": "app/api/account/devices/route.ts",
+            "sha": "77b2d6043b8d52c1c5d6be66237d4dcf01ecf79e"
+          },
+          {
+            "path": "app/api/account/opaque-recovery-codes/route.ts",
+            "sha": "42534db0d2ec559cd4358f44a7a42f506fe96a4e"
+          },
+          {
+            "path": "app/api/account/password/route.ts",
+            "sha": "1adf2ed26a9283f44169d0d9577421e3ac6c4da4"
+          },
+          {
+            "path": "app/api/account/profile/route.ts",
+            "sha": "fdce15e729a1ec86772c093c8ed28e579ae5510e"
+          },
           {
             "path": "app/api/auth/device-enrollment/finish/route.ts",
             "sha": "321162d50ddd8a52e7621f8d5b12739c4795fff0"
@@ -22266,8 +22290,8 @@
             "sha": "41bff1d932752a8b2a11104fec2674a02a5db959"
           }
         ],
-        "routeCallerCount": 15,
-        "routeCallerDisposition": "All 15 direct auth/recovery Route Handler callers explicitly pass the transitional root db singleton (some as drizzleDb); logout declares no rate-limit bucket."
+        "routeCallerCount": 21,
+        "routeCallerDisposition": "All 21 direct Route Handler files explicitly pass the transitional root db singleton: 15 authentication/recovery callers plus six account callers (avatar, password, profile, devices list, device revoke and OPAQUE recovery codes). No caller is yet bound to an App-owned Pool; logout declares no rate-limit bucket."
       },
       "testInventory": {
         "integrationSuiteCount": 31,
@@ -22428,10 +22452,10 @@
             "sha": "b5ce5ab8fcedfd3f417538721df5a315b67bf3c0",
             "behavior": "explicit owner Database; one transaction; removes SSO and Calendar user-owned rows; deliberately preserves AuthAuditEvent"
           },
-          "rateLimitKeys": "unique authRateLimit test keys are explicitly deleted in finally",
+          "rateLimitKeys": "Service-level unique authRateLimit test keys are deleted in finally. Account Management HTTP leaves route-generated rate-limit buckets. OPAQUE HTTP deletes explicit rate-limit assertion keys, but ordinary route requests can leave recent buckets. These have no User FK and are not removed by deleteUserFixtures; the 48-hour best-effort cleanup eventually removes them.",
           "passwordResetEmailControl": "global singleton control row is restored in finally",
           "keyRotationFixtures": "created AuthKeyRotation and OpaqueServerKeyVersion rows are deleted in finally",
-          "http": "child process stopped and user fixtures deleted in finally; OPAQUE suite also closes SMTP sink and removes temporary key directory/build output",
+          "http": "All four child processes are stopped and user/domain fixtures are cleaned in finally. Account Management and OPAQUE HTTP can retain recent route-generated AuthRateLimit buckets; Calendar admin/user do not exercise these rate-limit handlers. OPAQUE HTTP also closes SMTP sink and removes temporary key directory/build output.",
           "auditTriggers": {
             "setup": {
               "path": "tests/helpers/install-audit-failure-trigger.ts",
@@ -22457,29 +22481,167 @@
             "path": "tests/helpers/with-rollback-transaction.ts",
             "sha": "c9221d1104c6e017bbe45577f67ece40ae0ad4d5",
             "contract": "app-neutral; exact owner DB required; no root import/fallback"
+          },
+          "httpRateLimitResidue": {
+            "accountManagement": "Route-generated AuthRateLimit buckets are not explicitly deleted in finally; deleteUserFixtures does not remove them.",
+            "opaqueLogin": "Explicit seeded rate-limit assertion keys and disabled-route keys are deleted; ordinary route traffic can leave recent IP/user/email/transaction/challenge buckets.",
+            "tableSemantics": "AuthRateLimit has no User FK; retained rows are removed only by best-effort 48-hour cleanup or disposable test database teardown.",
+            "impact": "CI uses a disposable PostgreSQL database per run and identifiers are test-specific; persistent manually managed test databases can accumulate recent rows until cleanup runs."
           }
-        }
+        },
+        "caseLevelExceptionCrosswalk": [
+          {
+            "suite": "tests/auth-persistence.integration.test.ts",
+            "cases": [
+              "recovery challenge is consumed exactly once under concurrent requests",
+              "recovery rejects a challenge that expires while waiting for the challenge lock",
+              "recovery rejects a session that expires while waiting for the session lock",
+              "device revocation waits for an in-flight recovery transaction and then invalidates its state",
+              "key rotation records require KEK endpoints and only one in-flight rotation",
+              "concurrent key rotation starts have one winner and reject serialization conflicts",
+              "user session revocation serializes with a concurrent session creation",
+              "rate limit bucket increments atomically under concurrent PostgreSQL requests",
+              "rate limit bucket resets atomically after its database window expires",
+              "concurrent password reset requests reserve at most one token per cooldown"
+            ],
+            "postconditions": "single-winner challenge/session state; lock-wait expiry revalidation; revoked device/session/channel state; one active key rotation; 40 requests produce exactly seven allowed and persisted count 40; one reset token per cooldown",
+            "cleanup": "deleteUserFixtures for user fixtures; explicit rotation/version and unique rate-limit key deletion; immutable audit rows retained"
+          },
+          {
+            "suite": "tests/auth-session-version.integration.test.ts",
+            "cases": [
+              "legacy session persistence serializes with credential changes on the User row"
+            ],
+            "postconditions": "credentialVersion changes while User lock is held; stale session persistence rejects AUTH_CREDENTIAL_CHANGED and no Session remains",
+            "cleanup": "deleteUserFixtures in finally; immutable audit rows retained"
+          },
+          {
+            "suite": "tests/calendar-data.integration.test.ts",
+            "cases": [
+              "concurrent annual schedule imports serialize to one active version per country and year",
+              "concurrent statutory rule imports serialize updates to the effective timeline",
+              "concurrent annual schedule activations serialize across different administrators",
+              "concurrent statutory rule activations serialize across different administrators"
+            ],
+            "postconditions": "active annual version and statutory effective timeline invariants hold after independent concurrent transactions",
+            "cleanup": "withUsers deletes User and imported Calendar-owned rows in finally; audit rows retained"
+          },
+          {
+            "suite": "tests/device-enrollment-finish.integration.test.ts",
+            "cases": [
+              "concurrent completion of one challenge creates exactly one device"
+            ],
+            "postconditions": "one device winner; challenge consumed; Session bound; one success audit",
+            "cleanup": "committed fixture removed by deleteUserFixtures in finally"
+          },
+          {
+            "suite": "tests/device-enrollment-issuance.integration.test.ts",
+            "cases": [
+              "concurrent issuance leaves exactly one pending challenge",
+              "concurrent logout and enrollment issuance never leave a pending challenge"
+            ],
+            "postconditions": "one pending challenge after concurrent issuance; logout race ends with revoked Session and zero pending challenge",
+            "cleanup": "committed User/Session fixture removed by deleteUserFixtures in finally"
+          },
+          {
+            "suite": "tests/opaque-account-recovery-completion.integration.test.ts",
+            "cases": [
+              "OPAQUE recovery completion locks devices before sessions to match device revocation order",
+              "recovery finish is single-use under concurrent submissions"
+            ],
+            "postconditions": "lock wait proves device-before-session ordering; one finish advances credentialVersion once and appends one success audit",
+            "cleanup": "close(f) invokes deleteUserFixtures in finally; audit rows retained"
+          },
+          {
+            "suite": "tests/opaque-account-recovery-email.integration.test.ts",
+            "cases": [
+              "concurrent email confirmation attempts have one winner",
+              "concurrent recovery start requests serialize per user and leave only one active transaction"
+            ],
+            "postconditions": "one token consumer and one verification audit; two starts leave one PENDING_EMAIL and one REVOKED recovery, only active token confirms",
+            "cleanup": "explicit transaction deletes tokens/recoveries/sessions/credentials/User in finally; audit rows retained"
+          },
+          {
+            "suite": "tests/opaque-login-state.integration.test.ts",
+            "cases": [
+              "OPAQUE login state is encrypted, identity-bound, short-lived, and consumed exactly once"
+            ],
+            "postconditions": "committed fixture supports concurrent starts/consumes; one state remains consumable; delayed expiry is sampled after User lock; tampered state remains consumed",
+            "cleanup": "deleteUserFixtures and temporary key file/directory removed in finally"
+          },
+          {
+            "suite": "tests/opaque-recovery-code-consumption.integration.test.ts",
+            "cases": [
+              "concurrent attempts to consume the same recovery code have one winner"
+            ],
+            "postconditions": "one consume winner, exactly one consumed code and one OPAQUE_RECOVERY_CODE_CONSUMED audit",
+            "cleanup": "closeFixture removes committed user-owned fixtures in finally"
+          },
+          {
+            "suite": "tests/opaque-recovery-code-store.integration.test.ts",
+            "cases": [
+              "concurrent rotations using the same one-time proof allow only one winner"
+            ],
+            "postconditions": "only one concurrent rotation accepts the one-time proof and replaces the code set",
+            "cleanup": "withOpaqueCredential removes committed user-owned fixtures in finally"
+          },
+          {
+            "suite": "tests/opaque-recovery-registration.integration.test.ts",
+            "cases": [
+              "concurrent recovery registration starts leave exactly one pending challenge"
+            ],
+            "postconditions": "two accepted starts leave exactly one unconsumed challenge for the recovery",
+            "cleanup": "close(f) removes committed user-owned fixtures in finally"
+          },
+          {
+            "suite": "tests/opaque-registration-challenge.integration.test.ts",
+            "cases": [
+              "concurrent OPAQUE registration starts replace the previous pending challenge",
+              "concurrent OPAQUE registration finish attempts have exactly one winner"
+            ],
+            "postconditions": "one current pending challenge after starts; one finish winner",
+            "cleanup": "withUsers deletes committed users and user-owned fixtures in finally"
+          },
+          {
+            "suite": "tests/opaque-login-completion.integration.test.ts",
+            "cases": [
+              "OPAQUE login completion consumes challenges once and persists sessions only after protocol and version checks"
+            ],
+            "postconditions": "concurrent completion has exactly one success and exactly one Session",
+            "cleanup": "deleteUserFixtures removes committed users/children in finally; audit rows retained"
+          },
+          {
+            "suite": "tests/password-reset-email-control.integration.test.ts",
+            "cases": [
+              "global password reset email budget is atomic across concurrent requests",
+              "SMTP breaker opens, permits one half-open probe, and recovers only after probe success"
+            ],
+            "postconditions": "40 reservations admit exactly the configured budget; 12 half-open probes permit one and reject 11; successful probe resets breaker state",
+            "cleanup": "shared singleton control row reset in finally"
+          }
+        ]
       },
       "ciEvidence": {
-        "commit": "9ed234e52c253f35f8264db32c649a043996b664",
-        "pushRunId": 53075525481,
+        "commit": "2f72be21aff441c9eb6c08a47f33bb3ce313c52f",
+        "pushRunId": 53078017733,
         "pushConclusion": "success",
         "pushSharedCiJobConclusion": "skipped",
-        "prSharedCiRunId": 53075529818,
-        "prSharedCiJobId": 164352885266,
+        "prSharedCiRunId": 53078021372,
+        "prSharedCiJobId": 164360870051,
         "prSharedCiConclusion": "success",
         "completedSteps": 53,
         "failedSteps": 0
       },
       "limitations": [
         "Bounded source review; not a compiler-derived whole-program graph for computed/dynamic imports or all callback-mediated service edges.",
-        "Suite-level rollback-helper membership does not classify every individual test case; case-level concurrency/commit/cleanup crosswalk remains partial.",
+        "Exception-bearing concurrency/committed-fixture cases are now named with DB postconditions and cleanup; ordinary rollback cases remain grouped by the exact owner-DB transaction helper rather than individually enumerated.",
+        "Four HTTP suites retain append-only AuthAuditEvent rows by design; Account Management and OPAQUE HTTP can also retain recent AuthRateLimit rows until the 48-hour best-effort cleanup.",
         "No production App-owned Route Handler/HTTP process is yet bound to SSO or Calendar App-owned Pool.",
         "No local database or local test execution was performed."
       ]
     }
   },
-  "auditedHead": "9ed234e52c253f35f8264db32c649a043996b664",
+  "auditedHead": "2f72be21aff441c9eb6c08a47f33bb3ce313c52f",
   "auditedAt": "2027-01-01",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",
