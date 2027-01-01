@@ -1,6 +1,6 @@
 # ADR-038：SSO rate-limit cleanup one-shot maintenance Job
 
-- 状态：**G0 APPROVED；G1 LIFECYCLE / FAILURE CONTRACT APPROVED（用户于 2027-01-01 批准）**
+- 状态：**G0 / G1 / G2 APPROVED AND DOCUMENTED（用户于 2027-01-01 批准）；G3 / G4 PENDING**
 - 适用范围：Stage 1 G4 / GOV-ARCH-010；未来 SSO-owned rate-limit maintenance Job
 - 关联：ADR-037 §§4、5、12；ADR-033；ADR-005；GOV-ARCH-010；Blueprint §130.10.10–§130.10.11
 - 决策边界：本文冻结目标所有权与一次性执行生命周期；不代表 Job、SSO schema/runtime ownership、scheduler、审计操作或生产运行已实现。
@@ -65,18 +65,67 @@
 - 把 Job 的普通日志当作持久化 AuditEvent，或在 G2 未批准前自行增加 audit event / operation key。
 - 将本合同视为已实现、已部署或已通过 runtime CI。
 
-## 6. G2 尚待冻结的独立合同
+## 6. G2 已批准：Scheduler、审计、并发、重试与数据库时钟合同
 
-G1 已固定单次 invocation 的生命周期与失败语义；以下事项不得从 G1 推断：
+用户于 2027-01-01 批准本节全部设计边界。G2 仅冻结合同和后续准入要求，不代表 Scheduler、Worker、审计 schema、migration、operation catalog entry 或生产 runtime 已实现。
 
-1. **Scheduler identity / authentication**：谁有权触发 Job、如何验证触发来源、如何防止非授权调用。
-2. **Audit operation contract**：actor/scheduler identity、operation key、结果分类、metadata allowlist、审计写入方式、审计失败是否阻止 Job 成功，以及与现有 maintenance inventory / operation catalog 的关系。
-3. **跨 invocation 并发与重复触发**：是否由 Scheduler concurrency limit、PostgreSQL advisory lock 或 lease/fencing 实现单飞；重复触发如何记录与返回。
-4. **外部重试政策**：Job 自身不重试；Scheduler 是否重试、退避、最大尝试次数、人工重放与告警条件。
-5. **时钟权威与 48h 边界**：是否继续使用应用 UTC wall clock，或迁移到 PostgreSQL `NOW()`；必须有时钟偏差和恰好边界的测试。
-6. **运行规模与批次策略**：单条 DELETE 的耗时/锁影响证据是否足以支持保留单 statement；只有数据规模证据表明需要时才重新考虑批次/checkpoint。
-7. **部署时限参数**：statement/connection timeout、平台硬时限、shutdown grace period 的具体配置与验收值。
+### 6.1 Scheduler workload identity
 
+1. 外部 Scheduler 必须以短期 OIDC workload identity 触发 Job；不得使用静态共享 bearer secret、匿名触发或由请求方自行声明 actor。
+2. Job 在创建 SSO Pool 前验证 OIDC token 签名，并校验配置的 trusted issuer、精确 audience、允许的 subject、有效期（`exp` / `nbf`）及必要的时钟有效性。issuer、audience、subject allowlist 来自受控部署配置，不接受调用方覆盖。
+3. 审计 actor 从已验证的 `(issuer, subject)` 派生，使用明确的 workload actor 类型；不得伪造为 User、Session 或管理员。原始 token、Authorization header、签名材料和环境变量不得进入日志或审计 metadata。
+4. 当前仓库未选定具体 Scheduler / 云厂商；本 ADR 冻结 provider-neutral OIDC 信任合同，不提前绑定平台实现。OIDC 验证失败是永久性安全失败，不执行数据库清理。
+
+### 6.2 Audit operation 与事务语义
+
+1. 固定 operation key：`maintenance.authratelimit.cleanup`。该操作必须登记在版本化 maintenance operation inventory 和 canonical audit operation catalog；目录发现/检查范围必须覆盖 `apps/sso` 中的 app-owned maintenance entrypoint，不能只发现 root `scripts/`。
+2. 定义受控事件阶段：`STARTED`、`SUCCEEDED`、`FAILED`、`SKIPPED_OVERLAP`。它们是同一 operation 的受控事件语义；具体 canonical eventType 常量、schema version 与 migration 在后续实现准入中按本合同落地，不得由实现者临时拼写或绕过 catalog。
+3. 每个 Scheduler run 有稳定 `runId`；每次实际进程尝试有唯一 `invocationId` 与单调 attempt number。actor、operation、run、invocation、attempt、结果码、cutoff 和删除数量必须可追溯。审计字段采用显式 schema/列与 metadata allowlist，不允许任意 JSON。
+4. `STARTED` 事件必须先持久化并提交；写入失败时不创建 Pool、不执行 DELETE。后续清理事务必须先取得数据库单飞锁，再执行删除；`SUCCEEDED` 事件与 DELETE 在同一 PostgreSQL 事务中提交，审计写入失败必须回滚 DELETE。
+5. 若取得锁后清理失败，回滚清理事务，再用独立事务追加 `FAILED` 终态事件。若无法写入失败事件，原始业务失败仍必须传播，且该 run 保留可见的未完成 `STARTED` 记录；审计失败不能覆盖原始错误。若清理、失败审计和 Pool close 同时失败，必须以确定顺序的 AggregateError 保留全部原始错误。
+6. 无法取得单飞锁时，不执行 DELETE；追加 `SKIPPED_OVERLAP` 终态记录并正常关闭 Pool，返回非失败的 skipped 结果。若该事件写入失败，invocation 失败。
+7. 审计事件必须追加写入；runtime 不得 UPDATE / DELETE / TRUNCATE 审计记录。成功终态与清理同事务；审计故障不得被吞掉或以普通日志替代。
+
+### 6.3 跨 invocation 单飞、重复触发与幂等
+
+1. Scheduler concurrency limit 固定为 1，并配置为不排队执行重叠 invocation；若平台语义无法提供严格 no-queue 行为，数据库锁仍是权威防线。
+2. Job 在实际 DELETE 所在的 PostgreSQL transaction 中使用固定、命名空间隔离的 `pg_try_advisory_xact_lock`。不得使用 session-scoped advisory lock；transaction-scoped lock 与 PgBouncer transaction pooling 兼容。锁常量由 operation 定义，不能来自调用方输入。
+3. advisory lock 覆盖“检查已完成 run、读取 cutoff、DELETE、写入 SUCCEEDED”这一事务范围。锁冲突时写入 `SKIPPED_OVERLAP`，不等待锁、不执行第二个清理事务。
+4. Scheduler 重试必须沿用同一个稳定 `runId`，每次进程尝试使用新 `invocationId`。持久化层必须对同一 operation/run 的成功终态实施唯一性约束；若前一次实际已提交成功但 Scheduler 未收到响应，后续 attempt 检测到既有成功终态后以幂等成功结束，不再次删除或产生第二条成功终态。不同 run 的 invocation 仍由 advisory lock 排斥并发。
+5. G4 schema/migration 必须为 workload actor、operation key、runId、invocationId、attempt 和幂等约束提供可验证的持久化表示；不得仅依赖 JSON metadata 查询实现唯一性。
+
+### 6.4 外部重试与结果分类
+
+1. Job 内部不重试；Pool 创建、DELETE、Pool close 均不得由 Job 自行 retry / recreate。
+2. 外部 Scheduler 最多执行 **3 次总尝试（首次执行计入）**；attempt 共享 runId、使用独立 invocationId。退避采用有界指数增长并加入 jitter；具体时间间隔由部署适配配置给出并受 Job / Scheduler 总时限约束。
+3. 仅对暂时性基础设施故障自动重试，例如连接建立失败、可恢复的数据库连接中断、statement/platform timeout 或进程中断。OIDC 身份验证失败、配置错误、operation/schema 未登记、metadata schema 拒绝及审计权限/策略错误属于永久性失败，不自动重试。
+4. `SKIPPED_OVERLAP` 与已成功 run 的幂等重放属于非失败结果，不触发 Scheduler retry。耗尽 3 次尝试仍未成功时告警，并保留 run 的未完成/失败证据；人工重放必须显式创建新的 runId 并留下可信操作记录。
+
+### 6.5 PostgreSQL 时钟与 48 小时 cutoff
+
+1. G2 明确取代 G1 暂定的应用 UTC wall-clock cutoff：权威时钟为 PostgreSQL `clock_timestamp()`。
+2. 在已取得 advisory lock 的清理事务中读取一次 `clock_timestamp()`，以该值减去 48 小时形成本 invocation cutoff；同一事务的 DELETE 仅使用该 cutoff，不在批次、行或重试中重新计算。
+3. 保留严格边界：仅删除 `updatedAt < cutoff`；`updatedAt = cutoff` 必须保留。数据库时间读取、cutoff 计算与边界测试必须覆盖时钟偏差和精确相等场景。
+4. 不使用应用主机时钟决定清理资格；不把 `NOW()` 的 transaction-start 语义误称为 wall clock。清理时间由 PostgreSQL `clock_timestamp()` 权威确定。
+
+### 6.6 规模、单语句与批次策略
+
+1. 保留单条、await 的 PostgreSQL DELETE；G2 不引入批次、分页、checkpoint 或后台队列。
+2. G4 验收必须在隔离 PostgreSQL 中以代表性桶数量测量 statement duration、affected-row count、锁等待/阻塞影响、连接占用和失败回滚；测试数据规模与结果必须记录。
+3. 只有实际测量证明单条 DELETE 不满足有界执行时间或可接受锁影响时，才重新开启批次设计；任何批次化必须另行评审事务、幂等、审计、重试和部分恢复语义，不能在实现时自行改变。
+
+### 6.7 超时与关闭配置关系
+
+1. connection timeout、statement timeout、Job hard timeout、Scheduler invocation deadline 和 Pool shutdown grace period 均必须有限且显式配置。
+2. statement timeout 必须小于 Job hard timeout；Job hard timeout 必须为 statement 结束、错误/审计处置和 Pool close 留出 shutdown grace period；Scheduler deadline 必须覆盖单次 Job hard timeout 与平台调度开销。
+3. 平台强制终止时限必须大于数据库 statement timeout 加上有界 shutdown grace period，并保留必要安全余量。所有配置必须在 G4 部署适配中给出数值、校验不等式和超时注入测试；G2 不臆造跨平台统一秒数。
+4. 任何超时都不得使 Job 报告成功；取消、超时、清理、审计和 close 的多重错误必须按 G1/G2 确定顺序保留。
+
+### 6.8 G2 对后续准入的约束
+
+- G3 必须增加 OIDC trust 正/负 fixtures、operation catalog / maintenance inventory coverage（含 app-owned entrypoint）、workload actor 与 metadata allowlist、STARTED/terminal 审计原子性、审计故障 fail-closed、advisory lock 并发/重复 run 幂等、重试分类、PostgreSQL 精确 cutoff 和 timeout-order 静态/集成门禁。
+- G4 必须先完成 SSO schema/runtime ownership migration 与相应审计 schema/migration，再实现 Scheduler adapter 和 one-shot Job；受控切换前不得运行新 Job 或移除 legacy cleanup。
+- 当前 operation catalog、AuthAuditEvent actor 字段与 SSO schema/runtime 均未完成上述扩展；本 ADR 的批准不允许提前创建 migration、Job、Scheduler 或生产运行配置。
 ## 7. G3 / G4 准入与迁移顺序
 
 - G3 必须对静态所有权、单次 invocation、Pool max=3、无 root/Calendar fallback、await cleanup、所有路径 await close、close terminal failure、无内部 retry/recreate、错误保留、signal/timeout 与退出状态建立正向/负向门禁。
@@ -88,6 +137,6 @@ G1 已固定单次 invocation 的生命周期与失败语义；以下事项不�
 
 - G0：APPROVED / DOCUMENTED；外部 Scheduler + SSO-owned one-shot Job 的目标所有权已批准。
 - G1：APPROVED / DOCUMENTED；单次 invocation、SSO Pool 生命周期、48h cleanup await、terminal failure、close error preservation、cancellation / timeout / exit semantics 已冻结。
-- G2：PENDING；Scheduler identity、审计操作、重复触发/并发、外部重试、时钟权威与规模/批次策略待冻结。
+- G2：APPROVED / DOCUMENTED；OIDC workload identity、maintenance audit operation、transaction-scoped advisory lock、run/invocation 幂等、3 次外部尝试、PostgreSQL `clock_timestamp()`、单条 DELETE 规模验证与 timeout ordering 已冻结（§6）。
 - G3：PENDING；静态 admission checks 与负向 fixtures 尚未实现/验证。
 - G4：PENDING；SSO ownership migration、Job runtime 与实际部署均未实现。

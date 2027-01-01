@@ -4772,4 +4772,11 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - G1 保留当前严格早于 48h cutoff 的清理边界；cutoff 暂按现有 UTC wall-clock 语义在 statement 前计算一次。数据库时钟权威、Scheduler identity、audit operation/catalog/metadata、跨 invocation 单飞与重复触发、外部重试/退避、运行规模与批次策略及部署 timeout 数值留待 G2 明确。
 - G3 尚需增加静态 admission 检查及正负向 fixtures。当前 21 个 Route Handler 仍使用 transitional root executor，root cleanup 仍保持现状；不得在 SSO schema/runtime ownership migration 与受控切换前启动 Job、移除旧 cleanup、启用生产 App Pool 或让两套 cleanup 并行。
 - 实现切换前必须证明 legacy root 触发路径已被受控停用，避免双重清理；旧 root Pool 生命周期仍由进程级生命周期管理者负责，不在本工作项中擅自增加隐式 close/retry/recreate。
+- 用户于 2027-01-01 批准 G2（ADR-038 §6）：Scheduler 使用 provider-neutral 短期 OIDC workload identity；Job 在创建 Pool 前验证签名、issuer、audience、subject allowlist 与 token 有效期；actor 从可信 issuer/subject 派生，禁止调用方自报 actor 或记录原始 token。
+- 固定 audit operation key `maintenance.authratelimit.cleanup`，维护目录与 canonical catalog 必须覆盖 `apps/sso` app-owned maintenance entrypoint。事件阶段为 STARTED / SUCCEEDED / FAILED / SKIPPED_OVERLAP；STARTED 先持久化，DELETE 与 SUCCEEDED 同事务提交，失败回滚后独立写 FAILED，审计失败 fail-closed；无法写失败审计时保留未完成 STARTED 并保留全部原始错误。
+- Scheduler concurrency limit=1 且不排队；PostgreSQL `pg_try_advisory_xact_lock` 是权威单飞机制，使用 transaction-scoped lock 以兼容 transaction pooling。Scheduler retries 共享稳定 runId，每次 attempt 使用唯一 invocationId；持久层对同一 operation/run 的成功终态实施唯一性约束，避免提交成功但响应丢失后的重复删除。
+- 外部 Scheduler 最多 3 次总尝试（含首次），有界指数退避 + jitter；Job 内不重试。只重试暂时性基础设施故障；OIDC、配置、catalog/schema、审计权限或 metadata 拒绝属于永久失败。SKIPPED_OVERLAP 与已成功 run 的幂等重放为非失败。
+- G2 将 G1 暂定应用时钟 cutoff 明确改为 PostgreSQL `clock_timestamp()`：取得锁后读取一次，cutoff=DB time−48h；DELETE 仍严格使用 `updatedAt < cutoff`，相等值保留。单条 DELETE 保留，G4 以代表性数据量验证耗时、锁等待、连接占用和回滚。
+- connection / statement / Job hard / Scheduler deadline / shutdown grace 均必须有界；statement timeout < Job hard timeout，Job hard timeout 为审计处置与 Pool close 留足 grace，平台强制终止时限 > statement timeout + shutdown grace + 安全余量。具体数值由部署适配层给出，不在 G2 伪造统一秒数。
+- G2 已 APPROVED / DOCUMENTED；G3 admission fixtures 与 checks、G4 audit schema/migration、SSO ownership migration、Scheduler adapter 和 Job runtime 仍 PENDING。
 - 本节是架构决策和准入边界记录，不代表 scheduler、Job、audit operation、schema、route、runtime consumer 或生产部署已经实现。

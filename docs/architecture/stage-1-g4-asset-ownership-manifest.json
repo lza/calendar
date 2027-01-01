@@ -5695,7 +5695,7 @@
       "shared": false,
       "splitRequired": false,
       "disposition": "PROPOSED",
-      "note": "GOV-ARCH-010：冻结 SSO rate-limit cleanup one-shot maintenance Job 的 G0/G1 所有权、生命周期、Pool close、失败、取消与超时合同；不代表 Job 已实现。"
+      "note": "GOV-ARCH-010：冻结 SSO rate-limit cleanup one-shot maintenance Job 的 G0/G1 生命周期与失败合同，以及 G2 OIDC workload identity、审计 fail-closed、transaction-scoped advisory lock、runId 幂等、外部重试、PostgreSQL clock_timestamp、单条 DELETE 规模和 timeout ordering；不代表 schema/migration、Job、Scheduler 或生产运行已实现。"
     }
   ],
   "reviewAudit": {
