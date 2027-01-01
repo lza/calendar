@@ -869,3 +869,12 @@ WP0 CLOSED；GOV-API-001为唯一ACTIVE；31/39方法已有默认PR Shared CI HT
 - G0 decision is APPROVED / DOCUMENTED in ADR-037 §12 and ADR-038. This does not change the 21 current legacy-root Route Handler consumers or authorize consumer migration.
 - G1 lifecycle/failure contract, G2 scheduler/maintenance audit identity and operation-catalog contract, and G3 static admission / negative tests remain PENDING. Cross-invocation concurrency, duplicate trigger, retries, batching and partial recovery must not be inferred; freeze them before implementation.
 - No Job, scheduler, schema, audit operation, route, runtime consumer or production App Pool was implemented in this decision-recording pass.
+
+
+## 2027-01-01 — GOV-ARCH-010 G4 AuthAuditEvent consumer and ACL evidence review
+
+- 在精确源码基线 `c88a7c164bbae0170009bad4e2b0a1542588524a` 完成 bounded AuthAuditEvent writer/consumer/transaction/test/ACL evidence review，详见 Blueprint §130.10.14、ADR-038 §9.1 与 Manifest `reviewAudit.authAuditEventG4Evidence`。
+- 当前生产 writer inventory 为 19 个模块（SSO 18、Calendar 1）；Calendar writer 仍绑定 root Drizzle schema/transaction，OPAQUE recovery completion 使用事务内参数化 raw SQL。LOGIN_FAILURE 是显式 best-effort，其余受保护状态写入按各自原子事务语义保留。
+- 未发现生产审计 ledger reader/query API/UI；测试 SELECT/readback 不视为生产 reader。39 API catalog entries 均已标记 implementation verified，但 39/39 outcome coverage 仍 pending。
+- 24 个 rollback-helper PostgreSQL suites、4 个 HTTP suites；fixture cleanup 保留 AuthAuditEvent 历史行。当前 ACL/role provisioning 只覆盖 calendar_runtime/calendar_migrator，尚无 sso_runtime role/ACL/真实测试。
+- 本次仅完成证据与治理文档，不改源码、schema、migration、ACL、测试行为、Scheduler 或 Job。AuthAuditEvent ownership APPROVED；实现仍 PENDING。GOV-ARCH-010 仍为 Stage 1 G4 唯一 ACTIVE 工作项。

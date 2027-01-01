@@ -171,3 +171,22 @@ G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event sc
 7. **过渡权限有明确退出条件。** Stage 6/7 物理数据库分离时，Calendar 必须移除对该表的直接 SELECT / INSERT，改为 Calendar-owned Outbox 与 SSO audit receiver；在 receiver、幂等投递、重试/恢复和 fail-closed 验收完成前，不得提前撤销现有过渡路径或造成审计丢失。
 
 本决策只批准领域 owner、同表保留、数据库身份与过渡 ACL 边界；**不表示** `sso_runtime` role/ACL、schema projection、migration、workload actor columns、Scheduler adapter、maintenance Job 或生产 App Pool 已实现。G4 必须先完成源码消费者与 ACL 证据审查、向前迁移及真实 PostgreSQL 正/负向验收；不得因此提前启用生产 App Pool、并行启用新 Job 或移除 legacy request-path cleanup。
+
+
+## 9.1 G4 当前源码消费者与 ACL 证据审查（source baseline `c88a7c164bbae0170009bad4e2b0a1542588524a`）
+
+本节记录已批准 ownership decision 的当前实现证据；不把批准等同于实现。
+
+- 当前唯一 canonical Drizzle 定义仍位于 `lib/db/schema/auth-security.ts`，表有 8 列：`id`、nullable `userId/sessionId/deviceId`、`eventType`、`result`、`metadata`、`createdAt`；索引为 `(userId, createdAt)` 与 `(eventType, createdAt)`。SSO schema projection 仍为空，Calendar projection 也未声明该表。
+- 当前生产 writer 源文件共 19 个：SSO 域 18 个（`lib/session.ts`、`lib/security/auth-persistence.ts`、`login-audit.ts`、`device-enrollment.ts`、`opaque-login-state.ts`、`opaque-registration.ts`、`opaque-account-recovery-email.ts`、`opaque-recovery-registration.ts`、`opaque-recovery-code-consumption.ts`、`opaque-recovery-code-store.ts`、`opaque-account-recovery-completion.ts`、`password-change.ts`、`password-reset-consumption.ts`、`password-reset-request-audit.ts`、`account-devices.ts`、`account-page-audit.ts`、`account-profile-audit.ts`、`account-registration.ts`）；Calendar 域 1 个（`lib/security/calendar-audit.ts`），由 `lib/calendar-drizzle.ts` 与 `lib/calendar-version-drizzle.ts` 调用。
+- `opaque-account-recovery-completion.ts` 在其业务事务内使用显式参数化 SQL INSERT；其余已识别 writer 使用 Drizzle insert。迁移/重构不得只检查 ORM AST 而漏掉 raw SQL。
+- 事务语义并非统一：登录成功、设备/会话撤销、设备 enrollment、OPAQUE 状态转换、密码变更/重置、账户资料和 Calendar 业务操作保留各自的事务原子性；`login-audit.ts` 的 LOGIN_FAILURE 是显式 best-effort，失败会记录受限错误名并返回 null。必须逐 writer 保留既有语义，不可一概改成同一种 fail-closed wrapper。
+- 当前 bounded production-reader review 未发现业务 Route Handler、页面或服务直接查询审计表；业务服务主要追加。读取发生在测试中，用于断言事件、actor/session/device、metadata 和 rollback。未发现生产 audit query API/UI 或 retention/export consumer；此类治理查询不属于本 G4 迁移。
+- Catalog 当前为 39 API entries（39 个 implementation verified、39 个 outcome coverage pending）、9 个 Server Component sensitive reads、57 个 maintenance script entries；`maintenance.authratelimit.cleanup` 是唯一 planned maintenance operation。operationKey 当前存在于严格 metadata envelope，不是独立列。
+- 测试基线包括 24 个 rollback-helper PostgreSQL integration suites 与 4 个 HTTP suites。普通事务测试通过 owner DB 的外层事务 rollback；并发/跨连接与 HTTP suites 是显式例外。测试 helper `deleteUserFixtures` 故意不删除 AuthAuditEvent，测试审计行保留；临时故障注入 trigger 由 migrator 在测试环境创建，并由 runner 清理。不可变性测试以 `calendar_runtime` 验证 SELECT/INSERT 成功、UPDATE/DELETE/TRUNCATE 与 DDL 失败。
+- 当前 ACL 仍以 `calendar_migrator` 为表 owner；角色 provisioning 只创建 `calendar_migrator` 与 `calendar_runtime`；`0001_audit_ledger_runtime_acl.sql` 只给 `calendar_runtime` SELECT/INSERT，ACL catalog gate 也只验证该角色。尚无 `sso_runtime` role、grant/revoke、专属连接配置或真实正负向测试。SSO runtime 仍 test-only，使用通用 `DATABASE_URL`；SSO schema projection 仍为空。
+- 当前 Drizzle baseline 用于空库初始化；不能把它当成既有数据库的历史迁移。现有表的 ownership/actor-field 变更必须通过唯一 root Drizzle Kit stream 的 forward-only additive migration 完成。既有行的 ID、eventType、result、metadata、createdAt 必须原样保留；旧记录缺少 workload actor/run 字段时不得伪造回填值。不得增加物理 FK。
+- Calendar 过渡 writer 目前仍导入 root aggregate schema 并接受 root transaction。受控迁移时必须按 ADR-037 §10 改为 Calendar 事务内显式限定、参数化 INSERT；不能导入 SSO 私有 schema/client，也不能在本阶段撤销 Calendar SELECT/INSERT。Stage 6/7 才退出该例外并切换 Outbox → SSO receiver。
+- `account-registration.ts` 当前仍在同一 root transaction 写 User、CalendarSettings 与 USER_REGISTERED；ADR-037 已批准同步可恢复 saga，但该源码仍未迁移。不得把当前跨域事务误记为已实现 saga。
+
+**审查结论：** 已形成 AuthAuditEvent 当前 writer、事务语义、测试保留行为、生产读侧、canonical schema、迁移 authority 与 ACL 缺口的证据基线。目标 owner APPROVED；schema projection、sso_runtime、ACL migration、writer/runtime 切换与历史行正负向验收仍 NOT_IMPLEMENTED。下一完整实现包须将 additive migration、单一 SSO schema 定义、role provisioning/ACL/catalog checks、Calendar 过渡 raw SQL writer、全部受影响测试和历史行 preservation acceptance 聚合交付；不得先拆出小型权限 PR 或先切换任何生产消费者。

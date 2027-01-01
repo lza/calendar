@@ -22751,7 +22751,149 @@
       "migration": "Forward-only additive migration in the single root Drizzle Kit stream; preserve historical records and add durable workload actor, operation key, runId, invocationId and attempt fields/constraints as required by ADR-038 G2.",
       "exit": "Stage 6/7 revoke Calendar direct access only after Calendar Outbox -> SSO audit receiver is implemented and accepted.",
       "implementation": "NOT_IMPLEMENTED",
-      "references": "ADR-038 §9; ADR-037 §10"
+      "references": "ADR-038 §9; ADR-037 §10",
+      "evidenceReview": "Completed as bounded source/consumer/transaction/test/ACL evidence review at c88a7c164bbae0170009bad4e2b0a1542588524a; see reviewAudit.authAuditEventG4Evidence and Blueprint §130.10.14. Implementation remains NOT_IMPLEMENTED."
+    },
+    "authAuditEventG4Evidence": {
+      "auditedHead": "c88a7c164bbae0170009bad4e2b0a1542588524a",
+      "auditedAt": "2027-01-01",
+      "status": "BOUNDED_SOURCE_CONSUMER_TRANSACTION_TEST_AND_ACL_REVIEW_COMPLETE",
+      "writerInventory": {
+        "totalModules": 19,
+        "ssoOwned": 18,
+        "calendarOwned": 1,
+        "ssoModules": [
+          "lib/session.ts",
+          "lib/security/auth-persistence.ts",
+          "lib/security/login-audit.ts",
+          "lib/security/device-enrollment.ts",
+          "lib/security/opaque-login-state.ts",
+          "lib/security/opaque-registration.ts",
+          "lib/security/opaque-account-recovery-email.ts",
+          "lib/security/opaque-recovery-registration.ts",
+          "lib/security/opaque-recovery-code-consumption.ts",
+          "lib/security/opaque-recovery-code-store.ts",
+          "lib/security/opaque-account-recovery-completion.ts",
+          "lib/security/password-change.ts",
+          "lib/security/password-reset-consumption.ts",
+          "lib/security/password-reset-request-audit.ts",
+          "lib/security/account-devices.ts",
+          "lib/security/account-page-audit.ts",
+          "lib/security/account-profile-audit.ts",
+          "lib/security/account-registration.ts"
+        ],
+        "calendarModules": [
+          "lib/security/calendar-audit.ts"
+        ],
+        "calendarCallers": [
+          "lib/calendar-drizzle.ts",
+          "lib/calendar-version-drizzle.ts"
+        ],
+        "rawSqlWriter": "lib/security/opaque-account-recovery-completion.ts"
+      },
+      "currentSchema": {
+        "path": "lib/db/schema/auth-security.ts",
+        "columns": [
+          "id",
+          "userId",
+          "sessionId",
+          "deviceId",
+          "eventType",
+          "result",
+          "metadata",
+          "createdAt"
+        ],
+        "indexes": [
+          "AuthAuditEvent_userId_createdAt_idx",
+          "AuthAuditEvent_eventType_createdAt_idx"
+        ],
+        "operationKey": "metadata-only",
+        "workloadColumns": "absent",
+        "canonicalOwner": "root aggregate today; SSO target approved"
+      },
+      "productionReadSide": {
+        "status": "BOUNDED_NO_PRODUCTION_AUDIT_LEDGER_READER_FOUND",
+        "reviewedHistoricalScope": {
+          "routeHandlers": 31,
+          "serverPages": 13,
+          "libraryServices": 21
+        },
+        "productionQueryApi": "not established",
+        "adminQueryUi": "not established",
+        "retentionExportConsumer": "not established",
+        "testReadbacks": "present"
+      },
+      "catalog": {
+        "apiEntries": 39,
+        "implementationVerified": 39,
+        "outcomeCoveragePending": 39,
+        "serverComponentReads": 9,
+        "maintenanceScripts": 57,
+        "plannedMaintenanceOperations": [
+          "maintenance.authratelimit.cleanup"
+        ]
+      },
+      "tests": {
+        "rollbackHelperPostgresSuites": 24,
+        "httpSuites": 4,
+        "fixtureCleanupPreservesAuthAuditEvent": true,
+        "failureInjection": "test-only migrator-installed triggers; runner removes them",
+        "aclTestPrincipal": "calendar_runtime",
+        "assertions": [
+          "SELECT/INSERT allowed",
+          "UPDATE/DELETE/TRUNCATE denied",
+          "DDL denied"
+        ]
+      },
+      "acl": {
+        "tableOwner": "calendar_migrator",
+        "provisionedRoles": [
+          "calendar_migrator",
+          "calendar_runtime"
+        ],
+        "auditAclMigration": "calendar_runtime SELECT/INSERT only",
+        "aclGatePrincipal": "calendar_runtime",
+        "ssoRuntimeRole": "absent",
+        "ssoRuntimeAcl": "absent",
+        "ssoRuntimeConnection": "not established"
+      },
+      "transactionSemantics": {
+        "bestEffort": [
+          "LOGIN_FAILURE"
+        ],
+        "atomicProtectedWrites": [
+          "LOGIN_SUCCESS",
+          "LOGOUT",
+          "DEVICE_REVOKED",
+          "DEVICE_ENROLLMENT_CHALLENGE_ISSUED",
+          "DEVICE_ENROLLED",
+          "OPAQUE registration/recovery/code flows",
+          "PASSWORD_CHANGED",
+          "PASSWORD_RESET_COMPLETED",
+          "PROFILE_UPDATED",
+          "AVATAR_*",
+          "Calendar audit operations"
+        ],
+        "notes": [
+          "password reset request is a direct single-statement INSERT",
+          "OPAQUE recovery completion uses parameterized raw SQL inside its business transaction",
+          "account registration remains legacy cross-domain root transaction; approved saga is not implemented"
+        ]
+      },
+      "migrationConstraints": [
+        "same physical public.AuthAuditEvent and primary-key space",
+        "forward-only additive migration through single root Drizzle Kit stream",
+        "preserve every existing row/id/eventType/result/metadata/createdAt",
+        "no fabricated workload actor/run values for historical rows",
+        "no physical foreign key",
+        "no duplicate SSO/Calendar Drizzle table declaration",
+        "Calendar temporary direct SELECT/INSERT remains until Stage 6/7 Outbox receiver accepted"
+      ],
+      "limitations": [
+        "Bounded source evidence review; does not prove external consumers outside repository or dynamically assembled SQL absent.",
+        "No local database, migration execution or local tests were performed.",
+        "Ownership/schema/runtime/ACL migration and actual sso_runtime positive/negative PostgreSQL acceptance remain NOT_IMPLEMENTED."
+      ]
     }
   },
   "auditedHead": "14a523a76708e1665dc353e508f8bb9cf6ffa9b8",

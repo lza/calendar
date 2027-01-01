@@ -8056,3 +8056,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Existing source state remains unchanged: AuthAuditEvent/AuthRateLimit are still in the root aggregate schema; SSO schema projection remains empty; SSO runtime remains test-only; current ACL migration grants Calendar SELECT / INSERT only. No source/schema/migration/ACL/Job/route/runtime change was made by this approval record.
 - G4 implementation must preserve all historical AuthAuditEvent rows and event semantics, use the single root Drizzle migration stream, add workload actor/operation/run/invocation/attempt as durable fields, and prove append-only ACL and rollback behavior with isolated PostgreSQL tests. No production App Pool, Scheduler or Job is enabled; legacy request-path cleanup remains active until controlled cutover.
 - Manifest remains 517 tracked blobs / 0 REVIEW_REQUIRED (root-tooling=205 / SSO=134 / Calendar=163 / platform-shared=15). PR #72 remains Open / Draft / Unmerged.
+
+
+## 2027-01-01 — GOV-ARCH-010 G4 AuthAuditEvent consumer / transaction / ACL evidence review
+
+- 本轮在精确基线 `c88a7c164bbae0170009bad4e2b0a1542588524a` 完成 AuthAuditEvent bounded source evidence review；详细证据同步至 ADR-038 §9.1、Blueprint §130.10.14、Manifest `reviewAudit.authAuditEventG4Evidence`、Decision Register 与 Traceability。
+- 当前生产 writer inventory 为 19 个模块（SSO 18、Calendar 1）；其中 OPAQUE recovery completion 使用事务内参数化 raw SQL。Calendar writer 仍引用 root aggregate schema/transaction；account registration 仍是旧跨域 root transaction，已批准 saga 尚未实现。
+- 事务语义有差异：LOGIN_FAILURE best-effort；其他身份/凭据/设备/恢复/Calendar 受保护操作按既有事务原子性保留。未发现生产审计 ledger query API/UI；测试 SELECT/readback 不等于生产 reader。
+- 测试库存 24 个 rollback-helper PostgreSQL suites + 4 个 HTTP suites；fixture cleanup 明确保留 AuthAuditEvent。当前 role provisioning 与 ACL gate 只验证 calendar_runtime/calendar_migrator；sso_runtime role/ACL/专属连接和真实 PostgreSQL acceptance 仍未实现。
+- 当前表仍为 root schema 8 列、两个索引；operationKey 只在 metadata；workload actor/runId/invocationId/attempt 列缺失。必须用唯一 root Drizzle stream 做 additive migration，保留所有历史行与既有字段值，不伪造历史 actor；无物理 FK、无平行表/重建。
+- 本次只更新证据与治理文档；没有本地 DB、迁移或本地测试执行声明，也没有源码/schema/migration/ACL/Job/Scheduler 实现变更。AuthAuditEvent owner decision APPROVED；G4 implementation PENDING。GOV-ARCH-010 仍是 Stage 1 G4 唯一 ACTIVE 工作项。

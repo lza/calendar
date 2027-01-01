@@ -4802,3 +4802,17 @@ If that contract cannot be implemented within the approved G4 boundaries without
 - Calendar 直接访问是限期过渡例外；Stage 6/7 必须退出并改用 Calendar Outbox → SSO audit receiver。该决策不授权现在删除 Calendar ACL、切换 21 个 root-bound rate-limit consumers、启用生产 App Pool、启动 Scheduler/Job 或移除旧 request-path cleanup。
 - 现有源码证据：`AuthAuditEvent` 与 `AuthRateLimit` 仍在 root aggregate schema；`apps/sso/db/schema/index.ts` 仍为空；`apps/sso/db/runtime.ts` 仍仅允许隔离测试环境；当前 ACL migration 只授予 `calendar_runtime` SELECT / INSERT。以上是 G4 实施前状态，不是已迁移结果。
 - 当前 G4 准入下一步：完整审查 AuthAuditEvent 的所有写入/读取/测试/fixture/maintenance consumers 与 ACL owner；形成 additive migration、SSO schema projection、runtime identity grant/revoke、append-only catalog tests 和 historical-row preservation tests 的同一完整工作包。Pool/transaction/rollback、逐测试 rollback 与真实 HTTP/commit-visibility exceptions 仍按 GOV-ARCH-010 原有验收顺序执行。
+
+
+## 130.10.14 G4 — AuthAuditEvent consumer / transaction / test / ACL evidence review (2027-01-01)
+
+- 审查基线：`c88a7c164bbae0170009bad4e2b0a1542588524a`；仅源码与文档审查，没有本地数据库连接、迁移执行或本地测试声明。
+- 生产写入源共 19 个模块：SSO 18 个（`lib/session.ts`、`lib/security/auth-persistence.ts`、`login-audit.ts`、`device-enrollment.ts`、`opaque-login-state.ts`、`opaque-registration.ts`、`opaque-account-recovery-email.ts`、`opaque-recovery-registration.ts`、`opaque-recovery-code-consumption.ts`、`opaque-recovery-code-store.ts`、`opaque-account-recovery-completion.ts`、`password-change.ts`、`password-reset-consumption.ts`、`password-reset-request-audit.ts`、`account-devices.ts`、`account-page-audit.ts`、`account-profile-audit.ts`、`account-registration.ts`）；Calendar 1 个 `lib/security/calendar-audit.ts`，被 `lib/calendar-drizzle.ts` 与 `lib/calendar-version-drizzle.ts` 调用。OPAQUE recovery completion 另有事务内参数化 raw SQL INSERT。
+- 事务语义保留差异：LOGIN_FAILURE best-effort；LOGIN_SUCCESS、LOGOUT/device revocation、enrollment、credential/recovery transitions、profile/avatar 与 Calendar 业务审计按各自原事务原子提交；password-reset request 是单条 INSERT。不得统一重写失败语义。
+- 生产读侧沿用此前 31 Route Handler、13 页面与 21 库服务的 bounded review：未发现生产审计查询 API/UI 或业务服务 reader；测试通过 SELECT 做 postcondition/readback。9 个 Server Component sensitive-read catalog entries 是业务资源读取的审计事件，不是审计账本查询界面。
+- 当前 schema 8 列、两个索引；operationKey 只在 metadata；无 workload actor/runId/invocationId/attempt columns。Catalog 39/39 implementation verified，但 39/39 outcome coverage pending；9 Server Component reads、57 maintenance scripts；cleanup operation 仍 planned。
+- 测试库存为 24 rollback-helper PostgreSQL suites + 4 HTTP suites。fixture cleanup 不删除 AuthAuditEvent，故测试用户清理后审计行仍保留。不可变性测试与 catalog gate 目前只验证 calendar_runtime；临时故障注入 triggers 只在测试环境由 migrator 安装并在 runner 收尾删除。
+- ACL 事实：表 owner 为 calendar_migrator；provision script 只创建 calendar_migrator/calendar_runtime；当前 ACL migration 只授予 calendar_runtime SELECT/INSERT；无 sso_runtime role/grants/专属连接配置/真实测试。SSO runtime/schema projection 仍 test-only/empty。
+- 迁移边界：空库 baseline 不替代既有表的 additive migration；保持同一 public.AuthAuditEvent、PK 空间和所有历史行。旧行新增 workload columns 应保持可空且不得伪造 actor/run 值；具体字段/约束在 G4 schema design 中结合查询合同冻结。禁止物理 FK、平行表、重建表、历史复制。
+- Calendar writer 目前仍绑定 root schema/transaction；受控切换必须改为 Calendar-owned transaction 中显式限定参数化 INSERT，继续沿用临时 SELECT/INSERT ACL。account-registration 当前仍跨域 root transaction；已批准 saga 尚未实现。
+- 本审查关闭当前 AuthAuditEvent bounded consumer/ACL evidence review；不关闭 G4 runtime acceptance。下一包须一次性实现 additive migration、canonical SSO schema、sso_runtime provisioning/ACL、Calendar 过渡 writer、完整测试和历史行保留验收。不得提前启动 Job/Scheduler 或移除 legacy request cleanup。
