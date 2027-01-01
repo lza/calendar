@@ -8210,3 +8210,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - `sso_request_runtime` provisioning and migration `0004_sso_request_rate_limit_acl.sql` are CI_VERIFIED for exact column grants: SELECT(`key`,`count`,`windowStartedAt`), INSERT(`key`,`count`,`windowStartedAt`,`updatedAt`), UPDATE(`count`,`windowStartedAt`,`updatedAt`); DELETE and unrelated table/sequence/schema privileges are denied. The PostgreSQL probe verified initial UPSERT, conflict UPDATE and DELETE denial.
 - `sso_runtime` remains maintenance-only. The 21 request routes / 33 calls remain on transitional `calendar_runtime`; no route cutover, cleanupCounter removal, Calendar privilege revocation, production SSO App Pool, Worker or Scheduler activation occurred.
 - This closes only the request-path database identity / least-privilege ACL / isolated PostgreSQL UPSERT contract sub-scope. GOV-ARCH-010 and Stage 1 G4 remain IN_PROGRESS; real runtime acceptance remains DEFERRED_TO_STAGE_10.
+
+
+## CI remediation — traceability matrix row delimiter (2027-01-01)
+
+- Documentation commit `6f7d8394d2e69275e2a20998682b499b2ec4667f` Push CI Run `53157306907` passed; PR Shared CI Run `53157313207` failed only at `docs:check-traceability` / `validateStageProgressMatrix`.
+- Root cause: Stage 1 G4 matrix row omitted its final Markdown pipe delimiter, so the parser observed five cells rather than six, omitted key `1:G4`, and consequently rejected the existing implementation changes as lacking an admitted G4.
+- Corrective change restores the sixth-cell delimiter only. No policy relaxation, stage-state change, business code change, or test bypass. The corrected exact commit must pass PR Shared CI before the evidence ledger is marked CI_VERIFIED.
