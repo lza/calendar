@@ -29,7 +29,7 @@
     "Each entry has exactly one owner and one runtime classification.",
     "PROPOSED is an initial proposal, not proof that runtime dependencies were fully inspected.",
     "REVIEW_REQUIRED blocks workspace/source migration until an explicit disposition is documented.",
-    "G4 does not split physical databases, create separate production credentials/migrators, change Drizzle authority, or alter business behavior."
+    "G4 does not split physical databases or introduce a second migration authority; approved SSO runtime identities remain least-privilege roles on the transitional shared PostgreSQL database."
   ],
   "summary": {
     "trackedBlobCount": 537,

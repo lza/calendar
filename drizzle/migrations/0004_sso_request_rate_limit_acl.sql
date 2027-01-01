@@ -6,6 +6,12 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM sso_request_runtime;
+--> statement-breakpoint
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM sso_request_runtime;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM sso_request_runtime;
+--> statement-breakpoint
 REVOKE ALL PRIVILEGES ON TABLE public."AuthRateLimit" FROM PUBLIC, sso_request_runtime;
 --> statement-breakpoint
 REVOKE ALL PRIVILEGES ("key", "count", "windowStartedAt", "updatedAt") ON TABLE public."AuthRateLimit" FROM PUBLIC, sso_request_runtime;

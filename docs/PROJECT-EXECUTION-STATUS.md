@@ -8170,3 +8170,10 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 本实现包新增独立 role provisioning、root Drizzle migration 0004、CI PostgreSQL ACL catalog + 原子 UPSERT / DELETE-denial probe。维护 Worker 身份权限不扩大。
 - 21 个 route files / 33 次限流调用仍使用 transitional calendar_runtime；本包不切换 consumer、不移除 cleanupCounter、不启用生产 App Pool 或 Scheduler/Worker。Calendar 过渡权限须待全部 consumer 迁移并完成 cutover admission 后撤销。
 - 当前状态 IMPLEMENTED_PENDING_CI；仅在本提交精确 SHA 的 Push CI 与 PR Shared CI 全部通过后标记 CI_VERIFIED。GOV-ARCH-010 仍为唯一 ACTIVE；50 单元矩阵与 PR 合并冻结保持不变。
+
+
+## CI correction record — request-path identity package (2027-01-01)
+
+- Exact HEAD `85da970a0caa13ab6de47b36f6ebb973fd0aa6e8`; Push CI Run `53150585534` passed.
+- PR Shared CI Run `53150593038` failed at the monorepo asset-ownership gate before typecheck/database/build. Root cause: the 3 new tracked paths (0004 ACL migration, 0004 snapshot and ACL assertion script) were not yet registered in `stage-1-g4-asset-ownership-manifest.json`; source and summary trackedBlobCount remained 537 while Git tracked 540.
+- Corrective package updates the manifest to 540 with three root-tooling entries and strengthens the request-role ACL contract to explicitly deny privileges on all other public tables and sequences. This run does not verify the new migration or PostgreSQL ACL probe. New exact PR Shared CI is required.

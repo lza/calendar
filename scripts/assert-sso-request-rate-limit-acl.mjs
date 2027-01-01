@@ -54,6 +54,12 @@ try {
           AND attribute.attnum > 0 AND NOT attribute.attisdropped AND acl.grantee = 0
       ) AS public_has_column_privilege,
       EXISTS (
+        SELECT 1 FROM pg_class seq
+        JOIN pg_namespace seq_schema ON seq_schema.oid = seq.relnamespace
+        WHERE seq_schema.nspname = 'public' AND seq.relkind = 'S'
+          AND (has_sequence_privilege(current_user, seq.oid, 'USAGE') OR has_sequence_privilege(current_user, seq.oid, 'SELECT') OR has_sequence_privilege(current_user, seq.oid, 'UPDATE'))
+      ) AS has_public_sequence_privileges,
+      EXISTS (
         SELECT 1 FROM pg_class other
         JOIN pg_namespace namespace ON namespace.oid = other.relnamespace
         WHERE namespace.nspname = 'public' AND other.relkind IN ('r','p')
@@ -66,6 +72,12 @@ try {
             OR has_table_privilege(current_user, other.oid, 'TRUNCATE')
             OR has_table_privilege(current_user, other.oid, 'REFERENCES')
             OR has_table_privilege(current_user, other.oid, 'TRIGGER')
+            OR EXISTS (
+              SELECT 1 FROM pg_attribute attribute
+              CROSS JOIN LATERAL aclexplode(attribute.attacl) column_acl
+              WHERE attribute.attrelid = other.oid AND attribute.attnum > 0 AND NOT attribute.attisdropped
+                AND column_acl.grantee = runtime.oid
+            )
           )
       ) AS has_other_public_table_privileges,
       EXISTS (
@@ -84,7 +96,7 @@ try {
   assert.ok(row, "public.AuthRateLimit or its owner role is missing");
   assert.equal(row.runtime_role, "sso_request_runtime");
   assert.equal(row.table_owner, "calendar_migrator");
-  for (const flag of ["runtime_superuser","runtime_bypassrls","runtime_inherit","runtime_createdb","runtime_createrole","schema_create","can_table_select","can_table_insert","can_table_update","can_delete","can_truncate","can_references","can_trigger","select_updated_at","update_key","public_has_table_privilege","public_has_column_privilege","has_other_public_table_privileges","has_role_membership"]) {
+  for (const flag of ["runtime_superuser","runtime_bypassrls","runtime_inherit","runtime_createdb","runtime_createrole","schema_create","can_table_select","can_table_insert","can_table_update","can_delete","can_truncate","can_references","can_trigger","select_updated_at","update_key","public_has_table_privilege","public_has_column_privilege","has_other_public_table_privileges","has_public_sequence_privileges","has_role_membership"]) {
     assert.equal(row[flag], false, flag + " must be false");
   }
   assert.equal(row.schema_usage, true);
