@@ -1445,7 +1445,508 @@
       "reason": "Checks canonical schema declaration, public export and compatibility import boundaries; no database or network side effects."
     }
   ],
-  "changeReviews": [],
+  "changeReviews": [
+    {
+      "method": "GET",
+      "route": "/api/account/avatar",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this sensitive-read-or-state-change operation. The cataloged AVATAR_ACCESSED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.account.avatar.get"
+      ],
+      "evidence": [
+        "tests/auth-audit-metadata.test.ts",
+        "tests/account-profile-audit.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/account/avatar",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this sensitive-read-or-state-change operation. The cataloged AVATAR_UPLOADED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.account.avatar.post"
+      ],
+      "evidence": [
+        "tests/auth-audit-metadata.test.ts",
+        "tests/account-profile-audit.integration.test.ts"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/account/avatar",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this sensitive-read-or-state-change operation. The cataloged AVATAR_DELETED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.account.avatar.delete"
+      ],
+      "evidence": [
+        "tests/auth-audit-metadata.test.ts",
+        "tests/account-profile-audit.integration.test.ts"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/account/devices/[deviceId]",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this security-state-change operation. The cataloged DEVICE_REVOKED / LOGOUT audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.account.devices.deviceid.delete"
+      ],
+      "evidence": [
+        "tests/auth-persistence.integration.test.ts"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/account/devices",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this sensitive-read operation. The cataloged DEVICES_LISTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.account.devices.get"
+      ],
+      "evidence": [
+        "tests/auth-audit-metadata.test.ts",
+        "tests/account-devices-audit.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/account/opaque-recovery-codes",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-lifecycle operation. The cataloged OPAQUE_RECOVERY_CODES_CREATED / OPAQUE_RECOVERY_CODES_ROTATED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.account.opaquerecoverycodes.post"
+      ],
+      "evidence": [
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/opaque-recovery-code-store.integration.test.ts"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "route": "/api/account/password",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-lifecycle operation. The cataloged PASSWORD_CHANGED / LOGOUT / LOGIN_SUCCESS audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.account.password.patch"
+      ],
+      "evidence": [
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/password-credential-audit.integration.test.ts"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "route": "/api/account/profile",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this personal-data-change operation. The cataloged PROFILE_UPDATED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.account.profile.patch"
+      ],
+      "evidence": [
+        "tests/account-profile-audit.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts",
+        "tests/opaque-login-http.integration.test.ts"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "route": "/api/admin/annual-schedules/[id]",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this privileged-state-change operation. The cataloged ANNUAL_SCHEDULE_ACTIVATED / ANNUAL_SCHEDULE_DEACTIVATED / CALENDAR_OPERATION_REJECTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.admin.annualschedules.id.patch"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/admin/annual-schedules/[id]",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this privileged-state-change operation. The cataloged ANNUAL_SCHEDULE_DELETED / CALENDAR_OPERATION_REJECTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.admin.annualschedules.id.delete"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/admin/annual-schedules/import",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this privileged-import operation. The cataloged ANNUAL_SCHEDULE_IMPORTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.admin.annualschedules.import.post"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "route": "/api/admin/china-festivals/[id]",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this privileged-state-change operation. The cataloged CHINA_FESTIVAL_UPDATED / CHINA_FESTIVAL_ACTIVATED / CHINA_FESTIVAL_DEACTIVATED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.admin.chinafestivals.id.patch"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/admin/china-festivals/[id]",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this privileged-state-change operation. The cataloged CHINA_FESTIVAL_DELETED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.admin.chinafestivals.id.delete"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/china-festivals",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this sensitive-read-or-privileged-state-change operation. The cataloged ADMIN_CHINA_FESTIVALS_LISTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.admin.chinafestivals.get"
+      ],
+      "evidence": [
+        "tests/auth-audit-metadata.test.ts",
+        "tests/calendar-data.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/admin/china-festivals",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this sensitive-read-or-privileged-state-change operation. The cataloged CHINA_FESTIVAL_CREATED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.admin.chinafestivals.post"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "route": "/api/admin/holiday-rules/[id]",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this privileged-state-change operation. The cataloged STATUTORY_RULE_SET_ACTIVATED / STATUTORY_RULE_SET_DEACTIVATED / CALENDAR_OPERATION_REJECTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.admin.holidayrules.id.patch"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/admin/holiday-rules/[id]",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this privileged-state-change operation. The cataloged STATUTORY_RULE_SET_DELETED / CALENDAR_OPERATION_REJECTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.admin.holidayrules.id.delete"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/admin/holiday-rules/import",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this privileged-import operation. The cataloged STATUTORY_RULE_SET_IMPORTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.admin.holidayrules.import.post"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/device-enrollment/finish",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this device-enrollment operation. The cataloged DEVICE_ENROLLED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.deviceenrollment.finish.post"
+      ],
+      "evidence": [
+        "tests/device-enrollment-finish.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/device-enrollment/start",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this device-enrollment operation. The cataloged DEVICE_ENROLLMENT_CHALLENGE_ISSUED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.deviceenrollment.start.post"
+      ],
+      "evidence": [
+        "tests/device-enrollment-issuance.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/forgot-password",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-recovery operation. The cataloged PASSWORD_RESET_REQUESTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.forgotpassword.post"
+      ],
+      "evidence": [
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/password-reset-request-audit.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/login",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this authentication operation. The cataloged LOGIN_SUCCESS / LOGIN_FAILURE audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.login.post"
+      ],
+      "evidence": [
+        "tests/login-failure-audit.integration.test.ts",
+        "tests/login-logout-audit.integration.test.ts",
+        "tests/opaque-login-http.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/logout",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this session-lifecycle operation. The cataloged LOGOUT audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.logout.post"
+      ],
+      "evidence": [
+        "tests/login-logout-audit.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/opaque/login/finish",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this authentication operation. The cataloged LOGIN_SUCCESS / LOGIN_FAILURE audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.opaque.login.finish.post"
+      ],
+      "evidence": [
+        "tests/login-failure-audit.integration.test.ts",
+        "tests/opaque-auth-session.integration.test.ts",
+        "tests/opaque-login-http.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/opaque/login/start",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this authentication operation. The cataloged OPAQUE_LOGIN_CHALLENGE_ISSUED / LOGIN_FAILURE audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.opaque.login.start.post"
+      ],
+      "evidence": [
+        "tests/login-failure-audit.integration.test.ts",
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/opaque-login-state.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/opaque/recovery/confirm-email",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-recovery operation. The cataloged OPAQUE_ACCOUNT_RECOVERY_EMAIL_VERIFIED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.opaque.recovery.confirmemail.post"
+      ],
+      "evidence": [
+        "tests/opaque-account-recovery-email.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/opaque/recovery/registration/finish",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-recovery operation. The cataloged OPAQUE_ACCOUNT_RECOVERY_COMPLETED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.opaque.recovery.registration.finish.post"
+      ],
+      "evidence": [
+        "tests/opaque-account-recovery-completion.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/opaque/recovery/registration/start",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-recovery operation. The cataloged OPAQUE_RECOVERY_REGISTRATION_STARTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.opaque.recovery.registration.start.post"
+      ],
+      "evidence": [
+        "tests/opaque-recovery-registration.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/opaque/recovery/start",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-recovery operation. The cataloged OPAQUE_ACCOUNT_RECOVERY_STARTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.opaque.recovery.start.post"
+      ],
+      "evidence": [
+        "tests/opaque-account-recovery-email.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/opaque/recovery/verify-code",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-recovery operation. The cataloged OPAQUE_RECOVERY_CODE_CONSUMED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.opaque.recovery.verifycode.post"
+      ],
+      "evidence": [
+        "tests/opaque-recovery-code-consumption.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/opaque/registration/finish",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-lifecycle operation. The cataloged OPAQUE_REGISTRATION_COMPLETED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.opaque.registration.finish.post"
+      ],
+      "evidence": [
+        "tests/opaque-registration-challenge.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/opaque/registration/start",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-lifecycle operation. The cataloged OPAQUE_REGISTRATION_STARTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.opaque.registration.start.post"
+      ],
+      "evidence": [
+        "tests/opaque-registration-challenge.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/register",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this account-lifecycle operation. The cataloged USER_REGISTERED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.register.post"
+      ],
+      "evidence": [
+        "tests/account-registration-audit.integration.test.ts",
+        "tests/opaque-login-http.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/reset-password",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this credential-recovery operation. The cataloged PASSWORD_RESET_COMPLETED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.auth.resetpassword.post"
+      ],
+      "evidence": [
+        "tests/opaque-login-http.integration.test.ts",
+        "tests/password-credential-audit.integration.test.ts"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "route": "/api/festivals/[id]",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this user-data-change operation. The cataloged CUSTOM_FESTIVAL_UPDATED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.festivals.id.patch"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/festivals/[id]",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this user-data-change operation. The cataloged CUSTOM_FESTIVAL_DELETED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.festivals.id.delete"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/festivals",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this sensitive-read-or-user-data-change operation. The cataloged CUSTOM_FESTIVALS_LISTED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.festivals.get"
+      ],
+      "evidence": [
+        "tests/auth-audit-metadata.test.ts",
+        "tests/calendar-data.integration.test.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/festivals",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this sensitive-read-or-user-data-change operation. The cataloged CUSTOM_FESTIVAL_CREATED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.festivals.post"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "route": "/api/settings",
+      "disposition": "audit-impact",
+      "reason": "The Drizzle/service migration changes the persistence path for this personal-data-change operation. The cataloged CALENDAR_SETTINGS_SAVED audit outcome and operation key were reviewed against the listed regression coverage.",
+      "reviewedOperationKeys": [
+        "calendar.settings.patch"
+      ],
+      "evidence": [
+        "tests/calendar-data.integration.test.ts",
+        "tests/auth-audit-metadata.test.ts"
+      ]
+    }
+  ],
   "plannedMaintenanceOperations": [
     {
       "operationKey": "maintenance.authratelimit.cleanup",

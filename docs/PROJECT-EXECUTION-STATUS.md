@@ -8144,3 +8144,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - This PR introduces no new user requirement; its scope is completion/validation of previously approved authentication infrastructure and GOV-ARCH-010 delivery. PR #72 now explicitly records `New user requirement: NO` with the concrete scope reason required by the checker.
 - The PR body metadata change does not trigger the current workflow (which listens to opened/synchronize/reopened/ready_for_review); this documentation commit intentionally triggers a fresh synchronize run on the corrected PR body. All prior cancelled/failed runs remain non-passing evidence.
 - No business implementation or runtime behavior changed in this correction. The new exact HEAD must pass the full authoritative Shared CI before #72 can be accepted or merged into #71.
+
+
+## 2027-01-01 — PR #72 incremental API audit review remediation and matrix evidence sync
+
+- 当前唯一活动工作项仍为 Stage 1 G4 / GOV-ARCH-010；50 单元中央矩阵已同步：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10 的 45 个单元保持 NOT_STARTED；WP0 CLOSED。
+- PR #72 exact HEAD `ff7437ba7d4741a2937b2fbe41f0c9c4bbeb1e3f`，base `feat/auth-key-infrastructure`（PR #71）；PR #72 为 Open / Ready for Review。Push CI Run `53140793746` Success；PR Shared CI Run `53140797233` failed at `Enforce incremental audit operation review for changed API routes` before Typecheck/PostgreSQL/build.
+- Failure root cause: the PR diff contains 31 changed API Route Handler files / 39 cataloged method+route operations, while `config/audit-operation-catalog.json` had an empty `changeReviews` list. The failure is an explicit governance evidence gap, not a demonstrated application test failure.
+- Remediation adds one explicit `audit-impact` review per affected operation, enumerates its exact catalog operation key, and references the cataloged existing test evidence. The 39 reviews do not claim exhaustive audit outcome coverage; existing `outcomeCoverageStatus=pending` remains unchanged.
+- No route implementation, schema, migration, runtime, Scheduler, Worker, or production configuration is changed by this remediation. No local database or local tests are run. The corrected exact commit must pass full PR Shared CI before Stage 1 G4 can close.
+- Merge gate remains: complete and re-review all 50 Stage × G0–G4 matrix cells first; only afterwards perform PR #72 acceptance/merge into PR #71, then PR #71 acceptance/merge into main. No retarget or history rewrite.
