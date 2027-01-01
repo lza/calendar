@@ -138,6 +138,9 @@ jobs:
       - name: Enforce 100% coverage for Legacy Calendar Role Compatibility policy
         run: pnpm governance:test-legacy-calendar-role-compatibility
 
+      - name: Generate Next.js route types before standalone TypeScript check
+        run: pnpm exec next typegen
+
       - name: Typecheck
         run: pnpm typecheck
 

@@ -8184,3 +8184,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Exact HEAD `b0e35c49c9f7417bf454b6bf71ee2328544c86a5`: Push CI Run `53151263614` passed; the asset ownership manifest now includes all 540 tracked blobs and the three new paths.
 - PR Shared CI Run `53151271110` passed monorepo ownership and TypeScript checks, then failed at `Enforce audit operation catalog coverage`: the newly added CI-only PostgreSQL ACL assertion script was absent from the canonical `maintenanceScripts` inventory.
 - The script is classified as `database-policy-inspection`, `auditRequired=false`, `implementationStatus=test-only`; its UPSERT probe is transaction-rolled-back and it performs no production/business mutation. Add the exact inventory record before rerunning Shared CI. The ACL migration/probe and downstream test/build steps remain unverified by this run.
+
+
+## CI diagnosis record — Next.js build TypeScript stack overflow (2027-01-01)
+
+- Exact HEAD `efee5adcb95812258c3fa398128daedf03df0bb6` failed authoritative PR Shared CI Run `53152526757` twice (original attempt and failed-job rerun). Both failures reproduce the same TypeScript 5.9.3 `RangeError: Maximum call stack size exceeded` during Next.js production build after standalone `pnpm typecheck`, PostgreSQL migration/ACL gates, and unit/integration tests passed.
+- Successful prior combined-head Shared CI Run `53142881342` at `4b05b2a0ae1addf4977ca9d97ceffec03564b544` completed the same Next.js production build. The intervening change set contains no application source changes; it adds the request-role migration/snapshot, ACL assertion script, provisioning/config/docs, and CI ACL gate. The failure is therefore not yet attributed to the new runtime code.
+- Diagnostic next step: run `next typegen` before the standalone TypeScript gate so generated App Router route types are fresh and independently checked before `next build`. This will distinguish a generated-route-type input issue from a Next build type-checker-specific failure. No `ignoreBuildErrors`, reduced TypeScript scope, or weakened strictness is permitted.
+- G4 remains IN_PROGRESS / IMPLEMENTED_PENDING_CI. No route consumer cutover, cleanupCounter removal, production Pool/Worker/Scheduler activation, or merge action is authorized by this diagnostic.
