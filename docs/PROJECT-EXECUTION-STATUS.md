@@ -8234,3 +8234,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 通过 `@carve-time/sso/request-rate-limit-runtime` 公开子路径导出。owner-local bridge + 独立 integration child process 验证数据库身份、真实角色 UPSERT/conflict UPDATE（事务回滚）、Pool lifecycle / terminal close failure。
 - 该工作包状态 IMPLEMENTED_PENDING_EXACT_CI。尚未执行本地测试或本地数据库操作；以 PR #72 精确 HEAD 的 Push CI 与 PR Shared CI 为验收证据。CI 成功后只标记该 Runtime source/static + isolated PostgreSQL test sub-scope 为 CI_VERIFIED，不关闭 Stage 1 G4。
 - 所有 request routes 仍使用 transitional calendar_runtime；不移除 cleanupCounter，不启用生产 SSO App Pool/Worker/Scheduler，不撤销 Calendar ACL。真实生产 runtime acceptance 仍 DEFERRED_TO_STAGE_10。
+
+
+## 2027-01-01 — GOV-ARCH-010 SSO request-rate-limit Runtime sub-scope CI_VERIFIED
+
+- Exact final implementation head: `69019b53f537eff5ded22e0a9741c0224092df33`.
+- Push CI Run `53162859095`: success. Authoritative PR Shared CI Run `53162866251` / Job `164627161872`: success, all 64 steps completed, no failed steps. PR Agent Review Run `53162866252` was skipped and is non-required.
+- Verified: governance / Manifest / package boundary checks; request-runtime static contract; Next.js route type generation and TypeScript safety; Drizzle empty baseline, migrations and historical audit preservation; request and maintenance ACL assertions; Unit and PostgreSQL Integration suites; new SSO request-runtime test against `sso_request_runtime` (database identity, initial insert, conflict update, rollback absence, idempotent close and terminal close failure); post-test ACL/trigger cleanup; Next.js production build.
+- CI harness correction history: Shared CI Runs `53162373605` and `53162536962` both failed only at the runtime static contract assertion because the integration runner had not registered the new suite/bridge in the committed tree. Commit `69019b53f537eff5ded22e0a9741c0224092df33` explicitly registers and isolates the suite; the exact final Shared CI passed.
+- This marks only the approved SSO request-rate-limit Runtime source/static + isolated PostgreSQL test sub-scope CI_VERIFIED. GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; the 50-cell matrix is not advanced by this sub-scope.
+- No route consumer cutover (21 files / 33 calls), no `cleanupCounter` removal, no production Pool, Worker or Scheduler activation, and no Calendar transitional ACL revocation. PR #72 remains Open / unmerged / base PR #71. Real production runtime acceptance remains `DEFERRED_TO_STAGE_10`.

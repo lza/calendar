@@ -261,4 +261,16 @@ The exact combined PR #72 HEAD `a9da47a7e0808bdfdb176dd3f028ebd378db7ac6` passed
 5. CI 使用 `sso_request_runtime` 真实数据库角色验证 database identity、UPSERT/conflict UPDATE，并通过事务回滚清理 probe；生命周期故障注入覆盖幂等 close 与 terminal close failure。
 6. 此包不迁移 21 个 API route files / 33 次限流调用，不启用生产 Pool，不改变 `cleanupCounter`，不启用 Worker/Scheduler，也不撤销 Calendar transitional AuthRateLimit ACL。真实请求流量、连接池容量、并发/故障恢复及部署运行验收仍遵循全局规则延期至 Stage 10。
 
-状态：IMPLEMENTED_PENDING_EXACT_CI。CI 通过前不得标记 CI_VERIFIED；该 Runtime 源码存在或 CI 通过均不代表生产 admission 或 route cutover 获批。
+状态：CI_VERIFIED（仅限 Runtime source/static + isolated PostgreSQL test sub-scope）。此状态不代表生产 admission 或 route cutover 获批。
+
+
+### 14.1 Runtime source/static + isolated PostgreSQL acceptance evidence
+
+Exact combined PR #72 HEAD `69019b53f537eff5ded22e0a9741c0224092df33` passed Push CI Run `53162859095` and authoritative PR Shared CI Run `53162866251` / Job `164627161872` (64 steps completed successfully; no failed steps). Verified gates include asset ownership / traceability, SSO package public export and runtime static contract, strict TypeScript/type safety, Drizzle baseline and migration/history, both pre-existing AuthRateLimit ACL gates, Unit tests, PostgreSQL integration tests including the new `sso_request_runtime` owner-runtime suite, post-test ACL/trigger cleanup, and Next.js production build. PR Agent Review Run `53162866252` was skipped and is not a required quality gate.
+
+CI harness remediation history:
+- Shared CI Run `53162373605` failed at the Drizzle runtime static contract assertion because the integration runner did not yet register the new request-runtime suite/owner-local bridge.
+- Shared CI Run `53162536962` failed at the same assertion; review of the exact committed runner showed the suite declaration/bridge registration had not landed in that tree.
+- Commit `69019b53f537eff5ded22e0a9741c0224092df33` explicitly registers the request-runtime suite, excludes it from the legacy integration process, runs it in its own child process with its owner-local bridge, and includes its exit result in the integration failure aggregate. The exact final Shared CI then passed all 64 steps.
+
+This closes only the approved source/static and isolated PostgreSQL Runtime sub-scope. Stage 1 G4 / GOV-ARCH-010 remains IN_PROGRESS. PR #72 remains Open / unmerged with PR #71 as its base. No route consumer cutover, `cleanupCounter` removal, production SSO Pool activation, Worker/Scheduler activation, Calendar transitional ACL revocation, merge, retarget, or history rewrite occurred. Real production runtime acceptance remains `DEFERRED_TO_STAGE_10`.
