@@ -8316,3 +8316,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Corrected only the test fixture by prefixing the random suffix with `Aa1-`, deterministically satisfying the existing schema while retaining a high-entropy random suffix. No production validation or route behavior was weakened or changed.
 - This is a source-level root-cause diagnosis and a deterministic fixture correction; it remains IMPLEMENTED_PENDING_EXACT_CI until the exact PR Shared CI run passes. The previous failed attempt and no-change successful rerun remain historical evidence.
 - No production SSO Pool admission, request identity cutover, Worker/Scheduler activation, `cleanupCounter` retirement, Calendar ACL revocation, route behavior change, or merge/retarget action is included.
+
+## 2027-01-02 — GOV-ARCH-010 deterministic password fixture exact-head CI verification
+
+- Exact source head: `88bc4b270113ff12211fe14750733351d828f024`; PR #72 remains on `feat/opaque-rfc9807-prototype`, base `feat/auth-key-infrastructure`, Open / unmerged.
+- Root cause was confirmed at the legacy `/api/account/password` PATCH assertion in `tests/opaque-login-http.integration.test.ts`: the unconstrained Base64URL fixture did not guarantee lowercase, uppercase and digit classes required by the existing production `passwordChangeSchema`. The fixture now prefixes the random suffix with `Aa1-`; production validation and route behavior are unchanged.
+- Authoritative PR Shared CI Run `53281790897` / Job `165005960143`: success; all 64/64 steps completed, no failed steps. This includes Typecheck, governance/static gates, Drizzle baseline/migration/history and ACL checks, Unit and PostgreSQL integration tests, and Next.js production build.
+- Push-triggered workflow Run `53281783954`: open-PR detection succeeded; its Shared CI job was skipped by the existing workflow policy because the branch has an open PR. This skipped job is not counted as a Push CI pass. PR Shared CI above is the passing quality-gate evidence.
+- Gemini PR review Run `53281791025` was skipped and is not counted as a successful review gate.
+- The deterministic test-fixture correction is now CI_VERIFIED at the exact SHA. No production behavior or validation was relaxed.
+- GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; the 50-cell matrix is unchanged. No production SSO Pool admission, route identity cutover, Worker/Scheduler activation, `cleanupCounter` retirement, Calendar ACL revocation, merge, retarget or history rewrite occurred. Real runtime acceptance remains DEFERRED_TO_STAGE_10.
