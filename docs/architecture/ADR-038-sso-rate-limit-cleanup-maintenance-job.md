@@ -334,7 +334,7 @@ This evidence closes only the production admission/process-lifecycle source/stat
 
 ## 16. Request-path consumer identity cutover (2027-01-02; separately approved)
 
-**Status: USER APPROVED FOR IMPLEMENTATION; SOURCE/TEST WORK IN PROGRESS PENDING EXACT-HEAD CI.** On 2027-01-02 the user explicitly approved the single atomic central-adapter cutover described in §§16.2–16.3. The approval covers only request-path bucket consumption and its specified non-production acceptance. It does not authorize any separately listed cleanup, ACL, Worker/Scheduler or production deployment action.
+**Status: USER APPROVED; SOURCE / STATIC / ISOLATED-POSTGRESQL / HTTP-SUITE ACCEPTANCE CI_VERIFIED.** On 2027-01-02 the user explicitly approved the single atomic central-adapter cutover described in §§16.2–16.3. The approval covers only request-path bucket consumption and its specified non-production acceptance. It does not authorize any separately listed cleanup, ACL, Worker/Scheduler or production deployment action.
 
 ### 16.1 Exact current consumer inventory
 
@@ -382,7 +382,10 @@ A separate explicit user approval for the central production consumer adapter ha
 - Implementation commit: `10092aab47de8b3629f0a8c48692309115f5fc54` (central adapter source); supporting static-policy/test and integration-test changes are being completed on the same PR branch.
 - The central consumer now obtains `getSsoRequestRateLimitRuntime().database` and calls the existing `consumeAuthRateLimitBucket`; it does not catch failures or fall back to Calendar.
 - The Calendar cleanup callback remains bound to `applicationDb`, with the existing every-100-consumption best-effort behavior and 48-hour predicate. `cleanupCounter` is not retired by this approval.
-- The exact-head acceptance is pending. Do not mark this sub-scope CI_VERIFIED until the full approved route/DB/ACL/lifecycle assertions pass in PR Shared CI.
+- Existing isolated Next.js HTTP suites exercise all 21 registered route files: `tests/account-management-http.integration.test.ts` covers the six account route files, while `tests/opaque-login-http.integration.test.ts` covers the remaining authentication/recovery paths. The route-boundary test now maintains an explicit 21-file-to-HTTP-suite coverage map; the existing source inventory still asserts exactly 33 central-interface calls.
+- The central-adapter PostgreSQL integration test invokes the actual exported `enforceAuthRateLimit`, verifies persisted bucket increments under `sso_request_runtime`, allow/429 plus `Retry-After` / `Cache-Control: no-store`, and a misconfigured runtime admission failure with no Calendar fallback write. Existing ACL, cleanup-composition and lifecycle tests remain in the same Shared CI suite.
+- Exact-head PR Shared CI: commit `a24075b289acaa2ccc004ea03e82e07c92517e95`; Run [`53307385463`](https://github.com/lza/calendar/actions/runs/53307385463), Job `165086627377`: **SUCCESS**, 66/66 steps, zero failed steps. The logs confirm the account HTTP suite, central-adapter PostgreSQL case and OPAQUE/auth HTTP suite executed successfully.
+- The source/static/isolated PostgreSQL/HTTP-suite cutover sub-scope is now **IMPLEMENTED / CI_VERIFIED** at that exact head. This remains CI evidence, not production deployment acceptance.
 - No Calendar AuthRateLimit ACL revocation, Worker/Scheduler production activation, cleanupCounter retirement, merge, retarget or history rewrite is included.
 
 
