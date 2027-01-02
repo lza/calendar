@@ -211,7 +211,7 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 本次 CI 关闭 §10 所列 AuthAuditEvent ownership implementation package 的 CI_PENDING 状态。它不关闭 ADR-038 G4 全部工作：OIDC token 实际验证、advisory-lock SQL、Scheduler/Job runtime、维护任务故障注入、规模/timeout 实测和受控 cleanup cutover 仍未完成；旧 request-path cleanup 保持运行，生产 App Pool 不启用。
 
 
-### 10.2 Canonical AuthAuditEvent declaration enforcement (source correction; CI pending)
+### 10.2 Canonical AuthAuditEvent declaration enforcement (source correction; CI_VERIFIED)
 
 A post-implementation source review found that `lib/db/schema/auth-security.ts` still contained a second legacy `pgTable("AuthAuditEvent", ...)` declaration even though the SSO-owned canonical table and public compatibility adapter had been added. This contradicted §9 item 6 and §10 items 1–2. The correction removes only that duplicate declaration, keeps the unrelated RecoveryChallenge / SecureChannel / AuthRateLimit definitions in place, and re-exports the same SSO-owned table object from the root aggregate schema through `@carve-time/sso/db-schema`. The root compatibility adapter continues to use that public subpath.
 
@@ -433,3 +433,8 @@ This section clarifies the scope of §11 and supersedes any broader reading of i
 - Worker catalog `implementationStatus` remains `planned`; CI verification does not authorize production activation. No route consumer cutover, `cleanupCounter` retirement, Calendar ACL revocation, production Worker/Scheduler activation, merge, retarget or history rewrite is authorized by this clarification.
 
 This is an evidence-scope clarification only; it does not change runtime behavior or approval boundaries. GOV-ARCH-010 and Stage 1 G4 remain IN_PROGRESS, and the 50-cell matrix remains unchanged.
+
+
+### 10.2.1 Canonical AuthAuditEvent declaration enforcement — exact-head CI verification
+
+The single-owner correction described in §10.2 is present at exact PR #72 HEAD `e8f17e7c700ba53ce0fa57b28ecb3b573382f9e6`. Authoritative PR Shared CI Run [`53301443947`](https://github.com/lza/calendar/actions/runs/53301443947) completed SUCCESS (66/66 steps, zero failed steps), including the Drizzle schema ownership policy and tests, TypeScript, PostgreSQL integration, migration/history and ACL gates, and production build. This closes only the canonical declaration source/static + CI acceptance sub-scope; it does not close GOV-ARCH-010 / Stage 1 G4 or authorize any production runtime/cutover action.
