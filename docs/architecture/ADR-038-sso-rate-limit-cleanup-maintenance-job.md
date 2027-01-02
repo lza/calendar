@@ -386,7 +386,7 @@ The documentation commit containing §§15.4 and 15.5 is exact PR #72 HEAD `1dd0
 
 ## 17. G4 Worker isolated PostgreSQL runtime acceptance (test-only)
 
-**Status: IMPLEMENTED_PENDING_EXACT_CI.** This work adds non-production execution evidence for the already approved one-shot Worker contract. It does not change the canonical operation catalog status (implementationStatus=planned) and does not activate a Scheduler or production Worker.
+**Status: IMPLEMENTED / CI_VERIFIED.** This work adds non-production execution evidence for the already approved one-shot Worker contract. It does not change the canonical operation catalog status (implementationStatus=planned) and does not activate a Scheduler or production Worker.
 
 ### 17.1 Runtime admission and cancellation correction
 
@@ -412,3 +412,12 @@ The suite is executed in the already isolated SSO request-runtime child process 
 - This is isolated CI runtime evidence only. Real OIDC provider/JWKS network trust, Scheduler configuration, external retry/backoff, production credentials, PgBouncer endpoint, deployed Worker invocation, operational alerts/recovery and production scale remain deferred to Stage 10 or separately approved deployment work.
 - No request route consumer is switched; no cleanupCounter behavior is changed; no Calendar AuthRateLimit ACL is revoked; no production Worker/Scheduler is activated.
 - The Worker remains planned in the canonical operation catalog until final real runtime acceptance and separately authorized activation.
+
+
+## 18. G4 Worker isolated PostgreSQL runtime exact-head CI verification (2027-01-02)
+
+- Exact PR #72 HEAD: `e8f17e7c700ba53ce0fa57b28ecb3b573382f9e6`.
+- Authoritative PR Shared CI Run [`53301443947`](https://github.com/lza/calendar/actions/runs/53301443947), job `Shared CI quality gates / Typecheck, PostgreSQL tests and build`: **SUCCESS**, all 66/66 steps completed, no failed steps.
+- This exact-head run verifies the Worker isolated PostgreSQL runtime suite, including the revised deterministic lock-wait observer using `pg_locks` and the maintenance Worker's `application_name`, plus the timeout and cancellation rollback cases. It also runs the combined TypeScript, governance/static policy, unit/PostgreSQL integration, migration and production-build gates in the Shared CI job.
+- The preceding failed run `53300034588` remains historical evidence; the observer was corrected without weakening the lock/timeout/cancellation assertions. The passing run, not the earlier failed attempt, is the current exact-head acceptance evidence.
+- Scope is limited to source/static and isolated CI PostgreSQL evidence. No request consumer cutover, `cleanupCounter` retirement, Calendar ACL revocation, production Worker/Scheduler activation, production OIDC/JWKS integration, or real deployment/runtime acceptance is implied. Real environment acceptance remains `DEFERRED_TO_STAGE_10`.
