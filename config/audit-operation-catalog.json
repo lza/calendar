@@ -1017,6 +1017,20 @@
       "operationKey": "maintenance.database.foreignkeys.inspect"
     },
     {
+      "script": "scripts/assert-sso-maintenance-acl.mjs",
+      "classification": "database-policy-inspection",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Read-only PostgreSQL ACL catalog assertion against the disposable CI database; no business data mutation."
+    },
+    {
+      "script": "scripts/assert-sso-request-rate-limit-acl.mjs",
+      "classification": "database-policy-inspection",
+      "auditRequired": false,
+      "implementationStatus": "test-only",
+      "reason": "Read-only ACL catalog assertion plus a rollback-scoped UPSERT/permission-denial probe against the disposable CI PostgreSQL database; no committed business data or production mutation."
+    },
+    {
       "script": "scripts/assert-typescript-config-policy.ts",
       "classification": "repository-validation",
       "auditRequired": false,
@@ -1175,6 +1189,20 @@
       "reason": "Read-only G3 static contract checker for ADR-038 and planned maintenance catalog consistency; no runtime data access."
     },
     {
+      "script": "scripts/check-sso-rate-limit-maintenance-static-contract.mjs",
+      "classification": "static-governance-check",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Reads source and governance files only; no network, database or runtime side effects."
+    },
+    {
+      "script": "scripts/check-sso-rate-limit-schema-ownership.mjs",
+      "classification": "static-governance-check",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Checks canonical schema declaration, public export and compatibility import boundaries; no database or network side effects."
+    },
+    {
       "script": "scripts/check-transaction-network-boundary.mjs",
       "classification": "repository-validation",
       "auditRequired": false,
@@ -1226,6 +1254,13 @@
       "implementationStatus": "unverified",
       "reason": "Initializes server cryptographic setup; record key IDs and outcome only, never secret material.",
       "operationKey": "maintenance.opaque.server.setup"
+    },
+    {
+      "script": "scripts/lib/auth-rate-limit-route-boundary-policy.mjs",
+      "classification": "static-governance-policy",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure deterministic route-source and runtime-boundary policy; no network, database or runtime side effects."
     },
     {
       "script": "scripts/lib/drizzle-runtime-ownership-policy.mjs",
@@ -1289,6 +1324,13 @@
       "auditRequired": false,
       "implementationStatus": "read-only",
       "reason": "Pure deterministic ADR-038 G3 policy helper; no database access or runtime side effects."
+    },
+    {
+      "script": "scripts/lib/sso-rate-limit-maintenance-static-policy.mjs",
+      "classification": "static-governance-policy",
+      "auditRequired": false,
+      "implementationStatus": "read-only",
+      "reason": "Pure deterministic source-contract policy; no network, database or runtime side effects."
     },
     {
       "script": "scripts/lib/stage-progress-matrix-policy.mjs",
@@ -1415,41 +1457,6 @@
       "auditRequired": false,
       "implementationStatus": "test-only",
       "reason": "Requires DATABASE_ENVIRONMENT=test and exact disposable test database identity."
-    },
-    {
-      "script": "scripts/check-sso-rate-limit-maintenance-static-contract.mjs",
-      "classification": "static-governance-check",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Reads source and governance files only; no network, database or runtime side effects."
-    },
-    {
-      "script": "scripts/lib/sso-rate-limit-maintenance-static-policy.mjs",
-      "classification": "static-governance-policy",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Pure deterministic source-contract policy; no network, database or runtime side effects."
-    },
-    {
-      "script": "scripts/assert-sso-maintenance-acl.mjs",
-      "classification": "database-policy-inspection",
-      "auditRequired": false,
-      "implementationStatus": "test-only",
-      "reason": "Read-only PostgreSQL ACL catalog assertion against the disposable CI database; no business data mutation."
-    },
-    {
-      "script": "scripts/check-sso-rate-limit-schema-ownership.mjs",
-      "classification": "static-governance-check",
-      "auditRequired": false,
-      "implementationStatus": "read-only",
-      "reason": "Checks canonical schema declaration, public export and compatibility import boundaries; no database or network side effects."
-    },
-    {
-      "script": "scripts/assert-sso-request-rate-limit-acl.mjs",
-      "classification": "database-policy-inspection",
-      "auditRequired": false,
-      "implementationStatus": "test-only",
-      "reason": "Read-only ACL catalog assertion plus a rollback-scoped UPSERT/permission-denial probe against the disposable CI PostgreSQL database; no committed business data or production mutation."
     }
   ],
   "changeReviews": [
