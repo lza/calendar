@@ -4899,3 +4899,13 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 - Static policy enumerates all 21 routes and 33 calls, rejects route-level database injection, rejects direct request-runtime imports, and asserts the production adapter remains Calendar-owned. Unit tests cover injected consumer/cleanup separation, cadence, 429/Retry-After and cleanup failure behavior.
 - No production Pool, SSO request identity cutover, Worker/Scheduler activation, cleanupCounter retirement, Calendar ACL revocation, threshold/window/IP bucket behavior change, or merge action is included. Production route-level PostgreSQL acceptance remains deferred pending separate production Runtime admission; real runtime acceptance remains DEFERRED_TO_STAGE_10.
 - Status: IMPLEMENTED / CI_VERIFIED at exact PR #72 HEAD `ae1a42a55ebc7363fd029478686df59d2b34a4ad`; Push CI `53275401001` and authoritative PR Shared CI `53275405768` / Job `164985596144` succeeded, including typecheck, unit/PostgreSQL integration and Next.js production build.
+
+
+### 130.10.20 G4 — real AuthRateLimit consumer / Calendar cleanup composition test (CI pending)
+
+- Extend the existing isolated SSO request-runtime PostgreSQL integration process with a composition test using the real `consumeAuthRateLimitBucket` function and a real SSO `sso_request_runtime` transaction.
+- Inject the Calendar transitional cleanup adapter separately; the test checks `current_user` at each database boundary (`sso_request_runtime` for the UPSERT transaction, `calendar_runtime` for the cleanup connection).
+- Verify first consumption is allowed, second consumption is denied with HTTP 429 and `Retry-After` / `Cache-Control: no-store`, the in-transaction count reaches two, and rollback leaves no bucket row behind.
+- The Calendar callback runs only the existing strict 48-hour cleanup DELETE. The SSO role is not granted DELETE and does not execute cleanup SQL.
+- A test-only structural type bridge preserves the private SSO schema projection while exercising the shared production consumer helper. Production adapter and route behavior are unchanged.
+- This is isolated non-production integration evidence only. It does not authorize production SSO Pool admission, route consumer identity cutover, Worker/Scheduler activation, cleanup retirement, Calendar ACL revocation, or any merge/retarget action.

@@ -8264,3 +8264,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The 21 route files / 33 invocations now use the two-argument API. Production still consumes buckets and performs legacy cleanup through Calendar `applicationDb`; the new independent SSO consumer / Calendar cleanup injection seam is test-only. No production `sso_request_runtime` cutover, Pool admission, Worker/Scheduler activation, cleanup retirement, or Calendar ACL revocation occurred.
 - This closes the route-interface decoupling + test-injection + static-boundary source sub-scope only. GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; 50-cell matrix unchanged; real runtime acceptance remains DEFERRED_TO_STAGE_10.
 - PR #72 remains Open / Ready for Review / Unmerged and retains PR #71 (`feat/auth-key-infrastructure`) as base. No merge, retarget or history rewrite.
+
+
+## 2027-01-02 — GOV-ARCH-010 real consumer / transitional cleanup composition test (CI pending)
+
+- Added an isolated PostgreSQL integration case that composes the production `consumeAuthRateLimitBucket` implementation with the real SSO request-role database transaction and a separately injected Calendar cleanup adapter.
+- The test asserts the counter transaction runs as `sso_request_runtime`, the cleanup adapter runs as `calendar_runtime`, the real UPSERT increments to two, the second request receives 429 with Retry-After and no-store, and the SSO transaction rollback leaves no persisted bucket.
+- The Calendar cleanup adapter executes only the existing strict 48-hour retention DELETE; it is never invoked through the SSO role. The SSO request role continues to have no DELETE grant.
+- A test-only structural type bridge is used because the canonical AuthRateLimit table object is shared while the SSO runtime intentionally exposes a narrow Drizzle schema projection. No production database type or runtime import boundary is widened.
+- No production route identity cutover, production Pool admission, Worker/Scheduler activation, cleanupCounter removal, Calendar ACL revocation, or merge action is included.
+- Status: IMPLEMENTED_PENDING_EXACT_CI. No local tests or local database operations were run. Stage 1 G4 remains IN_PROGRESS; 50-cell matrix unchanged; real runtime acceptance remains DEFERRED_TO_STAGE_10.
