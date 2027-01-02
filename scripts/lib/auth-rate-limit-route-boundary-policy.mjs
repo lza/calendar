@@ -38,7 +38,7 @@ export function validateAuthRateLimitRouteBoundary(routes, library) {
     const calls = route.content.match(/enforceAuthRateLimit\s*\(\s*request\s*,/g) ?? [];
     invocationCount += calls.length;
     if (calls.length === 0) errors.push(expectedPath + " has no registered rate-limit invocation.");
-    if (/enforceAuthRateLimit\s*\(\s*request\s*,\s*\[[\s\S]*?\]\s*,/.test(route.content)) {
+    if (/enforceAuthRateLimit\s*\(\s*request\s*,\s*\[[^\]]*\]\s*,/.test(route.content)) {
       errors.push(expectedPath + " passes a route-owned database argument to enforceAuthRateLimit.");
     }
     if (/request-rate-limit-runtime|@carve-time\/sso\/request-rate-limit-runtime/.test(route.content)) {
