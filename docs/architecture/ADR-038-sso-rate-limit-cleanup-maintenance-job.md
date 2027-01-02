@@ -332,9 +332,9 @@ The preceding failed attempts were corrected without weakening policy or changin
 This evidence closes only the production admission/process-lifecycle source/static + isolated-test sub-scope. It does not activate a production Pool, switch route consumers, retire `cleanupCounter`, revoke Calendar ACLs, activate Worker/Scheduler, or satisfy real production runtime acceptance. The latter remains `DEFERRED_TO_STAGE_10`.
 
 
-## 16. Proposed request-path consumer identity cutover (2027-01-02; separate approval required)
+## 16. Request-path consumer identity cutover (2027-01-02; separately approved)
 
-**Status: DESIGN PROPOSAL ONLY — NOT APPROVED FOR IMPLEMENTATION OR ACTIVATION.** The prior user approval covers production Pool admission and process lifecycle only. It does not authorize switching any request consumer. This section records the next bounded design so the remaining decision is explicit; it does not change current runtime behavior.
+**Status: USER APPROVED FOR IMPLEMENTATION; SOURCE/TEST WORK IN PROGRESS PENDING EXACT-HEAD CI.** On 2027-01-02 the user explicitly approved the single atomic central-adapter cutover described in §§16.2–16.3. The approval covers only request-path bucket consumption and its specified non-production acceptance. It does not authorize any separately listed cleanup, ACL, Worker/Scheduler or production deployment action.
 
 ### 16.1 Exact current consumer inventory
 
@@ -374,9 +374,16 @@ The implementation package, if separately approved, must include all of the foll
 
 ### 16.4 Separate approvals and explicit non-goals
 
-A separate explicit user approval is required before changing the central production consumer adapter. Further independent approvals remain required before removing `cleanupCounter`, activating the one-shot Worker/Scheduler, or revoking Calendar's transitional AuthRateLimit ACL. The proposal does not authorize those changes, physical database separation, route-handler source imports, a second Pool, a new shared runtime package, or real production runtime tests in Stage 1.
+A separate explicit user approval for the central production consumer adapter has now been granted; implementation must remain atomic and satisfy §§16.2–16.3 before this sub-scope can be marked CI_VERIFIED. Further independent approvals remain required before removing `cleanupCounter`, activating the one-shot Worker/Scheduler, or revoking Calendar's transitional AuthRateLimit ACL. This approval does not authorize those changes, physical database separation, route-handler source imports, a second Pool, a new shared runtime package, or real production runtime tests in Stage 1.
 
-**Decision requested when ready:** approve or reject the single atomic central-adapter consumer cutover with the acceptance contract in §§16.2–16.3. Until approval, current production request consumption remains on Calendar `applicationDb`.
+### 16.5 Approval and implementation boundary
+
+- User approval: **GRANTED 2027-01-02** for the single central-adapter switch only.
+- Implementation commit: `10092aab47de8b3629f0a8c48692309115f5fc54` (central adapter source); supporting static-policy/test and integration-test changes are being completed on the same PR branch.
+- The central consumer now obtains `getSsoRequestRateLimitRuntime().database` and calls the existing `consumeAuthRateLimitBucket`; it does not catch failures or fall back to Calendar.
+- The Calendar cleanup callback remains bound to `applicationDb`, with the existing every-100-consumption best-effort behavior and 48-hour predicate. `cleanupCounter` is not retired by this approval.
+- The exact-head acceptance is pending. Do not mark this sub-scope CI_VERIFIED until the full approved route/DB/ACL/lifecycle assertions pass in PR Shared CI.
+- No Calendar AuthRateLimit ACL revocation, Worker/Scheduler production activation, cleanupCounter retirement, merge, retarget or history rewrite is included.
 
 
 ### 15.5 Documentation-head CI verification
