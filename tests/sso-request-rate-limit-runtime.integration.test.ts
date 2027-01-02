@@ -192,15 +192,31 @@ async function withMaintenanceWorkerHarness<T>(
 
 async function waitForMaintenanceDeleteLock(admin: PgPool): Promise<void> {
   const deadline = Date.now() + 4000;
+  let lastActivity: Array<{
+    pid: number;
+    application_name: string | null;
+    state: string;
+    wait_event_type: string | null;
+    wait_event: string | null;
+    query: string | null;
+  }> = [];
   while (Date.now() < deadline) {
-    const result = await admin.query<{ pid: number }>(
-      "SELECT pid FROM pg_stat_activity WHERE application_name = $1 AND state = 'active' AND wait_event_type = 'Lock' LIMIT 1",
-      ["carve-time-sso-rate-limit-maintenance"],
+    const result = await admin.query<{
+      pid: number;
+      application_name: string | null;
+      state: string;
+      wait_event_type: string | null;
+      wait_event: string | null;
+      query: string | null;
+    }>(
+      "SELECT pid, application_name, state, wait_event_type, wait_event, left(query, 160) AS query " +
+      "FROM pg_stat_activity WHERE usename = 'sso_runtime' AND state = 'active'",
     );
-    if ((result.rowCount ?? 0) > 0) return;
+    lastActivity = result.rows;
+    if (lastActivity.some((activity) => activity.wait_event_type === "Lock")) return;
     await new Promise<void>((resolve) => setTimeout(resolve, 20));
   }
-  throw new Error("Maintenance Worker did not reach the expected PostgreSQL row-lock wait.");
+  throw new Error("Maintenance Worker did not reach PostgreSQL row-lock wait; active sso_runtime sessions: " + JSON.stringify(lastActivity));
 }
 
 async function seedMaintenanceRows(admin: PgPool, prefix: string, staleCount: number): Promise<string> {
@@ -318,11 +334,11 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
       await blocker.query('SELECT "updatedAt" FROM public."AuthRateLimit" WHERE "key" = $1 FOR UPDATE', [lockedKey]);
       const running = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
       await waitForMaintenanceDeleteLock(admin);
-      await assert.rejects(running, (error: unknown) =>
-        error instanceof Error
-        && error.cause instanceof Error
-        && /statement timeout/i.test(error.cause.message)
-      );
+      await assert.rejects(running, (error: unknown) => {
+        if (!(error instanceof Error) || !error.message.startsWith("Failed query: DELETE")) return false;
+        const cause = (error as Error & { cause?: unknown }).cause;
+        return typeof cause === "object" && cause !== null && "code" in cause && cause.code === "57014";
+      });
       const remaining = await admin.query<{ key: string }>(
         'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\' ORDER BY "key"',
         [prefix],
@@ -350,7 +366,16 @@ test("SSO maintenance Worker observes cancellation during DELETE, rolls back and
       await blocker.query("BEGIN");
       await blocker.query('SELECT "updatedAt" FROM public."AuthRateLimit" WHERE "key" = $1 FOR UPDATE', [lockedKey]);
       const running = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1, signal: controller.signal });
-      await waitForMaintenanceDeleteLock(admin);
+      let workerState = "pending";
+      void running.then(
+        (result) => { workerState = "resolved:" + result.status; },
+        (error: unknown) => { workerState = "rejected:" + (error instanceof Error ? error.message : String(error)); },
+      );
+      try {
+        await waitForMaintenanceDeleteLock(admin);
+      } catch (error) {
+        throw new Error("Cancellation test failed to observe the DELETE lock wait; Worker state: " + workerState, { cause: error });
+      }
       controller.abort();
       await blocker.query("ROLLBACK");
       await assert.rejects(running, /SSO_MAINTENANCE_CANCELLED_AFTER_DELETE/);
