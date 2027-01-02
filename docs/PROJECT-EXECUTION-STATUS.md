@@ -8335,3 +8335,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The documentation ledger now records the exact source-head Shared CI result for `88bc4b270113ff12211fe14750733351d828f024`, including the correct diagnosis that the intermittent HTTP 422 occurred at the legacy password PATCH fixture assertion and not at OPAQUE login finish.
 - The documentation commit is CI_VERIFIED. Push-triggered Shared CI was skipped by the open-PR policy; that skipped job is not counted as a Push CI pass. PR Shared CI is the authoritative passing gate for this head.
 - GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS. The 50-cell matrix and merge freeze are unchanged. No production Pool admission, route identity cutover, Worker/Scheduler activation, cleanupCounter retirement, Calendar ACL revocation, merge, retarget or history rewrite occurred. Real runtime acceptance remains DEFERRED_TO_STAGE_10.
+
+
+## 2027-01-02 — GOV-ARCH-010 documentation-ledger head CI verification
+
+- Exact documentation head: `d6b6fdd2a4005eaf807a519d1e9597febfb993be`.
+- Authoritative PR Shared CI Run `53286051936` / Job `165019652734`: success; all 64/64 steps completed, no failed steps.
+- This exact head's Shared CI passed the applicable governance/static checks, TypeScript and route checks, Drizzle baseline/migration/history and ACL checks, unit/PostgreSQL integration suites, and Next.js production build.
+- The Push-triggered workflow's Shared CI job was skipped under the existing open-PR policy; the PR Agent Review job was also skipped. Neither skipped job is counted as a pass. PR Shared CI is the authoritative successful quality-gate result.
+- PR #72 remains Open / Unmerged and keeps `feat/auth-key-infrastructure` as its base. No merge, retarget, history rewrite, production SSO Pool admission, route identity cutover, Worker/Scheduler activation, `cleanupCounter` retirement, or Calendar ACL revocation occurred.
+- GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; the 50-cell matrix is unchanged. Real runtime/deployment acceptance remains DEFERRED_TO_STAGE_10.
