@@ -8254,3 +8254,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Added unit coverage for independent consumer/cleanup injection, the 100-bucket cleanup cadence, denied-bucket cleanup, fail-closed 429 / Retry-After, and best-effort cleanup failure. Added a static route boundary policy covering the exact 21-file / 33-call inventory, two-argument API, and prohibition on direct SSO Runtime activation.
 - This is interface decoupling and testability only. It does **not** mean production bucket consumption has switched to `sso_request_runtime`. Production Pool/lifecycle admission, route-level PostgreSQL identity/429/concurrency acceptance, Worker activation, cleanup retirement and full Calendar ACL revocation remain separately gated/authorized work.
 - Status: IMPLEMENTED_PENDING_EXACT_CI. No local tests or local database operations were run. GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; 50-cell matrix is unchanged; real runtime acceptance remains DEFERRED_TO_STAGE_10. PR #72 base remains PR #71; no merge or retarget action.
+
+
+## 2027-01-02 — GOV-ARCH-010 AuthRateLimit route interface decoupling CI_VERIFIED
+
+- Exact final PR #72 head: `ae1a42a55ebc7363fd029478686df59d2b34a4ad`.
+- Push CI Run `53275401001`: success. Authoritative PR Shared CI Run `53275405768` / Job `164985596144`: success; all required steps completed, including Typecheck, audit catalog and incremental route audit review, Drizzle baseline/migration/history/ACL gates, unit and PostgreSQL integration tests, audit ACL/test-trigger cleanup, and Next.js production build.
+- CI corrections were narrowly scoped: (1) update the existing rollback integration test to inject its transaction through the new enforcer factory; (2) register the new pure static policy in the canonical maintenance-script inventory; (3) constrain the static checker matcher to the current call's bucket array to avoid a false positive across later array literals. No policy or quality gate was weakened.
+- The 21 route files / 33 invocations now use the two-argument API. Production still consumes buckets and performs legacy cleanup through Calendar `applicationDb`; the new independent SSO consumer / Calendar cleanup injection seam is test-only. No production `sso_request_runtime` cutover, Pool admission, Worker/Scheduler activation, cleanup retirement, or Calendar ACL revocation occurred.
+- This closes the route-interface decoupling + test-injection + static-boundary source sub-scope only. GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; 50-cell matrix unchanged; real runtime acceptance remains DEFERRED_TO_STAGE_10.
+- PR #72 remains Open / Ready for Review / Unmerged and retains PR #71 (`feat/auth-key-infrastructure`) as base. No merge, retarget or history rewrite.

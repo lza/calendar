@@ -283,3 +283,10 @@ The request-path source now exposes a two-argument `enforceAuthRateLimit(request
 The enforcer factory accepts independent bucket-consumption and expired-bucket-cleanup callbacks so isolated tests can inject an SSO request-role consumer while retaining a distinct Calendar cleanup adapter. Route source must not import or activate the SSO request runtime directly. This seam is not a production identity cutover: the SSO request runtime remains test-only, no production Pool is admitted, no Worker/Scheduler is activated, and no Calendar AuthRateLimit ACL is revoked beyond the previously approved transitional minimum.
 
 This source milestone does not claim that the request counters are already consumed as `sso_request_runtime` in production. Actual route consumer identity cutover remains blocked on separate production Pool/lifecycle admission and its route-level PostgreSQL acceptance. Legacy cleanup retirement and full Calendar AuthRateLimit privilege revocation remain a later, separately authorized phase after Worker takeover.
+
+
+## 10. Source milestone CI evidence — transitional request-path adapter seam
+
+The two-argument route interface, independent consumer/cleanup injection seam, 21-route / 33-invocation static boundary and preserved Calendar production adapter are IMPLEMENTED / CI_VERIFIED at exact PR #72 HEAD `ae1a42a55ebc7363fd029478686df59d2b34a4ad`. Push CI Run `53275401001` and authoritative PR Shared CI Run `53275405768` / Job `164985596144` passed, including Typecheck, Unit/PostgreSQL Integration, audit catalog/route review, ACL gates and Next.js production build.
+
+This evidence does not advance production request identity migration. The production request path still uses Calendar `applicationDb`; the SSO request Runtime remains isolated-test-only. Production Pool/lifecycle admission, route-level SSO identity acceptance, Worker/Scheduler activation and legacy cleanup/ACL ownership transfer remain separate future work and authorization gates.
