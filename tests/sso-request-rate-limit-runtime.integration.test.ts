@@ -24,7 +24,7 @@ interface RuntimeTestBridge {
     readonly runId: string;
     readonly attempt: number;
     readonly signal?: AbortSignal;
-  }): Promise<{ readonly status: "SUCCEEDED" | "SKIPPED_OVERLAP" | "IDEMPOTENT_REPLAY"; readonly deletedCount: number }>;
+  }, fetcher: typeof fetch): Promise<{ readonly status: "SUCCEEDED" | "SKIPPED_OVERLAP" | "IDEMPOTENT_REPLAY"; readonly deletedCount: number }>;
 }
 type RuntimeTestGlobal = typeof globalThis & {
   __carveTimeSsoRequestRateLimitRuntimeTestBridge?: RuntimeTestBridge;
@@ -134,7 +134,7 @@ function createMaintenanceToken(): string {
 
 async function withMaintenanceWorkerHarness<T>(
   statementTimeoutMs: number,
-  action: (context: { admin: PgPool; observer: PgPool; token: string; jwksFetchCount: () => number }) => Promise<T>,
+  action: (context: { admin: PgPool; observer: PgPool; token: string; fetcher: typeof fetch; jwksFetchCount: () => number }) => Promise<T>,
 ): Promise<T> {
   const databaseUrl = process.env["SSO_DATABASE_URL"];
   const migrationUrl = process.env["MIGRATION_DATABASE_URL"];
@@ -161,8 +161,7 @@ async function withMaintenanceWorkerHarness<T>(
   ] as const) process.env[key] = value;
 
   let jwksFetches = 0;
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
+  const fetcher: typeof fetch = async (input: RequestInfo | URL): Promise<Response> => {
     jwksFetches += 1;
     const url = input instanceof URL ? input : new URL(String(input));
     assert.equal(url.href, maintenanceTrust.jwksUri);
@@ -180,9 +179,8 @@ async function withMaintenanceWorkerHarness<T>(
     );
     assert.equal(identity.rows[0]?.database_name, "calendar_auth_test");
     assert.equal(identity.rows[0]?.role_name, "sso_runtime");
-    return await action({ admin, observer, token: createMaintenanceToken(), jwksFetchCount: () => jwksFetches });
+    return await action({ admin, observer, token: createMaintenanceToken(), fetcher, jwksFetchCount: () => jwksFetches });
   } finally {
-    globalThis.fetch = originalFetch;
     for (const key of envKeys) {
       const previous = previousEnv.get(key);
       if (previous === undefined) delete process.env[key];
@@ -261,12 +259,12 @@ async function readMaintenanceAudit(observer: PgPool, runId: string): Promise<Ar
 }
 
 test("SSO maintenance Worker uses sso_runtime, removes expired buckets and preserves newer buckets", async () => {
-  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token }) => {
+  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token, fetcher, jwksFetchCount }) => {
     const runId = randomUUID();
     const prefix = "maint-" + runId;
     const freshKey = await seedMaintenanceRows(admin, prefix, 512);
     const startedAt = performance.now();
-    const result = await runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
+    const result = await runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 }, fetcher);
     const elapsedMs = Math.round((performance.now() - startedAt) * 100) / 100;
     assert.equal(result.status, "SUCCEEDED");
     assert.ok(result.deletedCount >= 512);
@@ -299,7 +297,7 @@ test("SSO maintenance Worker uses sso_runtime, removes expired buckets and prese
 });
 
 test("SSO maintenance Worker records SKIPPED_OVERLAP without deleting while another invocation owns the lock", async () => {
-  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token }) => {
+  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token, fetcher, jwksFetchCount }) => {
     const runId = randomUUID();
     const prefix = "maint-overlap-" + runId;
     await seedMaintenanceRows(admin, prefix, 1);
@@ -307,8 +305,9 @@ test("SSO maintenance Worker records SKIPPED_OVERLAP without deleting while anot
     try {
       await blocker.query("BEGIN");
       await blocker.query("SELECT pg_advisory_xact_lock(20270101, 38010)");
-      const result = await runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
+      const result = await runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 }, fetcher);
       assert.deepEqual(result, { status: "SKIPPED_OVERLAP", deletedCount: 0 });
+      assert.equal(jwksFetchCount(), 1);
       const remaining = await admin.query<{ key: string }>(
         'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\' ORDER BY "key"',
         [prefix],
@@ -325,7 +324,7 @@ test("SSO maintenance Worker records SKIPPED_OVERLAP without deleting while anot
 });
 
 test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQL statement timeout fires", async () => {
-  await withMaintenanceWorkerHarness(3_000, async ({ admin, observer, token }) => {
+  await withMaintenanceWorkerHarness(3_000, async ({ admin, observer, token, fetcher, jwksFetchCount }) => {
     const runId = randomUUID();
     const prefix = "maint-timeout-" + runId;
     await seedMaintenanceRows(admin, prefix, 1);
@@ -334,7 +333,7 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
     try {
       await blocker.query("BEGIN");
       await blocker.query('SELECT "updatedAt" FROM public."AuthRateLimit" WHERE "key" = $1 FOR UPDATE', [lockedKey]);
-      const running = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
+      const running = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 }, fetcher);
       await waitForMaintenanceDeleteLock(admin);
       let workerError: unknown;
       try {
@@ -347,6 +346,7 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
       const cause = (workerError as Error & { cause?: unknown }).cause;
       assert.ok(typeof cause === "object" && cause !== null && "code" in cause);
       assert.equal(cause.code, "57014");
+      assert.equal(jwksFetchCount(), 1);
       const remaining = await admin.query<{ key: string }>(
         'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\' ORDER BY "key"',
         [prefix],
@@ -363,7 +363,7 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
 });
 
 test("SSO maintenance Worker observes cancellation during DELETE, rolls back and records FAILED", async () => {
-  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token, jwksFetchCount }) => {
+  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token, fetcher, jwksFetchCount }) => {
     const runId = randomUUID();
     const prefix = "maint-cancel-" + runId;
     await seedMaintenanceRows(admin, prefix, 1);
@@ -373,7 +373,7 @@ test("SSO maintenance Worker observes cancellation during DELETE, rolls back and
     try {
       await blocker.query("BEGIN");
       await blocker.query('SELECT "updatedAt" FROM public."AuthRateLimit" WHERE "key" = $1 FOR UPDATE', [lockedKey]);
-      const running = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1, signal: controller.signal });
+      const running = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1, signal: controller.signal }, fetcher);
       let workerState = "pending";
       void running.then(
         (result) => { workerState = "resolved:" + result.status; },
@@ -394,6 +394,7 @@ test("SSO maintenance Worker observes cancellation during DELETE, rolls back and
       }
       assert.ok(workerError instanceof Error);
       assert.match(workerError.message, /SSO_MAINTENANCE_CANCELLED_AFTER_DELETE/);
+      assert.equal(jwksFetchCount(), 1);
       const remaining = await admin.query<{ key: string }>(
         'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\'',
         [prefix],

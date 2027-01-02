@@ -396,7 +396,7 @@ The documentation commit containing §§15.4 and 15.5 is exact PR #72 HEAD `1dd0
 
 ### 17.2 Isolated PostgreSQL evidence added to Shared CI
 
-The existing isolated SSO runtime integration child process now also exercises the Worker against the CI disposable PostgreSQL database using the actual sso_runtime database identity. It creates a short-lived RSA signing key and serves the matching JWKS through a bounded in-process fetch fixture; the production OIDC verification implementation still validates the real RS256 signature, issuer, audience, subject, expiry and key selection. This verifies cryptographic token handling without claiming a live external OIDC provider/JWKS integration.
+The existing isolated SSO runtime integration child process now also exercises the Worker against the CI disposable PostgreSQL database using the actual sso_runtime database identity. It creates a short-lived RSA signing key and injects a bounded in-process JWKS fetcher through the owner-local test bridge; this avoids global fetch monkey-patching and external network dependency. The production OIDC verification implementation still validates the real RS256 signature, issuer, audience, subject, expiry and key selection. This verifies cryptographic token handling without claiming a live external OIDC provider/JWKS integration.
 
 The suite covers:
 - 512 representative expired buckets removed by the single cleanup operation, a newer-than-48-hour bucket retained, and elapsed Worker time recorded in CI output;

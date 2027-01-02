@@ -8,7 +8,7 @@ import {
   type SsoRequestRateLimitRuntime,
 } from "../db/request-rate-limit-runtime";
 import { authRateLimit } from "../db/schema/auth-rate-limit";
-import { runAuthRateLimitCleanup } from "../maintenance/auth-rate-limit-cleanup";
+import { runAuthRateLimitCleanupWithFetcherForTest } from "../maintenance/auth-rate-limit-cleanup";
 
 type RuntimeTestGlobal = typeof globalThis & {
   __carveTimeSsoRequestRateLimitRuntimeTestBridge?: {
@@ -16,7 +16,7 @@ type RuntimeTestGlobal = typeof globalThis & {
     databaseIdentity(): Promise<{ databaseName: string | null; roleName: string | null }>;
     verifyUpsertRollback(): Promise<boolean>;
     verifyLifecycleFaultInjection(): Promise<boolean>;
-    runMaintenanceWorker(input: Parameters<typeof runAuthRateLimitCleanup>[0]): ReturnType<typeof runAuthRateLimitCleanup>;
+    runMaintenanceWorker(input: Parameters<typeof runAuthRateLimitCleanupWithFetcherForTest>[0], fetcher: typeof fetch): ReturnType<typeof runAuthRateLimitCleanupWithFetcherForTest>;
   };
 };
 const runtimeTestGlobal = globalThis as RuntimeTestGlobal;
@@ -129,5 +129,5 @@ async function verifyLifecycleFaultInjection(): Promise<boolean> {
 
 runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge = {
   getRuntime, databaseIdentity, verifyUpsertRollback, verifyLifecycleFaultInjection,
-  runMaintenanceWorker: (input) => runAuthRateLimitCleanup(input),
+  runMaintenanceWorker: (input, fetcher) => runAuthRateLimitCleanupWithFetcherForTest(input, fetcher),
 };

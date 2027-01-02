@@ -38,10 +38,18 @@ function auditValues(identity: Identity, runId: string, invocationId: string, at
 }
 function asError(value: unknown): Error { return value instanceof Error ? value : new Error(String(value)); }
 
-export async function runAuthRateLimitCleanup(input: {
-  readonly token: string; readonly runId: string; readonly attempt: number;
+type CleanupInput = {
+  readonly token: string;
+  readonly runId: string;
+  readonly attempt: number;
   readonly signal?: AbortSignal;
-}): Promise<{ readonly status: "SUCCEEDED" | "SKIPPED_OVERLAP" | "IDEMPOTENT_REPLAY"; readonly deletedCount: number }> {
+};
+type CleanupResult = {
+  readonly status: "SUCCEEDED" | "SKIPPED_OVERLAP" | "IDEMPOTENT_REPLAY";
+  readonly deletedCount: number;
+};
+
+async function runAuthRateLimitCleanupWithFetcher(input: CleanupInput, fetcher: typeof fetch): Promise<CleanupResult> {
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(input.runId)) throw new Error("SSO_MAINTENANCE_RUN_ID_INVALID");
   if (!Number.isSafeInteger(input.attempt) || input.attempt < 1 || input.attempt > MAX_ATTEMPTS) throw new Error("SSO_MAINTENANCE_ATTEMPT_OUT_OF_RANGE");
   if (process.env["DATABASE_ENVIRONMENT"] !== "test") throw new Error("SSO_MAINTENANCE_WORKER_TEST_ONLY");
@@ -52,7 +60,7 @@ export async function runAuthRateLimitCleanup(input: {
     audience: required("SSO_MAINTENANCE_OIDC_AUDIENCE"),
     subject: required("SSO_MAINTENANCE_OIDC_SUBJECT"),
     jwksUri: required("SSO_MAINTENANCE_OIDC_JWKS_URI"),
-  });
+  }, { fetcher });
   const databaseUrl = required("SSO_DATABASE_URL");
   let parsedDatabaseUrl: URL;
   try {
@@ -128,6 +136,17 @@ export async function runAuthRateLimitCleanup(input: {
   if (primaryError) throw primaryError;
   if (!result) throw new Error("SSO_MAINTENANCE_RESULT_MISSING");
   return result;
+}
+
+/** Production entry: always uses the process-native HTTPS fetch implementation. */
+export function runAuthRateLimitCleanup(input: CleanupInput): Promise<CleanupResult> {
+  return runAuthRateLimitCleanupWithFetcher(input, fetch);
+}
+
+/** Owner-local integration bridge only; never exported from the SSO package surface. */
+export function runAuthRateLimitCleanupWithFetcherForTest(input: CleanupInput, fetcher: typeof fetch): Promise<CleanupResult> {
+  if (process.env["DATABASE_ENVIRONMENT"] !== "test") throw new Error("SSO_MAINTENANCE_WORKER_TEST_ONLY");
+  return runAuthRateLimitCleanupWithFetcher(input, fetcher);
 }
 
 async function main(): Promise<void> {

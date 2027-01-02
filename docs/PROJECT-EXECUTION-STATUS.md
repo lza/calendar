@@ -8387,3 +8387,6 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 测量值以 CI 输出记录；不把测试 fixture 解释为真实 OIDC provider 网络验收，也不把 CI disposable PostgreSQL 解释为生产运行验收。
 - 当前 source/test/docs 状态：IMPLEMENTED_PENDING_EXACT_CI。必须以本工作包 exact PR Shared CI 结果决定是否转为 CI_VERIFIED。
 - 明确未做：未切换 21 routes / 33 calls；未移除 cleanupCounter；未撤销 Calendar AuthRateLimit ACL；未激活生产 Worker/Scheduler；未改变 canonical operation catalog planned 状态；真实 provider、Scheduler retry/backoff、PgBouncer、生产规模/运维与部署验收继续延期 Stage 10。
+
+
+- 测试传输层调整：取消对 globalThis.fetch 的 monkey-patch，改由 apps/sso/tests owner-local bridge 注入仅限 DATABASE_ENVIRONMENT=test 的 fetcher；Worker 生产入口仍固定使用进程原生 fetch。注入仅替换 JWKS transport，不绕过 RS256 签名、issuer/audience/subject/expiry/key selection 验证。该调整用于消除 CI 中全局 fetch 绑定/网络时序的不确定性。

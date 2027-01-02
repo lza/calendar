@@ -4,6 +4,8 @@ const REQUIRED = {
     "SSO_MAINTENANCE_WORKER_ENABLED",
     "parsedDatabaseUrl.username !== \"sso_runtime\"",
     "await verifyOidcWorkloadToken",
+    "}, { fetcher });",
+    "runAuthRateLimitCleanupWithFetcherForTest",
     "new Pool({",
     "max: 3",
     "drizzle(pool, { schema: ssoSchema })",
