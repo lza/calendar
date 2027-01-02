@@ -8450,3 +8450,6 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 
 - Follow-up exact-head CI Run `53312707569` passed the document lifecycle registry after the new readiness document was registered, then failed the monorepo asset-ownership boundary because the new tracked document was absent from the Stage 1 G4 asset manifest and its tracked-blob/owner totals. Corrected the manifest entry and totals (550 tracked blobs; root-tooling 230) and reconciled the stale purpose text to the already-completed `sso_request_runtime` central request-consumer cutover. No application source, runtime behavior, database ACL or production boundary was changed. A new exact-head PR Shared CI run is required.
+
+
+- The next exact-head PR Shared CI Run `53313015283` passed document lifecycle registration and the asset ownership manifest after those corrections. It then exercised the new readiness static contract successfully, but the dedicated 100% coverage gate found 97.78% branch coverage because the two negative branches for rejecting stale pre-implementation inventory text were not yet directly exercised. Added explicit negative assertions for both stale statements; no checker condition was removed or weakened. Awaiting a new exact-head PR Shared CI result.

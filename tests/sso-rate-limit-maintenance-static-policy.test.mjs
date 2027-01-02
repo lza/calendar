@@ -27,6 +27,19 @@ test("accepts the complete static Worker contract while runtime status remains p
   assert.deepEqual(validateSsoRateLimitMaintenanceStaticContract(validInput), []);
 });
 
+test("rejects stale pre-implementation readiness inventory claims", () => {
+  for (const stale of [
+    "The entrypoint does not exist yet.",
+    "No Job, Scheduler, audit schema, migration or runtime implementation is claimed."
+  ]) {
+    const errors = validateSsoRateLimitMaintenanceStaticContract({
+      ...validInput,
+      governance: validInput.governance + "\\n" + stale
+    });
+    assert.ok(errors.some((error) => error.includes("stale pre-implementation claim")), stale);
+  }
+});
+
 test("rejects each missing required source or governance fragment", () => {
   const required = {
     worker: ["process.env[\"DATABASE_ENVIRONMENT\"] !== \"test\"","SSO_MAINTENANCE_WORKER_ENABLED","parsedDatabaseUrl.username !== \"sso_runtime\"","await verifyOidcWorkloadToken","}, { fetcher });","runAuthRateLimitCleanupWithFetcherForTest","return runAuthRateLimitCleanupWithFetcher(input, fetch);","new Pool({","max: 3","drizzle(pool, { schema: ssoSchema })","IDEMPOTENT_REPLAY","SKIPPED_OVERLAP","MAX_ATTEMPTS = 3","new AggregateError([primaryError, close]","auditValues(identity, input.runId, invocationId, input.attempt, \"STARTED\"","database.transaction(async (tx) =>","pg_try_advisory_xact_lock","clock_timestamp()","DELETE FROM public.\"AuthRateLimit\"","if (input.signal?.aborted) throw new Error(\"SSO_MAINTENANCE_CANCELLED_AFTER_DELETE\")","\"updatedAt\" <","auditValues(identity, input.runId, invocationId, input.attempt, \"SUCCEEDED\"","auditValues(identity, input.runId, invocationId, input.attempt, \"FAILED\"","await pool.end()","pathToFileURL(process.argv[1]).href","buildAuthAuditMetadata(phase, metadata)"],
