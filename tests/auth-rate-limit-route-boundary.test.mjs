@@ -15,7 +15,7 @@ test("rejects database injection, direct SSO runtime imports and missing route i
   for (let index = 0; index < 12; index += 1) routes[index].content += "\n" + routeSource;
   const library = [
     "createAuthRateLimitEnforcer",
-    "consumeAuthRateLimitBucket(getSsoRequestRateLimitRuntime().database, bucket)",
+    "consumeAuthRateLimitBucket(getSsoRequestRateLimitRuntime().database as unknown as Database, bucket)",
     "cleanupExpiredBuckets: () => applicationDb",
     "getSsoRequestRateLimitRuntime",
     "cleanupCounter % cleanupEvery",
@@ -26,7 +26,7 @@ test("rejects database injection, direct SSO runtime imports and missing route i
   assert.ok(validateAuthRateLimitRouteBoundary(routes, library).some((error) => error.includes("database argument")));
   routes[1].content += '\nimport { getSsoRequestRateLimitRuntime } from "@carve-time/sso/request-rate-limit-runtime";';
   assert.ok(validateAuthRateLimitRouteBoundary(routes, library).some((error) => error.includes("SSO request runtime directly")));
-  const calendarConsumer = library.replace("consumeAuthRateLimitBucket(getSsoRequestRateLimitRuntime().database, bucket)", "consumeAuthRateLimitBucket(applicationDb, bucket)");
+  const calendarConsumer = library.replace("consumeAuthRateLimitBucket(getSsoRequestRateLimitRuntime().database as unknown as Database, bucket)", "consumeAuthRateLimitBucket(applicationDb, bucket)");
   assert.ok(validateAuthRateLimitRouteBoundary(routes, calendarConsumer).some((error) => error.includes("must not use Calendar applicationDb")));
   routes[2].content = "export async function GET() { return null; }";
   assert.ok(validateAuthRateLimitRouteBoundary(routes, library).some((error) => error.includes("no registered rate-limit invocation")));
