@@ -4,12 +4,12 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "a00c4199d0a08d953ef242051c401f2c31f3bfc3",
-    "trackedBlobCount": 549,
+    "trackedBlobCount": 550,
     "generatedAt": "2027-01-02",
     "treeTruncated": false,
-    "inventoryBaselineNote": "The original snapshot contained 513 tracked blobs; ADR-038 added one governance document; the G3 admission package added three policy/checker/test files; the AuthAuditEvent ownership package added seven schema/migration/adapter/test assets; the G4 Worker/OIDC source/static package added thirteen tracked assets, bringing the inventory to 537; the SSO request-path rate-limit identity package adds three tracked assets (ACL migration, migration snapshot and PostgreSQL ACL assertion), bringing the inventory to 540. The SSO request-rate-limit runtime source package adds three tracked runtime/test assets, bringing the inventory to 543. The transitional AuthRateLimit route-interface decoupling package adds three governance/test assets, bringing the inventory to 546. The production request Pool admission/process lifecycle package adds three tracked runtime/entrypoint assets, bringing the inventory to 549."
+    "inventoryBaselineNote": "The original snapshot contained 513 tracked blobs; ADR-038 added one governance document; the G3 admission package added three policy/checker/test files; the AuthAuditEvent ownership package added seven schema/migration/adapter/test assets; the G4 Worker/OIDC source/static package added thirteen tracked assets, bringing the inventory to 537; the SSO request-path rate-limit identity package adds three tracked assets (ACL migration, migration snapshot and PostgreSQL ACL assertion), bringing the inventory to 540. The SSO request-rate-limit runtime source package adds three tracked runtime/test assets, bringing the inventory to 543. The transitional AuthRateLimit route-interface decoupling package adds three governance/test assets, bringing the inventory to 546. The production request Pool admission/process lifecycle package adds three tracked runtime/entrypoint assets, bringing the inventory to 549. The Worker/Scheduler readiness package adds one provider-neutral governance document, bringing the inventory to 550."
   },
-  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated App-owned Drizzle Pool lifecycle scaffolding; the SSO projection now contains its canonical AuthAuditEvent table, while remaining business-schema ownership migration is still pending. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver. ADR-038 now records the approved same-table AuthAuditEvent ownership transition: SSO is the sole domain owner, historical rows remain in place, sso_runtime receives least-privilege append/read access, and Calendar retains temporary append-only access until Stage 6/7 Outbox transition. The G4 request-path AuthRateLimit role/ACL contract is a root-owned database governance asset; approved SSO request and maintenance identities remain separate least-privilege roles on the transitional shared PostgreSQL database, while consumer migration remains pending. The transitional AuthRateLimit route-interface decoupling adds a two-argument route API and test-only independent consumer/cleanup injection; production remains on the Calendar transitional adapter.",
+  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated App-owned Drizzle Pool lifecycle scaffolding; the SSO projection now contains its canonical AuthAuditEvent table, while remaining business-schema ownership migration is still pending. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver. ADR-038 now records the approved same-table AuthAuditEvent ownership transition: SSO is the sole domain owner, historical rows remain in place, sso_runtime receives least-privilege append/read access, and Calendar retains temporary append-only access until Stage 6/7 Outbox transition. The G4 request-path AuthRateLimit role/ACL contract is a root-owned database governance asset; approved SSO request and maintenance identities remain separate least-privilege roles on the transitional shared PostgreSQL database, with the central request adapter now consuming through sso_request_runtime; the Calendar transitional cleanup callback remains on Calendar applicationDb. The transitional AuthRateLimit route-interface decoupling adds a two-argument route API and test-only independent consumer/cleanup injection.",
   "ownerValues": [
     "sso",
     "calendar",
@@ -32,9 +32,9 @@
     "G4 does not split physical databases or introduce a second migration authority; approved SSO runtime identities remain least-privilege roles on the transitional shared PostgreSQL database."
   ],
   "summary": {
-    "trackedBlobCount": 549,
+    "trackedBlobCount": 550,
     "ownerCounts": {
-      "root-tooling": 229,
+      "root-tooling": 230,
       "sso": 142,
       "calendar": 163,
       "platform-shared": 15
@@ -6081,6 +6081,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、构建或维护资产。"
+    },
+    {
+      "path": "docs/security/sso-rate-limit-worker-scheduler-readiness.md",
+      "owner": "root-tooling",
+      "domain": "documentation",
+      "runtime": "documentation",
+      "target": "docs/security/sso-rate-limit-worker-scheduler-readiness.md",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "SSO AuthRateLimit Worker/Scheduler provider-neutral readiness and Stage 10 acceptance checklist; preparation only, no production activation."
     }
   ],
   "reviewAudit": {
