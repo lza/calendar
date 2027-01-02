@@ -8490,3 +8490,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 识别关键限制：任何 stale/ungated Calendar 实例都能绕过控制行。因此所有 cleanup producers 必须先部署 gate-aware 代码并证明旧实例已排空；如果平台无法证明，则该机制不足，保持 Worker disabled。锁/语句超时、缺失/未知控制状态均 fail closed。ACL REVOKE 不能替代 in-flight drain proof。
 - 本轮仅为设计提案与治理记录；未创建表/迁移/角色，未修改 runtime、advisory lock、cleanupCounter、cadence、ACL、Worker guard、Scheduler、生产资源或 operation catalog。GOV-ARCH-010 / Stage 1 G4 继续 IN_PROGRESS；Stage 2–10 未启动；50 单元矩阵状态不变。
 - PR #72 保持 Open / Unmerged，base feat/auth-key-infrastructure；未合并、未 retarget、未改写历史。当前候选协议尚未批准实施，下一步仅在同一 ACTIVE 工作项内完成行锁语义/失败模式审查与隔离 PostgreSQL 测试设计。
+
+
+## 2027-01-02 — GOV-ARCH-010 database-enforced drain variant review
+
+- 已核实 migration 0001 将 calendar_runtime 授予 public schema 全表 SELECT/INSERT/UPDATE/DELETE，并配置同样的 default privileges；migration 0003 只收紧 sso_runtime 的 AuthRateLimit ACL，并未撤销 calendar_runtime 的 AuthRateLimit DELETE。因此旧 Calendar binary 仍可绕过应用层控制行，直接执行现有 DELETE。
+- 在 readiness contract §5.4 / ADR-038 §20.9 增加更强的候选变体：由专用 non-login、least-privilege function owner 持有 AuthRateLimit DELETE；Calendar runtime 仅 EXECUTE 固定 search_path、完全限定对象、无动态 SQL 的 SECURITY DEFINER cleanup function；函数在单事务内锁定/验证控制行并执行 48h DELETE；Calendar effective direct DELETE（包括继承/PUBLIC 路径）被撤销，旧 binary 直接 DELETE 将在数据库层 fail closed。
+- 该变体仍未批准。部署函数调用代码、切换 direct DELETE ACL、排空已在执行的旧 SQL、函数 owner 权限隔离及 concurrent sso_request_runtime UPSERT 影响均需独立 PostgreSQL 多 Pool 测试和审查；若 ACL 锁行为导致请求路径不可接受阻塞，或无法证明 legacy in-flight DELETE 已完成，应拒绝此方案。
+- 另一候选 §5.3 row-lock protocol 仍有旧二进制绕过风险；control-row app-level gate 不可单独作为完整 drain proof。两个方案都不是实施决定。
+- 未创建角色/函数/表/迁移，未更改任何 ACL、runtime、调用点、cleanupCounter、Worker guard、Scheduler 或 production resources；canonical operation catalog 仍 planned。Stage 1 G4 / GOV-ARCH-010 保持 IN_PROGRESS；Stage 2–10 未启动。

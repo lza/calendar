@@ -92,6 +92,26 @@ Required non-production evidence before this candidate could be approved: multip
 
 This proposal does not create a table, migration, role, ACL, runtime gate, advisory-lock change, Scheduler resource or production configuration. Calendar cleanup behavior, cleanupCounter, cadence and current privileges remain unchanged.
 
+
+### 5.4 Database-enforced gate variant (stronger candidate; proposal only)
+
+The §5.3 control-row protocol is only effective when every producer voluntarily uses the gate. Source-level gating alone cannot fence an old Calendar binary that still has direct table DELETE privilege. The existing ACL history is relevant: migration `0001_audit_ledger_runtime_acl.sql` grants `calendar_runtime` broad DML on all public tables, while `0003_sso_auth_rate_limit_maintenance_acl.sql` narrows `sso_runtime` but does not itself remove Calendar's inherited/direct AuthRateLimit DELETE capability. Therefore stale Calendar code may continue to issue the current direct DELETE unless the effective Calendar ACL is changed.
+
+A stronger candidate is to make the database enforce the gate:
+
+1. Create a narrowly scoped, non-login function-owner role with only the required SELECT on a dedicated cleanup-control row and DELETE on `public."AuthRateLimit"`. Do not make `calendar_runtime`, `sso_runtime` or the general migration role the function owner by default.
+2. Provide one fixed-purpose `SECURITY DEFINER` function with a fixed safe search path and fully schema-qualified object names. In one transaction it locks and validates the singleton control row, checks enabled state/generation, then performs the 48-hour DELETE and returns an affected-row count. It must contain no dynamic SQL and no caller-controlled table/column identifiers.
+3. Revoke effective direct DELETE on AuthRateLimit from `calendar_runtime` (including inherited grants and PUBLIC), and grant only EXECUTE on the approved function. Verify effective privileges, role memberships, function owner, function configuration and EXECUTE ACL. The function owner alone holds the narrow DELETE grant. Old binaries that still issue direct DELETE then fail closed at PostgreSQL rather than bypassing the gate.
+4. Keep control-row UPDATE authority separate from Calendar runtime and the function owner. The function owner may lock/read the row but cannot re-enable cleanup. Missing/unknown/disabled state, lock timeout, cancellation or any function error must not fall back to direct DELETE.
+5. Before applying the direct-DELETE privilege reduction, deploy the function-calling code and establish how in-flight legacy direct DELETE statements are drained. The exact PostgreSQL lock behavior of the privilege change, transaction boundaries and concurrent request-path UPSERT effects must be demonstrated in isolated PostgreSQL tests; do not assume that issuing REVOKE alone proves drain. If the ACL transition blocks request-path UPSERT or cannot provide a bounded safe cutover, this variant is unsuitable.
+6. The SSO Worker remains a separate owner with its already-approved `sso_runtime` identity and advisory transaction lock. Its DELETE is not routed through the Calendar function. The Calendar function is disabled and its EXECUTE privilege retired only as part of a separately approved atomic ownership transition; the later Calendar ACL revocation remains a separate privilege decision.
+
+This variant can close the stale-binary bypass after the direct DELETE privilege reduction, but it does not make a mixed-version deployment safe before that point, and it does not by itself prove that pre-existing legacy DELETE transactions have completed. It adds a privileged function surface, role ownership, migration and ACL complexity; compare it against a platform-level all-instance drain/ack protocol before selecting either approach.
+
+Required isolated PostgreSQL tests include: effective privilege denial for Calendar direct DELETE (including inherited/PUBLIC grants); EXECUTE success for the intended runtime and denial for unrelated roles; function owner least privilege and fixed search_path; enabled/disabled/missing control-row behavior; concurrent cleanup calls; disable UPDATE waiting for function transactions; cleanup after disable commit returning zero without DELETE; lock timeout/cancellation/rollback; stale-binary direct DELETE denial; legacy in-flight direct DELETE versus ACL transition; concurrent `sso_request_runtime` UPSERT behavior during ACL change; and no overlap with the SSO Worker lock/owner.
+
+This is a design alternative only. No function, role, control table, migration, ACL change, application call-site change, Worker/Scheduler resource or production configuration is created or approved.
+
 ## 6. Stage 10 acceptance register
 
 The following are not established by source inspection or isolated CI and remain `DEFERRED_TO_STAGE_10`:
