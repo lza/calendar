@@ -4,7 +4,7 @@ import { performance } from "node:perf_hooks";
 import { Pool as PgPool } from "pg";
 import { eq, lt, sql } from "drizzle-orm";
 import { db as calendarDatabase, type DatabaseTransaction } from "@/lib/db/client";
-import { consumeAuthRateLimitBucket, createAuthRateLimitEnforcer } from "@/lib/auth-rate-limit";
+import { consumeAuthRateLimitBucket, createAuthRateLimitEnforcer, enforceAuthRateLimit } from "@/lib/auth-rate-limit";
 import { authRateLimit } from "@carve-time/sso/db-schema";
 import { getSsoRequestRateLimitRuntime } from "@carve-time/sso/request-rate-limit-runtime";
 import { test } from "node:test";
@@ -79,6 +79,45 @@ test("real SSO bucket consumption and Calendar cleanup use separate PostgreSQL i
   const afterRollback = await runtime.database.select({ key: authRateLimit.key }).from(authRateLimit).where(eq(authRateLimit.key, key)).limit(1);
   assert.equal(afterRollback.length, 0);
 });
+test("central request adapter consumes through sso_request_runtime and fails closed without Calendar fallback", async () => {
+  assert.equal(process.env["DATABASE_ENVIRONMENT"], "test");
+  const migrationUrl = process.env["MIGRATION_DATABASE_URL"];
+  assert.ok(migrationUrl, "MIGRATION_DATABASE_URL must be configured by isolated PostgreSQL CI.");
+  const runtime = getSsoRequestRateLimitRuntime();
+  const admin = new PgPool({ connectionString: migrationUrl, max: 1 });
+  const bucket = { scope: "integration:central-request-adapter", identifier: randomUUID(), limit: 1, windowMs: 60_000 };
+  const key = createHash("sha256").update(bucket.scope + ":" + bucket.identifier.trim().toLowerCase()).digest("hex");
+  try {
+    assert.equal(await enforceAuthRateLimit(new Request("https://example.test/api/auth/login"), [bucket]), null);
+    const identity = await runtime.database.execute(sql`SELECT current_user AS role_name`);
+    assert.equal(identity.rows[0]?.["role_name"], "sso_request_runtime");
+    const first = await admin.query<{ count: number }>('SELECT "count" FROM public."AuthRateLimit" WHERE "key" = $1', [key]);
+    assert.equal(first.rows[0]?.count, 1);
+    const denied = await enforceAuthRateLimit(new Request("https://example.test/api/auth/login"), [bucket]);
+    assert.equal(denied?.status, 429);
+    assert.ok(denied?.headers.get("Retry-After"));
+    assert.equal(denied?.headers.get("Cache-Control"), "no-store");
+    const second = await admin.query<{ count: number }>('SELECT "count" FROM public."AuthRateLimit" WHERE "key" = $1', [key]);
+    assert.equal(second.rows[0]?.count, 2);
+
+    const failClosedBucket = { ...bucket, scope: "integration:central-request-adapter-fail-closed", identifier: randomUUID() };
+    const failClosedKey = createHash("sha256").update(failClosedBucket.scope + ":" + failClosedBucket.identifier.trim().toLowerCase()).digest("hex");
+    const originalUrl = process.env["SSO_REQUEST_DATABASE_URL"];
+    assert.ok(originalUrl);
+    process.env["SSO_REQUEST_DATABASE_URL"] = "postgresql://sso_request_runtime:invalid@127.0.0.1:1/invalid";
+    try {
+      await assert.rejects(enforceAuthRateLimit(new Request("https://example.test/api/auth/login"), [failClosedBucket]), /SSO_REQUEST_DATABASE_URL cannot change/);
+    } finally {
+      process.env["SSO_REQUEST_DATABASE_URL"] = originalUrl;
+    }
+    const fallback = await admin.query<{ count: number }>('SELECT "count" FROM public."AuthRateLimit" WHERE "key" = $1', [failClosedKey]);
+    assert.equal(fallback.rowCount, 0, "SSO runtime admission failure must not write through Calendar applicationDb.");
+  } finally {
+    await admin.query('DELETE FROM public."AuthRateLimit" WHERE "key" = $1', [key]);
+    await admin.end();
+  }
+});
+
 test("SSO request-rate-limit runtime is isolated, role-bound and terminally closeable", async () => {
   const bridge = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge;
   assert.ok(bridge);
