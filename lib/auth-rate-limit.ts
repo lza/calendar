@@ -3,6 +3,7 @@ import { lt, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db as applicationDb, type Database, type DatabaseTransaction } from "@/lib/db/client";
 import { authRateLimit } from "@carve-time/sso/db-schema";
+import { getSsoRequestRateLimitRuntime } from "@carve-time/sso/request-rate-limit-runtime";
 import { getTrustedClientIp } from "@/lib/security/client-ip";
 
 export type RateLimitBucket = {
@@ -109,9 +110,11 @@ export function createAuthRateLimitEnforcer(dependencies: AuthRateLimitEnforcerD
 }
 
 const applicationRateLimitEnforcer = createAuthRateLimitEnforcer({
-  consumeBucket: (bucket) => consumeAuthRateLimitBucket(applicationDb, bucket),
-  // Transitional owner: preserve Calendar cleanup until the separately approved
-  // SSO maintenance Worker is activated and the legacy cleanup is retired.
+  // All request-path bucket consumption is SSO-owned. Do not catch failures or
+  // fall back to Calendar: a missing SSO runtime/ACL must fail closed.
+  consumeBucket: (bucket) => consumeAuthRateLimitBucket(getSsoRequestRateLimitRuntime().database, bucket),
+  // Transitional owner: preserve Calendar cleanup until its separately
+  // approved Worker/Scheduler ownership switch and legacy cleanup retirement.
   cleanupExpiredBuckets: () => applicationDb
     .delete(authRateLimit)
     .where(lt(authRateLimit.updatedAt, new Date(Date.now() - 48 * 60 * 60 * 1000)))
