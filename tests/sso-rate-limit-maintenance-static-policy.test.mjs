@@ -72,7 +72,7 @@ test("accepts lazy production admission and awaited standalone process lifecycle
 
 test("rejects missing lifecycle fragments, duplicate Pool creation, eager startup and wrong shutdown order", () => {
   const required = {
-    runtime: ['environment !== "test" && environment !== "production"', "connectionTimeoutMillis: 5_000"],
+    runtime: ['environment !== "test" && environment !== "production"', "connectionTimeoutMillis: 5_000", '__carveTimeSsoRequestRateLimitShutdown !== "function"'],
     instrumentation: ['process.env["NEXT_RUNTIME"] !== "nodejs"', "Shutdown = closeSsoRequestRateLimitRuntimeForProcessShutdown"],
     entrypoint: ["installProcessExitLifecycle", 'await import("./server.js")'],
     lifecycle: [".then(() => shutdown())", "pool_close_failed"],

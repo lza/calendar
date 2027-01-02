@@ -32,7 +32,7 @@
     "G4 does not split physical databases or introduce a second migration authority; approved SSO runtime identities remain least-privilege roles on the transitional shared PostgreSQL database."
   ],
   "summary": {
-    "trackedBlobCount": 552,
+    "trackedBlobCount": 549,
     "ownerCounts": {
       "root-tooling": 229,
       "sso": 142,

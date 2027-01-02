@@ -48,7 +48,9 @@ function requireDatabaseUrl(): string {
     throw new Error("SSO request-rate-limit runtime requires DATABASE_ENVIRONMENT=test or production.");
   }
   if (environment === "production" &&
-      (process.env["NODE_ENV"] !== "production" || globalForSsoRequestRateLimit.__carveTimeSsoRequestRateLimitProcessLifecycleManaged !== true)) {
+      (process.env["NODE_ENV"] !== "production" ||
+       globalForSsoRequestRateLimit.__carveTimeSsoRequestRateLimitProcessLifecycleManaged !== true ||
+       typeof globalForSsoRequestRateLimit.__carveTimeSsoRequestRateLimitShutdown !== "function")) {
     throw new Error("Production SSO request-rate-limit Pool admission requires the managed Next.js standalone process lifecycle.");
   }
   const databaseUrl = process.env["SSO_REQUEST_DATABASE_URL"]?.trim();
