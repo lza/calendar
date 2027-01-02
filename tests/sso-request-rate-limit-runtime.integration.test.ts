@@ -281,19 +281,27 @@ test("SSO maintenance Worker uses sso_runtime, removes expired buckets and prese
 });
 
 test("SSO maintenance Worker records SKIPPED_OVERLAP without deleting while another invocation owns the lock", async () => {
-  await withMaintenanceWorkerHarness(10_000, async ({ admin, observer, token }) => {
+  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token }) => {
     const runId = randomUUID();
+    const prefix = "maint-overlap-" + runId;
+    await seedMaintenanceRows(admin, prefix, 1);
     const blocker = await admin.connect();
     try {
       await blocker.query("BEGIN");
       await blocker.query("SELECT pg_advisory_xact_lock(20270101, 38010)");
       const result = await runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
       assert.deepEqual(result, { status: "SKIPPED_OVERLAP", deletedCount: 0 });
+      const remaining = await admin.query<{ key: string }>(
+        'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\' ORDER BY "key"',
+        [prefix],
+      );
+      assert.equal(remaining.rowCount, 2);
       const audit = await readMaintenanceAudit(observer, runId);
       assert.deepEqual(audit.map((event) => event.event_type).sort(), ["STARTED", "SKIPPED_OVERLAP"].sort());
     } finally {
       await blocker.query("ROLLBACK");
       blocker.release();
+      await admin.query('DELETE FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\'', [prefix]);
     }
   });
 });
@@ -310,7 +318,11 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
       await blocker.query('SELECT "updatedAt" FROM public."AuthRateLimit" WHERE "key" = $1 FOR UPDATE', [lockedKey]);
       const running = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
       await waitForMaintenanceDeleteLock(admin);
-      await assert.rejects(running, /statement timeout/i);
+      await assert.rejects(running, (error: unknown) =>
+        error instanceof Error
+        && error.cause instanceof Error
+        && /statement timeout/i.test(error.cause.message)
+      );
       const remaining = await admin.query<{ key: string }>(
         'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\' ORDER BY "key"',
         [prefix],
@@ -327,7 +339,7 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
 });
 
 test("SSO maintenance Worker observes cancellation during DELETE, rolls back and records FAILED", async () => {
-  await withMaintenanceWorkerHarness(10_000, async ({ admin, observer, token }) => {
+  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token }) => {
     const runId = randomUUID();
     const prefix = "maint-cancel-" + runId;
     await seedMaintenanceRows(admin, prefix, 1);
