@@ -4872,7 +4872,7 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 - Scope remains bounded to schema ownership, public package export, compatibility adapter, Calendar transitional writer, additive migration, dual runtime ACL, and history preservation. Full G4 runtime admission/cutover remains pending; no production Pool, Scheduler/OIDC/Job, request cleanup removal, or physical DB split is authorized.
 
 
-### 130.10.18 G4 — enforce the single canonical AuthAuditEvent Drizzle declaration (CI pending)
+### 130.10.18 G4 — enforce the single canonical AuthAuditEvent Drizzle declaration (CI_VERIFIED)
 
 - Source review at HEAD `21e927d76f2be40310fd4e9c54cc91acbc71f93e` found a residual duplicate declaration in `lib/db/schema/auth-security.ts`, despite the SSO canonical schema and root public compatibility adapter already being present. The root aggregate schema still exported that legacy declaration, and Drizzle Kit discovers both the root schema and SSO schema trees.
 - Correction removes only the duplicate `AuthAuditEvent` table declaration from root `auth-security.ts`; RecoveryChallenge, SecureChannel and AuthRateLimit remain unchanged. Root `schema/index.ts` re-exports the same SSO-owned object via `@carve-time/sso/db-schema`; the existing compatibility adapter remains on the same public subpath. The canonical SSO runtime projection remains owner-local.
@@ -4947,3 +4947,10 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 - Documentation-head exact PR Shared CI Run [`53302313958`](https://github.com/lza/calendar/actions/runs/53302313958) also completed SUCCESS, 66/66 steps, zero failures. The subsequent documentation-only commit records the verification in this blueprint and the execution ledger.
 - Scope is CI disposable-PostgreSQL evidence only. The injected in-process JWKS fixture does not establish live provider/JWKS network trust. No request consumer cutover, `cleanupCounter` retirement, Calendar ACL revocation, production Worker/Scheduler activation, or production/deployment runtime acceptance is implied. Those real-environment acceptance items remain `DEFERRED_TO_STAGE_10`.
 - Status: Worker isolated PostgreSQL runtime sub-scope **IMPLEMENTED / CI_VERIFIED**. GOV-ARCH-010 and Stage 1 G4 remain **IN_PROGRESS**; the 50-cell matrix is unchanged.
+
+
+### 130.10.25 G4 — canonical AuthAuditEvent declaration ownership exact-head CI verification
+
+- The correction in §130.10.18 is included in exact PR #72 HEAD `e8f17e7c700ba53ce0fa57b28ecb3b573382f9e6`; PR Shared CI Run [`53301443947`](https://github.com/lza/calendar/actions/runs/53301443947) completed SUCCESS, 66/66 steps, zero failures.
+- The gate verifies zero root AuthAuditEvent declarations, exactly one SSO-owned declaration, inclusion in the SSO runtime projection, public package-subpath compatibility exports, and positive/negative ownership policy fixtures.
+- Status: IMPLEMENTED / CI_VERIFIED for this source/static sub-scope only. No database migration, ACL, request consumer, Worker/Scheduler activation, or production cutover is implied. GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS.
