@@ -201,7 +201,7 @@ async function seedMaintenanceRows(admin: PgPool, prefix: string, staleCount: nu
   await admin.query(
     'INSERT INTO public."AuthRateLimit" ("key", "count", "windowStartedAt", "updatedAt")\n' +
     "SELECT $1 || '-' || lpad(sequence::text, 4, '0'), 1, clock_timestamp(), clock_timestamp() - interval '49 hours'\n" +
-    "FROM generate_series(1, $2::integer) AS sequence",
+    "FROM generate_series(1, $2::integer) AS series(sequence)",
     [prefix, staleCount],
   );
   const freshKey = prefix + "-fresh";
