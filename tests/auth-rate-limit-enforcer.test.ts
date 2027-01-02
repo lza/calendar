@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createAuthRateLimitEnforcer } from "../lib/auth-rate-limit.ts";
+import { createAuthRateLimitEnforcer } from "../lib/auth-rate-limit";
 
 test("injects the bucket consumer and the separate Calendar cleanup adapter", async () => {
-  const consumed = [];
-  const cleaned = [];
+  const consumed: Array<{ scope: string; identifier: string; limit: number; windowMs: number }> = [];
+  const cleaned: string[] = [];
   const enforce = createAuthRateLimitEnforcer({
     cleanupEvery: 100,
     consumeBucket: async (bucket) => {

@@ -5,7 +5,7 @@ import { db as applicationDb, type Database, type DatabaseTransaction } from "@/
 import { authRateLimit } from "@carve-time/sso/db-schema";
 import { getTrustedClientIp } from "@/lib/security/client-ip";
 
-type RateLimitBucket = {
+export type RateLimitBucket = {
   scope: string;
   identifier: string;
   limit: number;

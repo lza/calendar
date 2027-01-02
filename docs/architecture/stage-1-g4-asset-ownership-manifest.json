@@ -4,12 +4,12 @@
     "repository": "lza/calendar",
     "branch": "feat/opaque-rfc9807-prototype",
     "commit": "3159a861a5fb8d1eb32fef29e7cd46eedd725daa",
-    "trackedBlobCount": 543,
-    "generatedAt": "2027-01-01",
+    "trackedBlobCount": 546,
+    "generatedAt": "2027-01-02",
     "treeTruncated": false,
-    "inventoryBaselineNote": "The original snapshot contained 513 tracked blobs; ADR-038 added one governance document; the G3 admission package added three policy/checker/test files; the AuthAuditEvent ownership package added seven schema/migration/adapter/test assets; the G4 Worker/OIDC source/static package added thirteen tracked assets, bringing the inventory to 537; the SSO request-path rate-limit identity package adds three tracked assets (ACL migration, migration snapshot and PostgreSQL ACL assertion), bringing the inventory to 540. The SSO request-rate-limit runtime source package adds three tracked runtime/test assets, bringing the inventory to 543."
+    "inventoryBaselineNote": "The original snapshot contained 513 tracked blobs; ADR-038 added one governance document; the G3 admission package added three policy/checker/test files; the AuthAuditEvent ownership package added seven schema/migration/adapter/test assets; the G4 Worker/OIDC source/static package added thirteen tracked assets, bringing the inventory to 537; the SSO request-path rate-limit identity package adds three tracked assets (ACL migration, migration snapshot and PostgreSQL ACL assertion), bringing the inventory to 540. The SSO request-rate-limit runtime source package adds three tracked runtime/test assets, bringing the inventory to 543. The transitional AuthRateLimit route-interface decoupling package adds three governance/test assets, bringing the inventory to 546."
   },
-  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated App-owned Drizzle Pool lifecycle scaffolding; the SSO projection now contains its canonical AuthAuditEvent table, while remaining business-schema ownership migration is still pending. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver. ADR-038 now records the approved same-table AuthAuditEvent ownership transition: SSO is the sole domain owner, historical rows remain in place, sso_runtime receives least-privilege append/read access, and Calendar retains temporary append-only access until Stage 6/7 Outbox transition. The G4 request-path AuthRateLimit role/ACL contract is a root-owned database governance asset; approved SSO request and maintenance identities remain separate least-privilege roles on the transitional shared PostgreSQL database, while consumer migration remains pending.",
+  "purpose": "Stage 1 G4 workspace ownership inventory; includes the five-package Batch 0 skeleton, Batch 1 pure cross-application audit metadata contract source, and isolated App-owned Drizzle Pool lifecycle scaffolding; the SSO projection now contains its canonical AuthAuditEvent table, while remaining business-schema ownership migration is still pending. PROPOSED denotes target ownership, not completed business-runtime migration. ADR-037 Stage 1 G4 includes a bounded Calendar direct-append exception to AuthAuditEvent; the exception exits at Stage 6/7 in favor of Calendar Outbox to the SSO audit receiver. ADR-038 now records the approved same-table AuthAuditEvent ownership transition: SSO is the sole domain owner, historical rows remain in place, sso_runtime receives least-privilege append/read access, and Calendar retains temporary append-only access until Stage 6/7 Outbox transition. The G4 request-path AuthRateLimit role/ACL contract is a root-owned database governance asset; approved SSO request and maintenance identities remain separate least-privilege roles on the transitional shared PostgreSQL database, while consumer migration remains pending. The transitional AuthRateLimit route-interface decoupling adds a two-argument route API and test-only independent consumer/cleanup injection; production remains on the Calendar transitional adapter.",
   "ownerValues": [
     "sso",
     "calendar",
@@ -32,9 +32,9 @@
     "G4 does not split physical databases or introduce a second migration authority; approved SSO runtime identities remain least-privilege roles on the transitional shared PostgreSQL database."
   ],
   "summary": {
-    "trackedBlobCount": 543,
+    "trackedBlobCount": 546,
     "ownerCounts": {
-      "root-tooling": 223,
+      "root-tooling": 226,
       "sso": 142,
       "calendar": 163,
       "platform-shared": 15
@@ -4884,6 +4884,17 @@
       "note": "SSO密钥、认证或账户维护脚本。"
     },
     {
+      "path": "scripts/lib/auth-rate-limit-route-boundary-policy.mjs",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "build",
+      "target": "scripts/lib/auth-rate-limit-route-boundary-policy.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "验证 AuthRateLimit 路由接口与生产 runtime 边界的静态治理策略。"
+    },
+    {
       "path": "scripts/lib/drizzle-runtime-ownership-policy.mjs",
       "owner": "root-tooling",
       "domain": "governance",
@@ -5333,6 +5344,28 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "SSO/认证/安全测试，保留原测试层和业务断言。"
+    },
+    {
+      "path": "tests/auth-rate-limit-enforcer.test.ts",
+      "owner": "root-tooling",
+      "domain": "testing",
+      "runtime": "test",
+      "target": "tests/auth-rate-limit-enforcer.test.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "验证限流消费与过期清理独立注入及既有响应语义。"
+    },
+    {
+      "path": "tests/auth-rate-limit-route-boundary.test.mjs",
+      "owner": "root-tooling",
+      "domain": "governance",
+      "runtime": "test",
+      "target": "tests/auth-rate-limit-route-boundary.test.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "验证21个路由、33次调用与生产SSO Runtime禁用边界。"
     },
     {
       "path": "tests/auth-response-policy.test.ts",
