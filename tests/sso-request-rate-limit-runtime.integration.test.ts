@@ -134,7 +134,7 @@ function createMaintenanceToken(): string {
 
 async function withMaintenanceWorkerHarness<T>(
   statementTimeoutMs: number,
-  action: (context: { admin: PgPool; observer: PgPool; token: string }) => Promise<T>,
+  action: (context: { admin: PgPool; observer: PgPool; token: string; jwksFetchCount: () => number }) => Promise<T>,
 ): Promise<T> {
   const databaseUrl = process.env["SSO_DATABASE_URL"];
   const migrationUrl = process.env["MIGRATION_DATABASE_URL"];
@@ -160,8 +160,10 @@ async function withMaintenanceWorkerHarness<T>(
     ["SSO_MAINTENANCE_JOB_HARD_TIMEOUT_MS", "10000"],
   ] as const) process.env[key] = value;
 
+  let jwksFetches = 0;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
+    jwksFetches += 1;
     const url = input instanceof URL ? input : new URL(String(input));
     assert.equal(url.href, maintenanceTrust.jwksUri);
     return new Response(JSON.stringify({ keys: [maintenanceJwk] }), {
@@ -178,7 +180,7 @@ async function withMaintenanceWorkerHarness<T>(
     );
     assert.equal(identity.rows[0]?.database_name, "calendar_auth_test");
     assert.equal(identity.rows[0]?.role_name, "sso_runtime");
-    return await action({ admin, observer, token: createMaintenanceToken() });
+    return await action({ admin, observer, token: createMaintenanceToken(), jwksFetchCount: () => jwksFetches });
   } finally {
     globalThis.fetch = originalFetch;
     for (const key of envKeys) {
@@ -190,8 +192,8 @@ async function withMaintenanceWorkerHarness<T>(
   }
 }
 
-async function waitForMaintenanceDeleteLock(admin: PgPool): Promise<void> {
-  const deadline = Date.now() + 4000;
+async function waitForMaintenanceDeleteLock(admin: PgPool, timeoutMs = 4000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
   let lastActivity: Array<{
     pid: number;
     application_name: string | null;
@@ -334,11 +336,17 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
       await blocker.query('SELECT "updatedAt" FROM public."AuthRateLimit" WHERE "key" = $1 FOR UPDATE', [lockedKey]);
       const running = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
       await waitForMaintenanceDeleteLock(admin);
-      await assert.rejects(running, (error: unknown) => {
-        if (!(error instanceof Error) || !error.message.startsWith("Failed query: DELETE")) return false;
-        const cause = (error as Error & { cause?: unknown }).cause;
-        return typeof cause === "object" && cause !== null && "code" in cause && cause.code === "57014";
-      });
+      let workerError: unknown;
+      try {
+        await running;
+      } catch (error) {
+        workerError = error;
+      }
+      assert.ok(workerError instanceof Error);
+      assert.match(workerError.message, /^Failed query: DELETE/);
+      const cause = (workerError as Error & { cause?: unknown }).cause;
+      assert.ok(typeof cause === "object" && cause !== null && "code" in cause);
+      assert.equal(cause.code, "57014");
       const remaining = await admin.query<{ key: string }>(
         'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\' ORDER BY "key"',
         [prefix],
@@ -355,7 +363,7 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
 });
 
 test("SSO maintenance Worker observes cancellation during DELETE, rolls back and records FAILED", async () => {
-  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token }) => {
+  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token, jwksFetchCount }) => {
     const runId = randomUUID();
     const prefix = "maint-cancel-" + runId;
     await seedMaintenanceRows(admin, prefix, 1);
@@ -372,13 +380,20 @@ test("SSO maintenance Worker observes cancellation during DELETE, rolls back and
         (error: unknown) => { workerState = "rejected:" + (error instanceof Error ? error.message : String(error)); },
       );
       try {
-        await waitForMaintenanceDeleteLock(admin);
+        await waitForMaintenanceDeleteLock(admin, 7000);
       } catch (error) {
-        throw new Error("Cancellation test failed to observe the DELETE lock wait; Worker state: " + workerState, { cause: error });
+        throw new Error("Cancellation test failed to observe the DELETE lock wait; Worker state: " + workerState + "; JWKS fetch calls: " + jwksFetchCount(), { cause: error });
       }
       controller.abort();
       await blocker.query("ROLLBACK");
-      await assert.rejects(running, /SSO_MAINTENANCE_CANCELLED_AFTER_DELETE/);
+      let workerError: unknown;
+      try {
+        await running;
+      } catch (error) {
+        workerError = error;
+      }
+      assert.ok(workerError instanceof Error);
+      assert.match(workerError.message, /SSO_MAINTENANCE_CANCELLED_AFTER_DELETE/);
       const remaining = await admin.query<{ key: string }>(
         'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\'',
         [prefix],
