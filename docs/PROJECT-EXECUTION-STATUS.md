@@ -8307,3 +8307,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - PR Agent Review Run `53279089391`: skipped; not counted as a successful review.
 - No source/test policy was weakened and no application source was changed to mask the first failure. The original failed attempt remains part of the CI history.
 - This CI result does not advance the Stage 1 G4 governance cell or authorize production SSO request Pool admission, route identity cutover, Worker/Scheduler activation, cleanupCounter retirement, or Calendar ACL revocation.
+
+
+## 2027-01-02 — GOV-ARCH-010 OPAQUE HTTP suite intermittent 422 diagnosis (fix pending CI)
+
+- Re-examined the failed PR Shared CI log and exact assertion location. The failing `422 !== 200` was at the legacy `/api/account/password` PATCH in `tests/opaque-login-http.integration.test.ts` (the test title mentions OPAQUE login, but the failing assertion was not the OPAQUE login finish request).
+- The test generated `enrolledNewPassword` from unconstrained Base64URL random bytes. The production `passwordChangeSchema` requires at least 10 characters and all three character classes: lowercase, uppercase and digit. Base64URL randomness does not guarantee those classes, so the test fixture could occasionally be rejected with HTTP 422.
+- Corrected only the test fixture by prefixing the random suffix with `Aa1-`, deterministically satisfying the existing schema while retaining a high-entropy random suffix. No production validation or route behavior was weakened or changed.
+- This is a source-level root-cause diagnosis and a deterministic fixture correction; it remains IMPLEMENTED_PENDING_EXACT_CI until the exact PR Shared CI run passes. The previous failed attempt and no-change successful rerun remain historical evidence.
+- No production SSO Pool admission, request identity cutover, Worker/Scheduler activation, `cleanupCounter` retirement, Calendar ACL revocation, route behavior change, or merge/retarget action is included.

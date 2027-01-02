@@ -1717,7 +1717,7 @@ test("OPAQUE login HTTP routes issue a cookie only for a valid single-use challe
     assert.ok(enrolledCookie);
     const enrolledCookieValue = enrolledCookie.split(";")[0];
     assert.ok(enrolledCookieValue);
-    const enrolledNewPassword = randomBytes(24).toString("base64url");
+    const enrolledNewPassword = "Aa1-" + randomBytes(24).toString("base64url");
     const enrolledChange = await fetch(`${baseUrl}/api/account/password`, {
       method: "PATCH",
       headers: {
