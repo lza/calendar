@@ -31,6 +31,6 @@ export const authUserSchema = z.object({
   nickname: z.string().min(1).max(40),
   hasAvatar: z.boolean(),
   role: z.enum(["USER", "ADMIN"]),
-});
+}).strict();
 export type AuthUser = z.infer<typeof authUserSchema>;
 export const authResponseSchema = z.object({ user: authUserSchema }).strict();

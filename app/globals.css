@@ -2341,3 +2341,96 @@ body {
 .auth-forgot-link a:hover,
 .auth-back-link a:hover { text-decoration: underline; }
 .auth-back-link { margin: 20px 0 0; text-align: center; }
+
+
+/* Account page owns its vertical scrolling because the calendar shell locks body scrolling on desktop. */
+@media (min-width: 761px) {
+  .account-page {
+    height: calc(100svh - 48px);
+    min-height: 0;
+    overflow-x: clip;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+}
+.account-panel-opaque {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .account-page {
+    height: auto;
+    min-height: calc(100svh - 56px);
+    overflow: visible;
+  }
+  .account-panel-opaque {
+    grid-column: auto;
+  }
+}
+
+
+.account-device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.account-device-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #596570;
+  font-size: 11px;
+}
+.account-device-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px;
+  border: 1px solid #e8ebee;
+  border-radius: 8px;
+}
+.account-device-info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.account-device-info strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  color: #46525d;
+  font-size: 11px;
+}
+.account-device-info small {
+  color: #929ba3;
+  font-size: 9px;
+  line-height: 1.4;
+}
+.account-device-current {
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: #547b64;
+  background: #eef5f0;
+  font-size: 9px;
+  font-weight: 600;
+}
+.account-device-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+.account-device-status {
+  color: #9a7777;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.account-device-status.active { color: #64816e; }
+@media (max-width: 680px) {
+  .account-device-row { align-items: flex-start; flex-direction: column; }
+  .account-device-actions { width: 100%; justify-content: space-between; }
+}

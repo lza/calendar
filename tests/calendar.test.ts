@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildCalendarYear, type CalendarConfig, type ChinaFestivalRule } from "../lib/calendar";
+import { toAdminAnnualScheduleHistory, toAdminStatutoryRuleHistory } from "../lib/holiday-history";
 
 const config: CalendarConfig = {
   year: 2024,
@@ -61,4 +62,80 @@ test("日期偏移和连续天数规则按完整区间生效", () => {
   assert.equal(festivalOn("2024-01-03", offsetAndDuration), "测试节");
   assert.equal(festivalOn("2024-01-04", offsetAndDuration), "测试节");
   assert.equal(festivalOn("2024-01-05", offsetAndDuration), "");
+});
+
+
+test("管理员法定规则历史在展示前重新验证持久化 JSON", () => {
+  const row = {
+    id: "rule-history-id",
+    title: "法定节日规则",
+    version: "2026-v1",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    isActive: true,
+    country: "CN",
+    schemaVersion: 1,
+    effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
+    legalBasis: {
+      authority: "国务院",
+      documentNo: "国令第1号",
+      issuedAt: "2025-12-01",
+      effectiveFrom: "2026-01-01",
+      sourceUrl: "https://example.gov.cn/rules",
+    },
+    rules: [{
+      id: "new-year",
+      name: "元旦",
+      scope: "all-citizens",
+      durationMinutes: 480,
+      dateRule: { type: "solar-fixed", month: 1, day: 1, offsetDays: 0, durationDays: 1 },
+    }],
+    sourceYaml: "kind: cn.statutory-holiday-rules",
+  };
+  const parsed = toAdminStatutoryRuleHistory(row);
+  assert.equal(parsed.details.kind, "rules");
+  assert.equal(parsed.details.rules[0]?.name, "元旦");
+  assert.throws(() => toAdminStatutoryRuleHistory({ ...row, schemaVersion: 2 }));
+  assert.throws(() => toAdminStatutoryRuleHistory({
+    ...row,
+    effectiveFrom: new Date("2025-12-31T00:00:00.000Z"),
+  }));
+  assert.throws(() => toAdminStatutoryRuleHistory({
+    ...row,
+    rules: [{
+      id: "invalid",
+      name: "错误日期",
+      scope: "all-citizens",
+      durationMinutes: 480,
+      dateRule: { type: "solar-fixed", month: 2, day: 31, offsetDays: 0, durationDays: 1 },
+    }],
+  }));
+});
+
+test("管理员年度安排历史在展示前重新验证持久化 JSON", () => {
+  const row = {
+    id: "schedule-history-id",
+    title: "年度放假安排",
+    version: "2026-v1",
+    createdAt: new Date("2025-12-01T00:00:00.000Z"),
+    isActive: true,
+    country: "CN",
+    schemaVersion: 1,
+    year: 2026,
+    notice: {
+      authority: "国务院办公厅",
+      documentNo: "国办发〔2025〕1号",
+      issuedAt: "2025-12-01",
+      sourceUrl: "https://example.gov.cn/schedule",
+    },
+    holidayPeriods: [{ name: "元旦", startDate: "2026-01-01", endDate: "2026-01-03" }],
+    makeupWorkdays: ["2026-01-04"],
+    sourceYaml: "kind: cn.annual-holiday-schedule",
+  };
+  const parsed = toAdminAnnualScheduleHistory(row);
+  assert.equal(parsed.details.kind, "schedule");
+  assert.equal(parsed.details.year, 2026);
+  assert.throws(() => toAdminAnnualScheduleHistory({
+    ...row,
+    holidayPeriods: [{ name: "跨年区间", startDate: "2025-12-31", endDate: "2026-01-02" }],
+  }));
 });

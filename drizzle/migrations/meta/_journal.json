@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798184381124,
+      "tag": "0000_kind_madrox",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0001_audit_ledger_runtime_acl",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798210000000,
+      "tag": "0002_sso_auth_audit_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798215000000,
+      "tag": "0003_sso_auth_rate_limit_maintenance_acl",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798761600000,
+      "tag": "0004_sso_request_rate_limit_acl",
+      "breakpoints": true
+    }
+  ]
+}

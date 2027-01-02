@@ -8,7 +8,7 @@ import type { KeyDescriptor, KeyMaterial, KeyProvider, KeyPurpose, WrappedKey } 
 const MAX_KEY_FILE_BYTES = 64 * 1024;
 const keyEntrySchema = z.object({
   keyId: z.string().min(1).max(80).regex(/^[a-zA-Z0-9._-]+$/),
-  purpose: z.enum(["KEK", "OPAQUE_SERVER_SETUP", "SERVER_SIGNING"]),
+  purpose: z.enum(["KEK", "OPAQUE_SERVER_SETUP", "OPAQUE_DUMMY_RECORD", "SERVER_SIGNING"]),
   algorithm: z.string().min(1).max(80),
   material: z.string().min(1),
 }).strict();
@@ -155,8 +155,14 @@ export class FileKeyProvider implements KeyProvider {
         if (item.purpose === "KEK" && (item.algorithm !== "AES-256-GCM" || pendingMaterial.length !== 32)) {
           throw new Error("KEK must use AES-256-GCM with exactly 32 bytes");
         }
-        if (item.purpose === "OPAQUE_SERVER_SETUP" && pendingMaterial.length < 32) {
-          throw new Error("OPAQUE server setup material must contain at least 32 bytes");
+        if (item.purpose === "OPAQUE_SERVER_SETUP" && (item.algorithm !== "OPAQUE_RISTRETTO255_SETUP_V1" || pendingMaterial.length !== 171)) {
+          throw new Error("OPAQUE server setup must use the Ristretto255 setup format");
+        }
+        if (item.purpose === "OPAQUE_DUMMY_RECORD") {
+          const record = pendingMaterial.toString("utf8");
+          if (item.algorithm !== "OPAQUE_RISTRETTO255_DUMMY_RECORD_V1" || record.length < 1 || record.length > 32768 || !/^[A-Za-z0-9_-]+$/.test(record)) {
+            throw new Error("OPAQUE dummy credential record has an invalid Ristretto255 format");
+          }
         }
         if (item.purpose === "SERVER_SIGNING") {
           if (!item.algorithm.includes("PEM")) throw new Error("Server signing key must declare a PEM algorithm");

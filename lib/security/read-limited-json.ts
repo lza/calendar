@@ -65,6 +65,8 @@ export async function readLimitedJson(
 /** Accept only canonical standard or URL-safe Base64 encodings. */
 export function isCanonicalBase64(value: string): boolean {
   if (!/^[A-Za-z0-9_+/-]+={0,2}$/.test(value)) return false;
+  // Do not accept mixed standard and URL-safe alphabets in one encoding.
+  if (/[+/]/.test(value) && /[-_]/.test(value)) return false;
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const decoded = Buffer.from(normalized, "base64");
   if (decoded.length === 0) return false;

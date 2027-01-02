@@ -1,0 +1,4 @@
+{
+  "$schema": "https://www.typescriptlang.org/tsconfig",
+  "extends": "../../tsconfig.base.json"
+}

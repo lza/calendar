@@ -1,27 +1,16 @@
-import { prisma } from "@/lib/prisma";
 import { calendarBootstrapSchema } from "@/lib/schemas/calendar";
 import { toFestivalDto } from "@/lib/festival-dto";
+import { getCalendarSettingsWithAudit, listVisibleCustomFestivals } from "@/lib/calendar-drizzle";
+import type { CalendarAuditActor } from "@/lib/security/calendar-audit";
+import type { Database } from "@/lib/db/client";
 import type { AuthUser } from "@/lib/schemas/auth";
 
-export async function getCalendarBootstrap(routeYear: number, user: Pick<AuthUser, "id" | "role">) {
-  const [settings, festivals] = await Promise.all([
-    prisma.calendarSettings.upsert({
-      where: { userId: user.id },
-      create: { userId: user.id, year: routeYear },
-      update: { year: routeYear },
-    }),
-    prisma.customFestival.findMany({
-      where: user.role === "ADMIN"
-        ? { scope: "PUBLIC" }
-        : {
-            OR: [
-              { userId: user.id, scope: "PERSONAL" },
-              { scope: "PUBLIC", user: { is: { role: "ADMIN" } } },
-            ],
-          },
-      orderBy: [{ startDate: "asc" }, { name: "asc" }],
-    }),
+export async function getCalendarBootstrap(routeYear: number, user: Pick<AuthUser, "id" | "role">, database: Database, auditActor: CalendarAuditActor) {
+  const [settings, visibleFestivals] = await Promise.all([
+    getCalendarSettingsWithAudit(user.id, routeYear, database, auditActor),
+    listVisibleCustomFestivals(user.id, database, "calendar.festivals.get", auditActor),
   ]);
+  const currentRole = visibleFestivals.role ?? user.role;
 
   return calendarBootstrapSchema.parse({
     settings: {
@@ -38,9 +27,9 @@ export async function getCalendarBootstrap(routeYear: number, user: Pick<AuthUse
       themeColor: settings.themeColor,
       updatedAt: settings.updatedAt.toISOString(),
     },
-    festivals: festivals.map((row) => toFestivalDto(
+    festivals: visibleFestivals.items.map((row) => toFestivalDto(
       row,
-      user.role === "ADMIN" || (row.userId === user.id && row.scope === "PERSONAL"),
+      currentRole === "ADMIN" || (row.userId === user.id && row.scope === "PERSONAL"),
     )),
   });
 }

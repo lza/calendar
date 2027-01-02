@@ -113,7 +113,7 @@ fi
 [[ "$POSTGRES_DB" =~ ^[A-Za-z0-9_]+$ ]] || die "POSTGRES_DB 只允许字母、数字和下划线。"
 [[ "$POSTGRES_USER" =~ ^[A-Za-z0-9_]+$ ]] || die "POSTGRES_USER 只允许字母、数字和下划线。"
 
-DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public"
+DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
 
 # 安全写入 Compose .env。密码字符集不允许单引号和美元符号。
 write_env() { printf "%s='%s'\n" "$1" "$2"; }
@@ -127,24 +127,48 @@ ENV_TMP="$(mktemp)"
   write_env ADMIN_EMAIL "${ADMIN_EMAIL:-}"
   write_env ADMIN_PASSWORD "${ADMIN_PASSWORD:-}"
   write_env ADMIN_INITIALIZED "$ADMIN_INITIALIZED"
+  write_env AUTH_TRUSTED_CLIENT_IP_HEADER "x-real-ip"
 } > "$ENV_TMP"
 install -m 600 "$ENV_TMP" .env
 rm -f "$ENV_TMP"
 
 mkdir -p deploy backups
 chmod 700 backups
+cat > deploy/Caddyfile <<'CADDY'
+{
+  servers {
+    timeouts {
+      read_body 5m
+      read_body_idle 30s
+      read_header 10s
+    }
+    max_header_size 16KiB
+  }
+}
+CADDY
+
 if [[ -n "$APP_DOMAIN" ]]; then
-  cat > deploy/Caddyfile <<CADDY
+  cat >> deploy/Caddyfile <<CADDY
 ${APP_DOMAIN} {
+  request_body {
+    max_size 3MiB
+  }
   encode zstd gzip
-  reverse_proxy app:3000
+  reverse_proxy app:3000 {
+    header_up X-Real-IP {remote_host}
+  }
 }
 CADDY
 else
-  cat > deploy/Caddyfile <<'CADDY'
+  cat >> deploy/Caddyfile <<'CADDY'
 :80 {
+  request_body {
+    max_size 3MiB
+  }
   encode zstd gzip
-  reverse_proxy app:3000
+  reverse_proxy app:3000 {
+    header_up X-Real-IP {remote_host}
+  }
 }
 CADDY
 fi
@@ -156,8 +180,12 @@ if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: a
   ufw allow 443/udp || true
 fi
 
-log "构建 Next.js 生产镜像（包含 Prisma Client 生成和 next build）"
+log "构建 Next.js 生产镜像（next build）"
 docker compose build app
+
+log "执行审计完整性发布门禁"
+docker compose run --rm --no-deps app pnpm run audit:check-operation-catalog:release || die "审计完整性发布门禁未通过；必须先完成所有受保护操作与维护命令的持久审计验收。"
+
 
 log "启动 PostgreSQL"
 docker compose up -d db
@@ -173,7 +201,7 @@ for _ in $(seq 1 60); do
 done
 [[ "$DB_READY" == "true" ]] || die "PostgreSQL 启动超时。可运行：docker compose logs db"
 
-log "执行 Prisma 数据库迁移"
+log "执行 Drizzle 数据库 migrations"
 docker compose run --rm app pnpm run db:deploy
 
 if [[ "$ADMIN_INITIALIZED" != "true" ]]; then

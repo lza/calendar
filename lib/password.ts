@@ -29,8 +29,9 @@ export async function verifyPassword(password: string, storedHash: string | null
   );
   // Unknown accounts and malformed legacy hashes still perform one scrypt
   // operation. This reduces the timing signal available for account discovery.
-  const salt = isValidFormat ? parts![1] : DUMMY_SALT;
-  const expected = Buffer.from(isValidFormat ? parts![2] : DUMMY_HASH, "hex");
+  const salt = isValidFormat ? (parts?.[1] ?? DUMMY_SALT) : DUMMY_SALT;
+  const expectedHash = isValidFormat ? (parts?.[2] ?? DUMMY_HASH) : DUMMY_HASH;
+  const expected = Buffer.from(expectedHash, "hex");
   let candidate: Buffer | undefined;
   try {
     candidate = await scrypt(password, salt, KEY_LENGTH) as Buffer;

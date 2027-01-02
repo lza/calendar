@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-push-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect-open-pr:
+    name: Detect an open pull request for this branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      has_open_pr: ${{ steps.lookup.outputs.has_open_pr }}
+    steps:
+      - name: Check whether this branch already has an open pull request
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "has_open_pr=false" >> "$GITHUB_OUTPUT"
+          open_pr_count="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:${GITHUB_REF_NAME}" --jq 'length')"
+          if [[ "$open_pr_count" -gt 0 ]]; then
+            echo "has_open_pr=true" >> "$GITHUB_OUTPUT"
+            echo "An open PR exists for this branch; the PR workflow owns the full CI run."
+          else
+            echo "No open PR exists; the push workflow owns the full CI run."
+          fi
+
+  quality:
+    name: Shared CI quality gates
+    needs: detect-open-pr
+    if: needs.detect-open-pr.outputs.has_open_pr != 'true'
+    uses: ./.github/workflows/ci-checks.yml
+    permissions:
+      contents: read
+
+# OCI image build/publish is intentionally absent from normal push CI.
+# It may be introduced only through a separately approved production deployment verification workflow.

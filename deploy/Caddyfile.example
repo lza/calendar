@@ -1,6 +1,23 @@
 # 配置域名时，将本文件中的 example.com 替换为真实域名。
-# 确保域名 A/AAAA 记录指向部署服务器，并开放 TCP 80/443 与 UDP 443。
+# request_body 是 Caddy v2.10+ 的实验性指令；docker-compose.yml 固定版本和镜像 digest，CI 会执行 caddy validate。
+# 3 MiB ingress 上限高于应用 Avatar 的 2 MiB + 64 KiB multipart 限制；各 JSON Route 仍有更小的应用层限制。
+{
+  servers {
+    timeouts {
+      read_body 5m
+      read_body_idle 30s
+      read_header 10s
+    }
+    max_header_size 16KiB
+  }
+}
+
 example.com {
+  request_body {
+    max_size 3MiB
+  }
   encode zstd gzip
-  reverse_proxy app:3000
+  reverse_proxy app:3000 {
+    header_up X-Real-IP {remote_host}
+  }
 }

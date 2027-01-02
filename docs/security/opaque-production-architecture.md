@@ -1,7 +1,7 @@
 # OPAQUE 与登录后 API 应用层加密：生产架构设计
 
-> 状态：评审稿。关联预研：[Draft PR #69](https://github.com/lza/calendar/pull/69)。
-> 本文仅定义目标架构和实施路线，不启用 OPAQUE，不修改正式认证、Prisma Schema 或业务 API。
+> 状态：用户批准的 OPAQUE/应用层加密目标架构设计；运行时实现和生产验收尚未完成。关联历史预研：[PR #69](https://github.com/lza/calendar/pull/69)。
+> 本文仅定义目标架构和实施路线，不启用生产 OPAQUE，不修改正式认证行为；当前数据库权威为 Drizzle，任何未来 schema 变更必须遵循全局数据库/API 契约。
 
 ## 1. 目标与已确认决策
 
@@ -197,7 +197,7 @@ Challenge 一次性消费、Session/设备绑定、服务端身份 pin、transcr
 | SecureChannel | channelId、sessionId、deviceId、kekKeyId、wrappedTrafficKeys、expiresAt、revokedAt、sequence metadata | 短期通道状态；kekKeyId 精确标识包装流量密钥的 KEK 版本 |
 | AuthAuditEvent | userId、sessionId、deviceId、eventType、result、timestamp | 不记录秘密和业务明文 |
 
-以上是逻辑模型，不是本次直接增加的 Prisma Schema。
+以上是逻辑模型，不是本次直接增加的 Drizzle schema。
 
 ### 一致性要求
 
@@ -706,3 +706,102 @@ Pending challenge 必须使用高熵随机标识，服务端只存其哈希/必�
 - 用户同时丢失认证器和恢复码时，未经管理员身份核验、重新认证和必要审批不得重置 TOTP；管理员批准后旧 secret/恢复码/Session/Channel/待处理挑战均失效。
 - 管理员重置后用户只能进入受限重新绑定流程；在新验证码验证成功前不存在正式 Session 或业务 API 访问能力。
 - 密码重置后的旧密码、旧 Session、旧恢复挑战和旧设备通道均不能继续使用；所有路径在多实例 PostgreSQL 环境下保持原子一致。
+
+
+## 22. 设备登记与 Session 绑定状态机（2026-12-24，实施前架构门禁）
+
+### 现状核查
+
+- AuthDevice 已保存 userId、publicKeySpki、算法、状态、credentialVersion、标签及时间戳；状态仅有 ACTIVE / REVOKED。
+- AuthSession.deviceId 与 deviceOwnerId 仍可空。传统 persistAuthSession() 和 OPAQUE persistOpaqueAuthSession() 均只写 userId、credentialVersion、tokenHash、expiresAt；两条生产路径都未绑定设备。
+- createAuthSession() / createOpaqueAuthSession() 持久化 Session 后直接签发 HttpOnly Cookie；当前没有生产 AuthDevice 登记 API，也没有生产 SecureChannel 建立/轮换入口。
+- RecoveryChallenge 需要已存在的 sessionId 与 deviceId，语义是设备恢复；不能直接复用为首次登记挑战，否则会形成必须先有设备才能登记设备的循环依赖。
+- 现有设备撤销从 Device 行锁开始，再按稳定 ID 顺序锁定 Session、Channel、Challenge；凭据变更和 Session 创建以 User 行锁串行化。新流程必须兼容既有锁序并给出并发证明。
+
+### 安全结论
+
+**AuthDevice 表和撤销原语不等于已具备设备身份认证。** 数据库存在公钥不代表服务端验证过私钥持有证明；Session 的可选设备字段也不代表 Session 已绑定设备。当前登录仍是账户级 bearer Session，不能描述为“设备已登记并强绑定”。Secure API 的生产启用必须等待设备身份与通道建立链路完整实现。
+
+### 目标状态机（后续实现必须遵守）
+
+1. **UNBOUND_SESSION**：密码/OPAQUE（以及未来要求的 TOTP）认证完成后，Session 暂不具备设备级 SecureChannel 权限，只允许完成受限首次登记。
+2. **ENROLLMENT_PENDING**：服务端创建独立、短时、一次性的登记挑战，绑定 userId、sessionId、credentialVersion、用途、过期时间及随机 nonce 摘要；必须独立于 RecoveryChallenge，且不要求已有 deviceId。
+3. **PROOF_VERIFIED**：浏览器本地生成不可导出私钥并提交公钥。服务端校验算法/格式白名单、挑战状态、Session 归属和版本，再验证签名。签名上下文必须绑定 nonce、challengeId、userId、sessionId、credentialVersion、用途及服务端 origin/audience，防止跨用户、会话、环境和用途重放。
+4. **DEVICE_ACTIVE_AND_SESSION_BOUND**：单一 PostgreSQL 事务原子消费挑战、创建 AuthDevice、绑定当前 AuthSession 的 deviceId/deviceOwnerId，并写成功审计。事务提交后才允许建立 SecureChannel；审计失败必须回滚全部变更。
+5. **BOUND_SESSION**：需要设备级安全的请求必须校验 Session 与 AuthDevice 的 owner、状态、credentialVersion、撤销时间及有效期，不能只验证 Cookie 或客户端提供的 deviceId。
+6. **REVOKED**：设备撤销使绑定 Session、SecureChannel、RecoveryChallenge 与 DeviceEnrollmentChallenge 立即失效；重复撤销幂等。密钥丢失/更换必须重新登记，不允许把旧 deviceId 直接绑定到新公钥。
+
+### 后续实现拆分与门禁
+
+- A. 增加独立 DeviceEnrollmentChallenge 模型/状态与前向 Migration；定义 nonce 摘要、TTL、一次性消费、并发约束、清理和限流。（已完成模型、Migration、start 签发与限流。）
+- B. 增加登记 start/finish API；start 只允许有效且未撤销的账户 Session，finish 验证公钥持有证明并重新校验 credentialVersion / Session 状态。
+- C. 增加原子登记事务，明确 User -> UserCredential -> Session -> EnrollmentChallenge 锁序，以及与设备撤销、用户撤销、Session 登出、凭据变更的冲突处理；先证明无锁环再实现。设备撤销和用户/Session 撤销的挑战失效路径已补齐，finish 原子登记事务仍未实现。
+- D. 浏览器生成并持久化不可导出设备私钥，覆盖登记失败、浏览器存储丢失、设备更换和显式撤销；私钥不得上传。
+- E. 新登录在登记完成前处于受限状态；后续还需设计已登记设备登录时的持有证明挑战，不能把“登录后再登记”误当成每次登录都完成设备认证。
+- F. 先盘点所有无设备 Session 创建入口，再保证新 Session 绑定设备，最后评估 DB CHECK。不能只增加 NOT NULL 而忽略首次登记流程和复合所有权约束。
+- G. 增加隔离 PostgreSQL 并发/故障注入测试：挑战并发消费、重复登记、跨用户/会话签名、credentialVersion 竞争、Session 登出/设备撤销竞争、审计失败回滚、密钥替换及多实例重放。
+
+### 明确禁止的捷径
+
+- 不允许客户端自行声明 deviceId 可信，或仅因公钥写入数据库就创建 ACTIVE 设备。
+- 不允许把 RecoveryChallenge 的 deviceId 改成可空以复用首次登记；必须建立用途独立的挑战模型。
+- 不允许未验证私钥持有证明就创建 ACTIVE AuthDevice。
+- 不允许登记失败时静默降级为不受限账户级 Session。
+- 不允许在仍有无设备 Session 创建路径时宣称已完成强制设备绑定。
+
+本节是后续代码实施的安全约束，不代表设备登记、Session 绑定或 SecureChannel 已实现。当前认证行为不变，OPAQUE prototype 继续保持生产关闭。实施从 A 项独立挑战模型开始，并逐项通过代码、Migration、隔离测试和 CI 验收。
+
+
+### 设备登记挑战撤销约束补充（2026-12-24）
+
+- Session 主动登出或自动失效：先锁 Session，再按主键顺序锁定并撤销其 PENDING DeviceEnrollmentChallenge，随后处理 SecureChannel 与 RecoveryChallenge；主动登出审计记录实际失效数量。
+- 设备撤销：Device → 全部关联 Session → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge。设备撤销应覆盖该设备关联的全部 Session（包括历史已撤销 Session）上残留的 PENDING 登记挑战。
+- 用户级凭据变更/全 Session 撤销：User → Session → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge。挑战以 userId 为失效范围，避免逻辑引用不完整时留下 pending。
+- OPAQUE 恢复完成：User → UserCredential → AuthDevice → AuthSession → DeviceEnrollmentChallenge → SecureChannel → RecoveryChallenge；挑战失效与 credentialVersion 更新、设备/会话撤销及审计处于同一事务。
+- 所有路径只把 PENDING 转为 REVOKED，不删除审计所需历史；审计写入失败必须回滚所有状态变化。
+- 当前已补齐上述撤销生命周期及隔离 PostgreSQL 测试；登记 finish、持有证明、AuthDevice 创建、Session 绑定和 SecureChannel 授权仍未完成。不得将本轮误述为设备强绑定已启用。
+
+
+### 设备登记 finish 与公钥持有证明实现记录（2026-12-24）
+
+- 已实现 `POST /api/auth/device-enrollment/finish`，与 start API 配套；两个接口均要求有效账户 Session、精确同源 Origin，响应均禁止缓存。
+- 挑战新增持久化 `origin` 字段。前向 Migration `20261224110000_device_enrollment_origin` 将迁移前遗留的 PENDING 挑战撤销，并为历史记录设置不可用于新登记的 sentinel origin；不增加 FK 或触发器。
+- 公钥算法仅接受 ECDSA P-256；客户端提交 DER/SPKI 公钥和 64 字节 IEEE-P1363 ECDSA 签名。服务端重新导出 SPKI 并比较规范编码，拒绝非 P-256 曲线、非规范 SPKI 和错误签名长度。
+- 签名消息采用有序 JSON 数组和域分离字符串 `carve-time-device-enrollment-proof/v1`，绑定 challengeId、一次性 nonce、userId、sessionId、credentialVersion、用途 `DEVICE_ENROLLMENT`、签发时存储的 origin 及固定 audience `carve-time-calendar:device-enrollment:v1`。
+- start 只返回一次原始 nonce、proofMessage 和到期时间；数据库只存 nonce SHA-256 摘要。finish 从数据库读取挑战上下文，不接受客户端提供的 userId、sessionId、credentialVersion、origin 或 audience 作为授权依据。
+- finish 先在事务外验证签名，再在 PostgreSQL 事务内按 User → UserCredential → AuthSession → DeviceEnrollmentChallenge 顺序锁定并重新验证用户、凭据版本、Session 状态/期限/未绑定状态、挑战状态/期限/nonce 摘要/origin。
+- 单事务内将挑战置为 CONSUMED、创建 ACTIVE AuthDevice、将当前 AuthSession 的 deviceId/deviceOwnerId 绑定到新设备，并写入 DEVICE_ENROLLED 成功审计。审计失败时整个事务回滚。
+- finish 限流为 IP 20 次/小时、用户 10 次/小时；请求体限制 4 KiB；公钥与签名采用 canonical base64url 编码；错误响应不泄漏具体失败原因。
+- 隔离 PostgreSQL 测试覆盖成功登记、重复提交、错误签名、跨 Origin、过期挑战、credentialVersion 变化、Session 撤销、并发 finish 唯一成功和审计失败回滚；另有 Origin 策略单元测试。
+
+### 当前仍未完成的边界
+
+- 浏览器端 WebCrypto 密钥生成、不可导出私钥 IndexedDB 持久化及端到端调用 helper 尚未实现；当前 finish API 已可由正确实现客户端完成验证，但尚无生产 UI 流程。
+- 传统/OPAQUE 登录仍创建 device-less Session。不能将账户登录自动描述为已完成设备认证；后续还要实现已登记设备的登录持有证明，并逐步关闭无设备 Session 业务访问。
+- 本轮不建立 SecureChannel、不开放 Secure API，不改变现有 Session 登录兼容行为。只有当前 Session 成功完成登记并原子绑定后，才具备设备绑定状态；其他旧 Session 仍不具备。
+
+
+### 浏览器端设备密钥持久化实现记录（2026-12-24）
+
+- 新增客户端 helper `enrollCurrentBrowserDevice()`：使用 WebCrypto 生成 ECDSA P-256 密钥对，私钥 `extractable=false)，公钥导出为 SPKI DER。
+- 私钥以 CryptoKey structured clone 形式保存在 IndexedDB；不使用 localStorage，不上传私钥，不提供可导出/明文回退路径。若浏览器不支持 WebCrypto、IndexedDB 或 Web Locks，则明确失败关闭。
+- 使用 Web Locks 对同一浏览器 profile 的多标签页登记进行串行化；重试时复用本地同一密钥，避免因短时网络失败而无意义地轮换设备身份。
+- helper 先调用 start 获取一次性 proofMessage，再用 WebCrypto ECDSA/SHA-256 签名，最后向 finish 只提交 public SPKI、签名和挑战字段。服务端仅收到公钥和一次性证明。
+- 服务端 Origin 校验以部署配置 `APP_URL` 的 origin 为权威值，以兼容 Caddy TLS 终止后的内部 HTTP upstream；生产环境未配置 APP_URL 时拒绝设备登记。生产 APP_URL 必须配置为用户浏览器访问的 HTTPS 公网 origin。
+- 集成测试改为使用 Node WebCrypto 生成不可导出 P-256 私钥并产生原生 WebCrypto 签名，验证与服务端 Node crypto 的 IEEE-P1363 验证互通；另覆盖 proof 跨用户/Session 搬用拒绝和反向代理 origin 匹配。
+
+
+### 账户页设备登记入口补充（2026-12-24）
+
+- 账户页可通过 `DEVICE_ENROLLMENT_PROTOTYPE_ENABLED=true` 显示当前 Session 设备登记卡片；默认关闭，避免未完成设备登录证明前向普通用户开放。
+- 服务端 Session context 只读返回 `deviceId/deviceOwnerId`，账户页据此区分未绑定、已绑定和不一致状态；不接受客户端传入绑定状态。
+- 客户端 IndexedDB 记录登记成功的 deviceId，避免同一浏览器在后续尚未支持设备登录证明的 Session 上重复创建设备身份。若本地 marker 保存失败，UI 明确提示服务端已完成绑定并要求先刷新核验。
+- 当前卡片只展示当前 Session 绑定状态和首次登记动作；设备列表、跨 Session 设备密钥登录/重认证与撤销管理尚未实现。
+
+
+### 设备列表与用户主动撤销接口补充（2026-12-24）
+
+- `GET /api/account/devices` 仅返回当前用户设备元数据，不返回公钥原始字节；列表包含状态、标签、算法、创建时间、最后活动时间及当前 Session 标记。
+- `DELETE /api/account/devices/:deviceId` 从当前 Session 派生 userId，调用既有 `revokeAuthDevice()`；客户端不能指定 owner 或撤销原因。撤销事务撤销设备关联 Session、SecureChannel、RecoveryChallenge 和 DeviceEnrollmentChallenge，并在同一事务记录 DEVICE_REVOKED 审计。
+- 用户撤销当前 Session 所绑定设备后，服务端同步删除 HttpOnly 登录 Cookie，客户端跳转登录页；撤销其他设备不影响当前 Session。
+- 列表/撤销入口受 `DEVICE_ENROLLMENT_PROTOTYPE_ENABLED` 开关保护；设备列表不暴露公钥、私钥、nonce 或挑战数据。

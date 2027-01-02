@@ -15,8 +15,8 @@ import {
 type ImportKind = "rules" | "schedule";
 type RuleDetail = {
   kind: "rules"; country: string; schemaVersion: number;
-  legalBasis: { authority: string; documentNo: string; issuedAt: string; effectiveFrom: string; effectiveTo?: string; sourceUrl: string };
-  rules: Array<{ id: string; name: string; scope: "all-citizens" | "partial-citizens"; beneficiary?: string; durationMinutes: 240 | 480; dateRule: { type: "solar-fixed" | "lunar-fixed" | "solar-term"; month?: number; day?: number; term?: string; offsetDays: number; durationDays: number; includeLeapMonth?: boolean } }>;
+  legalBasis: { authority: string; documentNo: string; issuedAt: string; effectiveFrom: string; effectiveTo?: string | undefined; sourceUrl: string };
+  rules: Array<{ id: string; name: string; scope: "all-citizens" | "partial-citizens"; beneficiary?: string | undefined; durationMinutes: 240 | 480; dateRule: { type: "solar-fixed" | "lunar-fixed" | "solar-term"; month?: number; day?: number; term?: string; offsetDays: number; durationDays: number; includeLeapMonth?: boolean | undefined } }>;
   sourceYaml: string;
 };
 type ScheduleDetail = {

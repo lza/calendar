@@ -48,7 +48,7 @@ KEK 用于包装 DEK。轮换后，新写入必须使用新 KEK；历史 envelop
 | RETIRING | 不再用于新包装，但仍必须可解包历史数据 |
 | RETIRED | 已完成零引用检查并从活动密钥文件移除 |
 
-当前分支已新增 `PREPARED` 密钥版本状态，以及 `AuthKeyRotationStatus` 和 `AuthKeyRotation` 持久化轮换操作记录。轮换记录保存 old/new KEK ID、阶段、开始/更新时间、完成时间和非敏感失败代码，并通过外键保护两个 key version 记录不被删除。PostgreSQL partial unique index 限制同一时间最多存在一条非终态轮换记录；`RETIRED` 和 `ABORTED` 作为历史终态保留。该表/索引只提供持久化状态与并发约束，不会自行执行切换或恢复。
+当前分支已新增 `PREPARED` 密钥版本状态，以及 `AuthKeyRotationStatus` 和 `AuthKeyRotation` 持久化轮换操作记录。轮换记录保存 old/new KEK ID、阶段、开始/更新时间、完成时间和非敏感失败代码。按照平台无物理外键规范，`AuthKeyRotation` 不声明指向 `OpaqueServerKeyVersion` 的物理外键；old/new key ID 通过服务层在同一事务中锁定并校验逻辑引用，purpose CHECK 约束限定端点用途，PostgreSQL partial unique index 限制同一时间最多存在一条非终态轮换记录；`RETIRED` 和 `ABORTED` 作为历史终态保留。该表/索引只提供持久化状态与并发约束，不会自行执行切换或恢复。
 
 ## 4. 轮换步骤
 
@@ -179,6 +179,6 @@ KEK 用于包装 DEK。轮换后，新写入必须使用新 KEK；历史 envelop
 - 文件与数据库元数据一致性审计 `pnpm auth:keys:audit`。
 - 每种 purpose 最多一个 ACTIVE 的数据库 partial unique index。
 
-以下尚未实现：轮换操作服务及状态迁移校验、跨进程/数据库全局轮换锁、轮换 preflight、prepare/switch/reconcile 命令、持久化 envelope 引用扫描、在线 rewrap、退役审批与命令。轮换记录的 old/new 端点现由 PostgreSQL 的 purpose CHECK 约束与复合外键共同限定为 `purpose = KEK`；即使调用方显式提交其他 purpose，也不能把签名密钥或 OPAQUE Setup Key 作为轮换端点。复合外键使用 `ON UPDATE RESTRICT`，避免在被轮换记录引用期间把 key version 的 purpose 改成其他用途。未来服务层仍须验证状态转换和活动 selector，不能把数据库用途约束误认为完整轮换安全协议。
+以下尚未实现：轮换操作服务及状态迁移校验、跨进程/数据库全局轮换锁、轮换 preflight、prepare/switch/reconcile 命令、持久化 envelope 引用扫描、在线 rewrap、退役审批与命令。轮换记录的 old/new 端点必须由服务层在同一事务中执行复合逻辑引用校验，并结合 PostgreSQL purpose CHECK 将端点限定为 `purpose = KEK`；即使调用方显式提交其他 purpose，也不得把签名密钥或 OPAQUE Setup Key 作为轮换端点。不得使用物理复合外键或 `ON UPDATE RESTRICT` 表达该关系；必须通过不可变 key identity、purpose CHECK、条件更新/锁和服务层引用验证防止已引用 key version 被改作其他用途。未来服务层仍须验证状态转换和活动 selector，不能把数据库用途约束误认为完整轮换安全协议。
 
 **在上述实现完成并通过本地验收前，不要对真实密钥文件执行 KEK 轮换，也不要手工删除旧 KEK。**

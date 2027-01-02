@@ -27,6 +27,6 @@
 - 重置密码：每 IP 10 次 / 1 小时。
 - 修改密码：每 IP 30 次 / 1 小时；每账号 10 次 / 1 小时。
 
-限流依赖 PostgreSQL。更新已有数据库时执行 pnpm prisma generate && pnpm db:deploy；全新环境按项目初始化流程执行 pnpm db:init。多实例部署可共享数据库限流状态。
+限流依赖 PostgreSQL。更新已有数据库时执行 pnpm db:deploy；全新环境按项目初始化流程执行 pnpm db:init。多实例部署可共享数据库限流状态。
 
 如果应用位于反向代理之后，必须让代理覆盖 X-Real-IP 或 X-Forwarded-For，并且只信任来自该代理的请求头；否则客户端可能伪造 IP 以绕过 IP 维度限流。不要将登录请求体、密码、重置令牌或 Cookie 写入应用日志、代理访问日志或错误追踪事件。

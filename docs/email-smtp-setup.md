@@ -1,25 +1,29 @@
-# 个人邮箱 SMTP 配置
+# 腾讯企业邮箱 SMTP 配置（当前批准方向）
 
-密码找回邮件通过 Nodemailer 使用个人邮箱的 SMTP 服务发送，不依赖 Resend 等第三方邮件 API。
+密码找回邮件采用腾讯企业邮箱 SMTP + Nodemailer；不使用 Resend。个人邮箱仅可用于隔离的本地测试适配，不是生产默认方案。
 
 ## 环境变量
 
 在项目根目录的 `.env` 中配置：
 
 ```dotenv
-SMTP_HOST=smtp.example.com
+SMTP_HOST=smtp.exmail.qq.com
 SMTP_PORT=465
 SMTP_SECURE=true
-SMTP_USER=your-email@example.com
+SMTP_USER=your-mailbox@your-domain.com
 SMTP_PASS=邮箱服务商提供的SMTP授权码
 # 可选；不填写时使用 SMTP_USER 作为发件人
-SMTP_FROM="雕刻时光 <your-email@example.com>"
+SMTP_FROM="雕刻时光 <your-mailbox@your-domain.com>"
 APP_URL=http://localhost:3000
 ```
 
 不要把真实邮箱密码或 SMTP 授权码提交到 Git，也不要将它们发送到聊天或公开渠道。
 
-## 常见邮箱参数参考
+## 腾讯企业邮箱配置注意事项
+
+生产配置必须以腾讯企业邮箱管理后台当前提供的 SMTP 主机、端口、TLS 模式和授权码要求为准；示例域名与账号必须替换为已验证的企业邮箱配置。不得将个人邮箱示例作为生产配置。
+
+## 非生产测试适配器参考
 
 | 邮箱服务 | SMTP_HOST | 端口 | SMTP_SECURE |
 | --- | --- | ---: | --- |

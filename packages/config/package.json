@@ -1,0 +1,9 @@
+{
+  "name": "@carve-time/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./typescript": "./tsconfig.base.json"
+  }
+}
