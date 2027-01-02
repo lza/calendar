@@ -47,6 +47,22 @@ This document is not a deployment instruction or activation approval. The Worker
 - [ ] Define the exact ordering, consistency window, rollback trigger and rollback procedure before seeking separate approval.
 - [ ] Do not claim sole SSO cleanup ownership until the cutover and post-cutover database/consumer evidence are accepted.
 
+
+### 5.1 Candidate single-owner cutover protocol (design proposal; not approved for execution)
+
+The following sequence is a review artifact only. It does not authorize a production deployment, code change, Scheduler invocation, ACL mutation or ownership transition. The intended invariant is **at most one active cleanup owner**. A bounded interval with no cleanup owner is safer than overlapping Calendar and SSO cleanup, but whether and how that interval is acceptable must be decided in the separate cutover approval.
+
+1. **Preflight:** approve the provider-specific deployment and workload identity separately; prepare independently controllable Calendar-cleanup and SSO-Worker gates; confirm the exact database roles, rollback operator and observability. Keep the Worker production-deny guard closed until the separate activation decision.
+2. **Quiesce Calendar:** stop scheduling new Calendar cleanup executions without disabling ordinary request-path rate-limit consumption. The current callback is detached/best-effort, so a code-level drain mechanism or equivalent verifiable proof of completion is a prerequisite; merely disabling future callbacks does not prove already-started cleanup has finished.
+3. **Drain and prove absence:** wait for every in-flight Calendar cleanup to finish; verify no Calendar cleanup transaction or DELETE consumer remains, and record the evidence. If absence cannot be proved, stop here and leave the Worker disabled.
+4. **Transfer ownership:** only under the separately approved change window, enable the SSO Worker/Scheduler after the Calendar cleanup path is demonstrably quiescent. Do not run both owners concurrently. If a no-owner interval is not accepted, the cutover design must be revised and re-reviewed rather than improvising overlap.
+5. **Verify:** confirm the expected Worker invocation, OIDC verification, lock behavior, outcome telemetry and successful cleanup against the approved production-equivalent environment. These are Stage 10 runtime acceptance items; source/CI evidence is insufficient.
+6. **Revoke legacy privilege:** only after post-cutover evidence proves the Calendar cleanup consumer is absent, separately revoke Calendar's AuthRateLimit DELETE privilege and verify the resulting ACL. sso_request_runtime must remain without DELETE; sso_runtime remains the dedicated maintenance identity.
+
+**Rollback proposal:** disable further Scheduler invocations first, then prove no Worker invocation or cleanup transaction remains in flight. Only after that proof may the Calendar cleanup path be re-enabled. If Worker quiescence cannot be established, keep Calendar cleanup disabled and escalate to the named operator; never restore Calendar cleanup while SSO cleanup may still be active. If the Calendar ACL has already been revoked, its restoration is a separate privileged rollback step requiring explicit authorization and post-change ACL verification. The rollback must not broaden either SSO role's privileges.
+
+**Unresolved prerequisites:** the current detached Calendar cleanup has no established drain proof in this document; implementation and evidence for quiescence, the exact no-owner window, operator controls and rollback timing must be reviewed before the separate atomic ownership-transition approval. This proposal does not claim those mechanisms already exist.
+
 ## 6. Stage 10 acceptance register
 
 The following are not established by source inspection or isolated CI and remain `DEFERRED_TO_STAGE_10`:
