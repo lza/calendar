@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { Pool as PgPool } from "pg";
-import { runAuthRateLimitCleanup } from "../apps/sso/maintenance/auth-rate-limit-cleanup";
 import { eq, lt, sql } from "drizzle-orm";
 import { db as calendarDatabase, type DatabaseTransaction } from "@/lib/db/client";
 import { consumeAuthRateLimitBucket, createAuthRateLimitEnforcer } from "@/lib/auth-rate-limit";
@@ -243,7 +242,7 @@ test("SSO maintenance Worker uses sso_runtime, removes expired buckets and prese
     const prefix = "maint-" + runId;
     const freshKey = await seedMaintenanceRows(admin, prefix, 512);
     const startedAt = performance.now();
-    const result = await runAuthRateLimitCleanup({ token, runId, attempt: 1 });
+    const result = await runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
     const elapsedMs = Math.round((performance.now() - startedAt) * 100) / 100;
     assert.equal(result.status, "SUCCEEDED");
     assert.ok(result.deletedCount >= 512);
@@ -282,7 +281,7 @@ test("SSO maintenance Worker records SKIPPED_OVERLAP without deleting while anot
     try {
       await blocker.query("BEGIN");
       await blocker.query("SELECT pg_advisory_xact_lock(20270101, 38010)");
-      const result = await runAuthRateLimitCleanup({ token, runId, attempt: 1 });
+      const result = await runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
       assert.deepEqual(result, { status: "SKIPPED_OVERLAP", deletedCount: 0 });
       const audit = await readMaintenanceAudit(observer, runId);
       assert.deepEqual(audit.map((event) => event.event_type), ["STARTED", "SKIPPED_OVERLAP"]);
@@ -303,7 +302,7 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
     try {
       await blocker.query("BEGIN");
       await blocker.query('SELECT "updatedAt" FROM public."AuthRateLimit" WHERE "key" = $1 FOR UPDATE', [lockedKey]);
-      const running = runAuthRateLimitCleanup({ token, runId, attempt: 1 });
+      const running = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
       await waitForMaintenanceDeleteLock(admin);
       await assert.rejects(running, /statement timeout/i);
       const remaining = await admin.query<{ key: string }>(
@@ -332,7 +331,7 @@ test("SSO maintenance Worker observes cancellation during DELETE, rolls back and
     try {
       await blocker.query("BEGIN");
       await blocker.query('SELECT "updatedAt" FROM public."AuthRateLimit" WHERE "key" = $1 FOR UPDATE', [lockedKey]);
-      const running = runAuthRateLimitCleanup({ token, runId, attempt: 1, signal: controller.signal });
+      const running = runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1, signal: controller.signal });
       await waitForMaintenanceDeleteLock(admin);
       controller.abort();
       await blocker.query("ROLLBACK");
