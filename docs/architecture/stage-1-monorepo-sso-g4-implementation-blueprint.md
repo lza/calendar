@@ -4917,3 +4917,12 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 - The integration test uses the real bucket-consumer helper in an SSO request-runtime transaction and a separate Calendar cleanup connection. It asserts database identities, allow/deny response semantics, counter visibility and transaction rollback. It does not perform a production cutover.
 - Follow-up test hardening captures cleanup adapter errors and always resolves the detached-cleanup observer in a `finally` block; the test asserts the captured error is absent. This prevents a rejected cleanup promise from leaving the integration test waiting indefinitely. The hardening is a new source change and must not be called CI_VERIFIED until its own exact PR Shared CI passes.
 - Remaining boundary: production SSO Pool, route identity switch, Worker/Scheduler activation, legacy cleanup retirement and Calendar ACL revocation remain separate approval gates. Real deployment/runtime acceptance remains DEFERRED_TO_STAGE_10.
+
+
+### 130.10.22 G4 — split cleanup observer failure hardening (exact CI verification)
+
+- Exact commit `304476b3088ba66516e4e71d8767aefcba27fb45` includes the §130.10.20 real consumer/cleanup composition test and the §130.10.21 observer hardening.
+- Push CI Run `53278269264` passed. PR Shared CI Run `53278273679` / Job `164994801937` passed with all 64 steps successful, including Typecheck, PostgreSQL integration tests, Drizzle migration/history and ACL gates, and Next.js production build.
+- The cleanup callback records an exception instead of allowing the detached callback rejection to strand the test's observer; `finally` always resolves the observer and the test asserts the captured error is absent.
+- Status: IMPLEMENTED / CI_VERIFIED at this exact SHA. PR Agent Review Run `53278273780` was skipped and is not represented as passed.
+- This remains isolated CI evidence. Production route identity cutover, production SSO request Pool admission, Worker/Scheduler activation, cleanupCounter removal, Calendar ACL revocation, and Stage 10 real runtime acceptance remain separate gates.

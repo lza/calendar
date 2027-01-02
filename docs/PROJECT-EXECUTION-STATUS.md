@@ -8284,3 +8284,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The test's detached cleanup observation was hardened after review: cleanup errors are captured, the observer is always resolved in `finally`, and the test explicitly asserts cleanup success. This avoids a hanging integration test if the Calendar cleanup adapter rejects; the hardening itself awaits CI on its new exact SHA.
 - Stage 1 G4 / GOV-ARCH-010 remains the sole active work item. The 50-cell matrix is unchanged: Stage 1 G0–G3 complete, G4 in progress; Stage 2–10 not started.
 - No production route identity cutover, production SSO Pool admission, Worker/Scheduler activation, cleanupCounter retirement, Calendar AuthRateLimit ACL revocation, PR merge, retarget or history rewrite is included or authorized.
+
+
+## 2027-01-02 — GOV-ARCH-010 split cleanup observer hardening CI verification
+
+- Exact source commit: `304476b3088ba66516e4e71d8767aefcba27fb45` on `feat/opaque-rfc9807-prototype`.
+- Push CI Run `53278269264`: success.
+- PR Shared CI Run `53278273679` / Job `164994801937`: success; all 64 steps completed successfully, including Typecheck, governance/static gates, Drizzle baseline/history/migration and ACL checks, PostgreSQL integration tests, and Next.js production build.
+- PR Agent Review Run `53278273780`: skipped; not counted as a successful review gate.
+- The integration test now captures asynchronous Calendar cleanup failures, always resolves the observer in `finally`, and asserts cleanup success. This removes the prior possibility of an indefinitely pending observer when cleanup rejects.
+- The source/test hardening is IMPLEMENTED / CI_VERIFIED at the exact SHA above. The preceding real composition assertions remain scoped to isolated test identities and rollback; they do not prove production route cutover or real deployment/runtime acceptance.
+- Current PR #72 remains Open / Unmerged; base remains `feat/auth-key-infrastructure`. No retarget, merge, history rewrite, production Pool admission, route identity switch, Worker/Scheduler activation, cleanupCounter retirement, or Calendar ACL revocation was performed.
+- Stage 1 G4 / GOV-ARCH-010 remains the sole active work item. The 50-cell matrix is unchanged; real runtime/deployment acceptance remains DEFERRED_TO_STAGE_10.
