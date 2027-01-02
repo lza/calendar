@@ -267,6 +267,7 @@ test("SSO maintenance Worker uses sso_runtime, removes expired buckets and prese
     const result = await runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 }, fetcher);
     const elapsedMs = Math.round((performance.now() - startedAt) * 100) / 100;
     assert.equal(result.status, "SUCCEEDED");
+    assert.equal(jwksFetchCount(), 1);
     assert.ok(result.deletedCount >= 512);
     const remaining = await admin.query<{ key: string }>(
       'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\' ORDER BY "key"',

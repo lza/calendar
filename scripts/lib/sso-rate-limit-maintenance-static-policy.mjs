@@ -6,6 +6,7 @@ const REQUIRED = {
     "await verifyOidcWorkloadToken",
     "}, { fetcher });",
     "runAuthRateLimitCleanupWithFetcherForTest",
+    "return runAuthRateLimitCleanupWithFetcher(input, fetch);",
     "new Pool({",
     "max: 3",
     "drizzle(pool, { schema: ssoSchema })",
