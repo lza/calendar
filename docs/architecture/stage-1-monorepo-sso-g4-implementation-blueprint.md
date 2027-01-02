@@ -4954,3 +4954,15 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 - The correction in §130.10.18 is included in exact PR #72 HEAD `e8f17e7c700ba53ce0fa57b28ecb3b573382f9e6`; PR Shared CI Run [`53301443947`](https://github.com/lza/calendar/actions/runs/53301443947) completed SUCCESS, 66/66 steps, zero failures.
 - The gate verifies zero root AuthAuditEvent declarations, exactly one SSO-owned declaration, inclusion in the SSO runtime projection, public package-subpath compatibility exports, and positive/negative ownership policy fixtures.
 - Status: IMPLEMENTED / CI_VERIFIED for this source/static sub-scope only. No database migration, ACL, request consumer, Worker/Scheduler activation, or production cutover is implied. GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS.
+
+
+### 130.10.26 G4 — approved central SSO request-consumer cutover (implementation pending exact CI)
+
+- User explicitly approved the single central-adapter request-consumer switch on 2027-01-02, including ADR-038 §§16.2–16.3 acceptance requirements.
+- The central `lib/auth-rate-limit.ts` adapter now routes all existing 21 Route Handler files / 33 calls through `getSsoRequestRateLimitRuntime().database` and the existing `consumeAuthRateLimitBucket` helper. Route Handler signatures and imports remain unchanged.
+- SSO request-consumer failures are not caught and cannot fall back to Calendar `applicationDb`; the request remains fail-closed.
+- The Calendar-owned legacy cleanup callback remains separately bound to Calendar `applicationDb`, preserving the existing `cleanupCounter`, every-100-consumption cadence, detached best-effort behavior and 48-hour predicate. This change does not retire cleanup or grant DELETE to `sso_request_runtime`.
+- Static route-boundary policy now requires the SSO request runtime consumer and rejects Calendar-backed bucket consumption. An isolated PostgreSQL integration test exercises the actual exported central adapter, verifies the SSO request role and persisted bucket count/429 headers, and proves runtime-admission failure does not write through Calendar.
+- Exact PR Shared CI is pending. Do not mark the cutover acceptance complete until all approved route/DB/ACL/lifecycle checks pass at one exact PR Shared CI head. Real production traffic, PgBouncer/database, secrets/configuration and deployed HTTP-drain/Pool-close acceptance remain `DEFERRED_TO_STAGE_10`.
+- Separate approvals remain required for `cleanupCounter` retirement, Calendar AuthRateLimit ACL revocation and production Worker/Scheduler activation. No such action, PR merge, retarget or history rewrite is included.
+- Source commit for the central adapter: `10092aab47de8b3629f0a8c48692309115f5fc54`; supporting static policy/test and integration changes are on the same PR #72 branch.
