@@ -8456,3 +8456,12 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 
 - The exact-head PR Shared CI Run `53313232386` passed the document registry, asset ownership manifest and Worker readiness static-policy 100% coverage checks (including both new negative stale-text branches). It then failed the older ADR-038 G3 inventory-parity checker because that checker still required the pre-G4 sentence claiming no Worker/Scheduler/runtime implementation existed. Updated the G3 policy's inventory clauses to require the current G4 source/test-only state, central `sso_request_runtime` consumer and unchanged Calendar cleanup/ACL boundary. The G3 test derives its mutation coverage from the canonical REQUIRED fragments, so it continues to exercise every required clause; no G3 architectural requirement was removed. A new exact-head PR Shared CI run is required.
+
+
+## 2027-01-02 — GOV-ARCH-010 readiness static reconciliation and exact-head CI passed
+
+- PR #72 exact head `f95c1e7aaa14c2114b4c5b874113f52063ffba56` passed PR Shared CI Run `53313485212`: 66/66 steps, zero failures, including TypeScript, unit/PostgreSQL integration tests, static governance checks and build.
+- Final source/config review reconfirmed the Worker `DATABASE_ENVIRONMENT=test` guard, explicit enable flag, dedicated `sso_runtime` identity, OIDC-before-Pool ordering and canonical catalog `implementationStatus=planned`.
+- Repository tree review found no Scheduler/Cron production deployment resource candidates. This is a bounded source-tree observation only.
+- Calendar `cleanupCounter`, cadence and Calendar `applicationDb` callback remain unchanged; no Calendar AuthRateLimit ACL was revoked. No production Scheduler, Worker, credential, endpoint or resource was created or invoked.
+- Readiness documentation/static reconciliation is advanced, but provider-specific review, production workload identity/database configuration, atomic ownership transition and Stage 10 runtime acceptance remain outstanding. Status: READINESS PREPARATION IN PROGRESS / NOT ACTIVATED. GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; the 50-cell governance matrix and merge-freeze order are unchanged.

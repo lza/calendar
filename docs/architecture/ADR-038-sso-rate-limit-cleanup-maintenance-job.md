@@ -490,3 +490,11 @@ The single-owner correction described in §10.2 is present at exact PR #72 HEAD 
 5. Stage 10 real-runtime acceptance and final production activation.
 
 Preparation completion must be reported as **READINESS PREPARED / NOT ACTIVATED**. It must not be represented as Worker/Scheduler deployment, runtime acceptance, or completion of GOV-ARCH-010 / Stage 1 G4.
+
+### 20.5 Exact-head static and CI reconciliation (2027-01-02)
+
+- Exact PR #72 head `f95c1e7aaa14c2114b4c5b874113f52063ffba56` passed PR Shared CI Run `53313485212` (66/66 steps; zero failures): TypeScript, unit/PostgreSQL integration tests, static governance checks and build.
+- The final source/config review reconfirmed the Worker test-only environment guard, explicit enable flag and dedicated `sso_runtime` identity; OIDC verification remains before Worker Pool creation. The canonical operation `maintenance.authratelimit.cleanup` remains `implementationStatus=planned`.
+- Repository tree review found no Scheduler/Cron production deployment resource candidates. This is a bounded source-tree observation, not proof of provider readiness or deployed runtime behavior.
+- Calendar `cleanupCounter`, its cadence and callback semantics remain unchanged; no Calendar AuthRateLimit ACL was revoked. No production resource, credential, endpoint or invocation was created.
+- This closes the current documentation/static reconciliation batch only. Provider-specific design, production identity/configuration, atomic ownership cutover and Stage 10 runtime acceptance remain separate blockers. Status remains READINESS PREPARATION IN PROGRESS / NOT ACTIVATED.
