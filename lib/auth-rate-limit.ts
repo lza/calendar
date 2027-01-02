@@ -112,7 +112,7 @@ export function createAuthRateLimitEnforcer(dependencies: AuthRateLimitEnforcerD
 const applicationRateLimitEnforcer = createAuthRateLimitEnforcer({
   // All request-path bucket consumption is SSO-owned. Do not catch failures or
   // fall back to Calendar: a missing SSO runtime/ACL must fail closed.
-  consumeBucket: (bucket) => consumeAuthRateLimitBucket(getSsoRequestRateLimitRuntime().database, bucket),
+  consumeBucket: (bucket) => consumeAuthRateLimitBucket(getSsoRequestRateLimitRuntime().database as unknown as Database, bucket),
   // Transitional owner: preserve Calendar cleanup until its separately
   // approved Worker/Scheduler ownership switch and legacy cleanup retirement.
   cleanupExpiredBuckets: () => applicationDb
