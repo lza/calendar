@@ -49,12 +49,14 @@ export function validateAuthRateLimitRouteBoundary(routes, library) {
   if (typeof library !== "string") return [...errors, "Auth rate-limit implementation source is missing."];
   const required = [
     "createAuthRateLimitEnforcer",
-    "consumeAuthRateLimitBucket(applicationDb, bucket)",
+    "consumeAuthRateLimitBucket(getSsoRequestRateLimitRuntime().database, bucket)",
     "cleanupExpiredBuckets: () => applicationDb",
+    "getSsoRequestRateLimitRuntime",
     "cleanupCounter % cleanupEvery",
     "export function enforceAuthRateLimit(request: Request, buckets: RateLimitBucket[])",
   ];
   for (const fragment of required) if (!library.includes(fragment)) errors.push("Auth rate-limit implementation is missing required transitional boundary: " + fragment + ".");
-  if (/getSsoRequestRateLimitRuntime|request-rate-limit-runtime/.test(library)) errors.push("Production auth rate-limit implementation must not activate the test-only SSO request runtime.");
+  if (/consumeAuthRateLimitBucket\(applicationDb,\s*bucket\)/.test(library)) errors.push("Request-path bucket consumption must not use Calendar applicationDb.");
+  if (/catch\s*\([^)]*\)[\s\S]{0,240}applicationDb/.test(library)) errors.push("SSO request consumer failures must not fall back to Calendar applicationDb.");
   return errors;
 }
