@@ -357,6 +357,11 @@
       ]
     },
     {
+      "path": "docs/security/sso-rate-limit-worker-scheduler-readiness.md",
+      "status": "ACTIVE",
+      "supersededBy": []
+    },
+    {
       "path": "docs/security/opaque-account-recovery-plan.md",
       "status": "ACTIVE",
       "supersededBy": []
