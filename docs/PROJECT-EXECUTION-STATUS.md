@@ -8274,3 +8274,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - A test-only structural type bridge is used because the canonical AuthRateLimit table object is shared while the SSO runtime intentionally exposes a narrow Drizzle schema projection. No production database type or runtime import boundary is widened.
 - No production route identity cutover, production Pool admission, Worker/Scheduler activation, cleanupCounter removal, Calendar ACL revocation, or merge action is included.
 - Status: IMPLEMENTED_PENDING_EXACT_CI. No local tests or local database operations were run. Stage 1 G4 remains IN_PROGRESS; 50-cell matrix unchanged; real runtime acceptance remains DEFERRED_TO_STAGE_10.
+
+
+## 2027-01-02 — GOV-ARCH-010 request consumer / cleanup composition CI verification
+
+- Current exact PR #72 head: `523093e0fc10579ad081c9c6c27b5ae482426ef8`; branch remains `feat/opaque-rfc9807-prototype`, base remains `feat/auth-key-infrastructure`; PR #72 remains open and unmerged.
+- Composition integration test verifies actual AuthRateLimit UPSERT through `sso_request_runtime`, separate transitional cleanup through `calendar_runtime`, first request allow / second request HTTP 429, Retry-After and Cache-Control headers, in-transaction count, and rollback absence.
+- Push CI Run `53277327413` succeeded. Authoritative PR Shared CI Run `53277331342` / Job `164991762706` succeeded; all 58 primary steps passed, including Typecheck, PostgreSQL integration tests, AuthRateLimit request/maintenance ACL checks, migration/history gates and Next.js production build. PR Agent Review Run `53277331225` was skipped and is not counted as a pass.
+- The test's detached cleanup observation was hardened after review: cleanup errors are captured, the observer is always resolved in `finally`, and the test explicitly asserts cleanup success. This avoids a hanging integration test if the Calendar cleanup adapter rejects; the hardening itself awaits CI on its new exact SHA.
+- Stage 1 G4 / GOV-ARCH-010 remains the sole active work item. The 50-cell matrix is unchanged: Stage 1 G0–G3 complete, G4 in progress; Stage 2–10 not started.
+- No production route identity cutover, production SSO Pool admission, Worker/Scheduler activation, cleanupCounter retirement, Calendar AuthRateLimit ACL revocation, PR merge, retarget or history rewrite is included or authorized.

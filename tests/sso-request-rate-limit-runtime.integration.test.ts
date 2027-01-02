@@ -30,6 +30,7 @@ test("real SSO bucket consumption and Calendar cleanup use separate PostgreSQL i
   const key = createHash("sha256").update(bucket.scope + ":" + bucket.identifier.trim().toLowerCase()).digest("hex");
   const rollback = new Error("SSO_RATE_LIMIT_COMPOSITION_ROLLBACK");
   let calendarCleanupRole: string | null = null;
+  let cleanupError: unknown;
   let resolveCleanup!: () => void;
   const cleanupObserved = new Promise<void>((resolve) => { resolveCleanup = resolve; });
   try {
@@ -40,10 +41,15 @@ test("real SSO bucket consumption and Calendar cleanup use separate PostgreSQL i
         cleanupEvery: 2,
         consumeBucket: (candidate) => consumeAuthRateLimitBucket(transaction as unknown as DatabaseTransaction, candidate),
         cleanupExpiredBuckets: async () => {
-          const calendarIdentity = await calendarDatabase.execute(sql`SELECT current_user AS role_name`);
-          calendarCleanupRole = typeof calendarIdentity.rows[0]?.["role_name"] === "string" ? String(calendarIdentity.rows[0]["role_name"]) : null;
-          await calendarDatabase.delete(authRateLimit).where(lt(authRateLimit.updatedAt, new Date(Date.now() - 48 * 60 * 60 * 1000))).execute();
-          resolveCleanup();
+          try {
+            const calendarIdentity = await calendarDatabase.execute(sql`SELECT current_user AS role_name`);
+            calendarCleanupRole = typeof calendarIdentity.rows[0]?.["role_name"] === "string" ? String(calendarIdentity.rows[0]["role_name"]) : null;
+            await calendarDatabase.delete(authRateLimit).where(lt(authRateLimit.updatedAt, new Date(Date.now() - 48 * 60 * 60 * 1000))).execute();
+          } catch (error) {
+            cleanupError = error;
+          } finally {
+            resolveCleanup();
+          }
         },
       });
       const request = new Request("https://example.test/api/auth/login");
@@ -60,6 +66,7 @@ test("real SSO bucket consumption and Calendar cleanup use separate PostgreSQL i
   } catch (error) {
     if (error !== rollback) throw error;
   }
+  assert.equal(cleanupError, undefined);
   assert.equal(calendarCleanupRole, "calendar_runtime");
   const afterRollback = await runtime.database.select({ key: authRateLimit.key }).from(authRateLimit).where(eq(authRateLimit.key, key)).limit(1);
   assert.equal(afterRollback.length, 0);

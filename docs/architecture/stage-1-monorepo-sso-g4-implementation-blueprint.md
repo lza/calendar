@@ -4909,3 +4909,11 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 - The Calendar callback runs only the existing strict 48-hour cleanup DELETE. The SSO role is not granted DELETE and does not execute cleanup SQL.
 - A test-only structural type bridge preserves the private SSO schema projection while exercising the shared production consumer helper. Production adapter and route behavior are unchanged.
 - This is isolated non-production integration evidence only. It does not authorize production SSO Pool admission, route consumer identity cutover, Worker/Scheduler activation, cleanup retirement, Calendar ACL revocation, or any merge/retarget action.
+
+
+### 130.10.21 G4 — split consumer / cleanup integration evidence and observer failure hardening
+
+- Exact baseline commit `523093e0fc10579ad081c9c6c27b5ae482426ef8`; Push CI Run `53277327413` and PR Shared CI Run `53277331342` / Job `164991762706` succeeded (58 primary steps). The composition case in §130.10.20 is therefore CI_VERIFIED at that exact baseline.
+- The integration test uses the real bucket-consumer helper in an SSO request-runtime transaction and a separate Calendar cleanup connection. It asserts database identities, allow/deny response semantics, counter visibility and transaction rollback. It does not perform a production cutover.
+- Follow-up test hardening captures cleanup adapter errors and always resolves the detached-cleanup observer in a `finally` block; the test asserts the captured error is absent. This prevents a rejected cleanup promise from leaving the integration test waiting indefinitely. The hardening is a new source change and must not be called CI_VERIFIED until its own exact PR Shared CI passes.
+- Remaining boundary: production SSO Pool, route identity switch, Worker/Scheduler activation, legacy cleanup retirement and Calendar ACL revocation remain separate approval gates. Real deployment/runtime acceptance remains DEFERRED_TO_STAGE_10.
