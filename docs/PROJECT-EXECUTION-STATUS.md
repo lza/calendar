@@ -8406,3 +8406,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - ADR-038 §10.2 and Blueprint §§130.10.18 / 130.10.25 now record the canonical AuthAuditEvent declaration ownership correction as CI_VERIFIED, based on implementation/test HEAD `e8f17e7c700ba53ce0fa57b28ecb3b573382f9e6` and PR Shared CI Run `53301443947` (66/66).
 - ADR-038 §19 clarifies the evidence boundary: Worker execution, retention, audit lifecycle, advisory-lock overlap, timeout rollback and cancellation rollback have isolated CI PostgreSQL evidence; live external OIDC/JWKS trust, production-equivalent PgBouncer/database, Scheduler operations, deployed process lifecycle, production capacity and operational recovery remain DEFERRED_TO_STAGE_10. The Worker catalog remains `implementationStatus=planned`.
 - This closes only the documentation and canonical schema-ownership evidence sub-scopes. GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; the 50-cell matrix remains Stage 1 G0–G3 COMPLETE, Stage 1 G4 IN_PROGRESS, Stage 2–10 NOT_STARTED. No request consumer cutover, `cleanupCounter` retirement, Calendar ACL revocation, production Worker/Scheduler activation, merge, retarget or history rewrite is authorized.
+
+
+## 2027-01-02 — GOV-ARCH-010 approved central SSO request-consumer cutover (pending exact-head CI)
+
+- 用户明确批准 ADR-038 §16 所述单一 central adapter 原子切换，授权仅限请求路径 bucket consumption 及 §§16.2–16.3 指定的非生产验收。
+- central `lib/auth-rate-limit.ts` 已改为通过 `getSsoRequestRateLimitRuntime().database` 调用现有 `consumeAuthRateLimitBucket`。全部 21 个 Route Handler 文件 / 33 次调用继续使用原两参数接口；没有 route-local SSO imports 或 consumer 分裂。
+- SSO runtime/连接/权限/UPSERT 失败不捕获、不 fallback 到 Calendar；请求保持 fail-closed。
+- Calendar legacy cleanup 仍绑定 Calendar `applicationDb`，保留 `cleanupCounter`、每 100 次消费的 detached best-effort 清理及原 48 小时谓词。`sso_request_runtime` 仍无 DELETE；没有撤销 Calendar ACL。
+- 新增静态边界门禁，要求 central consumer 使用 SSO request runtime 并拒绝 Calendar-backed bucket consumption；新增隔离 PostgreSQL integration case，调用真实导出的 `enforceAuthRateLimit`，检查 SSO request role、持久化 count、429 / Retry-After / Cache-Control，并检查 runtime admission 失败时不发生 Calendar fallback 写入。
+- Source / test / governance docs 已提交到 PR #72 分支；central adapter source commit `10092aab47de8b3629f0a8c48692309115f5fc54`。后续支持提交：static policy `4182ac586dba8f7868232fc0348e5967e85bde09`、policy test `8168303ffbddb009bdfc45443dfc84df6265743e`、integration test `f9031a76486c3ccd3593edc3449a504eb1bc6bbc`、ADR `0471fbcb66388ed967f25e03b500a020c465776e`、blueprint `37b86f6d7e0c10746c9b288d7f3b7f63a2f7c4fe`。
+- 当前完整工作包状态：IMPLEMENTED_PENDING_EXACT_CI。不得在 exact PR Shared CI 通过前标记 CI_VERIFIED；不得把隔离 CI PostgreSQL 结果描述为 Stage 10 真实生产运行验收。
+- 仍需独立批准的事项：`cleanupCounter` retirement、Calendar AuthRateLimit ACL revocation、production Worker/Scheduler activation。无 PR merge、retarget 或 history rewrite；50-cell matrix 不变，Stage 1 G4 仍 IN_PROGRESS。
