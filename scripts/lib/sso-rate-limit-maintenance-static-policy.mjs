@@ -49,7 +49,16 @@ const REQUIRED = {
   governance: [
     "DEFERRED_TO_STAGE_10",
     "implementationStatus 保持 planned",
-    "真实 OIDC/JWKS"
+    "真实 OIDC/JWKS",
+    "READINESS PREPARATION IN PROGRESS / NOT ACTIVATED",
+    "PREPARATION APPROVED; NO PRODUCTION ACTIVATION AUTHORIZED",
+    "provider-neutral",
+    "without static client secrets",
+    "concurrency to exactly one",
+    "at most three total attempts",
+    "Calendar \\`cleanupCounter\\`",
+    "implementationStatus=planned",
+    "DEFERRED_TO_STAGE_10"
   ]
 };
 
@@ -85,6 +94,9 @@ export function validateSsoRateLimitMaintenanceStaticContract(input) {
   if (input.catalog.implementationStatus !== "planned") errors.push("Maintenance operation must remain planned until final real runtime acceptance.");
   if (input.catalog.operationKey !== "maintenance.authratelimit.cleanup") errors.push("Maintenance operation key is not canonical.");
   if (input.worker.includes("CANCELLED_AFTER_STATEMENT")) errors.push("A post-commit cancellation must not turn a committed success into a FAILED audit.");
+  for (const stale of ["The entrypoint does not exist yet.", "No Job, Scheduler, audit schema, migration or runtime implementation is claimed."]) {
+    if (input.governance.includes(stale)) errors.push("Readiness inventory contains stale pre-implementation claim: " + stale);
+  }
   return errors;
 }
 
