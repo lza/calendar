@@ -4881,7 +4881,7 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 
 ## 全局验收时序修订（2027-01-01）
 
-本蓝图中的 G4 真实运行验收条款按用户最新批准的全项目规则解释：当前及后续阶段均完成架构/源码实现、静态契约与非真实环境检查；真实 OIDC/JWKS、真实 PostgreSQL 并发/锁竞争、跨进程 Worker 生命周期、故障注入、性能/容量、生产等价部署及最终端到端验收统一留到阶段 10。当前 G4 的 Worker 只要求源代码与静态契约交付，不得启动生产 Worker，不得把 CI 静态结果写成运行验收通过。延期项必须登记为 DEFERRED_TO_STAGE_10 并持续追踪。
+本蓝图中的 G4 真实运行验收条款按用户最新批准的全项目规则解释：当前及后续阶段均完成架构/源码实现、静态契约与非真实环境检查；允许在隔离 CI PostgreSQL 中补充确定性数据库集成证据，但不得将其表述为真实生产/部署运行验收。真实 OIDC provider/JWKS 网络信任、跨进程 Scheduler/Worker 生命周期、生产等价 PgBouncer/数据库、故障恢复、性能/容量、部署与最终端到端验收统一留到阶段 10。不得启动生产 Worker/Scheduler；延期项必须登记为 DEFERRED_TO_STAGE_10 并持续追踪。
 
 
 ### 130.10.15 Worker/OIDC source static implementation scope
@@ -4937,3 +4937,13 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 - PR Agent Review Run `53279089391` was skipped and is not a passed review gate.
 - No source policy was weakened, no test was removed, and no production runtime boundary changed. The original failed attempt remains visible in GitHub Actions history.
 - GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; this evidence does not advance the 50-cell matrix or authorize production SSO request Pool admission, route identity cutover, Worker/Scheduler activation, cleanupCounter retirement, Calendar ACL revocation, or merge/retarget actions.
+
+
+### 130.10.24 G4 — Worker isolated PostgreSQL runtime exact-head CI verification (2027-01-02)
+
+- Exact implementation/test HEAD: `e8f17e7c700ba53ce0fa57b28ecb3b573382f9e6`; authoritative PR Shared CI Run [`53301443947`](https://github.com/lza/calendar/actions/runs/53301443947) completed SUCCESS, 66/66 steps, zero failures.
+- The Worker isolated PostgreSQL integration suite exercises the one-shot Worker using the actual `sso_runtime` role and a disposable CI database. It verifies the 48-hour retention boundary and one cleanup DELETE, workload audit lifecycle metadata, advisory-lock overlap behavior, statement-timeout rollback/FAILED audit, and cancellation during a blocked DELETE with rollback rather than false SUCCEEDED.
+- The deterministic lock observer was corrected to inspect ungranted transaction-ID locks through `pg_locks` joined to `pg_stat_activity`, scoped by the Worker `application_name`; it no longer relies on non-superuser visibility of activity wait fields. Timeout/cancellation assertions were retained.
+- Documentation-head exact PR Shared CI Run [`53302313958`](https://github.com/lza/calendar/actions/runs/53302313958) also completed SUCCESS, 66/66 steps, zero failures. The subsequent documentation-only commit records the verification in this blueprint and the execution ledger.
+- Scope is CI disposable-PostgreSQL evidence only. The injected in-process JWKS fixture does not establish live provider/JWKS network trust. No request consumer cutover, `cleanupCounter` retirement, Calendar ACL revocation, production Worker/Scheduler activation, or production/deployment runtime acceptance is implied. Those real-environment acceptance items remain `DEFERRED_TO_STAGE_10`.
+- Status: Worker isolated PostgreSQL runtime sub-scope **IMPLEMENTED / CI_VERIFIED**. GOV-ARCH-010 and Stage 1 G4 remain **IN_PROGRESS**; the 50-cell matrix is unchanged.
