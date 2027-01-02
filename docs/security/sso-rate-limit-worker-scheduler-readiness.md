@@ -63,6 +63,19 @@ The following sequence is a review artifact only. It does not authorize a produc
 
 **Unresolved prerequisites:** the current detached Calendar cleanup has no established drain proof in this document; implementation and evidence for quiescence, the exact no-owner window, operator controls and rollback timing must be reviewed before the separate atomic ownership-transition approval. This proposal does not claim those mechanisms already exist.
 
+
+### 5.2 Drain-proof design constraints (proposal; implementation not approved)
+
+The drain proof must cover every Calendar application process capable of running the cleanup callback, not just the process receiving a shutdown signal.
+
+- A process-local in-flight Promise registry plus a stop-new-work gate can drain one process, but is not sufficient by itself when more than one Next.js/server process or replica may serve requests. Any such design must establish complete instance membership and obtain a quiescence acknowledgement from every live instance, including a defined treatment for instances that disappear or fail to acknowledge.
+- A database-coordinated fence is a candidate stronger mechanism: make the Calendar cleanup transaction and SSO Worker transaction acquire the same transaction-scoped advisory lock before issuing DELETE. The Worker already has an advisory-lock fence; adapting Calendar to the same lock would require a separately reviewed runtime change and matching integration tests. This prevents concurrent cleanup transactions but does not, by itself, stop Calendar from winning the lock after the Worker starts.
+- Therefore combine a distributed stop-new-Calendar-cleanup control with a verifiable drain/fence: after disabling new Calendar cleanup, prove that all pre-existing Calendar transactions have completed and that no Calendar consumer can start another DELETE. Only then enable the Worker. A shared lock is a mutual-exclusion safety net, not a substitute for quiescing the old owner.
+- Revoking Calendar's DELETE privilege is a final least-privilege step, not the drain mechanism: it can reject future statements but does not establish that a statement already executing has completed. Verify in-flight transaction/session absence separately before and after the ACL change.
+- Define behavior for rolling deploys, autoscaling, crashed instances, stale replicas and control-plane partitions. If complete quiescence cannot be proved, do not enable the Worker or revoke ACLs; retain the existing approved ownership state and escalate.
+
+No process-local registry, distributed gate, advisory-lock change, ACL action or runtime modification is implemented or authorized by this design note. The exact mechanism and evidence format require a separate architecture review before the atomic ownership-transition approval.
+
 ## 6. Stage 10 acceptance register
 
 The following are not established by source inspection or isolated CI and remain `DEFERRED_TO_STAGE_10`:
