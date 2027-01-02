@@ -80,3 +80,66 @@ export function validateSsoRateLimitMaintenanceStaticContract(input) {
   if (input.worker.includes("CANCELLED_AFTER_STATEMENT")) errors.push("A post-commit cancellation must not turn a committed success into a FAILED audit.");
   return errors;
 }
+
+
+const PROCESS_LIFECYCLE_REQUIRED = {
+  runtime: [
+    'environment !== "test" && environment !== "production"',
+    "ProcessLifecycleManaged !== true",
+    "connectionTimeoutMillis: 5_000",
+    "idleTimeoutMillis: 30_000",
+    "closeSsoRequestRateLimitRuntimeForProcessShutdown",
+    "if (runtime) await runtime.close()"
+  ],
+  instrumentation: [
+    'process.env["NEXT_RUNTIME"] !== "nodejs"',
+    'process.env["DATABASE_ENVIRONMENT"] !== "production"',
+    "ProcessLifecycleManaged !== true",
+    "Shutdown = closeSsoRequestRateLimitRuntimeForProcessShutdown"
+  ],
+  entrypoint: [
+    "installProcessExitLifecycle",
+    'await import("./server.js")',
+    "globalThis[lifecycleKey] = true",
+    "const shutdown = globalThis[shutdownKey]"
+  ],
+  lifecycle: [
+    ".then(() => shutdown())",
+    ".then((finalCode) => originalExit(finalCode))",
+    "pool_close_failed",
+    "requestedCode === undefined || requestedCode === 0"
+  ],
+  dockerfile: [
+    "COPY --from=builder /app/server-entrypoint.mjs ./server-entrypoint.mjs",
+    "COPY --from=builder /app/server-process-exit-lifecycle.mjs ./server-process-exit-lifecycle.mjs",
+    'CMD ["node", "server-entrypoint.mjs"]'
+  ]
+};
+
+export function validateSsoRequestRateLimitProcessLifecycle(input) {
+  const errors = [];
+  for (const [name, fragments] of Object.entries(PROCESS_LIFECYCLE_REQUIRED)) {
+    const source = input?.[name];
+    if (typeof source !== "string") {
+      errors.push(name + " source must be supplied.");
+      continue;
+    }
+    for (const fragment of fragments) {
+      if (!source.includes(fragment)) errors.push(name + " missing required lifecycle contract: " + fragment);
+    }
+  }
+  if (typeof input?.runtime === "string" && input.runtime.split("new Pool(").length - 1 !== 1) {
+    errors.push("SSO request-rate-limit runtime must construct exactly one Pool.");
+  }
+  if (typeof input?.instrumentation === "string" && input.instrumentation.includes("getSsoRequestRateLimitRuntime")) {
+    errors.push("Next.js instrumentation must register shutdown without eagerly creating the request Pool.");
+  }
+  if (typeof input?.entrypoint === "string" && typeof input?.lifecycle === "string") {
+    const shutdownIndex = input.lifecycle.indexOf(".then(() => shutdown())");
+    const exitIndex = input.lifecycle.indexOf(".then((finalCode) => originalExit(finalCode))");
+    if (shutdownIndex < 0 || exitIndex < 0 || shutdownIndex >= exitIndex) {
+      errors.push("Standalone process exit must await Pool shutdown before invoking the original process.exit.");
+    }
+  }
+  return errors;
+}

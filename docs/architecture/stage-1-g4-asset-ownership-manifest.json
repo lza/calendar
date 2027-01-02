@@ -32,9 +32,9 @@
     "G4 does not split physical databases or introduce a second migration authority; approved SSO runtime identities remain least-privilege roles on the transitional shared PostgreSQL database."
   ],
   "summary": {
-    "trackedBlobCount": 546,
+    "trackedBlobCount": 549,
     "ownerCounts": {
-      "root-tooling": 226,
+      "root-tooling": 229,
       "sso": 142,
       "calendar": 163,
       "platform-shared": 15
@@ -2297,6 +2297,17 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "部署资产；生产部署分离留阶段10。"
+    },
+    {
+      "path": "instrumentation.ts",
+      "owner": "root-tooling",
+      "domain": "runtime-orchestration",
+      "runtime": "server",
+      "target": "instrumentation.ts",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Root Next.js Node runtime hook registers the SSO request Pool shutdown callback; does not eagerly create a Pool."
     },
     {
       "path": "lib/auth-rate-limit.ts",
@@ -5190,6 +5201,28 @@
       "splitRequired": false,
       "disposition": "PROPOSED",
       "note": "根级治理、数据库维护/迁移或仓库工具脚本。"
+    },
+    {
+      "path": "server-entrypoint.mjs",
+      "owner": "root-tooling",
+      "domain": "runtime-orchestration",
+      "runtime": "server",
+      "target": "server-entrypoint.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Standalone Next.js process exit coordinator; awaits SSO request Pool close after Next.js HTTP drain."
+    },
+    {
+      "path": "server-process-exit-lifecycle.mjs",
+      "owner": "root-tooling",
+      "domain": "runtime-orchestration",
+      "runtime": "server",
+      "target": "server-process-exit-lifecycle.mjs",
+      "shared": false,
+      "splitRequired": false,
+      "disposition": "PROPOSED",
+      "note": "Pure process exit coordinator that awaits SSO Pool shutdown and preserves terminal failure exit semantics."
     },
     {
       "path": "tests/account-devices-audit.integration.test.ts",
@@ -23314,8 +23347,8 @@
       "ciCorrection": "Change generated workflow config to process.env['MIGRATION_DATABASE_URL']; pending fresh PR Shared CI."
     }
   },
-  "auditedHead": "523a3bf417351ee51825fe4c36db102a74f6da9a",
-  "auditedAt": "2027-01-01",
+  "auditedHead": "d3c7575d01693d0d771f57e32d97b724c7424f08",
+  "auditedAt": "2027-01-02",
   "traceabilityMatrixCiCorrection": {
     "date": "2026-12-28",
     "failedRunId": 52273173798,
@@ -23765,6 +23798,23 @@
       "migration and ACL assertions",
       "unit and existing PostgreSQL integration tests",
       "Next.js production build"
+    ]
+  },
+  "requestRuntimeProcessLifecycle": {
+    "status": "IMPLEMENTED_PENDING_CI",
+    "approvedAt": "2027-01-02",
+    "scope": "production Pool admission and process-level close coordination only",
+    "deferredToStage10": [
+      "production PgBouncer/database connection",
+      "real container SIGTERM/SIGINT",
+      "HTTP drain and Pool close end-to-end timing",
+      "deployment platform configuration"
+    ],
+    "exclusions": [
+      "route identity cutover",
+      "legacy cleanupCounter retirement",
+      "Calendar AuthRateLimit ACL revocation",
+      "Worker/Scheduler activation"
     ]
   }
 }

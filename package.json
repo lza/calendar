@@ -66,7 +66,9 @@
     "governance:test-sso-rate-limit-maintenance-static": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=scripts/lib/sso-rate-limit-maintenance-static-policy.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/sso-rate-limit-maintenance-static-policy.test.mjs",
     "db:assert-sso-maintenance-privileges": "node scripts/assert-sso-maintenance-acl.mjs",
     "governance:check-sso-rate-limit-schema-ownership": "node scripts/check-sso-rate-limit-schema-ownership.mjs",
-    "db:assert-sso-request-rate-limit-privileges": "node scripts/assert-sso-request-rate-limit-acl.mjs"
+    "db:assert-sso-request-rate-limit-privileges": "node scripts/assert-sso-request-rate-limit-acl.mjs",
+    "governance:check-sso-request-rate-limit-process-lifecycle": "node scripts/check-sso-rate-limit-maintenance-static-contract.mjs",
+    "governance:test-sso-request-rate-limit-process-lifecycle": "node --experimental-test-coverage --test-coverage-include-all --test-coverage-include=server-process-exit-lifecycle.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test tests/sso-rate-limit-maintenance-static-policy.test.mjs"
   },
   "dependencies": {
     "@carve-time/sso-contracts": "workspace:*",

@@ -8345,3 +8345,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The Push-triggered workflow's Shared CI job was skipped under the existing open-PR policy; the PR Agent Review job was also skipped. Neither skipped job is counted as a pass. PR Shared CI is the authoritative successful quality-gate result.
 - PR #72 remains Open / Unmerged and keeps `feat/auth-key-infrastructure` as its base. No merge, retarget, history rewrite, production SSO Pool admission, route identity cutover, Worker/Scheduler activation, `cleanupCounter` retirement, or Calendar ACL revocation occurred.
 - GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; the 50-cell matrix is unchanged. Real runtime/deployment acceptance remains DEFERRED_TO_STAGE_10.
+
+
+## 2027-01-02 — GOV-ARCH-010 production request Pool admission / process lifecycle approval and implementation
+
+- 用户明确批准设计并实现 `sso_request_runtime` 生产 Pool admission 与进程级生命周期接入。授权仅覆盖 runtime source admission 与 host lifecycle，不包含 21 个 API route files / 33 次调用的生产身份切换、cleanupCounter retirement、Calendar AuthRateLimit ACL revocation 或 Worker/Scheduler activation。
+- 已核对当前部署形态：Dockerfile 运行 Next.js standalone `server.js`；Next.js 16.4.6 standalone server 的 SIGTERM/SIGINT cleanup 顺序是先关闭 HTTP listener 并 drain in-flight requests，再关闭 Next server，最后调用 `process.exit`。因此采用 wrapper entrypoint 在 Next 自身 drain 完成后 await SSO Pool close，不覆盖 Next signal handler，也不引入 custom HTTP server。
+- 本次源码实现包括：production getter 只接受 `DATABASE_ENVIRONMENT=production` + `NODE_ENV=production` + managed standalone process marker；保持 `SSO_REQUEST_DATABASE_URL` 的角色校验、AuthRateLimit-only schema projection 与 max=1；instrumentation 只注册 shutdown callback、不 eager create Pool；standalone entrypoint 在 Next 最终 exit 前 await runtime close；close failure terminal、无 retry/recreate，原成功退出改为非零退出。
+- 新增 standalone lifecycle 单元测试、100% coverage policy 与静态 source contract，并接入 Shared CI；更新 Docker standalone command。没有切换任何 route consumer，没有移除 legacy cleanup，没有改变 ACL。
+- 真实生产 PgBouncer/DB、真实容器 SIGTERM/SIGINT、HTTP drain/Pool close 端到端时序与部署平台验收明确 DEFERRED_TO_STAGE_10。
+- 本次完整工作包已写入 ADR-038 §15、Asset Ownership Manifest 与本执行台账；source 与 CI 状态以本工作包精确 commit SHA / PR Shared CI 为准。PR #72 保持 Open / Draft / Unmerged，base 仍为 `feat/auth-key-infrastructure`。50-cell matrix 不变，Stage 1 G4 继续 IN_PROGRESS。

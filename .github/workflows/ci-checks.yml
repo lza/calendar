@@ -115,6 +115,12 @@ jobs:
       - name: Enforce 100% coverage for SSO maintenance Worker static policy
         run: pnpm governance:test-sso-rate-limit-maintenance-static
 
+      - name: Enforce SSO request-rate-limit production admission and process lifecycle
+        run: pnpm governance:check-sso-request-rate-limit-process-lifecycle
+
+      - name: Enforce 100% coverage for SSO request-rate-limit process lifecycle
+        run: pnpm governance:test-sso-request-rate-limit-process-lifecycle
+
       - name: Enforce 100% coverage for ADR-037 runtime ownership policy
         run: pnpm governance:test-drizzle-ownership
 

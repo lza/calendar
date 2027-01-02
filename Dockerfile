@@ -32,7 +32,9 @@ RUN apt-get update \
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+COPY --from=builder /app/server-entrypoint.mjs ./server-entrypoint.mjs
+COPY --from=builder /app/server-process-exit-lifecycle.mjs ./server-process-exit-lifecycle.mjs
 
 USER node
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "server-entrypoint.mjs"]

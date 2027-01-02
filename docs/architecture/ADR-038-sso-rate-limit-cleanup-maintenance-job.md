@@ -290,3 +290,30 @@ This source milestone does not claim that the request counters are already consu
 The two-argument route interface, independent consumer/cleanup injection seam, 21-route / 33-invocation static boundary and preserved Calendar production adapter are IMPLEMENTED / CI_VERIFIED at exact PR #72 HEAD `ae1a42a55ebc7363fd029478686df59d2b34a4ad`. Push CI Run `53275401001` and authoritative PR Shared CI Run `53275405768` / Job `164985596144` passed, including Typecheck, Unit/PostgreSQL Integration, audit catalog/route review, ACL gates and Next.js production build.
 
 This evidence does not advance production request identity migration. The production request path still uses Calendar `applicationDb`; the SSO request Runtime remains isolated-test-only. Production Pool/lifecycle admission, route-level SSO identity acceptance, Worker/Scheduler activation and legacy cleanup/ACL ownership transfer remain separate future work and authorization gates.
+
+
+## 15. SSO request-path Pool production admission and process lifecycle (2027-01-02)
+
+用户已明确批准在 Stage 1 G4 设计并实现 `sso_request_runtime` 的生产 Pool admission 与进程级生命周期接入。授权仅覆盖 runtime 工厂的生产准入、进程内单例和 Pool 关闭协调；不授权 21 个 Route Handler / 33 次调用切换身份，不授权移除请求路径旧 cleanupCounter，不授权撤销 Calendar transitional ACL，也不授权 Worker/Scheduler 生产激活。
+
+### 15.1 Admission
+
+- `DATABASE_ENVIRONMENT=test` 保留既有隔离测试准入；生产只接受 `DATABASE_ENVIRONMENT=production` 且 `NODE_ENV=production`。
+- 生产准入还必须由仓库受控的 Next.js standalone 进程入口标记为 lifecycle-managed；绕过该入口（例如直接使用未包装的 `next start`）时，生产 Pool getter 必须 fail closed。
+- 连接串仍为 `SSO_REQUEST_DATABASE_URL`，必须使用 PostgreSQL 协议与 `sso_request_runtime` 数据库角色。生产配置必须指向平台批准的 PgBouncer transaction-pooling endpoint；本工作包不创建生产凭据、网络或部署配置。
+- Pool 继续单实例、`max=1`，只暴露 `authRateLimit` schema projection；连接超时 5 秒、idle timeout 30 秒。创建保持 lazy：进程启动时仅注册关闭 callback，不预先建立未被请求路径使用的连接池。
+- 生产 runtime 只允许由未来明确切换的 SSO-owned request consumer 获取；本次不修改任何 Route Handler 的 adapter 绑定。
+
+### 15.2 Process lifecycle
+
+- 根 Next.js `instrumentation.ts` 仅在 Node.js production runtime 注册 SSO runtime shutdown callback，不 eagerly create Pool；非 Node、开发、测试与 production build 阶段不激活生产 admission。
+- OCI standalone image 使用仓库 `server-entrypoint.mjs` 启动 Next.js 自带的 standalone `server.js`。该入口在加载 Next server 前安装 exit coordinator，并标记当前进程为受管理进程。
+- Next.js 自身 SIGTERM/SIGINT handler 先停止接受新 HTTP 连接并 drain in-flight requests，再调用 `process.exit`；entrypoint coordinator 在真正委托原始 `process.exit` 前 await 已注册的 SSO Pool shutdown callback。因此不自行替换 Next 的 signal handler，也不在 request handler 中创建/关闭 Pool。
+- Pool 未创建时 shutdown 是 no-op；已创建时复用 runtime 的同一个 close Promise。close failure 不 retry、不 recreate、不吞掉；写脱敏错误分类并把原本成功的进程退出码改为非零，原本非零退出码保持不变。
+- 该协调器不负责生产 readiness、负载均衡摘流或部署编排；这些属于 Stage 10 的目标环境验收与部署接入。
+
+### 15.3 验收边界
+
+- Stage 1 G4 当前验收：生产 admission source guard、lazy singleton、instrumentation callback、standalone exit ordering、Pool close failure/exit-code semantics 的静态契约、纯进程协调器单元测试、TypeScript / Next build 与 CI。
+- 明确延期 Stage 10：真实生产 PgBouncer/数据库连接、真实容器启动与 SIGTERM/SIGINT、并发 HTTP drain 与 Pool close 的端到端时序、真实进程中的 Pool close failure 注入、生产配置/Secret/部署平台验证。
+- 本工作包完成不表示 production Pool 已在任何环境实例化，不表示请求身份切换或旧清理 owner 转移已经发生。
