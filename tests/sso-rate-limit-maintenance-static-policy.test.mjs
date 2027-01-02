@@ -4,12 +4,15 @@ import test from "node:test";
 import { validateSsoRateLimitMaintenanceStaticContract, validateSsoRequestRateLimitProcessLifecycle } from "../scripts/lib/sso-rate-limit-maintenance-static-policy.mjs";
 import { installProcessExitLifecycle } from "../server-process-exit-lifecycle.mjs";
 
-const [worker, oidc, metadata, governance, adr, catalogText, runtime, instrumentation, entrypoint, lifecycle, dockerfile] = await Promise.all([
+const [worker, oidc, metadata, governance, adr, blueprint, inventory, readiness, catalogText, runtime, instrumentation, entrypoint, lifecycle, dockerfile] = await Promise.all([
   readFile("apps/sso/maintenance/auth-rate-limit-cleanup.ts", "utf8"),
   readFile("apps/sso/maintenance/oidc-workload-identity.ts", "utf8"),
   readFile("packages/sso-contracts/src/audit-metadata.ts", "utf8"),
   readFile("docs/architecture/final-runtime-acceptance-governance.md", "utf8"),
   readFile("docs/architecture/ADR-038-sso-rate-limit-cleanup-maintenance-job.md", "utf8"),
+  readFile("docs/architecture/stage-1-monorepo-sso-g4-implementation-blueprint.md", "utf8"),
+  readFile("docs/security/maintenance-operation-inventory.md", "utf8"),
+  readFile("docs/security/sso-rate-limit-worker-scheduler-readiness.md", "utf8"),
   readFile("config/audit-operation-catalog.json", "utf8"),
   readFile("apps/sso/db/request-rate-limit-runtime.ts", "utf8"),
   readFile("instrumentation.ts", "utf8"),
@@ -18,7 +21,7 @@ const [worker, oidc, metadata, governance, adr, catalogText, runtime, instrument
   readFile("Dockerfile", "utf8"),
 ]);
 const catalog = JSON.parse(catalogText).plannedMaintenanceOperations.find((entry) => entry.operationKey === "maintenance.authratelimit.cleanup");
-const validInput = { worker, oidc, metadata, governance: governance + adr, catalog };
+const validInput = { worker, oidc, metadata, governance: governance + adr + blueprint + inventory + readiness, catalog };
 
 test("accepts the complete static Worker contract while runtime status remains planned", () => {
   assert.deepEqual(validateSsoRateLimitMaintenanceStaticContract(validInput), []);
