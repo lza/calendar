@@ -1,6 +1,6 @@
 # Maintenance Operation Audit Inventory
 
-Status: inventory established; durable audit implementation is still incomplete. Registration reconciliation is a planned, not-yet-implemented maintenance operation (see final section). This document is a release-control artifact, not a claim that the listed commands already emit audit records.
+Status: inventory established; durable audit implementation remains incomplete for the unverified production-capable operations listed below. Registration reconciliation remains a separate planned operation. The SSO auth-rate-limit cleanup now has Worker/OIDC source and isolated PostgreSQL CI evidence, but its canonical operation remains `planned` pending Stage 10 real-runtime acceptance and separately approved activation. This document is a release-control artifact, not a claim that every listed command emits durable audit records.
 
 ## Scope and rule
 
@@ -123,25 +123,31 @@ ADR-037 §8.6 defines a future root orchestration command for recovering SSO Reg
 
 G1 and G2 are documented and complete. G3 is limited to automated integrity checks over ADR-037 §8.7, G3 boundary gates §7 and Blueprint §130.7–§130.9. It does not claim runtime verification and does not add an operational maintenance command. Its pure static policy helper is inventoried as read-only repository validation in the machine-readable script-tree catalog; this is inventory parity, not an operator-audited maintenance operation. Real PostgreSQL concurrency, schema/index/SQL, lease fencing, Calendar ensure/close, audit rollback, HTTP/DB postconditions, pool/transaction lifecycle and per-test rollback remain G4 acceptance. The reconciliation command remains planned only; no script or operation catalog entry exists.
 
-## Planned maintenance operation — SSO auth-rate-limit cleanup (ADR-038 G2 approved; G3 admission)
+## SSO auth-rate-limit cleanup — current G4 source and CI status (2027-01-02)
 
-- Stable operation key: `maintenance.authratelimit.cleanup`.
-- Owner: SSO. Future app-owned entrypoint: `apps/sso/maintenance/auth-rate-limit-cleanup.ts`.
-- Canonical catalog location: `plannedMaintenanceOperations[]`; status: `planned`; `auditRequired=true`. This is a planned operation record, not an executable script and not part of root `maintenanceScripts[]` filesystem parity.
-- Required event phases: `STARTED`, `SUCCEEDED`, `FAILED`, `SKIPPED_OVERLAP`.
-- Required bounded metadata: `runId`, `invocationId`, `attempt`, `result`, `cutoff`, `deletedCount`. Workload actor is derived only from validated OIDC issuer/subject; never accept caller-supplied actor or persist raw token/header/signature.
-- Audit transaction, advisory-lock, idempotency, retry, database-clock and timeout rules are authoritative in ADR-038 §6. G3 checks their documentation/catalog consistency only.
-- The entrypoint does not exist yet. No Job, Scheduler, audit schema, migration or runtime implementation is claimed. G4 must implement those only after SSO ownership migration and actual PostgreSQL acceptance.
+- Stable operation key: `maintenance.authratelimit.cleanup`; owner: SSO; entrypoint: `apps/sso/maintenance/auth-rate-limit-cleanup.ts`.
+- Canonical catalog location: `plannedMaintenanceOperations[]`; `implementationStatus=planned`; `auditRequired=true`. This planned-operation record is deliberately separate from root `maintenanceScripts[]` filesystem parity.
+- Required event phases: `STARTED`, `SUCCEEDED`, `FAILED`, `SKIPPED_OVERLAP`. Bounded metadata: `runId`, `invocationId`, `attempt`, `result`, `cutoff`, `deletedCount`. Workload actor is derived only from validated OIDC issuer/subject; caller-supplied actor and raw token/header/signature are prohibited.
+- The Worker and OIDC workload-token verifier source now exist. The executable entrypoint is fail-closed and test-only: it requires `DATABASE_ENVIRONMENT=test`, the explicit enable flag and the exact `sso_runtime` database role. The Worker owns one independent SSO Pool; it does not use the request consumer identity.
+- Worker isolated PostgreSQL integration, including retention, audit lifecycle, advisory-lock overlap, timeout/cancellation rollback and terminal Pool-close behavior, is CI_VERIFIED. The OIDC test uses a fixture-backed verifier path and is not live external provider/JWKS acceptance.
+- The central request consumer separately uses `sso_request_runtime`. Calendar's transitional cleanup callback remains bound to Calendar `applicationDb`; `cleanupCounter`, every-100-consumption cadence, detached best-effort semantics and the 48-hour predicate remain unchanged. No Calendar AuthRateLimit ACL has been revoked.
+- The source-only static contract checker and pure policy module are read-only governance tooling. They do not invoke the Worker, contact an identity provider or open a database connection.
 
-## ADR-038 G4 source delivery and Stage 10 runtime acceptance deferral (2027-01-01)
+## Worker / Scheduler activation-readiness checklist (provider-neutral; not activated)
 
-The SSO-owned rate-limit cleanup Worker entrypoint and OIDC workload-token verification source are G4 source deliverables, with import-safe entrypoint admission, independent SSO Pool ownership, bounded configuration, audit metadata allowlist integration, and a static source contract. This source delivery is not a runtime acceptance claim. The operation remains planned in the canonical catalog until final real runtime acceptance.
+This checklist is preparation evidence only. It does not select a vendor, provision resources, create credentials, relax the Worker test-only guard, or authorize a runtime ownership transition. Detailed acceptance requirements are maintained in `docs/security/sso-rate-limit-worker-scheduler-readiness.md`.
 
-The following are DEFERRED_TO_STAGE_10: real issuer/JWKS exchange and token verification against the actual identity provider; PostgreSQL advisory-lock contention and concurrent invocations; actual cleanup DELETE/rollback and audit atomicity under database failure; scheduler retry/cancellation/hard-timeout behavior; Pool shutdown failure injection; representative-scale duration/lock-impact measurement; and deployment/runtime startup/teardown. Do not start the Worker or Scheduler in production during Stage 1 G4. The legacy request-path cleanup remains unchanged until the separately governed controlled cutover.
+- [ ] Provider and adapter design reviewed in a separate decision; no provider is currently selected.
+- [ ] Exact OIDC issuer, single exact audience, exact subject and trusted HTTPS JWKS URI documented and independently verified.
+- [ ] Secretless workload-token acquisition, token lifetime/rotation, outbound network allowlist and JWKS failure behavior reviewed.
+- [ ] Production SSO database endpoint and dedicated `sso_runtime` role reviewed; request role `sso_request_runtime` must never be reused.
+- [ ] Pool/connection budget and database, Worker, Scheduler-attempt and overall deadline inequalities demonstrated with measured bounds.
+- [ ] Concurrency is one with no queued overlap; overlap is skipped safely. At most three total attempts use bounded exponential backoff with jitter.
+- [ ] Alert routing, actionable failure signals, named operational ownership and recovery/runbook responsibility established.
+- [ ] Atomic cleanup ownership transition and rollback reviewed: retire Calendar request-path cleanup and activate the SSO Worker/Scheduler as one coordinated change; revoke Calendar AuthRateLimit ACL only after proving no Calendar cleanup consumer remains.
+- [ ] Stage 10 live OIDC/JWKS, provider token exchange, production-equivalent PgBouncer/database, deployed Scheduler invocation/retry, alerts/recovery, scale/timeout, process lifecycle and end-to-end ownership evidence accepted.
 
-
-The new source-only static contract checker and its pure policy module are classified as read-only governance tooling in the canonical maintenance inventory. They do not invoke the Worker, contact an identity provider, open a database connection, or establish runtime acceptance.
-
+All unchecked items remain blockers. The canonical catalog must remain `planned` until final real-runtime acceptance and separate activation authorization. The Worker remains test-only and Calendar cleanup/ACL behavior remains unchanged during readiness preparation.
 
 ## GOV-ARCH-010 G4 Worker/OIDC source/static contract CI evidence (2027-01-01)
 
