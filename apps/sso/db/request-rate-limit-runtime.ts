@@ -106,9 +106,16 @@ function runtimeDependencies(): SsoRequestRateLimitRuntimeTestDependencies {
   };
 }
 
+function requireTestDatabaseUrl(): string {
+  if (process.env["DATABASE_ENVIRONMENT"] !== "test") {
+    throw new Error("SSO request-rate-limit test factory is restricted to isolated test environments.");
+  }
+  return requireDatabaseUrl();
+}
+
 /** Test-bridge-only seam; only apps/sso/tests may import this factory. */
 export function createSsoRequestRateLimitRuntimeForTest(dependencies: SsoRequestRateLimitRuntimeTestDependencies): SsoRequestRateLimitRuntime {
-  return createRuntime(requireDatabaseUrl(), dependencies);
+  return createRuntime(requireTestDatabaseUrl(), dependencies);
 }
 
 /** Lazily creates the process singleton for test or explicitly managed production consumers. */

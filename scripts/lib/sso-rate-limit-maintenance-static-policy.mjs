@@ -86,6 +86,8 @@ const PROCESS_LIFECYCLE_REQUIRED = {
   runtime: [
     'environment !== "test" && environment !== "production"',
     "ProcessLifecycleManaged !== true",
+    "function requireTestDatabaseUrl()",
+    "return requireDatabaseUrl()",
     "connectionTimeoutMillis: 5_000",
     "idleTimeoutMillis: 30_000",
     "closeSsoRequestRateLimitRuntimeForProcessShutdown",

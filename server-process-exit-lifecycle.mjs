@@ -10,9 +10,13 @@ export function installProcessExitLifecycle({ processObject, shutdown }) {
         .then(() => requestedCode)
         .catch((error) => {
           const errorCode = error instanceof Error ? error.name : "UnknownError";
-          processObject.stderr.write(JSON.stringify({
-            level: "error", event: "sso.request_rate_limit.pool_close_failed", errorCode,
-          }) + "\n");
+          try {
+            processObject.stderr.write(JSON.stringify({
+              level: "error", event: "sso.request_rate_limit.pool_close_failed", errorCode,
+            }) + "\n");
+          } catch {
+            // Process termination must not be blocked by a broken stderr stream.
+          }
           return requestedCode === undefined || requestedCode === 0 ? 1 : requestedCode;
         })
         .then((finalCode) => originalExit(finalCode));

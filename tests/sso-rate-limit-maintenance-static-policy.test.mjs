@@ -87,6 +87,8 @@ test("rejects missing lifecycle fragments, duplicate Pool creation, eager startu
   assert.ok(validateSsoRequestRateLimitProcessLifecycle({ ...validLifecycleInput, instrumentation: instrumentation + "\ngetSsoRequestRateLimitRuntime()" }).some((error) => error.includes("eagerly")));
   assert.ok(validateSsoRequestRateLimitProcessLifecycle({ ...validLifecycleInput, lifecycle: lifecycle.replace(".then(() => shutdown())", "") }).some((error) => error.includes("await Pool shutdown")));
   assert.ok(validateSsoRequestRateLimitProcessLifecycle({ ...validLifecycleInput, lifecycle: lifecycle.replace(".then((finalCode) => originalExit(finalCode))", "") }).some((error) => error.includes("await Pool shutdown")));
+  const reversed = ".then((finalCode) => originalExit(finalCode)).then(() => shutdown())";
+  assert.ok(validateSsoRequestRateLimitProcessLifecycle({ ...validLifecycleInput, lifecycle: reversed }).some((error) => error.includes("await Pool shutdown")));
   assert.ok(validateSsoRequestRateLimitProcessLifecycle({ ...validLifecycleInput, runtime: null }).some((error) => error.includes("source must be supplied")));
   assert.ok(validateSsoRequestRateLimitProcessLifecycle(undefined).length > 0);
 });
@@ -132,4 +134,14 @@ test("preserves undefined and existing failure exit codes when Pool close fails"
   failedCode.exit(143);
   await pendingFailed();
   assert.deepEqual(failedCode.exitCalls, [143]);
+});
+
+
+test("still terminates when stderr itself fails while reporting a Pool close failure", async () => {
+  const fake = fakeProcess();
+  fake.stderr.write = () => { throw new Error("stderr unavailable"); };
+  const pending = installProcessExitLifecycle({ processObject: fake, shutdown: async () => { throw new Error("close failed"); } });
+  fake.exit(0);
+  await pending();
+  assert.deepEqual(fake.exitCalls, [1]);
 });
