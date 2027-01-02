@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 
   const ipLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-register-start:ip", identifier: "$ip", limit: 5, windowMs: 15 * 60 * 1000 },
-  ], db);
+  ]);
   if (ipLimit) return ipLimit;
 
   const context = await getCurrentAuthSessionContext(db);
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
   const userLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-register-start:user", identifier: user.id, limit: 5, windowMs: 15 * 60 * 1000 },
-  ], db);
+  ]);
   if (userLimit) return userLimit;
 
   const body = await readLimitedJson(request, 12 * 1024);

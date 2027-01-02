@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const limited = await enforceAuthRateLimit(request, [
     { scope: "device-enrollment-start:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
     { scope: "device-enrollment-start:user", identifier: context.user.id, limit: 10, windowMs: 60 * 60 * 1000 },
-  ], db);
+  ]);
   if (limited) return limited;
   try {
     const result = await issueDeviceEnrollmentChallenge(db, {

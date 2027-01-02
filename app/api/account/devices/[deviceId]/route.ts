@@ -18,7 +18,7 @@ export async function DELETE(
   const limited = await enforceAuthRateLimit(request, [
     { scope: "account-device-revoke:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
     { scope: "account-device-revoke:user", identifier: auth.user.id, limit: 10, windowMs: 60 * 60 * 1000 },
-  ], db);
+  ]);
   if (limited) return limited;
   const params = await context.params;
   const parsed = deviceIdSchema.safeParse(params.deviceId);

@@ -18,7 +18,7 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 export async function POST(request: Request) {
   const ipLimit = await enforceAuthRateLimit(request, [
     { scope: "forgot-password:ip", identifier: "$ip", limit: 10, windowMs: 60 * 60 * 1000 },
-  ], db);
+  ]);
   if (ipLimit) return ipLimit;
 
   const bodyResult = await readLimitedJson(request);
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
   const emailLimit = await enforceAuthRateLimit(request, [
     { scope: "forgot-password:email", identifier: parsed.data.email, limit: 3, windowMs: 60 * 60 * 1000 },
-  ], db);
+  ]);
   if (emailLimit) return emailLimit;
 
   let auditUserId: string | null = null;

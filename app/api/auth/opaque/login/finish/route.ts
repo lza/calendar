@@ -29,7 +29,7 @@ export async function POST(request: Request) {
 
   const ipLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-login-finish:ip", identifier: "$ip", limit: 20, windowMs: 15 * 60 * 1000 },
-  ], drizzleDb);
+  ]);
   if (ipLimit) return ipLimit;
 
   const body = await readLimitedJson(request, 12 * 1024);
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
 
   const emailLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-login-finish:email", identifier: parsed.data.email, limit: 8, windowMs: 15 * 60 * 1000 },
-  ], drizzleDb);
+  ]);
   if (emailLimit) return emailLimit;
 
   let auditUserId: string | null = null;

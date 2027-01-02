@@ -15,7 +15,7 @@ async function enforceAvatarWriteLimit(request: Request, userId: string) {
   return enforceAuthRateLimit(request, [
     { scope: "avatar-write:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
     { scope: "avatar-write:user", identifier: userId, limit: 10, windowMs: 60 * 60 * 1000 },
-  ], db);
+  ]);
 }
 
 function detectImageMime(bytes: Uint8Array): string | null {

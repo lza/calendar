@@ -18,7 +18,7 @@ export async function PATCH(request: Request) {
   const rateLimit = await enforceAuthRateLimit(request, [
     { scope: "change-password:ip", identifier: "$ip", limit: 30, windowMs: 60 * 60 * 1000 },
     { scope: "change-password:user", identifier: current.id, limit: 10, windowMs: 60 * 60 * 1000 },
-  ], db);
+  ]);
   if (rateLimit) return rateLimit;
 
   const bodyResult = await readLimitedJson(request);

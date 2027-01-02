@@ -17,7 +17,7 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 export async function POST(request: Request) {
   const ipLimit = await enforceAuthRateLimit(request, [
     { scope: "reset-password:ip", identifier: "$ip", limit: 10, windowMs: 60 * 60 * 1000 },
-  ], db);
+  ]);
   if (ipLimit) return ipLimit;
   const bodyResult = await readLimitedJson(request);
   if (!bodyResult.ok) {

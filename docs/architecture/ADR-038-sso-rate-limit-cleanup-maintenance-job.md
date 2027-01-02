@@ -274,3 +274,12 @@ CI harness remediation history:
 - Commit `69019b53f537eff5ded22e0a9741c0224092df33` explicitly registers the request-runtime suite, excludes it from the legacy integration process, runs it in its own child process with its owner-local bridge, and includes its exit result in the integration failure aggregate. The exact final Shared CI then passed all 64 steps.
 
 This closes only the approved source/static and isolated PostgreSQL Runtime sub-scope. Stage 1 G4 / GOV-ARCH-010 remains IN_PROGRESS. PR #72 remains Open / unmerged with PR #71 as its base. No route consumer cutover, `cleanupCounter` removal, production SSO Pool activation, Worker/Scheduler activation, Calendar transitional ACL revocation, merge, retarget, or history rewrite occurred. Real production runtime acceptance remains `DEFERRED_TO_STAGE_10`.
+
+
+## 9. G4 transitional request-path adapter seam — source implementation status
+
+The request-path source now exposes a two-argument `enforceAuthRateLimit(request, buckets)` interface. All 21 registered Route Handlers (33 invocations) call this central interface without passing a database executor. The production adapter remains explicitly bound to the transitional Calendar `applicationDb` for both bucket consumption and the legacy 48-hour cleanup. The cleanup cadence remains every 100 consumed buckets, including denied buckets; cleanup remains detached and best-effort until the separately approved SSO Worker ownership transfer.
+
+The enforcer factory accepts independent bucket-consumption and expired-bucket-cleanup callbacks so isolated tests can inject an SSO request-role consumer while retaining a distinct Calendar cleanup adapter. Route source must not import or activate the SSO request runtime directly. This seam is not a production identity cutover: the SSO request runtime remains test-only, no production Pool is admitted, no Worker/Scheduler is activated, and no Calendar AuthRateLimit ACL is revoked beyond the previously approved transitional minimum.
+
+This source milestone does not claim that the request counters are already consumed as `sso_request_runtime` in production. Actual route consumer identity cutover remains blocked on separate production Pool/lifecycle admission and its route-level PostgreSQL acceptance. Legacy cleanup retirement and full Calendar AuthRateLimit privilege revocation remain a later, separately authorized phase after Worker takeover.

@@ -13,7 +13,6 @@ type RateLimitBucket = {
 };
 
 type RateLimitRow = { count: number; windowStartedAt: Date };
-let cleanupCounter = 0;
 
 function hashKey(scope: string, identifier: string) {
   return createHash("sha256").update(`${scope}:${identifier.trim().toLowerCase()}`).digest("hex");
@@ -62,44 +61,63 @@ export async function consumeAuthRateLimitBucket(database: Database | DatabaseTr
   if (!row) throw new Error("AUTH_RATE_LIMIT_BUCKET_UPSERT_RETURNED_NO_ROW");
   const retryAfterMs = Math.max(1000, bucket.windowMs - (Date.now() - row.windowStartedAt.getTime()));
 
-  // Run cleanup after every hundred consumed buckets, including requests
-  // rejected by a limit. Otherwise blocked traffic can prevent cleanup forever.
-  cleanupCounter += 1;
-  if (database === applicationDb && cleanupCounter % 100 === 0) {
-    void database
-      .delete(authRateLimit)
-      .where(lt(authRateLimit.updatedAt, new Date(Date.now() - 48 * 60 * 60 * 1000)))
-      .execute()
-      .catch(() => undefined);
-  }
-
   return { allowed: row.count <= bucket.limit, retryAfterSeconds: Math.ceil(retryAfterMs / 1000) };
 }
 
-export async function enforceAuthRateLimit(
-  request: Request,
-  buckets: RateLimitBucket[],
-  database: Database | DatabaseTransaction,
-) {
-  const ip = getClientIp(request);
-  for (const bucket of buckets) {
-    const result = await consumeAuthRateLimitBucket(database, {
-      ...bucket,
-      identifier: bucket.identifier === "$ip" ? ip : bucket.identifier,
-    });
-    if (!result.allowed) {
-      return NextResponse.json(
-        { message: "请求过于频繁，请稍后再试。" },
-        {
-          status: 429,
-          headers: {
-            "Retry-After": String(result.retryAfterSeconds),
-            "Cache-Control": "no-store",
-          },
-        },
-      );
-    }
-  }
+export type AuthRateLimitResult = { allowed: boolean; retryAfterSeconds: number };
 
-  return null;
+export interface AuthRateLimitEnforcerDependencies {
+  consumeBucket(bucket: RateLimitBucket): Promise<AuthRateLimitResult>;
+  cleanupExpiredBuckets?: () => Promise<unknown>;
+  cleanupEvery?: number;
+}
+
+/** Creates an isolated enforcer; tests may inject the SSO consumer and the transitional Calendar cleanup separately. */
+export function createAuthRateLimitEnforcer(dependencies: AuthRateLimitEnforcerDependencies) {
+  const cleanupEvery = dependencies.cleanupEvery ?? 100;
+  if (!Number.isSafeInteger(cleanupEvery) || cleanupEvery < 1) {
+    throw new Error("AUTH_RATE_LIMIT_CLEANUP_INTERVAL_INVALID");
+  }
+  let cleanupCounter = 0;
+
+  return async function enforce(request: Request, buckets: RateLimitBucket[]) {
+    const ip = getClientIp(request);
+    for (const bucket of buckets) {
+      const result = await dependencies.consumeBucket({
+        ...bucket,
+        identifier: bucket.identifier === "$ip" ? ip : bucket.identifier,
+      });
+      cleanupCounter += 1;
+      if (dependencies.cleanupExpiredBuckets && cleanupCounter % cleanupEvery === 0) {
+        void dependencies.cleanupExpiredBuckets().catch(() => undefined);
+      }
+      if (!result.allowed) {
+        return NextResponse.json(
+          { message: "请求过于频繁，请稍后再试。" },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(result.retryAfterSeconds),
+              "Cache-Control": "no-store",
+            },
+          },
+        );
+      }
+    }
+    return null;
+  };
+}
+
+const applicationRateLimitEnforcer = createAuthRateLimitEnforcer({
+  consumeBucket: (bucket) => consumeAuthRateLimitBucket(applicationDb, bucket),
+  // Transitional owner: preserve Calendar cleanup until the separately approved
+  // SSO maintenance Worker is activated and the legacy cleanup is retired.
+  cleanupExpiredBuckets: () => applicationDb
+    .delete(authRateLimit)
+    .where(lt(authRateLimit.updatedAt, new Date(Date.now() - 48 * 60 * 60 * 1000)))
+    .execute(),
+});
+
+export function enforceAuthRateLimit(request: Request, buckets: RateLimitBucket[]) {
+  return applicationRateLimitEnforcer(request, buckets);
 }

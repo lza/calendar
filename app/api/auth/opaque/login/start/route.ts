@@ -39,7 +39,7 @@ export async function POST(request: Request) {
 
   const ipLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-login-start:ip", identifier: "$ip", limit: 20, windowMs: 15 * 60 * 1000 },
-  ], db);
+  ]);
   if (ipLimit) return ipLimit;
 
   const body = await readLimitedJson(request, 12 * 1024);
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
 
   const emailLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-login-start:email", identifier: parsed.data.email, limit: 8, windowMs: 15 * 60 * 1000 },
-  ], db);
+  ]);
   if (emailLimit) return emailLimit;
 
   let failureStage = "account_lookup";

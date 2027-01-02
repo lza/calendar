@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 
   const ipLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-recovery-start:ip", identifier: "$ip", limit: 10, windowMs: 60 * 60 * 1000 },
-  ], db);
+  ]);
   if (ipLimit) return ipLimit;
 
   const bodyResult = await readLimitedJson(request);
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
   const emailLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-recovery-start:email", identifier: parsed.data.email, limit: 3, windowMs: 60 * 60 * 1000 },
-  ], db);
+  ]);
   if (emailLimit) return emailLimit;
 
   // Run account lookup and SMTP work after returning the same public response

@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     const ipLimit = await enforceAuthRateLimit(request, [
       { scope: "login:ip", identifier: "$ip", limit: 30, windowMs: 15 * 60 * 1000 },
-    ], drizzleDb);
+    ]);
     if (ipLimit) return ipLimit;
 
     const bodyResult = await readLimitedJson(request);
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
     const emailLimit = await enforceAuthRateLimit(request, [
       { scope: "login:email", identifier: parsed.data.email, limit: 10, windowMs: 15 * 60 * 1000 },
-    ], drizzleDb);
+    ]);
     if (emailLimit) return emailLimit;
 
     const rows = await drizzleDb

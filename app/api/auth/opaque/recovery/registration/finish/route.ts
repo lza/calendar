@@ -22,7 +22,7 @@ export async function POST(request: Request) {
 
   const ipLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-recovery-registration-finish:ip", identifier: "$ip", limit: 5, windowMs: 15 * 60 * 1000 },
-  ], db);
+  ]);
   if (ipLimit) return ipLimit;
 
   const body = await readLimitedJson(request, 40 * 1024);
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
   const challengeLimit = await enforceAuthRateLimit(request, [
     { scope: "opaque-recovery-registration-finish:challenge", identifier: parsed.data.challengeId, limit: 5, windowMs: 15 * 60 * 1000 },
-  ], db);
+  ]);
   if (challengeLimit) return challengeLimit;
 
   const normalized = parsed.data.registrationRecord.replace(/-/g, "+").replace(/_/g, "/");

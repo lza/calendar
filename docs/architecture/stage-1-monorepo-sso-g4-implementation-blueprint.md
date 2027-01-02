@@ -4889,3 +4889,13 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 - Worker source uses the SSO-owned schema-scoped Drizzle projection and a dedicated one-shot Pool; OIDC workload token verification precedes Pool construction; audit metadata is routed through the canonical contracts allowlist.
 - Mocked JWKS/RS256 unit tests exercise signature, issuer, exact audience, subject, time claims, malformed token/JWKS, key selection and bounded response handling. These are non-real-environment unit tests only; no live identity provider or real JWKS endpoint is contacted.
 - Static source policy checks enforce import-safe entrypoint, Pool ownership/close, advisory-lock, single database clock read, strict retention cutoff, one DELETE, audit phase order and Stage 10 deferral. It does not prove runtime behavior.
+
+
+### 130.10.19 G4 — AuthRateLimit route interface decoupling and separate cleanup injection (CI pending)
+
+- The exact 21 request Route Handler files / 33 rate-limit invocations use `enforceAuthRateLimit(request, buckets)`; routes no longer pass the Calendar Drizzle executor into the rate-limit boundary.
+- `createAuthRateLimitEnforcer` accepts a bucket-consumer callback and an independent expired-bucket-cleanup callback. Tests can therefore bind consumption to the isolated SSO request identity while keeping the transitional Calendar cleanup handle separate.
+- Production remains on the transitional Calendar adapter: bucket UPSERT uses `applicationDb`; legacy cleanup uses the Calendar handle, retains the 100-consumed-bucket cadence, detached best-effort semantics and strict 48-hour cutoff. This change does not switch the production identity.
+- Static policy enumerates all 21 routes and 33 calls, rejects route-level database injection, rejects direct request-runtime imports, and asserts the production adapter remains Calendar-owned. Unit tests cover injected consumer/cleanup separation, cadence, 429/Retry-After and cleanup failure behavior.
+- No production Pool, SSO request identity cutover, Worker/Scheduler activation, cleanupCounter retirement, Calendar ACL revocation, threshold/window/IP bucket behavior change, or merge action is included. Production route-level PostgreSQL acceptance remains deferred pending separate production Runtime admission; real runtime acceptance remains DEFERRED_TO_STAGE_10.
+- Status: IMPLEMENTED_PENDING_EXACT_CI.
