@@ -238,7 +238,7 @@ async function readMaintenanceAudit(observer: PgPool, runId: string): Promise<Ar
 }
 
 test("SSO maintenance Worker uses sso_runtime, removes expired buckets and preserves newer buckets", async () => {
-  await withMaintenanceWorkerHarness(10_000, async ({ admin, observer, token }) => {
+  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token }) => {
     const runId = randomUUID();
     const prefix = "maint-" + runId;
     const freshKey = await seedMaintenanceRows(admin, prefix, 512);
@@ -294,7 +294,7 @@ test("SSO maintenance Worker records SKIPPED_OVERLAP without deleting while anot
 });
 
 test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQL statement timeout fires", async () => {
-  await withMaintenanceWorkerHarness(500, async ({ admin, observer, token }) => {
+  await withMaintenanceWorkerHarness(3_000, async ({ admin, observer, token }) => {
     const runId = randomUUID();
     const prefix = "maint-timeout-" + runId;
     await seedMaintenanceRows(admin, prefix, 1);
