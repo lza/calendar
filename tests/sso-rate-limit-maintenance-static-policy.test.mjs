@@ -80,7 +80,7 @@ test("rejects missing lifecycle fragments, duplicate Pool creation, eager startu
   };
   for (const [name, fragments] of Object.entries(required)) {
     for (const fragment of fragments) {
-      assert.ok(validateSsoRequestRateLimitProcessLifecycle({ ...validLifecycleInput, [name]: validLifecycleInput[name].replace(fragment, "") }).length > 0);
+      assert.ok(validateSsoRequestRateLimitProcessLifecycle({ ...validLifecycleInput, [name]: validLifecycleInput[name].replaceAll(fragment, "") }).length > 0);
     }
   }
   assert.ok(validateSsoRequestRateLimitProcessLifecycle({ ...validLifecycleInput, runtime: runtime + "\nnew Pool(" }).some((error) => error.includes("exactly one Pool")));
