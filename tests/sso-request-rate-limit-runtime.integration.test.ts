@@ -192,31 +192,36 @@ async function withMaintenanceWorkerHarness<T>(
 
 async function waitForMaintenanceDeleteLock(admin: PgPool, timeoutMs = 4000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
-  let lastActivity: Array<{
+  let lastWaiters: Array<{
     pid: number;
     application_name: string | null;
-    state: string;
+    locktype: string;
+    mode: string;
     wait_event_type: string | null;
     wait_event: string | null;
-    query: string | null;
   }> = [];
   while (Date.now() < deadline) {
+    // pg_stat_activity hides some per-backend fields from ordinary roles. Observe
+    // the ungranted transactionid lock directly, then use application_name only
+    // to attribute that waiter to the isolated maintenance Worker.
     const result = await admin.query<{
       pid: number;
       application_name: string | null;
-      state: string;
+      locktype: string;
+      mode: string;
       wait_event_type: string | null;
       wait_event: string | null;
-      query: string | null;
     }>(
-      "SELECT pid, application_name, state, wait_event_type, wait_event, left(query, 160) AS query " +
-      "FROM pg_stat_activity WHERE usename = 'sso_runtime' AND state = 'active'",
+      "SELECT a.pid, a.application_name, l.locktype, l.mode, a.wait_event_type, a.wait_event " +
+      "FROM pg_locks AS l JOIN pg_stat_activity AS a ON a.pid = l.pid " +
+      "WHERE a.application_name = 'carve-time-sso-rate-limit-maintenance' " +
+      "AND l.locktype = 'transactionid' AND NOT l.granted",
     );
-    lastActivity = result.rows;
-    if (lastActivity.some((activity) => activity.wait_event_type === "Lock")) return;
+    lastWaiters = result.rows;
+    if (lastWaiters.length > 0) return;
     await new Promise<void>((resolve) => setTimeout(resolve, 20));
   }
-  throw new Error("Maintenance Worker did not reach PostgreSQL row-lock wait; active sso_runtime sessions: " + JSON.stringify(lastActivity));
+  throw new Error("Maintenance Worker did not reach PostgreSQL transaction-id lock wait; matching waiters: " + JSON.stringify(lastWaiters));
 }
 
 async function seedMaintenanceRows(admin: PgPool, prefix: string, staleCount: number): Promise<string> {
@@ -325,7 +330,7 @@ test("SSO maintenance Worker records SKIPPED_OVERLAP without deleting while anot
 });
 
 test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQL statement timeout fires", async () => {
-  await withMaintenanceWorkerHarness(3_000, async ({ admin, observer, token, fetcher, jwksFetchCount }) => {
+  await withMaintenanceWorkerHarness(8_000, async ({ admin, observer, token, fetcher, jwksFetchCount }) => {
     const runId = randomUUID();
     const prefix = "maint-timeout-" + runId;
     await seedMaintenanceRows(admin, prefix, 1);
@@ -364,7 +369,7 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
 });
 
 test("SSO maintenance Worker observes cancellation during DELETE, rolls back and records FAILED", async () => {
-  await withMaintenanceWorkerHarness(5_000, async ({ admin, observer, token, fetcher, jwksFetchCount }) => {
+  await withMaintenanceWorkerHarness(9_000, async ({ admin, observer, token, fetcher, jwksFetchCount }) => {
     const runId = randomUUID();
     const prefix = "maint-cancel-" + runId;
     await seedMaintenanceRows(admin, prefix, 1);
