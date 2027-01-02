@@ -4926,3 +4926,14 @@ Exact implementation commit `fa33eaa9f169eddd067f41e26cf4eab25da3aaf3`; PR Share
 - The cleanup callback records an exception instead of allowing the detached callback rejection to strand the test's observer; `finally` always resolves the observer and the test asserts the captured error is absent.
 - Status: IMPLEMENTED / CI_VERIFIED at this exact SHA. PR Agent Review Run `53278273780` was skipped and is not represented as passed.
 - This remains isolated CI evidence. Production route identity cutover, production SSO request Pool admission, Worker/Scheduler activation, cleanupCounter removal, Calendar ACL revocation, and Stage 10 real runtime acceptance remain separate gates.
+
+
+### 130.10.23 G4 — documentation head CI retry evidence
+
+- Exact documentation-only PR #72 head: `4940d22c4b80b0158d738f752d13ae2b16c19875`.
+- Push CI Run `53279084906`: success.
+- PR Shared CI Run `53279089398` Attempt 1 failed at the OPAQUE login HTTP integration test: valid single-use challenge completion returned HTTP 422 instead of the expected HTTP 200 (`tests/opaque-login-http.integration.test.ts`).
+- The same workflow run was rerun without source changes. Attempt 2 / Job `164999774555` succeeded. Record this as successful CI on rerun, not as proof that the intermittent failure's root cause is known or fixed.
+- PR Agent Review Run `53279089391` was skipped and is not a passed review gate.
+- No source policy was weakened, no test was removed, and no production runtime boundary changed. The original failed attempt remains visible in GitHub Actions history.
+- GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; this evidence does not advance the 50-cell matrix or authorize production SSO request Pool admission, route identity cutover, Worker/Scheduler activation, cleanupCounter retirement, Calendar ACL revocation, or merge/retarget actions.

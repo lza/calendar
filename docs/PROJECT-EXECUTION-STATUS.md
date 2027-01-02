@@ -8296,3 +8296,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The source/test hardening is IMPLEMENTED / CI_VERIFIED at the exact SHA above. The preceding real composition assertions remain scoped to isolated test identities and rollback; they do not prove production route cutover or real deployment/runtime acceptance.
 - Current PR #72 remains Open / Unmerged; base remains `feat/auth-key-infrastructure`. No retarget, merge, history rewrite, production Pool admission, route identity switch, Worker/Scheduler activation, cleanupCounter retirement, or Calendar ACL revocation was performed.
 - Stage 1 G4 / GOV-ARCH-010 remains the sole active work item. The 50-cell matrix is unchanged; real runtime/deployment acceptance remains DEFERRED_TO_STAGE_10.
+
+
+## 2027-01-02 — GOV-ARCH-010 documentation-head CI retry evidence
+
+- Documentation-only exact head: `4940d22c4b80b0158d738f752d13ae2b16c19875`.
+- Push CI Run `53279084906`: success.
+- PR Shared CI Run `53279089398`, Attempt 1: failed in the isolated OPAQUE login HTTP integration test `tests/opaque-login-http.integration.test.ts`; valid single-use challenge completion returned HTTP 422 where the test expected HTTP 200.
+- The same PR Shared CI run was rerun without source changes (Attempt 2, Job `164999774555`) and completed successfully. This confirms the latest head's PR Shared CI passed on rerun, but does not establish the root cause or eliminate the intermittent-test risk.
+- PR Agent Review Run `53279089391`: skipped; not counted as a successful review.
+- No source/test policy was weakened and no application source was changed to mask the first failure. The original failed attempt remains part of the CI history.
+- This CI result does not advance the Stage 1 G4 governance cell or authorize production SSO request Pool admission, route identity cutover, Worker/Scheduler activation, cleanupCounter retirement, or Calendar ACL revocation.
