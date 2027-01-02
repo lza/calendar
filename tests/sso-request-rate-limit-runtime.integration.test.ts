@@ -19,6 +19,12 @@ interface RuntimeTestBridge {
   databaseIdentity(): Promise<{ databaseName: string | null; roleName: string | null }>;
   verifyUpsertRollback(): Promise<boolean>;
   verifyLifecycleFaultInjection(): Promise<boolean>;
+  runMaintenanceWorker(input: {
+    readonly token: string;
+    readonly runId: string;
+    readonly attempt: number;
+    readonly signal?: AbortSignal;
+  }): Promise<{ readonly status: "SUCCEEDED" | "SKIPPED_OVERLAP" | "IDEMPOTENT_REPLAY"; readonly deletedCount: number }>;
 }
 type RuntimeTestGlobal = typeof globalThis & {
   __carveTimeSsoRequestRateLimitRuntimeTestBridge?: RuntimeTestBridge;
