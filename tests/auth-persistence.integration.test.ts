@@ -8,7 +8,7 @@ import { db as drizzleDb } from "../lib/db/client";
 import { withRollbackTransaction } from "./helpers/with-rollback-transaction";
 import { authAuditEvent, authDevice, authKeyRotation, authRateLimit, authSession, deviceEnrollmentChallenge, opaqueServerKeyVersion, passwordResetToken, recoveryChallenge, secureChannel, user, userCredential } from "../lib/db/schema";
 import { completeRecoveryWithChallenge, revokeAuthDevice, revokeAuthSession, revokeUserAuthSessions } from "../lib/security/auth-persistence";
-import { consumeAuthRateLimitBucket, enforceAuthRateLimit } from "../lib/auth-rate-limit";
+import { consumeAuthRateLimitBucket, createAuthRateLimitEnforcer } from "../lib/auth-rate-limit";
 import { discardPasswordResetToken, reservePasswordResetToken } from "../lib/security/password-reset";
 import { consumePasswordResetToken } from "../lib/security/password-reset-consumption";
 import { startAuthKeyRotation } from "../lib/security/auth-key-rotation";
@@ -1157,10 +1157,13 @@ test("account write rate limiting rejects before the protected user update", int
     const request = new Request("https://example.test/api/account/profile", { method: "PATCH" });
     const scope = "profile-patch:user";
     const bucket = { scope, identifier: ids.userId, limit: 1, windowMs: 60_000 };
-      const first = await enforceAuthRateLimit(request, [bucket], tx);
+    const enforce = createAuthRateLimitEnforcer({
+      consumeBucket: (rateLimitBucket) => consumeAuthRateLimitBucket(tx, rateLimitBucket),
+    });
+    const first = await enforce(request, [bucket]);
       assert.equal(first, null);
       await tx.update(user).set({ nickname: "first-write" }).where(eq(user.id, ids.userId));
-      const rejected = await enforceAuthRateLimit(request, [bucket], tx);
+      const rejected = await enforce(request, [bucket]);
       assert.ok(rejected);
       assert.equal(rejected.status, 429);
       assert.ok(Number(rejected.headers.get("Retry-After")) >= 1);
