@@ -8355,3 +8355,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - 新增 standalone lifecycle 单元测试、100% coverage policy 与静态 source contract，并接入 Shared CI；更新 Docker standalone command。没有切换任何 route consumer，没有移除 legacy cleanup，没有改变 ACL。
 - 真实生产 PgBouncer/DB、真实容器 SIGTERM/SIGINT、HTTP drain/Pool close 端到端时序与部署平台验收明确 DEFERRED_TO_STAGE_10。
 - 本次完整工作包已写入 ADR-038 §15、Asset Ownership Manifest 与本执行台账；source 与 CI 状态以本工作包精确 commit SHA / PR Shared CI 为准。PR #72 保持 Open / Draft / Unmerged，base 仍为 `feat/auth-key-infrastructure`。50-cell matrix 不变，Stage 1 G4 继续 IN_PROGRESS。
+
+
+## 2027-01-02 — GOV-ARCH-010 request Pool production admission/process lifecycle exact-head CI verification
+
+- Exact source/test head: `7470a3219b4670a6777674d465b218b3b4cb69d0`; PR #72 remains Open / Unmerged, base `feat/auth-key-infrastructure`, no merge/retarget/history rewrite.
+- Authoritative PR Shared CI Run `53292360413` / Job `165039464925`: SUCCESS, 66/66 steps completed. Asset ownership and monorepo boundary checks, Drizzle ownership, SSO ACL, Worker static contract, new request Pool production admission/process lifecycle static contract, both 100% coverage gates, TypeScript typecheck, Unit/PostgreSQL integration tests and Next.js production build all passed.
+- CI remediation history: Run `53291544559` failed because Manifest source trackedBlobCount remained stale; Run `53291899563` failed because summary count was 552 instead of 549; Run `53292183471` failed because a negative mutation test used single-match replace on a repeated fragment and aborted before complete policy coverage. The corresponding corrections landed in `a915034e57ca1bfb5a802d11233eb461900d3fd8`, `029c0388de5724179df1c36cb29f5f7656ca8a5c` and `7470a3219b4670a6777674d465b218b3b4cb69d0`; no quality gate was weakened.
+- Push-triggered Shared CI and Gemini PR review were skipped under the existing open-PR workflow policy; neither is counted as a pass. The PR Shared CI result above is authoritative.
+- The production Pool admission/process lifecycle source/static + isolated-test sub-scope is now CI_VERIFIED. Production Pool creation remains lazy and no current route consumer has switched to `sso_request_runtime`.
+- Explicit exclusions remain: route identity cutover (21 routes / 33 calls), legacy `cleanupCounter` retirement, Calendar AuthRateLimit ACL revocation, Worker/Scheduler production activation. Real PgBouncer/database, real container signal shutdown and production HTTP-drain/Pool-close end-to-end acceptance remain `DEFERRED_TO_STAGE_10`.
+- Stage 1 G4 / GOV-ARCH-010 remains IN_PROGRESS; the 50-cell governance matrix and merge freeze are unchanged.

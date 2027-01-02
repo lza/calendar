@@ -317,3 +317,16 @@ This evidence does not advance production request identity migration. The produc
 - Stage 1 G4 当前验收：生产 admission source guard、lazy singleton、instrumentation callback、standalone exit ordering、Pool close failure/exit-code semantics 的静态契约、纯进程协调器单元测试、TypeScript / Next build 与 CI。
 - 明确延期 Stage 10：真实生产 PgBouncer/数据库连接、真实容器启动与 SIGTERM/SIGINT、并发 HTTP drain 与 Pool close 的端到端时序、真实进程中的 Pool close failure 注入、生产配置/Secret/部署平台验证。
 - 本工作包完成不表示 production Pool 已在任何环境实例化，不表示请求身份切换或旧清理 owner 转移已经发生。
+
+
+### 15.4 Source/static and isolated CI evidence
+
+Exact source/test head `7470a3219b4670a6777674d465b218b3b4cb69d0` passed authoritative PR #72 Shared CI Run `53292360413` / Job `165039464925`: success, all 66/66 steps completed. This includes the asset ownership and monorepo gates, SSO request Pool admission/process lifecycle static contract, 100% lifecycle helper and static-policy coverage, strict TypeScript, Unit/PostgreSQL integration tests, and Next.js production build.
+
+The preceding failed attempts were corrected without weakening policy or changing business behavior:
+- Run `53291544559`: asset manifest `source.trackedBlobCount` had not been incremented with the three new runtime/entrypoint assets; corrected.
+- Run `53291899563`: the manifest summary count was incremented twice (552 instead of the 549 tracked paths); corrected both source and summary to 549.
+- Run `53292183471`: a negative static-policy test used single-occurrence `replace` against a fragment appearing more than once, so one mutation did not invalidate the contract and the test aborted before full coverage. Changed the mutation to `replaceAll`; the next exact-head CI passed.
+- Gemini PR review and push-triggered Shared CI were skipped under the current open-PR workflow policy; neither is counted as a passing gate.
+
+This evidence closes only the production admission/process-lifecycle source/static + isolated-test sub-scope. It does not activate a production Pool, switch route consumers, retire `cleanupCounter`, revoke Calendar ACLs, activate Worker/Scheduler, or satisfy real production runtime acceptance. The latter remains `DEFERRED_TO_STAGE_10`.
