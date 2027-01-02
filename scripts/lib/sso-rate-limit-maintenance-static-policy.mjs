@@ -1,6 +1,8 @@
 const REQUIRED = {
   worker: [
+    "process.env[\"DATABASE_ENVIRONMENT\"] !== \"test\"",
     "SSO_MAINTENANCE_WORKER_ENABLED",
+    "parsedDatabaseUrl.username !== \"sso_runtime\"",
     "await verifyOidcWorkloadToken",
     "new Pool({",
     "max: 3",
@@ -14,6 +16,7 @@ const REQUIRED = {
     "pg_try_advisory_xact_lock",
     "clock_timestamp()",
     "DELETE FROM public.\"AuthRateLimit\"",
+    "if (input.signal?.aborted) throw new Error(\"SSO_MAINTENANCE_CANCELLED_AFTER_DELETE\")",
     "\"updatedAt\" <",
     "auditValues(identity, input.runId, invocationId, input.attempt, \"SUCCEEDED\"",
     "auditValues(identity, input.runId, invocationId, input.attempt, \"FAILED\"",
@@ -68,12 +71,13 @@ export function validateSsoRateLimitMaintenanceStaticContract(input) {
   const startIndex = input.worker.indexOf("auditValues(identity, input.runId, invocationId, input.attempt, \"STARTED\"");
   const transactionIndex = input.worker.indexOf("database.transaction(async (tx) =>");
   const deleteIndex = input.worker.indexOf("DELETE FROM public.\"AuthRateLimit\"");
+  const cancellationIndex = input.worker.indexOf('if (input.signal?.aborted) throw new Error("SSO_MAINTENANCE_CANCELLED_AFTER_DELETE")');
   const successIndex = input.worker.indexOf("auditValues(identity, input.runId, invocationId, input.attempt, \"SUCCEEDED\"");
   const failedIndex = input.worker.indexOf('auditValues(identity, input.runId, invocationId, input.attempt, "FAILED"');
   const catchIndex = input.worker.indexOf("} catch (error) {");
   const closeIndex = input.worker.indexOf("await pool.end()");
-  if (!(startIndex < transactionIndex && transactionIndex < deleteIndex && deleteIndex < successIndex && successIndex < catchIndex && catchIndex < failedIndex && failedIndex < closeIndex)) {
-    errors.push("STARTED, transactional DELETE/SUCCEEDED, and awaited Pool close are out of order.");
+  if (!(startIndex < transactionIndex && transactionIndex < deleteIndex && deleteIndex < cancellationIndex && cancellationIndex < successIndex && successIndex < catchIndex && catchIndex < failedIndex && failedIndex < closeIndex)) {
+    errors.push("STARTED, transactional DELETE/cancellation/SUCCEEDED, and awaited Pool close are out of order.");
   }
   if (input.catalog.implementationStatus !== "planned") errors.push("Maintenance operation must remain planned until final real runtime acceptance.");
   if (input.catalog.operationKey !== "maintenance.authratelimit.cleanup") errors.push("Maintenance operation key is not canonical.");

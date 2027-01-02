@@ -44,6 +44,7 @@ export async function runAuthRateLimitCleanup(input: {
 }): Promise<{ readonly status: "SUCCEEDED" | "SKIPPED_OVERLAP" | "IDEMPOTENT_REPLAY"; readonly deletedCount: number }> {
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(input.runId)) throw new Error("SSO_MAINTENANCE_RUN_ID_INVALID");
   if (!Number.isSafeInteger(input.attempt) || input.attempt < 1 || input.attempt > MAX_ATTEMPTS) throw new Error("SSO_MAINTENANCE_ATTEMPT_OUT_OF_RANGE");
+  if (process.env["DATABASE_ENVIRONMENT"] !== "test") throw new Error("SSO_MAINTENANCE_WORKER_TEST_ONLY");
   if (process.env["SSO_MAINTENANCE_WORKER_ENABLED"] !== "true") throw new Error("SSO_MAINTENANCE_WORKER_NOT_ENABLED");
 
   const identity = await verifyOidcWorkloadToken(input.token, {
@@ -53,7 +54,15 @@ export async function runAuthRateLimitCleanup(input: {
     jwksUri: required("SSO_MAINTENANCE_OIDC_JWKS_URI"),
   });
   const databaseUrl = required("SSO_DATABASE_URL");
-  if (!databaseUrl.startsWith("postgresql://") && !databaseUrl.startsWith("postgres://")) throw new Error("SSO_MAINTENANCE_DATABASE_URL_INVALID");
+  let parsedDatabaseUrl: URL;
+  try {
+    parsedDatabaseUrl = new URL(databaseUrl);
+  } catch {
+    throw new Error("SSO_MAINTENANCE_DATABASE_URL_INVALID");
+  }
+  if ((parsedDatabaseUrl.protocol !== "postgresql:" && parsedDatabaseUrl.protocol !== "postgres:") || parsedDatabaseUrl.username !== "sso_runtime") {
+    throw new Error("SSO_MAINTENANCE_DATABASE_ROLE_INVALID");
+  }
   const statementTimeout = boundedInteger("SSO_MAINTENANCE_STATEMENT_TIMEOUT_MS", 100, 60_000);
   const jobHardTimeout = boundedInteger("SSO_MAINTENANCE_JOB_HARD_TIMEOUT_MS", 1000, 300_000);
   if (statementTimeout >= jobHardTimeout) throw new Error("SSO_MAINTENANCE_TIMEOUT_ORDER_INVALID");
@@ -95,6 +104,7 @@ export async function runAuthRateLimitCleanup(input: {
       cutoff = cutoffDate.toISOString();
       const deleted = await tx.execute<{ deleted: number }>(sql`DELETE FROM public."AuthRateLimit" WHERE "updatedAt" < ${cutoffDate} RETURNING 1 AS deleted`);
       const deletedCount = deleted.rows.length;
+      if (input.signal?.aborted) throw new Error("SSO_MAINTENANCE_CANCELLED_AFTER_DELETE");
       await tx.insert(authAuditEvent).values(auditValues(identity, input.runId, invocationId, input.attempt, "SUCCEEDED", cutoff, deletedCount));
       return { status: "SUCCEEDED" as const, deletedCount };
     });

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { performance } from "node:perf_hooks";
+import { Pool as PgPool } from "pg";
+import { runAuthRateLimitCleanup } from "../apps/sso/maintenance/auth-rate-limit-cleanup";
 import { eq, lt, sql } from "drizzle-orm";
 import { db as calendarDatabase, type DatabaseTransaction } from "@/lib/db/client";
 import { consumeAuthRateLimitBucket, createAuthRateLimitEnforcer } from "@/lib/auth-rate-limit";
@@ -91,4 +94,260 @@ test("SSO request-rate-limit runtime is isolated, role-bound and terminally clos
   } finally {
     await Promise.allSettled([runtime.close()]);
   }
+});
+
+
+const maintenanceTrust = {
+  issuer: "https://maintenance-issuer.example.test",
+  audience: "carve-time-maintenance-test",
+  subject: "repo:lza/calendar:environment:maintenance-test",
+  jwksUri: "https://maintenance-issuer.example.test/.well-known/jwks.json",
+} as const;
+const maintenanceKeyPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const maintenanceJwk = {
+  ...maintenanceKeyPair.publicKey.export({ format: "jwk" }),
+  kid: "maintenance-integration-key",
+  use: "sig",
+  alg: "RS256",
+  key_ops: ["verify"],
+};
+
+function createMaintenanceToken(): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", kid: "maintenance-integration-key" })).toString("base64url");
+  const claims = Buffer.from(JSON.stringify({
+    iss: maintenanceTrust.issuer,
+    sub: maintenanceTrust.subject,
+    aud: maintenanceTrust.audience,
+    iat: now - 1,
+    exp: now + 180,
+  })).toString("base64url");
+  const signed = header + "." + claims;
+  const signature = sign("RSA-SHA256", Buffer.from(signed, "ascii"), maintenanceKeyPair.privateKey).toString("base64url");
+  return signed + "." + signature;
+}
+
+async function withMaintenanceWorkerHarness<T>(
+  statementTimeoutMs: number,
+  action: (context: { admin: PgPool; observer: PgPool; token: string }) => Promise<T>,
+): Promise<T> {
+  const databaseUrl = process.env["SSO_DATABASE_URL"];
+  const migrationUrl = process.env["MIGRATION_DATABASE_URL"];
+  assert.ok(databaseUrl, "SSO_DATABASE_URL must be configured by isolated PostgreSQL CI.");
+  assert.ok(migrationUrl, "MIGRATION_DATABASE_URL must be configured by isolated PostgreSQL CI.");
+  const envKeys = [
+    "SSO_MAINTENANCE_WORKER_ENABLED",
+    "SSO_MAINTENANCE_OIDC_ISSUER",
+    "SSO_MAINTENANCE_OIDC_AUDIENCE",
+    "SSO_MAINTENANCE_OIDC_SUBJECT",
+    "SSO_MAINTENANCE_OIDC_JWKS_URI",
+    "SSO_MAINTENANCE_STATEMENT_TIMEOUT_MS",
+    "SSO_MAINTENANCE_JOB_HARD_TIMEOUT_MS",
+  ] as const;
+  const previousEnv = new Map(envKeys.map((key) => [key, process.env[key]]));
+  for (const [key, value] of [
+    ["SSO_MAINTENANCE_WORKER_ENABLED", "true"],
+    ["SSO_MAINTENANCE_OIDC_ISSUER", maintenanceTrust.issuer],
+    ["SSO_MAINTENANCE_OIDC_AUDIENCE", maintenanceTrust.audience],
+    ["SSO_MAINTENANCE_OIDC_SUBJECT", maintenanceTrust.subject],
+    ["SSO_MAINTENANCE_OIDC_JWKS_URI", maintenanceTrust.jwksUri],
+    ["SSO_MAINTENANCE_STATEMENT_TIMEOUT_MS", String(statementTimeoutMs)],
+    ["SSO_MAINTENANCE_JOB_HARD_TIMEOUT_MS", "10000"],
+  ] as const) process.env[key] = value;
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
+    const url = input instanceof URL ? input : new URL(String(input));
+    assert.equal(url.href, maintenanceTrust.jwksUri);
+    return new Response(JSON.stringify({ keys: [maintenanceJwk] }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+
+  const admin = new PgPool({ connectionString: migrationUrl, max: 2 });
+  const observer = new PgPool({ connectionString: databaseUrl, max: 1 });
+  try {
+    const identity = await observer.query<{ database_name: string; role_name: string }>(
+      "SELECT current_database() AS database_name, current_user AS role_name",
+    );
+    assert.equal(identity.rows[0]?.database_name, "calendar_auth_test");
+    assert.equal(identity.rows[0]?.role_name, "sso_runtime");
+    return await action({ admin, observer, token: createMaintenanceToken() });
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const key of envKeys) {
+      const previous = previousEnv.get(key);
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    }
+    await Promise.all([admin.end(), observer.end()]);
+  }
+}
+
+async function waitForMaintenanceDeleteLock(admin: PgPool): Promise<void> {
+  const deadline = Date.now() + 4000;
+  while (Date.now() < deadline) {
+    const result = await admin.query<{ pid: number }>(
+      "SELECT pid FROM pg_stat_activity WHERE application_name = $1 AND state = 'active' AND wait_event_type = 'Lock' LIMIT 1",
+      ["carve-time-sso-rate-limit-maintenance"],
+    );
+    if ((result.rowCount ?? 0) > 0) return;
+    await new Promise<void>((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error("Maintenance Worker did not reach the expected PostgreSQL row-lock wait.");
+}
+
+async function seedMaintenanceRows(admin: PgPool, prefix: string, staleCount: number): Promise<string> {
+  await admin.query(
+    'INSERT INTO public."AuthRateLimit" ("key", "count", "windowStartedAt", "updatedAt")\n' +
+    "SELECT $1 || '-' || lpad(sequence::text, 4, '0'), 1, clock_timestamp(), clock_timestamp() - interval '49 hours'\n" +
+    "FROM generate_series(1, $2::integer) AS sequence",
+    [prefix, staleCount],
+  );
+  const freshKey = prefix + "-fresh";
+  await admin.query(
+    'INSERT INTO public."AuthRateLimit" ("key", "count", "windowStartedAt", "updatedAt") VALUES ($1, 1, clock_timestamp(), clock_timestamp() - interval \'47 hours\')',
+    [freshKey],
+  );
+  return freshKey;
+}
+
+async function readMaintenanceAudit(observer: PgPool, runId: string): Promise<Array<{
+  event_type: string;
+  actor_type: string | null;
+  actor_issuer: string | null;
+  actor_subject: string | null;
+  invocation_id: string | null;
+  attempt: number | null;
+}>> {
+  const result = await observer.query<{
+    event_type: string;
+    actor_type: string | null;
+    actor_issuer: string | null;
+    actor_subject: string | null;
+    invocation_id: string | null;
+    attempt: number | null;
+  }>(
+    'SELECT "eventType" AS event_type, "actorType" AS actor_type, "actorIssuer" AS actor_issuer,\n' +
+    '"actorSubject" AS actor_subject, "invocationId" AS invocation_id, "attempt"\n' +
+    'FROM public."AuthAuditEvent" WHERE "operationKey" = $1 AND "runId" = $2 ORDER BY "createdAt", "id"',
+    ["maintenance.authratelimit.cleanup", runId],
+  );
+  return result.rows;
+}
+
+test("SSO maintenance Worker uses sso_runtime, removes expired buckets and preserves newer buckets", async () => {
+  await withMaintenanceWorkerHarness(10_000, async ({ admin, observer, token }) => {
+    const runId = randomUUID();
+    const prefix = "maint-" + runId;
+    const freshKey = await seedMaintenanceRows(admin, prefix, 512);
+    const startedAt = performance.now();
+    const result = await runAuthRateLimitCleanup({ token, runId, attempt: 1 });
+    const elapsedMs = Math.round((performance.now() - startedAt) * 100) / 100;
+    assert.equal(result.status, "SUCCEEDED");
+    assert.ok(result.deletedCount >= 512);
+    const remaining = await admin.query<{ key: string }>(
+      'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\' ORDER BY "key"',
+      [prefix],
+    );
+    assert.deepEqual(remaining.rows.map((row) => row.key), [freshKey]);
+    const audit = await readMaintenanceAudit(observer, runId);
+    assert.deepEqual(audit.map((event) => event.event_type), ["STARTED", "SUCCEEDED"]);
+    assert.ok(audit.every((event) =>
+      event.actor_type === "workload"
+      && event.actor_issuer === maintenanceTrust.issuer
+      && event.actor_subject === maintenanceTrust.subject
+      && event.invocation_id !== null
+      && event.attempt === 1
+    ));
+    process.stdout.write(JSON.stringify({
+      event: "sso.maintenance.integration.measurement",
+      databaseRole: "sso_runtime",
+      seededExpiredRows: 512,
+      deletedRows: result.deletedCount,
+      elapsedWorkerMs: elapsedMs,
+    }) + "\n");
+    await admin.query(
+      'DELETE FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\'',
+      [prefix],
+    );
+  });
+});
+
+test("SSO maintenance Worker records SKIPPED_OVERLAP without deleting while another invocation owns the lock", async () => {
+  await withMaintenanceWorkerHarness(10_000, async ({ admin, observer, token }) => {
+    const runId = randomUUID();
+    const blocker = await admin.connect();
+    try {
+      await blocker.query("BEGIN");
+      await blocker.query("SELECT pg_advisory_xact_lock(20270101, 38010)");
+      const result = await runAuthRateLimitCleanup({ token, runId, attempt: 1 });
+      assert.deepEqual(result, { status: "SKIPPED_OVERLAP", deletedCount: 0 });
+      const audit = await readMaintenanceAudit(observer, runId);
+      assert.deepEqual(audit.map((event) => event.event_type), ["STARTED", "SKIPPED_OVERLAP"]);
+    } finally {
+      await blocker.query("ROLLBACK");
+      blocker.release();
+    }
+  });
+});
+
+test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQL statement timeout fires", async () => {
+  await withMaintenanceWorkerHarness(500, async ({ admin, observer, token }) => {
+    const runId = randomUUID();
+    const prefix = "maint-timeout-" + runId;
+    await seedMaintenanceRows(admin, prefix, 1);
+    const lockedKey = prefix + "-0001";
+    const blocker = await admin.connect();
+    try {
+      await blocker.query("BEGIN");
+      await blocker.query('SELECT "updatedAt" FROM public."AuthRateLimit" WHERE "key" = $1 FOR UPDATE', [lockedKey]);
+      const running = runAuthRateLimitCleanup({ token, runId, attempt: 1 });
+      await waitForMaintenanceDeleteLock(admin);
+      await assert.rejects(running, /statement timeout/i);
+      const remaining = await admin.query<{ key: string }>(
+        'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\' ORDER BY "key"',
+        [prefix],
+      );
+      assert.equal(remaining.rowCount, 2);
+      const audit = await readMaintenanceAudit(observer, runId);
+      assert.deepEqual(audit.map((event) => event.event_type), ["STARTED", "FAILED"]);
+    } finally {
+      await blocker.query("ROLLBACK");
+      blocker.release();
+      await admin.query('DELETE FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\'', [prefix]);
+    }
+  });
+});
+
+test("SSO maintenance Worker observes cancellation during DELETE, rolls back and records FAILED", async () => {
+  await withMaintenanceWorkerHarness(10_000, async ({ admin, observer, token }) => {
+    const runId = randomUUID();
+    const prefix = "maint-cancel-" + runId;
+    await seedMaintenanceRows(admin, prefix, 1);
+    const lockedKey = prefix + "-0001";
+    const blocker = await admin.connect();
+    const controller = new AbortController();
+    try {
+      await blocker.query("BEGIN");
+      await blocker.query('SELECT "updatedAt" FROM public."AuthRateLimit" WHERE "key" = $1 FOR UPDATE', [lockedKey]);
+      const running = runAuthRateLimitCleanup({ token, runId, attempt: 1, signal: controller.signal });
+      await waitForMaintenanceDeleteLock(admin);
+      controller.abort();
+      await blocker.query("ROLLBACK");
+      await assert.rejects(running, /SSO_MAINTENANCE_CANCELLED_AFTER_DELETE/);
+      const remaining = await admin.query<{ key: string }>(
+        'SELECT "key" FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\'',
+        [prefix],
+      );
+      assert.equal(remaining.rowCount, 2);
+      const audit = await readMaintenanceAudit(observer, runId);
+      assert.deepEqual(audit.map((event) => event.event_type), ["STARTED", "FAILED"]);
+    } finally {
+      await blocker.query("ROLLBACK").catch(() => undefined);
+      blocker.release();
+      await admin.query('DELETE FROM public."AuthRateLimit" WHERE "key" LIKE $1 || \'%\'', [prefix]);
+    }
+  });
 });

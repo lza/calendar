@@ -8376,3 +8376,14 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - No route consumer was switched. Production request consumption remains on Calendar `applicationDb`; `cleanupCounter` and Calendar cleanup remain unchanged. No Calendar ACL was revoked; no Worker/Scheduler was activated. The proposal explicitly requires separate user approval before the central consumer adapter changes.
 - Stage 1 G4 / GOV-ARCH-010 remains the sole ACTIVE work item; the 50-cell matrix remains Stage 1 G0–G3 COMPLETE, Stage 1 G4 IN_PROGRESS, Stage 2–10 NOT_STARTED. The production Pool is still lazy and no production Pool has been instantiated by this work.
 - Real production PgBouncer/database, container signal/HTTP-drain/Pool-close, live request traffic, production secrets/config and deployment acceptance remain `DEFERRED_TO_STAGE_10`.
+
+
+## 2027-01-02 — GOV-ARCH-010 SSO maintenance Worker isolated PostgreSQL runtime sub-scope (implementation pending exact CI)
+
+- 本批继续 Stage 1 G4 / GOV-ARCH-010 唯一 ACTIVE 工作项；不启动新的并行治理工作项。
+- 维护 Worker 入口新增硬性 DATABASE_ENVIRONMENT=test 准入，并校验 SSO_DATABASE_URL 必须为 PostgreSQL 且数据库角色精确为 sso_runtime。这使 Worker 当前只能在隔离 CI 测试环境运行；canonical maintenance operation catalog 仍保持 implementationStatus=planned。
+- 修复取消竞态：单条 DELETE 返回后、写入 SUCCEEDED 前再次检查 AbortSignal。若信号在 DELETE 等待行锁/执行期间到达，则抛出取消错误，使清理事务回滚；随后在独立事务写入 FAILED，并按既有规则 await Pool close。
+- 扩展现有隔离 SSO PostgreSQL integration child process：以真实 sso_runtime 角色运行 Worker；使用测试 RSA 私钥和进程内 JWKS fixture 验证真实 RS256/issuer/audience/subject/expiry 路径；覆盖 512 个过期桶删除、较新桶保留、workload actor 与 STARTED/SUCCEEDED 审计、advisory-lock overlap、statement-timeout 回滚/FAILED、DELETE 等待期间取消回滚/FAILED。
+- 测量值以 CI 输出记录；不把测试 fixture 解释为真实 OIDC provider 网络验收，也不把 CI disposable PostgreSQL 解释为生产运行验收。
+- 当前 source/test/docs 状态：IMPLEMENTED_PENDING_EXACT_CI。必须以本工作包 exact PR Shared CI 结果决定是否转为 CI_VERIFIED。
+- 明确未做：未切换 21 routes / 33 calls；未移除 cleanupCounter；未撤销 Calendar AuthRateLimit ACL；未激活生产 Worker/Scheduler；未改变 canonical operation catalog planned 状态；真实 provider、Scheduler retry/backoff、PgBouncer、生产规模/运维与部署验收继续延期 Stage 10。

@@ -382,3 +382,33 @@ A separate explicit user approval is required before changing the central produc
 ### 15.5 Documentation-head CI verification
 
 The documentation commit containing §§15.4 and 15.5 is exact PR #72 HEAD `1dd099bacb9e153b09bfd7fe376eb4431ec380b8`; authoritative PR Shared CI Run `53292962920` completed successfully, 66/66 steps, no failed steps. This verifies the documentation/ledger evidence update only; it does not expand the approved source scope or authorize request consumer cutover.
+
+
+## 17. G4 Worker isolated PostgreSQL runtime acceptance (test-only)
+
+**Status: IMPLEMENTED_PENDING_EXACT_CI.** This work adds non-production execution evidence for the already approved one-shot Worker contract. It does not change the canonical operation catalog status (implementationStatus=planned) and does not activate a Scheduler or production Worker.
+
+### 17.1 Runtime admission and cancellation correction
+
+- The executable Worker is now explicitly restricted to DATABASE_ENVIRONMENT=test; the enable flag alone cannot admit a production or development invocation.
+- SSO_DATABASE_URL must use PostgreSQL and the exact sso_runtime role. The Worker continues to create one independent SSO-owned Pool with max=3; it does not fall back to Calendar/root connections.
+- After the single DELETE returns, the Worker rechecks its AbortSignal before appending SUCCEEDED. If cancellation arrived while PostgreSQL was waiting on or executing DELETE, the transaction throws and rolls back the DELETE; the outer failure path appends FAILED and closes the Pool. The existing STARTED/terminal audit semantics and terminal Pool-close behavior remain unchanged.
+
+### 17.2 Isolated PostgreSQL evidence added to Shared CI
+
+The existing isolated SSO runtime integration child process now also exercises the Worker against the CI disposable PostgreSQL database using the actual sso_runtime database identity. It creates a short-lived RSA signing key and serves the matching JWKS through a bounded in-process fetch fixture; the production OIDC verification implementation still validates the real RS256 signature, issuer, audience, subject, expiry and key selection. This verifies cryptographic token handling without claiming a live external OIDC provider/JWKS integration.
+
+The suite covers:
+- 512 representative expired buckets removed by the single cleanup operation, a newer-than-48-hour bucket retained, and elapsed Worker time recorded in CI output;
+- STARTED and SUCCEEDED audit rows with the verified workload actor, operation/run/invocation/attempt fields;
+- transaction-scoped advisory-lock contention returning SKIPPED_OVERLAP without running a second cleanup;
+- PostgreSQL statement timeout while DELETE is blocked by a row lock, proving DELETE rollback, FAILED audit persistence and Pool close;
+- cancellation while DELETE is blocked, then release of the row lock, proving the post-DELETE cancellation check rolls back rather than committing a false SUCCEEDED result.
+
+The suite is executed in the already isolated SSO request-runtime child process after the HTTP integration suites, so it cannot contaminate earlier global audit assertions. It uses the migration identity only to seed/inspect disposable test rows and hold deterministic test locks; the Worker itself connects only as sso_runtime.
+
+### 17.3 Explicit exclusions
+
+- This is isolated CI runtime evidence only. Real OIDC provider/JWKS network trust, Scheduler configuration, external retry/backoff, production credentials, PgBouncer endpoint, deployed Worker invocation, operational alerts/recovery and production scale remain deferred to Stage 10 or separately approved deployment work.
+- No request route consumer is switched; no cleanupCounter behavior is changed; no Calendar AuthRateLimit ACL is revoked; no production Worker/Scheduler is activated.
+- The Worker remains planned in the canonical operation catalog until final real runtime acceptance and separately authorized activation.
