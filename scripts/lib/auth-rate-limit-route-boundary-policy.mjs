@@ -49,7 +49,7 @@ export function validateAuthRateLimitRouteBoundary(routes, library) {
   if (typeof library !== "string") return [...errors, "Auth rate-limit implementation source is missing."];
   const required = [
     "createAuthRateLimitEnforcer",
-    "consumeAuthRateLimitBucket(getSsoRequestRateLimitRuntime().database, bucket)",
+    "consumeAuthRateLimitBucket(getSsoRequestRateLimitRuntime().database as unknown as Database, bucket)",
     "cleanupExpiredBuckets: () => applicationDb",
     "getSsoRequestRateLimitRuntime",
     "cleanupCounter % cleanupEvery",
