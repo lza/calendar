@@ -76,6 +76,22 @@ The drain proof must cover every Calendar application process capable of running
 
 No process-local registry, distributed gate, advisory-lock change, ACL action or runtime modification is implemented or authorized by this design note. The exact mechanism and evidence format require a separate architecture review before the atomic ownership-transition approval.
 
+
+### 5.3 Candidate database-coordinated stop-and-drain fence (design proposal; not approved for implementation)
+
+A database-row fence is a candidate way to make stop-new-cleanup and drain one distributed protocol rather than relying on process membership. It is not selected or approved; table ownership, schema/migration, ACLs, isolation level and cutover ordering require separate architecture review.
+
+1. Introduce one durable control row for the Calendar cleanup owner, with an explicit enabled/disabled state and monotonically increasing generation. The control-plane actor that changes this row must be separate from the Calendar request runtime; Calendar may read the row but must not be able to re-enable itself.
+2. Every gate-aware Calendar cleanup invocation must execute in one short PostgreSQL transaction at READ COMMITTED: acquire SELECT ... FOR SHARE on the singleton control row, verify that cleanup is enabled, then perform the 48-hour DELETE in that same transaction. The row lock remains held until the DELETE commits or rolls back. Missing row, database error, unknown state or generation mismatch must fail closed for cleanup (skip/fail the best-effort cleanup and emit bounded operational telemetry); there must be no direct-delete fallback.
+3. The cutover controller changes the row to disabled and increments its generation in a transaction. The UPDATE conflicts with the cleanup transactions' row-level share locks, so it waits for already-admitted gate-aware cleanup transactions to finish. Once the disable transaction commits, subsequent gate-aware cleanup transactions observe disabled and cannot issue DELETE. A lock/statement timeout or failed disable transaction means drain is unproven: do not start the Worker.
+4. Only after the disable transaction commits and its completion is recorded may the separately approved SSO Worker/Scheduler be enabled. The Worker's existing advisory transaction lock remains an independent overlap/idempotency fence; it does not replace the Calendar stop-and-drain fence.
+5. Before relying on this mechanism, every possible Calendar cleanup producer must be running the gate-aware implementation and all pre-gate/stale instances must be proven drained. An old binary that issues the current direct DELETE without consulting the control row bypasses this fence. Rolling deployment, autoscaling, process replacement, database partitions and operator loss therefore remain explicit fail-closed cases. If the platform cannot prove that no ungated instance remains, the protocol is insufficient and activation must remain blocked.
+6. The gate's schema owner, migration authority, Calendar SELECT privilege, control-plane UPDATE privilege, audit record and any final Calendar DELETE privilege reduction require separate review. ACL revocation is defense in depth, not a substitute for waiting for in-flight cleanup transactions; do not infer drain from a successful REVOKE.
+
+Required non-production evidence before this candidate could be approved: multiple independent Calendar pools; concurrent cleanup transactions holding the row lock; a disable UPDATE that blocks until all admitted cleanups commit/rollback; a cleanup started after disable commit that performs no DELETE; lock timeout/cancellation and rollback; missing/disabled control-row fail-closed behavior; stale/ungated instance negative case; and proof that Worker activation is ordered strictly after the committed disable. These tests would establish only the protocol's isolated PostgreSQL behavior; real multi-replica deployment and cutover remain Stage 10 acceptance.
+
+This proposal does not create a table, migration, role, ACL, runtime gate, advisory-lock change, Scheduler resource or production configuration. Calendar cleanup behavior, cleanupCounter, cadence and current privileges remain unchanged.
+
 ## 6. Stage 10 acceptance register
 
 The following are not established by source inspection or isolated CI and remain `DEFERRED_TO_STAGE_10`:

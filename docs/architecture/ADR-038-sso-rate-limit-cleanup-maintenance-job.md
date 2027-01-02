@@ -510,3 +510,12 @@ This is not a production runbook, does not establish that drain controls exist, 
 ### 20.7 Distributed drain proof constraints (proposal only)
 
 Readiness contract §5.2 records why a process-local Promise registry is insufficient if multiple Calendar application processes or replicas can run the detached cleanup callback. A future cutover needs a distributed stop-new-work control and verifiable quiescence across every live instance. A shared transaction-scoped advisory lock between Calendar and Worker is a candidate mutual-exclusion fence, but it does not stop Calendar from acquiring the lock after Worker activation; it must be combined with old-owner quiescence. Calendar DELETE ACL revocation is a final least-privilege step, not proof that in-flight statements have drained. Rolling deploys, autoscaling, crashed instances and partitions must have explicit fail-closed treatment. No runtime change is implemented or approved; exact mechanism and evidence require separate architecture review.
+
+
+### 20.8 Candidate database-coordinated stop-and-drain fence (proposal only)
+
+Readiness contract §5.3 records a candidate singleton control-row protocol: every gate-aware Calendar cleanup transaction takes a row-level share lock, checks the enabled generation and performs DELETE in the same READ COMMITTED transaction; a control-plane UPDATE to disabled conflicts with those locks, waits for admitted cleanups to finish, and prevents subsequent gate-aware cleanups after commit. Only after that commit could a separately approved Worker activation proceed. The Worker advisory lock remains a distinct SSO-side fence.
+
+This protocol is conditional: any stale/ungated Calendar instance can bypass the row, so all cleanup producers must first run the gate-aware code and all pre-gate instances must be proven drained. Missing/unknown gate state and lock/statement timeout fail closed. Table ownership, migration, role privileges, audit evidence and any final ACL reduction require separate review. A REVOKE is not itself an in-flight drain proof. Multiple-pool PostgreSQL tests, stale-instance negative tests and rollback/timeout tests are required before approval; deployed multi-replica behavior remains Stage 10.
+
+Design note only. No schema, migration, ACL, runtime behavior, cleanup cadence, Worker guard, Scheduler, production resource or catalog status changed. The proposal is not an implementation choice or execution approval; GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS.

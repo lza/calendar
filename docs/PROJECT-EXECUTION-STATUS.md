@@ -1,14 +1,13 @@
 # 项目总计划与持续执行台账
 
 > **本文件是“雕刻时光 / Monorepo + 独立 SSO 平台”项目的跨对话恢复基线。**
-> 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。聊天记录不是唯一计划载体。
+> 每次继续工作前，必须先读取本文件及其引用的当前阶段实施文档；每次有实质进展后，必须在本文件追加会话记录并更新状态。
 >
-> 最后核对：2027-01-01（PR #72 HEAD `740ceaad421f1aedd079c29c40ecf116bf19ca44`；本次文档证据提交后需以新 HEAD 的 CI 为准）  
-> 当前 G4 工作分支：`feat/gov-arch-010-g4-rate-limit-maintenance-worker`（PR #74 head `1b50baefa3205bcb0392f1dcf89d6d60846de7c3`；以 PR #72 head `370a5b573b56260b2d67bd00c7fa5d67de705358` 为父基线；base 为 `feat/opaque-rfc9807-prototype`）  
-> 当前基础 PR：[#72](https://github.com/lza/calendar/pull/72)（Open / Ready for review / 未合并；base 为 `feat/auth-key-infrastructure`）。G4 PR [#74](https://github.com/lza/calendar/pull/74) 已于 2027-01-01 合并至 PR #72（merge commit `7c8d32595e435be89dedd057053f2694a0787ba1`）。[#73](https://github.com/lza/calendar/pull/73) 已合并。PR #72 不得 retarget 到 main；依赖顺序固定为 #74 → #72 → #71 → main。  
-> WP0 CLOSED；Stage 1 G0/G1/G2/G3 COMPLETE、G4 IN_PROGRESS。GOV-ARCH-005/008/009 Batch 0–2 CLOSED；GOV-ARCH-010 Batch 3 为唯一 ACTIVE。ADR-037 方案 B、registration saga、SSO max=3 / Calendar max=2 / aggregate max=5、Calendar 审计过渡方案 B 与 Legacy Calendar Role Compatibility 已批准；相关 G3 静态门禁 CI_VERIFIED。显式 executor closure、isolated App-owned runtime/test lifecycle、Pool lifecycle fault injection 均 IMPLEMENTED / CI_VERIFIED。GOV-ARCH-010 rate-limit cleanup G1 生命周期合同与 G2 Scheduler/OIDC、审计、并发幂等、外部重试、数据库时钟、规模和 timeout 合同均 APPROVED / DOCUMENTED；G2 精确 HEAD `b80c2401da3c01634b30fde33cce43a2515d7456` 的 PR Shared CI Run `53090389673` 已通过；ADR-038 G3 static admission policy 已 CI_VERIFIED（SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`（49 个主步骤全部成功））；用户已批准现有 AuthAuditEvent 同表归 SSO 所有、保留历史行及 Calendar 临时 SELECT/INSERT ACL；G4 canonical SSO AuthAuditEvent/AuthRateLimit schema、additive migration、sso_runtime/Calendar ACL、root compatibility、Calendar parameterized writer、历史保全与 ACL checks 已形成实现基线；rate-limit Worker/OIDC source 与静态契约已实现并由 PR #74 提交；精确 HEAD `1b50baefa3205bcb0392f1dcf89d6d60846de7c3` 的 PR Shared CI Run `53135167200` / Job `164540293046` 61/61 steps 全部通过，source/static contract CI_VERIFIED；真实 OIDC/JWKS、PostgreSQL 并发/锁竞争、Scheduler 调度、故障注入、规模/timeout 与部署运行验收统一 DEFERRED_TO_STAGE_10；未启动生产 Worker。21 个限流 Route Handler 仍显式传递 transitional root executor；旧 detached cleanup 尚未移除，SSO ownership migration 与受控切换前不启用新 Job。Manifest 537 tracked blobs、0 REVIEW_REQUIRED（root-tooling=219、SSO=140、Calendar=163、platform-shared=15）。GOV-API-001 CLOSED：31 Route Handler files / 39 unique HTTP methods，39/39 FULLY_ACCEPTED，44 audit-failure branches CI_VERIFIED。PR #72 保持 Open / Draft / Unmerged。未激活生产 App Pool、未拆分物理 DB；本包交付 GOV-ARCH-010 G4 Worker/OIDC source、schema/ACL、audit metadata allowlist、静态契约与非真实环境 unit tests；真实运行验收 DEFERRED_TO_STAGE_10，不代表完成生产 runtime cutover；Stage 2–10 尚未准入。
-> 当前 request-path identity 子范围已由 PR #72 HEAD `e2bbb18e7fd33c4c4b56cf645419bbc4614e9e5f` 的 Push CI Run `53156158041` 与 PR Shared CI Run `53156165366` / Job `164606125898` 验证通过：`sso_request_runtime` 精确列级 ACL、UPSERT / DELETE-denial probe、typegen/typecheck、Drizzle migration/history、Unit/PostgreSQL integration 与 production build 全部成功。该子范围 CI_VERIFIED；GOV-ARCH-010 / Stage 1 G4 仍 IN_PROGRESS。21 个路由 / 33 次调用继续使用 transitional `calendar_runtime`；不切换 routes、不移除 cleanupCounter、不撤销 Calendar ACL、不启用生产 App Pool/Worker/Scheduler。Stage 2–10 仍 NOT_STARTED；50 单元矩阵保持 Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS，其余 45 单元 NOT_STARTED。  
-> 本台账本轮新增提交会使 HEAD 前移；后续以 GitHub 分支实际 HEAD 和本文件最新记录为准。
+> 最后核对：2027-01-02；PR #72 HEAD affb34c92268c1f7f32720a7a8d01b4203b43dd2；本轮文档提交后以新 HEAD 的精确 CI 为准。  
+> 当前分支：feat/opaque-rfc9807-prototype；PR #72 Open / Unmerged，base 保持 feat/auth-key-infrastructure；不合并、不 retarget、不改写历史。  
+> WP0 CLOSED；Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；GOV-ARCH-005/008/009 CLOSED；GOV-ARCH-010 是唯一 ACTIVE。Worker/Scheduler readiness preparation 已获准但仍 NOT ACTIVATED；Worker test-only guard、Calendar cleanupCounter/48h detached cleanup、当前 ACL 与 canonical operation catalog maintenance.authratelimit.cleanup=planned 均保持不变。  
+> 已 CI_VERIFIED：SSO schema/ACL、Worker/OIDC source/static 与隔离 PostgreSQL 测试、sso_request_runtime request identity、21 routes / 33 calls central adapter cutover、Calendar cleanup composition、production request Pool admission/process lifecycle。最新 readiness/drain 设计 HEAD affb34c92268c1f7f32720a7d01b4203b43dd2 的 PR Shared CI Run 53316151567 SUCCESS（66/66，零失败）。真实 OIDC/JWKS、生产 Scheduler/Worker、生产 PgBouncer/DB、跨进程/部署/运行恢复验收统一 DEFERRED_TO_STAGE_10。  
+> 十阶段 × G0–G4 矩阵：Stage 1 G0–G3 COMPLETE、G4 IN_PROGRESS；Stage 2–10 的 45 个单元 NOT_STARTED。WP0 CLOSED。
 
 ## 0. 执行规则与恢复协议
 
@@ -8481,3 +8480,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Future design must combine a distributed stop-new-Calendar-cleanup control with verifiable drain/acknowledgement across all live instances and explicit fail-closed treatment for rolling deploys, autoscaling, crashed instances and partitions. If quiescence cannot be proved, do not activate Worker or revoke ACLs.
 - Documentation/design only. No runtime code, advisory-lock behavior, process gate, DB role, ACL, Calendar cleanup semantics, Scheduler or production resource changed. Separate architecture review and approval remain required; Stage 1 G4 remains IN_PROGRESS.
 - Exact-head PR Shared CI for this documentation update is pending.
+
+
+## 2027-01-02 — GOV-ARCH-010 distributed cleanup drain candidate review
+
+- 核对 PR #72 精确 HEAD affb34c92268c1f7f32720a7d01b4203b43dd2 的 PR Shared CI Run 53316151567：SUCCESS，66/66 steps，零失败。
+- 源码复核确认 Calendar cleanup 当前仍是 request enforcer 发起的 detached/best-effort 直接 DELETE；SSO Worker 使用独立 transaction-scoped advisory lock。两者当前均未使用共享的 Calendar stop-new/drain control。
+- 在 readiness contract §5.3 增加 database control-row stop-and-drain 候选方案，并同步 ADR-038 §20.8、Stage 1 G4 blueprint、中央 traceability matrix 与本台账。核心候选语义：gate-aware Calendar cleanup 在 READ COMMITTED 事务内 SELECT FOR SHARE + DELETE；control-plane disable UPDATE 与 share locks 冲突，等待已准入清理事务完成；提交 disabled 后后续 gate-aware cleanup 不再 DELETE；Worker 只能在该提交后另行批准启用。
+- 识别关键限制：任何 stale/ungated Calendar 实例都能绕过控制行。因此所有 cleanup producers 必须先部署 gate-aware 代码并证明旧实例已排空；如果平台无法证明，则该机制不足，保持 Worker disabled。锁/语句超时、缺失/未知控制状态均 fail closed。ACL REVOKE 不能替代 in-flight drain proof。
+- 本轮仅为设计提案与治理记录；未创建表/迁移/角色，未修改 runtime、advisory lock、cleanupCounter、cadence、ACL、Worker guard、Scheduler、生产资源或 operation catalog。GOV-ARCH-010 / Stage 1 G4 继续 IN_PROGRESS；Stage 2–10 未启动；50 单元矩阵状态不变。
+- PR #72 保持 Open / Unmerged，base feat/auth-key-infrastructure；未合并、未 retarget、未改写历史。当前候选协议尚未批准实施，下一步仅在同一 ACTIVE 工作项内完成行锁语义/失败模式审查与隔离 PostgreSQL 测试设计。
