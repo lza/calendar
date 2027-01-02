@@ -56,7 +56,7 @@ const REQUIRED = {
     "without static client secrets",
     "concurrency to exactly one",
     "at most three total attempts",
-    "Calendar \\`cleanupCounter\\`",
+    "Calendar `cleanupCounter`",
     "implementationStatus=planned",
     "DEFERRED_TO_STAGE_10"
   ]
