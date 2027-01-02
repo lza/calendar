@@ -8408,7 +8408,7 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - This closes only the documentation and canonical schema-ownership evidence sub-scopes. GOV-ARCH-010 / Stage 1 G4 remain IN_PROGRESS; the 50-cell matrix remains Stage 1 G0–G3 COMPLETE, Stage 1 G4 IN_PROGRESS, Stage 2–10 NOT_STARTED. No request consumer cutover, `cleanupCounter` retirement, Calendar ACL revocation, production Worker/Scheduler activation, merge, retarget or history rewrite is authorized.
 
 
-## 2027-01-02 — GOV-ARCH-010 approved central SSO request-consumer cutover (pending exact-head CI)
+## 2027-01-02 — GOV-ARCH-010 approved central SSO request-consumer cutover
 
 - 用户明确批准 ADR-038 §16 所述单一 central adapter 原子切换，授权仅限请求路径 bucket consumption 及 §§16.2–16.3 指定的非生产验收。
 - central `lib/auth-rate-limit.ts` 已改为通过 `getSsoRequestRateLimitRuntime().database` 调用现有 `consumeAuthRateLimitBucket`。全部 21 个 Route Handler 文件 / 33 次调用继续使用原两参数接口；没有 route-local SSO imports 或 consumer 分裂。
@@ -8416,5 +8416,15 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - Calendar legacy cleanup 仍绑定 Calendar `applicationDb`，保留 `cleanupCounter`、每 100 次消费的 detached best-effort 清理及原 48 小时谓词。`sso_request_runtime` 仍无 DELETE；没有撤销 Calendar ACL。
 - 新增静态边界门禁，要求 central consumer 使用 SSO request runtime 并拒绝 Calendar-backed bucket consumption；新增隔离 PostgreSQL integration case，调用真实导出的 `enforceAuthRateLimit`，检查 SSO request role、持久化 count、429 / Retry-After / Cache-Control，并检查 runtime admission 失败时不发生 Calendar fallback 写入。
 - Source / test / governance docs 已提交到 PR #72 分支；central adapter source commit `10092aab47de8b3629f0a8c48692309115f5fc54`。后续支持提交：static policy `4182ac586dba8f7868232fc0348e5967e85bde09`、policy test `8168303ffbddb009bdfc45443dfc84df6265743e`、integration test `f9031a76486c3ccd3593edc3449a504eb1bc6bbc`、ADR `0471fbcb66388ed967f25e03b500a020c465776e`、blueprint `37b86f6d7e0c10746c9b288d7f3b7f63a2f7c4fe`。
-- 当前完整工作包状态：IMPLEMENTED_PENDING_EXACT_CI。不得在 exact PR Shared CI 通过前标记 CI_VERIFIED；不得把隔离 CI PostgreSQL 结果描述为 Stage 10 真实生产运行验收。
+- 当前工作包状态：IMPLEMENTED / CI_VERIFIED（精确验收证据见下方后续记录）。隔离 CI PostgreSQL / HTTP 证据不得描述为 Stage 10 真实生产运行验收。
 - 仍需独立批准的事项：`cleanupCounter` retirement、Calendar AuthRateLimit ACL revocation、production Worker/Scheduler activation。无 PR merge、retarget 或 history rewrite；50-cell matrix 不变，Stage 1 G4 仍 IN_PROGRESS。
+
+## 2027-01-02 — GOV-ARCH-010 central SSO request-consumer cutover exact-head CI_VERIFIED
+
+- Exact PR #72 HEAD for source/static/HTTP-suite acceptance: `a24075b289acaa2ccc004ea03e82e07c92517e95`.
+- Authoritative PR Shared CI Run [`53307385463`](https://github.com/lza/calendar/actions/runs/53307385463), Job `165086627377`: **SUCCESS**, all 66/66 steps completed, zero failed steps.
+- The job logs confirm actual execution and success of `tests/account-management-http.integration.test.ts`, the central adapter isolated PostgreSQL test `central request adapter consumes through sso_request_runtime and fails closed without Calendar fallback`, and `tests/opaque-login-http.integration.test.ts`.
+- The route-boundary test now maps all 21 registered rate-limit route files to the two actual Next.js HTTP integration suites; the route source inventory remains exactly 33 calls through the central two-argument interface. The central PostgreSQL test proves actual exported-adapter use, `sso_request_runtime` role, persisted bucket increments, allow/429 response headers and no Calendar fallback on runtime admission failure.
+- The first cutover CI attempt at commit `31bb50f03d0f40f9d822ee58b19c5d82ace7f404` failed Typecheck because the narrow SSO schema projection was not assignable to the root aggregate Drizzle Database generic (`TS2379`). The explicit boundary cast to the existing shared `Database` type was added at `b9b2d9afb5bf50c8fb3314685d8b4c9d05dc09c8`; the static policy and fixture were aligned in `babd4da60ed4cbf0b8b256114cc0b98fc00d320b` and `e0cc219ca9e6fa5c8f3aff0aec23182189b28312`. No `any`, runtime fallback or policy relaxation was introduced.
+- Status: central request-consumer source/static/isolated PostgreSQL/HTTP-suite sub-scope **IMPLEMENTED / CI_VERIFIED** at the exact head above. This does not close GOV-ARCH-010 / Stage 1 G4 or the 50-cell matrix.
+- Remaining separate approval boundaries: `cleanupCounter` retirement, Calendar AuthRateLimit ACL revocation and production Worker/Scheduler activation. Real PgBouncer/database, live production traffic, deployment secrets/configuration and real container HTTP-drain/Pool-close remain `DEFERRED_TO_STAGE_10`. No merge, retarget or history rewrite.
