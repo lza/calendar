@@ -8366,3 +8366,13 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 - The production Pool admission/process lifecycle source/static + isolated-test sub-scope is now CI_VERIFIED. Production Pool creation remains lazy and no current route consumer has switched to `sso_request_runtime`.
 - Explicit exclusions remain: route identity cutover (21 routes / 33 calls), legacy `cleanupCounter` retirement, Calendar AuthRateLimit ACL revocation, Worker/Scheduler production activation. Real PgBouncer/database, real container signal shutdown and production HTTP-drain/Pool-close end-to-end acceptance remain `DEFERRED_TO_STAGE_10`.
 - Stage 1 G4 / GOV-ARCH-010 remains IN_PROGRESS; the 50-cell governance matrix and merge freeze are unchanged.
+
+
+## 2027-01-02 — GOV-ARCH-010 request Pool lifecycle documentation-head verification and consumer-cutover design
+
+- The previous documentation head `1dd099bacb9e153b09bfd7fe376eb4431ec380b8` passed authoritative PR Shared CI Run `53292962920`: SUCCESS, 66/66 steps, no failed steps. PR #72 remains Open / Unmerged, base `feat/auth-key-infrastructure`; no merge, retarget or history rewrite.
+- Production `sso_request_runtime` Pool admission/process lifecycle source/static + isolated-test scope remains CI_VERIFIED at source head `7470a3219b4670a6777674d465b218b3b4cb69d0` (PR Shared CI Run `53292360413`, 66/66) and its governance documentation is now itself CI_VERIFIED at `1dd099b...`.
+- Added ADR-038 §16 as a proposal only: exact inventory of 21 Route Handler files / 33 calls; a single atomic central adapter switch; SSO request-role consumption; Calendar-owned legacy cleanup retained separately; no fallback on SSO failure; route-level HTTP/DB acceptance requirements and Stage 10 runtime deferrals.
+- No route consumer was switched. Production request consumption remains on Calendar `applicationDb`; `cleanupCounter` and Calendar cleanup remain unchanged. No Calendar ACL was revoked; no Worker/Scheduler was activated. The proposal explicitly requires separate user approval before the central consumer adapter changes.
+- Stage 1 G4 / GOV-ARCH-010 remains the sole ACTIVE work item; the 50-cell matrix remains Stage 1 G0–G3 COMPLETE, Stage 1 G4 IN_PROGRESS, Stage 2–10 NOT_STARTED. The production Pool is still lazy and no production Pool has been instantiated by this work.
+- Real production PgBouncer/database, container signal/HTTP-drain/Pool-close, live request traffic, production secrets/config and deployment acceptance remain `DEFERRED_TO_STAGE_10`.

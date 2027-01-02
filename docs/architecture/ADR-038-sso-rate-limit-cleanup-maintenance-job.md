@@ -330,3 +330,55 @@ The preceding failed attempts were corrected without weakening policy or changin
 - Gemini PR review and push-triggered Shared CI were skipped under the current open-PR workflow policy; neither is counted as a passing gate.
 
 This evidence closes only the production admission/process-lifecycle source/static + isolated-test sub-scope. It does not activate a production Pool, switch route consumers, retire `cleanupCounter`, revoke Calendar ACLs, activate Worker/Scheduler, or satisfy real production runtime acceptance. The latter remains `DEFERRED_TO_STAGE_10`.
+
+
+## 16. Proposed request-path consumer identity cutover (2027-01-02; separate approval required)
+
+**Status: DESIGN PROPOSAL ONLY — NOT APPROVED FOR IMPLEMENTATION OR ACTIVATION.** The prior user approval covers production Pool admission and process lifecycle only. It does not authorize switching any request consumer. This section records the next bounded design so the remaining decision is explicit; it does not change current runtime behavior.
+
+### 16.1 Exact current consumer inventory
+
+The route boundary checker registers exactly 21 Route Handler files and 33 calls to `enforceAuthRateLimit(request, buckets)`. All routes call the central two-argument interface; none imports the SSO request runtime directly. The central production adapter in `lib/auth-rate-limit.ts` still consumes through Calendar `applicationDb` and retains the transitional cleanup callback.
+
+| Consumer group | Route files | Calls | Registered paths |
+|---|---:|---:|---|
+| Account/profile/device/recovery-code/password | 6 | 7 | `app/api/account/avatar/route.ts`; `app/api/account/devices/route.ts`; `app/api/account/devices/[deviceId]/route.ts`; `app/api/account/opaque-recovery-codes/route.ts`; `app/api/account/password/route.ts`; `app/api/account/profile/route.ts` |
+| Device enrollment | 2 | 2 | `app/api/auth/device-enrollment/start/route.ts`; `app/api/auth/device-enrollment/finish/route.ts` |
+| Traditional login/register/password recovery | 4 | 7 | `app/api/auth/login/route.ts`; `app/api/auth/register/route.ts`; `app/api/auth/forgot-password/route.ts`; `app/api/auth/reset-password/route.ts` |
+| OPAQUE login | 2 | 4 | `app/api/auth/opaque/login/start/route.ts`; `app/api/auth/opaque/login/finish/route.ts` |
+| OPAQUE registration | 2 | 4 | `app/api/auth/opaque/registration/start/route.ts`; `app/api/auth/opaque/registration/finish/route.ts` |
+| OPAQUE recovery | 5 | 9 | `app/api/auth/opaque/recovery/start/route.ts`; `app/api/auth/opaque/recovery/confirm-email/route.ts`; `app/api/auth/opaque/recovery/registration/start/route.ts`; `app/api/auth/opaque/recovery/registration/finish/route.ts`; `app/api/auth/opaque/recovery/verify-code/route.ts` |
+| **Total** | **21** | **33** | Exact inventory owned by `scripts/lib/auth-rate-limit-route-boundary-policy.mjs`. |
+
+### 16.2 Proposed cutover shape
+
+1. Keep all Route Handlers on the existing central two-argument interface. Do not add route-local SSO imports, database arguments, alternate consumers or per-route migration flags.
+2. In one atomic source change, replace only the central bucket-consumption adapter in `lib/auth-rate-limit.ts` so it lazily obtains `getSsoRequestRateLimitRuntime().database` and calls the existing `consumeAuthRateLimitBucket`. This yields one identity for all 33 calls; no mixed Calendar/SSO request-consumer state is permitted.
+3. Keep the expired-bucket cleanup callback bound to Calendar `applicationDb` for this cutover. The existing `cleanupCounter`, every-100-consumption cadence, detached best-effort behavior and Calendar cleanup identity remain unchanged until the separately authorized Worker/Scheduler ownership switch. The request role must never perform DELETE.
+4. Do not catch an SSO consumer connection/permission/UPSERT failure and fall back to Calendar. The rate-limit check must remain fail-closed; existing route-level error handling and business outcomes must be preserved.
+5. Keep the SSO request Pool lazy and process-owned. The existing standalone lifecycle coordinator remains responsible for awaiting Pool close after Next.js HTTP drain. This cutover does not activate the maintenance Worker/Scheduler and does not change either role's ACL.
+6. Do not revoke Calendar AuthRateLimit privileges as part of this consumer cutover. Calendar cleanup still needs its existing approved permission until the maintenance ownership transition is separately approved and accepted.
+
+### 16.3 Required non-production acceptance before a source cutover
+
+The implementation package, if separately approved, must include all of the following on the exact PR Shared CI head:
+
+- Exercise all 21 registered route files / all 33 rate-limit call sites through their actual HTTP method/handler paths, reusing the existing isolated HTTP harnesses where possible. Assert the expected route status, response headers and durable business outcome; a static call-site count alone is insufficient.
+- For each exercised request, prove the bucket UPSERT executes as PostgreSQL role `sso_request_runtime` (not merely that the runtime module can connect). Verify the expected bucket row exists in the SSO-owned request path and no fallback write occurs under `calendar_runtime`.
+- Preserve existing allow/deny semantics, 429 response, `Retry-After`, `Cache-Control: no-store`, identifier/IP bucketing and bucket-window behavior.
+- Prove an unavailable/misconfigured SSO request database fails closed and never retries the operation through Calendar `applicationDb`.
+- Prove the legacy cleanup still executes only through Calendar `calendar_runtime`, retains the existing 48-hour predicate/cadence, and does not call DELETE through `sso_request_runtime`.
+- Retain ACL negative tests: request role can only perform its approved AuthRateLimit column SELECT/INSERT/UPDATE; DELETE, unrelated tables/columns, sequence access and schema CREATE remain denied.
+- Retain startup/lifecycle tests: no eager Pool creation, one process singleton, one Pool close after HTTP drain, idempotent close, terminal close failure, and non-zero process exit on close failure.
+- Keep Stage 10 real-environment acceptance explicit: production PgBouncer/DB, live request traffic, real container signal/drain, deployment secret/config and operational recovery are not proven by CI.
+
+### 16.4 Separate approvals and explicit non-goals
+
+A separate explicit user approval is required before changing the central production consumer adapter. Further independent approvals remain required before removing `cleanupCounter`, activating the one-shot Worker/Scheduler, or revoking Calendar's transitional AuthRateLimit ACL. The proposal does not authorize those changes, physical database separation, route-handler source imports, a second Pool, a new shared runtime package, or real production runtime tests in Stage 1.
+
+**Decision requested when ready:** approve or reject the single atomic central-adapter consumer cutover with the acceptance contract in §§16.2–16.3. Until approval, current production request consumption remains on Calendar `applicationDb`.
+
+
+### 15.5 Documentation-head CI verification
+
+The documentation commit containing §§15.4 and 15.5 is exact PR #72 HEAD `1dd099bacb9e153b09bfd7fe376eb4431ec380b8`; authoritative PR Shared CI Run `53292962920` completed successfully, 66/66 steps, no failed steps. This verifies the documentation/ledger evidence update only; it does not expand the approved source scope or authorize request consumer cutover.
