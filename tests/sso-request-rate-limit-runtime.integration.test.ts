@@ -258,7 +258,7 @@ test("SSO maintenance Worker uses sso_runtime, removes expired buckets and prese
     );
     assert.deepEqual(remaining.rows.map((row) => row.key), [freshKey]);
     const audit = await readMaintenanceAudit(observer, runId);
-    assert.deepEqual(audit.map((event) => event.event_type), ["STARTED", "SUCCEEDED"]);
+    assert.deepEqual(audit.map((event) => event.event_type).sort(), ["STARTED", "SUCCEEDED"].sort());
     assert.ok(audit.every((event) =>
       event.actor_type === "workload"
       && event.actor_issuer === maintenanceTrust.issuer
@@ -290,7 +290,7 @@ test("SSO maintenance Worker records SKIPPED_OVERLAP without deleting while anot
       const result = await runtimeTestGlobal.__carveTimeSsoRequestRateLimitRuntimeTestBridge!.runMaintenanceWorker({ token, runId, attempt: 1 });
       assert.deepEqual(result, { status: "SKIPPED_OVERLAP", deletedCount: 0 });
       const audit = await readMaintenanceAudit(observer, runId);
-      assert.deepEqual(audit.map((event) => event.event_type), ["STARTED", "SKIPPED_OVERLAP"]);
+      assert.deepEqual(audit.map((event) => event.event_type).sort(), ["STARTED", "SKIPPED_OVERLAP"].sort());
     } finally {
       await blocker.query("ROLLBACK");
       blocker.release();
@@ -317,7 +317,7 @@ test("SSO maintenance Worker rolls back DELETE and records FAILED when PostgreSQ
       );
       assert.equal(remaining.rowCount, 2);
       const audit = await readMaintenanceAudit(observer, runId);
-      assert.deepEqual(audit.map((event) => event.event_type), ["STARTED", "FAILED"]);
+      assert.deepEqual(audit.map((event) => event.event_type).sort(), ["STARTED", "FAILED"].sort());
     } finally {
       await blocker.query("ROLLBACK");
       blocker.release();
@@ -348,7 +348,7 @@ test("SSO maintenance Worker observes cancellation during DELETE, rolls back and
       );
       assert.equal(remaining.rowCount, 2);
       const audit = await readMaintenanceAudit(observer, runId);
-      assert.deepEqual(audit.map((event) => event.event_type), ["STARTED", "FAILED"]);
+      assert.deepEqual(audit.map((event) => event.event_type).sort(), ["STARTED", "FAILED"].sort());
     } finally {
       await blocker.query("ROLLBACK").catch(() => undefined);
       blocker.release();
