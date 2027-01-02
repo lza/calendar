@@ -155,7 +155,7 @@ G3 不创建真实 SSO maintenance entrypoint、Scheduler、Job、audit event sc
 - G1：APPROVED / DOCUMENTED；单次 invocation、SSO Pool 生命周期、48h cleanup await、terminal failure、close error preservation、cancellation / timeout / exit semantics 已冻结。
 - G2：APPROVED / DOCUMENTED；OIDC workload identity、maintenance audit operation、transaction-scoped advisory lock、run/invocation 幂等、3 次外部尝试、PostgreSQL `clock_timestamp()`、单条 DELETE 规模验证与 timeout ordering 已冻结（§6）。
 - G3：IMPLEMENTED / CI_VERIFIED；静态准入策略、正向/逐条负向 fixtures 与现有 Shared CI 门禁已通过精确 HEAD 的 PR Shared CI（SHA `14a523a76708e1665dc353e508f8bb9cf6ffa9b8`；PR Shared CI Run `53093019850` / Job `164408692932`（49 个主步骤全部成功））。
-- G4：IN_PROGRESS；AuthAuditEvent canonical SSO schema、additive migration、双 runtime ACL、root compatibility adapter、Calendar raw-SQL transition writer 与历史行验收已提交，等待本提交 PR Shared CI；OIDC token 实际验证、advisory-lock SQL、Job/Scheduler runtime、真实维护任务故障注入与规模/timeout 实测仍未实施。
+- G4：IN_PROGRESS；AuthAuditEvent canonical SSO schema、additive migration、双 runtime ACL、root compatibility adapter、Calendar raw-SQL transition writer 与历史行验收已实现并通过隔离 CI；Worker/OIDC 源码、审计/并发/超时静态合同及隔离 PostgreSQL runtime 测试已通过 CI；central `sso_request_runtime` consumer cutover 已按 §16 单独批准并通过 CI。真实外部 OIDC/JWKS 信任、Scheduler provider adapter、生产凭据/PgBouncer、生产 Worker/Scheduler 启用、cleanupCounter/Calendar ACL 所有权原子切换及 Stage 10 真实运行验收仍未完成。
 
 
 ## 9. G4 ownership decision — existing AuthAuditEvent remains one SSO-owned ledger
@@ -338,7 +338,7 @@ This evidence closes only the production admission/process-lifecycle source/stat
 
 ### 16.1 Exact current consumer inventory
 
-The route boundary checker registers exactly 21 Route Handler files and 33 calls to `enforceAuthRateLimit(request, buckets)`. All routes call the central two-argument interface; none imports the SSO request runtime directly. The central production adapter in `lib/auth-rate-limit.ts` still consumes through Calendar `applicationDb` and retains the transitional cleanup callback.
+The route boundary checker registers exactly 21 Route Handler files and 33 calls to `enforceAuthRateLimit(request, buckets)`. All routes call the central two-argument interface; none imports the SSO request runtime directly. The central production adapter in `lib/auth-rate-limit.ts` now consumes through `getSsoRequestRateLimitRuntime().database`; the separate transitional cleanup callback remains bound to Calendar `applicationDb`.
 
 | Consumer group | Route files | Calls | Registered paths |
 |---|---:|---:|---|
@@ -420,7 +420,7 @@ The suite is executed in the already isolated SSO request-runtime child process 
 ### 17.3 Explicit exclusions
 
 - This is isolated CI runtime evidence only. Real OIDC provider/JWKS network trust, Scheduler configuration, external retry/backoff, production credentials, PgBouncer endpoint, deployed Worker invocation, operational alerts/recovery and production scale remain deferred to Stage 10 or separately approved deployment work.
-- No request route consumer is switched; no cleanupCounter behavior is changed; no Calendar AuthRateLimit ACL is revoked; no production Worker/Scheduler is activated.
+- The central request route consumer has since been switched to `sso_request_runtime` under the separately approved §16 cutover. The `cleanupCounter` behavior remains unchanged; no Calendar AuthRateLimit ACL is revoked; no production Worker/Scheduler is activated.
 - The Worker remains planned in the canonical operation catalog until final real runtime acceptance and separately authorized activation.
 
 
@@ -440,7 +440,7 @@ This section clarifies the scope of §11 and supersedes any broader reading of i
 - **Now verified in isolated CI PostgreSQL:** deterministic Worker execution against the disposable Shared CI database using the actual `sso_runtime` role; representative expired-bucket cleanup and retention-boundary preservation; STARTED/SUCCEEDED/FAILED audit lifecycle behavior; advisory-lock overlap; statement-timeout rollback; cancellation rollback; and Pool close on terminal paths. Exact implementation/test HEAD `e8f17e7c700ba53ce0fa57b28ecb3b573382f9e6` passed PR Shared CI Run [`53301443947`](https://github.com/lza/calendar/actions/runs/53301443947), 66/66 steps. The subsequent documentation head `757829f6a78c0148ce142945e3c0b1fa58980551` passed PR Shared CI Run [`53302313958`](https://github.com/lza/calendar/actions/runs/53302313958), 66/66 steps.
 - **Still deferred to Stage 10:** live external OIDC provider/JWKS trust and network exchange; production credentials and production-equivalent PgBouncer/database; cross-process Scheduler invocation, retries and operational recovery; real deployment/process shutdown; representative production scale/capacity and deployment acceptance. CI fixture-backed token verification is not live identity-provider acceptance.
 - The phrase “real DELETE/rollback” in §11 must be read as real production/deployed runtime acceptance, not as excluding the isolated PostgreSQL integration evidence now verified in §§17–18.
-- Worker catalog `implementationStatus` remains `planned`; CI verification does not authorize production activation. No route consumer cutover, `cleanupCounter` retirement, Calendar ACL revocation, production Worker/Scheduler activation, merge, retarget or history rewrite is authorized by this clarification.
+- Worker catalog `implementationStatus` remains `planned`; CI verification does not authorize production activation. The central request consumer cutover is separately approved and CI_VERIFIED in §16. `cleanupCounter` retirement, Calendar ACL revocation, production Worker/Scheduler activation, merge, retarget and history rewrite remain outside this clarification.
 
 This is an evidence-scope clarification only; it does not change runtime behavior or approval boundaries. GOV-ARCH-010 and Stage 1 G4 remain IN_PROGRESS, and the 50-cell matrix remains unchanged.
 
@@ -448,3 +448,45 @@ This is an evidence-scope clarification only; it does not change runtime behavio
 ### 10.2.1 Canonical AuthAuditEvent declaration enforcement — exact-head CI verification
 
 The single-owner correction described in §10.2 is present at exact PR #72 HEAD `e8f17e7c700ba53ce0fa57b28ecb3b573382f9e6`. Authoritative PR Shared CI Run [`53301443947`](https://github.com/lza/calendar/actions/runs/53301443947) completed SUCCESS (66/66 steps, zero failed steps), including the Drizzle schema ownership policy and tests, TypeScript, PostgreSQL integration, migration/history and ACL gates, and production build. This closes only the canonical declaration source/static + CI acceptance sub-scope; it does not close GOV-ARCH-010 / Stage 1 G4 or authorize any production runtime/cutover action.
+
+
+## 20. Worker / Scheduler activation-readiness preparation (2027-01-02; preparation only)
+
+**Status: PREPARATION APPROVED; NO PRODUCTION ACTIVATION AUTHORIZED.** The user approved progressing the Worker/Scheduler activation-readiness preparation. This approval permits documentation, static governance checks, inventory reconciliation and non-production readiness analysis only. It does not authorize creating or enabling a production Scheduler, deploying/invoking a production Worker, provisioning production credentials, changing production ACLs, stopping the legacy cleanup path, or changing the canonical operation catalog from `planned`.
+
+### 20.1 Verified preparation baseline
+
+- The one-shot Worker source and OIDC verifier exist under `apps/sso/maintenance/`; its executable admission currently explicitly requires `DATABASE_ENVIRONMENT=test` and `SSO_MAINTENANCE_WORKER_ENABLED=true`. The test-only guard must not be relaxed as part of preparation.
+- The Worker isolated PostgreSQL runtime sub-scope is CI_VERIFIED under §§17–19. This includes the actual `sso_runtime` role, retention boundary, audit lifecycle, advisory-lock overlap, timeout/cancellation rollback and terminal Pool close behavior.
+- The central request consumer is already cut over to `sso_request_runtime` under §16. The Calendar cleanup callback still uses Calendar `applicationDb`; `cleanupCounter`, its cadence and best-effort semantics remain active.
+- `sso_runtime` remains the maintenance-only database identity; `sso_request_runtime` remains the request-consumption identity and has no DELETE permission. Do not conflate their connection URLs, privileges, Pool lifecycles or owners.
+- The canonical operation catalog entry `maintenance.authratelimit.cleanup` remains `planned`. CI source/runtime evidence is not production activation or an operation-catalog activation approval.
+
+### 20.2 Readiness work permitted now
+
+1. Reconcile current ADR, implementation blueprint, execution ledger, operation inventory and canonical catalog so they describe the already-completed request-consumer cutover accurately and consistently.
+2. Produce a provider-neutral Scheduler adapter readiness checklist without selecting a cloud/vendor, creating provider resources, adding production credentials, or changing the Worker test-only admission guard.
+3. Specify the future deployment contract that must be supplied and reviewed before any activation request: workload issuer, exact audience, exact subject, trusted HTTPS JWKS URI, token lifetime/rotation behavior, outbound network policy, secretless workload-token acquisition, SSO database endpoint/role, connection budget, timeout inequalities, concurrency=1/no-queue, maximum three total attempts, bounded exponential backoff with jitter, alert routing and operator ownership.
+4. Specify the coordinated ownership cutover package: a separately approved atomic transition that stops the Calendar request-path `cleanupCounter` cleanup and enables the SSO one-shot Worker/Scheduler as the sole cleanup owner, followed by Calendar AuthRateLimit ACL revocation only after consumer/cleanup ownership and permissions are proven. The exact ordering and rollback behavior must be reviewed before execution; no individual step is authorized by this preparation approval.
+5. Add static checks and documentation tests for the readiness contract, while preserving `implementationStatus=planned`, the Worker production-deny guard, Calendar cleanup behavior and all existing ACLs.
+6. Maintain a Stage 10 acceptance register for live OIDC/JWKS trust, provider token exchange, production-equivalent PgBouncer/database, deployed Scheduler invocation/retry, alerting/recovery, production-scale/timeout evidence, container/process lifecycle and end-to-end ownership cutover.
+
+### 20.3 Activation blockers (must remain closed)
+
+- No Scheduler provider has been selected or approved; no provider adapter or deployment resource may be provisioned under this preparation scope.
+- No production OIDC issuer/audience/subject/JWKS trust configuration, workload identity binding, production token acquisition, database secret/configuration or production endpoint has been supplied and accepted.
+- No live external OIDC/JWKS, Scheduler retry/no-queue semantics, production database/PgBouncer, deployed process shutdown, alert delivery or operational recovery evidence exists; these remain DEFERRED_TO_STAGE_10.
+- The Worker entrypoint remains test-only. Do not relax `DATABASE_ENVIRONMENT=test`, add a production bypass, or alter the current fail-closed guard during readiness preparation.
+- Do not change the operation catalog `implementationStatus=planned`; do not mark the operation implementation-verified or production-ready based on source or CI evidence.
+- Do not stop `cleanupCounter`, change its cadence/semantics, revoke Calendar AuthRateLimit ACL, grant `sso_runtime` additional privileges, enable a production Worker/Scheduler, or claim sole SSO cleanup ownership.
+- No PR merge, retarget, history rewrite or change to the 50-cell governance freeze order is included.
+
+### 20.4 Required separate decisions after preparation
+
+1. Provider selection and provider-specific adapter/deployment design, if one is needed.
+2. Production workload identity and database configuration review.
+3. The atomic cleanup ownership transition, including legacy cleanup retirement and Worker/Scheduler activation.
+4. Calendar AuthRateLimit ACL revocation after proof that no Calendar cleanup consumer remains.
+5. Stage 10 real-runtime acceptance and final production activation.
+
+Preparation completion must be reported as **READINESS PREPARED / NOT ACTIVATED**. It must not be represented as Worker/Scheduler deployment, runtime acceptance, or completion of GOV-ARCH-010 / Stage 1 G4.
