@@ -8390,3 +8390,11 @@ CI/source correction (2026-12-26): post-commit source review found that the fina
 
 
 - 测试传输层调整：取消对 globalThis.fetch 的 monkey-patch，改由 apps/sso/tests owner-local bridge 注入仅限 DATABASE_ENVIRONMENT=test 的 fetcher；Worker 生产入口仍固定使用进程原生 fetch。注入仅替换 JWKS transport，不绕过 RS256 签名、issuer/audience/subject/expiry/key selection 验证。该调整用于消除 CI 中全局 fetch 绑定/网络时序的不确定性。
+
+
+## 2027-01-02 — GOV-ARCH-010 G4 Worker isolated PostgreSQL runtime exact-head CI_VERIFIED
+
+- Exact PR #72 HEAD `e8f17e7c700ba53ce0fa57b28ecb3b573382f9e6`; authoritative PR Shared CI Run [`53301443947`](https://github.com/lza/calendar/actions/runs/53301443947), job `Shared CI quality gates / Typecheck, PostgreSQL tests and build`, completed SUCCESS with 66/66 steps and zero failed steps.
+- The previous lock-wait observer depended on `pg_stat_activity` fields that were not reliably visible to the non-superuser test observer. It now detects the Worker's ungranted transaction-ID lock through `pg_locks` joined to `pg_stat_activity`, scoped by the Worker `application_name`; timeout and cancellation cases retain their rollback and terminal-failure assertions.
+- Mark only the Worker isolated PostgreSQL runtime sub-scope CI_VERIFIED. This does not close GOV-ARCH-010 or Stage 1 G4, advance the 50-cell matrix, authorize request consumer cutover, retire `cleanupCounter`, revoke Calendar ACLs, or activate a production Worker/Scheduler. Real runtime/deployment acceptance remains DEFERRED_TO_STAGE_10.
+- PR #72 remains Open / Draft / Unmerged, based on `feat/auth-key-infrastructure`; PR #71 and the merge-freeze order remain unchanged.
